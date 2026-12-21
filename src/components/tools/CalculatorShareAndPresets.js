@@ -12,6 +12,7 @@
  * House style: Title Case, zero em dashes, #SmarterCasinoRealism theme.
  */
 
+import { safeCopyToClipboard } from '../../lib/clipboard';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { openQuickSignup } from '../seo/SmarterQuickSignupSheet';
@@ -78,6 +79,8 @@ export default function CalculatorShareAndPresets({
   const resolvedToolPath = toolPath || (toolSlug ? `/tools/${toolSlug}` : '/tools');
   const presetHandler = onSelectPreset || onApplyPreset;
 
+  const [copying, setCopying] = useState(false);
+  const [manualCopy, setManualCopy] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
   const [pinnedFeedback, setPinnedFeedback] = useState(false);
@@ -122,16 +125,25 @@ export default function CalculatorShareAndPresets({
     return () => window.removeEventListener('smarterpoker:urlchange', handleUrlChange);
   }, [resolvedToolPath, resolvedToolSlug]);
 
-  const handleCopyScenarioLink = () => {
-    if (typeof window === 'undefined' || !navigator?.clipboard) return;
+  const [storageNotice, setStorageNotice] = useState('');
+  const copyText = async (text) => {
+    setCopying(true);
+    setCopiedLink(false);
+    setCopiedMarkdown(false);
+    const copied = await safeCopyToClipboard(text);
+    setManualCopy(copied ? '' : text);
+    setCopying(false);
+    return copied;
+  };
+
+  const handleCopyScenarioLink = async () => {
     const shareUrl = window.location.href || `https://smarter.poker${resolvedToolPath}`;
-    navigator.clipboard.writeText(shareUrl);
+    if (!(await copyText(shareUrl))) return;
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2500);
   };
 
-  const handleCopyMarkdown = () => {
-    if (typeof window === 'undefined' || !navigator?.clipboard) return;
+  const handleCopyMarkdown = async () => {
     const shareUrl = window.location.href || `https://smarter.poker${resolvedToolPath}`;
     const mdSnippet = [
       `**${resolvedToolName} - Smarter.Poker Scenario Summary**`,
@@ -140,7 +152,7 @@ export default function CalculatorShareAndPresets({
     ]
       .filter(Boolean)
       .join('\n\n');
-    navigator.clipboard.writeText(mdSnippet);
+    if (!(await copyText(mdSnippet))) return;
     setCopiedMarkdown(true);
     setTimeout(() => setCopiedMarkdown(false), 2500);
   };
@@ -157,41 +169,30 @@ export default function CalculatorShareAndPresets({
       savedAt: new Date().toISOString(),
     };
     const nextList = [newEntry, ...savedSpots.filter((s) => s.url !== spotUrl)].slice(0, 50);
-    setSavedSpots(nextList);
-    try {
-      window.localStorage.setItem(SAVED_SPOTS_STORAGE_KEY, JSON.stringify(nextList));
-    } catch (_err) {
-      // Ignore quota errors
-    }
+    if (!persistSpots(nextList)) return;
     setPinnedFeedback(true);
     notifyToolEngaged(resolvedToolSlug);
     setTimeout(() => setPinnedFeedback(false), 2000);
   };
 
-  const handleDeleteSavedSpot = (spotId) => {
-    const nextList = savedSpots.filter((s) => s.id !== spotId);
-    setSavedSpots(nextList);
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(SAVED_SPOTS_STORAGE_KEY, JSON.stringify(nextList));
-      } catch (_err) {
-        // Ignore storage errors
-      }
+  const persistSpots = (nextList) => {
+    try {
+      if (nextList.length) window.localStorage.setItem(SAVED_SPOTS_STORAGE_KEY, JSON.stringify(nextList));
+      else window.localStorage.removeItem(SAVED_SPOTS_STORAGE_KEY);
+      setSavedSpots(nextList);
+      setStorageNotice('');
+      return true;
+    } catch {
+      setPinnedFeedback(false);
+      setStorageNotice('Could not update saved spots. Check your browser storage and try again.');
+      return false;
     }
   };
 
-  const handleClearSavedSpots = () => {
-    setSavedSpots([]);
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.removeItem(SAVED_SPOTS_STORAGE_KEY);
-      } catch (_err) {
-        // Ignore storage errors
-      }
-    }
-  };
+  const handleDeleteSavedSpot = (spotId) => persistSpots(savedSpots.filter((s) => s.id !== spotId));
+  const handleClearSavedSpots = () => persistSpots([]);
 
-  const handleExportSavedSpotsJson = () => {
+  const handleExportSavedSpotsJson = async () => {
     if (typeof window === 'undefined') return;
     const payload = JSON.stringify(savedSpots, null, 2);
     try {
@@ -205,9 +206,8 @@ export default function CalculatorShareAndPresets({
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch (_err) {
-      if (navigator?.clipboard) {
-        navigator.clipboard.writeText(payload);
-      }
+      const copied = await copyText(payload);
+      setStorageNotice(copied ? 'Download unavailable. Saved spots copied.' : 'Download unavailable. Copy your saved spots manually.');
     }
   };
 
@@ -315,6 +315,7 @@ export default function CalculatorShareAndPresets({
             type="button"
             className="sd-button sd-primary"
             data-state={copiedLink ? 'done' : undefined}
+            disabled={copying}
             onClick={handleCopyScenarioLink}
           >
             {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
@@ -324,6 +325,7 @@ export default function CalculatorShareAndPresets({
             type="button"
             className="sd-button"
             data-state={copiedMarkdown ? 'done' : undefined}
+            disabled={copying}
             onClick={handleCopyMarkdown}
           >
             {copiedMarkdown ? 'Copied Markdown Summary!' : 'Copy Reddit / Discord Markdown'}
@@ -398,6 +400,15 @@ export default function CalculatorShareAndPresets({
           Open In Universal Search (Cmd+K)
         </Link>
       </div>
+
+      {manualCopy && (
+        <label role="status" className="sd-tool-field">
+          Copy Manually
+          <textarea className="sd-field w-full" rows={3} readOnly value={manualCopy} onFocus={(e) => e.target.select()} />
+        </label>
+      )}
+
+      {storageNotice && <p role="status">{storageNotice}</p>}
 
       {/* Inline Saved Spots Drawer */}
       {showSavedDrawer && (

@@ -676,6 +676,16 @@ export default function VerifyPhonePage() {
             setResult(data);
             if (data.emailMasked) setEmailMasked(data.emailMasked);
             if (data.emailCodeSent) setEmailCodeCooldown(60);
+            if (data.adOffer?.success && (data.adOffer.status === 'auto_issued' || data.adOffer.status === 'already_issued')) {
+                setEmailOfferUnlocked({
+                    ok: true,
+                    verified: true,
+                    adOffer: data.adOffer,
+                    nextTournament35: data.adOffer.nextTournament35 || null,
+                    playUrl: data.adOffer.playUrl || '/hub/club-arena/',
+                });
+                setProfileEmailVerified(true);
+            }
             setStage('done');
             try {
                 capture(FunnelEvents.PHONE_VERIFIED, {
@@ -912,10 +922,10 @@ export default function VerifyPhonePage() {
     // Stay on screen while waiting for the in-page 6-digit email code so mobile
     // Facebook/Instagram In-App Browser users never get bounced away mid-step.
     useEffect(() => {
-        if (stage !== 'done' || needsReview || waitingEmailForAdOffer) return undefined;
+        if (stage !== 'done' || needsReview || waitingEmailForAdOffer || emailOfferUnlocked) return undefined;
         const timer = setTimeout(() => continueRef.current(), 2000);
         return () => clearTimeout(timer);
-    }, [stage, needsReview, waitingEmailForAdOffer]);
+    }, [stage, needsReview, waitingEmailForAdOffer, emailOfferUnlocked]);
 
     const welcomeDiamonds = Number(result?.welcomeDiamonds || 0);
     const bonusDiamonds = Number(result?.diamondsAwarded || 0);

@@ -33,9 +33,11 @@ test('every worldhub.* operational alert source in src/ and pages/ is declared i
   const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
   const sources = manifest.sources || {};
   const found = new Set();
+  const allTexts = [];
   for (const dir of [join(ROOT, 'src'), join(ROOT, 'pages')]) {
     for (const file of walk(dir)) {
       const text = readFileSync(file, 'utf8');
+      allTexts.push({ file: file.slice(ROOT.length + 1), text });
       for (const m of text.matchAll(/['"](worldhub\.[a-z0-9-]+)['"]/g)) {
         found.add(m[1]);
       }
@@ -53,6 +55,29 @@ test('every worldhub.* operational alert source in src/ and pages/ is declared i
       assert.ok(entry.resolver && entry.condition, `${source}: in-function requires resolver and condition`);
     } else {
       assert.ok(entry.via, `${source}: ${entry.kind} requires via`);
+    }
+    if (entry.kind === 'point-in-time') {
+      const emitsMoneyAlert = allTexts.some(
+        ({ text }) => text.includes(source) && /StripeVipPaymentUnconfirmed|money_integrity/i.test(text)
+      );
+      assert.equal(
+        emitsMoneyAlert,
+        false,
+        `${source}: payment/money-integrity alert producers may never declare point-in-time without an automatic resolver`
+      );
+    }
+    if (entry.kind === 'twin-event') {
+      const viaPaths = [...entry.via.matchAll(/\b((?:src|pages)\/[A-Za-z0-9_./-]+\.(?:mjs|js|ts|tsx|jsx))\b/g)].map(
+        (m) => m[1]
+      );
+      const candidates = viaPaths.length
+        ? allTexts.filter(({ file }) => viaPaths.includes(file))
+        : allTexts.filter(({ text }) => text.includes(source));
+      assert.ok(
+        candidates.length > 0 &&
+          candidates.some(({ text }) => /status\s*:\s*['"]resolved['"]|['"]resolved['"]/.test(text)),
+        `${source}: declared twin-event (${entry.via}) must have a matching 'resolved' writer in src/ or pages/`
+      );
     }
   }
 });

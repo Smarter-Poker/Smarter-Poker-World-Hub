@@ -74,7 +74,7 @@ function EventCard({ event, onRsvp, userRsvp }) {
 
       {!isPast && (
         <div className="flex flex-wrap gap-2">
-          {userRsvp === 'yes' ? (
+          {userRsvp === 'yes' || userRsvp === 'waitlist' ? (
             <>
               <button
                 onClick={() => onRsvp?.(event, 'no')}
@@ -84,7 +84,7 @@ function EventCard({ event, onRsvp, userRsvp }) {
               </button>
               <div className="flex-1 h-10 bg-[#86DAFF]/10 text-[#86DAFF] font-medium rounded-lg flex items-center justify-center gap-2">
                 <Check className="w-4 h-4" />
-                Going
+                {userRsvp === 'waitlist' ? 'Waitlisted' : 'Going'}
               </div>
             </>
           ) : userRsvp === 'maybe' ? (
@@ -106,10 +106,9 @@ function EventCard({ event, onRsvp, userRsvp }) {
             <>
               <button
                 onClick={() => onRsvp?.(event, 'yes')}
-                disabled={isFull}
-                className="cmd-btn cmd-btn-primary flex-1 h-10 disabled:opacity-50"
+                className="cmd-btn cmd-btn-primary flex-1 min-h-11"
               >
-                {isFull ? 'Full' : "I'm In"}
+                {isFull ? 'Join Waitlist' : "I'm In"}
               </button>
               <button
                 onClick={() => onRsvp?.(event, 'maybe')}
@@ -486,15 +485,22 @@ export default function HomeGameDetailPage() {
         body: JSON.stringify(rsvpPayload)
       });
 
-      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
       const data = await res.json();
+      if (!res.ok || data?.success === false || data?.error) {
+        const reason = data?.error?.message || data?.error;
+        if (res.status < 500 && typeof reason === 'string') {
+          toast.error(reason);
+          return false;
+        }
+        throw new Error('RSVP Unconfirmed');
+      }
 
       // Use the ACTUAL response returned by the server - the DB trigger
       // fn_hg_enforce_rsvp_capacity may silently downgrade 'yes' → 'waitlist'.
       // Never display the optimistic status; always reconcile with server value.
       const actualResponse = data.rsvp?.response || null;
 
-      if (actualResponse) {
+      if (['yes', 'maybe', 'no', 'waitlist'].includes(actualResponse)) {
         setRsvps(prev => ({
           ...prev,
           [event.id]: data.rsvp || { response: actualResponse },
@@ -509,28 +515,11 @@ export default function HomeGameDetailPage() {
         }
         fetchGroup();
         return true;
-      } else if (data.error) {
-        const errCode = data.error?.code || data.error;
-        if (errCode === 'GAME_STARTED') {
-          toast.error('This Game Started Already - Messaging The Host');
-          setTimeout(() => {
-            if (data.dm_url) router.push(data.dm_url);
-          }, 1500);
-        } else {
-          toast.error(data.error?.message || data.error || 'Failed To RSVP');
-        }
-        return false;
-      } else {
-        // Fallback for older API shape
-        if (data.success !== false) {
-          fetchGroup();
-          return true;
-        }
-        return false;
       }
-    } catch (error) {
-      console.warn('RSVP failed:', error);
-      toast.error(error.message || 'Failed To RSVP');
+      throw new Error('RSVP Unconfirmed');
+    } catch {
+      toast.error('RSVP Unconfirmed. Check Your Game Before Trying Again.');
+      fetchGroup();
       return false;
     } finally {
       // bug-hunt-zero/B-ID-3: always clear the in-flight marker for this event
@@ -543,8 +532,13 @@ export default function HomeGameDetailPage() {
   // bug-hunt-zero/B-ID-5: same idempotency-key pattern as the manage page
   // (PR #317). If the server doesn't already dedupe by (host, target),
   // the header lets a future fix collapse retries deterministically.
+  const dmBusy = useRef(false);
+  const [messaging, setMessaging] = useState(false);
   async function handleStartDm(targetUserId) {
-    if (targetUserId === currentUserId) return;
+    if (!targetUserId || targetUserId === currentUserId || dmBusy.current) return;
+    dmBusy.current = true;
+    setMessaging(true);
+    const origin = router.asPath;
     try {
       const token = await getAccessToken();
       const res = await fetch(`/api/commander/home-games/groups/${id}/dm-player`, {
@@ -557,14 +551,18 @@ export default function HomeGameDetailPage() {
         body: JSON.stringify({ target_user_id: targetUserId })
       });
       const data = await res.json();
-      if (data.success && data.dm_url) {
-        router.push(data.dm_url);
-      } else {
-        toast.error(data.error?.message || data.error || 'Failed To Start Message');
+      if (router.asPath !== origin) return;
+      if (!res.ok || data?.success !== true || data.error || typeof data.dm_url !== 'string' ||
+          !/^\/hub\/messenger\?conversation=[^&?#\s]+$/.test(data.dm_url)) {
+        toast.error(typeof data?.error === 'string' ? data.error : 'Failed To Start Message');
+        return;
       }
-    } catch (err) {
-      console.warn('DM start failed:', err);
+      await router.push(data.dm_url);
+    } catch {
       toast.error('Failed To Start Message');
+    } finally {
+      dmBusy.current = false;
+      setMessaging(false);
     }
   }
 
@@ -742,6 +740,7 @@ export default function HomeGameDetailPage() {
               {!isHost && isMember && (
                 <button
                   type="button"
+                  disabled={messaging || !group.owner_id}
                   onClick={() => handleStartDm(group.owner_id)} // 2026-07-25 audit fix: owner_id, not host_id
                   className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
                   title="Message Host"
@@ -918,7 +917,7 @@ export default function HomeGameDetailPage() {
                   member={member}
                   // 2026-07-25 audit fix: owner_id, not host_id
                   isHost={member.user_id === group.owner_id}
-                  onMessage={member.user_id !== currentUserId ? () => handleStartDm(member.user_id) : undefined}
+                  onMessage={!messaging && member.user_id && member.user_id !== currentUserId ? () => handleStartDm(member.user_id) : undefined}
                 />
               ))}
             </div>

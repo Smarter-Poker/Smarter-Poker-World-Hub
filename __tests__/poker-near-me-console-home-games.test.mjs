@@ -494,7 +494,7 @@ test('every Home Games route renders exactly one main landmark in every state', 
     [LEGACY_INVITE, 4],
     [CMD_DETAIL, 3],
     [CMD_MANAGE, 4], // Loading, unavailable access check, denied, and the console.
-    [CMD_ROSTER, 2],
+    [CMD_ROSTER, 3], // Loading, failed access/read with retry, and the authorized roster.
   ]);
   for (const file of [
     PUBLIC_INDEX, NEAR_ME, GEO_INDEX, GEO_STATE, GEO_CITY,

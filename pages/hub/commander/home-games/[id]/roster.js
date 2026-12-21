@@ -1,6 +1,6 @@
 import layout from '../../../../../src/components/home-games/HomeGameManagement.module.css';
 import HomeAnnouncement from '../../../../../src/components/home-games/HomeAnnouncement';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import { ArrowLeft, Users, Shield, ShieldAlert, BadgeInfo, MessageSquare, Megaphone, Loader2, UserX } from 'lucide-react';
@@ -38,8 +38,15 @@ function normalizeRosterMember(row) {
 export default function HomeGameRosterPage() {
   const router = useRouter();
   const { id } = router.query;
-  const { checking } = useRequireAuth(`/hub/commander/home-games/${id}/roster`);
+  const { user, checking } = useRequireAuth(`/hub/commander/home-games/${id}/roster`);
   
+  return <Roster key={JSON.stringify([id, user?.id])} id={id} checking={checking} viewerId={user?.id} />;
+}
+
+function Roster({ id, checking, viewerId }) {
+  const router = useRouter();
+  const read = useRef(null);
+  const [loadError, setLoadError] = useState(false);
   const [group, setGroup] = useState(null);
   const [roster, setRoster] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -49,25 +56,27 @@ export default function HomeGameRosterPage() {
 
   const fetchRoster = useCallback(async () => {
     if (!id) return;
+    read.current?.abort();
+    const controller = new AbortController();
+    read.current = controller;
+    setLoading(true);
+    setLoadError(false);
     try {
       const token = getAccessToken();
       const headers = { Authorization: `Bearer ${token}` };
 
-      // Load group to ensure admin/host check
-      const groupRes = await fetch(`/api/commander/home-games/groups/${id}`, { headers });
+      const options = { headers, signal: controller.signal };
+      const groupRes = await fetch(`/api/commander/home-games/groups/${id}`, options);
       const groupData = await groupRes.json();
-      const g = groupData.group || groupData.data?.group;
-      
-      setGroup(g);
+      const g = groupData?.group || groupData?.data?.group;
+      if (!groupRes.ok || groupData?.error || groupData?.success === false || g?.id !== id) throw new Error('Group Unavailable');
 
-      // Note: host_id check below is best-effort client-side - the roster API
-      // enforces admin/host ownership server-side and returns 403 if not authorized.
-
-      const res = await fetch(`/api/commander/home-games/groups/${id}/roster`, { headers });
-      if (!res.ok) throw new Error('Not Authorized');
-      
+      // The roster endpoint authorizes access independently of the public group.
+      const res = await fetch(`/api/commander/home-games/groups/${id}/roster`, options);
       const data = await res.json();
-      if (data.success) {
+      if (!res.ok || data?.success !== true || data.error || !Array.isArray(data.roster)) throw new Error('Roster Unavailable');
+      if (!controller.signal.aborted) {
+        setGroup(g);
         // Sort roster
         const roleWeight = { owner: 4, host: 4, admin: 3, core: 2, member: 1, follower: 0 };
         const sorted = (data.roster || []).map(normalizeRosterMember).sort((a, b) => {
@@ -83,25 +92,24 @@ export default function HomeGameRosterPage() {
         setRoster(sorted);
       }
     } catch (err) {
-      toast.error('Failed To Load Roster Or Access Denied');
-      router.push(`/hub/commander/home-games/${id}`);
+      if (!controller.signal.aborted) setLoadError(true);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [id, router]);
+  }, [id]);
 
   useEffect(() => {
-    if (router.isReady && !checking) {
-      // BUG FIX #21: Removed window.supabaseUser bail - this caused the page
-      // to silently get stuck in a loading state if supabaseUser wasn't hydrated
-      // before router.isReady fired. All actual auth is enforced server-side
-      // (the roster API returns 403 if caller isn't admin/host). Safe to proceed.
-      fetchRoster();
-    }
+    if (router.isReady && !checking) fetchRoster();
+    return () => read.current?.abort();
   }, [router.isReady, checking, fetchRoster]);
 
+  const dmBusy = useRef(false);
+  const [messaging, setMessaging] = useState(false);
   async function handleStartDm(targetUserId) {
-    if (!targetUserId) return;
+    if (!targetUserId || targetUserId === viewerId || dmBusy.current) return;
+    dmBusy.current = true;
+    setMessaging(true);
+    const origin = router.asPath;
     try {
       const token = await getAccessToken();
       const res = await fetch(`/api/commander/home-games/groups/${id}/dm-player`, {
@@ -119,13 +127,18 @@ export default function HomeGameRosterPage() {
         body: JSON.stringify({ target_user_id: targetUserId })
       });
       const data = await res.json();
-      if (data.success && data.dm_url) {
-        router.push(data.dm_url);
-      } else {
-        toast.error(data.error?.message || data.error || 'Failed To Start Message');
+      if (router.asPath !== origin) return;
+      if (!res.ok || data?.success !== true || data.error || typeof data.dm_url !== 'string' ||
+          !/^\/hub\/messenger\?conversation=[^&?#\s]+$/.test(data.dm_url)) {
+        toast.error(typeof data?.error === 'string' ? data.error : 'Failed To Start Message');
+        return;
       }
-    } catch (err) {
+      await router.push(data.dm_url);
+    } catch {
       toast.error('Failed To Start Message');
+    } finally {
+      dmBusy.current = false;
+      setMessaging(false);
     }
   }
 
@@ -142,16 +155,17 @@ export default function HomeGameRosterPage() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ member_id: normalizedMemberId })
       });
-      if (res.ok) {
+      const data = await res.json();
+      if (res.ok && data?.success === true && !data.error) {
         toast.success('Player Removed');
-        fetchRoster();
       } else {
-        const data = await res.json().catch(() => null);
-        toast.error(data?.error?.message || data?.error || 'Failed To Remove Player');
+        toast.error(typeof data?.error === 'string' ? data.error : 'Removal Unconfirmed. Check The Roster.');
       }
-    } catch (err) {
-      toast.error('Failed To Remove Player');
+    } catch {
+      toast.error('Removal Unconfirmed. Check The Roster.');
     }
+    // Read back even after a lost acknowledgement. Never replay a deletion.
+    if (!read.current?.signal.aborted) await fetchRoster();
   }
 
   function requestRemove(memberId, displayName) {
@@ -174,6 +188,20 @@ export default function HomeGameRosterPage() {
           <Loader2 className="w-8 h-8 animate-spin text-[#22D3EE] mx-auto" aria-hidden="true" />
         </main>
       </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <CommanderPageShell>
+        <main className="cmd-page p-4">
+          <section className="cmd-panel p-4 grid gap-3">
+            <h1 role="alert" className="text-lg font-bold">Could Not Load Roster</h1>
+            <button className="cmd-btn cmd-btn-primary min-h-11" onClick={fetchRoster}>Try Again</button>
+            <button className="cmd-btn min-h-11" onClick={() => router.push(`/hub/commander/home-games/${id}`)}>Back To Group</button>
+          </section>
+        </main>
+      </CommanderPageShell>
     );
   }
 
@@ -254,13 +282,13 @@ export default function HomeGameRosterPage() {
                     </td>
                     <td role="cell" data-label="Actions" className="p-4">
                       <div className="flex justify-end gap-2">
-                        {p.user_id && (
-                          <button onClick={() => handleStartDm(p.user_id)} className="p-2 bg-[#1A2C4D] rounded text-[#22D3EE] hover:bg-[#2A416F] transition-colors" title="Message" aria-label={`Message ${p.display_name || 'Member'}`}>
+                        {p.user_id && p.user_id !== viewerId && (
+                          <button disabled={messaging || removing} onClick={() => handleStartDm(p.user_id)} className="p-2 bg-[#1A2C4D] rounded text-[#22D3EE] hover:bg-[#2A416F] transition-colors" title="Message" aria-label={`Message ${p.display_name || 'Member'}`}>
                             <MessageSquare className="w-4 h-4" />
                           </button>
                         )}
-                        {p.can_remove && p.member_id && (
-                          <button onClick={() => requestRemove(p.member_id, p.display_name)} className="p-2 bg-[#1A2C4D] rounded text-[#EF4444] hover:bg-[#EF4444]/20 transition-colors" title="Remove" aria-label={`Remove ${p.display_name || 'Member'}`}>
+                        {p.can_remove && p.member_id && p.user_id !== viewerId && (
+                          <button disabled={messaging || removing} onClick={() => requestRemove(p.member_id, p.display_name)} className="p-2 bg-[#1A2C4D] rounded text-[#EF4444] hover:bg-[#EF4444]/20 transition-colors" title="Remove" aria-label={`Remove ${p.display_name || 'Member'}`}>
                             <UserX className="w-4 h-4" />
                           </button>
                         )}

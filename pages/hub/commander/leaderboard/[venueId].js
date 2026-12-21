@@ -7,9 +7,8 @@ import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { useState, useEffect } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
-import { usePersistedFilters } from '../../../../src/hooks/usePersistedFilters';
 import SEOHead from '../../../../src/components/seo/SEOHead';
-import { Trophy, Clock, DollarSign, Medal, Star, Calendar } from 'lucide-react';
+import { Trophy, Clock, Medal, Star } from 'lucide-react';
 import LeaderboardDisplay from '../../../../src/components/commander/leaderboards/LeaderboardDisplay';
 import { supabase } from '../../../../src/lib/supabase';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
@@ -59,22 +58,16 @@ export default function LeaderboardPage() {
   const router = useRouter();
   const { venueId } = router.query;
 
-  const { filters, setFilter } = usePersistedFilters('commander-leaderboard', { metric: 'hours', period: 'month' });
-  const metric = filters.metric;
-  const period = filters.period;
-  const setMetric = (v) => setFilter('metric', v);
-  const setPeriod = (v) => setFilter('period', v);
-  const [selectedLeaderboard, setSelectedLeaderboard] = useState(null);
+  const [boardId, setBoardId] = useState(null);
+  const [period, setPeriod] = useState('');
+  const [metric, setMetric] = useState('');
+  useEffect(() => { setBoardId(null); setPeriod(''); setMetric(''); }, [venueId]);
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
 
-  // SWR - parallel fetch, re-fires when metric/period/venueId changes
-  // 2026-07-25 audit fix: /api/commander/leaderboards/{id} takes a LEADERBOARD
-  // id, not a venue id, and returns {leaderboard, entries, total_entries} with
-  // no success flag. List the venue's boards first, pick the first active one,
-  // then fetch its entries by leaderboard id.
-  const swrKey = mounted && venueId ? `/api/commander/leaderboards?venue_id=${venueId}&metric=${metric}&period=${period}` : null;
-  const { data: swrData, isLoading: loading, mutate: refreshLeaderboard } = useSWR(swrKey, async () => {
+  // Each published board already has a period, a metric and ranked entries.
+  const swrKey = mounted && venueId ? publicLeaderboardsUrl(venueId) : null;
+  const { data: swrData, error, isLoading: loading, mutate: refreshLeaderboard } = useSWR(swrKey, async () => {
     const safeJson = async (res) => (res && res.ok && typeof res.json === 'function') ? res.json().catch(() => ({})) : {};
     const [listRes, promosRes, venueRes] = await Promise.all([
       // 2026-10-19: public routes. The staff listings (/leaderboards,
@@ -85,22 +78,24 @@ export default function LeaderboardPage() {
     ]);
     if (!listRes.ok) throw new Error(`Request failed (${listRes.status || 'network'})`);
     const [ls, pr, vn] = await Promise.all([safeJson(listRes), safeJson(promosRes), safeJson(venueRes)]);
-    const boards = ls.data?.leaderboards || ls.leaderboards || [];
-    const board = boards.find(b => b.status === 'active') || boards[0] || null;
-    // leaderboards/active returns each board with its top entries already.
-    const entries = Array.isArray(board?.entries) ? board.entries : [];
-
+    const boards = ls.data?.leaderboards || ls.leaderboards;
+    if (ls.success === false || !Array.isArray(boards)) throw new Error('Boards Unavailable');
     return {
-      leaderboard: entries,
       promotions: pr.success ? (pr.data?.promotions || []).map(normalizePublicPromotion).filter(Boolean) : [],
       venue: vn.success || vn.venue ? (vn.venue || vn.data?.venue) : null,
       leaderboardsList: boards
     };
   });
-  const leaderboard = swrData?.leaderboard || [];
   const promotions = swrData?.promotions || [];
   const venue = swrData?.venue || null;
-  const leaderboardsList = swrData?.leaderboardsList || [];
+  const boards = swrData?.leaderboardsList || [];
+  const periods = [...new Set(boards.map(board => board.period_type).filter(Boolean))];
+  const inPeriod = boards.filter(board => !period || board.period_type === period);
+  const metrics = [...new Set(inPeriod.map(board => board.leaderboard_type).filter(Boolean))];
+  const leaderboardsList = inPeriod.filter(board => !metric || board.leaderboard_type === metric);
+  const selectedLeaderboard = leaderboardsList.find(board => board.id === boardId)
+    || leaderboardsList.find(board => board.status === 'active') || leaderboardsList[0];
+  const leaderboard = selectedLeaderboard?.entries || [];
 
   // Realtime listener - live updates for venue leaderboard
   useEffect(() => {
@@ -112,14 +107,6 @@ export default function LeaderboardPage() {
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [venueId, refreshLeaderboard]);
-
-  const METRICS = [
-    { value: 'hours', label: 'Hours Played', icon: Clock },
-    { value: 'sessions', label: 'Sessions', icon: Calendar },
-    { value: 'buyins', label: 'Buy-ins', icon: DollarSign },
-    { value: 'points', label: 'Points', icon: Star }
-  ];
-
 
   // AEO phase 3 (2026-09-18): the head used to sit below this guard.
   // The guard is true on the server, so the branch a crawler always
@@ -151,7 +138,7 @@ export default function LeaderboardPage() {
               </div>
               <h1 className="text-2xl font-bold">{venue?.name || 'Leaderboard'}</h1>
             </div>
-            <p className="text-white/80">Top Players This {period}</p>
+            <p className="text-white/80">{selectedLeaderboard?.name || 'Top Players'}</p>
           </div>
         </header>
 
@@ -172,6 +159,26 @@ export default function LeaderboardPage() {
           )}
 
           {/* Available Leaderboards */}
+          {(periods.length > 1 || metrics.length > 1 || period || metric) && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid min-w-0 gap-1">Period
+                <select className="cmd-input min-h-11 min-w-0 w-full" value={period} onChange={event => {
+                  setPeriod(event.target.value); setMetric(''); setBoardId(null);
+                }}>
+                  <option value="">All Periods</option>
+                  {periods.map(key => <option key={key} value={key}>{key.replaceAll('_', ' ')}</option>)}
+                </select>
+              </label>
+              <label className="grid min-w-0 gap-1">Metric
+                <select className="cmd-input min-h-11 min-w-0 w-full" value={metric} onChange={event => {
+                  setMetric(event.target.value); setBoardId(null);
+                }}>
+                  <option value="">All Metrics</option>
+                  {metrics.map(key => <option key={key} value={key}>{key.replaceAll('_', ' ')}</option>)}
+                </select>
+              </label>
+            </div>
+          )}
           {leaderboardsList.length > 0 && (
             <div>
               <h2 className="font-bold text-white uppercase tracking-wide text-sm mb-3 flex items-center gap-2">
@@ -182,10 +189,9 @@ export default function LeaderboardPage() {
                 {leaderboardsList.map((lb) => (
                   <button
                     key={lb.id}
-                    onClick={() => setSelectedLeaderboard(
-                      selectedLeaderboard?.id === lb.id ? null : lb
-                    )}
-                    className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${selectedLeaderboard?.id === lb.id
+                    onClick={() => setBoardId(lb.id)}
+                    aria-pressed={selectedLeaderboard?.id === lb.id}
+                    className={`min-h-11 max-w-full flex-wrap break-words px-3 py-2 rounded-lg text-sm font-medium transition-colors ${selectedLeaderboard?.id === lb.id
                         ? 'cmd-tab cmd-tab--active'
                         : 'cmd-tab'
                       }`}
@@ -203,54 +209,15 @@ export default function LeaderboardPage() {
             </div>
           )}
 
-          {/* Filters */}
-          <div className="flex flex-wrap gap-4">
-            <div className="flex gap-2">
-              {['week', 'month', 'year', 'all'].map((p) => (
-                <button
-                  key={p}
-                  onClick={() => setPeriod(p)}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium capitalize transition-colors ${period === p
-                      ? 'cmd-tab cmd-tab--active'
-                      : 'cmd-tab'
-                    }`}
-                >
-                  {p === 'all' ? 'All Time' : p}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex gap-2">
-              {METRICS.map(({ value, label, icon: Icon }) => (
-                <button
-                  key={value}
-                  onClick={() => setMetric(value)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${metric === value
-                      ? 'cmd-tab cmd-tab--active'
-                      : 'cmd-tab'
-                    }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Leaderboard */}
-          {(loading) ? (<div style={{ padding: 24 }}><SkeletonLoader variant="leaderboard" rows={8} /></div>) : leaderboard.length === 0 ? (
+          {error ? <button className="cmd-btn min-h-11" onClick={() => refreshLeaderboard()}>Retry Leaderboards</button> :
+          (loading) ? (<div style={{ padding: 24 }}><SkeletonLoader variant="leaderboard" rows={8} /></div>) : leaderboard.length === 0 ? (
             <div className="cmd-panel p-8 text-center">
               <Trophy className="w-12 h-12 text-[#9CA3AF] mx-auto mb-3" />
               <p className="text-[#9FB3C8]">No Leaderboard Data Available</p>
             </div>
           ) : (
             <LeaderboardDisplay
-              leaderboard={{
-                name: `${venue?.name || 'Venue'} Leaderboard`,
-                status: 'active',
-                leaderboard_type: metric === 'hours' ? 'hours_played' : metric === 'points' ? 'tournament_points' : metric,
-                description: `Top players this ${period}`
-              }}
+              leaderboard={selectedLeaderboard}
               entries={leaderboard.map((player, idx) => ({
                 // 2026-07-25 audit fix: real entries rows already carry rank,
                 // score and a nested profiles object - prefer those, keep the
@@ -262,10 +229,10 @@ export default function LeaderboardPage() {
                   display_name: player.display_name || player.player_name,
                   avatar_url: player.avatar_url
                 },
-                hours_played: player.hours_played ?? player.total_hours ?? 0,
-                sessions_count: player.sessions_count ?? player.sessions ?? 0,
-                points_earned: player.points_earned ?? player.points ?? 0,
-                score: player.score ?? player.total_buyins ?? 0
+                hours_played: Number(player.hours_played ?? player.total_hours ?? player.score ?? 0),
+                sessions_count: player.sessions_count ?? player.sessions ?? player.score ?? 0,
+                points_earned: player.points_earned ?? player.points ?? player.score ?? 0,
+                score: Number(player.score ?? player.total_buyins ?? 0)
               }))}
             />
           )}
