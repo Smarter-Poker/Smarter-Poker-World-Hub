@@ -35,10 +35,7 @@ import { sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
 import { reconcileTicketQueueStatuses, flushPendingMetaCapiReceipts, evaluateSilentFunnelHealth } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
 import { normalizeKingsClubAdOffer } from '../../../src/lib/acquisition/kingsClubAdOffers.mjs';
-import {
-    seedKingsClubAdOffer,
-    attemptKingsClubAdOfferAutoPayout,
-} from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
+import { attemptKingsClubAdOfferAutoPayout } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
 const ALLOWED_ACTIONS = new Set([
     'retry_join_notice',
@@ -353,6 +350,7 @@ async function handler(req, res) {
                             if (!bfErr) backfilledLeads = leadIds.length;
                         }
                         const matchedUids = [...new Set(untaggedLeads.map((r) => r.matched_user_id).filter(Boolean))].slice(0, 30);
+                        const { seedKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
                         for (const uid of matchedUids) {
                             await seedKingsClubAdOffer(adm, {
                                 userId: uid,
