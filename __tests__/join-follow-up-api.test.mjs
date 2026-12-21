@@ -67,3 +67,46 @@ test('staff save refuses stale or ambiguous requests and cannot accept caller au
         assert.doesNotMatch(JSON.stringify(failed.body),/PRIVATE NOTE/);
     }
 });
+
+test('mounted staff escalation requires another eligible operator and a reason, then blocks a stale retry',async()=>{
+    const React=await import('react');
+    const jsx=await import('react/jsx-runtime');
+    const {create,act}=await import('react-test-renderer');
+    const {transformSync}=await import('esbuild');
+    const component=readFileSync(new URL('../src/components/notifications/JoinFollowUp.jsx',import.meta.url),'utf8');
+    const {code}=transformSync(component,{loader:'jsx',jsx:'automatic',format:'cjs'});
+    const module={exports:{}};
+    const mocks={react:React,'react/jsx-runtime':jsx,
+        '../../lib/authUtils':{getAuthUser:()=>({id:viewer}),getAccessToken:async()=>'fixture'}};
+    const events=[],writes=[];
+    const summary={status:'open',revision:2,assigneeId:null};
+    const runtime={addEventListener(){},removeEventListener(){},dispatchEvent:e=>events.push(e.detail.id)};
+    const fetch=async(url,options)=>{
+        assert.equal(options.cache,'no-store');
+        if (options.method==='GET') return Response.json({viewerId:viewer,followUp:summary,events:[],staff:[
+            {id:viewer,name:'Current'},{id:other,name:'Another'}]});
+        writes.push(JSON.parse(options.body));
+        return Response.json({}, {status:409});
+    };
+    new Function('require','module','window','document','fetch',code)(key=>mocks[key],module,runtime,runtime,fetch);
+    let view;
+    await act(async()=>{view=create(React.createElement(module.exports.default,{summary,notificationId,viewerId:viewer}));});
+    const field=name=>view.root.findAllByType(name)[0];
+    const edit=(name,values)=>act(()=>field(name).props.onChange({target:values}));
+    await act(async()=>field('details').props.onToggle({currentTarget:{open:true}}));
+    edit('input',{checked:true});
+    assert.deepEqual(field('select').findAllByType('option').map(o=>o.props.value),['',other]);
+    edit('select',{value:other});
+    assert.equal(field('button').props.disabled,true);
+    edit('textarea',{value:'Need Help'});
+    assert.equal(field('button').props.disabled,false);
+    const save=field('button').props.onClick;
+    await act(async()=>Promise.all([save(),save()]));
+    assert.equal(writes.length,1);
+    assert.deepEqual(writes[0],{notificationId,revision:2,operationId:writes[0].operationId,status:'handling',
+        assigneeId:other,note:'Escalated · Need Help'});
+    assert.ok(writes[0].operationId);
+    assert.equal(field('fieldset').props.disabled,true);
+    assert.deepEqual(events,[notificationId]);
+    act(()=>view.unmount());
+});

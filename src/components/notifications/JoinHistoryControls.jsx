@@ -1,52 +1,91 @@
 import { useEffect, useRef, useState } from 'react';
 import { isClubAdmission, joinDay, priorityKeys } from '../../lib/notificationFeedGroups.mjs';
 
-const filters = {
-    all:'All Notifications', joins:'New Members', today:'Joined Today', attention:'Needs Attention',
-    welcome:'Pending Welcomes', ticket:'Outstanding Tickets', unused:'Unused Tickets',
-    onboarding:'Incomplete Onboarding', returning:'Returning Members', favorite:'Favorite Joins',
-    pinned:'Pinned', priority:'Priority Joins', due:'Follow-Up Due', snoozed:'Snoozed', dismissed:'Dismissed Joins',
-};
+import { defaults as empty, filters, inboxFilters, uuid, validSettings } from '../../lib/notifications/center.mjs';
+import { changeNotificationCenter, persistMarkAllNotificationsRead } from '../../lib/notificationReads.mjs';
+import { getAuthUser, getAccessToken } from '../../lib/authUtils';
+
 const control = {
     background:'#fff', color:'#173455', fontSize:14, borderRadius:8, border:'1px solid #aebdd1',
     padding:'6px 10px', minHeight:40, minWidth:0, maxWidth:'100%', fontWeight:600, cursor:'pointer', overflowWrap:'anywhere',
 };
 const row = {display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'};
 const selected = {...control, background:'#124ea0', color:'#fff'};
-const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
-const empty = {pins:[], priority:[], snooze:{}, saved:null};
-
-function readPrefs(key) {
+function readPrefs(key,accountId) {
     try {
         const data = JSON.parse(localStorage.getItem(key));
-        if (!data) return empty;
-        const {saved} = data;
-        return {
-            pins: data.pins.filter(uuid).slice(0,30),
-            priority: data.priority.filter(k=>typeof k === 'string').slice(0,30),
-            snooze: Object.fromEntries(Object.entries(data.snooze).filter(([id,due])=>uuid(id) && Number.isFinite(due)).slice(0,30)),
-            saved: saved && Object.hasOwn(filters, saved.filter) && typeof saved.query === 'string' &&
-                saved.query.length <= 80 && (!saved.clubId || uuid(saved.clubId)) ? saved : null,
-        };
+        const layout = JSON.parse(localStorage.getItem('sp:notification-layout:'+accountId));
+        if (!data && !layout) return empty;
+        const legacy = {...empty,...data,compact:layout?.compact===true,grouped:layout?.grouped===true};
+        return validSettings(legacy) ? legacy : empty;
     } catch { return empty; }
 }
 
-// Persist only receipt references and the operator's explicit choices. No
-// membership, staff data or permission snapshots are restored from storage.
+// Persist choices, never profile data or permission snapshots. A missing
+// server revision permits a one-time import of this user's older local choices.
 export function useJoinPreferences(accountId) {
     const key = 'sp:join-center:v1:' + accountId;
+    const revisionKey = 'sp:center-revision:'+accountId;
     const [prefs,setPrefs] = useState(empty);
     const [notice,setNotice] = useState('');
     const [clock,setClock] = useState(Date.now);
+    const [undo,setUndo] = useState(0);
+    const [expires,setExpires] = useState(0);
+    useEffect(()=>{
+        if (!undo || !expires) return;
+        const timer=setTimeout(()=>setUndo(0),Math.max(0,expires-Date.now()));
+        return ()=>clearTimeout(timer);
+    },[expires,undo]);
+    const [busy,setBusy] = useState(false);
+    const [ready,setReady] = useState(false);
     const offset = useRef(0);
+    const revision = useRef(null);
+    const pending = useRef(false);
+    const generation = useRef(0);
+    const accept = receipt => {
+        if (receipt.settings!==null && !validSettings(receipt.settings)) throw new Error('Invalid Saved Settings');
+        revision.current=receipt.revision;
+        setReady(true);
+        setUndo(receipt.undo);
+        setExpires(receipt.undoRemainingMs>0 ? Date.now()+receipt.undoRemainingMs : 0);
+        setPrefs(receipt.settings || readPrefs(key,accountId));
+    };
+    const reload = async () => {
+        if (!accountId || pending.current || getAuthUser()?.id!==accountId) return;
+        const id=++generation.current;
+        try {
+            const token=await getAccessToken();
+            if (id!==generation.current || getAuthUser()?.id!==accountId) return;
+            const receipt=await changeNotificationCenter(token);
+            if (id!==generation.current || getAuthUser()?.id!==accountId) return;
+            accept(receipt);
+            setNotice('');
+            const legacy=readPrefs(key,accountId);
+            if (!receipt.settings && legacy!==empty) await mutate('save',legacy);
+        } catch {
+            if (id!==generation.current) return;
+            revision.current=null;
+            setReady(false);
+            setNotice('Saved Filters Unavailable. Reconnect Or Retry.');
+        }
+    };
     useEffect(() => {
-        const sync = e => { if (!e || e.key === key || e.detail === key || e.key === null) setPrefs(readPrefs(key)); };
-        sync();
+        const sync = e => {
+            if (document.visibilityState==='hidden' || (e.type==='storage' && e.key!==revisionKey) ||
+                (e.type==='sp:join-prefs' && e.detail!==key)) return;
+            void reload();
+        };
+        void reload();
         window.addEventListener('storage',sync);
+        window.addEventListener('online',sync);
         window.addEventListener('sp:join-prefs',sync);
+        document.addEventListener('visibilitychange',sync);
         return () => {
+            generation.current++;
             window.removeEventListener('storage',sync);
+            window.removeEventListener('online',sync);
             window.removeEventListener('sp:join-prefs',sync);
+            document.removeEventListener('visibilitychange',sync);
         };
     },[key]);
     // Single UI wake-up at the next calendar/snooze boundary. No push or
@@ -63,17 +102,52 @@ export function useJoinPreferences(accountId) {
         offset.current = server - Date.now();
         setClock(server);
     };
-    const save = (patch,message='Saved In This Browser') => {
+    const mutate = async (command,settings,message) => {
+        if (pending.current || revision.current===null || getAuthUser()?.id!==accountId) {
+            setNotice('Wait For Settings To Sync Before Trying Again.');
+            return null;
+        }
+        const id=++generation.current;
+        pending.current=true;
+        setBusy(true);
+        try {
+            const token=await getAccessToken();
+            if (id!==generation.current || getAuthUser()?.id!==accountId) return null;
+            const receipt=command==='mark' ?
+                await persistMarkAllNotificationsRead(token,fetch,revision.current) :
+                await changeNotificationCenter(token,{command,settings,revision:revision.current});
+            if (id!==generation.current || getAuthUser()?.id!==accountId) return null;
+            accept(receipt);
+            if (receipt.conflict) {
+                setNotice('This Inbox Changed Or Undo Expired. Review The Latest Version.');
+                return null;
+            }
+            try {
+                localStorage.setItem(revisionKey,String(receipt.revision));
+                if (receipt.settings) localStorage.removeItem(key);
+            } catch { /* Restored from the account when this browser blocks storage. */ }
+            window.dispatchEvent(new CustomEvent('sp:join-prefs',{detail:key}));
+            setNotice(message || '');
+            return receipt;
+        } catch {
+            if (id===generation.current) {
+                setReady(false);
+                revision.current=null;
+                setNotice('Could Not Confirm Changes. Reload Settings Before Trying Again.');
+            }
+            return null;
+        } finally {
+            pending.current=false;
+            if (id===generation.current) setBusy(false);
+        }
+    };
+    const save = (patch,message='Saved Across Devices') => {
         const next = {...prefs,...patch};
-        if (next.pins.length>30 || next.priority.length>30 || Object.keys(next.snooze).length>30) {
-            setNotice('Limit Of 30 Reached. Remove An Earlier Choice First.');
+        if (!validSettings(next)) {
+            setNotice('Choose A Unique Folder Name. Save Up To 12 Folders And 30 Choices Per List.');
             return;
         }
-        try {
-            localStorage.setItem(key,JSON.stringify(next));
-            window.dispatchEvent(new CustomEvent('sp:join-prefs',{detail:key}));
-            setNotice(message);
-        } catch { setNotice('Unable To Save In This Browser. Check Storage Settings.'); }
+        void mutate('save',next,message);
     };
     const toggle = (field,value) => save({[field]:prefs[field].includes(value)
         ? prefs[field].filter(k=>k!==value) : [...prefs[field],value]});
@@ -81,10 +155,10 @@ export function useJoinPreferences(accountId) {
         const next = {...prefs.snooze};
         if (hours) next[id] = Date.now() + offset.current + hours*3600000;
         else delete next[id];
-        save({snooze:next},hours ? 'Follow-Up Snoozed In This Browser' : 'Reminder Removed');
+        save({snooze:next},hours ? 'Follow-Up Snoozed' : 'Reminder Removed');
     };
     const forget = ids => {
-        const latest = readPrefs(key);
+        const latest = prefs;
         const pins = latest.pins.filter(id=>!ids.includes(id));
         const snooze = {...latest.snooze};
         for (const id of ids) delete snooze[id];
@@ -92,7 +166,7 @@ export function useJoinPreferences(accountId) {
             save({...latest,pins,snooze},'Pins And Reminders Cleared For Dismissed Joins');
         }
     };
-    return { prefs, clock, now:()=>Date.now()+offset.current, syncTime, notice, save, toggle, snooze, forget };
+    return { prefs, clock, now:()=>Date.now()+offset.current, syncTime, notice, save, reload, busy, ready, undo, mutate, toggle, snooze, forget };
 }
 
 export function JoinTools({ item, center }) {
@@ -118,7 +192,7 @@ export function JoinTools({ item, center }) {
                 </select>
                 {due && <button type="button" style={control} onClick={()=>snooze(item.id,0)}>Clear Reminder</button>}
             </div>
-            <p style={{margin:'8px 0'}}>Priority In This Browser</p>
+            <p style={{margin:'8px 0'}}>Priority Across Devices</p>
             {priorities.map(({key,label})=><label key={key} style={{display:'block',padding:'8px 0',cursor:'pointer'}}>
                 <input type="checkbox" checked={prefs.priority.includes(key)} onChange={()=>toggle('priority',key)} /> {label}
             </label>)}
@@ -128,6 +202,8 @@ export function JoinTools({ item, center }) {
 
 export default function JoinHistoryControls({ filter, query, compact, grouped, update, toggle, count, more, pending,
     center, clubId, rows, members, selectMode, select, selection, apply, disabled }) {
+    const [folder,setFolder] = useState('');
+    const inbox=Object.hasOwn(inboxFilters,filter);
     const [text, setText] = useState(query);
     useEffect(()=>setText(query),[query]);
     const {prefs,save,notice,clock} = center;
@@ -150,7 +226,7 @@ export default function JoinHistoryControls({ filter, query, compact, grouped, u
                     value={filter} onChange={e => {
                         const next = e.target.value;
                         if (next === 'all') setText('');
-                        update(next, next === 'all' ? '' : query, next==='all' ? '' : clubId);
+                        update(next, next === 'all' ? '' : query, Object.hasOwn(inboxFilters,next) ? '' : clubId);
                     }}>
                     {Object.entries(filters).map(([key,label])=><option key={key} value={key}>{label}</option>)}
                 </select>
@@ -164,17 +240,46 @@ export default function JoinHistoryControls({ filter, query, compact, grouped, u
                 {saved && <button type="button" style={control} onClick={()=>save({saved:null},'Saved Filter Removed')}>Forget</button>}
                 {due>0 && <button type="button" style={selected} onClick={()=>update('due','','')}>Follow-Up Due</button>}
             </div>}
-            {filter !== 'all' && (
-                <>
-                    <form role="search" aria-label="Join History" style={{ ...row, marginTop:8 }}
+            <form role="search" aria-label={inbox?'Search Notifications':'Join History'} style={{ ...row, marginTop:8 }}
                         onSubmit={e => { e.preventDefault(); update(filter, text.trim(),clubId); }}>
-                        <input type="search" maxLength={80} pattern="[^*]*" title="Use The Player Or Club Name Without An Asterisk"
+                        <input type="search" maxLength={80} pattern="[^*]*" title="Search Without An Asterisk"
                             style={{ ...control, flex:'1 1 136px', fontSize:16, fontWeight:400, cursor:'text' }}
-                            placeholder="Player Or Club At Join" aria-label="Player Or Club At Join" value={text}
+                            placeholder={inbox?'Search Title Or Message':'Player Or Club At Join'} aria-label={inbox?'Search Title Or Message':'Player Or Club At Join'} value={text}
                             onChange={e => setText(e.target.value)} />
                         <button style={control} type="submit">Search</button>
                         {query && <button style={control} type="button" onClick={() => { setText(''); update(filter, '',clubId); }}>Clear</button>}
                     </form>
+            <details style={{fontSize:14,color:'#173455',paddingTop:6}}>
+                <summary style={{cursor:'pointer',padding:'8px 0',fontWeight:600}}>Folders And Display ({prefs.folders.length})</summary>
+                {prefs.folders.map(({name,view})=><div key={name} style={{...row,marginBottom:6}}>
+                    <button type="button" style={{...control,flex:1}} onClick={()=>update(view.filter,view.query,view.clubId)}>{name}</button>
+                    <button type="button" style={control} aria-label={'Remove Folder '+name} onClick={()=>save({folders:prefs.folders.filter(f=>f.name!==name)})}>Remove</button>
+                </div>)}
+                <form style={row} onSubmit={e=>{
+                    e.preventDefault();
+                    if (!folder.trim() || text.trim()!==query) return;
+                    save({folders:[...prefs.folders,{name:folder.trim(),view:{filter,query,clubId}}]});
+                }}>
+                    <input style={{...control,flex:'1 1 128px',fontSize:16,cursor:'text'}} required aria-label="Folder Name" maxLength={32}
+                        placeholder="Folder Name" value={folder} onChange={e=>setFolder(e.target.value)} />
+                    <button type="submit" style={control} disabled={center.busy || !center.ready || text.trim()!==query}>Save View</button>
+                </form>
+                <div style={{...row,marginTop:8}}>
+                    <select aria-label="Keep Read Notifications In Inbox" style={control} value={prefs.historyDays} onChange={e=>save({historyDays:Number(e.target.value)})}>
+                        <option value="0">Keep All History</option>
+                        {[7,30,90].map(days=><option key={days} value={days}>Keep {days} Days</option>)}
+                    </select>
+                    <button type="button" disabled={center.busy || !center.ready} style={prefs.previews?selected:control}
+                        aria-pressed={prefs.previews} onClick={()=>save({previews:!prefs.previews})}>Message Previews</button>
+                </div>
+                <p>Older Read Items Stay Available In Earlier History. Unread Items Stay In Your Inbox.</p>
+                <p>Swipe Right To Mark Read. Swipe Left To Dismiss A Join Or See More Options. Use Arrow Keys To Move Between Notifications.</p>
+            </details>
+            {inbox && (query || filter!=='all') && <div role="status" style={{color:'#46566d',fontSize:13}}>
+                {pending?'Loading Notifications...':count+' Matching Notifications'+(more?' · More Available':'')}
+            </div>}
+            {!inbox && (
+                <>
                     <div style={{...row,marginTop:8}}>
                         {clubs.size>0 && <select aria-label="Filter By Club" style={{...control,flex:'1 1 110px'}}
                             value={clubId} onChange={e=>update(filter,query,e.target.value)}>
@@ -192,7 +297,7 @@ export default function JoinHistoryControls({ filter, query, compact, grouped, u
                     </div>
                     {['pinned','priority','due','snoozed'].includes(filter) && <button type="button" style={{...control,display:'block',marginTop:8}}
                             onClick={()=>{
-                                if (!window.confirm('Clear All Saved Choices For This Filter In This Browser?')) return;
+                                if (!window.confirm('Clear All Saved Choices For This Filter Across Devices?')) return;
                                 if (filter==='pinned') save({pins:[]});
                                 else if (filter==='priority') save({priority:[]});
                                 else save({snooze:Object.fromEntries(Object.entries(prefs.snooze).filter(([,at])=>filter==='due'?at>clock:at<=clock))});
@@ -204,6 +309,9 @@ export default function JoinHistoryControls({ filter, query, compact, grouped, u
                     </div>}
                 </>
             )}
+            {center.busy && <div role="status" style={{color:'#173455'}}>Saving...</div>}
+            {!center.ready && !notice && <div role="status" style={{color:'#173455'}}>Loading Saved Settings...</div>}
+            {!center.ready && notice && <button type="button" style={control} onClick={center.reload}>Reload Settings</button>}
             {notice && <div role="status" style={{color:'#173455',fontSize:13,paddingTop:6}}>{notice}</div>}
         </div>
     );

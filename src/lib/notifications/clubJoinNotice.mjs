@@ -78,13 +78,17 @@ async function readClubJoinContext(db, viewerId, notices) {
 function adminDetails(record, benefits) {
     const history = Array.isArray(record.history) ? record.history : [];
     const ticket = benefits?.ticket;
+    // Both signals are club-specific. A missing or stale queue flag is not
+    // evidence against a hand already recorded by the club.
+    const firstHand = ticket?.firstHandPlayed === true ? true : record.first_game ?? null;
     const onboarding = {
         firstLogin: record.first_login ?? null,
-        firstGame: record.first_game ?? null,
+        firstGame: firstHand,
         firstTournament: record.first_tournament ?? null,
     };
     return {
         onboarding,
+        firstHand,
         // Tournament entry is optional. A cash player may never enter one.
         needsOnboarding: onboarding.firstLogin === false || onboarding.firstGame === false || record.onboarding_complete === false,
         setupComplete: record.onboarding_complete ?? null,
@@ -193,6 +197,9 @@ export async function enrichClubJoinNotices(supabase, rows, viewerId) {
                 ...(active ? { canWelcome, detailsUnavailable: context === null } : {}),
                 ...(!notice.requested ? { stale: !active || (!record && context !== null) } : {}),
                 ...(record ? {
+                    ...(record.welcomed && uuidOrNull(record.welcome_thread) ? {
+                        welcomeConversation: '/hub/messenger?conversation=' + record.welcome_thread,
+                    } : {}),
                     playerNumber: record.player_number || null, welcomedAt: record.welcomed_at || null,
                     confirmedAt: record.confirmed_at || null, recipientRole: record.recipient_role,
                 } : {}),

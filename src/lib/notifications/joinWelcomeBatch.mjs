@@ -20,10 +20,14 @@ export function welcomeRecipients(rows, actorId) {
         const { id, joinNotice: notice } = row;
         if (notice?.stale || row.data?.join_closed || row.data?.join_dismissed || !uuid(id) || !uuid(notice?.playerId) || !uuid(notice.clubId) ||
             !canUseWelcome(row, actorId, notice.playerId, id)) continue;
+        // Bulk outreach must not reopen a closed case or step on another
+        // operator's assignment. Re-evaluated against the targeted feed on send.
+        if (notice.followUp?.status === 'closed' ||
+            (notice.followUp?.status === 'handling' && notice.followUp.assigneeId !== actorId)) continue;
         // One DM per person in a batch, including a player in multiple clubs.
         if (eligible.has(notice.playerId)) continue;
         eligible.set(notice.playerId, {
-            id, actorId, recipientId: notice.playerId, clubId: notice.clubId,
+            id, actorId, staffRevision: notice.followUp?.revision ?? null, recipientId: notice.playerId, clubId: notice.clubId,
             player: row.actor_name || 'Player', playerNumber: notice.playerNumber || null,
             campaign: notice.campaign || notice.ticket?.campaign || null,
             club: notice.clubName || 'the club',
@@ -50,7 +54,7 @@ export function validPreview(preview) {
 }
 
 function unchanged(target, current) {
-    return current && ['id', 'actorId', 'recipientId', 'clubId', 'player', 'playerNumber', 'club', 'campaign']
+    return current && ['id', 'actorId', 'staffRevision', 'recipientId', 'clubId', 'player', 'playerNumber', 'club', 'campaign']
         .every(key => target[key] === current[key]);
 }
 
