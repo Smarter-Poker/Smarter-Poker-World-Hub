@@ -5,12 +5,11 @@ BEGIN;
 SET LOCAL lock_timeout='2s';
 DO $pre$ BEGIN
  IF to_regprocedure('public.club_join_alert_eligible(uuid[])') IS NULL OR
-    to_regclass('smarter_private.push_device_receipts') IS NULL OR
-    to_regclass('smarter_private.club_join_push_attempts') IS NOT NULL OR
-    to_regclass('smarter_private.club_join_foreground') IS NOT NULL
+    to_regclass('public.club_join_push_attempts') IS NOT NULL OR
+    to_regclass('public.club_join_foreground') IS NOT NULL
  THEN RAISE EXCEPTION 'unexpected join delivery schema'; END IF;
 END $pre$;
-CREATE TABLE smarter_private.club_join_push_attempts (
+CREATE TABLE public.club_join_push_attempts (
  notification_id uuid NOT NULL, subscription_id uuid NOT NULL, recipient_user_id uuid NOT NULL,
  route text NOT NULL CHECK(route IN ('immediate','scheduled')),
  transport text NOT NULL CHECK(transport IN ('webpush','fcm')),
@@ -20,18 +19,20 @@ CREATE TABLE smarter_private.club_join_push_attempts (
  outcome text NOT NULL DEFAULT 'unknown' CHECK(outcome IN ('unknown','accepted','expired','rejected')),
  PRIMARY KEY(notification_id,subscription_id)
 );
-CREATE INDEX club_join_push_by_recipient ON smarter_private.club_join_push_attempts(recipient_user_id,started_at DESC);
-CREATE TABLE smarter_private.club_join_foreground (
+CREATE INDEX club_join_push_by_recipient ON public.club_join_push_attempts(recipient_user_id,started_at DESC);
+CREATE TABLE public.club_join_foreground (
  notification_id uuid PRIMARY KEY, recipient_user_id uuid NOT NULL, claimed_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
-CREATE INDEX club_join_foreground_by_recipient ON smarter_private.club_join_foreground(recipient_user_id,claimed_at DESC);
-ALTER TABLE smarter_private.club_join_push_attempts ENABLE ROW LEVEL SECURITY;
-ALTER TABLE smarter_private.club_join_foreground ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE smarter_private.club_join_push_attempts,smarter_private.club_join_foreground
+CREATE INDEX club_join_foreground_by_recipient ON public.club_join_foreground(recipient_user_id,claimed_at DESC);
+ALTER TABLE public.club_join_push_attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.club_join_foreground ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.club_join_push_attempts,public.club_join_foreground
  FROM PUBLIC,anon,authenticated,service_role;
+CREATE POLICY join_attempts_private ON public.club_join_push_attempts FOR ALL TO anon,authenticated USING(false) WITH CHECK(false);
+CREATE POLICY join_foreground_private ON public.club_join_foreground FOR ALL TO anon,authenticated USING(false) WITH CHECK(false);
 DO $post$ DECLARE t regclass;
 BEGIN
- FOREACH t IN ARRAY ARRAY['smarter_private.club_join_push_attempts'::regclass,'smarter_private.club_join_foreground'::regclass] LOOP
+ FOREACH t IN ARRAY ARRAY['public.club_join_push_attempts'::regclass,'public.club_join_foreground'::regclass] LOOP
    IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid=t)
       OR has_table_privilege('anon',t,'SELECT') OR has_table_privilege('authenticated',t,'SELECT')
       THEN RAISE EXCEPTION 'unexpected access to join attempts'; END IF;
@@ -40,6 +41,6 @@ END $post$;
 COMMIT;
 -- ROLLBACK after removing dependent RPCs; retain consumed receipts.
 -- BEGIN;
--- ALTER TABLE smarter_private.club_join_push_attempts RENAME TO retired_club_join_push_attempts;
--- ALTER TABLE smarter_private.club_join_foreground RENAME TO retired_club_join_foreground;
+-- ALTER TABLE public.club_join_push_attempts RENAME TO retired_club_join_push_attempts;
+-- ALTER TABLE public.club_join_foreground RENAME TO retired_club_join_foreground;
 -- COMMIT;

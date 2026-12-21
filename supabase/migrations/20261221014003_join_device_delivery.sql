@@ -4,8 +4,9 @@
 BEGIN;
 SET LOCAL lock_timeout='2s';
 DO $pre$ BEGIN
- IF to_regclass('smarter_private.club_join_push_attempts') IS NULL OR
-    to_regclass('smarter_private.club_join_foreground') IS NULL OR
+ IF to_regclass('smarter_private.push_device_receipts') IS NULL OR
+    to_regclass('public.club_join_push_attempts') IS NULL OR
+    to_regclass('public.club_join_foreground') IS NULL OR
     EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN
       ('reserve_join_foreground','reserve_join_push','finish_join_push','record_join_device'))
  THEN RAISE EXCEPTION 'unexpected join attempt owner'; END IF;
@@ -15,12 +16,12 @@ CREATE FUNCTION public.reserve_join_foreground(p_user uuid,p_id uuid,p_device te
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
 BEGIN
  PERFORM pg_advisory_xact_lock(hashtextextended('join-alert:'||p_user::text,0));
- IF EXISTS(SELECT FROM smarter_private.club_join_push_attempts WHERE notification_id=p_id)
-    OR EXISTS(SELECT FROM smarter_private.club_join_push_attempts WHERE recipient_user_id=p_user
+ IF EXISTS(SELECT FROM public.club_join_push_attempts WHERE notification_id=p_id)
+    OR EXISTS(SELECT FROM public.club_join_push_attempts WHERE recipient_user_id=p_user
               AND started_at>clock_timestamp()-interval '3 seconds')
-    OR EXISTS(SELECT FROM smarter_private.club_join_foreground WHERE recipient_user_id=p_user
+    OR EXISTS(SELECT FROM public.club_join_foreground WHERE recipient_user_id=p_user
               AND claimed_at>clock_timestamp()-interval '3 seconds') THEN RETURN false; END IF;
- INSERT INTO smarter_private.club_join_foreground(notification_id,recipient_user_id)
+ INSERT INTO public.club_join_foreground(notification_id,recipient_user_id)
  SELECT n.id,n.user_id FROM public.notifications n
  JOIN public.club_join_alert_eligible(ARRAY[p_id]) e ON e.notification_id=n.id AND e.recipient_user_id=n.user_id
  LEFT JOIN public.notification_preferences f ON f.user_id=n.user_id
@@ -58,24 +59,24 @@ BEGIN
  primary_:=opts->>'primaryDevice';
  single_:=opts->'singleDevice' IS NOT DISTINCT FROM 'true'::jsonb;
  IF p_backup THEN
-   SELECT * INTO prior FROM smarter_private.club_join_push_attempts WHERE notification_id=p_id AND NOT is_backup;
+   SELECT * INTO prior FROM public.club_join_push_attempts WHERE notification_id=p_id AND NOT is_backup;
    IF NOT FOUND OR NOT prior.single_device OR NOT single_ OR prior.outcome<>'expired' OR prior.route<>p_route
       OR opts->'failover' IS DISTINCT FROM 'true'::jsonb
-      OR EXISTS(SELECT FROM smarter_private.club_join_push_attempts WHERE notification_id=p_id AND is_backup)
+      OR EXISTS(SELECT FROM public.club_join_push_attempts WHERE notification_id=p_id AND is_backup)
       OR EXISTS(SELECT FROM smarter_private.push_device_receipts WHERE push_outbox_id=p_id AND received_at IS NOT NULL)
       OR NOT EXISTS(SELECT FROM public.push_subscriptions WHERE id=prior.subscription_id AND user_id=p_user
           AND device_id=primary_ AND rotation_revision=prior.rotation_revision)
       THEN RETURN '{"reason":"join_backup_ineligible"}'; END IF;
    backup_:=true;
  ELSE
-   IF EXISTS(SELECT FROM smarter_private.club_join_push_attempts WHERE notification_id=p_id)
+   IF EXISTS(SELECT FROM public.club_join_push_attempts WHERE notification_id=p_id)
       OR EXISTS(SELECT FROM smarter_private.push_device_receipts WHERE push_outbox_id=p_id)
       THEN RETURN '{"reason":"join_attempt_exists"}'; END IF;
-   IF EXISTS(SELECT FROM smarter_private.club_join_foreground WHERE notification_id=p_id)
+   IF EXISTS(SELECT FROM public.club_join_foreground WHERE notification_id=p_id)
       THEN RETURN '{"reason":"join_foreground"}'; END IF;
-   IF EXISTS(SELECT FROM smarter_private.club_join_push_attempts WHERE recipient_user_id=p_user
+   IF EXISTS(SELECT FROM public.club_join_push_attempts WHERE recipient_user_id=p_user
          AND started_at>clock_timestamp()-interval '3 seconds')
-      OR EXISTS(SELECT FROM smarter_private.club_join_foreground WHERE recipient_user_id=p_user
+      OR EXISTS(SELECT FROM public.club_join_foreground WHERE recipient_user_id=p_user
          AND claimed_at>clock_timestamp()-interval '3 seconds')
       THEN RETURN '{"reason":"join_burst"}'; END IF;
    IF single_ AND NOT EXISTS(SELECT FROM public.push_subscriptions WHERE user_id=p_user AND device_id=primary_ AND is_active) THEN
@@ -93,7 +94,7 @@ BEGIN
    ORDER BY s.last_receipt_at DESC NULLS LAST,s.created_at DESC,s.id
    LIMIT CASE WHEN single_ THEN 1 ELSE 100 END
  LOOP
-   INSERT INTO smarter_private.club_join_push_attempts(notification_id,subscription_id,recipient_user_id,
+   INSERT INTO public.club_join_push_attempts(notification_id,subscription_id,recipient_user_id,
        route,transport,rotation_revision,is_backup,single_device,open_hash,registration_hash)
    VALUES (p_id,candidate.id,p_user,p_route,candidate.transport,candidate.rotation_revision,backup_,single_,candidate.open_hash,candidate.registration_hash);
    IF candidate.transport='webpush' THEN
@@ -112,7 +113,7 @@ CREATE FUNCTION public.finish_join_push(p_id uuid,p_results jsonb)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
 DECLARE affected int;
 BEGIN
- UPDATE smarter_private.club_join_push_attempts a SET outcome=r.outcome,finished_at=clock_timestamp()
+ UPDATE public.club_join_push_attempts a SET outcome=r.outcome,finished_at=clock_timestamp()
  FROM jsonb_to_recordset(p_results) AS r(id uuid,outcome text)
  WHERE a.notification_id=p_id AND a.subscription_id=r.id AND a.finished_at IS NULL;
  GET DIAGNOSTICS affected=ROW_COUNT;
@@ -123,15 +124,15 @@ END $fn$;
 -- Only the first valid pre-display claim can authorize showing a banner.
 CREATE FUNCTION public.record_join_device(p_outbox_id uuid,p_token_sha256 text,p_stage text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
-DECLARE attempt smarter_private.club_join_push_attempts; reason text;
+DECLARE attempt public.club_join_push_attempts; reason text;
 BEGIN
- SELECT a.* INTO attempt FROM smarter_private.club_join_push_attempts a
+ SELECT a.* INTO attempt FROM public.club_join_push_attempts a
  JOIN smarter_private.push_device_receipts r ON r.push_outbox_id=a.notification_id
      AND r.subscription_id=a.subscription_id AND r.recipient_user_id=a.recipient_user_id
  WHERE a.notification_id=p_outbox_id AND (CASE WHEN p_stage='opened' THEN a.open_hash ELSE r.token_sha256 END)=p_token_sha256 FOR UPDATE OF a;
  IF NOT FOUND THEN RETURN '{"ok":false,"result":"not_found"}'; END IF;
  IF p_stage='opened' AND attempt.display_reserved_at IS NOT NULL AND attempt.suppressed_reason IS NULL THEN
-   UPDATE smarter_private.club_join_push_attempts SET opened_at=coalesce(opened_at,clock_timestamp())
+   UPDATE public.club_join_push_attempts SET opened_at=coalesce(opened_at,clock_timestamp())
      WHERE notification_id=p_outbox_id AND subscription_id=attempt.subscription_id;
    RETURN jsonb_build_object('ok',true,'result',CASE WHEN attempt.opened_at IS NULL THEN 'recorded' ELSE 'duplicate' END,'stage','opened');
  END IF;
@@ -149,7 +150,7 @@ BEGIN
  ELSIF EXISTS(SELECT FROM public.notification_preferences WHERE user_id=attempt.recipient_user_id
       AND (mute_all OR push_enabled IS FALSE)) THEN reason:='muted';
  END IF;
- UPDATE smarter_private.club_join_push_attempts SET display_reserved_at=clock_timestamp(),suppressed_reason=reason
+ UPDATE public.club_join_push_attempts SET display_reserved_at=clock_timestamp(),suppressed_reason=reason
    WHERE notification_id=p_outbox_id AND subscription_id=attempt.subscription_id;
  RETURN jsonb_build_object('ok',true,'result','recorded','stage',CASE WHEN reason IS NULL THEN 'present' ELSE 'suppressed' END);
 END $fn$;

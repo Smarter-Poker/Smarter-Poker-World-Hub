@@ -6,7 +6,7 @@ SET LOCAL lock_timeout='2s';
 DO $pre$
 BEGIN
  IF to_regprocedure('public.club_join_card_context(uuid,uuid[])') IS NULL
-   OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid='smarter_private.club_join_follow_up_events'::regclass)
+   OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.club_join_follow_up_events'::regclass)
    OR EXISTS (SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace
       AND proname IN ('club_join_follow_up_context','save_club_join_follow_up'))
  THEN RAISE EXCEPTION 'pre-flight failed: check receipts, grants or existing RPC'; END IF;
@@ -52,7 +52,7 @@ AS $body$
       SELECT jsonb_agg(to_jsonb(ev) ORDER BY ev.revision DESC) FROM (
         SELECT e.revision,e.status,e.note,e.recorded_at,coalesce(nullif(btrim(o.alias),''),o.username) AS operator,
           coalesce(nullif(btrim(s.alias),''),s.username) AS assignee
-        FROM smarter_private.club_join_follow_up_events e
+        FROM public.club_join_follow_up_events e
         LEFT JOIN public.profiles o ON o.id=e.operator_id LEFT JOIN public.profiles s ON s.id=e.assignee_id
         WHERE (e.club_id,e.member_user_id,e.admission_id)=(d.club_id,d.member_user_id,d.admission_id)
         ORDER BY e.revision DESC LIMIT 20
@@ -67,7 +67,7 @@ AS $body$
     AND w.welcome_sent_at IS NOT NULL
   LEFT JOIN public.profiles sender ON sender.id=w.recipient_user_id AND c.can_manage
   LEFT JOIN LATERAL (
-    SELECT e.revision,e.status,e.assignee_id FROM smarter_private.club_join_follow_up_events e
+    SELECT e.revision,e.status,e.assignee_id FROM public.club_join_follow_up_events e
     WHERE (e.club_id,e.member_user_id,e.admission_id)=(d.club_id,d.member_user_id,d.admission_id)
     ORDER BY e.revision DESC LIMIT 1
   ) latest ON c.can_manage
@@ -81,7 +81,7 @@ RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog
 AS $body$
 DECLARE
   d public.club_join_deliveries%ROWTYPE;
-  previous smarter_private.club_join_follow_up_events%ROWTYPE;
+  previous public.club_join_follow_up_events%ROWTYPE;
 BEGIN
   IF p_operation IS NULL OR p_revision IS NULL OR p_revision NOT BETWEEN 0 AND 2147483646
      OR p_status IS NULL OR p_status NOT IN ('open','handling','closed')
@@ -100,7 +100,7 @@ BEGIN
     ORDER BY s.recipient_user_id LIMIT 1 FOR UPDATE;
   IF NOT EXISTS (SELECT FROM public.club_join_card_context(p_viewer,ARRAY[p_notice]) c WHERE c.can_manage)
   THEN RETURN 'forbidden'; END IF;
-  SELECT * INTO previous FROM smarter_private.club_join_follow_up_events
+  SELECT * INTO previous FROM public.club_join_follow_up_events
     WHERE operator_id=p_viewer AND operation_id=p_operation;
   IF FOUND THEN
     IF (previous.club_id,previous.member_user_id,previous.admission_id,previous.revision,
@@ -115,13 +115,13 @@ BEGIN
       AND s.recipient_user_id=p_assignee AND EXISTS (
         SELECT FROM public.club_join_card_context(p_assignee,ARRAY[s.notification_id]) c WHERE c.can_manage)
   ) THEN RETURN 'stale'; END IF;
-  SELECT * INTO previous FROM smarter_private.club_join_follow_up_events e
+  SELECT * INTO previous FROM public.club_join_follow_up_events e
     WHERE (e.club_id,e.member_user_id,e.admission_id)=(d.club_id,d.member_user_id,d.admission_id)
     ORDER BY e.revision DESC LIMIT 1;
   IF coalesce(previous.revision,0)<>p_revision THEN RETURN 'stale'; END IF;
   IF btrim(p_note)='' AND p_status=coalesce(previous.status,'open')
     AND previous.assignee_id IS NOT DISTINCT FROM p_assignee THEN RETURN 'invalid'; END IF;
-  INSERT INTO smarter_private.club_join_follow_up_events
+  INSERT INTO public.club_join_follow_up_events
     (club_id,member_user_id,admission_id,revision,operator_id,operation_id,status,assignee_id,note)
     VALUES(d.club_id,d.member_user_id,d.admission_id,p_revision+1,p_viewer,p_operation,p_status,p_assignee,p_note)
     ON CONFLICT DO NOTHING;

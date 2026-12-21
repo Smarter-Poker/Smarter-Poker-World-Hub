@@ -3,7 +3,7 @@
 BEGIN;
 SET LOCAL lock_timeout='2s';
 DO $pre$ BEGIN
- IF to_regclass('smarter_private.club_join_push_attempts') IS NULL
+ IF to_regclass('public.club_join_push_attempts') IS NULL
  OR NOT EXISTS(SELECT FROM pg_attribute WHERE attrelid='public.club_join_admissions'::regclass
    AND attname='entry_point' AND NOT attisdropped)
  OR EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='club_join_report')
@@ -51,20 +51,20 @@ BEGIN
      SELECT * FROM smarter_private.push_device_receipts r
      WHERE r.push_outbox_id=d.notification_id AND r.recipient_user_id=d.recipient_user_id
    ) r ON true
-   LEFT JOIN smarter_private.club_join_push_attempts t ON t.notification_id=d.notification_id
+   LEFT JOIN public.club_join_push_attempts t ON t.notification_id=d.notification_id
       AND t.recipient_user_id=d.recipient_user_id AND t.subscription_id=r.subscription_id
    LEFT JOIN public.push_subscriptions s ON s.id=r.subscription_id AND s.user_id=d.recipient_user_id
    UNION ALL
    SELECT d.notification_id,left(md5(t.subscription_id::text),10),t.route,t.outcome,t.is_backup,t.started_at,t.finished_at,
      t.suppressed_reason,t.opened_at,NULL,NULL,NULL,t.transport,coalesce(s.platform,'unknown')
-   FROM delivery d JOIN smarter_private.club_join_push_attempts t ON t.notification_id=d.notification_id
+   FROM delivery d JOIN public.club_join_push_attempts t ON t.notification_id=d.notification_id
      AND t.recipient_user_id=d.recipient_user_id
    LEFT JOIN public.push_subscriptions s ON s.id=t.subscription_id AND s.user_id=d.recipient_user_id
    WHERE NOT EXISTS(SELECT FROM smarter_private.push_device_receipts r WHERE r.push_outbox_id=d.notification_id AND r.subscription_id=t.subscription_id)
  ), missed AS (
    SELECT left(md5(t.subscription_id::text),10) AS registration,count(*) AS missing
    FROM members m JOIN public.club_join_deliveries d USING(club_id,member_user_id,admission_id)
-   JOIN smarter_private.club_join_push_attempts t ON t.notification_id=d.notification_id AND t.recipient_user_id=d.recipient_user_id
+   JOIN public.club_join_push_attempts t ON t.notification_id=d.notification_id AND t.recipient_user_id=d.recipient_user_id
    LEFT JOIN smarter_private.push_device_receipts r ON r.push_outbox_id=d.notification_id AND r.subscription_id=t.subscription_id
    WHERE t.outcome='accepted' AND t.started_at<now()-interval '5 minutes' AND r.received_at IS NULL AND t.suppressed_reason IS NULL
    GROUP BY t.subscription_id HAVING count(*)>=2 ORDER BY missing DESC LIMIT 10

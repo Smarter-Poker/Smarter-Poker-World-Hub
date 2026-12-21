@@ -11,7 +11,7 @@ DO $pre$ BEGIN
  IF md5(pg_get_functiondef('public.fn_club_invite_emit_joined(uuid,uuid)'::regprocedure)) IS DISTINCT FROM '0eec0b3c5d1c72b2cb7a8554dddcefcf' THEN RAISE EXCEPTION 'unexpected public.fn_club_invite_emit_joined(uuid,uuid)'; END IF;
  IF md5(pg_get_functiondef('public.fn_capture_club_messenger_admission()'::regprocedure)) IS DISTINCT FROM '54e5d54587b57a7de4e294b1a16a16e1' THEN RAISE EXCEPTION 'unexpected public.fn_capture_club_messenger_admission()'; END IF;
 END $pre$;
-ALTER TABLE public.club_join_admissions ADD COLUMN entry_point text;
+
 CREATE OR REPLACE FUNCTION public.fn_capture_club_messenger_admission()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -844,5 +844,5 @@ COMMIT;
 --   END IF;
 --  RETURN NEW;
 -- END $function$;
--- ALTER TABLE public.club_join_admissions DROP COLUMN entry_point;
+
 -- COMMIT;
