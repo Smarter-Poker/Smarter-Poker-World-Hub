@@ -420,3 +420,26 @@ test('the page reads with the browser session only and names itself before anyth
     // Product copy in the new surfaces carries no em dash.
     assert.doesNotMatch(reachable, /—/);
 });
+
+// Exercise the same real MessageBubble and platform sender as the incident tests.
+test('weekly summaries keep sections, individual entries and totals in the conversation', () => {
+    const cases = [
+        ['weekly_settlement_summary', 'Weekly Settlement Summary: River Union\nWeek Of Dec 14 To Dec 20\n\nStill Open\n- North Club Owes River Union 1,234.56 (RIVER-2026-000066)\n- East Club: All Settled\nUnion Owes Clubs: 0.00'],
+        ['weekly_settlement_summary', 'Weekly Settlement Summary\nWeek Of Dec 14 To Dec 20\n\nNorth Club\n- This Week: Square With River Union\n- 2 Agent Bills Open, 13.10 Owed To North Club\n\nMarked Paid In The Last 7 Days\n- Nothing Marked Paid'],
+        ['weekly_agent_transaction_summary', 'Weekly agent transaction summary · North Club\nDec 14 through Dec 20\n\nYou · Ace (agent) | Fees 20.00 | Agent net 1.00\n  River (player) | Fees 0.00'],
+    ];
+    for (const [kind, content] of cases) {
+        const agent = kind === 'weekly_agent_transaction_summary';
+        const msg = message({ message_type: agent ? 'text' : 'system', sender_id: agent ? OTHER : PLATFORM, media_metadata: { kind }, content });
+        const html = bubble(msg);
+        const summary = html.match(/<article data-weekly-summary[^>]*>(.*?)<\/article>/s);
+        assert.ok(summary, kind);
+        assert.match(summary[0], /overflow-wrap:anywhere/);
+        assert.equal(summary[1].match(/<section/g)?.length, content.split('\n\n').length);
+        assert.deepEqual([...summary[1].matchAll(/<(?:strong|div)\b[^>]*>([^<]*)<\//g)].map(m => m[1]),
+            content.split(agent ? /\n+| \| / : /\n+/));
+        assert.doesNotMatch(bubble({ ...msg, is_deleted: true }), /data-weekly-summary|Weekly Settlement Summary|Weekly agent/);
+        assert.doesNotMatch(bubble({ ...msg, media_metadata: null }), /data-weekly-summary/);
+        if (!agent) assert.doesNotMatch(bubble({ ...msg, sender_id: OTHER }), /data-weekly-summary/);
+    }
+});
