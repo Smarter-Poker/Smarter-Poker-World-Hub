@@ -16,6 +16,7 @@ import {
 export async function runGoogleOneTapPostAuth({
   user,
   accessToken,
+  authMethod = 'google_one_tap',
   returnPath,
   ensureSucceeded,
   needsPhoneVerify,
@@ -42,7 +43,7 @@ export async function runGoogleOneTapPostAuth({
       reportSignupConversion({
         userId: user.id,
         email: user.email,
-        authMethod: 'google_one_tap',
+        authMethod,
         accessToken,
       }).catch(() => null);
     }

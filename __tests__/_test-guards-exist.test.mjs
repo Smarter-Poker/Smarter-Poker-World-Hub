@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import './kings-club-ad-offer-autopayout.law.test.mjs';
+import './wave10-delivery-onetap-step2-hardening.law.test.mjs';
 import './email-verify-code-route.test.mjs';
 // 2026-12-20: Trivia play, answers, the review list and bracket reloads match their limits.
 import './trivia-play-is-never-throttled.law.test.mjs';

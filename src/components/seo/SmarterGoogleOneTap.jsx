@@ -250,6 +250,7 @@ export default function SmarterGoogleOneTap({
             const outcome = await postAuth.runGoogleOneTapPostAuth({
               user,
               accessToken,
+              authMethod: 'google_one_tap',
               returnPath,
               ensureSucceeded,
               needsPhoneVerify,

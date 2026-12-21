@@ -161,16 +161,16 @@ function routeMountsApprovedHeader(path) {
 
 export function shouldMountGoogleOneTapOnHiddenRoute(rawPath, queryObj) {
   if (isEmbedRequest(rawPath, queryObj)) return { mount: false, authFast: false };
-  const path = normalizePath(rawPath);
+  const currentPath = normalizePath(rawPath);
   if (
-    path === '/' ||
-    path === '/hub/poker-academy' ||
-    path === '/hub/training/academy' ||
-    path.startsWith('/hub/training/academy/')
+    currentPath === '/' ||
+    currentPath === '/hub/poker-academy' ||
+    currentPath === '/hub/training/academy' ||
+    currentPath.startsWith('/hub/training/academy/')
   ) {
     return { mount: true, authFast: false };
   }
-  if (path === '/auth/signup' || path === '/auth/login') {
+  if (currentPath === '/auth/signup' || currentPath === '/auth/login') {
     const profileParam = String(queryObj?.profile || '').trim().toLowerCase();
     if (profileParam === 'social' || /[?&]profile=social(?:&|$)/i.test(String(rawPath || ''))) {
       return { mount: false, authFast: false };
