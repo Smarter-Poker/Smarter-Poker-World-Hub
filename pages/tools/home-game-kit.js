@@ -9,6 +9,7 @@
  * House style: Title Case, zero em dashes, #SmarterCasinoRealism theme.
  */
 
+import { safeCopyToClipboard } from '../../src/lib/clipboard';
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -86,6 +87,8 @@ export default function HomeGameKitPage({
   const [players, setPlayers] = useState(initialPlayers);
   const [chipSetSize, setChipSetSize] = useState(initialChipSetSize);
   const [presetKey, setPresetKey] = useState(initialPreset);
+  const [copying, setCopying] = useState(false);
+  const [manualCopy, setManualCopy] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -155,10 +158,14 @@ export default function HomeGameKitPage({
     };
   }, [players, chipSetSize, presetKey]);
 
-  const handleCopyScenarioLink = () => {
-    if (typeof window === 'undefined' || !navigator?.clipboard) return;
+  const handleCopyScenarioLink = async () => {
     const shareUrl = `${window.location.origin}/tools/home-game-kit?format=${gameFormat}&players=${kitMetrics.safePlayers}&set=${kitMetrics.safeSetSize}&preset=${kitMetrics.activePreset.id}`;
-    navigator.clipboard.writeText(shareUrl);
+    setCopying(true);
+    setCopiedLink(false);
+    const copied = await safeCopyToClipboard(shareUrl);
+    setCopying(false);
+    setManualCopy(copied ? '' : shareUrl);
+    if (!copied) return;
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2500);
   };
@@ -308,11 +315,19 @@ export default function HomeGameKitPage({
             <button
               type="button"
               className="sd-button sd-primary"
+              disabled={copying}
               onClick={handleCopyScenarioLink}
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
+
+          {manualCopy && (
+            <label role="status" className="sd-tool-field">
+              Copy Manually
+              <textarea className="sd-field w-full" rows={3} readOnly value={manualCopy} onFocus={(e) => e.target.select()} />
+            </label>
+          )}
 
           <div className="sd-tool-fields">
             <label className="sd-field">

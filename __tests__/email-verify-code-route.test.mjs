@@ -104,6 +104,7 @@ function loadVerifyCodeHandler({
     },
     '../../../src/lib/acquisition/deviceIdCookie.mjs': {
       readDeviceIdFromRequest,
+      ensureDeviceIdCookie,
     },
     '../../../src/lib/meta/capiReceipts.mjs': {
       lookupAndMatchLeadId: lookupAndMatchLeadIdImpl || (async () => ''),
@@ -158,11 +159,13 @@ function createFakeDb({
   user = { id: '11111111-1111-4111-8111-111111111111', email: 'player@gmail.com', app_metadata: {}, email_confirmed_at: null },
   profile = { id: '11111111-1111-4111-8111-111111111111', username: 'RiverShark', phone_verified: true, email_verified: false },
   offerRow = null,
+  clubMemberRow = { club_id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', status: 'active', is_active: true },
 } = {}) {
   const state = {
     user: user ? { ...user } : null,
     profile: profile ? { ...profile } : null,
     offerRow: offerRow ? { ...offerRow } : null,
+    clubMemberRow: clubMemberRow ? { ...clubMemberRow } : null,
     updates: [],
     authUpdates: [],
   };
@@ -204,6 +207,7 @@ function createFakeDb({
         async maybeSingle() {
           if (table === 'profiles') return { data: state.profile, error: null };
           if (table === 'club_invite_promo_offers') return { data: state.offerRow, error: null };
+          if (table === 'club_members') return { data: state.clubMemberRow, error: null };
           return { data: null, error: null };
         },
         then(resolve) {
@@ -229,9 +233,11 @@ test('verify-code route refuses unauthenticated callers with 401', async () => {
   assert.equal(res.body.ok, false);
 });
 
-test('verify-code GET returns needsAlias and needsClubJoin rescue signals cleanly', async () => {
-  const db = createFakeDb({
+test('verify-code GET derives needsAlias/needsClubJoin from LIVE state (ignoring stale hold_reason) and auto-unlocks ready players', async () => {
+  // 1. Placeholder username + no club membership => needsAlias: true, needsClubJoin: true
+  const dbPlaceholder = createFakeDb({
     profile: { id: '11111111-1111-4111-8111-111111111111', username: 'Player95c2123d1', phone_verified: true, email_verified: true },
+    clubMemberRow: null,
     offerRow: {
       offer_type: 'chips25',
       status: 'pending',
@@ -241,14 +247,62 @@ test('verify-code GET returns needsAlias and needsClubJoin rescue signals cleanl
       email_bounce_reason: null,
     },
   });
-  const handler = loadVerifyCodeHandler({ supabase: db });
-  const res = makeRes();
-  await handler({ method: 'GET', headers: { authorization: 'Bearer valid-jwt' }, socket: {} }, res);
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.ok, true);
-  assert.equal(res.body.needsAlias, true);
-  assert.equal(res.body.needsClubJoin, false);
-  assert.equal(res.body.offer.holdReason, 'waiting_alias');
+  const h1 = loadVerifyCodeHandler({ supabase: dbPlaceholder });
+  const res1 = makeRes();
+  await h1({ method: 'GET', headers: { authorization: 'Bearer valid-jwt' }, socket: {} }, res1);
+  assert.equal(res1.statusCode, 200);
+  assert.equal(res1.body.needsAlias, true);
+  assert.equal(res1.body.needsClubJoin, true);
+
+  // 2. Real alias ("Felted84") + active KINGS CLUB member with STALE hold_reason='waiting_alias'
+  //    => needsAlias: false, needsClubJoin: false (never misleads player with stale hold_reason!)
+  const dbStaleHold = createFakeDb({
+    profile: { id: '11111111-1111-4111-8111-111111111111', username: 'Felted84', phone_verified: true, email_verified: false },
+    clubMemberRow: { club_id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', status: 'active', is_active: true },
+    offerRow: {
+      offer_type: 'chips25',
+      status: 'pending',
+      amount: 25,
+      hold_reason: 'waiting_alias',
+      email_code_sent_at: null,
+      email_bounce_reason: null,
+    },
+  });
+  const h2 = loadVerifyCodeHandler({ supabase: dbStaleHold });
+  const res2 = makeRes();
+  await h2({ method: 'GET', headers: { authorization: 'Bearer valid-jwt' }, socket: {} }, res2);
+  assert.equal(res2.statusCode, 200);
+  assert.equal(res2.body.needsAlias, false);
+  assert.equal(res2.body.needsClubJoin, false);
+  assert.ok(res2.getHeader('set-cookie'), 'GET /api/email/verify-code must stamp sp_did cookie');
+
+  // 3. Dual-verified player who just cleared alias/club-join => GET auto-releases offer immediately!
+  const autoPayoutCalls = [];
+  const dbReady = createFakeDb({
+    profile: { id: '11111111-1111-4111-8111-111111111111', username: 'Felted84', phone_verified: true, email_verified: true },
+    clubMemberRow: { club_id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4', status: 'active', is_active: true },
+    offerRow: {
+      offer_type: 'chips25',
+      status: 'pending',
+      amount: 25,
+      hold_reason: 'waiting_alias',
+      email_code_sent_at: null,
+      email_bounce_reason: null,
+    },
+  });
+  const h3 = loadVerifyCodeHandler({
+    supabase: dbReady,
+    attemptPayoutImpl: async (_sb, args) => {
+      autoPayoutCalls.push(args);
+      return { attempted: true, success: true, status: 'auto_issued', offerType: 'chips25', amount: 25, playUrl: '/hub/club-arena/?welcome=chips' };
+    },
+  });
+  const res3 = makeRes();
+  await h3({ method: 'GET', headers: { authorization: 'Bearer valid-jwt' }, socket: {} }, res3);
+  assert.equal(res3.statusCode, 200);
+  assert.equal(autoPayoutCalls.length, 1);
+  assert.equal(res3.body.autoUnlocked, true);
+  assert.equal(res3.body.offer.status, 'auto_issued');
 });
 
 test('verify-code POST increments attempts BEFORE comparison, rejects expired codes, and locks out at 5 attempts', async () => {
