@@ -279,6 +279,12 @@ export async function loadWeekBoard(sb, { now = new Date(), registry = RELEASE_N
     } catch {
         vaultItems = [];
     }
+    // PREVIEW BRANCH ONLY (never merged): preview builds have no service role, so
+    // they show the board built from production's vault at 13:15 UTC today.
+    if (!vaultItems.length && process.env.VERCEL_ENV === 'preview') {
+        const fixture = (await import('./previewBoardFixture.json', { with: { type: 'json' } })).default;
+        return fixture;
+    }
     const releaseNotes = mergeReleaseNotes(registry, releaseNotesFromVault(vaultItems));
     return buildWeekBoard({ vaultItems, releaseNotes, now });
 }
