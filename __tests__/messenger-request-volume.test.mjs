@@ -433,3 +433,4 @@ test('the badge listens for exactly the event the dock announces', async () => {
 });
 
 import './messenger-workspace-single-pass-and-dock-coalesce.law.test.mjs';
+import './messenger-club-page-metadata-cache.law.test.mjs';
