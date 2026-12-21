@@ -112,7 +112,7 @@ export default function handler(req) {
             <span>Free Venue Claim &amp; Embeds</span>
           </div>
           <div style={{ display: 'flex', fontSize: 22, fontWeight: 800, color: '#00d4ff' }}>
-            smarter.poker/club-commander
+            Smarter.Poker/Club-Commander
           </div>
         </div>
       </div>
