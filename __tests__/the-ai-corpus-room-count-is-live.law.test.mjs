@@ -24,7 +24,7 @@
 //      every route that renders a count-bearing renderer opens the scope;
 //   5. the static crawler files that carry the label are all rewritten from
 //      live data at build (scripts/refresh-venue-claims.mjs).
-import test, { after } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,7 +45,17 @@ import { STATIC_CLAIM_FILES } from '../scripts/refresh-venue-claims.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-after(() => setVenueStatsClientForTests(null));
+// Each test hands the stand-in database back when it ends. A root-level
+// after() here would attach to every file imported into the same process.
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    try {
+      await fn(t);
+    } finally {
+      setVenueStatsClientForTests(null);
+    }
+  });
+}
 
 /** A chainable PostgREST stand-in that pages `rows` (or fails). */
 function mockClient(rows, { error = null } = {}) {

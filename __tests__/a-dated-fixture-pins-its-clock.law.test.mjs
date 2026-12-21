@@ -28,7 +28,13 @@ const read = (name) => readFileSync(fileURLToPath(new URL(`./${name}`, import.me
 // suite -> the pin it must keep, and a dated fixture the pin protects.
 const PINNED_SUITES = {
   'poker-near-me-tour-stop-scope.test.mjs': {
-    pins: [/^mock\.timers\.enable\(\{ apis: \['Date'\], now: Date\.parse\('2026-11-15T18:00:00Z'\) \}\);$/m],
+    // 2026-12-21: the pin moved from module top level into the suite's own
+    // test() wrapper. Switched on at import time it stayed on for every file
+    // imported into the same process (tests-do-not-leak-process-state law).
+    pins: [
+      /^const PINNED_NOW = Date\.parse\('2026-11-15T18:00:00Z'\);$/m,
+      /^function test\(name, fn\) \{\n  return nodeTest\(name, async \(t\) => \{\n    mock\.timers\.enable\(\{ apis: \['Date'\], now: PINNED_NOW \}\);$/m,
+    ],
     fixture: "stop_start_date: '2026-12-01', stop_end_date: '2026-12-10'",
   },
   'weekly-wire-v3-suite.test.mjs': {

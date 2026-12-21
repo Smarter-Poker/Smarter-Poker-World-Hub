@@ -1791,6 +1791,11 @@ jobs:
           "$RUNNER_TEMP/v31-public215-contracts/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r scripts/horse-solver-v31/requirements-public215-tests.txt
           echo "V31_NUMERIC_PYTHON=$RUNNER_TEMP/v31-public215-contracts/bin/python" >> "$GITHUB_ENV"
 
+      # 2026-12-21: a magazine test read the wall clock and turned every branch
+      # red at midnight. The tests that have done that are run 400 days ahead.
+      - name: Tests do not depend on the date
+        run: node scripts/ci/check-tests-under-shifted-clock.mjs
+
       - name: "CHECK 8: Auth-critical files exist"
         run: |
           if [ ! -f __tests__/auth-routes-exist.test.mjs ]; then
