@@ -78,7 +78,7 @@ export default function CommanderRoiCalculator() {
             padding: 16,
           }}
         >
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 8 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#A9BDD1', textTransform: 'uppercase', marginBottom: 8 }}>
             Active Poker Tables
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -132,7 +132,7 @@ export default function CommanderRoiCalculator() {
             padding: 16,
           }}
         >
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 8 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#A9BDD1', textTransform: 'uppercase', marginBottom: 8 }}>
             Floor TV Displays &amp; Kiosks
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -188,7 +188,7 @@ export default function CommanderRoiCalculator() {
         }}
       >
         <div style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.22)', borderRadius: 0, padding: 14 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: '#A9BDD1', textTransform: 'uppercase' }}>
             Legacy Server &amp; TV Box CapEx
           </div>
           <div style={{ fontSize: 22, fontWeight: 900, color: '#f87171', marginTop: 4 }}>
@@ -196,10 +196,10 @@ export default function CommanderRoiCalculator() {
           </div>
         </div>
         <div style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.22)', borderRadius: 0, padding: 14 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: '#A9BDD1', textTransform: 'uppercase' }}>
             Est. Legacy Year-1 Total Cost
           </div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: '#fbbf24', marginTop: 4 }}>
+          <div style={{ fontSize: 22, fontWeight: 900, color: '#38bdf8', marginTop: 4 }}>
             ${legacyYear1Total.toLocaleString()}
           </div>
         </div>
