@@ -71,6 +71,21 @@ export default function KingsClubAdOfferBanner() {
             .then((r) => (r && r.ok ? r.json() : null))
             .then((data) => {
                 if (cancelled || !data?.ok || !data?.offer) return;
+                if (data.autoUnlocked && data.adOffer?.status === 'auto_issued') {
+                    setStatusData(data);
+                    setUnlocked({
+                        ok: true,
+                        adOffer: data.adOffer,
+                        playUrl: data.playUrl,
+                        nextTournament35: data.nextTournament35 || null,
+                    });
+                    setMsg(
+                        data.adOffer.offerType === 'ticket35'
+                            ? 'Unlocked! Your 35 Free Tournament Ticket Is In Your KINGS CLUB Cashier.'
+                            : 'Unlocked! Your 25 Free Chips Are In Your KINGS CLUB Wallet.',
+                    );
+                    return;
+                }
                 if (
                     data.offer.status === 'pending'
                     && (!data.phoneVerified || !data.emailVerified || data.needsAlias || data.needsClubJoin)

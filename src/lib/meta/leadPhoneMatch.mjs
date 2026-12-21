@@ -76,10 +76,23 @@ export async function lookupLeadPrefillByPhone(
       return { matched: false };
     }
 
-    const offerType = inferKingsClubAdOfferFromCampaign({
+    let offerType = inferKingsClubAdOfferFromCampaign({
       offer: decrypted?.offer || data.offer_type,
       adName: data.ad_name,
     });
+    if (!offerType && (data.ad_id || data.form_id || decrypted?.adId || decrypted?.formId)) {
+      try {
+        const keys = [data.ad_id, data.form_id, decrypted?.adId, decrypted?.formId].filter(Boolean);
+        const { data: mapped } = await supabase
+          .from('club_invite_ad_offer_map')
+          .select('offer_type')
+          .in('ad_or_campaign_id', keys.slice(0, 4))
+          .limit(1);
+        if (Array.isArray(mapped) && mapped[0]?.offer_type) {
+          offerType = inferKingsClubAdOfferFromCampaign({ offer: mapped[0].offer_type }) || null;
+        }
+      } catch { /* non-blocking ad_offer_map fallback */ }
+    }
 
     return {
       matched: true,
