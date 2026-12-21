@@ -2527,6 +2527,12 @@
       "sha256": "1d104cb50581e662bb0fbc571c2eaefe3966d4e8a810ea0f7d40745212ef4f44",
       "installedVersion": "20261221122022",
       "installedName": "home_game_health_window"
+    },
+    {
+      "path": "supabase/migrations/20261221123546_home_game_alert_room_clock.sql",
+      "sha256": "e8b846a00a3e402ed81af6997755cf5b8fa37bc6520abf12e7e6c7a3512976e5",
+      "installedVersion": "20261221123546",
+      "installedName": "home_game_alert_room_clock"
     }
   ]
 }

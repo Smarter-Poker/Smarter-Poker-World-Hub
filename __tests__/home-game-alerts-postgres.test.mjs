@@ -538,6 +538,7 @@ async function scenario(clock) {
     assert.ok(legacyNotice);
     query(`UPDATE commander_home_games SET status='scheduled' WHERE id='${g}'`);
     apply(join(root,'supabase/migrations/20261221122017_home_game_confirmation_epoch.sql'));
+    apply(join(root,'supabase/migrations/20261221123546_home_game_alert_room_clock.sql'));
     assert.deepEqual(ready(),[legacyNotice],'a still-current legacy confirmation survives the upgrade');
     // This fixture has no hg_lifecycle, so reproduce its reset directly.
     for(let i=1;i<=2;i++){
@@ -564,6 +565,11 @@ async function scenario(clock) {
     const dispatch=query(`SET ROLE service_role; SELECT hg_alert_dispatch(ARRAY(
        SELECT id FROM notifications WHERE data->>'purpose'='deadline' AND data->>'game_id'='${g}' AND data ? 'decision_epoch'))`);
     assert.deepEqual(Object.keys(JSON.parse(dispatch)),[latestDeadline],'only the current tagged deadline is eligible');
+    query(`UPDATE commander_home_groups SET timezone='Pacific/Kiritimati' WHERE id='${group}';
+      UPDATE commander_home_games SET timezone=NULL WHERE id='${g}'`);
+    assert.equal(query(`SELECT smarter_private.hg_match_eligible('${g}','${owner}','deadline')`),'f','room date applies when event zone is absent');
+    query(`UPDATE commander_home_groups SET timezone='UTC' WHERE id='${group}'`);
+    assert.equal(query(`SELECT smarter_private.hg_match_eligible('${g}','${owner}','deadline')`),'t','same wall time in the new room zone is eligible');
     const takeSend=()=>caller(owner,`SELECT hg_target_announcement('${group}','${second}','unanswered',null,'Seats Open',true,'${takeRequest}')`);
     const takesBefore=Number(query("SELECT count(*) FROM trust_takes WHERE kind='announcement'"));
     const sentOnce=takeSend();
