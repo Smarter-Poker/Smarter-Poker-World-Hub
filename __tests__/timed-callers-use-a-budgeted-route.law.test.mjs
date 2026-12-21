@@ -112,7 +112,6 @@ const ALLOWED = {
     'pages/api/training/batch-preload.js': { cap: READ, worst: 12, how: 'one read per level of the chosen game, 12 levels at most' },
     'pages/api/training/get-sessions.js': { cap: READ, worst: 51, how: 'list, then one read per session with mistakes, 50 at most' },
     'pages/api/trivia/achievements.js': { cap: WRITE, worst: 30, dataBound: true, how: 'Claim All sends one POST per eligible achievement, one after another; more than 30 eligible at once passes the cap' },
-    'pages/api/trivia/study-srs.js': { cap: WRITE, worst: 13, how: 'misses leave in batches already counted by SRS_MISS_POSTS_PER_WINDOW (13) in src/lib/trivia/requestBudget.mjs; the first sync sends 100 cards per POST' },
     'pages/api/video-library/catalog.js': { cap: READ, worst: 5, how: '60 videos per read; a playlist of 300 is 5' },
 };
 
