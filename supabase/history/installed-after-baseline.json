@@ -2509,6 +2509,12 @@
       "sha256": "28337ca161ceefa0e80d40cc757901565112b81c0e2888ade74fc992da2e516e",
       "installedVersion": "20261221033317",
       "installedName": "join_member_lookup"
+    },
+    {
+      "path": "supabase/migrations/20261221032305_notification_receipt_privacy.sql",
+      "sha256": "e3b8cf781e973780b56bb1e1d9ea2b4fb8ebc0f049d733c48017e364dd6018d9",
+      "installedVersion": "20261221033424",
+      "installedName": "notification_receipt_privacy"
     }
   ]
 }
