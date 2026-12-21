@@ -1737,6 +1737,7 @@ test('every guard in __tests__ is reachable by CI', () => {
 import './decoy-credentials.test.mjs';
 // 2026-12-20: guessing lead phones, backup codes and promo codes is counted across all servers.
 import './sensitive-guessing-is-durably-counted.law.test.mjs';
+import './verified-accounts-are-counted-by-account.law.test.mjs';
 // Provider account watch (security swarm item 2): read-only snapshot, recorded gaps, CRON_SECRET-only route.
 import './provider-account-watch.test.mjs';
 import './agents-merge-their-own-work.law.test.mjs';
