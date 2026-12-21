@@ -489,6 +489,13 @@ export default function UniversalHeader({
 
   const [user, setUser] = useState(_cachedHeader);
   const [isWalletOpen, setIsWalletOpen] = useState(false);
+  // Both Hub search surfaces open this header's existing Diamond Wallet.
+  useEffect(() => {
+    if (router.pathname !== '/hub') return undefined;
+    const openWallet = () => setIsWalletOpen(true);
+    window.addEventListener('hub-open-wallet', openWallet);
+    return () => window.removeEventListener('hub-open-wallet', openWallet);
+  }, [router.pathname]);
 
   // ── FULL-SCREEN OVERLAY ──
   // The flag lives in the shared store so the bottom nav, the hamburger and

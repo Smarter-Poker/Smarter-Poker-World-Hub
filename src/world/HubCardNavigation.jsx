@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getPortalFrameUrl, portalFrameBorder } from './portalFrame.js';
+import { openingCardIndex } from './hubReturnPosition.mjs';
 import styles from './HubCardNavigation.module.css';
 
 // The same filtered cards and real navigation handler as the spatial carousel.
 // This carousel fills its assigned area; WorldHub owns header/rail clearance.
-export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange, portalLayout = false }) {
-    const [activeId, setActiveId] = useState(() => orbs[0]?.id ?? null);
+export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange, portalLayout = false, returnCardId }) {
+    const [activeId, setActiveId] = useState(() => orbs[openingCardIndex(orbs, returnCardId, portalLayout)]?.id ?? null);
     const cardRefs = useRef(new Map());
     const focusAfterMove = useRef(false);
     const gesture = useRef(null);
