@@ -90,6 +90,18 @@ export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS) {
       payoutStructuresUrl: 'https://smarter.poker/club-commander/payout-structures',
       benchmark2027Url: 'https://smarter.poker/club-commander/2027-cardroom-benchmark',
       internationalUrl: 'https://smarter.poker/club-commander/international',
+      cityMarkets: [
+        'https://smarter.poker/club-commander/cities/las-vegas',
+        'https://smarter.poker/club-commander/cities/austin',
+        'https://smarter.poker/club-commander/cities/houston',
+        'https://smarter.poker/club-commander/cities/los-angeles',
+        'https://smarter.poker/club-commander/cities/miami',
+        'https://smarter.poker/club-commander/cities/tampa',
+        'https://smarter.poker/club-commander/cities/dallas',
+        'https://smarter.poker/club-commander/cities/san-antonio',
+        'https://smarter.poker/club-commander/cities/detroit',
+        'https://smarter.poker/club-commander/cities/atlantic-city',
+      ],
       migrationGuides: [
         'https://smarter.poker/club-commander/migrate-from-bravo-poker-live',
         'https://smarter.poker/club-commander/migrate-from-pokeratlas-tablecaptain',
