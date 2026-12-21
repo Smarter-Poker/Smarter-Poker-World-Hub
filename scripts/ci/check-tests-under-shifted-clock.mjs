@@ -36,9 +36,10 @@ export const DEFAULT_DAYS = Object.freeze([400]);
  * clock parameter because of one. Add a file here when you fix one.
  */
 export const DEFAULT_FILES = Object.freeze([
+    // Went off on 2026-12-21 (a series ending 2026-12-20); now passes its draft date.
     '__tests__/smarter-poker-magazine.law.test.mjs',
+    // Went off on 2026-12-01 (a stop dated 2026-12-01 to 2026-12-10); now pins its clock.
     '__tests__/poker-near-me-tour-stop-scope.test.mjs',
-    // @@DEFAULT_FILES@@
 ]);
 
 export const OUTCOME = Object.freeze({ PASS: 'PASS', TIME_BOMB: 'TIME-BOMB', FAILS_TODAY: 'FAILS-TODAY', MISSING: 'MISSING' });
