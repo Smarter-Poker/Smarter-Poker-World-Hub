@@ -52,6 +52,8 @@ import * as paced from '../src/lib/requestPace/pacedRouteBudget.mjs';
 import * as reels from '../src/lib/reelsDeliveryContract.mjs';
 import * as crossServer from '../src/lib/security/crossServerCaps.mjs';
 import * as promo from '../src/lib/promo/promoGuessLimits.mjs';
+import * as drill from '../src/lib/sandbox/quickDrillBudget.mjs';
+import * as cashout from '../src/lib/club-arena/cashoutDecisionBudget.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -179,6 +181,25 @@ const SURFACES = [
         route: 'pages/api/training/next-street.js', uses: 'NEXT_STREET_LIMIT', url: '/api/training/next-street',
         cap: training.NEXT_STREET_LIMIT, check: api(training.NEXT_STREET_LIMIT),
         streams: [every(training.FASTEST_DECISION_MS)],
+    },
+    {
+        id: 'quick drill result', module: 'sandbox/quickDrillBudget.mjs',
+        route: 'pages/api/sandbox/_routes/coach-result.js', uses: 'QUICK_DRILL_RESULT_LIMIT', url: '/api/sandbox/coach/result',
+        cap: drill.QUICK_DRILL_RESULT_LIMIT, check: api(drill.QUICK_DRILL_RESULT_LIMIT),
+        streams: [every(drill.QUICK_DRILL_MIN_SEND_GAP_MS)],
+    },
+    {
+        id: 'quick drill answer', module: 'sandbox/quickDrillBudget.mjs',
+        route: 'pages/api/assistant/leaks/drill-answer.js', uses: 'QUICK_DRILL_ANSWER_LIMIT', url: '/api/assistant/leaks/drill-answer',
+        cap: drill.QUICK_DRILL_ANSWER_LIMIT, check: api(drill.QUICK_DRILL_ANSWER_LIMIT),
+        streams: [every(drill.QUICK_DRILL_MIN_SEND_GAP_MS)],
+    },
+    {
+        // An operator's bulk cancel plus the single decisions left room for beside it.
+        id: 'cashier decisions', module: 'club-arena/cashoutDecisionBudget.mjs',
+        route: 'pages/api/club-arena/approve-cashout.js', uses: "'club-arena/approve-cashout'", url: '/api/club-arena/approve-cashout',
+        cap: pokerCap('club-arena/approve-cashout'), check: poker('club-arena/approve-cashout'),
+        streams: [upTo(cashout.BULK_CANCEL_BUDGET), upTo(cashout.BULK_CANCEL_HEADROOM)],
     },
     {
         id: 'leak finder progress', module: 'personal-assistant/leakAuditBudget.mjs',

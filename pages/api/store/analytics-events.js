@@ -1,6 +1,7 @@
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
+import { isProductionRuntime } from '../../../src/lib/isProductionRuntime.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EVENT_RE = /^store_[a-z0-9_]{1,64}$/;
@@ -96,6 +97,11 @@ export default async function handler(req, res) {
   ) {
     return res.status(400).json({ success: false, error: 'Invalid Marketplace event' });
   }
+
+  // Only the production site keeps funnel events. CI builds and preview
+  // deployments hold the same database key, so their browser tests were being
+  // stored as shoppers. Everything above still runs; the answer is the same.
+  if (!isProductionRuntime(process.env)) return res.status(202).json({ success: true });
 
   try {
     const { error } = await getClient().from('marketplace_funnel_events').upsert(
