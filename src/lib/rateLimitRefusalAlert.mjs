@@ -24,11 +24,15 @@ export const SPIKE_PER_BATCH = 100;
 export const ALERT_WINDOW_SECONDS = 3600;
 export const MAX_ALERTS_PER_BATCH = 3;
 export const UNAVAILABLE_PREFIX = 'unavailable:';
+// Telemetry a page never waits on (speed beacons) is sampled past its cap, not
+// refused: a crowd on one network is expected, nobody saw it, no email.
+export const SAMPLED_SUFFIX = ':sampled';
 
 /** The rows of one batch that deserve an email, worst first. */
 export function alertWorthy(rows) {
     return (Array.isArray(rows) ? rows : [])
-        .filter(row => row && typeof row.route === 'string' && (row.route.startsWith(UNAVAILABLE_PREFIX) || Number(row.n) >= SPIKE_PER_BATCH))
+        .filter(row => row && typeof row.route === 'string' && !String(row.cap || '').endsWith(SAMPLED_SUFFIX)
+            && (row.route.startsWith(UNAVAILABLE_PREFIX) || Number(row.n) >= SPIKE_PER_BATCH))
         .sort((a, b) => Number(b.route.startsWith(UNAVAILABLE_PREFIX)) - Number(a.route.startsWith(UNAVAILABLE_PREFIX)) || Number(b.n) - Number(a.n))
         .slice(0, MAX_ALERTS_PER_BATCH);
 }

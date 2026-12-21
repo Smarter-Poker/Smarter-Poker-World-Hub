@@ -4870,6 +4870,10 @@ const nextConfig = {
           destination: '/club-commander/states/:state?format=md',
         },
         {
+          source: '/club-commander/cities/:city.md',
+          destination: '/club-commander/cities/:city?format=md',
+        },
+        {
           source: '/club-commander/:slug.md',
           destination: '/club-commander/:slug?format=md',
         },
