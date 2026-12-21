@@ -9,6 +9,7 @@
  * Run a test that uses this with: node --experimental-vm-modules --test <file>
  */
 import { execFileSync } from 'node:child_process';
+import * as pacedRouteBudget from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -85,6 +86,8 @@ export async function loadRoute(routePath, { imports = {}, requires = {}, global
       // The limiter's refusal counter (src/lib/rateLimitRefusals.mjs) reports to the
       // database; under test it counts nothing unless a suite supplies its own.
       || (name === 'rateLimitRefusals' ? { noteRefusal: () => {} } : undefined)
+      // Paced route budgets are plain numbers shared by pages and routes; a route under test gets the real ones.
+      || (name === 'pacedRouteBudget' ? pacedRouteBudget : undefined)
       // authUtils sends through the real refusal handling (src/lib/refusedRequest.mjs).
       || (name === 'refusedRequest' ? realRefusedRequest : undefined);
     if (!exports) throw new Error(`Unexpected import in ${routePath}: ${specifier}`);

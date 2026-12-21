@@ -83,6 +83,8 @@ async function apiFixture(file = 'pages/api/notifications/feed.js') {
         applyRateLimit: () => true, LIMITS: { read: {}, write: {} }, getMessengerUnreadSummary: async () => ({ total: 0, social: 0, clubs: {} }), FEED_VISIBLE_TYPE_OR_FILTER,
         // 2026-12-17: turned-off notification types are left out in SQL (src/lib/notifications/turnedOff.mjs).
         ...(await import('../src/lib/notifications/turnedOff.mjs')),
+        // 2026-12-21: get-header-stats takes its cap from the budget its page also reads.
+        ...(await import('../src/lib/requestPace/pacedRouteBudget.mjs')),
         // 2026-12-11 (security wave 2): the server-key resolver, as a configured server.
         ...serviceRoleKeyDoubleFor(() => ({ SUPABASE_SERVICE_ROLE_KEY: 'fixture-not-a-credential' })) };
     await module.link(() => new vm.SyntheticModule(Object.keys(exports), function () {

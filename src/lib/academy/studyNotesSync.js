@@ -29,6 +29,7 @@ import {
   saveAcademyPrefs,
   saveLastVisited,
 } from './academyPrefs.js';
+import { TOOL_RECORDS_SAVE, pacedTimeout } from '../requestPace/pacedRouteBudget.mjs';
 
 export const ACADEMY_BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
 export const ACADEMY_LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
@@ -886,7 +887,7 @@ export function syncAcademyExtendedState(partialPatch = {}, options = {}) {
   if (debounceMs === 0) {
     void runCloudPush();
   } else {
-    _extendedSyncTimer = setTimeout(() => {
+    _extendedSyncTimer = pacedTimeout(TOOL_RECORDS_SAVE, () => {
       _extendedSyncTimer = null;
       void runCloudPush();
     }, debounceMs);

@@ -32,6 +32,7 @@ import {
     resolveMessageAttachmentSrc,
 } from '../../lib/messenger/privateMessengerMedia.mjs';
 import { fetchLegacyMessageAttachment } from '../../lib/messenger/useMessageAttachmentSrc';
+import { GIF_SEARCH, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 💾 PERSISTENCE HOOK (Local + Supabase Background Sync)
@@ -1235,7 +1236,7 @@ export const ChatWindow = ({
         setGifReactionSearch(keyword);
         if (!keyword.trim()) { setGifReactionResults([]); return; }
         if (gifDebounceRef.current) clearTimeout(gifDebounceRef.current);
-        gifDebounceRef.current = setTimeout(async () => {
+        gifDebounceRef.current = pacedTimeout(GIF_SEARCH, async () => {
             try {
                 const res = await fetch(`/api/messenger/gif-search?q=${encodeURIComponent(keyword + ' reaction')}&limit=8`);
                 const data = await res.json();

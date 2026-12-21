@@ -89,6 +89,7 @@ import { SIGNUP_ALIAS_PATTERN, SIGNUP_ALIAS_HINT } from '../../src/lib/signupAli
 import { signupBirthMonthError, socialProfileValues, US_STATES } from '../../src/lib/signupProfileDetails.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { AI_OPPONENTS_SHORT } from '../../src/config/aiOpponentsDisclosure.mjs';
+import { PROMO_CODE_CHECK, SIGNUP_ALIAS_CHECK, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 // Where a player with no club invite continues after the welcome package offer.
 const CLUB_LOBBY_PATH = '/hub/club-arena/';
@@ -1117,7 +1118,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     if (aliasResult?.alias === pokerAlias && aliasResult.account === socialUserId && aliasResult.status === 'available') return;
     const controller = new AbortController();
     let active = true;
-    const timer = setTimeout(async () => {
+    const timer = pacedTimeout(SIGNUP_ALIAS_CHECK, async () => {
       const deadline = setTimeout(() => controller.abort(), 8000);
       try {
         const { available, suggestions } = await checkPokerAlias(pokerAlias, socialUserId, controller.signal);
@@ -1153,7 +1154,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       return;
     }
     if (formData.promoCode.length < 3) return;
-    const timeout = setTimeout(async () => {
+    const timeout = pacedTimeout(PROMO_CODE_CHECK, async () => {
       setPromoChecking(true);
       try {
         const res = await fetch('/api/promo/validate-promo-code', { method: 'POST', headers: { 'Content-Type': 'application/json' },

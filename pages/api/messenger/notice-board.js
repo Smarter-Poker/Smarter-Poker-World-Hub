@@ -1,6 +1,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { NOTICE_BOARD_REFRESH } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { noticePage, validateNoticeRequest } from '../../../src/lib/clubNoticeBoard.mjs';
 
 let client;
@@ -13,7 +14,7 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Allow', 'POST, PUT, PATCH, DELETE');
     try {
-        if (!applyRateLimit(req, res, req.method === 'POST' ? LIMITS.read : LIMITS.write)) return;
+        if (!applyRateLimit(req, res, req.method === 'POST' ? NOTICE_BOARD_REFRESH.limit : LIMITS.write)) return;
         const db = database();
         const { user } = await getServerUserWithFallback(req, db);
         if (!user) return res.status(401).json({ success: false, error: 'Sign In Required' });

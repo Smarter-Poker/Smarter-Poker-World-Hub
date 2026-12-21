@@ -1740,6 +1740,8 @@ test('every guard in __tests__ is reachable by CI', () => {
 // Decoy credentials are refused with the normal 401 and alerted once per source per hour.
 import './decoy-credentials.test.mjs';
 // 2026-12-20: guessing lead phones, backup codes and promo codes is counted across all servers.
+import './request-runaway-guard.law.test.mjs';
+import './timed-callers-use-a-budgeted-route.law.test.mjs';
 import './sensitive-guessing-is-durably-counted.law.test.mjs';
 import './test-runs-do-not-write-rum-samples.law.test.mjs';
 import './tests-do-not-depend-on-the-date.law.test.mjs';

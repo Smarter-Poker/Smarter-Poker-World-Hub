@@ -40,6 +40,7 @@ import VenueActiveLeagues from '../poker-near-me/VenueActiveLeagues';
 import PlayerIcmCalculatorModal from './PlayerIcmCalculatorModal';
 import LivePokerTableOval, { formatChipStack } from './LivePokerTableOval';
 import { resolveSocialPlayerAvatar, fallbackSocialPlayerAvatar } from '../../lib/social/playerAvatar.mjs';
+import { CLUB_FLOOR_REFRESH, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
 export default function LiveClubFloorPanel({
   page,
@@ -160,7 +161,7 @@ export default function LiveClubFloorPanel({
 
     const scheduleRealtimeRefresh = () => {
       if (realtimeDebounceRef.current) clearTimeout(realtimeDebounceRef.current);
-      realtimeDebounceRef.current = setTimeout(() => {
+      realtimeDebounceRef.current = pacedTimeout(CLUB_FLOOR_REFRESH, () => {
         triggerFloorRefresh();
       }, 350);
     };

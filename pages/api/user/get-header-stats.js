@@ -1,7 +1,8 @@
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { HEADER_STATS_REFRESH } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getMessengerUnreadSummary } from '../../../src/lib/messengerWorkspace.mjs';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
@@ -31,7 +32,7 @@ export default async function handler(req, res) {
       // app — header mount, profile-updated, vip-status-changed, cross-tab broadcast
       // and every DIAMONDS_EARNED/SPENT event all land here, at up to ~8 DB round-trips
       // each. Sibling routes have always rate-limited; this one never did.
-      if (!applyRateLimit(req, res, LIMITS.read)) return;
+      if (!applyRateLimit(req, res, HEADER_STATS_REFRESH.limit)) return;
 
       if (req.method !== 'POST' && req.method !== 'GET') {
           return res.status(405).json({ error: 'Method not allowed' });

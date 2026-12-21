@@ -11,6 +11,7 @@ import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../src/engine/EventBus';
 import SkeletonLight from '../../../../src/components/ui/SkeletonLight';
 import { supabase } from '../../../../src/lib/supabase';
+import { PAGE_SLUG_CHECK, pacedTimeout } from '../../../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 const C = {
     bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B',
@@ -624,7 +625,7 @@ export default function ManageSocialPage() {
                                                     if (slugTimerRef.current) clearTimeout(slugTimerRef.current);
                                                     if (raw.length >= 3) {
                                                         setSlugStatus('checking');
-                                                        slugTimerRef.current = setTimeout(async () => {
+                                                        slugTimerRef.current = pacedTimeout(PAGE_SLUG_CHECK, async () => {
                                                             try {
                                                                 const res = await fetch(`/api/social/pages/check-slug?slug=${encodeURIComponent(raw)}&page_id=${page.id}`);
                                                                 const json = await res.json();
@@ -703,7 +704,7 @@ export default function ManageSocialPage() {
                                                             setSlugError('');
                                                             setSlugSuggestions([]);
                                                             if (slugTimerRef.current) clearTimeout(slugTimerRef.current);
-                                                            slugTimerRef.current = setTimeout(async () => {
+                                                            slugTimerRef.current = pacedTimeout(PAGE_SLUG_CHECK, async () => {
                                                                 try {
                                                                     const res = await fetch(`/api/social/pages/check-slug?slug=${encodeURIComponent(s)}&page_id=${page.id}`);
                                                                     const json = await res.json();

@@ -145,6 +145,7 @@ import { countLabel } from '../../../lib/format/countLabel.mjs';
 import ChartDecisionPrompt, { cardName, chartPositionName } from './ChartDecisionPrompt';
 import { chartOptionPresentation, deriveChartTable } from '../../../lib/training/chartTableView.mjs';
 import { getPlayerCount } from '../../../data/PLAYER_COUNT_MAP';
+import { TRAINING_PREFERENCES_SAVE, pacedTimeout } from '../../../lib/requestPace/pacedRouteBudget.mjs';
 
 const soundManager = typeof window !== 'undefined'
     ? new PokerSoundManager()
@@ -3538,7 +3539,7 @@ function UniversalDynamicTable({
         if (!prefsUserTouchedRef.current) return undefined;
         if (typeof window === 'undefined' || !getAccessToken()) return undefined;
         if (prefsSyncTimerRef.current) clearTimeout(prefsSyncTimerRef.current);
-        prefsSyncTimerRef.current = setTimeout(() => {
+        prefsSyncTimerRef.current = pacedTimeout(TRAINING_PREFERENCES_SAVE, () => {
             if (!getAccessToken()) return;
             const payload = {
                 colorblindMatrix: Boolean(colorblindMatrix),

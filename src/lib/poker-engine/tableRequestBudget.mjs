@@ -63,8 +63,21 @@ export const STATE_READS_PER_ACTION = 2;
 
 export const STATE_READ_CEILING = MAX_OPEN_TABLES * perWindow(MIN_ACTION_GAP_MS) * STATE_READS_PER_ACTION;
 
+/**
+ * Each open tournament table re-reads the tournament (level, clock, break)
+ * on this timer (src/components/poker/LivePokerTable.jsx). 2026-12-21: the
+ * route was typed in at 30 a minute for the account, but four open
+ * tournament tables poll 48 times a minute, and registering or rebuying is
+ * counted on the same route. A refused poll leaves the level clock stale.
+ */
+export const TOURNAMENT_STATE_POLL_MS = 5_000;
+
+/** Tournament calls a person makes directly in one window: register, rebuy, add-on, unregister. */
+export const TOURNAMENT_DIRECT_CALLS_PER_WINDOW = 12;
+
 /** Caps per minute, in the shape src/lib/poker-engine/RateLimiter.js keys them. */
 export const TABLE_ENDPOINT_LIMITS = Object.freeze({
+    'poker/engine/tournament': MAX_OPEN_TABLES * perWindow(TOURNAMENT_STATE_POLL_MS) + TOURNAMENT_DIRECT_CALLS_PER_WINDOW,
     // Heartbeat, disconnect and the stats read. Chat has its own counter.
     'poker/engine/connect': HEARTBEAT_CEILING + MAX_OPEN_TABLES * PRESENCE_EVENTS_PER_TABLE,
     'poker/engine/chat': TABLE_CHAT_PER_WINDOW,

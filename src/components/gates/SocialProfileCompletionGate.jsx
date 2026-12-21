@@ -27,6 +27,7 @@ import { shouldOfferPhoneWelcome } from '../../lib/phoneWelcome';
 import { supabase } from '../../lib/supabase';
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
 import { busEmit } from '../../engine/EventBus';
+import { USERNAME_CHECK, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
 const ANIM = `
 @keyframes spcgFadeIn  { from { opacity:0; transform:translateY(12px) scale(0.98); } to { opacity:1; transform:translateY(0) scale(1); } }
@@ -136,7 +137,7 @@ export default function SocialProfileCompletionGate({ profile, onComplete }) {
         // previous result for "foo").
         setAvailability(null);
         setChecking(true);
-        checkTimerRef.current = setTimeout(() => { runUsernameCheck(u); }, 350);
+        checkTimerRef.current = pacedTimeout(USERNAME_CHECK, () => { runUsernameCheck(u); }, 350);
 
         return () => {
             if (checkTimerRef.current) clearTimeout(checkTimerRef.current);

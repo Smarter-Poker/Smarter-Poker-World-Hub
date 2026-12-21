@@ -9,6 +9,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { TRAINING_PREFERENCES_SAVE } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { normalizeUserPreferences } from '../../../src/lib/training/wave16Core.mjs';
@@ -47,7 +48,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
 
-  const limitGroup = req.method === 'GET' ? LIMITS.read : LIMITS.write;
+  const limitGroup = req.method === 'GET' ? LIMITS.read : TRAINING_PREFERENCES_SAVE.limit;
   if (!applyRateLimit(req, res, limitGroup)) return;
 
   const token = req.headers.authorization?.replace('Bearer ', '');

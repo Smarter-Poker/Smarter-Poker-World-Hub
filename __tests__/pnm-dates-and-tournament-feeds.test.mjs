@@ -10,6 +10,8 @@
 //                 Central, Mon 12:30 AM Eastern.
 //   SATURDAY_NIGHT 2026-11-29T03:30Z = Sat 9:30 PM Central (UTC is Sunday).
 import assert from 'node:assert/strict';
+// 2026-12-21: paced routes and their pages read one budget file (src/lib/requestPace/pacedRouteBudget.mjs).
+import * as pacedRouteBudget from '../src/lib/requestPace/pacedRouteBudget.mjs';
 import crypto from 'node:crypto';
 import test, { mock } from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -408,6 +410,7 @@ test('tournament alerts only match listed rooms on dates that are not over', asy
     tournament_alert_preferences: [{ id: 'p', user_id: 'u1', min_buyin: null, max_buyin: null, preferred_formats: [] }],
   });
   const api = await compiled('pages/api/poker/tournament-alerts.js', {
+    '../../../src/lib/requestPace/pacedRouteBudget.mjs': pacedRouteBudget,
     '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: { id: 'u1' }, error: null }) },
     '../../../src/lib/supabaseServerClient': { createClient: () => db },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },

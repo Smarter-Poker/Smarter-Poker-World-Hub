@@ -151,6 +151,7 @@ function compareMessageTimestamps(left, right) {
 import { Phone, Video, Search, Info, SquarePen } from 'lucide-react';
 import { spKeyActivate } from '../../src/lib/keyboardActivate';
 import { persistReadWithRetry, readFailureMessage } from '../../src/lib/messengerReadRetry.mjs';
+import { HEADER_STATS_REFRESH, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 const PhoneIcon = ({ size = 24, color = '#0084FF' }) => (
     <Phone size={size} color={color} strokeWidth={2.5} />
@@ -1107,7 +1108,7 @@ function MessengerPage() {
             }
             // VERIFY: Debounced fetch confirms and fills remaining fields
             clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(async () => {
+            debounceTimer = pacedTimeout(HEADER_STATS_REFRESH, async () => {
                 try {
                     const authUser = getAuthUser();
                     if (!authUser) return;

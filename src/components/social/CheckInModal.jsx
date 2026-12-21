@@ -4,6 +4,7 @@
  * auto-suggests recent check-in venues, and displays today's check-in counts.
  */
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { VENUE_SEARCH, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
 // Venue card sub-component with optional check-in count badge
 function VenueCard({ venue, onSelect, checkinCount }) {
@@ -200,7 +201,7 @@ export default function CheckInModal({ onSelect, onClose, userId }) {
     const handleSearch = (val) => {
         setQuery(val);
         if (debounceRef.current) clearTimeout(debounceRef.current);
-        debounceRef.current = setTimeout(() => searchVenues(val), 300);
+        debounceRef.current = pacedTimeout(VENUE_SEARCH, () => searchVenues(val), 300);
     };
 
     const handleSelect = (venue) => {

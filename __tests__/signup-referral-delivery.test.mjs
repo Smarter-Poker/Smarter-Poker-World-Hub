@@ -1,4 +1,6 @@
 import test from 'node:test';
+// 2026-12-21: paced routes and their pages read one budget file (src/lib/requestPace/pacedRouteBudget.mjs).
+import * as pacedRouteBudget from '../src/lib/requestPace/pacedRouteBudget.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -166,6 +168,7 @@ test('availability distinguishes a free handle, own handle, reserved handle, inv
     };
     const handler = load('../pages/api/profile/signup-alias.js', {
         '/signupAlias.mjs': alias, '/apiRateLimit': rateLimit, '/supabaseAdmin': { getSupabaseAdmin: () => db },
+        '/pacedRouteBudget.mjs': pacedRouteBudget,
         '/serverAuth': { getServerUserWithFallback: async () => invalidSession ? { error: 'Expired' } : { user: { id: 'owner' } } },
     });
     async function check(pokerAlias, accountId, token) {

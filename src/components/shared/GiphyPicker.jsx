@@ -8,6 +8,7 @@
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import styles from './GiphyPicker.module.css';
+import { GIF_SEARCH, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
 const RESULT_LIMIT = 20;
 
@@ -118,7 +119,7 @@ const GiphyPicker = ({ onSelect, onClose, compact = false, onPaste }) => {
             return;
         }
 
-        searchTimerRef.current = setTimeout(async () => {
+        searchTimerRef.current = pacedTimeout(GIF_SEARCH, async () => {
             const requestSequence = requestSequenceRef.current + 1;
             requestSequenceRef.current = requestSequence;
             setLoading(true);

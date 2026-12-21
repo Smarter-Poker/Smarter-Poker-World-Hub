@@ -17,6 +17,7 @@
 // Each cause is pinned below. Where a cap exists it is computed from the
 // page's own pacing constants, and the cap is still a cap.
 import test from 'node:test';
+import { TOOL_RECORDS_SAVE } from '../src/lib/requestPace/pacedRouteBudget.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
@@ -429,7 +430,12 @@ test('the flashcard save pace fits inside the tool-records save cap with room to
     assert.equal(FLASHCARD_SAVE_CEILING, FLASHCARD_TIMED_SAVE_CEILING + FLASHCARD_LEAVE_SAVE_ALLOWANCE);
     assert.ok(FLASHCARD_SAVE_CEILING <= LIMITS.write.max, `Flashcards can send ${FLASHCARD_SAVE_CEILING} saves a minute; tool-records accepts ${LIMITS.write.max}`);
     assert.ok(FLASHCARD_SAVE_PAUSE_MS <= FLASHCARD_SAVE_MAX_WAIT_MS);
-    assert.match(read('pages/api/training/tool-records.js'), /const limitGroup = req\.method === 'GET' \? LIMITS\.read : LIMITS\.write;/, 'the cap this pace was fitted to');
+    // 2026-12-21: the route's save cap is now TOOL_RECORDS_SAVE.limit, computed in
+    // src/lib/requestPace/pacedRouteBudget.mjs from the planner and study-notes save
+    // pace. It is the same 30 a minute this pace was fitted to, and the same counter.
+    assert.match(read('pages/api/training/tool-records.js'), /const limitGroup = req\.method === 'GET' \? LIMITS\.read : TOOL_RECORDS_SAVE\.limit;/, 'the cap this pace was fitted to');
+    assert.equal(TOOL_RECORDS_SAVE.limit.max, LIMITS.write.max);
+    assert.equal(TOOL_RECORDS_SAVE.limit.windowMs, LIMITS.write.windowMs);
 });
 
 test('a minute of fast grading sends a handful of saves, and the last card graded is the state the server ends with', async () => {
