@@ -199,7 +199,29 @@ export default async function handler(req, res) {
                 // triggers automatically once BOTH phone and email are verified — and fire
                 // immediately if this player already verified both before completing Step 2.
                 try {
-                    const { seedKingsClubAdOffer, attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+                    const [
+                        { seedKingsClubAdOffer, attemptKingsClubAdOfferAutoPayout },
+                        { readDeviceIdFromRequest, isVerifiedGoogleOAuthUser },
+                    ] = await Promise.all([
+                        import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs'),
+                        import('../../../src/lib/acquisition/deviceIdCookie.mjs'),
+                    ]);
+                    // Verified Google OAuth accounts already proved inbox ownership to Google:
+                    // auto-stamp profiles.email_verified so Google leads unlock in 1 step on phone verify.
+                    if (isVerifiedGoogleOAuthUser(account)) {
+                        try {
+                            await db
+                                .from('profiles')
+                                .update({ email_verified: true })
+                                .eq('id', caller.id)
+                                .neq('email_verified', true);
+                        } catch { /* non-blocking Google email_verified stamp */ }
+                    }
+                    const fwdHeader = req.headers?.['x-forwarded-for'];
+                    const clientIp = typeof fwdHeader === 'string' && fwdHeader.trim()
+                        ? fwdHeader.split(',')[0].trim()
+                        : String(req.socket?.remoteAddress || '').trim();
+                    const deviceId = readDeviceIdFromRequest(req);
                     const seededOffer = await seedKingsClubAdOffer(db, {
                         userId: caller.id,
                         offerType: referral.adOffer || account.user_metadata?.club_invite_offer || null,
@@ -209,12 +231,15 @@ export default async function handler(req, res) {
                         utmCampaign: attr?.utmCampaign || account.user_metadata?.acquisition_utm_campaign || null,
                         utmContent: attr?.utmContent || account.user_metadata?.acquisition_utm_content || null,
                         email: account.email || '',
+                        clientIp,
                     });
                     if (seededOffer?.seeded) {
                         await attemptKingsClubAdOfferAutoPayout(db, {
                             userId: caller.id,
                             explicitOffer: seededOffer.offerType,
                             email: account.email || '',
+                            deviceId,
+                            clientIp,
                         });
                     }
                 } catch { /* non-blocking ad offer seed/payout */ }

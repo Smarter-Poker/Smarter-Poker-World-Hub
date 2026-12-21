@@ -10,6 +10,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import * as pacedRouteBudget from '../../src/lib/requestPace/pacedRouteBudget.mjs';
+import * as realIsProductionRuntime from '../../src/lib/isProductionRuntime.mjs';
 import vm from 'node:vm';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -53,7 +54,9 @@ export async function loadModule(path, dependencies, context) {
         const dep = dependencies[name] || (name === 'serviceRoleKey' ? keyDouble : undefined)
             || (name === 'rateLimitRefusals' ? { noteRefusal: () => {} } : undefined)
             // Paced route budgets are plain numbers shared by pages and routes; a route under test gets the real ones.
-            || (name === 'pacedRouteBudget' ? pacedRouteBudget : undefined);
+            || (name === 'pacedRouteBudget' ? pacedRouteBudget : undefined)
+            // The live-site check is a pure function of the env a route passes it; a route under test gets the real one.
+            || (name === 'isProductionRuntime' ? realIsProductionRuntime : undefined);
         if (!dep) throw new Error(`Unexpected import in ${path}: ${specifier}`);
         if (dep instanceof vm.Module) return dep;
         return new vm.SyntheticModule(Object.keys(dep), function () {

@@ -4846,8 +4846,24 @@ const nextConfig = {
           destination: '/club-commander?format=md',
         },
         {
+          source: '/club-commander/room-audit.md',
+          destination: '/club-commander/room-audit?format=md',
+        },
+        {
+          source: '/club-commander/states/:state.md',
+          destination: '/club-commander/states/:state?format=md',
+        },
+        {
           source: '/club-commander/:slug.md',
           destination: '/club-commander/:slug?format=md',
+        },
+        {
+          source: '/es/club-commander.md',
+          destination: '/es/club-commander?format=md',
+        },
+        {
+          source: '/pt/club-commander.md',
+          destination: '/pt/club-commander?format=md',
         },
         {
           source: '/daily-tournaments/:state.md',

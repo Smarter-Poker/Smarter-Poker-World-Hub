@@ -7,10 +7,11 @@
  * (tabChunk / dialogChunk), so a host on a weak signal fetches only the tab
  * they open. State that must survive a tab switch is held here and passed in.
  */
+import layout from '../../../../../src/components/home-games/HomeGameManagement.module.css';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { ArrowLeft, Users, Calendar, Plus, Settings, Loader2, Wallet, Heart, MessageSquare, Trophy } from 'lucide-react';
-import { toast } from 'react-hot-toast';
+import { toast } from '../../../../../src/stores/toastStore';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
 import CasinoActionDialog from '../../../../../src/components/poker-near-me/CasinoActionDialog';
@@ -44,6 +45,9 @@ export default function ManageHomeGamePage() {
   const { checking: authChecking } = useRequireAuth(`/hub/commander/home-games/${id}/manage`);
   useTrainingBus('home-games-manage');
 
+  const [readError, setReadError] = useState(false);
+  const [identityReady, setIdentityReady] = useState(false);
+  const latestRead = useRef(0);
   const [group, setGroup] = useState(null);
   const [members, setMembers] = useState([]);
   const [events, setEvents] = useState([]);
@@ -102,7 +106,8 @@ export default function ManageHomeGamePage() {
       try {
         const u = await getSafeUser(supabase);
         if (!cancelled) setCurrentUserId(u?.id || null);
-      } catch { /* ignore - seat grid still renders, own-seat actions just won't light up */ }
+      } catch { /* No confirmed identity, so staff controls stay unavailable. */ }
+      finally { if (!cancelled) setIdentityReady(true); }
     })();
     return () => { cancelled = true; };
   }, []);
@@ -112,6 +117,8 @@ export default function ManageHomeGamePage() {
   if (!router.isReady) return null;
 
     if (!id) return;
+    const read = ++latestRead.current;
+    const retired = () => signal?.aborted || read !== latestRead.current;
 
     try {
         const token = getAccessToken();
@@ -129,6 +136,17 @@ export default function ManageHomeGamePage() {
       const membersData = await membersRes.json();
       const eventsData = await eventsRes.json();
 
+      if (retired()) return;
+      const loadedGroup = groupData.group || groupData.data?.group;
+      const loadedMembers = membersData.members || membersData.data?.members;
+      const loadedEvents = eventsData.events || eventsData.data?.events;
+      if (!groupRes.ok || loadedGroup?.id !== id || !membersRes.ok || !eventsRes.ok ||
+          !Array.isArray(loadedMembers) || !Array.isArray(loadedEvents)) {
+        throw new Error('Could Not Load Group Details');
+      }
+      setReadError(false);
+      setMembers(loadedMembers);
+      setEvents(loadedEvents);
       if (groupData.group || groupData.data?.group) {
         const g = groupData.group || groupData.data.group;
         setGroup(g);
@@ -143,23 +161,18 @@ export default function ManageHomeGamePage() {
             .eq('page_type', 'home_game')
             .eq('is_public', true)
             .maybeSingle();
+          if (retired()) return;
           if (sp?.slug) setPageSlug(sp.slug);
           else setPageSlug(null);
         }
       }
-      if (membersData.members || membersData.data?.members) {
-        setMembers(membersData.members || membersData.data.members || []);
-      }
-      if (eventsData.events || eventsData.data?.events) {
-        setEvents(eventsData.events || eventsData.data.events || []);
-      }
-
       // Dan-fix/tournament-buildout: parallel SECURITY DEFINER RPC fetch.
       // Independent of the commander events API. Non-fatal if it fails - host
       // sees an empty tournament list and can add one to start over.
       try {
         const { data: trnData, error: trnErr } = await supabase
           .rpc('rpc_hg_list_tournaments', { p_group_id: id, p_include_past: true });
+        if (retired()) return;
         if (!trnErr && Array.isArray(trnData)) {
           setTournaments(trnData);
         } else if (trnErr) {
@@ -191,10 +204,12 @@ export default function ManageHomeGamePage() {
       }
 
     } catch (error) {
+      if (retired()) return;
+      setReadError(true);
       console.warn('Failed to fetch data:', error);
       toast.error(error?.message || 'Failed To Load Management Data');
     } finally {
-      setLoading(false);
+      if (!retired()) setLoading(false);
     }
   }, [id]);
 
@@ -212,8 +227,8 @@ export default function ManageHomeGamePage() {
   useEffect(() => {
     if (!router.isReady) return;
     const wanted = router.query?.tab;
-    const named = typeof wanted === 'string' && wanted.length > 0;
-    if (named) setActiveTab(wanted);
+    const named = typeof wanted === 'string' && Object.hasOwn(TAB_PARTS, wanted);
+    setActiveTab(named ? wanted : 'events');
     // Fetch the opening tab while the group loads, so it costs no extra wait.
     TAB_PARTS[named ? wanted : 'events']?.preload();
     const action = router.query?.action;
@@ -239,7 +254,7 @@ export default function ManageHomeGamePage() {
   // and DECLINED members in the approved list with full member rendering.
   const approvedMembers = members.filter(m => m.status === 'approved');
 
-  if (loading) {
+  if (loading || !identityReady || authChecking) {
     return (
       <div className="cmd-page flex items-center justify-center" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
         <main className="text-center">
@@ -276,8 +291,21 @@ export default function ManageHomeGamePage() {
        viewerMembership.status === 'approved' &&
        ['owner', 'admin', 'co_host'].includes(viewerMembership.role));
 
-  // `group` is null when the upstream 404s or denies. Treat unknown identity
-  // as not-staff: fail closed rather than open.
+  if (readError || !group || group.id !== id || !currentUserId) {
+    return (
+      <CommanderPageShell>
+        <div className="cmd-page" data-pnm-home-games="true">
+          <header className="cmd-header-bar"><h1 className="p-4">Manage Group</h1></header>
+          <main className="cmd-panel p-5 mx-auto max-w-lg">
+            <p role="alert">Could Not Verify Group Access</p>
+            <button type="button" className="cmd-btn cmd-btn-primary mt-4"
+              onClick={() => currentUserId ? fetchData() : router.reload()}>Try Again</button>
+          </main>
+        </div>
+      </CommanderPageShell>
+    );
+  }
+
   if (group && currentUserId && !isGroupStaff) {
     return (
       <CommanderPageShell>
@@ -331,7 +359,7 @@ export default function ManageHomeGamePage() {
             <span>Back</span>
           </button>
         </div>
-        <header className="cmd-header-bar sticky top-0 z-40">
+        <header className="cmd-header-bar hg-group-header sticky top-0 z-40">
           <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div>
@@ -351,9 +379,8 @@ export default function ManageHomeGamePage() {
         </header>
 
         {/* Tabs */}
-        <div className="bg-[#0F1C32] border-b border-[#445E77]">
-          <div className="max-w-4xl mx-auto px-4">
-            <div className="flex flex-wrap gap-x-4">
+        <nav className={`hg-host-nav ${layout.nav}`} aria-label="Manage Group Sections">
+            <div>
               {[
                 { id: 'night', label: 'Game Night Mode', icon: Calendar },
                 { id: 'events', label: 'Upcoming Games', icon: Calendar },
@@ -370,14 +397,12 @@ export default function ManageHomeGamePage() {
                 <button
                   key={tabId}
                   onClick={() => setActiveTab(tabId)}
-                  className={`flex items-center gap-2 py-3 border-b-2 font-medium text-sm transition-colors ${
-                    activeTab === tabId
-                      ? 'border-[#22D3EE] text-[#22D3EE]'
-                      : 'border-transparent text-[#9FB3C8] hover:text-white'
-                  }`}
+                  type="button"
+                  aria-pressed={activeTab === tabId}
+                  aria-controls="hg-host-section"
                 >
-                  <Icon className="w-4 h-4" />
-                  {label}
+                  <Icon aria-hidden="true" className="w-4 h-4" />
+                  <span>{label}</span>
                   {tabId === 'members' && pendingMembers.length > 0 && (
                     <span className="px-1.5 py-0.5 bg-[#1981EC] text-white text-xs rounded-full">
                       {pendingMembers.length}
@@ -391,11 +416,10 @@ export default function ManageHomeGamePage() {
                 </button>
               ))}
             </div>
-          </div>
-        </div>
+        </nav>
 
         {/* Content */}
-        <main className="max-w-4xl mx-auto px-4 py-6">
+        <main id="hg-host-section" className="max-w-4xl mx-auto px-4 py-4">
           {activeTab === 'events' && (
             <EventsTab group={group} events={events} tournaments={tournaments} currentUserId={currentUserId}
               isGroupStaff={isGroupStaff} router={router} fetchData={fetchData} requestAction={requestAction}

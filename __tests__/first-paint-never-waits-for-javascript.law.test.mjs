@@ -84,6 +84,8 @@ test('the personal assistant paints its hero on the first frame', () => {
   const gate = src.indexOf('{!mounted ? skeleton : (');
   assert.ok(hero > 0, 'the hero section exists');
   assert.ok(gate > hero, 'the hero renders before, and outside, the post-mount gate');
+  const review = src.search(/<ApprovedIllustration\s+kind="review"/);
+  assert.ok(review > hero && review < gate, 'the largest mobile image is in the first HTML, before account data loads');
   const skeleton = src.slice(src.indexOf('const skeleton = ('), src.indexOf('return (\n'));
   assert.doesNotMatch(skeleton, /skelHero/, 'the hero is real content, not a placeholder');
   // The hero still reads only state that starts identical on server and client.

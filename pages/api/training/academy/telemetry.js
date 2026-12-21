@@ -17,6 +17,7 @@ import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
 import { withTiming, withTrainingQueryTimeout } from '../../../../src/utils/trainingApiUtils.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
 import { isSyntheticAnalyticsRequest } from '../../../../src/lib/academy/isSyntheticAnalyticsRequest.mjs';
+import { isProductionRuntime } from '../../../../src/lib/isProductionRuntime.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -171,7 +172,12 @@ export function createAcademyTelemetryHandler(deps = {}) {
 
     let persisted = false;
     try {
-      const supabase = deps.supabase !== undefined ? deps.supabase : getSupabase();
+      // Only the production site keeps funnel rows. The synthetic check above
+      // knows CI and loopback; a Vercel preview is neither and holds the same
+      // database key. `deps.env` is the test seam; a route run for real reads
+      // its own environment.
+      const live = isProductionRuntime(deps.env !== undefined ? deps.env : process.env);
+      const supabase = !live ? null : deps.supabase !== undefined ? deps.supabase : getSupabase();
       if (supabase) {
         const { error: insertErr } = await withTrainingQueryTimeout(
           supabase.from('academy_funnel_events').insert({

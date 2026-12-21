@@ -12,6 +12,7 @@ import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { RUM_BEACON_LIMIT } from '../../../src/lib/trivia/requestBudget.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey.js';
+import { isProductionRuntime } from '../../../src/lib/isProductionRuntime.mjs';
 
 const MAX_BEACON_BYTES = 4096;
 const MAX_API_LATENCIES = 20;
@@ -23,7 +24,7 @@ function getServiceClient() {
     // Only the production site keeps samples. CI builds and preview deployments
     // hold the same database key, and a row carries nothing that tells a test
     // run from a player, so their browser tests were being stored as real ones.
-    if (process.env.VERCEL_ENV !== 'production') return null;
+    if (!isProductionRuntime(process.env)) return null;
     const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
     const key = serviceRoleKeyOrNull('api/trivia/rum-beacon');
     if (!url || !key) return null;

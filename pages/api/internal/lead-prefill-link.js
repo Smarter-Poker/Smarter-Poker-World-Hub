@@ -53,12 +53,25 @@ export default async function handler(req, res) {
   const formName = typeof body.formName === 'string' && body.formName.trim() ? body.formName.trim().slice(0, 160) : null;
   const adIdTop = typeof body.adId === 'string' && body.adId.trim() ? body.adId.trim().slice(0, 64) : null;
   const formIdTop = typeof body.formId === 'string' && body.formId.trim() ? body.formId.trim().slice(0, 64) : null;
-  const offerType = inferKingsClubAdOfferFromCampaign({
+  let offerType = inferKingsClubAdOfferFromCampaign({
     offer: body.offer || body.offerType,
     adName: adName || '',
     formName: formName || '',
     utmCampaign: typeof body.utmCampaign === 'string' ? body.utmCampaign : '',
   });
+  if (!offerType && (adIdTop || formIdTop)) {
+    try {
+      const lookupKeys = [adIdTop, formIdTop].filter(Boolean);
+      const { data: mapped } = await supabase
+        .from('club_invite_ad_offer_map')
+        .select('offer_type')
+        .in('ad_or_campaign_id', lookupKeys.slice(0, 4))
+        .limit(1);
+      if (Array.isArray(mapped) && mapped[0]?.offer_type) {
+        offerType = inferKingsClubAdOfferFromCampaign({ offer: mapped[0].offer_type }) || null;
+      }
+    } catch { /* non-blocking map fallback */ }
+  }
 
   const rawLeadCandidateTop = body.leadgenId ?? body.leadgen_id ?? body.leadId;
   const rawLeadIdTop = (typeof rawLeadCandidateTop === 'string' || typeof rawLeadCandidateTop === 'number')

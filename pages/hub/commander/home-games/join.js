@@ -205,7 +205,7 @@ export default function JoinHomeGame() {
     <CommanderPageShell>
       <SEOHead title="Join Home Game" description="Smarter.Poker" noindex={true} />
       <div className="cmd-page flex items-center justify-center px-4" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
-        <main className="max-w-md w-full text-center py-16">
+        <main className="cmd-panel hg-join max-w-md w-full text-center p-5">
           {(authChecking || state === 'idle' || state === 'joining') && (
             <>
               <h1 className="text-xl font-semibold text-white mb-2">Joining The Game</h1>
@@ -254,7 +254,7 @@ export default function JoinHomeGame() {
             <>
               <h1 className="text-xl font-semibold text-white mb-2">Could Not Join</h1>
               <p className="text-sm text-[#9FB3C8] mb-6">{message}</p>
-              <div className="flex items-center justify-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-3">
                 <button type="button" onClick={() => doJoin()} className="cmd-btn cmd-btn-secondary px-4 h-11">
                   Try Again
                 </button>

@@ -186,7 +186,11 @@ export class HomeGamesRoom {
     if (name === 'hg_game_desk') return this.desk(viewer, args.p_game);
     if (name === 'hg_my_nights') return this.nights(viewer);
     if (name === 'hg_continuity') return { until: null, source: null, matchingLayouts: 0, prior: `${this.date}T19:00:00`, canMove: true, away: 0 };
-    if (name === 'hg_planner') return { success: true, templates: {} };
+    if (name === 'hg_planner') return {
+      success: true, templates: {}, visits: 1, links: [], messages: [], helpers: [], venues: {}, active: true,
+      staff: viewer === HOST.id, owner: viewer === HOST.id,
+      games: [{ id: GAME_ID, title: 'Friday Night Holdem', scheduled_date: this.date, status: 'scheduled' }],
+    };
     if (name === 'rpc_hg_list_tournaments') return [];
     return null;
   }
@@ -220,6 +224,7 @@ export class HomeGamesRoom {
         ? { success: true, reservationId: this.seatOf(link.person!)!.id } : { success: false, error: (r.body as any).message, message: 'That Seat Was Taken' });
     }
     if (url.origin === origin && path.startsWith('/api/commander/')) {
+      if (path === '/api/commander/home-games/groups' && request.method() === 'GET') return json({ groups: [this.group()] });
       if (path === `/api/commander/home-games/groups/${GROUP_ID}`) return json({ success: true, group: this.group() });
       if (path === `/api/commander/home-games/groups/${GROUP_ID}/members`) {
         return json({ success: true, members: PEOPLE.map((p) => ({ id: 'm-' + p.id, user_id: p.id, status: 'approved', role: p.id === HOST.id ? 'owner' : 'member', joined_at: '2026-01-01T00:00:00Z', profiles: { display_name: p.name, avatar_url: null } })) });
@@ -228,6 +233,9 @@ export class HomeGamesRoom {
         return json({ success: true, events: [{ id: GAME_ID, group_id: GROUP_ID, title: 'Friday Night Holdem', scheduled_date: this.date, start_time: '19:00:00', status: 'scheduled', format: 'cash', game_type: 'nlhe', stakes: '$1/$2', max_players: 9, rsvp_yes: 3 }] });
       }
       return json({ success: true, data: { transactions: [] } });
+    }
+    if (url.origin === origin && path === '/api/public/home-games/' + PUBLIC_SLUG) {
+      return json({ success: true, data: { group: { id: GROUP_ID } } });
     }
     if (url.origin === origin && path.startsWith('/api/')) return json({ success: true, data: [], groups: [], notifications: [], count: 0 });
     // The public page is rendered on the server from its own API, whose address

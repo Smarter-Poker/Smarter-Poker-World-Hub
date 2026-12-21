@@ -493,7 +493,7 @@ test('every Home Games route renders exactly one main landmark in every state', 
   const expected = new Map([
     [LEGACY_INVITE, 4],
     [CMD_DETAIL, 3],
-    [CMD_MANAGE, 3],
+    [CMD_MANAGE, 4], // Loading, unavailable access check, denied, and the console.
     [CMD_ROSTER, 2],
   ]);
   for (const file of [

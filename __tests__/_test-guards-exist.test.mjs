@@ -1,8 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import './kings-club-ad-offer-autopayout.law.test.mjs';
+import './email-verify-code-route.test.mjs';
 // 2026-12-20: Trivia play, answers, the review list and bracket reloads match their limits.
 import './trivia-play-is-never-throttled.law.test.mjs';
 import './refused-requests-explain-and-retry.law.test.mjs';
+import './refused-requests-read-plainly-everywhere.law.test.mjs';
 import './commander-league-display.test.mjs';
 import './commander-league-player-hardening.test.mjs';
 import './commander-leagues-ecosystem.test.mjs';
@@ -1701,6 +1703,10 @@ import './world-hub-perf-and-crash-hardening.law.test.mjs';
 import './invite-signup-branding.test.mjs';
 // 2026-12-20: per-recipient messenger sends are paced, never duplicated, and reported honestly.
 import './share-and-invite-sends-are-paced.law.test.mjs';
+import './test-runs-do-not-write-telemetry.law.test.mjs';
+import './quick-spot-drill-is-never-throttled.law.test.mjs';
+import './bug-reports-are-counted-across-servers.law.test.mjs';
+import './chip-offer-read-and-cashout-bulk-cancel-are-paced.law.test.mjs';
 import './money-and-mail-caps-are-counted-across-servers.law.test.mjs';
 import './invite-signup-hardening.law.test.mjs';
 // 2026-12-19 (Route A): a personal signup link prefills the lead's name, email and phone.
@@ -1822,6 +1828,8 @@ import './world-hub-phase50-bing-sitescan-zero-issues.law.test.mjs';
 // Imported so CHECK 8 runs it on every pull request.
 import './help-links-to-the-guide-for-your-screen.law.test.mjs';
 import './world-hub-phase51-53-commander-seo-and-polish.law.test.mjs';
+import './world-hub-phase54-commander-funnel-and-roi.law.test.mjs';
+import './world-hub-phase55-commander-b2b-and-sitemap-fortress.law.test.mjs';
 // 2026-12-17: the field guides live on smarter.poker/guides; every guide
 // routes, every internal link resolves, the copy matches its source digest.
 // Imported here so CHECK 8 runs it on every pull request.

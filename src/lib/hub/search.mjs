@@ -1,0 +1,103 @@
+// Adapt the directory to the existing drawer and Ctrl/Cmd+K presentations.
+// Action results are commands, never guessed URLs such as /hub/club-commander.
+import { HUB_DESTINATIONS, getHubDestination, matchHubDestination, searchHubDestinations } from './navigation.mjs';
+import { isAccountSettingsHref } from '../../config/fallbackMenuSafety.mjs';
+
+const byHref = new Map(HUB_DESTINATIONS.filter(d => d.href).map(d => [d.href, d]));
+const isArena = href => /^\/hub\/club-arena(?:[/?]|$)/.test(href);
+const matches = (text, query) => typeof text === 'string' && text.toLowerCase().includes(query);
+
+export function openHubAction(action, { openClubCommander, openPageOverlay }) {
+  switch (action) {
+    case 'commander': return openClubCommander();
+    case 'notifications': return openPageOverlay('notifications', { url: getHubDestination('notifications').href });
+    case 'wallet': return window.dispatchEvent(new Event('hub-open-wallet'));
+    case 'customize': return window.dispatchEvent(new Event('hub-open-customizer'));
+    default: throw new Error('Unknown Hub Action');
+  }
+}
+
+function menuLink({ id, label, href }) {
+  return { id, type: 'navigation', label, href, hardNav: isArena(href) };
+}
+
+// A pin selected in search must still resolve after the query is cleared.
+// Never convert a stored URL into a menu link unless it is in the directory.
+export function hubFavorite(href) {
+  const entry = byHref.get(href);
+  return entry && !isAccountSettingsHref(href) ? menuLink(entry) : undefined;
+}
+
+export function mergeHubMenuResults(query, localResults, hiddenIds, runAction) {
+  const hidden = new Set(hiddenIds);
+  const results = [];
+  const hrefs = new Set();
+  const labels = new Set();
+  function add(row) {
+    const { href, label } = row.item;
+    const key = label.toLowerCase();
+    if (labels.has(key) || (href && hrefs.has(href))) return;
+    labels.add(key);
+    if (href) hrefs.add(href);
+    results.push(row);
+  }
+  // A plain Settings request always means the account. Direct requests for
+  // privacy or notifications can still target the relevant section.
+  const accountOnly = matchHubDestination(query)?.id === 'settings';
+  for (const entry of searchHubDestinations(query)) {
+    const { id, label, href, action } = entry;
+    if (hidden.has(id) || (accountOnly && id !== 'settings' && isAccountSettingsHref(href))) continue;
+    // Keep the configured handler, icon and flags when the local row matches.
+    // Notifications use the drawer's native modified-click and popup policy.
+    const local = localResults.find(({ item }) => href
+      ? item.href === href || (item.label === label && item.href?.startsWith(href + '?'))
+      : item.label === label);
+    if (local) add(local);
+    else add({
+      index: 'hub-' + id,
+      item: href ? menuLink(entry) : { id, label, type: 'action', onClick: () => runAction(action) },
+    });
+  }
+  for (const result of localResults) {
+    if (!hidden.has(byHref.get(result.item.href)?.id)) add(result);
+  }
+  return results;
+}
+
+export function searchHubOverlay(query, hiddenIds = [], cards = [], games = []) {
+  const q = typeof query === 'string' ? query.trim().toLowerCase() : '';
+  if (!q || q.length > 256) return [];
+  const hidden = new Set(hiddenIds);
+  const results = new Map();
+  function add(entry) {
+    if (!entry || hidden.has(entry.id) || results.has(entry.id)) return;
+    results.set(entry.id, {
+      id: 'hub-' + entry.id, label: entry.label, subtitle: 'World Hub',
+      route: entry.href, action: entry.action, hardNav: isArena(entry.href),
+    });
+  }
+  searchHubDestinations(q).forEach(add);
+  // Keep searches by the full registry descriptions, even when a card has
+  // different copy from the directory. Never synthesize a route for a card.
+  for (const card of cards) {
+    if (card && [card.id, card.label, card.description].some(text => matches(text, q))) {
+      add(getHubDestination(card.id));
+    }
+  }
+  if (matches('News & Strategy', q)) add(getHubDestination('news'));
+
+  // The training library already ships with the overlay. Keep it out of
+  // drawers on unrelated pages and keep the existing eight-drill limit.
+  const drills = new Map();
+  for (const game of games) {
+    if (!game?.id || !game.name || drills.has(game.id)) continue;
+    if (![game.id, game.name, game.category, game.description, game.exerciseTitle, game.legacyName]
+      .some(text => matches(text, q))) continue;
+    drills.set(game.id, {
+      id: 'train-' + game.id, label: game.name, subtitle: 'Training • ' + (game.category || 'GTO'),
+      route: '/hub/training?autoLaunch=' + encodeURIComponent(game.id),
+    });
+    if (drills.size === 8) break;
+  }
+  return [...results.values(), ...drills.values()];
+}

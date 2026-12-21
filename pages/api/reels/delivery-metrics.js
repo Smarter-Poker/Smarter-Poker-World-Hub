@@ -1,5 +1,6 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { isProductionRuntime } from '../../../src/lib/isProductionRuntime.mjs';
 import { REELS_TELEMETRY_LIMIT } from '../../../src/lib/reelsDeliveryContract.mjs';
 
 const SURFACES = new Set(['standalone', 'social', 'library']);
@@ -62,6 +63,9 @@ export default async function handler(req, res) {
     battery_level: bounded(req.body?.battery_level, 0, 1),
     data_saver: req.body?.data_saver === true,
   };
+  // Only the production site keeps delivery measurements; a CI build or a
+  // preview holds the same database key and its browser is not a viewer.
+  if (!isProductionRuntime(process.env)) return res.status(202).json({ success: true });
   try {
     const { error } = await serviceClient().from('reels_delivery_metrics').insert(row);
     if (error) throw error;

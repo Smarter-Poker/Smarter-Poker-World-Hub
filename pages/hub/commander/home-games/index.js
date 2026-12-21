@@ -345,6 +345,7 @@ export default function PlayerHomeGamesHub() {
         <div className="border-b-2 border-[#445E77] bg-[#0F1C32]">
           <div className="cmd-home-games-tabs max-w-6xl mx-auto px-4 flex gap-1">
             <button
+              aria-pressed={activeTab === 'my-games'}
               onClick={() => setActiveTab('my-games')}
               className={`px-4 py-3 text-sm font-bold uppercase tracking-wide border-b-2 transition-colors ${
                 activeTab === 'my-games'
@@ -355,6 +356,7 @@ export default function PlayerHomeGamesHub() {
               My Games
             </button>
             <button
+              aria-pressed={activeTab === 'discover'}
               onClick={() => setActiveTab('discover')}
               className={`px-4 py-3 text-sm font-bold uppercase tracking-wide border-b-2 transition-colors flex items-center gap-2 ${
                 activeTab === 'discover'
@@ -366,6 +368,7 @@ export default function PlayerHomeGamesHub() {
               Discover
             </button>
             <button
+              aria-pressed={activeTab === 'calendar'}
               onClick={() => setActiveTab('calendar')}
               className={`px-4 py-3 text-sm font-bold uppercase tracking-wide border-b-2 transition-colors flex items-center gap-2 ${
                 activeTab === 'calendar'

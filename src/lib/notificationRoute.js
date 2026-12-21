@@ -92,14 +92,24 @@ function clean(url) {
 export function resolveNotificationRoute(n) {
     if (!n) return null;
 
-    // ── 1. Explicit destination already stored on the row ──────────────
-    // Backend triggers set these for home_game/home_group/live/system.
-    // They are authoritative: never second-guess a producer that told us.
-    const explicit = clean(n.link) || clean(n.action_url);
-    if (explicit) return explicit;
-
     const t = String(n.type || '').trim();
     const d = payload(n);
+
+    // ── 1. Explicit destination already stored on the row ──────────────
+    // Backend triggers set these for home_game/home_group/live/system.
+    // They are authoritative: never second-guess a producer that told us,
+    // except when an owner operational alert stored the generic `/hub/club-arena`
+    // root fallback alongside an attributed `tournament_id` or `table_id`.
+    const explicit = clean(n.link) || clean(n.action_url);
+    if (explicit) {
+        if (explicit === CA && d.source === 'owner-real-alert' && d.kind !== 'money') {
+            const tid = pick(d, 'tournament_id', 'tournamentId');
+            if (tid) return `${CA}/tournaments/${tid}`;
+            const tblId = pick(d, 'table_id', 'tableId');
+            if (tblId) return `${CA}/table/${tblId}`;
+        }
+        return explicit;
+    }
 
     // ── 2. Club Arena poker types ─────────────────────────────────────
     // The seat-open alert is the single largest dead-click population in

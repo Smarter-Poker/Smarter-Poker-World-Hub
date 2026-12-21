@@ -1,4 +1,4 @@
-import { toast } from 'react-hot-toast';
+import { toast } from '../../../stores/toastStore';
 import { getAccessToken } from '../../../lib/authUtils';
 
 // Phase 41/audit-sweep-B-mgmt: idempotency-token generator used by the DM,
@@ -29,7 +29,7 @@ export async function startDirectMessage(id, targetUserId, router) {
       body: JSON.stringify({ target_user_id: targetUserId })
     });
     const data = await res.json();
-    if (data.success && data.dm_url) {
+    if (res.ok && data.success === true && !data.error && typeof data.dm_url === 'string' && /^\/hub\/messenger\?conversation=[^&?#\s]+$/.test(data.dm_url)) {
       router.push(data.dm_url);
     } else {
       toast.error(data.error?.message || data.error || 'Failed To Start Message');

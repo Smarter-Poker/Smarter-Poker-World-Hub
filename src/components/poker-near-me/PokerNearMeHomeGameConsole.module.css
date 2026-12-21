@@ -322,6 +322,12 @@
 }
 
 .hostAction.hostAction {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-auto-flow: row;
+  padding: 10px 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
   width: 100% !important;
   max-width: 348px;
   min-height: 44px !important;
