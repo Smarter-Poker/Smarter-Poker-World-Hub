@@ -43,6 +43,10 @@ computed from the pacing, and a test drives the real page code against the real 
   browser tests appeared as 110 refusals on `/api/trivia/rum-beacon`. `src/lib/rateLimitRefusals.mjs` now records only
   when `VERCEL_ENV` is `production`, pinned in the same law test.
 
+- `/hub/trivia/endless` failed the mobile layout-shift budget (0.101 against 0.1) on five unrelated pull requests. The
+  page drew its two buttons under a one-line loading message and then swapped in the full intro, which moved the
+  buttons about 400px. The buttons now arrive with the intro (measured 0.1019 before, 0.0008 after).
+
 ## Rules that follow
 
 1. A route that a page calls on a timer or per keystroke gets its cap from a budget file the page also reads. A literal
