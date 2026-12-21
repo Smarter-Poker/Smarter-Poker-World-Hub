@@ -567,3 +567,124 @@ body.world-poker-near-me :is(.more-tools-stack, .pnm-console-tool, .pnm-console-
     page-break-inside: avoid;
   }
 }
+
+/* Home Games uses Commander markup inside the Poker Near Me routes.
+   Keep the scene on the masthead, with a single raised edge per surface. */
+body [data-pnm-home-games='true'] :is(main, .hg-member, .cmd-panel, .hg-group-header),
+body :is(.hgs-page, .hgd-page, .home-game-code-page, .pnm-home-geo-page, .hg-guide) {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+body.world-poker-near-me [data-pnm-home-games='true'] :is(.cmd-panel, .cmd-header-bar, .cmd-header-full),
+body [data-pnm-home-games='true'][role='dialog'] > :is(div,form):not([aria-hidden]),
+body :is(.hgs-page .hgs-section, .hgs-seat-modal, .hgs-vouchers-modal, .hgd-main > [role='tabpanel'], .hg-guide .hg-guide-card,
+         .home-game-code-page__state > section, .pnm-home-geo-page header) {
+  border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 7px stretch !important;
+}
+body.world-poker-near-me [data-pnm-home-games='true'] .cmd-panel,
+body .hgd-main > [role='tabpanel'], body .hg-guide .hg-guide-card,
+body .pnm-home-geo-page header {
+  background: linear-gradient(145deg,#112842,#071526 56%,#030c16) !important;
+  color: #ebf5ff;
+}
+body .pnm-home-geo-page header, body .hgd-main > [role='tabpanel'] {
+  padding: clamp(12px, 3vw, 24px);
+  border: 1px solid transparent;
+}
+body .pnm-home-geo-page header h1 { font-size: clamp(24px, 5vw, 42px); line-height: 1.15; }
+body.world-poker-near-me [data-pnm-home-games='true'] :is(.hg-host-nav button,.cmd-home-games-tabs button,.cmd-btn-secondary),
+body :is(.hgd-tabs .hgd-tab,.hgs-page .hgs-ghost-btn,.hg-guide .hg-guide-btn) {
+  border: 1px solid transparent !important;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+  background: linear-gradient(#1b324b,#0a192a 55%,#061322) !important;
+  color: #edf7ff !important;
+  min-height: 44px;
+  white-space: normal;
+}
+body.world-poker-near-me [data-pnm-home-games='true'] :is(.cmd-btn-primary,.hg-host-nav button[aria-pressed='true'],
+  .cmd-home-games-tabs button[aria-pressed='true'],[role='dialog'] button[aria-pressed='true']),
+body :is(.hgd-tabs .hgd-tab[aria-selected='true'],.hgs-page .hgs-primary-btn,.hgs-seat-backdrop .hgs-primary-btn,.hg-guide .hg-guide-primary) {
+  border: 1px solid transparent !important;
+  border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 5px stretch !important;
+  background: linear-gradient(#176ad4,#054797 63%,#073575) padding-box !important;
+  color: white !important;
+  min-height: 44px;
+  text-shadow: 0 1px 2px #041630;
+}
+body [data-pnm-home-games='true'] :is(button,.cmd-btn) {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  line-height: 1.25;
+}
+body [data-pnm-home-games='true'] :is(.cmd-btn,.hg-host-nav button):enabled:active { filter: brightness(.85); }
+body [data-pnm-home-games='true'] :is(.hg-member-actions button,.hg-roster button,button[aria-label]:has(>svg:only-child)) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+body [data-pnm-home-games='true'] :is(input:not([type='checkbox'],[type='radio']),select,textarea),
+body :is(.hgs-seat-modal,.hgd-main,.home-game-code-page) :is(input,select,textarea) {
+  font-size: max(16px,1rem) !important;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+body [data-pnm-home-games='true'] .hg-event > div:first-child { gap: 12px; }
+body [data-pnm-home-games='true'] .hg-event > div:first-child > div:last-child { flex-wrap: wrap; }
+body [data-pnm-home-games='true'] .hg-event > div:first-child p { font-size: 18px; font-weight: 750; }
+.hg-join .cmd-btn { padding-block: 10px; }
+.hg-roster table { table-layout: fixed; font-variant-numeric: tabular-nums; }
+.hg-roster th:first-child { width: 25%; }
+.hg-roster :is(th,td) { padding: 12px; }
+.hg-roster button { flex: none; }
+@media (max-width: 900px) {
+  .hg-roster table, .hg-roster tbody { display: block; }
+  .hg-roster thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .hg-roster tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 12px;
+    padding: 16px;
+    border-bottom: 1px solid #3c5773;
+  }
+  .hg-roster td { padding: 0; text-align: start; }
+  .hg-roster td:is(:first-child,:last-child) { grid-column: 1 / -1; }
+  .hg-roster td:not(:first-child,:last-child)::before {
+    content: attr(data-label);
+    display: block;
+    color: #abc9e6;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+  .hg-roster td:last-child > div { flex-wrap: wrap; }
+}
+@media (max-width: 560px) {
+  body [data-pnm-home-games='true'] header.hg-group-header > div {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .hg-group-header > div > div:last-child { flex-wrap: wrap; }
+  .hg-group-header h1 { line-height: 1.12; }
+  .hg-member-actions:not(:empty) { flex-basis: 100%; justify-content: flex-end; }
+  .hg-event > div:first-child > div:last-child { width: 100%; }
+  .hg-event > div:first-child .cmd-btn { flex: 1; }
+  body [data-pnm-home-games='true'][role='dialog'] { padding: 10px; }
+  body [data-pnm-home-games='true'][role='dialog'] .cmd-panel { padding-inline: 0; max-height: calc(100dvh - 30px); }
+  body [data-pnm-home-games='true'] .cmd-home-games-header-actions .cmd-btn { padding-inline: 6px !important; }
+}
+
+/* The shared RSVP manager lives inside the narrower event panel here. */
+.hg-rsvps { container-type: inline-size; }
+.hg-rsvps .grid { gap: 6px; }
+.hg-rsvps button { min-width: 44px; min-height: 44px; }
+.hg-rsvps .cmd-panel.ring-1 { outline: 2px solid #71dcff; }
+.hg-rsvps .flex { min-width: 0; flex-wrap: wrap; row-gap: 8px; }
+.hg-rsvps button[title] { display: inline-grid; place-items: center; }
+@container (max-width: 440px) {
+  .hg-rsvps .grid-cols-5 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hg-rsvps .grid-cols-5 > :last-child { grid-column: 1/-1; }
+}

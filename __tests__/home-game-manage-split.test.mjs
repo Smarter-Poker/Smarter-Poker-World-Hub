@@ -40,11 +40,13 @@ test('the first load stays inside its budget', () => {
   // Static imports are the first load. Each new one is a decision, not a habit.
   const statics = [...page.matchAll(/^import .* from '([^']+)';/gm)].map((m) => m[1].replace(/^(\.\.\/)+/, ''));
   assert.deepEqual(statics.sort(), [
-    'lucide-react', 'next/router', 'react', 'react-hot-toast',
+    'lucide-react', 'next/router', 'react',
     'src/components/commander/CommanderPageShell', 'src/components/home-games/manage/tabChunk',
     'src/components/poker-near-me/CasinoActionDialog', 'src/components/seo/SEOHead',
-    'src/hooks/useTrainingBus', 'src/lib/authUtils', 'src/lib/home-games/urls', 'src/lib/supabase',
+    'src/hooks/useTrainingBus', 'src/lib/authUtils', 'src/lib/home-games/urls', 'src/lib/supabase', 'src/stores/toastStore',
   ]);
+  // The site mounts ToastContainer, which listens only to the Hub store.
+  for (const file of [MANAGE_PAGE, ...manageParts()]) assert.doesNotMatch(read(file), /from 'react-hot-toast'/);
   const lines = page.split('\n').length;
   assert.ok(lines <= 560, `the page is ${lines} lines; move tab code into ${MANAGE_DIR}`);
   for (const file of manageParts()) {

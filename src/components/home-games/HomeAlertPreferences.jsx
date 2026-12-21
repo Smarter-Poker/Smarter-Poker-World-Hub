@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { toast } from 'react-hot-toast';
+import { toast } from '../../stores/toastStore';
 import { supabase } from '../../lib/supabase';
 import { enablePush, sendTestPush, thisDeviceServerEnrolled } from '../../lib/push-client';
 import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';

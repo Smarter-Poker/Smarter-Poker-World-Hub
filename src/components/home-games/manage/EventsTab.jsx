@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Calendar, Clock, DollarSign, Trash2, Users } from 'lucide-react';
-import { toast } from 'react-hot-toast';
+import { toast } from '../../../stores/toastStore';
 import { getAccessToken } from '../../../lib/authUtils';
 import { gameClock } from '../../../lib/home-games/playerSchedule.mjs';
 import { startDirectMessage } from './requests';
@@ -17,29 +18,45 @@ export default function EventsTab({
   expandedEventId, setExpandedEventId, eventRsvps, setEventRsvps, rsvpLoading, setRsvpLoading,
   seatRefreshKey, setRosterPickerState, setCreateTableState, setShowScheduleModal,
 }) {
-  async function loadEventRsvps(eventId) {
-    setRsvpLoading(true);
-    try {
+  const [readFailed, setReadFailed] = useState(false);
+  const [revision, refresh] = useState(0);
+  const [updating, setUpdating] = useState(false);
+
+  // Only the currently expanded game can publish a result, including errors
+  // and the end of loading. Switching tabs also retires the previous read.
+  useEffect(() => {
+    if (!expandedEventId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function loadEventRsvps(eventId) {
+      setReadFailed(false);
+      setRsvpLoading(true);
+      try {
         const token = getAccessToken();
-      const res = await fetch(`/api/commander/home-games/events/${eventId}/rsvp`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
-      const data = await res.json();
-      setEventRsvps(data.rsvps || data.data?.rsvps || []);
-    } catch (err) {
-      console.warn('Load RSVPs failed:', err);
-      setEventRsvps([]);
-      // bug-hunt-zero/B-MGR-5: an empty RSVP list could mean "no RSVPs yet"
-      // OR "load failed". Without a toast the host can't tell which, so
-      // they might think nobody's coming when really the request 500'd.
-      toast.error(err && err.message ? `Couldn't Load RSVPs: ${err.message}` : 'Failed To Load RSVPs');
-    } finally {
-      setRsvpLoading(false);
+        const res = await fetch(`/api/commander/home-games/events/${eventId}/rsvp`, {
+          headers: { Authorization: `Bearer ${token}` }, signal,
+        });
+        const data = await res.json();
+        const rows = data.rsvps ?? data.data?.rsvps;
+        if (!res.ok || data.error || data.success === false || !Array.isArray(rows)) {
+          throw new Error('Failed To Load RSVPs');
+        }
+        if (!signal.aborted) setEventRsvps(rows);
+      } catch (err) {
+        if (signal.aborted) return;
+        console.warn('Load RSVPs failed:', err);
+        setReadFailed(true);
+      } finally {
+        if (!signal.aborted) setRsvpLoading(false);
+      }
     }
-  }
+    loadEventRsvps(expandedEventId);
+    return () => controller.abort();
+  }, [expandedEventId, revision, setEventRsvps, setRsvpLoading]);
 
   async function handleRsvpAction(rsvpId, action) {
+    if (updating) return;
+    setUpdating(true);
     // bug-hunt-zero/B-MGR-3: was a silent-failure factory - host clicks
     // approve/decline, server 4xx's, list silently reloads showing no
     // change. Now we check res.ok and surface the error.
@@ -54,15 +71,16 @@ export default function EventsTab({
         body: JSON.stringify({ status: action })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) {
+      if (!res.ok || data.error || data.success !== true) {
         const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Update RSVP (${res.status})`;
         throw new Error(msg);
       }
-      if (expandedEventId) loadEventRsvps(expandedEventId);
+      refresh(value => value + 1);
     } catch (err) {
-      setRsvpLoading(false);
       console.warn('RSVP action failed:', err);
       toast.error(err && err.message ? err.message : 'Failed To Update RSVP');
+    } finally {
+      setUpdating(false);
     }
   }
 
@@ -77,15 +95,15 @@ export default function EventsTab({
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` }
       });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success !== true || data.error) {
         const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Delete Event (${res.status})`;
         throw new Error(msg);
       }
+      setExpandedEventId(current => current === event.id ? null : current);
       toast.success('Event Deleted');
       fetchData();
     } catch (error) {
-      setRsvpLoading(false);
       console.warn('Delete failed:', error);
       toast.error(error.message || 'Delete Failed');
     }
@@ -118,14 +136,14 @@ export default function EventsTab({
         return (
           <div
             key={event.id}
-            className="cmd-panel p-4"
+            className="cmd-panel hg-event p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-semibold text-white">
                   {eventDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
                 </p>
-                <div className="flex items-center gap-4 mt-1 text-sm text-[#9FB3C8]">
+                <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-[#9FB3C8]">
                   <span className="flex items-center gap-1">
                     <Clock className="w-4 h-4" />
                     {eventDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
@@ -148,9 +166,12 @@ export default function EventsTab({
                       setExpandedEventId(null);
                     } else {
                       setExpandedEventId(event.id);
-                      loadEventRsvps(event.id);
+                      setEventRsvps([]);
+                      setReadFailed(false);
+                      setRsvpLoading(true);
                     }
                   }}
+                  aria-expanded={expandedEventId === event.id}
                   className="cmd-btn cmd-btn-secondary text-xs px-3 py-1"
                 >
                   {expandedEventId === event.id ? 'Hide RSVPs' : 'Manage RSVPs'}
@@ -207,17 +228,22 @@ export default function EventsTab({
                     });
                   } }}
                 />
-                <RSVPManager
+                {readFailed ? (
+                  <div role="alert" className="flex flex-wrap items-center gap-3">
+                    Could Not Load RSVPs
+                    <button type="button" className="cmd-btn" onClick={() => refresh(value => value + 1)}>Try Again</button>
+                  </div>
+                ) : <div className="hg-rsvps"><RSVPManager
                   rsvps={eventRsvps}
                   event={event}
                   isHost={isGroupStaff}
-                  isLoading={rsvpLoading}
+                  isLoading={rsvpLoading || updating}
                   onApprove={(rsvpId) => handleRsvpAction(rsvpId, 'yes')}
                   onDecline={(rsvpId) => handleRsvpAction(rsvpId, 'no')}
                   onWaitlist={(rsvpId) => handleRsvpAction(rsvpId, 'waitlist')}
                   onRemove={(rsvpId) => handleRsvpAction(rsvpId, 'removed')}
                   onSendMessage={(userId) => startDirectMessage(group.id, userId, router)}
-                />
+                /></div>}
               </div>
             )}
           </div>

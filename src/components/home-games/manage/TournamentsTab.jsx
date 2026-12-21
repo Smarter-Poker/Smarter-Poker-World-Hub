@@ -1,5 +1,5 @@
 import { Plus, Trophy } from 'lucide-react';
-import { toast } from 'react-hot-toast';
+import { toast } from '../../../stores/toastStore';
 import { supabase } from '../../../lib/supabase';
 import TournamentList from '../TournamentList';
 

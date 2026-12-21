@@ -42,6 +42,6 @@ test('no Home Game player file contains an emoji or pictograph', () => {
 
 test('the roster seating notice is a plain toast with no icon', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src/components/home-games/HomeGamesSeatReservation.jsx'), 'utf8');
-    assert.match(src, /toast\('Seating From The Roster Is Available On The Host Dashboard\.'\);/);
+    assert.match(src, /toast\.info\('Seating From The Roster Is Available On The Host Dashboard\.'\);/);
     assert.doesNotMatch(src, /icon:\s*'/);
 });
