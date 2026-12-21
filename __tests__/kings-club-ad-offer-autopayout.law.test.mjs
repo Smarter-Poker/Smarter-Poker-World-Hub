@@ -702,3 +702,70 @@ test('V2 SUITE: Google 1-step OAuth, signed sp_did device cookie, iOS QuickType 
   assert.match(readRepo('src/lib/dailyDigest/render.mjs'), /KINGS CLUB Ad Offers/);
   assert.match(readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx'), /Pick Poker Alias/);
 });
+
+test('POST-DEPLOY HARDENING: cron bulk-email array adapter, zero-cost carrier fallback, queue missing-row backfill, meta-leads & Route B ad_offer_map, and Google 1-step verify-phone unlock screen', async () => {
+  const { lookupLeadPrefillByPhone } = await import('../src/lib/meta/leadPhoneMatch.mjs');
+
+  // 1. Cron signup-welcome-back.js normalizes `to` into an array for sendBulkEmail (never silently drops string `to`)
+  const cronSrc = readRepo('pages/api/cron/signup-welcome-back.js');
+  assert.match(cronSrc, /sendAdOfferBulkEmail[\s\S]*?Array\.isArray\(opts\.to\)/);
+
+  // 2. Route B phone lookup falls back to club_invite_ad_offer_map when intake offer_type/ad_name lack keywords
+  const routeBDb = {
+    from(table) {
+      const chain = {
+        select() { return chain; },
+        eq() { return chain; },
+        gte() { return chain; },
+        in() { return chain; },
+        order() { return chain; },
+        limit() { return chain; },
+        async maybeSingle() {
+          if (table === 'meta_lead_ads_intake') {
+            return {
+              data: {
+                leadgen_id: 'lead-map-1',
+                first_name: 'Alex',
+                encrypted_prefill: null,
+                offer_type: null,
+                ad_name: 'New Leads Ad - Lightning Ad 1 v10',
+                ad_id: '120249378908160539',
+                form_id: null,
+              },
+              error: null,
+            };
+          }
+          return { data: null, error: null };
+        },
+        then(resolve) {
+          if (table === 'club_invite_ad_offer_map') {
+            return resolve({ data: [{ offer_type: 'ticket35' }], error: null });
+          }
+          return resolve({ data: [], error: null });
+        },
+      };
+      return chain;
+    },
+  };
+  const routeBHit = await lookupLeadPrefillByPhone(routeBDb, {
+    phone: '3125551234',
+    openTokenFn: () => null,
+  });
+  assert.equal(routeBHit.matched, true);
+  assert.equal(routeBHit.offerType, 'ticket35');
+
+  // 3. Meta Leads webhook falls back to club_invite_ad_offer_map
+  assert.match(readRepo('pages/api/webhooks/meta-leads.js'), /club_invite_ad_offer_map/);
+
+  // 4. verify-phone.js shows unlocked celebration card for Google 1-step auto_issued AND never bounces off after 2s
+  const vpSrc = readRepo('pages/hub/verify-phone.js');
+  assert.match(vpSrc, /data\.adOffer\?\.success[\s\S]*?setEmailOfferUnlocked\(/);
+  assert.match(vpSrc, /stage !== 'done' \|\| needsReview \|\| waitingEmailForAdOffer \|\| emailOfferUnlocked/);
+
+  // 5. send-otp.js stamps sp_did cookie lazily; kingsClubAdOfferPayout.mjs computes zero-cost carrier fallback & backfills missing queue rows
+  assert.match(readRepo('pages/api/sms/send-otp.js'), /ensureDeviceIdCookie/);
+  const payoutSrc = readRepo('src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+  assert.match(payoutSrc, /checkSmsDestination/);
+  assert.match(payoutSrc, /Auto-Reconciled From Midway Union Promo Wallet/);
+  assert.match(readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx'), /data\.autoUnlocked/);
+});

@@ -513,8 +513,30 @@ export async function attemptKingsClubAdOfferAutoPayout(
   }
 
   // Stamp claim IP hash & carrier type before RPC so velocity & VoIP guards run atomically.
+  // If carrierType was not passed by the caller (e.g. email verify / join / cron),
+  // compute a zero-cost libphonenumber-js line-type fallback from the player's phone.
   const ipHash = clientIp ? hashClaimIpAddress(clientIp) : '';
-  const cleanCarrier = cleanShort(carrierType, 40).toLowerCase() || null;
+  let cleanCarrier = cleanShort(carrierType, 40).toLowerCase() || null;
+  if (!cleanCarrier) {
+    try {
+      let phoneForType = cleanShort(phone, 32);
+      if (!phoneForType && typeof supabase.from === 'function') {
+        const { data: pRow } = await supabase
+          .from('profiles')
+          .select('phone')
+          .eq('id', userId)
+          .maybeSingle();
+        if (typeof pRow?.phone === 'string') phoneForType = pRow.phone.trim();
+      }
+      if (phoneForType) {
+        const smsGuard = await import('../smsSendGuard.mjs').catch(() => null);
+        const detected = typeof smsGuard?.checkSmsDestination === 'function'
+          ? smsGuard.checkSmsDestination(phoneForType)?.type
+          : null;
+        if (detected) cleanCarrier = cleanShort(detected, 40).toLowerCase() || null;
+      }
+    } catch { /* non-blocking zero-cost carrier fallback */ }
+  }
   if (ipHash || cleanCarrier) {
     try {
       await seedKingsClubAdOffer(supabase, {
@@ -816,6 +838,9 @@ export async function runKingsClubAdOfferSweep(
                 html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Your ${escapeHtml(rewardLabel)} Is Waiting</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, finish verifying your phone &amp; email in 15 seconds and your <strong>${escapeHtml(rewardLabel)}</strong> will drop into KINGS CLUB automatically.</p><p style="margin:0;"><a href="${verifyUrl}" style="display:inline-block;background:#38bdf8;color:#06121f;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Unlock My KINGS CLUB Offer</a></p></div>`,
                 idempotencyKey: `kc-offer-verify-nudge:${row.user_id}`,
               });
+              if (!eRes?.ok) {
+                log(`[kings-club-ad-offers] verify nudge email failed for ${row.user_id}: ${eRes?.error || 'unknown'}`);
+              }
               nudged = Boolean(eRes?.ok);
             } catch { /* non-blocking email nudge */ }
           }
@@ -893,6 +918,9 @@ export async function runKingsClubAdOfferSweep(
           html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Your 35 Ticket Expires In ${daysLeft} Day${daysLeft === 1 ? '' : 's'}</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, do not let your free <strong>35-chip KINGS CLUB Tournament Ticket</strong> go unused!${nextTournament35?.name ? ` Next up: <strong>${escapeHtml(nextTournament35.name)}</strong>${nextTournament35.startLabel ? ` (${escapeHtml(nextTournament35.startLabel)})` : ''}.` : ''}</p><p style="margin:0;"><a href="${escapeHtml(link)}" style="display:inline-block;background:#38bdf8;color:#06121f;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Use My 35 Ticket Now</a></p></div>`,
           idempotencyKey: `kc-ticket-expiry-warn:${row.ticket_id}:${stageTag}`,
         }).catch(() => ({ ok: false }));
+        if (!eRes?.ok) {
+          log(`[kings-club-ad-offers] expiry warning email (${stageTag}) failed for ${row.user_id}: ${eRes?.error || 'unknown'}`);
+        }
 
         if (eRes?.ok) {
           const col = needs2d ? 'expiry_warn_2d_sent_at' : 'expiry_warn_7d_sent_at';
@@ -956,6 +984,9 @@ export async function runKingsClubAdOfferSweep(
           html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Ready For Your First Hand In KINGS CLUB?</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${isTicket ? '35 Free Tournament Ticket is' : '25 Free Bankroll Builder Chips are'}</strong> already waiting for you in KINGS CLUB.</p><p style="margin:0;"><a href="${escapeHtml(url)}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Open KINGS CLUB Now</a></p></div>`,
           idempotencyKey: `kc-offer-first-hand-nudge:${row.user_id}`,
         }).catch(() => ({ ok: false }));
+        if (!eRes?.ok) {
+          log(`[kings-club-ad-offers] first-hand nudge email failed for ${row.user_id}: ${eRes?.error || 'unknown'}`);
+        }
         if (eRes?.ok) {
           out.firstHandNudgesSent += 1;
           await supabase
@@ -971,39 +1002,75 @@ export async function runKingsClubAdOfferSweep(
   }
 
   // 5. Zero-drift queue reconciliation (auto_issued promo offers -> club_invite_ticket_queue)
+  // Updates drifted rows AND backfills missing queue rows for ad-matched players who
+  // arrived without /i/ZG9YGMZ so /admin/signup-health always shows 100% of paid offers.
   try {
     const { data: issuedOffers } = await supabase
       .from('club_invite_promo_offers')
-      .select('user_id, offer_type, ticket_id, expires_at, claimed_at')
+      .select('user_id, club_id, invite_code, offer_type, ticket_id, transaction_id, expires_at, claimed_at, utm_campaign')
       .eq('status', 'auto_issued')
       .order('claimed_at', { ascending: false })
       .limit(50);
     if (Array.isArray(issuedOffers) && issuedOffers.length > 0) {
       const issuedUids = [...new Set(issuedOffers.map((r) => r.user_id).filter(Boolean))];
-      const { data: driftedQ } = await supabase
+      const { data: existingQ } = await supabase
         .from('club_invite_ticket_queue')
         .select('id, user_id, ticket_status, auto_payout_status')
         .in('user_id', issuedUids.slice(0, 50))
-        .neq('ticket_status', 'issued')
         .limit(50);
-      if (Array.isArray(driftedQ) && driftedQ.length > 0) {
-        const byUid = new Map(issuedOffers.map((o) => [o.user_id, o]));
-        for (const q of driftedQ) {
-          const o = byUid.get(q.user_id);
-          if (!o) continue;
-          const { error: recErr } = await supabase
+      const qByUid = new Map((existingQ || []).map((q) => [q.user_id, q]));
+      const byUid = new Map(issuedOffers.map((o) => [o.user_id, o]));
+      for (const q of existingQ || []) {
+        if (q.ticket_status === 'issued' && q.auto_payout_status === 'auto_issued') continue;
+        const o = byUid.get(q.user_id);
+        if (!o) continue;
+        const { error: recErr } = await supabase
+          .from('club_invite_ticket_queue')
+          .update({
+            ticket_status: 'issued',
+            ticket_issued_at: o.claimed_at || nowIso,
+            offer_type: o.offer_type,
+            auto_payout_status: 'auto_issued',
+            auto_payout_ticket_id: o.ticket_id || null,
+            auto_payout_expires_at: o.expires_at || null,
+            updated_at: nowIso,
+          })
+          .eq('id', q.id);
+        if (!recErr) out.queueReconciledCount += 1;
+      }
+      const missingOffers = issuedOffers.filter((o) => o?.user_id && !qByUid.has(o.user_id));
+      if (missingOffers.length > 0) {
+        const missUids = missingOffers.map((o) => o.user_id).slice(0, 50);
+        const { data: missProfs } = await supabase
+          .from('profiles')
+          .select('id, username, total_hands_played')
+          .in('id', missUids.slice(0, 50));
+        const profMap = new Map((missProfs || []).map((p) => [p.id, p]));
+        for (const o of missingOffers) {
+          const p = profMap.get(o.user_id);
+          const { error: insErr } = await supabase
             .from('club_invite_ticket_queue')
-            .update({
+            .insert({
+              user_id: o.user_id,
+              club_id: o.club_id || KINGS_CLUB_UUID,
+              invite_code: o.invite_code || 'ZG9YGMZ',
+              username: p?.username || null,
+              display_name: p?.username || null,
+              phone_verified: true,
+              club_joined: true,
+              first_hand_played: Number(p?.total_hands_played || 0) > 0,
+              utm_campaign: o.utm_campaign || null,
+              offer_type: o.offer_type,
               ticket_status: 'issued',
               ticket_issued_at: o.claimed_at || nowIso,
-              offer_type: o.offer_type,
               auto_payout_status: 'auto_issued',
               auto_payout_ticket_id: o.ticket_id || null,
+              auto_payout_transaction_id: o.transaction_id || null,
               auto_payout_expires_at: o.expires_at || null,
+              notes: `Auto-Reconciled From Midway Union Promo Wallet (${o.offer_type})`,
               updated_at: nowIso,
-            })
-            .eq('id', q.id);
-          if (!recErr) out.queueReconciledCount += 1;
+            });
+          if (!insErr) out.queueReconciledCount += 1;
         }
       }
     }

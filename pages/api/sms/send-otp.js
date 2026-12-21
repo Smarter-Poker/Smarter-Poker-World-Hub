@@ -163,6 +163,10 @@ export default async function handler(req, res) {
       if (!authedUserId) {
           return res.status(401).json({ success: false, error: 'Sign in to verify your phone number' });
       }
+      try {
+          const { ensureDeviceIdCookie } = await import('../../../src/lib/acquisition/deviceIdCookie.mjs');
+          ensureDeviceIdCookie(req, res);
+      } catch { /* non-blocking device cookie stamp */ }
 
       // The marker row is written BEFORE Twilio is asked to send (we never
       // send a code we could not record), and removed again if the send fails.
