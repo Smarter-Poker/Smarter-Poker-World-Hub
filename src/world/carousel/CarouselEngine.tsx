@@ -31,7 +31,6 @@ interface CarouselEngineProps {
 export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, onIndexChange, isIntroComplete = true, orbs, isMobile = false, portalLayout = false }: CarouselEngineProps) {
     const allOrbs = orbs || POKER_IQ_ORBS;
     const TOTAL_ORBS = allOrbs.length;
-    const frameUrl = getPortalFrameUrl(allOrbs, portalLayout);
     const groupRef = useRef<Group>(null);
     const [scrollPosition, setScrollPosition] = useState(() => openingCardIndex(allOrbs, returnCardId, portalLayout, initialIndex));
     const [targetPosition, setTargetPosition] = useState(scrollPosition);
@@ -258,6 +257,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
         <group ref={groupRef} position={[0, verticalOffset, 0]}>
             {visibleOrbs.map(({ config, offset }) => {
                 const absOffset = Math.abs(offset);
+                const frameUrl = getPortalFrameUrl(allOrbs, portalLayout, config.id);
 
                 // SINGLE SMOOTH FORMULA - Consistent spacing throughout rotation
                 // No jumps, no overlap, completely fluid
@@ -304,7 +304,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
                             imageUrl={config.imageUrl}
                             scale={config.scale}
                         />
-                        {frameUrl && config.id !== 'club-arena' && <ArenaPortalFrame imageUrl={frameUrl} />}
+                        {frameUrl && <ArenaPortalFrame imageUrl={frameUrl} />}
                     </group>
                 );
             })}
