@@ -84,9 +84,10 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
 
     if (countClick) {
         try {
-            const [{ getSupabaseAdmin }, { readMetaCookiesFromRequest }] = await Promise.all([
+            const [{ getSupabaseAdmin }, { readMetaCookiesFromRequest }, { encodeFunnelBrowserSessionHash }] = await Promise.all([
                 import('../../lib/supabaseAdmin'),
                 import('../../src/lib/meta/capiServer.mjs'),
+                import('../../src/lib/acquisition/metaLeadPipelineSummary.mjs'),
             ]);
             const adminDb = typeof getSupabaseAdmin === 'function' ? getSupabaseAdmin() : null;
             if (adminDb) {
@@ -99,6 +100,7 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
                     utm_medium: String(oneQ(query?.utm_medium) || attr?.utmMedium || '').trim().slice(0, 64) || null,
                     utm_campaign: String(oneQ(query?.utm_campaign) || attr?.utmCampaign || '').trim().slice(0, 120) || null,
                     utm_content: String(oneQ(query?.utm_content) || attr?.utmContent || '').trim().slice(0, 120) || null,
+                    session_hash: encodeFunnelBrowserSessionHash(req.headers['user-agent']),
                 });
             }
         } catch {

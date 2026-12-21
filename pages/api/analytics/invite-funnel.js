@@ -14,6 +14,7 @@ import {
   getMetaServiceSupabase,
   readMetaCookiesFromRequest,
 } from '../../../src/lib/meta/capiServer.mjs';
+import { encodeFunnelBrowserSessionHash } from '../../../src/lib/acquisition/metaLeadPipelineSummary.mjs';
 
 const ALLOWED_STEPS = new Set([
   'click',
@@ -62,9 +63,10 @@ export default async function handler(req, res) {
   const utmCampaign = cleanTag(body.utmCampaign, 120) || cleanTag(attr?.utmCampaign, 120);
   const utmContent = cleanTag(body.utmContent, 120) || cleanTag(attr?.utmContent, 120);
   const rawSession = typeof body.sessionKey === 'string' ? body.sessionKey.trim().slice(0, 80) : '';
-  const sessionHash = rawSession
+  const rawHash = rawSession
     ? createHash('sha256').update(rawSession).digest('hex').slice(0, 24)
     : null;
+  const sessionHash = encodeFunnelBrowserSessionHash(req.headers['user-agent'], rawHash);
 
   const supabase = getMetaServiceSupabase();
   if (!supabase) {

@@ -39,6 +39,7 @@ import {
     summarizeMetaLeadPipeline,
     summarizeClientAuthErrors,
     summarizeSmsOtpDelivery,
+    summarizeFunnelByBrowser,
 } from '../../../src/lib/acquisition/metaLeadPipelineSummary.mjs';
 import { loadRecentSignupAttribution, loadRealHumanSignupActivity } from '../../../src/lib/acquisition/attributionSummary.mjs';
 import { loadSeoFunnelRollup } from '../../../src/lib/acquisition/seoFunnelRollup.mjs';
@@ -227,7 +228,7 @@ async function handler(req, res) {
             const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
             const safeFunnelQuery = () => {
                 try {
-                    let q = adm.from('club_invite_funnel_events').select('invite_code, step, provider, utm_campaign, utm_content, created_at');
+                    let q = adm.from('club_invite_funnel_events').select('invite_code, step, provider, utm_campaign, utm_content, session_hash, created_at');
                     if (typeof q?.gte === 'function') q = q.gte('created_at', sevenDaysAgo);
                     if (typeof q?.order === 'function') q = q.order('created_at', { ascending: false });
                     return safePromise(q.limit(2000), { data: [] });
@@ -616,6 +617,7 @@ async function handler(req, res) {
                 adIdLeaderboard: Array.isArray(adIdLeaderboard) ? adIdLeaderboard : [],
                 campaigns: Object.values(byCampaign).sort((a, b) => b.signup_completed - a.signup_completed || b.click - a.click).slice(0, 20),
                 providers: Object.values(byProvider).sort((a, b) => b.signup_completed - a.signup_completed),
+                byBrowser: typeof summarizeFunnelByBrowser === 'function' ? summarizeFunnelByBrowser(funnelRows) : [],
             };
             const rawView24h = Number(healthRes?.data?.new_users_24h || 0);
             const real24h = useCanonicalCounts ? Number(realActivity.realCounts.new_users_24h || 0) : rawView24h;

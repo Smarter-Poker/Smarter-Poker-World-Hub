@@ -23,6 +23,65 @@ export function classifyAuthErrorBrowser(rawUa) {
   return 'Desktop / Other';
 }
 
+const BROWSER_LABEL_TO_SLUG = Object.freeze({
+  'Facebook IAB': 'fb_iab',
+  'Instagram IAB': 'ig_iab',
+  'Messenger IAB': 'msg_iab',
+  'iOS Safari': 'ios_safari',
+  'Android Chrome': 'android_chrome',
+  'Desktop / Other': 'desktop',
+  Unknown: 'unknown',
+});
+
+const BROWSER_SLUG_TO_LABEL = Object.freeze({
+  fb_iab: 'Facebook IAB',
+  ig_iab: 'Instagram IAB',
+  msg_iab: 'Messenger IAB',
+  ios_safari: 'iOS Safari',
+  android_chrome: 'Android Chrome',
+  desktop: 'Desktop / Other',
+  unknown: 'Unknown',
+});
+
+export function encodeFunnelBrowserSessionHash(rawUa, rawHash = null) {
+  const label = classifyAuthErrorBrowser(rawUa);
+  const slug = BROWSER_LABEL_TO_SLUG[label] || 'unknown';
+  const cleanHash = typeof rawHash === 'string' ? rawHash.trim().slice(0, 32) : '';
+  return cleanHash ? `bw:${slug}:${cleanHash}` : `bw:${slug}`;
+}
+
+export function decodeFunnelBrowserBucket(sessionHash) {
+  if (typeof sessionHash !== 'string' || !sessionHash.startsWith('bw:')) return null;
+  const slug = sessionHash.slice(3).split(':')[0];
+  return BROWSER_SLUG_TO_LABEL[slug] || null;
+}
+
+export function summarizeFunnelByBrowser(funnelRows = []) {
+  const rows = Array.isArray(funnelRows) ? funnelRows : [];
+  const buckets = new Map();
+  for (const ev of rows) {
+    const bucket = decodeFunnelBrowserBucket(ev?.session_hash);
+    if (!bucket) continue;
+    if (!buckets.has(bucket)) {
+      buckets.set(bucket, {
+        browser: bucket,
+        click: 0,
+        view_step1: 0,
+        oauth_tap: 0,
+        oauth_blocked_iab: 0,
+        step2_reached: 0,
+        signup_completed: 0,
+      });
+    }
+    const row = buckets.get(bucket);
+    const st = ev?.step;
+    if (st && st in row) row[st] += 1;
+  }
+  return [...buckets.values()].sort(
+    (a, b) => (b.view_step1 + b.click) - (a.view_step1 + a.click) || b.signup_completed - a.signup_completed,
+  );
+}
+
 export function summarizeMetaLeadPipeline(rows, { nowMs = Date.now(), windowDays = 7 } = {}) {
   const list = Array.isArray(rows) ? rows : [];
   const cutoff24h = nowMs - 24 * 60 * 60 * 1000;

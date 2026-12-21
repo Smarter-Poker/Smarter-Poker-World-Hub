@@ -32,6 +32,7 @@ import {
     summarizeMetaLeadPipeline,
     summarizeClientAuthErrors,
     summarizeSmsOtpDelivery,
+    summarizeFunnelByBrowser,
     buildCampaignFunnelCsv,
 } from '../../src/lib/acquisition/metaLeadPipelineSummary.mjs';
 import {
@@ -93,7 +94,7 @@ export async function getServerSideProps({ req, res }) {
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const safeFunnelQuery = () => {
         try {
-            const q = adm.from('club_invite_funnel_events').select('invite_code, step, provider, utm_campaign, utm_content, created_at');
+            const q = adm.from('club_invite_funnel_events').select('invite_code, step, provider, utm_campaign, utm_content, session_hash, created_at');
             const filtered = typeof q?.gte === 'function' ? q.gte('created_at', sevenDaysAgo) : q;
             return Promise.resolve(filtered.limit(2000)).catch(() => ({ data: [] }));
         } catch {
@@ -358,6 +359,7 @@ function aggregateKingsClubFunnel(funnelRows) {
         diagnostics,
         campaigns: Object.values(byCampaign).sort((a, b) => b.signup_completed - a.signup_completed || b.click - a.click).slice(0, 20),
         providers: Object.values(byProvider).sort((a, b) => b.signup_completed - a.signup_completed),
+        byBrowser: typeof summarizeFunnelByBrowser === 'function' ? summarizeFunnelByBrowser(funnelRows) : [],
     };
 }
 
@@ -3191,6 +3193,7 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
     const adIdLeaderboard = Array.isArray(funnel?.adIdLeaderboard) ? funnel.adIdLeaderboard : [];
     const campaigns = Array.isArray(funnel?.campaigns) ? funnel.campaigns : [];
     const providers = Array.isArray(funnel?.providers) ? funnel.providers : [];
+    const byBrowser = Array.isArray(funnel?.byBrowser) ? funnel.byBrowser : [];
     const stages = [
         { key: 'click', label: 'Invite Clicks', count: Number(totals.click || 0), accent: '#38bdf8' },
         { key: 'view_step1', label: 'Signup Viewed', count: Number(totals.view_step1 || 0), accent: '#0ea5e9' },
@@ -3380,6 +3383,40 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
                     )}
                 </div>
             </div>
+
+            {byBrowser.length > 0 && (
+                <div style={{ marginTop: 18 }} data-testid="funnel-by-browser-table">
+                    <h3 style={S.attrSubhead}>By Browser / Mobile WebView (7d)</h3>
+                    <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Kings Club Funnel By Browser">
+                        <table style={S.table}>
+                            <thead>
+                                <tr>
+                                    <th style={S.th}>Browser / WebView</th>
+                                    <th style={S.th}>Clicks</th>
+                                    <th style={S.th}>Step 1</th>
+                                    <th style={S.th}>OAuth Taps</th>
+                                    <th style={S.th}>IAB Blocked</th>
+                                    <th style={S.th}>Step 2</th>
+                                    <th style={S.th}>Finished</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {byBrowser.map((row) => (
+                                    <tr key={row.browser}>
+                                        <td style={S.td}><strong>{row.browser}</strong></td>
+                                        <td style={S.td}>{row.click}</td>
+                                        <td style={S.td}>{row.view_step1}</td>
+                                        <td style={S.td}>{row.oauth_tap}</td>
+                                        <td style={S.td}>{row.oauth_blocked_iab}</td>
+                                        <td style={S.td}>{row.step2_reached}</td>
+                                        <td style={S.td}>{row.signup_completed}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
 
             {adIdLeaderboard.length > 0 && (
                 <div style={{ marginTop: 18 }} data-testid="meta-ad-id-roi-table">

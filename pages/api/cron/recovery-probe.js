@@ -133,19 +133,48 @@ async function handler(req, res) {
         // Tests that the signInWithOtp (magic link) API endpoint accepts the request.
         // NOTE: Running immediately after Probe A often triggers a 429 rate-limit
         // on the same email address. That is expected healthy behaviour.
-        const { error: mle } = await anon.auth.signInWithOtp({
+        let { error: mle } = await anon.auth.signInWithOtp({
             email: probeEmail,
             options: {
                 emailRedirectTo: 'https://smarter.poker/auth/callback',
                 shouldCreateUser: false, // user already exists — never create a new one
             },
         });
+        // Self-heal missing synthetic @probe.smarter.poker user so recovery-probe
+        // never gets permanently stuck in `partial` if the probe account was purged.
+        let probeAccountProvisioned = false;
+        if (
+            isOtpSignupRefusal(mle)
+            && !isRateLimit(mle)
+            && probeEmail.trim().toLowerCase().endsWith('@probe.smarter.poker')
+            && typeof admin?.auth?.admin?.createUser === 'function'
+        ) {
+            try {
+                const { error: createErr } = await admin.auth.admin.createUser({
+                    email: probeEmail.trim().toLowerCase(),
+                    email_confirm: true,
+                    user_metadata: { is_probe: true, probe_name: 'recovery-probe' },
+                });
+                if (!createErr || /already/i.test(String(createErr.message || ''))) {
+                    probeAccountProvisioned = !createErr;
+                    const retry = await anon.auth.signInWithOtp({
+                        email: probeEmail,
+                        options: {
+                            emailRedirectTo: 'https://smarter.poker/auth/callback',
+                            shouldCreateUser: false,
+                        },
+                    });
+                    mle = retry.error;
+                }
+            } catch { /* best-effort synthetic probe recovery */ }
+        }
         const mlRateLimit = isRateLimit(mle);
         const mlRefused = !mlRateLimit && isOtpSignupRefusal(mle);
         flows.magic_link = {
             ok: !mle || mlRateLimit,
             rate_limited: mlRateLimit,
             degraded: mlRefused,
+            ...(probeAccountProvisioned ? { probe_account_provisioned: true } : {}),
             error: (mle && !mlRateLimit) ? mle?.message : null,
             note: mlRateLimit
                 ? 'Rate-limited (429) - API is alive, throttling duplicate sends'
