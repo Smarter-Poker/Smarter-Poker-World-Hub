@@ -107,12 +107,6 @@ import {
 import { requestVipSignupChips } from '../../../src/lib/store/vipSignupPromo.mjs';
 import { welcomePackageAlreadyPaid } from '../../../src/lib/welcomePackage';
 import { sendEmailVerification } from '../../../src/lib/email/sendEmailVerification.mjs';
-import {
-    EMAIL_CODE_TTL_MS,
-    generateSixDigitEmailCode,
-    hashEmailVerifyCode,
-    maskEmailAddress,
-} from '../../../src/lib/email/emailVerifyCode.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -491,7 +485,7 @@ export default async function handler(req, res) {
           let promoChipsStatus  = null;
           let emailVerificationSent = false;
           let emailCodeSent = false;
-          let emailMasked = maskEmailAddress(authedEmail || '');
+          let emailMasked = '';
           let adOffer = null;
           // What the verification did, for an honest success screen:
           //   'granted'             the 500 Diamonds were minted now
@@ -712,6 +706,13 @@ export default async function handler(req, res) {
                           let generatedCode = null;
                           if (resolvedAdOfferType) {
                               try {
+                                  const {
+                                      EMAIL_CODE_TTL_MS,
+                                      generateSixDigitEmailCode,
+                                      hashEmailVerifyCode,
+                                      maskEmailAddress,
+                                  } = await import('../../../src/lib/email/emailVerifyCode.mjs');
+                                  emailMasked = maskEmailAddress(authedEmail || '');
                                   const rawCode = generateSixDigitEmailCode();
                                   const codeHash = hashEmailVerifyCode({ userId: authedUserId, email: authedEmail, code: rawCode });
                                   if (codeHash) {
