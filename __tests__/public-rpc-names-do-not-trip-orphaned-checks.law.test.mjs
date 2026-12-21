@@ -138,6 +138,7 @@ test('no World Hub migration from 20261201 onward introduces an unscheduled publ
   const files = readdirSync(MIG_DIR)
     .filter((f) => /^\d{14}_.+\.sql$/.test(f) && f >= SCAN_FROM)
     .sort();
+  assert.ok(files.length > 50, `Expected 2026-12+ World Hub migrations, found ${files.length}`);
 
   const latest = new Map();
   const dropped = new Set();
