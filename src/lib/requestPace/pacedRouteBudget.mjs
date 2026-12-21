@@ -22,20 +22,29 @@
 // if a page stops using the pace or a route stops using the cap.
 
 import { mostCallsInWindow } from './windowCeiling.mjs';
+import { sharedRoomLimit, SIGNED_OUT_ROOM_PEOPLE } from './sharedAddressRoom.mjs';
+
+export { SIGNED_OUT_ROOM_PEOPLE, sharedRoomLimit, countedCaller } from './sharedAddressRoom.mjs';
 
 export const PACE_WINDOW_MS = 60_000;
 
 /** The most calls that fit in one window when two calls are at least gapMs apart. */
 export const pacedCeiling = (gapMs) => mostCallsInWindow(gapMs, PACE_WINDOW_MS);
 
-function paced(name, { minGapMs, direct }) {
+// `room`: how many signed-out people behind one network address the route is
+// sized for (see sharedAddressRoom.mjs). A route with a room applies its cap
+// through countedCaller(): a proven account gets `limit`, everyone else is
+// counted by address against `roomLimit` (limit x room).
+function paced(name, { minGapMs, direct, room }) {
     const ceiling = pacedCeiling(minGapMs);
+    const limit = Object.freeze({ max: ceiling + direct, windowMs: PACE_WINDOW_MS });
     return Object.freeze({
         name,
         minGapMs,
         ceiling,
         direct,
-        limit: Object.freeze({ max: ceiling + direct, windowMs: PACE_WINDOW_MS }),
+        limit,
+        ...(room ? { room, roomLimit: sharedRoomLimit(limit, room) } : {}),
     });
 }
 
@@ -51,7 +60,7 @@ export const GIF_SEARCH = paced('gif-search', { minGapMs: 600, direct: 19 });
  * search). The route also serves venue lists and single venues to the same
  * pages, so more of the 120 is kept for those.
  */
-export const VENUE_SEARCH = paced('venue-search', { minGapMs: 1000, direct: 59 });
+export const VENUE_SEARCH = paced('venue-search', { minGapMs: 1000, direct: 59, room: SIGNED_OUT_ROOM_PEOPLE }); // signed out: Poker Near Me
 
 /** Username availability while typing in the profile completion gate. */
 export const USERNAME_CHECK = paced('username-check', { minGapMs: 600, direct: 19 });
@@ -71,7 +80,7 @@ export const VENUE_INTEGRITY_QUEUE = paced('venue-integrity-queue', { minGapMs: 
 export const NOTICE_BOARD_REFRESH = paced('notice-board-refresh', { minGapMs: 1000, direct: 59 });
 
 /** Public club floor re-read after a live update (club page, floor panel, embed). */
-export const CLUB_FLOOR_REFRESH = paced('club-floor-refresh', { minGapMs: 600, direct: 19 });
+export const CLUB_FLOOR_REFRESH = paced('club-floor-refresh', { minGapMs: 600, direct: 19, room: SIGNED_OUT_ROOM_PEOPLE }); // signed out: public club page and embed
 
 /** Header stats re-read in the messenger after a live profile update. */
 export const HEADER_STATS_REFRESH = paced('header-stats-refresh', { minGapMs: 600, direct: 19 });
