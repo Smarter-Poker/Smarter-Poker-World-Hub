@@ -82,13 +82,16 @@ export default function HubPage() {
     // null = unknown yet, true/false once the profile row has been read.
     const [phonePromptEligible, setPhonePromptEligible] = useState(null);
     const [pendingVipChipsNudge, setPendingVipChipsNudge] = useState(false);
+    // Historical slip-through gate (2026-12-20): accounts created via /auth/login OAuth
+    // prior to PR #4376 with auto-generated Player<hex> handles & null birth_year.
+    const [placeholderAliasNudge, setPlaceholderAliasNudge] = useState(false);
     // True while the hub is handing a player to the welcome screen, so the
     // transient nudge never spends its once-per-session showing on the way out.
     const [redirectingToWelcome, setRedirectingToWelcome] = useState(false);
 
     // ── PHONE VERIFICATION / WELCOME PACKAGE (2026-10-07, Dan) ────────────
     // The signup form no longer collects a phone. A brand-new player sees
-    // /hub/verify-phone first (claim the 30-day VIP card + 500 diamonds, or
+    // /hub/verify-phone first (claim the 500 phone Diamonds, never VIP since 2026-12-17, or
     // skip); anyone unverified keeps a "Verify Phone Number" menu item.
     useEffect(() => {
         const authUser = getAuthUser();
@@ -101,7 +104,7 @@ export default function HubPage() {
             try {
                 const { data: profile, error } = await supabase
                     .from('profiles')
-                    .select('phone_verified, is_vip, vip_tier')
+                    .select('phone_verified, is_vip, vip_tier, username')
                     .eq('id', authUser.id)
                     .maybeSingle();
                 if (error) throw error;
@@ -109,6 +112,11 @@ export default function HubPage() {
                 const eligible = shouldOfferPhoneWelcome(profile);
                 setPhonePromptEligible(eligible);
                 setPendingVipChipsNudge(profile.phone_verified === false && profile.is_vip === true);
+                setPlaceholderAliasNudge(
+                    typeof profile.username === 'string'
+                    && /^Player[0-9a-f]{8,}$/i.test(profile.username.trim())
+                    && authUser?.app_metadata?.signup_profile_details_completed !== true
+                );
                 if (!eligible) return;
                 const dismissed = !!authUser.user_metadata?.phone_prompt_dismissed_at;
                 let skippedThisSession = false;
@@ -268,9 +276,19 @@ export default function HubPage() {
                 same corner and lifetime as DiamondToast, once per session. */}
             <HubErrorBoundary name="Welcome Package Nudge" fallback={<></>}>
                 <WelcomePackageNudge
-                    eligible={!redirectingToWelcome && (phonePromptEligible === true || pendingVipChipsNudge === true)}
+                    eligible={!redirectingToWelcome && (
+                        (user?.app_metadata?.signup_profile_details_pending === true && user?.app_metadata?.signup_profile_details_completed !== true)
+                        || placeholderAliasNudge === true
+                        || phonePromptEligible === true
+                        || pendingVipChipsNudge === true
+                    )}
                     userId={user?.id}
                     isVip={pendingVipChipsNudge === true}
+                    step2Pending={
+                        (user?.app_metadata?.signup_profile_details_pending === true && user?.app_metadata?.signup_profile_details_completed !== true)
+                        || placeholderAliasNudge === true
+                    }
+                    step2ClubName={user?.app_metadata?.signup_referral?.clubName || ''}
                 />
                 {/* A pending club invite continues to its join page, once a
                     session, but never on top of the welcome-screen redirect. */}

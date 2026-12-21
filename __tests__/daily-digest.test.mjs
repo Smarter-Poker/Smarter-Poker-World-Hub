@@ -616,10 +616,10 @@ test('the digest is loaded once for all recipients and the reports do not race t
     } };
     const data = await loadDigestData(sb, '2026-10-28', { withCosts: false, dispatch: false });
     assert.equal(maxInflight, 1, 'one database read at a time');
-    assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips', 'fn_sp_digest_rakeback_invoices', 'fn_sp_digest_trivia']);
+    assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips', 'fn_sp_digest_rakeback_invoices', 'fn_sp_digest_trivia', 'hg_daily_summary']);
     const a = renderDigest('2026-10-28', data, { recipientName: 'Ann' });
     const b = renderDigest('2026-10-28', data, { recipientName: 'Bob' });
-    assert.equal(order.length, 10, 'rendering for a second admin reads nothing');
+    assert.equal(order.length, 11, 'rendering for a second admin reads nothing');
     assert.match(a.html, /Ann/); assert.match(b.html, /Bob/);
     const fs = await import('node:fs');
     const route = fs.readFileSync(new URL('../pages/api/cron/daily-digest.js', import.meta.url), 'utf8');
@@ -674,7 +674,7 @@ test('the signed online view executes the shared serial loader without dispatchi
         await handler({ method: 'GET', query: { t: 'fixture' } }, res);
         assert.equal(maxInFlight, 1, 'online reports must not compete for the database');
         assert.deepEqual(options, { withCosts: false, dispatch: false });
-        assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips', 'fn_sp_digest_rakeback_invoices', 'fn_sp_digest_trivia']);
+        assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips', 'fn_sp_digest_rakeback_invoices', 'fn_sp_digest_trivia', 'hg_daily_summary']);
         assert.equal(res.code, 200);
         assert.equal(res.headers['Cache-Control'], 'no-store');
         assert.match(res.body, /Real Player Totals/i);
@@ -939,8 +939,13 @@ test('the funding card is absent without the report and says Report Unavailable 
 
 test('an event funded over or under becomes one tracked Needs Your Attention item; an exact day adds none', async () => {
     const { loadDigestData, loadFreeBuyFunding } = await import('../src/lib/dailyDigest/assemble.mjs');
-    // A healthy tour registry (no stale source), so the count below is the funding items only.
-    const healthyRegistry = () => { const q = { select: () => q, eq: () => q, in: () => q, gte: () => q, lt: () => q, limit: async () => ({ data: [], error: null }) }; return q; };
+    // Healthy tour and VIP sources, so only funding changes the attention count.
+    const healthyRegistry = table => {
+        const empty = async () => ({ data: [], error: null, count: 0 });
+        const q = { select: () => q, eq: () => q, in: () => q, gte: () => q, lt: () => q,
+            order: () => q, limit: table.startsWith('vip_') ? () => q : empty, abortSignal: empty };
+        return q;
+    };
     const sbFor = (funding) => ({ from: healthyRegistry, rpc: async (name) => ({ data: name === 'fn_sp_daily_digest' ? fixture() : name === 'fn_sp_digest_free_buy_funding' ? funding : name === 'fn_sp_digest_daily_results' ? { reconciliation: { status: 'balanced' } } : PLAYER_TOTALS, error: null }) });
     const { digest } = await loadDigestData(sbFor(FUNDING), '2026-11-06', { withCosts: false, dispatch: false });
     const items = digest.attention.filter((a) => a.rule === 'free_buy_funding_off');

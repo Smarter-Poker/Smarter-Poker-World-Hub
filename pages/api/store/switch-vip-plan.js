@@ -18,26 +18,11 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  * ═══════════════════════════════════════════════════════════════════════════
  * HOW THE PRORATION WORKS, AND WHY IT IS `create_prorations`
  * ═══════════════════════════════════════════════════════════════════════════
- * Stripe offers three behaviours. This route uses `create_prorations`, which
- * credits the unused remainder of the current period against the new plan and
- * bills the difference on the NEXT invoice rather than charging immediately:
+ * A monthly/yearly interval change can reset the billing anchor and
+ * immediately collect the new price after credits. Keep proration, reject
+ * incomplete payment, and never override a concurrent cancellation.
+ * Only an explicit, same-tier resume may remove a scheduled cancellation.
  *
- *   create_prorations   credit + charge appear as line items on the next
- *                       invoice. An upgrade mid-month is not a surprise
- *                       charge; a downgrade is not a surprise refund request.
- *   always_invoice      bills the difference IMMEDIATELY. Rejected: an
- *                       upgrade would take money the member did not expect to
- *                       be taken today, which is the single most common
- *                       trigger for a chargeback on a subscription product.
- *   none                no credit at all. That is the behaviour the FAQ
- *                       promised we do NOT have. Rejected outright.
- *
- * The subscription's billing anchor is deliberately NOT reset: a member
- * upgrading on day 20 of a month keeps their existing renewal date and the 10
- * unused days become a credit. Resetting the anchor would silently extend or
- * shorten the period they already paid for.
- *
- * ═══════════════════════════════════════════════════════════════════════════
  * WHAT THIS ROUTE DOES NOT DO
  * ═══════════════════════════════════════════════════════════════════════════
  * It does not write `profiles.is_vip`, `vip_tier` or `vip_expires_at`, and it
@@ -52,6 +37,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import Stripe from 'stripe';
+import { verifiedRenewalInvoices } from '../../../src/lib/store/vipMemberBilling.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { vipStripePriceMismatch } from '../../../src/lib/store/vipStripePrice.mjs';
@@ -183,7 +169,8 @@ function validateLiveVipSubscription(subscription, {
         return { valid: false, reason: 'wrong_cancellation_state' };
     }
     if (expectedCancelAtPeriodEnd !== null
-        && subscription.cancel_at_period_end !== expectedCancelAtPeriodEnd) {
+        && (subscription.cancel_at_period_end !== expectedCancelAtPeriodEnd
+            || (!expectedCancelAtPeriodEnd && subscription.cancel_at != null))) {
         return { valid: false, reason: 'cancellation_not_confirmed' };
     }
 
@@ -229,13 +216,14 @@ export default async function handler(req, res) {
         if (JSON.stringify(body).length > 512) {
             return res.status(413).json({ success: false, error: 'Request body too large' });
         }
-        const unknownFields = Object.keys(body).filter((key) => key !== 'plan');
+        const resume = body.resume === true;
+        const unknownFields = Object.keys(body).filter((key) => key !== 'plan' && !(key === 'resume' && resume));
         if (unknownFields.length) {
             return res.status(400).json({ success: false, error: `Unknown fields: ${unknownFields.join(', ')}` });
         }
         const requested = String(body.plan || '').toLowerCase();
         const target = VIP_PLANS[requested];
-        if (!target) {
+        if (!Object.hasOwn(VIP_PLANS, requested)) {
             return res.status(400).json({
                 success: false,
                 error: 'Choose either the monthly or the yearly plan',
@@ -343,6 +331,17 @@ export default async function handler(req, res) {
         }
         const { item, tier: currentTier } = liveValidation;
         const currentInterval = item.price?.recurring?.interval;
+        const expectedEnd = req.headers['x-vip-period-end'];
+        if ((expectedEnd && Date.parse(expectedEnd) !== live.current_period_end * 1000)
+            || (live.cancel_at && !live.cancel_at_period_end)
+            || (live.cancel_at_period_end && !resume)
+            || (resume && currentTier !== target.tier)) {
+            return res.status(409).json({
+                success: false,
+                code: 'VIP_BILLING_STATE_CHANGED',
+                error: 'Your Billing Details Changed. Refresh Membership Before Confirming Again.',
+            });
+        }
         if (currentInterval === target.interval
             && currentTier === target.tier
             && live.cancel_at_period_end === false) {
@@ -354,6 +353,29 @@ export default async function handler(req, res) {
                 nextInvoiceTotalCents: null,
                 nextInvoiceDate: null,
                 message: `You Are Already On The ${target.tier === 'yearly' ? 'Yearly' : 'Monthly'} Plan.`,
+            });
+        }
+
+        if (resume) {
+            // No price swap, proration, or discount reset on a same-tier resume.
+            providerMutationAttempted = true;
+            const resumed = await stripe.subscriptions.update(sub.stripe_subscription_id, {
+                cancel_at_period_end: false,
+            }, { idempotencyKey: `vip-resume:${userId}:${normalizedClientKey}` });
+            const verified = validateLiveVipSubscription(resumed, {
+                expectedCancelAtPeriodEnd: false,
+                expectedCustomerId: profile.stripe_customer_id,
+                expectedSubscriptionId: sub.stripe_subscription_id,
+                expectedTier: currentTier,
+                expectedPriceId: item.price.id,
+                userId,
+            });
+            if (!verified.valid || resumed.current_period_end !== live.current_period_end) {
+                return sendReconciliationPending(res);
+            }
+            return res.status(200).json({
+                success: true, tier: currentTier, status: resumed.status,
+                message: 'Automatic Renewal Has Been Restored On Your Current Plan.',
             });
         }
 
@@ -372,7 +394,9 @@ export default async function handler(req, res) {
                     subscription: sub.stripe_subscription_id,
                     status: 'paid',
                     limit: 100,
+                    expand: ['data.charge', 'data.payment_intent.latest_charge'],
                 });
+                paidInvoices = verifiedRenewalInvoices(paidInvoices, profile.stripe_customer_id);
             } catch (invoiceError) {
                 console.warn('[switch-vip-plan] invoice history read failed:', invoiceError?.message || invoiceError);
                 paidInvoices = null;
@@ -442,10 +466,7 @@ export default async function handler(req, res) {
             updated = await stripe.subscriptions.update(sub.stripe_subscription_id, {
                 items: [{ id: item.id, ...priceField }],
                 proration_behavior: 'create_prorations',
-                // A member who had scheduled a cancellation and then upgrades is
-                // telling us they are staying. Honour that rather than switching
-                // the plan of a subscription that is still set to expire.
-                cancel_at_period_end: false,
+                payment_behavior: 'error_if_incomplete',
                 metadata: {
                     ...(live.metadata || {}),
                     type: 'subscription',
@@ -457,6 +478,13 @@ export default async function handler(req, res) {
             }, { idempotencyKey: `vip-switch:${userId}:${normalizedClientKey}` });
         } catch (updateError) {
             try { reportApiError(updateError, req); } catch (_reportError) { /* provider result remains ambiguous */ }
+            if (updateError?.statusCode === 402) {
+                return res.status(402).json({
+                    success: false,
+                    code: 'VIP_SWITCH_PAYMENT_REQUIRED',
+                    error: 'Your Payment Was Not Completed. Update Your Card Before Trying Again.',
+                });
+            }
             console.warn('[switch-vip-plan] update result is ambiguous:', updateError?.message || updateError);
             return sendReconciliationPending(res);
         }
@@ -486,11 +514,14 @@ export default async function handler(req, res) {
         let nextInvoiceTotalCents = null;
         let nextInvoiceDate = null;
         try {
-            const upcoming = await stripe.invoices.retrieveUpcoming({
-                customer: live.customer,
+            const upcoming = await stripe.invoices.createPreview({
+                customer: profile.stripe_customer_id,
                 subscription: sub.stripe_subscription_id,
             });
-            nextInvoiceTotalCents = typeof upcoming?.total === 'number' ? upcoming.total : null;
+            if (stripeObjectId(upcoming?.customer) !== profile.stripe_customer_id
+                || stripeObjectId(upcoming?.subscription) !== sub.stripe_subscription_id
+                || upcoming.currency !== 'usd') throw new Error('Mismatched Invoice Preview');
+            nextInvoiceTotalCents = Number.isSafeInteger(upcoming.amount_due) ? upcoming.amount_due : null;
             nextInvoiceDate = upcoming?.next_payment_attempt
                 ? new Date(upcoming.next_payment_attempt * 1000).toISOString()
                 : null;
@@ -524,12 +555,14 @@ export default async function handler(req, res) {
             success: true,
             tier: target.tier,
             status: updated?.status || live.status,
+            currentPeriodEnd: Number.isSafeInteger(updated.current_period_end)
+                ? new Date(updated.current_period_end * 1000).toISOString() : null,
             nextInvoiceTotalCents,
             nextInvoiceDate,
             message:
                 target.tier === 'yearly'
-                    ? 'You Are On The Yearly Plan. Your Unused Monthly Time Is Credited To Your Next Invoice.'
-                    : 'You Are On The Monthly Plan. Your Unused Yearly Time Is Credited To Your Next Invoice.',
+                    ? 'Your Plan Is Now Yearly. Check Billing History For The Charge And Any Credits.'
+                    : 'Your Plan Is Now Monthly. Check Billing History For The Charge And Any Credits.',
         });
     } catch (err) {
         try {

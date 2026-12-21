@@ -6,7 +6,9 @@
  * src/lib/push/device-receipt.js). Body: { id, token, stage } where id is the
  * push_outbox id, token the 64-hex token minted for this device at send time,
  * and stage 'displayed' (showNotification resolved) or 'received' (the worker
- * ran but the OS refused the banner).
+ * ran but the OS refused the banner). For confirmed joins, 'present'
+ * requests a one-time display decision. 'opened' records a tap with the
+ * separate click proof, never the delivery token.
  *
  * AUTHENTICATION IS THE TOKEN. A service worker has no access to the
  * localStorage session, so there is no bearer to send. The token is 256 random

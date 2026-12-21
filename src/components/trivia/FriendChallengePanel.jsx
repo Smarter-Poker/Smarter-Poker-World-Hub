@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { TriviaGlassAction } from './console/TriviaConsole';
 import { authedFetch } from '../../lib/authUtils';
+import { computeJitteredPollDelay } from '../../lib/trivia/realtimeJitter.mjs';
 import { VALID_CHALLENGE_STAKES } from '../../lib/trivia/socialGrowthHelpers.mjs';
 import {
     DIAMOND_STORE_ROUTE,
@@ -11,6 +12,8 @@ import {
 
 const CHALLENGE_CODE_RE = /^[A-Z0-9]{6,16}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** How often an open challenge's owner re-reads the list (jittered by 20 %). */
+export const OPEN_CHALLENGE_POLL_MS = 10_000;
 
 export default function FriendChallengePanel({
     signedIn = false,
@@ -35,13 +38,16 @@ export default function FriendChallengePanel({
     // The error message that earned a Get Diamonds link. Compared with the
     // current error, so any later message drops the link on its own.
     const [storeLinkError, setStoreLinkError] = useState('');
+    const incomingReqIdRef = useRef(0);
+    const listReqIdRef = useRef(0);
 
     const rawCodeFromQuery = typeof router.query?.challenge === 'string'
         ? router.query.challenge.trim().toUpperCase()
         : String(initialCode || '').trim().toUpperCase();
     const codeFromQuery = CHALLENGE_CODE_RE.test(rawCodeFromQuery) ? rawCodeFromQuery : '';
 
-    const loadIncoming = useCallback(async (code) => {
+    const loadIncoming = useCallback(async (code, signal) => {
+        const reqId = ++incomingReqIdRef.current;
         if (!code || !CHALLENGE_CODE_RE.test(code)) {
             setIncoming(null);
             setLoadingIncoming(false);
@@ -51,8 +57,9 @@ export default function FriendChallengePanel({
         setLoadingIncoming(true);
         setIncomingError('');
         try {
-            const response = await authedFetch(`/api/trivia/challenges?code=${encodeURIComponent(code)}`, { method: 'GET' });
+            const response = await authedFetch(`/api/trivia/challenges?code=${encodeURIComponent(code)}`, { method: 'GET', signal });
             const payload = await response.json().catch(() => ({}));
+            if (signal?.aborted || incomingReqIdRef.current !== reqId) return;
             if (response.ok && payload?.success && payload.challenge) {
                 setIncoming(payload.challenge);
                 setError('');
@@ -71,45 +78,80 @@ export default function FriendChallengePanel({
                 setIncomingError(msg);
                 setError(msg);
             }
-        } catch {
+        } catch (err) {
+            if (err?.name === 'AbortError' || signal?.aborted || incomingReqIdRef.current !== reqId) return;
             setIncoming(null);
             const networkMsg = 'Network Error While Loading Friend Challenge. Check Your Connection And Retry.';
             setIncomingError(networkMsg);
             setError(networkMsg);
         } finally {
-            setLoadingIncoming(false);
+            // A replaced read never ends the loading state of the one that replaced it.
+            if (!signal?.aborted && incomingReqIdRef.current === reqId) setLoadingIncoming(false);
         }
     }, [onChallengeLoaded]);
 
-    const loadMyChallenges = useCallback(async () => {
+    const loadMyChallenges = useCallback(async (signal) => {
+        const reqId = ++listReqIdRef.current;
         if (!signedIn) {
             setMyChallenges([]);
+            setCreated(null);
             return;
         }
         try {
-            const response = await authedFetch('/api/trivia/challenges?limit=10', { method: 'GET' });
+            const response = await authedFetch('/api/trivia/challenges?limit=10', { method: 'GET', signal });
             const payload = await response.json().catch(() => ({}));
+            if (signal?.aborted || listReqIdRef.current !== reqId) return;
             if (response.ok && payload?.success && Array.isArray(payload.items)) {
                 setMyChallenges(payload.items);
             }
-        } catch {
+        } catch (err) {
+            if (err?.name === 'AbortError' || signal?.aborted || listReqIdRef.current !== reqId) return;
             // Non-blocking secondary list
         }
     }, [signedIn]);
 
     useEffect(() => {
         if (!codeFromQuery) {
+            incomingReqIdRef.current += 1;
             setIncoming(null);
-            return;
+            setLoadingIncoming(false);
+            setIncomingError('');
+            return undefined;
         }
-        void loadIncoming(codeFromQuery);
+        const controller = new AbortController();
+        void loadIncoming(codeFromQuery, controller.signal);
+        return () => controller.abort();
     }, [codeFromQuery, loadIncoming, signedIn]);
 
     useEffect(() => {
-        void loadMyChallenges();
+        const controller = new AbortController();
+        void loadMyChallenges(controller.signal);
+        return () => controller.abort();
     }, [loadMyChallenges]);
 
-    // Pre-fill the quoted stake when a human Rematch draft arrives.
+    // While this player has an open challenge out, re-read the list now and then,
+    // so an answer is seen within seconds whoever the invited player is. Reading
+    // is also what lets the server act on an answer that is due (ledger 187).
+    const hasOpenOwnChallenge = myChallenges.some((item) => item?.isOwner && item?.status === 'open');
+    useEffect(() => {
+        if (!signedIn || !hasOpenOwnChallenge || typeof window === 'undefined') return undefined;
+        let timer = null;
+        let disposed = false;
+        const tick = async () => {
+            if (disposed) return;
+            if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+                await loadMyChallenges();
+            }
+            if (!disposed) timer = window.setTimeout(tick, computeJitteredPollDelay(OPEN_CHALLENGE_POLL_MS));
+        };
+        timer = window.setTimeout(tick, computeJitteredPollDelay(OPEN_CHALLENGE_POLL_MS));
+        return () => {
+            disposed = true;
+            if (timer) window.clearTimeout(timer);
+        };
+    }, [hasOpenOwnChallenge, loadMyChallenges, signedIn]);
+
+    // Pre-fill the quoted stake when a Rematch draft arrives.
     // Never auto-create or auto-charge: the player must explicitly tap Create Rematch Link.
     useEffect(() => {
         if (!rematchDraft) return;
@@ -295,6 +337,7 @@ export default function FriendChallengePanel({
     };
 
     const openOwnChallenges = myChallenges.filter((item) => item.isOwner && item.status === 'open');
+    const fromSoloQuiz = router.query?.fromQuiz === '1';
     const rematchOpponentName = typeof rematchDraft?.opponentName === 'string' && rematchDraft.opponentName.trim()
         ? rematchDraft.opponentName.trim()
         : '';
@@ -305,6 +348,23 @@ export default function FriendChallengePanel({
                 <h2 id="trivia-friend-challenge-title" className="tc-label">Direct Friend Challenge</h2>
                 <span className="tc-ink--blue">1v1 Duel Invite</span>
             </div>
+
+            {fromSoloQuiz && !rematchOpponentName ? (
+                <div
+                    data-from-quiz-challenge-callout="true"
+                    role="status"
+                    style={{
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        border: '1px solid #4ade80',
+                        background: '#0a1829',
+                    }}
+                >
+                    <p className="trivia-console-copy tc-ink--green" style={{ margin: 0, fontWeight: 700 }}>
+                        Nice Quiz Finish: Pick A Stake Below To Create A 1v1 Trivia Challenge Link And Send It To A Friend.
+                    </p>
+                </div>
+            ) : null}
 
             {rematchOpponentName ? (
                 <div

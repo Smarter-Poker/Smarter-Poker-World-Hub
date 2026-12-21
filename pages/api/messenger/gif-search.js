@@ -1,6 +1,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { GIF_SEARCH } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
@@ -35,7 +36,7 @@ export default async function handler(req, res) {
     }
 
     // Rate limit — gif search uses GIPHY quota (limited per key)
-    if (!applyRateLimit(req, res, LIMITS.read)) return;
+    if (!applyRateLimit(req, res, GIF_SEARCH.limit)) return;
 
     // Auth required — protects GIPHY quota from unauthenticated scraping
     const token = req.headers.authorization?.replace('Bearer ', '');

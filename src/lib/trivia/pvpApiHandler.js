@@ -22,7 +22,7 @@ import {
     rejectUnavailableTriviaPvp,
 } from './pvpReleaseControl.mjs';
 import {
-    deadlineAlignDelayMs,
+    pvpSearchAlignDelayMs,
     parsePvpHistoryQuery,
     parseJoinBody,
     parseTicketId,
@@ -31,6 +31,7 @@ import {
     toPvpHistoryDto,
     toPvpQuoteDto,
 } from './pvpMatchmakingPolicy.mjs';
+import { runbackArgs, runbackView } from './pvpRunback.mjs';
 import { emitTriviaRealtimeBroadcasts } from './realtimeBroadcast.mjs';
 
 export const PVP_ROUTE_ACTIONS = Object.freeze({
@@ -40,6 +41,7 @@ export const PVP_ROUTE_ACTIONS = Object.freeze({
     heartbeat: { methods: ['POST'], limit: { ...LIMITS.read, scope: 'trivia-pvp-status' } },
     resume: { methods: ['GET', 'POST'], limit: { ...LIMITS.read, scope: 'trivia-pvp-status' } },
     cancel: { methods: ['POST'], limit: { ...LIMITS.write, scope: 'trivia-pvp-cancel' } },
+    runback: { methods: ['GET','POST'], limit: { ...LIMITS.write, scope: 'trivia-pvp-runback' } },
     history: { methods: ['GET'], limit: { ...LIMITS.read, scope: 'trivia-pvp-history' } },
 });
 
@@ -60,7 +62,9 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
             if (!isTriviaPvpReleased(env)) {
                 return rejectUnavailableTriviaPvp(res);
             }
-            if (!applyRateLimit(req, res, spec.limit)) return undefined;
+            const limit = action === 'runback' && req.method === 'GET'
+                ? { ...LIMITS.read, scope: 'trivia-pvp-runback-status' } : spec.limit;
+            if (!applyRateLimit(req, res, limit)) return undefined;
             res.setHeader('Cache-Control', 'private, no-store, max-age=0');
 
             const sb = serviceClient();
@@ -73,7 +77,12 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
 
             let rpc;
             let args;
-            if (action === 'quote') {
+            if (action === 'runback') {
+                const parsed = runbackArgs(req.method, input);
+                if (!parsed) return res.status(400).json({success:false,error:'invalid_request'});
+                rpc = 'trivia_pvp_runback_v1';
+                args = {...parsed, p_user_id:user.id, p_horses_allowed:horsesAllowed};
+            } else if (action === 'quote') {
                 rpc = 'trivia_pvp_quote_v3';
                 args = { p_user_id: user.id };
             } else if (action === 'join') {
@@ -120,17 +129,25 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
                 const code = typeof data?.error === 'string' ? data.error : 'pvp_unavailable';
                 return res.status(pvpErrorStatus(code)).json({ success: false, error: code });
             }
+            if (action === 'runback') {
+                return res.status(200).json({ success:true, runback:runbackView(data.runback) });
+            }
+            // The server log keeps the operator's match kind; the client DTO never carries it.
+            let operatorMatchKind = typeof data.match?.kind === 'string' ? data.match.kind : undefined;
             let dto = action === 'quote'
-                ? toPvpQuoteDto(data, { horsesAllowed })
+                ? toPvpQuoteDto(data)
                 : action === 'history'
                     ? toPvpHistoryDto(data)
                     : toPvpDto(data);
             if (rpc === 'trivia_pvp_status_v2') {
-                const delay = deadlineAlignDelayMs(dto);
+                const delay = pvpSearchAlignDelayMs(data, { horsesAllowed });
                 if (delay > 0) {
                     await sleep(delay);
                     const again = await sb.rpc(rpc, args);
-                    if (!again.error && again.data?.success === true) dto = toPvpDto(again.data);
+                    if (!again.error && again.data?.success === true) {
+                        dto = toPvpDto(again.data);
+                        operatorMatchKind = typeof again.data.match?.kind === 'string' ? again.data.match.kind : undefined;
+                    }
                 }
             }
             if (dto?.state === 'result' && dto?.match?.id) {
@@ -147,7 +164,10 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
                     console.warn('[trivia pvp] elo update threw:', dto.match.id, eloError?.message || eloError);
                 }
             }
-            if (action === 'join' || action === 'cancel' || dto?.state === 'result' || dto?.state === 'dealing' || dto?.state === 'settling') {
+            // Restoring a result listens on the same user channel. Echoing that
+            // read recursively restores the same result and races confirmation.
+            if (action === 'join' || action === 'cancel'
+                || (action !== 'resume' && dto?.state === 'result')) {
                 const broadcastEntries = [];
                 const entityId = dto?.match?.id || dto?.ticket?.id || user.id;
                 const safePayload = {
@@ -183,7 +203,7 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
             console.log(JSON.stringify({
                 event: 'trivia_pvp_api', action, state: dto.state,
                 join: dto.join || undefined, cancel: dto.cancel || undefined,
-                matchKind: dto.match?.kind || undefined, ms: totalMs,
+                matchKind: operatorMatchKind, ms: totalMs,
             }));
             return res.status(200).json(dto);
         } catch (e) {

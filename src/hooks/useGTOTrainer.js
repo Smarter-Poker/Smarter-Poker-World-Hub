@@ -46,13 +46,17 @@ import {
   outboxKeyForUser as getOutboxStorageKey,
   loadTrainingOutbox,
   enqueueOutboxAnswer,
-  removeOutboxEntry,
 } from '../lib/training/gtoTrainerOutbox.mjs';
+
+import { RECORD_OUTBOX_MAX_ENTRIES } from '../lib/training/answerRecordingBudget.mjs';
+import { flushAnswerOutbox, sendAnswerRecording } from '../lib/training/answerRecordingTransport.mjs';
+import { sendQuestionPreload, sendQuestionReissue } from '../lib/training/questionDeliveryTransport.mjs';
 
 const trainingFetch = createBoundedTrainingFetch(authedFetch);
 
-// User-scoped offline answer outbox (sp_training_record_outbox) delegated to gtoTrainerOutbox.mjs
-const RECORD_OUTBOX_MAX_ENTRIES = 25;
+// User-scoped offline answer outbox (sp_training_record_outbox) delegated to gtoTrainerOutbox.mjs.
+// Its size (RECORD_OUTBOX_MAX_ENTRIES) lives in answerRecordingBudget.mjs because the
+// record-question cap is computed from it.
 
 function readFailedAnswerOutbox(userId = null) {
   if (!getOutboxStorageKey(userId)) return [];
@@ -65,32 +69,11 @@ export function enqueueFailedAnswerOutbox(submissionPayload, explicitUserId = nu
   return enqueueOutboxAnswer(ownerId, submissionPayload, RECORD_OUTBOX_MAX_ENTRIES);
 }
 
-export async function flushFailedAnswerOutbox(trainingFetchFn = trainingFetch, activeUserId = null) {
-  if (!activeUserId) return { flushed: 0, remaining: 0 };
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { flushed: 0, remaining: readFailedAnswerOutbox(activeUserId).length };
-  const queue = readFailedAnswerOutbox(activeUserId);
-  if (queue.length === 0) return { flushed: 0, remaining: 0 };
-  let flushed = 0;
-  for (const item of queue) {
-    if (String(item.userId || '') !== String(activeUserId)) continue;
-    try {
-      const response = await trainingFetchFn('/api/training/record-question', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item),
-      });
-      const isTerminalClientReject = response.status >= 400
-        && response.status < 500
-        && response.status !== 401
-        && response.status !== 408
-        && response.status !== 429;
-      if (response.ok || isTerminalClientReject) {
-        flushed += 1;
-        removeOutboxEntry(activeUserId, item.idempotencyKey || item.submissionId);
-      }
-    } catch (_) {
-      // Keep item queued in outbox until connectivity recovers
-    }
-  }
-  return { flushed, remaining: readFailedAnswerOutbox(activeUserId).length };
+// TRAINING-REQUEST-CAPS-1: re-sending is paced in answerRecordingTransport.mjs (one run at
+// a time, stops at the first refusal, waits out Retry-After). `force` is for the two runs
+// that are asked for outright: coming back online and the drain before completion.
+export function flushFailedAnswerOutbox(trainingFetchFn = trainingFetch, activeUserId = null, options = {}) {
+  return flushAnswerOutbox(trainingFetchFn, activeUserId, options);
 }
 
 /**
@@ -1086,33 +1069,31 @@ export default function useGTOTrainer(
     };
     if (attemptId) reissueBody.attemptId = attemptId;
     const immutableBody = JSON.stringify(reissueBody);
-    let lastError = null;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const response = await trainingFetch('/api/training/reissue-questions', {
+    // TRAINING-REQUEST-CAPS-2: a refusal (429) waits for the time the server names before
+    // the same body is sent again, once; a server error keeps the 250 ms / 500 ms tries.
+    const response = await sendQuestionReissue(() => {
+      if (!isTrainingLeaseActive(requestLease)) {
+        throw new Error('The Training session changed while questions were being reissued.');
+      }
+      return trainingFetch('/api/training/reissue-questions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: immutableBody,
       });
-      if (!isTrainingLeaseActive(requestLease)) {
-        throw new Error('The Training session changed while questions were being reissued.');
-      }
-      let payload = null;
-      try { payload = await response.json(); } catch (_) { /* handled below */ }
-      if (!isTrainingLeaseActive(requestLease)) {
-        throw new Error('The Training session changed while questions were being reissued.');
-      }
-      if (response.ok && Array.isArray(payload?.questions) && payload.questions.length > 0) {
-        assertSignedTrainingDelivery(payload, sessionIdOverride);
-        return payload.questions;
-      }
-      lastError = trainingApiResponseError(payload, response, `Question reissue failed (${response.status})`);
-      const retryable = response.status === 429 || response.status >= 500;
-      if (!retryable || attempt === 2) break;
-      await new Promise((resolve) => setTimeout(resolve, 250 * (2 ** attempt)));
-      if (!isTrainingLeaseActive(requestLease)) {
-        throw new Error('The Training session changed while questions were being reissued.');
-      }
+    });
+    if (!isTrainingLeaseActive(requestLease)) {
+      throw new Error('The Training session changed while questions were being reissued.');
     }
+    let payload = null;
+    try { payload = await response.json(); } catch (_) { /* handled below */ }
+    if (!isTrainingLeaseActive(requestLease)) {
+      throw new Error('The Training session changed while questions were being reissued.');
+    }
+    if (response.ok && Array.isArray(payload?.questions) && payload.questions.length > 0) {
+      assertSignedTrainingDelivery(payload, sessionIdOverride);
+      return payload.questions;
+    }
+    const lastError = trainingApiResponseError(payload, response, `Question reissue failed (${response.status})`);
     throw lastError || new Error('Question reissue failed.');
   }, [captureTrainingLease, gameId, isTrainingLeaseActive, selectedLevel, trainerConfig, trainingSessionId]);
 
@@ -1492,14 +1473,19 @@ export default function useGTOTrainer(
         // hand at a time and cannot preserve the batch's bounded completion
         // target. Retry only transient responses; auth/contract failures still
         // fail closed immediately and use the existing recovery path below.
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-          response = await trainingFetch(apiUrl);
-          if (!isTrainingLeaseActive(requestLease)) return;
-          const retryable = response.status === 429 || response.status >= 500;
-          if (response.ok || !retryable || attempt === 2) break;
-          await new Promise((resolve) => setTimeout(resolve, 250 * (2 ** attempt)));
-          if (!isTrainingLeaseActive(requestLease)) return;
+        // TRAINING-REQUEST-CAPS-2: a refusal (429) is not transient inside its window. It
+        // waits for the time the server names, once, and is then sent again.
+        const leaseEnded = new Error('The Training session changed while questions were loading.');
+        try {
+          response = await sendQuestionPreload(() => {
+            if (!isTrainingLeaseActive(requestLease)) throw leaseEnded;
+            return trainingFetch(apiUrl);
+          });
+        } catch (preloadError) {
+          if (preloadError === leaseEnded) return;
+          throw preloadError;
         }
+        if (!isTrainingLeaseActive(requestLease)) return;
 
         // Safe JSON parsing to prevent Unexpected Token '<' HTML crash
         const textResponse = await response.text();
@@ -1793,90 +1779,97 @@ export default function useGTOTrainer(
       };
       let lastNetworkFailure = false;
       try {
-        for (let attempt = 0; attempt < 3; attempt++) {
-          let response;
-          try {
-            response = await trainingFetch('/api/training/record-question', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                userId,
-                gameId,
-                questionId,
-                policyChecksum: submission.policyChecksum || null,
-                submissionId: submission.submissionId,
-                sessionId: submission.sessionId,
-                attemptId: submission.attemptId,
-                snapshotKey: submission.snapshotKey,
-                sessionKind: submission.sessionKind,
-                sessionTargetHands: submission.sessionTargetHands,
-                handOrdinal: submission.handOrdinal,
-                decisionOrdinal: submission.decisionOrdinal,
-                countsTowardCompletion: submission.countsTowardCompletion,
-                practiceOnly: submission.practiceOnly,
-                gradingReceipt: submission.gradingReceipt,
-                selectedAnswer,
-                gradingMode: submission.gradingMode,
-                rng: submission.rng,
-                variant: submissionPayload.variant,
-                bettingStructure: submissionPayload.bettingStructure,
-                format: submissionPayload.format,
-                timeSpentMs: submissionPayload.timeSpentMs,
-                ...(submissionPayload.confidencePct !== undefined
-                  ? { confidencePct: submissionPayload.confidencePct }
-                  : {}),
-              }),
-            });
-          } catch (networkErr) {
-            lastNetworkFailure = true;
-            if (attempt === 2) throw networkErr;
-            await new Promise((resolve) => setTimeout(resolve, 250 * (2 ** attempt)));
-            continue;
-          }
-          lastNetworkFailure = false;
-          if (response.ok) {
-            const payload = await response.json().catch(() => ({}));
-            assertRecordedAnswerAcknowledgement(payload, submission);
-            const serverEvidence = payload?.evidence || null;
-            if (!serverEvidence || !payload?.feedback || typeof serverEvidence.isCorrect !== 'boolean') {
-              throw new Error('The Training server did not return an authoritative verdict and feedback reveal.');
-            }
-            void flushFailedAnswerOutbox(trainingFetch, userId).then((flushedRes) => {
-              if (flushedRes && typeof flushedRes.remaining === 'number') {
-                setOutboxPendingCount(flushedRes.remaining);
-              }
-            });
-            return {
-              ok: true,
-              evidence: serverEvidence,
-              feedback: payload.feedback,
-              idempotentReplay: payload.idempotentReplay === true,
-            };
-          }
-
-          let detail = '';
-          let code = '';
-          try {
-            const payload = await response.json();
-            detail = payload?.error || '';
-            code = payload?.code || '';
-          } catch (_) { /* response may be empty */ }
-          if (response.status === 409 && [
-            'TRAINING_QUESTION_REFRESH_REQUIRED',
-            'TRAINING_GRADING_RECEIPT_EXPIRED',
-            'TRAINING_GRADING_RECEIPT_QUESTION_CHANGED',
-          ].includes(code)) {
-            return { ok: false, refreshRequired: true, error: detail };
-          }
-          const retryable = response.status === 429 || response.status >= 500;
-          if (!retryable || attempt === 2) {
-            if (retryable) lastNetworkFailure = true;
-            throw new Error(detail || `Answer persistence failed (${response.status})`);
-          }
-          await new Promise(resolve => setTimeout(resolve, 250 * (2 ** attempt)));
+        // TRAINING-REQUEST-CAPS-1: the same signed body is sent every time. A refusal (429)
+        // waits for the server's Retry-After before it is sent again; a server error or a
+        // dropped connection keeps the short 250 ms / 500 ms retries.
+        const requestInit = {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            userId,
+            gameId,
+            questionId,
+            policyChecksum: submission.policyChecksum || null,
+            submissionId: submission.submissionId,
+            sessionId: submission.sessionId,
+            attemptId: submission.attemptId,
+            snapshotKey: submission.snapshotKey,
+            sessionKind: submission.sessionKind,
+            sessionTargetHands: submission.sessionTargetHands,
+            handOrdinal: submission.handOrdinal,
+            decisionOrdinal: submission.decisionOrdinal,
+            countsTowardCompletion: submission.countsTowardCompletion,
+            practiceOnly: submission.practiceOnly,
+            gradingReceipt: submission.gradingReceipt,
+            selectedAnswer,
+            gradingMode: submission.gradingMode,
+            rng: submission.rng,
+            variant: submissionPayload.variant,
+            bettingStructure: submissionPayload.bettingStructure,
+            format: submissionPayload.format,
+            timeSpentMs: submissionPayload.timeSpentMs,
+            ...(submissionPayload.confidencePct !== undefined
+              ? { confidencePct: submissionPayload.confidencePct }
+              : {}),
+          }),
+        };
+        let response;
+        try {
+          response = await sendAnswerRecording(
+            () => trainingFetch('/api/training/record-question', requestInit),
+            { retryNetworkErrors: true },
+          );
+        } catch (networkErr) {
+          lastNetworkFailure = true;
+          throw networkErr;
         }
+        if (response.ok) {
+          const payload = await response.json().catch(() => ({}));
+          assertRecordedAnswerAcknowledgement(payload, submission);
+          const serverEvidence = payload?.evidence || null;
+          if (!serverEvidence || !payload?.feedback || typeof serverEvidence.isCorrect !== 'boolean') {
+            throw new Error('The Training server did not return an authoritative verdict and feedback reveal.');
+          }
+          void flushFailedAnswerOutbox(trainingFetch, userId).then((flushedRes) => {
+            if (flushedRes && typeof flushedRes.remaining === 'number') {
+              setOutboxPendingCount(flushedRes.remaining);
+            }
+          });
+          if (userId) {
+            void import('../lib/meta/activation')
+              .then((m) => m.reportMetaActivation({
+                eventName: 'FirstHandPlayed',
+                userId,
+                customData: { source: 'gto_trainer', game_id: gameId || undefined },
+              }))
+              .catch(() => {});
+          }
+          return {
+            ok: true,
+            evidence: serverEvidence,
+            feedback: payload.feedback,
+            idempotentReplay: payload.idempotentReplay === true,
+          };
+        }
+
+        let detail = '';
+        let code = '';
+        try {
+          const payload = await response.json();
+          detail = payload?.error || '';
+          code = payload?.code || '';
+        } catch (_) { /* response may be empty */ }
+        if (response.status === 409 && [
+          'TRAINING_QUESTION_REFRESH_REQUIRED',
+          'TRAINING_GRADING_RECEIPT_EXPIRED',
+          'TRAINING_GRADING_RECEIPT_QUESTION_CHANGED',
+        ].includes(code)) {
+          return { ok: false, refreshRequired: true, error: detail };
+        }
+        if (response.status === 429 || response.status >= 500) lastNetworkFailure = true;
+        throw new Error(detail || `Answer persistence failed (${response.status})`);
       } catch (err) {
         if (lastNetworkFailure && userId) {
           const nextOutbox = enqueueFailedAnswerOutbox(submissionPayload, userId);
@@ -3077,7 +3070,7 @@ export default function useGTOTrainer(
     }
 
     try {
-      const flushedRes = await flushFailedAnswerOutbox(trainingFetch, userId);
+      const flushedRes = await flushFailedAnswerOutbox(trainingFetch, userId, { force: true });
       if (flushedRes && typeof flushedRes.remaining === 'number') {
         setOutboxPendingCount(flushedRes.remaining);
       }
@@ -3154,6 +3147,18 @@ export default function useGTOTrainer(
       );
     } catch (busError) {
       console.warn('[GTOTrainer] Bus emit failed (non-critical):', busError.message);
+    }
+    if (userId) {
+      void import('../lib/meta/activation')
+        .then((m) => m.reportMetaActivation({
+          eventName: 'FirstDrillCompleted',
+          userId,
+          customData: {
+            game_id: gameId || undefined,
+            hands_played: Number(completion.answered) || undefined,
+          },
+        }))
+        .catch(() => {});
     }
     return { ...completion, dailyCapNotice };
   }, [captureTrainingLease, gameId, gtowScoring.gtowScore, isTrainingLeaseActive, prefetchNextLevel, resumeKey, selectedLevel, userId]);
@@ -3868,7 +3873,7 @@ export default function useGTOTrainer(
     if (typeof window === 'undefined') return undefined;
     const handleOnlineFlush = () => {
       if (!userId) return;
-      void flushFailedAnswerOutbox(trainingFetch, userId).then((res) => {
+      void flushFailedAnswerOutbox(trainingFetch, userId, { force: true }).then((res) => {
         if (res && typeof res.remaining === 'number') {
           setOutboxPendingCount(res.remaining);
         }

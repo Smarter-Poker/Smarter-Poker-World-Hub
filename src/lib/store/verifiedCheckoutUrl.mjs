@@ -1,13 +1,15 @@
+import { VIP_COMEBACK_OFFER } from './vipComebackOffer.mjs';
+import { normalizeVipReceipt } from './vipSignupReceipt.mjs';
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 const MAX_CHECKOUT_URL_LENGTH = 4096;
 const VERIFIED_CHECKOUT_HOSTS = new Set(['checkout.stripe.com']);
 const STRIPE_CHECKOUT_SESSION_ID_RE = /^cs_(?:test|live)_[A-Za-z0-9]{6,255}$/;
 const CHECKOUT_REQUEST_ID_RE = /^[a-z0-9][a-z0-9_-]{11,127}$/i;
-const CHECKOUT_REQUEST_REPLACEMENT_CODES = new Set(['CHECKOUT_EXPIRED']);
+const CHECKOUT_REQUEST_REPLACEMENT_CODES = new Set(['CHECKOUT_EXPIRED', 'VIP_INTRO_REFUNDED']);
 const CHECKOUT_STATUS_TYPES = new Set(['diamonds', 'merchandise', 'subscription', 'vip_lifetime']);
 const CHECKOUT_PAYMENT_STATUSES = new Set(['paid', 'unpaid', 'no_payment_required']);
 const CHECKOUT_SESSION_STATUSES = new Set(['open', 'complete', 'expired']);
-const CHECKOUT_RECORD_STATUSES = new Set(['pending', 'complete', 'failed']);
+const CHECKOUT_RECORD_STATUSES = new Set(['pending', 'complete', 'failed', 'refunded']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const POSTGRES_INT4_MIN = -2_147_483_648;
 const POSTGRES_INT4_MAX = 2_147_483_647;
@@ -190,6 +192,13 @@ export function subscriptionCheckoutOfferConfirmation(accountIdValue, rawPlan) {
      is then part of the reviewed terms, and the API refuses the checkout if
      its own decision differs. Absent means the regular price. */
   const introCents = rawPlan.introCents;
+  const comebackCents = rawPlan.comebackCents;
+  if (comebackCents != null) {
+    if (introCents != null || plan !== VIP_COMEBACK_OFFER.plan ||
+        unitCents !== VIP_COMEBACK_OFFER.regularCents || comebackCents !== VIP_COMEBACK_OFFER.firstPeriodCents) return null;
+    return Object.freeze({ version: 1, accountId, type: 'subscription', currency: 'usd',
+      plan, interval, quantity: 1, unitCents, totalCents: comebackCents, comebackCents });
+  }
   if (introCents !== undefined && introCents !== null) {
     if (
       plan !== VIP_INTRO_OFFER.plan ||
@@ -547,6 +556,8 @@ export function normalizeVerifiedCheckoutStatus(payload, expected = {}) {
   )
     return null;
 
+  const vipSignup = data.vipSignup === undefined ? null : normalizeVipReceipt(data);
+  if (data.vipSignup !== undefined && !vipSignup) return null;
   const orderId = normalizedNullableString(data.orderId, 160);
   const label = normalizedNullableString(data.label, 200);
   const purchaseKind = normalizedNullableString(data.purchaseKind, 64);
@@ -558,7 +569,7 @@ export function normalizeVerifiedCheckoutStatus(payload, expected = {}) {
     data.walletBalance === null
       ? null
       : Number.isSafeInteger(data.walletBalance) &&
-          data.walletBalance >= (data.type === 'diamonds' ? POSTGRES_INT4_MIN : 0) &&
+          data.walletBalance >= (data.type === 'diamonds' || vipSignup?.diamonds ? POSTGRES_INT4_MIN : 0) &&
           data.walletBalance <= POSTGRES_INT4_MAX
         ? data.walletBalance
         : undefined;
@@ -595,6 +606,13 @@ export function normalizeVerifiedCheckoutStatus(payload, expected = {}) {
         data.sessionStatus !== 'complete' ||
         !orderId.value ||
         orderSource !== expectedOrderSource)) ||
+    (data.refundReason !== undefined &&
+      (data.status !== 'refunded' || !['card_reused', 'overlap'].includes(data.refundReason))) ||
+    (data.status === 'refunded' &&
+      (data.type !== 'subscription' || data.paymentStatus !== 'paid' ||
+        data.sessionStatus !== 'complete' || amountTotal !== VIP_INTRO_OFFER.firstPeriodCents ||
+        orderId.value !== null || orderSource !== null || walletBalance !== null ||
+        diamonds !== null || cartItems.length !== 0)) ||
     (data.status === 'failed' &&
       (data.paymentStatus !== 'unpaid' || data.sessionStatus !== 'expired')) ||
     (data.status === 'pending' && data.sessionStatus === 'expired')
@@ -603,6 +621,8 @@ export function normalizeVerifiedCheckoutStatus(payload, expected = {}) {
 
   return Object.freeze({
     status: data.status,
+    ...(data.refundReason ? { refundReason: data.refundReason } : {}),
+    ...(vipSignup ? { vipSignup } : {}),
     sessionId,
     accountId,
     requestId: data.requestId,

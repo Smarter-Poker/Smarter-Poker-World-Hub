@@ -24,7 +24,7 @@
 //
 // This law pins all of it, and fails a new page or route that types the
 // snapshot count again.
-import test, { after } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,10 +47,18 @@ const { renderToStaticMarkup } = require('react-dom/server');
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-after(() => {
-  setVenueStatsClientForTests(null);
-  resetVenueStatsCache();
-});
+// Each test hands the stand-in database back when it ends. A root-level
+// after() here would attach to every file imported into the same process.
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    try {
+      await fn(t);
+    } finally {
+      setVenueStatsClientForTests(null);
+      resetVenueStatsCache();
+    }
+  });
+}
 
 /** A chainable PostgREST stand-in that pages `rows` (or fails). */
 function mockClient(rows, { error = null } = {}) {

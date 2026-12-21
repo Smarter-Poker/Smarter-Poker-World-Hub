@@ -95,14 +95,14 @@ function PvpEloHeaderBadge({ rating, loading, realtimeActive = false, realtimeCo
                 ) : null}
             </div>
             {' '}
-            <Link href="/hub/trivia/leaderboard" className="tc-word trivia-pvp-elo-link">
+            <Link href="/hub/trivia/leaderboard?board=pvp_elo" className="tc-word trivia-pvp-elo-link">
                 PvP Elo Leaderboard
             </Link>
         </section>
     );
 }
 
-export default function PvPPage({ pvpHorsesEnabled = false }) {
+export default function PvPPage() {
     useTrainingBus('trivia-pvp');
     const router = useRouter();
     const { user, loading } = useAvatar();
@@ -201,8 +201,8 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
         if (validStake) {
             setRematchStake(validStake);
         }
-        // House Player opponents never receive a direct Friend Challenge rematch draft.
-        if (request.isHorse) {
+        // A new entry at a chosen stake never drafts a direct Friend Challenge.
+        if (request.openEntry) {
             setRematchDraft(null);
             return;
         }
@@ -491,7 +491,6 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
                         key={user?.id || 'signed-out'}
                         user={user}
                         authLoading={loading}
-                        pvpHorsesEnabled={pvpHorsesEnabled}
                         onMatchActiveChange={handleMatchActiveChange}
                         onMatchSettled={handleMatchSettled}
                         onSyncContextChange={handleSyncContextChange}

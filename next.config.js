@@ -925,6 +925,11 @@ const nextConfig = {
     // while preventing duplicate RAM retention inside single-pass build workers.
     if (!dev && config.cache && typeof config.cache === 'object' && config.cache.type === 'filesystem') {
       config.cache.maxMemoryGenerations = 0;
+      // Release deserialized multi-hundred-MB warm-cache .pack ArrayBuffers
+      // immediately instead of pinning them via Buffer.subarray() slices in
+      // native memory outside V8's 4,096 MB heap during client minification
+      // (prevents Vercel 8 GB warm-cache SIGKILL, dpl_FE6LAABQZfMznLd9zbbShM1wP4uB).
+      config.cache.allowCollectingMemory = true;
     }
 
     // Opt-in compression keeps private SSD qualification builds bounded.
@@ -1662,6 +1667,17 @@ const nextConfig = {
           },
         ],
       },
+      // Club Arena release provenance must never be cached stale when Next
+      // headers serve as fallback alongside vercel.json.
+      {
+        source: '/hub/club-arena/build-info.json',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0',
+          },
+        ],
+      },
       // [In-App Article Reader] The proxy API serves external pages inside an
       // iframe on smarter.poker. We must allow same-origin framing for this
       // route only — overrides the global X-Frame-Options: DENY to SAMEORIGIN.
@@ -1799,7 +1815,7 @@ const nextConfig = {
       // Guarantees max-snippet:-1, max-image-preview:large, max-video-preview:-1
       // and Vary: Accept across all public AEO content and Markdown endpoints.
       {
-        source: '/:path(learn|learn/.*|glossary|glossary/.*|compare|compare/.*|features|features/.*|research|research/.*|rules|rules/.*|games|games/.*|poker-rooms|poker-rooms/guides|poker-rooms/guides/.*|poker-rooms/states|poker-rooms/states/.*|poker-rooms/international|poker-rooms/international/.*|poker-rooms/corridors|poker-rooms/corridors/.*|poker-rooms/by-game|poker-rooms/by-game/.*|poker-rooms/security-and-disputes-guide|poker-rooms/seasonal-calendar|poker-rooms/comps-and-tipping-guide|poker-rooms/first-time-guide|poker-series/guides|poker-series/guides/.*|tools|tools/.*|authors|authors/.*|facts|press|search|about|verification-methodology|editorial-standards|freerolls)',
+        source: '/:path(learn|learn/.*|guides|guides/.*|glossary|glossary/.*|compare|compare/.*|features|features/.*|research|research/.*|rules|rules/.*|games|games/.*|poker-rooms|poker-rooms/guides|poker-rooms/guides/.*|poker-rooms/states|poker-rooms/states/.*|poker-rooms/international|poker-rooms/international/.*|poker-rooms/corridors|poker-rooms/corridors/.*|poker-rooms/by-game|poker-rooms/by-game/.*|poker-rooms/security-and-disputes-guide|poker-rooms/seasonal-calendar|poker-rooms/comps-and-tipping-guide|poker-rooms/first-time-guide|poker-series/guides|poker-series/guides/.*|tools|tools/.*|authors|authors/.*|facts|press|search|about|verification-methodology|editorial-standards|freerolls)',
         headers: [
           {
             key: 'X-Robots-Tag',
@@ -3842,7 +3858,7 @@ const nextConfig = {
            filed it as an alternate of the arena root. */
         { source: '/hub/club-arena/legal', destination: 'https://ca-static.smarter.poker/legal/index.html' },
         {
-          source: '/hub/club-arena/legal/:doc(tos|privacy|fair-gaming|promotions)',
+          source: '/hub/club-arena/legal/:doc(tos|privacy|fair-gaming|promotions|promo-chips)',
           destination: 'https://ca-static.smarter.poker/legal/:doc/index.html',
         },
         // Brand-only previews preserve private-route noindex and expose no member data.
@@ -4979,8 +4995,26 @@ const nextConfig = {
   },
 };
 
-// Keep the existing service-worker and cache policy.
+// Keep the existing service-worker and cache policy, while gating next-pwa's
+// custom-worker ChildCompilationPlugin + GenerateSW setup strictly to the
+// client compiler in the client build worker (Next 16 constructs all 3 webpack
+// configs inside every NEXT_PRIVATE_BUILD_WORKER child process).
 const pwaConfig = withPWA(nextConfig);
+const pwaWebpack = pwaConfig.webpack;
+if (typeof pwaWebpack === 'function') {
+  pwaConfig.webpack = (config, options) => {
+    const isNonClientBuildWorker =
+      process.env.NEXT_PRIVATE_BUILD_WORKER === '1' &&
+      Boolean(process.env.NEXT_COMPILER_NAME) &&
+      process.env.NEXT_COMPILER_NAME !== 'client';
+    if (options?.isServer || isNonClientBuildWorker) {
+      return typeof nextConfig.webpack === 'function'
+        ? nextConfig.webpack(config, options)
+        : config;
+    }
+    return pwaWebpack(config, options);
+  };
+}
 // Vercel BotID (front door, 2026-12-11): adds the same-origin rewrites for
 // BotID's challenge script and proxy (beforeFiles) and their frame-ancestors
 // header. Nothing else in this config changes. src/lib/security/frontDoor.mjs

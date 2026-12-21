@@ -39,6 +39,7 @@ import { getBlockedUsers, unblockUser } from '../../src/services/privacy-service
 import styles from '../../src/components/settings/settingsStyles';
 import PushNotificationToggle from '../../src/components/notifications/PushNotificationToggle';
 import SignInDevicesCard from '../../src/components/settings/SignInDevicesCard';
+import ConnectedAccountsCard from '../../src/components/settings/ConnectedAccountsCard';
 import { readOwnProfile } from '../../src/lib/ownProfile';
 import {
     readRailOptIn,
@@ -1438,6 +1439,8 @@ export default function SettingsPage() {
                                     </button>
                                 </div>
 
+                                {user?.id && <ConnectedAccountsCard />}
+
                                 {user?.id && (
                                     <SignInDevicesCard
                                         openConfirm={openSignOutEverywhere}
@@ -1810,6 +1813,7 @@ export default function SettingsPage() {
                                                             <div style={{ fontSize: 13, color: '#65676b', marginTop: 4 }}>
                                                                 {billingVipSub?.tier ? `${billingVipSub.tier.charAt(0).toUpperCase() + billingVipSub.tier.slice(1)} Plan` : 'Premium Plan'}
                                                                 {billingVipSub?.source === 'diamonds' ? ' · Paid With Diamonds' : ''}
+                                                                {billingVipSub?.source === 'complimentary' ? ' · Free VIP Month' : ''}
                                                                 {billingVipSub?.source === 'lifetime' ? ' · Lifetime Access' : ''}
                                                             </div>
                                                         </div>
@@ -2620,6 +2624,7 @@ export default function SettingsPage() {
                         setAuthenticatorOn(on);
                         if (on) setTwoFactorEnabled(true);
                         else if (info?.twoFactorOff) { setTwoFactorEnabled(false); setSmsFactorOn(false); }
+                        try { sessionStorage.removeItem('sp:admin-mfa-pill'); } catch (_) { /* ignore */ }
                     }}
                 />
             )}
@@ -2634,6 +2639,7 @@ export default function SettingsPage() {
                         setSmsFactorOn(on === true);
                         // Two-factor stays on while the authenticator app is.
                         setTwoFactorEnabled(on === true || authenticatorOn);
+                        try { sessionStorage.removeItem('sp:admin-mfa-pill'); } catch (_) { /* ignore */ }
                     }}
                     verificationCode={verificationCode}
                     setVerificationCode={setVerificationCode}

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import OperatorGlyph from '../../src/components/admin/OperatorGlyph';
 import { authedFetch, getFreshAccessToken } from '../../src/lib/authUtils';
+import { resolveFreshAccessToken } from '../../src/lib/admin/adminClientFetch';
 import {
     MAGAZINE_POSTAL_ADDRESS,
     currentIssuePeriod,
@@ -14,6 +15,7 @@ import {
     extractRoomShippingAddress,
 } from '../../src/lib/magazine/magazineImposition.mjs';
 import styles from '../../src/components/admin/NewsletterOperations.module.css';
+import RemovePicturePanel from '../../src/components/news/RemovePicturePanel';
 
 /**
  * Draft issue PDFs are admin-only (the PDF route checks the bearer token on ?preview=1).
@@ -48,24 +50,24 @@ async function downloadDraftMagazinePdf(event) {
 }
 
 const INITIAL_PROMO_DRAFT = {
-    subject: 'Get A Free VIP Month On Smarter.Poker, Or $1 VIP With 500 Diamonds + 25 Chips',
-    headline: 'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
-    body: 'Train with GTO poker tools, discover live poker games near you, and take a seat in Club Arena on Smarter.Poker.\n\nCreate your free account through this exclusive promotion and verify your phone number to get 1 month of VIP free, no card needed. Or join VIP for $1 for your first month (then $20/month, cancel anytime) and get 500 Diamonds plus 25 Chips in Kings Club (Club Code 25450), once per account with a verified phone.',
-    ctaLabel: 'Claim Your Free VIP Month',
+    subject: 'Get 500 Free Diamonds On Smarter.Poker, Or $1 VIP With 500 Diamonds + 25 Chips',
+    headline: '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
+    body: 'Train with GTO poker tools, discover live poker games near you, and take a seat in Club Arena on Smarter.Poker.\n\nCreate your free account through this exclusive promotion and verify your phone number to get 500 free Diamonds, no card needed. Or join VIP for $1 for your first month (then $20/month, cancel anytime) and get 500 Diamonds plus 25 Chips in Kings Club (Club Code 25450), once per account with a verified phone.',
+    ctaLabel: 'Claim Your 500 Free Diamonds',
     ctaUrl: 'https://smarter.poker/auth/signup?redirect=%2Fhub%2Fclub-arena%2F%3Fjoin%3D25450',
-    smsBody: 'Smarter.Poker: Free VIP month on phone verify, or $1 VIP with 500 Diamonds + 25 Chips (Kings Club 25450): https://smarter.poker/go/promo Reply STOP to opt out.',
+    smsBody: 'Smarter.Poker: 500 free Diamonds on phone verify, or $1 VIP: 500 Diamonds + 25 Chips (Kings Club 25450): https://smarter.poker/go/promo Reply STOP to opt out.',
     postalAddress: 'PO Box 1905, 9624 Cicero Ave, Oak Lawn, IL 60453',
     channels: 'both',
     scope: 'non_accounts',
 };
 
 const WELCOME_BACK_PROMO_DRAFT = {
-    subject: 'We Miss You At The Tables: Accept 25 Free Chips, 500 Free Diamonds & 1-Month Free VIP',
-    headline: '25 Free Chips + 500 Free Diamonds + 1-Month Free VIP',
-    body: 'It has been a few weeks since we last saw you on Smarter.Poker, and your seat in Kings Club (Club Code 25450) is waiting.\n\nClick below to accept your exclusive Welcome-Back Offer and unlock 25 Free Chips, 500 Free Diamonds, and 1 Month of Free VIP Access.',
+    subject: 'We Miss You At The Tables: Accept 25 Free Chips & 500 Free Diamonds',
+    headline: '25 Free Chips + 500 Free Diamonds',
+    body: 'It has been a few weeks since we last saw you on Smarter.Poker, and your seat in Kings Club (Club Code 25450) is waiting.\n\nClick below to accept your exclusive Welcome-Back Offer and unlock 25 Free Chips and 500 Free Diamonds.',
     ctaLabel: 'Accept Your Offer',
     ctaUrl: 'https://smarter.poker/promo/welcome-back',
-    smsBody: 'Smarter.Poker: Accept your Welcome-Back Offer for 25 Free Chips, 500 Diamonds + 1-Month Free VIP: https://smarter.poker/go/welcome-back Reply STOP to opt out.',
+    smsBody: 'Smarter.Poker: Accept your Welcome-Back Offer for 25 Free Chips + 500 Diamonds: https://smarter.poker/go/welcome-back Reply STOP to opt out.',
     postalAddress: 'PO Box 1905, 9624 Cicero Ave, Oak Lawn, IL 60453',
     channels: 'both',
     scope: 'inactive_21d',
@@ -345,10 +347,19 @@ export default function NewsletterOperations() {
             const timer = setTimeout(() => controller.abort(), 15000);
             let body;
             try {
-                const response = await fetch(`/api/news/operations?${params}${periodSuffix}`, {
-                    headers: { Authorization: `Bearer ${effectiveToken}` },
+                const runOps = (bearer) => fetch(`/api/news/operations?${params}${periodSuffix}`, {
+                    credentials: 'include',
+                    headers: { Authorization: `Bearer ${bearer}` },
                     signal: controller.signal,
                 });
+                let response = await runOps(effectiveToken);
+                if (response.status === 401) {
+                    const refreshed = await resolveFreshAccessToken(true);
+                    if (refreshed && refreshed !== effectiveToken) {
+                        setToken(refreshed);
+                        response = await runOps(refreshed);
+                    }
+                }
                 // DEFECT 3: the body read stays INSIDE the armed abort window.
                 body = await response.json();
                 if (!response.ok || !body.success) throw new Error(body.error || 'Unable to load newsletter operations');
@@ -380,6 +391,7 @@ export default function NewsletterOperations() {
         if (!sessionToken) return;
         try {
             const response = await fetch('/api/news/promo-campaign', {
+                credentials: 'include',
                 headers: { Authorization: `Bearer ${sessionToken}` },
             });
             const body = await response.json();
@@ -2928,6 +2940,8 @@ export default function NewsletterOperations() {
                         </aside>
                     </div>
                 </section>
+
+                <RemovePicturePanel token={token} styles={styles} />
 
                 <section className={styles.panel}>
                     <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Audit Trail</p><h2>Campaign History</h2></div></div>

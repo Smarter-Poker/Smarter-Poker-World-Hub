@@ -2,6 +2,8 @@ import Head from 'next/head';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import styles from '../../styles/VenueIntegrityConsole.module.css';
 import { getSessionToken } from '../../src/lib/authUtils';
+import { adminFetch, buildAdminMfaHref, readLocalAccessToken } from '../../src/lib/admin/adminClientFetch';
+import { VENUE_INTEGRITY_QUEUE, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 export async function getServerSideProps() {
   // A fixture-backed render path for local visual regression. It is impossible
@@ -52,7 +54,7 @@ function readAccessToken() {
   try {
     const sharedToken = typeof getSessionToken === 'function' ? getSessionToken() : null;
     if (sharedToken) return sharedToken;
-    return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
+    return readLocalAccessToken();
   } catch (_error) {
     return null;
   }
@@ -103,26 +105,18 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [needsMfaAction, setNeedsMfaAction] = useState(false);
+  const [needsMfaEnroll, setNeedsMfaEnroll] = useState(false);
 
   const loadQueue = useCallback(async ({ preserveSelection = false, page = 1 } = {}) => {
-    const token = readAccessToken();
-    if (!token) {
-      window.location.replace(`/auth/login?redirect=${encodeURIComponent('/admin/venue-integrity')}`);
-      return;
-    }
     setState((current) => ({ ...current, loading: true, error: '' }));
     try {
       const params = new URLSearchParams({ pageSize: '100', page: String(page), status });
       if (search.trim()) params.set('search', search.trim());
-      const response = await fetch(`/api/admin/venue-integrity?${params}`, {
-        headers: { Authorization: `Bearer ${token}` },
-        credentials: 'include',
+      const { response, redirected } = await adminFetch(`/api/admin/venue-integrity?${params}`, {
+        redirectPath: '/admin/venue-integrity',
       });
+      if (redirected || !response) return;
       const payload = await response.json().catch(() => ({}));
-      if (response.status === 401) {
-        window.location.replace(`/auth/login?redirect=${encodeURIComponent('/admin/venue-integrity')}`);
-        return;
-      }
       if (!response.ok) throw new Error(payload.error || `Queue request failed (${response.status})`);
       const nextIssues = payload.issues || [];
       setState({
@@ -156,7 +150,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
 
   useEffect(() => {
     if (previewQueue) return undefined;
-    const timer = setTimeout(() => loadQueue(), 250);
+    const timer = pacedTimeout(VENUE_INTEGRITY_QUEUE, () => loadQueue(), 250);
     return () => clearTimeout(timer);
   }, [loadQueue, previewQueue]);
 
@@ -193,30 +187,31 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
   async function submitCorrection(event) {
     event.preventDefault();
     if (!selected || selected.issue_type === 'duplicate') return;
-    const token = readAccessToken();
-    if (!token) return;
     setSaving(true);
     setNotice('');
     try {
-      const response = await fetch('/api/admin/venue-integrity', {
+      const { response, redirected } = await adminFetch('/api/admin/venue-integrity', {
         method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        credentials: 'include',
+        redirectPath: '/admin/venue-integrity',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           id: selected.id,
           expected_revision: selected.revision,
           ...form,
         }),
       });
+      if (redirected || !response) return;
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (payload.requiresMfa) {
           setNeedsMfaAction(true);
+          setNeedsMfaEnroll(Boolean(payload.requiresEnrollment));
           throw new Error('MFA verification is required before venue data can be changed. Complete the admin challenge, then retry.');
         }
         throw new Error(payload.error || `Correction failed (${response.status})`);
       }
       setNeedsMfaAction(false);
+      setNeedsMfaEnroll(false);
       setNotice(`${selected.name} is now ${payload.location_quality?.status || 'verified'} and eligible for the next directory refresh.`);
       await loadQueue();
     } catch (error) {
@@ -229,26 +224,27 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
   async function submitEnrichment(event) {
     event.preventDefault();
     if (!selected) return;
-    const token = readAccessToken();
-    if (!token) return;
     setSaving(true);
     setNotice('');
     try {
-      const response = await fetch('/api/admin/venue-integrity', {
+      const { response, redirected } = await adminFetch('/api/admin/venue-integrity', {
         method: 'PUT',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        credentials: 'include',
+        redirectPath: '/admin/venue-integrity',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: selected.id, expected_revision: selected.revision, ...form }),
       });
+      if (redirected || !response) return;
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (payload.requiresMfa) {
           setNeedsMfaAction(true);
+          setNeedsMfaEnroll(Boolean(payload.requiresEnrollment));
           throw new Error('MFA enrollment and verification are required before source-backed venue data can be changed.');
         }
         throw new Error(payload.error || `Enrichment failed (${response.status})`);
       }
       setNeedsMfaAction(false);
+      setNeedsMfaEnroll(false);
       setNotice(`${selected.name} enrichment was applied and recorded with source evidence.`);
       await loadQueue();
     } catch (error) {
@@ -260,30 +256,31 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
 
   async function retireDuplicate() {
     if (!selected) return;
-    const token = readAccessToken();
-    if (!token) return;
     setSaving(true);
     setNotice('');
     try {
-      const response = await fetch('/api/admin/venue-integrity', {
+      const { response, redirected } = await adminFetch('/api/admin/venue-integrity', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        credentials: 'include',
+        redirectPath: '/admin/venue-integrity',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'retire_duplicate', id: selected.id,
           canonical_venue_id: form.canonical_venue_id,
           expected_revision: selected.revision, reason: form.reason,
         }),
       });
+      if (redirected || !response) return;
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (payload.requiresMfa) {
           setNeedsMfaAction(true);
+          setNeedsMfaEnroll(Boolean(payload.requiresEnrollment));
           throw new Error('MFA enrollment and verification are required before a duplicate can be retired.');
         }
         throw new Error(payload.error || `Duplicate retirement failed (${response.status})`);
       }
       setNeedsMfaAction(false);
+      setNeedsMfaEnroll(false);
       setNotice(`Venue ${selected.id} now permanently redirects to canonical venue ${form.canonical_venue_id}.`);
       await loadQueue();
     } catch (error) {
@@ -294,26 +291,28 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
   }
 
   async function refreshIndex() {
-    const token = readAccessToken();
-    if (!token) return;
     setSaving(true);
     setNotice('');
     try {
-      const response = await fetch('/api/admin/venue-integrity', {
+      const { response, redirected } = await adminFetch('/api/admin/venue-integrity', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         credentials: 'include',
+        redirectPath: '/admin/venue-integrity',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'refresh' }),
       });
+      if (redirected || !response) return;
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (payload.requiresMfa) {
           setNeedsMfaAction(true);
+          setNeedsMfaEnroll(Boolean(payload.requiresEnrollment));
           throw new Error('MFA enrollment and verification are required before the registry can be rescanned.');
         }
         throw new Error(payload.error || `Registry refresh failed (${response.status})`);
       }
       setNeedsMfaAction(false);
+      setNeedsMfaEnroll(false);
       setNotice(`${payload.refreshed || 0} venue signals were re-indexed.`);
       await loadQueue();
     } catch (error) {
@@ -412,8 +411,13 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
               {needsMfaAction && (
                 <>
                   {' '}
-                  <a href="/auth/mfa?next=%2Fadmin%2Fvenue-integrity" style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'underline' }}>
-                    Complete Admin MFA Verification
+                  <a
+                    href={needsMfaEnroll
+                      ? buildAdminMfaHref(true, '/admin/venue-integrity')
+                      : '/auth/mfa?next=%2Fadmin%2Fvenue-integrity&stepUp=1'}
+                    style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'underline' }}
+                  >
+                    {needsMfaEnroll ? 'Set Up Admin 2FA' : 'Complete Admin MFA Verification'}
                   </a>
                 </>
               )}

@@ -11,6 +11,7 @@
 // Re-export the rateLimit function from the shared package but with our fixed applyRateLimit
 import { LIMITS } from '@smarter-poker/commander-shared/lib/apiRateLimit.js';
 export { LIMITS };
+import { noteRefusal } from './rateLimitRefusals.mjs';
 
 const store = new Map();
 
@@ -50,6 +51,123 @@ function getTokenIdentifier(req) {
         return 'u:' + auth.slice(-32);
     }
     return null;
+}
+
+// ── A verified sign-in is counted by ACCOUNT (RATELIMIT-VERIFIED-ACCOUNT-1, 2026-12-21) ──
+// A Bearer value is caller-supplied, so on its own it cannot be trusted to name
+// a caller: that is why the address is always counted too, with 5x headroom
+// when a token is present. The cost of that rule fell on real players: every
+// signed-in person behind one address (a card room's Wi-Fi, a home game, a
+// phone carrier's shared address) drew on the same address allowance, so the
+// 14th player in one room was refused on Nightly Trivia and the 7th on Time
+// Attack while each was inside their own cap.
+//
+// A Supabase access token is signed: ES256 with the project's published keys
+// (what production issues), or HS256 with SUPABASE_JWT_SECRET. Checking that
+// signature is local arithmetic: no database, and no network on the request. A token that
+// verifies, has not expired and names an account is proof of WHO is calling,
+// so that caller is counted by account alone, at the route's cap. Everything
+// else (no token, a made-up token, an expired one, the anon key, a different
+// algorithm) is counted exactly as before: by token tail and by address.
+// Minting a new token does not reset an account's count, and the only way to
+// get another count is another real account.
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const verifiedCache = new Map(); // token -> { account, exp }
+const VERIFIED_CACHE_MAX = 5000;
+
+function fromBase64Url(text) {
+    return Buffer.from(String(text).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+}
+
+// Public signing keys, from the project's published key set
+// (<project>/auth/v1/.well-known/jwks.json). They are public by design. The
+// set is fetched in the background the first time a token names a key this
+// instance does not hold, at most once a minute; a request never waits for
+// it. Until the keys arrive a token is simply not proven, which is the old
+// behaviour (counted by token and address), never a refusal.
+const signingKeys = new Map(); // kid -> KeyObject
+let signingKeysAskedAt = 0;
+const SIGNING_KEYS_RETRY_MS = 60_000;
+
+function signingKeysUrl() {
+    const base = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
+    return /^https:\/\/[a-z0-9.-]+$/i.test(base) ? `${base}/auth/v1/.well-known/jwks.json` : null;
+}
+
+/** Test seam and loader: install a published key set. Returns how many keys were accepted. */
+export function installSigningKeys(jwks, crypto = nodeCrypto()) {
+    let accepted = 0;
+    if (!crypto || !Array.isArray(jwks?.keys)) return accepted;
+    for (const jwk of jwks.keys.slice(0, 8)) {
+        try {
+            if (jwk?.kty !== 'EC' || jwk.crv !== 'P-256' || typeof jwk.kid !== 'string' || jwk.d) continue;
+            signingKeys.set(jwk.kid, crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y }, format: 'jwk' }));
+            accepted += 1;
+        } catch { /* a key that does not parse is not a key */ }
+    }
+    return accepted;
+}
+export function resetSigningKeysForTest() { signingKeys.clear(); signingKeysAskedAt = 0; verifiedCache.clear(); }
+
+function signingKey(crypto, kid, now) {
+    if (typeof kid !== 'string' || !kid) return null;
+    const held = signingKeys.get(kid);
+    if (held) return held;
+    const url = signingKeysUrl();
+    if (url && typeof fetch === 'function' && now - signingKeysAskedAt >= SIGNING_KEYS_RETRY_MS) {
+        signingKeysAskedAt = now;
+        try {
+            Promise.resolve(fetch(url, { signal: AbortSignal.timeout(4000) }))
+                .then(res => (res && res.ok ? res.json() : null))
+                .then(jwks => { if (jwks) installSigningKeys(jwks, crypto); })
+                .catch(() => { /* asked again after SIGNING_KEYS_RETRY_MS */ });
+        } catch { /* never let key loading touch the request */ }
+    }
+    return null;
+}
+
+/** The account a request's Bearer token proves, or null. Never throws. */
+export function verifiedAccountId(req, now = Date.now()) {
+    try {
+        const auth = req?.headers?.authorization;
+        if (typeof auth !== 'string' || !auth.startsWith('Bearer ')) return null;
+        const token = auth.slice(7).trim();
+        if (token.length < 60 || token.length > 4096) return null;
+        const cached = verifiedCache.get(token);
+        if (cached) return cached.exp * 1000 > now ? cached.account : null;
+        const crypto = nodeCrypto();
+        if (!crypto) return null;
+        const parts = token.split('.');
+        if (parts.length !== 3) return null;
+        const header = JSON.parse(fromBase64Url(parts[0]).toString('utf8'));
+        const signed = `${parts[0]}.${parts[1]}`;
+        const provided = fromBase64Url(parts[2]);
+        if (header?.alg === 'ES256') {
+            // This project signs access tokens with ES256 (found 2026-12-21: the
+            // HS256 check alone proved nobody in production). The public keys are
+            // read from the project's own published key set, see signingKey().
+            const key = signingKey(crypto, header.kid, now);
+            if (!key || provided.length !== 64) return null;
+            if (!crypto.verify('sha256', Buffer.from(signed), { key, dsaEncoding: 'ieee-p1363' }, provided)) return null;
+        } else if (header?.alg === 'HS256') {
+            const secret = process.env.SUPABASE_JWT_SECRET || '';
+            if (secret.length < 16) return null;
+            const expected = crypto.createHmac('sha256', secret).update(signed).digest();
+            if (provided.length !== expected.length || !crypto.timingSafeEqual(provided, expected)) return null;
+        } else {
+            return null;
+        }
+        const claims = JSON.parse(fromBase64Url(parts[1]).toString('utf8'));
+        const exp = Number(claims?.exp);
+        if (!Number.isFinite(exp) || exp * 1000 <= now) return null;
+        if (claims.role !== 'authenticated' || typeof claims.sub !== 'string' || !UUID_SHAPE.test(claims.sub)) return null;
+        if (verifiedCache.size >= VERIFIED_CACHE_MAX) verifiedCache.clear();
+        const account = claims.sub.toLowerCase();
+        verifiedCache.set(token, { account, exp });
+        return account;
+    } catch {
+        return null;
+    }
 }
 
 function bumpBucket(key, now, windowMs) {
@@ -144,18 +262,30 @@ export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '' } = {})
     // unauthenticated endpoints, and TOTP brute-force via refresh-token
     // rotation on the MFA endpoints. The IP bucket is now ALWAYS enforced;
     // the token bucket is enforced additionally when present.
-    const endpoint = (req.url?.split('?')[0] || '') + scope;
+    // [2026-12-20] ONE COUNTER PER CAP (RATELIMIT-ONE-COUNTER-PER-CAP-1). The counter used to be named by the
+    // address alone, so a route that applies two caps to one address (reads
+    // at 120 a minute, saves at 30) kept a single count for both, and a save
+    // was refused once reads + saves passed the SAVE cap. That is what showed
+    // "Too many requests" above the messenger composer: draft re-reads spent
+    // the allowance for draft saves. The cap is now part of the counter's
+    // name, so traffic under one cap can never use up another cap's allowance.
+    const endpoint = `${(req.url?.split('?')[0] || '') + scope}::${max}/${windowMs}`;
     const now = Date.now();
 
-    const tokenId = getTokenIdentifier(req);
+    const account = verifiedAccountId(req, now);
+    const tokenId = account ? null : getTokenIdentifier(req);
     const ipId = getIpIdentifier(req);
 
     const results = [];
-    if (tokenId) {
+    if (account) {
+        // Proven account: counted by account alone (see verifiedAccountId).
+        const entry = bumpBucket(`acct:${account}::${endpoint}`, now, windowMs);
+        results.push({ max, remaining: Math.max(0, max - entry.count), ok: entry.count <= max, reset: entry.reset });
+    } else if (tokenId) {
         const entry = bumpBucket(`${tokenId}::${endpoint}`, now, windowMs);
         results.push({ max, remaining: Math.max(0, max - entry.count), ok: entry.count <= max, reset: entry.reset });
     }
-    {
+    if (!account) {
         const ipMax = tokenId ? max * IP_HEADROOM : max;
         const entry = bumpBucket(`${ipId}::${endpoint}`, now, windowMs);
         results.push({ max: ipMax, remaining: Math.max(0, ipMax - entry.count), ok: entry.count <= ipMax, reset: entry.reset });
@@ -164,6 +294,10 @@ export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '' } = {})
     // Report the failing bucket if any, else the tightest one.
     const rep = results.find((r) => !r.ok) ||
         results.reduce((a, b) => (a.remaining <= b.remaining ? a : b));
+
+    // Every refusal is counted for the Daily Operations Digest (route with ids
+    // removed, cap, count; see rateLimitRefusals.mjs). Allowed requests cost nothing.
+    if (!rep.ok) noteRefusal(req.url, `${max}/${windowMs}${rep.max === max ? '' : ':address'}`);
 
     return {
         ok: rep.ok,
@@ -195,6 +329,14 @@ export function applyRateLimit(req, res, opts = {}) {
     return true;
 }
 
+// A durable counter that could not be read refuses the request (it fails safe).
+// That refusal is recorded under "unavailable:<what was being counted>" so it
+// shows in the digest and is emailed within the hour: until 2026-12-21 it was
+// only a console line. The key's last part (account or address) is dropped.
+function noteUnreadableCounter(key) {
+    noteRefusal(`unavailable:${String(key).split(':').slice(0, -1).join(':') || 'key'}`, 'counter-unreadable');
+}
+
 /** Durable companion for expensive authenticated routes. */
 export async function applyDurableRateLimit(supabase, res, {
     key, max = 30, windowSeconds = 60,
@@ -210,10 +352,12 @@ export async function applyDurableRateLimit(supabase, res, {
     });
     if (error) {
         console.warn('[RateLimit] Durable authority failed closed:', error.message);
+        noteUnreadableCounter(key);
         res.status(503).json({ success: false, error: 'Request protection is temporarily unavailable' });
         return false;
     }
     if (data !== true) {
+        noteRefusal(`durable:${String(key).split(':').slice(0, -1).join(':') || 'key'}`, `${Math.max(1, Math.trunc(max))}/${Math.max(1, Math.trunc(windowSeconds))}s`);
         res.setHeader('Retry-After', String(windowSeconds));
         res.status(429).json({ success: false, error: 'Too many requests', retryAfter: windowSeconds });
         return false;
@@ -261,11 +405,13 @@ export async function durableRateLimitAllows(supabase, { key, max = 30, windowSe
         });
         if (error) {
             console.warn('[RateLimit] Durable authority failed closed:', error.message);
+            noteUnreadableCounter(key);
             return false;
         }
         return data === true;
     } catch (err) {
         console.warn('[RateLimit] Durable authority failed closed:', err?.message || err);
+        noteUnreadableCounter(key);
         return false;
     }
 }

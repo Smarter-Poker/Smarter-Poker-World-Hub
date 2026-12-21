@@ -29,10 +29,14 @@ import SEOHead from '../../../../src/components/seo/SEOHead';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
+import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
+import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
+import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 
 export default function JoinHomeGame() {
   const router = useRouter();
   const [pass,setPass]=useState('');
+  const [requestCode,setRequestCode]=useState('');
   const [joinedGroup,setJoinedGroup]=useState('');
   // The router can restore its original fragment during hydration. Capture
   // the invitation before the auth redirect, then clean the hydrated route too.
@@ -70,7 +74,8 @@ export default function JoinHomeGame() {
       : '/hub/commander/home-games/join'
   );
 
-  const [state, setState] = useState('idle'); // idle | joining | pending | joined | error
+  const [state, setState] = useState('idle'); // idle | age | joining | pending | joined | error
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [message, setMessage] = useState('');
   const [slug, setSlug] = useState(null);
   const joinOperation = useRef(null);
@@ -85,15 +90,27 @@ export default function JoinHomeGame() {
   const rawCode = typeof router.query.code === 'string' ? router.query.code.trim() : '';
   const rawSlug = typeof router.query.slug === 'string' ? router.query.slug.trim() : '';
 
-  const doJoin = useCallback(async () => {
+  // confirmedAge is true only from the age step's button (click handlers pass an event).
+  const doJoin = useCallback(async (confirmedAge) => {
     const token = getAccessToken();
     if (!token) return; // useRequireAuth handles the redirect
+
+    // The database refuses a join request without the player age
+    // confirmation (AGE_CONFIRMATION_REQUIRED), so ask for it first.
+    try {
+      await ensurePlayerAge(supabase, confirmedAge === true);
+    } catch (ageError) {
+      setState('age');
+      setMessage(confirmedAge === true ? (trustErrorMessage(ageError) || 'Your Confirmation Could Not Be Saved. Try Again.') : '');
+      return;
+    }
 
     if(router.query.pass==='1'){
       if(!pass){setState('error');setMessage('Open The Original Invitation In This Browser.');return;}
       setState('joining');
       try {
         const {data,error}=await supabase.rpc('hg_plan_join',{p_key:pass});
+        if(error&&trustErrorMessage(error)){setState('error');setMessage(trustErrorMessage(error));return;}
         if(error||!data?.group)throw new Error();
         setJoinedGroup(data.group);
         setState(data.status==='pending'?'pending':'joined');
@@ -125,7 +142,7 @@ export default function JoinHomeGame() {
 
     if (!codeToUse) {
       setState('error');
-      setMessage('That invite link is missing a code. Ask the host to re-send it.');
+      setMessage('That Invite Link Is Missing A Code. Ask The Host To Re-Send It.');
       return;
     }
 
@@ -147,13 +164,14 @@ export default function JoinHomeGame() {
       const outcome = homeGameJoinOutcome(data);
       setState(outcome.state);
       setMessage(outcome.message);
+      if(outcome.state==='pending' && data?.group?.id) setJoinedGroup(data.group.id);
       if (data?.group?.slug) setSlug(data.group.slug);
       return outcome;
       });
       if (!attempt) return;
     } catch (err) {
       setState('unknown');
-      setMessage('Your request could not be confirmed. Review your Home Games before retrying.');
+      setMessage('Your Request Could Not Be Confirmed. Review Your Home Games Before Retrying.');
     }
   }, [rawCode, rawSlug, pass, router.query.pass]);
 
@@ -167,6 +185,17 @@ export default function JoinHomeGame() {
     }
     doJoin();
   }, [router.isReady, authChecking, rawCode, rawSlug, doJoin,router.query.pass]);
+
+  useEffect(()=>{
+    let current=true;
+    setRequestCode('');
+    if(state==='pending'&&joinedGroup){
+      supabase.rpc('hg_game_desk',{p_group:joinedGroup,p_action:'referral_code'}).then(({data,error})=>{
+        if(current&&!error&&data?.code)setRequestCode(data.code);
+      },()=>{if(current)setRequestCode('');});
+    }
+    return ()=>{current=false;};
+  },[state,joinedGroup]);
 
   const goToGroup = () =>
     router.push(joinedGroup ? (state==='joined'?'/hub/commander/home-games/'+encodeURIComponent(joinedGroup):'/hub/commander/home-games') :
@@ -185,6 +214,13 @@ export default function JoinHomeGame() {
             </>
           )}
 
+          {state==='age' && <>
+            <h1 className="text-xl font-semibold text-white mb-2">Confirm Your Age</h1>
+            <p className="text-sm text-[#9FB3C8] mb-4">Home Games Are For Adults Only. Confirm Once To Request A Seat.</p>
+            <div className="mb-4"><AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} /></div>
+            {message && <p className="text-sm text-[#F87171] mb-4" role="alert">{message}</p>}
+            <button type="button" className="cmd-btn cmd-btn-primary px-4 h-11" disabled={!ageConfirmed} onClick={() => doJoin(true)}>Confirm And Continue</button>
+          </>}
           {state==='consent' && <>
             <h1>One-Time Home Game Invitation</h1>
             <p>Redeem This Link To Request Membership. The Host’s Approval Rules Still Apply.</p>
@@ -193,6 +229,10 @@ export default function JoinHomeGame() {
           {state === 'pending' && (
             <>
               <h1 className="text-xl font-semibold text-white mb-2">Request Sent</h1>
+              {requestCode&&<details><summary>Ask A Member For A Referral</summary>
+                <p>Share This Code Privately With A Member You Know. They Can Recommend You Under Game Night Tools. Host Approval Still Applies.</p>
+                <input className="cmd-input w-full" readOnly aria-label="Request Code" value={requestCode} onFocus={e=>e.currentTarget.select()}/>
+              </details>}
               <p className="text-sm text-[#9FB3C8] mb-6">{message}</p>
               <button type="button" onClick={goToGroup} className="cmd-btn cmd-btn-primary px-4 h-11">
                 View The Game

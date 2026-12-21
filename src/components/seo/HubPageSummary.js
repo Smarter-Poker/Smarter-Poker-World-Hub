@@ -37,6 +37,7 @@ import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
 import { currentRoomLabel } from '../../lib/venueClaims.mjs';
 import { useWithVenueStats } from '../../lib/venueStatsContext.mjs';
 import { WEEKLY_TOURNAMENT_LABEL } from '../../lib/research/tournamentDirectoryFacts.mjs';
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_LOSS_RULE_SHORT } from '../../lib/poker/tools/poker-tax-calculator.mjs';
 
 
 /**
@@ -1194,9 +1195,9 @@ export const HUB_PAGE_SUMMARIES = {
   'learn-poker-as-a-business': {
     heading: 'About The Poker As A Business And Professional Operations Guide',
     lead:
-      'The Poker As A Business Guide Provides A Complete Financial And Operational Blueprint For Serious And Professional Players: Segregating Risk Capital From Living Reserves, Qualifying For IRS Schedule C Filing Versus Schedule A Session Accounting, Navigating The 2026 OBBBA Loss Cap, Managing Staking Contracts, And Controlling Festival Travel Overhead. Free Pro Guide.',
+      `The Poker As A Business Guide Provides A Complete Financial And Operational Blueprint For Serious And Professional Players: Segregating Risk Capital From Living Reserves, Qualifying For IRS Schedule C Filing Versus Schedule A Session Accounting, Navigating The ${POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear} OBBBA Loss Rule (${POKER_TAX_LOSS_RULE_SHORT}), Managing Staking Contracts, And Controlling Festival Travel Overhead. Free Pro Guide.`,
     links: [
-      { name: 'US Poker Tax Calculator', href: '/tools/poker-tax-calculator', text: 'Compare Schedule A Session Caps Against Schedule C Pro Filing.' },
+      { name: 'US Poker Tax Calculator', href: '/tools/poker-tax-calculator', text: `Compare Schedule A Session Caps Against Schedule C Pro Filing Under The ${Math.round(POKER_TAX_ILLUSTRATIVE_FIGURES.lossDeductibleShare * 100)}% Loss Rule.` },
       { name: 'Poker Trip Expense Planner', href: '/tools/poker-trip-planner', text: 'Calculate Travel Overhead Rake On Festival Buy-Ins.' },
       { name: 'Bankroll Manager', href: '/hub/bankroll-manager', text: 'Log Every Cash And Tournament Session With Receipt Exports.' },
     ],
@@ -1228,7 +1229,7 @@ export const HUB_PAGE_SUMMARIES = {
     links: [
       { name: 'Late-Reg ICM Calculator', href: '/tools/late-reg-calculator', text: 'Measure Instant Dollar Equity Gained By Entering At 15BB To 30BB.' },
       { name: 'Final Table ICM Simulator', href: '/hub/training/final-table-sim', text: 'Play Final Table Spots And Review Each Decision.' },
-      { name: 'Push-Fold Nash Calculator', href: '/tools/push-fold-calculator', text: 'Inspect Short-Stack All-In Jamming Ranges By Seat And Stack.' },
+      { name: 'Push-Fold Calculator', href: '/tools/push-fold-calculator', text: 'Inspect Short-Stack All-In Jamming Ranges By Seat And Stack.' },
     ],
   },
   'learn-leaks': {
@@ -1367,24 +1368,24 @@ export const HUB_PAGE_SUMMARIES = {
     ],
   },
   'tools-heads-up-push-fold-calculator': {
-    heading: 'About The Heads-Up And 3-Max Short-Stack Nash Push/Fold/Limp Equilibrium Solver',
+    heading: 'About The Heads-Up Push Or Fold Nash Equilibrium Chart',
     lead:
-      'The Heads-Up And 3-Max Short-Stack Nash Equilibrium Solver Computes Unexploitable 1BB-To-25BB Small Blind Open-Shove, Limp-Trap, Limp-Fold, Min-Raise, And Big Blind All-In Calling Ranges Across Zero-Ante Spin-And-Go, Hyper-Turbo Heads-Up Sit-And-Go, And Big-Blind-Ante Multi-Table Tournament Finale Structures With Interactive 13x13 Hand Matrix Charts For Every Stack Depth. Free Short-Stack Chart.',
+      'The Heads-Up Push Or Fold Nash Chart Shows The Nash Equilibrium Small Blind Pushing Range And Big Blind Calling Range For Every Effective Stack From 1BB To 20BB, With And Without A Big Blind Ante, On An Interactive 13x13 Hand Grid. The Ranges Are Computed By Fictitious Play Over Exactly Enumerated Preflop All-In Equity. Limps And Small Raises Are Not Modelled. Free Short-Stack Chart.',
     metrics: [
-      { label: 'Solved Stack Depth Window', value: '1 BB To 25 BB Effective' },
-      { label: 'Equilibrium Formats', value: 'Heads-Up (2-Max) & 3-Max Finale' },
-      { label: 'SB Action Branches', value: 'Open-Shove, Limp-Trap & Min-Raise' },
+      { label: 'Stack Depth Window', value: '1 BB To 20 BB Effective' },
+      { label: 'Game Solved', value: 'Heads-Up Push Or Fold (Chip EV)' },
+      { label: 'Ante Structures', value: 'No Ante Or Big Blind Ante' },
     ],
     links: [
       { name: '6-Max Push/Fold Calculator', href: '/tools/push-fold-calculator', text: 'Compare Full-Table 6-Max And 9-Max Short-Stack Shove Charts.' },
-      { name: 'Blind-Vs-Blind GTO Matrix', href: '/tools/blind-vs-blind-calculator', text: 'Move To 25BB, 50BB And 100BB Small Blind Versus Big Blind Strategy.' },
+      { name: 'Blind-Vs-Blind Explorer', href: '/tools/blind-vs-blind-calculator', text: 'Move To 25BB, 50BB And 100BB Small Blind Versus Big Blind Pot Odds And Charts.' },
       { name: '13x13 GTO Preflop Ranges', href: '/tools/preflop-ranges', text: 'Browse Full 100BB 6-Max Opening And 3-Betting Matrices.' },
     ],
   },
   'tools-blind-vs-blind-calculator': {
-    heading: 'About The Blind-Vs-Blind (SB Vs BB) GTO Range And Limp-Raise Matrix Calculator',
+    heading: 'About The Blind-Vs-Blind (SB Vs BB) Pot Odds, MDF And Hand Chart Explorer',
     lead:
-      'The Blind-Vs-Blind GTO Range And Limp-Raise Matrix Calculator Explores Small Blind Versus Big Blind Spots When The Action Folds To The Small Blind, At 25BB, 50BB And 100BB Effective Stacks: Small Blind Raise-Or-Fold And Mixed Limp And Raise Strategies, 3.0x And 3.5x Open-Raises, Big Blind Isolation Raises Against A Limp, And 3-Bet Defense, Each On A 13x13 Hand Matrix. Free BvB Explorer.',
+      'The Blind-Vs-Blind Explorer Covers Small Blind Versus Big Blind Spots When The Action Folds To The Small Blind. It Computes The Exact Big Blind Pot Odds And Minimum Defence Frequency For Any Open Size, And Shows An Approximate Rule-Of-Thumb 13x13 Hand Chart At 25BB, 50BB And 100BB For Small Blind Raise-Or-Fold, Mixed Limp And Raise, Big Blind Isolation Raises And 3-Bet Defense. The Chart Is Not A Solver Output. Free BvB Explorer.',
     metrics: [
       { label: 'Stack Depths', value: '25BB, 50BB And 100BB Effective' },
       { label: 'Small Blind Strategies', value: 'Raise-Or-Fold Or Mixed Limp And Raise' },
@@ -1392,18 +1393,18 @@ export const HUB_PAGE_SUMMARIES = {
     ],
     links: [
       { name: 'Small Blind 100BB GTO Chart', href: '/tools/preflop-ranges/sb', text: 'Inspect The Complete 13x13 Small Blind Opening Matrix.' },
-      { name: 'Heads-Up Nash Push/Fold Solver', href: '/tools/heads-up-push-fold-calculator', text: 'Switch To 1BB-25BB Short-Stack SB Vs BB Nash Charts.' },
+      { name: 'Heads-Up Nash Push/Fold Chart', href: '/tools/heads-up-push-fold-calculator', text: 'Switch To 1BB-20BB Short-Stack SB Vs BB Nash Charts.' },
       { name: '9-Seat Position Strategy Hub', href: '/learn/positions', text: 'Compare Small Blind And Big Blind Winrate Benchmarks.' },
     ],
   },
   'tools-shot-taking-calculator': {
     heading: 'About The Bankroll Shot-Taking, Stake Move-Up And Stop-Loss Ladder Calculator',
     lead:
-      'The Bankroll Shot-Taking And Stake Move-Up Ladder Calculator Designs A Mathematically Protected Two-Tier Move-Up Plan For Cash Game And Tournament Grinders, Specifying Exact Higher-Stake Shot Buy-In Budgets, Hard Drop-Down Bankroll Floors, Remaining Base-Stake Buy-In Cushions After A Failed Shot, And Combined Brownian Risk Of Ruin. Free Bankroll Tool.',
+      'The Bankroll Shot-Taking And Stake Move-Up Ladder Calculator Designs A Mathematically Protected Two-Tier Move-Up Plan For Cash Game And Tournament Grinders, Specifying Exact Higher-Stake Shot Buy-In Budgets, Hard Drop-Down Bankroll Floors, Remaining Base-Stake Buy-In Cushions After A Failed Shot, And The Brownian Probability Of Reaching Your Target Before The Floor. Free Bankroll Tool.',
     metrics: [
       { label: 'Recommended Shot Budget', value: '3 To 5 Higher-Stake Buy-Ins' },
       { label: 'Base Cushion Preserved', value: '30+ Base Buy-Ins On Drop-Down' },
-      { label: 'Target Combined RoR', value: '< 1.0% Brownian Risk Of Ruin' },
+      { label: 'Stick Probability', value: 'Brownian Target-Before-Floor Formula' },
     ],
     links: [
       { name: 'Bankroll Risk Of Ruin Calculator', href: '/tools/bankroll-calculator', text: 'Compute Single-Stake Brownian Risk Of Ruin And Variance.' },
@@ -1626,27 +1627,24 @@ const PATH_ALIAS_ENTRIES = [
 
 const PATH_ALIAS_MAP = new Map(PATH_ALIAS_ENTRIES);
 
-// The page keys printed on the #ClubArenaConsole chassis instead of the
-// default rounded-card dress. Trivia joined on 2026-09-20. Poker Near Me
-// joined on 2026-09-30: its lobby and its fifteen stacked discovery sections
-// are painted console art, and this block was the last rounded card left on
-// the route. This list is additive by design, so a route that is not named
-// here keeps exactly the dress it had.
-const CONSOLE_DRESS_PAGES = new Set(['trivia', 'poker-near-me']);
-const CONSOLE_DRESS_PREFIXES = ['trivia-', 'pnm-'];
-
-export function usesConsoleDress(page) {
-  const key = String(page || '');
-  return CONSOLE_DRESS_PAGES.has(key) || CONSOLE_DRESS_PREFIXES.some((prefix) => key.startsWith(prefix));
-}
-
-// #SMARTERDESIGN dress: the Training world and Preflop Charts print the same
-// words on the steel standard - one continuous rim per link card, square
-// corners, white titles, silver copy, ice links (2026-11-27).
-export function usesSmarterDesignDress(page) {
-  const key = String(page || '');
-  return key === 'training' || key.startsWith('training-') || key === 'preflop-charts' || key.startsWith('preflop-');
-}
+// ONE DRESS (2026-12-18). This block used to pick between three inline style
+// objects by page key: a flat default (1px rounded-era cards), a console dress
+// for Trivia and Poker Near Me, and a #SMARTERDESIGN dress for Training and
+// Preflop Charts. Every page that was not named in a list stayed flat, which
+// is how most of the site kept the old look after its pages were rebuilt.
+// There is no list now: every page gets the same #SMARTERDESIGN kit classes
+// from styles/smarterdesign.css (the scope, the steel-rim panel, the section
+// title and the chrome-stat tile), and the layout in the HubPageSummary
+// section of styles/tools-smarterdesign.css. That layout is a global sheet on
+// purpose: with a CSS module imported here (115 pages' chunks), two of three
+// Vercel builds ran out of memory on 2026-12-18. Do not import CSS here.
+// Law: __tests__/hub-page-summary-smarterdesign.law.test.mjs
+export const HUB_SUMMARY_KIT_CLASSES = Object.freeze({
+  scope: 'smarterdesign',
+  panel: 'sd-panel',
+  title: 'sd-section-title',
+  tile: 'sd-metric',
+});
 
 export function lookupHubSummaryEntry(page) {
   if (!page) return null;
@@ -1722,15 +1720,15 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
   // Copy the entry inside the read: its lead getters resolve to this page's figures.
   const entry = withPageStats(() => ({ ...found }));
   const Heading = as === 'h1' ? 'h1' : 'h2';
-  // The console pages are printed on the #ClubArenaConsole chassis: black
-  // glass, the master's inks and engraved rules, never rounded boxes.
-  // The words, links and schema are identical; only the dress follows the page.
-  const styles = usesConsoleDress(page) ? consoleStyles : usesSmarterDesignDress(page) ? smarterDesignStyles : defaultStyles;
   const headingId = `hub-summary-${page}`;
   const schema = summarySchema(page, entry);
 
   return (
-    <section style={styles.section} aria-labelledby={headingId}>
+    <section
+      className={`${HUB_SUMMARY_KIT_CLASSES.scope} sd-hub-summary`}
+      data-hub-summary={page}
+      aria-labelledby={headingId}
+    >
       {/* Built from the heading and the lead just below, so the page cannot
           say one thing to a reader and another to an engine. Absent for the
           pages that already publish their own graph through SEOHead. */}
@@ -1743,10 +1741,14 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
           />
         </Head>
       )}
-      <Heading id={headingId} style={styles.heading}>
-        {entry.heading}
-      </Heading>
-      <p style={styles.lead}>{entry.lead}</p>
+      {/* One steel-rim panel holds what the page is; the link tiles below
+          are separate surfaces, so no frame ever sits inside another. */}
+      <div className={`${HUB_SUMMARY_KIT_CLASSES.panel} sd-hub-summary__head`}>
+        <Heading id={headingId} className={`${HUB_SUMMARY_KIT_CLASSES.title} sd-hub-summary__title`}>
+          {entry.heading}
+        </Heading>
+        <p className="sd-hub-summary__lead">{entry.lead}</p>
+      </div>
       <SmarterScheduleAlertBar
         variant="daily"
         label={entry.heading || 'Smarter.Poker Hub'}
@@ -1762,204 +1764,27 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
         secondaryLabel="Sign In"
         secondaryHref="/auth/login"
       />
-      <ul style={styles.list}>
+      <ul className="sd-hub-summary__list">
         {entry.links.map((link) => (
-          <li key={link.href} style={styles.item}>
-            <Link href={link.href} style={styles.link}>
+          <li key={link.href} className={`${HUB_SUMMARY_KIT_CLASSES.tile} sd-hub-summary__tile`}>
+            <Link href={link.href} className="sd-hub-summary__link">
               {link.name}
             </Link>
-            <span style={styles.itemText}>{link.text}</span>
+            <span className="sd-hub-summary__text">{link.text}</span>
           </li>
         ))}
       </ul>
-      <p style={styles.compliance}>
+      <p className="sd-hub-summary__terms">
         {page === 'trivia' || String(page).startsWith('trivia-')
           ? '18+. Entry And Reward Terms Are Shown Before Play. Diamonds And Chips Have No Cash Value.'
           : 'Free To Play. 18+. Diamonds And Chips Have No Cash Value.'}{' '}
-        <Link href="/terms" style={styles.inlineLink}>
+        <Link href="/terms" className="sd-hub-summary__legal">
           Terms
         </Link>
-        <Link href="/privacy" style={styles.inlineLink}>
+        <Link href="/privacy" className="sd-hub-summary__legal">
           Privacy
         </Link>
       </p>
     </section>
   );
 }
-
-const defaultStyles = {
-  section: {
-    maxWidth: 1100,
-    margin: '0 auto',
-    padding: '40px 20px 48px',
-    color: '#e6ecf5',
-    fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif",
-  },
-  heading: {
-    fontFamily: "var(--font-orbitron), sans-serif",
-    fontSize: 'clamp(18px, 2.4vw, 24px)',
-    fontWeight: 700,
-    lineHeight: 1.3,
-    color: '#ffffff',
-    margin: '0 0 14px',
-    letterSpacing: '0.5px',
-  },
-  lead: {
-    fontSize: 15,
-    lineHeight: 1.65,
-    color: '#b8c4d6',
-    margin: '0 0 24px',
-    maxWidth: 860,
-  },
-  list: {
-    listStyle: 'none',
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-    gap: 14,
-    margin: 0,
-    padding: 0,
-  },
-  item: {
-    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
-    border: '1px solid #2b4663',
-    borderRadius: 0,
-    boxShadow: 'inset 0 1px 0 rgba(134, 218, 255, 0.16)',
-    padding: '16px 16px 14px',
-  },
-  link: {
-    display: 'block',
-    fontFamily: "var(--font-orbitron), sans-serif",
-    fontSize: 15,
-    fontWeight: 600,
-    color: '#00c6ff',
-    textDecoration: 'none',
-    marginBottom: 6,
-    letterSpacing: '0.5px',
-  },
-  itemText: {
-    fontSize: 14,
-    lineHeight: 1.55,
-    color: '#b8c4d6',
-  },
-  compliance: {
-    fontSize: 12,
-    lineHeight: 1.6,
-    color: '#7f8ca3',
-    margin: '26px 0 0',
-  },
-  inlineLink: {
-    color: '#9fd8ff',
-    textDecoration: 'underline',
-    marginRight: 10,
-  },
-};
-
-const smarterDesignStyles = {
-  ...defaultStyles,
-  section: { ...defaultStyles.section, maxWidth: 1000, padding: '28px 12px 40px' },
-  heading: {
-    ...defaultStyles.heading,
-    fontFamily: "var(--sd-type, var(--font-rajdhani)), system-ui, sans-serif",
-    fontSize: 'clamp(20px, 3vw, 26px)',
-    letterSpacing: 0,
-  },
-  item: {
-    border: '3px solid transparent',
-    borderImage: "url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch",
-    borderRadius: 0,
-    background: 'linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%)',
-    padding: '14px 16px 14px',
-  },
-  link: {
-    display: 'flex',
-    alignItems: 'center',
-    minHeight: 44,
-    fontFamily: "var(--sd-type, var(--font-rajdhani)), system-ui, sans-serif",
-    fontSize: 17,
-    fontWeight: 700,
-    color: '#86daff',
-    textDecoration: 'none',
-    marginBottom: 2,
-    letterSpacing: 0,
-  },
-  itemText: { ...defaultStyles.itemText, color: '#b9c9d6' },
-  compliance: { ...defaultStyles.compliance, color: '#93a8b8' },
-};
-
-// Console dress: the same content printed the way the console prints copy.
-// Colours are the master's inks only (#ClubArenaConsole 3.4); every link is a
-// 44px target; a row is separated by an engraved rule, never a drawn card.
-const consoleStyles = {
-  section: {
-    maxWidth: 1000,
-    margin: '0 auto',
-    padding: '32px 16px 40px',
-    color: '#e4e7ec',
-    background: '#000',
-    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
-  },
-  heading: {
-    fontFamily: "'Roboto Condensed', Inter, system-ui, sans-serif",
-    fontSize: 'clamp(20px, 3vw, 26px)',
-    fontWeight: 800,
-    lineHeight: 1.2,
-    color: '#e4e7ec',
-    margin: '0 0 12px',
-    letterSpacing: '0.04em',
-    textShadow: '0 -1px 0 rgb(255 255 255 / 55%), 0 1px 0 #6d747c, 0 2px 0 #050607',
-  },
-  lead: {
-    fontSize: 15,
-    lineHeight: 1.65,
-    color: '#9aa5b3',
-    margin: '0 0 20px',
-    maxWidth: 860,
-  },
-  list: {
-    listStyle: 'none',
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-    columnGap: 24,
-    rowGap: 0,
-    margin: 0,
-    padding: 0,
-  },
-  item: {
-    borderTop: '1px solid #000',
-    boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 8%)',
-    padding: '6px 0 12px',
-  },
-  link: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    minHeight: 44,
-    minWidth: 44,
-    fontFamily: "'Roboto Condensed', Inter, system-ui, sans-serif",
-    fontSize: 16,
-    fontWeight: 800,
-    color: '#45adff',
-    textDecoration: 'none',
-    letterSpacing: '0.06em',
-  },
-  itemText: {
-    display: 'block',
-    fontSize: 14,
-    lineHeight: 1.55,
-    color: '#9aa5b3',
-  },
-  compliance: {
-    fontSize: 12,
-    lineHeight: 1.6,
-    color: '#9aa5b3',
-    margin: '20px 0 0',
-  },
-  inlineLink: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    minHeight: 44,
-    minWidth: 44,
-    color: '#45adff',
-    textDecoration: 'underline',
-    marginRight: 10,
-  },
-};

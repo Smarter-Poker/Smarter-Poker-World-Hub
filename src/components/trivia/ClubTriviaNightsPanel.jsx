@@ -10,6 +10,13 @@ import {
 import { authedFetch } from '../../lib/authUtils';
 import { toTitleCase } from '../../lib/trivia/titleCase';
 import { computeJitteredPollDelay } from '../../lib/trivia/realtimeJitter.mjs';
+import {
+    buildClubNightInviteUrl,
+    buildQuickFiveMinFreerollDraft,
+    filterClubNightItems,
+    pickInitialHostClubId,
+    resolveRequestedClubUuid,
+} from '../../lib/trivia/clubFreerollPresetModel.mjs';
 import useTriviaKeyboardControls from '../../hooks/useTriviaKeyboardControls';
 
 const MAX_PLAYER_OPTIONS = [16, 32, 64, 128, 256];
@@ -215,7 +222,20 @@ export default function ClubTriviaNightsPanel({
     const [subTab, setSubTab] = useState('events');
     const [lastSubmission, setLastSubmission] = useState(null);
     const [confirmIncompleteSubmit, setConfirmIncompleteSubmit] = useState(false);
+    const [filterByRequestedClub, setFilterByRequestedClub] = useState(true);
+    const [quickFreerollArmed, setQuickFreerollArmed] = useState(false);
     const loadRequestIdRef = useRef(0);
+
+    const requestedClubId = useMemo(
+        () => resolveRequestedClubUuid(router.query?.clubId),
+        [router.query?.clubId],
+    );
+
+    useEffect(() => {
+        if (requestedClubId) {
+            setFilterByRequestedClub(true);
+        }
+    }, [requestedClubId]);
 
     const invitedClubCode = useMemo(() => {
         const raw = typeof router.query?.clubCode === 'string'
@@ -229,26 +249,44 @@ export default function ClubTriviaNightsPanel({
         [clubs],
     );
 
+    useEffect(() => {
+        if (!requestedClubId || hostableClubs.length === 0) return;
+        const matched = hostableClubs.find((c) => String(c.id || '').toLowerCase() === requestedClubId);
+        if (matched) {
+            setClubId(matched.id);
+        }
+    }, [hostableClubs, requestedClubId]);
+
+    const activeClubFilterId = requestedClubId && filterByRequestedClub ? requestedClubId : '';
+    const filteredItems = useMemo(
+        () => filterClubNightItems(items, { filterClubId: activeClubFilterId, invitedClubCode }),
+        [activeClubFilterId, invitedClubCode, items],
+    );
+
     const isItemInvitedMatch = useCallback((item) => {
-        if (!invitedClubCode || !item) return false;
+        if (!item) return false;
+        if (requestedClubId && String(item.clubId || '').trim().toLowerCase() === requestedClubId) {
+            return true;
+        }
+        if (!invitedClubCode) return false;
         const itemInvite = String(item.inviteCode || '').trim().toUpperCase();
         const itemClubCode = String(item.clubCode || '').trim().toUpperCase();
         return itemInvite === invitedClubCode || itemClubCode === invitedClubCode;
-    }, [invitedClubCode]);
+    }, [invitedClubCode, requestedClubId]);
 
     const matchedInvitedItems = useMemo(
-        () => (invitedClubCode ? items.filter((item) => isItemInvitedMatch(item)) : []),
-        [invitedClubCode, isItemInvitedMatch, items],
+        () => ((invitedClubCode || requestedClubId) ? filteredItems.filter((item) => isItemInvitedMatch(item)) : []),
+        [filteredItems, invitedClubCode, isItemInvitedMatch, requestedClubId],
     );
 
     const orderedItems = useMemo(() => {
-        if (!invitedClubCode || matchedInvitedItems.length === 0) return items;
+        if ((!invitedClubCode && !requestedClubId) || matchedInvitedItems.length === 0) return filteredItems;
         const matchedIds = new Set(matchedInvitedItems.map((item) => item.id));
         return [
             ...matchedInvitedItems,
-            ...items.filter((item) => !matchedIds.has(item.id)),
+            ...filteredItems.filter((item) => !matchedIds.has(item.id)),
         ];
-    }, [invitedClubCode, items, matchedInvitedItems]);
+    }, [filteredItems, invitedClubCode, matchedInvitedItems, requestedClubId]);
 
     const viewerHasInvitedClub = useMemo(
         () => Boolean(
@@ -373,10 +411,7 @@ export default function ClubTriviaNightsPanel({
             const nextItems = Array.isArray(payload.items) ? payload.items : [];
             setClubs(nextClubs);
             setItems(nextItems);
-            const firstHostClub = nextClubs.find((c) => c?.canHost === true);
-            if (firstHostClub) {
-                setClubId((prev) => (prev && nextClubs.some((c) => c.id === prev && c.canHost) ? prev : firstHostClub.id));
-            }
+            setClubId((prev) => pickInitialHostClubId(nextClubs, requestedClubId, prev) || prev);
         } catch (err) {
             if (err?.name === 'AbortError' || signal?.aborted || loadRequestIdRef.current !== requestId) return;
             if (!quiet) {
@@ -387,7 +422,7 @@ export default function ClubTriviaNightsPanel({
                 setLoading(false);
             }
         }
-    }, [signedIn]);
+    }, [requestedClubId, signedIn]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -399,7 +434,11 @@ export default function ClubTriviaNightsPanel({
         const origin = typeof window !== 'undefined' && window.location?.origin
             ? window.location.origin
             : 'https://smarter.poker';
-        const inviteUrl = `${origin}/hub/trivia/tournaments?tab=club-nights&clubCode=${encodeURIComponent(item.inviteCode)}`;
+        const inviteUrl = buildClubNightInviteUrl({
+            origin,
+            clubId: item.clubId,
+            inviteCode: item.inviteCode,
+        });
         const sharePayload = `${item.clubName} Private Trivia Night | Code: ${item.inviteCode} | ${inviteUrl}`;
         if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
             try {
@@ -672,6 +711,24 @@ export default function ClubTriviaNightsPanel({
         }
     };
 
+    const handleApplyQuickFiveMinFreeroll = useCallback(() => {
+        if (hostableClubs.length === 0) return;
+        const chosenClubId = pickInitialHostClubId(hostableClubs, requestedClubId, clubId);
+        const chosenClub = hostableClubs.find((c) => c.id === chosenClubId) || hostableClubs[0];
+        const draft = buildQuickFiveMinFreerollDraft({ club: chosenClub });
+        if (draft.clubId) setClubId(draft.clubId);
+        setTitle(draft.title);
+        setScheduledStartLocal(dateToLocalInputValue(draft.scheduledStartDate));
+        setQuestionCount(draft.questionCount);
+        setMaxPlayers(draft.maxPlayers);
+        setScheduleRecurrence(draft.recurrence);
+        setSubTab('events');
+        setShowCreateForm(true);
+        setQuickFreerollArmed(true);
+        setError('');
+        setNotice('Quick 5-Min Club Freeroll Ready (10 Questions, 0 Fee, Starts In 5 Minutes). Tap Launch 5-Min Freeroll & Copy Invite Link To Publish.');
+    }, [clubId, hostableClubs, requestedClubId]);
+
     const handleCreateSubmit = async (event) => {
         event.preventDefault();
         if (!signedIn) {
@@ -713,13 +770,34 @@ export default function ClubTriviaNightsPanel({
                 throw new Error(friendlyClubNightError(payload?.error, payload?.message));
             }
             const createdCode = payload?.tournament?.inviteCode || '';
+            const createdClubId = payload?.tournament?.clubId || clubId;
+            const origin = typeof window !== 'undefined' && window.location?.origin
+                ? window.location.origin
+                : 'https://smarter.poker';
+            const inviteUrl = buildClubNightInviteUrl({
+                origin,
+                clubId: createdClubId,
+                inviteCode: createdCode,
+            });
+            let copiedLink = false;
+            if (createdCode && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                try {
+                    await navigator.clipboard.writeText(inviteUrl);
+                    copiedLink = true;
+                } catch {
+                    copiedLink = false;
+                }
+            }
             setTitle('');
             setScheduledStartLocal(defaultStartLocalValue());
             setScheduleRecurrence('one_time');
+            setQuickFreerollArmed(false);
             setShowCreateForm(false);
             setNotice(
                 createdCode
-                    ? `Private Club Trivia Night Scheduled. Invite Code: ${createdCode}`
+                    ? (copiedLink
+                        ? `Private Club Trivia Night Scheduled. Invite Link Copied (Code: ${createdCode}).`
+                        : `Private Club Trivia Night Scheduled. Invite Code: ${createdCode}`)
                     : 'Private Club Trivia Night Scheduled.',
             );
             await loadClubNights();
@@ -1358,12 +1436,31 @@ export default function ClubTriviaNightsPanel({
                             Active Clubs: {clubs.length} | Upcoming Nights: {items.filter((i) => i.status === 'registration' || i.status === 'live').length}
                         </span>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                            {hostableClubs.length > 0 ? (
+                            {requestedClubId && clubs.length > 1 ? (
                                 <TriviaGlassAction
-                                    label={showCreateForm ? 'Close Host Form' : 'Host Club Trivia Night'}
-                                    ink={showCreateForm ? 'red' : 'blue'}
-                                    onClick={() => setShowCreateForm((prev) => !prev)}
+                                    label={filterByRequestedClub ? 'Show All Clubs' : 'Filter Selected Club'}
+                                    ink="blue"
+                                    data-club-filter-toggle="true"
+                                    onClick={() => setFilterByRequestedClub((prev) => !prev)}
                                 />
+                            ) : null}
+                            {hostableClubs.length > 0 ? (
+                                <>
+                                    <TriviaGlassAction
+                                        label="Quick 5-Min Club Freeroll (10 Questions, 0 Fee)"
+                                        ink="green"
+                                        data-quick-club-freeroll="true"
+                                        onClick={handleApplyQuickFiveMinFreeroll}
+                                    />
+                                    <TriviaGlassAction
+                                        label={showCreateForm ? 'Close Host Form' : 'Host Club Trivia Night'}
+                                        ink={showCreateForm ? 'red' : 'blue'}
+                                        onClick={() => {
+                                            setQuickFreerollArmed(false);
+                                            setShowCreateForm((prev) => !prev);
+                                        }}
+                                    />
+                                </>
                             ) : (
                                 <span className="tc-ink--muted" style={{ fontSize: '13px' }}>
                                     Club Owners And Admins Can Host New Private Nights
@@ -1490,8 +1587,13 @@ export default function ClubTriviaNightsPanel({
                                 </span>
                                 <TriviaGlassAction
                                     type="submit"
-                                    label={busyKey === 'create' ? 'Scheduling...' : 'Create Private Club Night'}
-                                    ink="blue"
+                                    label={busyKey === 'create'
+                                        ? 'Scheduling...'
+                                        : quickFreerollArmed
+                                            ? 'Launch 5-Min Freeroll & Copy Invite Link'
+                                            : 'Create Private Club Night'}
+                                    ink={quickFreerollArmed ? 'green' : 'blue'}
+                                    data-submit-club-night="true"
                                     disabled={busyKey === 'create'}
                                 />
                             </div>

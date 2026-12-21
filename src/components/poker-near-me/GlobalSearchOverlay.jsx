@@ -39,6 +39,7 @@ import { buildLiveCashGameIndex, findLiveCashGameEntry } from '../../lib/poker-n
 import { viewerTodayIso } from '../../lib/poker-near-me/pnmToday.mjs';
 import { recordSearchGap } from '../../services/pokerNearMeSearchGaps';
 import DiscoveryNextSteps from './DiscoveryNextSteps';
+import { VENUE_SEARCH, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
 const VenueMap = dynamic(
   () => import('./VenueMap').catch(() => () => null),
@@ -937,7 +938,7 @@ export default function GlobalSearchOverlay({
     // Debounced: venue API for live suggestions
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (val.trim().length >= 2) {
-      debounceRef.current = setTimeout(async () => {
+      debounceRef.current = pacedTimeout(VENUE_SEARCH, async () => {
         // Cancel any previous in-flight request to prevent stale results
         if (abortControllerRef.current) abortControllerRef.current.abort();
         abortControllerRef.current = new AbortController();

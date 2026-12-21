@@ -47,14 +47,44 @@ export function isChatMessageNotification(row) {
 // identically-typed row (there is no such thing today, but this must not
 // silently start hiding a normal customer's own financial_incident-shaped
 // row if one is ever added) is never affected.
-export function isVisibleNotification(row, userId) {
+// A type the player turned off is never shown (Dan, 2026-12-17). The shared
+// database stores such a row already read with data.turned_off = true (Club
+// Arena migration 20261218015640) instead of dropping it, because producers
+// read their row back. Realtime payloads and cached lists carry the marker, so
+// this predicate keeps every client surface from painting the row.
+export function isStoredTurnedOff(row) {
+    const v = row?.data && typeof row.data === 'object' ? row.data.turned_off : undefined;
+    return v === true || v === 'true';
+}
+
+// Retain old ticket records for audit, but only show the membership receipt.
+// The ticket producer used camelCase identity and risk fields. The receipt,
+// player welcome and separate payout events have different payloads.
+const TICKET_FIELDS = ['inviteCode', 'userId', 'clubId', 'riskLevel'];
+export const NOT_TICKET_SIGNUP_OR_FILTER = [
+    'type.is.null', 'type.neq.club_invite_joined', ...TICKET_FIELDS.map(key => `data->>${key}.is.null`),
+].join(',');
+
+export function isVisibleNotification(row, userId, dismissedOnly = false) {
+    // Independent of push preferences. Keep the stored receipt for audit and deduplication.
+    if (String(row?.data?.in_app_disabled) === 'true' || String(row?.data?.join_fixture) === 'true') return false;
+    if ((String(row?.data?.join_dismissed) === 'true') !== dismissedOnly) return false;
+    if (dismissedOnly && !['club_invite_joined', 'member_joined'].includes(row.type)) return false;
+    if (row?.type === 'club_invite_joined' && TICKET_FIELDS.every(key => row.data?.[key] != null)) return false;
     const ledgerHidden = row?.data?._push === 'ledger_only' && row?.type !== 'diamond_spin_settlement';
-    return !!row && mayDeliverNotification(userId, row) && !isPushOnlyNotification(row) && !isChatMessageNotification(row) && row.type !== 'accounting_invoice_detail' && !ledgerHidden && !isOwnerOperationalRow(userId, row);
+    return !!row && !isStoredTurnedOff(row) && mayDeliverNotification(userId, row) && !isPushOnlyNotification(row) && !isChatMessageNotification(row) && row.type !== 'accounting_invoice_detail' && !ledgerHidden && !isOwnerOperationalRow(userId, row);
+}
+
+// Join details are role-dependent and may have been dismissed on another
+// device. Authorize them afresh on open, including for caches from old builds.
+function cacheable(row, userId) {
+    return isVisibleNotification(row, userId) && !row.joinNotice && !row.data?.join_delivery &&
+        row.type !== 'club_invite_joined' && row.type !== 'member_joined';
 }
 
 export function notificationCache(rows, userId, now = Date.now()) {
     if (!userId) return null;
-    const visible = rows.filter((row) => isVisibleNotification(row, userId)).slice(0, 30);
+    const visible = rows.filter((row) => cacheable(row, userId)).slice(0, 30);
     return JSON.stringify(visible.map((row, index) => index === 0 ? {
         ...row, _cache_ts: now, _cache_user: userId, _cache_version: CACHE_VERSION,
     } : row));
@@ -68,6 +98,6 @@ export function readNotificationCache(raw, userId, now = Date.now()) {
         const age = now - first?._cache_ts;
         if (!first || first._cache_version !== CACHE_VERSION || first._cache_user !== userId ||
             !Number.isFinite(age) || age < 0 || age >= CACHE_MAX_AGE_MS) return null;
-        return rows.filter((row) => isVisibleNotification(row, userId));
+        return rows.filter((row) => cacheable(row, userId));
     } catch { return null; }
 }

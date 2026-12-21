@@ -80,6 +80,12 @@ export default async function handler(req, res) {
         }
         const state = await readState(db, clubId, playerId);
         const outcome = decisionOutcome({ decision, rpcSucceeded: result.success === true, state });
+
+        if (decision === 'approve' && result.success === true && state === 'active') {
+            await import('../../../src/lib/push/fastClubJoin.mjs')
+                .then(({ afterJoin }) => afterJoin(db, playerId, clubId))
+                .catch(() => console.warn('[JoinPush] Dispatch deferred'));
+        }
         invalidateFeedCache(user.id);
         return res.status(200).json({ success: true, outcome, state, clubId, playerId });
     } catch (error) {

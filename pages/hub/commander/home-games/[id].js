@@ -17,7 +17,13 @@ import { safeCopyToClipboard } from '../../../../src/lib/clipboard';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
+import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
+import ReportHomeGame from '../../../../src/components/home-games/ReportHomeGame';
+import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
+import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import CasinoActionDialog from '../../../../src/components/poker-near-me/CasinoActionDialog';
+import { gameClock, gameIsPast } from '../../../../src/lib/home-games/playerSchedule.mjs';
+import { readAlertRsvpIntent, decideAlertRsvp, withoutAlertRsvpParams } from '../../../../src/lib/home-games/alertRsvpIntent.mjs';
 
 // Phase 41/bug-hunt-zero: idempotency-token generator. Used on every
 // state-changing POST in this page so a timeout-then-retry doesn't
@@ -28,8 +34,8 @@ function makeIdemKey() {
 }
 
 function EventCard({ event, onRsvp, userRsvp }) {
-  const eventDate = new Date(event.scheduled_date);
-  const isPast = eventDate < new Date();
+  const eventDate = gameClock(event);
+  const isPast = gameIsPast(event);
   // B2 fix: use server-authoritative rsvp_yes counter (was rsvp_count before audit)
   const occupiedSeats = event.rsvp_seats ?? event.rsvp_yes ?? event.rsvp_count ?? 0;
   const isFull = occupiedSeats >= event.max_players;
@@ -71,7 +77,7 @@ function EventCard({ event, onRsvp, userRsvp }) {
               >
                 Cancel
               </button>
-              <div className="flex-1 h-10 bg-[#10B981]/10 text-[#10B981] font-medium rounded-lg flex items-center justify-center gap-2">
+              <div className="flex-1 h-10 bg-[#86DAFF]/10 text-[#86DAFF] font-medium rounded-lg flex items-center justify-center gap-2">
                 <Check className="w-4 h-4" />
                 Going
               </div>
@@ -142,7 +148,7 @@ function MemberCard({ member, isHost, onMessage }) {
       </div>
       <div className="flex-1">
         <p className="font-medium text-white">{member.profiles?.display_name || 'Member'}</p>
-        <p className="text-sm text-[#9FB3C8]">{member.role || 'player'}</p>
+        <p className="text-sm text-[#9FB3C8]">{member.role || 'Player'}</p>
       </div>
       {isHost && (
         <span className="px-2 py-1 bg-[#22D3EE]/10 text-[#22D3EE] text-xs font-medium rounded mr-2">
@@ -177,6 +183,7 @@ export default function HomeGameDetailPage() {
   const [rsvps, setRsvps] = useState({});
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [currentUserId, setCurrentUserId] = useState(null);
@@ -360,7 +367,7 @@ export default function HomeGameDetailPage() {
   // Fetch reviews for past events
   useEffect(() => {
     if (events.length === 0) return;
-    const pastEvents = events.filter(e => new Date(e.scheduled_date) < new Date());
+    const pastEvents = events.filter(e => gameIsPast(e));
     if (pastEvents.length === 0) return;
 
     async function loadReviews() {
@@ -379,7 +386,7 @@ export default function HomeGameDetailPage() {
           recentPast.map(event =>
             fetch(`/api/commander/home-games/events/${event.id}/reviews`)
               .then(res => {
-                if (!res.ok) throw new Error(`Request failed (${res.status})`);
+                if (!res.ok) throw new Error(`Request Failed (${res.status})`);
                 return res.json();
               })
           )
@@ -406,11 +413,42 @@ export default function HomeGameDetailPage() {
     // Without this the five review fetches re-ran on every single RSVP.
   }, [gameIdsKey]);
 
+  // An alert for a group without a social page links here with
+  // ?lineupEvent=<event>&rsvpAction=<action>. This page has no lineup board,
+  // so the link used to land on a page that asked nothing. Once the group,
+  // its games and the viewer's membership are known, open the RSVP dialog
+  // for an approved member (never the host, a past or a cancelled game), then
+  // drop the parameters without a reload so a refresh does not reopen it.
+  const alertIntentHandled = useRef(false);
+  useEffect(() => {
+    if (alertIntentHandled.current || loading || !group || typeof window === 'undefined') return;
+    const intent = readAlertRsvpIntent(window.location.search);
+    if (!intent) return;
+    if (currentUserId == null && getAccessToken()) return; // identity still decoding
+    alertIntentHandled.current = true;
+    const decision = decideAlertRsvp({
+      intent,
+      events,
+      isHost: Boolean(currentUserId) && group.owner_id === currentUserId,
+      membershipStatus: userMembership?.status,
+    });
+    if (decision.open) setSelectedRsvpEvent(decision.event);
+    window.history.replaceState(window.history.state, '', withoutAlertRsvpParams(window.location.pathname + window.location.search + window.location.hash));
+  }, [loading, group, events, userMembership, currentUserId]);
+
   // Join group
   async function handleJoin() {
     const token = await getFreshAccessToken();
     if (!token) {
       router.push(`/auth/login?redirect=/hub/commander/home-games/${id}`);
+      return;
+    }
+
+    // The database refuses a join request without the player age confirmation.
+    try {
+      await ensurePlayerAge(supabase, ageConfirmed);
+    } catch (ageError) {
+      toast.error(trustErrorMessage(ageError) || 'Confirm Your Age Before Joining.');
       return;
     }
 
@@ -435,8 +473,8 @@ export default function HomeGameDetailPage() {
       // looked indistinguishable from a successful join.
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const serverMsg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || data?.message || '';
-        throw new Error(serverMsg || `Couldn't join - please try again (${res.status})`);
+        const serverMsg = trustErrorMessage(data) || data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || data?.message || '';
+        throw new Error(serverMsg || `Couldn't Join - Please Try Again (${res.status})`);
       }
       const outcome = homeGameJoinOutcome(data);
       if (outcome.state === 'joined' || outcome.state === 'pending') toast.success(outcome.message);
@@ -446,7 +484,7 @@ export default function HomeGameDetailPage() {
       });
     } catch (error) {
       console.warn('Join failed:', error);
-      toast.error(error?.message || 'Your request could not be confirmed. Review your membership before retrying.');
+      toast.error(error?.message || 'Your Request Could Not Be Confirmed. Review Your Membership Before Retrying.');
     } finally {
       setJoining(false);
     }
@@ -489,7 +527,7 @@ export default function HomeGameDetailPage() {
         body: JSON.stringify(rsvpPayload)
       });
 
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
       const data = await res.json();
 
       // Use the ACTUAL response returned by the server - the DB trigger
@@ -506,8 +544,8 @@ export default function HomeGameDetailPage() {
           // B14: game is full - player was auto-waitlisted
           const waitlistPos = data.rsvp?.waitlist_position || '';
           toast(waitlistPos
-            ? `You're #${waitlistPos} on the waitlist - the game is full`
-            : "You're on the waitlist - the game is full",
+            ? `You're #${waitlistPos} On The Waitlist - The Game Is Full`
+            : "You're On The Waitlist - The Game Is Full",
             { icon: '⏳' }
           );
         }
@@ -585,7 +623,7 @@ export default function HomeGameDetailPage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } else {
-      toast.error(`Couldn't copy. Code: ${code}`);
+      toast.error(`Couldn't Copy. Code: ${code}`);
     }
   }
 
@@ -602,7 +640,7 @@ export default function HomeGameDetailPage() {
     setReportText('');
     setReportReason('other');
     setReportError(reportOperations.current.get(post.id).unknown
-      ? 'This report has an unconfirmed outcome. Review with the host before sending another report.' : '');
+      ? 'This Report Has An Unconfirmed Outcome. Review With The Host Before Sending Another Report.' : '');
   }
 
   async function submitPostReport() {
@@ -627,11 +665,11 @@ export default function HomeGameDetailPage() {
         setReportError(typeof data.error === 'string' ? data.error : 'This Report Was Not Accepted.');
       } else {
         operation.unknown = true;
-        setReportError('Report submission could not be confirmed. Review with the host before sending another report.');
+        setReportError('Report Submission Could Not Be Confirmed. Review With The Host Before Sending Another Report.');
       }
     } catch (_error) {
       operation.unknown = true;
-      setReportError('Report submission could not be confirmed. Review with the host before sending another report.');
+      setReportError('Report Submission Could Not Be Confirmed. Review With The Host Before Sending Another Report.');
     } finally {
       reportInFlight.current = false;
       setReportBusy(false);
@@ -795,9 +833,12 @@ export default function HomeGameDetailPage() {
 
             {/* pending members must not see a second Join button */}
             {!isMember && !isPendingMember && (
+              <div className="mb-2"><AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} /></div>
+            )}
+            {!isMember && !isPendingMember && (
               <button
                 onClick={handleJoin}
-                disabled={joining}
+                disabled={joining || !ageConfirmed}
                 className="cmd-btn cmd-btn-primary w-full h-12 disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {joining ? (
@@ -812,10 +853,13 @@ export default function HomeGameDetailPage() {
             )}
 
             {isMember && !isHost && (
-              <div className="flex items-center gap-2 p-3 bg-[#10B981]/10 rounded-lg">
-                <Check className="w-5 h-5 text-[#10B981]" />
-                <span className="text-[#10B981] font-medium">You Are A Member</span>
+              <div className="flex items-center gap-2 p-3 bg-[#86DAFF]/10 rounded-lg">
+                <Check className="w-5 h-5 text-[#86DAFF]" />
+                <span className="text-[#86DAFF] font-medium">You Are A Member</span>
               </div>
+            )}
+            {currentUserId && !isHost && (
+              <div className="mt-2"><ReportHomeGame groupId={group.id || id} target="host" /></div>
             )}
           </div>
 
@@ -838,7 +882,7 @@ export default function HomeGameDetailPage() {
                   p_reason: 'Cancelled by host from group detail page',
                 });
                 if (cancelErr) throw cancelErr;
-                toast.success(`"${t.name}" cancelled`);
+                toast.success(`"${t.name}" Cancelled`);
                 fetchGroup();
               } catch (ex) {
                 toast.error(ex?.message || 'Failed To Cancel Tournament');
@@ -957,7 +1001,7 @@ export default function HomeGameDetailPage() {
                         });
                         const data = await res.json().catch(() => ({}));
                         if (!res.ok || data.error) {
-                          const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't post (${res.status})`;
+                          const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Post (${res.status})`;
                           throw new Error(msg);
                         }
                         setNewPost('');
@@ -1002,20 +1046,20 @@ export default function HomeGameDetailPage() {
           )}
 
           {/* Leave a Review */}
-          {isMember && events.some(e => new Date(e.scheduled_date) < new Date()) && !userReview && (
+          {isMember && events.some(e => gameIsPast(e)) && !userReview && (
             <div>
               <h3 className="font-semibold text-white mb-3 flex items-center gap-2">
                 <Star className="w-5 h-5 text-[#22D3EE]" />
                 Leave A Review
               </h3>
               <PlayerRating
-                event={events.find(e => new Date(e.scheduled_date) < new Date())}
+                event={events.find(e => gameIsPast(e))}
                 isLoading={reviewSubmitting}
                 existingReview={userReview}
                 onSubmit={async (reviewData) => {
                   setReviewSubmitting(true);
                   try {
-                    const pastEvent = events.find(e => new Date(e.scheduled_date) < new Date());
+                    const pastEvent = events.find(e => gameIsPast(e));
                     if (!pastEvent) return;
                     const token = getAccessToken();
                     const res = await fetch(`/api/commander/home-games/events/${pastEvent.id}/reviews`, {
@@ -1035,7 +1079,7 @@ export default function HomeGameDetailPage() {
                     }
                     if (!res.ok) {
                       const errData = await res.json().catch(() => ({}));
-                      const msg = errData?.error?.message || (typeof errData?.error === 'string' ? errData.error : '') || `Couldn't submit review (${res.status})`;
+                      const msg = errData?.error?.message || (typeof errData?.error === 'string' ? errData.error : '') || `Couldn't Submit Review (${res.status})`;
                       throw new Error(msg);
                     }
                     const data = await res.json();
@@ -1234,7 +1278,7 @@ export default function HomeGameDetailPage() {
                   aria-label={copied ? 'Club Code Copied' : 'Copy Club Code'}
                 >
                   {copied ? (
-                    <Check className="w-5 h-5 text-[#10B981]" />
+                    <Check className="w-5 h-5 text-[#86DAFF]" />
                   ) : (
                     <Copy className="w-5 h-5 text-[#9FB3C8]" />
                   )}

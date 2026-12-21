@@ -1,13 +1,7 @@
 import Head from 'next/head';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
-function token() {
-  try {
-    return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
-  } catch {
-    return null;
-  }
-}
+import { adminFetch } from '../../../src/lib/admin/adminClientFetch';
 async function mediaFacts(file) {
   const url = URL.createObjectURL(file);
   try {
@@ -50,16 +44,13 @@ export default function NativeStudio() {
     });
   const fileRef = useRef(null);
   const request = useCallback(async (body) => {
-    const access = token();
-    if (!access) throw new Error('Admin session expired. Sign in and retry.');
-    const response = await fetch('/api/admin/video-native-studio', {
+    const { response, tokenMissing } = await adminFetch('/api/admin/video-native-studio', {
       method: body ? 'POST' : 'GET',
-      headers: {
-        Authorization: `Bearer ${access}`,
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-      },
+      redirectOn401: false,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (tokenMissing || !response) throw new Error('Admin session expired. Sign in and retry.');
     const text = await response.text();
     let parsed;
     try {

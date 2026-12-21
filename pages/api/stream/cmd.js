@@ -22,6 +22,58 @@
 import { HAND_MATCHUPS, getMatchupBySlug } from '../../../src/content/learn/matchups.js';
 import { SERIES_GUIDES, getSeriesGuideBySlug } from '../../../src/content/guides/seriesGuides.js';
 import { recordSeoTelemetryEvent } from '../seo/referral-stats.js';
+import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../../../src/lib/poker/satelliteIcm.mjs';
+// calculator-audit B2
+import { bountyStreamLine } from '../../../src/lib/poker/tools/bounty-calculator.mjs';
+import { mysteryStreamLine } from '../../../src/lib/poker/tools/mystery-bounty-tracker.mjs';
+import { threeBetStreamLine } from '../../../src/lib/poker/tools/3bet-calculator.mjs';
+import { isoStreamLine } from '../../../src/lib/poker/tools/iso-calculator.mjs';
+
+// calculator-audit A1
+import { solveLateRegSpot } from '../../../src/lib/poker/tools/late-reg-calculator.mjs';
+
+// calculator-audit D2
+import { formatRakeDollars, formatRakeNumber, solveRakeSpot } from '../../../src/lib/poker/tools/rake-calculator.mjs';
+import { formatRatio as formatStraddleRatio, formatStraddleNumber, solveStraddleSpot } from '../../../src/lib/poker/tools/straddle-calculator.mjs';
+
+// calculator-audit E1
+import { solveBankroll } from '../../../src/lib/poker/tools/bankroll-calculator.mjs';
+import { solveVariance } from '../../../src/lib/poker/tools/variance-calculator.mjs';
+import { solveWinrateConfidence } from '../../../src/lib/poker/tools/winrate-confidence-calculator.mjs';
+import { solveStaking } from '../../../src/lib/poker/tools/staking-calculator.mjs';
+
+// calculator-audit F1
+import { tableEstimate, TABLE_RULE_SHORT } from '../../../src/lib/poker/tools/table-selection-calculator.mjs';
+import { tripBudget } from '../../../src/lib/poker/tools/poker-trip-planner.mjs';
+
+// calculator-audit A2
+import { parseChopQuery, solveChop } from '../../../src/lib/poker/tools/chop-calculator.mjs';
+import { solveMRatio } from '../../../src/lib/poker/tools/m-ratio-calculator.mjs';
+import { BUBBLE_FACTOR_DEFAULTS, pairwiseBubbleFactor, solveStreamBubbleFactor } from '../../../src/lib/poker/tools/bubble-factor-calculator.mjs';
+
+// calculator-audit D1
+import { ploHeadsUpLadder } from '../../../src/lib/poker/tools/plo-bet-calculator.mjs';
+import { solveGeometric } from '../../../src/lib/poker/tools/geometric-bet-calculator.mjs';
+import { mdfLine } from '../../../src/lib/poker/tools/multi-street-ev-calculator.mjs';
+
+// calculator-audit E2
+import { estimatePokerTax } from '../../../src/lib/poker/tools/poker-tax-calculator.mjs';
+import { describePromoEv, solvePromoEv } from '../../../src/lib/poker/tools/promo-ev-calculator.mjs';
+import { describeShotPlan, solveShotPlan } from '../../../src/lib/poker/tools/shot-taking-calculator.mjs';
+
+// calculator-audit C1
+import { ploWrapAnswer } from '../../../src/lib/poker/tools/plo-outs-calculator.mjs';
+import { solveOutsSpot } from '../../../src/lib/poker/tools/outs-calculator.mjs';
+import { classEquityLine, classWinLine, drawLine } from '../../../src/lib/poker/tools/poker-odds-calculator.mjs';
+import { solvePotOdds } from '../../../src/lib/poker/tools/pot-odds-calculator.mjs';
+import { solveBluffCatch } from '../../../src/lib/poker/tools/bluff-catching-calculator.mjs';
+import { solveMultiwayAllIn } from '../../../src/lib/poker/tools/multiway-all-in-calculator.mjs';
+import { analyzeFlop, guidelineLine } from '../../../src/lib/poker/tools/board-texture-analyzer.mjs';
+
+// calculator-audit B1
+import { PUSH_FOLD_POSITION_KEYS, normalizePushFoldPosition, solvePushFold } from '../../../src/lib/poker/tools/push-fold-calculator.mjs';
+import { solveHeadsUpPushFold } from '../../../src/lib/poker/tools/heads-up-push-fold-calculator.mjs';
+import { solveBlindVsBlind } from '../../../src/lib/poker/tools/blind-vs-blind-calculator.mjs';
 
 export const STREAMER_BOT_COMMANDS = [
   {
@@ -40,7 +92,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!pushfold',
-    description: 'Short-Stack (5BB To 20BB) Nash Equilibrium Push/Fold Guidance By Position',
+    description: 'Short-Stack (1BB To 20BB) Push/Fold Chart By Seat: Heads-Up Nash For SB, Approximate For Other Seats (!pushfold 10 btn)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=pushfold&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=pushfold&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/push-fold-calculator',
@@ -54,7 +106,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!bounty',
-    description: 'PKO & Mystery Bounty Starting-Stack Chip Conversion Formula',
+    description: 'PKO & Mystery Bounty Chip Conversion (!bounty 100 = $100 Bounty, 20,000 Stack, $50 Regular Pool Per Entry)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=bounty&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=bounty&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/bounty-calculator',
@@ -75,14 +127,14 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!rake',
-    description: 'Live Cash Game Rake Cap Vs. Timed Seat Rental BB/100 Drag Comparison',
+    description: 'Live Cash Game Rake Vs. Timed Seat Estimate In $/Hr And BB/100 (!rake 3 5 1 = Big Blind, Cap, Promo Drop)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=rake&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=rake&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/rake-calculator',
   },
   {
     command: '!3bet',
-    description: 'Solver-Approved IP/OOP Preflop 3-Bet, Squeeze & 4-Bet Sizing With MDF',
+    description: 'Standard-Rule IP/OOP Preflop 3-Bet, Squeeze & 4-Bet Sizing With MDF',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=3bet&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=3bet&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/3bet-calculator',
@@ -124,7 +176,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!tax',
-    description: 'US Poker Tax Estimator (Schedule A Session Cap Vs Schedule C Pro & $5,000 IRS Form W-2G)',
+    description: 'US Poker Tax Estimator (Schedule A Session Cap Vs Schedule C Pro & IRS Form W-2G Check, Tax Year 2026 Single Filer Brackets, 90% Loss Rule)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=tax&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=tax&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/poker-tax-calculator',
@@ -138,7 +190,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!iso',
-    description: 'Pre-Flop Limper Isolation Raise Sizing (3BB + 1BB/Limper + 1BB OOP) & Flop SPR',
+    description: 'Pre-Flop Limper Isolation Raise Sizing, Standard Sizing Rule (!iso 2 oop live) & Flop SPR',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=iso&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=iso&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/iso-calculator',
@@ -152,7 +204,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!board',
-    description: 'Flop Board Texture, Range Advantage & GTO C-Bet Sizing (!board AsKh7d or !board QsJsTs)',
+    description: 'Flop Board Texture, Draw Density & Rule-Of-Thumb C-Bet Guideline (!board AsKh7d or !board QsJsTs)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=board&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=board&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/board-texture-analyzer',
@@ -173,7 +225,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!sat',
-    description: 'Satellite Bubble Factor, Seat-Lock Stack & Fold-AA Threshold (!sat 12 10)',
+    description: 'Satellite Seat Probability, Bubble Factor & Calling Equity, Exact ICM (!sat 12 10 or !sat 12 10 45000 600000)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=sat&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=sat&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/satellite-calculator',
@@ -229,7 +281,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!trip',
-    description: 'Poker Festival Travel Overhead %, Expense Rake & Breakeven Target (!trip 5 1500 5000)',
+    description: 'Poker Festival Travel Overhead, Expense Rake % Of Total Action & Breakeven Target (!trip 5 1500 5000, Optional 4th Number = Bullets Multiplier)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=trip&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=trip&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/poker-trip-planner',
@@ -243,7 +295,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!table',
-    description: 'Live Cash Table Selection Profitability Grade & Winrate Multiplier (!table 3 150 5)',
+    description: 'Live Cash Table Selection Rule-Of-Thumb Estimate & Tier (!table 3 150 5 = Recreational Players, Avg Stack BB, Rake Cap $; Optional 4th Number = Big Blind $)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=table&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=table&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/table-selection-calculator',
@@ -278,7 +330,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!bf',
-    description: 'Pairwise Final Table ICM Bubble Factor & Required All-In Equity (!bf 40 25)',
+    description: 'Pairwise Final Table ICM Bubble Factor & Required All-In Equity On The Default 4-Handed Table (!bf 40 25, Or !bf 40 25 22 8 For All Four Stacks)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=bf&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=bf&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/bubble-factor-calculator',
@@ -299,14 +351,14 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!hu',
-    description: 'Heads-Up & 3-Max Short-Stack (1BB-25BB) Nash Push/Fold/Limp Equilibrium (!hu 12 sb)',
+    description: 'Heads-Up (1BB-20BB) Push Or Fold Nash Equilibrium (!hu 12 sb)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=hu&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=hu&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/heads-up-push-fold-calculator',
   },
   {
     command: '!bvb',
-    description: 'Small Blind Vs Big Blind (BvB) GTO Limp/Raise/3-Bet Equilibrium (!bvb 100 cash)',
+    description: 'Small Blind Vs Big Blind (BvB) Pot Odds, MDF And Approximate Chart (!bvb 100 3)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=bvb&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=bvb&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/blind-vs-blind-calculator',
@@ -334,16 +386,22 @@ export const STREAMER_BOT_COMMANDS = [
   },
 ];
 
+// Every figure is derived from exact showdown counts (hand classes averaged
+// over all suit pairings) or from the hypergeometric draw formula.
 const PREFLOP_MATCHUPS = [
-  { pattern: /aa\s*(?:v|vs)\s*kk/i, label: 'AA vs KK', equity: '81.9% vs 18.1% (Overpair vs Underpair)' },
-  { pattern: /aa\s*(?:v|vs)\s*aks/i, label: 'AA vs AKs', equity: '87.9% vs 12.1%' },
-  { pattern: /aa\s*(?:v|vs)\s*ako/i, label: 'AA vs AKo', equity: '93.2% vs 6.8%' },
-  { pattern: /(?:qq|jj|tt)\s*(?:v|vs)\s*aks/i, label: 'Pocket Pair vs AKs', equity: '53.9% vs 46.1% (Classic Coinflip)' },
-  { pattern: /(?:qq|jj|tt)\s*(?:v|vs)\s*ako/i, label: 'Pocket Pair vs AKo', equity: '56.8% vs 43.2% (Preflop Race)' },
-  { pattern: /ak\s*(?:v|vs)\s*aq/i, label: 'AK vs AQ', equity: '73.5% vs 26.5% (Dominated Ace)' },
-  { pattern: /flush\s*draw/i, label: '9-Out Flush Draw vs Top Pair', equity: '35.0% Flop To River (19.6% Turn Only)' },
-  { pattern: /open\s*ended|oesd/i, label: '8-Out Open-Ended Straight Draw', equity: '31.5% Flop To River (17.4% Turn Only)' },
-  { pattern: /combo\s*draw/i, label: '15-Out Flush + Straight Combo Draw', equity: '54.1% Flop To River (Favorite Over Top Pair!)' },
+  { pattern: /aa\s*(?:v|vs)\s*kk/i, label: 'AA vs KK', equity: `${classEquityLine('aa-vs-kk')} (Overpair vs Underpair)` },
+  { pattern: /aa\s*(?:v|vs)\s*aks/i, label: 'AA vs AKs', equity: classEquityLine('aa-vs-aks') },
+  { pattern: /aa\s*(?:v|vs)\s*ako/i, label: 'AA vs AKo', equity: classEquityLine('aa-vs-ako') },
+  { pattern: /qq\s*(?:v|vs)\s*aks/i, label: 'QQ vs AKs', equity: `${classEquityLine('qq-vs-aks')} (Classic Coinflip)` },
+  { pattern: /jj\s*(?:v|vs)\s*aks/i, label: 'JJ vs AKs', equity: `${classEquityLine('jj-vs-aks')} (Classic Coinflip)` },
+  { pattern: /tt\s*(?:v|vs)\s*aks/i, label: 'TT vs AKs', equity: `${classEquityLine('tt-vs-aks')} (Classic Coinflip)` },
+  { pattern: /qq\s*(?:v|vs)\s*ako/i, label: 'QQ vs AKo', equity: `${classEquityLine('qq-vs-ako')} (Preflop Race)` },
+  { pattern: /jj\s*(?:v|vs)\s*ako/i, label: 'JJ vs AKo', equity: `${classEquityLine('jj-vs-ako')} (Preflop Race)` },
+  { pattern: /tt\s*(?:v|vs)\s*ako/i, label: 'TT vs AKo', equity: `${classEquityLine('tt-vs-ako')} (Preflop Race)` },
+  { pattern: /ak\s*(?:v|vs)\s*aq/i, label: 'AKo vs AQo', equity: `${classEquityLine('ako-vs-aqo')} (Dominated Ace)` },
+  { pattern: /flush\s*draw/i, label: '9-Out Flush Draw (Hit Probability)', equity: drawLine(9) },
+  { pattern: /open\s*ended|oesd/i, label: '8-Out Open-Ended Straight Draw (Hit Probability)', equity: drawLine(8) },
+  { pattern: /combo\s*draw/i, label: '15-Out Flush + Straight Combo Draw (Hit Probability)', equity: drawLine(15) },
 ];
 
 export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = '' } = {}) {
@@ -361,7 +419,7 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
     }
     return {
       command: '!odds',
-      text: `[Smarter.Poker Odds] Classic Preflop Equivalents: Pair vs 2 Overcards = 55% vs 45% | Overpair vs Underpair = 81% vs 19% | Dominated Hand = 73% vs 27% | Full Calculator: https://smarter.poker/tools/poker-odds-calculator`,
+      text: `[Smarter.Poker Odds] Exact Preflop Benchmarks: QQ vs AKo = ${classEquityLine('qq-vs-ako')} | AA vs KK = ${classEquityLine('aa-vs-kk')} | AKo vs AQo = ${classEquityLine('ako-vs-aqo')} | Full Calculator: https://smarter.poker/tools/poker-odds-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/poker-odds-calculator',
     };
   }
@@ -373,9 +431,9 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .filter((n) => n > 0);
     const potSize = nums && nums.length >= 1 ? nums[0] : 100;
     const betSize = nums && nums.length >= 2 ? nums[1] : 50;
-    const totalPotAfterCall = potSize + betSize * 2;
-    const reqEquity = ((betSize / totalPotAfterCall) * 100).toFixed(1);
-    const mdf = ((potSize / (potSize + betSize)) * 100).toFixed(1);
+    const potSpot = solvePotOdds({ pot: potSize, bet: betSize });
+    const reqEquity = (potSpot.requiredEquity * 100).toFixed(1);
+    const mdf = (potSpot.mdf * 100).toFixed(1);
 
     return {
       command: '!potodds',
@@ -385,33 +443,67 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'pushfold') {
+    // !pushfold [stack] [seat] [noante]. Figures come from src/lib/poker/tools/push-fold-calculator.mjs.
+    const stackMatch = queryText.match(/\d+(?:\.\d+)?/);
+    const seatMatch = queryText.match(/\b(utg|mp|lj|lojack|hj|hijack|co|cutoff|btn|button|sb)\b/i);
+    const ante = /\bno\s*ante\b|\bnoante\b/i.test(queryText) ? 'none' : 'bba';
+    const stackBb = stackMatch ? stackMatch[0] : 10;
+    let text;
+    if (seatMatch) {
+      const r = solvePushFold({ stackBb, position: normalizePushFoldPosition(seatMatch[1]), ante });
+      text = `[Smarter.Poker Push/Fold] ${r.stackBb}BB ${r.position} (${r.anteLabel}): ${r.isNash ? 'Heads-Up Nash Push' : 'Approximate Push (Single-Caller Model, Not Nash)'} ${r.shovePct.toFixed(1)}% | BB Call ${r.bbCallPct.toFixed(1)}%`;
+    } else {
+      const parts = PUSH_FOLD_POSITION_KEYS.filter((k) => k !== 'MP').map((position) => {
+        const r = solvePushFold({ stackBb, position, ante });
+        return `${r.position} ${r.shovePct.toFixed(1)}%${r.isNash ? ' (Heads-Up Nash)' : ''}`;
+      });
+      const first = solvePushFold({ stackBb, position: 'BTN', ante });
+      text = `[Smarter.Poker Push/Fold] ${first.stackBb}BB Push Frequencies (${first.anteLabel}): ${parts.join(', ')}. Seats Other Than SB Are An Approximate Single-Caller Chart, Not Nash`;
+    }
     return {
       command: '!pushfold',
-      text: `[Smarter.Poker Push/Fold] 10BB Nash Equilibrium Open-Shove Frequencies (Ante): BTN ~44%, SB ~62%, CO ~29%, HJ ~21% | Interactive 5BB-20BB Charts: https://smarter.poker/tools/push-fold-calculator`,
+      text: `${text} | Charts: https://smarter.poker/tools/push-fold-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/push-fold-calculator',
     };
   }
 
   if (normalizedCmd === 'icm') {
+    // Computed, not quoted: the second stack calling the chip leader on the
+    // calculator's default four-handed table.
+    const d = BUBBLE_FACTOR_DEFAULTS;
+    const cell = pairwiseBubbleFactor([...d.stacks], [...d.payouts], 1, 0);
+    const prizes = d.payouts.map((p) => `$${Math.round(p / 1000)}K`).join('/');
     return {
       command: '!icm',
-      text: `[Smarter.Poker ICM] Final Table Bubble Factor: Medium Stacks Facing Chip Leader Experience 1.65x-2.40x Risk Premium (Need ~63%+ Equity vs 50% Chip EV) | Solve Payouts Free: https://smarter.poker/tools/icm-calculator`,
+      text: `[Smarter.Poker ICM] Example Final Table (${d.stacks.join('/')} BB, ${prizes}): The ${d.stacks[1]}BB Stack Calling The ${d.stacks[0]}BB Leader All-In Has A ${cell.bubbleFactor.toFixed(2)}x Bubble Factor (Needs ${cell.requiredEquityPct.toFixed(1)}% Equity vs 50% Chip EV) | Solve Payouts Free: https://smarter.poker/tools/icm-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/icm-calculator',
     };
   }
 
   if (normalizedCmd === 'bounty') {
+    // !bounty [target bounty $] [starting stack] [regular pool $ per entry]; 50% paid now.
+    const nums = queryText
+      .match(/\d+(?:\.\d+)?/g)
+      ?.map((n) => parseFloat(n))
+      .filter((n) => Number.isFinite(n) && n > 0);
     return {
       command: '!bounty',
-      text: `[Smarter.Poker Bounty Math] 1 Starting Knock-Out Bounty In Standard 50% PKO = 33% Of Starting Stack In Chips (Drops ~8-11% Required All-In Equity) | PKO & Mystery Calculator: https://smarter.poker/tools/bounty-calculator`,
+      text: bountyStreamLine({
+        targetBounty: nums?.[0] ?? 100,
+        startStack: nums?.[1] ?? 20000,
+        regularPerEntry: nums?.[2] ?? 50,
+        startBounty: nums?.[2] ?? 50,
+      }),
       canonicalUrl: 'https://smarter.poker/tools/bounty-calculator',
     };
   }
 
   if (normalizedCmd === 'winrate') {
+    // Buy-in figure from src/lib/poker/tools/bankroll-calculator.mjs.
+    const winrateExample = solveBankroll({ wr: 5, sd: 85 });
     return {
       command: '!winrate',
-      text: `[Smarter.Poker Bankroll Math] At 5 BB/100 Win Rate (85 BB/100 StdDev), A 5% Risk-Of-Ruin Requires ~22 Buy-Ins | Simulate Your Variance Free: https://smarter.poker/tools/poker-winrate-calculator`,
+      text: `[Smarter.Poker Bankroll Math] At ${winrateExample.winrate} BB/100 Win Rate (${winrateExample.stdDev} BB/100 StdDev), A 5% Risk-Of-Ruin Requires ${winrateExample.buyInsForFivePct} Buy-Ins | Simulate Your Variance Free: https://smarter.poker/tools/poker-winrate-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/poker-winrate-calculator',
     };
   }
@@ -419,23 +511,34 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   if (normalizedCmd === 'plo') {
     return {
       command: '!plo',
-      text: `[Smarter.Poker PLO Math] Dealer Pot-Limit Max Raise = (3 x Last Bet) + Trail Calls + Center Pot | Preflop Pot Progression: 3.5BB -> 12BB -> 41BB -> 140BB | PLO & Bomb Pot Tool: https://smarter.poker/tools/plo-bet-calculator`,
+      text: `[Smarter.Poker PLO Math] Dealer Pot-Limit Max Raise = (3 x Last Bet) + Trail Calls + Previous Pot | Heads-Up Preflop Re-Raise Ladder (0.5/1 Blinds, Same Two Players): ${ploHeadsUpLadder().map((x) => `${Number(x.toFixed(1))}BB`).join(' -> ')} | PLO & Bomb Pot Tool: https://smarter.poker/tools/plo-bet-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/plo-bet-calculator',
     };
   }
 
   if (normalizedCmd === 'rake') {
+    // One source of truth: src/lib/poker/tools/rake-calculator.mjs.
+    // "!rake 3 5 1" = big blind, cap, promo drop. A typed 0 stays 0.
+    const rakeNums = (queryText.match(/\d+(?:\.\d+)?/g) || []).map((n) => parseFloat(n)).filter((n) => Number.isFinite(n));
+    const spot = solveRakeSpot({
+      bigBlind: rakeNums.length >= 1 ? rakeNums[0] : 3,
+      rakeCap: rakeNums.length >= 2 ? rakeNums[1] : 5,
+      promoDrop: rakeNums.length >= 3 ? rakeNums[2] : 1,
+      timeChargeHalfHour: 6.5,
+    });
+    const ri = spot.inputs;
     return {
       command: '!rake',
-      text: `[Smarter.Poker Rake Math] $1/$3 (10% To $5 Cap + $1 Drop) = ~15.3 BB/100 Drag (~$13.80/Hr) | Texas $13/Hr Time Charge Taxes 0% Of Individual Pots | Compare Live Rake: https://smarter.poker/tools/rake-calculator`,
+      text: `[Smarter.Poker Rake Math] $${formatRakeDollars(ri.bigBlind)} BB, ${formatRakeNumber(ri.rakePercent)}% To $${formatRakeDollars(ri.rakeCap)} Cap + $${formatRakeDollars(ri.promoDrop)} Drop, $${formatRakeDollars(ri.avgRakedPot)} Avg Raked Pot, ${formatRakeNumber(ri.handsPerHour)} Hands/Hr (${formatRakeNumber(ri.rakedHandSharePct)}% Raked), ${ri.players} Players Equal Shares = Est. $${spot.hourlyPotRake.toFixed(2)}/Hr (${spot.potRakeBbPer100.toFixed(2)} BB/100) | $${spot.hourlyTimeCharge.toFixed(2)}/Hr Time Charge = ${spot.timeChargeBbPer100.toFixed(2)} BB/100 | Compare Live Rake: https://smarter.poker/tools/rake-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/rake-calculator',
     };
   }
 
   if (normalizedCmd === '3bet') {
+    const openMatch = queryText.match(/\d+(?:\.\d+)?/);
     return {
       command: '!3bet',
-      text: `[Smarter.Poker 3-Bet Math] 100BB Optimal Sizing: IP 3-Bet = 3.0x Open (~7.5BB, 65% Break-Even Fold Eq) | OOP 3-Bet = 4.0x-4.4x (~10.5BB) | +1x Per Caller | Solver Tool: https://smarter.poker/tools/3bet-calculator`,
+      text: threeBetStreamLine({ open: openMatch ? parseFloat(openMatch[0]) : undefined }),
       canonicalUrl: 'https://smarter.poker/tools/3bet-calculator',
     };
   }
@@ -449,51 +552,45 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'chop') {
+    // Real Malmuth-Harville ICM from the shared chop module (the same numbers
+    // as the calculator page). Stacks first, then prizes: !chop 50000,30000,20000 5000,3000,2000
     const groups = queryText.split(/\s+/).filter(Boolean);
-    const stacks = (groups[0] ? groups[0].split(',') : [50000, 30000, 20000])
-      .map((n) => parseFloat(n))
-      .filter((n) => Number.isFinite(n) && n > 0);
-    const payouts = (groups[1] ? groups[1].split(',') : [5000, 3000, 2000])
-      .map((n) => parseFloat(n))
-      .filter((n) => Number.isFinite(n) && n > 0);
-    const useStacks = stacks.length >= 2 ? stacks : [50000, 30000, 20000];
-    const usePayouts = payouts.length >= 2 ? payouts.slice(0, useStacks.length) : [5000, 3000, 2000].slice(0, useStacks.length);
-    const totalChips = useStacks.reduce((a, b) => a + b, 0);
-    const totalPool = usePayouts.reduce((a, b) => a + b, 0);
-    const minPrize = usePayouts[usePayouts.length - 1] || 0;
-    const surplus = Math.max(0, totalPool - minPrize * useStacks.length);
-    const chipChopStr = useStacks
-      .map((s, idx) => `P${idx + 1}: $${Math.round(minPrize + surplus * (s / totalChips))}`)
-      .join(', ');
-    const icmApproxStr = useStacks
-      .map((s, idx) => {
-        const share = s / totalChips;
-        const icmWeight = Math.pow(share, 0.82);
-        return icmWeight;
-      });
-    const weightSum = icmApproxStr.reduce((a, b) => a + b, 0);
-    const icmStr = icmApproxStr
-      .map((w, idx) => `P${idx + 1}: $${Math.round(minPrize + surplus * (w / weightSum))}`)
-      .join(', ');
+    const typedStacks = groups[0] || '';
+    const typedPayouts = groups[1] || '';
+    const parsed = parseChopQuery(
+      typedStacks && typedPayouts
+        ? { stacks: typedStacks, payouts: typedPayouts }
+        : { stacks: typedStacks || '50000,30000,20000', payouts: '5000,3000,2000' },
+    );
+    let deal;
+    try {
+      deal = solveChop(parsed);
+    } catch (_) {
+      deal = solveChop({ stacks: [50000, 30000, 20000], payouts: [5000, 3000, 2000] });
+    }
+    const chipChopStr = deal.players.map((pl) => `P${pl.seat}: $${Math.round(pl.chipChop)}`).join(', ');
+    const icmStr = deal.players.map((pl) => `P${pl.seat}: $${Math.round(pl.icmChop)}`).join(', ');
+    const icmLabel = deal.method === 'exact' ? 'ICM Chop' : `ICM Chop Estimate, ${deal.trials} Trials`;
 
     return {
       command: '!chop',
-      text: `[Smarter.Poker Chop] ICM Chop (${icmStr}) vs Chip Chop (${chipChopStr}) | Full Deal Calculator: https://smarter.poker/tools/chop-calculator`,
+      text: `[Smarter.Poker Chop] ${icmLabel} (${icmStr}) vs Chip Chop (${chipChopStr}) | Full Deal Calculator: https://smarter.poker/tools/chop-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/chop-calculator',
     };
   }
 
   if (normalizedCmd === 'outs') {
     const numMatch = queryText.match(/\d+/);
-    const outs = numMatch ? Math.min(Math.max(parseInt(numMatch[0], 10), 1), 21) : 9;
-    const turnPct = ((outs / 47) * 100).toFixed(1);
-    const riverPct = ((outs / 46) * 100).toFixed(1);
-    const flopToRiverPct = ((1 - ((47 - outs) / 47) * ((46 - outs) / 46)) * 100).toFixed(1);
-    const reqOdds = ((100 - parseFloat(flopToRiverPct)) / parseFloat(flopToRiverPct)).toFixed(2);
+    const outsSpot = solveOutsSpot({ outs: numMatch ? parseInt(numMatch[0], 10) : 9 });
+    const outs = outsSpot.outs;
+    const turnPct = (outsSpot.turnHit * 100).toFixed(1);
+    const riverPct = (outsSpot.riverHit * 100).toFixed(1);
+    const flopToRiverPct = (outsSpot.flopToRiver * 100).toFixed(1);
+    const reqOdds = outsSpot.oddsAgainst.toFixed(2);
 
     return {
       command: '!outs',
-      text: `[Smarter.Poker Outs] ${outs} Clean Outs: Turn = ${turnPct}% | River = ${riverPct}% | Flop-To-River = ${flopToRiverPct}% (Break-Even Pot Odds ${reqOdds}:1) | Full Chart: https://smarter.poker/tools/outs-calculator`,
+      text: `[Smarter.Poker Outs] ${outs} Clean Outs: Turn = ${turnPct}% | River = ${riverPct}% | Flop-To-River = ${flopToRiverPct}% (All-In Break-Even Pot Odds ${reqOdds}:1) | Full Chart: https://smarter.poker/tools/outs-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/outs-calculator',
     };
   }
@@ -503,23 +600,23 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/-?\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n));
-    const wr = nums && nums.length >= 1 ? nums[0] : 5;
-    const sd = nums && nums.length >= 2 ? Math.max(nums[1], 10) : 85;
-    const hands = nums && nums.length >= 3 ? Math.max(nums[2], 1000) : 100000;
-    const chunks = hands / 100;
-    const evBb = Math.round(wr * chunks);
-    const sampleSd = sd * Math.sqrt(chunks);
-    const low95 = Math.round(evBb - 1.96 * sampleSd);
-    const high95 = Math.round(evBb + 1.96 * sampleSd);
-    const z = sampleSd > 0 ? -evBb / sampleSd : 0;
-    const t = 1 / (1 + 0.2316419 * Math.abs(z));
-    const d = 0.3989423 * Math.exp((-z * z) / 2);
-    const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
-    const lossPct = ((z > 0 ? 1 - p : p) * 100).toFixed(1);
+    // Math: src/lib/poker/tools/variance-calculator.mjs.
+    const solvedVariance = solveVariance({
+      wr: nums && nums.length >= 1 ? nums[0] : 5,
+      sd: nums && nums.length >= 2 ? nums[1] : 85,
+      hands: nums && nums.length >= 3 ? nums[2] : 100000,
+    });
+    const wr = solvedVariance.winrate;
+    const sd = solvedVariance.stdDev;
+    const hands = solvedVariance.hands;
+    const evBb = Math.round(solvedVariance.evBb);
+    const low95 = Math.round(solvedVariance.ci95LowBb);
+    const high95 = Math.round(solvedVariance.ci95HighBb);
+    const lossPct = solvedVariance.probLossPct.toFixed(1);
 
     return {
       command: '!variance',
-      text: `[Smarter.Poker Variance] ${wr} BB/100 (${sd} SD) Over ${hands.toLocaleString()} Hands: EV = +${evBb} BB | 95% CI = [${low95} BB, +${high95} BB] | Loss Prob = ${lossPct}% | Simulator: https://smarter.poker/tools/variance-calculator`,
+      text: `[Smarter.Poker Variance] ${wr} BB/100 (${sd} SD) Over ${hands.toLocaleString()} Hands: EV = ${evBb >= 0 ? '+' : ''}${evBb} BB | 95% CI = [${low95} BB, ${high95 >= 0 ? '+' : ''}${high95} BB] | Loss Prob = ${lossPct}% | Simulator: https://smarter.poker/tools/variance-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/variance-calculator',
     };
   }
@@ -543,7 +640,7 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
     }
     const matched = PREFLOP_MATCHUPS.find((m) => m.pattern.test(queryText));
     const label = matched ? matched.label : 'QQ vs AKs (Classic Coinflip)';
-    const eq = matched ? matched.equity : '53.7% Win vs 45.9% Win (0.4% Tie)';
+    const eq = matched ? matched.equity : classWinLine('qq-vs-aks');
     return {
       command: '!matchup',
       text: `[Smarter.Poker Matchups] ${label}: ${eq} | 25 Canonical Preflop Matchup Guides: https://smarter.poker/learn/matchups`,
@@ -556,14 +653,19 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n >= 0);
-    const wins = nums && nums.length >= 1 ? Math.round(nums[0]) : 48000;
-    const losses = nums && nums.length >= 2 ? Math.round(nums[1]) : 22000;
-    const deduct = Math.min(wins, losses);
-    const netTaxable = Math.max(0, wins - deduct);
-    const estFedTax = Math.round(netTaxable * 0.24);
+    // Shared tax module: tax on the poker profit alone (no other income),
+    // bracket by bracket, on tax year 2026 single filer brackets with the
+    // 90% loss rule. A typed 0 stays 0.
+    const r = estimatePokerTax({
+      wins: nums && nums.length >= 1 ? Math.round(nums[0]) : undefined,
+      losses: nums && nums.length >= 2 ? Math.round(nums[1]) : undefined,
+      status: 'recreational',
+      otherIncome: 0,
+      tourneyNet: 0,
+    });
     return {
       command: '!tax',
-      text: `[Smarter.Poker Tax] $${wins.toLocaleString()} Wins / $${losses.toLocaleString()} Losses: Net Taxable = $${netTaxable.toLocaleString()} (~$${estFedTax.toLocaleString()} Est. 24% Fed) | IRS Form W-2G Triggers >$5,000 Net | Calculator: https://smarter.poker/tools/poker-tax-calculator`,
+      text: `[Smarter.Poker Tax] $${r.wins.toLocaleString()} Wins / $${r.losses.toLocaleString()} Losses: Net Taxable = $${r.netGamblingProfit.toLocaleString()} (~$${r.federalIncomeTaxOnPoker.toLocaleString()} Est. Fed Income Tax With No Other Income; Tax Year ${r.taxYear} Single Filer, ${r.lossDeductibleSharePct}% Of Losses Deductible; Not Tax Advice) | Form W-2G Working Figure: >$${r.w2gThresholdDollars.toLocaleString()} Net, Confirm The ${r.taxYear} Poker Threshold With The IRS | Calculator: https://smarter.poker/tools/poker-tax-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/poker-tax-calculator',
     };
   }
@@ -573,11 +675,17 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n > 0);
-    const pkg = nums && nums.length >= 1 ? Math.round(nums[0]) : 5000;
-    const markup = nums && nums.length >= 2 ? Number(nums[1].toFixed(2)) : 1.15;
-    const pct = nums && nums.length >= 3 ? Math.min(100, nums[2]) : 10;
-    const cost = Math.round(pkg * (pct / 100) * markup);
-    const breakevenRoi = ((markup - 1) * 100).toFixed(1);
+    // Math: src/lib/poker/tools/staking-calculator.mjs.
+    const solvedStake = solveStaking({
+      package: nums && nums.length >= 1 ? Math.round(nums[0]) : 5000,
+      markup: nums && nums.length >= 2 ? Number(nums[1].toFixed(2)) : 1.15,
+      share: nums && nums.length >= 3 ? nums[2] : 10,
+    });
+    const pkg = solvedStake.packageDollars;
+    const markup = solvedStake.markup;
+    const pct = solvedStake.sharePct;
+    const cost = Math.round(solvedStake.investorShareCost);
+    const breakevenRoi = solvedStake.breakevenRoiPct.toFixed(1);
     return {
       command: '!stake',
       text: `[Smarter.Poker Staking] $${pkg.toLocaleString()} Package @ ${markup}x Markup: ${pct}% Share = $${cost.toLocaleString()} | Investor Breakeven ROI = +${breakevenRoi}% | Split Calculator: https://smarter.poker/tools/staking-calculator`,
@@ -592,12 +700,13 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .filter((n) => Number.isFinite(n) && n > 0);
     const limpers = nums && nums.length >= 1 ? Math.min(6, Math.max(1, Math.round(nums[0]))) : 2;
     const isOop = /\boop|sb|bb\b/i.test(queryText);
-    const isoBb = 3 + limpers + (isOop ? 1 : 0);
-    const flopPotBb = Number((isoBb * 2 + (limpers - 1) + 1.5).toFixed(1));
-    const spr = Number(((100 - isoBb) / flopPotBb).toFixed(1));
     return {
       command: '!iso',
-      text: `[Smarter.Poker Iso] ${limpers} Limper(s) (${isOop ? 'OOP' : 'IP'}): Optimal Raise = ${isoBb}BB (3BB + 1BB/Limper${isOop ? ' + 1BB OOP' : ''}) | HU Flop Pot = ${flopPotBb}BB (SPR ${spr} @ 100BB) | Tool: https://smarter.poker/tools/iso-calculator`,
+      text: isoStreamLine({
+        limpers,
+        pos: isOop ? 'OOP' : 'IP',
+        env: /\blive\b/i.test(queryText) ? 'live' : 'online',
+      }),
       canonicalUrl: 'https://smarter.poker/tools/iso-calculator',
     };
   }
@@ -652,24 +761,19 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'board' || normalizedCmd === 'flop' || normalizedCmd === 'texture') {
-    const rawBoard = queryText || 'AsKh7d';
-    const tokens = rawBoard.match(/(?:10|[2-9TJQKA])[shdc]/gi) || ['As', 'Kh', '7d'];
-    const cards = tokens.slice(0, 3).map((t) => `${t.slice(0, -1).toUpperCase()}${t.slice(-1).toLowerCase()}`);
-    const rankMap = { '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, T: 10, J: 11, Q: 12, K: 13, A: 14 };
-    const ranks = cards.map((c) => rankMap[c.slice(0, -1)] || 10).sort((a, b) => b - a);
-    const suits = cards.map((c) => c.slice(-1));
-    const uniqueSuits = new Set(suits).size;
-    const suitLabel = uniqueSuits === 1 ? 'Monotone' : uniqueSuits === 2 ? 'Two-Tone' : 'Rainbow';
-    const uniqueRanks = new Set(ranks).size;
-    const pairLabel = uniqueRanks === 1 ? 'Trips' : uniqueRanks === 2 ? 'Paired' : 'Unpaired';
-    const span = (ranks[0] || 14) - (ranks[2] || 7);
-    const highCards = ranks.filter((r) => r >= 11).length;
-    const adv = highCards >= 2 ? 'PFR Range Advantage' : span <= 4 && ranks[0] <= 10 ? 'BB Caller Advantage' : 'Moderate PFR Edge';
-    const cbet = uniqueSuits === 1 ? '25%-33% Pot (42% Freq)' : highCards >= 2 && uniqueSuits === 3 ? '33% Pot (85% Range Bet)' : span <= 4 && ranks[0] <= 10 ? '66%-75% Polarized Or Check' : '33% Pot (75% Freq)';
+    const boardTokens = (queryText || '').match(/(?:10|[2-9TJQKA])[shdc]/gi);
+    const texture = analyzeFlop(boardTokens && boardTokens.length >= 3 ? boardTokens.slice(0, 3).join(' ') : 'AsKh7d');
+    if (!texture.valid) {
+      return {
+        command: '!board',
+        text: `[Smarter.Poker Board] ${texture.error} | Analyzer: https://smarter.poker/tools/board-texture-analyzer`,
+        canonicalUrl: 'https://smarter.poker/tools/board-texture-analyzer',
+      };
+    }
 
     return {
       command: '!board',
-      text: `[Smarter.Poker Board] [${cards.join(' ')}] (${suitLabel}, ${pairLabel}): ${adv} | GTO C-Bet: ${cbet} | Analyzer: https://smarter.poker/tools/board-texture-analyzer`,
+      text: `[Smarter.Poker Board] [${texture.flopString.match(/../g).join(' ')}] (${texture.suitTexture.split(' (')[0]}, ${texture.pairTexture}): ${texture.drawDensity}% Of Holdings Have A Strong Draw | Rule Of Thumb (Not Solver Output): ${guidelineLine(texture)} | Analyzer: https://smarter.poker/tools/board-texture-analyzer`,
       canonicalUrl: 'https://smarter.poker/tools/board-texture-analyzer',
     };
   }
@@ -684,11 +788,12 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
     const bb = nums && nums.length >= 3 ? nums[2] : 1000;
     const ante = nums && nums.length >= 4 ? nums[3] : bb;
     const players = nums && nums.length >= 5 ? Math.min(10, Math.max(2, Math.round(nums[4]))) : 9;
-    const orbitCost = Math.max(1, sb + bb + ante);
-    const mRatio = (stack / orbitCost).toFixed(1);
-    const effM = ((stack / orbitCost) * (players / 10)).toFixed(1);
-    const mVal = parseFloat(effM);
-    const zone = mVal >= 20 ? 'Green Zone' : mVal >= 10 ? 'Yellow Zone' : mVal >= 6 ? 'Orange Zone' : mVal >= 1 ? 'Red Zone (Push/Fold)' : 'Dead Zone';
+    // Shared M-ratio module: same formula and zone boundaries as the page.
+    const solvedM = solveMRatio({ stack: stack > 0 ? stack : 25000, sb: sb > 0 ? sb : 500, bb: bb > 0 ? bb : 1000, ante, players });
+    const orbitCost = solvedM.orbitCost;
+    const mRatio = solvedM.mRatio.toFixed(1);
+    const effM = solvedM.effectiveM.toFixed(1);
+    const zone = solvedM.zone.id === 'red' ? 'Red Zone (Push/Fold)' : solvedM.zone.name;
 
     return {
       command: '!mratio',
@@ -702,16 +807,25 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n > 0);
-    const sb = nums && nums.length >= 1 ? nums[0] : 1;
-    const bb = nums && nums.length >= 2 ? nums[1] : 3;
-    const straddle = nums && nums.length >= 3 ? nums[2] : bb * 2;
-    const stackDollars = bb * 100;
-    const effBlinds = (stackDollars / straddle).toFixed(0);
-    const bombPot8Way = bb * 5 * 8;
+    // One source of truth: src/lib/poker/tools/straddle-calculator.mjs.
+    // Stack is 100 big blinds and the bomb pot is 8 players at a 5 big blind ante.
+    const sbIn = nums && nums.length >= 1 ? nums[0] : 1;
+    const bbIn = nums && nums.length >= 2 ? nums[1] : 3;
+    const spot = solveStraddleSpot({
+      sb: sbIn,
+      bb: bbIn,
+      straddle: nums && nums.length >= 3 ? nums[2] : bbIn * 2,
+      stack: bbIn * 100,
+      bombAnte: bbIn * 5,
+      bombPlayers: 8,
+      straddleType: 'UTG_2X',
+    });
+    const si = spot.inputs;
+    const sn = formatStraddleNumber;
 
     return {
       command: '!straddle',
-      text: `[Smarter.Poker Straddle] $${sb}/$${bb}/$${straddle}: Halves Stack From 100BB To ${effBlinds} Effective Blinds | 8-Way $5BB Double-Board Bomb Pot = $${bombPot8Way} Dead Money | Calculator: https://smarter.poker/tools/straddle-calculator`,
+      text: `[Smarter.Poker Straddle] $${sn(si.sb)}/$${sn(si.bb)}/$${sn(si.straddle)}: $${sn(si.stack)} Stack Goes From ${spot.unstraddledBbs.toFixed(0)}BB To ${spot.straddledBbs.toFixed(0)} Effective Blinds | Straddler Raise To $${sn(spot.raiseTotal)} Needs ${formatStraddleRatio(spot.breakevenStealPct, 1)}% Folds ($${sn(spot.deadMoney)} Dead) | 8-Way $${sn(si.bombAnte)} Bomb Pot = $${sn(spot.bombPool)} Dead Money, SPR ${formatStraddleRatio(spot.bombSpr)} | Calculator: https://smarter.poker/tools/straddle-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/straddle-calculator',
     };
   }
@@ -723,15 +837,19 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .filter((n) => Number.isFinite(n) && n > 0);
     const remaining = nums && nums.length >= 1 ? Math.max(2, Math.round(nums[0])) : 12;
     const seats = nums && nums.length >= 2 ? Math.max(1, Math.min(remaining - 1, Math.round(nums[1]))) : 10;
-    const totalChips = remaining * 35000;
-    const targetStack = Math.round(totalChips / seats);
-    const lockStack = Math.round(targetStack * 0.92);
-    const bf = (1 + 2.4 * (seats / remaining)).toFixed(2);
-    const reqEq = ((parseFloat(bf) / (parseFloat(bf) + 1)) * 100).toFixed(1);
+    // "!sat 12 10" asks about an average stack; "!sat 12 10 45000 600000"
+    // gives the hero stack and total chips. Exact ICM from the shared module.
+    const hasStacks = nums && nums.length >= 4 && nums[3] > nums[2];
+    const totalChips = hasStacks ? Math.round(nums[3]) : remaining * 10000;
+    const hero = hasStacks ? Math.round(nums[2]) : Math.round(totalChips / remaining);
+    const spot = solveSatelliteSpot({ seats, playersRemaining: remaining, totalChips, heroStack: hero });
+    const targetStack = Math.round(spot.targetSeatStack);
+    const bf = formatSatelliteBubbleFactor(spot.bubbleFactor);
+    const who = hasStacks ? `${hero.toLocaleString()} Of ${totalChips.toLocaleString()} Chips` : 'An Average Stack';
 
     return {
       command: '!sat',
-      text: `[Smarter.Poker Satellite] ${remaining} Left For ${seats} Seats: Target Stack = ${targetStack.toLocaleString()} (Seat-Lock ~${lockStack.toLocaleString()}) | Bubble Factor = ${bf}x (${reqEq}% Equity To Call; Fold AA When Locked!) | Tool: https://smarter.poker/tools/satellite-calculator`,
+      text: `[Smarter.Poker Satellite] ${remaining} Left For ${seats} Seats, ${who}: Seat Probability = ${spot.seatProbabilityPct.toFixed(1)}% (Exact ICM, Equal Opponents) | Target Stack = ${hasStacks ? targetStack.toLocaleString() : `${(remaining / seats).toFixed(2)}x Average`} | ${bf === null ? 'No Call Can Be Profitable' : `Bubble Factor = ${bf}x (${spot.requiredEquityPct.toFixed(1)}% Equity To Call An All-In)`} | Tool: https://smarter.poker/tools/satellite-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/satellite-calculator',
     };
   }
@@ -741,14 +859,18 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n > 0);
-    const pool = nums && nums.length >= 1 ? Math.round(nums[0]) : 250000;
-    const breakevenPool = 37650;
-    const evPerHand = (((pool * 0.85) / 9) / 32000 - 1 / 9).toFixed(2);
-    const status = pool >= breakevenPool ? '+EV Jackpot Pool' : 'Below Breakeven';
+    // Shared promo EV module: Aces Full Of Tens tier, 9-handed, $1 drop,
+    // default payout shares, no high-hand prize.
+    const r = solvePromoEv({
+      pool: nums && nums.length >= 1 ? Math.round(nums[0]) : undefined,
+      tier: 'ACES_FULL_TENS',
+      drop: 1,
+      highHand: 0,
+    });
 
     return {
       command: '!bbj',
-      text: `[Smarter.Poker BBJ] $${pool.toLocaleString()} Pool (Aces Full Of Tens Qualifier, ~1-In-32,000 Hands): Net Seat EV = $${evPerHand}/Hand (${status}; Breakeven = $${breakevenPool.toLocaleString()}) | Tool: https://smarter.poker/tools/promo-ev-calculator`,
+      text: `[Smarter.Poker BBJ] ${describePromoEv(r)}; ${r.isPlusEv ? '+EV Jackpot Pool' : 'Below Breakeven'}. Ceiling Assumes Every Hand Reaches Showdown, Real Tables Hit Less Often | Tool: https://smarter.poker/tools/promo-ev-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/promo-ev-calculator',
     };
   }
@@ -782,7 +904,7 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       mdf: 'MDF (Minimum Defense Frequency) = Pot / (Pot + Bet) | Half-Pot Bet = 66.7% MDF, Pot-Sized Bet = 50.0% MDF',
       spr: 'SPR (Stack-To-Pot Ratio) = Effective Stack / Pot | 2-Street Geometric Bet % = ((sqrt(1 + 2*SPR) - 1) / 2) * 100',
       ev: 'Expected Value (EV) = (%Win * $Won) - (%Lose * $Lost) | Required Fold Equity = Risk / (Risk + Reward)',
-      kelly: 'Bankroll Risk Of Ruin (RoR) = exp(-2 * Winrate * Bankroll / Variance) | 5% RoR @ 5 BB/100 & 85 SD = ~22 Buy-Ins',
+      kelly: `Bankroll Risk Of Ruin (RoR) = exp(-2 * Winrate * Bankroll / Variance) | 5% RoR @ 5 BB/100 & 85 SD = ${solveBankroll({ wr: 5, sd: 85 }).buyInsForFivePct} Buy-Ins`,
       potodds: 'Required Calling Equity (%) = Call / (Pot + Bet + Call) | 50% Pot Bet = 25.0% Equity, 100% Pot Bet = 33.3% Equity',
     };
     const fText = formulas[cleanQ] || formulas.mdf;
@@ -824,18 +946,17 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   if (normalizedCmd === 'wrap' || normalizedCmd === 'ploouts') {
     const numMatch = queryText.match(/\d+/);
     const rawOuts = numMatch ? parseInt(numMatch[0], 10) : 17;
-    const outs = [9, 13, 16, 17, 20].includes(rawOuts) ? rawOuts : 17;
-    const nutOutsMap = { 9: 6, 13: 10, 16: 12, 17: 14, 20: 14 };
-    const isDs = /\bds|double\b/i.test(queryText);
-    const isFd = !isDs && /\bfd|flush|single\b/i.test(queryText);
-    const extraFlush = isDs ? 14 : isFd ? 7 : 0;
-    const totalOuts = Math.min(25, outs + extraFlush);
-    const turnToRiverPct = ((1 - ((45 - totalOuts) / 45) * ((44 - totalOuts) / 44)) * 100).toFixed(1);
-    const flushTag = isDs ? ' + Double Flush Redraw' : isFd ? ' + Flush Draw' : '';
+    const isFd = /\bds|double\b|\bfd|flush|single\b/i.test(queryText);
+    const ploAnswer = ploWrapAnswer({ outs: rawOuts >= 1 && rawOuts <= 30 ? rawOuts : 17, flushDraw: isFd ? 'single' : 'none' });
+    const outs = ploAnswer.wrapOuts;
+    const totalOuts = ploAnswer.upperBoundOuts;
+    const turnToRiverPct = (ploAnswer.upperBoundHit.flopToRiver * 100).toFixed(1);
+    const nutTag = ploAnswer.example ? ` (${ploAnswer.example.nutOuts} Nut Outs In ${ploAnswer.example.exampleHand})` : '';
+    const flushTag = isFd ? ' + Flush Draw (Up To 9 More Outs)' : '';
 
     return {
       command: '!wrap',
-      text: `[Smarter.Poker PLO Wrap] ${outs}-Out Omaha Wrap (${nutOutsMap[outs]} Nut Outs)${flushTag}: ${totalOuts} Total Outs = ${turnToRiverPct}% Flop-To-River Equity | Calculator: https://smarter.poker/tools/plo-outs-calculator`,
+      text: `[Smarter.Poker PLO Wrap] ${outs}-Out Omaha Wrap${nutTag}${flushTag}: ${isFd ? 'Up To ' : ''}${totalOuts} Outs = ${turnToRiverPct}% Flop-To-River Hit Probability (Not Equity) | Calculator: https://smarter.poker/tools/plo-outs-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/plo-outs-calculator',
     };
   }
@@ -847,13 +968,17 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .filter((n) => Number.isFinite(n) && n > 0);
     const buyin = nums && nums.length >= 1 ? Math.round(nums[0]) : 1000;
     const entryBb = nums && nums.length >= 2 ? Math.round(nums[1]) : 20;
-    const netPool = buyin * 0.9;
-    const icmEq = (netPool * 1.139).toFixed(0);
-    const boostPct = (((parseFloat(icmEq) - buyin) / buyin) * 100).toFixed(1);
+    // Third number, when given, is the percent of the field already out.
+    const fieldOutPct = nums && nums.length >= 3 ? Math.min(100, nums[2]) : 42;
+    // Exact Malmuth-Harville ICM against equal opponent stacks, from the same
+    // module as the page; the rest of the table is the page default.
+    const spot = solveLateRegSpot({ buyIn: buyin, bb: entryBb, remPct: 100 - fieldOutPct });
+    const icmEq = Math.round(spot.icmEntryValue);
+    const boostPct = spot.freeIcmPct.toFixed(1);
 
     return {
       command: '!latereg',
-      text: `[Smarter.Poker Late-Reg] $${buyin.toLocaleString()} MTT Entry @ ${entryBb}BB (42% Field Out): Instant ICM Equity = $${Number(icmEq).toLocaleString()} (+${boostPct}% ICM Boost Over Buy-In) | Tool: https://smarter.poker/tools/late-reg-calculator`,
+      text: `[Smarter.Poker Late-Reg] $${buyin.toLocaleString()} MTT Entry @ ${entryBb}BB (${spot.playersRemaining} Of ${spot.entries} Entries Left, ${spot.rakePct}% Fee, ${spot.placesPaid} Paid): Starting Stack ICM Value = $${icmEq.toLocaleString()} (+${boostPct}% Over Its Level 1 Value Of $${Math.round(spot.level1StackValue).toLocaleString()}) | Exact ICM, Equal Opponent Stacks Assumed | Tool: https://smarter.poker/tools/late-reg-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/late-reg-calculator',
     };
   }
@@ -863,34 +988,46 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/-?\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n));
-    const wr = nums && nums.length >= 1 ? nums[0] : 5;
-    const sd = nums && nums.length >= 2 ? Math.max(10, nums[1]) : 85;
-    const hands = nums && nums.length >= 3 ? Math.max(1000, Math.round(nums[2])) : 50000;
-    const se = sd / Math.sqrt(hands / 100);
-    const low95 = (wr - 1.96 * se).toFixed(2);
-    const high95 = (wr + 1.96 * se).toFixed(2);
+    // Math: src/lib/poker/tools/winrate-confidence-calculator.mjs.
+    const solvedConfidence = solveWinrateConfidence({
+      mode: 'bb100',
+      wr: nums && nums.length >= 1 ? nums[0] : 5,
+      sd: nums && nums.length >= 2 ? nums[1] : 85,
+      hands: nums && nums.length >= 3 ? nums[2] : 50000,
+    });
+    const wr = solvedConfidence.winrate;
+    const sd = solvedConfidence.stdDev;
+    const hands = solvedConfidence.hands;
+    const se = solvedConfidence.standardError;
+    const low95 = solvedConfidence.ci95.low.toFixed(2);
+    const high95 = solvedConfidence.ci95.high.toFixed(2);
 
     return {
       command: '!confidence',
-      text: `[Smarter.Poker Winrate CI] ${wr} BB/100 (${sd} SD) Over ${hands.toLocaleString()} Hands: 95% Confidence = [${low95}, +${high95} BB/100] (SE ${se.toFixed(2)}) | Tool: https://smarter.poker/tools/winrate-confidence-calculator`,
+      text: `[Smarter.Poker Winrate CI] ${wr} BB/100 (${sd} SD) Over ${hands.toLocaleString()} Hands: 95% Confidence = [${low95}, ${solvedConfidence.ci95.high >= 0 ? '+' : ''}${high95} BB/100] (SE ${se.toFixed(2)}) | Tool: https://smarter.poker/tools/winrate-confidence-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/winrate-confidence-calculator',
     };
   }
 
   if (normalizedCmd === 'trip' || normalizedCmd === 'tripbudget') {
+    // !trip <nights> <total travel expenses> <base buy-ins> [bullets multiplier]
+    // Zero is a value (a free trip is 0 expenses), so only negatives are dropped.
     const nums = queryText
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
-      .filter((n) => Number.isFinite(n) && n > 0);
-    const nights = nums && nums.length >= 1 ? Math.round(nums[0]) : 5;
+      .filter((n) => Number.isFinite(n) && n >= 0);
+    const nights = nums && nums.length >= 1 ? Math.max(1, Math.round(nums[0])) : 5;
     const expenses = nums && nums.length >= 2 ? Math.round(nums[1]) : 1500;
     const buyins = nums && nums.length >= 3 ? Math.round(nums[2]) : 5000;
-    const overheadPct = ((expenses / buyins) * 100).toFixed(1);
-    const breakevenTotal = buyins + expenses;
+    const bullets = nums && nums.length >= 4 ? nums[3] : 1;
+    // Same module as the page: expense rake = overhead / total action
+    // (base buy-ins x bullets). The chat command takes travel as one total.
+    const trip = tripBudget({ days: nights, flight: expenses, hotel: 0, food: 0, transport: 0, buyins, bullets, roi: 0, chrs: 0, crate: 0 });
+    const rakeText = trip.expenseRakePct === null ? 'No Action Planned' : `${trip.expenseRakePct.toFixed(1)}% Of Total Action`;
 
     return {
       command: '!trip',
-      text: `[Smarter.Poker Trip Planner] ${nights} Nights ($${expenses.toLocaleString()} Travel On $${buyins.toLocaleString()} Buy-Ins): Expense Overhead = ${overheadPct}% | Breakeven Target = $${breakevenTotal.toLocaleString()} | Tool: https://smarter.poker/tools/poker-trip-planner`,
+      text: `[Smarter.Poker Trip Planner] ${nights} Nights ($${Math.round(trip.overhead).toLocaleString()} Travel On $${Math.round(trip.totalAction).toLocaleString()} Total Action = $${trip.buyins.toLocaleString()} Buy-Ins x ${trip.bullets} Bullets): Expense Rake = ${rakeText} | Breakeven Target = $${Math.round(trip.breakEven).toLocaleString()} | Tool: https://smarter.poker/tools/poker-trip-planner`,
       canonicalUrl: 'https://smarter.poker/tools/poker-trip-planner',
     };
   }
@@ -903,31 +1040,39 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
     const potSize = nums && nums.length >= 1 ? nums[0] : 100;
     const stackSize = nums && nums.length >= 2 ? nums[1] : 300;
     const streets = nums && nums.length >= 3 ? Math.min(3, Math.max(1, Math.round(nums[2]))) : 3;
-    const spr = (stackSize / potSize).toFixed(2);
-    const geoPct = (((Math.pow((2 * stackSize + potSize) / potSize, 1 / streets) - 1) / 2) * 100).toFixed(1);
+    // Numbers from src/lib/poker/tools/geometric-bet-calculator.mjs.
+    const geoSolved = solveGeometric({ pot: potSize, stack: stackSize, streets, mode: `${streets}e` });
+    const spr = geoSolved.spr.toFixed(2);
+    const geoPct = (geoSolved.fraction * 100).toFixed(1);
 
     return {
       command: '!geo',
-      text: `[Smarter.Poker Geometric Sizing] Pot ${potSize} / Stack ${stackSize} (SPR ${spr}, ${streets}e): Bet ${geoPct}% Of Pot Per Street To Smoothly Jam River | Tool: https://smarter.poker/tools/geometric-bet-calculator`,
+      text: `[Smarter.Poker Geometric Sizing] Pot ${potSize} / Stack ${stackSize} (SPR ${spr}, ${streets}e): Bet ${geoPct}% Of Pot Per Street To Smoothly Jam River | Defender MDF ${(geoSolved.mdf * 100).toFixed(1)}% | Balanced Bluff Share ${(geoSolved.bluffShare * 100).toFixed(1)}% | Tool: https://smarter.poker/tools/geometric-bet-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/geometric-bet-calculator',
     };
   }
 
   if (normalizedCmd === 'table' || normalizedCmd === 'tableselect') {
+    // !table <recreational players> <avg stack BB> <rake cap $> [big blind $]
     const nums = queryText
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n >= 0);
-    const whales = nums && nums.length >= 1 ? Math.min(8, Math.round(nums[0])) : 3;
-    const stackBb = nums && nums.length >= 2 ? Math.round(nums[1]) : 150;
-    const rakeCap = nums && nums.length >= 3 ? nums[2] : 5;
-    const score = Math.min(100, Math.max(10, Math.round(whales * 22 + Math.min(30, (stackBb / 200) * 25) + 14 - rakeCap * 1.6)));
-    const grade = score >= 85 ? 'S-Tier' : score >= 70 ? 'A-Tier' : score >= 55 ? 'B-Tier' : 'C-Tier';
-    const mult = (0.45 + (score / 100) * 1.35).toFixed(2);
+    // ONE rule-of-thumb estimate for every surface
+    // (src/lib/poker/tools/table-selection-calculator.mjs). The chat command
+    // has no straddle or bomb pot arguments, so both are 0 and the text says so.
+    const est = tableEstimate({
+      recs: nums && nums.length >= 1 ? nums[0] : 3,
+      depth: nums && nums.length >= 2 ? nums[1] : 150,
+      rake: nums && nums.length >= 3 ? nums[2] : 5,
+      bb: nums && nums.length >= 4 && nums[3] > 0 ? nums[3] : 5,
+      straddle: 0,
+      bomb: 0,
+    });
 
     return {
       command: '!table',
-      text: `[Smarter.Poker Table Score] ${whales} Whales, ${stackBb}BB Avg Stack, $${rakeCap} Rake Cap: Grade = ${grade} (${score}/100 | ${mult}x Winrate Multiplier) | Tool: https://smarter.poker/tools/table-selection-calculator`,
+      text: `[Smarter.Poker Table Estimate] ${est.recs} Recreational Players, ${est.depth}BB Avg Stack, $${est.rake} Rake Cap, $${est.bb} BB, No Straddles Or Bomb Pots: Rule-Of-Thumb Estimate = ${est.netBbHr.toFixed(1)} BB/Hr After Rake, Tier ${est.tierLabel} (${TABLE_RULE_SHORT}) | Tool: https://smarter.poker/tools/table-selection-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/table-selection-calculator',
     };
   }
@@ -986,11 +1131,18 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
     const eq1 = nums && nums.length >= 1 && nums[0] <= 95 ? nums[0] : 45;
     const eq2 = nums && nums.length >= 2 && nums[1] <= 95 ? nums[1] : 30;
     const eq3 = Math.max(1, Number((100 - eq1 - eq2).toFixed(1)));
-    const netEvBb = ((315 * (eq1 / 100)) - 100).toFixed(1);
+    // Three equal 100BB stacks and 15BB dead: one pot, so the typed equities apply to all of it.
+    const threeWay = solveMultiwayAllIn({
+      dead: 15,
+      players: [{ stack: 100 }, { stack: 100 }, { stack: 100 }],
+      potEquities: [[eq1, eq2, eq3]],
+    });
+    const netEvBb = threeWay.players[0].netEv.toFixed(1);
+    const breakEvenPct = ((100 / threeWay.pots[0].amount) * 100).toFixed(1);
 
     return {
       command: '!3way',
-      text: `[Smarter.Poker 3-Way All-In] Equities ${eq1}% / ${eq2}% / ${eq3}% (100BB Main Pot + 15BB Dead): Hero Net EV = ${Number(netEvBb) >= 0 ? '+' : ''}${netEvBb}BB (Breakeven = 31.7% Equity) | Tool: https://smarter.poker/tools/multiway-all-in-calculator`,
+      text: `[Smarter.Poker 3-Way All-In] Typed Equities ${eq1}% / ${eq2}% / ${eq3}% (Three 100BB Stacks + 15BB Dead): Hero Net EV = ${Number(netEvBb) >= 0 ? '+' : ''}${netEvBb}BB (Breakeven = ${breakEvenPct}% Equity) | Exact From Hole Cards: https://smarter.poker/tools/multiway-all-in-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/multiway-all-in-calculator',
     };
   }
@@ -1002,29 +1154,37 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .filter((n) => Number.isFinite(n) && n > 0);
     const pool = nums && nums.length >= 1 ? Math.round(nums[0]) : 120000;
     const env = nums && nums.length >= 2 ? Math.max(1, Math.round(nums[1])) : 40;
-    const avgEv = Math.round(pool / env);
-    const topProb = ((1 / env) * 100).toFixed(1);
 
     return {
       command: '!mystery',
-      text: `[Smarter.Poker Mystery Bounty] $${pool.toLocaleString()} Remaining Across ${env} Envelopes: Avg Knockout EV = $${avgEv.toLocaleString()} (${topProb}% Top Envelope Pull Chance) | Tracker: https://smarter.poker/tools/mystery-bounty-tracker`,
+      text: mysteryStreamLine({ pool, envelopes: env }),
       canonicalUrl: 'https://smarter.poker/tools/mystery-bounty-tracker',
     };
   }
 
   if (normalizedCmd === 'bf' || normalizedCmd === 'bubblefactor') {
+    // Computed from ICM for the stacks typed. Hero and villain take seats 1
+    // and 2 of the calculator's default four-handed table; a third and fourth
+    // number replace the other two stacks. The reply names the table used.
     const nums = queryText
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n > 0);
-    const heroBb = nums && nums.length >= 1 ? Math.round(nums[0]) : 40;
-    const villainBb = nums && nums.length >= 2 ? Math.round(nums[1]) : 25;
-    const bf = heroBb >= villainBb ? '1.62' : '1.94';
-    const reqEq = ((parseFloat(bf) / (parseFloat(bf) + 1)) * 100).toFixed(1);
+    const typed = nums && nums.length >= 2 ? nums.slice(0, 4) : [40, 25];
+    const spot = solveStreamBubbleFactor(typed);
+    const [heroBb, villainBb, thirdBb, fourthBb] = spot.stacks;
+    const prizes = spot.payouts.map((p) => `$${Math.round(p / 1000)}K`).join('/');
+    const cell = spot.cell;
+    const bf = cell.bubbleFactor === null ? null : cell.bubbleFactor.toFixed(2);
+    const reqEq = cell.requiredEquityPct === null ? null : cell.requiredEquityPct.toFixed(1);
+    const result =
+      bf === null
+        ? 'No Bubble Factor (Nothing To Gain)'
+        : `Bubble Factor = ${bf}x | Required All-In Equity = ${reqEq}% (${cell.riskPremiumPct >= 0 ? '+' : ''}${cell.riskPremiumPct.toFixed(1)}% Risk Premium)`;
 
     return {
       command: '!bf',
-      text: `[Smarter.Poker Bubble Factor] ${heroBb}BB Hero vs ${villainBb}BB Villain (Final Table ICM): Bubble Factor = ${bf}x | Required All-In Equity = ${reqEq}% (+${(parseFloat(reqEq) - 50).toFixed(1)}% Risk Premium) | Tool: https://smarter.poker/tools/bubble-factor-calculator`,
+      text: `[Smarter.Poker Bubble Factor] ${heroBb}BB Hero vs ${villainBb}BB Villain (4-Handed ICM, Others ${thirdBb}BB/${fourthBb}BB, Prizes ${prizes}): ${result} | Tool: https://smarter.poker/tools/bubble-factor-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/bubble-factor-calculator',
     };
   }
@@ -1036,8 +1196,9 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .filter((n) => Number.isFinite(n) && n > 0);
     const potSize = nums && nums.length >= 1 ? nums[0] : 100;
     const betSize = nums && nums.length >= 2 ? nums[1] : 75;
-    const reqBluffPct = ((betSize / (potSize + 2 * betSize)) * 100).toFixed(1);
-    const mdfPct = ((potSize / (potSize + betSize)) * 100).toFixed(1);
+    const bluffCatch = solveBluffCatch({ pot: potSize, bet: betSize });
+    const reqBluffPct = (bluffCatch.requiredBluffShare * 100).toFixed(1);
+    const mdfPct = (bluffCatch.mdf * 100).toFixed(1);
 
     return {
       command: '!bluffcatch',
@@ -1054,7 +1215,8 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
     const fPct = nums && nums.length >= 1 ? Math.round(nums[0]) : 33;
     const tPct = nums && nums.length >= 2 ? Math.round(nums[1]) : 75;
     const rPct = nums && nums.length >= 3 ? Math.round(nums[2]) : 100;
-    const cumFold = (100 * (1 - (100 / (100 + fPct)) * (100 / (100 + tPct)) * (100 / (100 + rPct)))).toFixed(1);
+    // Numbers from src/lib/poker/tools/multi-street-ev-calculator.mjs.
+    const cumFold = mdfLine(1, [fPct, tPct, rPct]).foldPct.toFixed(1);
 
     return {
       command: '!barrel',
@@ -1064,32 +1226,32 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'hu' || normalizedCmd === 'headsup') {
-    const nums = queryText
-      .match(/\d+(?:\.\d+)?/g)
-      ?.map((n) => parseFloat(n))
-      .filter((n) => Number.isFinite(n) && n > 0);
-    const stackBb = nums && nums.length >= 1 ? Math.min(25, Math.max(1, Math.round(nums[0]))) : 12;
-    const isBbCall = /\bbb|call\b/i.test(queryText);
-    const jamPct = isBbCall
-      ? Math.min(82, Math.max(22, Math.round(78 - stackBb * 2.35)))
-      : Math.min(95, Math.max(35, Math.round(100 - stackBb * 2.5)));
+    // !hu [stack] [sb|bb] [ante]. Figures come from src/lib/poker/tools/heads-up-push-fold-calculator.mjs.
+    const stackMatch = queryText.match(/\d+(?:\.\d+)?/);
+    const isBbCall = /\bbb\b|\bcall\b/i.test(queryText);
+    const ante = /\bante\b|\bbba\b/i.test(queryText) && !/\bno\s*ante\b/i.test(queryText) ? 'bba' : 'none';
+    const r = solveHeadsUpPushFold({ stackBb: stackMatch ? stackMatch[0] : 12, role: isBbCall ? 'BB_CALL' : 'SB_PUSH', ante });
 
     return {
       command: '!hu',
-      text: `[Smarter.Poker HU Nash] ${stackBb}BB Heads-Up (${isBbCall ? 'BB Call Vs Jam' : 'SB/BTN Open-Jam'}): Equilibrium Frequency = ${jamPct}% Of Hands | 1BB-25BB HU Charts: https://smarter.poker/tools/heads-up-push-fold-calculator`,
+      text: `[Smarter.Poker HU Nash] ${r.stackBb}BB Heads-Up Push Or Fold (${r.anteLabel}): Small Blind Pushes ${r.pushPct.toFixed(1)}%, Big Blind Calls ${r.callPct.toFixed(1)}% (Nash Equilibrium) | 1BB-20BB HU Charts: https://smarter.poker/tools/heads-up-push-fold-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/heads-up-push-fold-calculator',
     };
   }
 
   if (normalizedCmd === 'bvb' || normalizedCmd === 'blindvsblind') {
-    const isMtt = /\bmtt|ante|tourney\b/i.test(queryText);
-    const summary = isMtt
-      ? 'MTT Ante BvB (100BB): SB Enters 64% (36% Mixed Limp + 28% 3.5x Raise) | BB Iso-Raises 34% Vs Limp'
-      : 'Raked Cash BvB (100BB): SB Plays Pure 3.0x Raise-Or-Fold (42.5% RFI, 0% Open-Limp) | BB Defends 52.5% (38% Call / 14.5% 3-Bet)';
+    // !bvb [stack] [open size]. Pot odds and MDF are exact; the chart share is an approximate rule of thumb.
+    const nums = (queryText.match(/\d+(?:\.\d+)?/g) || []).map((n) => parseFloat(n));
+    const stackBb = nums.find((n) => n >= 15);
+    const sizing = nums.find((n) => n >= 2 && n <= 5);
+    const isMtt = /\bmtt\b|\bante\b|\btourney\b|\blimp\b/i.test(queryText);
+    const r = solveBlindVsBlind({ stackBb, action: isMtt ? 'SB_MIXED_LIMP' : 'SB_RFI', sizing });
+    const chart = r.hasPassive ? `SB ${r.raiseWord} ${r.raisePct.toFixed(1)}% / ${r.passiveWord} ${r.passivePct.toFixed(1)}%` : `SB ${r.raiseWord} ${r.raisePct.toFixed(1)}%`;
+    const summary = `Vs A ${r.sizing.toFixed(1)}BB SB Open (No Ante) The BB Needs ${r.bbRequiredEquityPct.toFixed(1)}% Equity To Call, MDF ${r.bbMdfPct.toFixed(1)}% | ${r.stackBb}BB Approximate Chart (Rule Of Thumb, Not A Solver Output): ${chart}`;
 
     return {
       command: '!bvb',
-      text: `[Smarter.Poker BvB Matrix] ${summary} | Interactive BvB Solver: https://smarter.poker/tools/blind-vs-blind-calculator`,
+      text: `[Smarter.Poker BvB] ${summary} | Interactive BvB Explorer: https://smarter.poker/tools/blind-vs-blind-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/blind-vs-blind-calculator',
     };
   }
@@ -1099,15 +1261,16 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n > 0);
+    // Shared shot-taking module. Arguments are bankroll, base buy-in and
+    // target buy-in in dollars (100 BB each); 3 buy-in stop-loss.
     const br = nums && nums.length >= 1 ? Math.round(nums[0]) : 12000;
     const baseBi = nums && nums.length >= 2 ? Math.round(nums[1]) : 300;
     const targetBi = nums && nums.length >= 3 ? Math.round(nums[2]) : 500;
-    const stopLossBr = Math.max(baseBi * 20, br - 3 * targetBi);
-    const remBaseBi = (stopLossBr / baseBi).toFixed(1);
+    const plan = solveShotPlan({ bankroll: br, baseBb: baseBi / 100, shotBb: targetBi / 100, stopLossBi: 3 });
 
     return {
       command: '!shot',
-      text: `[Smarter.Poker Shot-Taking] $${br.toLocaleString()} Roll Taking 3-BI Shot At $${targetBi} Buy-In: Move-Down Stop-Loss = $${stopLossBr.toLocaleString()} (Preserves ${remBaseBi} Base Buy-Ins @ $${baseBi}) | Tool: https://smarter.poker/tools/shot-taking-calculator`,
+      text: `[Smarter.Poker Shot-Taking] ${describeShotPlan(plan)} (Default Winrates ${plan.wrShot} Shot / ${plan.wrBase} Base BB/100) | Tool: https://smarter.poker/tools/shot-taking-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/shot-taking-calculator',
     };
   }

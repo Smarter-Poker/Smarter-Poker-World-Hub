@@ -9,15 +9,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
-
-function readLocalAccessToken() {
-  try {
-    return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
-  } catch {
-    return null;
-  }
-}
+import { adminFetch, buildAdminMfaHref } from '../../src/lib/admin/adminClientFetch';
 
 function fmtDate(iso) {
   if (!iso) return '-';
@@ -35,6 +29,7 @@ const PATCH_FIELD_KEYS = [
 ];
 
 export default function AdminVenueReportsPage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState('reports');
   const [statusFilter, setStatusFilter] = useState('open');
   const [reports, setReports] = useState([]);
@@ -43,29 +38,27 @@ export default function AdminVenueReportsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [mfaNotice, setMfaNotice] = useState(null);
+  const [mfaRequiresEnroll, setMfaRequiresEnroll] = useState(false);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const tabParam = Array.isArray(router.query?.tab) ? router.query.tab[0] : router.query?.tab;
+    if (tabParam === 'reports' || tabParam === 'hygiene' || tabParam === 'gaps') {
+      setActiveTab(tabParam);
+    }
+  }, [router.isReady, router.query?.tab]);
   const [actionMsg, setActionMsg] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [patchDrafts, setPatchDrafts] = useState({});
 
-  const authHeaders = useCallback(() => {
-    const token = readLocalAccessToken();
-    return token ? { Authorization: `Bearer ${token}` } : null;
-  }, []);
-
   const loadReports = useCallback(async (status = statusFilter) => {
-    const headers = authHeaders();
-    if (!headers) {
-      window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/venue-reports'));
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/venue-reports?status=${encodeURIComponent(status)}&limit=100`, { headers });
-      if (res.status === 401) {
-        window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/venue-reports'));
-        return;
-      }
+      const { response: res, redirected } = await adminFetch(`/api/admin/venue-reports?status=${encodeURIComponent(status)}&limit=100`, {
+        redirectPath: '/admin/venue-reports',
+      });
+      if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(json.error || `HTTP ${res.status}`);
@@ -78,22 +71,16 @@ export default function AdminVenueReportsPage() {
     } finally {
       setLoading(false);
     }
-  }, [authHeaders, statusFilter]);
+  }, [statusFilter]);
 
   const loadHygiene = useCallback(async () => {
-    const headers = authHeaders();
-    if (!headers) {
-      window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/venue-reports'));
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/admin/directory-hygiene', { headers });
-      if (res.status === 401) {
-        window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/venue-reports'));
-        return;
-      }
+      const { response: res, redirected } = await adminFetch('/api/admin/directory-hygiene', {
+        redirectPath: '/admin/venue-reports',
+      });
+      if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(json.error || `HTTP ${res.status}`);
@@ -106,22 +93,16 @@ export default function AdminVenueReportsPage() {
     } finally {
       setLoading(false);
     }
-  }, [authHeaders]);
+  }, []);
 
   const loadGaps = useCallback(async () => {
-    const headers = authHeaders();
-    if (!headers) {
-      window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/venue-reports'));
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/admin/pnm-search-gaps?days=30&limit=100', { headers });
-      if (res.status === 401) {
-        window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/venue-reports'));
-        return;
-      }
+      const { response: res, redirected } = await adminFetch('/api/admin/pnm-search-gaps?days=30&limit=100', {
+        redirectPath: '/admin/venue-reports',
+      });
+      if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(json.error || `HTTP ${res.status}`);
@@ -134,7 +115,7 @@ export default function AdminVenueReportsPage() {
     } finally {
       setLoading(false);
     }
-  }, [authHeaders]);
+  }, []);
 
   useEffect(() => {
     if (activeTab === 'reports') {
@@ -157,11 +138,10 @@ export default function AdminVenueReportsPage() {
   };
 
   const handleTriage = async (report, nextStatus) => {
-    const headers = authHeaders();
-    if (!headers) return;
     setBusyId(report.id);
     setError(null);
     setMfaNotice(null);
+    setMfaRequiresEnroll(false);
     setActionMsg(null);
 
     const draft = patchDrafts[report.id] || {};
@@ -174,17 +154,20 @@ export default function AdminVenueReportsPage() {
     }
 
     try {
-      const res = await fetch('/api/admin/venue-reports', {
+      const { response: res, redirected } = await adminFetch('/api/admin/venue-reports', {
         method: 'PATCH',
-        headers: { ...headers, 'Content-Type': 'application/json' },
+        redirectPath: '/admin/venue-reports',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           report_id: report.id,
           status: nextStatus,
           ...(Object.keys(applyPatch).length > 0 ? { apply_venue_patch: applyPatch } : {}),
         }),
       });
+      if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
       if (res.status === 403 && json.requiresMfa) {
+        setMfaRequiresEnroll(Boolean(json.requiresEnrollment));
         setMfaNotice(json.error || 'MFA Verification Is Required To Resolve Or Patch Venue Reports.');
         return;
       }
@@ -264,8 +247,13 @@ export default function AdminVenueReportsPage() {
       {mfaNotice && (
         <div className={consoleStyles.state} role="alert" style={S.warnBox}>
           <span>{mfaNotice}</span>{' '}
-          <a href="/auth/mfa?next=/admin/venue-reports" style={S.link}>
-            Complete MFA Verification
+          <a
+            href={mfaRequiresEnroll
+              ? buildAdminMfaHref(true, '/admin/venue-reports')
+              : '/auth/mfa?next=/admin/venue-reports&stepUp=1'}
+            style={S.link}
+          >
+            {mfaRequiresEnroll ? 'Enroll 2FA' : 'Complete MFA Verification'}
           </a>
         </div>
       )}

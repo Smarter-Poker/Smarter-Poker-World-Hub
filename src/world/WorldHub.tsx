@@ -28,6 +28,7 @@ import { useReturnBurst } from './components/ReturnBurst';
 import { HubErrorBoundary } from '../components/ui/HubErrorBoundary';
 import { hasHubGraphics } from './hubGraphics';
 import { HubCardNavigation } from './HubCardNavigation';
+import usePokerNights from '../components/home-games/usePokerNights';
 import { RecentWorldCards } from './RecentWorldCards';
 import NightlyHubCountdown from '../components/trivia/NightlyHubCountdown';
 import styles from './WorldHubLayout.module.css';
@@ -100,7 +101,7 @@ function useGuestBannerHeight() {
 import { StreakPopup } from './components/StreakPopup';
 import { SearchOverlay } from './components/GlobalSearch';
 
-import { useLiveHelp } from './components/Geeves';
+import { useLiveHelp } from './components/Geeves/useLiveHelp';
 import NewUserWelcomeModal from '../components/gates/NewUserWelcomeModal';
 import { useAvatar } from '../contexts/AvatarContext';
 // ─────────────────────────────────────────────────────────────────────────────
@@ -423,6 +424,8 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
     }, [avatarUser?.id]);
     const recentWorldIds = useMemo(() => recentWorldOptions.map((orb) => orb.id), [recentWorldOptions]);
     const { cardIds: recentCardIds, recordVisit: recordRecentWorldVisit } = useRecentWorldVisits(recentWorldIds);
+    const { events: nights } = usePokerNights(section ? null : avatarUser?.id, true);
+    const nextNight = nights?.[0];
     const recentCards = recentCardIds.map((id) => recentWorldOptions.find((orb) => orb.id === id)).filter(Boolean);
 
     // Fetch user profile data including avatar + Commander account detection via Supabase
@@ -641,7 +644,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
             </HubErrorBoundary>
 
 
-            <div className={styles.shell} data-hub-world-shell style={{
+            <div className={styles.shell} data-hub-world-shell data-upcoming={!!nextNight} style={{
                 '--hub-guest-banner-height': `${guestBannerHeight}px`,
                 position: 'fixed',
                 top: 0,
@@ -791,7 +794,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
                 </HubErrorBoundary>
                 </div>
 
-                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} />
+                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} upcoming={nextNight} />
 
 
                 {/* Keyframe animations for shine, pedestal, and holographic inner effects */}

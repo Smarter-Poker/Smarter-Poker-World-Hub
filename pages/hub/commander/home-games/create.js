@@ -3,6 +3,7 @@
  * Allows players to create and host their own poker home games
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
+import { verifyPhoneHref } from '../../../../src/lib/home-games/hostVerification.mjs';
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -36,6 +37,10 @@ import {
 // CreateGameForm is only rendered at Step 4 (after group creation succeeds),
 // so lazy loading is semantically correct with zero UX impact.
 import dynamic from 'next/dynamic';
+const HomeSetupInvite = dynamic(
+  () => import('../../../../src/components/home-games/HomeSetupInvite'),
+  { ssr: false }
+);
 const CreateGameForm = dynamic(
   () => import('../../../../src/components/commander/home-games/CreateGameForm'),
   { ssr: false }
@@ -53,7 +58,12 @@ const LeafletLocationPicker = dynamic(
   () => import('../../../../src/components/maps/LeafletLocationPicker'),
   { ssr: false }
 );
-import { getAccessToken } from '../../../../src/lib/authUtils';
+import { FIRST_SESSION, nextSetupSession, draftKey, readSetup, writeSetup, serverDraftFields, chooseDraft, WIZARD_STEPS, RESULT_STEP } from '../../../../src/lib/home-games/createDraft.mjs';
+import { HOST_TERMS, HOST_TERMS_TITLE, HOST_TERMS_AGREEMENT, acceptHomeGameTerms } from '../../../../src/lib/home-games/terms.mjs';
+import { trustErrorCode, trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
+import { pausedMessage } from '../../../../src/lib/home-games/featureSwitches.mjs';
+import { listingFieldsProblem } from '../../../../src/lib/home-games/listingText.mjs';
+import { getAccessToken, getAuthUserId } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import { publishPlannedHomeGameTournaments, submitHomeGameOccurrence } from '../../../../src/lib/home-games/tournamentPublication.mjs';
 
@@ -77,9 +87,38 @@ const DAYS_OF_WEEK = [
 ];
 
 export default function CreateHomeGamePage() {
+  // Key every stateful control and pending operation to the current account.
+  // The form starts over only when a signed-in account leaves. Learning who
+  // the host is (nobody yet, then an account) keeps what they already typed.
+  const [{owner,form},setSession]=useState(FIRST_SESSION);
+  useEffect(()=>{
+    let active=true;
+    let subscription;
+    const setOwner=next=>setSession(current=>nextSetupSession(current,next));
+    const sync=()=>setOwner(getAuthUserId());
+    sync();
+    window.addEventListener('storage',sync);
+    window.addEventListener('pageshow',sync);
+    import('../../../../src/lib/supabase').then(({supabase})=>{
+      if (!active) return;
+      subscription=supabase.auth.onAuthStateChange((_event,session)=>setOwner(session?.user?.id || null)).data.subscription;
+    }).catch(()=>{if (active) setOwner(null);});
+    return ()=>{
+      active=false;
+      subscription?.unsubscribe();
+      window.removeEventListener('storage',sync);
+      window.removeEventListener('pageshow',sync);
+    };
+  },[]);
+  return <SetupWizard key={form} owner={owner}/>;
+}
+
+function SetupWizard({owner}) {
   const router = useRouter();
 
   const [step, setStep] = useState(1);
+  // Host Terms must be agreed on the Ready step before the group is created.
+  const [termsAgreed, setTermsAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [createdGroup, setCreatedGroup] = useState(null);
@@ -153,7 +192,7 @@ export default function CreateHomeGamePage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [owner]);
 
   // Dan-fix/error-visibility (2026-05-11): when a submit fails on step 3
   // and the error message renders in the top of <main>, the user is
@@ -178,6 +217,7 @@ export default function CreateHomeGamePage() {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoError, setLogoError] = useState(null);
   const logoInputRef = useRef(null);
+  const coverInputRef = useRef(null);
 
   // Phase 41/audit-fix-B9: idempotency token kept stable across retries.
   // We rotate it after the server confirms a 2xx OR returns a parseable 4xx
@@ -205,10 +245,12 @@ export default function CreateHomeGamePage() {
     approximate_lat: null,
     approximate_lng: null,
     recurring: false,
+    first_date: '',
     schedule_days: [],
     start_time: '19:00',
     end_time: '',
     profile_photo_url: '', // Phase 17: required, uploaded on step 3
+    cover_photo_url: '',
     // Phase 41: multi-table support. tables_count===1 keeps the legacy
     // single-game flow (top-level game_type/stakes apply). When >1, the
     // per-table `tables` array carries each table's { game_type, stakes,
@@ -222,6 +264,124 @@ export default function CreateHomeGamePage() {
     schedules_tournaments: false,
     tournaments: [],
   });
+
+  const blank=useRef(formData);
+  const previousDraft=useRef(null);
+  const [saved,setSaved]=useState(null);
+  const [ready,setReady]=useState(false);
+  const [draftNotice,setDraftNotice]=useState('');
+  const [storageError,setStorageError]=useState('');
+  const [previewOpen,setPreviewOpen]=useState(false);
+
+  useEffect(()=>{
+    if (!owner || owner!==getAuthUserId()) return;
+    try {
+      const raw=window.localStorage.getItem(draftKey(owner));
+      previousDraft.current=raw;
+      setSaved(readSetup(owner,raw));
+    } catch {
+      setStorageError('Draft Storage Is Unavailable On This Device.');
+    }
+    setReady(true);
+    // The account's server draft resumes on another device; it wins when it
+    // is newer than this device's copy. A pending local creation always wins.
+    let live=true;
+    import('../../../../src/lib/supabase').then(({supabase})=>supabase.rpc('hg_setup_draft_load')).then(({data,error})=>{
+      if (!live || error || !data || owner!==getAuthUserId()) return;
+      setSaved(local=>{
+        const choice=chooseDraft(local,data,owner);
+        if (choice?.source!=='server') return local;
+        return {...choice.draft,operation:submissionTokenRef.current,fromServer:true};
+      });
+    }).catch(()=>{});
+    return ()=>{live=false;};
+  },[owner]);
+
+  // Server copy of the draft, a moment after the last change. Local storage
+  // stays the offline fallback; a failed save never blocks the wizard.
+  useEffect(()=>{
+    if (!ready || saved || submitting || createdGroup || step>WIZARD_STEPS.length || formData===blank.current || !owner) return;
+    const timer=setTimeout(()=>{
+      if (owner!==getAuthUserId()) return;
+      import('../../../../src/lib/supabase').then(({supabase})=>supabase.rpc('hg_setup_draft_save',
+        {p_draft:{step,fields:serverDraftFields(formData,owner)}})).then(({error})=>{
+        if (!error) setDraftNotice('Draft Saved To Your Account.');
+      }).catch(()=>{});
+    },1500);
+    return ()=>clearTimeout(timer);
+  },[formData,step,ready,saved,submitting,createdGroup,owner]);
+
+  // A name typed before the page finished loading is in the box but not in the
+  // form yet. Take it, so Continue works without typing it again.
+  const nameRef=useRef(null);
+  useEffect(()=>{
+    const typed=nameRef.current?.value;
+    if (typed) setFormData(old=>old.name?old:{...old,name:typed});
+  },[]);
+
+  function clearServerDraft() {
+    import('../../../../src/lib/supabase').then(({supabase})=>supabase.rpc('hg_setup_draft_clear')).catch(()=>{});
+  }
+
+  function storeSetup(mode) {
+    if (!owner || owner!==getAuthUserId() || !ready) return false;
+    try {
+      previousDraft.current=writeSetup(window.localStorage,owner,previousDraft.current,
+        mode==='clear'?null:{operation:submissionTokenRef.current,step,fields:formData,pending:mode==='pending'});
+      setStorageError('');
+      return true;
+    } catch(err) {
+      if (err?.message==='Draft Changed. Reload Before Continuing.') {
+        setStorageError(err.message);
+        return false;
+      }
+      setStorageError('Draft Storage Is Unavailable On This Device.');
+      return mode==='pending'; // Existing submission remains usable in private browsing.
+    }
+  }
+  useEffect(()=>{
+    if (!ready || saved || submitting || createdGroup || step>WIZARD_STEPS.length || formData===blank.current) return;
+    if (storeSetup('save')) setDraftNotice('Draft Saved On This Device.');
+  },[formData,step,ready,saved,submitting,createdGroup,owner]);
+
+  function resumeSetup() {
+    if (!saved || saved.pending || owner!==getAuthUserId()) return;
+    submissionTokenRef.current=saved.operation;
+    const data={...blank.current,...saved.fields};
+    data.tables=data.tables.map(t=>({...t,id:makeToken()}));
+    setFormData(data);
+    setStep(data.name.trim()?saved.step:1);
+    setSaved(null);
+  }
+  function discardSetup() {
+    if (submitting || !window.confirm('Discard This Local Setup Draft? This Does Not Delete Any Created Group.')) return;
+    if (!storeSetup('clear')) return;
+    // While an older draft is being offered, discarding it keeps whatever the
+    // host typed before the offer appeared.
+    if (!saved) setFormData(blank.current);
+    submissionTokenRef.current=makeToken();
+    clearServerDraft();
+    setStep(1);setSaved(null);setStorageError('');setLogoError(null);setError(null);setTermsAgreed(false);
+    setDraftNotice('Draft Discarded.');
+  }
+  const previewTable=formData.tables_count>1?formData.tables[0]:formData;
+  // Same rule the database applies (LISTING_TEXT_NOT_ALLOWED), warned before saving.
+  const listingProblem=listingFieldsProblem({name:formData.name,description:formData.description});
+  const playerPreview=(
+    <section id="player-preview" className="cmd-panel p-4 space-y-2 break-words" aria-label="Review Your Listing">
+      <h3 className="text-lg font-semibold text-white">Player Preview</h3>
+      {formData.cover_photo_url && <img className="w-full h-32 rounded-lg object-cover" src={formData.cover_photo_url} alt="Group Cover"/>}
+      {formData.profile_photo_url && <img className="w-16 h-16 rounded-full object-cover" src={formData.profile_photo_url} alt="Group Logo"/>}
+      <p>{formData.name || 'Your Group Name'} · {formData.city} {formData.state}</p>
+      <p>{formData.visibility==='public'?'Public Listing':'Private Group'} · {formData.requires_approval?'Approval Required':formData.visibility==='public'?'Open Membership':'Private Invitation Required'}</p>
+      {formData.visibility==='public' ? <>
+        <p>{previewTable?.game_type?.toUpperCase()} · {previewTable?.stakes==='Custom'?previewTable.custom_stakes:previewTable?.stakes} · {formData.max_players} Players</p>
+        {formData.recurring && <p>{getScheduleSummary()}</p>}
+        {formData.description && <p>{formData.description}</p>}
+      </> : <p>Players See Limited Details Until They Join.</p>}
+      <p>Keep Addresses And Entry Codes Out Of Your Profile. Add Arrival Instructions In Game Planner After Scheduling.</p>
+    </section>
+  );
 
   // Toggle a day in the schedule_days array
   function toggleDay(day) {
@@ -296,15 +456,20 @@ export default function CreateHomeGamePage() {
   // Server-side handles auth, file-type/size validation, and writes to
   // the social-media bucket via service role. We just forward the file
   // and store the returned publicUrl.
-  async function handleLogoSelected(e) {
+  async function handleLogoSelected(e,field='profile_photo_url') {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || uploadingLogo) return;
+    if (!['image/png','image/jpeg','image/gif','image/webp'].includes(file.type)) {
+      setLogoError('Choose A PNG, JPEG, GIF Or WebP Image.');
+      e.target.value='';
+      return;
+    }
 
     setUploadingLogo(true);
     setLogoError(null);
     try {
-      const token = getAccessToken();
-      if (!token) {
+      const token = await getAccessToken();
+      if (!token || !owner || owner!==getAuthUserId()) {
         setLogoError('Please Sign In Again Before Uploading');
         setUploadingLogo(false);
         return;
@@ -312,7 +477,7 @@ export default function CreateHomeGamePage() {
 
       const fd = new FormData();
       fd.append('file', file);
-      fd.append('folder', 'logos');
+      fd.append('folder', 'social-pages');
       fd.append('prefix', `home-group-pending-${Date.now()}`);
 
       // bug-hunt-zero/B-CREATE-LOGO-1: idempotency for the logo upload.
@@ -337,7 +502,9 @@ export default function CreateHomeGamePage() {
         throw new Error(json.error || 'Upload Failed');
       }
 
-      updateField('profile_photo_url', json.url);
+      if (owner!==getAuthUserId() || !json.mimeType?.startsWith('image/') ||
+        !json.path?.startsWith('social-pages/'+owner+'/')) throw new Error('Could Not Verify This Image.');
+      updateField(field, json.url);
     } catch (err) {
       console.warn('Logo upload failed:', err);
       setLogoError(err?.message || 'Upload Failed - Please Try Again');
@@ -351,6 +518,12 @@ export default function CreateHomeGamePage() {
     if (groupSubmissionLockRef.current || createdGroup) return;
     if (!formData.name.trim()) {
       setError('Please Enter A Group Name');
+      return;
+    }
+
+    if (!isStep2Valid()) {
+      setError('Check The Game Setup Before Creating The Group.');
+      setStep(2);
       return;
     }
 
@@ -368,41 +541,10 @@ export default function CreateHomeGamePage() {
     try {
       const { ensureAuthReady } = await import('../../../../src/lib/authUtils');
       const { supabase: sb } = await import('../../../../src/lib/supabase');
-      // Dan-fix/no-auth-redirect (2026-05-12): the previous router.push triggered
-      // PageErrorBoundary remount (keyed on router.asPath) which wiped form state
-      // and looked like a silent submit reset. Instead: log the auth state, use
-      // sync localStorage fallback, and let the SERVER decide via 401 response.
       const authUser = await ensureAuthReady(sb);
-      console.log(
-        '[home-games-create] ensureAuthReady returned:',
-        authUser ? `user ${authUser.id || authUser.user_id}` : 'NULL'
-      );
-      if (!authUser) {
-        // Fall back to sync localStorage read - if user is genuinely logged in,
-        // smarter-poker-auth localStorage entry has their session even if the
-        // Supabase client failed to validate it.
-        let lsUser = null;
-        try {
-          const lsRaw =
-            typeof localStorage !== 'undefined' ? localStorage.getItem('smarter-poker-auth') : null;
-          lsUser = lsRaw ? JSON.parse(lsRaw).user : null;
-          console.log(
-            '[home-games-create] localStorage fallback user:',
-            lsUser ? `id ${lsUser.id}` : 'NULL'
-          );
-        } catch (lsErr) {
-          console.error('[home-games-create] localStorage parse failed:', lsErr);
-        }
-        if (!lsUser) {
-          setError(
-            'Cannot verify your session. Please sign in again and try once more. If this keeps happening, send a screenshot of DevTools console.'
-          );
-          setSubmitting(false);
-          return;
-        }
-        console.warn(
-          '[home-games-create] proceeding with localStorage user despite ensureAuthReady=null'
-        );
+      if (!owner || owner!==getAuthUserId() || (authUser && (authUser.id || authUser.user_id)!==owner)) {
+        setError('Sign In With The Same Account To Continue.');
+        return;
       }
       // Dan-fix/diag-no-redirect (2026-05-12): the PR #491 hard-redirect on
       // null token was the silent submit reset. PageErrorBoundary keys on
@@ -417,8 +559,8 @@ export default function CreateHomeGamePage() {
           '[home-games-create] getFreshAccessToken returned:',
           token ? 'Available' : 'Unavailable'
         );
-      } catch (tokenErr) {
-        console.error('[home-games-create] getFreshAccessToken threw:', tokenErr);
+      } catch {
+        token=null; // Retry the existing signed-in account through getAccessToken below.
       }
       if (!token) {
         // Fall back to sync token; might be stale but at least makes the network call
@@ -430,7 +572,7 @@ export default function CreateHomeGamePage() {
       }
       if (!token) {
         setError(
-          'Could not retrieve authentication token. Open DevTools console for details, then try again.'
+          'Could Not Retrieve Authentication Token. Open DevTools Console For Details, Then Try Again.'
         );
         console.error('[home-games-create] BOTH token paths returned null. Auth state:', {
           hasAuthenticatedUser: !!authUser,
@@ -473,6 +615,7 @@ export default function CreateHomeGamePage() {
         typical_time: formData.start_time || undefined,
         frequency: formData.recurring ? 'weekly' : undefined,
         profile_photo_url: formData.profile_photo_url, // Phase 17: mandatory logo URL
+        cover_photo_url: formData.cover_photo_url || undefined,
         settings: {
           schedule_summary: getScheduleSummary(),
           end_time: formData.end_time || undefined,
@@ -529,6 +672,23 @@ export default function CreateHomeGamePage() {
         payloadKeys: Object.keys(payload),
         tokenLen: token ? token.length : 0,
       });
+      // Record the Host Terms first: the database refuses a new group without
+      // the current version (HOST_TERMS_REQUIRED).
+      if (!termsAgreed) {
+        setError('Agree To The Host Terms To Launch Your Game.');
+        setStep(6);
+        return;
+      }
+      try {
+        await acceptHomeGameTerms(sb, 'host');
+      } catch (termsErr) {
+        setError(trustErrorMessage(termsErr) || 'Your Host Terms Agreement Was Not Recorded. Try Again.');
+        return;
+      }
+      if (owner!==getAuthUserId() || !storeSetup('pending')) {
+        setError('Your Session Or Draft Changed. Reload And Check Your Dashboard Before Retrying.');
+        return;
+      }
       let res;
       try {
         res = await fetch('/api/commander/home-games/groups', {
@@ -549,7 +709,7 @@ export default function CreateHomeGamePage() {
         console.error('[home-games-create] fetch threw:', fetchErr);
         // A lost response can follow a committed group. Leave the wizard and
         // offer dashboard readback, keeping the original operation identity.
-        setStep(4);
+        setStep(RESULT_STEP);
         return;
       }
 
@@ -558,7 +718,7 @@ export default function CreateHomeGamePage() {
       if ([400, 401, 403, 404, 422].includes(res.status)) {
         submissionTokenRef.current = makeToken();
       } else if (!res.ok) {
-        setStep(4);
+        setStep(RESULT_STEP);
         return;
       }
 
@@ -566,8 +726,9 @@ export default function CreateHomeGamePage() {
       // not a generic "Connection error" that hides 400s from the user.
       if (!res.ok) {
         let serverMsg = '';
+        let errBody = null;
         try {
-          const errBody = await res.json();
+          errBody = await res.json();
           serverMsg =
             errBody?.error?.message ||
             (typeof errBody?.error === 'string' ? errBody.error : '') ||
@@ -576,19 +737,28 @@ export default function CreateHomeGamePage() {
         } catch (_) {
           /* not JSON */
         }
-        throw new Error(serverMsg || `Request failed (${res.status})`);
+        // Trust refusals get their plain message and the step that fixes them.
+        const trustCode = trustErrorCode(errBody) || trustErrorCode(serverMsg);
+        if (trustCode === 'HOST_TERMS_REQUIRED') { setTermsAgreed(false); setStep(6); }
+        else if (trustCode === 'LISTING_TEXT_NOT_ALLOWED') setStep(2);
+        else if (trustCode === 'HOST_VERIFICATION_REQUIRED') setStep(4);
+        if (trustCode === 'FEATURE_PAUSED') throw new Error(pausedMessage('new_groups'));
+        throw new Error((trustCode && (trustErrorMessage(errBody) || trustErrorMessage(serverMsg))) || serverMsg || `Request Failed (${res.status})`);
       }
       let data;
       try {
         data = await res.json();
       } catch {
-        setStep(4);
+        setStep(RESULT_STEP);
         return;
       }
 
       if (typeof data?.group?.id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(data.group.id)) {
         submissionTokenRef.current = makeToken();
         setCreatedGroup(data.group);
+        if (formData.first_date) setShowFirstGameForm(true);
+        storeSetup('clear');
+        clearServerDraft();
 
         // The commander-groups API auto-creates the linked social_pages
         // row via trg_autocreate_home_group_social_page and attaches it
@@ -622,11 +792,11 @@ export default function CreateHomeGamePage() {
           }
         }
 
-        setStep(4);
+        setStep(RESULT_STEP);
       } else {
         // Unknown acknowledgement: keep operation identity, offer persisted
         // dashboard readback, and never announce a group we cannot identify.
-        setStep(4);
+        setStep(RESULT_STEP);
       }
     } catch (err) {
       // Phase 41/audit-fix-B8: keep the specific message when we have one;
@@ -668,16 +838,16 @@ export default function CreateHomeGamePage() {
             <div className="min-w-0">
               <h1>Host A Home Game</h1>
               <p className="text-sm">
-                {step <= 3 ? `Step ${step} Of 3` : 'Schedule First Game'}
+                {step <= WIZARD_STEPS.length ? `Step ${step} Of ${WIZARD_STEPS.length} · ${WIZARD_STEPS[step-1]}` : 'Schedule First Game'}
               </p>
             </div>
           </div>
         </header>
 
         {/* Progress Bar */}
-        <div className="max-w-2xl mx-auto px-4 mb-2" role="progressbar" aria-label="Setup Progress" aria-valuemin={1} aria-valuemax={3} aria-valuenow={Math.min(step, 3)}>
+        <div className="max-w-2xl mx-auto px-4 mb-2" role="progressbar" aria-label="Setup Progress" aria-valuemin={1} aria-valuemax={WIZARD_STEPS.length} aria-valuenow={Math.min(step, WIZARD_STEPS.length)} aria-valuetext={WIZARD_STEPS[Math.min(step, WIZARD_STEPS.length)-1]}>
           <div className="flex gap-1">
-            {[1, 2, 3].map((s) => (
+            {WIZARD_STEPS.map((_, i) => i + 1).map((s) => (
               <div
                 key={s}
                 className={`flex-1 h-1 rounded-full ${s <= step ? 'bg-[#22D3EE]' : 'bg-[#445E77]'}`}
@@ -715,11 +885,11 @@ export default function CreateHomeGamePage() {
                       if (!from) return null;
                       const label =
                         from === 'social_pages'
-                          ? 'via Social Pages'
+                          ? 'Via Social Pages'
                           : from === 'poker_near_me'
-                            ? 'via Poker Near Me'
+                            ? 'Via Poker Near Me'
                             : from === 'club_commander'
-                              ? 'via Club Commander'
+                              ? 'Via Club Commander'
                               : null;
                       if (!label) return null;
                       return (
@@ -757,8 +927,8 @@ export default function CreateHomeGamePage() {
                   <p className="text-sm text-[#A9BDD1] mt-1">
                     You Already host{' '}
                     {existingGroupCount === 1
-                      ? '1 home group'
-                      : `${existingGroupCount} home groups`}
+                      ? '1 Home Group'
+                      : `${existingGroupCount} Home Groups`}
                     . This 3-Step Form Will Create An Additional Group With Its Own Location,
                     Schedule, And Members.{' '}
                     <button
@@ -794,101 +964,51 @@ export default function CreateHomeGamePage() {
             </div>
           )}
 
+          {step<=WIZARD_STEPS.length && <section className="cmd-panel p-4 mb-4 space-y-3" aria-label="Setup Checklist">
+            <h2 className="font-semibold text-white">Setup Checklist</h2>
+            {saved ? <>
+              <p>{saved.pending?'Creation Not Confirmed. Check Your Dashboard Before Starting Over.':(saved.fromServer?'Resume The Setup Draft From Your Account?':'Resume Your Setup Draft?')} · {new Date(saved.savedAt).toLocaleString()}</p>
+              {saved.pending ? <a className="cmd-btn cmd-btn-primary" href="/hub/commander/home-games">Review My Home Games</a> :
+                <button type="button" className="cmd-btn cmd-btn-primary" onClick={resumeSetup}>Resume Draft</button>}
+            </> : <>
+              <p>{formData.name.trim()?'Name Ready':'Add Name'} · {step>=2 && isStep2Valid()?'Game Setup Ready':'Review Game Setup'} · {formData.profile_photo_url?'Logo Ready':'Upload Logo'}</p>
+              <button className="cmd-btn cmd-btn-secondary" type="button" aria-expanded={previewOpen} onClick={()=>setPreviewOpen(!previewOpen)}>
+                {previewOpen?'Hide Preview':'Preview As A Player'}
+              </button>
+              {previewOpen && step<6 && playerPreview}
+              {previewOpen && step===6 && <a className="cmd-btn" href="#player-preview">View Preview Below</a>}
+            </>}
+            {owner && <p className="text-sm text-[#BDD0E2]">Drafts Save On This Device And To Your Account, So You Can Finish On Another Device. Street Addresses Are Never Saved In A Draft. Avoid Private Details In Names.</p>}
+            {(saved || (owner && formData!==blank.current)) && <button type="button" disabled={submitting || uploadingLogo} className="cmd-btn cmd-btn-secondary" onClick={discardSetup}>Discard Draft</button>}
+            {storageError ? <p role="alert">{storageError}</p> : draftNotice && <p role="status">{draftNotice}</p>}
+          </section>}
+
           {/* Step 1: Basic Info */}
-          {step === 1 && (
+          {step === 1 && !saved && (
             <div className="space-y-6">
               <div className="cmd-panel p-6 space-y-4">
                 <h2 className="font-semibold text-white flex items-center gap-2">
                   <Home className="w-5 h-5 text-[#22D3EE]" />
-                  Group Details
+                  Name Your Game
                 </h2>
 
                 <div>
                   <label className="block text-sm font-medium text-white mb-2">Group Name *</label>
                   <input
                     type="text"
+                    ref={nameRef}
                     value={formData.name}
                     onChange={(e) => updateField('name', e.target.value)}
-                    placeholder="e.g., Friday Night Poker Club"
+                    placeholder="Friday Night Poker Club"
                     className="cmd-input w-full h-12 px-4"
                   />
                 </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-white mb-2">Description</label>
-                  <textarea
-                    value={formData.description}
-                    onChange={(e) => updateField('description', e.target.value)}
-                    placeholder="Tell Players About Your Game..."
-                    rows={3}
-                    className="cmd-input w-full px-4 py-3 resize-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-white mb-2">Visibility</label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => updateField('visibility', 'private')}
-                      className={`p-4 rounded-lg border text-left transition-colors ${
-                        formData.visibility === 'private'
-                          ? 'border-[#22D3EE] bg-[#22D3EE]/10'
-                          : 'border-[#445E77] hover:bg-[#132240]'
-                      }`}
-                    >
-                      <Lock
-                        className={`w-5 h-5 mb-2 ${formData.visibility === 'private' ? 'text-[#22D3EE]' : 'text-[#9FB3C8]'}`}
-                      />
-                      <p className="font-medium text-white">Private</p>
-                      <p className="text-sm text-[#9FB3C8]">Invite Only</p>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateField('visibility', 'public')}
-                      className={`p-4 rounded-lg border text-left transition-colors ${
-                        formData.visibility === 'public'
-                          ? 'border-[#22D3EE] bg-[#22D3EE]/10'
-                          : 'border-[#445E77] hover:bg-[#132240]'
-                      }`}
-                    >
-                      <Globe
-                        className={`w-5 h-5 mb-2 ${formData.visibility === 'public' ? 'text-[#22D3EE]' : 'text-[#9FB3C8]'}`}
-                      />
-                      <p className="font-medium text-white">Public</p>
-                      <p className="text-sm text-[#9FB3C8]">Anyone Can Find</p>
-                    </button>
-                  </div>
-                </div>
-
-                {formData.visibility === 'public' && (
-                  <div className="flex items-center justify-between p-4 bg-[#0D192E] rounded-lg">
-                    <div>
-                      <p className="font-medium text-white">Require Approval</p>
-                      <p className="text-sm text-[#9FB3C8]">
-                        Review Join Requests Before Accepting
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => updateField('requires_approval', !formData.requires_approval)}
-                      className={`w-12 h-6 rounded-full transition-colors ${
-                        formData.requires_approval ? 'bg-[#22D3EE]' : 'bg-[#445E77]'
-                      }`}
-                    >
-                      <div
-                        className={`w-5 h-5 bg-white rounded-full shadow transition-transform ${
-                          formData.requires_approval ? 'translate-x-6' : 'translate-x-0.5'
-                        }`}
-                      />
-                    </button>
-                  </div>
-                )}
+                {listingProblem?.field==='name' && <p role="alert" className="text-sm text-[#FECACA]">{listingProblem.problem}</p>}
               </div>
 
               <button
                 onClick={() => setStep(2)}
-                disabled={!formData.name.trim()}
+                disabled={!formData.name.trim() || listingProblem?.field==='name'}
                 className="cmd-btn cmd-btn-primary w-full h-12 transition-colors disabled:opacity-50"
               >
                 Continue
@@ -900,8 +1020,22 @@ export default function CreateHomeGamePage() {
           {step === 2 && (
             <div className="space-y-6">
               <div className="cmd-panel p-6 space-y-4">
+                <h2 className="font-semibold text-white">Describe Your Game</h2>
+                <div>
+                  <label className="block text-sm font-medium text-white mb-2">Description</label>
+                  <textarea
+                    value={formData.description}
+                    onChange={(e) => updateField('description', e.target.value)}
+                    placeholder="Tell Players About Your Game..."
+                    rows={3}
+                    className="cmd-input w-full px-4 py-3 resize-none"
+                  />
+                </div>
+                {listingProblem && <p role="alert" className="text-sm text-[#FECACA]">{listingProblem.problem}</p>}
+              </div>
+              <div className="cmd-panel p-6 space-y-4">
                 <h2 className="font-semibold text-white flex items-center gap-2">
-                  <DollarSign className="w-5 h-5 text-[#10B981]" />
+                  <DollarSign className="w-5 h-5 text-[#86DAFF]" />
                   Game Setup
                 </h2>
 
@@ -957,7 +1091,7 @@ export default function CreateHomeGamePage() {
                   <p className="text-xs text-[#9FB3C8] mt-2">
                     {formData.tables_count === 1
                       ? 'Single Table - Pick The Game Type And Stakes Below.'
-                      : `Running ${formData.tables_count} tables - set the game type and stakes for each table below.`}
+                      : `Running ${formData.tables_count} Tables - Set The Game Type And Stakes For Each Table Below.`}
                   </p>
                   {formData.tables_count > 1 && (
                     <p className="text-[10px] text-[#9FB3C8]/70 mt-1 italic">
@@ -1011,7 +1145,7 @@ export default function CreateHomeGamePage() {
                           type="text"
                           value={formData.custom_stakes}
                           onChange={(e) => updateField('custom_stakes', e.target.value)}
-                          placeholder="e.g., $2/$5/$10"
+                          placeholder="$2/$5/$10"
                           className="cmd-input mt-2 w-full h-10 px-4"
                         />
                       )}
@@ -1096,7 +1230,7 @@ export default function CreateHomeGamePage() {
                                   return { ...prev, tables: next };
                                 });
                               }}
-                              placeholder="e.g., $2/$5/$10"
+                              placeholder="$2/$5/$10"
                               className="cmd-input mt-2 w-full h-9 px-4 text-sm"
                             />
                           )}
@@ -1149,6 +1283,100 @@ export default function CreateHomeGamePage() {
                 </div>
               </div>
 
+              <div className="cmd-panel p-6 space-y-4">
+                <h2 className="font-semibold text-white flex items-center gap-2">
+                  <ImageIcon className="w-5 h-5 text-[#22D3EE]" />
+                  Group Logo <span className="text-xs font-normal text-[#22D3EE]">· Required</span>
+                </h2>
+                <p className="text-sm text-[#A9BDD1]">
+                  Upload A Logo That Represents Your Home Game. This Appears On Your Public Page, In
+                  Push Notifications To Followers, And Across Poker Near Me / Daily Tournaments When
+                  Your Games Surface There. A Real Image Is Required Before You Can Finish Creating
+                  Your Group.
+                </p>
+
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/gif,image/webp"
+                  style={{ display: 'none' }}
+                  onChange={handleLogoSelected}
+                />
+
+                {!formData.profile_photo_url ? (
+                  <button
+                    type="button"
+                    onClick={() => logoInputRef.current?.click()}
+                    disabled={uploadingLogo || submitting}
+                    className="cmd-btn cmd-btn-secondary w-full h-14 flex items-center justify-center gap-2 border-dashed border-2 border-[#22D3EE]/50 hover:border-[#22D3EE] transition-colors"
+                  >
+                    {uploadingLogo ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin text-[#22D3EE]" />
+                        <span>Uploading…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-5 h-5 text-[#22D3EE]" />
+                        <span>Choose Logo Image</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <div className="p-3 bg-[#0D192E] rounded-lg border border-[#86DAFF]/40 flex items-center gap-3">
+                    <img
+                      src={formData.profile_photo_url}
+                      alt="Group Logo Preview"
+                      style={{
+                        width: 56,
+                        height: 56,
+                        objectFit: 'cover',
+                        borderRadius: 8,
+                        flexShrink: 0,
+                      }}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-[#86DAFF] flex items-center gap-1.5">
+                        <Check className="w-4 h-4" />
+                        Logo Uploaded
+                      </p>
+                      <p className="text-xs text-[#9FB3C8] truncate">
+                        Click Replace To Pick A Different Image
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => logoInputRef.current?.click()}
+                      disabled={uploadingLogo || submitting}
+                      className="cmd-btn cmd-btn-secondary h-9 px-3 text-xs flex items-center gap-1.5 flex-shrink-0"
+                    >
+                      {uploadingLogo ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      Replace
+                    </button>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <h3 className="text-white font-semibold">Cover Photo (Optional)</h3>
+                  <p className="text-sm text-[#BDD0E2]">Uploaded Images Are Public. Keep Addresses, Faces And Entry Codes Out Of Photos.</p>
+                  <input ref={coverInputRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden
+                    onChange={e=>handleLogoSelected(e,'cover_photo_url')}/>
+                  <button type="button" disabled={uploadingLogo || submitting} className="cmd-btn cmd-btn-secondary w-full"
+                    onClick={()=>coverInputRef.current?.click()}>{formData.cover_photo_url?'Replace Cover':'Choose Cover Image'}</button>
+                  {formData.cover_photo_url && <button type="button" disabled={uploadingLogo || submitting}
+                    onClick={()=>updateField('cover_photo_url','')} className="cmd-btn cmd-btn-secondary w-full">Omit Cover</button>}
+                </div>
+                {logoError && (
+                  <div className="p-3 bg-[#EF4444]/10 rounded-lg border border-[#EF4444]/40 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-[#EF4444] mt-0.5 flex-shrink-0" />
+                    <p className="text-sm text-[#FECACA]">{logoError}</p>
+                  </div>
+                )}
+              </div>
               <div className="flex gap-3">
                 <button
                   onClick={() => setStep(1)}
@@ -1158,7 +1386,7 @@ export default function CreateHomeGamePage() {
                 </button>
                 <button
                   onClick={() => setStep(3)}
-                  disabled={!isStep2Valid()}
+                  disabled={!isStep2Valid() || !!listingProblem}
                   title={isStep2Valid() ? '' : 'Fix The Highlighted Fields To Continue'}
                   className="cmd-btn cmd-btn-primary flex-1 h-12 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -1257,6 +1485,11 @@ export default function CreateHomeGamePage() {
                   </button>
                 </div>
 
+                <label className="block text-sm">First Game Date (Optional)
+                  <input type="date" value={formData.first_date} onChange={e=>updateField('first_date',e.target.value)}
+                    className="cmd-input w-full h-12 mt-1 px-4"/>
+                </label>
+                <p className="text-sm text-[#BDD0E2]">For Occasional Games, Leave Recurring Off. Review And Publish Your First Date After Creating The Group.</p>
                 {formData.recurring && (
                   <div className="space-y-4">
                     <div>
@@ -1403,7 +1636,7 @@ export default function CreateHomeGamePage() {
                               arr[idx] = { ...arr[idx], name: e.target.value };
                               updateField('tournaments', arr);
                             }}
-                            placeholder="e.g. Friday Night Freezeout"
+                            placeholder="Friday Night Freezeout"
                             maxLength={120}
                             className="cmd-input w-full h-10 px-4"
                           />
@@ -1514,7 +1747,7 @@ export default function CreateHomeGamePage() {
                               arr[idx] = { ...arr[idx], entries_cap: e.target.value };
                               updateField('tournaments', arr);
                             }}
-                            placeholder="e.g. 30"
+                            placeholder="30"
                             className="cmd-input w-full h-10 px-4"
                           />
                         </div>
@@ -1618,115 +1851,108 @@ export default function CreateHomeGamePage() {
                 )}
               </div>
 
-              <div className="cmd-panel p-6 space-y-4">
-                <h2 className="font-semibold text-white flex items-center gap-2">
-                  <ImageIcon className="w-5 h-5 text-[#22D3EE]" />
-                  Group Logo <span className="text-xs font-normal text-[#22D3EE]">· Required</span>
-                </h2>
-                <p className="text-sm text-[#A9BDD1]">
-                  Upload A Logo That Represents Your Home Game. This Appears On Your Public Page, In
-                  Push Notifications To Followers, And Across Poker Near Me / Daily Tournaments When
-                  Your Games Surface There. A Real Image Is Required Before You Can Finish Creating
-                  Your Group.
-                </p>
 
-                <input
-                  ref={logoInputRef}
-                  type="file"
-                  accept="image/*"
-                  style={{ display: 'none' }}
-                  onChange={handleLogoSelected}
-                />
-
-                {!formData.profile_photo_url ? (
-                  <button
-                    type="button"
-                    onClick={() => logoInputRef.current?.click()}
-                    disabled={uploadingLogo}
-                    className="cmd-btn cmd-btn-secondary w-full h-14 flex items-center justify-center gap-2 border-dashed border-2 border-[#22D3EE]/50 hover:border-[#22D3EE] transition-colors"
-                  >
-                    {uploadingLogo ? (
-                      <>
-                        <Loader2 className="w-5 h-5 animate-spin text-[#22D3EE]" />
-                        <span>Uploading…</span>
-                      </>
-                    ) : (
-                      <>
-                        <Upload className="w-5 h-5 text-[#22D3EE]" />
-                        <span>Choose Logo Image</span>
-                      </>
-                    )}
-                  </button>
-                ) : (
-                  <div className="p-3 bg-[#0D192E] rounded-lg border border-[#10B981]/40 flex items-center gap-3">
-                    <img
-                      src={formData.profile_photo_url}
-                      alt="Group Logo Preview"
-                      style={{
-                        width: 56,
-                        height: 56,
-                        objectFit: 'cover',
-                        borderRadius: 8,
-                        flexShrink: 0,
-                      }}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-[#10B981] flex items-center gap-1.5">
-                        <Check className="w-4 h-4" />
-                        Logo Uploaded
-                      </p>
-                      <p className="text-xs text-[#9FB3C8] truncate">
-                        Click Replace To Pick A Different Image
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => logoInputRef.current?.click()}
-                      disabled={uploadingLogo}
-                      className="cmd-btn cmd-btn-secondary h-9 px-3 text-xs flex items-center gap-1.5 flex-shrink-0"
-                    >
-                      {uploadingLogo ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="w-3.5 h-3.5" />
-                      )}
-                      Replace
-                    </button>
-                  </div>
-                )}
-
-                {logoError && (
-                  <div className="p-3 bg-[#EF4444]/10 rounded-lg border border-[#EF4444]/40 flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 text-[#EF4444] mt-0.5 flex-shrink-0" />
-                    <p className="text-sm text-[#FECACA]">{logoError}</p>
-                  </div>
-                )}
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setStep(2)} className="cmd-btn cmd-btn-secondary flex-1 h-12 transition-colors">Back</button>
+                <button type="button" onClick={() => setStep(4)} className="cmd-btn cmd-btn-primary flex-1 h-12 transition-colors">Continue</button>
               </div>
+            </div>
+          )}
+          {/* Step 4: Privacy */}
+          {step === 4 && (
+            <div className="space-y-6">
+              <div className="cmd-panel p-6 space-y-4">
+                <h2 className="font-semibold text-white flex items-center gap-2"><Lock className="w-5 h-5 text-[#22D3EE]" />Privacy</h2>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">Who Can Join?</legend>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {[
+                      ['private',true,'Completely Private','Unlisted. Review Every Request, Including Invitations.'],
+                      ['private',false,'Invitation Only','A Private Invitation Can Grant Access. Share Links Still Need Approval.'],
+                      ['public',true,'Public With Approval','Players Can Find Your Game And Request Access.'],
+                      ['public',false,'Public And Open','Players Can Find And Join Your Game.'],
+                    ].map(([visibility,approval,title,copy])=>{
+                      const selected=formData.visibility===visibility && formData.requires_approval===approval;
+                      const Icon=visibility==='private'?Lock:Globe;
+                      return <button type="button" key={title} aria-pressed={selected}
+                        onClick={()=>setFormData(old=>({...old,visibility,requires_approval:approval}))}
+                        className={'rounded-lg p-3 text-left border '+(selected?'border-[#9ACCF4] bg-[#163661]':'border-[#445E77] bg-[#0D192E]')}>
+                        <Icon className="mb-1 w-4 h-4"/>
+                        <strong>{selected?'✓ ':''}{title}</strong>
+                        <p className="mt-1 text-sm text-[#BDD0E2]">{copy}</p>
+                      </button>;
+                    })}
+                  </div>
+                  <p className="mt-2 text-sm text-[#BDD0E2]">A Shared Link May Reveal The Group Name And Images. Never Include Your Address.</p>
+                  {formData.visibility==='public' && <div role="note" className="mt-3 rounded-lg border border-[#9ACCF4] bg-[#0D2440] p-3 text-sm">
+                    <strong>Public Listings Need A Verified Phone</strong>
+                    <p className="mt-1 text-[#BDD0E2]">Players See A Verified Host Badge On Your Game. Your Number Is Never Shown.</p>
+                    <a className="cmd-btn cmd-btn-secondary mt-2 inline-flex" href={verifyPhoneHref('/hub/commander/home-games/create')}>Verify My Phone</a>
+                    <a className="cmd-btn cmd-btn-secondary mt-2 ml-2 inline-flex" href="/hub/home-games/host-guide" target="_blank" rel="noreferrer">Read The Host Guide</a>
+                  </div>}
+                </fieldset>
+              </div>
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setStep(3)} className="cmd-btn cmd-btn-secondary flex-1 h-12">Back</button>
+                <button type="button" onClick={() => setStep(5)} className="cmd-btn cmd-btn-primary flex-1 h-12">Continue</button>
+              </div>
+            </div>
+          )}
 
-              <section className="cmd-panel p-4" aria-label="Review Your Listing">
-                <h3 className="text-lg font-semibold text-white">Player Preview</h3>
-                <p>{formData.name} · {formData.city} {formData.state}</p>
-                <p>{formData.game_type.toUpperCase()} · {formData.stakes==='Custom'?formData.custom_stakes:formData.stakes} · {formData.max_players} Players</p>
-                <p>{formData.visibility==='public'?'Public Listing':'Private Group'} · {formData.requires_approval?'Approval Required':'Open Membership'}</p>
-                <p>Keep Addresses And Entry Codes Out Of Your Profile. Add Arrival Instructions In Game Planner After Scheduling.</p>
+          {/* Step 5: Invite */}
+          {step === 5 && (
+            <div className="space-y-6">
+              <div className="cmd-panel p-6 space-y-3">
+                <h2 className="font-semibold text-white">Invite Players</h2>
+                <p className="text-sm text-[#BDD0E2]">As Soon As Your Game Is Live You Can Send Invitations From The Next Screen And Any Time From Game Night Tools.</p>
+                <ul className="text-sm text-[#BDD0E2] list-disc pl-5 space-y-1">
+                  <li>Share Your Group Link Or Code. {formData.requires_approval ? 'You Approve Every Request.' : 'Players Join Without Approval.'}</li>
+                  <li>Create A One-Time Invitation That Works Once And Expires.</li>
+                  <li>Send A Smarter.Poker Friend A Single-Use Invitation In Messenger.</li>
+                </ul>
+                <p className="text-sm text-[#BDD0E2]">Invitations Never Include Your Address.</p>
+              </div>
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setStep(4)} className="cmd-btn cmd-btn-secondary flex-1 h-12">Back</button>
+                <button type="button" onClick={() => setStep(6)} className="cmd-btn cmd-btn-primary flex-1 h-12">Continue</button>
+              </div>
+            </div>
+          )}
+
+          {/* Step 6: Ready. Exactly what players will see, the Host Terms, then Launch. */}
+          {step === 6 && (
+            <div className="space-y-6">
+              {playerPreview}
+              <section className="cmd-panel p-6 space-y-3" aria-labelledby="host-terms-title">
+                <h2 id="host-terms-title" className="font-semibold text-white">{HOST_TERMS_TITLE}</h2>
+                {HOST_TERMS.map(term => <div key={term.heading}>
+                  <h3 className="text-white font-semibold">{term.heading}</h3>
+                  <p className="text-sm text-[#BDD0E2]">{term.text}</p>
+                </div>)}
+                <label className="flex items-start gap-3 min-h-11">
+                  <input type="checkbox" checked={termsAgreed} onChange={e=>setTermsAgreed(e.target.checked)} className="mt-1 w-5 h-5"/>
+                  <span>{HOST_TERMS_AGREEMENT}</span>
+                </label>
               </section>
               <div className="flex gap-3">
                 <button
-                  onClick={() => setStep(2)}
+                  type="button"
+                  onClick={() => setStep(5)}
                   className="cmd-btn cmd-btn-secondary flex-1 h-12 transition-colors"
                 >
                   Back
                 </button>
                 <button
+                  type="button"
                   onClick={handleSubmit}
-                  disabled={submitting || uploadingLogo || !formData.profile_photo_url}
-                  title={!formData.profile_photo_url ? 'Upload A Logo To Continue' : ''}
+                  disabled={submitting || uploadingLogo || !formData.profile_photo_url || !termsAgreed}
+                  title={!formData.profile_photo_url ? 'Upload A Logo To Continue' : !termsAgreed ? 'Agree To The Host Terms To Launch' : ''}
                   className="cmd-btn cmd-btn-primary flex-1 h-12 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {submitting ? (
                     <>
                       <Loader2 className="w-5 h-5 animate-spin" />
-                      Creating...
+                      Launching...
                     </>
                   ) : !formData.profile_photo_url ? (
                     <>
@@ -1736,7 +1962,7 @@ export default function CreateHomeGamePage() {
                   ) : (
                     <>
                       <Check className="w-5 h-5" />
-                      Create Group
+                      Launch
                     </>
                   )}
                 </button>
@@ -1745,11 +1971,11 @@ export default function CreateHomeGamePage() {
           )}
           {/* An unidentified acknowledgement is not a confirmed creation.
               Offer durable dashboard readback without resubmitting. */}
-          {step === 4 && !createdGroup && (
+          {step === RESULT_STEP && !createdGroup && (
             <div className="space-y-6">
               <div className="cmd-panel p-6 text-center">
-                <div className="w-16 h-16 rounded-full bg-[#10B981]/20 flex items-center justify-center mx-auto mb-4">
-                  <Check className="w-8 h-8 text-[#10B981]" />
+                <div className="w-16 h-16 rounded-full bg-[#86DAFF]/20 flex items-center justify-center mx-auto mb-4">
+                  <Check className="w-8 h-8 text-[#86DAFF]" />
                 </div>
                 <h2 className="text-xl font-bold text-white">Creation Not Confirmed</h2>
                 <p className="text-[#9FB3C8] mt-1">
@@ -1768,17 +1994,18 @@ export default function CreateHomeGamePage() {
           )}
 
           {/* Step 4: Group Created + Social Page + Schedule */}
-          {step === 4 && createdGroup && (
+          {step === RESULT_STEP && createdGroup && (
             <div className="space-y-6">
               <div className="cmd-panel p-6 text-center">
-                <div className="w-16 h-16 rounded-full bg-[#10B981]/20 flex items-center justify-center mx-auto mb-4">
-                  <Check className="w-8 h-8 text-[#10B981]" />
+                <div className="w-16 h-16 rounded-full bg-[#86DAFF]/20 flex items-center justify-center mx-auto mb-4">
+                  <Check className="w-8 h-8 text-[#86DAFF]" />
                 </div>
                 <h2 className="text-xl font-bold text-white">Group Created</h2>
                 <div className="flex flex-wrap gap-2 my-3">
                   <a className="cmd-btn" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=members'}>Import Players</a>
                   <a className="cmd-btn" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=planner'}>Rules And Invitations</a>
                   <a className="cmd-btn" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=settings'}>Listing And Amenities</a>
+                  <a className="cmd-btn cmd-btn-primary" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=night'}>Game Night Mode</a>
                 </div>
                 <p className="text-[#9FB3C8] mt-1">
                   {createdGroup.name} Is Created. {createdGroup.is_private ? 'Private Membership Is Required.' : 'Review Your Published Schedule Below.'}
@@ -1786,6 +2013,7 @@ export default function CreateHomeGamePage() {
                 </p>
               </div>
 
+              <HomeSetupInvite group={createdGroup}/>
               {tournamentPublication && (
                 <div className="cmd-panel p-5 space-y-3" role="status" aria-live="polite">
                   <h3 className="font-semibold text-white">Tournament Publication</h3>
@@ -1850,7 +2078,7 @@ export default function CreateHomeGamePage() {
                             width: `${pct}%`,
                             background:
                               pct === 100
-                                ? 'linear-gradient(90deg, #10B981, #22D3EE)'
+                                ? 'linear-gradient(90deg, #86DAFF, #22D3EE)'
                                 : 'linear-gradient(90deg, #5AA9FF, #C4B5FD)',
                           }}
                         />
@@ -1862,7 +2090,7 @@ export default function CreateHomeGamePage() {
                             key={idx}
                             className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors ${
                               item.done
-                                ? 'bg-[#10B981]/10'
+                                ? 'bg-[#86DAFF]/10'
                                 : 'bg-[#0D192E] hover:bg-[#132240] cursor-pointer'
                             }`}
                             onClick={() => {
@@ -1875,12 +2103,12 @@ export default function CreateHomeGamePage() {
                             }}
                           >
                             {item.done ? (
-                              <Check className="w-4 h-4 text-[#10B981]" />
+                              <Check className="w-4 h-4 text-[#86DAFF]" />
                             ) : (
                               <item.icon className="w-4 h-4 text-[#9FB3C8]" />
                             )}
                             <span
-                              className={`text-sm ${item.done ? 'text-[#10B981] line-through' : 'text-white'}`}
+                              className={`text-sm ${item.done ? 'text-[#86DAFF] line-through' : 'text-white'}`}
                             >
                               {item.label}
                             </span>
@@ -1941,6 +2169,7 @@ export default function CreateHomeGamePage() {
                   groupId={createdGroup.id}
                   isLoading={eventSubmitting}
                   initialData={{
+                    event_date:formData.first_date || '',
                     // Title: seed with group name so user just appends a label like "Night 1"
                     title: createdGroup?.name || formData.name || '',
                     // Game type: pass-through. 'tournament' isn't in CreateGameForm's

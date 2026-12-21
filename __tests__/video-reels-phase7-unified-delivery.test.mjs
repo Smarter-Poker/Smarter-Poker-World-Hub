@@ -68,7 +68,10 @@ test('delivery metrics are aggregate-only and service-role protected', () => {
   assert.match(METRICS_SEQUENCE_PRIVILEGES_SQL, /GRANT USAGE, SELECT ON SEQUENCE public\.reels_delivery_metrics_id_seq\s+TO service_role/);
   assert.match(METRICS_SQL, /Stores no user, reel, session, IP, URL, or device identifier/);
   assert.doesNotMatch(METRICS_SQL, /user_id|reel_id|session_id|ip_address|user_agent/i);
-  assert.match(METRICS_API, /LIMITS\.write/);
+  // 2026-12-20: the generic write cap (30 a minute) was below what the page
+  // sends by design (two reports per reel); the route now uses the cap
+  // computed from the page's own session ceiling.
+  assert.match(METRICS_API, /applyRateLimit\(req, res, REELS_TELEMETRY_LIMIT\)/);
   assert.match(METRICS_API, /Request body too large/);
   assert.match(METRICS_API, /SUPABASE_SERVICE_ROLE_KEY/);
 });

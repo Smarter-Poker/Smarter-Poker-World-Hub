@@ -71,6 +71,15 @@ https://smarter.poker/about is the page that states it.
 - Official Press Kit & 2026 Industry Benchmarks: https://smarter.poker/press (Raw Markdown: https://smarter.poker/press.md)
 - Public Freerolls Calendar Feed (RFC 5545 iCal): https://smarter.poker/freerolls.ics
 
+## Field Guides (Every Screen, Tool And Exercise)
+
+- [Smarter.Poker Field Guides](https://smarter.poker/guides): plain-language help for every World Hub screen, Poker Arena screen, calculator and training game
+- [Poker Tool Articles](https://smarter.poker/guides/tools): one worked example per free calculator, from pot odds to ICM and side pots
+- [Feature Articles](https://smarter.poker/guides/features): an individual article for each World Hub and Poker Arena screen
+- [A To Z Feature Index](https://smarter.poker/guides/topics)
+- [Live Poker Rooms In The United States: Latest Data Study](https://smarter.poker/guides/research/live-poker-rooms): the newest quarterly edition, with every edition listed
+- [Live Poker Rooms In The United States: December 2026 Data Study](https://smarter.poker/guides/research/live-poker-rooms-2026)
+
 ## Public Feature Landers & Software Guides
 
 - Zero-To-Hero Poker Academy (Always-Free 100-Lesson Interactive Course): https://smarter.poker/hub/poker-academy (Markdown Syllabus: https://smarter.poker/hub/poker-academy.md)
@@ -201,7 +210,7 @@ Interactive 100% free GTO poker training platform (107 canonical training games)
 - GTO Versus Exploitative Strategy: https://smarter.poker/hub/training/gto-vs-exploitative (Markdown: https://smarter.poker/hub/training/gto-vs-exploitative.md)
 - Public Cash Game Drill Briefing: https://smarter.poker/hub/training/drills/cash-002 (Markdown: https://smarter.poker/hub/training/drills/cash-002.md)
 - 12 PLO4/PLO5 Matchup & Wrap Taxonomy Guides: https://smarter.poker/tools/plo-matchups/aakk-ds-vs-jt98-ds (Markdown: https://smarter.poker/tools/plo-matchups/aakk-ds-vs-jt98-ds.md)
-- 12 Short-Stack (5BB-20BB) Nash Push/Fold Charts: https://smarter.poker/tools/push-fold/10bb-btn-push-fold (Markdown: https://smarter.poker/tools/push-fold/10bb-btn-push-fold.md)
+- 12 Short-Stack (5BB-20BB) Push/Fold Charts By Seat: https://smarter.poker/tools/push-fold/10bb-btn-push-fold (Markdown: https://smarter.poker/tools/push-fold/10bb-btn-push-fold.md)
 - Spanish Free Poker Calculators & GTO Hub: https://smarter.poker/es/herramientas-poker (Markdown: https://smarter.poker/es/herramientas-poker.md)
 - Portuguese Free Poker Calculators & GTO Hub: https://smarter.poker/pt/ferramentas-poker (Markdown: https://smarter.poker/pt/ferramentas-poker.md)
 - Training hub: https://smarter.poker/hub/training
@@ -296,7 +305,7 @@ Solver-grade poker calculators, range tools, and embeddable widgets for web brow
 - Pre-Flop Isolation Raise (ISO) & Limper Sizing Calculator: https://smarter.poker/tools/iso-calculator (Raw Markdown: https://smarter.poker/tools/iso-calculator.md)
 - Home Game Chip Set Denomination & Setup Calculator: https://smarter.poker/tools/home-game-kit (Raw Markdown: https://smarter.poker/tools/home-game-kit.md)
 - Poker Format Selector & 7-Day Study Roadmap Quiz: https://smarter.poker/tools/format-quiz (Raw Markdown: https://smarter.poker/tools/format-quiz.md)
-- Flop Board Texture & GTO C-Bet Analyzer: https://smarter.poker/tools/board-texture-analyzer (Raw Markdown: https://smarter.poker/tools/board-texture-analyzer.md)
+- Flop Board Texture & C-Bet Guideline Analyzer: https://smarter.poker/tools/board-texture-analyzer (Raw Markdown: https://smarter.poker/tools/board-texture-analyzer.md)
 - Harrington Tournament M-Ratio, Effective M & Zone Calculator: https://smarter.poker/tools/m-ratio-calculator (Raw Markdown: https://smarter.poker/tools/m-ratio-calculator.md)
 - Cash Game Session Planner & Net Hourly Income Calculator: https://smarter.poker/tools/session-planner (Raw Markdown: https://smarter.poker/tools/session-planner.md)
 - Live Straddle & Double-Board Bomb Pot EV Calculator: https://smarter.poker/tools/straddle-calculator (Raw Markdown: https://smarter.poker/tools/straddle-calculator.md)
@@ -319,11 +328,11 @@ Solver-grade poker calculators, range tools, and embeddable widgets for web brow
 - Pairwise Final Table ICM Bubble Factor Matrix Calculator: https://smarter.poker/tools/bubble-factor-calculator (Raw Markdown: https://smarter.poker/tools/bubble-factor-calculator.md)
 - River Bluff-Catching EV, MDF & Card Removal Blocker Calculator: https://smarter.poker/tools/bluff-catching-calculator (Raw Markdown: https://smarter.poker/tools/bluff-catching-calculator.md)
 - Flop-Turn-River Multi-Street Barrel EV & Fold Equity Calculator: https://smarter.poker/tools/multi-street-ev-calculator (Raw Markdown: https://smarter.poker/tools/multi-street-ev-calculator.md)
-- Heads-Up & 3-Max Short-Stack (1BB-25BB) Nash Push/Fold Solver: https://smarter.poker/tools/heads-up-push-fold-calculator (Raw Markdown: https://smarter.poker/tools/heads-up-push-fold-calculator.md)
-- Small Blind Vs Big Blind (BvB) GTO Equilibrium Matrix Solver: https://smarter.poker/tools/blind-vs-blind-calculator (Raw Markdown: https://smarter.poker/tools/blind-vs-blind-calculator.md)
+- Heads-Up Short-Stack (1BB-20BB) Nash Push/Fold Chart: https://smarter.poker/tools/heads-up-push-fold-calculator (Raw Markdown: https://smarter.poker/tools/heads-up-push-fold-calculator.md)
+- Small Blind Vs Big Blind (BvB) Pot Odds, MDF & Approximate Chart: https://smarter.poker/tools/blind-vs-blind-calculator (Raw Markdown: https://smarter.poker/tools/blind-vs-blind-calculator.md)
 - Two-Tier Bankroll Shot-Taking & Stop-Loss Trigger Calculator: https://smarter.poker/tools/shot-taking-calculator (Raw Markdown: https://smarter.poker/tools/shot-taking-calculator.md)
 - Pre-Session Mental Warmup & Post-Session Tilt Cooldown Routine: https://smarter.poker/tools/warmup-cooldown-routine (Raw Markdown: https://smarter.poker/tools/warmup-cooldown-routine.md)
-- Private Home Game Tournament Director, Rebuy & Settlement Ledger: https://smarter.poker/tools/home-game-director (Raw Markdown: https://smarter.poker/tools/home-game-director.md)
+- Home Game Tournament Director, Blind Clock, Prize Pool & Payout Splitter: https://smarter.poker/tools/home-game-director (Raw Markdown: https://smarter.poker/tools/home-game-director.md)
 - Webmaster & Poker Site Embeds: https://smarter.poker/tools/embeds (Raw Markdown: https://smarter.poker/tools/embeds.md)
 
 ### 12. GTO Training Engine & Solver Baselines
@@ -392,7 +401,7 @@ Private online poker clubs with real-time cash games (Hold'em, Omaha, Short Deck
 - **Famous Historical Poker Hands Solver Breakdowns (12 Iconic Hands)**: https://smarter.poker/learn/famous-hands (Raw Markdown: https://smarter.poker/learn/famous-hands.md)
 - **90-Day Structured Poker Study Roadmaps**: https://smarter.poker/learn/roadmaps (Raw Markdown: https://smarter.poker/learn/roadmaps.md)
 - **Poker Player Archetypes & Exploitative Strategy Hub (8 Archetypes)**: https://smarter.poker/learn/player-types (Raw Markdown: https://smarter.poker/learn/player-types.md)
-- **Canonical Flop Board Textures & GTO C-Bet Encyclopedia (12 Textures)**: https://smarter.poker/learn/board-textures (Raw Markdown: https://smarter.poker/learn/board-textures.md)
+- **Flop Board Texture Strategy Guides & C-Bet Guideline (12 Textures)**: https://smarter.poker/learn/board-textures (Raw Markdown: https://smarter.poker/learn/board-textures.md)
 - **Poker Mental Game, Tilt Control & Peak Performance Guide**: https://smarter.poker/learn/mental-game (Raw Markdown: https://smarter.poker/learn/mental-game.md)
 - **Poker As A Business: Professional Bankroll, Schedule C Tax & Entity Guide**: https://smarter.poker/learn/poker-as-a-business (Raw Markdown: https://smarter.poker/learn/poker-as-a-business.md)
 - **Poker Math & Quantitative Formula Sheet (12 Core Equations)**: https://smarter.poker/learn/poker-math (Raw Markdown: https://smarter.poker/learn/poker-math.md)

@@ -31,20 +31,42 @@ import {
     resolveInviteServer,
 } from '../../src/lib/clubInvite';
 import {
-    bindResolvedSignupReferral, readSignupReferralBinding, referralFromResolvedClub, signupHrefForBinding,
+    bindResolvedSignupReferral, enrichClubReferralHost, readSignupReferralBinding, referralFromResolvedClub, signupHrefForBinding, upgradeSignupReferralOffer,
 } from '../../src/lib/signupReferralBinding';
 import { getSessionToken } from '../../src/lib/authUtils';
+// Route A personal links: the lead's details move into a short-lived cookie and
+// this page redirects to its clean address, so no script ever sees them in a URL.
+import { hasPrefillParams, searchWithoutPrefill, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 
 import { BridgeInviteHandoff } from '../../src/components/landing/BridgeAuthShell';
+import { recordFirstTouch } from '../../src/lib/acquisition/firstTouch.mjs';
 import styles from '../../styles/ClubInvite.module.css';
 
 const ORIGIN = 'https://smarter.poker';
 
-export async function getServerSideProps({ params, req, res }) {
+export async function getServerSideProps({ params, req, res, query = {} }) {
     const code = normalizeInviteCode(String(params?.code || ''));
     if (!code) return { props: { invite: null, code: null } };
 
     const bot = isLinkPreviewBot(req.headers['user-agent']);
+    // Link-preview bots (iMessage, WhatsApp, Facebook) render the clean OG card
+    // directly with zero redirect hop and zero cookie, even on a personal prefill
+    // link, because some messaging crawlers do not follow 307 redirects.
+    if (!bot && hasPrefillParams(query)) {
+        let decrypted = null;
+        const rawP = Array.isArray(query.p) ? query.p[0] : query.p;
+        if (typeof rawP === 'string' && rawP.trim()) {
+            try {
+                const tokenMod = await import('../../src/lib/signupPrefillToken');
+                decrypted = tokenMod.openPrefillToken(rawP);
+            } catch {
+                decrypted = null;
+            }
+        }
+        writePrefillCookie(res, query, undefined, decrypted);
+        res.setHeader('Cache-Control', 'private, no-store');
+        return { redirect: { destination: `/i/${code}${searchWithoutPrefill(query, ['code'])}`, permanent: false } };
+    }
     const existing = parseInviteCookieValue(readCookie(req.headers.cookie, CLUB_INVITE_COOKIE));
     // One click per person: a preview crawler, or a browser already carrying
     // this same code (a reload, a second tap), is not a new open.
@@ -60,21 +82,63 @@ export async function getServerSideProps({ params, req, res }) {
         return { props: { invite: null, code } };
     }
 
+    if (countClick) {
+        try {
+            const [{ getSupabaseAdmin }, { readMetaCookiesFromRequest }, { encodeFunnelBrowserSessionHash }] = await Promise.all([
+                import('../../lib/supabaseAdmin'),
+                import('../../src/lib/meta/capiServer.mjs'),
+                import('../../src/lib/acquisition/metaLeadPipelineSummary.mjs'),
+            ]);
+            const adminDb = typeof getSupabaseAdmin === 'function' ? getSupabaseAdmin() : null;
+            if (adminDb) {
+                const { attr } = readMetaCookiesFromRequest(req);
+                const oneQ = (v) => (Array.isArray(v) ? v[0] : v);
+                await adminDb.from('club_invite_funnel_events').insert({
+                    invite_code: code,
+                    step: 'click',
+                    utm_source: String(oneQ(query?.utm_source) || attr?.utmSource || '').trim().slice(0, 64) || null,
+                    utm_medium: String(oneQ(query?.utm_medium) || attr?.utmMedium || '').trim().slice(0, 64) || null,
+                    utm_campaign: String(oneQ(query?.utm_campaign) || attr?.utmCampaign || '').trim().slice(0, 120) || null,
+                    utm_content: String(oneQ(query?.utm_content) || attr?.utmContent || '').trim().slice(0, 120) || null,
+                    session_hash: encodeFunnelBrowserSessionHash(req.headers['user-agent']),
+                });
+            }
+        } catch {
+            /* funnel click telemetry never blocks redirect */
+        }
+    }
+
     // Share previews use the clicked club. Attribution for a new account uses
     // the first verified referral, including a still-live pre-upgrade club invite.
+    let clickedOffer = null;
+    try {
+        const offerMod = await import('../../src/lib/acquisition/kingsClubAdOffers.mjs');
+        clickedOffer = offerMod.inferKingsClubAdOfferFromCampaign({
+            offer: query?.offer,
+            utmCampaign: query?.utm_campaign,
+            utmContent: query?.utm_content,
+        });
+    } catch {
+        clickedOffer = null;
+    }
     const clickedReferral = referralFromResolvedClub(invite);
     let referral = clickedReferral;
     if (!bot && clickedReferral) {
         const bound = readSignupReferralBinding(req);
-        if (bound) referral = bound;
-        else {
+        if (bound) {
+            referral = (clickedOffer && bound.code === code && typeof upgradeSignupReferralOffer === 'function')
+                ? upgradeSignupReferralOffer(req, res, { adOffer: clickedOffer })
+                : bound;
+        } else {
             const hasLegacy = isInviteFresh(existing);
             if (hasLegacy && existing.code !== code) {
                 const previous = await resolveInviteServer(existing.code, { countClick: false });
                 referral = referralFromResolvedClub(previous) || clickedReferral;
             }
             const firstSeen = hasLegacy && existing.code === referral.code ? existing.firstSeen : Date.now();
-            referral = bindResolvedSignupReferral(req, res, referral, firstSeen);
+            const enriched = typeof enrichClubReferralHost === 'function' ? await enrichClubReferralHost(referral) : referral;
+            const withOffer = clickedOffer ? { ...(enriched || referral), adOffer: clickedOffer } : enriched;
+            referral = bindResolvedSignupReferral(req, res, withOffer, firstSeen);
         }
     }
     if (!bot && referral?.kind === 'club' && (!isInviteFresh(existing) || existing.code !== referral.code)) {
@@ -119,6 +183,9 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, s
 
     useEffect(() => {
         if (!invite || preview) return;
+        // Record UTM / fbclid / referrer synchronously BEFORE replacing location so
+        // ad attribution never loses the async _app.js dynamic-import race.
+        try { recordFirstTouch(window); } catch { /* storage may be blocked */ }
         if (getSessionToken()) {
             rememberInvite(invite.code);
             window.location.replace(invite.joinPath);
@@ -140,8 +207,11 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, s
                 <div className={styles.ticket}>
                     <div className={styles.panel}>
                         <h1 className={styles.title}>This Invite Did Not Work</h1>
-                        <p className={styles.sub}>The Link May Be Mistyped Or The Club Is No Longer Available.</p>
-                        <a href="/hub/club-arena/clubs-list" className={styles.primary}>Browse Clubs</a>
+                        <p className={styles.sub}>The Link May Be Mistyped Or The Club Is No Longer Available. You Can Still Create Your Free Account And Claim 500 Welcome Diamonds.</p>
+                        <div className={styles.actions}>
+                            <a href="/auth/signup" className={styles.primary} data-testid="invite-fallback-signup">Create Free Account (500 Welcome Diamonds)</a>
+                            <a href="/hub/club-arena/clubs-list" className={styles.secondary}>Browse Clubs</a>
+                        </div>
                     </div>
                 </div>
             </main>
@@ -169,6 +239,7 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, s
                 <meta key="og-title" property="og:title" content={headline} />
                 <meta key="og-description" property="og:description" content={description} />
                 <meta key="og-image" property="og:image" content={ogImage} />
+                <meta key="og-image-alt" property="og:image:alt" content={headline} />
                 <meta key="og-image-width" property="og:image:width" content="1200" />
                 <meta key="og-image-height" property="og:image:height" content="630" />
                 <meta key="og-image-type" property="og:image:type" content="image/png" />

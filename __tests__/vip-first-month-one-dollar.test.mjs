@@ -159,8 +159,11 @@ test('Checkout decides the offer on the server and charges it with a one-time co
 test('the one dollar month does not earn the monthly Diamond stipend', async () => {
   const cron = await read('pages/api/cron/vip-stipend.js');
   assert.match(cron, /const INTRO_PERIOD_DAYS\s+= 31;/);
-  assert.match(cron, /row\.tier === 'monthly' && row\.created_at && row\.created_at > introPeriodFloorISO/);
-  assert.match(cron, /\.lte\('created_at', introPeriodFloorISO\)/);
+  assert.match(cron, /if \(row\.tier === 'monthly'\) \{\s*introCandidateUserIds\.add/);
+  assert.doesNotMatch(cron, /row\.created_at > introPeriodFloorISO/);
+  assert.match(cron, /invoice\?\.billing_reason === 'subscription_create'/);
+  assert.match(cron, /hasCapturedVipPayment\(subscription, invoice\)/);
+  assert.match(cron, /chicagoMonthKey\(new Date\(paidAt \* 1000\)\) === monthKey/);
   assert.match(cron, /eligibleUserIds\.delete\(userId\);\s*if \(soldOnIntro === true\) stats\.introPeriodSkipped \+= 1;/);
 });
 
@@ -178,7 +181,7 @@ test('every surface that sells monthly VIP states the first month price', async 
   assert.match(store, /Subscribe With Card: \$1 First Month, Then \$/);
   assert.match(store, /introCents: VIP_INTRO_OFFER\.firstPeriodCents/);
   assert.match(store, /introOffer=\{vipIntro\.display\}/);
-  assert.match(cards, /\{intro \? '\$1' : regularPrice\}/);
+  assert.match(cards, /\{intro \? '\$1' : comeback \? '\$10' : regularPrice\}/);
   // The popup prints the account-aware readout and one-tap action from the VIP kit.
   assert.match(gate, /<VipIntroPrice accountId=\{userId\} enabled=\{sellVip\} \/>/);
   assert.match(gate, /<VipMonthlyCta accountId=\{userId\} enabled=\{sellVip\} \/>/);
@@ -204,4 +207,22 @@ test('a visitor is shown $1 only while the public catalog publishes the offer', 
   assert.equal(vipIntroPromptState({ accountId: 'a', eligible: false, reason: 'offer_off' }), 'regular');
   assert.equal(vipIntroPromptState({ accountId: 'a', eligible: false, reason: 'verify_contact' }), 'verify');
   assert.equal(vipIntroPromptState({ accountId: 'a', eligible: true }), 'intro');
+});
+
+test('every VIP Card entry point returns to the receipt verifier, even with an outdated custom success URL', async () => {
+  const route = await read('pages/api/store/create-checkout-session.js');
+  const start = route.indexOf('function resolveCheckoutRedirect(');
+  const stop = route.indexOf('class CheckoutInputError', start);
+  const block = route.slice(route.indexOf('const returnRoute ='), route.indexOf('let sessionConfig ='));
+  assert.ok(start > 0 && stop > start && block.includes('safeSuccessUrl'));
+  const redirect = new Function('type', 'baseUrl', 'successUrl', 'cancelUrl',
+    route.slice(start, stop) + block + 'return safeSuccessUrl;');
+  const origin = 'https://store.example';
+  const stale = origin + '/hub/preflop-charts?vip_success=true';
+  for (const url of [undefined, stale, origin + '/hub/vip-membership?success=true&session_id=other']) {
+    assert.equal(redirect('subscription', origin, url), origin + '/hub/vip-membership?success=true&session_id={CHECKOUT_SESSION_ID}');
+  }
+  const club = origin + '/hub/club-shop?clubId=123&success=true&session_id={CHECKOUT_SESSION_ID}';
+  assert.equal(redirect('diamonds', origin, club), club);
+  assert.doesNotMatch(await read('src/components/memory-games/PreflopVipUpsell.jsx'), /vip_success=true/);
 });

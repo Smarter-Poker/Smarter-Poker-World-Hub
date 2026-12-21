@@ -1,11 +1,18 @@
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { getAccessToken } from '../../lib/authUtils';
 import { gameCountdown, playerSchedule } from '../../lib/home-games/playerSchedule.mjs';
+import { pinnedHouseRules } from '../../lib/home-games/houseRules.mjs';
 import HomePlanner from './HomePlanner';
 import styles from './HomeCommunity.module.css';
 
-const titles = {planner:'Plan And Chat',post:'Community',poll:'Polls',people:'Members',schedule:'Game Night',history:'Recaps'};
+const PrivateAlbum=dynamic(()=>import('./PrivateAlbum'),{ssr:false});
+const GameDesk=dynamic(()=>import('./GameDesk'),{ssr:false});
+const Leaderboard=dynamic(()=>import('./CommunityBoards').then(m=>m.Leaderboard),{ssr:false});
+const SeasonCalendar=dynamic(()=>import('./CommunityBoards').then(m=>m.SeasonCalendar),{ssr:false});
+const RecapCards=dynamic(()=>import('./CommunityBoards').then(m=>m.RecapCards),{ssr:false});
+const titles = {schedule:'Upcoming Games',season:'Season Calendar',live:'Live Now',planner:'Game Chat',post:'Community',photos:'Photos',people:'Members',leaders:'Leaderboards',poll:'Polls',history:'Results And Recaps',tools:'Game Night Tools',about:'About'};
 const confirmations = {
   transfer:'Transfer Ownership? You Will Remain An Admin. This Changes Who Controls This Game.',
   promote_admin:'Make This Player A Co-Host? They Will Have Admin Access To Games, Players And Messages.',
@@ -13,10 +20,10 @@ const confirmations = {
 };
 
 export default function HomeCommunity({groupId,userId,manage=false}) {
-  return groupId && userId ? <Community key={groupId+userId} {...{groupId,manage}} /> : null;
+  return groupId && userId ? <Community key={groupId+userId} {...{groupId,userId,manage}} /> : null;
 }
 
-function Community({groupId,manage}) {
+function Community({groupId,userId,manage}) {
   const [data,setData]=useState(null);
   const [focusGame,focus]=useState(null);
   const [tab,setTab]=useState(manage?'people':'schedule');
@@ -25,6 +32,7 @@ function Community({groupId,manage}) {
   const [offline,setOffline]=useState(false);
   const [filter,setFilter]=useState('');
   const [time,setTime]=useState(Date.now);
+  const [rulesOpen,setRulesOpen]=useState(false);
   const mounted=useRef(false);
   const generation=useRef(0);
   const locked=useRef(false);
@@ -114,6 +122,8 @@ function Community({groupId,manage}) {
   if (!data&&!error&&!offline) return null;
   const people=(data?.people||[]).filter(p=>p.name?.toLowerCase().includes(filter.toLowerCase()));
   const games=playerSchedule(data?.upcoming||[]).filter(g=>g.status==='in_progress'||g.start==null||g.start>=time);
+  // Rules arrive with the schedule already loaded here; nothing extra is fetched.
+  const rules=pinnedHouseRules(games);
   return <section aria-label="Home Game Community" className={styles.night}>
     <header><h2>{manage?'Co-Hosts And Attendance':'Game Night'}</h2><button type="button" disabled={busy||offline} onClick={read}>Refresh</button></header>
     {offline && <p role="status">Offline. Reconnect To See Your Game.</p>}
@@ -121,15 +131,43 @@ function Community({groupId,manage}) {
     {data && <fieldset disabled={busy} aria-busy={busy}>
       {!manage && <nav aria-label="Group Activity">{Object.entries(titles).map(([id,label])=>
         <button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</nav>}
+      {tab==='tools' && <GameDesk groupId={groupId} userId={userId}/>}
+      {tab==='live' && <>
+        <a href={'/room-live?group='+encodeURIComponent(groupId)}>Watch The Room</a>
+        {!games.some(g=>g.status==='in_progress') && <p>No Games In Progress</p>}
+        {games.filter(g=>g.status==='in_progress').map(g=><article key={g.id}><h3>{g.title}</h3>
+          <a href={'?lineupEvent='+encodeURIComponent(g.id)+'#lineup'}>Live Seating And Standby</a>
+        </article>)}
+      </>}
+      {tab==='about' && <>
+        <p>{data.private?'Private Home Game':'Listed Home Game'} · Community Access Is For Approved Members.</p>
+        <button type="button" onClick={()=>{focus(null);setTab('planner');}}>House Rules And Arrival Details</button>
+        <button type="button" onClick={()=>setTab('tools')}>Introductions And Standings</button>
+        <a href="/hub/my-poker-nights">My Poker Nights</a>
+      </>}
+      {tab==='photos' && <>
+        <PrivateAlbum groupId={groupId}/>
+        {!data.private && <>
+        {data.posts.some(p=>p.photo)&&<h3>Public Photos From Posts</h3>}
+        {data.posts.filter(p=>p.photo).map(p=><article key={p.id}><img loading="lazy" src={p.photo} alt={'Game Night · '+p.author}/><p>{p.author} · {p.content}</p></article>)}
+        </>}
+      </>}
       {tab==='planner' && <HomePlanner groupId={groupId} initialGame={focusGame}/>}
       {tab==='schedule' && <>
+        {rules && <article aria-label="House Rules" data-pinned-rules>
+          <h3>House Rules</h3>
+          <p id="home-game-house-rules">{rulesOpen?rules.text:rules.preview}</p>
+          <p>Pinned From {rules.title}</p>
+          {rules.long && <button type="button" aria-expanded={rulesOpen} aria-controls="home-game-house-rules"
+            onClick={()=>setRulesOpen(!rulesOpen)}>{rulesOpen?'Show Fewer Rules':'Show All House Rules'}</button>}
+        </article>}
         <button type="button" onClick={()=>{focus(null);setTab('planner');}}>House Rules And Arrival Details</button>
         {!games.length && <p>No Upcoming Games. Vote On The Next Date In Polls.</p>}
         {games.map(g=><article key={g.id}>
           <h3>{g.title || 'Poker Night'}</h3>
           <p>{g.scheduled_date} · {g.start_time?.slice(0,5)} {g.timezone}</p>
           {g.status==='in_progress'?<b>Playing Now</b>:g.start!=null && <b>Starts In {gameCountdown(g.start-time)}</b>}
-          {g.special_rules && <p><b>House Rules</b><br/>{g.special_rules}</p>}
+          {g.special_rules && g.id!==rules?.gameId && <p><b>House Rules</b><br/>{g.special_rules}</p>}
           {g.food_drinks && <p><b>Food And Drinks</b><br/>{g.food_drinks}</p>}
           {g.allow_guests && <p>Guests By Request · Up To {g.guest_limit ?? 1}</p>}
           <nav><a href={'?lineupEvent='+encodeURIComponent(g.id)+'#lineup'}>View Seats</a>
@@ -137,6 +175,7 @@ function Community({groupId,manage}) {
         </article>)}
       </>}
       {tab==='people' && <>
+        {!manage && <PrivateAlbum groupId={groupId} people/>}
         <label>Find A Member<input type="search" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
         {!people.length && <p>No Matching Members</p>}
         {people.map((p,i)=><article key={p.id || i}>
@@ -150,7 +189,10 @@ function Community({groupId,manage}) {
         </article>)}
         {data.owner && <a href="/auth/forgot-password">Recover Account Access</a>}
       </>}
+      {tab==='leaders' && <Leaderboard groupId={groupId}/>}
+      {tab==='season' && <SeasonCalendar groupId={groupId} upcoming={data.upcoming}/>}
       {tab==='history' && <>
+        <RecapCards groupId={groupId}/>
         {!data.history.length && <p>Recaps Appear After A Game Ends.</p>}
         {data.history.map((g,i)=><article key={i}><h3>{g.title || 'Poker Night'} · {g.scheduled_date}</h3>
           <p>{g.game_type?.toUpperCase()} {g.stakes} · {g.checked_in} Checked In · {g.tables} Tables Started</p></article>)}
@@ -180,7 +222,7 @@ function Community({groupId,manage}) {
         </form>
         {data.posts.map(p=><article key={p.id}>
           <h3>{p.is_pinned?'Pinned · ':''}{p.author}</h3>
-          <p>{p.content}</p>{p.photo && <img loading="lazy" src={p.photo} alt="Game Night"/>}
+          <p>{p.content}</p>{!data.private && p.photo && <img loading="lazy" src={p.photo} alt="Game Night"/>}
           <nav>
             <button type="button" aria-pressed={p.liked} onClick={()=>act('like',{id:p.id,on:!p.liked})}>{p.liked?'Liked':'Like'} · {p.likes_count}</button>
             {data.staff && <button type="button" onClick={()=>act('pin',{id:p.id,on:!p.is_pinned})}>{p.is_pinned?'Unpin':'Pin'}</button>}

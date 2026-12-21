@@ -22,6 +22,8 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getMessengerWorkspace } from '../../../src/lib/messengerWorkspace.mjs';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
+import { messengerAccounts } from '../../../src/lib/server/messengerAccounts.mjs';
 import { selectInBatches } from '../../../src/lib/inBatches.mjs';
 
 let _supabase = null;
@@ -71,7 +73,15 @@ export default async function handler(req, res) {
 
         if (req.body?.workspace) {
             try {
-                return res.status(200).json(await getMessengerWorkspace(getSupabase(), userId, req.body));
+                res.setHeader('Cache-Control', 'private, no-store');
+                const workspace = await getMessengerWorkspace(getSupabase(), userId, req.body);
+                try {
+                    await messengerAccounts(getSupabase(), callerSupabase(req), userId, workspace);
+                } catch {
+                    // Account labels are optional. Keep the authorized public inbox usable.
+                    console.warn('[get-conversations] Account lookup unavailable');
+                }
+                return res.status(200).json(workspace);
             } catch (error) {
                 return res.status(error.status || 500).json({ success: false, error: error.status ? error.message : 'Messenger Is Temporarily Unavailable' });
             }

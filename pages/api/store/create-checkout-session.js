@@ -1,3 +1,6 @@
+import { hasUsedIntroCard, vipAcquisitionMetadata } from '../../../src/lib/store/vipCheckoutPreflight.mjs';
+import { refundedIntroSession, releaseRefundedIntro } from '../../../src/lib/store/vipIntroRefund.mjs';
+import { VIP_MONTHLY_VERSION, VIP_SIGNUP_PROMO_COPY } from '../../../src/lib/store/vipSignupPromo.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createHash } from 'node:crypto';
 /**
@@ -1708,13 +1711,25 @@ export default async function handler(req, res) {
         getSupabase()
       );
       const authData = { user: authUser };
-      const user = authData?.user;
+      let user = authData?.user;
 
       if (authErr || !user) {
         return res.status(401).json({
           success: false,
           error: { code: 'INVALID_TOKEN', message: 'Invalid token' },
         });
+      }
+
+      // Fast verified sessions omit the auth metadata. Load it once for
+      // subscription checkout, sharing the same user with both email gates.
+      if (req.body?.type === 'subscription' && user.email_confirmed_at === undefined) {
+        const { data, error } = await getSupabase().auth.admin.getUserById(user.id);
+        if (error || data?.user?.id !== user.id) {
+          return res.status(503).json({ success: false, error: {
+            code: 'VIP_ELIGIBILITY_UNAVAILABLE', message: 'Could Not Verify Your VIP Account.',
+          } });
+        }
+        user = data.user;
       }
 
       // Mailbox proof, not just Auth's confirmed flag (emailVerifiedGate, F2.1).
@@ -1949,6 +1964,20 @@ export default async function handler(req, res) {
          disagree. An answer that could not be read is unknown, and unknown
          stops the checkout - it never falls through to either price. */
       if (type === 'subscription' && vipIntroOfferAppliesToPlan(preparedCheckout.plan)) {
+        // Club Arena still submits the exact, undiscounted v1 offer without
+        // this header. The server checks every field below and refuses to
+        // charge full price if either discount applies.
+        const explicitTerms = req.headers['x-vip-terms'] !== undefined ||
+          req.headers['x-vip-resume-session'] !== undefined ||
+          rawOfferConfirmation?.introCents !== undefined ||
+          rawOfferConfirmation?.comebackCents !== undefined;
+        if (explicitTerms && req.headers['x-vip-terms'] !== VIP_MONTHLY_VERSION) {
+          return res.status(409).json({
+            success: false,
+            error: { code: 'OFFER_CONFIRMATION_MISMATCH',
+              message: 'Refresh This Page To Review The Current VIP Terms Before Paying.' },
+          });
+        }
         const introDecision = await resolveVipIntroOffer(getSupabase(), user);
         const confirmedIntro = Boolean(
           rawOfferConfirmation &&
@@ -2209,6 +2238,27 @@ export default async function handler(req, res) {
               },
             });
           }
+          // The browser may still hold the original Stripe idempotency key
+          // after a refund, even after the database claim has expired.
+          if (type === 'subscription' && preparedCheckout.intro) {
+            const prior = subscriptions.data.find((sub) =>
+              sub.status === 'canceled' && sub.metadata?.user_id === user.id &&
+              sub.metadata.checkout_request_id === checkoutRequestId &&
+              sub.metadata.checkout_intent_hash === checkoutIntentHash
+            );
+            if (prior) {
+              const refunded = await refundedIntroSession(stripe, prior.id);
+              if (refunded && refunded.metadata.user_id === user.id &&
+                  refunded.metadata.checkout_request_id === checkoutRequestId &&
+                  refunded.metadata.checkout_intent_hash === checkoutIntentHash) {
+                await releaseRefundedIntro(getSupabase(), refunded);
+                return res.status(409).json({
+                  success: false,
+                  error: { code: 'VIP_INTRO_REFUNDED', message: VIP_SIGNUP_PROMO_COPY.reusedRefund },
+                });
+              }
+            }
+          }
           const knownVipPriceIds = Object.values(VIP_SUBSCRIPTION_PLANS).map(
             (plan) => process.env[plan.envVar]
           );
@@ -2444,6 +2494,28 @@ export default async function handler(req, res) {
           });
         }
 
+        // A request from the recovery panel can only reopen that same
+        // provider session. A concurrent expiry or payment never creates another.
+        const resume = req.headers['x-vip-resume-session'];
+        if ((resume !== undefined && (!resume || !matchingSession?.url || resume !== matchingSession.id)) ||
+            (matchingSession?.metadata?.vip_terms_version &&
+             matchingSession.metadata.vip_terms_version !== VIP_MONTHLY_VERSION)) {
+          return res.status(409).json({ success: false, error: {
+            code: 'VIP_CHECKOUT_CHANGED',
+            message: 'This Checkout Changed. Check Your Latest VIP Receipt Before Paying Again.',
+          } });
+        }
+        // Before claiming a new session, warn about saved cards. The member
+        // can still choose a different card. Acknowledgement never grants eligibility.
+        if (preparedCheckout.intro && !matchingSession && profile?.stripe_customer_id &&
+            req.headers['x-vip-change-card'] !== checkoutRequestId &&
+            await hasUsedIntroCard(stripe, getSupabase(), customerId, user.id)) {
+          return res.status(409).json({ success: false, error: {
+            code: 'VIP_INTRO_CHANGE_PAYMENT',
+            message: VIP_SIGNUP_PROMO_COPY.changeCard,
+          } });
+        }
+
         /* CARD-TESTING LIMIT. A $1 charge is what stolen-card testers look
            for, so the number of NEW $1 Checkout Sessions one account (and one
            network) may open in a day is bounded by the durable limiter. A
@@ -2655,8 +2727,10 @@ export default async function handler(req, res) {
 
       // SECURITY: Only allow post-checkout redirects to our exact origin.
       // Defaults return each product to its own storefront.
+      // Even an older client can request a page that has no receipt handler.
+      // A subscription must return with the provider session ID to the VIP store.
       const safeSuccessUrl = resolveCheckoutRedirect(
-        successUrl,
+        type === 'subscription' ? null : successUrl,
         baseUrl,
         `${returnRoute}?success=true&session_id={CHECKOUT_SESSION_ID}`
       );
@@ -2875,6 +2949,7 @@ export default async function handler(req, res) {
              is the ordinary monthly one. */
           sessionConfig.discounts = [{ coupon: preparedCheckout.intro.couponId }];
           sessionConfig.metadata.vip_intro_offer = VIP_INTRO_OFFER.metadataValue;
+          sessionConfig.custom_text = { submit: { message: VIP_SIGNUP_PROMO_COPY.paymentLimit } };
         } else if (preparedCheckout.comeback) {
           /* Same mechanism for the comeback price: the regular recurring price
              with a one-time coupon, so only the first invoice is reduced. */
@@ -2883,6 +2958,8 @@ export default async function handler(req, res) {
         }
 
         sessionConfig.metadata.vip_tier = vipTier;
+        const terms = plan.interval === 'month' ? { vip_terms_version: VIP_MONTHLY_VERSION } : {};
+        Object.assign(sessionConfig.metadata, terms, vipAcquisitionMetadata(user));
         // Propagate metadata onto the subscription object itself so renewal
         // webhooks (customer.subscription.updated) can see the tier: session
         // metadata is NOT copied to the subscription automatically.
@@ -2891,6 +2968,8 @@ export default async function handler(req, res) {
             user_id: user.id,
             type: 'subscription',
             vip_tier: vipTier,
+            ...terms,
+            ...vipAcquisitionMetadata(user),
             checkout_request_id: checkoutRequestId,
             checkout_intent_hash: checkoutIntentHash,
             ...(preparedCheckout.intro

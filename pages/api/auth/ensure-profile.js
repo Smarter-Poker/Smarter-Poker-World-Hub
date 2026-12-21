@@ -21,6 +21,10 @@ import {
     DEFAULT_POKER_AVATAR_PERSISTED,
     resolveBirthAvatarUrl,
 } from '../../../src/lib/resolveAvatarDisplay';
+import {
+    isExpiringMetaAvatarUrl,
+    mirrorOAuthAvatar,
+} from '../../../src/lib/auth/mirrorOAuthAvatar.mjs';
 
 /**
  * How long a phone-verification receipt stays usable. HISTORICAL (pre
@@ -33,15 +37,31 @@ import {
  */
 const PHONE_RECEIPT_TTL_MS = 60 * 60 * 1000; // 1 hour
 
+async function resolveHasOwnerInviteCookie(req) {
+    try {
+        const { readSignupReferralBinding } = await import('../../../src/lib/signupReferralBinding');
+        const { CLUB_INVITE_COOKIE, isInviteFresh, parseInviteCookieValue, readCookie } = await import('../../../src/lib/clubInvite');
+        const signedRef = readSignupReferralBinding(req);
+        const legacyRef = parseInviteCookieValue(readCookie(req.headers?.cookie, CLUB_INVITE_COOKIE));
+        return Boolean(
+            signedRef?.kind === 'club'
+            || String(signedRef?.playerNumber || '') === '1'
+            || isInviteFresh(legacyRef)
+        );
+    } catch {
+        return false;
+    }
+}
+
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
+        const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co').trim();
         // Service role only (2026-12-10, W3-C): never fall back to the anon key.
         // A missing service key used to turn this route into an anon-key client
         // that silently returned RLS-filtered (empty or partial) answers. The
         // handler refuses with 503 instead; this throw is the second line.
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        const key = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
         if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured');
         _supabase = createClient(url, key);
     }
@@ -65,7 +85,8 @@ export default async function handler(req, res) {
 
       if (!applyRateLimit(req, res, LIMITS.write)) return;
 
-      const { user_id, full_name, username, avatar_url, metadata } = req.body;
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const { user_id, full_name, username, avatar_url, metadata } = body;
       // [2026-12-10, WH-E2] The email is the verified account's, set below
       // once the token is read. It used to be `req.body.email`: the duplicate
       // check matched it against every profile and then updated THAT
@@ -79,7 +100,7 @@ export default async function handler(req, res) {
       }
 
       // ORB-0 FIX-4: Fail hard if service key is missing — never fall back to anon for admin ops
-      if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      if (!process.env.NEXT_PUBLIC_SUPABASE_URL || (!process.env.SUPABASE_SECRET_KEY && !process.env.SUPABASE_SERVICE_ROLE_KEY)) {
           console.warn('[ANTIGRAVITY] FATAL: Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY env vars');
           return res.status(500).json({ error: 'Server configuration error - contact admin' });
       }
@@ -87,32 +108,61 @@ export default async function handler(req, res) {
       // BUG #240 FIX: Require JWT auth and verify caller is the same user
       // Without this, anyone can create/update profiles for arbitrary user IDs
       const token = authHeader.replace('Bearer ', '');
-      const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
-    const authData = { user: authUser };
-      /* removed duplicate authUser */
-      if (authErr || !authUser) {
+      const { user: initialAuthUser, error: authErr, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
+      if (authStatus === 503) {
+          return res.status(503).json({ status: 'RETRY', error: 'Authentication service temporarily unavailable' });
+      }
+      if (authErr || !initialAuthUser) {
           return res.status(401).json({ error: 'Invalid or expired token' });
       }
-      if (authUser.id !== user_id) {
+      if (initialAuthUser.id !== user_id) {
           return res.status(403).json({ error: 'Cannot create/update profile for another user' });
       }
+      let authUser = initialAuthUser;
+      let authUserHydrated = Boolean(authUser?.user_metadata && authUser?.app_metadata);
+      const ensureFullAuthUser = async () => {
+          if (authUserHydrated) return authUser;
+          authUserHydrated = true;
+          try {
+              const { data: fullRes, error: fullErr } = await getSupabase().auth.admin.getUserById(user_id);
+              if (!fullErr && fullRes?.user && fullRes.user.id === user_id) {
+                  authUser = { ...authUser, ...fullRes.user };
+              }
+          } catch {
+              /* non-blocking: proceed with fast-path JWT claims */
+          }
+          return authUser;
+      };
       // ── ANTI-ABUSE: snapshot the account email now. The duplicate-email
       // branch below sets `email = null` to dodge the unique constraint, so by
       // the time we build the INSERT the original address is gone. The welcome
       // package decision is made against the address the account holds.
       submittedEmail = typeof authUser.email === 'string' ? authUser.email.trim() : '';
       email = submittedEmail || null;
-      const birthAvatarUrl = resolveBirthAvatarUrl({
-          authUser,
-          bodyAvatarUrl: avatar_url,
-          bodyMetadata: metadata,
-      });
+      const resolveAndMaybeMirrorAvatar = async (shouldMirror) => {
+          const rawUrl = resolveBirthAvatarUrl({
+              authUser,
+              bodyAvatarUrl: avatar_url,
+              bodyMetadata: metadata,
+          });
+          if (shouldMirror && isExpiringMetaAvatarUrl(rawUrl)) {
+              const mirrored = await mirrorOAuthAvatar({
+                  avatarUrl: rawUrl,
+                  userId: user_id,
+                  storage: getSupabase().storage,
+              });
+              if (mirrored.mirrored && mirrored.url) {
+                  return mirrored.url;
+              }
+          }
+          return rawUrl;
+      };
 
       try {
           // Step 1: Check if profile exists by user_id
           const { data: existingProfile, error: checkError } = await getSupabase()
               .from('profiles')
-              .select('id, username, full_name, email, created_at, last_active, is_online, diamonds, phone_verified')
+              .select('id, username, full_name, email, avatar_url, arena_avatar_url, birth_year, social_profile_completed, created_at, last_active, is_online, diamonds, phone_verified, referred_by, is_horse')
               .eq('id', user_id)
               .maybeSingle();
 
@@ -148,16 +198,66 @@ export default async function handler(req, res) {
                   existingProfile.is_online === true &&
                   Number.isFinite(lastActiveMs) &&
                   (Date.now() - lastActiveMs) < 10 * 60 * 1000;
-              if (!presenceFresh) {
+              const needsMirror = isExpiringMetaAvatarUrl(existingProfile.avatar_url);
+              const mirroredAvatarUrl = needsMirror ? await resolveAndMaybeMirrorAvatar(true) : null;
+              const needsAvatarHeal =
+                  needsMirror &&
+                  mirroredAvatarUrl &&
+                  !isExpiringMetaAvatarUrl(mirroredAvatarUrl);
+              const chosenFreeAvatar = typeof existingProfile.avatar_url === 'string'
+                  && /^\/avatars\/free\/[A-Za-z0-9._-]+\.(?:webp|png|jpg|jpeg)$/i.test(existingProfile.avatar_url.trim())
+                  ? existingProfile.avatar_url.trim()
+                  : null;
+              const needsArenaAvatarSync = Boolean(
+                  chosenFreeAvatar && (
+                      !existingProfile.arena_avatar_url
+                      || existingProfile.arena_avatar_url === DEFAULT_POKER_AVATAR_PERSISTED
+                  )
+              );
+              if (existingProfile.birth_year == null && !authUserHydrated) {
+                  await ensureFullAuthUser();
+              }
+              const metaBirthYear = Number(authUser?.user_metadata?.birth_year);
+              const maxAdultYear = new Date().getFullYear() - 18;
+              const backfillBirthYear = (
+                  existingProfile.birth_year == null
+                  && authUser?.user_metadata?.age_18_confirmed === true
+                  && Number.isInteger(metaBirthYear)
+                  && metaBirthYear >= 1900
+                  && metaBirthYear <= maxAdultYear
+              ) ? metaBirthYear : null;
+              const effectiveBirthYear = existingProfile.birth_year ?? backfillBirthYear;
+              const hasRealUsername = typeof existingProfile.username === 'string'
+                  && existingProfile.username.trim().length > 0
+                  && !/^player[0-9a-f]{4,}$/i.test(existingProfile.username.trim());
+              const needsSocialCompleteHeal = Boolean(
+                  existingProfile.social_profile_completed !== true
+                  && effectiveBirthYear != null
+                  && hasRealUsername
+              );
+              if (!presenceFresh || needsAvatarHeal || needsArenaAvatarSync || backfillBirthYear != null || needsSocialCompleteHeal) {
                   const { error: err_profiles_rzlwk } = await getSupabase()
                     .from('profiles')
                     .update({
                           last_login: new Date().toISOString(),
                           last_active: new Date().toISOString(),
-                          is_online: true
+                          is_online: true,
+                          ...(needsAvatarHeal ? { avatar_url: mirroredAvatarUrl } : {}),
+                          ...(needsArenaAvatarSync ? { arena_avatar_url: chosenFreeAvatar } : {}),
+                          ...(backfillBirthYear != null ? { birth_year: backfillBirthYear } : {}),
+                          ...(needsSocialCompleteHeal ? { social_profile_completed: true } : {}),
                       })
                       .eq('id', user_id);
                   if (err_profiles_rzlwk) console.warn('[Supabase] Silent mutation failed in profiles:', err_profiles_rzlwk.message);
+                  if (!err_profiles_rzlwk && backfillBirthYear != null) {
+                      existingProfile.birth_year = backfillBirthYear;
+                  }
+                  if (!err_profiles_rzlwk && needsSocialCompleteHeal) {
+                      existingProfile.social_profile_completed = true;
+                  }
+                  if (!err_profiles_rzlwk && needsArenaAvatarSync) {
+                      existingProfile.arena_avatar_url = chosenFreeAvatar;
+                  }
 
                   // A player's PLAYER wallet is created by a trigger at signup
                   // (handle_new_user_v2_create_wallet). During the hourly
@@ -181,11 +281,63 @@ export default async function handler(req, res) {
               // used to restart a refused phone welcome grant here is gone: the 500
               // Diamonds now come only with the paid $1 first month of VIP
               // (src/lib/store/vipSignupPromo.mjs, paid by the Stripe webhook).
+              // 2026-12-17 (Dan): the phone pays 500 Diamonds again and never VIP;
+              // that grant lives in pages/api/sms/verify-otp.js, not on login.
 
               // ── ANTIGRAVITY FIX: Detect if profile was JUST created by the DB trigger ──
               const createdTime = new Date(existingProfile.created_at).getTime();
               const now = Date.now();
               const isBrandNew = (now - createdTime) < 60000; // Created in last 60 seconds
+
+              // Idempotent self-healing club attribution for finished accounts (< 30d)
+              // whose club_invite_code is recorded in metadata but referred_by stayed null
+              // (e.g. interrupted signups or pre-PR-#4369 accounts). Never runs on
+              // placeholder Player... handles or before Step 2 birth_year is saved.
+              const withinAttributionWindow = Number.isFinite(createdTime) && (now - createdTime) < 30 * 24 * 60 * 60 * 1000;
+              if (withinAttributionWindow && !existingProfile.referred_by && existingProfile.birth_year != null) {
+                  try {
+                      await ensureFullAuthUser();
+                      const { isPlaceholderPlayerUsername } = await import('../../../src/lib/signupAvatars.mjs');
+                      const { claimInvite, normalizeInviteCode } = await import('../../../src/lib/clubInvite');
+                      const rawMetaCode = authUser?.user_metadata?.club_invite_code || authUser?.app_metadata?.signup_referral?.code || '';
+                      const healCode = normalizeInviteCode(rawMetaCode);
+                      if (healCode && !isPlaceholderPlayerUsername(existingProfile.username)) {
+                          const firstSeenMs = Date.parse(authUser?.user_metadata?.club_invite_first_seen || '') || createdTime || now;
+                          await claimInvite(token, { code: healCode, firstSeen: firstSeenMs });
+                          await getSupabase().rpc('fn_settle_signup_referral', { p_referee: user_id });
+                      }
+                  } catch {
+                      /* non-blocking idempotent self-heal */
+                  }
+              }
+
+              // Owner new-signup push/bell/email alert (2026-12-19): the auth.users
+              // trigger `handle_new_user()` creates `public.profiles` synchronously at
+              // signup, so normal signups always enter this `existingProfile` branch and
+              // never reached the orphaned-profile INSERT branch below. Run the
+              // idempotent owner alert here for fresh profiles (< 24h) that have not
+              // yet stamped `owner_organic_alert_sent_at`, so repeat logins do zero work.
+              // Defer when /auth/callback is still settling UTM attribution & club
+              // invite membership, and never fire "Independent User" when the request
+              // carries a signed club/owner invite cookie.
+              const deferOwnerAlert = req.body?.defer_owner_alert === true;
+              const withinOwnerAlertWindow = Number.isFinite(createdTime) && (now - createdTime) < 24 * 60 * 60 * 1000;
+              if (withinOwnerAlertWindow && !deferOwnerAlert) {
+                  await ensureFullAuthUser();
+              }
+              if (withinOwnerAlertWindow && !deferOwnerAlert && !authUser?.user_metadata?.owner_organic_alert_sent_at) {
+                  try {
+                      const hasInviteCookie = await resolveHasOwnerInviteCookie(req);
+                      const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
+                      await notifyOwnerOfIndependentSignup(getSupabase(), authUser, {
+                          profile: existingProfile,
+                          includeAllOrganicSignups: true,
+                          ownerInvited: hasInviteCookie,
+                      });
+                  } catch (alertErr) {
+                      console.warn('[ANTIGRAVITY] Owner signup alert (existing) failed (non-fatal):', alertErr?.message || alertErr);
+                  }
+              }
 
               // The phone-verification welcome screen (2026-10-07): the DB trigger
               // creates the profile at signUp, so by the time /auth/callback asks,
@@ -213,6 +365,12 @@ export default async function handler(req, res) {
           // and then signs in with Google OAuth (or vice versa), which creates
           // a new auth.users entry but should NOT create a new profile.
           // ═══════════════════════════════════════════════════════════════
+          // Hydrate full authUser before creating/linking a missing profile so we read
+          // server-verified phone_confirmed_at and OAuth avatar_url cleanly (deferred
+          // past existingProfile so returning users never trigger Meta CDN downloads).
+          await ensureFullAuthUser();
+          const birthAvatarUrl = await resolveAndMaybeMirrorAvatar(true);
+
           if (email) {
               const { data: emailMatch, error: emailCheckError } = await getSupabase()
                   .from('profiles')
@@ -347,8 +505,9 @@ export default async function handler(req, res) {
           // is_reserved_username is IMMUTABLE and doesn't use auth.uid(), so it
           // works fine over the service-role client.
           try {
-              const { data: isReserved } = await getSupabase()
+              const { data: isReserved, error: reserveErr } = await getSupabase()
                   .rpc('is_reserved_username', { p_username: finalUsername });
+              if (reserveErr) throw reserveErr;
               if (isReserved === true) {
                   finalUsername = fallbackUsername;
               }
@@ -377,13 +536,15 @@ export default async function handler(req, res) {
           // ═══════════════════════════════════════════════════════════════
           // 🛡️ WELCOME-PACKAGE ABUSE GATE
           // Throwaway-inbox farming is the cheapest attack on this economy: the
-          // package is 500 ◆ ($5 at 1 ◆ = $0.01) plus a 30-day VIP card, granted
-          // unconditionally on first profile creation. A disposable address costs
-          // the attacker nothing and is infinitely repeatable.
+          // package was once 500 ◆ ($5 at 1 ◆ = $0.01) plus a 30-day VIP card,
+          // granted on first profile creation. Since 2026-12-17 nothing grants
+          // VIP for free (Dan: "$1 VIP ONLY COVERS EVERYTHING"); the gate still
+          // decides the free Diamonds. A disposable address costs the attacker
+          // nothing and is infinitely repeatable.
           //
           // Policy: NEVER block the signup — the profile is always created, the
-          // user keeps full app access. We withhold only the free money and the
-          // free VIP. Legitimate signups are completely unaffected.
+          // user keeps full app access. We withhold only the free money.
+          // Legitimate signups are completely unaffected.
           // ═══════════════════════════════════════════════════════════════
           const signupEmail = submittedEmail || (typeof authUser?.email === 'string' ? authUser.email.trim() : '');
           const isDisposable = isDisposableEmail(signupEmail);
@@ -400,7 +561,7 @@ export default async function handler(req, res) {
           if (isDisposable) {
               console.warn(
                   '[ANTI-ABUSE] Disposable signup domain detected - creating profile but WITHHOLDING welcome package ' +
-                  '(0 ◆ instead of 500 ◆, no 30-day VIP).',
+                  '(0 ◆ instead of 500 ◆).',
                   {
                       user_id,
                       domain: signupEmail.split('@')[1] || 'unknown',
@@ -462,14 +623,12 @@ export default async function handler(req, res) {
                   diamond_multiplier: 1.0,
                   skill_tier: 'Newcomer',
                   access_tier: 'Full_Access',
-                  // The 30-day VIP card is part of the welcome package, which is now
-                  // earned by verifying a phone on /hub/verify-phone (2026-10-07).
-                  // A profile with a server-side receipt (phoneVerified) still gets it.
-                  is_vip: !isDisposable && phoneVerified,
-                  vip_tier: (!isDisposable && phoneVerified) ? 'monthly' : null,
-                  vip_expires_at: (!isDisposable && phoneVerified)
-                      ? new Date(new Date().setDate(new Date().getDate() + 30)).toISOString()
-                      : null,
+                  // No VIP at birth. Phone verification grants no VIP since
+                  // 2026-12-17 (Dan: "its $1 VIP Only"); it pays 500 Diamonds in
+                  // pages/api/sms/verify-otp.js. VIP starts with the $1 signup.
+                  is_vip: false,
+                  vip_tier: null,
+                  vip_expires_at: null,
                   created_at: new Date().toISOString(),
                   last_login: new Date().toISOString(),
                   last_active: new Date().toISOString(),
@@ -495,6 +654,19 @@ export default async function handler(req, res) {
               // point of the fallback - and the username gets the unique
               // suffix rather than a bare timestamp, because two callers in
               // the same millisecond is precisely the race that got us here.
+              // Re-read max player_number on fallback so a concurrent signup collision
+              // on player_number does not deterministically re-collide on minimal insert.
+              let fallbackPlayerNumber = nextPlayerNumber;
+              const isPlayerNumCollision = /player_number/i.test(String(insertError?.message || insertError?.details || '')) || insertError?.code === '23505';
+              if (isPlayerNumCollision) {
+                  try {
+                      const { data: freshMax } = await getSupabase().rpc('get_max_player_number');
+                      const bumped = Math.max(nextPlayerNumber + 1, (parseInt(freshMax, 10) || 1499) + 1);
+                      fallbackPlayerNumber = bumped;
+                  } catch {
+                      fallbackPlayerNumber = nextPlayerNumber + 1;
+                  }
+              }
               const { data: minimalProfile, error: minimalError } = await getSupabase()
                   .from('profiles')
                   .insert({
@@ -503,7 +675,7 @@ export default async function handler(req, res) {
                       username: `Player${Date.now()}_${uniqueSuffix}`,
                       avatar_url: birthAvatarUrl,
                       arena_avatar_url: DEFAULT_POKER_AVATAR_PERSISTED,
-                      player_number: nextPlayerNumber,
+                      player_number: fallbackPlayerNumber,
                       access_tier: 'Full_Access',
                       skill_tier: 'Newcomer',
                       diamonds: 0, // issued by the Mint below (DR2)
@@ -524,6 +696,19 @@ export default async function handler(req, res) {
                   });
               }
 
+              if (body.defer_owner_alert !== true && !authUser?.user_metadata?.owner_organic_alert_sent_at) {
+                  try {
+                      const hasInviteCookie = await resolveHasOwnerInviteCookie(req);
+                      const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
+                      await notifyOwnerOfIndependentSignup(getSupabase(), authUser, {
+                          profile: minimalProfile,
+                          includeAllOrganicSignups: true,
+                          ownerInvited: hasInviteCookie,
+                      });
+                  } catch (alertErr) {
+                      console.warn('[ANTIGRAVITY] Owner signup alert (minimal) failed (non-fatal):', alertErr?.message || alertErr);
+                  }
+              }
 
               return res.json({
                   status: 'CREATED_MINIMAL',
@@ -565,12 +750,19 @@ export default async function handler(req, res) {
             })();
           }
 
-          // Owner alert when a real independent user joins (not via owner link, not in any club)
-          try {
-              const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
-              await notifyOwnerOfIndependentSignup(getSupabase(), authUser, { profile: newProfile });
-          } catch (alertErr) {
-              console.warn('[ANTIGRAVITY] Owner independent-signup alert failed (non-fatal):', alertErr?.message || alertErr);
+          // Owner alert when a real human user joins (idempotent; respects defer_owner_alert and invite cookies across all branches)
+          if (req.body?.defer_owner_alert !== true && !authUser?.user_metadata?.owner_organic_alert_sent_at) {
+              try {
+                  const hasInviteCookie = await resolveHasOwnerInviteCookie(req);
+                  const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
+                  await notifyOwnerOfIndependentSignup(getSupabase(), authUser, {
+                      profile: newProfile,
+                      includeAllOrganicSignups: true,
+                      ownerInvited: hasInviteCookie,
+                  });
+              } catch (alertErr) {
+                  console.warn('[ANTIGRAVITY] Owner signup alert (created) failed (non-fatal):', alertErr?.message || alertErr);
+              }
           }
 
           return res.json({
@@ -580,7 +772,7 @@ export default async function handler(req, res) {
               welcomePackage: {
                   granted: !isDisposable && phoneVerified,
                   diamonds: 0, // VIP SIGNUP PROMO (2026-12-14): the 500 Diamonds come with the paid $1 VIP signup
-                  vipDays: (!isDisposable && phoneVerified) ? 30 : 0,
+                  vipDays: 0, // Phone verification grants no VIP (Dan, 2026-12-17); it pays 500 Diamonds in verify-otp
                   ...(isDisposable
                       ? { withheldReason: 'disposable_email_domain' }
                       : (!phoneVerified ? { withheldReason: 'phone_not_verified', claimAt: '/hub/verify-phone' } : {})),

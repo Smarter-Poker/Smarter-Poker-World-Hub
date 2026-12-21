@@ -1,10 +1,12 @@
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { HEADER_STATS_REFRESH } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getMessengerUnreadSummary } from '../../../src/lib/messengerWorkspace.mjs';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
+import { loadTurnedOffKeys, withTurnedOffFilters } from '../../../src/lib/notifications/turnedOff.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
@@ -30,7 +32,7 @@ export default async function handler(req, res) {
       // app — header mount, profile-updated, vip-status-changed, cross-tab broadcast
       // and every DIAMONDS_EARNED/SPENT event all land here, at up to ~8 DB round-trips
       // each. Sibling routes have always rate-limited; this one never did.
-      if (!applyRateLimit(req, res, LIMITS.read)) return;
+      if (!applyRateLimit(req, res, HEADER_STATS_REFRESH.limit)) return;
 
       if (req.method !== 'POST' && req.method !== 'GET') {
           return res.status(405).json({ error: 'Method not allowed' });
@@ -57,6 +59,8 @@ export default async function handler(req, res) {
       try {
           // Use a single client reference so all queries share the same connection pool slot
           const sb = getSupabase();
+          // A type the player turned off is never counted on the bell badge.
+          const turnedOffKeys = await loadTurnedOffKeys(sb, userId);
 
           // BUG-12 FIX: Run ALL 4 queries in parallel instead of sequential waterfall.
           // BUG-29 FIX: Capture single 'sb' reference — prevents re-resolving module singleton
@@ -78,10 +82,9 @@ export default async function handler(req, res) {
               // Read personal_notifications through callerSupabase (security_invoker=true)
               // so the header badge uses the exact same RLS boundary as unread-count,
               // mark-read, and delete.
-              callerSupabase(req).from('personal_notifications')
+              withTurnedOffFilters(callerSupabase(req).from('personal_notifications')
                   .select('*', { count: 'exact', head: true })
-                  .eq('user_id', userId)
-                  .or(FEED_VISIBLE_TYPE_OR_FILTER)
+                  .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys)
                   .not('read', 'is', true)
                   .not('is_read', 'is', true),
               // 3. Page followers for poker notifications

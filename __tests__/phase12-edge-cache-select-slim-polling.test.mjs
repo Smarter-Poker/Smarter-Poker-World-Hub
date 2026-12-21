@@ -179,7 +179,10 @@ test('all 4 Phase 12 network pollers guard setInterval with document.hidden and 
         /document\.visibilityState === 'hidden'/,
         `${rel} must skip background-tab polling ticks via document.visibilityState === 'hidden'`,
       );
-      assert.match(src, /setInterval\(poll, 2000\)/, `${rel} must preserve literal setInterval(poll, 2000)`);
+      // TRAINING-REQUEST-CAPS-1 (2026-12-20): the interval is a shared constant because the audit route's
+      // request cap is computed from it (src/lib/personal-assistant/leakAuditBudget.mjs).
+      assert.match(src, /setInterval\(poll, LEAK_AUDIT_POLL_INTERVAL_MS\)/, `${rel} must poll on the shared LEAK_AUDIT_POLL_INTERVAL_MS`);
+      assert.match(read('src/lib/personal-assistant/leakAuditBudget.mjs'), /export const LEAK_AUDIT_POLL_INTERVAL_MS = 2_000;/, 'the audit poll interval stays 2 seconds');
     } else {
       assert.match(
         src,

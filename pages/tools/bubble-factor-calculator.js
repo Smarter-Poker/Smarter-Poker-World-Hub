@@ -22,9 +22,31 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r3 from '../../src/components/tools/ToolPagesR3.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
-import { computeMalmuthHarvilleIcm, useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
+import {
+  BUBBLE_FACTOR_DEFAULTS,
+  BUBBLE_FACTOR_METHOD_LINE,
+  parseBubbleFactorQuery,
+  solveBubbleFactorTable,
+} from '../../src/lib/poker/tools/bubble-factor-calculator.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
+
+// A stack must be positive; a prize of 0 is a real value (a place that pays
+// nothing), so it is kept instead of being replaced by the default.
+const stackOr = (v, fallback) => {
+  const n = Number(v);
+  return v !== '' && v !== null && v !== undefined && Number.isFinite(n) && n > 0 ? n : fallback;
+};
+const prizeOr = (v, fallback) => {
+  const n = Number(v);
+  return v !== '' && v !== null && v !== undefined && Number.isFinite(n) && n >= 0 ? n : fallback;
+};
+const DEFAULT_STACKS = BUBBLE_FACTOR_DEFAULTS.stacks;
+const DEFAULT_PAYOUTS = BUBBLE_FACTOR_DEFAULTS.payouts;
 
 const BUBBLE_FACTOR_PRESETS = [
   {
@@ -119,14 +141,14 @@ export default function BubbleFactorCalculatorPage({
   useSolvedSpotUrlSync(
     { s1, s2, s3, s4, p1, p2, p3, p4 },
     {
-      s1: (v) => setS1(Math.max(1, Number(v) || 50)),
-      s2: (v) => setS2(Math.max(1, Number(v) || 32)),
-      s3: (v) => setS3(Math.max(1, Number(v) || 22)),
-      s4: (v) => setS4(Math.max(1, Number(v) || 8)),
-      p1: (v) => setP1(Math.max(100, Number(v) || 45000)),
-      p2: (v) => setP2(Math.max(0, Number(v) || 30000)),
-      p3: (v) => setP3(Math.max(0, Number(v) || 18000)),
-      p4: (v) => setP4(Math.max(0, Number(v) || 11000)),
+      s1: (v) => setS1(stackOr(v, DEFAULT_STACKS[0])),
+      s2: (v) => setS2(stackOr(v, DEFAULT_STACKS[1])),
+      s3: (v) => setS3(stackOr(v, DEFAULT_STACKS[2])),
+      s4: (v) => setS4(stackOr(v, DEFAULT_STACKS[3])),
+      p1: (v) => setP1(prizeOr(v, DEFAULT_PAYOUTS[0])),
+      p2: (v) => setP2(prizeOr(v, DEFAULT_PAYOUTS[1])),
+      p3: (v) => setP3(prizeOr(v, DEFAULT_PAYOUTS[2])),
+      p4: (v) => setP4(prizeOr(v, DEFAULT_PAYOUTS[3])),
     }
   );
 
@@ -143,107 +165,53 @@ export default function BubbleFactorCalculatorPage({
   };
 
   const metrics = useMemo(() => {
-    const stacks = [
-      Math.max(1, Number(s1) || 50),
-      Math.max(1, Number(s2) || 32),
-      Math.max(1, Number(s3) || 22),
-      Math.max(1, Number(s4) || 8),
-    ];
-    const payouts = [
-      Math.max(100, Number(p1) || 45000),
-      Math.max(0, Number(p2) || 30000),
-      Math.max(0, Number(p3) || 18000),
-      Math.max(0, Number(p4) ?? 11000),
-    ];
+    // The whole table comes from the shared bubble factor module (the same
+    // function behind the Markdown twin, the share card, the MCP tool and the
+    // stream command). A player who busts is paid the next place.
+    const { stacks, payouts } = parseBubbleFactorQuery({ s1, s2, s3, s4, p1, p2, p3, p4 });
+    const table = solveBubbleFactorTable({ stacks, payouts });
 
-    const baseEquities = computeMalmuthHarvilleIcm(stacks, payouts);
-
-    // Build 4x4 Pairwise Matrix: Hero i vs Villain j
-    const matrix = [];
-    let maxBfPair = { hero: 1, villain: 1, bf: 1.0, reqEq: 50.0, riskPrem: 0 };
-
-    for (let i = 0; i < 4; i += 1) {
-      const row = [];
-      for (let j = 0; j < 4; j += 1) {
-        if (i === j) {
-          row.push(null);
-          continue;
-        }
-        const effBattle = Math.min(stacks[i], stacks[j]);
-
-        // Case 1: Hero i wins effBattle from Villain j
-        const winStacks = [...stacks];
-        winStacks[i] += effBattle;
-        winStacks[j] -= effBattle;
-        let winEquities;
-        if (winStacks[j] <= 0) {
-          // Villain j busts in 4th place (receives payouts[3])
-          const aliveIndices = [0, 1, 2, 3].filter((idx) => idx !== j);
-          const aliveStacks = aliveIndices.map((idx) => winStacks[idx]);
-          const alivePayouts = payouts.slice(0, 3);
-          const subEq = computeMalmuthHarvilleIcm(aliveStacks, alivePayouts);
-          winEquities = [0, 0, 0, 0];
-          aliveIndices.forEach((origIdx, k) => {
-            winEquities[origIdx] = subEq[k];
-          });
-          winEquities[j] = payouts[3];
-        } else {
-          winEquities = computeMalmuthHarvilleIcm(winStacks, payouts);
-        }
-
-        // Case 2: Hero i loses effBattle to Villain j
-        const loseStacks = [...stacks];
-        loseStacks[i] -= effBattle;
-        loseStacks[j] += effBattle;
-        let loseEquities;
-        if (loseStacks[i] <= 0) {
-          const aliveIndices = [0, 1, 2, 3].filter((idx) => idx !== i);
-          const aliveStacks = aliveIndices.map((idx) => loseStacks[idx]);
-          const alivePayouts = payouts.slice(0, 3);
-          const subEq = computeMalmuthHarvilleIcm(aliveStacks, alivePayouts);
-          loseEquities = [0, 0, 0, 0];
-          aliveIndices.forEach((origIdx, k) => {
-            loseEquities[origIdx] = subEq[k];
-          });
-          loseEquities[i] = payouts[3];
-        } else {
-          loseEquities = computeMalmuthHarvilleIcm(loseStacks, payouts);
-        }
-
-        const deltaWin = Math.max(0.01, winEquities[i] - baseEquities[i]);
-        const deltaLose = Math.max(0.01, baseEquities[i] - loseEquities[i]);
-        const bf = deltaLose / deltaWin;
-        const reqEq = (bf / (bf + 1)) * 100;
-        const riskPrem = Math.max(0, reqEq - 50);
-
-        const cell = {
-          hero: i + 1,
-          villain: j + 1,
-          bf: bf.toFixed(2),
-          reqEq: reqEq.toFixed(1),
-          riskPrem: riskPrem.toFixed(1),
-          deltaWin: Math.round(deltaWin),
-          deltaLose: Math.round(deltaLose),
+    const toCell = (cell) => {
+      if (!cell) return null;
+      if (cell.bubbleFactor === null) {
+        return {
+          hero: cell.heroIndex + 1,
+          villain: cell.villainIndex + 1,
+          bf: 'N/A',
+          bfValue: null,
+          reqEq: 'N/A',
+          riskPrem: '0.0',
+          deltaWin: 0,
+          deltaLose: Math.round(Math.max(0, cell.lossDollars)),
         };
-        row.push(cell);
-
-        if (bf > maxBfPair.bf) {
-          maxBfPair = {
-            hero: i + 1,
-            villain: j + 1,
-            bf: Number(bf.toFixed(2)),
-            reqEq: Number(reqEq.toFixed(1)),
-            riskPrem: Number(riskPrem.toFixed(1)),
-          };
-        }
       }
-      matrix.push(row);
-    }
+      return {
+        hero: cell.heroIndex + 1,
+        villain: cell.villainIndex + 1,
+        bf: cell.bubbleFactor.toFixed(2),
+        bfValue: cell.bubbleFactor,
+        reqEq: cell.requiredEquityPct.toFixed(1),
+        riskPrem: cell.riskPremiumPct.toFixed(1),
+        deltaWin: Math.round(cell.gainDollars),
+        deltaLose: Math.round(cell.lossDollars),
+      };
+    };
+    const matrix = table.matrix.map((row) => row.map(toCell));
+    const peak = table.highest;
+    const maxBfPair = peak
+      ? {
+          hero: peak.heroIndex + 1,
+          villain: peak.villainIndex + 1,
+          bf: Number(peak.bubbleFactor.toFixed(2)),
+          reqEq: Number(peak.requiredEquityPct.toFixed(1)),
+          riskPrem: Number(peak.riskPremiumPct.toFixed(1)),
+        }
+      : { hero: 1, villain: 2, bf: 1.0, reqEq: 50.0, riskPrem: 0 };
 
     return {
       stacks,
       payouts,
-      baseEquities: baseEquities.map((v) => Math.round(v)),
+      baseEquities: table.baseDollars.map((v) => Math.round(v)),
       matrix,
       maxBfPair,
       p2VsP1Cell: matrix[1][0],
@@ -291,10 +259,16 @@ export default function BubbleFactorCalculatorPage({
   }, [pageDesc]);
 
   const summaryText = `4-Handed Final Table Bubble Factor Matrix (Stacks ${metrics.stacks.join('/')} BB): P2 Vs P1 Bubble Factor = ${metrics.p2VsP1Cell.bf}x (${metrics.p2VsP1Cell.reqEq}% Req Equity, +${metrics.p2VsP1Cell.riskPrem}% Risk Premium) | Peak Table Pressure: P${metrics.maxBfPair.hero} Vs P${metrics.maxBfPair.villain} = ${metrics.maxBfPair.bf}x (${metrics.maxBfPair.reqEq}% Eq)`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Your Pairwise ICM Bubble Factor <strong>BF = &Delta;EV<sub>Lose</sub> / &Delta;EV<sub>Win</sub></strong> Determines Your Exact Required All-In Equity <strong>BF / (BF + 1)</strong> Against Each Specific Seat At The Table. Medium Stacks Facing The Chip Leader While A Micro-Stack Hangs On Routinely Face <strong>1.80x To 2.35x Bubble Factors (64% To 70% Required Equity)</strong>.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -302,111 +276,75 @@ export default function BubbleFactorCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
+      <ToolPageShell
+        slug="bubble-factor-calculator"
+        crumb="Final Table Bubble Factor Matrix"
+        heading="Final Table Pairwise ICM Bubble Factor & Risk Premium Matrix"
+        helpAnswer={directAnswer}
+        faqs={BUBBLE_FACTOR_FAQS}
+        embed={isEmbed}
+        intro={isEmbed ? null : directAnswer}
+      >
         {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Final Table Bubble Factor Matrix</span>
-          </nav>
+          <CalculatorShareAndPresets
+            toolTitle="Final Table Bubble Factor Matrix"
+            toolPath={canonicalPath}
+            summaryText={summaryText}
+            presets={BUBBLE_FACTOR_PRESETS}
+            onSelectPreset={handleSelectPreset}
+            activePresetId={activePresetId}
+          />
         )}
 
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Final Table Pairwise ICM Bubble Factor &amp; Risk Premium Matrix
-        </h1>
-
-        {!isEmbed && (
-          <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-              <strong>Direct Answer:</strong> Your Pairwise ICM Bubble Factor <strong>BF = &Delta;EV<sub>Lose</sub> / &Delta;EV<sub>Win</sub></strong> Determines Your Exact Required All-In Equity <strong>BF / (BF + 1)</strong> Against Each Specific Seat At The Table. Medium Stacks Facing The Chip Leader While A Micro-Stack Hangs On Routinely Face <strong>1.80x To 2.35x Bubble Factors (64% To 70% Required Equity)</strong>.
-            </p>
-
-            <CalculatorShareAndPresets
-              toolTitle="Final Table Bubble Factor Matrix"
-              toolPath={canonicalPath}
-              summaryText={summaryText}
-              presets={BUBBLE_FACTOR_PRESETS}
-              onSelectPreset={handleSelectPreset}
-              activePresetId={activePresetId}
-            />
-          </>
-        )}
-
-        <section
-          aria-label="Interactive Pairwise ICM Bubble Factor Matrix Solver"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 18px 0' }}>
+        <section className="sd-panel sd-tool-panel" aria-label="Interactive Pairwise ICM Bubble Factor Matrix Solver">
+          <h2 className="sd-section-title">
             Configure 4-Handed Final Table Stacks &amp; Payout Ladder
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
+          <div className="sd-tool-fields">
             {[
-              { label: 'Seat 1 Stack (BB Or Chips)', val: s1, set: setS1, step: 2, color: '#25c8ff' },
-              { label: 'Seat 2 Stack (BB Or Chips)', val: s2, set: setS2, step: 2, color: '#25c8ff' },
-              { label: 'Seat 3 Stack (BB Or Chips)', val: s3, set: setS3, step: 2, color: '#25c8ff' },
-              { label: 'Seat 4 Stack (BB Or Chips)', val: s4, set: setS4, step: 2, color: '#25c8ff' },
-              { label: '1st Place Prize ($)', val: p1, set: setP1, step: 1000, color: '#34d399' },
-              { label: '2nd Place Prize ($)', val: p2, set: setP2, step: 1000, color: '#34d399' },
-              { label: '3rd Place Prize ($)', val: p3, set: setP3, step: 1000, color: '#34d399' },
-              { label: '4th Place Prize ($)', val: p4, set: setP4, step: 1000, color: '#38bdf8' },
+              { label: 'Seat 1 Stack (BB Or Chips)', val: s1, set: setS1, step: 2 },
+              { label: 'Seat 2 Stack (BB Or Chips)', val: s2, set: setS2, step: 2 },
+              { label: 'Seat 3 Stack (BB Or Chips)', val: s3, set: setS3, step: 2 },
+              { label: 'Seat 4 Stack (BB Or Chips)', val: s4, set: setS4, step: 2 },
+              { label: '1st Place Prize ($)', val: p1, set: setP1, step: 1000 },
+              { label: '2nd Place Prize ($)', val: p2, set: setP2, step: 1000 },
+              { label: '3rd Place Prize ($)', val: p3, set: setP3, step: 1000 },
+              { label: '4th Place Prize ($)', val: p4, set: setP4, step: 1000 },
             ].map((inp) => (
-              <div key={inp.label}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                  {inp.label}
-                  <input
-                    type="number"
-                    step={inp.step}
-                    value={inp.val}
-                    onChange={(e) => inp.set(e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '10px 12px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#020608',
-                      color: inp.color,
-                      fontSize: 15,
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
+              <label key={inp.label} className="sd-field">
+                <span className="sd-field-label">{inp.label}</span>
+                <input
+                  className="sd-input"
+                  type="number"
+                  inputMode="decimal"
+                  step={inp.step}
+                  value={inp.val}
+                  onChange={(e) => inp.set(e.target.value)}
+                />
+              </label>
             ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 14, marginBottom: 22 }}>
+          <div className="sd-tool-metrics sd-tool-metrics-compact">
             {metrics.baseEquities.map((eqVal, idx) => (
-              <div key={`seat-eq-${idx + 1}`} style={{ background: '#020608', padding: 14, borderRadius: '2px', border: '1px solid #1e293b' }}>
-                <div style={{ fontSize: 11.5, color: '#94a3b8', textTransform: 'uppercase' }}>
-                  Seat {idx + 1} ({metrics.stacks[idx]} BB) Baseline ICM
-                </div>
-                <div style={{ fontSize: 24, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                  ${eqVal.toLocaleString('en-US')}
-                </div>
+              <div key={`seat-eq-${idx + 1}`} className="sd-metric">
+                <span className="sd-metric-label">Seat {idx + 1} ({metrics.stacks[idx]} BB) Baseline ICM</span>
+                <span className="sd-metric-value">${eqVal.toLocaleString('en-US')}</span>
               </div>
             ))}
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5, background: '#020608', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className={'sd-tool-table sd-stack ' + r3.bfTable}>
+              <caption>
                 Pairwise 4x4 Hero (Row) Vs. Villain (Column) Bubble Factor, Required Calling Equity, And Risk Premium
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 12px' }}>Hero \ Villain</th>
+                <tr>
+                  <th scope="col">Hero \ Villain</th>
                   {[0, 1, 2, 3].map((j) => (
-                    <th key={`col-${j}`} scope="col" style={{ padding: '10px 12px' }}>
+                    <th key={`col-${j}`} scope="col">
                       Vs Seat {j + 1} ({metrics.stacks[j]} BB)
                     </th>
                   ))}
@@ -414,33 +352,30 @@ export default function BubbleFactorCalculatorPage({
               </thead>
               <tbody>
                 {metrics.matrix.map((row, i) => (
-                  <tr key={`row-${i}`} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 12px', fontWeight: 800, color: '#f8fafc' }}>
+                  <tr key={`row-${i}`}>
+                    <td className="sd-cell-head" data-label="Hero \ Villain">
                       Hero Seat {i + 1} ({metrics.stacks[i]} BB)
                     </td>
                     {row.map((cell, j) => {
+                      const columnLabel = `Vs Seat ${j + 1} (${metrics.stacks[j]} BB)`;
                       if (!cell) {
                         return (
-                          <td key={`cell-${i}-${j}`} style={{ padding: '10px 12px', color: '#475569' }}>
+                          <td key={`cell-${i}-${j}`} className={r3.bfEmpty} data-label={columnLabel}>
                             --
                           </td>
                         );
                       }
-                      const highPressure = Number(cell.bf) >= 1.65;
+                      const highPressure = cell.bfValue !== null && cell.bfValue >= 1.65;
                       return (
-                        <td
-                          key={`cell-${i}-${j}`}
-                          style={{
-                            padding: '10px 12px',
-                            background: highPressure ? 'rgba(248, 113, 113, 0.08)' : 'transparent',
-                          }}
-                        >
-                          <div style={{ fontWeight: 800, color: highPressure ? '#f87171' : '#34d399', fontSize: 15 }}>
-                            {cell.bf}x BF ({cell.reqEq}% Eq)
-                          </div>
-                          <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 2 }}>
-                            +{cell.riskPrem}% Prem (-${cell.deltaLose} / +${cell.deltaWin})
-                          </div>
+                        <td key={`cell-${i}-${j}`} data-label={columnLabel}>
+                          <span className={r3.bfCell} data-pressure={highPressure ? 'high' : 'normal'}>
+                            <span className={r3.bfValue}>
+                              {cell.bfValue === null ? 'No Bubble Factor (Nothing To Gain)' : `${cell.bf}x BF (${cell.reqEq}% Eq)`}
+                            </span>
+                            <span className={r3.bfNote}>
+                              +{cell.riskPrem}% Prem (-${cell.deltaLose} / +${cell.deltaWin})
+                            </span>
+                          </span>
                         </td>
                       );
                     })}
@@ -449,10 +384,13 @@ export default function BubbleFactorCalculatorPage({
               </tbody>
             </table>
           </div>
+          <p data-bubble-factor-method-line="true" className="sd-tool-note">
+            {BUBBLE_FACTOR_METHOD_LINE}
+          </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="bubble-factor-calculator"
               toolName="Final Table Bubble Factor Matrix"
@@ -468,24 +406,24 @@ export default function BubbleFactorCalculatorPage({
               context="tools-bubble-factor-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker ICM &amp; Tournament Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/icm-calculator" className="sd-button sd-primary">
               Malmuth-Harville ICM Calculator
             </Link>
-            <Link href="/tools/chop-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/chop-calculator" className="sd-button">
               Final Table ICM Chop Calculator
             </Link>
-            <Link href="/tools/satellite-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/satellite-calculator" className="sd-button">
               Satellite Seat-Lock Calculator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#34d399', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -525,8 +463,8 @@ export default function BubbleFactorCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 
@@ -551,14 +489,14 @@ export async function getServerSideProps({ req, res, query }) {
   setPublicSeoHtmlCache(res);
   return {
     props: {
-      initialS1: Number(query?.s1) || 50,
-      initialS2: Number(query?.s2) || 32,
-      initialS3: Number(query?.s3) || 22,
-      initialS4: Number(query?.s4) || 8,
-      initialP1: Number(query?.p1) || 45000,
-      initialP2: Number(query?.p2) || 30000,
-      initialP3: Number(query?.p3) || 18000,
-      initialP4: query?.p4 !== undefined ? Number(query.p4) : 11000,
+      initialS1: stackOr(query?.s1, DEFAULT_STACKS[0]),
+      initialS2: stackOr(query?.s2, DEFAULT_STACKS[1]),
+      initialS3: stackOr(query?.s3, DEFAULT_STACKS[2]),
+      initialS4: stackOr(query?.s4, DEFAULT_STACKS[3]),
+      initialP1: prizeOr(query?.p1, DEFAULT_PAYOUTS[0]),
+      initialP2: prizeOr(query?.p2, DEFAULT_PAYOUTS[1]),
+      initialP3: prizeOr(query?.p3, DEFAULT_PAYOUTS[2]),
+      initialP4: prizeOr(query?.p4, DEFAULT_PAYOUTS[3]),
     },
   };
 }

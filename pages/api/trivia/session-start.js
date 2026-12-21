@@ -661,6 +661,7 @@ async function serveV2PvpSeat(res, sb, userId, match) {
     res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
     return res.status(200).json({
         ...toSoloStartResponse(data),
+        suddenDeath: data.suddenDeath === true,
         resumed: true,
         matchId: match.id,
         stake: Math.max(0, Math.floor(Number(match.stake_amount) || 0)),

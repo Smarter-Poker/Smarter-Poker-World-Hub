@@ -89,10 +89,10 @@ const CALCULATOR_ITEMS = [
     summary: 'Risk Of Ruin Probability Calculator Computing Buy-In Requirements Based On Winrate And Standard Deviation.',
   },
   {
-    title: 'Short-Stack Push/Fold Nash Equilibrium Chart',
+    title: 'Short-Stack Push/Fold Chart By Seat',
     href: '/tools/push-fold-calculator',
     badge: '5BB-20BB Jam',
-    summary: 'Unexploitable Short-Stack Tournament All-In Shove And Call Ranges From 5BB To 20BB With Big Blind Antes.',
+    summary: 'Short-Stack Tournament All-In Shove And Call Ranges From 5BB To 20BB: Heads-Up Nash For The Small Blind, Approximate For Other Seats.',
   },
   {
     title: 'PKO & Mystery Bounty Chip Equity Calculator',
@@ -133,8 +133,8 @@ const CALCULATOR_ITEMS = [
   {
     title: 'Tournament Payout & Prize Pool Distribution Calculator',
     href: '/tools/payout-calculator',
-    badge: 'TDA Prize Pool',
-    summary: 'Generates TDA-Compliant Tournament Prize Pool Distributions Across Top 10%, Top 15%, And Top 20% Structures.',
+    badge: 'Prize Pool',
+    summary: 'Computes Tournament Prize Pools And Estimated Payout Distributions Across Top 10%, Top 15%, And Top 20% House Curves.',
   },
   {
     title: 'Live Cash Game Rake & Time-Charge Calculator',
@@ -143,10 +143,10 @@ const CALCULATOR_ITEMS = [
     summary: 'Compares Casino Percentage Pot Drop Rake Plus Jackpot Drops Against Timed Seat Collection In BB/100.',
   },
   {
-    title: 'GTO Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator',
+    title: 'Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator',
     href: '/tools/3bet-calculator',
     badge: '3-Bet & 4-Bet Math',
-    summary: 'Calculates Solver-Approved In-Position And Out-Of-Position 3-Bet, Multiway Squeeze, And 4-Bet Sizing.',
+    summary: 'Calculates In-Position And Out-Of-Position 3-Bet, Multiway Squeeze, And 4-Bet Sizing From A Standard Sizing Rule.',
   },
   {
     title: 'Final Table ICM Vs Chip-Chop Deal Settlement Calculator',
@@ -182,7 +182,7 @@ const CALCULATOR_ITEMS = [
     title: 'Preflop Isolation Raise (Iso-Raise) Sizing Calculator',
     href: '/tools/iso-calculator',
     badge: 'Limper Punish Math',
-    summary: 'Calculates Optimal In-Position And Out-Of-Position Isolation Raise Sizing Over Multiple Live Limpers.',
+    summary: 'Calculates Standard-Rule In-Position And Out-Of-Position Isolation Raise Sizing Over Multiple Live Limpers.',
   },
   {
     title: 'Home Game Chip Set Breakdown & Starting Stack Planner',
@@ -203,10 +203,10 @@ const CALCULATOR_ITEMS = [
     summary: 'Copy-And-Paste Responsive Calculator Iframe Embeds And 44 Nightbot/StreamElements/Discord Commands.',
   },
   {
-    title: 'Interactive Flop Board Texture & GTO C-Bet Frequency Analyzer',
+    title: 'Interactive Flop Board Texture & C-Bet Guideline Analyzer',
     href: '/tools/board-texture-analyzer',
-    badge: 'Flop C-Bet Solver',
-    summary: 'Analyzes Any 3-Card Flop For Suit Texture, Pairing, Connectedness, Range Advantage, And Optimal GTO C-Bet Sizing.',
+    badge: 'Flop C-Bet Guideline',
+    summary: 'Analyzes Any 3-Card Flop For Suit Texture, Pairing, Connectedness And Exact Draw Density, With An Approximate Rule-Of-Thumb C-Bet Guideline.',
   },
   {
     title: 'Tournament M-Ratio, Effective M & Q-Ratio Survival Calculator',
@@ -242,7 +242,7 @@ const CALCULATOR_ITEMS = [
     title: 'Bad Beat Jackpot (BBJ) & High-Hand Promotion EV Calculator',
     href: '/tools/promo-ev-calculator',
     badge: 'BBJ & High-Hand EV',
-    summary: 'Calculates Exact Qualifier Hit Probabilities, Player/Table/Room Share $EV, And Breakeven Jackpot Pool Thresholds.',
+    summary: 'Calculates Enumerated Qualifier Hit Frequencies (Showdown Ceiling), Player/Table/Room Share $EV, And Breakeven Jackpot Pools.',
   },
   {
     title: 'What Beats What? Interactive Texas Hold\'em Showdown & Kicker Resolver',
@@ -278,7 +278,7 @@ const CALCULATOR_ITEMS = [
     title: 'Tournament Late-Registration & Re-Entry ICM EV Calculator',
     href: '/tools/late-reg-calculator',
     badge: 'Late-Reg ICM Boost',
-    summary: 'Computes ICM Chip Appreciation And Free Dollar Equity Gained When Late-Registering At 15BB To 30BB.',
+    summary: 'Prices A Late-Registration Starting Stack With Exact ICM Against Equal Opponent Stacks, Compared With Its Level 1 Value.',
   },
   {
     title: 'Poker Winrate Confidence-Interval & Sample Size Calculator',
@@ -347,22 +347,22 @@ const CALCULATOR_ITEMS = [
     summary: 'Models Street-By-Street Pot Growth, Remaining SPR Compression, And Cumulative Triple-Barrel Bluff Breakeven Thresholds.',
   },
   {
-    title: 'Heads-Up (HU) & 3-Max Short-Stack Nash Push/Fold/Limp Equilibrium Solver',
+    title: 'Heads-Up (HU) Short-Stack Nash Push/Fold Equilibrium Chart',
     href: '/tools/heads-up-push-fold-calculator',
-    badge: '1BB-25BB HU Nash',
-    summary: 'Unexploitable 1BB-To-25BB Heads-Up And 3-Max Small Blind Push/Limp And Big Blind Call Nash Equilibrium Charts.',
+    badge: '1BB-20BB HU Nash',
+    summary: 'Unexploitable 1BB-To-20BB Heads-Up Small Blind Push And Big Blind Call Nash Equilibrium Charts.',
   },
   {
-    title: 'Blind-Vs-Blind (SB Vs BB) GTO Range & Limp-Raise Matrix Calculator',
+    title: 'Blind-Vs-Blind (SB Vs BB) Pot Odds, MDF & Approximate Chart Calculator',
     href: '/tools/blind-vs-blind-calculator',
-    badge: 'SB Vs BB Equilibrium',
-    summary: 'Solves Small Blind Versus Big Blind Limp, Open-Raise, Iso-Raise, And Limp-3-Bet Frequencies From 20BB To 100BB.',
+    badge: 'SB Vs BB Pot Odds & MDF',
+    summary: 'Exact Big Blind Pot Odds And Minimum Defence Frequency Against A Small Blind Open, Plus An Approximate Rule-Of-Thumb Hand Chart For 25BB, 50BB Or 100BB.',
   },
   {
     title: 'Bankroll Shot-Taking, Stake Move-Up & Stop-Loss Ladder Calculator',
     href: '/tools/shot-taking-calculator',
     badge: '2-Tier Move-Up Plan',
-    summary: 'Builds A Disciplined Two-Tier Bankroll Move-Up Plan With Exact Shot Buy-In Budgets, Hard Drop-Down Floors, And Combined RoR.',
+    summary: 'Builds A Disciplined Two-Tier Bankroll Move-Up Plan With Exact Shot Buy-In Budgets, Hard Drop-Down Floors, And Stick Probability.',
   },
   {
     title: 'Pre-Session Mental Game Warm-Up & Post-Session Cooldown Builder',
@@ -371,10 +371,10 @@ const CALCULATOR_ITEMS = [
     summary: 'Three-Minute Pre-Session A-Game Readiness Diagnostic, Hard Stop-Loss Contract, And Post-Session Decision Grading Journal.',
   },
   {
-    title: 'Home Game Host Director: Live Waitlist, Random Seat Draw & Payout Ledger',
+    title: 'Home Game Tournament Director: Blind Clock, Prize Pool & Payouts',
     href: '/tools/home-game-director',
     badge: 'Host Console & Ledger',
-    summary: 'Browser-Native Home Poker Table Seat Randomizer, Buy-In And Rebuy Audit Ledger, And Minimum-Transfer Net Settlement Solver.',
+    summary: 'Run A Home Poker Tournament With A Full-Screen Blind Clock, A Rebuy And Add-On Prize Pool Counter, A Table Average M-Ratio Monitor And A Payout Splitter.',
   },
 ];
 
@@ -500,10 +500,10 @@ const AUTHORITY_HUB_ITEMS = [
   },
   {
     category: 'Board Textures',
-    title: 'Flop Board Texture & GTO C-Bet Strategy Authority Encyclopedia',
+    title: 'Flop Board Texture & C-Bet Guideline Encyclopedia',
     href: '/learn/board-textures',
     badge: '12 Flop Archetypes',
-    summary: 'Range Advantage, Nut Advantage, And Optimal 33% Vs 75% C-Bet Frequencies Across Canonical Flop Board Textures.',
+    summary: 'Range And Nut Advantage Notes And An Approximate Rule-Of-Thumb C-Bet Guideline Across 12 Canonical Flop Board Textures.',
   },
   {
     category: 'GTO Lessons',
@@ -786,7 +786,7 @@ export const SEARCH_INDEX = [
     href: boardTexturePath(bt.slug),
     title: bt.title,
     summary: bt.summary,
-    badge: `${bt.code} (${bt.optimalCbetSize})`,
+    badge: `${bt.code} (C-Bet Guideline ${bt.cbetTotalBetPct}%)`,
   })),
   ...US_POKER_STATES.map((st) => ({
     category: 'US State Guides',
@@ -1124,7 +1124,7 @@ export default function UniversalPokerSearchPage() {
       ).map((bt) => ({
         title: bt.title,
         href: boardTexturePath(bt.slug),
-        badge: `${bt.code} (${bt.optimalCbetSize})`,
+        badge: `${bt.code} (C-Bet Guideline ${bt.cbetTotalBetPct}%)`,
         summary: bt.summary,
       })),
     ];

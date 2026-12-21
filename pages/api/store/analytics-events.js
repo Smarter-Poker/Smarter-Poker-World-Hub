@@ -25,11 +25,16 @@ const EVENTS = new Set([
   'store_diamond_purchase_started',
   'store_section_opened',
   'store_viewed',
+  // The Sign Up For VIP row in both menus and on the home/lobby (2026-12-17).
+  'store_vip_signup_row_tapped',
+  'store_vip_signup_row_viewed',
 ]);
 const ROUTES = new Set(['diamonds', 'vip', 'merch', 'rewards', 'club-shop', 'fulfillment', 'unknown']);
 const PROPERTY_KEYS = new Set([
   'type', 'product', 'source', 'items', 'visible', 'matched', 'method', 'status', 'reason',
   'from', 'to',
+  // Which surface and offer a VIP signup came from (2026-12-17).
+  'entry', 'state', 'variant', 'native',
 ]);
 
 let client = null;

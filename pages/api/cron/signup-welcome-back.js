@@ -44,6 +44,9 @@ import { runOrganicWelcomeDrip } from '../../../src/lib/seo/organicWelcomeDripRu
 import { notify } from '../../../src/lib/notify';
 import { runAcademyRetentionReminders } from '../../../src/lib/academy/retentionReminderRunner.mjs';
 import { runKingsClubInviteOffers } from '../../../src/lib/acquisition/kingsClubInviteOffers.mjs';
+import { runStep2AbandonmentRecovery } from '../../../src/lib/acquisition/step2Recovery.mjs';
+import { runTicketQueueReconcileAndAlerts } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
+import { runKingsClubAdOfferSweep } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -181,14 +184,61 @@ async function handler(req, res) {
             kingsClubInvites = await runKingsClubInviteOffers(sb, {
                 sendEmail: sendBulkEmail,
                 sendSms,
-                notifyOwner: ({ userId, title, body, url, data }) =>
-                    notify(sb, { userId, type: 'club_invite_joined', title, body, url, data }),
                 log: (m) => console.log(m),
                 deadline: startedAt + 295_000,
             });
         } catch (e) {
             kingsClubInvites = { error: String(e?.message || e) };
             console.error('[kings-club-invites]', kingsClubInvites.error);
+        }
+
+        // Step-2 abandonment recovery email (2026-12-19): one-time personal nudge
+        // for club-invited OAuth users who paused before picking Poker Alias + Avatar.
+        // Rides this existing hourly schedule (zero net-new crons). Isolated try/catch.
+        let step2Recovery = null;
+        try {
+            step2Recovery = await runStep2AbandonmentRecovery(sb, {
+                sendEmail: sendBulkEmail,
+                log: (m) => console.log(m),
+                deadline: startedAt + 297_000,
+            });
+        } catch (e) {
+            step2Recovery = { error: String(e?.message || e) };
+            console.error('[step2-recovery]', step2Recovery.error);
+        }
+
+        // Authoritative ticket-queue reconciliation + silent-failure funnel health
+        // alerts (2026-12-20): syncs club_joined/phone_verified/first_hand_played and
+        // pages owner once/day if CAPI delivery or 24h lead follow-ups stall.
+        // Rides this existing hourly schedule (zero net-new crons). Isolated try/catch.
+        let funnelReconcile = null;
+        try {
+            funnelReconcile = await runTicketQueueReconcileAndAlerts(sb, {
+                notifyFn: ({ userId, title, body, url, tag, data }) =>
+                    notify(sb, { userId, type: 'system', title, body, url, tag, data, withPush: true }),
+                log: (m) => console.log(m),
+            });
+        } catch (e) {
+            funnelReconcile = { error: String(e?.message || e) };
+            console.error('[funnel-reconcile]', funnelReconcile.error);
+        }
+
+        // Kings Club paid ad offer auto-payout sweep (2026-12-20):
+        //   1. Expires unused 35-chip promo tickets past 30 days (returns 35 chips to Midway Union promo wallet).
+        //   2. Retries pending verified (phone + email) ad offers that waited on club join or freeze.
+        //   3. Sends 45-min verification nudges (SMS/email), Day 23/28 ticket expiry warnings,
+        //      24h first-hand activation nudges, and runs the silent auto-payout stall canary.
+        // Rides this existing hourly schedule (zero net-new crons). Isolated try/catch.
+        let kingsClubAdOffers = null;
+        try {
+            kingsClubAdOffers = await runKingsClubAdOfferSweep(sb, {
+                sendEmail: sendBulkEmail,
+                sendSms,
+                log: (m) => console.log(m),
+            });
+        } catch (e) {
+            kingsClubAdOffers = { error: String(e?.message || e) };
+            console.error('[kings-club-ad-offers]', kingsClubAdOffers.error);
         }
 
         // A player the promotion could not pay is an incident, not a success:
@@ -199,9 +249,9 @@ async function handler(req, res) {
         // the pager does not become a permanent alarm anyone learns to mute.
         if (summary.wallet_empty || summary.failed_new > 0) {
             const why = summary.wallet_empty ? 'Midway Union promo wallet cannot fund the chips' : `${summary.failed_new} player(s) could not be paid`;
-            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites });
+            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, funnelReconcile, kingsClubAdOffers });
         }
-        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites });
+        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, funnelReconcile, kingsClubAdOffers });
     } catch (err) {
         reportApiError(err, req);
         console.error('[signup-welcome-back]', err?.message || err);

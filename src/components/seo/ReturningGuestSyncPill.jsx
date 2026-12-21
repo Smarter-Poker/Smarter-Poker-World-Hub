@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { openQuickSignup } from './SmarterQuickSignupSheet';
+import { openQuickSignup } from './quickSignup';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
 export const GUEST_VISIT_COUNT_KEY = 'sp_visit_count_v1';
@@ -168,7 +168,7 @@ export default function ReturningGuestSyncPill({ currentPath = '/', signedIn = f
     return null;
   }
 
-  const copy = `Welcome Back - Sync Your ${savedSpotCount} Saved Spot${savedSpotCount === 1 ? '' : 's'} & Claim Free 30-Day VIP`;
+  const copy = `Welcome Back - Sync Your ${savedSpotCount} Saved Spot${savedSpotCount === 1 ? '' : 's'} & Claim 500 Free Diamonds`;
 
   const handleSyncClick = () => {
     trackSeoFunnelEvent('seo_calculator_save_bar_click', {

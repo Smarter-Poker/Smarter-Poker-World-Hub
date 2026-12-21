@@ -87,6 +87,7 @@ import { isVerifiedSolverQuestion } from '../../../lib/training/solverDecisionEv
 import { recordedRngFeedback } from '../../../lib/training/rngDecisionContract.mjs';
 import { measuredActionFrequencies } from '../../../lib/training/decisionCoaching.mjs';
 import { trainingSourcePresentation } from '../../../lib/training/cacheTruthContract.mjs';
+import { SPEED_GRIND_ADVANCE_DELAY_MS } from '../../../lib/training/answerRecordingBudget.mjs';
 import {
     CLUB_ARENA_GEOMETRY_SOURCE,
     TRAINING_SEAT_CONFIGS as SEAT_CONFIGS,
@@ -144,6 +145,7 @@ import { countLabel } from '../../../lib/format/countLabel.mjs';
 import ChartDecisionPrompt, { cardName, chartPositionName } from './ChartDecisionPrompt';
 import { chartOptionPresentation, deriveChartTable } from '../../../lib/training/chartTableView.mjs';
 import { getPlayerCount } from '../../../data/PLAYER_COUNT_MAP';
+import { TRAINING_PREFERENCES_SAVE, pacedTimeout } from '../../../lib/requestPace/pacedRouteBudget.mjs';
 
 const soundManager = typeof window !== 'undefined'
     ? new PokerSoundManager()
@@ -3537,7 +3539,7 @@ function UniversalDynamicTable({
         if (!prefsUserTouchedRef.current) return undefined;
         if (typeof window === 'undefined' || !getAccessToken()) return undefined;
         if (prefsSyncTimerRef.current) clearTimeout(prefsSyncTimerRef.current);
-        prefsSyncTimerRef.current = setTimeout(() => {
+        prefsSyncTimerRef.current = pacedTimeout(TRAINING_PREFERENCES_SAVE, () => {
             if (!getAccessToken()) return;
             const payload = {
                 colorblindMatrix: Boolean(colorblindMatrix),
@@ -3638,7 +3640,8 @@ function UniversalDynamicTable({
     }, []);
     useEffect(() => {
         if (!speedGrindMode || !showFeedback || feedbackResult !== 'correct' || isMultiStreetActive || !onNextHand) return undefined;
-        const timer = setTimeout(() => { onNextHand(); }, 450);
+        // The record-question cap is computed from this delay (answerRecordingBudget.mjs).
+        const timer = setTimeout(() => { onNextHand(); }, SPEED_GRIND_ADVANCE_DELAY_MS);
         return () => clearTimeout(timer);
     }, [speedGrindMode, showFeedback, feedbackResult, isMultiStreetActive, onNextHand]);
     const formatTableAmount = useCallback((bbAmount, { unit = true } = {}) => {
@@ -11749,7 +11752,7 @@ const styles = {
         maxWidth: 605,
         aspectRatio: '605 / 1000',
         borderRadius: 0,
-        background: 'transparent url("/hub/table-theme/tables/skin_classic_green.png") center / 100% 100% no-repeat',
+        background: 'transparent url("/hub/table-theme/tables/skin_classic_green-opt-v1.webp") center / 100% 100% no-repeat',
         // OUTER GOLD RING of the racetrack rail. The rail reads as two
         // concentric BRIGHT gold hoops with a black channel between them: this
         // border is hoop one, `feltSurface`'s ring is hoop two. Both hoops carry

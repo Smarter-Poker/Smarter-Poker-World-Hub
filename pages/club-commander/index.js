@@ -1,4 +1,5 @@
 import React from 'react';
+import { CLUB_COMMANDER_LISTINGS } from '../../src/lib/seo/listingProfiles.mjs';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
@@ -57,6 +58,7 @@ export default function ClubCommanderSeoHubPage() {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
       name: 'Club Commander By Smarter.Poker',
+      sameAs: [...CLUB_COMMANDER_LISTINGS],
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'Web, iOS, Android, Smart TV',
       url: COMMANDER_SITE_URL,

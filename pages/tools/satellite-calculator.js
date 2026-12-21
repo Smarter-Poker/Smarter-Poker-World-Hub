@@ -3,9 +3,12 @@
  *  TOURNAMENT SATELLITE SEAT-BUBBLE & MILESTONE SURVIVAL CALCULATOR (/tools/satellite-calculator)
  * ═══════════════════════════════════════════════════════════════════════════════
  * Computes Total Chips In Play & Target Average Seat Stack (Total_Chips / Seats_Awarded),
- * Hero Seat Lock Percentage (0% to 100%), Satellite Bubble Factor (1.5x to 8.0x), and
- * Required All-In Calling Equity vs Equal/Covering Stack (showing when even KK or AA
- * should fold if a seat is 98%+ locked!).
+ * Hero Seat Probability, Satellite Bubble Factor and Required All-In Calling Equity.
+ *
+ * Every probability on this page comes from src/lib/poker/satelliteIcm.mjs, which
+ * enumerates the Malmuth-Harville model exactly. Do not type a seat percentage,
+ * bubble factor or required equity into this file: the reference table is computed
+ * from the same module (pinned by __tests__/satellite-seat-math-is-exact-icm.law.test.mjs).
  *
  * House style: Title Case, zero em dashes, #SmarterCasinoRealism theme.
  */
@@ -21,64 +24,42 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r3 from '../../src/components/tools/ToolPagesR3.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderSatelliteCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-
-const SATELLITE_BENCHMARK_TABLE = [
-  {
-    stackRatio: '115%+ Of Target Seat Stack',
-    seatLockPct: '98.5% To 99.9% Locked',
-    bubbleFactor: '7.5x To 8.0x',
-    reqCallingEq: '88.2% To 88.9% Required',
-    actionWithPremiums: 'Fold Everything Including Pocket Aces (AA) Against A Covering Stack',
-  },
-  {
-    stackRatio: '95% To 110% Of Target Seat Stack',
-    seatLockPct: '92.0% To 97.5% Locked',
-    bubbleFactor: '4.5x To 6.5x',
-    reqCallingEq: '81.8% To 86.7% Required',
-    actionWithPremiums: 'Fold AKs, QQ, And KK; Call AA Only Against Shorter Stack If Safe',
-  },
-  {
-    stackRatio: '70% To 85% Of Target Seat Stack',
-    seatLockPct: '74.0% To 86.0% Locked',
-    bubbleFactor: '2.8x To 3.8x',
-    reqCallingEq: '73.7% To 79.2% Required',
-    actionWithPremiums: 'Fold AKo And JJ To Shoves; Open-Jam First-In To Pressure Medium Stacks',
-  },
-  {
-    stackRatio: '40% To 60% Of Target Seat Stack',
-    seatLockPct: '45.0% To 65.0% Locked',
-    bubbleFactor: '1.9x To 2.4x',
-    reqCallingEq: '65.5% To 70.6% Required',
-    actionWithPremiums: 'Use First-In Fold Equity Aggressively Against Medium Stacks',
-  },
-  {
-    stackRatio: 'Under 25% Of Target Seat Stack',
-    seatLockPct: '15.0% To 28.0% Locked',
-    bubbleFactor: '1.5x To 1.7x',
-    reqCallingEq: '60.0% To 63.0% Required',
-    actionWithPremiums: 'Must Double Up Soon; Shove Standard Nash Hands Before Blinds Hit',
-  },
-];
+import {
+  SATELLITE_ICM_MAX_EXPLICIT_STACKS,
+  formatBubbleFactor,
+  parseStackList,
+  premiumRuling,
+  satelliteReferenceLadder,
+  solveSatelliteSpot,
+} from '../../src/lib/poker/satelliteIcm.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const SATELLITE_FAQS = [
   {
     question: 'Why Should You Sometimes Fold Pocket Aces (AA) On A Satellite Bubble?',
     answer:
-      'In An Equal-Prize Satellite Awarding 10 Identical Seats, Finishing 1st And Finishing 10th Pay The Exact Same Prize. If Your Stack Already Guarantees A 98%+ Probability Of Surviving To A Seat By Folding Every Remaining Hand, Calling An All-In With Pocket Aces (85% Equity) Risks A 15% Chance Of Elimination For Almost Zero Additional Dollar Equity.',
+      'In An Equal-Prize Satellite Awarding 10 Identical Seats, Finishing 1st And Finishing 10th Pay The Exact Same Prize. When Folding Already Leaves You A Very High Seat Probability, Calling An All-In With Pocket Aces (About 85% Against A Random Hand) Risks Elimination For Very Little Additional Seat Probability. The Calculator Shows The Exact Equity A Call Needs For Your Stacks.',
   },
   {
     question: 'How Do You Calculate The Target Seat Stack In A Poker Satellite?',
     answer:
-      'Multiply Total Registered Entries By The Starting Chip Stack To Find Total Chips In Play, Then Divide By The Number Of Seats Awarded (Target Seat Stack = Total Chips In Play / Seats Awarded). Once You Accumulate Roughly 90% To 105% Of That Target Stack Near The Bubble, Survival Replaces Chip Accumulation.',
+      'Multiply Total Registered Entries By The Starting Chip Stack To Find Total Chips In Play, Then Divide By The Number Of Seats Awarded (Target Seat Stack = Total Chips In Play / Seats Awarded). The Closer Your Stack Is To That Target Near The Bubble, The Less Each Extra Chip Adds To Your Seat Probability.',
   },
   {
     question: 'What Is A Milestone (Target-Stack) Satellite Tournament?',
     answer:
       'In A Milestone Satellite, Any Player Whose Chip Count Reaches A Pre-Set Target Stack (For Example 100,000 Chips From A 10,000 Starting Stack In A 1-In-10 Qualifier) Immediately Wins Their Seat And Removes Their Chips From Play.',
+  },
+  {
+    question: 'How Does This Calculator Work Out Seat Probability?',
+    answer:
+      'It Uses The Malmuth-Harville Independent Chip Model: First Place Is Drawn In Proportion To Chips, Then Second Place Among The Remaining Players, Down To The Last Seat. The Result Is Enumerated Exactly, Not Estimated. Enter Every Remaining Stack For An Exact Table; If You Enter Only Your Own Stack, Every Opponent Is Assumed To Hold An Equal Share Of The Other Chips. The Model Ignores Blinds, Antes, Position And Skill.',
   },
 ];
 
@@ -99,6 +80,7 @@ export default function SatelliteCalculatorPage({
   const [playersRemaining, setPlayersRemaining] = useState(initialPlayersRemaining);
   const [heroStack, setHeroStack] = useState(initialHeroStack);
   const [bigBlind, setBigBlind] = useState(initialBigBlind);
+  const [stackListText, setStackListText] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -122,14 +104,22 @@ export default function SatelliteCalculatorPage({
     if (q.rem !== undefined) setPlayersRemaining(Math.max(2, Number(q.rem) || 12));
     if (q.hero !== undefined) setHeroStack(Math.max(100, Number(q.hero) || 105000));
     if (q.bb !== undefined) setBigBlind(Math.max(10, Number(q.bb) || 4000));
+    if (typeof q.stacks === 'string' && q.stacks) setStackListText(parseStackList(q.stacks.replace(/-/g, ' ')).join(', '));
   }, [router.isReady, router.query]);
 
+  // Every input the page restores from the address bar is written back to it,
+  // so a reload or a copied address reproduces the spot on screen. (Until
+  // 2026-12-17 start, val and the stack list were read but never written, so
+  // a reload silently fell back to defaults.)
   useSolvedSpotUrlSync({
     total: totalPlayers,
+    start: startingStack,
     seats: seatsAwarded,
+    val: seatValue,
     rem: playersRemaining,
     hero: heroStack,
     bb: bigBlind,
+    stacks: parseStackList(stackListText).slice(0, SATELLITE_ICM_MAX_EXPLICIT_STACKS - 1).join('-'),
   });
 
   const metrics = useMemo(() => {
@@ -141,55 +131,60 @@ export default function SatelliteCalculatorPage({
     const safeHero = Math.max(100, Number(heroStack) || 105000);
     const safeBb = Math.max(10, Number(bigBlind) || 4000);
 
-    const totalChips = safeTotal * safeStart;
-    const targetSeatStack = Math.round(totalChips / safeSeats);
-    const heroStackBb = safeHero / safeBb;
-    const targetRatio = safeHero / targetSeatStack;
-    const spotsFromBubble = Math.max(1, safeRem - safeSeats);
+    // Every other stack, when the player has listed them. The hero's own
+    // stack always comes from the Hero field, so the two cannot disagree.
+    const otherStacks = parseStackList(stackListText).slice(0, SATELLITE_ICM_MAX_EXPLICIT_STACKS - 1);
+    const everyStack = otherStacks.length >= 1;
 
-    // Compute Hero Seat Lock Percentage (0% to 100%)
-    const proximityBonus = spotsFromBubble <= 2 ? 1.08 : spotsFromBubble <= 4 ? 0.96 : 0.85;
-    const rawLock = Math.min(99.4, Math.max(2.0, Math.pow(Math.min(1.3, targetRatio), 0.78) * 86 * proximityBonus));
-    const seatLockPct = rawLock.toFixed(1);
-    const lockedDollarEv = Math.round((rawLock / 100) * safeVal);
+    const spot = everyStack
+      ? solveSatelliteSpot({ seats: safeSeats, stacks: [safeHero, ...otherStacks], heroIndex: 0, seatValue: safeVal })
+      : solveSatelliteSpot({
+          seats: safeSeats,
+          playersRemaining: safeRem,
+          totalChips: safeTotal * safeStart,
+          heroStack: safeHero,
+          seatValue: safeVal,
+        });
 
-    // Satellite Bubble Factor (1.5x to 8.0x)
-    const rawBf = 1.5 + Math.pow(rawLock / 100, 2.4) * (spotsFromBubble <= 2 ? 6.5 : 4.8);
-    const bubbleFactor = Math.min(8.0, Math.max(1.5, rawBf));
-    const reqCallingEquity = (bubbleFactor / (bubbleFactor + 1)) * 100;
-
-    const foldAaOrKk =
-      reqCallingEquity >= 85.5
-        ? 'Fold Pocket Aces (AA) And Pocket Kings (KK) Facing A Covering Shove (Seat Is 98%+ Locked)'
-        : reqCallingEquity >= 81.5
-        ? 'Fold Pocket Kings (KK), QQ, And AKs Facing A Covering Shove; Call AA Only'
-        : reqCallingEquity >= 74.0
-        ? 'Fold QQ, JJ, And AK; Call KK+ Or Shove First-In Over Shorter Stacks'
-        : 'Call Premiums (QQ+, AKs) And Use First-In Fold Equity To Build Toward Target Stack';
+    const totalChips = Math.round(spot.totalChips);
+    const targetSeatStack = Math.round(spot.targetSeatStack);
+    const bubbleFactorText = formatBubbleFactor(spot.bubbleFactor);
+    const ladder = satelliteReferenceLadder({
+      seats: safeSeats,
+      playersRemaining: spot.playersRemaining,
+      totalChips: spot.totalChips,
+      seatValue: safeVal,
+    });
 
     return {
       safeTotal,
       safeStart,
       safeSeats,
       safeVal,
-      safeRem,
+      safeRem: spot.playersRemaining,
       safeHero,
       safeBb,
+      everyStack,
+      otherStacks,
+      seatsAlreadyDecided: spot.playersRemaining <= safeSeats,
       totalChips,
       targetSeatStack,
-      heroStackBb: heroStackBb.toFixed(1),
-      targetPct: Math.round(targetRatio * 100),
-      seatLockPct,
-      lockedDollarEv,
-      bubbleFactor: bubbleFactor.toFixed(2),
-      reqCallingEquity: reqCallingEquity.toFixed(1),
-      foldAaOrKk,
+      heroStackBb: (safeHero / safeBb).toFixed(1),
+      targetPct: Math.round((safeHero / spot.targetSeatStack) * 100),
+      seatLockPct: spot.seatProbabilityPct.toFixed(1),
+      lockedDollarEv: spot.seatEquityDollars,
+      bubbleFactor: bubbleFactorText === null ? 'No Profitable Call' : `${bubbleFactorText}x`,
+      reqCallingEquity: spot.requiredEquityPct.toFixed(1),
+      villainStack: Math.round(spot.villainStack),
+      villainCoversHero: spot.villainCoversHero,
+      foldAaOrKk: premiumRuling(spot),
+      ladder,
     };
-  }, [totalPlayers, startingStack, seatsAwarded, seatValue, playersRemaining, heroStack, bigBlind]);
+  }, [totalPlayers, startingStack, seatsAwarded, seatValue, playersRemaining, heroStack, bigBlind, stackListText]);
 
   const handleCopyScenarioLink = () => {
     if (typeof window === 'undefined' || !navigator?.clipboard) return;
-    const shareUrl = `${window.location.origin}/tools/satellite-calculator?total=${metrics.safeTotal}&start=${metrics.safeStart}&seats=${metrics.safeSeats}&val=${metrics.safeVal}&rem=${metrics.safeRem}&hero=${metrics.safeHero}&bb=${metrics.safeBb}`;
+    const shareUrl = `${window.location.origin}/tools/satellite-calculator?total=${metrics.safeTotal}&start=${metrics.safeStart}&seats=${metrics.safeSeats}&val=${metrics.safeVal}&rem=${metrics.safeRem}&hero=${metrics.safeHero}&bb=${metrics.safeBb}${metrics.everyStack ? `&stacks=${metrics.otherStacks.join('-')}` : ''}`;
     navigator.clipboard.writeText(shareUrl);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2500);
@@ -199,7 +194,7 @@ export default function SatelliteCalculatorPage({
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const pageTitle = 'Tournament Satellite Seat-Bubble & Milestone Survival Calculator';
   const pageDesc =
-    'Calculate Target Satellite Seat Stack, Hero Seat Lock Percentage, Satellite Bubble Factor, And Required All-In Calling Equity Showing When To Fold KK Or AA.';
+    'Calculate Target Satellite Seat Stack, Exact ICM Seat Probability, Satellite Bubble Factor, And The Required All-In Calling Equity That Shows When To Fold KK Or AA.';
 
   const schema = useMemo(() => {
     return hubProductSchema({
@@ -224,10 +219,10 @@ export default function SatelliteCalculatorPage({
           },
           {
             name: 'Enter Remaining Players, Hero Stack, And Current Big Blind',
-            text: 'Specify How Many Players Remain Near The Bubble along With Your Current Chip Count And Big Blind.',
+            text: 'Specify How Many Players Remain Near The Bubble Along With Your Current Chip Count And Big Blind. For An Exact Table, Also Enter Every Other Remaining Stack.',
           },
           {
-            name: 'Check Seat Lock Percentage, Bubble Factor, And AA/KK Fold Threshold',
+            name: 'Check Seat Probability, Bubble Factor, And AA/KK Fold Threshold',
             text: 'Review Your Exact Required All-In Calling Equity Against A Covering Stack Before Risking Tournament Survival.',
           },
         ],
@@ -235,215 +230,175 @@ export default function SatelliteCalculatorPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> In An Equal-Payout Satellite Where 1st Through Nth Place Win Identical Seats, Chips Above The <strong>Target Seat Stack (Total Chips / Seats Awarded)</strong> Add Very Little Seat Probability, So Bubble Factors Climb Far Above Normal Tournament Levels And Even <strong>KK Or AA Can Be A Fold</strong> Facing A Covering All-In. Every Number Below Is Exact Malmuth-Harville ICM For The Stacks You Enter.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Tournament Satellite Seat-Bubble Calculator"
-        description="Calculate Target Satellite Seat Stack, Hero Seat Lock Percentage, Satellite Bubble Factor, And Required All-In Calling Equity Showing When To Fold KK Or AA."
+        description="Calculate Target Satellite Seat Stack, Exact ICM Seat Probability, Satellite Bubble Factor, And The Required All-In Calling Equity That Shows When To Fold KK Or AA."
         canonical="/tools/satellite-calculator"
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
-        {!isEmbed && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-            <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-              {' / '}
-              <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-              {' / '}
-              <span>Satellite Seat-Bubble Calculator</span>
-            </nav>
-            <Link
-              href="/search"
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#38bdf8',
-                background: '#101a20',
-                border: '1px solid #334155',
-                borderRadius: '2px',
-                padding: '5px 10px',
-                textDecoration: 'none',
-              }}
-            >
-              Press Cmd+K To Search All 400+ Tools &amp; Guides
-            </Link>
-          </div>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Tournament Satellite Seat-Bubble &amp; Milestone Survival Calculator
-        </h1>
-
-        {!isEmbed && (
+      <ToolPageShell
+        slug="satellite-calculator"
+        crumb="Satellite Seat-Bubble Calculator"
+        heading="Tournament Satellite Seat-Bubble & Milestone Survival Calculator"
+        helpAnswer={directAnswer}
+        faqs={SATELLITE_FAQS}
+        embed={isEmbed}
+        intro={isEmbed ? null : (
           <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> In An Equal-Payout Satellite Where 1st Through Nth Place Win Identical Seats, Chips Above The <strong>Target Seat Stack (Total Chips / Seats Awarded)</strong> Carry Near-Zero Marginal Value, Producing Extreme <strong>4.5x To 8.0x Bubble Factors</strong> Where Even <strong>KK Or AA Must Fold</strong> Facing A Covering All-In.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="Tournament Satellite Seat-Bubble Calculator"
-              toolPath={canonicalPath}
-              summaryText={`Satellite Bubble (${metrics.safeSeats} Seats, ${metrics.safeRem} Left): Target Stack = ${metrics.targetSeatStack.toLocaleString('en-US')} | Hero Seat Lock = ${metrics.seatLockPct}% | Bubble Factor = ${metrics.bubbleFactor}x (Req Equity ${metrics.reqCallingEquity}%)`}
-              presets={[
-                { id: 'wsop_main_sat', label: 'WSOP $10K Main Satellite Bubble (10 Seats / 11 Left)', total: 100, start: 15000, seats: 10, val: 10000, rem: 11, hero: 145000, bb: 6000 },
-                { id: 'wpt_milestone', label: 'WPT $3,500 Milestone Satellite (5 Seats / 7 Left)', total: 50, start: 20000, seats: 5, val: 3500, rem: 7, hero: 135000, bb: 8000 },
-                { id: 'short_stack_sat', label: 'Short-Stack Bubble Survival (8 Seats / 9 Left)', total: 80, start: 10000, seats: 8, val: 1100, rem: 9, hero: 45000, bb: 5000 },
-              ]}
-              onSelectPreset={(p) => {
-                setTotalPlayers(p.total);
-                setStartingStack(p.start);
-                setSeatsAwarded(p.seats);
-                setSeatValue(p.val);
-                setPlayersRemaining(p.rem);
-                setHeroStack(p.hero);
-                setBigBlind(p.bb);
-              }}
-            />
+            {directAnswer}
+            <div className={r3.inlineRow}>
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
           </>
         )}
+      >
+        {!isEmbed && (
+          <CalculatorShareAndPresets
+            toolTitle="Tournament Satellite Seat-Bubble Calculator"
+            toolPath={canonicalPath}
+            summaryText={`Satellite Bubble (${metrics.safeSeats} Seats, ${metrics.safeRem} Left): Target Stack = ${metrics.targetSeatStack.toLocaleString('en-US')} | Hero Seat Probability = ${metrics.seatLockPct}% | Bubble Factor = ${metrics.bubbleFactor} (Req Equity ${metrics.reqCallingEquity}%)`}
+            presets={[
+              { id: 'wsop_main_sat', label: 'WSOP $10K Main Satellite Bubble (10 Seats / 11 Left)', total: 100, start: 15000, seats: 10, val: 10000, rem: 11, hero: 145000, bb: 6000 },
+              { id: 'wpt_milestone', label: 'WPT $3,500 Milestone Satellite (5 Seats / 7 Left)', total: 50, start: 20000, seats: 5, val: 3500, rem: 7, hero: 135000, bb: 8000 },
+              { id: 'short_stack_sat', label: 'Short-Stack Bubble Survival (8 Seats / 9 Left)', total: 80, start: 10000, seats: 8, val: 1100, rem: 9, hero: 45000, bb: 5000 },
+            ]}
+            onSelectPreset={(p) => {
+              setTotalPlayers(p.total);
+              setStartingStack(p.start);
+              setSeatsAwarded(p.seats);
+              setSeatValue(p.val);
+              setPlayersRemaining(p.rem);
+              setHeroStack(p.hero);
+              setBigBlind(p.bb);
+            }}
+          />
+        )}
 
-        <section
-          aria-label="Interactive Satellite Seat-Bubble Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
-              Interactive Satellite Seat Lock &amp; Bubble Factor Solver
+        <section className="sd-panel sd-tool-panel" aria-label="Interactive Satellite Seat-Bubble Calculator">
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
+              Interactive Satellite Seat Probability &amp; Bubble Factor Solver
             </h2>
             <button
               type="button"
+              className="sd-button sd-primary"
               onClick={handleCopyScenarioLink}
-              style={{
-                padding: '8px 14px',
-                background: copiedLink ? '#059669' : '#25c8ff',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
+          <div className="sd-tool-fields">
             {[
-              { label: 'Total Players Registered', val: totalPlayers, set: setTotalPlayers, step: 10, color: '#f8fafc' },
-              { label: 'Starting Chip Stack', val: startingStack, set: setStartingStack, step: 1000, color: '#f8fafc' },
-              { label: 'Identical Seats Awarded', val: seatsAwarded, set: setSeatsAwarded, step: 1, color: '#25c8ff' },
-              { label: 'Seat Package Value ($)', val: seatValue, set: setSeatValue, step: 500, color: '#38bdf8' },
-              { label: 'Players Remaining Now', val: playersRemaining, set: setPlayersRemaining, step: 1, color: '#f87171' },
-              { label: 'Hero Current Chip Stack', val: heroStack, set: setHeroStack, step: 5000, color: '#34d399' },
-              { label: 'Current Big Blind Size', val: bigBlind, set: setBigBlind, step: 500, color: '#f8fafc' },
+              { label: 'Total Players Registered', val: totalPlayers, set: setTotalPlayers, step: 10 },
+              { label: 'Starting Chip Stack', val: startingStack, set: setStartingStack, step: 1000 },
+              { label: 'Identical Seats Awarded', val: seatsAwarded, set: setSeatsAwarded, step: 1 },
+              { label: 'Seat Package Value ($)', val: seatValue, set: setSeatValue, step: 500 },
+              { label: 'Players Remaining Now', val: playersRemaining, set: setPlayersRemaining, step: 1 },
+              { label: 'Hero Current Chip Stack', val: heroStack, set: setHeroStack, step: 5000 },
+              { label: 'Current Big Blind Size', val: bigBlind, set: setBigBlind, step: 500 },
             ].map((input) => (
-              <div key={input.label}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                  {input.label}
-                  <input
-                    type="number"
-                    min="1"
-                    step={input.step}
-                    value={input.val}
-                    onChange={(e) => input.set(e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '10px 12px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#020608',
-                      color: input.color,
-                      fontSize: 15,
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
+              <label key={input.label} className="sd-field">
+                <span className="sd-field-label">{input.label}</span>
+                <input
+                  className="sd-input"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  step={input.step}
+                  value={input.val}
+                  onChange={(e) => input.set(e.target.value)}
+                />
+              </label>
             ))}
           </div>
 
+          <label className="sd-field">
+            <span className="sd-field-label">Every Other Remaining Stack (Optional, Up To {SATELLITE_ICM_MAX_EXPLICIT_STACKS - 1})</span>
+            <input
+              className="sd-input"
+              type="text"
+              inputMode="text"
+              value={stackListText}
+              onChange={(e) => setStackListText(e.target.value)}
+              placeholder="Example: 220k, 150k, 110k, 80k, 50k"
+            />
+          </label>
+          <p className="sd-tool-notice">
+            {metrics.everyStack
+              ? `Exact For This Table: You Plus ${metrics.otherStacks.length} Listed ${metrics.otherStacks.length === 1 ? 'Opponent' : 'Opponents'} (${metrics.totalChips.toLocaleString('en-US')} Chips In Play). Players Remaining And Total Chips Now Come From This List.`
+              : `Only Your Stack Is Entered, So Each Of The Other ${metrics.safeRem - 1} Players Is Assumed To Hold An Equal ${metrics.villainStack.toLocaleString('en-US')} Chips. List Their Stacks For An Exact Table.`}
+          </p>
+
           {/* KPI Output Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Target Average Seat Stack
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.targetSeatStack.toLocaleString('en-US')} Chips
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Total Chips In Play: {metrics.totalChips.toLocaleString('en-US')}
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Target Average Seat Stack</span>
+              <span className="sd-metric-value sd-emphasis">{metrics.targetSeatStack.toLocaleString('en-US')}<span className="sd-metric-unit">Chips</span></span>
+              <span className="sd-metric-note">Total Chips In Play: {metrics.totalChips.toLocaleString('en-US')}</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Hero Seat Lock Percentage
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {metrics.seatLockPct}% Locked
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Hero Seat Probability (Exact ICM)</span>
+              <span className="sd-metric-value sd-emphasis">{metrics.seatLockPct}<span className="sd-metric-unit">% To Win A Seat</span></span>
+              <span className="sd-metric-note">
                 {metrics.targetPct}% Of Target ({metrics.heroStackBb} BB | ${metrics.lockedDollarEv.toLocaleString('en-US')} EV)
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Satellite Bubble Factor
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.bubbleFactor}x Factor
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {metrics.safeRem} Left For {metrics.safeSeats} Seats
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Satellite Bubble Factor</span>
+              <span className="sd-metric-value">{metrics.bubbleFactor}</span>
+              <span className="sd-metric-note">{metrics.safeRem} Left For {metrics.safeSeats} Seats</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f87171' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Required All-In Calling Equity
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f87171', marginTop: 4 }}>
-                {metrics.reqCallingEquity}% Eq
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Vs Equal Or Covering Stack All-In
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Required All-In Calling Equity</span>
+              <span className="sd-metric-value">{metrics.reqCallingEquity}<span className="sd-metric-unit">% Eq</span></span>
+              <span className="sd-metric-note">
+                {metrics.seatsAlreadyDecided
+                  ? 'Every Remaining Player Already Has A Seat'
+                  : `Calling A ${metrics.villainStack.toLocaleString('en-US')}-Chip All-In ${metrics.villainCoversHero ? 'That Covers You' : 'From A Shorter Stack'}`}
+              </span>
             </div>
           </div>
 
-          <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>
+          <div className={r3.card}>
+            <h3 className={r3.cardTitle}>
               Satellite Bubble Ruling For Premium Hands (QQ / KK / AA)
-            </div>
-            <div style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
+            </h3>
+            <p className="sd-tool-readout">
               {metrics.foldAaOrKk}
-            </div>
+            </p>
+            <p className="sd-tool-note">
+              Model: Malmuth-Harville ICM, Enumerated Exactly. One All-In Called For The Shorter Of The Two Stacks, No Blinds Or Antes In The Pot. Blinds, Position And Skill Are Not Modelled.
+            </p>
           </div>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="satellite-calculator"
-              toolName="Satellite Bubble & Seat-Lock Calculator"
+              toolName="Satellite Bubble & Seat Probability Calculator"
               eyebrow="Free Satellite Cloud Sync"
-              title="Save This Satellite Bubble & Seat-Lock Spot Free"
-              description="Sync Target Seat Stacks, Survival Lock Percentages & Satellite Bubble Factors Across Devices."
+              title="Save This Satellite Bubble Spot Free"
+              description="Sync Target Seat Stacks, Seat Probabilities & Satellite Bubble Factors Across Devices."
               ctaLabel="Save Satellite Spot Free"
-              summaryText={`Satellite Bubble (${metrics.safeSeats} Seats, ${metrics.safeRem} Left): Target Stack = ${metrics.targetSeatStack.toLocaleString('en-US')} | Hero Seat Lock = ${metrics.seatLockPct}% | Bubble Factor = ${metrics.bubbleFactor}x (Req Equity ${metrics.reqCallingEquity}%)`}
+              summaryText={`Satellite Bubble (${metrics.safeSeats} Seats, ${metrics.safeRem} Left): Target Stack = ${metrics.targetSeatStack.toLocaleString('en-US')} | Hero Seat Probability = ${metrics.seatLockPct}% | Bubble Factor = ${metrics.bubbleFactor} (Req Equity ${metrics.reqCallingEquity}%)`}
               redirectPath={canonicalPath}
             />
             <SmarterAccountUnlockGate
@@ -451,36 +406,36 @@ export default function SatelliteCalculatorPage({
               context="tools-satellite-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
-        {/* Reference Matrix */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
-            Satellite Seat-Bubble All-In Calling Equity &amp; Folding AA/KK Matrix
+        {/* Reference Matrix: computed from the same exact module as the solver above */}
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
+            Seat Probability And Calling Equity By Stack Size For This Satellite
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                How Satellite Seat Lock Probability Inflates Bubble Factors And Forces Folds With Premium Pairs
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
+                Exact ICM With {metrics.safeRem} Players Left For {metrics.safeSeats} Seats And {metrics.totalChips.toLocaleString('en-US')} Chips In Play, Every Opponent Holding An Equal Share Of The Other Chips
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Hero Stack Vs Target</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Seat Lock %</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Bubble Factor</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Required Calling Equity</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Action With QQ / KK / AA</th>
+                <tr>
+                  <th scope="col">Hero Stack Vs Target</th>
+                  <th scope="col">Hero Chips</th>
+                  <th scope="col">Seat Probability</th>
+                  <th scope="col">Bubble Factor</th>
+                  <th scope="col">Required Calling Equity</th>
                 </tr>
               </thead>
               <tbody>
-                {SATELLITE_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.stackRatio} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.stackRatio}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.seatLockPct}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.bubbleFactor}</td>
-                    <td style={{ padding: '10px 14px', color: '#f87171', fontWeight: 700 }}>{row.reqCallingEq}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.actionWithPremiums}</td>
+                {metrics.ladder.map((row) => (
+                  <tr key={row.fractionPct}>
+                    <td className="sd-cell-head" data-label="Hero Stack Vs Target">{row.fractionPct}% Of Target Seat Stack</td>
+                    <td data-label="Hero Chips">{Math.round(row.heroStack).toLocaleString('en-US')}</td>
+                    <td className="sd-cell-emphasis" data-label="Seat Probability">{row.seatProbabilityPct.toFixed(1)}%</td>
+                    <td className="sd-cell-value" data-label="Bubble Factor">{formatBubbleFactor(row.bubbleFactor) === null ? 'No Profitable Call' : `${formatBubbleFactor(row.bubbleFactor)}x`}</td>
+                    <td className="sd-cell-value" data-label="Required Calling Equity">{row.requiredEquityPct.toFixed(1)}%</td>
                   </tr>
                 ))}
               </tbody>
@@ -489,24 +444,24 @@ export default function SatelliteCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker ICM &amp; Tournament Survival Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/icm-calculator" className="sd-button sd-primary">
               Tournament ICM &amp; Final Table Solver
             </Link>
-            <Link href="/tools/m-ratio-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/m-ratio-calculator" className="sd-button">
               Harrington M-Ratio &amp; Effective M Calculator
             </Link>
-            <Link href="/tools/push-fold-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/push-fold-calculator" className="sd-button">
               Short-Stack Push/Fold Nash Chart
             </Link>
-            <Link href="/tools/staking-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/staking-calculator" className="sd-button">
               Staking &amp; Markup Split Calculator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -532,8 +487,8 @@ export default function SatelliteCalculatorPage({
               canonicalUrl={canonicalUrl}
               badgeType="gto"
               badgeLabel="Satellite ICM Bubble Solver"
-              badgeValue="Seat Lock % & AA/KK Fold Math"
-              summary="Interactive Tournament Satellite Seat-Bubble Calculator Computing Target Seat Stack, Seat Lock Probability, And Required All-In Calling Equity."
+              badgeValue="Exact Seat Probability & AA/KK Fold Math"
+              summary="Interactive Tournament Satellite Seat-Bubble Calculator Computing Target Seat Stack, Exact ICM Seat Probability, And Required All-In Calling Equity."
               slug="satellite-calculator"
             />
 
@@ -544,8 +499,8 @@ export default function SatelliteCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 
@@ -564,6 +519,7 @@ export async function getServerSideProps({ req, res, query }) {
       playersRemaining: query?.rem,
       heroStack: query?.hero,
       bb: query?.bb,
+      stacks: query?.stacks,
     });
     if (md) {
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');

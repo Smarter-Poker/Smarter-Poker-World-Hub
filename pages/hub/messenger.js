@@ -25,11 +25,15 @@ import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
 import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from 'react';
 import Image from 'next/image';
+import { ArenaSupport } from '../../src/components/messenger/ArenaSupport';
+import { ArenaRewardMessage, useArenaRewards } from '../../src/components/messenger/ArenaRewardMessage';
+import { arenaCard, isSupportThread, SUPPORT_ID } from '../../src/lib/messenger/arenaRewards.mjs';
 import { supabase } from '../../src/lib/supabase';
 import { getAuthUser, getAccessToken, ensureAuthReady, authedFetch } from '../../src/lib/authUtils';
 import useMessengerConversationLink from '../../src/hooks/useMessengerConversationLink';
 import useMessengerContinuity from '../../src/hooks/useMessengerContinuity';
 import ContinuityStatus from '../../src/components/messenger/ContinuityStatus';
+import { canUseWelcome, welcomeDraftKey } from '../../src/lib/notifications/joinWelcome.mjs';
 import { isMessageId, visibleMessageBoundary } from '../../src/lib/messengerContinuity.mjs';
 import { broadcastSync, listenBroadcast } from '../../src/lib/broadcastSync';
 import { HubErrorBoundary } from '../../src/components/ui/HubErrorBoundary';
@@ -44,10 +48,13 @@ import { eventBus, EventType, busEmit } from '../../src/engine/EventBus';
 import useTrainingBus from '../../src/hooks/useTrainingBus';
 import useMessengerSearch from '../../src/hooks/useMessengerSearch';
 import { resolveMessengerClubEntry } from '../../src/lib/messengerClubEntry.mjs';
+import MessengerChips from '../../src/components/messenger/dock/MessengerChips';
+import { AccountLabel, PokerAlias, SupportBadge } from '../../src/components/messenger/dock/PokerAlias';
+import { dockAccount, dockAccountLabel } from '../../src/components/messenger/dock/dockState.mjs';
 import { organizeConversations } from '../../src/lib/messengerOrganization.mjs';
 import { createMessengerSendOperation, restoreMessengerSendOperations, messengerOperationMessage,
     mergeMessengerPendingMessages, reconcileMessengerMessage, acknowledgeMessengerSend,
-    performMessengerSend, saveMessengerSendOperation } from '../../src/lib/messengerSendOperation.mjs';
+    performMessengerSend, saveMessengerSendOperation, takeClearedDraftRevision } from '../../src/lib/messengerSendOperation.mjs';
 import { dockFailureText } from '../../src/components/messenger/dock/dockState.mjs';
 
 
@@ -144,6 +151,7 @@ function compareMessageTimestamps(left, right) {
 import { Phone, Video, Search, Info, SquarePen } from 'lucide-react';
 import { spKeyActivate } from '../../src/lib/keyboardActivate';
 import { persistReadWithRetry, readFailureMessage } from '../../src/lib/messengerReadRetry.mjs';
+import { HEADER_STATS_REFRESH, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 const PhoneIcon = ({ size = 24, color = '#0084FF' }) => (
     <Phone size={size} color={color} strokeWidth={2.5} />
@@ -400,6 +408,7 @@ function MessengerPage() {
     workspaceRef.current = workspaceKey;
     const [activeConversation, setActiveConversation] = useState(null);
     const [messages, setMessages] = useState([]);
+    const arenaRewards = useArenaRewards(supabase, user?.id, messages);
     const messagesRef = useRef(messages);
     messagesRef.current = messages;
     const sendOperationsRef = useRef(new Map());
@@ -471,7 +480,7 @@ function MessengerPage() {
     // overwritten to Offline by every channel sync that did not include them,
     // so a person active anywhere else on Smarter.Poker read Offline here.
     const isActiveOtherOnline = !!activeConversation?.isJarvis || (!!activeOtherId && mergedOnlineUsers.has(activeOtherId));
-    const { controller: continuity, edit: editContinuity, flush: flushContinuity } = useMessengerContinuity({
+    const { controller: continuity, edit: editContinuity, flush: flushContinuity, beginSend: beginDraftSend, endSend: endDraftSend } = useMessengerContinuity({
         actorId: user?.id, scope: workspaceKey, identityRef: authIdentityRef,
         workspace: { workspace: workspaceSelection.clubId ? 'club' : 'social', clubId: workspaceSelection.clubId, folder: workspaceSelection.folder },
     });
@@ -982,29 +991,51 @@ function MessengerPage() {
         }
     };
     useMessengerConversationLink({
-        userId: user?.id, scope: workspaceKey, conversation: router.query.conversation, draft: router.query.draft, invoiceId: router.query.askInvoice,
+        userId: user?.id, scope: workspaceKey, conversation: router.query.conversation ?? router.query.c, draft: router.query.draft, invoiceId: router.query.askInvoice,
         resolve: (...args) => resolveConversationRef.current(...args),
     });
     const lastHandledConvLink = useRef(null);
     // ?recipientId=...&suggest=... (Club Arena's Add Chips, owner 2026-12-05):
     // the suggested message waits as ghost writing in that person's thread.
+    const [consumedWelcome, setConsumedWelcome] = useState(null);
+    const selectedWelcome = useRef(null);
     const linkSuggestion = useMemo(() => {
         const { recipientId, suggest } = router.query;
         if (typeof recipientId !== 'string' || typeof suggest !== 'string' || !suggest.trim()) return null;
-        return { recipientId, text: suggest.trim().slice(0, 200) };
-    }, [router.query]);
+        const noticeId = router.query.welcomeNotice;
+        if (noticeId !== undefined && (!isMessageId(noticeId) || consumedWelcome === noticeId)) return null;
+        return { recipientId, text: suggest.trim().slice(0, 200), noticeId };
+    }, [router.query, consumedWelcome]);
+    const welcomeKey = welcomeDraftKey(linkSuggestion, activeConversation, user?.id);
+    const updateMessageDraft = text => {
+        if (!text.trim()) selectedWelcome.current = null;
+        else if (welcomeKey && text === linkSuggestion.text) selectedWelcome.current = welcomeKey;
+        editContinuity(activeConversation.id, 'draft', { text, replyToId: continuity.state(activeConversation.id).draft.replyToId });
+    };
     useEffect(() => {
         if (!user?.id) return;
-        const { conversation, recipientId } = router.query;
-        const key = `${user.id}:${recipientId || ''}`;
-        if (conversation || !recipientId || lastHandledConvLink.current === key) return;
+        const { conversation = router.query.c, recipientId, welcomeNotice } = router.query;
+        if (welcomeNotice !== undefined && !isMessageId(welcomeNotice)) return;
+        const key = `${user.id}:${recipientId || ''}:${welcomeNotice || ''}`;
+        if (conversation || !isMessageId(recipientId) || lastHandledConvLink.current === key) return;
         lastHandledConvLink.current = key;
-        if (recipientId) {
-            (async () => {
-                const { data } = await supabase.from('profiles').select('id,username,avatar_url').eq('id', recipientId).maybeSingle();
-                if (data) await handleStartConversation(data);
-            })();
-        }
+        const generation = authGenerationRef.current;
+        const current = () => authGenerationRef.current === generation && lastHandledConvLink.current === key;
+        (async () => {
+            const { data, error } = await supabase.from('profiles').select('id,username,avatar_url').eq('id', recipientId).maybeSingle();
+            if (!current()) return;
+            if (error || !data) throw new Error('Profile Unavailable');
+            await handleStartConversation(data, '', welcomeNotice);
+        })().catch(error => {
+            if (!current()) return;
+            if (welcomeNotice && [403,409].includes(error?.status)) {
+                setConsumedWelcome(welcomeNotice);
+                setToast({ type: 'error', message: error.status === 409 ? 'Already Welcomed' : 'This Welcome Is No Longer Available' });
+                return;
+            }
+            lastHandledConvLink.current = null;
+            setToast({ type: 'error', message: 'Could Not Open This Player’s Conversation. Please Try Again.' });
+        });
     }, [user?.id, router.query]);
     useEffect(() => {
         if (!pendingConversationId) return;
@@ -1077,7 +1108,7 @@ function MessengerPage() {
             }
             // VERIFY: Debounced fetch confirms and fills remaining fields
             clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(async () => {
+            debounceTimer = pacedTimeout(HEADER_STATS_REFRESH, async () => {
                 try {
                     const authUser = getAuthUser();
                     if (!authUser) return;
@@ -2090,8 +2121,14 @@ function MessengerPage() {
         }
     };
 
-    const runSendOperation = async (operation) => {
-        if (!operation || authIdentityRef.current !== operation.actorId) return null;
+    // `draftTicket` is set when this send also clears the draft it was written
+    // from (useMessengerContinuity beginSend): the draft's revision goes with
+    // the send and the server's answer is taken without a separate save.
+    const runSendOperation = async (operation, draftTicket = null) => {
+        if (!operation || authIdentityRef.current !== operation.actorId) {
+            if (draftTicket) endDraftSend(draftTicket, { sent: false });
+            return null;
+        }
         const scope = workspaceRef.current;
         const generation = authGenerationRef.current;
         const current = () => authGenerationRef.current === generation && authIdentityRef.current === operation.actorId
@@ -2109,7 +2146,7 @@ function MessengerPage() {
         try {
             const receipt = await performMessengerSend(operation, {
                 storage: localStorage, currentActor: () => authGenerationRef.current === generation ? authIdentityRef.current : null,
-                changed,
+                changed, draftRevision: draftTicket?.revision,
                 send: body => {
                     if (authGenerationRef.current !== generation || authIdentityRef.current !== operation.actorId) throw new Error('Account Changed');
                     return authedFetch('/api/messenger/send-message', {
@@ -2119,6 +2156,7 @@ function MessengerPage() {
                     });
                 },
             });
+            if (draftTicket) endDraftSend(draftTicket, { sent: Boolean(receipt), clearedRevision: takeClearedDraftRevision(operation) });
             if (current()) {
                 if (receipt) {
                     loadConversationsRef.current?.(operation.actorId, { invalidate: true });
@@ -2128,6 +2166,7 @@ function MessengerPage() {
             }
             return receipt;
         } catch (error) {
+            if (draftTicket) endDraftSend(draftTicket, { sent: false });
             operation.status = 'failed';
             changed(operation);
             if (current()) setToast({ type: 'error', message: 'Message Could Not Be Saved For Retry. Please Check Browser Storage.' });
@@ -2153,8 +2192,9 @@ function MessengerPage() {
         try { saveMessengerSendOperation(localStorage, operation); }
         catch { setToast({ type: 'error', message: 'Message Could Not Be Saved For Retry. Your Draft Was Kept.' }); return null; }
         sendOperationsRef.current.set(operation.requestId, operation);
-        options.onRecorded?.();
-        return runSendOperation(operation);
+        // onRecorded may hand back a draft ticket (handleSendMessage).
+        const draftTicket = options.onRecorded?.() || null;
+        return runSendOperation(operation, draftTicket);
     };
     sendOperationRef.current = queueMessengerSend;
 
@@ -2290,13 +2330,51 @@ function MessengerPage() {
         const conversationId = activeConversation.id;
         const draftOwner = continuity.state(conversationId).draft;
         try {
-            await queueMessengerSend(finalContent, { onRecorded: () => {
-                if (controls.consumeDraft) continuity.clearDraftIfUnchanged(conversationId, draftOwner);
+            // Never trust a query-string operation ID. Resolve it against the
+            // caller's current, active card before using Messenger's existing
+            // atomic (sender_id, request_id) receipt. No draft click sends.
+            const requestId = controls.consumeDraft && welcomeKey &&
+                (selectedWelcome.current === welcomeKey || content.trim() === linkSuggestion.text)
+                ? linkSuggestion.noticeId : undefined;
+            if (requestId) {
+                if (sendOperationsRef.current.has(requestId)) {
+                    setToast({ type: 'error', message: 'Welcome Already Recorded. Check The Previous Message.' });
+                    return;
+                }
+                let row;
+                try {
+                    const response = await authedFetch('/api/notifications/feed?ids=' + requestId, { cache: 'no-store' });
+                    if (!response.ok) throw new Error('Lookup Failed');
+                    row = (await response.json()).notifications?.[0];
+                } catch {
+                    setToast({ type: 'error', message: 'Could Not Verify This Welcome. Your Draft Was Kept.' });
+                    return;
+                }
+                if (authIdentityRef.current !== user.id || activeConversationRef.current?.id !== conversationId) return;
+                if (!canUseWelcome(row, user.id, activeConversation.otherUser.id, requestId)) {
+                    setToast({ type: 'error', message: row?.joinNotice?.welcomed ? 'Already Welcomed' : 'This Join Notice Is No Longer Active' });
+                    return;
+                }
+            }
+            await queueMessengerSend(finalContent, { requestId, onRecorded: () => {
+                if (requestId) {
+                    selectedWelcome.current = null;
+                    setConsumedWelcome(requestId);
+                }
+                // The composer empties now. The draft on the account is cleared
+                // by the send itself; only when that is not possible (no ticket)
+                // is it cleared the old way, with a save of its own.
+                let draftTicket = null;
+                if (controls.consumeDraft) {
+                    draftTicket = beginDraftSend(conversationId, draftOwner);
+                    if (!draftTicket) continuity.clearDraftIfUnchanged(conversationId, draftOwner);
+                }
                 else if (draftOwner.replyToId) editContinuity(conversationId, 'draft', { text: draftOwner.text, replyToId: null });
                 setReplyToMessage(null);
                 controls.onRecorded?.();
                 if (historyWindowRef.current.hasNewer) void loadMessages(conversationId, { latest: true });
                 stickToBottomRef.current = true;
+                return draftTicket;
             } });
         } finally {
             if (sendLockRef.current === sendOwner) sendLockRef.current = null;
@@ -2712,8 +2790,9 @@ function MessengerPage() {
         }, 300);
     }, [user]);
 
-    const handleStartConversation = async (otherUser, prefillText = '') => {
+    const handleStartConversation = async (otherUser, prefillText = '', welcomeNotice) => {
         if (!user) return;
+        const generation = authGenerationRef.current;
         setSearchQuery('');
         setSearchResults([]);
 
@@ -2728,21 +2807,25 @@ function MessengerPage() {
                 },
                 body: JSON.stringify({
                     otherUserId: otherUser.id,
-                    // Club mode: scope the new conversation to the club identity so it
-                    // lands in the club inbox (personal inbox for the recipient).
-                    contextEntityId: selectedClub?.pageId || null,
-                    contextEntityType: selectedClub?.pageId ? 'club' : null,
+                    // A welcome belongs to the signed-in operator's own receipt,
+                    // never to a previously selected club page.
+                    ...(welcomeNotice ? { welcomeNotice } : {
+                        contextEntityId: selectedClub?.pageId || null,
+                        contextEntityType: selectedClub?.pageId ? 'club' : null,
+                    }),
                 }),
             });
             if (!resp.ok) {
                 const errData = await resp.json().catch(() => ({}));
-                throw new Error(errData.error || `HTTP ${resp.status}`);
+                throw Object.assign(new Error(errData.error || `HTTP ${resp.status}`), { status: resp.status });
             }
             const { conversationId: convId, isRequest } = await resp.json();
 
+            if (authGenerationRef.current !== generation || authIdentityRef.current !== user.id) return;
             const newConv = {
                 id: convId,
                 otherUser,
+                pokerAlias: otherUser.username,
                 last_message_preview: null,
                 last_message_at: new Date().toISOString(),
                 unreadCount: 0,
@@ -2775,6 +2858,7 @@ function MessengerPage() {
                 });
             }
         } catch (e) {
+            if (welcomeNotice) throw e;
             console.warn('Start conversation error:', e);
             setToast({ type: 'error', message: 'Could not create conversation. Please try again later.' });
             throw e; // re-throw so the caller (openCompose) can catch and handle it
@@ -2954,7 +3038,7 @@ function MessengerPage() {
         if (handledClubEntry.current === key) return;
         handledClubEntry.current = key;
         enterClubWorkspace(entry.club, entry.folder);
-    }, [user?.id, joinedClubs, router.query.clubId, router.query.forceIdentity, router.query.folder, router.query.conversation]);
+    }, [user?.id, joinedClubs, router.query.clubId, router.query.forceIdentity, router.query.folder, router.query.conversation, router.query.c]);
 
     // Jarvis was removed from Messenger (owner, 2026-11-27): no sidebar row
     // and no ?chat=jarvis deep link. /hub/live-help now lands on the inbox.
@@ -3092,7 +3176,10 @@ function MessengerPage() {
     };
 
     const continuityButtonStyle = { minHeight: 44, border: `1px solid ${C.border}`, borderRadius: 8, background: C.card, color: C.blue, padding: '8px 12px', cursor: 'pointer', fontSize: 13, fontWeight: 600 };
-    const otherUser = activeConversation?.otherUser;
+    // Refresh account details on inbox updates, including after an alias change.
+    const currentThread = conversations.find(row => row.id === activeConversation?.id) || activeConversation;
+    const otherUser = currentThread?.otherUser;
+    const supportThread = !blockedUserIds.includes(SUPPORT_ID) && conversations.find(isSupportThread);
 
     // A group thread has no other user, so every header that read otherUser
     // rendered blank for one - including the union's weekly statement thread.
@@ -3103,6 +3190,8 @@ function MessengerPage() {
         || activeConversation?.title
         || activeConversation?.group_name
         || (activeConversation?.is_group ? 'Group' : '');
+    const account = dockAccount(currentThread, user?.id, activeTitle);
+    const accountLabel = dockAccountLabel(currentThread, user?.id, activeTitle);
 
     return (
         <Fragment key="messenger-authenticated">
@@ -3283,7 +3372,7 @@ function MessengerPage() {
                             <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, color: C.blue }}>Messenger</h1>
                             {/* M6: Unread badge on sidebar header */}
                             {totalUnreadCount > 0 && (
-                                <div style={{
+                                <div key="header-unread-badge" style={{
                                     minWidth: 22, height: 22, borderRadius: 11,
                                     background: C.red, color: 'white',
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -3291,7 +3380,7 @@ function MessengerPage() {
                                 }}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</div>
                             )}
                             {totalUnreadCount > 0 && (
-                                <button type="button" onClick={markAllConversationsRead} disabled={markingAllRead}
+                                <button key="header-mark-all-read" type="button" onClick={markAllConversationsRead} disabled={markingAllRead}
                                     aria-label="Mark All Messages As Read" style={{ ...continuityButtonStyle, opacity: markingAllRead ? 0.6 : 1 }}>
                                     <span key={markingAllRead ? 'marking' : 'idle'}>{markingAllRead ? 'Marking...' : 'Mark All Read'}</span>
                                 </button>
@@ -3329,6 +3418,8 @@ function MessengerPage() {
                         theme={C}
                     />
 
+                    {!clubDrawerOpen && !isClubMode && <ArenaSupport actorId={user.id} key={`support:${user.id}`}
+                        openThread={supportThread ? () => handleSelectConversation(supportThread) : null} />}
                     {questionChoices && questionChoices.actor === user?.id && questionChoices.invoiceId === router.query.askInvoice && <section aria-label="Choose Invoice Conversation" style={{ padding: 16 }}>
                         {questionChoices.error ? <p role="alert">{questionChoices.error}</p> : <strong>Who Would You Like To Ask?</strong>}
                         {questionChoices.choices?.map(choice => <a key={choice.id} href={invoiceQuestionHref(questionChoices.invoiceId, choice.id)}
@@ -3351,7 +3442,7 @@ function MessengerPage() {
 
                     {/* Message Requests Banner — Facebook-style */}
                     {!clubDrawerOpen && messageRequestCount > 0 && (
-                        <Link href="/hub/messenger/requests" style={{
+                        <Link key="message-requests-banner" href="/hub/messenger/requests" style={{
                             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                             padding: '12px 16px', margin: '0 12px 8px', borderRadius: 10,
                             background: 'linear-gradient(135deg, rgba(0, 132, 255, 0.08), rgba(0, 132, 255, 0.04))',
@@ -3393,14 +3484,14 @@ function MessengerPage() {
                                     for both reads as a bug the first time a club
                                     inbox is opened. */}
                                 <div style={{ color: C.text, fontWeight: 500, marginBottom: 4 }}>
-                                    {workspaceSelection.folder === 'invoices' ? 'No Issued Invoices Yet' : isClubMode
+                                    <span>{workspaceSelection.folder === 'invoices' ? 'No Issued Invoices Yet' : isClubMode
                                         ? `No Messages In ${selectedClub?.name || 'This Club'} Yet`
-                                        : 'No Conversations Yet'}
+                                        : 'No Conversations Yet'}</span>
                                 </div>
                                 <div style={{ fontSize: 13, color: C.textSec, marginBottom: 20 }}>
-                                    {workspaceSelection.folder === 'invoices' ? 'Issued Invoices And Invoice Discussions Appear Here.' : isClubMode
+                                    <span>{workspaceSelection.folder === 'invoices' ? 'Issued Invoices And Invoice Discussions Appear Here.' : isClubMode
                                         ? 'Conversations you start while messaging as this club appear here. Your personal messages stay in your own inbox.'
-                                        : 'Search For People To Start Messaging!'}
+                                        : 'Search For People To Start Messaging!'}</span>
                                 </div>
                                 {workspaceSelection.folder !== 'invoices' && <button
                                     onClick={() => {
@@ -3422,6 +3513,7 @@ function MessengerPage() {
                         ) : (
                             <Fragment key="inbox-list">                                {/* Regular Conversations */}
                                 {organizeConversations(conversations, {
+                                    viewerId: user.id,
                                     pinnedIds: pinnedConvoIds,
                                     unreadOnly: router.query.filter === 'unread',
                                     query: searchQuery,
@@ -3704,6 +3796,7 @@ function MessengerPage() {
                                 }}>
                                     {isMobile && (
                                         <button
+                                            key="mobile-back-btn"
                                             onClick={() => {
                                                 setShowSidebar(true);
                                                 setActiveConversation(null);
@@ -3724,13 +3817,14 @@ function MessengerPage() {
                                     )}
 
                                     {activeConversation.isAccounting || !otherUser?.username
-                                        ? <div style={{ flexShrink: 0 }}><Avatar name={activeTitle} size={isMobile ? 36 : 40} showOnline={false} /></div>
-                                        : <Link href={`/hub/user/${otherUser.username}`} style={{ flexShrink: 0 }}><Avatar src={otherUser.avatar_url} name={activeTitle} size={isMobile ? 36 : 40} online={isActiveOtherOnline} /></Link>}
+                                        ? <div key="header-avatar-plain" style={{ flexShrink: 0 }}><Avatar name={activeTitle} size={isMobile ? 36 : 40} showOnline={false} /></div>
+                                        : <Link key="header-avatar-link" href={`/hub/user/${encodeURIComponent(otherUser.username)}`} style={{ flexShrink: 0 }}><Avatar src={otherUser.avatar_url} name={activeTitle} size={isMobile ? 36 : 40} online={isActiveOtherOnline} /></Link>}
 
                                     {/* minWidth 0 lets a long name truncate instead of pushing the call buttons off a phone screen. */}
                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                        <div style={{ color: C.text, fontWeight: 600, fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{activeTitle}</div>
-                                        {activeConversation.relationshipTags?.length > 0 && <div aria-label="Club Relationships" style={{ color: C.blue, fontSize: 12, fontWeight: 600, maxHeight: isMobile ? 32 : 96, overflowY: 'auto', overflowWrap: 'anywhere' }}>
+                                        <div data-user-content title={accountLabel} style={{ color: C.text, fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere', whiteSpace: account.alias ? 'normal' : 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><SupportBadge thread={currentThread} /><span>{account.alias ? account.name : <PokerAlias conversation={currentThread} account={account} />}</span></div>
+                                        {account.alias && <div key="account-alias" data-user-content style={{ color: C.textSec, fontSize: 13, overflowWrap: 'anywhere' }}><PokerAlias conversation={currentThread} account={account} /></div>}
+                                        {activeConversation.relationshipTags?.length > 0 && <div key="header-relationship-tags" aria-label="Club Relationships" style={{ color: C.blue, fontSize: 12, fontWeight: 600, maxHeight: isMobile ? 32 : 96, overflowY: 'auto', overflowWrap: 'anywhere' }}>
                                             {activeConversation.relationshipTags.map(tag => <div key={tag.clubId}>{tag.label}</div>)}
                                         </div>}
                                         <div style={{ fontSize: 12, color: isActiveOtherOnline ? C.green : C.textSec, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -3796,6 +3890,8 @@ function MessengerPage() {
                                             }}><InfoIcon size={20} /></button>}
                                     </div>
                                 </div >
+
+                                <MessengerChips db={supabase} viewer={user?.id} conversation={currentThread} account={account} />
 
                                 {/* Message Search Bar */}
                                 {
@@ -3973,7 +4069,7 @@ function MessengerPage() {
                                         <Avatar src={otherUser?.avatar_url} name={activeTitle} size={80} showOnline={false} />
                                         <div style={{ marginTop: 12, fontWeight: 600, fontSize: 17 }}><span>{activeTitle}</span></div>
                                         <div style={{ color: C.textSec, fontSize: 13 }}><span>Smarter.Poker Member</span></div>
-                                        {otherUser?.username && <Link href={`/hub/user/${otherUser.username}`} style={{
+                                        {otherUser?.username && <Link href={`/hub/user/${encodeURIComponent(otherUser.username)}`} style={{
                                             display: 'inline-block',
                                             marginTop: 12,
                                             padding: '8px 16px',
@@ -4017,6 +4113,7 @@ function MessengerPage() {
                                         return (
                                         _validMessages.map((msg, i) => {
                                             const isOwn = msg.sender_id === user.id;
+                                            const card = arenaCard(msg, user.id, arenaRewards);
                                             const prevMsg = _validMessages[i - 1];
                                             const nextMsg = _validMessages[i + 1];
                                             const showAvatar = !prevMsg || prevMsg.sender_id !== msg.sender_id;
@@ -4038,7 +4135,7 @@ function MessengerPage() {
                                             return (
                                                 <Fragment key={msg.id}>
                                                     {showDateDivider && (
-                                                        <div style={{
+                                                        <div key="date-divider" style={{
                                                             display: 'flex', alignItems: 'center', gap: 12,
                                                             padding: '12px 16px', margin: '4px 0',
                                                         }}>
@@ -4051,9 +4148,10 @@ function MessengerPage() {
                                                             <div style={{ flex: 1, height: 1, background: C.border }} />
                                                         </div>
                                                     )}
-                                                    <div data-message-id={msg.id} data-client-request-id={msg.request_id || undefined} data-send-status={msg.status || undefined}>
+                                                    <div key="message-row" data-message-id={msg.id} data-client-request-id={msg.request_id || undefined} data-send-status={msg.status || undefined}>
                                                     <MessageBubble
                                                         message={msg}
+                                                        rewardCard={card && <ArenaRewardMessage key="arena-reward" card={card} messageId={msg.id} />}
                                                         isOwn={isOwn}
                                                         showAvatar={showAvatar}
                                                         sender={msg.profiles}
@@ -4087,14 +4185,14 @@ function MessengerPage() {
                                         </div>
                                     )}
                                     {/* Typing indicator */}
-                                    {otherTyping && <TypingIndicator name={otherUser?.display_name || otherUser?.username} theme={C} />}
-                                    {hasNewerMessages && <button type="button" disabled={loadingNewerMessages} onClick={loadNewerMessages}
+                                    {otherTyping && <TypingIndicator key="other-typing" name={otherUser?.display_name || otherUser?.username} theme={C} />}
+                                    {hasNewerMessages && <button key="load-newer-btn" type="button" disabled={loadingNewerMessages} onClick={loadNewerMessages}
                                         style={{ ...continuityButtonStyle, display: 'block', margin: '12px auto' }}>
                                         <span key={loadingNewerMessages ? 'loading-newer' : 'load-newer'}>
                                             {loadingNewerMessages ? 'Loading Newer Messages...' : 'Load Newer Messages'}
                                         </span>
                                     </button>}
-                                    <div ref={messagesEndRef} />
+                                    <div key="messages-end-anchor" ref={messagesEndRef} />
                                 </div>
 
                                 {/* Phase 3: Scroll-to-bottom FAB */}
@@ -4148,6 +4246,10 @@ function MessengerPage() {
                                         <span style={{ fontWeight: 600 }}>{`Messaging As ${clubPage.name}`}</span>
                                     </div>
                                 )}
+                                {isMobile && isSupportThread(currentThread) && !isClubMode && !blockedUserIds.includes(SUPPORT_ID) &&
+                                    <div key={`support-actions:${user.id}`} style={{ maxHeight: '36dvh', overflowY: 'auto', flexShrink: 0 }}>
+                                        <ArenaSupport actorId={user.id} messageId={messages.slice().reverse().find(m => arenaRewards?.message_ids?.includes(m.id))?.id} />
+                                    </div>}
                                 {/* Message Input */}
                                 {/* Reply banner — shows when replying to a message */}
                                 {replyToMessage && (
@@ -4197,7 +4299,7 @@ function MessengerPage() {
                                 <ContinuityStatus controller={continuity} conversationId={activeConversation.isJarvis ? null : activeConversation.id} theme={C}
                                     onUsePosition={position => loadMessages(activeConversation.id, position.messageId ? { anchorMessageId: position.messageId, offset: position.offset } : { latest: true })} />
                                 <MessageInput key={`${user.id}:${activeConversation.id}`} onSend={handleSendMessage} onTyping={broadcastTyping} onMediaUpload={handleMediaUpload} onGifSend={handleGifSend} onVoiceSend={handleVoiceSend} stagedFile={stagedMediaFile} onStagedFileConsumed={() => setStagedMediaFile(null)} autoFocus={composeFocus} value={activeConversation.isJarvis ? undefined : continuity.state(activeConversation.id).draft.text}
-                                    onDraftChange={activeConversation.isJarvis ? undefined : text => editContinuity(activeConversation.id, 'draft', { text, replyToId: continuity.state(activeConversation.id).draft.replyToId })}
+                                    onDraftChange={activeConversation.isJarvis ? undefined : updateMessageDraft}
                                     suggestion={linkSuggestion && activeConversation.otherUser?.id === linkSuggestion.recipientId ? linkSuggestion.text : ''} theme={C} />
 
                                 {showUserInfo && !activeConversation.isJarvis && (() => {
@@ -4243,7 +4345,7 @@ function MessengerPage() {
                                             <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
                                                 <div style={{ textAlign: 'center', marginBottom: 20 }}>
                                                     <Avatar src={otherUser?.avatar_url} name={activeTitle} size={64} online={!activeConversation.is_group && isActiveOtherOnline} theme={C} />
-                                                    <div style={{ marginTop: 10, fontWeight: 700, fontSize: 16, color: C.text }}>{activeTitle}</div>
+                                                    <div style={{ marginTop: 10, fontWeight: 700, fontSize: 16, color: C.text }} data-user-content><AccountLabel conversation={currentThread} account={account} /></div>
                                                     {!activeConversation.isAccounting && !activeConversation.is_group && otherUser?.username && (
                                                         <Link
                                                             href={`/hub/user/${encodeURIComponent(otherUser.username)}`}

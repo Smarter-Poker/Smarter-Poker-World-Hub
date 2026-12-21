@@ -12,7 +12,7 @@
  * verifier (src/lib/adminSecondFactor.js) with a real signed cookie.
  * Run: node --experimental-vm-modules --test __tests__/operator-writes-outside-the-console-need-the-second-factor.test.mjs
  */
-import test from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import * as nodeCrypto from 'node:crypto';
 import { createRouteContext, loadModule, response, fakeSupabase } from './helpers/api-route-vm.mjs';
@@ -39,7 +39,18 @@ function factorWorld({ factor, strict = false, unreadable = false, profile = { r
         loadPolicy: async () => null,
     });
 }
-test.afterEach(() => _setAdminSecondFactorDepsForTests(null));
+// Each test puts the real second-factor dependencies back when it ends. A
+// root-level afterEach here would run after every other file's tests too when
+// the files are imported into one process.
+function test(name, fn) {
+    return nodeTest(name, async (t) => {
+        try {
+            await fn(t);
+        } finally {
+            _setAdminSecondFactorDepsForTests(null);
+        }
+    });
+}
 
 const proofCookie = async (userId = OPERATOR) => `mfa_session=${await mintMfaProofToken(userId, Date.now(), SIGNING_SECRET)}`;
 

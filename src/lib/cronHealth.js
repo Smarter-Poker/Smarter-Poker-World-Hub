@@ -26,11 +26,16 @@
  *     an unauthorized hit is a stranger probing the URL, not a run; letting
  *     it write would let anyone on the internet overwrite last_run_at and
  *     poison the freshness signal.
+ *   - A job that keeps failing opens one operational alert and the next good
+ *     run closes it (ops/cronFailureAlerts.mjs). Also fail-open.
  */
 import { refuseIfDecoy } from './security/decoyCredentials.mjs';
 import { createClient } from '@supabase/supabase-js';
+import { nextFailureEpisode, settleFailureEpisode } from './ops/cronFailureAlerts.mjs';
 
-const TELEMETRY_TIMEOUT_MS = 8000;
+// Together these are the most a cron response can be held back: 10 seconds.
+const TELEMETRY_TIMEOUT_MS = 6000;
+const FAILURE_ALERT_TIMEOUT_MS = 4000;
 const CRON_ROUTE_PREFIX = '/api/cron';
 
 let _client = null;
@@ -42,6 +47,42 @@ function getServiceClient() {
     _client = createClient(url, key, { auth: { persistSession: false } });
   }
   return _client;
+}
+
+// The metadata column to store with this run, after opening or closing the job's
+// failure alert. Empty (column untouched) when there is nothing to change or the
+// previous run could not be read.
+async function failureMetadata(client, cronName, { failed, errorMessage }) {
+  const deadline = AbortSignal.timeout(FAILURE_ALERT_TIMEOUT_MS);
+  const outOfTime = new Promise((_, reject) => {
+    deadline.addEventListener('abort', () => reject(new Error('alert time budget spent')), { once: true });
+  });
+  outOfTime.catch(() => {});
+  try {
+    const { data: previous, error } = await client
+      .from('cron_health_log')
+      .select('last_run_at,metadata')
+      .eq('cron_name', cronName)
+      .abortSignal(deadline)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!failed && !previous?.metadata?.failure_episode) return {};
+    const nowMs = Date.now();
+    const next = nextFailureEpisode({ previous, failed, errorMessage, nowMs });
+    // An alert that could not be written leaves the episode as it was, so the
+    // next run tries again.
+    let episode = next.episode || next.ended;
+    try {
+      episode = await Promise.race([settleFailureEpisode(cronName, next, { nowMs }), outOfTime]);
+    } catch (alertErr) {
+      console.warn('[cronHealth]', cronName, 'failure alert not recorded:', alertErr?.message || alertErr);
+    }
+    const { failure_episode: _ended, ...rest } = previous?.metadata || {};
+    return { metadata: episode ? { ...rest, failure_episode: episode } : rest };
+  } catch (err) {
+    console.warn('[cronHealth]', cronName, 'previous run not read:', err?.message || err);
+    return {};
+  }
 }
 
 export function withCronHealth(cronName, handler) {
@@ -82,6 +123,7 @@ export function withCronHealth(cronName, handler) {
           : code >= 400
             ? `http_${code}`
             : null;
+        const metadata = await failureMetadata(client, cronName, { failed, errorMessage });
         const { error: telemetryErr } = await client
           .from('cron_health_log')
           .upsert(
@@ -91,6 +133,7 @@ export function withCronHealth(cronName, handler) {
               last_status: status,
               last_duration_ms: Date.now() - started,
               error_message: errorMessage,
+              ...metadata,
             },
             { onConflict: 'cron_name' }
           )

@@ -162,6 +162,12 @@ export async function notify(supabase, args = {}) {
             // store-only delivery returns none. The owner-operational branch
             // below names its original by the confirmed destination instead.
             const row = Array.isArray(data) ? data[0] : data;
+            // A BEFORE INSERT policy can intentionally suppress the entire
+            // delivery. An inline push must not bypass that decision.
+            if (!operational && !row?.id) {
+                if (wantsPush) out.push = { sent: false, skipped: true, reason: 'notification_suppressed' };
+                return out;
+            }
             out.notificationId = row?.id || null;
             out.ok = true;
             inserted = true;
@@ -223,7 +229,16 @@ export async function notify(supabase, args = {}) {
     }
 
     // -- Branch B: web push ---------------------------------------------------
-    if (wantsPush && duplicateConflict) {
+    // Mirror the actor sources checked by fn_notification_delivery_guard.
+    // A lost insert response gives us no evidence that this actor was allowed.
+    const requiresReceipt = args.actorId || ['member_joined', 'club_invite_joined',
+        'new_message', 'friend_accept', 'comment', 'like', 'home_game_new', 'home_game_cancelled',
+        'home_group_announcement'].includes(args.type) ||
+        ['referee_id', 'actor_id', 'newUserId', 'sender_id', 'friend_id', 'liker_id', 'commenter_id']
+            .some(key => args.data?.[key]);
+    if (wantsPush && !inserted && !duplicateConflict && requiresReceipt) {
+        out.push = { sent: false, skipped: true, reason: 'notification_unconfirmed' };
+    } else if (wantsPush && duplicateConflict) {
         out.push = { sent: false, skipped: true, reason: 'duplicate_notification' };
     } else if (wantsPush) {
         try {

@@ -17,10 +17,13 @@ import {
     toWhatsAppAddress,
     otpDeliveryRoute,
     describeOtpDeliveryError,
-    sendPreludeVerification,
-    checkPreludeVerification,
-    mapChannelToPrelude,
-    PRELUDE_VERIFY_MARKER,
+    sendTwilioVerification,
+    checkTwilioVerification,
+    sendTwilioCodeText,
+    mapChannelToTwilioVerify,
+    twilioCredentials,
+    twilioVerifyConfigured,
+    TWILIO_VERIFY_MARKER,
 } from '../src/lib/phoneVerification.mjs';
 import {
     savePendingPhoneVerification,
@@ -97,15 +100,16 @@ test('send-otp and verify-otp allow international E.164 numbers plus SMS, Voice 
 
     assert.match(send, /isValidPhoneE164\(cleanPhone\)/);
     assert.doesNotMatch(send, /Please enter a valid 10-digit US phone number/);
-    // 2026-12-11: every channel (SMS, voice call, WhatsApp) is carried by
-    // Prelude Verify; the Twilio paths are retired and cannot come back.
-    assert.match(send, /channel === 'whatsapp' && !preludeWhatsAppEnabled/);
-    assert.match(send, /sendPreludeVerification\(\{/);
+    // 2026-12-19: every channel (SMS, voice call, WhatsApp) is carried by
+    // Twilio Verify. The stand-in provider used while Twilio was locked is gone.
+    assert.match(send, /channel === 'whatsapp' && !twilio\.verifyWhatsAppEnabled/);
+    assert.match(send, /sendTwilioVerification\(\{/);
     assert.match(send, /describeOtpDeliveryError\(error\?\.code, requestedChannel\)/);
-    assert.doesNotMatch(send, /from 'twilio'|client\.calls\.create|client\.messages\.create|verifications\.create|TWILIO_/);
+    assert.doesNotMatch(send, /from 'twilio'|client\.calls\.create|client\.messages\.create|PRELUDE|prelude\.dev/i);
 
     assert.match(verify, /isValidPhoneE164\(cleanPhone\)/);
-    assert.doesNotMatch(verify, /from 'twilio'|verificationChecks\.create/);
+    assert.match(verify, /checkTwilioVerification\(\{/);
+    assert.doesNotMatch(verify, /from 'twilio'|PRELUDE|prelude\.dev/i);
 });
 
 test('VerificationConsole exposes country code selector and SMS / Phone Call / WhatsApp delivery choices', () => {
@@ -116,18 +120,18 @@ test('VerificationConsole exposes country code selector and SMS / Phone Call / W
     assert.match(consoleSrc, /WhatsApp/);
 });
 
-test('a text outside +1 goes through Twilio Verify, because the toll-free sender only reaches the US and Canada', () => {
+test('Twilio Verify carries SMS and voice codes in the US and abroad', () => {
     const verifyServiceSid = 'VAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';
-    // International SMS: Verify when a service exists, the direct sender otherwise.
-    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+447911123456', verifyServiceSid }), 'verify');
-    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+61412345678', verifyServiceSid }), 'verify');
-    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+447911123456', verifyServiceSid: '' }), 'direct');
-    // US and Canada keep the existing sender and its delivery receipts.
-    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+12025550123', verifyServiceSid }), 'direct');
-    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+14165550123', verifyServiceSid }), 'direct');
-    // Calls stay direct everywhere (voice dialing permissions carry them).
-    assert.equal(otpDeliveryRoute({ channel: 'call', phone: '+447911123456', verifyServiceSid }), 'direct');
-    assert.equal(otpDeliveryRoute({ channel: 'call', phone: '+12025550123', verifyServiceSid }), 'direct');
+    for (const phone of ['+12025550123', '+14165550123', '+447911123456', '+61412345678']) {
+        assert.equal(otpDeliveryRoute({ channel: 'sms', phone, verifyServiceSid }), 'verify', phone);
+        assert.equal(otpDeliveryRoute({ channel: 'call', phone, verifyServiceSid }), 'verify', phone);
+    }
+    // No Verify service configured: nothing can carry a code.
+    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+12025550123', verifyServiceSid: '' }), 'unavailable');
+    assert.equal(mapChannelToTwilioVerify('sms'), 'sms');
+    assert.equal(mapChannelToTwilioVerify('call'), 'call');
+    assert.equal(mapChannelToTwilioVerify('whatsapp'), 'whatsapp');
+    assert.equal(TWILIO_VERIFY_MARKER, '__TWILIO_VERIFY__');
 });
 
 test('WhatsApp is on only with a registered sender, never from a Verify service alone', () => {
@@ -145,11 +149,6 @@ test('WhatsApp is on only with a registered sender, never from a Verify service 
         otpDeliveryRoute({ channel: 'whatsapp', phone: '+447911123456', verifyServiceSid: '', verifyWhatsAppEnabled: true }),
         'unavailable'
     );
-    assert.equal(
-        otpDeliveryRoute({ channel: 'whatsapp', phone: '+447911123456', whatsappNumber: '+18885550100' }),
-        'direct'
-    );
-    assert.equal(otpDeliveryRoute({ channel: 'whatsapp', phone: '+447911123456' }), 'unavailable');
 });
 
 test('Twilio refusals from Messaging, Voice and Verify reach the player as a next step, not a 500', () => {
@@ -177,7 +176,7 @@ test('a verification code is only sent for a signed-in account', () => {
     assert.ok(guard > -1);
     assert.match(send, /supabase\.auth\.getUser\(token\)/);
     // The session is checked before anything is stored or sent.
-    for (const effect of [".from('sms_otp_codes')", 'sendPreludeVerification(', 'await guardSmsSend(']) {
+    for (const effect of [".from('sms_otp_codes')", 'sendTwilioVerification(', 'await guardSmsSend(']) {
         const at = send.indexOf(effect);
         assert.ok(at > guard, effect);
     }
@@ -185,103 +184,103 @@ test('a verification code is only sent for a signed-in account', () => {
     assert.match(read('pages/hub/verify-phone.js'), /authedFetch\('\/api\/sms\/send-otp'/);
 });
 
-test('when PRELUDE_API_KEY is configured, US and international SMS and Voice route through Prelude Verify v2', () => {
-    const preludeApiKey = 'sk_test_prelude_key';
-    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+17126359594', preludeApiKey }), 'prelude');
-    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+447911123456', preludeApiKey }), 'prelude');
-    assert.equal(otpDeliveryRoute({ channel: 'call', phone: '+17126359594', preludeApiKey }), 'prelude');
-    assert.equal(otpDeliveryRoute({ channel: 'call', phone: '+447911123456', preludeApiKey }), 'prelude');
-    // WhatsApp stays gated until explicitly enabled for Prelude (or Twilio).
-    assert.equal(otpDeliveryRoute({ channel: 'whatsapp', phone: '+17126359594', preludeApiKey }), 'unavailable');
-    assert.equal(
-        otpDeliveryRoute({ channel: 'whatsapp', phone: '+17126359594', preludeApiKey, preludeWhatsAppEnabled: true }),
-        'prelude'
-    );
-    assert.equal(mapChannelToPrelude('sms'), 'sms');
-    assert.equal(mapChannelToPrelude('call'), 'voice');
-    assert.equal(mapChannelToPrelude('whatsapp'), 'whatsapp');
-    assert.equal(PRELUDE_VERIFY_MARKER, '__PRELUDE_VERIFY__');
+test('Twilio credentials are read trimmed, and Verify needs the account, token and service', () => {
+    const creds = twilioCredentials({
+        TWILIO_ACCOUNT_SID: ' AC123\n', TWILIO_AUTH_TOKEN: 'tok\n', TWILIO_PHONE_NUMBER: '+18885550100\n',
+        TWILIO_VERIFY_SERVICE_SID: 'VA123\n', TWILIO_VERIFY_WHATSAPP_ENABLED: 'TRUE',
+    });
+    assert.deepEqual(creds, {
+        accountSid: 'AC123', authToken: 'tok', fromNumber: '+18885550100', verifyServiceSid: 'VA123', verifyWhatsAppEnabled: true,
+    });
+    assert.equal(twilioVerifyConfigured(creds), true);
+    assert.equal(twilioVerifyConfigured({ ...creds, verifyServiceSid: '' }), false);
+    assert.equal(twilioVerifyConfigured({ ...creds, authToken: '' }), false);
 });
 
-test('Prelude Verify v2 send and check clients call the v2 REST API and handle responses cleanly', async () => {
+test('Twilio Verify send and check, and the direct code text, call the Twilio REST API and handle answers cleanly', async () => {
+    const creds = { accountSid: 'AC123', authToken: 'tok', fromNumber: '+18885550100', verifyServiceSid: 'VA123', verifyWhatsAppEnabled: false };
+    const auth = `Basic ${Buffer.from('AC123:tok').toString('base64')}`;
     const calls = [];
     const mockFetch = (status, body) => async (url, init) => {
-        calls.push({ url, init, parsedBody: JSON.parse(init.body) });
-        return {
-            ok: status >= 200 && status < 300,
-            status,
-            json: async () => body,
-        };
+        calls.push({ url, init, form: Object.fromEntries(new URLSearchParams(init.body)) });
+        return { ok: status >= 200 && status < 300, status, json: async () => body };
     };
 
-    const sent = await sendPreludeVerification({
-        apiKey: 'sk_live_abc',
-        phone: '+17126359594',
-        channel: 'sms',
-        codeSize: 4,
-        ip: '203.0.113.5',
-        userAgent: 'TestAgent/1.0',
-        fetchImpl: mockFetch(200, { id: 'vrf_123', status: 'success', channels: ['sms'] }),
+    const sent = await sendTwilioVerification({
+        phone: '+17126359594', channel: 'call', creds,
+        fetchImpl: mockFetch(201, { sid: 'VE123', status: 'pending', channel: 'call' }),
     });
-    assert.deepEqual(sent, { id: 'vrf_123', status: 'success', channel: 'sms' });
-    assert.equal(calls[0].url, 'https://api.prelude.dev/v2/verification');
-    assert.equal(calls[0].init.headers.Authorization, 'Bearer sk_live_abc');
-    assert.deepEqual(calls[0].parsedBody, {
-        target: { type: 'phone_number', value: '+17126359594' },
-        options: { code_size: 4, preferred_channel: 'sms' },
-        signals: { ip: '203.0.113.5', user_agent: 'TestAgent/1.0' },
-    });
+    assert.deepEqual(sent, { id: 'VE123', status: 'pending', channel: 'call' });
+    assert.equal(calls[0].url, 'https://verify.twilio.com/v2/Services/VA123/Verifications');
+    assert.equal(calls[0].init.headers.Authorization, auth);
+    assert.deepEqual(calls[0].form, { To: '+17126359594', Channel: 'call' });
 
+    // Refusals keep the Twilio code; a burst is 'too_many_requests' and an
+    // account or service problem is 'unauthorized' (the routes answer 503).
     await assert.rejects(
-        () => sendPreludeVerification({
-            apiKey: 'sk_live_abc',
-            phone: '+17126359594',
-            channel: 'call',
-            fetchImpl: mockFetch(200, { id: 'vrf_blocked', status: 'blocked', reason: 'suspicious' }),
-        }),
-        (err) => err.code === 'blocked' && err.provider === 'prelude'
+        () => sendTwilioVerification({ phone: '+17126359594', creds, fetchImpl: mockFetch(400, { code: 60410, message: 'blocked' }) }),
+        (err) => err.code === 60410 && err.twilioCode === 60410 && err.provider === 'twilio',
+    );
+    await assert.rejects(
+        () => sendTwilioVerification({ phone: '+17126359594', creds, fetchImpl: mockFetch(429, { code: 60203, message: 'Max send attempts' }) }),
+        (err) => err.code === 'too_many_requests',
+    );
+    await assert.rejects(
+        () => sendTwilioVerification({ phone: '+17126359594', creds, fetchImpl: mockFetch(401, { code: 20003, message: 'Authenticate' }) }),
+        (err) => err.code === 'unauthorized',
+    );
+    await assert.rejects(
+        () => sendTwilioVerification({ phone: '+17126359594', creds: { ...creds, verifyServiceSid: '' }, fetchImpl: mockFetch(201, {}) }),
+        (err) => err.code === 'unauthorized' && err.status === 503,
     );
 
-    await assert.rejects(
-        () => sendPreludeVerification({
-            apiKey: 'sk_live_abc',
-            phone: '+17126359594',
-            fetchImpl: mockFetch(402, { message: 'Balance depleted' }),
-        }),
-        (err) => err.code === 'insufficient_balance' && err.status === 402
-    );
-
-    const okCheck = await checkPreludeVerification({
-        apiKey: 'sk_live_abc',
-        phone: '+17126359594',
-        code: '4829',
-        fetchImpl: mockFetch(200, { id: 'vrf_123', status: 'success' }),
+    const okCheck = await checkTwilioVerification({
+        phone: '+17126359594', code: '4829', creds,
+        fetchImpl: mockFetch(200, { sid: 'VE123', status: 'approved' }),
     });
+    assert.equal(calls.at(-1).url, 'https://verify.twilio.com/v2/Services/VA123/VerificationCheck');
+    assert.deepEqual(calls.at(-1).form, { To: '+17126359594', Code: '4829' });
     assert.equal(okCheck.approved, true);
     assert.equal(okCheck.expired, false);
 
-    const expiredCheck = await checkPreludeVerification({
-        apiKey: 'sk_live_abc',
-        phone: '+17126359594',
-        code: '4829',
-        fetchImpl: mockFetch(200, { id: 'vrf_123', status: 'expired_or_not_found' }),
+    const wrong = await checkTwilioVerification({ phone: '+17126359594', code: '0000', creds, fetchImpl: mockFetch(200, { sid: 'VE123', status: 'pending' }) });
+    assert.equal(wrong.approved, false);
+    assert.equal(wrong.expired, false);
+
+    const gone = await checkTwilioVerification({ phone: '+17126359594', code: '4829', creds, fetchImpl: mockFetch(404, { code: 20404 }) });
+    assert.equal(gone.approved, false);
+    assert.equal(gone.expired, true);
+
+    const text = await sendTwilioCodeText({
+        phone: '+17126359594', body: 'Your Smarter.Poker code is: 123456.', statusCallback: 'https://smarter.poker/api/webhooks/twilio-status', creds,
+        fetchImpl: mockFetch(201, { sid: 'SM1', status: 'queued' }),
     });
-    assert.equal(expiredCheck.approved, false);
-    assert.equal(expiredCheck.expired, true);
+    assert.deepEqual(text, { id: 'SM1', status: 'queued' });
+    assert.equal(calls.at(-1).url, 'https://api.twilio.com/2010-04-01/Accounts/AC123/Messages.json');
+    assert.deepEqual(calls.at(-1).form, {
+        To: '+17126359594', From: '+18885550100', Body: 'Your Smarter.Poker code is: 123456.',
+        StatusCallback: 'https://smarter.poker/api/webhooks/twilio-status',
+    });
+    await assert.rejects(
+        () => sendTwilioCodeText({ phone: '+17126359594', body: 'x', creds, fetchImpl: mockFetch(400, { code: 21614, message: 'not mobile' }) }),
+        (err) => err.code === 21614,
+    );
+    for (const call of calls) assert.doesNotMatch(call.url, /prelude/i);
 });
 
-test('account-level outages (Twilio 20003/20005 and Prelude unauthorized/insufficient_balance) return 503', () => {
-    for (const code of [20003, 20005, 'unauthorized', 'insufficient_balance']) {
+test('account-level outages (Twilio 20003/20005, unauthorized) return 503, and the code paths use Twilio only', () => {
+    for (const code of [20003, 20005, 'unauthorized']) {
         const res = describeOtpDeliveryError(code, 'sms');
         assert.equal(res.status, 503, `expected 503 for ${code}`);
         assert.equal(res.body.serviceUnavailable, true);
     }
-    assert.equal(describeOtpDeliveryError('invalid_phone_number', 'sms').status, 400);
     assert.equal(describeOtpDeliveryError('too_many_requests', 'sms').status, 429);
-    assert.equal(describeOtpDeliveryError('blocked', 'sms').body.suggestedChannel, 'call');
-    assert.match(read('pages/api/sms/verify-otp.js'), /PRELUDE_VERIFY_MARKER/);
-    assert.match(read('pages/api/sms/verify-otp.js'), /checkPreludeVerification\(/);
-    assert.match(read('src/lib/mfaSmsCode.js'), /sendPreludeVerification\(/);
-    assert.match(read('src/lib/mfaSmsCode.js'), /checkPreludeVerification\(/);
-    assert.match(read('src/lib/mfaSmsCode.js'), /PRELUDE_VERIFY_MARKER/);
+    const verify = read('pages/api/sms/verify-otp.js');
+    const mfa = read('src/lib/mfaSmsCode.js');
+    assert.match(verify, /TWILIO_VERIFY_MARKER/);
+    assert.match(mfa, /sendTwilioCodeText\(\{/);
+    assert.match(mfa, /checkTwilioVerification\(\{/);
+    for (const [name, src] of [['verify-otp', verify], ['mfaSmsCode', mfa], ['phoneVerification', read('src/lib/phoneVerification.mjs')]]) {
+        assert.doesNotMatch(src, /prelude/i, `${name} has no trace of the retired provider`);
+    }
 });

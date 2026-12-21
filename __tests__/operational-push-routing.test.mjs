@@ -103,6 +103,8 @@ function recorder(options = {}) {
 function entrypoint(path, exported, dependencies) {
   dependencies = { mayDeliverNotification, isRoutedToProductionAlerts,
     deliverWeeklyRakebackEmails: async () => ({ sent: 0, unconfirmed: 0 }),
+    deliverHomeGameAlertEmails: async () => ({ sent: 0, unconfirmed: 0 }),
+    deliverClubJoinEmails: async () => ({ sent: 0, unconfirmed: 0 }),
     dispatchSatelliteAwardMessages: async () => ({ sent: 0, skipped: 0, deferred: 0 }),
     dispatchNoticeSmsBackups: async () => ({ candidates: 0 }),
     notePushAccepted: async () => false,

@@ -279,12 +279,6 @@
       "updatedAt": "2026-11-11T20:48:01.288Z"
     },
     {
-      "key": "PRELUDE_API_KEY",
-      "target": "production",
-      "type": "sensitive",
-      "updatedAt": "2026-12-07T17:13:51.484Z"
-    },
-    {
       "key": "PRINTFUL_API_TOKEN",
       "target": "production",
       "type": "sensitive",
@@ -330,7 +324,7 @@
       "key": "PROBE_RECOVERY_EMAIL",
       "target": "preview,production",
       "type": "sensitive",
-      "updatedAt": "2026-05-18T14:37:53.214Z"
+      "updatedAt": "2026-12-21T03:20:54.066Z"
     },
     {
       "key": "PROBE_SIGNUP_USER_ID",

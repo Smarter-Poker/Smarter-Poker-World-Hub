@@ -22,10 +22,22 @@ import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAle
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r2 from '../../src/components/tools/ToolPagesR2.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderOutsCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  solveOutsSpot,
+  outsReferenceRows,
+  clampOuts,
+  normalizeStreet,
+  numberOr,
+  hitProbability,
+  OUTS_METHOD_LINE,
+} from '../../src/lib/poker/tools/outs-calculator.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const DRAW_PRESETS = [
   { id: 'gutshot', label: 'Gutshot (4 Outs)', outs: 4 },
@@ -37,64 +49,17 @@ const DRAW_PRESETS = [
   { id: 'combo-draw', label: 'Combo Flush + OESD (15 Outs)', outs: 15 },
 ];
 
-const OUTS_REFERENCE_TABLE = [
-  {
-    drawType: 'Pocket Pair To Set (2 Outs)',
-    outs: 2,
-    turnHitPct: '4.26% (22.5 : 1)',
-    riverHitPct: '4.35% (22.0 : 1)',
-    flopToRiverPct: '8.42% (10.9 : 1)',
-    ruleOf4Error: '-0.42% (Rule Gives 8.0%)',
-  },
-  {
-    drawType: 'Gutshot Straight Draw (4 Outs)',
-    outs: 4,
-    turnHitPct: '8.51% (10.8 : 1)',
-    riverHitPct: '8.70% (10.5 : 1)',
-    flopToRiverPct: '16.47% (5.1 : 1)',
-    ruleOf4Error: '-0.47% (Rule Gives 16.0%)',
-  },
-  {
-    drawType: 'Two Overcards To Top Pair (6 Outs)',
-    outs: 6,
-    turnHitPct: '12.77% (6.8 : 1)',
-    riverHitPct: '13.04% (6.7 : 1)',
-    flopToRiverPct: '24.14% (3.1 : 1)',
-    ruleOf4Error: '-0.14% (Rule Gives 24.0%)',
-  },
-  {
-    drawType: 'Open-Ended Straight Draw (8 Outs)',
-    outs: 8,
-    turnHitPct: '17.02% (4.9 : 1)',
-    riverHitPct: '17.39% (4.8 : 1)',
-    flopToRiverPct: '31.45% (2.2 : 1)',
-    ruleOf4Error: '+0.55% (Rule Gives 32.0%)',
-  },
-  {
-    drawType: 'Standard Flush Draw (9 Outs)',
-    outs: 9,
-    turnHitPct: '19.15% (4.2 : 1)',
-    riverHitPct: '19.57% (4.1 : 1)',
-    flopToRiverPct: '34.97% (1.86 : 1)',
-    ruleOf4Error: '+1.03% (Rule Gives 36.0%)',
-  },
-  {
-    drawType: 'Flush Draw + Gutshot (12 Outs)',
-    outs: 12,
-    turnHitPct: '25.53% (2.9 : 1)',
-    riverHitPct: '26.09% (2.8 : 1)',
-    flopToRiverPct: '44.96% (1.22 : 1)',
-    ruleOf4Error: '+3.04% (Rule Gives 48.0%)',
-  },
-  {
-    drawType: 'Combo Flush + Open-Ended Straight (15 Outs)',
-    outs: 15,
-    turnHitPct: '31.91% (2.1 : 1)',
-    riverHitPct: '32.61% (2.1 : 1)',
-    flopToRiverPct: '54.12% (0.85 : 1 Favorite)',
-    ruleOf4Error: '+5.88% Overestimate (Rule Gives 60.0%)',
-  },
-];
+// Generated from the shared module for the draws listed there; nothing typed in.
+const OUTS_REFERENCE_TABLE = outsReferenceRows().map((row) => ({
+  drawType: `${row.drawType} (${row.outs} Outs)`,
+  outs: row.outs,
+  turnHitPct: `${row.turnPct}% (${row.turnOdds})`,
+  riverHitPct: `${row.riverPct}% (${row.riverOdds})`,
+  flopToRiverPct: `${row.flopToRiverPct}% (${row.flopToRiverOdds})`,
+  ruleOf4Error: `${row.ruleOf4Error}% (Rule Gives ${row.ruleOf4Pct}%)`,
+}));
+
+const RULE_OF_4_ERROR_AT = (o) => (o * 4 - hitProbability(o, 47, 2) * 100).toFixed(1);
 
 const OUTS_CALCULATOR_FAQS = [
   {
@@ -105,7 +70,7 @@ const OUTS_CALCULATOR_FAQS = [
   {
     question: 'When Does The Rule Of 4 And 2 Break Down In Poker?',
     answer:
-      'Multiplying Outs By 4 On The Flop Works Accurately Between 1 And 8 Outs, Where The Approximation Error Stays Below 0.6%. However, For Big Combo Draws With 12 To 17 Outs, The Rule Of 4 Overestimates Your True Equity By 3.0% To 8.5% Because It Double-Counts Runouts Where Both The Turn And River Hit.',
+      `Multiplying Outs By 4 On The Flop Works Accurately Between 1 And 8 Outs, Where The Approximation Error Stays Below 0.6%. However, For Big Combo Draws With 12 To 17 Outs, The Rule Of 4 Overestimates The Exact Figure By ${RULE_OF_4_ERROR_AT(12)} To ${RULE_OF_4_ERROR_AT(17)} Points Because It Double-Counts Runouts Where Both The Turn And River Hit.`,
   },
   {
     question: 'How Do You Calculate Minimum Implied Odds Needed When Pot Odds Are Too Small?',
@@ -130,64 +95,42 @@ export default function OutsCalculatorPage({
   useEffect(() => {
     if (!router.isReady) return;
     const q = router.query;
-    if (q.outs !== undefined) setOuts(Math.max(1, Math.min(21, Math.round(Number(q.outs) || 9))));
-    if (q.street !== undefined) setStreet(String(q.street).toLowerCase() === 'turn' ? 'turn' : 'flop');
-    if (q.pot !== undefined) setPotSize(Math.max(1, Number(q.pot) || 100));
-    if (q.call !== undefined) setCallSize(Math.max(0, Number(q.call) || 50));
+    if (q.outs !== undefined) setOuts(clampOuts(q.outs));
+    if (q.street !== undefined) setStreet(normalizeStreet(q.street));
+    if (q.pot !== undefined) setPotSize(Math.max(1, numberOr(q.pot, 100)));
+    if (q.call !== undefined) setCallSize(Math.max(0, numberOr(q.call, 50)));
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync(
     { outs, street, pot: potSize, call: callSize },
     {
-      outs: (v) => setOuts(Math.max(1, Math.min(21, Math.round(Number(v) || 9)))),
-      street: (v) => setStreet(String(v).toLowerCase() === 'turn' ? 'turn' : 'flop'),
-      pot: (v) => setPotSize(Math.max(1, Number(v) || 100)),
-      call: (v) => setCallSize(Math.max(0, Number(v) || 50)),
+      outs: (v) => setOuts(clampOuts(v)),
+      street: (v) => setStreet(normalizeStreet(v)),
+      pot: (v) => setPotSize(Math.max(1, numberOr(v, 100))),
+      call: (v) => setCallSize(Math.max(0, numberOr(v, 50))),
     }
   );
 
   const metrics = useMemo(() => {
-    const safeOuts = Math.max(1, Math.min(21, Math.round(Number(outs) || 9)));
-    const isTurn = street === 'turn';
-    const safePot = Math.max(1, Number(potSize) || 100);
-    const safeCall = Math.max(0, Number(callSize) || 0);
-
-    const turnHitProb = safeOuts / 47;
-    const riverHitProb = safeOuts / 46;
-    const flopToRiverHitProb = 1 - ((47 - safeOuts) / 47) * ((46 - safeOuts) / 46);
-
-    const activeExactProb = isTurn ? riverHitProb : flopToRiverHitProb;
-    const activeExactPct = activeExactProb * 100;
-
-    const ruleApproxPct = isTurn ? safeOuts * 2 : safeOuts * 4;
-    const approxErrorPct = ruleApproxPct - activeExactPct;
-
-    const oddsAgainstRatio = activeExactProb > 0 ? (1 - activeExactProb) / activeExactProb : 0;
-
-    // Pot odds math (assuming safePot is the pot AFTER villain's bet, or total pot before hero calls)
-    const totalPotAfterCall = safePot + safeCall;
-    const requiredBreakEvenPct = totalPotAfterCall > 0 ? (safeCall / totalPotAfterCall) * 100 : 0;
-    const isDirectCallProfitable = activeExactPct >= requiredBreakEvenPct;
-
-    // Minimum implied odds needed when direct equity < requiredBreakEvenPct
-    const breakEvenTotalPotNeeded = activeExactProb > 0 ? safeCall / activeExactProb : 0;
-    const minImpliedOddsDollars = Math.max(0, breakEvenTotalPotNeeded - totalPotAfterCall);
-
+    const r = solveOutsSpot({ outs, street, pot: potSize, call: callSize });
+    const pct = (p) => (p * 100).toFixed(2);
     return {
-      safeOuts,
-      isTurn,
-      safePot,
-      safeCall,
-      turnHitPct: (turnHitProb * 100).toFixed(2),
-      riverHitPct: (riverHitProb * 100).toFixed(2),
-      flopToRiverPct: (flopToRiverHitProb * 100).toFixed(2),
-      activeExactPct: activeExactPct.toFixed(2),
-      ruleApproxPct: ruleApproxPct.toFixed(1),
-      approxErrorPct: (approxErrorPct >= 0 ? `+${approxErrorPct.toFixed(2)}` : approxErrorPct.toFixed(2)),
-      oddsAgainstRatio: oddsAgainstRatio.toFixed(2),
-      requiredBreakEvenPct: requiredBreakEvenPct.toFixed(2),
-      isDirectCallProfitable,
-      minImpliedOddsDollars: Math.round(minImpliedOddsDollars),
+      safeOuts: r.outs,
+      isTurn: r.isTurn,
+      safePot: r.pot,
+      safeCall: r.call,
+      turnHitPct: pct(r.turnHit),
+      riverHitPct: pct(r.riverHit),
+      flopToRiverPct: pct(r.flopToRiver),
+      activeExactPct: pct(r.active),
+      nextCardPct: pct(r.nextCard),
+      ruleApproxPct: r.rulePct.toFixed(1),
+      approxErrorPct: r.ruleErrorPct >= 0 ? `+${r.ruleErrorPct.toFixed(2)}` : r.ruleErrorPct.toFixed(2),
+      oddsAgainstRatio: r.oddsAgainst.toFixed(2),
+      requiredBreakEvenPct: pct(r.required),
+      isDirectCallProfitable: r.isDirectCallProfitable,
+      isAllInCallProfitable: r.isAllInCallProfitable,
+      minImpliedOddsDollars: Math.round(r.minImpliedOdds),
     };
   }, [outs, street, potSize, callSize]);
 
@@ -230,7 +173,7 @@ export default function OutsCalculatorPage({
             text: 'Specify Whether You Have Two Cards To Come (Flop-To-River) Or One Card To Come (Turn-To-River).',
           },
           {
-            name: 'Compare Exact Hypergeometric Equity Against Pot Odds And Implied Odds',
+            name: 'Compare Exact Hit Probability Against Pot Odds And Implied Odds',
             text: 'Enter Current Pot Size And Call Amount To See Whether A Direct Call Is Profitable Or How Much Implied Value You Need.',
           },
         ],
@@ -238,10 +181,16 @@ export default function OutsCalculatorPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> With <strong>47 Unseen Cards On The Flop</strong> And <strong>46 On The Turn</strong>, A 9-Out Flush Draw Hits On The Turn <strong>19.15% Of The Time</strong>, On The River <strong>19.57% Of The Time</strong>, And Across Both Streets Combined <strong>34.97% Of The Time</strong> (Versus 36.0% Using The Rule Of 4).
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Poker Outs & Draw Probability Calculator"
         description="Interactive Postflop Poker Outs Calculator With Exact Turn, River, And Flop-To-River Draw Equity, Rule Of 4 And 2 Comparison, And Pot Odds."
@@ -249,21 +198,15 @@ export default function OutsCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
-        {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Poker Outs &amp; Draw Probability Calculator</span>
-          </nav>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Poker Outs &amp; Draw Probability Calculator
-        </h1>
-
+      <ToolPageShell
+        slug="outs-calculator"
+        crumb="Poker Outs & Draw Probability Calculator"
+        heading="Poker Outs & Draw Probability Calculator"
+        helpAnswer={directAnswer}
+        faqs={OUTS_CALCULATOR_FAQS}
+        intro={isEmbed ? null : directAnswer}
+        embed={isEmbed}
+      >
         {!isEmbed && (
           <>
             <SmarterScheduleAlertBar
@@ -271,13 +214,10 @@ export default function OutsCalculatorPage({
               label="Poker Outs Calculator"
               redirectPath="/tools/outs-calculator"
             />
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> With <strong>47 Unseen Cards On The Flop</strong> And <strong>46 On The Turn</strong>, A 9-Out Flush Draw Hits On The Turn <strong>19.15% Of The Time</strong>, On The River <strong>19.57% Of The Time</strong>, And Across Both Streets Combined <strong>34.97% Of The Time</strong> (Versus 36.0% Using The Rule Of 4).
-            </p>
             <CalculatorShareAndPresets
               toolTitle="Poker Outs And Draw Probability Calculator"
               toolPath={canonicalPath}
-              summaryText={`${metrics.safeOuts} Clean Outs On ${metrics.isTurn ? 'Turn' : 'Flop'}: Exact Hit Equity = ${metrics.activeExactPct}% Vs Required Pot Odds = ${metrics.requiredBreakEvenPct}%`}
+              summaryText={`${metrics.safeOuts} Clean Outs On ${metrics.isTurn ? 'Turn' : 'Flop'}: Next Card Hits ${metrics.nextCardPct}% Vs Required Pot Odds = ${metrics.requiredBreakEvenPct}%${metrics.isTurn ? '' : ` (${metrics.flopToRiverPct}% By The River If All-In)`}`}
               presets={[
                 { id: 'p_flush_9', label: '9-Out Flush Draw Facing Half-Pot Bet ($50 Into $100)', outs: 9, street: 'flop', pot: 150, call: 50 },
                 { id: 'p_oesd_8', label: '8-Out Open-Ended Straight Facing 75% Bet ($75 Into $100)', outs: 8, street: 'flop', pot: 175, call: 75 },
@@ -297,55 +237,32 @@ export default function OutsCalculatorPage({
         {/* Interactive Outs Panel */}
         <section
           aria-label="Interactive Poker Outs Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive Hypergeometric Outs &amp; Implied Odds Solver
             </h2>
             <button
               type="button"
               onClick={handleCopyScenarioLink}
-              style={{
-                padding: '8px 14px',
-                background: copiedLink ? '#059669' : '#25c8ff',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
+              className="sd-button sd-primary"
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
 
           {/* Draw Preset Buttons */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
+          <div className="sd-calc-presets">
             {DRAW_PRESETS.map((preset) => {
               const active = Number(outs) === preset.outs;
               return (
                 <button
                   key={preset.id}
                   type="button"
+                  className="sd-button"
+                  aria-pressed={active}
                   onClick={() => setOuts(preset.outs)}
-                  style={{
-                    padding: '8px 14px',
-                    background: active ? '#25c8ff' : '#020608',
-                    border: active ? '1px solid #25c8ff' : '1px solid #334155',
-                    borderRadius: '2px',
-                    color: active ? '#020608' : '#e2e8f0',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
                 >
                   {preset.label}
                 </button>
@@ -354,156 +271,121 @@ export default function OutsCalculatorPage({
           </div>
 
           {/* Controls Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Clean Outs ({metrics.safeOuts} Outs: Slider 1 To 21)
-                <input
-                  type="range"
-                  min="1"
-                  max="21"
-                  step="1"
-                  value={outs}
-                  onChange={(e) => setOuts(Number(e.target.value))}
-                  style={{ width: '100%', marginTop: 12, accentColor: '#25c8ff', cursor: 'pointer' }}
-                />
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Clean Outs ({metrics.safeOuts} Outs: Slider 1 To 21)</span>
+              <input
+                className={r2.range}
+                type="range"
+                min="1"
+                max="21"
+                step="1"
+                value={outs}
+                onChange={(e) => setOuts(Number(e.target.value))}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Active Street &amp; Unseen Deck
-                <select
-                  value={street}
-                  onChange={(e) => setStreet(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="flop">Flop (47 Unseen Cards)</option>
-                  <option value="turn">Turn (46 Unseen Cards)</option>
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Active Street &amp; Unseen Deck</span>
+              <select
+                className="sd-select"
+                value={street}
+                onChange={(e) => setStreet(e.target.value)}
+              >
+                <option value="flop">Flop (47 Unseen Cards)</option>
+                <option value="turn">Turn (46 Unseen Cards)</option>
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Current Pot Size Before Call ($)
-                <input
-                  type="number"
-                  min="1"
-                  step="10"
-                  value={potSize}
-                  onChange={(e) => setPotSize(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Current Pot Size Before Call ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="1"
+                step="10"
+                value={potSize}
+                onChange={(e) => setPotSize(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Call Size Required ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="5"
-                  value={callSize}
-                  onChange={(e) => setCallSize(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Call Size Required ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="5"
+                value={callSize}
+                onChange={(e) => setCallSize(e.target.value)}
+              />
+            </label>
           </div>
 
           {/* KPI Output Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Turn Hit % (1 Card) / River Hit %
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.turnHitPct}% / {metrics.riverHitPct}%
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-value sd-emphasis">
+                {metrics.turnHitPct}<span className="sd-metric-unit">%</span> / {metrics.riverHitPct}<span className="sd-metric-unit">%</span>
+              </span>
+              <span className="sd-metric-note">
                 {metrics.safeOuts}/47 On Turn | {metrics.safeOuts}/46 On River
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Combined Flop-To-River Hit %
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.flopToRiverPct}% ({metrics.oddsAgainstRatio} : 1)
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-value">
+                {metrics.flopToRiverPct}<span className="sd-metric-unit">%</span> <span className="sd-metric-unit">({metrics.oddsAgainstRatio} : 1)</span>
+              </span>
+              <span className="sd-metric-note">
                 Exact Hypergeometric 2-Card Equity
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Rule Of {metrics.isTurn ? '2' : '4'} Approximation Error
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
-                {metrics.ruleApproxPct}% ({metrics.approxErrorPct}%)
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Active Exact Equity: {metrics.activeExactPct}%
-              </div>
+              </span>
+              <span className="sd-metric-value">
+                {metrics.ruleApproxPct}<span className="sd-metric-unit">%</span> <span className="sd-metric-unit">({metrics.approxErrorPct}%)</span>
+              </span>
+              <span className="sd-metric-note">
+                Exact Hit Probability: {metrics.activeExactPct}%
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Break-Even Pot Odds &amp; Implied Odds
-              </div>
-              <div
-                style={{
-                  fontSize: 22,
-                  fontWeight: 800,
-                  color: metrics.isDirectCallProfitable ? '#34d399' : '#f87171',
-                  marginTop: 4,
-                }}
-              >
-                Need {metrics.requiredBreakEvenPct}% ({metrics.isDirectCallProfitable ? '+EV Direct Call' : `Need $${metrics.minImpliedOddsDollars} Implied`})
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className={r2.metricText + ' ' + (metrics.isDirectCallProfitable ? r2.gain : r2.loss)}>
+                Need {metrics.requiredBreakEvenPct}%, Next Card Hits {metrics.nextCardPct}% ({metrics.isDirectCallProfitable ? '+EV Direct Call' : `Need $${metrics.minImpliedOddsDollars} Implied`})
+              </span>
+              <span className="sd-metric-note">
                 Calling ${metrics.safeCall} Into ${metrics.safePot} Pot
-              </div>
+                {!metrics.isTurn && (
+                  <>
+                    {' '}| If The Call Is All-In On The Flop (Two Cards To Come): {metrics.flopToRiverPct}% {metrics.isAllInCallProfitable ? 'Clears' : 'Does Not Clear'} {metrics.requiredBreakEvenPct}%
+                  </>
+                )}
+              </span>
             </div>
           </div>
+          <p className="sd-tool-note">
+            {OUTS_METHOD_LINE}
+          </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="outs-calculator"
               toolName="Poker Outs & Draw Probability Calculator"
@@ -511,7 +393,7 @@ export default function OutsCalculatorPage({
               title="Save This Poker Outs & Draw Odds Spot Free"
               description="Sync Clean Outs, Exact Hypergeometric Hit Rates & Break-Even Calling Odds Across Devices."
               ctaLabel="Save Outs Spot Free"
-              summaryText={`${metrics.safeOuts} Clean Outs On ${metrics.isTurn ? 'Turn' : 'Flop'}: Exact Hit Equity = ${metrics.activeExactPct}% Vs Required Pot Odds = ${metrics.requiredBreakEvenPct}%`}
+              summaryText={`${metrics.safeOuts} Clean Outs On ${metrics.isTurn ? 'Turn' : 'Flop'}: Next Card Hits ${metrics.nextCardPct}% Vs Required Pot Odds = ${metrics.requiredBreakEvenPct}%${metrics.isTurn ? '' : ` (${metrics.flopToRiverPct}% By The River If All-In)`}`}
               redirectPath={canonicalPath}
             />
             <SmarterAccountUnlockGate
@@ -526,38 +408,38 @@ export default function OutsCalculatorPage({
               description="Paste This Zero-Cookie Iframe On Any Poker Blog, Forum Guide, Or Club Site To Give Readers An Interactive Outs Calculator."
               height={560}
             />
-          </div>
+          </>
         )}
 
         {/* Reference Matrix */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Exact Hypergeometric Poker Outs &amp; Rule Of 4 And 2 Reference Chart
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Comparison Of Exact Turn, River, And Combined Flop-To-River Probabilities Against The Rule Of 4 And 2
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Postflop Draw Type</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Clean Outs</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Turn Hit % (47 Cards)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>River Hit % (46 Cards)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Flop-To-River Hit %</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Rule Of 4 Divergence</th>
+                <tr>
+                  <th scope="col">Postflop Draw Type</th>
+                  <th scope="col">Clean Outs</th>
+                  <th scope="col">Turn Hit % (47 Cards)</th>
+                  <th scope="col">River Hit % (46 Cards)</th>
+                  <th scope="col">Flop-To-River Hit %</th>
+                  <th scope="col">Rule Of 4 Divergence</th>
                 </tr>
               </thead>
               <tbody>
                 {OUTS_REFERENCE_TABLE.map((row) => (
-                  <tr key={row.drawType} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.drawType}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.outs} Outs</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.turnHitPct}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.riverHitPct}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.flopToRiverPct}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8' }}>{row.ruleOf4Error}</td>
+                  <tr key={row.drawType}>
+                    <td className="sd-cell-head" data-label="Postflop Draw Type">{row.drawType}</td>
+                    <td className="sd-cell-value" data-label="Clean Outs">{row.outs} Outs</td>
+                    <td data-label="Turn Hit % (47 Cards)">{row.turnHitPct}</td>
+                    <td data-label="River Hit % (46 Cards)">{row.riverHitPct}</td>
+                    <td className="sd-cell-emphasis" data-label="Flop-To-River Hit %">{row.flopToRiverPct}</td>
+                    <td data-label="Rule Of 4 Divergence">{row.ruleOf4Error}</td>
                   </tr>
                 ))}
               </tbody>
@@ -566,24 +448,24 @@ export default function OutsCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Postflop Equity &amp; Pot Odds Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/pot-odds-calculator" className="sd-button sd-primary">
               Pot Odds &amp; MDF Calculator
             </Link>
-            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/poker-odds-calculator" className="sd-button">
               Multiway Hand-Vs-Hand Equity Calculator
             </Link>
-            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/spr-calculator" className="sd-button">
               SPR &amp; Geometric Bet Sizing Calculator
             </Link>
-            <Link href="/tools/plo-bet-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/plo-bet-calculator" className="sd-button">
               PLO Max Bet &amp; Bomb Pot Calculator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -621,8 +503,8 @@ export default function OutsCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 
@@ -637,6 +519,9 @@ export async function getServerSideProps({ req, res, query }) {
     const renderToolDocumentationMarkdown = () =>
       renderOutsCalculatorMarkdown({
         outs: query?.outs,
+        street: query?.street,
+        pot: query?.pot,
+        call: query?.call,
       });
     const md = renderToolDocumentationMarkdown('outs-calculator');
     if (md) {

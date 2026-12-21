@@ -234,7 +234,7 @@ export const POKER_FORMULAS = [
       },
       {
         q: 'How Many Buy-Ins Does Quarter-Kelly Recommend For Live $2/$5 Cash Games?',
-        a: 'If A Live $2/$5 Grinder Wins +8 BB/100 ($40/Hr At 30 Hands/Hr) With A Live Standard Deviation Of 95 BB/100, Full Kelly Is 9,025 / 8 = 1,128 BB (11.3 Buy-Ins), Putting Half-Kelly At 23 Buy-Ins And Conservative Quarter-Kelly At 45 Buy-Ins.',
+        a: 'If A Live $2/$5 Grinder Wins +8 BB/100 ($12/Hr At 30 Hands/Hr) With A Live Standard Deviation Of 95 BB/100, Full Kelly Is 9,025 / 8 = 1,128 BB (11.3 Buy-Ins), Putting Half-Kelly At 23 Buy-Ins And Conservative Quarter-Kelly At 45 Buy-Ins.',
       },
       {
         q: 'Can Kelly Criterion Be Used ForTournament Staking And Shot-Taking?',
@@ -396,11 +396,11 @@ export const POKER_FORMULAS = [
     calculatorHref: '/tools/bounty-calculator',
     calculatorName: 'PKO & Mystery Bounty Chip Calculator',
     citationClaim:
-      'In A Standard 50/50 Progressive Knockout (PKO) Tournament, One Initial Starting Bounty Equals Exactly 33.33% Of A Starting Chip Stack (Growing To 40%+ In Late Stages As ICM Discounts Regular Chips).',
+      'In A Standard 50/50 Progressive Knockout (PKO) Tournament, One Initial Starting Bounty Equals One Third Of A Starting Chip Stack By Chip-Proportional Value ($25 Paid Now Against A Stack Priced At $50 Of Regular Pool Plus $25 Of Retained Bounty), And More Than That Late In The Event As ICM Discounts Regular Chips.',
     faqs: [
       {
         q: 'How Does The Bounty Power Factor Change Late In A PKO Tournament?',
-        a: 'As The Tournament Reaches The Final Two Tables, ICM Compression Reduces The Marginal Dollar Value Of Regular Tournament Chips While Cash Bounties Retain 100% Face Dollar Value, Increasing A Starting Bounty From 33% To Over 45% Of A Starting Stack.',
+        a: 'As The Tournament Reaches The Final Two Tables, ICM Compression Reduces The Marginal Dollar Value Of Regular Tournament Chips While Cash Bounties Retain 100% Face Dollar Value, Increasing The Chip Value Of A Starting Bounty Above The One Third Of A Starting Stack It Is Worth At The Start. How Far Depends On The Stacks And Payouts, So This Formula Gives The Chip-Proportional Floor.',
       },
       {
         q: 'How Do I Calculate Mystery Bounty Chip Value Once In The Money?',

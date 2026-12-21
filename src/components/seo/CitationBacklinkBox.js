@@ -17,6 +17,26 @@ import { copySource, escapeHtml, resolveEditorialDeskByPath, spotSuffix } from '
 // up front made every page that renders this box ship the whole engine at
 // first load (e2e/mobile-budget.spec.ts: /hub/poker-tools). 2026-11-28.
 const loadSolvedSpotEngine = () => import('../../lib/seo/solvedSpotEngine');
+// Every /tools/<slug> page renders this box, so this is the one place that
+// links a calculator to its worked guide on /guides/tools/<slug>. The map is
+// written by scripts/sync-guides-content.mjs from the guides themselves, so a
+// tool without a guide shows nothing and a guide that is removed takes its
+// link with it. Law: __tests__/the-guides-live-on-smarter-poker.law.test.mjs
+import TOOL_GUIDES from '../../content/field-guides/tool-guides.json';
+// A tool page also states how its numbers are computed, links its
+// corrections, and offers a way to report a wrong number. One place, so no
+// calculator can ship without them. Law:
+// __tests__/tool-pages-state-their-method.law.test.mjs
+import { toolMethodFor } from '../../content/tools/toolMethods.mjs';
+import { correctionsFor, errorReportHref } from '../../content/corrections.mjs';
+
+const TOOL_PAGE_PATTERN = /^(?:https:\/\/smarter\.poker)?\/tools\/[a-z0-9-]+/;
+
+export function toolGuideFor(pagePath) {
+  const match = /^(?:https:\/\/smarter\.poker)?\/tools\/([a-z0-9-]+)\/?(?:[?#].*)?$/.exec(String(pagePath || ''));
+  if (!match || !Object.prototype.hasOwnProperty.call(TOOL_GUIDES, match[1])) return null;
+  return { href: `/guides/tools/${match[1]}`, title: TOOL_GUIDES[match[1]] };
+}
 
 export default function CitationBacklinkBox({
   title = 'Smarter.Poker Empirical Research Study',
@@ -28,7 +48,12 @@ export default function CitationBacklinkBox({
   publishedYear = '2026',
   slug = 'smarter-poker-study',
   doi = null,
+  canonicalPath = null,
 }) {
+  const toolGuide = toolGuideFor(canonicalPath || canonicalUrl);
+  const isToolPage = TOOL_PAGE_PATTERN.test(String(canonicalPath || canonicalUrl || ''));
+  const toolMethod = toolMethodFor(canonicalPath || canonicalUrl);
+  const toolCorrections = isToolPage ? correctionsFor(canonicalPath || canonicalUrl) : [];
   const [copiedKey, setCopiedKey] = useState(null);
   const [liveQuerySuffix, setLiveQuerySuffix] = useState('');
   const [solution, setSolvedSpot] = useState(null);
@@ -191,109 +216,74 @@ export default function CitationBacklinkBox({
     }
   };
 
+  // #SMARTERDESIGN (docs/SMARTERDESIGN.md): one steel-rim panel, console
+  // buttons with cobalt for the main share action. The .smarterdesign scope
+  // travels with the box, so research pages that render it get the same
+  // tokens. Classes: styles/tools-smarterdesign.css.
   return (
-    <section
-      aria-label="Cite Or Link To This Research"
-      style={{
-        marginTop: 28,
-        marginBottom: 28,
-        padding: '22px 24px',
-        background:
-          'radial-gradient(120% 70% at 50% -10%, #1b426e 0%, transparent 62%), linear-gradient(160deg, #15293e 0%, #0a1a2b 44%, #040d18 100%)',
-        border: '6px solid transparent',
-        borderImage: "url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch",
-        borderRadius: 0,
-        boxShadow: '0 14px 28px rgba(0, 0, 0, 0.65), 0 0 0 1px #02070d',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 12,
-          marginBottom: 10,
-        }}
-      >
-        <div
-          style={{
-            fontSize: 12,
-            fontWeight: 700,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            color: '#38bdf8',
-          }}
-        >
-          Cite This Page Or Embed A Badge
+    <section aria-label="Cite Or Link To This Research" className="smarterdesign sd-panel sd-cite">
+      {isToolPage && (
+        <div data-tool-method-note className="sd-cite-method">
+          {toolMethod && (
+            <>
+              <p>
+                <span className="sd-cite-key">How This Is Calculated: </span>
+                {toolMethod.method}
+              </p>
+              <p>
+                <span className="sd-cite-key">Not Modelled: </span>
+                {toolMethod.notModelled}
+              </p>
+            </>
+          )}
+          <p>
+            <a href={errorReportHref(title, `${canonicalUrl}${liveQuerySuffix}`)}>
+              Report A Wrong Number
+            </a>
+            {' '}
+            <span>If A Result Here Does Not Match Your Own Calculation, Tell Us And We Will Check It.</span>
+            {' '}
+            <Link href="/corrections">
+              {toolCorrections.length > 0
+                ? `Corrected ${toolCorrections[0].date}: See What Changed`
+                : 'Corrections Log'}
+            </Link>
+          </p>
         </div>
-        <a
-          href="/tools/embeds"
-          style={{
-            fontSize: 12,
-            fontWeight: 600,
-            color: '#60a5fa',
-            textDecoration: 'none',
-          }}
-        >
-          All Webmaster Widgets & Badges
-        </a>
+      )}
+      {toolGuide && (
+        <p>
+          <span className="sd-cite-key">Worked Example: </span>
+          <Link href={toolGuide.href}>
+            {toolGuide.title}
+          </Link>
+        </p>
+      )}
+      <div className="sd-cite-head">
+        <h2 className="sd-section-title sd-cite-title">Cite This Page Or Embed A Badge</h2>
+        <a href="/tools/embeds">All Webmaster Widgets & Badges</a>
       </div>
 
-      <p style={{ margin: '0 0 14px 0', fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
-        Choose A Citation Format Below. Check The Source License Before Reusing Data.
-      </p>
+      <p>Choose A Citation Format Below. Check The Source License Before Reusing Data.</p>
 
-      <div
-        aria-label="Solved Spot Permalink And Instant Share Bar"
-        style={{
-          marginBottom: 16,
-          padding: '12px 14px',
-          background: '#050d17',
-          border: '1px solid #2b4663',
-          borderRadius: 0,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-        }}
-      >
-        <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>
+      <div aria-label="Solved Spot Permalink And Instant Share Bar" className="sd-calc-subpanel sd-cite-share" role="group">
+        <div className="sd-cite-share-label">
           {suffix ? 'Share This Calculation' : 'Share This Page'}
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        <div className="sd-cite-share-buttons">
           <button
             type="button"
+            className="sd-button sd-primary"
+            data-state={copiedKey === 'permalink' ? 'done' : undefined}
             onClick={() => handleCopy('permalink', sharePermalink)}
-            style={{
-              background: copiedKey === 'permalink' ? '#059669' : 'linear-gradient(180deg, #1f6feb 0%, #11449e 100%)',
-              color: '#ffffff',
-              border: '1px solid #5bc0ff',
-              borderRadius: 0,
-              padding: '8px 12px',
-              minHeight: 38,
-              fontSize: 11.5,
-              fontWeight: 800,
-              cursor: 'pointer',
-            }}
           >
             {copiedKey === 'permalink' ? 'Copied Permalink URL!' : suffix ? 'Copy Solved-Spot Permalink' : 'Copy Page Link'}
           </button>
           <button
             type="button"
+            className="sd-button"
+            data-state={copiedKey === 'discord-quick' ? 'done' : undefined}
             onClick={() => handleCopy('discord-quick', discordCitation)}
-            style={{
-              background: copiedKey === 'discord-quick' ? '#059669' : 'linear-gradient(180deg, #172b42 0%, #0b1827 100%)',
-              color: '#f2f7ff',
-              border: '1px solid #3f5d7b',
-              borderRadius: 0,
-              padding: '8px 12px',
-              minHeight: 38,
-              fontSize: 11.5,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
           >
             {copiedKey === 'discord-quick'
               ? 'Copied Discord Summary!'
@@ -303,109 +293,47 @@ export default function CitationBacklinkBox({
             href={dynamicOgPreviewUrl}
             target="_blank"
             rel="noopener noreferrer"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              background: '#081626',
-              color: '#86daff',
-              border: '1px solid #2b4663',
-              borderRadius: 0,
-              padding: '8px 10px',
-              minHeight: 38,
-              fontSize: 11.5,
-              fontWeight: 700,
-              textDecoration: 'none',
-            }}
+            className="sd-button"
           >
             View Social OG Card
           </a>
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="sd-cite-formats">
         {formats.map((item) => {
           const isCopied = copiedKey === item.key;
           return (
-            <div
-              key={item.key}
-              style={{
-                background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
-                border: '1px solid #2b4663',
-                borderRadius: 0,
-                padding: '10px 12px',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: 6,
-                  gap: 8,
-                }}
-              >
-                <span style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8' }}>
-                  {item.label}
-                </span>
+            <div key={item.key} className="sd-calc-subpanel sd-cite-format">
+              <div className="sd-cite-format-head">
+                <span className="sd-cite-format-label">{item.label}</span>
                 <button
                   type="button"
+                  className="sd-button"
+                  aria-label={`Copy ${item.label}`}
+                  data-state={isCopied ? 'done' : undefined}
                   onClick={() => handleCopy(item.key, item.code)}
-                  style={{
-                    background: isCopied ? '#059669' : 'linear-gradient(180deg, #1f6feb 0%, #11449e 100%)',
-                    color: '#ffffff',
-                    border: '1px solid #5bc0ff',
-                    borderRadius: 0,
-                    padding: '5px 12px',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
                 >
                   {isCopied ? 'Copied!' : 'Copy Snippet'}
                 </button>
               </div>
-              <pre
-                style={{
-                  margin: 0,
-                  fontSize: 12,
-                  color: '#86daff',
-                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-all',
-                  lineHeight: 1.45,
-                }}
-              >
-                {item.code}
-              </pre>
+              <pre>{item.code}</pre>
             </div>
           );
         })}
       </div>
-      <div
-        data-testid="citation-editorial-desk-bar"
-        style={{
-          marginTop: 14,
-          paddingTop: 12,
-          borderTop: '1px solid #1e3a5f',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-          fontSize: 12.5,
-        }}
-      >
-        <span style={{ color: '#94a3b8' }}>
+      <div data-testid="citation-editorial-desk-bar" className="sd-cite-desk">
+        <span>
           Audited By{' '}
-          <Link href={editorialDesk.href} style={{ color: '#86daff', fontWeight: 700, textDecoration: 'none' }}>
+          <Link href={editorialDesk.href}>
             {editorialDesk.name}
           </Link>
         </span>
-        <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 14 }}>
-          <Link href="/compare/decision-matrix" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
+        <span className="sd-cite-desk-links">
+          <Link href="/compare/decision-matrix">
             20-Scenario Poker Decision Matrix
           </Link>
-          <Link href="/authors" style={{ color: '#cbd5e1', fontWeight: 600, textDecoration: 'none' }}>
+          <Link href="/authors">
             Editorial Audit Desks
           </Link>
         </span>

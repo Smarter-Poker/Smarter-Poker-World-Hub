@@ -41,7 +41,7 @@ const SEO_SINGLE_PREFIXES = new Set([
   'glossary',
 ]);
 const SEO_HUB_PREFIXES = new Set(['series', 'venues', 'poker-near-me']);
-const PUBLIC_LANDING_SINGLE_PREFIXES = new Set([
+export const PUBLIC_LANDING_SINGLE_PREFIXES = new Set([
   ...SEO_SINGLE_PREFIXES,
   'poker-series',
   'daily-tournaments',
@@ -54,7 +54,7 @@ const PUBLIC_LANDING_SINGLE_PREFIXES = new Set([
   'sitemap',
   'search',
 ]);
-const PUBLIC_LANDING_HUB_PREFIXES = new Set([
+export const PUBLIC_LANDING_HUB_PREFIXES = new Set([
   ...SEO_HUB_PREFIXES,
   'poker-academy',
   'daily-tournaments',
@@ -81,13 +81,17 @@ const ANDROID_GOOGLE_APP_RE = /^android-app:\/\/com\.google\.android\.googlequic
 
 const AI_REFERRER_RULES = [
   { source: 'chatgpt', hosts: ['chatgpt.com', 'chat.openai.com'] },
-  { source: 'perplexity', hosts: ['perplexity.ai'] },
+  { source: 'perplexity', hosts: ['perplexity.ai', 'labs.perplexity.ai'] },
   { source: 'claude', hosts: ['claude.ai'] },
-  { source: 'gemini', hosts: ['gemini.google.com'] },
-  { source: 'copilot', hosts: ['copilot.microsoft.com'] },
+  { source: 'gemini', hosts: ['gemini.google.com', 'bard.google.com', 'aistudio.google.com'] },
+  { source: 'copilot', hosts: ['copilot.microsoft.com', 'edgeservices.bing.com'] },
   { source: 'grok', hosts: ['grok.com', 'x.ai'] },
   { source: 'meta_ai', hosts: ['meta.ai'] },
   { source: 'you', hosts: ['you.com'] },
+  { source: 'phind', hosts: ['phind.com'] },
+  { source: 'kagi', hosts: ['kagi.com'] },
+  { source: 'deepseek', hosts: ['chat.deepseek.com', 'deepseek.com'] },
+  { source: 'mistral', hosts: ['chat.mistral.ai', 'mistral.ai'] },
 ];
 
 const SEARCH_REFERRER_RULES = [
@@ -96,6 +100,31 @@ const SEARCH_REFERRER_RULES = [
   { source: 'yahoo', hosts: ['search.yahoo.com'] },
   { source: 'brave', hosts: ['search.brave.com'] },
   { source: 'ecosia', hosts: ['ecosia.org'] },
+];
+
+// Links posted without utm tags still say where they came from. `reddit_organic`
+// is deliberately not `reddit`: that exact token is owed the Reddit welcome chips
+// (src/lib/growth/redditWelcome.mjs), which only a tagged campaign link may trigger.
+const SOCIAL_REFERRER_RULES = [
+  { source: 'facebook', hosts: ['facebook.com', 'fb.com', 'fb.me', 'messenger.com'] },
+  { source: 'instagram', hosts: ['instagram.com'] },
+  { source: 'threads', hosts: ['threads.net', 'threads.com'] },
+  { source: 'x', hosts: ['t.co', 'twitter.com', 'x.com'] },
+  { source: 'linkedin', hosts: ['linkedin.com', 'lnkd.in'] },
+  { source: 'reddit_organic', hosts: ['reddit.com', 'redd.it'] },
+  { source: 'youtube', hosts: ['youtube.com', 'youtu.be'] },
+  { source: 'tiktok', hosts: ['tiktok.com'] },
+  { source: 'telegram', hosts: ['t.me', 'telegram.org'] },
+  { source: 'discord', hosts: ['discord.com', 'discordapp.com'] },
+  { source: 'whatsapp', hosts: ['whatsapp.com', 'wa.me'] },
+];
+// In-app browsers on Android report the app, not a web address.
+const SOCIAL_APP_RULES = [
+  { source: 'facebook', app: 'com.facebook.' },
+  { source: 'instagram', app: 'com.instagram.' },
+  { source: 'x', app: 'com.twitter.' },
+  { source: 'linkedin', app: 'com.linkedin.' },
+  { source: 'reddit_organic', app: 'com.reddit.' },
 ];
 
 function hostMatches(host, domain) {
@@ -109,6 +138,11 @@ function classifyReferrer(referrer) {
 
   if (ANDROID_GOOGLE_APP_RE.test(trimmed)) {
     return { utm_source: 'google', utm_medium: 'organic' };
+  }
+  const app = /^android-app:\/\/([a-z0-9._]+)/i.exec(trimmed)?.[1]?.toLowerCase();
+  if (app) {
+    const rule = SOCIAL_APP_RULES.find((r) => app.startsWith(r.app));
+    return rule ? { utm_source: rule.source, utm_medium: 'social' } : null;
   }
 
   let host;
@@ -132,6 +166,12 @@ function classifyReferrer(referrer) {
   for (const rule of SEARCH_REFERRER_RULES) {
     if (rule.hosts.some((d) => hostMatches(host, d))) {
       return { utm_source: rule.source, utm_medium: 'organic' };
+    }
+  }
+
+  for (const rule of SOCIAL_REFERRER_RULES) {
+    if (rule.hosts.some((d) => hostMatches(host, d))) {
+      return { utm_source: rule.source, utm_medium: 'social' };
     }
   }
 
@@ -228,11 +268,13 @@ export function parseFirstTouch(search, pathname, now = Date.now(), referrer = '
   if (source) {
     record = { utm_source: source, ...readCampaignFields(params, FIELDS.slice(1)), ...readClickIds(params) };
   } else {
-    const inferred = classifyReferrer(referrer);
-    const extras = { ...readCampaignFields(params, ['utm_term', 'utm_content', 'utm_campaign']), ...readClickIds(params) };
+    // Facebook adds fbclid to every link it opens, even when the app hides the referrer.
+    const inferred = classifyReferrer(referrer)
+      || (cleanClickId(params.get('fbclid')) ? { utm_source: 'facebook', utm_medium: 'social' } : null);
+    const extras = { ...readCampaignFields(params, ['utm_medium', 'utm_term', 'utm_content', 'utm_campaign']), ...readClickIds(params) };
     if (inferred) {
-      record = { utm_source: inferred.utm_source, utm_medium: inferred.utm_medium, ...extras };
-    } else if (extras.utm_term || extras.utm_content || extras.utm_campaign || extras.fbclid || extras.gclid || extras.rdt_cid) {
+      record = { ...extras, utm_source: inferred.utm_source, utm_medium: inferred.utm_medium };
+    } else if (extras.utm_medium || extras.utm_term || extras.utm_content || extras.utm_campaign || extras.fbclid || extras.gclid || extras.rdt_cid) {
       record = extras;
     } else {
       return null;
@@ -252,8 +294,12 @@ function readStored(storage, now) {
     if (!raw) return null;
     const rec = JSON.parse(raw);
     if (!hasTouchSignal(rec)) return null;
-    if (now - Date.parse(rec.captured_at) > MAX_AGE_MS) return null;
-    return rec;
+    const captured = Date.parse(rec.captured_at || '');
+    if (!Number.isFinite(captured) || now - captured > MAX_AGE_MS) return null;
+    return {
+      ...rec,
+      landing_path: sanitizeLandingPath(rec.landing_path),
+    };
   } catch (_) {
     return null;
   }
@@ -355,20 +401,59 @@ export function recordFirstTouch(win = typeof window !== 'undefined' ? window : 
   }
 }
 
+function readMetaAttrCookieFallback(win, now) {
+  try {
+    const cookieStr = typeof win?.document?.cookie === 'string' ? win.document.cookie : '';
+    if (!cookieStr) return null;
+    const match = /(?:^|;\s*)sp_meta_attr=([^;]+)/.exec(cookieStr);
+    if (!match || !match[1]) return null;
+    const parsed = JSON.parse(decodeURIComponent(match[1]));
+    if (!parsed || typeof parsed !== 'object') return null;
+    const rec = {};
+    const utmSource = cleanTag(parsed.utmSource || parsed.utm_source);
+    const utmMedium = cleanTag(parsed.utmMedium || parsed.utm_medium);
+    const utmCampaign = cleanTag(parsed.utmCampaign || parsed.utm_campaign);
+    const utmContent = cleanTag(parsed.utmContent || parsed.utm_content);
+    const utmTerm = cleanTag(parsed.utmTerm || parsed.utm_term);
+    const fbclid = cleanClickId(parsed.fbclid);
+    if (utmSource) rec.utm_source = utmSource;
+    if (utmMedium) rec.utm_medium = utmMedium;
+    if (utmCampaign) rec.utm_campaign = utmCampaign;
+    if (utmContent) rec.utm_content = utmContent;
+    if (utmTerm) rec.utm_term = utmTerm;
+    if (fbclid) {
+      rec.fbclid = fbclid;
+      if (!rec.utm_source) rec.utm_source = 'facebook';
+      if (!rec.utm_medium) rec.utm_medium = 'social';
+    }
+    if (!hasTouchSignal(rec)) return null;
+    rec.landing_path = sanitizeLandingPath(win.location?.pathname || '/i');
+    rec.captured_at = parsed.ts ? new Date(Number(parsed.ts)).toISOString() : new Date(now).toISOString();
+    return rec;
+  } catch (_) {
+    return null;
+  }
+}
+
 /** Metadata keys merged into supabase.auth.signUp options.data. */
 export function firstTouchMetadata(win = typeof window !== 'undefined' ? window : undefined, now = Date.now()) {
   try {
     if (!win || !win.localStorage) return {};
     const rec =
       readStored(win.localStorage, now) ||
-      parseFirstTouch(win.location?.search, win.location?.pathname, now, win.document?.referrer);
+      parseFirstTouch(win.location?.search, win.location?.pathname, now, win.document?.referrer) ||
+      readMetaAttrCookieFallback(win, now);
     const landing = readStoredLanding(win.localStorage, now);
     const unlock = readUnlockIntent(win, now);
     const out = {};
     if (rec) {
       for (const f of FIELDS) if (cleanTag(rec[f])) out[`acquisition_${f}`] = cleanTag(rec[f]);
       for (const f of CLICK_IDS) if (cleanClickId(rec[f])) out[`acquisition_${f}`] = cleanClickId(rec[f]);
-      out.acquisition_landing_path = rec.landing_path;
+      const recPath = sanitizeLandingPath(rec.landing_path);
+      out.acquisition_landing_path =
+        (recPath === '/auth' || recPath === '/') && landing?.landing_path
+          ? landing.landing_path
+          : recPath;
       out.acquisition_captured_at = rec.captured_at;
     } else if (landing?.landing_path) {
       out.acquisition_landing_path = landing.landing_path;
@@ -478,10 +563,24 @@ function consumeIntent(win) {
  */
 export function attributionForNewAccount(user, win = typeof window !== 'undefined' ? window : undefined, now = Date.now(), urlNonce = null) {
   if (!win || !win.localStorage) return null;
-  const intent = consumeIntent(win);
   if (!user || typeof user !== 'object') return null;
   if (typeof urlNonce !== 'string' || !NONCE_RE.test(urlNonce)) return null;
-  if (!intent || intent.nonce !== urlNonce) return null;
+  let intent = null;
+  try {
+    const raw = win.localStorage.getItem(OAUTH_INTENT_KEY);
+    intent = raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    intent = null;
+  }
+  if (!intent || intent.nonce !== urlNonce) {
+    // Only remove corrupted/expired intents; preserve another active tab's nonce.
+    const staleStarted = Date.parse(intent?.started_at || '');
+    if (!intent || !Number.isFinite(staleStarted) || now - staleStarted > OAUTH_INTENT_MAX_AGE_MS) {
+      consumeIntent(win);
+    }
+    return null;
+  }
+  consumeIntent(win);
   const started = Date.parse(intent.started_at || '');
   if (!Number.isFinite(started) || now - started > OAUTH_INTENT_MAX_AGE_MS || started - now > FIRST_SIGN_IN_SKEW_MS) return null;
   if (user.user_metadata && (user.user_metadata.acquisition_utm_source || user.user_metadata.acquisition_landing_path)) return null;

@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import * as realRefusedRequest from '../src/lib/refusedRequest.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(ROOT, relative), 'utf8');
@@ -73,12 +74,17 @@ async function loadAuthedFetch(fetchImpl, { immediateDeadline = false } = {}) {
     { context },
   );
   assert.ok(vm.SourceTextModule, 'run with node --experimental-vm-modules, as build-safety-gate CHECK 8 does');
+  const refusedRequestModule = new vm.SyntheticModule(Object.keys(realRefusedRequest), function initialize() {
+    for (const [key, value] of Object.entries(realRefusedRequest)) this.setExport(key, value);
+  }, { context });
   const authModule = new vm.SourceTextModule(read('src/lib/authUtils.js'), { context });
   await authModule.link((specifier) => {
     if (specifier === 'react') return reactModule;
     if (specifier === 'next/router') return routerModule;
     if (specifier === './supabaseKeys') return keysModule;
     if (specifier === './training/boundedTrainingFetch') return boundedModule;
+    // authedFetch sends non-Training URLs through the real refusal handling.
+    if (specifier === './refusedRequest.mjs') return refusedRequestModule;
     throw new Error(`Unexpected authUtils import: ${specifier}`);
   });
   await authModule.evaluate();

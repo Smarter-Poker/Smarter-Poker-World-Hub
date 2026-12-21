@@ -1,14 +1,32 @@
 /**
- * Client door for a successful signup. Fires the pixel CompleteRegistration
- * and asks the server to send the same event_id through the Conversions API.
- * PostHog receives the first-touch campaign fields on that signup.
+ * Client door for a successful signup, high-intent post-signup activation,
+ * and Stripe purchase pixel deduplication.
+ *
+ * Fires the browser pixel event and sends the matching event_id through the
+ * authenticated server Conversions API so Meta deduplicates them cleanly
+ * while rejecting unauthenticated bots.
+ *
+ * PostHog receives permanent first-touch person properties (`$set_once`)
+ * including `iab_source`, `auth_method`, `utm_*`, and `has_fbclid`.
  */
 import { capture, identify, FunnelEvents } from '../analytics';
 import { firstTouchMetadata } from '../acquisition/firstTouch.mjs';
-import { newMetaEventId, trackMeta } from './pixel';
+import { newMetaEventId, trackMeta, trackMetaActivation } from './pixel';
+import { splitFullName } from './nameParts.mjs';
+import {
+  META_ATTR_COOKIE_NAME,
+  parseMetaAttrCookie,
+  readBrowserCookie,
+} from './attributionCookie.mjs';
+import { detectInAppBrowser } from '../auth/inAppBrowser.mjs';
 import { trackRedditSignUp } from '../reddit/pixel';
+import { reportMetaActivation } from './activation';
+
+export { splitFullName, reportMetaActivation };
 
 const DEDUPE_PREFIX = 'sp_signup_conversion_';
+const DEDUPE_EID_PREFIX = 'sp_signup_conversion_eid_';
+const PURCHASE_PREFIX = 'sp_meta_purchase_';
 const FRESH_MS = 10 * 60 * 1000;
 const SKEW_MS = 60 * 1000;
 
@@ -22,70 +40,252 @@ export function isFreshSignup(user, now = Date.now()) {
   return true;
 }
 
-function claimOnce(userId) {
+function readClaimState(userId) {
   try {
-    const key = DEDUPE_PREFIX + userId;
-    if (window.sessionStorage.getItem(key)) return false;
-    window.sessionStorage.setItem(key, '1');
+    return {
+      status: window.sessionStorage.getItem(DEDUPE_PREFIX + userId) || '',
+      eventId: window.sessionStorage.getItem(DEDUPE_EID_PREFIX + userId) || '',
+    };
+  } catch {
+    return { status: '', eventId: '' };
+  }
+}
+
+function writeClaimState(userId, status, eventId) {
+  try {
+    window.sessionStorage.setItem(DEDUPE_PREFIX + userId, status);
+    if (eventId) window.sessionStorage.setItem(DEDUPE_EID_PREFIX + userId, eventId);
+  } catch {
+    /* storage disabled */
+  }
+}
+
+function claimPurchaseOnce(sessionId) {
+  try {
+    const key = `${PURCHASE_PREFIX}${sessionId}`;
+    if (window.localStorage.getItem(key)) return false;
+    window.localStorage.setItem(key, '1');
     return true;
-  } catch (_) {
+  } catch {
     return true;
   }
+}
+
+function readFirstPartyAttrCookie() {
+  try {
+    return parseMetaAttrCookie(readBrowserCookie(META_ATTR_COOKIE_NAME));
+  } catch {
+    return null;
+  }
+}
+
+export function resolveIabSource(userAgent) {
+  const ua = typeof userAgent === 'string'
+    ? userAgent
+    : typeof navigator !== 'undefined'
+      ? navigator.userAgent || ''
+      : '';
+  const info = detectInAppBrowser(ua);
+  if (info.isMessengerIAB) return 'messenger_iab';
+  if (info.isInstagramIAB) return 'instagram_iab';
+  if (info.isFacebookIAB) return 'facebook_iab';
+  if (info.isInAppBrowser) return 'other_webview';
+  if (/CriOS|Chrome/i.test(ua) && !/Edg/i.test(ua)) return 'chrome';
+  if (/Safari/i.test(ua) && !/Chrome|CriOS/i.test(ua)) return 'safari';
+  return 'web';
+}
+
+export function buildPosthogSetOnceProperties({ touch = {}, cookieAttr = null, authMethod = '', userAgent } = {}) {
+  const fbclid = touch.acquisition_fbclid || cookieAttr?.fbclid || '';
+  const utmSource = touch.acquisition_utm_source || cookieAttr?.utmSource || '';
+  const utmMedium = touch.acquisition_utm_medium || cookieAttr?.utmMedium || '';
+  const utmCampaign = touch.acquisition_utm_campaign || cookieAttr?.utmCampaign || '';
+  const utmContent = touch.acquisition_utm_content || cookieAttr?.utmContent || '';
+  const utmTerm = touch.acquisition_utm_term || cookieAttr?.utmTerm || '';
+  const out = {
+    iab_source: resolveIabSource(userAgent),
+    has_fbclid: Boolean(fbclid),
+  };
+  if (authMethod) out.auth_method = String(authMethod).trim().toLowerCase();
+  if (utmSource) out.first_utm_source = utmSource;
+  if (utmMedium) out.first_utm_medium = utmMedium;
+  if (utmCampaign) out.first_utm_campaign = utmCampaign;
+  if (utmContent) out.first_utm_content = utmContent;
+  if (utmTerm) out.first_utm_term = utmTerm;
+  if (cookieAttr?.leadId) out.has_meta_lead_id = true;
+  return out;
+}
+
+async function resolveClientAccessToken(explicitToken) {
+  if (typeof explicitToken === 'string' && explicitToken.trim().length > 20) {
+    return explicitToken.trim();
+  }
+  try {
+    const mod = await import('../supabase');
+    const sb = mod?.supabase;
+    if (sb?.auth?.getSession) {
+      const { data } = await sb.auth.getSession();
+      const token = data?.session?.access_token;
+      if (typeof token === 'string' && token.length > 20) return token;
+    }
+  } catch {
+    /* best-effort auth token resolution */
+  }
+  return '';
 }
 
 /**
  * @param {object} args
  * @param {string} args.userId
  * @param {string} [args.email]
+ * @param {string} [args.firstName]
+ * @param {string} [args.lastName]
+ * @param {string} [args.fullName]
+ * @param {string} [args.leadId]
+ * @param {string} [args.authMethod] e.g. 'facebook' | 'google' | 'email'
+ * @param {string} [args.accessToken]
  * @param {boolean} [args.posthog] When false, the caller already captured signup.
  * @param {object} [args.posthogProps]
  */
-export async function reportSignupConversion({ userId, email, posthog = true, posthogProps = {} } = {}) {
+export async function reportSignupConversion({
+  userId,
+  email,
+  firstName,
+  lastName,
+  fullName,
+  city,
+  state,
+  country,
+  phone,
+  leadId,
+  authMethod,
+  accessToken,
+  posthog = true,
+  posthogProps = {},
+} = {}) {
   if (typeof window === 'undefined' || !userId) return { reported: false };
-  if (!claimOnce(userId)) return { reported: false, duplicate: true };
+  const prior = readClaimState(userId);
+  if (prior.status === '1') return { reported: false, duplicate: true };
+  const pixelAlreadyFired = prior.status === 'pixel_only';
   const touch = firstTouchMetadata();
-  if (posthog) {
-    try {
-      identify(userId, touch);
-      capture(FunnelEvents.SIGNUP, { ...touch, ...posthogProps });
-    } catch (_) {
-      /* analytics must not block signup */
+  const cookieAttr = readFirstPartyAttrCookie();
+  const setOnce = buildPosthogSetOnceProperties({ touch, cookieAttr, authMethod });
+
+  if (!pixelAlreadyFired) {
+    if (posthog) {
+      try {
+        identify(userId, touch, setOnce);
+        capture(FunnelEvents.SIGNUP, { ...touch, ...setOnce, ...posthogProps });
+      } catch {
+        /* analytics must not block signup */
+      }
+    } else {
+      try {
+        identify(userId, {}, setOnce);
+      } catch {
+        /* best-effort $set_once stamp when caller already emitted SIGNUP */
+      }
     }
   }
-  const eventId = newMetaEventId();
-  trackMeta('CompleteRegistration', {}, eventId);
-  try {
-    await fetch('/api/meta/complete-registration', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        eventId,
-        email: typeof email === 'string' ? email : undefined,
-        eventSourceUrl: window.location?.href || undefined,
-      }),
-      keepalive: true,
-    });
-  } catch (_) {
-    /* the pixel event still stands if the server call fails */
+
+  const split = (!firstName || !lastName) && fullName ? splitFullName(fullName) : {};
+  const resolvedFirst = typeof firstName === 'string' && firstName.trim() ? firstName.trim() : split.firstName;
+  const resolvedLast = typeof lastName === 'string' && lastName.trim() ? lastName.trim() : split.lastName;
+  const resolvedFbclid = (touch && touch.acquisition_fbclid) || cookieAttr?.fbclid || undefined;
+  const resolvedLeadId =
+    (typeof leadId === 'string' && leadId.trim()) ||
+    cookieAttr?.leadId ||
+    undefined;
+
+  const eventId = prior.eventId || newMetaEventId();
+  if (!pixelAlreadyFired) {
+    trackMeta('CompleteRegistration', {}, eventId);
   }
+  const token = await resolveClientAccessToken(accessToken);
+  if (token) {
+    // Both browser pixel and authenticated server CAPI will share this eventId.
+    writeClaimState(userId, '1', eventId);
+    try {
+      await fetch('/api/meta/complete-registration', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          eventId,
+          firstName: resolvedFirst,
+          lastName: resolvedLast,
+          city: typeof city === 'string' && city.trim() ? city.trim() : undefined,
+          state: typeof state === 'string' && state.trim() ? state.trim() : undefined,
+          country: typeof country === 'string' && country.trim() ? country.trim() : undefined,
+          phone: typeof phone === 'string' && phone.trim() ? phone.trim() : undefined,
+          fbclid: resolvedFbclid,
+          leadId: resolvedLeadId,
+          authMethod: typeof authMethod === 'string' && authMethod.trim() ? authMethod.trim() : undefined,
+          eventSourceUrl: window.location?.href || undefined,
+        }),
+        keepalive: true,
+      });
+    } catch {
+      /* the pixel event still stands if the server call fails */
+    }
+  } else {
+    // Email confirmation pending (no session JWT yet): preserve the exact
+    // eventId so post-OTP verification sends matching server CAPI without
+    // double-firing the browser pixel.
+    writeClaimState(userId, 'pixel_only', eventId);
+  }
+
   // Reddit SignUp: same conversion id in the browser pixel and the server CAPI
   // call so Reddit deduplicates them. Both are no-ops until the Reddit pixel id
   // (and, server-side, REDDIT_CAPI_TOKEN) are set.
-  try {
-    trackRedditSignUp(eventId);
-    await fetch('/api/reddit/sign-up', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        conversionId: eventId,
-        email: typeof email === 'string' ? email : undefined,
-        clickId: touch && touch.acquisition_rdt_cid ? touch.acquisition_rdt_cid : undefined,
-        eventSourceUrl: window.location?.href || undefined,
-      }),
-      keepalive: true,
-    });
-  } catch (_) {
-    /* Reddit reporting must never block signup */
+  if (!pixelAlreadyFired) {
+    try {
+      trackRedditSignUp(eventId);
+      await fetch('/api/reddit/sign-up', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conversionId: eventId,
+          email: typeof email === 'string' ? email : undefined,
+          clickId: touch && touch.acquisition_rdt_cid ? touch.acquisition_rdt_cid : undefined,
+          eventSourceUrl: window.location?.href || undefined,
+        }),
+        keepalive: true,
+      });
+    } catch {
+      /* Reddit reporting must never block signup */
+    }
   }
-  return { reported: true, eventId, touch };
+  return { reported: true, eventId, touch, setOnce };
+}
+
+/**
+ * Fire browser-side Meta Pixel `Purchase` or `StartTrial` on Stripe checkout
+ * completion using the exact deterministic `eventId = stripe_cs_<sessionId>`
+ * emitted server-side by `pages/api/store/webhooks/stripe.js`, guaranteeing
+ * 1:1 deduplication without letting clients forge server-side revenue CAPI.
+ */
+export function reportMetaPurchasePixel({
+  eventName = 'Purchase',
+  sessionId,
+  value,
+  currency = 'USD',
+  customData = {},
+} = {}) {
+  if (typeof window === 'undefined' || !sessionId) return { reported: false };
+  const cleanSession = String(sessionId).trim();
+  if (!cleanSession || !claimPurchaseOnce(cleanSession)) return { reported: false, duplicate: true };
+  const eventId = `stripe_cs_${cleanSession}`;
+  const params = {
+    ...customData,
+    currency: String(currency || 'USD').toUpperCase(),
+    ...(Number.isFinite(Number(value)) && Number(value) >= 0
+      ? { value: Math.round(Number(value) * 100) / 100 }
+      : {}),
+  };
+  const cleanName = eventName === 'StartTrial' ? 'StartTrial' : 'Purchase';
+  trackMetaActivation(cleanName, params, eventId);
+  return { reported: true, eventId };
 }

@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.module.css';
+import { adminFetch, readLocalAccessToken } from '../../../src/lib/admin/adminClientFetch';
 
 const C = {
   bg: '#000000',
@@ -22,14 +23,6 @@ const C = {
 };
 const WINDOWS = [7, 30, 90];
 const SURFACE_LABELS = { 'global-search': 'Search', 'daily-schedule': 'Daily Schedule', 'trip-planner': 'Trip Planner' };
-
-function readLocalAccessToken() {
-  try {
-    return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
-  } catch (_e) {
-    return null;
-  }
-}
 
 const fmtTime = (iso) => {
   try {
@@ -55,26 +48,34 @@ export default function PnmSearchGapsAdmin() {
       window.removeEventListener('storage', hide);
     };
   }, []);
-  async function report() {
+  async function report(resolve=null) {
+    if (resolve && !window.confirm('Mark This Report Resolved After Follow-Up?')) return;
     showOperations(null);
-    const token = readLocalAccessToken();
-    if (!token) return;
+    const startToken = readLocalAccessToken();
     try {
-      const response = await fetch('/api/admin/pnm-search-gaps?home=1', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
-      if (!response.ok) throw new Error();
+      const { response, tokenMissing } = await adminFetch('/api/admin/pnm-search-gaps?home=1', {
+        redirectOn401: false,
+        ...(resolve ? { method: 'POST', body: JSON.stringify({ resolve }) } : {}),
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+      });
+      if (tokenMissing || !response || !response.ok) throw new Error();
       const data = await response.json();
-      if (!document.hidden && token === readLocalAccessToken()) showOperations(data.home);
+      const currentToken = readLocalAccessToken();
+      if (!document.hidden && (!startToken || currentToken)) showOperations(data.home);
     } catch { showOperations({ error: true }); }
   }
   const [days, setDays] = useState(30);
   const [state, setState] = useState({ loading: true, error: '', gaps: [], status: 0 });
 
   const load = useCallback(async (windowDays) => {
-    const token = readLocalAccessToken();
-    if (!token) { setState({ loading: false, error: '', gaps: [], status: 401 }); return; }
     setState((prev) => ({ ...prev, loading: true, error: '' }));
     try {
-      const res = await fetch(`/api/admin/pnm-search-gaps?days=${windowDays}&limit=200`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+      const { response: res, tokenMissing } = await adminFetch(`/api/admin/pnm-search-gaps?days=${windowDays}&limit=200`, {
+        redirectOn401: false,
+        cache: 'no-store',
+      });
+      if (tokenMissing || !res) { setState({ loading: false, error: '', gaps: [], status: 401 }); return; }
       const json = await res.json().catch(() => ({}));
       if (!res.ok) { setState({ loading: false, error: json.error || `HTTP ${res.status}`, gaps: [], status: res.status }); return; }
       setState({ loading: false, error: '', gaps: json.gaps || [], status: 200 });
@@ -137,12 +138,23 @@ export default function PnmSearchGapsAdmin() {
         <div style={{ maxWidth: 1180, margin: '0 auto', paddingBottom: 48 }}>
           <h1 style={{ fontSize: 24, fontWeight: 800, margin: '24px 0 4px' }}>Poker Near Me Search Gaps</h1>
           {state.status === 200 && <section>
-            <button type="button" onClick={report}>Home Game Operations</button>
+            <button type="button" onClick={()=>report()}>Home Game Operations</button>
+            <p><a href="/hub/admin/home-game-operations">Open The Full Home Game Operations Page</a></p>
             <div role="status">{operations?.error ? 'Report Unavailable' : operations && Object.entries({
+              created:'Groups Created In 30 Days',onboarded:'Active Groups With A Game And Another Member',tables:'Running Tables',
+              cameras:'Live Camera Tracks',pausedOrStarting:'Muted Or Starting Cameras',unavailable:'Rooms Without A Reachable Camera',
+              verifiedPhones:'Owners With Verified Phones',claimFailures:'Rejected Seat Claims In Seven Days',claimConflicts:'Claim Conflicts',claimErrors:'Internal Claim Errors',
+              failedPush:'Failed Push Jobs In Seven Days',possibleDuplicates:'Possible Duplicate Name And City Sets',support:'Unresolved Support Reports',
               games:'Active Groups',hosts:'Owners',memberships:'Approved Memberships',pending:'Pending Requests',
               reservations:'Reserved Seats',live:'Running Now',today:'Events Today',inactive:'Quiet For 45 Days',
               invites:'One-Time Invitations In 30 Days',accepted:'Redeemed From Those Invitations',reports:'Pending Reports'
-            }).map(([key,label])=><p key={key}>{label} · {operations[key]}</p>)}</div>
+            }).map(([key,label])=><p key={key}>{label} · {operations[key]??'Unavailable'}</p>)}</div>
+            {operations?.cases?.map(t=><details key={t.id} style={{overflowWrap:'anywhere',padding:'10px 0'}}>
+              <summary>{t.topic} · {new Date(t.created_at).toLocaleString()}</summary>
+              <p>Group · {t.group_id}</p><p>Membership · {t.member_id}</p>
+              <button type="button" onClick={()=>report(t.id)}>Mark Resolved</button>
+            </details>)}
+            {operations?.topics?.map(t=><p key={t.topic}>{t.topic} · {t.open_count}</p>)}
           </section>}
           <p style={{ fontSize: 13, color: C.dim, margin: 0 }}>Searches That Found Nothing, Most Repeated First. City And State Only, Never A Player.</p>
           <div role="group" aria-label="Report Window" style={{ display: 'flex', gap: 8, marginTop: 16 }}>

@@ -29,8 +29,8 @@ const MIDNIGHT_CHICAGO = new Date('2026-12-12T06:00:00Z');
 function candidate(n, over = {}) {
     return {
         push_outbox_id: `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, '0')}`,
-        recipient_user_id: OP, event: 'club_invite_joined', title: 'New Player Joined',
-        body: 'Ace joined KINGS CLUB through your invite.', url: '/hub/club-arena/clubs/x', phone: '+15550000001',
+        recipient_user_id: OP, event: 'club_join_request', title: 'New Join Request',
+        body: 'Ace requested to join KINGS CLUB.', url: '/hub/club-arena/clubs/x', phone: '+15550000001',
         push_status: 'skipped', ...over,
     };
 }
@@ -72,8 +72,11 @@ test('the reviewed config: rules passed to SQL, 5 minute wait, 60 minute ceiling
     assert.equal(WAIT_MINUTES, 5);
     assert.equal(MAX_AGE_MINUTES, 60);
     assert.equal(DAILY_CAP, 3);
-    for (const event of ['club_invite_signup', 'club_invite_joined', 'club_join_request', 'chip_transfer_received', 'tournament_cash']) {
+    for (const event of ['club_join_request', 'chip_transfer_received', 'tournament_cash']) {
         assert.ok(Object.prototype.hasOwnProperty.call(RULES, event), event);
+    }
+    for (const event of ['club_invite_signup', 'club_invite_joined', 'member_joined']) {
+        assert.equal(Object.hasOwn(RULES, event), false, 'no second alert by SMS for ' + event);
     }
     assert.equal(RULES.chip_transfer_received.min_amount, 500);
     assert.equal(RULES.tournament_cash.min_amount, 25);
@@ -87,7 +90,7 @@ test('a notice no device displayed is texted once, through the fake sender, and 
     assert.deepEqual([s.candidates, s.sent, s.declined, s.failed], [1, 1, 0, 0]);
     assert.equal(twilio.sent.length, 1);
     assert.equal(twilio.sent[0].to, '+15550000001');
-    assert.match(twilio.sent[0].body, /^Smarter\.Poker: New Player Joined - Ace joined/);
+    assert.match(twilio.sent[0].body, /^Smarter\.Poker: New Join Request - Ace requested/);
     assert.match(twilio.sent[0].body, /https:\/\/smarter\.poker\/hub\/club-arena\/clubs\/x Reply STOP to opt out\.$/);
     const [, cand] = db.calls[0];
     assert.equal(cand.p_wait_minutes, 5);

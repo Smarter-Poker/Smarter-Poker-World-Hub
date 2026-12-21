@@ -41,6 +41,8 @@ import {
   SHORT_DECK_FLUSH_DRAW_FLOP_TO_RIVER,
   pct,
 } from '../../lib/research/shortDeckFacts.mjs';
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_W2G_CONFIRM_LINE } from '../../lib/poker/tools/poker-tax-calculator.mjs';
+import { SATELLITE_RESEARCH } from '../../lib/research/satelliteFacts.mjs';
 
 export const RESEARCH_BASE_PATH = '/research';
 export const RESEARCH_DATASET_DOI = '10.5281/zenodo.24115647';
@@ -85,6 +87,14 @@ export const RESEARCH_BASIS = Object.freeze({
 
 const EDITORIAL_METHOD =
   'Editorial Guide Written From Published House Rules, Game Rules And Standard Poker Strategy Principles. No Survey, Audit, Hand-History Sample Or Simulation Was Run, So This Page States No Survey Results Or Measured Frequencies.';
+
+// Tax figures come from the verified tax module (TX2, 2026-12-17). The poker
+// Form W-2G threshold for 2026 is not settled, so it is never stated as fact.
+const TAX_FIG = POKER_TAX_ILLUSTRATIVE_FIGURES;
+const taxDollars = (n) => `${Number(n).toLocaleString('en-US')} Dollars`;
+const TAX_LOSS_PCT = `${Math.round(TAX_FIG.lossDeductibleShare * 100)}%`;
+const W2G_POKER_RULE =
+  `Casinos Report A Poker Tournament Prize Minus The Buy-In On Form W-2G Once It Passes The Reporting Threshold. The ${TAX_FIG.taxYear} Poker Figure Is To Be Confirmed: A ${taxDollars(TAX_FIG.w2gGeneralMinimumThresholdDollars)} General Minimum Took Effect For ${TAX_FIG.taxYear} Payments, And It Is Not Settled Whether Poker Tournaments Stay At ${taxDollars(TAX_FIG.w2gTournamentNetThresholdDollars)}.`;
 
 const W2G_SOURCE = { label: 'IRS Instructions For Forms W-2G And 5754', url: 'https://www.irs.gov/instructions/iw2g' };
 const PUB_529_SOURCE = { label: 'IRS Topic 419, Gambling Income And Losses', url: 'https://www.irs.gov/taxtopics/tc419' };
@@ -381,22 +391,22 @@ const RAW_RESEARCH_REPORTS = [
     basis: 'statute',
     sources: [W2G_SOURCE, PUB_529_SOURCE, OBBBA_SOURCE, CTR_SOURCE],
     summary:
-      'US Casinos Issue Form W-2G When A Poker Tournament Prize Minus The Buy-In Exceeds 5,000 Dollars, And From Tax Year 2026 Only 90% Of Gambling Losses Are Deductible Against Winnings.',
+      `${W2G_POKER_RULE} From Tax Year ${TAX_FIG.taxYear} Only ${TAX_LOSS_PCT} Of Gambling Losses Are Deductible Against Winnings.`,
     methodology:
       'Quoted From The IRS Instructions For Forms W-2G And 5754, IRS Topic 419, Internal Revenue Code Section 165(d) As Amended By Public Law 119-21, And FinCEN Currency Transaction Report Rules. This Is General Information, Not Tax Advice.',
     keyFindings: [
-      'Form W-2G Tournament Threshold: Casinos Report Poker Tournament Winnings When The Prize Minus The Buy-In Exceeds 5,000 Dollars. 24% Federal Withholding Applies When Winnings Exceed 5,000 Dollars, And Backup Withholding Applies If No Taxpayer ID Is Given.',
+      `Form W-2G Tournament Threshold: ${W2G_POKER_RULE} Backup Withholding Of ${Math.round(TAX_FIG.backupWithholdingRate * 100)}% Applies To A Reportable Payout If No Taxpayer ID Is Given.`,
       'Cash Games Do Not Produce A W-2G, But Cash Transactions Over 10,000 Dollars In One Gaming Day Require The Casino To File A FinCEN Currency Transaction Report.',
-      'Loss Deduction Cap: From Tax Year 2026, IRC Section 165(d) As Amended By Public Law 119-21 Lets You Deduct Only 90% Of Gambling Losses, And Never More Than Your Gambling Winnings.',
+      `Loss Deduction Cap: From Tax Year ${TAX_FIG.taxYear}, IRC Section 165(d) As Amended By Public Law 119-21 Lets You Deduct Only ${TAX_LOSS_PCT} Of Gambling Losses, And Never More Than Your Gambling Winnings.`,
       'Records: The IRS Expects A Contemporaneous Log Of Each Session (Date, Place, Game, Amounts Won And Lost) To Support Reported Winnings And Losses.',
     ],
     table: {
       caption: 'US Poker Tax Reporting Thresholds And Documentation (Primary Sources)',
       columns: ['Event / Filing Category', 'Threshold Or Rule', 'IRS / Treasury Form', 'Required Player Documentation'],
       rows: [
-        ['Poker Tournament Winnings', 'Over 5,000 Dollars Net Of Buy-In', 'IRS Form W-2G', 'Buy-In Receipt And W-2G Copy'],
+        ['Poker Tournament Winnings', `Net Of Buy-In, Over The Reporting Threshold (${TAX_FIG.taxYear} Poker Figure To Be Confirmed)`, 'IRS Form W-2G', 'Buy-In Receipt And W-2G Copy'],
         ['Cage Cash In Or Out', 'Over 10,000 Dollars Cash In One Gaming Day', 'FinCEN Form 112 (CTR)', 'Government ID And Matching Ledger Entry'],
-        ['Gambling Loss Deduction (Tax Year 2026 On)', '90% Of Losses, Capped At Winnings', 'Schedule A (Itemized)', 'Session-By-Session Log'],
+        [`Gambling Loss Deduction (Tax Year ${TAX_FIG.taxYear} On)`, `${TAX_LOSS_PCT} Of Losses, Capped At Winnings`, 'Schedule A (Itemized)', 'Session-By-Session Log'],
         ['Recreational Player Filing', 'All Gambling Winnings Are Income', 'Form 1040 Schedule 1', 'Session-By-Session Log'],
         ['Professional Player Filing', 'Trade Or Business Of Gambling', 'Form 1040 Schedule C', 'Session Log Plus Expense Receipts'],
       ],
@@ -404,7 +414,7 @@ const RAW_RESEARCH_REPORTS = [
     faq: [
       {
         q: 'When Does A Casino Issue A Form W-2G For A Poker Tournament?',
-        a: 'When Your Poker Tournament Prize Minus Your Buy-In Exceeds 5,000 Dollars, Per The IRS Instructions For Forms W-2G And 5754.',
+        a: `When Your Poker Tournament Prize Minus Your Buy-In Passes The Reporting Threshold In The IRS Instructions For Forms W-2G And 5754. ${POKER_TAX_W2G_CONFIRM_LINE}`,
       },
       {
         q: 'How Can I Track Poker Sessions And Form W-2G Receipts For Free?',
@@ -669,39 +679,33 @@ const RAW_RESEARCH_REPORTS = [
     title: 'Poker Satellite Bubble And Milestone Strategy Guide',
     shortTitle: 'Poker Satellite Bubble And Milestone Guide',
     publishedDate: '2026-10-01',
-    modifiedDate: '2026-11-28',
+    modifiedDate: '2026-12-18',
     category: 'Satellite Tournament Strategy & ICM',
-    basis: 'editorial',
+    basis: 'computed',
     sources: [],
     summary:
-      'Why Every Satellite Seat Pays The Same, Why That Makes Chips Above A Seat-Winning Stack Nearly Worthless, When Folding Pocket Aces Is Right, And How Milestone Satellites Differ.',
-    methodology:
-      'Editorial Guide Built On Flat-Payout ICM Principles. Exact Bubble Factors Depend On The Stacks And Seats In A Given Spot, So No General Figure Is Stated; Run The Spot In The Smarter.Poker ICM Calculator For Exact Numbers.',
-    keyFindings: [
-      'Every Satellite Seat Pays The Same Prize, So Once Your Stack Is Enough To Win A Seat, More Chips Add Almost Nothing And Busting Costs Everything.',
-      'With Shorter Stacks Certain To Bust First, A Safe Stack Can Be Right To Fold Even Pocket Aces, Because Folding Locks Up A Seat That Calling Can Lose.',
-      'In Milestone Satellites, Reaching The Target Stack Wins The Seat Immediately, So Chip Accumulation Stays Valuable Until The Target.',
-      'Because Medium Stacks Must Call Tight On The Bubble, The Player Who Shoves First Wins The Blinds Unopposed More Often.',
-    ],
+      'Why Every Satellite Seat Pays The Same, Why That Makes Chips Above A Seat-Winning Stack Nearly Worthless, When Folding Pocket Aces Is Right, And How Milestone Satellites Differ, With A Worked Six-Player Table Computed By The Satellite Calculator Module.',
+    // Every figure below is read from src/lib/research/satelliteFacts.mjs,
+    // which reads the exact satellite module. Never type a number in here.
+    methodology: SATELLITE_RESEARCH.methodology,
+    keyFindings: [...SATELLITE_RESEARCH.keyFindings],
     table: {
-      caption: 'Flat-Payout Vs Milestone Satellite Strategy',
-      columns: ['Satellite Scenario', 'How Valuable Extra Chips Are', 'Optimal Strategic Action'],
-      rows: [
-        ['Milestone, Well Short Of Target', 'Close To Chip Value', 'Play Near Chip-EV To Reach The Target'],
-        ['Milestone, Close To Target', 'Falling Fast', 'Avoid Big Flips; Pick Up Low-Risk Steals'],
-        ['Flat Satellite, Short Stack', 'High', 'Shove Or Call A Standard Survival Range'],
-        ['Flat Satellite, Medium Stack Vs Leader', 'Low', 'Call Only With Premium Hands'],
-        ['Flat Satellite, Seat Secured By Shorter Stacks', 'Near Zero', 'Fold, Including Pocket Aces'],
-      ],
+      caption: SATELLITE_RESEARCH.table.caption,
+      columns: [...SATELLITE_RESEARCH.table.columns],
+      rows: SATELLITE_RESEARCH.table.rows.map((row) => [...row]),
     },
     faq: [
       {
         q: 'When Is It Correct To Fold Pocket Aces Preflop In A Poker Satellite?',
-        a: 'On A Flat-Payout Satellite Bubble, When Your Stack Already Wins A Seat Because Shorter Stacks Must Bust First, Calling An All-In Can Only Risk The Seat You Have, So Folding Even Pocket Aces Can Be Correct.',
+        a: SATELLITE_RESEARCH.foldAcesAnswer,
       },
       {
         q: 'How Do Milestone (Target-Stack) Satellites Change Strategy Compared To Standard Satellites?',
         a: 'In A Milestone Satellite, Any Player Who Reaches The Posted Target Chip Count Wins A Seat Immediately, So Early And Mid-Stage Play Rewards Chip-EV Aggression Rather Than Survival.',
+      },
+      {
+        q: 'Where Can I Compute Satellite Seat Probability For My Own Table?',
+        a: 'Enter Every Remaining Stack In The Free Smarter.Poker Satellite Calculator At https://smarter.poker/tools/satellite-calculator. It Uses The Same Module As This Page.',
       },
     ],
   },

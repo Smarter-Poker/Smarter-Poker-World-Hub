@@ -2,8 +2,8 @@
  * GET / HEAD /api/trivia/daily-leaderboard?date=YYYY-MM-DD
  *
  * Returns the Daily Trivia leaderboard for a CST date (defaults to today CST),
- * excluding House Players (`profiles.is_horse === true`) and deleted accounts,
- * deduplicating each player to their best verified run.
+ * ranking every player alike (horses are players, CLAUDE.md 10.5) and leaving
+ * out deleted accounts, deduplicating each player to their best verified run.
  *
  * Caching & Privacy invariants:
  * - Anonymous requests (no Authorization header and no Supabase auth cookie)

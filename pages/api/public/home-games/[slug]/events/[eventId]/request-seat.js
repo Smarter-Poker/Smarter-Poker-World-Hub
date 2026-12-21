@@ -59,7 +59,7 @@ export default async function handler(req, res) {
   try {
     if (req.method !== 'POST') {
       res.setHeader('Allow', ['POST']);
-      return res.status(405).json({ success: false, error: 'Method not allowed' });
+      return res.status(405).json({ success: false, error: 'Method Not Allowed' });
     }
 
     if (!applyRateLimit(req, res, LIMITS.write)) return;
@@ -67,13 +67,13 @@ export default async function handler(req, res) {
     // 1. Auth
     const authHeader = req.headers.authorization || '';
     if (!authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ success: false, error: 'Authorization required' });
+      return res.status(401).json({ success: false, error: 'Authorization Required' });
     }
     const token = authHeader.replace('Bearer ', '');
     const supabase = getSupabase();
     const { data: authData, error: authErr } = await supabase.auth["getUser"](token);
     if (authErr || !authData || !authData.user) {
-      return res.status(401).json({ success: false, error: 'Invalid token' });
+      return res.status(401).json({ success: false, error: 'Invalid Token' });
     }
     const user = authData.user;
 
@@ -82,10 +82,10 @@ export default async function handler(req, res) {
     const slug = safeQ(req.query.slug);
     const eventId = safeQ(req.query.eventId);
     if (!slug || typeof slug !== 'string') {
-      return res.status(400).json({ success: false, error: 'slug required' });
+      return res.status(400).json({ success: false, error: 'Slug Required' });
     }
     if (!eventId || typeof eventId !== 'string') {
-      return res.status(400).json({ success: false, error: 'eventId required' });
+      return res.status(400).json({ success: false, error: 'EventId Required' });
     }
 
     // 3. Resolve slug → public home-game page (match [slug].js & vouch.js so
@@ -100,14 +100,14 @@ export default async function handler(req, res) {
 
     if (pageErr) throw pageErr;
     if (!page || page.linked_entity_type !== 'home_group' || !page.linked_entity_id) {
-      return res.status(404).json({ success: false, error: 'Home game not found' });
+      return res.status(404).json({ success: false, error: 'Home Game Not Found' });
     }
     // audit F-09: is_public was SELECTed and the docblock promised a gate, but
     // nothing ever checked it — unlisted pages still accepted seat requests,
     // notified the host and inserted pending members. 404 (not 403) so an
     // unlisted page stays indistinguishable from a missing one.
     if (page.is_public !== true) {
-      return res.status(404).json({ success: false, error: 'Home game not found' });
+      return res.status(404).json({ success: false, error: 'Home Game Not Found' });
     }
 
     const groupId = String(page.linked_entity_id);
@@ -124,12 +124,12 @@ export default async function handler(req, res) {
 
     if (eventErr) throw eventErr;
     if (!event) {
-      return res.status(404).json({ success: false, error: 'Event not found' });
+      return res.status(404).json({ success: false, error: 'Event Not Found' });
     }
     if (String(event.group_id) !== groupId) {
       // The eventId belongs to a different group. Don't leak that fact —
       // just 404 it to prevent cross-group event enumeration.
-      return res.status(404).json({ success: false, error: 'Event not found' });
+      return res.status(404).json({ success: false, error: 'Event Not Found' });
     }
     // 4b. Load the group row for notification dispatch only.
     const { data: group, error: groupErr } = await supabase
@@ -142,7 +142,7 @@ export default async function handler(req, res) {
       // Group vanished between Phase 1's trigger and now. Shouldn't happen
       // because the social_page→group link invariant is enforced by
       // ck_home_group_link_is_home_game, but if it does, fail clean.
-      return res.status(404).json({ success: false, error: 'Home game not found' });
+      return res.status(404).json({ success: false, error: 'Home Game Not Found' });
     }
 
     // 5. Sanitize body
@@ -236,7 +236,7 @@ export default async function handler(req, res) {
   } catch (err) {
     if (sendServiceKeyMissing(res, err)) return;
     console.warn('[request-seat] error:', err);
-    return res.status(500).json({ success: false, error: 'Internal server error' });
+    return res.status(500).json({ success: false, error: 'Internal Server Error' });
   }
 }
 
@@ -336,11 +336,11 @@ async function dispatchHostNotification(supabase, ctx) {
 
   const isWaitlist = rsvp.response === 'waitlist';
   const titleText = isWaitlist
-    ? `New waitlist request from ${requesterName}`
-    : `New seat request from ${requesterName}`;
+    ? `New Waitlist Request From ${requesterName}`
+    : `New Seat Request From ${requesterName}`;
   const bodyText = rsvp.message
     ? `"${String(rsvp.message).slice(0, 140)}${rsvp.message.length > 140 ? '…' : ''}"`
-    : `At ${group_name} - tap to approve.`;
+    : `At ${group_name} - Tap To Approve.`;
 
   // ── 1. In-app notification row and dispatch claim ─────────────────────────
   // Only real columns on public.notifications: user_id, type, title, message,
@@ -403,18 +403,18 @@ async function dispatchHostNotification(supabase, ctx) {
   // sends a message carrying their seat request. The host sees it in their
   // inbox and can reply directly in-platform.
   const dateStr = event.scheduled_date || '';
-  const timeStr = event.start_time ? ` at ${String(event.start_time).slice(0, 5)}` : '';
-  const eventLabel = event.title ? `"${event.title}"` : `your game on ${dateStr}${timeStr}`;
+  const timeStr = event.start_time ? ` At ${String(event.start_time).slice(0, 5)}` : '';
+  const eventLabel = event.title ? `"${event.title}"` : `Your Game On ${dateStr}${timeStr}`;
   const guestsSuffix = Number(rsvp.bringing_guests) > 0 ? ` (bringing +${rsvp.bringing_guests})` : '';
   const waitlistPrefix = isWaitlist ? '[waitlist] ' : '';
   const messageNote = rsvp.message ? `\n\n${rsvp.message}` : '';
 
   const dmContent =
     `${waitlistPrefix}Hi ${hostName} - ${requesterName} here. ` +
-    `I'd love a seat at ${eventLabel}${guestsSuffix}. ` +
-    `Requested via your public home-game page.` +
+    `I'd Love A Seat At ${eventLabel}${guestsSuffix}. ` +
+    `Requested Via Your Public Home-Game Page.` +
     messageNote +
-    `\n\nApprove here: ${manageUrl}`;
+    `\n\nApprove Here: ${manageUrl}`;
 
   try {
     await sendDirectMessageBetweenUsers(supabase, {

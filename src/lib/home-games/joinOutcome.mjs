@@ -1,3 +1,5 @@
+import { trustErrorMessage } from './trustMessages.mjs';
+
 // HTTP acceptance is not a membership decision. Only canonical stored statuses
 // can unlock a member view; unknown acknowledgments remain explicitly unknown.
 export function homeGameJoinOutcome(payload) {
@@ -5,14 +7,17 @@ export function homeGameJoinOutcome(payload) {
   const status = payload?.status || result.status;
   const error = payload?.error || result.error;
   if (payload?.success === false || result.success === false || error) {
-    return { state: 'error', message: error?.message || (typeof error === 'string' ? error : '') || 'This membership request was not accepted.' };
+    const trust = trustErrorMessage({ error, code: payload?.code || result.code,
+      hint: payload?.hint || result.hint || error?.hint, details: payload?.details || result.details || error?.details });
+    if (trust) return { state: 'error', message: trust };
+    return { state: 'error', message: error?.message || (typeof error === 'string' ? error : '') || 'This Membership Request Was Not Accepted.' };
   }
-  if (status === 'pending') return { state: 'pending', message: 'Request sent. The host will let you know when you are approved.' };
-  if (status === 'approved') return { state: 'joined', message: 'You are in.' };
+  if (status === 'pending') return { state: 'pending', message: 'Request Sent. The Host Will Let You Know When You Are Approved.' };
+  if (status === 'approved') return { state: 'joined', message: 'You Are In.' };
   if (status === 'banned' || status === 'declined') {
-    return { state: 'error', message: 'The host has not granted you access to this group.' };
+    return { state: 'error', message: 'The Host Has Not Granted You Access To This Group.' };
   }
-  return { state: 'unknown', message: 'Your membership could not be confirmed. Review your Home Games before retrying this request.' };
+  return { state: 'unknown', message: 'Your Membership Could Not Be Confirmed. Review Your Home Games Before Retrying This Request.' };
 }
 
 export function createHomeGameJoinOperation(makeKey) {

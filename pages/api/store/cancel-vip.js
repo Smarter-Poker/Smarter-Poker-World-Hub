@@ -330,6 +330,16 @@ export default async function handler(req, res) {
             });
         }
 
+        const expectedEnd = req.headers['x-vip-period-end'];
+        // A separate fixed end must never be moved by a stale period-end request.
+        if ((expectedEnd && Date.parse(expectedEnd) !== live.current_period_end * 1000)
+            || (live.cancel_at != null && !live.cancel_at_period_end)) {
+            return res.status(409).json({
+                success: false,
+                code: 'VIP_BILLING_STATE_CHANGED',
+                error: 'The Billing Period Changed. Refresh Membership And Review The New Date.',
+            });
+        }
         let confirmed = live;
         const idempotent = live.cancel_at_period_end === true;
         if (!idempotent) {
@@ -350,6 +360,9 @@ export default async function handler(req, res) {
                 expectedSubscriptionId: subscriptionId,
                 userId,
             });
+            if (confirmed?.current_period_end !== live.current_period_end) {
+                return sendReconciliationPending(res);
+            }
             if (!updatedValidation.valid) {
                 console.warn('[cancel-vip] updated subscription failed verification:', subscriptionId, updatedValidation.reason);
                 return sendReconciliationPending(res);

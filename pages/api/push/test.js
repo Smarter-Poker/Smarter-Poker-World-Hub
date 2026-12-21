@@ -1,7 +1,7 @@
 /**
  * POST /api/push/test
  *
- * Self-test:  {}                          -> pushes to the caller's own devices
+ * Self-test:  { endpoint }                -> only this signed-in enrollment
  * Admin test: { user_id, title, body }    -> pushes to any user (admin/god only)
  *
  * Test pushes bypass the per-type preference gate (see UNGATED_EVENTS in
@@ -72,6 +72,7 @@ export default async function handler(req, res) {
         body: text,
         url: '/hub/settings/notifications',
         event,
+        ...(event === 'self_test' ? { testEndpoint: deviceEndpoint } : {}),
         tag: `test:${targetId}`,
     });
 

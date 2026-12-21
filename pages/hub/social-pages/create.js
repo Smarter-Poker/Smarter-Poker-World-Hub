@@ -11,6 +11,7 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../src/engine/EventBus';
 import { supabase } from '../../../src/lib/supabase';
 import { resolveCommanderHref } from '../../../src/lib/commander/openClubCommander';
+import { PAGE_SLUG_CHECK, pacedTimeout } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 const C = {
     bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B',
@@ -437,7 +438,7 @@ export default function CreateSocialPage() {
                                             if (slugTimerRef.current) clearTimeout(slugTimerRef.current);
                                             if (suggested.length >= 3) {
                                                 setSlugStatus('checking');
-                                                slugTimerRef.current = setTimeout(async () => {
+                                                slugTimerRef.current = pacedTimeout(PAGE_SLUG_CHECK, async () => {
                                                     try {
                                                         const res = await fetch(`/api/social/pages/check-slug?slug=${encodeURIComponent(suggested)}`);
                                                         const json = await res.json();
@@ -543,7 +544,7 @@ export default function CreateSocialPage() {
                                                 if (slugTimerRef.current) clearTimeout(slugTimerRef.current);
                                                 if (raw.length >= 3) {
                                                     setSlugStatus('checking');
-                                                    slugTimerRef.current = setTimeout(async () => {
+                                                    slugTimerRef.current = pacedTimeout(PAGE_SLUG_CHECK, async () => {
                                                         try {
                                                             const res = await fetch(`/api/social/pages/check-slug?slug=${encodeURIComponent(raw)}`);
                                                             const json = await res.json();
@@ -613,7 +614,7 @@ export default function CreateSocialPage() {
                                                         setSlugError('');
                                                         setSlugSuggestions([]);
                                                         if (slugTimerRef.current) clearTimeout(slugTimerRef.current);
-                                                        slugTimerRef.current = setTimeout(async () => {
+                                                        slugTimerRef.current = pacedTimeout(PAGE_SLUG_CHECK, async () => {
                                                             try {
                                                                 const res = await fetch(`/api/social/pages/check-slug?slug=${encodeURIComponent(s)}`);
                                                                 const json = await res.json();

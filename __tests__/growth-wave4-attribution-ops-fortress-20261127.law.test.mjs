@@ -16,6 +16,7 @@
  *      rendering in `pages/admin/signup-health.js`.
  */
 
+import joinExplorerModule from './helpers/join-explorer.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -374,6 +375,7 @@ test('pages/admin/signup-health.js renders #SMARTERDESIGN Organic SEO & Conversi
       if (name === 'react' || name === 'react/jsx-runtime') return require(name);
       if (name === '@supabase/supabase-js') return { createClient: () => ({}) };
       if (name.endsWith('OperatorAdminSurface.module.css')) return { __esModule: true, default: mockStyles, ...mockStyles };
+      if (name.endsWith('JoinExplorer')) return joinExplorerModule;
       if (name.endsWith('GrowthScorecard')) return { __esModule: true, default: () => React.createElement('div', { id: 'mock-growth' }) };
       if (name.endsWith('growthScorecard.mjs')) return { loadGrowthScorecard: async () => null };
       if (name.endsWith('attributionSummary.mjs')) return { loadRecentSignupAttribution: async () => null };
@@ -398,6 +400,7 @@ test('pages/admin/signup-health.js renders #SMARTERDESIGN Organic SEO & Conversi
       },
     }),
   );
+  assert.match(html, /Search Joins And Export Delivery History/);
 
   assert.match(html, /Organic SEO &amp; Conversion Funnel Attribution/);
   assert.match(html, /Google Organic/);

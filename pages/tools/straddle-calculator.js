@@ -21,62 +21,35 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r5 from '../../src/components/tools/ToolPagesR5.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderStraddleCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
+import {
+  BOMB_FORMATS,
+  STRADDLE_BLIND_LEVELS as BASE_BLINDS,
+  STRADDLE_DEFAULTS,
+  STRADDLE_MODEL_LINE,
+  STRADDLE_NOT_MODELLED_LINE,
+  STRADDLE_REFERENCE_CAPTION,
+  STRADDLE_TYPES,
+  formatRatio,
+  formatStraddleNumber,
+  numberOr,
+  solveStraddleSpot,
+  stealLineLabel,
+  straddleInputsFromQuery,
+  straddleReferenceRows,
+} from '../../src/lib/poker/tools/straddle-calculator.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
-const BASE_BLINDS = [
-  { id: '1/3', label: '$1/$3 Base Blinds ($6 Straddle)', sb: 1, bb: 3, straddle: 6 },
-  { id: '2/5', label: '$2/$5 Base Blinds ($10 Straddle)', sb: 2, bb: 5, straddle: 10 },
-  { id: '5/10', label: '$5/$10 Base Blinds ($20 Straddle)', sb: 5, bb: 10, straddle: 20 },
-];
-
-const STRADDLE_TYPES = [
-  { id: 'UTG_2X', label: 'UTG 2x Straddle' },
-  { id: 'MISSISSIPPI_BTN', label: 'Mississippi Button 2x Straddle' },
-  { id: 'SLEEPER', label: 'Sleeper Straddle' },
-];
-
-const BOMB_FORMATS = [
-  { id: 'SINGLE_NLH', label: 'Single-Board NLH' },
-  { id: 'DOUBLE_NLH', label: 'Double-Board NLH' },
-  { id: 'DOUBLE_PLO4', label: 'Double-Board PLO4' },
-  { id: 'DOUBLE_PLO5', label: 'Double-Board PLO5' },
-];
-
-const STRADDLE_BENCHMARK_TABLE = [
-  {
-    format: 'UTG 2x Straddle ($2/$5/$10 On $1,000 Stack)',
-    effectiveStack: '100 Straddled BBs (Down From 200 BB)',
-    preFlopPot: '$17 Dead Money ($2 SB + $5 BB + $10 UTG)',
-    flopSpr: '5.5 To 6.5 SPR',
-    tacticalAdjustment: 'Treat UTG Straddle As The New Big Blind; Tighten Speculative Calls',
-  },
-  {
-    format: 'Mississippi Button 2x Straddle ($10 On BTN)',
-    effectiveStack: '100 Straddled BBs',
-    preFlopPot: '$17 Dead Money (SB Acts First Pre-Flop)',
-    flopSpr: '5.0 To 6.0 SPR',
-    tacticalAdjustment: 'Blinds Act First On All 4 Streets; Button Holds Ultimate Positional Leverage',
-  },
-  {
-    format: 'Single-Board NLH Bomb Pot ($15 Ante x 8)',
-    effectiveStack: '$985 Behind Over $120 Flop Pot',
-    preFlopPot: '$120 Uncontested Dead Money',
-    flopSpr: '8.21 SPR',
-    tacticalAdjustment: 'Fast-Play Sets And Two Pair; Fold One-Pair Hands To Multiway Action',
-  },
-  {
-    format: 'Double-Board PLO4/PLO5 Bomb Pot ($25 Ante x 8)',
-    effectiveStack: '$975 Behind Over $200 Flop Pot',
-    preFlopPot: '$200 Uncontested Dead Money',
-    flopSpr: '4.88 SPR',
-    tacticalAdjustment: 'Never Stack Off Drawing To Only One Board (Avoid Getting Quartered For 25% Equity)',
-  },
-];
+// Every figure in the reference table is computed by
+// src/lib/poker/tools/straddle-calculator.mjs. Nothing here is typed in.
+const STRADDLE_BENCHMARK_TABLE = straddleReferenceRows({ blinds: '2/5', stack: 1000, bombAnte: 15, bombPlayers: 8, altBombAnte: 25 });
 
 const STRADDLE_FAQS = [
   {
@@ -92,7 +65,7 @@ const STRADDLE_FAQS = [
   {
     question: 'What Is Quartering Risk In A Double-Board PLO Bomb Pot?',
     answer:
-      'In A Double-Board Bomb Pot, Half The Pot Is Awarded To Each Board. If You Commit Your Entire Stack Holding The Nuts On Board A Only To Tie Another Player With The Same Nut Straight while Losing Board B Completely, You Win Only 25% Of The Total Pot (Getting Quartered) Despite Risking 50% Of The Money.',
+      'In A Double-Board Bomb Pot, Half The Pot Is Awarded To Each Board. If You Go All-In Heads Up Holding The Nuts On Board A But Tie Another Player With The Same Hand There While Losing Board B, You Win Only 25% Of The Total Pot (Getting Quartered) After Putting In Half Of The Money That Went In.',
   },
 ];
 
@@ -100,7 +73,8 @@ function StraddleCalculatorPage({
   initialBlinds = '2/5',
   initialStraddleType = 'MISSISSIPPI_BTN',
   initialStack = 1000,
-  initialTableVpip = 38,
+  initialLimpers = STRADDLE_DEFAULTS.limpers,
+  initialRaiseMultiple = STRADDLE_DEFAULTS.raiseMultiple,
   initialBombAnte = 15,
   initialBombPlayers = 8,
   initialBombFormat = 'DOUBLE_PLO4',
@@ -111,7 +85,10 @@ function StraddleCalculatorPage({
   const [blinds, setBlinds] = useState(initialBlinds);
   const [straddleType, setStraddleType] = useState(initialStraddleType);
   const [stack, setStack] = useState(initialStack);
-  const [tableVpip, setTableVpip] = useState(initialTableVpip);
+  // Limpers are real money already in the pot, entered as a count. The old
+  // call-frequency input fed an invented pot term and is gone.
+  const [limpers, setLimpers] = useState(initialLimpers);
+  const [raiseMultiple, setRaiseMultiple] = useState(initialRaiseMultiple);
   const [bombAnte, setBombAnte] = useState(initialBombAnte);
   const [bombPlayers, setBombPlayers] = useState(initialBombPlayers);
   const [bombFormat, setBombFormat] = useState(initialBombFormat);
@@ -128,80 +105,78 @@ function StraddleCalculatorPage({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [router]);
 
-  useEffect(() => {
-    if (!router.isReady) return;
-    const q = router.query;
-    if (q.blinds && BASE_BLINDS.some((b) => b.id === q.blinds)) setBlinds(String(q.blinds));
-    if (q.type && STRADDLE_TYPES.some((t) => t.id === q.type)) setStraddleType(String(q.type));
-    if (q.stack !== undefined) setStack(Math.max(100, Number(q.stack) || 1000));
-    if (q.vpip !== undefined) setTableVpip(Math.max(10, Math.min(85, Number(q.vpip) || 38)));
-    if (q.ante !== undefined) setBombAnte(Math.max(5, Math.min(100, Number(q.ante) || 15)));
-    if (q.players !== undefined) setBombPlayers(Math.max(6, Math.min(9, Math.round(Number(q.players) || 8))));
-    if (q.format && BOMB_FORMATS.some((f) => f.id === q.format)) setBombFormat(String(q.format));
-  }, [router.isReady, router.query]);
+  // Every input is written to the address bar and restored from it. `board`
+  // carries the bomb pot format (`format` is reserved for ?format=md; an older
+  // shared link that put the bomb pot format there is still read).
+  useSolvedSpotUrlSync(
+    {
+      blinds,
+      type: straddleType,
+      stack,
+      limpers,
+      raise: raiseMultiple,
+      ante: bombAnte,
+      players: bombPlayers,
+      board: bombFormat,
+    },
+    {
+      blinds: (v) => { if (BASE_BLINDS.some((b) => b.id === v)) setBlinds(String(v)); },
+      type: (v) => { if (STRADDLE_TYPES.some((t) => t.id === v)) setStraddleType(String(v)); },
+      stack: (v) => setStack(numberOr(v, STRADDLE_DEFAULTS.stack)),
+      limpers: (v) => setLimpers(numberOr(v, STRADDLE_DEFAULTS.limpers)),
+      raise: (v) => setRaiseMultiple(numberOr(v, STRADDLE_DEFAULTS.raiseMultiple)),
+      ante: (v) => setBombAnte(numberOr(v, STRADDLE_DEFAULTS.bombAnte)),
+      players: (v) => setBombPlayers(numberOr(v, STRADDLE_DEFAULTS.bombPlayers)),
+      board: (v) => { if (BOMB_FORMATS.some((f) => f.id === v)) setBombFormat(String(v)); },
+      format: (v) => { if (BOMB_FORMATS.some((f) => f.id === v)) setBombFormat(String(v)); },
+    }
+  );
 
-  useSolvedSpotUrlSync({
-    blinds,
-    type: straddleType,
-    stack,
-    vpip: tableVpip,
-    ante: bombAnte,
-    players: bombPlayers,
-  });
-
+  // All arithmetic lives in src/lib/poker/tools/straddle-calculator.mjs.
   const metrics = useMemo(() => {
+    const spot = solveStraddleSpot({
+      blinds,
+      straddleType,
+      stack,
+      limpers,
+      raiseMultiple,
+      bombAnte,
+      bombPlayers,
+      bombFormat,
+    });
+    const i = spot.inputs;
     const blindObj = BASE_BLINDS.find((b) => b.id === blinds) || BASE_BLINDS[1];
-    const safeStack = Math.max(50, Number(stack) || 1000);
-    const safeVpip = Math.max(10, Math.min(85, Number(tableVpip) || 38));
-    const safeAnte = Math.max(5, Math.min(100, Number(bombAnte) || 15));
-    const safePlayers = Math.max(6, Math.min(9, Math.round(Number(bombPlayers) || 8)));
 
-    const unstraddledBbs = safeStack / blindObj.bb;
-    const straddledBbs = safeStack / blindObj.straddle;
-    const deadStraddlePot = blindObj.sb + blindObj.bb + blindObj.straddle;
-
-    // Breakeven steal/re-steal frequency when straddler raises to 3.5x straddle
-    const raiseTotal = blindObj.straddle * 3.5;
-    const additionalRisk = raiseTotal - blindObj.straddle;
-    const potBeforeSteal = deadStraddlePot + (safeVpip / 100) * 2 * blindObj.straddle;
-    const breakevenStealPct = (additionalRisk / (additionalRisk + potBeforeSteal)) * 100;
-
-    // Bomb Pot calculations
-    const bombPool = safeAnte * safePlayers;
-    const remainingBombStack = Math.max(0, safeStack - safeAnte);
-    const bombSpr = bombPool > 0 ? remainingBombStack / bombPool : 0;
-
-    // Required all-in flop equity if facing a pot-sized bet or stack-off
-    const commitCall = Math.min(remainingBombStack, bombPool);
-    const minEquitySingleBoard = (commitCall / (bombPool + commitCall * 2)) * 100;
-    const isDoubleBoard = bombFormat !== 'SINGLE_NLH';
-
-    const scoopGuidance = isDoubleBoard
-      ? 'Double-Board Split Rule: Winning 100% Of Board A + 0% Of Board B Yields Only 50% Total Equity (0% Net Profit Without Dead Money). Require At Least 35%+ Equity On The Second Board Before Stacking Off.'
-      : 'Single-Board Winner-Take-All: High-Card Flushes And Top Sets Realize Full Pot Equity; Avoid Slowplaying Vulnerable Overpairs Multiway.';
+    const scoopGuidance = spot.isDoubleBoard
+      ? 'Double-Board Split Rule: Each Board Awards Half The Pot. Heads Up, Winning Board A And Losing Board B Returns Exactly The Money You Put In After The Flop, So Your Only Profit Is Your Share Of The Dead Money. Rule Of Thumb, Not A Computed Threshold: Want Real Equity On Both Boards Before Stacking Off.'
+      : 'Single-Board Winner-Take-All: The Best Hand Takes The Whole Pot. Rule Of Thumb, Not A Computed Threshold: With Many Players To The Flop, One-Pair Hands Are Worth Less Than They Are Heads Up.';
 
     return {
+      spot,
       blindObj,
-      safeStack,
-      safeVpip,
-      safeAnte,
-      safePlayers,
-      unstraddledBbs: unstraddledBbs.toFixed(1),
-      straddledBbs: straddledBbs.toFixed(1),
-      deadStraddlePot,
-      breakevenStealPct: breakevenStealPct.toFixed(1),
-      bombPool,
-      remainingBombStack,
-      bombSpr: bombSpr.toFixed(2),
-      minEquitySingleBoard: minEquitySingleBoard.toFixed(1),
-      isDoubleBoard,
+      safeStack: i.stack,
+      safeLimpers: i.limpers,
+      safeRaiseMultiple: i.raiseMultiple,
+      safeAnte: i.bombAnte,
+      safePlayers: i.bombPlayers,
+      unstraddledBbs: spot.unstraddledBbs.toFixed(1),
+      straddledBbs: spot.straddledBbs.toFixed(1),
+      deadStraddlePot: formatStraddleNumber(spot.deadMoney),
+      stealLine: stealLineLabel(spot),
+      breakevenStealPct: formatRatio(spot.breakevenStealPct, 1),
+      bombPool: formatStraddleNumber(spot.bombPool),
+      remainingBombStack: formatStraddleNumber(spot.bombStackBehind),
+      bombSpr: formatRatio(spot.bombSpr),
+      bombPotBet: formatStraddleNumber(spot.bombPotBet),
+      minEquitySingleBoard: formatRatio(spot.bombPotBetCallEquityPct, 1),
+      isDoubleBoard: spot.isDoubleBoard,
       scoopGuidance,
     };
-  }, [blinds, straddleType, stack, tableVpip, bombAnte, bombPlayers, bombFormat]);
+  }, [blinds, straddleType, stack, limpers, raiseMultiple, bombAnte, bombPlayers, bombFormat]);
 
   const handleCopyScenarioLink = () => {
     if (typeof window === 'undefined' || !navigator?.clipboard) return;
-    const shareUrl = `${window.location.origin}/tools/straddle-calculator?blinds=${encodeURIComponent(blinds)}&type=${straddleType}&stack=${metrics.safeStack}&vpip=${metrics.safeVpip}&ante=${metrics.safeAnte}&players=${metrics.safePlayers}&format=${bombFormat}`;
+    const shareUrl = `${window.location.origin}/tools/straddle-calculator?blinds=${encodeURIComponent(blinds)}&type=${straddleType}&stack=${metrics.safeStack}&limpers=${metrics.safeLimpers}&raise=${metrics.safeRaiseMultiple}&ante=${metrics.safeAnte}&players=${metrics.safePlayers}&board=${bombFormat}`;
     navigator.clipboard.writeText(shareUrl);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2500);
@@ -236,7 +211,7 @@ function StraddleCalculatorPage({
           },
           {
             name: 'Configure Bomb Pot Ante, Player Count, And Board Format',
-            text: 'Enter Per-Player Bomb Pot Ante ($5 To $50), Active Players (6 To 9), And Single-Board Vs Double-Board Format.',
+            text: 'Enter The Per-Player Bomb Pot Ante, Players In The Bomb Pot (2 To 10), And Single-Board Vs Double-Board Format.',
           },
           {
             name: 'Apply Reduced Straddled BBs, Flop SPR, And Scoop Equity Thresholds',
@@ -247,10 +222,16 @@ function StraddleCalculatorPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> A <strong>2x Live Straddle</strong> Cuts Effective Stack Depth In Half And Turns The Straddle Into The Effective Third Blind, While An 8-Handed <strong>Double-Board Bomb Pot</strong> Creates An Instant Low-SPR Flop Pot Where Committing On Only One Board Risks Getting <strong>Quartered For 25% Equity</strong>.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Poker Straddle And Bomb Pot EV Calculator"
         description="Calculate Effective Stack Depth In Straddled Big Blinds, Straddler Steal Breakeven Frequency, Bomb Pot Dead Money SPR, And Double-Board Quartering Equity."
@@ -258,342 +239,196 @@ function StraddleCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
-        {!isEmbed && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-            <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-              {' / '}
-              <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-              {' / '}
-              <span>Straddle &amp; Bomb Pot Calculator</span>
-            </nav>
-            <Link
-              href="/search"
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#38bdf8',
-                background: '#101a20',
-                border: '1px solid #334155',
-                borderRadius: '2px',
-                padding: '5px 10px',
-                textDecoration: 'none',
-              }}
-            >
-              Press Cmd+K To Search All 400+ Tools &amp; Guides
-            </Link>
-          </div>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Live Poker Straddle, Mississippi Button Straddle &amp; Bomb Pot EV Calculator
-        </h1>
-
-        {!isEmbed && (
+      <ToolPageShell
+        slug="straddle-calculator"
+        crumb="Straddle & Bomb Pot Calculator"
+        heading="Live Poker Straddle, Mississippi Button Straddle & Bomb Pot EV Calculator"
+        helpAnswer={directAnswer}
+        faqs={STRADDLE_FAQS}
+        intro={isEmbed ? null : (
           <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> A <strong>2x Live Straddle</strong> Cuts Effective Stack Depth In Half And Turns The Straddle Into The Effective Third Blind, While An 8-Handed <strong>Double-Board Bomb Pot</strong> Creates An Instant Low-SPR Flop Pot Where Committing On Only One Board Risks Getting <strong>Quartered For 25% Equity</strong>.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="Poker Straddle And Bomb Pot EV Calculator"
-              toolPath={canonicalPath}
-              summaryText={`${metrics.blindObj.label} (${metrics.straddledBbs} Straddled BBs) | Bomb Pot Pool $${metrics.bombPool} (SPR ${metrics.bombSpr})`}
-              presets={[
-                { id: 'tx_2_5_btn', label: 'Texas $2/$5 Mississippi BTN Straddle + $15 PLO4 Bomb Pot', blinds: '2/5', type: 'MISSISSIPPI_BTN', stack: 1000, ante: 15, format: 'DOUBLE_PLO4' },
-                { id: 'utg_1_3', label: 'Casino $1/$3 UTG $6 Straddle ($400 Stack)', blinds: '1/3', type: 'UTG_2X', stack: 400, ante: 10, format: 'SINGLE_NLH' },
-                { id: 'high_5_10_plo5', label: '$5/$10 Deep Stack + $25 Double-Board PLO5 Bomb Pot', blinds: '5/10', type: 'MISSISSIPPI_BTN', stack: 2500, ante: 25, format: 'DOUBLE_PLO5' },
-              ]}
-              onSelectPreset={(p) => {
-                setBlinds(p.blinds);
-                setStraddleType(p.type);
-                setStack(p.stack);
-                setBombAnte(p.ante);
-                setBombFormat(p.format);
-              }}
-            />
+            {directAnswer}
+            <div className={r5.searchRow}>
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
           </>
         )}
+        embed={isEmbed}
+      >
+        {!isEmbed && (
+          <CalculatorShareAndPresets
+            toolTitle="Poker Straddle And Bomb Pot EV Calculator"
+            toolPath={canonicalPath}
+            summaryText={`${metrics.blindObj.label} (${metrics.straddledBbs} Straddled BBs) | Bomb Pot Pool $${metrics.bombPool} (SPR ${metrics.bombSpr})`}
+            presets={[
+              { id: 'tx_2_5_btn', label: 'Texas $2/$5 Mississippi BTN Straddle + $15 PLO4 Bomb Pot', blinds: '2/5', type: 'MISSISSIPPI_BTN', stack: 1000, ante: 15, format: 'DOUBLE_PLO4' },
+              { id: 'utg_1_3', label: 'Casino $1/$3 UTG $6 Straddle ($400 Stack)', blinds: '1/3', type: 'UTG_2X', stack: 400, ante: 10, format: 'SINGLE_NLH' },
+              { id: 'high_5_10_plo5', label: '$5/$10 Deep Stack + $25 Double-Board PLO5 Bomb Pot', blinds: '5/10', type: 'MISSISSIPPI_BTN', stack: 2500, ante: 25, format: 'DOUBLE_PLO5' },
+            ]}
+            onSelectPreset={(p) => {
+              setBlinds(p.blinds);
+              setStraddleType(p.type);
+              setStack(p.stack);
+              setBombAnte(p.ante);
+              setBombFormat(p.format);
+            }}
+          />
+        )}
 
-        <section
-          aria-label="Interactive Straddle And Bomb Pot EV Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
-              Interactive Straddle Compression &amp; Bomb Pot SPR Solver
+        <section aria-label="Interactive Straddle And Bomb Pot EV Calculator" className="sd-panel sd-tool-panel">
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
+              Interactive Straddle Compression &amp; Bomb Pot SPR Calculator
             </h2>
             <button
               type="button"
+              className={'sd-button sd-primary' + (copiedLink ? ' ' + r5.copied : '')}
               onClick={handleCopyScenarioLink}
-              style={{
-                padding: '8px 14px',
-                background: copiedLink ? '#059669' : '#25c8ff',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Base Blinds
-                <select
-                  value={blinds}
-                  onChange={(e) => setBlinds(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  {BASE_BLINDS.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Straddle Type
-                <select
-                  value={straddleType}
-                  onChange={(e) => setStraddleType(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  {STRADDLE_TYPES.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Effective Stack ($)
-                <input
-                  type="number"
-                  min="50"
-                  step="100"
-                  value={stack}
-                  onChange={(e) => setStack(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Table VPIP / Call Frequency (%)
-                <input
-                  type="number"
-                  min="10"
-                  max="85"
-                  step="2"
-                  value={tableVpip}
-                  onChange={(e) => setTableVpip(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Bomb Pot Ante Per Player ($)
-                <input
-                  type="number"
-                  min="5"
-                  max="100"
-                  step="5"
-                  value={bombAnte}
-                  onChange={(e) => setBombAnte(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Bomb Pot Players (6 To 9)
-                <select
-                  value={bombPlayers}
-                  onChange={(e) => setBombPlayers(Number(e.target.value))}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  {[6, 7, 8, 9].map((p) => (
-                    <option key={p} value={p}>
-                      {p} Players In Bomb Pot
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Bomb Pot Format
-                <select
-                  value={bombFormat}
-                  onChange={(e) => setBombFormat(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  {BOMB_FORMATS.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Base Blinds</span>
+              <select className="sd-select" value={blinds} onChange={(e) => setBlinds(e.target.value)}>
+                {BASE_BLINDS.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Straddle Type</span>
+              <select className="sd-select" value={straddleType} onChange={(e) => setStraddleType(e.target.value)}>
+                {STRADDLE_TYPES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Effective Stack ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="50"
+                step="100"
+                value={stack}
+                onChange={(e) => setStack(e.target.value)}
+              />
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Limpers Already In (At The Straddle Price)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="0"
+                max="9"
+                step="1"
+                value={limpers}
+                onChange={(e) => setLimpers(e.target.value)}
+              />
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Steal Raise Total (× Straddle)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="2"
+                max="20"
+                step="0.5"
+                value={raiseMultiple}
+                onChange={(e) => setRaiseMultiple(e.target.value)}
+              />
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Bomb Pot Ante Per Player ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="5"
+                value={bombAnte}
+                onChange={(e) => setBombAnte(e.target.value)}
+              />
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Bomb Pot Players</span>
+              <select className="sd-select" value={bombPlayers} onChange={(e) => setBombPlayers(Number(e.target.value))}>
+                {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((p) => (
+                  <option key={p} value={p}>
+                    {p} Players In Bomb Pot
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Bomb Pot Format</span>
+              <select className="sd-select" value={bombFormat} onChange={(e) => setBombFormat(e.target.value)}>
+                {BOMB_FORMATS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           {/* KPI Output Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Reduced Straddled Stack Depth
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.straddledBbs} Straddled BBs
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                2x Blind Multiplier (Down From {metrics.unstraddledBbs} BBs)
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Reduced Straddled Stack Depth</span>
+              <span className="sd-metric-value sd-emphasis">
+                {metrics.straddledBbs}<span className="sd-metric-unit">Straddled BBs</span>
+              </span>
+              <span className="sd-metric-note">2x Blind Multiplier (Down From {metrics.unstraddledBbs} BBs)</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Straddler Steal Breakeven %
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.breakevenStealPct}% Fold Eq
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Dead Straddle Pot: ${metrics.deadStraddlePot}
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Straddler Steal Breakeven %</span>
+              <span className="sd-metric-value">
+                {metrics.breakevenStealPct}<span className="sd-metric-unit">% Folds</span>
+              </span>
+              <span className="sd-metric-note">{metrics.stealLine}</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Bomb Pot Dead Pool &amp; Flop SPR
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                ${metrics.bombPool} ({metrics.bombSpr} SPR)
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Remaining Stack: ${metrics.remainingBombStack}
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Bomb Pot Dead Pool &amp; Flop SPR</span>
+              <span className="sd-metric-value sd-emphasis">
+                ${metrics.bombPool}<span className="sd-metric-unit">({metrics.bombSpr} SPR)</span>
+              </span>
+              <span className="sd-metric-note">Remaining Stack: ${metrics.remainingBombStack}</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Min Flop Commit Equity
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
-                {metrics.minEquitySingleBoard}% Total Eq
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {metrics.isDoubleBoard ? 'Requires Scoop Or 2-Board Equity' : 'Single-Board Pot Commitment'}
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Equity To Call A Pot-Sized Bet</span>
+              <span className="sd-metric-value">
+                {metrics.minEquitySingleBoard}<span className="sd-metric-unit">% Equity</span>
+              </span>
+              <span className="sd-metric-note">
+                Calling ${metrics.bombPotBet} Into ${metrics.bombPool} Heads Up{metrics.isDoubleBoard ? ' (Total Across Both Boards)' : ''}
+              </span>
             </div>
           </div>
 
-          <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>
-              Bomb Pot Quartering &amp; Scoop Strategy Guidance
-            </div>
-            <div style={{ fontSize: 13, color: '#cbd5e1', lineHeight: 1.55 }}>
-              {metrics.scoopGuidance}
-            </div>
+          <div className="sd-metric">
+            <span className={r5.calloutTitle}>Bomb Pot Quartering &amp; Scoop Strategy Guidance</span>
+            <span className={r5.callout}>{metrics.scoopGuidance}</span>
           </div>
+          <p className="sd-tool-note">
+            {STRADDLE_MODEL_LINE} {STRADDLE_NOT_MODELLED_LINE}
+          </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="straddle-calculator"
               toolName="Straddle & Bomb Pot EV Calculator"
@@ -609,36 +444,36 @@ function StraddleCalculatorPage({
               context="tools-straddle-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Reference Matrix */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Live Straddle &amp; Bomb Pot Structural Comparison Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                How UTG Straddles, Mississippi Button Straddles, And Bomb Pots Compress Effective Stacks And Postflop SPR
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
+                {STRADDLE_REFERENCE_CAPTION}
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Live Format</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Effective Stack</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Forced Dead Money</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Typical Flop SPR</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Strategic Adjustment</th>
+                <tr>
+                  <th scope="col">Live Format</th>
+                  <th scope="col">Effective Stack</th>
+                  <th scope="col">Forced Dead Money</th>
+                  <th scope="col">Flop SPR (Computed)</th>
+                  <th scope="col">Strategic Adjustment</th>
                 </tr>
               </thead>
               <tbody>
                 {STRADDLE_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.format} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.format}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.effectiveStack}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.preFlopPot}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.flopSpr}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.tacticalAdjustment}</td>
+                  <tr key={row.id}>
+                    <td className="sd-cell-head" data-label="Live Format">{row.format}</td>
+                    <td className="sd-cell-value" data-label="Effective Stack">{row.effectiveStack}</td>
+                    <td className="sd-cell-value" data-label="Forced Dead Money">{row.deadMoney}</td>
+                    <td className="sd-cell-emphasis" data-label="Flop SPR (Computed)">{row.flopSpr}</td>
+                    <td data-label="Strategic Adjustment">{row.tacticalNote}</td>
                   </tr>
                 ))}
               </tbody>
@@ -647,24 +482,24 @@ function StraddleCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker PLO, Bomb Pot &amp; Sizing Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/plo-bet-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/plo-bet-calculator" className="sd-button sd-primary">
               PLO Max Bet &amp; Bomb Pot Calculator
             </Link>
-            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/spr-calculator" className="sd-button">
               SPR &amp; Geometric Sizing Calculator
             </Link>
-            <Link href="/tools/iso-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/iso-calculator" className="sd-button">
               Pre-Flop Isolation Raise Calculator
             </Link>
-            <Link href="/games/double-board-bomb-pot-plo" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/games/double-board-bomb-pot-plo" className="sd-button">
               Double-Board Bomb Pot Strategy Guide
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -689,7 +524,7 @@ function StraddleCalculatorPage({
               title="Poker Straddle And Bomb Pot EV Calculator"
               canonicalUrl={canonicalUrl}
               badgeType="gto"
-              badgeLabel="Straddle & Bomb Pot Solver"
+              badgeLabel="Straddle & Bomb Pot Math"
               badgeValue="Straddled SPR & Quartering Math"
               summary="Interactive Live Poker Straddle, Mississippi Button Straddle, And Bomb Pot EV Calculator With Flop SPR And Scoop Equity."
               slug="straddle-calculator"
@@ -702,8 +537,8 @@ function StraddleCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 
@@ -715,13 +550,8 @@ export async function getServerSideProps({ req, res, query }) {
     accept.includes('text/markdown') ||
     req?.url?.includes('format=md')
   ) {
-    const md = renderStraddleCalculatorMarkdown({
-      blinds: query?.blinds,
-      straddleType: query?.type,
-      stack: query?.stack,
-      bombAnte: query?.ante,
-      bombPlayers: query?.players,
-    });
+    // `format` is taken by ?format=md here, so the bomb pot format travels as `board`.
+    const md = renderStraddleCalculatorMarkdown(straddleInputsFromQuery({ ...query, format: undefined }));
     if (md) {
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
       res.setHeader('Vary', 'Accept');

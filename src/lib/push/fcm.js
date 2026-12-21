@@ -22,6 +22,7 @@
  * DO NOT import this from a client component. It pulls in Node crypto.
  */
 import { createSign } from 'node:crypto';
+import { clubJoinDisplayPayload } from './clubJoinDisplay.mjs';
 import { accountingDisplayPayload } from './accounting-display.mjs';
 
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
@@ -111,7 +112,7 @@ async function getAccessToken(fetchImpl) {
 export function buildFcmMessage(token, payload = {}, opts = {}) {
     // The OS can display this notification block before native JavaScript runs.
     // Sanitize here even if a caller bypassed the canonical dispatch formatter.
-    payload = accountingDisplayPayload(payload);
+    payload = clubJoinDisplayPayload(accountingDisplayPayload(payload));
     const title = String(payload.title || 'Smarter Poker').slice(0, 120);
     const body = String(payload.body || '').slice(0, 500);
     const url = String(payload.url || '/hub');
@@ -136,8 +137,8 @@ export function buildFcmMessage(token, payload = {}, opts = {}) {
                 notification: {
                     ...(tag ? { tag } : {}),
                     channel_id: 'club_arena',
-                    default_sound: true,
-                    default_vibrate_timings: true,
+                    default_sound: payload.silent !== true,
+                    default_vibrate_timings: payload.silent !== true,
                     ...(payload.image ? { image: String(payload.image) } : {}),
                 },
             },
@@ -149,7 +150,7 @@ export function buildFcmMessage(token, payload = {}, opts = {}) {
                 },
                 payload: {
                     aps: {
-                        sound: 'default',
+                        ...(payload.silent === true ? {} : { sound: 'default' }),
                         ...(typeof payload.badgeCount === 'number' ? { badge: payload.badgeCount } : {}),
                         'thread-id': tag || 'club_arena',
                         'mutable-content': 1,
@@ -188,6 +189,13 @@ export async function sendFcm(subscription, payload = {}, opts = {}) {
         accessToken = await getAccessToken(fetchImpl);
     } catch (e) {
         return { ok: false, expired: false, error: e?.message || 'fcm_auth_failed' };
+    }
+    // OAuth refresh time consumes the same minute as provider delivery.
+    // Never let a late authentication turn into a fresh native banner.
+    if (opts.joinDeadline != null) {
+        const ttl = Math.min(opts.ttl, Math.floor((opts.joinDeadline - Date.now()) / 1000));
+        if (!Number.isFinite(ttl) || ttl < 1) return { ok: false, deadlinePassed: true };
+        opts = { ...opts, ttl };
     }
     try {
         const res = await fetchImpl(`https://fcm.googleapis.com/v1/projects/${account.projectId}/messages:send`, {

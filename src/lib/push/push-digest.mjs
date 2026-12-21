@@ -47,6 +47,9 @@ export function parseInviteJoinBody(body) {
  * additionally split by joined versus requested to join.
  */
 export function digestGroupKey(row) {
+    // Combine confirmed administrator and inviter receipts within the batch.
+    // Never absorb welcome messages, requests or rewards sharing an event.
+    if (row.confirmedJoin) return row.recipient_user_id + '|confirmed-join';
     const base = `${row.recipient_user_id}|${row.event}`;
     if (row.event !== 'club_invite_joined') return base;
     const parsed = parseInviteJoinBody(row.body);

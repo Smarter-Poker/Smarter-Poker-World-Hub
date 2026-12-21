@@ -1,5 +1,6 @@
 import { SIGNUP_ALIAS_HINT, SIGNUP_ALIAS_PATTERN } from './signupAlias.mjs';
 import { NON_US_COUNTRIES, US_COUNTRY } from './countries.js';
+import { sanitizeSignupAvatarUrl } from './signupAvatars.mjs';
 
 // US States for dropdown
 export const US_STATES = [
@@ -90,6 +91,25 @@ export function socialProfileValues(data, today = new Date()) {
     }
     const alias = data.pokerAlias;
     if (typeof alias !== 'string' || !SIGNUP_ALIAS_PATTERN.test(alias)) return { error: SIGNUP_ALIAS_HINT };
-    const profile = { username: alias.toLowerCase(), city, state: outsideUs ? null : data.state, country: outsideUs ? data.country : US_COUNTRY, birth_year: Number(data.birthYear) };
-    return { profile, metadata: { ...profile, poker_alias: alias, birth_month: Number(data.birthMonth), age_18_confirmed: true } };
+    const hasAvatarInput = data?.avatarUrl !== undefined && data?.avatarUrl !== null && String(data.avatarUrl).trim() !== '';
+    const cleanAvatarUrl = hasAvatarInput ? sanitizeSignupAvatarUrl(data.avatarUrl) : null;
+    if (hasAvatarInput && !cleanAvatarUrl) return { error: 'Please Choose A Valid Poker Avatar' };
+    const profile = {
+        username: alias.toLowerCase(),
+        city,
+        state: outsideUs ? null : data.state,
+        country: outsideUs ? data.country : US_COUNTRY,
+        birth_year: Number(data.birthYear),
+        social_profile_completed: true,
+        ...(cleanAvatarUrl ? { avatar_url: cleanAvatarUrl, arena_avatar_url: cleanAvatarUrl } : {}),
+    };
+    return {
+        profile,
+        metadata: {
+            ...profile,
+            poker_alias: alias,
+            birth_month: Number(data.birthMonth),
+            age_18_confirmed: true,
+        },
+    };
 }

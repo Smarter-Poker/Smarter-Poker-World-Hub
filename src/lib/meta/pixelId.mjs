@@ -2,11 +2,14 @@
  * Single source of truth for the Meta dataset (pixel) id, shared by the
  * browser pixel and the server Conversions API.
  *
- * Default: the "Smarter Poker" dataset in the Smarter Software business
- * portfolio. Override with NEXT_PUBLIC_META_PIXEL_ID. Set it to "off" (or
- * "0" / "false" / "disabled") to turn the pixel off without a code change.
+ * Default: the active verified "Smarter Poker" dataset in the verified Smarter
+ * Poker business portfolio (30085043304518637), connected to Smarter Poker Ads
+ * (2138826413405736). Replaced legacy dataset 2162276821049992 from the
+ * unverified/restricted Smarter Software portfolio on 2026-12-18.
+ * Override with NEXT_PUBLIC_META_PIXEL_ID. Set it to "off" (or "0" / "false" /
+ * "disabled") to turn the pixel off without a code change.
  */
-export const DEFAULT_META_PIXEL_ID = '2162276821049992';
+export const DEFAULT_META_PIXEL_ID = '1146750628163022';
 
 const PIXEL_RE = /^\d{5,20}$/;
 const OFF_RE = /^(off|0|false|disabled|none)$/i;

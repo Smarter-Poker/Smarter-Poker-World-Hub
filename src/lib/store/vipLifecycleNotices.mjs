@@ -1,12 +1,13 @@
 /**
  * VIP LIFECYCLE NOTICES: what a Card member is told after signup.
  *
- * Three notices, all driven by signed Stripe webhook events (no schedule):
+ * Four notices, all driven by signed Stripe webhook events (no schedule):
  *   1. intro confirmation  - the $1 first invoice was paid: what was charged
  *      today, what renews, when, and how to cancel;
  *   2. first renewal reminder - Stripe's `invoice.upcoming` before the first
  *      full-price invoice of a $1 subscription;
- *   3. payment failed - a renewal invoice was not paid.
+ *   3. renewal reward - settled awards for a paid renewal;
+ *   4. payment failed - a renewal invoice was not paid.
  *
  * Every figure and date is read from the Stripe objects of the event, never
  * from a constant, so a notice cannot state one amount while Stripe charges
@@ -19,6 +20,8 @@
  * Delivery never throws: a notice must not be able to fail the webhook that
  * settles the membership.
  */
+import { createHash } from 'node:crypto';
+import { isSettledVipAward, vipPaymentModeMatches } from './vipPromoAwards.mjs';
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 
 export const VIP_NOTICE_TYPES = Object.freeze({
@@ -91,11 +94,11 @@ function emailHtml({ headline, lines, ctaLabel, ctaUrl, finePrint }) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#05070c;padding:24px 12px;">
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#0d131d;border:1px solid #2b3a52;border-radius:14px;">
-<tr><td style="padding:22px 26px;border-bottom:1px solid #2b3a52;font-size:13px;letter-spacing:2px;color:#d9b45a;font-weight:700;">SMARTER.POKER VIP</td></tr>
+<tr><td style="padding:22px 26px;border-bottom:1px solid #2b3a52;font-size:13px;letter-spacing:2px;color:#86daff;font-weight:700;">SMARTER.POKER VIP</td></tr>
 <tr><td style="padding:26px;">
 <h1 style="margin:0 0 18px;font-size:22px;line-height:1.3;color:#ffffff;">${headline}</h1>
 ${paragraphs}
-<p style="margin:22px 0 6px;"><a href="${ctaUrl}" style="display:inline-block;padding:13px 26px;background:#d9b45a;color:#0d131d;text-decoration:none;border-radius:999px;font-size:15px;font-weight:700;">${ctaLabel}</a></p>
+<p style="margin:22px 0 6px;"><a href="${ctaUrl}" style="display:inline-block;padding:13px 26px;background:#0954b6;color:#ffffff;text-decoration:none;border-radius:999px;font-size:15px;font-weight:700;">${ctaLabel}</a></p>
 </td></tr>
 <tr><td style="padding:18px 26px;border-top:1px solid #2b3a52;font-size:12px;line-height:1.6;color:#8f9bb0;">${finePrint}</td></tr>
 </table>
@@ -133,7 +136,7 @@ const FINE_PRINT =
  * Notice 1. The first invoice of a $1 subscription was paid.
  * `invoice` is the signed `invoice.payment_succeeded` object.
  */
-export function buildVipIntroConfirmationNotice({ subscription, invoice, tier, status } = {}) {
+export function buildVipIntroConfirmationNotice({ subscription, invoice, tier, status, award } = {}) {
     const subscriptionId = objectId(subscription);
     const price = singleRecurringPrice(subscription);
     const charged = formatNoticeUsd(invoice?.amount_paid);
@@ -143,6 +146,8 @@ export function buildVipIntroConfirmationNotice({ subscription, invoice, tier, s
         || tier !== VIP_INTRO_OFFER.plan
         || !isIntroSubscription(subscription)
         || objectId(invoice?.subscription) !== subscriptionId
+        || !isSettledVipAward('signup', award)
+        || invoice?.paid !== true
         || invoice?.billing_reason !== 'subscription_create'
         || Number(invoice?.amount_paid) !== VIP_INTRO_OFFER.firstPeriodCents
         || !price
@@ -152,6 +157,11 @@ export function buildVipIntroConfirmationNotice({ subscription, invoice, tier, s
         return null;
     }
     const regular = formatNoticeUsd(price.cents);
+    const chips = award.chips === 25 ? '25 Chips Posted.'
+        : award.chips_status === 'phone_not_verified' ? 'Verify Your Phone For Your 25 Signup Chips.'
+        : award.chips_status === 'waiting_for_club_join' ? 'Finish Joining Your Invited Club For Your 25 Signup Chips.'
+        : 'Signup Chips Were Not Added. Contact VIP Support For Help.';
+    const receipt = '500 Diamonds Posted. ' + chips;
     const ending = subscription.cancel_at_period_end === true;
     const terms = ending
         ? `Your Membership Is Set To End On ${renewalDate}. You Will Not Be Charged Again.`
@@ -160,19 +170,21 @@ export function buildVipIntroConfirmationNotice({ subscription, invoice, tier, s
         type: VIP_NOTICE_TYPES.introConfirmation,
         dedupeKey: `${VIP_NOTICE_TYPES.introConfirmation}:${subscriptionId}`,
         title: 'Welcome To VIP',
-        message: `${charged} Charged Today. ${terms} Cancel Anytime.`,
+        message: `${charged} Charged Today. ${terms}${ending ? '' : ' Cancel Anytime.'} ${receipt}`,
         headline: `Welcome To VIP: ${charged} Charged Today`,
         lines: [
             `Your Card Was Charged ${charged} Today For Your First Month Of Smarter.Poker VIP.`,
-            'Your $1 Signup Includes 500 Diamonds, Plus 25 Chips Once Your Phone Number Is Verified.',
+            receipt,
             terms,
-            'Cancel Anytime From Your VIP Command Center. Cancelling Stops Future Charges And Your Access Continues Until The End Of The Period You Paid For.',
+            ...(ending ? [] : [
+                'Each Paid Renewal Includes 20 Promo Chips, 500 Diamonds And A Month Of VIP.',
+                'Cancel Anytime From Your VIP Command Center. Your Access Continues Until The End Of The Period You Paid For.',
+            ]),
         ],
-        ctaLabel: 'Manage Or Cancel VIP',
+        ctaLabel: ending ? 'View VIP Benefits' : 'Manage Or Cancel VIP',
         finePrint: FINE_PRINT,
         data: {
             source: 'vip_lifecycle',
-            stripe_subscription_id: subscriptionId,
             charged_cents: Number(invoice.amount_paid),
             renewal_cents: ending ? null : price.cents,
             renewal_at: Number(subscription.current_period_end),
@@ -195,14 +207,25 @@ export function buildVipFirstRenewalReminderNotice({ subscription, upcomingInvoi
     if (!subscriptionId
         || subscription?.status !== 'active'
         || subscription?.cancel_at_period_end !== false
+        || subscription.cancel_at != null
+        || subscription.pause_collection != null
+        || subscription.metadata?.type !== 'subscription'
+        || subscription.metadata?.venue_id
         || tier !== VIP_INTRO_OFFER.plan
         || !isIntroSubscription(subscription)
         || !userId
         || subscription?.metadata?.user_id !== userId
         || objectId(upcomingInvoice?.subscription) !== subscriptionId
-        || objectId(upcomingInvoice?.customer) !== objectId(subscription?.customer)
+        || !objectId(subscription.customer)
+        || objectId(upcomingInvoice?.customer) !== objectId(subscription.customer)
+        || upcomingInvoice.currency !== 'usd'
         || !latestInvoice
         || typeof latestInvoice !== 'object'
+        || !objectId(latestInvoice)
+        || objectId(latestInvoice.subscription) !== subscriptionId
+        || objectId(latestInvoice.customer) !== objectId(subscription.customer)
+        || latestInvoice.status !== 'paid' || latestInvoice.paid !== true
+        || latestInvoice.currency !== 'usd'
         || latestInvoice.billing_reason !== 'subscription_create'
         || Number(latestInvoice.amount_paid) !== VIP_INTRO_OFFER.firstPeriodCents
         || !price
@@ -217,10 +240,11 @@ export function buildVipFirstRenewalReminderNotice({ subscription, upcomingInvoi
         type: VIP_NOTICE_TYPES.firstRenewalReminder,
         dedupeKey: `${VIP_NOTICE_TYPES.firstRenewalReminder}:${subscriptionId}:${Number(subscription.current_period_end)}`,
         title: 'Your VIP Renews Soon',
-        message: `${amount} On ${renewalDate}. Cancel Anytime.`,
+        message: `${amount} On ${renewalDate}. Includes 20 Promo Chips, 500 Diamonds And A Month Of VIP. Cancel Anytime.`,
         headline: `Your VIP Renews Soon: ${amount} On ${renewalDate}`,
         lines: [
             `Your $1 First Month Ends Soon. Your Card Will Be Charged ${amount} On ${renewalDate}, And ${amount} Every Month After Until You Cancel.`,
+            'Each Paid Renewal Includes 20 Promo Chips, 500 Diamonds And A Month Of VIP.',
             'Cancel Anytime Before That Date And You Will Not Be Charged. Your Access Continues Until The End Of The Period You Paid For.',
             VIP_YEARLY_PITCH,
         ],
@@ -228,23 +252,15 @@ export function buildVipFirstRenewalReminderNotice({ subscription, upcomingInvoi
         finePrint: FINE_PRINT,
         data: {
             source: 'vip_lifecycle',
-            stripe_subscription_id: subscriptionId,
             renewal_cents: amountDue,
             renewal_at: Number(subscription.current_period_end),
         },
     });
 }
 
-/**
- * Notice 3. A renewal invoice was not paid.
- * `invoice` is the signed `invoice.payment_failed` object; one notice per
- * invoice however many times Stripe retries it.
- */
-/**
- * Paid recurring VIP renewal receipt: tells the member that their paid renewal
- * went through and their 20 Promo Chips + 500 Diamonds have been credited.
- */
-export function buildVipRenewalRewardNotice({ subscription, invoice, tier, status } = {}) {
+// The success of a payment alone does not prove either award posted.
+export function buildVipRenewalRewardNotice({ subscription, invoice, tier, status, award } = {}) {
+    if (!isSettledVipAward('renewal', award)) return null;
     const subscriptionId = objectId(subscription);
     const invoiceId = objectId(invoice);
     const amount = formatNoticeUsd(invoice?.amount_paid);
@@ -258,30 +274,36 @@ export function buildVipRenewalRewardNotice({ subscription, invoice, tier, statu
         return null;
     }
     const nextDate = formatNoticeDate(subscription?.current_period_end);
-    const nextLine = nextDate
-        ? `Your Next Renewal Is Scheduled For ${nextDate}.`
-        : 'You Can Manage Your Plan Anytime In The VIP Command Center.';
+    const title = award.amount === 20
+        ? 'VIP Renewed: +20 Promo Chips & +500 Diamonds'
+        : 'VIP Renewed: +500 Diamonds';
+    const receipt = award.amount === 20
+        ? '20 Promo Chips And 500 Diamonds Have Been Credited To Your Account.'
+        : '500 Diamonds Posted. Promo Chips Were Not Added. Contact VIP Support For Help.';
+    const nextLine = subscription.cancel_at_period_end === true || subscription.cancel_at != null
+        ? 'Your Card Subscription Is Scheduled To End And Will Not Renew.'
+        : nextDate
+          ? `Your Next Renewal Is Scheduled For ${nextDate}.`
+          : 'You Can Manage Your Plan Anytime In The VIP Command Center.';
     return composeNotice({
         type: VIP_NOTICE_TYPES.renewalReward,
         dedupeKey: `${VIP_NOTICE_TYPES.renewalReward}:${invoiceId}`,
-        title: 'VIP Renewed: +20 Promo Chips & +500 Diamonds',
-        message: `Your ${amount} VIP Renewal Went Through. 20 Promo Chips And 500 Diamonds Have Been Added To Your Account.`,
-        headline: 'VIP Renewed: +20 Promo Chips & +500 Diamonds',
+        title,
+        message: `Your ${amount} VIP Renewal Went Through. ${receipt}`,
+        headline: title,
         lines: [
             `Your ${amount} Smarter.Poker VIP Renewal Payment Went Through.`,
-            '20 Promo Chips And 500 Diamonds Have Been Credited To Your Account As Your Paid Renewal Reward.',
+            receipt,
             nextLine,
         ],
         ctaLabel: 'Open VIP Command Center',
         finePrint: FINE_PRINT,
         data: {
             source: 'vip_lifecycle',
-            stripe_subscription_id: subscriptionId,
-            stripe_invoice_id: invoiceId,
             tier: tier || null,
             amount_paid_cents: Number(invoice.amount_paid),
-            renewal_promo_chips: 20,
-            renewal_diamonds: 500,
+            renewal_promo_chips: award.amount,
+            renewal_diamonds: award.diamonds,
         },
     });
 }
@@ -297,9 +319,15 @@ export function buildVipPaymentFailedNotice({ subscription, invoice, status } = 
     if (!subscriptionId
         || !invoiceId
         || !['past_due', 'unpaid'].includes(status)
+        // Failed attempts can arrive after a later invoice is past due.
+        // The member can act only on the current, still-open invoice.
+        || objectId(subscription.latest_invoice) !== invoiceId
+        || !vipPaymentModeMatches(subscription, invoice)
+        || !objectId(subscription.customer) || objectId(invoice?.customer) !== objectId(subscription.customer)
+        || invoice?.currency !== 'usd' || invoice.status !== 'open'
         || objectId(invoice?.subscription) !== subscriptionId
         || invoice?.billing_reason !== 'subscription_cycle'
-        || invoice?.paid === true
+        || invoice?.paid !== false
         || !amount) {
         return null;
     }
@@ -316,14 +344,12 @@ export function buildVipPaymentFailedNotice({ subscription, invoice, status } = 
         lines: [
             `We Could Not Charge Your Card ${amount} For Your Smarter.Poker VIP Renewal, So The VIP Access From This Subscription Is Off Until The Payment Succeeds.`,
             retryLine,
-            "Open Your VIP Command Center And Choose Update Payment Card To Fix It. VIP And This Month's 20 Promo Chips And 500 Diamonds Return As Soon As The Payment Goes Through.",
+            "Choose Update Payment Card In Your VIP Command Center And Check Your Open Invoice. A Paid Renewal Includes 20 Promo Chips And 500 Diamonds. Do Not Start Another Signup.",
         ],
         ctaLabel: 'Update Payment Card',
         finePrint: FINE_PRINT,
         data: {
             source: 'vip_lifecycle',
-            stripe_subscription_id: subscriptionId,
-            stripe_invoice_id: invoiceId,
             amount_due_cents: Number(invoice.amount_due),
             next_attempt_at: retryDate ? Number(invoice.next_payment_attempt) : null,
         },
@@ -346,6 +372,17 @@ async function readMemberEmail(supabase, userId) {
     }
 }
 
+// Reuse notifications' UUID primary key as a concurrent delivery guard.
+// UUIDv8, derived from this recipient and this server-owned event. Neither
+// the public row nor the push payload needs a Stripe identifier.
+function noticeRowId(userId, key) {
+    const bytes = createHash('sha256').update(JSON.stringify(['vip_lifecycle', userId, key])).digest();
+    bytes[6] = (bytes[6] & 0x0f) | 0x80;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = bytes.toString('hex', 0, 16);
+    return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
 /**
  * Record the notice once and email it once. Resolves to one of:
  *   'sent'            in-app row written and email accepted by the provider
@@ -359,12 +396,14 @@ export async function deliverVipLifecycleNotice({ supabase, userId, notice, send
         if (!supabase || !userId || !notice?.dedupeKey || typeof sendEmail !== 'function') {
             return 'ledger_failed';
         }
+        const rowId = noticeRowId(userId, notice.dedupeKey);
+        // Also recognize legacy records which used the provider key directly.
         const { data: existing, error: existingError } = await supabase
             .from('notifications')
             .select('id')
             .eq('user_id', userId)
             .eq('type', notice.type)
-            .eq('data->>dedupe_key', notice.dedupeKey)
+            .in('data->>dedupe_key', [notice.dedupeKey, rowId])
             .limit(1);
         if (existingError || !Array.isArray(existing)) {
             log(`[vip-notice] ${notice.type} ledger read failed: ${existingError?.message || 'no rows'}`);
@@ -375,15 +414,19 @@ export async function deliverVipLifecycleNotice({ supabase, userId, notice, send
         const { data: inserted, error: insertError } = await supabase
             .from('notifications')
             .insert({
+                id: rowId,
                 user_id: userId,
                 type: notice.type,
                 title: notice.title,
                 message: notice.message,
                 link: notice.link,
-                data: { ...notice.data, dedupe_key: notice.dedupeKey, email: 'pending' },
+                data: { ...notice.data, dedupe_key: rowId, email: 'pending' },
             })
             .select('id')
             .maybeSingle();
+        if (insertError?.code === '23505' && insertError.message?.includes('notifications_pkey')) {
+            return 'duplicate';
+        }
         if (insertError || !inserted?.id) {
             log(`[vip-notice] ${notice.type} ledger write failed: ${insertError?.message || 'no row'}`);
             return 'ledger_failed';
@@ -404,7 +447,7 @@ export async function deliverVipLifecycleNotice({ supabase, userId, notice, send
         try {
             const { error: stateError } = await supabase
                 .from('notifications')
-                .update({ data: { ...notice.data, dedupe_key: notice.dedupeKey, email: emailState } })
+                .update({ data: { ...notice.data, dedupe_key: rowId, email: emailState } })
                 .eq('id', inserted.id);
             if (stateError) log(`[vip-notice] ${notice.type} email state not recorded: ${stateError.message}`);
         } catch (stateError) {

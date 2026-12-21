@@ -50,7 +50,9 @@ test('an invalid requested play day fails the cap check closed', async () => {
 });
 
 test('session settlement constrains the secondary ledger to one Chicago day', () => {
-    const source = readFileSync(new URL('../pages/api/trivia/session-submit.js', import.meta.url), 'utf8');
+    // sessionDiamondsForDay moved into the shared solo formula module (ledger row 182).
+    const source = readFileSync(new URL('../pages/api/trivia/session-submit.js', import.meta.url), 'utf8')
+        + readFileSync(new URL('../src/lib/trivia/soloRunSettlement.js', import.meta.url), 'utf8');
     assert.match(source, /sessionDiamondsForDay\(sb, userId, mode, playDate\)/);
     assert.match(source, /\.gte\('created_at', getTodayStartCST\(chicagoDate\)\)[\s\S]*\.lt\('created_at', getTodayStartCST\(nextDate\)\)/);
     assert.match(source, /getDailyDiamondsEarned\(sb, userId, mode, playDate\)/);

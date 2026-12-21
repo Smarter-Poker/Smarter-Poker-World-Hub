@@ -1,0 +1,608 @@
+/**
+ * Authoritative Reconciliation for `club_invite_ticket_queue` & Silent-Failure Funnel Health Monitor.
+ *
+ * Pure Node ESM so unit & regression law tests can execute it directly under bare `node --test`.
+ *
+ * 1. `reconcileTicketQueueStatuses(supabase)`:
+ *    Syncs `club_joined` (from `club_members`), `phone_verified` (from `profiles`),
+ *    and `first_hand_played` (from `club_members.hands_played > 0` or
+ *    `meta_conversion_receipts` `FirstHandPlayed`) onto `club_invite_ticket_queue`.
+ *
+ * 2. `evaluateSilentFunnelHealth(supabase, { env })`:
+ *    Detects silent conversion pipeline failures that otherwise go unnoticed:
+ *      - Meta CAPI `0% meta_sent` over 24h (distinguishing unset `META_CAPI_TOKEN` vs API failures)
+ *      - Unmatched Meta leads > 24h old with zero scheduled 24h follow-ups
+ *      - Elevated `oauth_blocked_iab` or `oauth_error` drop-offs on invite links
+ */
+
+import { sendMetaEventByName, splitFullName } from '../meta/conversionsApi.mjs';
+import { claimMetaConversionReceipt, markMetaConversionReceiptSent } from '../meta/capiReceipts.mjs';
+
+const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
+const PLACEHOLDER_HANDLE_RE = /^Player[0-9a-f]{8,}$/i;
+
+export async function reconcileTicketQueueStatuses(supabase, { limit = 100, backfillDays = 14 } = {}) {
+  const out = { scanned: 0, updated: 0, backfilled: 0, clubJoinedSynced: 0, phoneVerifiedSynced: 0, firstHandSynced: 0 };
+  if (!supabase || typeof supabase.from !== 'function') return out;
+
+  // Step 0: Backfill any club_invite_attributions rows from the last 14 days
+  // that have a real (non-placeholder) profile but are missing from
+  // club_invite_ticket_queue (e.g., pre-PR #4376 auto-confirmed email signups).
+  try {
+    const cutoffIso = new Date(Date.now() - Math.max(1, backfillDays) * 24 * 60 * 60 * 1000).toISOString();
+    const { data: recentAttrs } = await supabase
+      .from('club_invite_attributions')
+      .select('user_id, club_id, code, inviter_id, claimed_at')
+      .gte('claimed_at', cutoffIso)
+      .not('user_id', 'is', null)
+      .order('claimed_at', { ascending: false })
+      .limit(Math.max(1, Math.min(limit, 200)));
+
+    if (Array.isArray(recentAttrs) && recentAttrs.length > 0) {
+      const attrUserIds = [...new Set(recentAttrs.map((a) => a?.user_id).filter(Boolean))];
+      const existingPairs = new Set();
+      const attrProfiles = new Map();
+      const attrMembers = new Set();
+      for (let start = 0; start < attrUserIds.length; start += 50) {
+        const batch = attrUserIds.slice(start, start + 50);
+        const [qRes, pRes, mRes] = await Promise.all([
+          supabase.from('club_invite_ticket_queue').select('user_id, invite_code').in('user_id', batch).then((r) => r).catch(() => ({ data: [] })),
+          supabase.from('profiles').select('id, username, full_name, phone_verified, is_horse').in('id', batch).then((r) => r).catch(() => ({ data: [] })),
+          supabase.from('club_members').select('user_id, club_id').in('user_id', batch).then((r) => r).catch(() => ({ data: [] })),
+        ]);
+        for (const q of qRes?.data || []) {
+          if (q?.user_id && q?.invite_code) existingPairs.add(`${q.user_id}:${String(q.invite_code).toUpperCase()}`);
+        }
+        for (const p of pRes?.data || []) {
+          if (p?.id) attrProfiles.set(p.id, p);
+        }
+        for (const m of mRes?.data || []) {
+          if (m?.user_id && m?.club_id) attrMembers.add(`${m.user_id}:${m.club_id}`);
+        }
+      }
+      const nowIso = new Date().toISOString();
+      for (const a of recentAttrs) {
+        const code = String(a?.code || '').trim().toUpperCase();
+        if (!a?.user_id || !a?.club_id || !code) continue;
+        const pairKey = `${a.user_id}:${code}`;
+        if (existingPairs.has(pairKey)) continue;
+        const prof = attrProfiles.get(a.user_id);
+        if (!prof || prof.is_horse === true) continue;
+        const uname = String(prof.username || '').trim();
+        if (!uname || PLACEHOLDER_HANDLE_RE.test(uname)) continue;
+        const { error: insErr } = await supabase
+          .from('club_invite_ticket_queue')
+          .upsert({
+            user_id: a.user_id,
+            club_id: a.club_id,
+            invite_code: code,
+            inviter_id: a.inviter_id || null,
+            username: uname,
+            display_name: prof.full_name || null,
+            club_joined: attrMembers.has(`${a.user_id}:${a.club_id}`),
+            phone_verified: prof.phone_verified === true,
+            ticket_status: 'pending',
+            updated_at: nowIso,
+          }, { onConflict: 'user_id,invite_code' });
+        if (!insErr) {
+          existingPairs.add(pairKey);
+          out.backfilled += 1;
+        }
+      }
+    }
+  } catch { /* non-blocking attribution backfill */ }
+
+  const { data: rows, error } = await supabase
+    .from('club_invite_ticket_queue')
+    .select('id, user_id, club_id, invite_code, auth_method, utm_source, utm_campaign, utm_content, club_joined, phone_verified, first_hand_played')
+    .or('club_joined.eq.false,phone_verified.eq.false,first_hand_played.eq.false')
+    .order('created_at', { ascending: false })
+    .limit(Math.max(1, Math.min(limit, 250)));
+
+  if (error || !Array.isArray(rows) || rows.length === 0) return out;
+  out.scanned = rows.length;
+
+  const userIds = [...new Set(rows.map((r) => r.user_id).filter(Boolean))];
+  const memberRows = [];
+  const profileRows = [];
+  const handRows = [];
+  const statRows = [];
+  for (let start = 0; start < userIds.length; start += 50) {
+    const batch = userIds.slice(start, start + 50);
+    const [membersRes, profilesRes, handsRes, statsRes] = await Promise.all([
+      supabase
+        .from('club_members')
+        .select('user_id, club_id, hands_played')
+        .in('user_id', batch)
+        .then((r) => r)
+        .catch(() => ({ data: [] })),
+      supabase
+        .from('profiles')
+        .select('id, phone_verified, total_hands_played, email, full_name, phone, city, state, country')
+        .in('id', batch)
+        .then((r) => r)
+        .catch(() => ({ data: [] })),
+      supabase
+        .from('meta_conversion_receipts')
+        .select('user_id')
+        .eq('event_name', 'FirstHandPlayed')
+        .in('user_id', batch)
+        .then((r) => r)
+        .catch(() => ({ data: [] })),
+      supabase
+        .from('ca_hand_player_stat')
+        .select('user_id')
+        .in('user_id', batch)
+        .limit(500)
+        .then((r) => r)
+        .catch(() => ({ data: [] })),
+    ]);
+    if (Array.isArray(membersRes?.data)) memberRows.push(...membersRes.data);
+    if (Array.isArray(profilesRes?.data)) profileRows.push(...profilesRes.data);
+    if (Array.isArray(handsRes?.data)) handRows.push(...handsRes.data);
+    if (Array.isArray(statsRes?.data)) statRows.push(...statsRes.data);
+  }
+
+  const memberPairs = new Set();
+  const playedUsers = new Set();
+  const profileById = new Map();
+  for (const m of memberRows) {
+    if (m?.user_id && m?.club_id) memberPairs.add(`${m.user_id}:${m.club_id}`);
+    if (m?.user_id && Number(m.hands_played || 0) > 0) playedUsers.add(m.user_id);
+  }
+  for (const p of profileRows) {
+    if (p?.id) {
+      profileById.set(p.id, p);
+      if (Number(p.total_hands_played || 0) > 0) playedUsers.add(p.id);
+    }
+  }
+  for (const h of handRows) {
+    if (h?.user_id) playedUsers.add(h.user_id);
+  }
+  for (const s of statRows) {
+    if (s?.user_id) playedUsers.add(s.user_id);
+  }
+  const verifiedUsers = new Set(
+    profileRows.filter((p) => p?.phone_verified === true).map((p) => p.id),
+  );
+
+  const nowIso = new Date().toISOString();
+  for (const row of rows) {
+    const patch = {};
+    if (row.club_joined !== true && memberPairs.has(`${row.user_id}:${row.club_id}`)) {
+      patch.club_joined = true;
+    }
+    if (row.phone_verified !== true && verifiedUsers.has(row.user_id)) {
+      patch.phone_verified = true;
+    }
+    if (row.first_hand_played !== true && playedUsers.has(row.user_id)) {
+      patch.first_hand_played = true;
+    }
+    if (Object.keys(patch).length === 0) continue;
+    patch.updated_at = nowIso;
+    const { error: updErr } = await supabase
+      .from('club_invite_ticket_queue')
+      .update(patch)
+      .eq('id', row.id);
+    if (!updErr) {
+      out.updated += 1;
+      if (patch.club_joined) {
+        out.clubJoinedSynced += 1;
+        try {
+          await supabase.from('club_invite_funnel_events').insert({
+            invite_code: row.invite_code || 'ZG9YGMZ',
+            step: 'club_joined',
+            provider: row.auth_method || null,
+            utm_source: row.utm_source || null,
+            utm_campaign: row.utm_campaign || null,
+            utm_content: row.utm_content || null,
+            session_hash: `reconcile_club_${row.user_id}`,
+          });
+        } catch { /* non-blocking funnel telemetry */ }
+      }
+      if (patch.phone_verified) out.phoneVerifiedSynced += 1;
+      if (patch.first_hand_played) {
+        out.firstHandSynced += 1;
+        try {
+          await supabase.from('club_invite_funnel_events').insert({
+            invite_code: row.invite_code || 'ZG9YGMZ',
+            step: 'first_hand',
+            provider: row.auth_method || null,
+            utm_source: row.utm_source || null,
+            utm_campaign: row.utm_campaign || null,
+            utm_content: row.utm_content || null,
+            session_hash: `reconcile_hand_${row.user_id}`,
+          });
+        } catch { /* non-blocking funnel telemetry */ }
+        // Close the Meta ad-optimization loop: fire a deduplicated server-side
+        // FirstHandPlayed CAPI event once per player so Meta optimizes for active players.
+        try {
+          const dedupeKey = `kc_first_hand_${row.user_id}`;
+          const claim = await claimMetaConversionReceipt(supabase, {
+            userId: row.user_id,
+            eventName: 'FirstHandPlayed',
+            dedupeKey,
+            eventId: dedupeKey,
+          });
+          if (claim?.claimed && String(process.env.META_CAPI_TOKEN || '').trim()) {
+            const prof = profileById.get(row.user_id) || {};
+            const split = splitFullName(prof.full_name || '');
+            const capiRes = await sendMetaEventByName({
+              eventName: 'FirstHandPlayed',
+              eventId: dedupeKey,
+              userId: row.user_id,
+              email: prof.email || undefined,
+              phone: prof.phone || undefined,
+              firstName: split.firstName || undefined,
+              lastName: split.lastName || undefined,
+              city: prof.city || undefined,
+              state: prof.state || undefined,
+              country: prof.country || undefined,
+              eventSourceUrl: 'https://smarter.poker/hub/club-arena',
+            });
+            if (capiRes?.sent === true) {
+              await markMetaConversionReceiptSent(supabase, {
+                userId: row.user_id,
+                eventName: 'FirstHandPlayed',
+                dedupeKey,
+              });
+            }
+          }
+        } catch { /* non-blocking CAPI signal */ }
+      }
+    }
+  }
+  return out;
+}
+
+export async function evaluateSilentFunnelHealth(
+  supabase,
+  { env = process.env, windowHours = 24, nowMs = Date.now() } = {},
+) {
+  const capiTokenConfigured = Boolean(String(env?.META_CAPI_TOKEN || '').trim());
+  const cutoff24h = new Date(nowMs - windowHours * 60 * 60 * 1000).toISOString();
+  const cutoff7d = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const issues = [];
+
+  let capiTotal = 0;
+  let capiSent = 0;
+  let leadsUnmatchedOlder24h = 0;
+  let leadsMissing24hFollowup = 0;
+  let oauthTaps = 0;
+  let oauthBlockedIab = 0;
+  let oauthErrors = 0;
+  let chipOffersPending7d = 0;
+  let chipOffersClaimed7d = 0;
+  let clientAuthErrors24h = 0;
+
+  if (supabase && typeof supabase.from === 'function') {
+    const safeQuery = (fn) => {
+      try {
+        return Promise.resolve(fn()).catch(() => ({ data: [] }));
+      } catch {
+        return Promise.resolve({ data: [] });
+      }
+    };
+    const [capiRes, leadsRes, funnelRes, offersRes, crashRes] = await Promise.all([
+      safeQuery(() => supabase
+        .from('meta_conversion_receipts')
+        .select('event_name, meta_sent')
+        .gte('created_at', cutoff24h)
+        .limit(500)),
+      safeQuery(() => supabase
+        .from('meta_lead_ads_intake')
+        .select('leadgen_id, matched_user_id, followup_24h_email_id, created_at')
+        .gte('created_at', cutoff7d)
+        .lte('created_at', cutoff24h)
+        .is('matched_user_id', null)
+        .limit(500)),
+      safeQuery(() => supabase
+        .from('club_invite_funnel_events')
+        .select('step, provider')
+        .gte('created_at', cutoff24h)
+        .limit(1000)),
+      safeQuery(() => supabase
+        .from('club_invite_chip_offers')
+        .select('status')
+        .gte('created_at', cutoff7d)
+        .limit(500)),
+      safeQuery(() => supabase
+        .from('client_crash_log')
+        .select('section')
+        .eq('boundary', 'auth')
+        .gte('created_at', cutoff24h)
+        .limit(200)),
+    ]);
+
+    for (const r of capiRes?.data || []) {
+      capiTotal += 1;
+      if (r?.meta_sent === true) capiSent += 1;
+    }
+    let usedLeadRpc = false;
+    if (typeof supabase.rpc === 'function') {
+      try {
+        const { data: leadSum, error: leadRpcErr } = await supabase.rpc('fn_lead_pipeline_7d_summary', { p_window_days: 7 });
+        if (!leadRpcErr && leadSum && typeof leadSum === 'object' && Number.isFinite(Number(leadSum.unmatchedOver24h))) {
+          leadsUnmatchedOlder24h = Number(leadSum.unmatchedOver24h || 0);
+          leadsMissing24hFollowup = Number(leadSum.unmatchedMissing24hFollowup || 0);
+          usedLeadRpc = true;
+        }
+      } catch { /* fall back to direct meta_lead_ads_intake scan */ }
+    }
+    if (!usedLeadRpc) {
+      for (const l of leadsRes?.data || []) {
+        leadsUnmatchedOlder24h += 1;
+        if (!l?.followup_24h_email_id) leadsMissing24hFollowup += 1;
+      }
+    }
+    for (const f of funnelRes?.data || []) {
+      if (f?.step === 'oauth_tap') oauthTaps += 1;
+      else if (f?.step === 'oauth_blocked_iab') oauthBlockedIab += 1;
+      else if (f?.step === 'oauth_error') oauthErrors += 1;
+    }
+    for (const o of offersRes?.data || []) {
+      if (o?.status === 'pending') chipOffersPending7d += 1;
+      else if (o?.status === 'claimed') chipOffersClaimed7d += 1;
+    }
+    clientAuthErrors24h = Array.isArray(crashRes?.data) ? crashRes.data.length : 0;
+  }
+
+  if (!capiTokenConfigured) {
+    issues.push({
+      code: 'meta_capi_token_missing',
+      severity: 'critical',
+      message: `META_CAPI_TOKEN is not configured in Vercel production (${capiSent}/${capiTotal} CAPI events sent in ${windowHours}h).`,
+    });
+  } else if (capiTotal >= 3 && capiSent === 0) {
+    issues.push({
+      code: 'meta_capi_zero_delivery',
+      severity: 'critical',
+      message: `Meta CAPI sent 0/${capiTotal} conversion receipts in the last ${windowHours}h despite META_CAPI_TOKEN being set.`,
+    });
+  }
+
+  if (leadsUnmatchedOlder24h >= 3 && leadsMissing24hFollowup === leadsUnmatchedOlder24h) {
+    issues.push({
+      code: 'meta_lead_followups_stalled',
+      severity: 'warning',
+      message: `${leadsMissing24hFollowup}/${leadsUnmatchedOlder24h} unconverted Meta leads (>24h old) have no scheduled 24h follow-up email.`,
+    });
+  }
+
+  if (oauthErrors >= 5) {
+    issues.push({
+      code: 'oauth_error_spike',
+      severity: 'warning',
+      message: `${oauthErrors} OAuth signup errors recorded on invite links in the last ${windowHours}h.`,
+    });
+  }
+
+  if (chipOffersPending7d >= 10 && chipOffersClaimed7d === 0) {
+    issues.push({
+      code: 'chip_offers_zero_claims',
+      severity: 'warning',
+      message: `${chipOffersPending7d} pending Kings Club chip offers in the last 7d with 0 claimed.`,
+    });
+  }
+
+  if (clientAuthErrors24h >= 5) {
+    issues.push({
+      code: 'client_auth_errors_spike',
+      severity: 'warning',
+      message: `${clientAuthErrors24h} client-side signup/auth errors logged in the last ${windowHours}h.`,
+    });
+  }
+
+  // Zero-signup silence & provider-drop anomaly detection (daytime America/Chicago hours).
+  let realSignups6h = null;
+  let realSignups7d = null;
+  let providerDrop = null;
+  if (supabase && typeof supabase.rpc === 'function') {
+    try {
+      const { data: rpcAct, error: rpcErr } = await supabase.rpc('fn_real_human_signup_activity', {
+        p_window_days: 7,
+        p_recent_limit: 50,
+        p_exclude_example_domains: true,
+      });
+      if (!rpcErr && rpcAct && typeof rpcAct === 'object') {
+        const users = Array.isArray(rpcAct.users) ? rpcAct.users : [];
+        const cut6h = nowMs - 6 * 60 * 60 * 1000;
+        const cut12h = nowMs - 12 * 60 * 60 * 1000;
+        realSignups7d = Number(rpcAct.counts?.new_users_7d ?? users.length);
+        realSignups6h = users.filter((u) => Date.parse(u?.created_at || '') >= cut6h).length;
+        const last12hUsers = users.filter((u) => Date.parse(u?.created_at || '') >= cut12h);
+
+        let chicagoHour = 12;
+        try {
+          chicagoHour = Number(
+            new Intl.DateTimeFormat('en-US', {
+              timeZone: 'America/Chicago',
+              hour: 'numeric',
+              hour12: false,
+            }).format(new Date(nowMs)),
+          );
+        } catch { /* default midday */ }
+
+        if (realSignups7d >= 10 && realSignups6h === 0 && chicagoHour >= 9 && chicagoHour < 23) {
+          issues.push({
+            code: 'signup_silence_6h',
+            severity: 'warning',
+            message: `Zero real human signups recorded in the last 6 hours during daytime Central hours (7d baseline: ${realSignups7d}).`,
+          });
+        }
+
+        if (realSignups7d >= 10 && last12hUsers.length >= 5) {
+          for (const prov of ['facebook', 'google']) {
+            const count7d = users.filter((u) => String(u?.provider || '').toLowerCase() === prov).length;
+            const share7d = count7d / Math.max(1, realSignups7d);
+            const count12h = last12hUsers.filter((u) => String(u?.provider || '').toLowerCase() === prov).length;
+            if (share7d >= 0.2 && count12h === 0) {
+              providerDrop = prov;
+              issues.push({
+                code: `provider_drop_${prov}`,
+                severity: 'warning',
+                message: `${prov.charAt(0).toUpperCase() + prov.slice(1)} signups dropped to 0 over the last 12h despite ${last12hUsers.length} total signups (7d share: ${Math.round(share7d * 100)}%).`,
+              });
+            }
+          }
+        }
+      }
+    } catch { /* non-blocking anomaly probe */ }
+  }
+
+  return {
+    ok: issues.length === 0,
+    issues,
+    metrics: {
+      capi: {
+        tokenConfigured: capiTokenConfigured,
+        total24h: capiTotal,
+        sent24h: capiSent,
+        deliveryPct: capiTotal > 0 ? Math.round((capiSent / capiTotal) * 100) : null,
+      },
+      leadFollowups: {
+        unmatchedOlder24h: leadsUnmatchedOlder24h,
+        missing24hFollowup: leadsMissing24hFollowup,
+      },
+      oauthFunnel: {
+        taps24h: oauthTaps,
+        blockedIab24h: oauthBlockedIab,
+        errors24h: oauthErrors,
+      },
+      signupVelocity: {
+        realSignups6h,
+        realSignups7d,
+        providerDrop,
+      },
+      chipOffers: {
+        pending7d: chipOffersPending7d,
+        claimed7d: chipOffersClaimed7d,
+      },
+      clientAuthErrors: {
+        total24h: clientAuthErrors24h,
+      },
+    },
+  };
+}
+
+export async function flushPendingMetaCapiReceipts(
+  supabase,
+  { limit = 50, env = process.env, sendEventFn = sendMetaEventByName, nowMs = Date.now() } = {},
+) {
+  const out = { enabled: false, scanned: 0, sent: 0, failed: 0 };
+  if (!String(env?.META_CAPI_TOKEN || '').trim() || !supabase || typeof supabase.from !== 'function') {
+    return out;
+  }
+  out.enabled = true;
+  // Meta Conversions API accepts events up to 7 days old; use 6.5 days for safety margin.
+  const cutoffIso = new Date(nowMs - 6.5 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: receipts, error } = await supabase
+    .from('meta_conversion_receipts')
+    .select('user_id, event_name, dedupe_key, event_id, lead_id, created_at')
+    .eq('meta_sent', false)
+    .gte('created_at', cutoffIso)
+    .order('created_at', { ascending: true })
+    .limit(Math.max(1, Math.min(limit, 100)));
+
+  if (error || !Array.isArray(receipts) || receipts.length === 0) return out;
+  out.scanned = receipts.length;
+
+  const userIds = [...new Set(receipts.map((r) => r?.user_id).filter(Boolean))];
+  const profMap = new Map();
+  for (let start = 0; start < userIds.length; start += 50) {
+    const batch = userIds.slice(start, start + 50);
+    const { data: profs } = await supabase
+      .from('profiles')
+      .select('id, email, phone, full_name, city, state, country')
+      .in('id', batch)
+      .then((r) => r)
+      .catch(() => ({ data: [] }));
+    for (const p of profs || []) {
+      if (p?.id) profMap.set(p.id, p);
+    }
+  }
+
+  for (const row of receipts) {
+    if (!row?.user_id || !row?.event_name || !row?.event_id) continue;
+    const prof = profMap.get(row.user_id) || {};
+    const split = splitFullName(prof.full_name || '');
+    const createdSec = row.created_at ? Math.floor(new Date(row.created_at).getTime() / 1000) : undefined;
+    try {
+      const res = await sendEventFn({
+        eventName: row.event_name,
+        eventId: row.event_id,
+        eventTime: createdSec,
+        userId: row.user_id,
+        email: prof.email || undefined,
+        phone: prof.phone || undefined,
+        firstName: split.firstName || undefined,
+        lastName: split.lastName || undefined,
+        city: prof.city || undefined,
+        state: prof.state || undefined,
+        country: prof.country || undefined,
+        leadId: row.lead_id || undefined,
+        eventSourceUrl: 'https://smarter.poker/auth/signup',
+      });
+      if (res?.sent === true) {
+        await supabase
+          .from('meta_conversion_receipts')
+          .update({ meta_sent: true })
+          .eq('user_id', row.user_id)
+          .eq('event_name', row.event_name)
+          .eq('dedupe_key', row.dedupe_key);
+        out.sent += 1;
+      } else {
+        out.failed += 1;
+      }
+    } catch {
+      out.failed += 1;
+    }
+  }
+  return out;
+}
+
+export async function runTicketQueueReconcileAndAlerts(
+  supabase,
+  { notifyFn = null, env = process.env, log = () => {} } = {},
+) {
+  const reconcile = await reconcileTicketQueueStatuses(supabase);
+  const capiFlush = await flushPendingMetaCapiReceipts(supabase, { env });
+  const health = await evaluateSilentFunnelHealth(supabase, { env });
+  let alerted = false;
+
+  if (!health.ok && typeof notifyFn === 'function' && supabase) {
+    const dayKey = new Date().toISOString().slice(0, 10);
+    const alertTag = `funnel_health_alert:${dayKey}`;
+    let alreadyAlertedToday = false;
+    try {
+      const { data: existing } = await supabase
+        .from('notifications')
+        .select('id')
+        .eq('user_id', OWNER_USER_ID)
+        .eq('type', 'system')
+        .ilike('title', '%Funnel Health Alert%')
+        .gte('created_at', `${dayKey}T00:00:00.000Z`)
+        .limit(1);
+      if (Array.isArray(existing) && existing.length > 0) alreadyAlertedToday = true;
+    } catch { /* non-blocking dedupe lookup */ }
+
+    if (!alreadyAlertedToday) {
+      const topMessages = health.issues.map((i) => i.message).join(' | ').slice(0, 420);
+      try {
+        await notifyFn({
+          userId: OWNER_USER_ID,
+          title: `Signup Funnel Health Alert (${health.issues.length})`,
+          body: topMessages,
+          url: '/admin/signup-health',
+          tag: alertTag,
+          data: { source: 'funnel_health_monitor', issues: health.issues.map((i) => i.code) },
+        });
+        alerted = true;
+      } catch (err) {
+        log(`[funnel-health] owner notify failed: ${err?.message || err}`);
+      }
+    }
+  }
+
+  return { reconcile, capiFlush, health, alerted };
+}

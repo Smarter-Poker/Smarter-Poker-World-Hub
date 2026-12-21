@@ -3,7 +3,7 @@
  *
  * Bridges the moment a guest finishes creating a free account from any SEO
  * unlock gate, calculator save bar, or quick-signup sheet directly into active
- * product usage (107 GTO Training Games + Claim A Free VIP Month On Phone Verify).
+ * product usage (107 GTO Training Games + Claim A 500 Free Diamonds On Phone Verify).
  *
  * Zero static analytics.js imports (uses lightweight sendBeacon telemetry).
  * House style: #SMARTERDESIGN, Title Case, zero em dashes.
@@ -83,10 +83,28 @@ function readStoredAuthRecord(localStorageRef) {
   }
 }
 
+function isJwtExpired(token) {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 3) return false;
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+    const decoded = typeof atob === 'function'
+      ? atob(b64 + pad)
+      : Buffer.from(b64 + pad, 'base64').toString('utf8');
+    const payload = JSON.parse(decoded);
+    const expSec = Number(payload?.exp);
+    return Number.isFinite(expSec) && expSec > 0 && expSec * 1000 <= Date.now() - 15_000;
+  } catch (_) {
+    return false;
+  }
+}
+
 function readStoredAccessToken(localStorageRef) {
   const parsed = readStoredAuthRecord(localStorageRef);
   const token = typeof parsed?.access_token === 'string' ? parsed.access_token.trim() : '';
-  return token.length > 10 ? token : '';
+  if (token.length <= 10 || isJwtExpired(token)) return '';
+  return token;
 }
 
 export function computeSpotsSyncSignature(spots) {
@@ -233,6 +251,7 @@ export async function syncGuestSavedSpotsToCloud(deps = {}) {
     if (res && res.ok) {
       // Mirror structured spots (including series-reminder eventDate/kind) into
       // auth.users.user_metadata.sp_saved_spots_v1 without adding static _app.js weight.
+      let metadataMirrored = true;
       try {
         if (typeof deps.updateUserMetadata === 'function') {
           await deps.updateUserMetadata(payload.data.spots);
@@ -243,22 +262,26 @@ export async function syncGuestSavedSpotsToCloud(deps = {}) {
             const { data: userData } = await sb.auth.getUser();
             const existingMetaSpots = userData?.user?.user_metadata?.sp_saved_spots_v1;
             const mergedSpots = mergeSavedSpotsPreservingReminders(existingMetaSpots, payload.data.spots);
-            await sb.auth.updateUser({
+            const upd = await sb.auth.updateUser({
               data: { sp_saved_spots_v1: mergedSpots },
             });
+            if (upd?.error) metadataMirrored = false;
           }
         }
       } catch (_) {
-        /* non-blocking: tool-records sync already succeeded */
+        metadataMirrored = false;
+        /* non-blocking: tool-records sync already succeeded; retry mirror next nav */
       }
 
-      try {
-        sessionStore.setItem(SPOTS_SYNCED_SESSION_KEY, '1');
-        if (syncSignature) {
-          sessionStore.setItem(SPOTS_SYNCED_SIGNATURE_KEY, syncSignature);
+      if (metadataMirrored) {
+        try {
+          sessionStore.setItem(SPOTS_SYNCED_SESSION_KEY, '1');
+          if (syncSignature) {
+            sessionStore.setItem(SPOTS_SYNCED_SIGNATURE_KEY, syncSignature);
+          }
+        } catch (_) {
+          /* ignore storage restrictions */
         }
-      } catch (_) {
-        /* ignore storage restrictions */
       }
       trackSeoFunnelEvent('seo_guest_spots_synced', {
         spot_count: payload.data.spots.length,
@@ -297,7 +320,7 @@ const UNLOCK_COPY_MAP = {
   'gto-leak-finder-report': 'Your Full 5-Category GTO Leak Matrix & Custom 107-Game Drill Plan Are Unlocked.',
   'editorial-wire': 'Weekly GTO Strategy Polls, Full Wire Archives & Pro Alerts Are Now Active.',
   'masthead': 'Your Free Smarter.Poker Pro Console, 107 GTO Games & Live Venue Intel Are Active.',
-  'returning-guest-sync': 'Welcome Back - Your Saved Spots Are Synced & Your Free 30-Day VIP Offer Is Ready.',
+  'returning-guest-sync': 'Welcome Back - Your Saved Spots Are Synced & Your 500 Free Diamonds Offer Is Ready.',
   'google-one-tap': 'One-Tap Sign-In Complete - Your Free Account, Saved Spots & 107 GTO Games Are Active.',
   'guest-bar': 'Your Free Smarter.Poker Account Is Active - Explore 107 GTO Drills, Tools & Live Rooms.',
   'engaged-tools': 'Your Interactive Poker Tool Workspace & Cloud Spot Sync Are Now Unlocked.',
@@ -500,9 +523,9 @@ function resolveWelcomeBody(unlockKey) {
     if (key.includes(prefix)) return message;
   }
   if (key.includes('calc-save') || key.includes('preflop')) {
-    return 'Cloud Range & Calculation Sync Is Live. Claim Your Free VIP Month Or Jump Into GTO Drills.';
+    return 'Cloud Range & Calculation Sync Is Live. Claim Your 500 Free Diamonds Or Jump Into GTO Drills.';
   }
-  return 'Your Free Smarter.Poker Account Is Active. Claim Your Free VIP Month Or Start 107 GTO Games.';
+  return 'Your Free Smarter.Poker Account Is Active. Claim Your 500 Free Diamonds Or Start 107 GTO Games.';
 }
 
 export default function SmarterUnlockedWelcomeBanner() {
@@ -543,7 +566,7 @@ export default function SmarterUnlockedWelcomeBanner() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const path = String(router?.asPath || window.location.pathname || '').split('?')[0];
+    const path = String(router?.asPath || window.location.pathname || '').split(/[?#]/)[0];
     if (path.startsWith('/auth') || path.startsWith('/hub/verify-phone')) {
       setBannerState(null);
       return;
@@ -571,20 +594,35 @@ export default function SmarterUnlockedWelcomeBanner() {
       }
       const unlockKey = parsed.unlockKey;
       setBannerState(parsed);
+      const trackedKey = `sp:seo-activation-tracked:${unlockKey}`;
+      let alreadyTracked = false;
       try {
-        window.dispatchEvent(
-          new CustomEvent('sp:peak-utility-pwa', {
-            detail: { unlockKey },
-          }),
-        );
+        alreadyTracked = window.sessionStorage.getItem(trackedKey) === '1';
       } catch (_) {
-        /* non-blocking */
+        alreadyTracked = false;
       }
-      trackSeoFunnelEvent('seo_post_signup_activation_shown', {
-        unlock_key: unlockKey,
-        source: parsed.source || 'seo-unlock',
-        pathname: path,
-      });
+      if (!alreadyTracked) {
+        try {
+          window.sessionStorage.setItem(trackedKey, '1');
+        } catch (_) {
+          /* non-blocking */
+        }
+        try {
+          window.dispatchEvent(
+            new CustomEvent('sp:peak-utility-pwa', {
+              detail: { unlockKey },
+            }),
+          );
+        } catch (_) {
+          /* non-blocking */
+        }
+        trackSeoFunnelEvent('seo_post_signup_activation_shown', {
+          unlock_key: unlockKey,
+          source: parsed.source || 'seo-unlock',
+          entry_surface: parsed.source || 'seo-unlock',
+          pathname: path,
+        });
+      }
     } catch (_) {
       setBannerState(null);
     }
@@ -595,20 +633,39 @@ export default function SmarterUnlockedWelcomeBanner() {
       userId: memberIdentity.userId,
       playerNumber: memberIdentity.playerNumber,
     });
+    let copied = false;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(referralUrl);
-        setCopiedInvite(true);
-        if (inviteTimerRef.current) clearTimeout(inviteTimerRef.current);
-        inviteTimerRef.current = setTimeout(() => setCopiedInvite(false), 2400);
+        copied = true;
       }
+    } catch (_) {
+      copied = false;
+    }
+    if (!copied && typeof document !== 'undefined') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = referralUrl;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (_) {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setCopiedInvite(true);
+      if (inviteTimerRef.current) clearTimeout(inviteTimerRef.current);
+      inviteTimerRef.current = setTimeout(() => setCopiedInvite(false), 2400);
       trackSeoFunnelEvent('seo_member_referral_link_copied', {
         unlock_key: bannerState?.unlockKey || 'free-account',
         source: bannerState?.source || 'seo-unlock',
         has_player_number: Boolean(memberIdentity.playerNumber),
       });
-    } catch (_) {
-      /* ignore clipboard refusal */
     }
   };
 
@@ -686,7 +743,7 @@ export default function SmarterUnlockedWelcomeBanner() {
             data-testid="unlocked-banner-claim-vip"
             onClick={() => dismiss('claim-vip')}
           >
-            Claim Your Free VIP Month
+            Claim Your 500 Free Diamonds
           </Link>
           <Link
             href="/hub/training"
@@ -888,7 +945,7 @@ export default function SmarterUnlockedWelcomeBanner() {
           >
             {copiedInvite
               ? 'Invite Link Copied'
-              : 'Invite A Poker Friend (Free 30-Day VIP)'}
+              : 'Invite A Poker Friend (500 Free Diamonds)'}
           </button>
         </div>
       </div>

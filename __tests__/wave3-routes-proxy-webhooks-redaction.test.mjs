@@ -210,7 +210,9 @@ describe('2. proxy SSRF, host allowlist, redirect restrictions and upload magic-
             imports: {
                 apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {} } },
                 apiErrorHandler: { reportApiError() {} },
+                readerHtml: await import('../src/lib/news/readerHtml.mjs'),
                 fetchableUrl: {
+                    isAllowedProxyHost: realFetchable.isAllowedProxyHost,
                     assertFetchableUrl: (u, opts) => realFetchable.assertFetchableUrl(u, { ...opts, lookup: PUBLIC_DNS }),
                     fetchGuarded: async () => ({
                         ok: true,
@@ -859,7 +861,11 @@ describe('6. fail-closed chaos tests: missing service keys and DB outages never 
                 apiRateLimit: { applyRateLimit: () => true, LIMITS: { auth: {} } },
                 adminMfaProof: { resolveMfaSigningSecret: () => ({ secret: 's' }) },
                 apiErrorHandler: { reportApiError() {} },
-                mfaSmsCode: { checkSmsCode: async () => ({ ok: true }), resolveFactorPhone: async () => ({ ok: true }), factorSecretFor: () => 'sms:+1' },
+                mfaSmsCode: {
+                    checkSmsCode: async () => ({ ok: true }), resolveFactorPhone: async () => ({ ok: true }), factorSecretFor: () => 'sms:+1',
+                    // 2026-12-20: the route takes its backup-code door from the same module.
+                    consumeBackupCode: async () => ({ ok: true }), sendBackupCodeRefusal: () => false, looksLikeBackupCode: () => false,
+                },
                 mfaGate: { signMfaProofToken: () => 'sig' },
                 authAnomalyAlerts: { record2faFailureAndAlert: async () => ({ alerted: false }) },
             },

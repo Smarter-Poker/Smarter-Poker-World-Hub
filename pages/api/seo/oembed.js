@@ -70,8 +70,8 @@ export const OEMBED_CALCULATORS = [
   },
   {
     id: 'push-fold-calculator',
-    title: 'Short-Stack Push/Fold Nash Equilibrium Chart',
-    description: 'Interactive 3BB to 20BB short-stack tournament push/fold Nash equilibrium solver chart across every table position with ante adjustments.',
+    title: 'Short-Stack Push/Fold Chart By Seat',
+    description: 'Interactive short-stack tournament push/fold chart by seat: heads-up Nash for the small blind, an approximate single-caller chart for every other seat.',
     embedUrl: 'https://smarter.poker/tools/push-fold-calculator?embed=true',
     landerUrl: 'https://smarter.poker/tools/push-fold-calculator',
     height: 780,
@@ -170,8 +170,8 @@ export const OEMBED_CALCULATORS = [
   },
   {
     id: '3bet-calculator',
-    title: 'GTO Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator',
-    description: 'Calculates solver-approved In-Position and Out-Of-Position 3-bet, multiway squeeze, and 4-bet sizing in big blinds with villain MDF.',
+    title: 'Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator',
+    description: 'Calculates In-Position and Out-Of-Position 3-bet, multiway squeeze, and 4-bet sizing in big blinds from a standard sizing rule (a convention), with villain MDF.',
     embedUrl: 'https://smarter.poker/tools/3bet-calculator?embed=true',
     landerUrl: 'https://smarter.poker/tools/3bet-calculator',
     height: 740,
@@ -211,7 +211,7 @@ export const OEMBED_CALCULATORS = [
   {
     id: 'poker-tax-calculator',
     title: 'US Poker Tax & Form W-2G Calculator',
-    description: 'Estimates US federal poker taxes, IRS Form W-2G $5,000 net tournament triggers, and Schedule A vs Schedule C session deductions.',
+    description: 'Estimates tax year 2026 US federal poker taxes with the 90% loss deduction rule, Form W-2G net tournament reporting checks, and Schedule A vs Schedule C session deductions.',
     embedUrl: 'https://smarter.poker/tools/poker-tax-calculator?embed=true',
     landerUrl: 'https://smarter.poker/tools/poker-tax-calculator',
     height: 780,
@@ -231,7 +231,7 @@ export const OEMBED_CALCULATORS = [
   {
     id: 'iso-calculator',
     title: 'Pre-Flop Isolation Raise Sizing Calculator',
-    description: 'Calculates optimal pre-flop isolation raise sizing against live and online limpers based on position, stack depth, and resulting flop SPR.',
+    description: 'Calculates pre-flop isolation raise sizing against live and online limpers from the standard sizing rule (a convention), with the resulting flop SPR.',
     embedUrl: 'https://smarter.poker/tools/iso-calculator?embed=true',
     landerUrl: 'https://smarter.poker/tools/iso-calculator',
     height: 740,
@@ -260,8 +260,8 @@ export const OEMBED_CALCULATORS = [
   },
   {
     id: 'board-texture-analyzer',
-    title: 'Flop Board Texture & GTO C-Bet Strategy Analyzer',
-    description: 'Classifies any 3-card flop by suit texture, pairing, connectedness, PFR vs. BB range/nut advantage, and solver C-bet sizing.',
+    title: 'Flop Board Texture Analyzer & C-Bet Guideline',
+    description: 'Classifies any 3-card flop by suit texture, pairing, connectedness, exact draw density, and an approximate rule-of-thumb C-bet guideline (not solver output).',
     embedUrl: 'https://smarter.poker/tools/board-texture-analyzer?embed=true',
     landerUrl: 'https://smarter.poker/tools/board-texture-analyzer',
     height: 780,
@@ -500,8 +500,8 @@ export const OEMBED_CALCULATORS = [
   },
   {
     id: 'heads-up-push-fold-calculator',
-    title: 'Heads-Up & 3-Max Spin Push/Fold Nash Equilibrium Solver',
-    description: 'Interactive 13x13 Heads-Up and 3-Max Spin/Hyper SNG 1BB-25BB Nash equilibrium Small Blind push, Big Blind call, and limp-trap hand matrix explorer.',
+    title: 'Heads-Up Push/Fold Nash Equilibrium Chart',
+    description: 'Interactive 13x13 Heads-Up 1BB-20BB Nash equilibrium Small Blind push, Big Blind call hand matrix explorer.',
     embedUrl: 'https://smarter.poker/tools/heads-up-push-fold-calculator?embed=true',
     landerUrl: 'https://smarter.poker/tools/heads-up-push-fold-calculator',
     height: 820,

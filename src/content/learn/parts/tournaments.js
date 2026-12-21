@@ -15,6 +15,7 @@ import {
   rakeFor,
   depthIn,
 } from '../../../lib/learn/pokerMath.js';
+import { FIVE_LEFT_FOUR_SEATS, FIVE_LEFT_FOUR_SEATS_STACKS } from '../../../lib/research/satelliteFacts.mjs';
 
 const share = (stack, stacks) => stack / stacks.reduce((a, b) => a + b, 0);
 const money = (value) => `${num(value, 2)}%`;
@@ -25,8 +26,12 @@ export const ICM_BASICS = { stacks: [5000, 3000, 2000], payouts: [50, 30, 20] };
 export const BUBBLE = { stacks: [4000, 3000, 2000, 1000], payouts: [50, 30, 20] };
 /** A six handed final table with a worked example payout ladder. */
 export const FINAL_TABLE = { stacks: [40, 25, 15, 10, 6, 4], payouts: [35, 22, 15, 11, 9, 8] };
-/** A satellite: five players, four identical seats. */
-export const SATELLITE = { stacks: [40, 30, 20, 6, 4], payouts: [1, 1, 1, 1] };
+/**
+ * A satellite: five players, four identical seats. Its seat figures come from
+ * the exact satellite module through satelliteFacts.mjs, the same module the
+ * Satellite Calculator uses.
+ */
+export const SATELLITE = { stacks: [...FIVE_LEFT_FOUR_SEATS_STACKS], payouts: [1, 1, 1, 1] };
 
 export const TOURNAMENT_LESSONS = [
   (() => {
@@ -249,9 +254,15 @@ export const TOURNAMENT_LESSONS = [
     };
   })(),
   (() => {
-    const { stacks, payouts } = SATELLITE;
-    const eq = icmEquities(stacks, payouts);
-    const flip = icmCallThreshold(stacks, payouts, 0, 2);
+    const { stacks } = SATELLITE;
+    const eq = FIVE_LEFT_FOUR_SEATS.probabilities;
+    const { spot } = FIVE_LEFT_FOUR_SEATS;
+    const flip = {
+      now: spot.seatProbability,
+      win: spot.seatProbabilityIfCallWins,
+      lose: spot.seatProbabilityIfCallLoses,
+      icm: spot.requiredEquity,
+    };
     return {
       slug: 'satellite-strategy',
       title: 'Satellite Tournament Strategy',

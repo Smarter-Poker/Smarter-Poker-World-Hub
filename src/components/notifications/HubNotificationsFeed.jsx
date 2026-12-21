@@ -40,22 +40,23 @@
  *      untouched and simply no-ops when not framed.
  *   3. SEOHead is skipped when embedded. A popup must not retitle the tab or
  *      rewrite the canonical URL of the page it is covering.
- *   4. The realtime channel name carries an instance id. Two copies of this
- *      component can be alive at once — a player already on /hub/notifications
- *      who taps the bell — and two subscribers sharing one channel topic means
- *      the loser silently stops receiving inserts. This is the same defect that
- *      was found and fixed in Club Arena's surface the same day.
+ *   4. UnreadProvider owns the authenticated realtime channel. Each feed
+ *      observes it independently without opening another socket subscription.
  */
 
+import {
+    createJoinRefresh, invalidateFeedReads, mergeFeedPage, orderFeedRows, rememberFeedChange, requestFeedPage, saveObservedReads,
+} from '../../lib/notifications/feedSync.mjs';
 import { useUnreadCount } from '../../hooks/useUnreadCount';
 import { liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
-import { persistNotificationReads, persistMarkAllNotificationsRead } from '../../lib/notificationReads.mjs';
+import { persistNotificationReads } from '../../lib/notificationReads.mjs';
 import {
     LONG_PRESS_MS,
     LONG_PRESS_MOVE_PX,
-    listMutedNotificationTargets,
+    listTurnedOffNotificationTargets,
     resolveNotificationMuteTarget,
-    fetchMutedNotificationTypes,
+    isNotificationTypeTurnedOff,
+    fetchTurnedOffNotificationTypes,
     setNotificationTypeEnabled,
 } from '../../lib/notificationTypeMute.mjs';
 import SEOHead from '../../components/seo/SEOHead';
@@ -78,8 +79,15 @@ import { getMenuConfig } from '../../config/hamburgerMenus';
 import { getAccessToken } from '../../lib/authUtils';
 import { homeGameUrl } from '../../lib/home-games/urls';
 import { resolveNotificationRoute } from '../../lib/notificationRoute';
-import { groupNotificationsByDate } from '../../lib/notificationFeedGroups.mjs';
+import { hasUnresolvedActions } from '../../lib/notifications/joinNoticeView.mjs';
+import { inboxFilters, safeDestination, validView } from '../../lib/notifications/center.mjs';
+import { markJoinSeenInWorker, closeJoinBanners } from '../../lib/notifications/joinSeen.mjs';
+import { createRefreshGate } from '../../lib/messenger/refreshGate.mjs';
+import JoinWelcomeToolbar from './JoinWelcomeToolbar';
+import JoinHistoryControls, { JoinTools, useJoinPreferences } from './JoinHistoryControls';
+import { groupNotificationsByDate, groupNotificationsByClub, isClubAdmission, joinActions, matchesJoinFilter, shouldDismissSwipe, shouldReadSwipe, joinHistoryScope, burstRows, memberCount, priorityKeys } from '../../lib/notificationFeedGroups.mjs';
 import { notificationMessageText } from '../../lib/notificationMessageText.mjs';
+import { formatNotificationDisplayText } from '../../lib/notifications/operationalCopy.mjs';
 import JoinNoticeActions from './JoinNoticeActions';
 
 const C = {
@@ -105,23 +113,40 @@ const PUSH_CATEGORIES = [
     'venue_alerts',
 ];
 
-const timeAgo = (date) => {
+const timeAgo = (date, now) => {
     if (!date) return '';
-    const s = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
+    const s = Math.floor((now - new Date(date).getTime()) / 1000);
     if (s < 60) return 'Just now';
     if (s < 3600) return `${Math.floor(s / 60)}m`;
     if (s < 86400) return `${Math.floor(s / 3600)}h`;
     return `${Math.floor(s / 86400)}d`;
 };
 
-export default function HubNotificationsFeed({ embedded = false, onNotifCleared } = {}) {
+export default function HubNotificationsFeed(props) {
+    const { notificationUserId } = useUnreadCount();
+    // A sign-out/account switch must drop rows, permissions and pending writes
+    // from the old feed before the new account can interact with it.
+    return <AccountFeed key={notificationUserId || 'guest'} {...props} accountId={notificationUserId} />;
+}
+
+function JoinDetails({ compact, children }) {
+    if (!compact) return children;
+    return (
+        <details>
+            <summary style={{ fontWeight: 600, fontSize: 14, cursor: 'pointer', color: '#144f90', padding: '8px 0' }}>
+                Details And Actions
+            </summary>
+            {children}
+        </details>
+    );
+}
+
+function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     const router = useRouter();
-    // Distinguishes two live copies of this component from each other. See
-    // note 4 in the header: without it they share one realtime channel topic
-    // and the loser stops receiving inserts.
     const instanceId = useId();
     const {
         notificationCount: liveNotificationCount,
+        subscribeToNotifications,
         refreshNotifications,
         setNotificationCount: setLiveNotificationCount,
     } = useUnreadCount();
@@ -130,14 +155,53 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     const [notifications, setNotifications] = useState([]);
     const notificationsRef = useRef([]);
     const feedRequestSequence = useRef(0);
-    const paginationRef = useRef({ cursor: null, loading: false });
+    const returnKey = 'sp:notification-return:'+accountId+':'+embedded;
+    const [returnTo] = useState(()=>{
+        try {
+            const v = JSON.parse(sessionStorage.getItem(returnKey));
+            if (validView(v?.view) && v.path===window.location.pathname && Date.now()-v.at<1800000 &&
+                Array.isArray(v.windows) && v.windows.length<=100 && v.windows.every(k=>typeof k==='string' && k.length<=512) &&
+                typeof v.id==='string' && Number.isFinite(v.top)) return v;
+        } catch { /* Storage may be disabled. */ }
+        return null;
+    });
+    const restored = useRef(!returnTo);
+    const paginationRef = useRef({cursor:null,loading:false,windows:returnTo?.windows||[],pages:returnTo?3:1});
+    const undoReads = useRef(new Set());
+    const navigationLock = useRef(false);
+    const [view, setView] = useState(returnTo?.view || { filter: 'all', query: '', clubId: '' });
+    const center = useJoinPreferences(accountId);
+    const { prefs, clock } = center;
+    const [expanded, setExpanded] = useState(Array.isArray(returnTo?.expanded) ? returnTo.expanded : []);
+    const [selection, setSelection] = useState(null);
+    const [applying, setApplying] = useState(false);
+    const selectionLock = useRef(false);
+    const history = Object.hasOwn(inboxFilters,view.filter) ? '' : view.filter === 'dismissed' ? 'dismissed' : 'joins';
+    const dismissed = history === 'dismissed';
+    const scope = joinHistoryScope(view, clock, prefs);
+    const seenInWorker = useRef(new Set());
+    const [undoJoin, setUndoJoin] = useState(null);
+    const undoButton = useRef(null);
+    const [restoring, setRestoring] = useState(null);
+    const [offline, setOffline] = useState(false);
+    const layout = prefs;
+    const toggleLayout = key => center.save({[key]:!layout[key]});
+    const [changingView, setChangingView] = useState(false);
+    const updateView = (filter, query, clubId = '') => {
+        if (selectionLock.current) return;
+        setSelection(null);
+        setExpanded([]);
+        restored.current = true;
+        setView({ filter, query, clubId });
+    };
     const [nextCursor, setNextCursor] = useState(null);
     const [loadingMore, setLoadingMore] = useState(false);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(null);
     const [user, setUser] = useState(null);
     const hasCacheRef = useRef(false);
     const [deletingIds, setDeletingIds] = useState(new Set());
-    const deleteTimersRef = useRef(new Map());
+    const busyNotifIdsRef = useRef(new Set());
     const processingReadIds = useRef(new Set());
     const failedReadIds = useRef(new Set());
     const touchStartRef = useRef({ x: 0, y: 0, id: null });
@@ -178,7 +242,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
     useEffect(() => {
         const au = getAuthUser();
-        if (!au?.id) return;
+        if (!accountId || au?.id !== accountId) return;
         let cancelled = false;
         supabase
             .from('user_notification_preferences')
@@ -194,26 +258,27 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             })
             .catch(err => console.warn('[Notifications] prefs load failed:', err?.message || err));
         return () => { cancelled = true; };
-    }, []);
+    }, [accountId]);
 
     // Load currently muted per-type notification preferences so the long-press
     // action sheet accurately offers "Don't Receive" vs "Turn On".
     useEffect(() => {
         const au = getAuthUser();
-        if (!au?.id) return;
+        if (!accountId || au?.id !== accountId) return;
         let cancelled = false;
         (async () => {
             try {
                 const token = await getAccessToken();
                 if (!token || cancelled) return;
-                const muted = await fetchMutedNotificationTypes(token);
+                const muted = await fetchTurnedOffNotificationTypes(token);
                 if (!cancelled) setMutedTypeKeys(muted);
             } catch (_) {
                 /* default-on fallback; explicit toggle still persists authoritatively */
             }
         })();
         const cleanupPrefsBc = listenBroadcast('smarter_poker_notif_prefs_sync', (msg) => {
-            if (!mounted.current || !msg?.key || msg.tabId === BROADCAST_TAB_ID) return;
+            if (!mounted.current || !msg?.key || msg.tabId === BROADCAST_TAB_ID ||
+                (msg.userId && msg.userId !== accountId)) return;
             setMutedTypeKeys((prev) => {
                 const next = new Set(prev);
                 if (msg.enabled) next.delete(msg.key);
@@ -222,7 +287,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             });
         });
         return () => { cancelled = true; cleanupPrefsBc(); };
-    }, [user?.id]);
+    }, [accountId]);
 
     const clearLongPressTimer = useCallback(() => {
         if (longPressTimerRef.current) {
@@ -235,6 +300,14 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
     // Auto-dismiss Undo bar after 8s so it does not linger across a session
     useEffect(() => {
+        if (!undoJoin) return;
+        // A removed row must not strand keyboard users on document.body.
+        if (document.activeElement === document.body) undoButton.current?.focus({ preventScroll: true });
+        const timer = setTimeout(() => setUndoJoin(null), 12000);
+        return () => clearTimeout(timer);
+    }, [undoJoin]);
+
+    useEffect(() => {
         if (!undoMute) return;
         const timer = setTimeout(() => setUndoMute(null), 8000);
         return () => clearTimeout(timer);
@@ -242,7 +315,20 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
     useEffect(() => {
         if (!actionSheetNotif && !showMutedManager) return;
+        const dialog = feedRoot.current?.querySelector('[role="dialog"]');
+        const previous = document.activeElement;
+        const buttons = () => Array.from(dialog?.querySelectorAll('button:not(:disabled)') || []);
+        buttons()[0]?.focus();
         const onKeyDown = (e) => {
+            if (e.key==='Tab') {
+                const controls=buttons();
+                if (!controls.length) return;
+                const first=controls[0],last=controls.at(-1);
+                if (!dialog?.contains(document.activeElement) || document.activeElement===(e.shiftKey?first:last)) {
+                    e.preventDefault();
+                    (e.shiftKey?last:first).focus();
+                }
+            }
             if (e.key === 'Escape') {
                 e.preventDefault();
                 e.stopImmediatePropagation();
@@ -251,7 +337,10 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             }
         };
         window.addEventListener('keydown', onKeyDown, true);
-        return () => window.removeEventListener('keydown', onKeyDown, true);
+        return () => {
+            window.removeEventListener('keydown',onKeyDown,true);
+            if (previous?.isConnected) previous.focus({preventScroll:true});
+        };
     }, [actionSheetNotif, showMutedManager]);
 
     const openActionSheet = useCallback((notif) => {
@@ -262,7 +351,8 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     const startLongPress = useCallback((notif, e) => {
         clearLongPressTimer();
         const touch = e.touches?.[0];
-        if (!touch) return;
+        touchStartRef.current = {};
+        if (notif.data?.join_dismissed || !touch || e.touches.length !== 1 || e.target.closest('button,a,input,textarea,select,summary')) return;
         touchStartRef.current = { x: touch.clientX, y: touch.clientY, id: notif.id };
         longPressTimerRef.current = setTimeout(() => {
             longPressTimerRef.current = null;
@@ -299,6 +389,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             broadcastSync('smarter_poker_notif_prefs_sync', {
                 key: target.key,
                 enabled: Boolean(nextEnabled),
+                userId: accountId,
                 tabId: BROADCAST_TAB_ID,
             });
             setActionSheetNotif(null);
@@ -315,7 +406,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         } finally {
             if (mounted.current) setMutingTypeKey(null);
         }
-    }, [mutingTypeKey]);
+    }, [mutingTypeKey, accountId]);
 
     const handleSetPushEnabled = useCallback(async (val) => {
         const next = !!val;
@@ -346,52 +437,66 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     // ── Fetch Notifications (Authoritative Sync) ──
     const fetchNotifications = useCallback(async (signal, { append = false } = {}) => {
         const au = getAuthUser();
-        if (!au) {
+        if (!au || au.id !== accountId) {
             if (mounted.current) setLoading(false);
             return;
         }
-        const cursor = append ? paginationRef.current.cursor : null;
+        const pagination = paginationRef.current;
+        const windows = pagination.windows || [];
+        const rollover = append && pagination.pages>=3;
+        const cursor = append ? pagination.cursor : windows.at(-1);
         if (append && (!cursor || paginationRef.current.loading)) return;
-        paginationRef.current.loading = append;
+        if (!append) paginationRef.current.resetDetails?.();
+        const { scope = '', dismissed = false } = paginationRef.current;
+        paginationRef.current.loading = true;
         setLoadingMore(append);
         setUser(au);
         const requestSequence = ++feedRequestSequence.current;
-        const current = () => mounted.current && getAuthUser()?.id === au.id && feedRequestSequence.current === requestSequence;
+        const changes = new Map();
+        paginationRef.current.changes = changes;
+        const current = () => !signal?.aborted && mounted.current && getAuthUser()?.id === au.id && feedRequestSequence.current === requestSequence;
 
         try {
             const token = await getAccessToken();
-            if (!token) {
-                if (current()) setLoading(false);
-                return;
-            }
+            if (!token) throw Object.assign(new Error('Session Ended'), { status: 401 });
 
             // ── Single unified API call: social + poker + actor profiles server-side ──
-            const res = await fetch('/api/notifications/feed?limit=60&bust=1' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), {
-                headers: { Authorization: 'Bearer ' + token },
-                cache: 'no-store',
-                signal,
-            });
-
-            if (!res.ok) {
-                console.warn('[Notifications] feed API returned', res.status);
+            if (!current()) return;
+            const url = '/api/notifications/feed?limit=60&bust=1' + scope;
+            const readPage = key => requestFeedPage(au.id, token, url + (key ? '&cursor=' + encodeURIComponent(key) : ''), fetch);
+            let feedData = await readPage(cursor);
+            if (!current()) return;
+            if (!feedData.success || !Array.isArray(feedData.notifications)) {
                 if (append && current()) toast.error('More Notifications Could Not Be Loaded. Please Try Again.');
+                if (!append && current() && typeof setLoadError === 'function') setLoadError('Could Not Load Notifications. Please Try Again.');
                 if (current()) setLoading(false);
                 return;
             }
 
-            const feedData = await res.json();
-            if (!feedData.success) {
-                if (append && current()) toast.error('More Notifications Could Not Be Loaded. Please Try Again.');
-                if (current()) setLoading(false);
-                return;
+            // Revalidate the loaded window on reconnect, without replaying an unbounded history.
+            // Only publish one complete snapshot with a cursor from the same read.
+            const rows = [...feedData.notifications];
+            const windowSize = append ? 1 : Math.min(3, pagination.pages || 1);
+            for (let i = 1; i < windowSize && feedData.nextCursor; i++) {
+                feedData = await readPage(feedData.nextCursor);
+                if (!current()) return;
+                if (!feedData.success || !Array.isArray(feedData.notifications)) throw new Error('Incomplete Feed');
+                rows.push(...feedData.notifications);
             }
-
-            const page = (feedData.notifications || []).filter(n => isVisibleNotification(n, au.id))
+            const page = rows.filter(n => (!n.user_id || n.user_id === au.id) && isVisibleNotification(n, au.id, dismissed))
                 .map(n => ({ ...n, read: n.read === true || n.is_read === true }));
-            const enriched = append ? [...new Map([...notificationsRef.current, ...page].map(n => [n.id, n])).values()] : page;
+            const enriched = mergeFeedPage(notificationsRef.current, page, append && !rollover, changes);
             const totalUnread = feedData.totalUnread ?? enriched.filter(n => !n.read).length;
 
             if (current()) {
+                if (typeof setLoadError === 'function') setLoadError(null);
+                if (Number.isFinite(feedData.serverTime)) center.syncTime(feedData.serverTime);
+                if (rollover) pagination.windows=[...windows.slice(-99),cursor];
+                pagination.pages=append && !rollover ? (pagination.pages||1)+1 : windowSize;
+                if (rollover || pagination.focusFirst) {
+                    pagination.focusFirst=false;
+                    requestAnimationFrame(()=>feedRoot.current?.querySelector('[data-notif-id] > [tabindex]')?.focus());
+                }
                 notificationsRef.current = enriched;
                 setNotifications(enriched);
                 paginationRef.current.cursor = feedData.nextCursor || null;
@@ -401,7 +506,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                 // ── Cache with timestamp for 5-min TTL on next load ──
                 try {
                     const now = Date.now();
-                    localStorage.setItem('sp-notif-cache', notificationCache(enriched, au.id, now));
+                    if (!scope && !pagination.windows?.length) localStorage.setItem('sp-notif-cache', notificationCache(enriched, au.id, now));
                 } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
             }
 
@@ -411,21 +516,55 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
         } catch (err) {
             if (err?.name !== 'AbortError') {
+                if (current() && (err?.status === 401 || err?.status === 403)) {
+                    paginationRef.current.resetDetails?.();
+                    notificationsRef.current = [];
+                    setNotifications([]);
+                    setNextCursor(null);
+                    paginationRef.current.cursor = null;
+                    setLoadError('Sign In Again To See Notifications.');
+                    setLoading(false);
+                    return;
+                }
                 console.warn('[Notifications] fetch failed:', err);
                 if (append && current()) toast.error('More Notifications Could Not Be Loaded. Please Try Again.');
+                if (!append && current() && typeof setLoadError === 'function') setLoadError('Could Not Load Notifications. Please Try Again.');
                 if (current()) setLoading(false);
             }
         } finally {
+            if (paginationRef.current.changes === changes) paginationRef.current.changes = null;
             if (current()) {
                 paginationRef.current.loading = false;
                 setLoadingMore(false);
+                if (typeof setChangingView === 'function') setChangingView(false);
             }
         }
-    }, []);
+    }, [accountId]);
 
     // ── Delete notification ──────────────────────────────────────
+    const reconcile = useCallback((id, patch, insert = false) => {
+        if (!mounted.current || getAuthUser()?.id !== accountId) return;
+        invalidateFeedReads(accountId);
+        rememberFeedChange(paginationRef.current.changes, id, patch, insert);
+        const current = notificationsRef.current;
+        const found = current.some(n => n.id === id);
+        if (!found && !insert) return;
+        const next = !patch ? current.filter(n => n.id !== id)
+            : !found ? orderFeedRows([patch, ...current])
+            : current.map(n => n.id === id ? { ...n, ...patch } : n);
+        notificationsRef.current = next;
+        setNotifications(next);
+        // Persist the final state of a realtime burst once per React commit.
+        paginationRef.current.dirty = true;
+    }, [accountId]);
+
+
     const handleDelete = useCallback(async (notifId, e) => {
         if (e) { e.stopPropagation(); e.preventDefault(); }
+        if (!notifId || busyNotifIdsRef.current.has(notifId) || getAuthUser()?.id !== accountId) return;
+        if (navigator.onLine === false) return toast.error('Reconnect To Dismiss A Notification.');
+        const original = notificationsRef.current.find(n => n.id === notifId);
+        busyNotifIdsRef.current.add(notifId);
         const actor = getAuthUser()?.id || user?.id;
         // [Audit#5] Synthetic poker-prefixed rows live in shared page_notifications and
         // cannot be deleted per user — mark them read instead of dropping them ephemerally.
@@ -445,7 +584,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                 notificationsRef.current = next;
                 setNotifications(next);
                 try {
-                    if (actor) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
+                    if (actor && !paginationRef.current.scope && !paginationRef.current.windows?.length) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
                 } catch (_) { /* storage unavailable */ }
                 if (wasUnread && typeof setLiveNotificationCount === 'function') {
                     setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - 1));
@@ -458,114 +597,98 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             } catch (err) {
                 console.warn('[Delete Notif] Could not dismiss page notification:', err?.message || err);
                 if (mounted.current) toast.error('Notification Could Not Be Dismissed. Please Try Again.');
+            } finally {
+                busyNotifIdsRef.current.delete(notifId);
             }
             return;
         }
 
-        // If deleting an unread notification, decrement header badge immediately
-        if (wasUnread) {
-            if (typeof setLiveNotificationCount === 'function') {
-                setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - 1));
-            }
-            eventBus.emit(EventType.NOTIFICATIONS_READ, { count: 1, liveCountApplied: typeof setLiveNotificationCount === 'function' }, 'NotificationsPage');
-            let newCount = 0;
-            try {
-                newCount = Math.max(0, parseInt(localStorage.getItem('sp-notif-count') || '0', 10) - 1);
-                localStorage.setItem('sp-notif-count', String(newCount));
-            } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-            try { if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: newCount }, window.location.origin); } catch (_) {}
-            publishCount(newCount);
-        }
-
-        // Optimistic removal with cancellable fade timer (cancelled if server refuses)
+        // Only the animation is optimistic. A network failure must not hide
+        // this notification from a sibling tab or decrement its badge.
         setDeletingIds(prev => new Set([...prev, notifId]));
-        const existingTimer = deleteTimersRef.current.get(notifId);
-        if (existingTimer) clearTimeout(existingTimer);
-        const fadeTimer = setTimeout(() => {
-            deleteTimersRef.current.delete(notifId);
-            if (!mounted.current) return;
-            const next = notificationsRef.current.filter(n => n.id !== notifId);
-            notificationsRef.current = next;
-            setNotifications(next);
-            setDeletingIds(prev => { const s = new Set(prev); s.delete(notifId); return s; });
-            // [Audit#4] Sync localStorage cache with full version/user/timestamp metadata
-            try {
-                if (actor) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
-            } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-        }, 300);
-        deleteTimersRef.current.set(notifId, fadeTimer);
-
-        // [Audit#11] Broadcast delete to other tabs so they remove it too
-        broadcastSync('smarter_poker_notif_sync', { action: 'delete', id: notifId, tabId: BROADCAST_TAB_ID, userId: actor });
         try {
             // [Audit#1] getAccessToken() is async — await and refuse null tokens
             const token = await getAccessToken();
-            if (!token) throw new Error('Missing auth token');
+            if (!token || getAuthUser()?.id !== actor) throw new Error('Missing auth token');
             const resp = await fetch('/api/notifications/delete', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ id: notifId }),
+                signal: globalThis.AbortSignal?.timeout?.(15000),
             });
             const data = await resp.json().catch(() => null);
-            const deleteRefused = !resp.ok || data?.success === false || (typeof data?.deleted === 'number' && data.deleted === 0);
-            // [Audit#2] Cancel pending fade timer, restore list, and refresh badge on refusal
-            if (deleteRefused) {
-                const pendingTimer = deleteTimersRef.current.get(notifId);
-                if (pendingTimer) {
-                    clearTimeout(pendingTimer);
-                    deleteTimersRef.current.delete(notifId);
-                }
-                if (mounted.current) {
-                    console.warn('[Delete Notif] API refused deletion, syncing state from server');
-                    toast.error('Notification Could Not Be Dismissed. Please Try Again.');
-                    setDeletingIds(prev => { const s = new Set(prev); s.delete(notifId); return s; });
-                    fetchNotifications();
-                }
-                const fresh = await refreshNotifications({ force: true, invalidate: true });
-                if (fresh && typeof fresh.notificationCount === 'number') {
-                    if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
-                    publishCount(fresh.notificationCount);
-                }
-                if (wasUnread) {
-                    broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID, userId: actor });
-                }
-                return;
+            const deleteRefused = !resp.ok || data?.success !== true || data.deleted !== 1;
+            if (deleteRefused) throw new Error('Dismissal Not Confirmed');
+            invalidateFeedReads(actor);
+            broadcastSync('smarter_poker_notif_sync', {
+                action: 'delete', id: notifId, join: isClubAdmission(original), tabId: BROADCAST_TAB_ID, instanceId, userId: actor, persisted: true,
+            });
+            if (!mounted.current || getAuthUser()?.id !== actor) return;
+            if (isClubAdmission(original)) {
+                center.forget([notifId]);
+                setUndoJoin({ id: notifId, revision: original.data?.join_restore_revision || '' });
+                if (paginationRef.current.dismissed) fetchNotifications();
             }
+            if (!paginationRef.current.dismissed) {
+                reconcile(notifId, null);
+                if (isClubAdmission(original)) window.dispatchEvent(new CustomEvent('sp:join-details', { detail: { id: notifId, dismissed: true } }));
+            }
+            setDeletingIds(prev => { const next = new Set(prev); next.delete(notifId); return next; });
             const fresh = await refreshNotifications({ force: true, invalidate: true });
-            if (fresh && typeof fresh.notificationCount === 'number') {
-                if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
+            if (fresh && getAuthUser()?.id === actor) {
                 publishCount(fresh.notificationCount);
-                try { if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: fresh.notificationCount }, window.location.origin); } catch (_) {}
+                if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: fresh.notificationCount }, window.location.origin);
             }
         } catch (err) {
-            console.warn('[App] Handled exception:', err?.message || err);
-            const pendingTimer = deleteTimersRef.current.get(notifId);
-            if (pendingTimer) {
-                clearTimeout(pendingTimer);
-                deleteTimersRef.current.delete(notifId);
-            }
-            if (mounted.current) {
-                toast.error('Notification Could Not Be Dismissed. Please Try Again.');
-                setDeletingIds(prev => { const s = new Set(prev); s.delete(notifId); return s; });
-                fetchNotifications();
-            }
-            const fresh = await refreshNotifications({ force: true, invalidate: true });
-            if (fresh && typeof fresh.notificationCount === 'number') {
-                if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
-                publishCount(fresh.notificationCount);
-            }
-            if (wasUnread) {
-                broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID, userId: actor });
-            }
+            console.warn('[Notifications] Dismissal failed:', err?.message);
+            if (!mounted.current || getAuthUser()?.id !== actor) return;
+            toast.error('Notification Could Not Be Dismissed. Please Try Again.');
+            setDeletingIds(prev => { const next = new Set(prev); next.delete(notifId); return next; });
+            invalidateFeedReads(actor);
+            fetchNotifications();
+            refreshNotifications({ force: true, invalidate: true });
+        } finally {
+            busyNotifIdsRef.current.delete(notifId);
         }
-    }, [fetchNotifications, publishCount, refreshNotifications, setLiveNotificationCount, user?.id]);
+    }, [fetchNotifications, publishCount, refreshNotifications, setLiveNotificationCount, user?.id, accountId, instanceId, reconcile]);
+
+    const restoreJoin = async ({ id, revision }) => {
+        if (restoring || busyNotifIdsRef.current.has(id) || offline || getAuthUser()?.id !== accountId) return;
+        busyNotifIdsRef.current.add(id);
+        setRestoring(id);
+        try {
+            const token = await getAccessToken();
+            if (!token || getAuthUser()?.id !== accountId) throw new Error('Session Ended');
+            const response = await fetch('/api/notifications/delete', {
+                method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'restore', id, revision }),
+                signal: globalThis.AbortSignal?.timeout?.(15000),
+            });
+            const data = await response.json();
+            if (!response.ok || data?.success !== true || data.restored !== 1) throw new Error('Restore Not Confirmed');
+            invalidateFeedReads(accountId);
+            broadcastSync('smarter_poker_notif_sync', { action: 'restore', id, userId: accountId, instanceId, tabId: BROADCAST_TAB_ID });
+            if (!mounted.current || getAuthUser()?.id !== accountId) return;
+            window.dispatchEvent(new CustomEvent('sp:join-details', { detail: { id, restore: true } }));
+            toast.success('Join Restored As Read');
+        } catch (error) {
+            if (!mounted.current || getAuthUser()?.id !== accountId) return;
+            toast.error('Restore Not Confirmed. Check Dismissed Joins.');
+            invalidateFeedReads(accountId);
+            fetchNotifications();
+        } finally {
+            busyNotifIdsRef.current.delete(id);
+            setRestoring(null);
+            setUndoJoin(prev => prev?.id === id ? null : prev);
+        }
+    };
 
     // 🛡️ INSTANT UI: Hydrate from localStorage AFTER mount (prevents SSR mismatch)
     // [Audit#20] Added 5-minute TTL — discard stale cache to prevent old data flashing
     useEffect(() => {
         try {
             const cached = localStorage.getItem('sp-notif-cache');
-            if (cached) {
+            if (cached && !returnTo) {
                 const parsed = readNotificationCache(cached, getAuthUser()?.id);
                 if (parsed?.length) {
                     setNotifications(parsed);
@@ -579,7 +702,10 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     // Sync ref to state
     useEffect(() => {
         notificationsRef.current = notifications;
-    }, [notifications]);
+        if (paginationRef.current.scope || paginationRef.current.windows?.length || !paginationRef.current.dirty || accountId !== getAuthUser()?.id) return;
+        paginationRef.current.dirty = false;
+        try { localStorage.setItem('sp-notif-cache', notificationCache(notifications, accountId)); } catch (_) { /* storage unavailable */ }
+    }, [notifications, accountId]);
 
 
     const mounted = useRef(true);
@@ -588,8 +714,6 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         return () => {
             mounted.current = false;
             feedRequestSequence.current++;
-            for (const t of deleteTimersRef.current.values()) clearTimeout(t);
-            deleteTimersRef.current.clear();
         };
     }, []);
 
@@ -603,109 +727,218 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     );
 
     useEffect(() => {
+        if (!accountId) { setLoading(false); return; }
         const controller = new AbortController();
         const { signal } = controller;
+        if ((paginationRef.current.scope || '') !== scope) {
+            setChangingView(true);
+            paginationRef.current = { scope, dismissed, cursor: null, loading: false,
+                windows:restored.current?[]:returnTo.windows,pages:restored.current?1:3 };
+            notificationsRef.current = [];
+            setNextCursor(null);
+            setNotifications([]);
+            setLoadError(null);
+            setActionSheetNotif(null);
+        }
+        setOffline(navigator.onLine === false);
         fetchNotifications(signal);
         return () => controller.abort();
-    }, [fetchNotifications]);
+    }, [accountId, fetchNotifications, scope, dismissed]);
 
-    // Realtime subscription — live updates
+    // One authenticated channel per signed-in app. Reads and dismissals
+    // patch only the affected rows. Privileged details always come from the
+    // caller-scoped API, never raw socket data.
     useEffect(() => {
-        if (!user?.id) return;
-        let _ch = null;
-        let cancelled = false;
-        const startRealtime = async () => {
-            try {
+        if (!user?.id || user.id !== accountId) return;
+        let closed = false;
+        const current = () => !closed && mounted.current && getAuthUser()?.id === accountId;
+        const hidden = () => document.visibilityState !== 'visible' || navigator.onLine === false;
+        const incomingJoins = new Set();
+        const joinRefresh = createJoinRefresh({
+            overflow: () => { incomingJoins.clear(); gate.request(true); },
+            async request(ids) {
                 const token = await getAccessToken();
-                if (token && typeof supabase.realtime?.setAuth === 'function') {
-                    await supabase.realtime.setAuth(token);
+                if (!token || !current()) throw Object.assign(new Error('Account Changed'), { status: 401 });
+                return requestFeedPage(accountId, token, '/api/notifications/feed?ids=' + ids.join(',') + scope);
+            },
+            apply(id, row) {
+                const existing = notificationsRef.current.find(n => n.id === id);
+                const insert = incomingJoins.delete(id);
+                if ((!existing && !insert) || !current()) return;
+                if (!row || row.user_id !== accountId || !isVisibleNotification(row, accountId, dismissed)) return reconcile(id, null);
+                const read = (existing?.read === true && !undoReads.current.has(id)) ||
+                    row.read === true || row.is_read === true;
+                reconcile(id, { ...row, read, is_read: read }, insert && !existing);
+                if (!dismissed) setUndoJoin(prev => prev?.id === id ? null : prev);
+            },
+            failed(error, ids) {
+                ids.forEach(id => incomingJoins.delete(id));
+                if (!current()) return;
+                if (error.status === 401 || error.status === 403) {
+                    feedRequestSequence.current++;
+                    paginationRef.current.resetDetails?.();
+                    paginationRef.current.loading = false;
+                    paginationRef.current.cursor = null;
+                    setChangingView(false);
+                    setLoadingMore(false);
+                    setLoading(false);
+                    notificationsRef.current = [];
+                    setNotifications([]);
+                    setNextCursor(null);
                 }
-            } catch (_) { /* best effort before subscribe */ }
-            if (cancelled || !mounted.current) return;
-            _ch = supabase
-                // The instance id keeps two live copies of this component off one
-                // channel topic. See note 4 in the header.
-                .channel(`notifs:${user.id}:${instanceId}`)
-                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
-                    // Prepend new notification to the list in real-time
-                    if (payload.new && isVisibleNotification(payload.new, user.id)) {
-                        const n = payload.new;
-                        if (mounted.current && getAuthUser()?.id === user.id) {
-                            // Realtime rows arrive straight from Postgres and never
-                            // pass through /api/notifications/feed, so nothing has
-                            // resolved a destination for them. Resolve here or the
-                            // newest notification — the one the user is most likely
-                            // to tap — would be the only dead one in the list.
-                            const row = {
-                                ...n,
-                                read: n.read === true || n.is_read === true,
-                                _source: 'social',
-                                actor_name: n.title || 'New Notification',
-                                actor_avatar_url: null,
-                            };
-                            setNotifications(prev => prev.some(existing => existing.id === row.id)
-                                ? prev
-                                : [{ ...row, link: resolveNotificationRoute(row) }, ...prev]);
-                        }
-                    }
-                })
-                // An archived club payout becomes part of the weekly summary; a
-                // read update from another tab/device marks the row read here.
-                .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
-                    if (!payload.new?.id || !mounted.current || getAuthUser()?.id !== user.id) return;
-                    if (!isVisibleNotification(payload.new, user.id)) {
-                        setNotifications(prev => prev.filter(n => n.id !== payload.new.id));
-                        try { localStorage.removeItem('sp-notif-cache'); } catch (_) { console.warn('[App] Notification Cache Unavailable'); }
-                        return;
-                    }
-                    const nowRead = payload.new.read === true || payload.new.is_read === true;
-                    setNotifications(prev => prev.map(n => n.id === payload.new.id ? { ...n, read: nowRead, is_read: nowRead } : n));
-                })
-                // [Audit#3] Subscribe to DELETE events so other-device deletes sync to this tab
-                .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
-                    if (payload.old?.id && mounted.current) {
-                        const next = notificationsRef.current.filter(n => n.id !== payload.old.id);
-                        notificationsRef.current = next;
-                        setNotifications(next);
-                        try {
-                            localStorage.setItem('sp-notif-cache', notificationCache(next, user.id));
-                        } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-                    }
-                })
-                .subscribe();
+                setLoadError('Could Not Update Join Details. Please Try Again.');
+            },
+        });
+        const pagination = paginationRef.current;
+        pagination.resetDetails = () => {
+            incomingJoins.clear();
+            joinRefresh.reset();
         };
-        void startRealtime();
-
+        const gate = createRefreshGate(async () => {
+            if (!current()) return;
+            invalidateFeedReads(accountId);
+            await fetchNotifications();
+        }, { isHidden: hidden });
+        const catchUp = () => {
+            if (!current()) return;
+            setOffline(navigator.onLine === false);
+            if (hidden()) return;
+            failedReadIds.current.clear();
+            gate.wake(true);
+        };
+        const queueJoin = (id, insert = false) => {
+            if (!current() || hidden()) return;
+            if (gate.pending.queued || !joinRefresh.queue(id)) return;
+            if (insert) incomingJoins.add(id);
+            invalidateFeedReads(accountId);
+        };
+        const unsubscribe = subscribeToNotifications((event, payload, recipient) => {
+            if (recipient !== accountId || !current()) return;
+            if (event === 'RECONNECT') return catchUp();
+            if (event === 'DELETE') {
+                if (payload.old?.id) {
+                    joinRefresh.cancel(payload.old.id);
+                    incomingJoins.delete(payload.old.id);
+                    reconcile(payload.old.id, null);
+                }
+                return;
+            }
+            const n = payload.new;
+            if (!n?.id || n.user_id !== accountId) return;
+            const existing = notificationsRef.current.find(row => row.id === n.id);
+            if (!existing && (paginationRef.current.windows?.length || notificationsRef.current.length>=180)) {
+                if (!paginationRef.current.windows?.length) gate.request(true);
+                return;
+            }
+            const nowRead = payload.new.read === true || payload.new.is_read === true;
+            // The other device may have just undone mark-all. Do not
+            // immediately acknowledge those same rows in the foreground.
+            if (event==='UPDATE' && existing?.read && !nowRead) {
+                undoReads.current.add(n.id);
+                if (undoReads.current.size>10000) undoReads.current.delete(undoReads.current.values().next().value);
+            }
+            const join = n.data?.join_delivery || ['club_invite_joined', 'member_joined', 'join_request'].includes(n.type);
+            if (join) {
+                if (!existing && event === 'UPDATE' && !incomingJoins.has(n.id) &&
+                    !n.data?.join_was_dismissed && !n.data?.join_dismissed && !n.data?.join_detail_version) return;
+                // Socket and BroadcastChannel can arrive in either order. Never use raw
+                // detail fields to overwrite a newer action, dismissal or restoration.
+                const before = existing?.data;
+                if (event === 'INSERT' && (existing || incomingJoins.has(n.id))) return;
+                if (!existing || incomingJoins.has(n.id) || !isVisibleNotification(n, accountId, dismissed) ||
+                    before?.join_detail_version !== n.data?.join_detail_version ||
+                    before?.join_restore_revision !== n.data?.join_restore_revision ||
+                    before?.join_closed !== n.data?.join_closed || before?.welcome_sent_at !== n.data?.welcome_sent_at || (existing.read && !nowRead)) {
+                    return queueJoin(n.id, event === 'INSERT' || !!n.data?.join_dismissed || !!n.data?.join_was_dismissed);
+                }
+                if (nowRead && !existing.read) reconcile(n.id, { read: true, is_read: true });
+                return;
+            }
+            if (scope) {
+                if (!history) gate.request(true);
+                return;
+            }
+            if (!isVisibleNotification(n, accountId)) return reconcile(n.id, null);
+            if (event === 'INSERT') {
+                if (existing) return;
+                const isOwnerAlert = n.type === 'system' && n.data?.source === 'owner-real-alert';
+                const formattedTitle = formatNotificationDisplayText(n.title || 'New Notification', n.type, n.data);
+                const row = {
+                    ...n,
+                    title: formattedTitle,
+                    read: nowRead,
+                    _source: 'social',
+                    actor_name: formattedTitle,
+                    actor_avatar_url: null,
+                    ...(isOwnerAlert ? { operationalResolution: { status: 'open' } } : {}),
+                };
+                reconcile(n.id, { ...row, link: resolveNotificationRoute(row) }, true);
+                if (isOwnerAlert) queueJoin(n.id, false);
+            } else {
+                reconcile(n.id, { read: nowRead, is_read: nowRead, data: n.data });
+            }
+        });
+        const onJoinDetails = event => {
+            const id = event.detail?.id;
+            if (id && event.detail.dismissed) {
+                joinRefresh.cancel(id);
+                incomingJoins.delete(id);
+                return;
+            }
+            if (id && (event.detail.restore || notificationsRef.current.some(n => n.id === id))) queueJoin(id, !!event.detail.restore);
+        };
         const cleanupNotifBc = listenBroadcast('smarter_poker_notif_sync', (msg) => {
             if ((msg?.tabId === BROADCAST_TAB_ID && msg?.instanceId === instanceId) || !mounted.current) return;
             if (msg?.userId && msg.userId !== user.id) return;
-            // Deletion has an existing optimistic animation and broadcasts
-            // before persistence. Preserve that flow; its failure emits refresh.
+            if (msg?.userId === user.id && msg.id && (msg.action === 'restore' || (msg.action === 'delete' && msg.join))) {
+                queueJoin(msg.id, true);
+                return;
+            }
             if (msg?.action === 'delete' && msg?.id) {
-                if (msg.tabId !== BROADCAST_TAB_ID) setNotifications(prev => prev.filter(n => n.id !== msg.id));
+                if (msg.persisted && msg.userId === user.id) {
+                    incomingJoins.delete(msg.id);
+                    reconcile(msg.id, null);
+                } else if (msg.tabId !== BROADCAST_TAB_ID) setNotifications(prev => prev.filter(n => n.id !== msg.id));
+                return;
+            }
+            if (msg?.action === 'mark_read' && Array.isArray(msg.ids) && msg.userId === user.id) {
+                for (const id of msg.ids) {
+                    reconcile(id, { read: true, is_read: true });
+                    if (incomingJoins.has(id)) joinRefresh.queue(id);
+                }
+                return;
+            }
+            if (msg?.action==='undo_all_read' && msg.userId===user.id && Array.isArray(msg.ids)) {
+                undoReads.current = new Set(msg.ids);
+                catchUp();
                 return;
             }
             const action = typeof msg === 'string' ? msg : msg?.action;
             if (['mark_read', 'mark_all_read', 'refresh_notifications'].includes(action)) {
-                // The broadcast is an invalidation, never authority to read or
-                // delete every row. Fetch the persisted state for this account.
-                fetchNotifications();
+                invalidateFeedReads(user.id);
+                catchUp();
             }
         });
-        const catchUp = () => {
-            if (document.visibilityState === 'visible') fetchNotifications();
-        };
+        window.addEventListener('sp:join-details', onJoinDetails);
         document.addEventListener('visibilitychange', catchUp);
         window.addEventListener('online', catchUp);
+        window.addEventListener('offline', catchUp);
+        const onShow = e => { if (e.persisted) catchUp(); };
+        window.addEventListener('pageshow', onShow);
 
         return () => {
-            cancelled = true;
-            if (_ch) supabase.removeChannel(_ch);
+            closed = true;
+            delete pagination.resetDetails;
+            unsubscribe();
+            joinRefresh.close();
             cleanupNotifBc();
+            window.removeEventListener('sp:join-details', onJoinDetails);
             document.removeEventListener('visibilitychange', catchUp);
             window.removeEventListener('online', catchUp);
+            window.removeEventListener('offline', catchUp);
+            window.removeEventListener('pageshow', onShow);
         };
-    }, [user?.id, instanceId, fetchNotifications]);
+    }, [user?.id, instanceId, fetchNotifications, accountId, subscribeToNotifications, reconcile, scope, dismissed]);
 
     const markAsRead = async (input, { automatic = false } = {}) => {
         const actor = getAuthUser()?.id;
@@ -718,28 +951,32 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         ids.forEach(id => { processingReadIds.current.add(id); failedReadIds.current.delete(id); });
         try {
             const token = await getAccessToken();
-            if (!token) throw new Error('Read Status Could Not Be Saved');
+            if (!token || getAuthUser()?.id !== actor) throw new Error('Read Status Could Not Be Saved');
             let savedIds, failure;
-            try { savedIds = await persistNotificationReads(ids, token); }
-            catch (error) { savedIds = error.savedIds || []; failure = error; }
+            try {
+                savedIds = automatic
+                    ? await saveObservedReads(actor, ids, () => persistNotificationReads(ids, token))
+                    : await persistNotificationReads(ids, token);
+                if (savedIds === null) return false;
+            } catch (error) { savedIds = error.savedIds || []; failure = error; }
             if (!mounted.current || getAuthUser()?.id !== actor) return false;
             if (failure) ids.filter(id => !savedIds.includes(id)).forEach(id => failedReadIds.current.add(id));
             if (!savedIds.length) throw failure || new Error('Read Status Could Not Be Saved');
-            // Discard any response that began before this persisted write.
-            feedRequestSequence.current++;
-            paginationRef.current.loading = false;
-            setLoadingMore(false);
+            invalidateFeedReads(actor);
+            for (const id of savedIds) rememberFeedChange(paginationRef.current.changes, id, { read: true, is_read: true });
             const readIds = new Set(savedIds);
+            // The socket can acknowledge these rows before the HTTP response.
+            const changed = notificationsRef.current.filter(n => readIds.has(n.id) && !n.read).length;
             const next = notificationsRef.current.map(n => readIds.has(n.id) ? { ...n, read: true, is_read: true } : n);
             notificationsRef.current = next;
             setNotifications(next);
-            try { localStorage.setItem('sp-notif-cache', notificationCache(next, actor)); } catch (_) { /* storage unavailable */ }
+            try { if (!paginationRef.current.scope && !paginationRef.current.windows?.length) localStorage.setItem('sp-notif-cache', notificationCache(next, actor)); } catch (_) { /* storage unavailable */ }
             if (typeof setLiveNotificationCount === 'function') {
-                setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - savedIds.length));
+                setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - changed));
             }
-            eventBus.emit(EventType.NOTIFICATIONS_READ, { count: savedIds.length, liveCountApplied: typeof setLiveNotificationCount === 'function' }, 'NotificationsPage');
+            eventBus.emit(EventType.NOTIFICATIONS_READ, { count: changed, liveCountApplied: typeof setLiveNotificationCount === 'function' }, 'NotificationsPage');
             busEmit.dataMutated('notifications');
-            broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID, instanceId, userId: actor });
+            broadcastSync('smarter_poker_notif_sync', { action: 'mark_read', ids: savedIds, tabId: BROADCAST_TAB_ID, instanceId, userId: actor });
             const fresh = await refreshNotifications({ force: true, invalidate: true });
             if (fresh && getAuthUser()?.id === actor) {
                 if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
@@ -763,35 +1000,82 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     // Observe this feed only: a popup and route may be mounted at the same time.
     const observerRef = useRef(null);
     useEffect(() => {
-        if (loading || !user?.id || notifications.length === 0) return;
+        if (loading || !user?.id || notifications.length === 0 || offline || dismissed ||
+            view.filter==='unread' || center.busy || !center.ready || loadError || actionSheetNotif || showMutedManager) return;
         const observer = new IntersectionObserver(entries => {
-            const visible = entries.filter(entry => entry.isIntersecting);
-            if (!visible.length) return;
-            markAsRead(visible.map(entry => entry.target.getAttribute('data-notif-id')), { automatic: true }).then(saved => {
+            // Two visible windows can observe the same arrival. Only the
+            // foreground window acknowledges it. Refocus rechecks visibility.
+            if (window.self === window.top && !document.hasFocus()) return;
+            const visible = entries.filter(entry => entry.isIntersecting && entry.intersectionRatio >= 0.5);
+            if (!visible.length || document.visibilityState !== 'visible') return;
+            for (const entry of visible) {
+                const { notifId, joinDelivery } = entry.target.dataset;
+                const seen = seenInWorker.current;
+                if (joinDelivery === 'true' && !seen.has(notifId)) {
+                    seen.add(notifId);
+                    if (seen.size > 256) seen.delete(seen.values().next().value);
+                    void markJoinSeenInWorker(notifId);
+                }
+            }
+            markAsRead(visible.map(entry => entry.target.getAttribute('data-notif-id')).filter(id=>!undoReads.current.has(id)), { automatic: true }).then(saved => {
                 if (saved) visible.forEach(entry => observer.unobserve(entry.target));
             });
         }, { threshold: 0.5 });
         observerRef.current = observer;
-        feedRoot.current?.querySelectorAll('.unread-notification-row').forEach(el => observer.observe(el));
-        return () => observer.disconnect();
-    }, [notifications, loading, user?.id]);
+        const observe = () => {
+            observer.disconnect();
+            feedRoot.current?.querySelectorAll('.unread-notification-row').forEach(el => observer.observe(el));
+            // Another tab may have saved a read while a browser push was still in transit.
+            feedRoot.current?.querySelectorAll('[data-join-delivery=true]:not(.unread-notification-row)').forEach(el => {
+                if (!seenInWorker.current.has(el.dataset.notifId)) observer.observe(el);
+            });
+        };
+        observe();
+        window.addEventListener('focus', observe);
+        return () => {
+            window.removeEventListener('focus', observe);
+            observer.disconnect();
+        };
+    }, [notifications, loading, user?.id, view, layout, offline, dismissed, expanded, prefs, clock, mutedTypeKeys, center.busy, center.ready, loadError, actionSheetNotif, showMutedManager]);
+
+    const undoAll = async () => {
+        const receipt = await center.mutate('undo');
+        if (!receipt || !mounted.current || getAuthUser()?.id!==accountId) return;
+        undoReads.current = new Set(receipt.changed);
+        invalidateFeedReads(accountId);
+        broadcastSync('smarter_poker_notif_sync',{action:'undo_all_read',ids:receipt.changed,
+            userId:accountId,tabId:BROADCAST_TAB_ID,instanceId});
+        await fetchNotifications();
+        const fresh=await refreshNotifications({force:true,invalidate:true}).catch(()=>{
+            toast.error('Unread Count Unavailable. Refresh Notifications.');
+            return null;
+        });
+        if (fresh && mounted.current && getAuthUser()?.id===accountId) {
+            setLiveNotificationCount(fresh.notificationCount);
+            publishCount(fresh.notificationCount);
+        }
+        toast.success(receipt.affected+' Notifications Restored To Unread');
+    };
 
     const markAllAsRead = async () => {
         const actor = getAuthUser()?.id;
         if (!actor || actor !== user?.id || document.visibilityState === 'hidden') return false;
         try {
-            const token = await getAccessToken();
-            if (!token) throw new Error('Read Status Could Not Be Saved');
-            await persistMarkAllNotificationsRead(token);
+            const before = new Set(notificationsRef.current.map(n => n.id));
+            const receipt = await center.mutate('mark');
+            if (!receipt) return false;
+            undoReads.current.clear();
+            void closeJoinBanners([...before]);
+            invalidateFeedReads(actor);
             if (!mounted.current || getAuthUser()?.id !== actor) return false;
             feedRequestSequence.current++;
             paginationRef.current.loading = false;
             setLoadingMore(false);
-            const next = notificationsRef.current.map(n => ({ ...n, read: true, is_read: true }));
+            const next = notificationsRef.current.map(n => before.has(n.id) ? { ...n, read: true, is_read: true } : n);
             notificationsRef.current = next;
             setNotifications(next);
             try {
-                localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
+                if (!paginationRef.current.scope && !paginationRef.current.windows?.length) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
                 localStorage.setItem('sp-notif-count', '0');
             } catch (_) { /* storage unavailable */ }
             if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(0);
@@ -820,6 +1104,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
     const handleAcceptFriendRequest = async (notification, e) => {
         e.stopPropagation(); // Prevent navigation
+        if (!notification?.id || busyNotifIdsRef.current.has(notification.id)) return;
 
         // Get sender_id from notification data (stored by the trigger)
         const requesterId = notification.data?.sender_id || notification.data?.actor_id || notification.actor_id;
@@ -831,6 +1116,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             return;
         }
 
+        busyNotifIdsRef.current.add(notification.id);
         try {
             // Use friendship_id directly if available, otherwise find it
             let requestId = friendshipId;
@@ -890,11 +1176,14 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         } catch (err) {
             console.warn('Error accepting friend request:', err);
             toast.error('Failed to accept friend request. Try again.');
+        } finally {
+            busyNotifIdsRef.current.delete(notification.id);
         }
     };
 
     const handleDeclineFriendRequest = async (notification, e) => {
         e.stopPropagation(); // Prevent navigation
+        if (!notification?.id || busyNotifIdsRef.current.has(notification.id)) return;
 
         // Get sender_id from notification data (stored by the trigger)
         const requesterId = notification.data?.sender_id || notification.data?.actor_id || notification.actor_id;
@@ -906,6 +1195,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             return;
         }
 
+        busyNotifIdsRef.current.add(notification.id);
         try {
             const deleteQuery = friendshipId
                 ? supabase.from('friendships').delete().eq('id', friendshipId)
@@ -947,15 +1237,140 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         } catch (err) {
             console.warn('Error declining friend request:', err);
             toast.error('Failed to decline request. Try again.');
+        } finally {
+            busyNotifIdsRef.current.delete(notification.id);
         }
     };
 
-    const unreadCount = notifications.filter(n => !n.read).length;
+    // A type the player turned off is not received (Dan, 2026-12-17): its rows
+    // are left out of the list and the unread count, never painted "Muted".
+    // The feed API already leaves them out; this covers a row that arrived over
+    // Realtime or sat in a page before the switch.
+    const shownNotifications = notifications.filter(n => !isNotificationTypeTurnedOff(n, mutedTypeKeys));
+    const unreadCount = shownNotifications.filter(n => !n.read).length;
     // Sections are presentation-only. Keep every source row intact so the
     // existing per-notification read/delete/routing rules remain unchanged.
-    const visibleNotificationGroups = groupNotificationsByDate(
-        notifications.filter(n => isVisibleNotification(n, user?.id) && user?.id === getAuthUser()?.id)
-    );
+    const activeAccount = accountId && user?.id === accountId && accountId === getAuthUser()?.id;
+    const visibleFilteredRows = !activeAccount || (paginationRef.current.scope || '') !== scope ? [] :
+        shownNotifications.filter(n => isVisibleNotification(n, accountId, dismissed) && (view.filter==='unresolved' ?
+            hasUnresolvedActions(n.joinNotice) : matchesJoinFilter(n, view.filter, prefs, clock)));
+    const selectedRows = selection ? visibleFilteredRows.filter(n=>selection.includes(n.id) && isClubAdmission(n)) : [];
+    const rank = n => prefs.pins.includes(n.id) ? 0 :
+        priorityKeys(n).some(p=>prefs.priority.includes(p.key)) ? 1 : 2;
+    if (history && !dismissed && (prefs.pins.length || prefs.priority.length)) {
+        visibleFilteredRows.sort((a,b)=>rank(a)-rank(b));
+    }
+    const visibleNotificationGroups = layout.grouped ? groupNotificationsByClub(visibleFilteredRows)
+        : groupNotificationsByDate(visibleFilteredRows, new Date(clock));
+    const applySelection = async action => {
+        const ids = selectedRows.map(row=>row.id);
+        if (!activeAccount || offline || loadError || dismissed || !ids.length || selectionLock.current ||
+            ids.length > 30 || ids.some(id=>busyNotifIdsRef.current.has(id))) return;
+        if (action === 'dismiss' && !window.confirm('Dismiss ' + ids.length + ' Joins? Restore Them From Dismissed Joins.')) return;
+        selectionLock.current = true;
+        setApplying(true);
+        try {
+            if (action === 'read') {
+                if (await markAsRead(ids)) setSelection(null);
+                return;
+            }
+            ids.forEach(id=>busyNotifIdsRef.current.add(id));
+            setDeletingIds(prev=>new Set([...prev,...ids]));
+            const token = await getAccessToken();
+            if (!token || !mounted.current || getAuthUser()?.id !== accountId) throw new Error('Session Ended');
+            const response = await fetch('/api/notifications/delete', {
+                method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + token},
+                body:JSON.stringify({ids}), signal:globalThis.AbortSignal?.timeout?.(15000),
+            });
+            const result = await response.json();
+            invalidateFeedReads(accountId);
+            if (!response.ok || !result?.success || result.deleted !== ids.length) throw new Error('Incomplete Receipt');
+            if (!mounted.current || getAuthUser()?.id !== accountId) return;
+            for (const id of ids) {
+                reconcile(id,null);
+                window.dispatchEvent(new CustomEvent('sp:join-details',{detail:{id,dismissed:true}}));
+                broadcastSync('smarter_poker_notif_sync',{ action:'delete',join:true,id,tabId:BROADCAST_TAB_ID,
+                    userId:accountId,instanceId,persisted:true });
+            }
+            center.forget(ids);
+            setSelection(null);
+            toast.success('Joins Moved To Dismissed Joins');
+        } catch {
+            if (!mounted.current || getAuthUser()?.id !== accountId) return;
+            toast.error('Dismissals Not Confirmed. Check Dismissed Joins Before Trying Again.');
+            invalidateFeedReads(accountId);
+            fetchNotifications();
+        } finally {
+            selectionLock.current = false;
+            if (action === 'dismiss') {
+                ids.forEach(id=>busyNotifIdsRef.current.delete(id));
+                setDeletingIds(prev=>new Set([...prev].filter(id=>!ids.includes(id))));
+                if (mounted.current && getAuthUser()?.id === accountId) refreshNotifications({force:true,invalidate:true});
+            }
+            setApplying(false);
+        }
+    };
+    const onJoinSent = ids => {
+        if (!mounted.current || getAuthUser()?.id !== accountId) return;
+        for (const id of ids) window.dispatchEvent(new CustomEvent('sp:join-details', { detail: { id } }));
+    };
+    // Store only a keyset location and view choices. On return we load the
+    // current authorized rows again and restore focus without caching a card.
+    const rememberLocation = id => {
+        const row = Array.from(feedRoot.current?.querySelectorAll('[data-notif-id]')||[]).find(el=>el.dataset.notifId===id);
+        if (!row) return;
+        try {
+            sessionStorage.setItem(returnKey,JSON.stringify({id,view,expanded,at:Date.now(),top:row.getBoundingClientRect().top,
+                path:window.location.pathname,windows:paginationRef.current.windows||[]}));
+        } catch { /* The destination still works without tab storage. */ }
+    };
+    useEffect(()=>{
+        if (restored.current || !activeAccount || loading || changingView || !center.ready || loadError) return;
+        const el=Array.from(feedRoot.current?.querySelectorAll('[data-notif-id]')||[]).find(row=>row.dataset.notifId===returnTo.id);
+        restored.current=true;
+        try { sessionStorage.removeItem(returnKey); } catch { /* Optional. */ }
+        if (!el) return;
+        el.firstElementChild?.focus({preventScroll:true});
+        let parent=el.parentElement;
+        while (parent && !/auto|scroll/.test(getComputedStyle(parent).overflowY)) parent=parent.parentElement;
+        (parent || window).scrollBy(0,el.getBoundingClientRect().top-returnTo.top);
+    },[activeAccount,loading,changingView,center.ready,notifications,loadError]);
+    const goBack = latest => {
+        const p=paginationRef.current;
+        if (p.loading) return;
+        p.windows=latest?[]:p.windows.slice(0,-1);
+        p.pages=latest?1:3;
+        p.focusFirst=true;
+        setChangingView(true);
+        fetchNotifications();
+    };
+    const moveFocus = event => {
+        if (event.target !== event.currentTarget || event.altKey || event.metaKey || event.ctrlKey) return;
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+        const rows = Array.from(feedRoot.current.querySelectorAll('[data-notif-id] > [tabindex]'));
+        const index = rows.indexOf(event.currentTarget);
+        const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: rows.length - 1 }[event.key];
+        event.preventDefault();
+        rows[next]?.focus();
+    };
+    const recordOpen = async id => {
+        if (!activeAccount || dismissed || offline) return;
+        try {
+            const token = await getAccessToken();
+            if (!token || getAuthUser()?.id !== accountId) return;
+            const res = await fetch('/api/notifications/mark-read', {
+                method: 'POST', keepalive: true,
+                headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ notificationId: id, opened: true }),
+            });
+            if (!res.ok || !(await res.json())?.success) throw new Error('Join Open Not Confirmed');
+            if (!mounted.current || getAuthUser()?.id !== accountId) return;
+            reconcile(id, { read: true, is_read: true });
+            refreshNotifications({ force: true, invalidate: true });
+        } catch (error) {
+            console.warn('[Notifications] Could Not Save Join Open:', error.message);
+        }
+    };
 
     if (loading) {
         return (
@@ -963,7 +1378,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                 {/* Not when embedded: a popup must not retitle the tab or
                     rewrite the canonical URL of the page it is covering. */}
                 {!isInIframe && <SEOHead title="Notifications" description="Loading notifications..." canonical="/hub/notifications" noindex={true} />}
-                <div style={{ minHeight: '100vh', width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box', background: C.bg, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif' }}>
+                <div className="notifications-loading" aria-label="Loading Notifications" role="status" style={{ minHeight: '100vh', width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box', background: C.bg, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif' }}>
                     {!isInIframe && <UniversalHeader pageDepth={1} onMenuClick={() => setMenuOpen(true)} />}
                     <div style={{ maxWidth: 680, margin: '0 auto', padding: 16 }}>
                         {[1,2,3,4,5].map(i => (
@@ -977,6 +1392,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                         ))}
                     </div>
                     <style>{`
+                        @media (prefers-reduced-motion: reduce) { .notifications-loading * { animation: none !important; } }
                         @keyframes shimmer { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
                     `}</style>
                 </div>
@@ -1000,8 +1416,14 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                     padding-bottom: 70px;
                     width: 100%;
                     max-width: 100vw;
-                    overflow-x: hidden;
+                    /* A scroll container here traps the sticky Undo control. */
+                    overflow-x: clip;
                     box-sizing: border-box;
+                }
+                .notifications-page :focus-visible { outline: 3px solid #1451a8; outline-offset: -3px; }
+                .notifications-page [data-notif-id] { scroll-margin-block: 80px; }
+                @media (prefers-reduced-motion: reduce) {
+                    .notifications-page *, .notifications-list * { transition: none !important; animation: none !important; }
                 }
                 @media (max-width: 768px) {
                     .notifications-list {
@@ -1010,6 +1432,8 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                     }
                     .notif-header-bar {
                         padding: 10px 12px !important;
+                        flex-wrap: wrap;
+                        gap: 6px;
                     }
                 }
             `}</style>
@@ -1025,7 +1449,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                     menuItems={menuConfig.menuItems}
                     bottomLinks={menuConfig.bottomLinks}
                 />}
-                <header className="notif-header-bar" style={{ background: C.card, padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${C.border}` }}>
+                <header className="notif-header-bar" style={{ flexWrap:'wrap',gap:8,background: C.card, padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${C.border}` }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: C.text }}>Notifications</h1>
                         {Math.max(unreadCount, liveNotificationCount || 0) > 0 && (
@@ -1037,12 +1461,12 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         {(() => {
-                            const visibleMutedCount = listMutedNotificationTargets(mutedTypeKeys).length;
-                            if (visibleMutedCount === 0) return null;
+                            const turnedOffCount = listTurnedOffNotificationTargets(mutedTypeKeys).length;
+                            if (turnedOffCount === 0) return null;
                             return (
                                 <button
                                     type="button"
-                                    data-testid="notif-muted-manager-trigger"
+                                    data-testid="notif-turned-off-manager-trigger"
                                     onClick={() => setShowMutedManager(true)}
                                     style={{
                                         display: 'inline-flex',
@@ -1059,13 +1483,14 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                     }}
                                 >
                                     <BellOff size={14} color={C.textSec} />
-                                    {`Muted (${visibleMutedCount})`}
+                                    {`Turned Off (${turnedOffCount})`}
                                 </button>
                             );
                         })()}
                         {Math.max(unreadCount, liveNotificationCount || 0) > 0 && (
                             <button
                                 type="button"
+                                disabled={offline || changingView || loadingMore || !center.ready || center.busy || !!loadError}
                                 onClick={async () => {
                                     const saved = await markAllAsRead();
                                     if (saved) toast.success('All Notifications Marked As Read');
@@ -1081,6 +1506,49 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                     </div>
                 </header>
 
+                {activeAccount && center.undo>0 && (
+                    <div role="status" style={{maxWidth:680,margin:'0 auto',background:'#173455',color:'#fff',padding:'8px 12px',
+                        boxSizing:'border-box',fontSize:14,display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
+                        <span>{center.undo} Marked Read · Undo Within 10 Minutes</span>
+                        <button type="button" style={{fontWeight:600,color:'#173455',background:'#fff',border:0,borderRadius:6,padding:10,cursor:'pointer'}}
+                            disabled={offline || center.busy || !center.ready} onClick={undoAll}>Undo Mark All</button>
+                    </div>
+                )}
+                {activeAccount && (
+                    <JoinHistoryControls filter={view.filter} query={view.query}
+                        compact={layout.compact} grouped={layout.grouped}
+                        update={updateView} toggle={toggleLayout} count={visibleFilteredRows.length}
+                        members={memberCount(visibleFilteredRows)} center={center} clubId={view.clubId}
+                        rows={shownNotifications} disabled={applying || offline || !!loadError}
+                        selectMode={!!selection} select={()=>setSelection(selection ? null : [])}
+                        selection={selectedRows.length} apply={applySelection}
+                        more={!!nextCursor} pending={changingView || loadingMore} />
+                )}
+                {offline && (
+                    <p role="status" style={{ maxWidth: 680, margin: '8px auto', padding: '0 12px', color: '#26425d' }}>
+                        Offline. Join Actions Resume When You Reconnect.
+                    </p>
+                )}
+                {activeAccount && undoJoin && (
+                    <div role="status" style={{ maxWidth: 680, margin: '4px auto', padding: '6px 14px', display: 'flex', alignItems: 'center', gap: 10, boxSizing: 'border-box', position: 'sticky',
+                        // The overlay scrolls below its own header. The standalone header includes the device inset.
+                        top: isInIframe ? 0 : 'max(var(--sp-header-height, 0px), env(safe-area-inset-top, 0px))',
+                        zIndex: 4, background: '#18395b', color: '#fff' }}>
+                        <span style={{ flex: 1 }}>Join Dismissed</span>
+                        <button ref={undoButton} type="button" disabled={offline || !!restoring} onClick={() => restoreJoin(undoJoin)}
+                            style={{ color: '#fff', background: 'transparent', border: '1px solid #fff', borderRadius: 8, padding: '8px 16px', cursor: 'pointer' }}>
+                            {restoring === undoJoin.id ? 'Restoring...' : 'Undo'}
+                        </button>
+                        <button type="button" aria-label="Close Undo" onClick={() => setUndoJoin(null)}
+                            style={{ padding: 8, cursor: 'pointer', background: 'transparent', border: 0, color: '#fff' }}><X size={18} /></button>
+                    </div>
+                )}
+                {activeAccount && !dismissed && !offline && !loadError && (
+                    <div style={{ maxWidth: 680, margin: '0 auto' }}>
+                        <JoinWelcomeToolbar key={accountId + ':' + scope + ':' + view.filter + ':' + !!selection}
+                            notifications={selection ? selectedRows : visibleFilteredRows} subset={!!selection} textColor={C.text} onSent={onJoinSent} />
+                    </div>
+                )}
                 {undoMute && (
                     <div
                         role="status"
@@ -1137,26 +1605,119 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                     </div>
                 )}
 
+                {paginationRef.current.windows?.length>0 &&
+                    <div style={{display:'flex',gap:16,justifyContent:'center',padding:12}}>
+                        <button type="button" disabled={offline || changingView || loadingMore} onClick={()=>goBack(false)}>Previous Notifications</button>
+                        <button type="button" disabled={offline || changingView || loadingMore} onClick={()=>goBack(true)}>Latest Notifications</button>
+                    </div>}
                 {/* Notifications List */}
                 <div
                     className="notifications-list"
                     style={{ maxWidth: 680, margin: '0 auto' }}
+                    aria-label="Notifications"
+                    role="region"
+                    aria-busy={changingView || loadingMore}
                 >
-                    {notifications.length === 0 ? (
+                    {loadError && (
+                        <div
+                            role="alert"
+                            style={{
+                                margin: '12px 16px',
+                                padding: '12px 14px',
+                                background: '#FFF1F2',
+                                border: '1px solid #FECDD3',
+                                borderRadius: 10,
+                                color: '#9F1239',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 12,
+                                fontSize: 13,
+                                fontWeight: 600,
+                            }}
+                        >
+                            <span>{loadError}</span>
+                            <button
+                                type="button"
+                                onClick={() => { setLoadError(null); setLoading(true); fetchNotifications(); }}
+                                style={{
+                                    background: '#9F1239',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    borderRadius: 8,
+                                    padding: '6px 12px',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Retry
+                            </button>
+                        </div>
+                    )}
+                    {changingView ? <p role="status" style={{ textAlign: 'center', padding: 12 }}>Loading Notifications...</p>
+                    : history && !visibleFilteredRows.length && !loadError ? (
+                        <p style={{ color: C.textSec, padding: 20, textAlign: 'center' }}>
+                            {nextCursor ? 'No Matches On These Pages. Load More To Check Earlier Joins.' : 'No Matching Joins'}
+                        </p>
+                    ) : !visibleFilteredRows.length && (scope || prefs.historyDays) && !loadError ? (
+                        <p role="status" style={{color:C.textSec,padding:20,textAlign:'center'}}>
+                            {nextCursor?'No Matches On This Page. Load More To Check Earlier Notifications.':'No Matching Notifications'}
+                        </p>
+                    ) : notifications.length === 0 ? (
                         <div style={{ padding: 40, textAlign: 'center' }}>
                             <div style={{ fontSize: 48, display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
                                 <Bell size={48} color={C.textSec} />
                             </div>
-                            <h3 style={{ color: C.text, marginTop: 8 }}>No Notifications Yet</h3>
-                            <p style={{ color: C.textSec }}>When Someone Likes, Comments, Or Tags You, You'll See It Here.</p>
+                            <h3 style={{ color: C.text, marginTop: 8 }}>{loadError ? 'Notifications Unavailable' : 'No Notifications Yet'}</h3>
+                            <p style={{ color: C.textSec }}>{loadError ? 'We Could Not Reach Your Notifications Right Now. Tap Retry Above To Try Again.' : "When Someone Likes, Comments, Or Tags You, You'll See It Here."}</p>
+                        </div>
+                    ) : visibleNotificationGroups.length === 0 ? (
+                        <div style={{ padding: 40, textAlign: 'center' }}>
+                            <div style={{ fontSize: 48, display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
+                                <BellOff size={44} color={C.textSec} />
+                            </div>
+                            <h3 style={{ color: C.text, marginTop: 8 }}>All Current Notifications Are Turned Off</h3>
+                            <p style={{ color: C.textSec }}>You Turned Off The Notification Types Matching Your Current Feed.</p>
+                            {listTurnedOffNotificationTargets(mutedTypeKeys).length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowMutedManager(true)}
+                                    style={{
+                                        marginTop: 8,
+                                        background: C.blue,
+                                        color: '#FFFFFF',
+                                        border: 'none',
+                                        borderRadius: 8,
+                                        padding: '8px 16px',
+                                        fontSize: 13,
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Manage Turned Off Types
+                                </button>
+                            )}
                         </div>
                     ) : (
                         visibleNotificationGroups.map(group => (
-                            <section key={group.label} aria-label={group.label}>
+                            <section key={group.key || group.label} aria-label={group.label}>
                                 <h2 style={{ margin: 0, padding: '14px 16px 8px', color: C.textSec, fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', background: C.bg }}>
-                                    {group.label}
+                                    {group.label}{layout.grouped && ' (' + group.notifications.length + ')'}
                                 </h2>
-                                {group.notifications.map(n => {
+                                {burstRows(group.notifications, expanded, prefs.pins).map(n => {
+                            if (n.burst) return (
+                                <button key={n.burst} type="button" aria-expanded={n.open}
+                                    style={{ display:'flex', alignItems:'center', gap:10, padding:'13px 16px', color:'#173455',
+                                        fontSize:15, fontWeight:600, width:'100%', minHeight:52, textAlign:'left', cursor:'pointer',
+                                        background:'#f8fbff', border:0, borderBottom:'1px solid #ccd7e6' }}
+                                    onClick={()=>setExpanded(prev=>n.open ? prev.filter(k=>k!==n.burst) : [...prev,n.burst])}>
+                                    <span style={{ flex:1, minWidth:0, overflowWrap:'anywhere' }}>{n.count} Players Joined {n.club}
+                                        {n.unread>0 && <small style={{display:'block',color:'#124ea0'}}>{n.unread} Unread</small>}
+                                    </span>
+                                    <span style={{color:'#124ea0'}}>{n.open ? 'Collapse' : 'Show'}</span>
+                                </button>
+                            );
                             // Comprehensive notification icon map — category-based + message parsing
                             const getNotifIcon = () => {
                                 const s = 14; const clr = '#fff';
@@ -1187,7 +1748,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                     if (msg.includes('roster')) return { icon: <Users size={s} color={clr} />, bg: '#00d4ff' };
                                     return { icon: <Megaphone size={s} color={clr} />, bg: '#ffd60a' };
                                 }
-                                if (t === 'home_group_friend_joined' || t === 'member_joined') {
+                                if (t === 'home_group_friend_joined' || t === 'member_joined' || t === 'club_invite_joined') {
                                     if (msg.includes('seat')) return { icon: <UserCheck size={s} color={clr} />, bg: '#1877F2' };
                                     if (msg.includes('roster')) return { icon: <Users size={s} color={clr} />, bg: '#00d4ff' };
                                     if (msg.includes('rsvp') || msg.includes('late')) return { icon: <Bell size={s} color={clr} />, bg: '#ffd60a' };
@@ -1252,34 +1813,42 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                             const { icon: ActionIcon, bg: iconBg } = getNotifIcon();
 
                             // Navigate to page detail or user profile
-                            const handleClick = () => {
+                            const handleClick = async () => {
                                 if (suppressNextClickRef.current) {
                                     suppressNextClickRef.current = false;
                                     return;
                                 }
                                 // [Audit#18] Mark as read on click-through
-                                if (!n.read) markAsRead(n.id);
+                                if (dismissed) return;
+                                let targetRow=n;
+                                if (isClubAdmission(n)) {
+                                    if (navigationLock.current) return;
+                                    if (offline || loadError) return toast.error('Refresh Notifications To Verify Member Access.');
+                                    navigationLock.current=true;
+                                    try {
+                                        const token=await getAccessToken();
+                                        if (!token || getAuthUser()?.id!==accountId) return;
+                                        const response=await requestFeedPage(accountId,token,'/api/notifications/feed?ids='+encodeURIComponent(n.id));
+                                        if (!mounted.current || getAuthUser()?.id!==accountId) return;
+                                        const fresh=response.notifications?.find(row=>row.id===n.id);
+                                        if (!fresh || !isClubAdmission(fresh) || (n.joinNotice && !fresh.joinNotice) || fresh.joinNotice?.stale || fresh.joinNotice?.detailsUnavailable ||
+                                            fresh.joinNotice?.state==='unknown') {
+                                            reconcile(n.id,fresh||null);
+                                            return toast.error('This Member Is No Longer Available.');
+                                        }
+                                        targetRow=fresh;
+                                        void recordOpen(n.id);
+                                    } catch { return toast.error('Could Not Verify Access. Try Again.'); }
+                                    finally { navigationLock.current=false; }
+                                } else if (!n.read) markAsRead(n.id);
 
                                 const navigate = (path) => {
                                     if (!path) return;
                                     
-                                    // Handle absolute URLs correctly instead of passing them to router.push
-                                    let localPath = path;
-                                    if (path.startsWith('http://') || path.startsWith('https://')) {
-                                        try {
-                                            const urlObj = new URL(path);
-                                            // Only use pathname+search if it's our domain, else redirect fully
-                                            if (urlObj.hostname === window.location.hostname || urlObj.hostname === 'smarter.poker') {
-                                                localPath = urlObj.pathname + urlObj.search;
-                                            } else {
-                                                window.open(path, '_blank');
-                                                return;
-                                            }
-                                        } catch(e) {
-                                            console.warn('Invalid URL:', path);
-                                        }
-                                    }
-
+                                    const urlObj=safeDestination(path,window.location.origin);
+                                    if (!urlObj || getAuthUser()?.id!==accountId) return toast.error('Destination Unavailable.');
+                                    const localPath = urlObj.pathname + urlObj.search + urlObj.hash;
+                                    rememberLocation(n.id);
                                     try {
                                         if (window.self !== window.top) {
                                             // Club Arena embeds this page (?embed=ca) and can
@@ -1316,7 +1885,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                 // to unpack a '[LIVE_INVITE]' prefixed querystring out of
                                 // data.content. Everything below them is generic routing
                                 // and belongs to the shared resolver.
-                                if (!n.link && !n.action_url) {
+                                if (!targetRow.link && !targetRow.action_url) {
                                     if (t === 'live' || t === 'live_started' || t === 'live_now') {
                                         const sid = d.stream_id || d.streamId;
                                         if (sid) { navigate(`/hub/social-media?stream=${sid}`); return; }
@@ -1331,7 +1900,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                 // ── Home games keep their slug-aware URL builder ───────
                                 // homeGameUrl() resolves a group UUID through the Phase 41
                                 // venue route; a raw /hub/home-games/<uuid> 404s.
-                                if (!n.link && !n.action_url
+                                if (!targetRow.link && !targetRow.action_url
                                     && (t.startsWith('home_group') || t.startsWith('home_game') || t === 'member_joined')) {
                                     if (d.group_id) { navigate(homeGameUrl({ id: d.group_id })); return; }
                                     navigate('/hub/home-games'); return;
@@ -1342,7 +1911,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                 // answer in n.link. Running it again here costs nothing
                                 // and covers rows that arrived by realtime INSERT without
                                 // passing through the API. See src/lib/notificationRoute.js.
-                                const target = resolveNotificationRoute(n);
+                                const target = resolveNotificationRoute(targetRow);
                                 if (target) { navigate(target); return; }
 
                                 // Genuinely nowhere to go. The row is rendered
@@ -1363,8 +1932,8 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                             // the routing switch below it, so rows advertised
                             // themselves as clickable and then did nothing.
                             // Now it asks exactly the same question handleClick does.
-                            const isClickable = !!(
-                                resolveNotificationRoute(n) ||
+                            const isClickable = !dismissed && !!(
+                                safeDestination(resolveNotificationRoute(n),window.location.origin) ||
                                 (n.type && (n.type.startsWith('live') || n.type.startsWith('home_') || n.type === 'member_joined'))
                             );
 
@@ -1375,36 +1944,77 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                     key={n.id}
                                     className={!n.read ? "unread-notification-row" : ""}
                                     data-notif-id={n.id}
+                                    data-join-delivery={n.data?.join_delivery === true || undefined}
+                                    role="article"
+                                    aria-busy={isDeleting}
+                                    aria-label={(n.read ? '' : 'Unread. ') + (n.actor_name || n.title || 'Notification')}
+                                    onClickCapture={e => {
+                                        const anchor=e.target.closest('a[href]');
+                                        if (anchor) {
+                                            if (!safeDestination(anchor.getAttribute('href'),window.location.origin) || !activeAccount || offline || loadError) {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                return toast.error('Destination Unavailable. Refresh Notifications.');
+                                            }
+                                            rememberLocation(n.id);
+                                            if (isClubAdmission(n)) void recordOpen(n.id);
+                                        }
+                                    }}
                                     style={{
                                         position: 'relative', overflow: 'hidden',
                                         borderBottom: `1px solid ${C.border}`,
-                                        opacity: isDeleting ? 0 : 1,
-                                        // [Audit#10] 800px to fit friend_request rows with Accept+Decline buttons
-                                        maxHeight: isDeleting ? 0 : 800,
-                                        transition: 'opacity 0.3s ease, max-height 0.3s ease',
+                                        opacity: isDeleting ? 0.55 : 1,
+                                        pointerEvents: isDeleting ? 'none' : 'auto',
+                                        transition: 'opacity 0.2s ease',
                                     }}
                                 >
                                     {/* Main notification row */}
                                     <div
-                                        role={isClickable ? 'button' : undefined}
-                                        tabIndex={isClickable ? 0 : undefined}
-                                        onClick={handleClick}
-                                        onKeyDown={isClickable ? (e) => {
-                                            if (e.key === 'Enter' || e.key === ' ') {
+                                        tabIndex={0}
+                                        role="group"
+                                        aria-label={isClickable ? 'Open Notification' : 'Notification Actions'}
+                                        aria-keyshortcuts={isClickable ? 'Enter Space ArrowUp ArrowDown Home End' : 'ArrowUp ArrowDown Home End'}
+                                        onClick={e => {
+                                            if (isClickable && !e.target.closest('a,button,input,label,textarea,select,summary,details')) handleClick();
+                                        }}
+                                        onKeyDown={e => {
+                                            if (e.target !== e.currentTarget) return;
+                                            if ((e.key==='ContextMenu' || (e.shiftKey && e.key==='F10')) && !dismissed) {
+                                                e.preventDefault();
+                                                openActionSheet(n);
+                                                return;
+                                            }
+                                            moveFocus(e);
+                                            if (isClickable && (e.key === 'Enter' || e.key === ' ')) {
                                                 e.preventDefault();
                                                 handleClick();
                                             }
-                                        } : undefined}
+                                        }}
                                         onTouchStart={(e) => startLongPress(n, e)}
+                                        onTouchEndCapture={e => {
+                                            if (!dismissed && !offline && !loadError && !actionSheetNotif && !e.touches.length) {
+                                                const end = e.changedTouches[0];
+                                                if (shouldDismissSwipe(touchStartRef.current, end, n.id)) {
+                                                    if (e.cancelable) e.preventDefault();
+                                                    clearLongPressTimer();
+                                                    if (isClubAdmission(n)) handleDelete(n.id);
+                                                    else openActionSheet(n);
+                                                } else if (shouldReadSwipe(touchStartRef.current, end, n.id)) {
+                                                    if (e.cancelable) e.preventDefault();
+                                                    clearLongPressTimer();
+                                                    markAsRead(n.id);
+                                                }
+                                            }
+                                        }}
                                         onTouchMove={moveLongPress}
                                         onTouchEnd={clearLongPressTimer}
                                         onTouchCancel={clearLongPressTimer}
                                         onContextMenu={(e) => {
                                             e.preventDefault();
-                                            openActionSheet(n);
+                                            if (!dismissed) openActionSheet(n);
                                         }}
                                         style={{
-                                            padding: 16, display: 'flex', gap: 12, alignItems: 'flex-start',
+                                            padding: layout.compact ? '8px 12px' : 16, display: 'flex', gap: layout.compact ? 8 : 12, alignItems: 'flex-start',
                                             background: n.read ? C.card : 'rgba(24, 119, 242, 0.08)',
                                             cursor: isClickable ? 'pointer' : 'default',
                                             position: 'relative', zIndex: 2,
@@ -1414,10 +2024,14 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                         }}
                                     >
                                         {/* Avatar with Lucide action badge */}
-                                        <div style={{ position: 'relative', flexShrink: 0 }}>
+                                        <div style={{ position: 'relative', flexShrink: 0, display: layout.compact ? 'none' : 'block' }}>
                                             <img
                                                 src={n.actor_avatar_url || '/default-avatar.png'}
-                                                alt={n.actor_name || 'User'}
+                                                alt=""
+                                                onError={event=>{
+                                                    const image=event.currentTarget;
+                                                    if (image.getAttribute('src')!=='/default-avatar.png') image.src='/default-avatar.png';
+                                                }}
                                                 style={{
                                                     width: 56, height: 56, borderRadius: '50%',
                                                     objectFit: 'cover', border: '2px solid #ddd'
@@ -1430,35 +2044,31 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center'
                                             }}>{ActionIcon}</div>
                                         </div>
-                                        <div style={{ flex: 1 }}>
+                                        <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                                            {selection && isClubAdmission(n) && <label style={{display:'block',padding:'8px 0',fontSize:14,color:'#173455'}}>
+                                                <input type="checkbox" checked={selection.includes(n.id)} disabled={applying ||
+                                                    (selection.length>=30 && !selection.includes(n.id))}
+                                                    aria-label={'Select ' + (n.actor_name || n.title)}
+                                                    onChange={()=>setSelection(prev=>prev.includes(n.id) ? prev.filter(id=>id!==n.id) : [...prev,n.id])} /> Select
+                                            </label>}
                                             <div style={{ fontSize: 15, color: C.text, lineHeight: 1.4 }}>
                                                 <span style={{ fontWeight: 700 }}>{n.actor_name || n.title}</span>
-                                                {' '}{notificationMessageText(n)}
+                                                {center.ready && prefs.previews ? <> {' '}{notificationMessageText(n)}</> :
+                                                    <details onClick={e=>e.stopPropagation()}>
+                                                        <summary style={{cursor:'pointer',padding:'6px 0',color:'#144f90'}}>Preview Message</summary>
+                                                        {notificationMessageText(n)}
+                                                    </details>}
                                             </div>
                                             <div style={{ fontSize: 12, color: n.read ? C.textSec : C.blue, marginTop: 4, fontWeight: n.read ? 400 : 600, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                                <span>{timeAgo(n.created_at)}</span>
-                                                {(() => {
-                                                    const rowMuteTarget = resolveNotificationMuteTarget(n);
-                                                    if (!rowMuteTarget || !mutedTypeKeys.has(rowMuteTarget.key)) return null;
-                                                    return (
-                                                        <span
-                                                            data-testid="notif-row-muted-pill"
-                                                            style={{
-                                                                display: 'inline-flex',
-                                                                alignItems: 'center',
-                                                                gap: 3,
-                                                                padding: '1px 7px',
-                                                                borderRadius: 999,
-                                                                fontSize: 11,
-                                                                fontWeight: 600,
-                                                                color: C.textSec,
-                                                                background: '#E4E6EB',
-                                                            }}
-                                                        >
-                                                            Muted
-                                                        </span>
-                                                    );
-                                                })()}
+                                                <time dateTime={n.created_at} title={new Date(n.created_at).toLocaleString()}>{timeAgo(n.created_at, center.now())}</time>
+                                                {isClubAdmission(n) && !dismissed && (
+                                                    <span style={{ color: '#144f90', fontWeight: 600 }}>
+                                                        {joinActions(n).attention ? 'Action Needed' :
+                                                            n.joinNotice?.state === 'unknown' || n.joinNotice?.detailsUnavailable || n.joinNotice?.benefitsUnavailable
+                                                                ? 'Status Unavailable' : 'Routine'}
+                                                        {n.data?.join_favorite && ' · Favorite'}
+                                                    </span>
+                                                )}
                                             </div>
 
                                             {n.operationalResolution && n.operationalResolution.status !== 'resolved' && (
@@ -1487,14 +2097,23 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                                 </div>
                                             )}
 
+                                            {view.filter==='unread' && <button type="button" disabled={offline || !!loadError}
+                                                style={{background:'#fff',padding:8,color:'#144f90',border:'1px solid #b3c8de',borderRadius:8,marginTop:6}}
+                                                onClick={()=>markAsRead(n.id)}>Mark Read</button>}
+                                            {isClubAdmission(n) && !dismissed && <JoinTools item={n} center={center} />}
                                             {/* Join notices: Approve / Deny while pending, current state after (clubJoinNotice.mjs). */}
                                             {n.joinNotice && (
-                                                <JoinNoticeActions
-                                                    notice={n.joinNotice}
-                                                    playerName={n.actor_name}
-                                                    onState={(state) => setNotifications(prev => prev.map(row =>
-                                                        row.id === n.id ? { ...row, joinNotice: { ...row.joinNotice, state } } : row))}
-                                                />
+                                                !dismissed && !offline && !loadError && (
+                                                    <JoinDetails compact={!center.ready || !prefs.previews || (layout.compact && isClubAdmission(n))}>
+                                                        <JoinNoticeActions
+                                                            notice={n.joinNotice} viewerId={accountId} notificationId={n.id}
+                                                            textColor={C.text}
+                                                            playerName={n.actor_name}
+                                                            onState={(state) => setNotifications(prev => prev.map(row =>
+                                                                row.id === n.id ? { ...row, joinNotice: { ...row.joinNotice, state } } : row))}
+                                                        />
+                                                    </JoinDetails>
+                                                )
                                             )}
 
                                             {/* Accept/Decline buttons for friend requests */}
@@ -1541,7 +2160,13 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                             )}
                                         </div>
                                         {/* Unread dot + options + delete button */}
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, marginTop: 4 }}>
+                                        {dismissed ? (
+                                            <button type="button" disabled={!!restoring || offline}
+                                                onClick={() => restoreJoin({ id: n.id, revision: n.data?.join_restore_revision || '' })}
+                                                style={{ color: '#144f90', border: '1px solid #bccddd', background: '#fff', borderRadius: 8, padding: '9px', cursor: 'pointer' }}>
+                                                {restoring === n.id ? 'Restoring...' : 'Restore'}
+                                            </button>
+                                        ) : <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, marginTop: 4 }}>
                                             {!n.read && (
                                                 <div style={{ width: 12, height: 12, borderRadius: '50%', background: C.blue }} />
                                             )}
@@ -1565,7 +2190,8 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                             </button>
                                             <button
                                                 type="button"
-                                                aria-label="Delete Notification"
+                                                aria-label={isClubAdmission(n) ? 'Dismiss Join' : 'Delete Notification'}
+                                                disabled={isDeleting || offline}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     handleDelete(n.id, e);
@@ -1577,11 +2203,11 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                                 }}
                                                 onMouseEnter={(e) => e.currentTarget.style.opacity = '1'}
                                                 onMouseLeave={(e) => e.currentTarget.style.opacity = '0.4'}
-                                                title="Delete Notification"
+                                                title={isClubAdmission(n) ? 'Dismiss Join' : 'Delete Notification'}
                                             >
                                                 <X size={16} color={C.textSec} />
                                             </button>
-                                        </div>
+                                        </div>}
                                     </div>
                                 </div>
                             );
@@ -1593,7 +2219,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
                 {nextCursor && (
                     <div style={{ maxWidth: 680, margin: '16px auto', textAlign: 'center' }}>
-                        <button type="button" disabled={loadingMore}
+                        <button type="button" disabled={loadingMore || offline}
                             onClick={() => fetchNotifications(undefined, { append: true })}
                             style={{ padding: '12px 24px', borderRadius: 12, border: `1px solid ${C.border}`, background: C.card, color: C.blue, cursor: loadingMore ? 'wait' : 'pointer' }}>
                             {loadingMore ? 'Loading Notifications...' : 'Load More Notifications'}
@@ -1755,13 +2381,13 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                     );
                 })()}
                 {showMutedManager && (() => {
-                    const mutedTargets = listMutedNotificationTargets(mutedTypeKeys);
+                    const mutedTargets = listTurnedOffNotificationTargets(mutedTypeKeys);
                     return (
                         <div
                             role="dialog"
                             aria-modal="true"
-                            aria-label="Muted Notifications"
-                            data-testid="notif-muted-manager-sheet"
+                            aria-label="Turned Off Notifications"
+                            data-testid="notif-turned-off-manager-sheet"
                             onClick={() => setShowMutedManager(false)}
                             style={{
                                 position: 'fixed',
@@ -1796,14 +2422,14 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                     marginBottom: 10,
                                 }}>
                                     <div>
-                                        <div style={{ fontSize: 16, fontWeight: 700, color: C.text }}>Muted Notifications</div>
+                                        <div style={{ fontSize: 16, fontWeight: 700, color: C.text }}>Turned Off Notifications</div>
                                         <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>
-                                            Turn Any Category Back On At Any Time.
+                                            You Do Not Receive These. Turn Any Back On At Any Time.
                                         </div>
                                     </div>
                                     <button
                                         type="button"
-                                        aria-label="Close Muted Notifications"
+                                        aria-label="Close Turned Off Notifications"
                                         onClick={() => setShowMutedManager(false)}
                                         style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, display: 'flex' }}
                                     >
@@ -1813,7 +2439,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
                                 {mutedTargets.length === 0 ? (
                                     <div style={{ padding: '18px 8px', textAlign: 'center', color: C.textSec, fontSize: 14 }}>
-                                        No Notification Types Are Muted.
+                                        No Notification Types Are Turned Off.
                                     </div>
                                 ) : (
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -1,14 +1,18 @@
+import { VIP_DISCOUNTED_ADMISSION_DENIALS } from '../src/lib/store/vipDiscountedAdmission.mjs';
 /**
  * ONE $1 MONTH PER CARD, ONE COMEBACK MONTH PER ACCOUNT, executed through the
  * real Stripe webhook subscription pipeline (pages/api/store/webhooks/stripe.js)
  * with the real admission guard (src/lib/store/vipDiscountedAdmission.mjs).
  */
+import { vipPaymentModeMatches, vipMembershipPaymentMatches, vipSwitchPaymentMatches, withVipInvoiceCharge } from '../src/lib/store/vipPromoAwards.mjs';
+import { paidCharge, vipLine } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import test from 'node:test';
+import { paymentTest as test } from './helpers/vip-payment-fixtures.mjs';
 import vm from 'node:vm';
 
+import { releaseRefundedIntro } from '../src/lib/store/vipIntroRefund.mjs';
 import { VIP_INTRO_OFFER } from '../src/lib/store/vipIntroOffer.mjs';
 import { VIP_COMEBACK_OFFER } from '../src/lib/store/vipComebackOffer.mjs';
 import {
@@ -36,7 +40,7 @@ const CUSTOMER = 'cus_new';
 function subscription({ userId = USER_A, offer = 'intro' } = {}) {
   return {
     id: SUB,
-    authority: 'vip',
+    livemode: false, authority: 'vip',
     customer: CUSTOMER,
     latest_invoice: INVOICE,
     status: 'active',
@@ -82,10 +86,14 @@ function harness({
   paymentDetails = null,
   paymentMethodId = 'pm_first',
   linkEmail = 'player@example.com',
+  invoiceOverrides = {},
+  previousRefunds = [],
+  subscriptionStatus = 'active',
   chargeFails = false,
   amountPaid = offer === 'comeback' ? 1000 : 100,
 }) {
   const sub = subscription({ userId, offer });
+  sub.status = subscriptionStatus;
   const state = {
     fingerprints: fingerprints.map((row) => ({ ...row })),
     redemptions: redemptions.map((row) => ({ ...row })),
@@ -97,7 +105,7 @@ function harness({
   const reads = [];
   const session = {
     id: SESSION,
-    mode: 'subscription',
+    livemode: false, mode: 'subscription',
     subscription: SUB,
     customer: CUSTOMER,
     invoice: INVOICE,
@@ -110,6 +118,11 @@ function harness({
         const filters = {};
         const query = {
           select() { return query; },
+          delete() {
+            assert.equal(table, 'vip_subscription_checkout_claims');
+            mutations.push({ table, kind: 'release', filters });
+            return query;
+          },
           eq(field, value) { filters[field] = value; return query; },
           async upsert(row, options) {
             mutations.push({ table, row, options });
@@ -184,7 +197,9 @@ function harness({
         return {
           id: INVOICE, subscription: SUB, customer: CUSTOMER, status: 'paid', paid: true,
           billing_reason: 'subscription_create', amount_paid: amountPaid,
-          payment_intent: 'pi_first', charge: 'ch_first',
+          payment_intent: 'pi_first', charge: { ...paidCharge(INVOICE,amountPaid,CUSTOMER),id:'ch_first',payment_intent:'pi_first' },
+          livemode:false,currency:'usd',lines:vipLine(SUB),status_transitions:{paid_at:1_800_000_000},
+          ...invoiceOverrides,
           period_start: 1_800_000_000, period_end: 1_802_592_000,
         };
       },
@@ -206,9 +221,9 @@ function harness({
         return { id, type: 'link', link: { email: linkEmail } };
       },
     },
-    customers: { async retrieve() { return { id: CUSTOMER, metadata: { smarter_poker_id: userId } }; } },
+    customers: { async retrieve() { return { livemode: false, id: CUSTOMER, metadata: { smarter_poker_id: userId } }; } },
     refunds: {
-      async list() { return { data: [], has_more: false }; },
+      async list() { return { data: previousRefunds, has_more: false }; },
       async create(params, options) {
         mutations.push({ table: 'stripe', kind: 'refund', params, options });
         return { id: 're_1', amount: params.amount, status: 'succeeded' };
@@ -218,13 +233,14 @@ function harness({
 
   const AUTH = Object.freeze({ VIP: 'vip', COMMANDER: 'commander', UNKNOWN: 'unknown' });
   const context = {
-    createHash,
+    createHash, VIP_DISCOUNTED_ADMISSION_DENIALS, vipPaymentModeMatches, vipMembershipPaymentMatches, vipSwitchPaymentMatches, withVipInvoiceCharge,
     process: { env: { STRIPE_VIP_MONTHLY_PRICE_ID: 'price_monthly' } },
     console: { info() {}, warn() {}, error() {} },
     structuredClone,
     stripe,
     getSupabase,
     vipDiscountedAdmissionDecision,
+    releaseRefundedIntro,
     STRIPE_VIP_AUTHORITY: AUTH,
     classifyStripeSubscriptionForVip: (s) => s.authority,
     classifyStripeCheckoutSessionForVip: (c) => (c?.metadata?.type === 'subscription' ? AUTH.VIP : AUTH.UNKNOWN),
@@ -258,6 +274,23 @@ test('a first $1 month is admitted and its card is recorded for that account', a
   assert.equal(h.state.ledger.status, 'active');
 });
 
+test('Apple Pay and Google Pay honor the observed fingerprint, and a new instrument after refusal is eligible', async () => {
+  for (const type of ['apple_pay', 'google_pay']) {
+    const paymentDetails = { type:'card', card:{ fingerprint:'fp_used', wallet:{type} } };
+    const fingerprints = [{ fingerprint:'fp_used', first_user_id:USER_A, first_subscription_id:'sub_prior' }];
+    const shared = harness({ userId:USER_B, fingerprints, paymentDetails });
+    await shared.run();
+    assert.deepEqual(stripeMutations(shared), ['refund','cancel']);
+    assert.equal(shared.state.ledger,null);
+    assert.equal(shared.state.fingerprints.length,1);
+    const replacement = harness({ userId:USER_B, fingerprints, fingerprint:'fp_new' });
+    await replacement.run();
+    assert.deepEqual(stripeMutations(replacement), []);
+    assert.equal(replacement.state.ledger.status,'active');
+    assert.equal(replacement.state.fingerprints.length,2);
+  }
+});
+
 test('the same account seen again (a Stripe retry) is admitted and writes no second row', async () => {
   const h = harness({
     fingerprints: [{ fingerprint: 'fp_card_1', first_user_id: USER_A, first_subscription_id: SUB }],
@@ -278,6 +311,9 @@ test('another account paying $1 with the same card is refunded and ended, never 
   assert.deepEqual(stripeMutations(h), ['refund', 'cancel'], 'refund first, then end it');
   const refund = h.mutations.find((m) => m.kind === 'refund');
   assert.equal(refund.params.amount, 100);
+  assert.equal(h.mutations.at(-1).kind, 'release');
+  assert.deepEqual(h.mutations.at(-1).filters, { state: 'open', user_id: USER_B,
+    request_id: 'request-1', intent_hash: 'b'.repeat(64), session_id: SESSION });
   assert.equal(refund.params.payment_intent, 'pi_first');
   assert.equal(refund.params.metadata.smarter_poker_reason, 'vip_intro_card_reused');
   assert.equal(refund.params.metadata.stripe_subscription_id, SUB);
@@ -441,4 +477,152 @@ test('the ledger migration: two service-only tables, RLS on, no policies, no for
   assert.doesNotMatch(body, /REFERENCES/);
   assert.doesNotMatch(body, /CREATE POLICY/);
   assert.equal((body.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 2);
+});
+
+test('only a proven, fully refunded $1 card reuse closes the signup and releases its exact request', async () => {
+  const { verifiedIntroRefund, refundedIntroSession, compensatedIntro } =
+    await import('../src/lib/store/vipIntroRefund.mjs');
+  const { normalizeVerifiedCheckoutStatus, checkoutRequestReplacementRequired } =
+    await import('../src/lib/store/verifiedCheckoutUrl.mjs');
+  const sub = subscription();
+  sub.status = 'canceled';
+  sub.metadata.checkout_request_id = 'request-0000001';
+  const session = {
+    id: 'cs_live_ABCDEF123456', customer: CUSTOMER, mode: 'subscription',
+    metadata: { ...sub.metadata }, subscription: SUB, invoice: INVOICE,
+    status: 'complete', payment_status: 'paid', amount_total: 100, currency: 'usd',
+  };
+  const invoice = { id: INVOICE, subscription: sub, customer: CUSTOMER, billing_reason: 'subscription_create',
+    charge: 'ch_exact', paid: true, amount_paid: 100, currency: 'usd' };
+  const refund = { status: 'succeeded', amount: 100, charge: 'ch_exact', currency: 'usd',
+    metadata: { stripe_invoice_id: INVOICE, stripe_subscription_id: SUB, smarter_poker_reason: 'vip_intro_card_reused' } };
+  const stripe = {
+    checkout: { sessions: { list: async () => ({ data: [session], has_more: false }) } },
+    invoices: { retrieve: async () => invoice },
+    refunds: { list: async () => ({ data: [refund], has_more: false }) },
+  };
+  for (const [target, key, value] of [
+    [sub, 'status', 'active'], [session, 'payment_status', 'unpaid'],
+    [session.metadata, 'user_id', USER_B], [session.metadata, 'checkout_request_id', 'wrong'],
+    [invoice, 'billing_reason', 'subscription_cycle'], [invoice, 'customer', 'other'],
+    [refund, 'charge', 'wrong'], [refund, 'amount', 50], [refund, 'status', 'pending'],
+    [refund.metadata, 'stripe_invoice_id', 'wrong'], [refund.metadata, 'stripe_subscription_id', 'wrong'],
+    [refund.metadata, 'smarter_poker_reason', 'other'],
+  ]) {
+    const saved = target[key];
+    target[key] = value;
+    assert.equal(await verifiedIntroRefund(stripe, session), false, key);
+    target[key] = saved;
+  }
+  assert.equal(await verifiedIntroRefund(stripe, session), true);
+  assert.equal(await refundedIntroSession(stripe, sub.id, 'ch_other'), null);
+  assert.equal(await refundedIntroSession(stripe, sub.id, 'ch_exact'), session);
+  const filters = {};
+  const query = { delete() { return query; }, eq(k, v) { filters[k] = v; return query; } };
+  await releaseRefundedIntro({ from(t) { assert.equal(t, 'vip_subscription_checkout_claims'); return query; } }, session);
+  assert.deepEqual(filters, { state: 'open', user_id: USER_A, request_id: sub.metadata.checkout_request_id,
+    intent_hash: sub.metadata.checkout_intent_hash, session_id: session.id });
+  const expected = { accountId: USER_A, sessionId: session.id };
+  const receipt = { ...expected, type: 'subscription', status: 'refunded', requestId: sub.metadata.checkout_request_id,
+    paymentStatus: 'paid', sessionStatus: 'complete', currency: 'usd', amountTotal: 100,
+    walletBalance: null, diamonds: null, cartItems: [], orderId: null, orderSource: null,
+    label: null, purchaseKind: null, itemId: null, redemptionStatus: null, redemptionError: null };
+  const normalize = (fields) => normalizeVerifiedCheckoutStatus({ success: true, data: { ...receipt, ...fields } }, expected);
+  assert.equal(normalize({})?.status, 'refunded');
+  const { verifiedIntroRefundReason } = await import('../src/lib/store/vipIntroRefund.mjs');
+  assert.equal(await verifiedIntroRefundReason(stripe, session), 'card_reused');
+  refund.metadata.smarter_poker_reason = 'vip_acquisition_overlap';
+  assert.equal(await verifiedIntroRefundReason(stripe, session), 'overlap');
+  assert.equal(await verifiedIntroRefund(stripe, session), false);
+  assert.equal(await refundedIntroSession(stripe, sub.id), null, 'overlap cannot release a card-reuse claim');
+  assert.deepEqual(await compensatedIntro(stripe, sub.id, 'ch_exact'), { reason: 'overlap', session });
+  const refundSource = webhookSource.slice(webhookSource.indexOf('async function handleRefund('),
+    webhookSource.indexOf('async function ensureCommanderVenueSocialPage('));
+  const refundEvent = { id: 'ch_exact', payment_intent: 'pi_exact', amount: 100, amount_refunded: 100, currency: 'usd' };
+  const released = [];
+  const handleRefund = vm.runInNewContext(refundSource + '\nhandleRefund', {
+    getSupabase: () => ({ from: () => ({
+      select(){return this}, eq(){return this}, maybeSingle: async () => ({data:null})
+    }) }),
+    reverseVipGift: async () => false, correlateLifetimePurchase: async () => null,
+    recordVipPromoReversal: async () => false, VIP_INTRO_OFFER, VIP_DISCOUNTED_ADMISSION_DENIALS,
+    stripe, compensatedIntro, releaseRefundedIntro: async (_db, attempt) => released.push(attempt.id),
+  });
+  await handleRefund(refundEvent);
+  assert.deepEqual(released, []);
+  refund.metadata.smarter_poker_reason = 'vip_intro_card_reused';
+  await handleRefund(refundEvent);
+  assert.deepEqual(released, [session.id]);
+  refund.metadata.smarter_poker_reason = 'vip_acquisition_overlap';
+  assert.equal(await compensatedIntro(stripe, sub.id, 'ch_other'), null);
+  refund.status = 'pending';
+  assert.equal(await compensatedIntro(stripe, sub.id, 'ch_exact'), null);
+  await assert.rejects(handleRefund(refundEvent), /could not be correlated/);
+  assert.deepEqual(released, [session.id]);
+  refund.status = 'succeeded';
+  assert.equal(normalize({ refundReason: 'overlap' }).refundReason, 'overlap');
+  assert.equal(normalize({ refundReason: 'unknown' }), null);
+  assert.equal(normalize({ status: 'pending', refundReason: 'overlap' }), null);
+  Object.assign(invoice, { livemode: false, charge: null, payment_intent: 'pi_exact' });
+  const charge = { ...paidCharge(INVOICE, 100, CUSTOMER), id: 'ch_exact', refunded: true, amount_refunded: 100 };
+  stripe.paymentIntents = { retrieve: async () => ({
+    id: 'pi_exact', invoice: INVOICE, livemode: false, latest_charge: charge,
+  }) };
+  Object.assign(session, { livemode: false, id: 'cs_test_ABCDEF123456' });
+  assert.equal(await verifiedIntroRefundReason(stripe, session), 'overlap');
+  refund.metadata.smarter_poker_reason = 'vip_intro_card_reused';
+  assert.equal(await verifiedIntroRefund(stripe, session), true);
+  charge.customer = 'other';
+  await assert.rejects(verifiedIntroRefund(stripe, session), /intent does not match/);
+  for (const patch of [{ accountId: USER_B }, { type: 'diamonds' }, { amountTotal: 2000 },
+    { paymentStatus: 'unpaid' }, { sessionStatus: 'open' }, { walletBalance: 500 }, { orderId: 'wrong' }]) {
+    assert.equal(normalize(patch), null);
+  }
+  assert.equal(checkoutRequestReplacementRequired({ code: 'VIP_INTRO_REFUNDED' }), true);
+});
+
+
+test('underpaid, disputed, foreign and wrong-mode charges cannot start a VIP term or trigger compensation', async () => {
+  const trial = harness({ subscriptionStatus: 'trialing' });
+  await assert.rejects(trial.run(), /Trial status cannot start or extend paid access/);
+  assert.deepEqual(trial.rpcCalls, []);
+  assert.deepEqual(trial.mutations, []);
+  for (const invoiceOverrides of [
+    { livemode: true }, { currency: 'cad' }, { status: 'void' }, { paid: false },
+    { subscription_details: { metadata: { user_id: USER_B } } },
+    { subscription_details: { metadata: { vip_terms_version: 'unknown' } } },
+    { status_transitions: { paid_at: 1_802_592_000 } },
+    ...[{ amount_captured: 99 }, { disputed: true }, { amount_refunded: 1 }, { livemode: true }]
+      .map((diff) => ({ charge: { ...paidCharge(INVOICE,100,CUSTOMER),id:'ch_first',payment_intent:'pi_first', ...diff } })),
+  ]) {
+    const h = harness({ invoiceOverrides });
+    await assert.rejects(h.run(), /ownership or mode|lacks verified/);
+    assert.deepEqual(h.rpcCalls, []);
+    assert.deepEqual(h.mutations, []);
+  }
+  for (const amountPaid of [99,101,1000]) {
+    const h = harness({ amountPaid });
+    await assert.rejects(h.run(), /lacks verified/);
+    assert.deepEqual(h.rpcCalls, []);
+    assert.deepEqual(h.mutations, []);
+  }
+  for (const status of ['draft','open']) {
+    const h = harness({ invoiceOverrides: { status,paid:false } });
+    await h.run();
+    assert.deepEqual(h.rpcCalls, []);
+    assert.deepEqual(h.mutations, []);
+  }
+});
+
+test('a crash after a confirmed overlap refund resumes only its cancellation and never refunds twice', async () => {
+  const invoiceOverrides = { charge: { ...paidCharge(INVOICE,100,CUSTOMER), id:'ch_first',
+    payment_intent:'pi_first', refunded:true,amount_refunded:100 } };
+  const refund = { status: 'succeeded', amount:100, charge:'ch_first',currency:'usd',
+    metadata:{ stripe_invoice_id:INVOICE, stripe_subscription_id:SUB, smarter_poker_reason:'vip_intro_card_reused' } };
+  for (const previousRefunds of [[], [{ ...refund, charge:'ch_other' }], [refund]]) {
+    const h = harness({ invoiceOverrides, previousRefunds });
+    await h.run();
+    assert.deepEqual(h.rpcCalls, []);
+    assert.deepEqual(stripeMutations(h), previousRefunds[0] === refund ? ['cancel'] : []);
+  }
 });

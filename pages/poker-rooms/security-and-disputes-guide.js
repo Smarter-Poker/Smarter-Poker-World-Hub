@@ -25,6 +25,7 @@ import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import GeoCitationCapsule from '../../src/components/seo/GeoCitationCapsule';
 import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { POKER_TAX_W2G_PAYOUT_PHRASE, POKER_TAX_W2G_RULE_LINE } from '../../src/lib/poker/tools/poker-tax-calculator.mjs';
 
 const ANGLE_SHOOTS_TABLE = [
   {
@@ -126,7 +127,7 @@ const SECURITY_FAQS = [
   },
   {
     q: 'Does Filing A $10,000+ FinCEN CTR At The Casino Cage Mean The Casino Withholds Taxes?',
-    a: 'No. A Currency Transaction Report (CTR) Is purely An Anti-Money-Laundering Cash-Movement Log Filed With FinCEN For Cash Transactions Exceeding $10,000.00 In A 24-Hour Period. Live Cash Game Chip Redemptions Never Trigger IRS Form W-2G Tax Withholding, Which Applies Only To Net Poker Tournament Payouts Exceeding $5,000.',
+    a: `No. A Currency Transaction Report (CTR) Is purely An Anti-Money-Laundering Cash-Movement Log Filed With FinCEN For Cash Transactions Exceeding $10,000.00 In A 24-Hour Period. Live Cash Game Chip Redemptions Never Trigger IRS Form W-2G Tax Withholding, Which Applies Only To Net Poker Tournament Payouts ${POKER_TAX_W2G_PAYOUT_PHRASE}.`,
   },
   {
     q: 'What Should I Do If My Chip Stack At The Table Appears Short After A Meal Break?',
@@ -399,9 +400,9 @@ export default function PokerSecurityAndDisputesGuidePage() {
               markdownHref: '/rules.md',
             },
             {
-              question: 'How Do IRS Form W-2G ($5,000 Net Tournament Threshold) And State Tax Withholding Affect Live Cashes?',
+              question: 'How Do IRS Form W-2G Reporting And State Tax Withholding Affect Live Cashes?',
               answer:
-                'Calculate Exact Federal And State Poker Tax Obligations Using The US Poker Tax & W-2G Estimator At /tools/poker-tax-calculator.',
+                `${POKER_TAX_W2G_RULE_LINE} Estimate Federal Poker Tax (No State Tax, Not Tax Advice) Using The US Poker Tax & W-2G Estimator At /tools/poker-tax-calculator.`,
               calculatorHref: '/tools/poker-tax-calculator',
               calculatorLabel: 'Open US Poker Tax Calculator',
               markdownHref: '/tools/poker-tax-calculator.md',

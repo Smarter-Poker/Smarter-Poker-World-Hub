@@ -41,7 +41,7 @@ function loadBoundedQueryRoute(route, db) {
     crypto, isValidTriviaUuid, ELIGIBLE_SERVING_SOURCE,
     TRIVIA_STUDY_CATEGORIES, getTrainingSpotForCategory, ...spacedRepetition,
     process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://trivia-boundary.test' } },
-    applyRateLimit: () => true, LIMITS: { read: {}, write: {} },
+    applyRateLimit: () => true, LIMITS: { read: {}, write: {} }, STUDY_SRS_POST_LIMIT: {},
     reportApiError: () => {}, createClient: () => db,
     serviceRoleKeyOrNull: () => 'local-test-placeholder', SERVICE_ROLE_KEY_MISSING: 'missing',
     getServerUserWithFallback: async () => ({ user: { id: '10000000-0000-4000-8000-000000000001' } }),
@@ -215,13 +215,14 @@ test('WAVE K LAW 1: Wave K SQL migrations install O(1) rollup, Coach Decks, RUM,
     assert.match(ledger, new RegExp(name), `${name} must be pinned in installed-after-baseline.json`);
   }
 
-  // communitySplitRemap prefers trivia_question_community_split_v2 and surfaces humanAnswers / humanCorrectPct
+  // communitySplitRemap prefers trivia_question_community_split_v2. Since
+  // ledger 190 it no longer surfaces the people-only humanAnswers /
+  // humanCorrectPct: no browser payload separates horses from people.
   const splitSrc = read('src/lib/trivia/communitySplitRemap.mjs');
   assert.match(splitSrc, /trivia_question_community_split_v2/);
-  assert.match(splitSrc, /humanAnswers/);
-  assert.match(splitSrc, /humanCorrectPct/);
+  assert.doesNotMatch(splitSrc, /humanAnswers|humanCorrectPct/);
 
-  // Behavioral check: buildPostAnswerCommunitySplit includes humanAnswers/humanCorrectPct and remaps cleanly
+  // Behavioral check: buildPostAnswerCommunitySplit remaps cleanly and drops the people-only columns
   const split = buildPostAnswerCommunitySplit(
     {
       question_id: '11111111-1111-4111-8111-111111111111',
@@ -237,8 +238,8 @@ test('WAVE K LAW 1: Wave K SQL migrations install O(1) rollup, Coach Decks, RUM,
   assert.ok(split);
   assert.equal(split.totalAnswers, 100);
   assert.equal(split.correctPct, 60);
-  assert.equal(split.humanAnswers, 42);
-  assert.equal(split.humanCorrectPct, 50);
+  assert.equal('humanAnswers' in split, false);
+  assert.equal('humanCorrectPct' in split, false);
   assert.deepEqual(split.displayOptionPcts, [60, 10, 20, 10]);
 
   // Behavioral check: fetchCommunitySplitRowsBatched uses v2 RPC safely without throwing on Postgrest-like thenable

@@ -1,8 +1,10 @@
 /**
  * COURSE 2, UNIT C: TOURNAMENTS IN DEPTH AND YOUR FIRST OMAHA (Days 45-52)
  * Lesson text keyed by topic; course2Lessons.mjs places each topic in its
- * 'lesson-c2-c-N' slot. ICM figures come from pokerMath.icmEquities and
- * icmCallThreshold; Omaha counts and pot-limit sizes from course2Math.mjs.
+ * 'lesson-c2-c-N' slot. Final table ICM figures come from pokerMath.icmEquities
+ * and icmCallThreshold; satellite seat figures come from the exact satellite
+ * module (src/lib/poker/satelliteIcm.mjs, the one the Satellite Calculator
+ * uses); Omaha counts and pot-limit sizes from course2Math.mjs.
  */
 
 import { bountyRequiredEquity, depthIn, icmCallThreshold, icmEquities, mRatio, num, pct } from '../../../lib/learn/pokerMath.js';
@@ -14,6 +16,7 @@ import {
   potLimitMaxRaiseTo,
   startingHands,
 } from '../../../lib/learn/course2Math.mjs';
+import { solveSatelliteSpot } from '../../../lib/poker/satelliteIcm.mjs';
 
 // Stack depth through the stages.
 const EARLY_BB = num(depthIn(20000, 200));
@@ -35,9 +38,9 @@ const FT_SHORT_EQ = pct(FT_EQ[4] / 100);
 
 // Satellite: 11 players left, 10 equal seats.
 export const C_SAT_STACKS = Object.freeze([20000, 25000, 9000, 9000, 9000, 9000, 9000, 9000, 9000, 9000, 2000]);
-const SAT_CALL = icmCallThreshold([...C_SAT_STACKS], new Array(10).fill(1), 0, 1);
-export const C_SAT_NEED_PCT = pct(SAT_CALL.icm);
-const SAT_NOW_PCT = pct(SAT_CALL.now);
+const SAT_CALL = solveSatelliteSpot({ stacks: [...C_SAT_STACKS], seats: 10, heroIndex: 0, villainIndex: 1 });
+export const C_SAT_NEED_PCT = pct(SAT_CALL.requiredEquity);
+const SAT_NOW_PCT = pct(SAT_CALL.seatProbability);
 
 // Bounty: call 10,000 into 11,500 with and without a bounty worth 5,000 chips.
 const BOUNTY_PLAIN = pct(bountyRequiredEquity(10000, 11500, 0));

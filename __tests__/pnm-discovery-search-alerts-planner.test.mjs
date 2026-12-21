@@ -208,7 +208,7 @@ test('global search runs daily tournaments, live catalog rows and zero-result re
 
 test('home operations are admin scoped and invitations require an explicit action', () => {
   const api = read('pages/api/admin/pnm-search-gaps.js');
-  assert.match(api, /await authorize[^]*?return;[^]*?adm\.rpc\('hg_plan_ops'\)/);
+  assert.match(api, /await authorize[^]*?return;[^]*?adm\.rpc\('hg_desk_ops'\)/);
   assert.match(api, /withAdminSecondFactor\(handler/);
   assert.match(api, /private, no-store/);
   const join = read('pages/hub/commander/home-games/join.js');
@@ -239,4 +239,26 @@ test('hydrated invite history and repeated planner renders preserve privacy and 
   const planner=read('src/components/home-games/HomePlanner.jsx');
   assert.ok(planner.includes("<Arrival key={'arrival:'+game}"));
   assert.ok(planner.includes("<GameNotes key={'discussion:'+game}"));
+});
+
+test('night mode is reachable from the host and member views and reuses the authoritative actions',()=>{
+  const group=read('src/components/home-games/HomeCommunity.jsx');
+  const staff=read('pages/hub/commander/home-games/[id]/manage.js');
+  const desk=read('src/components/home-games/GameDesk.jsx');
+  assert.ok(staff.includes("activeTab==='night' && isGroupStaff && <GameDesk manage"));
+  assert.ok(group.includes("tab==='tools' && <GameDesk"));
+  for(const action of ['hg_game_desk','<HomeGameLineup','<HomeAnnouncement','<HomePlanner','cancel_home_game','/api/commander/home-games/events/','visibilitychange'])assert.ok(desk.includes(action));
+  assert.ok(read('pages/hub/commander/home-games/join.js').includes("p_action:'referral_code'"));
+});
+
+test('Game Night uses current event and server acknowledgement before counting approvals and inviting players',()=>{
+  const desk=read('src/components/home-games/GameDesk.jsx');
+  for(const expected of ["r.game_id!==game.id","r.status==='pending'&&r.response==='yes'&&!r.is_confirmed",
+    "action:'approve'","r?.id!==person.id","!r.is_confirmed","hg_continuity","<HomeTrust","listenToLineup(groupId",
+    "audience:'return'","draft.gameId??gameId","row.floor?.matchingLayouts"]) assert.ok(desk.includes(expected),expected);
+  assert.ok(!desk.includes("if(action==='commit')announce("),'Game Is On uses the deduplicated opt-in trigger');
+  const planner=read('src/components/home-games/HomePlanner.jsx');
+  assert.ok(planner.includes('listenToLineup(groupId')&&planner.includes('detach()'));
+  const trust=read('src/components/home-games/HomeTrust.jsx');
+  assert.ok(trust.includes("supabase.rpc('hg_trust'")&&trust.includes("data.left"));
 });

@@ -22,6 +22,7 @@ import {
     normalizeReactions,
     formatMemberSummary,
 } from '../../lib/clubNoticeBoard.mjs';
+import { NOTICE_BOARD_REFRESH, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
 function compressImageIfSupported(file) {
     if (!file || !file.type || !file.type.startsWith('image/') || file.type === 'image/gif') {
@@ -427,7 +428,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
         const s = state.current;
         if (!s.alive || s.denied) return;
         if (s.metaTimer) clearTimeout(s.metaTimer);
-        s.metaTimer = setTimeout(() => {
+        s.metaTimer = pacedTimeout(NOTICE_BOARD_REFRESH, () => {
             s.metaTimer = null;
             if (!s.alive || s.denied || s.loading) return;
             void request('POST', { refreshMeta: true })

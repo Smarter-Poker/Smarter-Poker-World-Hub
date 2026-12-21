@@ -40,23 +40,6 @@
 .host input[type=number] { width:100%; display:block; margin:6px 0; cursor:text }
 .tables { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:16px }
 .card { min-width:0 }
-.room { background-color:#0b1930; background-position:center; border-radius:16px }
-.felt { position:relative; display:grid; place-items:center; margin:auto; max-width:358px; height:400px; background-position:center; background-size:100% 100%; background-repeat:no-repeat }
-.stakes { text-align:center; max-width:40%; font-weight:bold; background:#00152cc9; color:#fff; padding:6px 10px; border-radius:12px }
-.chair {
-  position:absolute; transform:translate(-50%,-50%); width:min(24%,60px); height:60px;
-  display:flex; flex-direction:column; justify-content:center; align-items:center;
-  border-radius:18px; border:1px solid #91b4d8; font-size:12px; line-height:16px; padding:2px;
-  background:linear-gradient(#304e70,#0b1d33); color:white; box-shadow:inset 0 1px #fff7,0 4px 8px #0006;
-}
-.chair b { display:flex; align-items:center; gap:3px; font-size:15px }
-.chair img { border-radius:50%; object-fit:cover }
-.chair small { color:#c4eaff; font-size:11px }
-.chair span { display:block; width:100%; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
-.chair:not(:disabled) { cursor:pointer; background:linear-gradient(#1554af,#052869) }
-.chair[data-favorite=true],.chair:not(:disabled):hover { outline:2px solid #c0f4ff }
-.chair[data-state=Playing],.chair[data-state=Here] { border-color:#93e8ff; background:#0b4562 }
-.chair[data-own=true] { background:#195cca; border-color:white }
 .tv { margin:auto; inset:0; width:100vw; height:100dvh; max-height:100dvh; max-width:100vw; background:#081628; color:white; overflow:auto; padding:clamp(12px,3vw,42px) }
 .tv .tables { grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr)) }
 .tv li,.tv p,.tv h3 { font-size:clamp(16px,1.6vw,32px) }
@@ -84,3 +67,60 @@
 .attention { padding:12px 0; border-block-start:1px solid #597b9d }
 .command select,.ticket select { max-width:100%; min-width:0 }
 .ticket + .row button { font-size:14px }
+.timer { display:block; font-size:12px; text-align:right }
+.nights {
+  background:linear-gradient(#102a4b,#06162d); color:#e1f1ff; min-height:100dvh;
+  padding:calc(var(--sp-header-height,100px) + 20px) max(12px,calc((100% - 860px)/2)) calc(110px + env(safe-area-inset-bottom,0px));
+  overflow-wrap:anywhere;
+}
+.nights > header,.nights > article,.nights > section > article,.nights > section > h2 {
+  padding:14px; margin-block:14px; border-radius:16px; border:1px solid #6989ac;
+  background:linear-gradient(155deg,#16385f,#071a35); box-shadow:inset 0 1px #fff4,0 6px 16px #0002
+}
+.nights > header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px }
+.nights > header h1 { font-size:clamp(22px,4vw,30px); margin:0; color:white; font-weight:bold }
+.nights > section > h2 { font-size:18px; font-weight:bold }
+.nights > nav button,.nights > button,.nights > div button,.roomSelect,.nights > header a,
+.nights > section > article > div > :global(.cmd-btn) {
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px; cursor:pointer;
+  background:linear-gradient(#224972,#0b2240); border:1px solid #83a4c5; color:white;
+  padding:8px 12px; border-radius:10px; font-size:14px; font-weight:600;
+}
+.roomSelect { display:block; width:100%; background-color:#102943; margin-bottom:12px }
+.nights > nav button[aria-pressed=true],.nights > section > article > div > :global(.cmd-btn-primary) {
+  background:linear-gradient(#1360c1,#103986); border-color:#cfedff;
+}
+
+.nights [data-schedule-actions] { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px }
+.nights > section > article > p { margin:8px 0; line-height:1.4 }
+.nights > section > article > h3 { color:white; font-size:18px; font-weight:bold; margin:0 0 6px }
+.nights > header { background:linear-gradient(90deg,#0e2944e6,#123c68b8),url(/images/smarterdesign/chrome-row.webp) center/100% 100% }
+.calendar,.list button {
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px;
+  background:linear-gradient(#185baa,#0f3065); border:1px solid #97bcdd; border-radius:10px;
+  padding:8px 12px; color:white; cursor:pointer;
+}
+.board .list li { min-height:52px }
+.board .list li strong { line-height:1.5; font-size:15px }
+.nights .groups { display:flex; gap:10px; flex-wrap:wrap; padding-bottom:8px }
+.nights .groups > a { display:inline-flex; align-items:center; min-height:44px; color:#b2e8ff; text-decoration:underline }
+.nights .featured { border-color:#9accff; background:linear-gradient(150deg,#123972,#0e233b) }
+.nights article[id] { scroll-margin-top:calc(var(--sp-header-height,100px) + 16px) }
+.groups button {
+  min-height:44px; border-radius:10px; border:1px solid #86a7c9; padding:8px 12px;
+  background:linear-gradient(#1457a5,#102c57); color:white; cursor:pointer;
+}
+
+/* Game-night safety (GameNightSafety.jsx): gunmetal panel, LED rim, the problem button in signal red. */
+.safety { margin:12px 0; padding:12px; border-radius:14px; border:1px solid #6d86a3;
+  background:linear-gradient(160deg,#2a3a4f,#101b2b 60%,#1b2a3d); box-shadow:inset 0 1px #d6ecff55,0 0 0 1px #0a1220,0 0 14px #2f8cff33 }
+.safety button { min-height:44px; padding:8px 12px; border-radius:10px; cursor:pointer; border:1px solid #8099b6;
+  box-shadow:inset 0 1px #c7edff70; color:white; font-weight:700; background:linear-gradient(#234564,#0b1b33) }
+.safety button.danger { background:linear-gradient(#c43a3a,#6d1111); border-color:#ff9a9a; box-shadow:inset 0 1px #ffd1d170,0 0 10px #ff3b3b55 }
+.safety button:disabled { opacity:.6; cursor:default }
+.safetyNote { margin:4px 0 0; font-size:.85rem; color:#cfe3ff }
+.safetyForm { display:grid; gap:10px; margin-top:10px }
+.safetyForm fieldset { border:1px solid #5e7796; border-radius:10px; padding:8px; display:grid; gap:6px }
+.safetyForm textarea { width:100%; min-height:72px; border-radius:8px; border:1px solid #5e7796; background:#07111f; color:white; padding:8px }
+.offline { padding:8px 12px; border-radius:10px; font-weight:700; color:#eaf4ff; border:1px solid #8fa9c6;
+  background:linear-gradient(#3b4d63,#18253a); box-shadow:inset 0 1px #d6ecff70,0 0 10px #2f8cff44 }

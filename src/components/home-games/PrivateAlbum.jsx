@@ -1,0 +1,145 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getAccessToken } from '../../lib/authUtils';
+import { supabase } from '../../lib/supabase';
+
+async function request(group,action,fields={}) {
+  const token=getAccessToken();
+  if (!token) throw new Error('Sign In First');
+  const reply=await fetch('/api/home-games/album',{
+    method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify({group,action,...fields})
+  });
+  const data=await reply.json();
+  if (!reply.ok || !data?.ok) throw new Error(data?.error || 'Album Unavailable');
+  return data;
+}
+function readPhoto(file) {
+  return new Promise((resolve,reject)=>{
+    if (!file?.size || file.size>2*1024*1024) return reject(new Error('Choose A Photo Under 2 MB'));
+    const reader=new FileReader();
+    reader.onerror=()=>reject(new Error('Could Not Read Photo'));
+    reader.onload=()=>resolve(reader.result);
+    reader.readAsDataURL(file);
+  });
+}
+
+export default function PrivateAlbum({groupId,people=false}) {
+  const [data,set]=useState(null);
+  const [photo,show]=useState(null);
+  const [filter,choose]=useState('');
+  const [notice,tell]=useState('');
+  const [pending,wait]=useState(false);
+  const [live,connected]=useState(false);
+  const gen=useRef(0);
+  const reading=useRef(0);
+  const writing=useRef(false);
+
+  const reload=useCallback(async()=>{
+    const id=++gen.current;
+    reading.current++;
+    show(null);
+    if (document.hidden || !navigator.onLine) {set(null);return;}
+    try {
+      const result=await request(groupId,'list');
+      if (id===gen.current) {
+        set(result);
+        tell(old=>old==='Opening Photo...' || old.startsWith('Album Access')?'':old);
+        choose(old=>result.photos.some(row=>row.album===old)?old:'');
+      }
+    } catch {
+      if (id===gen.current) {set(null);tell('Album Access Unavailable. Check Membership And Connection.');}
+    }
+  },[groupId]);
+  useEffect(()=>{
+    let active=true;
+    reload();
+    const channel=supabase.channel('hg-album-'+groupId)
+      .on('broadcast',{event:'changed'},reload)
+      .subscribe(status=>{
+        if (!active) return;
+        connected(status==='SUBSCRIBED');
+        if (status==='SUBSCRIBED') reload();
+        else {reading.current++;show(null);}
+      });
+    window.addEventListener('offline',reload);
+    window.addEventListener('online',reload);
+    document.addEventListener('visibilitychange',reload);
+    return ()=>{
+      active=false;gen.current++;reading.current++;
+      window.removeEventListener('offline',reload);
+      window.removeEventListener('online',reload);
+      document.removeEventListener('visibilitychange',reload);
+      supabase.removeChannel(channel);
+    };
+  },[groupId,reload]);
+  async function view(id) {
+    const seq=++reading.current;
+    show(null);tell('Opening Photo...');
+    try {
+      const result=await request(groupId,'read',{id});
+      if(seq===reading.current) {show({id,src:'data:image/jpeg;base64,'+result.jpeg});tell('');}
+    } catch {if(seq===reading.current) {tell('Photo Unavailable.');await reload();}}
+  }
+  async function write(action,fields,form) {
+    if (writing.current || !data) return;
+    writing.current=true;wait(true);tell('');
+    try {
+      if (form) fields.image=await readPhoto(form.elements.image.files[0]);
+      await request(groupId,action,fields);
+      form?.reset();
+      if (action==='upload') choose(fields.album.trim());
+      tell(action==='remove'?'Photo Removed':'Saved');
+    } catch (error) {
+      tell(error.message==='Choose A Photo Under 2 MB'?error.message:'Change Unconfirmed. Check The Album, Photo Size And Membership Before Trying Again.');
+    } finally {
+      await reload();
+      writing.current=false;wait(false);
+    }
+  }
+  return <section aria-label={people?'Member Anniversaries':'Member Photo Albums'}>
+    <header><h3>{people?'Member Anniversaries':'Members Only · Photo Albums'}</h3>
+      <button type="button" disabled={pending} onClick={()=>{tell('');reload();}}>Refresh {people?'Anniversaries':'Albums'}</button>
+    </header>
+    {!live && <p role="status">Connecting To Live Updates. Reopen The Album If Photos Are Unavailable.</p>}
+    {notice && <p role="status">{notice}</p>}
+    {!data && !notice && <p role="status">Checking Access...</p>}
+    {data && <fieldset disabled={pending}>
+      {people ? <>
+        <label><input type="checkbox" checked={data.share} onChange={e=>write('anniversary',{enabled:e.target.checked})}/>
+          Show My Joining Month And Day To Approved Members</label>
+        {!data.anniversaries.length && <p>No Shared Anniversaries Yet</p>}
+        {data.anniversaries.map((a,i)=><p key={i}>{a.name} · {a.date}</p>)}
+      </> : <>
+        <details>
+          <summary>Add A Private Photo</summary>
+          <form onSubmit={e=>{
+            e.preventDefault();
+            const form=e.currentTarget;
+            write('upload',{album:form.elements.album.value,caption:form.elements.caption.value,
+              id:crypto.randomUUID(),consent:form.elements.consent.checked},form);
+          }}>
+            <p>Only Approved Members Can Open These Photos. People Can Save Copies. Avoid Addresses, Hole Cards And Sensitive Information.</p>
+            <label>Album Name<input required name="album" maxLength={60} defaultValue={filter || 'Game Night'}/></label>
+            <label>Photo Description<input required name="caption" maxLength={180}/></label>
+            <label>Photo · JPEG, PNG Or WebP Up To 2 MB<input required name="image" type="file" accept="image/png,image/jpeg,image/webp"/></label>
+            <label><input required name="consent" type="checkbox"/>I Have Permission From Everyone Shown To Share This Photo Here.</label>
+            <button type="submit">Share With Members</button>
+          </form>
+        </details>
+        {!!data.photos.length && <label>Browse Albums<select value={filter} onChange={e=>{reading.current++;show(null);choose(e.target.value);}}>
+          <option value="">All Albums</option>
+          {Array.from(new Set(data.photos.map(p=>p.album))).map(a=><option value={a} key={a}>{a}</option>)}
+        </select></label>}
+        <p>{data.photos.length} Of 120 Photos · Remove Old Photos To Make Room</p>
+        {data.photos.filter(p=>!filter || p.album===filter).map(p=><article key={p.id}>
+          <h3>{p.album}</h3><p>{p.caption}</p><p>{p.author} · {new Date(p.created).toLocaleDateString()}</p>
+          {photo?.id===p.id && <img src={photo.src} alt={p.caption}/>}
+          <nav>
+            <button type="button" disabled={!live} onClick={()=>photo?.id===p.id?show(null):view(p.id)}>{photo?.id===p.id?'Close Photo':'View Photo'}</button>
+            {p.remove && <button type="button" onClick={()=>{if(window.confirm('Remove This Photo From The Album?')) write('remove',{id:p.id});}}>Remove Photo</button>}
+          </nav>
+        </article>)}
+      </>}
+    </fieldset>}
+  </section>;
+}

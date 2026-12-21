@@ -1,0 +1,171 @@
+name: Trivia PvP Nightly Live Check
+
+# Once a day, joins a real 10-diamond Trivia 1v1 on https://smarter.poker at
+# phone width, plays every question by tapping, waits for the server's settled
+# result and reopens it in Match History (scripts/qualification/triviaLive.mjs,
+# TRIVIA_LIVE_MODE=pvp, plain match: no runback, so no same-opponent cooldown).
+#
+# It plays only as the isolated Trivia PvP qualification fixture
+# (scripts/ci/trivia-pvp-qa-identity.mjs): trivia-pvp@probe.smarter.poker,
+# marked in app_metadata, an ordinary non-admin player and not a horse. It has
+# no password. The mint step alone holds the service credential and signs it
+# in password-less; the proof step holds the publishable key and that session.
+# It never signs in as the brand account, the owner or an admin.
+#
+# The time, 13:17 UTC (07:17 Central standard, 08:17 daylight), sits outside
+# the 23:45-04:15 Central release schema freeze, the 4-6 AM Central games-closed
+# window and the :50-:03 UTC hourly break. The Academy check's 09:17 UTC slot
+# (03:17 Central) is inside the freeze, so this has its own schedule.
+#
+# The same run then plays a second 10-diamond match, answers three questions
+# and leaves (TRIVIA_PVP_LEAVE_EARLY=1). Through the server, never the UI, it
+# proves the left match stays open with its stake held and nothing more
+# recorded or settled early, and records the match id in its report. The next
+# night's run reads that record from the previous run's artifact (actions:
+# read) BEFORE any page opens, so nobody polls the match in between, and
+# proves the hourly trivia-pool-guard sweep settled it after its deadline on
+# the committed answers, never as a win for the leaver (leave-early-unsettled,
+# leave-early-defect, leave-early-unknown). No second schedule.
+#
+# A failure opens (or updates) one GitHub issue labelled trivia-pvp-nightly;
+# the next passing run closes it. It never deploys, retries, repairs or
+# certifies a release.
+#
+# Why GitHub Actions and not Open Claw (CLAUDE.md 11.4): it drives a real
+# browser with Playwright against production and files GitHub issues, which is
+# CI-side work with no application logic, like academy-nightly-live-check.
+#
+# identity_setup (manual only, owner-approved 2026-12-17): creates the marked
+# fixture without a password if absent and tops its diamonds up to 500 through
+# add_diamonds_to_balance with a per-month idempotent reference, only while
+# its balance is below 100. A scheduled run never sets up or funds anything.
+
+on:
+  schedule:
+    - cron: '17 13 * * *'   # 07:17 Central standard time
+  workflow_dispatch:
+    inputs:
+      identity_setup:
+        description: Create (if absent) and fund (if below 100) the isolated Trivia PvP fixture before the proof
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+concurrency:
+  group: trivia-pvp-nightly-live-check
+  cancel-in-progress: false
+
+jobs:
+  live:
+    name: Play A Live 1v1 As The Isolated Fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Require main
+        run: test "$GITHUB_REF" = refs/heads/main
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts --no-audit
+        env:
+          HUSKY: '0'
+
+      - name: Set up and fund the isolated fixture (manual only)
+        if: github.event_name == 'workflow_dispatch' && inputs.identity_setup
+        env:
+          TRIVIA_PVP_QA_SETUP: '1'
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/trivia-pvp-qa-identity.mjs setup
+
+      - name: Find the last leave-early match to verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          out="$RUNNER_TEMP/trivia-pvp-prior-leave.json"
+          echo '{}' > "$out"
+          for id in $(gh run list --workflow trivia-pvp-nightly-live-check.yml --branch main --status completed --limit 10 --json databaseId --jq '.[].databaseId'); do
+            [ "$id" = "$GITHUB_RUN_ID" ] && continue
+            dir="$RUNNER_TEMP/prior-$id"
+            gh run download "$id" --name "trivia-pvp-nightly-$id" --dir "$dir" >/dev/null 2>&1 || continue
+            if node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.exit(r.leaveEarly&&r.leaveEarly.matchId?0:1)' "$dir/trivia-live-pvp.json" 2>/dev/null; then
+              node -e 'const fs=require("fs");const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const l=r.leaveEarly;fs.writeFileSync(process.argv[2],JSON.stringify({matchId:l.matchId,answered:l.answered,deadlineAt:l.deadlineAt,leftAt:l.leftAt,runId:process.argv[3]}))' "$dir/trivia-live-pvp.json" "$out" "$id"
+              break
+            fi
+          done
+          cat "$out"
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Mint a session for the isolated fixture
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/trivia-pvp-qa-identity.mjs mint-session "$RUNNER_TEMP/trivia-pvp-session.json"
+
+      - name: Play a live 1v1 on production
+        timeout-minutes: 25
+        env:
+          TRIVIA_LIVE_MODE: pvp
+          TRIVIA_RUNBACK: none
+          TRIVIA_PVP_LEAVE_EARLY: '1'
+          TRIVIA_PVP_PRIOR_LEAVE_FILE: ${{ runner.temp }}/trivia-pvp-prior-leave.json
+          TRIVIA_LIVE_EVIDENCE_DIR: ${{ runner.temp }}/trivia-pvp-nightly
+          TRIVIA_PVP_SESSION_FILE: ${{ runner.temp }}/trivia-pvp-session.json
+          NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/qualification/triviaLive.mjs
+
+      - name: Keep the evidence, never sessions
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trivia-pvp-nightly-${{ github.run_id }}
+          path: ${{ runner.temp }}/trivia-pvp-nightly
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Raise or update the Trivia PvP alert
+        if: failure() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPORT: ${{ runner.temp }}/trivia-pvp-nightly/trivia-live-pvp.json
+        run: |
+          gh label create trivia-pvp-nightly --color B60205 --description "Trivia PvP nightly live check is failing" 2>/dev/null || true
+          reason="The check stopped before the proof wrote a report (a setup, fixture or sign-in step failed). This is not a pass."
+          if [ -s "$REPORT" ]; then
+            reason=$(node -e 'const r=require(process.argv[1]);console.log((r.error||"no error recorded")+" (passed cases: "+(r.cases||[]).length+")")' "$REPORT")
+          fi
+          title="Trivia PvP Nightly Check Is Failing"
+          printf '## Trivia PvP Nightly Live Check Failed\n\n%s\n\nIf the run names fixture-missing or fixture-unfunded, dispatch this workflow with identity_setup.\nleave-early-unsettled: last night's abandoned match still holds its stake, so the hourly trivia-pool-guard sweep did not settle it; see the TriviaEscrowHeldPastDue Production Alert.\nleave-early-defect: the server recorded, settled or paid an abandoned match wrongly (for example a win for the player who left).\nleave-early-unknown: the server could not be read; this is not a pass.\n\nRun: %s\n' "$reason" "$RUN_URL" > "$RUNNER_TEMP/issue-body.md"
+          open=$(gh issue list --label trivia-pvp-nightly --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue edit "$open" --title "$title" --body-file "$RUNNER_TEMP/issue-body.md"
+            gh issue comment "$open" --body "Still failing. Run: $RUN_URL"
+          else
+            gh issue create --title "$title" --label trivia-pvp-nightly --body-file "$RUNNER_TEMP/issue-body.md"
+          fi
+
+      - name: Close the Trivia PvP alert after a passing run
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for n in $(gh issue list --label trivia-pvp-nightly --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The live Trivia PvP check passes again: $RUN_URL"
+          done

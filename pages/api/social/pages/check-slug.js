@@ -6,7 +6,8 @@
  * Returns: { available: boolean, formatted: string, error?: string }
  */
 import { createClient } from '../../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../../src/lib/apiRateLimit';
+import { PAGE_SLUG_CHECK } from '../../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -79,7 +80,7 @@ export default async function handler(req, res) {
     }
 
     // Rate limit: prevent brute-force slug enumeration
-    if (!applyRateLimit(req, res, LIMITS.read)) return;
+    if (!applyRateLimit(req, res, PAGE_SLUG_CHECK.limit)) return;
 
     // CDN cache: short TTL since availability can change
     res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=10');

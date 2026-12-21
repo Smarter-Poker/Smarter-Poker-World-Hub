@@ -8,6 +8,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
+const EMPLOYEE_TIME_CLOCK_SELECT = 'id, venue_id, staff_id, clock_in, clock_out, hours_worked, created_at';
+
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
@@ -57,7 +59,7 @@ export default async function handler(req, res) {
 
           const { data: entries, error } = await getSupabase()
               .from('commander_time_clock')
-              .select('*')
+              .select(EMPLOYEE_TIME_CLOCK_SELECT)
               .eq('staff_id', staff_id)
               .eq('venue_id', venue_id)
               .gte('clock_in', from)

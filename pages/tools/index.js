@@ -16,7 +16,9 @@ import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
-import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import { buildSignupUrl, openQuickSignup } from '../../src/components/seo/SmarterQuickSignupSheet';
+import r1 from '../../src/components/tools/ToolPagesR1.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -69,12 +71,12 @@ const INTERACTIVE_TOOLS = [
     formula: 'Risk Of Ruin = exp(-2 * Winrate * Bankroll_BB / Variance_BB)',
   },
   {
-    name: 'Short-Stack Push/Fold Nash Equilibrium Chart',
+    name: 'Short-Stack Push/Fold Chart By Seat',
     href: '/tools/push-fold-calculator',
     mdHref: '/tools/push-fold-calculator.md',
     badge: '5BB-20BB Jam',
     summary:
-      'Unexploitable Short-Stack Tournament All-In Shove And Call Ranges From 5BB To 20BB With Big Blind Antes Across Every 6-Max Seat.',
+      'Short-Stack Tournament All-In Shove And Call Ranges From 5BB To 20BB With Big Blind Antes: Heads-Up Nash For The Small Blind, An Approximate Single-Caller Chart For Every Other Seat.',
     formula: 'EV(Shove) = Fold% * Dead_Pot + Call% * (Equity * Final_Pot - Stack)',
   },
   {
@@ -135,9 +137,9 @@ const INTERACTIVE_TOOLS = [
     name: 'Tournament Payout & Prize Pool Distribution Calculator',
     href: '/tools/payout-calculator',
     mdHref: '/tools/payout-calculator.md',
-    badge: 'TDA Prize Pool',
+    badge: 'Prize Pool',
     summary:
-      'Generates Official TDA-Compliant Tournament Prize Pool Distributions Across Top 10%, Top 15%, Top 20%, And Winner-Take-All Payout Structures With Bubble Factor Estimates.',
+      'Computes Tournament Prize Pools And Estimated Payout Distributions (Smarter.Poker Default Payout Curve, Not An Official Standard) Across Top 10%, Top 15%, Top 20%, And Winner-Take-All Structures With An Exact Equal-Stack ICM Money Bubble Factor.',
     formula: 'Net Prize Pool = Entries * (Buy_In - Fee) + Rebuys * Buy_In + Added_Money',
   },
   {
@@ -150,12 +152,12 @@ const INTERACTIVE_TOOLS = [
     formula: 'Rake BB/100 = ((Pots_Won_Hr * Avg_Drop / Big_Blind) / Hands_Per_Hr) * 100',
   },
   {
-    name: 'GTO Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator',
+    name: 'Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator',
     href: '/tools/3bet-calculator',
     mdHref: '/tools/3bet-calculator.md',
     badge: '3-Bet & 4-Bet Math',
     summary:
-      'Calculates Solver-Approved In-Position And Out-Of-Position 3-Bet, Multiway Squeeze, And 4-Bet Sizing In Big Blinds With Villain Minimum Defense Frequency (MDF).',
+      'Calculates In-Position And Out-Of-Position 3-Bet, Multiway Squeeze, And 4-Bet Sizing In Big Blinds From A Standard Sizing Rule (A Convention), With Villain Minimum Defense Frequency (MDF).',
     formula: '3-Bet Size = Open_BB * ((IP ? 3.0 : 4.0) + 1.0 * Callers)',
   },
   {
@@ -191,7 +193,7 @@ const INTERACTIVE_TOOLS = [
     mdHref: '/tools/poker-tax-calculator.md',
     badge: 'IRS Form W-2G & 165d',
     summary:
-      'Estimates US Federal Poker Taxes, IRS $5,000 Form W-2G Tournament Reporting Triggers, And Recreational Schedule A Vs Professional Schedule C Net Session Deductions.',
+      'Estimates Tax Year 2026 US Federal Poker Taxes With The 90% Loss Deduction Rule, Form W-2G Tournament Reporting Checks, And Recreational Schedule A Vs Professional Schedule C Net Session Deductions.',
     formula: 'Deductible Losses = Min(Gross_Winning_Sessions, Gross_Losing_Sessions)',
   },
   {
@@ -231,12 +233,12 @@ const INTERACTIVE_TOOLS = [
     formula: '5-Axis Weighted Profile Match + Custom 7-Day Tool Curriculum',
   },
   {
-    name: 'Interactive Flop Board Texture & GTO C-Bet Frequency Analyzer',
+    name: 'Interactive Flop Board Texture & C-Bet Guideline Analyzer',
     href: '/tools/board-texture-analyzer',
     mdHref: '/tools/board-texture-analyzer.md',
-    badge: 'Flop C-Bet Solver',
+    badge: 'Flop C-Bet Guideline',
     summary:
-      'Analyzes Any 3-Card Flop For Connectedness (0-100), Dynamic Vs Static Rating, Range And Nut Advantage, And Optimal 33% Vs 75% GTO C-Bet Frequencies.',
+      'Analyzes Any 3-Card Flop For Suit Texture, Pairing, Connectedness And Exact Draw Density, With An Approximate Rule-Of-Thumb C-Bet Guideline By Board Class.',
     formula: 'Connectedness + Range Advantage -> Check% / Small 33% Bet% / Big 75% Bet%',
   },
   {
@@ -281,7 +283,7 @@ const INTERACTIVE_TOOLS = [
     mdHref: '/tools/satellite-calculator.md',
     badge: 'Satellite Bubble',
     summary:
-      'Computes Target Average Seat Stack, Hero Seat Lock Percentage, Satellite Bubble Factor (1.5x-8.0x), And Required All-In Calling Equity Showing When To Fold AA/KK.',
+      'Computes Target Average Seat Stack, Exact ICM Seat Probability, Satellite Bubble Factor, And Required All-In Calling Equity Showing When To Fold AA/KK.',
     formula: 'Target Seat Stack = Total_Chips / Seats_Awarded | Req Eq = BF / (BF + 1)',
   },
   {
@@ -335,8 +337,8 @@ const INTERACTIVE_TOOLS = [
     mdHref: '/tools/late-reg-calculator.md',
     badge: 'Late-Reg ICM Boost',
     summary:
-      'Computes ICM Chip Appreciation And Free Dollar Equity Gained When Entering A Tournament At 15BB To 30BB With 40% To 60% Of The Field Already Eliminated.',
-    formula: 'Late-Reg ICM Entry Value = Net_Buy_In * (Field_Remaining_Fraction)^(-0.235)',
+      'Prices A Late-Registration Starting Stack With Exact Malmuth-Harville ICM Against Equal Opponent Stacks And A Stated Payout Ladder, Compared With Its Level 1 Value.',
+    formula: 'Late-Reg Stack Value = Sum Over Paid Places Of P(Hero Finishes K-th) * Payout_K (Malmuth-Harville, Equal Opponent Stacks)',
   },
   {
     name: 'Poker Winrate Confidence-Interval & Sample Size Calculator',
@@ -438,19 +440,19 @@ const INTERACTIVE_TOOLS = [
     formula: 'Cumulative Fold % = 1 - (1 - Flop_Fold) * (1 - Turn_Fold) * (1 - River_Fold)',
   },
   {
-    name: 'Heads-Up & 3-Max Spin Push/Fold Nash Equilibrium Solver',
+    name: 'Heads-Up Push/Fold Nash Equilibrium Chart',
     href: '/tools/heads-up-push-fold-calculator',
     mdHref: '/tools/heads-up-push-fold-calculator.md',
-    badge: '1BB-25BB HU Nash',
+    badge: '1BB-20BB HU Nash',
     summary:
-      'Interactive 13x13 Heads-Up And 3-Max Spin/Hyper SNG 1BB-25BB Nash Equilibrium Small Blind Push, Big Blind Call, And Limp-Trap Hand Matrix Explorer.',
+      'Interactive 13x13 Heads-Up 1BB-20BB Nash Equilibrium Small Blind Push, Big Blind Call Hand Matrix Explorer.',
     formula: 'Unexploitable HU Nash Shove & Call Thresholds Across 169 Canonical Hands',
   },
   {
     name: 'Blind-Vs-Blind (SB Vs. BB) Limp, Open & 3-Bet Matrix Explorer',
     href: '/tools/blind-vs-blind-calculator',
     mdHref: '/tools/blind-vs-blind-calculator.md',
-    badge: 'SB Vs. BB GTO Matrix',
+    badge: 'SB Vs. BB Pot Odds & MDF',
     summary:
       'Explores 100BB, 50BB, And 25BB Blind-Vs-Blind Small Blind Limp/Raise Strategies And Big Blind Iso-Raise/3-Bet Defense Frequencies Across A 13x13 Grid.',
     formula: 'SB Strategy Mix (Limp / Open-Raise / Fold) Vs. BB Iso-Raise & 3-Bet Defense',
@@ -461,7 +463,7 @@ const INTERACTIVE_TOOLS = [
     mdHref: '/tools/shot-taking-calculator.md',
     badge: 'Shot-Taking & Stop-Loss',
     summary:
-      'Plans Disciplined Higher-Stake Shot-Taking With Mandatory Move-Down Stop-Loss Triggers, Blended Risk Of Ruin, And Rebuild Duration At Base Stakes.',
+      'Plans Disciplined Higher-Stake Shot-Taking With Mandatory Move-Down Stop-Loss Floors, Stick Probability, And Rebuild Duration At Base Stakes.',
     formula: 'Move-Down Trigger Floor = Starting_Bankroll - (Stop_Loss_Buy_Ins * Shot_100BB)',
   },
   {
@@ -596,6 +598,16 @@ const TOOLS_FAQS = [
 
 const TOOLS = INTERACTIVE_TOOLS;
 
+// The directory's intro (formerly its masthead): same lead, stats and calls to action.
+const DIRECTORY_LEAD =
+  '52 Free Browser-Native Poker Calculators, 13x13 GTO Preflop Ranges, ICM Solvers & Bankroll Math - Zero Paywalls.';
+const DIRECTORY_STATS = [
+  { label: 'Free Calculators', value: '52 Tools' },
+  { label: 'Preflop Ranges', value: '169 Hands' },
+  { label: 'AI MCP Endpoints', value: '70 Tools' },
+  { label: 'Account Tier', value: '100% Free' },
+];
+
 function PokerToolsDirectoryPage() {
   // This page's room-count read (its venueStats prop, venueStatsContext).
   const roomLabel = useRoomLabel();
@@ -655,8 +667,30 @@ function PokerToolsDirectoryPage() {
     ];
   }, [pageDesc]);
 
+  // The intro's free-account call (the old masthead's primary action): a real
+  // sign-up link that opens the quick sheet on a plain click.
+  const signupHref = buildSignupUrl({ redirectPath: '/tools', unlockKey: 'masthead-tools', source: 'masthead-tools' });
+  const handleSignupClick = (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    openQuickSignup({
+      unlockKey: 'masthead-tools',
+      eyebrow: 'Smarter.Poker GTO & Tournament Math Suite',
+      title: 'Create Your Free Smarter.Poker Account',
+      subtitle: DIRECTORY_LEAD,
+      redirectPath: '/tools',
+      source: 'masthead-tools',
+    });
+  };
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Smarter.Poker Provides <strong>52 Free Browser-Native Tools (51 Interactive Calculators + Embeds &amp; Streamer Bot API)</strong> Covering Exact Multiway Hand Equity, Malmuth-Harville ICM Prize Pool Valuation, Tournament Deal &amp; ICM Chop Calculator, 13x13 GTO Preflop Ranges, Pot Odds And Minimum Defense Frequency (MDF), Poker Outs &amp; Rule Of 2 And 4, Risk Of Ruin Bankroll Math, Variance &amp; Downswing Simulator, Short-Stack Push/Fold Charts, PKO Bounty Discounts, Winrate Conversion, Multi-Way Side Pots, Tournament Blind Schedules, Geometric SPR Bet Sizing, Pot-Limit Omaha Max Bets, PLO Wrap &amp; Nut-Out Analyzer, Tournament Late-Reg ICM EV Calculator, Winrate Confidence-Interval Calculator, Poker Trip &amp; Series Budget Planner, WPT/Triton Poker Action Shot Clock, GTO Geometric 2e/3e Bet-Sizing Planner, Live Table-Selection Grader, MTT Session &amp; ABI Grind Planner, Multiway All-In EV Calculator, Mystery Bounty Envelope Tracker, Final Table Bubble Factor Matrix, River Bluff-Catching Solver, Multi-Street Barrel EV Solver, Heads-Up Push/Fold Nash Solver, Blind-Vs-Blind SB Vs. BB Explorer, Bankroll Shot-Taking Planner, Pre-Session Warmup &amp; Cooldown Routine, Home Game Tournament Director, And 10-Question Poker IQ Test.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: '100vh', background: '#070b14', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -670,80 +704,61 @@ function PokerToolsDirectoryPage() {
         <link key="hreflang-x-default" rel="alternate" hrefLang="x-default" href="https://smarter.poker/tools" />
       </SEOHead>
 
-      <main style={{ maxWidth: 1120, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-          <Link href="/" style={{ color: '#38bdf8', textDecoration: 'none' }}>Smarter.Poker</Link>
-          {' / '}
-          <Link href="/hub" style={{ color: '#38bdf8', textDecoration: 'none' }}>Hub</Link>
-          {' / '}
-          <span>Poker Tools &amp; Calculators</span>
-        </nav>
-
-        <div style={{ marginBottom: 22 }}>
-          <SmarterSeoMasthead
-            vertical="tools"
-            eyebrow="Smarter.Poker GTO & Tournament Math Suite"
-            title="Free Interactive Poker Calculators, GTO Solvers & Tournament Math Tools"
-            lead="52 Free Browser-Native Poker Calculators, 13x13 GTO Preflop Ranges, ICM Solvers & Bankroll Math - Zero Paywalls."
-            stats={[
-              { label: 'Free Calculators', value: '52 Tools' },
-              { label: 'Preflop Ranges', value: '169 Hands' },
-              { label: 'AI MCP Endpoints', value: '70 Tools' },
-              { label: 'Account Tier', value: '100% Free' },
-            ]}
-            redirectPath="/tools"
-            unlockKey="masthead-tools"
-            primaryCtaLabel="Create Free Account"
-            secondaryHref="/tools/poker-odds-calculator"
-            secondaryLabel="Open Odds Calculator"
-          />
-        </div>
-
+      <ToolPageShell
+        slug="tools"
+        crumb="Poker Tools & Calculators"
+        heading="Free Interactive Poker Calculators, GTO Solvers & Tournament Math Tools"
+        helpAnswer={directAnswer}
+        faqs={TOOLS_FAQS}
+        intro={(
+          <>
+            <p className={r1.eyebrow}>Smarter.Poker GTO &amp; Tournament Math Suite</p>
+            <p className="sd-tool-lead">{DIRECTORY_LEAD}</p>
+            <div className="sd-tool-metrics sd-tool-metrics-compact">
+              {DIRECTORY_STATS.map((s) => (
+                <div key={s.label} className="sd-metric">
+                  <span className="sd-metric-label">{s.label}</span>
+                  <span className="sd-metric-value sd-metric-status">{s.value}</span>
+                </div>
+              ))}
+            </div>
+            <p className="sd-tool-note">
+              Free Smarter.Poker Account: Save Ranges, Track Live Venues &amp; Drill 107 GTO Games
+            </p>
+            <div className={r1.actionGrid}>
+              <a href={signupHref} rel="nofollow" onClick={handleSignupClick} className="sd-button sd-primary">
+                Create Free Account
+              </a>
+              <Link href="/tools/poker-odds-calculator" className="sd-button">
+                Open Odds Calculator
+              </Link>
+            </div>
+          </>
+        )}
+      >
         <SmarterScheduleAlertBar
           variant="tool"
           label="52 Free Poker Calculators"
           redirectPath="/tools"
         />
 
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-          <strong>Direct Answer:</strong> Smarter.Poker Provides <strong>52 Free Browser-Native Tools (51 Interactive Calculators + Embeds &amp; Streamer Bot API)</strong> Covering Exact Multiway Hand Equity, Malmuth-Harville ICM Prize Pool Valuation, Tournament Deal &amp; ICM Chop Calculator, 13x13 GTO Preflop Ranges, Pot Odds And Minimum Defense Frequency (MDF), Poker Outs &amp; Rule Of 2 And 4, Risk Of Ruin Bankroll Math, Variance &amp; Downswing Simulator, Short-Stack Push/Fold Charts, PKO Bounty Discounts, Winrate Conversion, Multi-Way Side Pots, Tournament Blind Schedules, Geometric SPR Bet Sizing, Pot-Limit Omaha Max Bets, PLO Wrap &amp; Nut-Out Analyzer, Tournament Late-Reg ICM EV Calculator, Winrate Confidence-Interval Calculator, Poker Trip &amp; Series Budget Planner, WPT/Triton Poker Action Shot Clock, GTO Geometric 2e/3e Bet-Sizing Planner, Live Table-Selection Grader, MTT Session &amp; ABI Grind Planner, Multiway All-In EV Calculator, Mystery Bounty Envelope Tracker, Final Table Bubble Factor Matrix, River Bluff-Catching Solver, Multi-Street Barrel EV Solver, Heads-Up Push/Fold Nash Solver, Blind-Vs-Blind SB Vs. BB Explorer, Bankroll Shot-Taking Planner, Pre-Session Warmup &amp; Cooldown Routine, Home Game Tournament Director, And 10-Question Poker IQ Test.
-        </p>
+        <section className="sd-panel" aria-label="Direct Answer">
+          {directAnswer}
+        </section>
 
         {/* Pinned & Featured Quick-Launch Shelf */}
         <section
           aria-label="Pinned And Featured Quick-Launch Shelf"
-          style={{
-            background: '#0f172a',
-            border: '1px solid #1e293b',
-            borderRadius: 0,
-            padding: 18,
-            marginBottom: 22,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>
+          <h2 className="sd-section-title">
             Pinned &amp; Featured Quick-Launch Shelf
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(225px, 1fr))', gap: 10 }}>
+          </h2>
+          <div className={r1.shelf}>
             {FEATURED_QUICK_LAUNCH.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '10px 14px',
-                  background: '#070b14',
-                  border: '1px solid #1e293b',
-                  borderRadius: 0,
-                  color: '#f8fafc',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  textDecoration: 'none',
-                }}
-              >
+              <Link key={item.href} href={item.href} className={'sd-button ' + r1.shelfItem}>
                 <span>{item.label}</span>
-                <span style={{ fontSize: 11, color: '#38bdf8', background: '#1e293b', padding: '2px 7px', borderRadius: 0 }}>
+                <span className={r1.tag}>
                   {item.tag}
                 </span>
               </Link>
@@ -754,165 +769,119 @@ function PokerToolsDirectoryPage() {
         {/* Instant Search & Category Filter Bar */}
         <section
           aria-label="Instant Search And Category Filter Bar"
-          style={{
-            background: '#0f172a',
-            border: '1px solid #1e293b',
-            borderRadius: 0,
-            padding: 18,
-            marginBottom: 28,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ marginBottom: 12 }}>
-            <label htmlFor="tools-instant-search" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 6 }}>
+          <div className="sd-field">
+            <label htmlFor="tools-instant-search" className="sd-field-label">
               Instant Filter Across All 52 Interactive Poker Calculators &amp; Solvers
             </label>
             <input
               id="tools-instant-search"
+              className="sd-input"
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter By Name, Formula, ICM, PLO Wrap, Geometric 3e, Shot Clock, Late-Reg, Rake..."
-              style={{
-                width: '100%',
-                padding: '11px 14px',
-                background: '#070b14',
-                border: '1px solid #38bdf8',
-                borderRadius: 0,
-                color: '#f8fafc',
-                fontSize: 14,
-                boxSizing: 'border-box',
-              }}
             />
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <div className={r1.filterRow}>
+            <div className={r1.filters} role="group" aria-label="Tool Category">
               {TOOL_FILTER_CATEGORIES.map((cat) => {
                 const isActive = activeCategory === cat;
                 return (
                   <button
                     key={cat}
                     type="button"
+                    aria-pressed={isActive}
                     onClick={() => setActiveCategory(cat)}
-                    style={{
-                      padding: '7px 13px',
-                      borderRadius: 0,
-                      border: isActive ? '1px solid #38bdf8' : '1px solid #1e293b',
-                      background: isActive ? '#38bdf8' : '#070b14',
-                      color: isActive ? '#070b14' : '#cbd5e1',
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
+                    className="sd-button"
                   >
                     {cat}
                   </button>
                 );
               })}
             </div>
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#34d399' }}>
+            <span className={r1.count} aria-live="polite">
               Showing {filteredTools.length} Of {INTERACTIVE_TOOLS.length} Tools
             </span>
           </div>
         </section>
 
-        {/* Grid Of Interactive Calculators */}
-        <section style={{ marginBottom: 44 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
+        {/* Grid Of Interactive Calculators. Each card is clickable as a whole:
+            its title link stretches over the card, and the Markdown API and
+            Launch links sit above that layer, so a click navigates once. */}
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Complete Suite Of 52 Interactive Poker Calculators ({filteredTools.length} Displayed)
           </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 18 }}>
+          <div className={r1.toolGrid}>
             {filteredTools.map((tool) => (
-              <div
-                key={tool.href}
-                style={{
-                  background: '#0f172a',
-                  border: '1px solid #1e293b',
-                  borderRadius: 0,
-                  padding: 20,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', padding: '4px 9px', borderRadius: 0, background: '#1e293b', color: '#38bdf8' }}>
+              <article key={tool.href} className={r1.toolCard}>
+                <div className={r1.toolTop}>
+                  <div className={r1.toolHead}>
+                    <span className={r1.tag}>
                       {tool.badge}
                     </span>
-                    <a href={tool.mdHref} rel="nofollow" style={{ fontSize: 12, color: '#64748b', textDecoration: 'none' }}>
+                    <a href={tool.mdHref} rel="nofollow" className={r1.toolMd}>
                       Markdown API
                     </a>
                   </div>
-                  <h3 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 8px 0' }}>
-                    <Link href={tool.href} style={{ color: '#f8fafc', textDecoration: 'none' }}>
+                  <h3 className={r1.toolName}>
+                    <Link href={tool.href} className={r1.toolLink}>
                       {tool.name}
                     </Link>
                   </h3>
-                  <p style={{ fontSize: 14, lineHeight: 1.55, color: '#94a3b8', margin: '0 0 12px 0' }}>
+                  <p className={r1.toolSummary}>
                     {tool.summary}
                   </p>
                 </div>
-                <div>
-                  <div style={{ fontSize: 12, color: '#cbd5e1', background: '#070b14', padding: '8px 10px', borderRadius: 0, border: '1px solid #1e293b', marginBottom: 12, fontFamily: 'monospace' }}>
+                <div className={r1.toolBottom}>
+                  <div className={r1.formula}>
                     {tool.formula}
                   </div>
-                  <Link
-                    href={tool.href}
-                    style={{
-                      display: 'inline-block',
-                      padding: '8px 14px',
-                      background: '#1f6feb',
-                      color: '#ffffff',
-                      borderRadius: 0,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      textDecoration: 'none',
-                    }}
-                  >
+                  <Link href={tool.href} className={'sd-button sd-primary ' + r1.toolLaunch} tabIndex={-1} aria-hidden="true">
                     Launch Calculator
                   </Link>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         </section>
 
-        <div style={{ marginBottom: 40 }}>
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-directory"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-directory"
+          redirectPath={canonicalPath}
+        />
 
         {/* Positional 100BB 6-Max GTO Preflop Charts Table */}
-        <section style={{ marginBottom: 44 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             100BB 6-Max Positional GTO Preflop Range Charts
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Solver-Approved 100BB 6-Max Raise First In (RFI) Frequencies And Combos By Table Position
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Seat Position</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>RFI Frequency</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Combo Count</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Representative Opening Range Floor</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Interactive Chart</th>
+                <tr>
+                  <th scope="col">Seat Position</th>
+                  <th scope="col">RFI Frequency</th>
+                  <th scope="col">Combo Count</th>
+                  <th scope="col">Representative Opening Range Floor</th>
+                  <th scope="col">Interactive Chart</th>
                 </tr>
               </thead>
               <tbody>
                 {POSITIONAL_CHARTS.map((row) => (
-                  <tr key={row.slug} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.pos}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.rfi}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.combos}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.floor}</td>
-                    <td style={{ padding: '10px 14px' }}>
-                      <Link href={`/tools/preflop-ranges/${row.slug}`} style={{ color: '#38bdf8', fontWeight: 600, textDecoration: 'none' }}>
+                  <tr key={row.slug}>
+                    <td className="sd-cell-head" data-label="Seat Position">{row.pos}</td>
+                    <td className="sd-cell-emphasis" data-label="RFI Frequency">{row.rfi}</td>
+                    <td className="sd-cell-value" data-label="Combo Count">{row.combos}</td>
+                    <td data-label="Representative Opening Range Floor">{row.floor}</td>
+                    <td data-label="Interactive Chart">
+                      <Link href={`/tools/preflop-ranges/${row.slug}`} className={'sd-button ' + r1.tableLink}>
                         Open {row.pos} 13x13 Chart
                       </Link>
                     </td>
@@ -924,48 +893,48 @@ function PokerToolsDirectoryPage() {
         </section>
 
         {/* Cross-Link Navigation To Knowledge Hubs */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 0, border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Explore Connected Smarter.Poker Strategy &amp; Data Hubs
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/learn/hands" style={{ padding: '8px 14px', background: '#1f6feb', color: '#fff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+          <div className="sd-tool-links">
+            <Link href="/learn/hands" className="sd-button sd-primary">
               169 Starting Hand Encyclopedia
             </Link>
-            <Link href="/learn/matchups" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn/matchups" className="sd-button">
               25 All-In Hand Matchups
             </Link>
-            <Link href="/learn/poker-hand-rankings" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn/poker-hand-rankings" className="sd-button">
               Poker Hand Rankings Cheat Sheet
             </Link>
-            <Link href="/rules" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/rules" className="sd-button">
               30 Official TDA &amp; Cash Rules
             </Link>
-            <Link href="/games" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/games" className="sd-button">
               15 Poker Variants &amp; Mixed Games
             </Link>
-            <Link href="/poker-rooms/guides" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/poker-rooms/guides" className="sd-button">
               12 US Regional Poker Market Guides
             </Link>
-            <Link href="/poker-rooms/first-time-guide" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/poker-rooms/first-time-guide" className="sd-button">
               First-Time Live Poker Room Guide
             </Link>
-            <Link href="/poker-series/guides" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/poker-series/guides" className="sd-button">
               10 Major Poker Series Survival Guides
             </Link>
-            <Link href="/learn" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn" className="sd-button">
               GTO Strategy Academy
             </Link>
-            <Link href="/research" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/research" className="sd-button">
               Empirical Poker Research Hub
             </Link>
-            <Link href="/glossary" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/glossary" className="sd-button">
               Poker Glossary
             </Link>
-            <Link href="/compare" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/compare" className="sd-button">
               30 Platform Comparisons
             </Link>
-            <Link href="/hub/video-library" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/hub/video-library" className="sd-button">
               Poker Video Library
             </Link>
           </div>
@@ -999,8 +968,8 @@ function PokerToolsDirectoryPage() {
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

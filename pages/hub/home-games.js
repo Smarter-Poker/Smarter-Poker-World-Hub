@@ -11,23 +11,23 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 const HOME_GAMES_FAQS = [
     {
         question: 'How Do I Find Poker Home Games Near Me?',
-        answer: 'Smarter.Poker Home Games directory provides an interactive map and verified listings of private poker home games, social clubs, and player-hosted games nationwide with location and schedule details.',
+        answer: 'Smarter.Poker Home Games Directory Provides An Interactive Map And Verified Listings Of Private Poker Home Games, Social Clubs, And Player-Hosted Games Nationwide With Location And Schedule Details.',
     },
     {
         question: 'Are Poker Home Games Legal To Host?',
-        answer: 'In most US jurisdictions, private poker games in a residence where no rake, admission fee, or commercial profit is taken by the host are legal social gambling. Always review local municipal ordinances.',
+        answer: 'In Most US Jurisdictions, Private Poker Games In A Residence Where No Rake, Admission Fee, Or Commercial Profit Is Taken By The Host Are Legal Social Gambling. Always Review Local Municipal Ordinances.',
     },
     {
         question: 'Can I Charge Rake At A Private Poker Home Game?',
-        answer: 'No. Taking a rake, seat fee, or time collection from poker pots generally violates social gambling exemptions and requires commercial casino licensing. Smarter.Poker is free to use and prohibits real-money gambling on platform.',
+        answer: 'No. Taking A Rake, Seat Fee, Or Time Collection From Poker Pots Generally Violates Social Gambling Exemptions And Requires Commercial Casino Licensing. Smarter.Poker Is Free To Use And Prohibits Real-Money Gambling On Platform.',
     },
     {
         question: 'How Does Smarter.Poker Help Home Game Hosts?',
-        answer: 'Smarter.Poker provides free host tools including RSVP seat management, digital waitlists, blind timer clocks, automated player SMS reminders, and chip distribution calculators.',
+        answer: 'Smarter.Poker Provides Free Host Tools Including RSVP Seat Management, Digital Waitlists, Blind Timer Clocks, Automated Player SMS Reminders, And Chip Distribution Calculators.',
     },
     {
         question: 'Can Players RSVP And Join Waitlists Online?',
-        answer: 'Yes. Players can browse upcoming home game schedules, reserve open seats, and join digital waitlists directly from mobile and desktop browsers.',
+        answer: 'Yes. Players Can Browse Upcoming Home Game Schedules, Reserve Open Seats, And Join Digital Waitlists Directly From Mobile And Desktop Browsers.',
     },
 ];
 
@@ -426,18 +426,18 @@ export default function HomeGamesPage() {
                 );
                 const json = await response.json();
                 if (!response.ok || !json?.success) {
-                    throw new Error(json?.error || `discover failed (${response.status})`);
+                    throw new Error(json?.error || `Discover Failed (${response.status})`);
                 }
                 const pageRows = Array.isArray(json.groups) ? json.groups : [];
                 rows.push(...pageRows);
                 hasMore = json?.pagination?.has_more === true;
                 offset = Number(json?.pagination?.next_offset);
                 if (hasMore && (!Number.isFinite(offset) || offset < 0)) {
-                    throw new Error('discover pagination cursor is invalid');
+                    throw new Error('Discover Pagination Cursor Is Invalid');
                 }
                 pageCount += 1;
             }
-            if (hasMore) throw new Error('discover pagination exceeded its safety bound');
+            if (hasMore) throw new Error('Discover Pagination Exceeded Its Safety Bound');
 
             // A row can move between pages while activity changes. Keep the
             // first occurrence so a live refresh never renders duplicate cards.
@@ -984,6 +984,7 @@ export default function HomeGamesPage() {
                         </aside>                        </details>
 
                         <section className="hgd-results" aria-label="Home Game Search Results">
+                            {userId && <a className="sd-button mb-2 inline-flex items-center" href="/hub/my-poker-nights">My Poker Nights</a>}
                             {userId && <SavedHomeSearch key={userId} userId={userId}
                                 value={{ filters, search: searchQuery, sortBy, prefs: night.prefs }}
                                 rows={sortedVenues} loading={loading || !!loadError || night.loading || night.failed}
@@ -1154,7 +1155,7 @@ export default function HomeGamesPage() {
                         gap: 10,
                     }}
                 >
-                    <div style={{ fontSize: 12, fontWeight: 800, color: '#4ade80', letterSpacing: '0.03em' }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#86DAFF', letterSpacing: '0.03em' }}>
                         Free Home-Game Host Onboarding Kit · Zero Paywall
                     </div>
                     <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900, color: '#f8fafc' }}>

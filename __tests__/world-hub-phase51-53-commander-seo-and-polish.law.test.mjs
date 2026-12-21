@@ -13,7 +13,9 @@ test('Phase 51 Law: Word-boundary city guide title trim, preflop-ranges ?embed=t
   assert.match(cityGuide, /short\.slice\(0,\s*52\)\.replace\(\/\\s\+\\S\*\$\/,\s*''\)\.trim\(\)/);
 
   const preflop = read('pages/tools/preflop-ranges.js');
-  assert.match(preflop, /const isEmbed = query\?\.embed === 'true' \|\| query\?\.embed === '1'/);
+  // 2026-12-18: every page reads the flag through the one shared reader, which
+  // accepts both ?embed=1 and ?embed=true (embed-mode-has-one-reader.law).
+  assert.match(preflop, /const isEmbed = isEmbedQuery\(query\?\.embed\)/);
   assert.match(preflop, /isEmbed \? null :/);
 
   const spot = read('pages/daily-spot.js');

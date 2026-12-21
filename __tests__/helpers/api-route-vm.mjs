@@ -9,6 +9,7 @@
  * already loaded by loadModule() in the same context.
  */
 import { readFile } from 'node:fs/promises';
+import * as pacedRouteBudget from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 import vm from 'node:vm';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -47,7 +48,12 @@ export async function loadModule(path, dependencies, context) {
     const keyDouble = dependencies.serviceRoleKey ? null : serviceRoleKeyFor(context);
     await module.link(specifier => {
         const name = specifier.split('/').at(-1).replace(/\.(mjs|js)$/, '');
-        const dep = dependencies[name] || (name === 'serviceRoleKey' ? keyDouble : undefined);
+        // The limiter's refusal counter reports to the database; under test it
+        // counts nothing unless a suite supplies its own double.
+        const dep = dependencies[name] || (name === 'serviceRoleKey' ? keyDouble : undefined)
+            || (name === 'rateLimitRefusals' ? { noteRefusal: () => {} } : undefined)
+            // Paced route budgets are plain numbers shared by pages and routes; a route under test gets the real ones.
+            || (name === 'pacedRouteBudget' ? pacedRouteBudget : undefined);
         if (!dep) throw new Error(`Unexpected import in ${path}: ${specifier}`);
         if (dep instanceof vm.Module) return dep;
         return new vm.SyntheticModule(Object.keys(dep), function () {
@@ -200,42 +206,54 @@ export function strictLimiter() {
 /**
  * The real SMS code library and MFA gate, loaded in one context with the
  * carrier, the mail sender and the clock-free pieces stubbed. `texts` and
- * `emails` record what would have been sent. Codes come from a fake Prelude.
+ * `emails` record what would have been sent. Phone-verification codes come
+ * from a fake Twilio Verify; second-factor codes are made by the real library
+ * and "texted" through a fake Twilio Messages call.
  */
 export async function loadSmsStack({ env = {} } = {}) {
     const nodeCrypto = (await import('node:crypto')).default;
     const texts = [];
     const emails = [];
+    const twilioEnv = {
+        TWILIO_ACCOUNT_SID: 'ACunit', TWILIO_AUTH_TOKEN: 'twilio-unit',
+        TWILIO_PHONE_NUMBER: '+18885550100', TWILIO_VERIFY_SERVICE_SID: 'VAunit',
+    };
     const context = createRouteContext({
         process: {
             env: {
                 SUPABASE_SERVICE_ROLE_KEY: 'unit-test', MFA_SESSION_SECRET: 'unit-test-mfa-secret',
-                PRELUDE_API_KEY: 'prelude-unit',
+                ...twilioEnv,
                 ...env,
             },
         },
     });
-    // A fake Prelude Verify (2026-12-11: Prelude is the only code provider).
-    // It makes the code, records the text it would send in `texts`, and
-    // checks a code against the newest one sent to that number.
-    const preludeCodes = new Map();
+    // A fake Twilio (2026-12-19: Twilio is the only provider). Verify makes
+    // the code, records the text it would send in `texts`, and checks a code
+    // against the newest one sent to that number; the Messages call records
+    // the second-factor text the library composed.
+    const verifyCodes = new Map();
     const realPhoneVerification = await import('../../src/lib/phoneVerification.mjs');
     const phoneVerification = {
         ...realPhoneVerification,
-        sendPreludeVerification: async ({ phone, codeSize = 4, ip = null, userAgent = null }) => {
+        twilioCredentials: () => realPhoneVerification.twilioCredentials(context.process.env),
+        sendTwilioVerification: async ({ phone, channel = 'sms' }) => {
             // A second request for a number with a code pending is a retry:
-            // Prelude resends the same code (as the real API does).
-            const code = preludeCodes.get(phone) || String(nodeCrypto.randomInt(10 ** (codeSize - 1), 10 ** codeSize));
-            preludeCodes.set(phone, code);
-            texts.push({ to: phone, body: `Your Smarter.Poker code is: ${code}.`, signals: { ip, userAgent } });
-            return { id: `vf_${texts.length}`, status: 'success', channel: 'sms' };
+            // Verify resends the same code (as the real API does).
+            const code = verifyCodes.get(phone) || String(nodeCrypto.randomInt(1000, 10000));
+            verifyCodes.set(phone, code);
+            texts.push({ to: phone, body: `Your Smarter.Poker code is: ${code}.`, channel });
+            return { id: `VE${texts.length}`, status: 'pending', channel };
         },
-        checkPreludeVerification: async ({ phone, code }) => {
-            const want = preludeCodes.get(phone);
-            if (!want) return { id: null, status: 'expired_or_not_found', approved: false, expired: true };
+        checkTwilioVerification: async ({ phone, code }) => {
+            const want = verifyCodes.get(phone);
+            if (!want) return { id: null, status: 'expired', approved: false, expired: true };
             const approved = String(code) === want;
-            if (approved) preludeCodes.delete(phone);
-            return { id: null, status: approved ? 'success' : 'failure', approved, expired: false };
+            if (approved) verifyCodes.delete(phone);
+            return { id: null, status: approved ? 'approved' : 'pending', approved, expired: false };
+        },
+        sendTwilioCodeText: async ({ phone, body }) => {
+            texts.push({ to: phone, body });
+            return { id: `SM${texts.length}`, status: 'queued' };
         },
     };
     const shared = {

@@ -186,7 +186,9 @@ export async function validateYouTubeVideo(url) {
 // ═══════════════════════════════════════════════════════════════════════════
 // Image Compression — resize before upload to save bandwidth
 // ═══════════════════════════════════════════════════════════════════════════
-export const MAX_MEDIA = 10;
+// The signed-upload cap is computed from this limit, so it lives with it
+// (src/lib/social/uploadUrlBudget.mjs).
+export { MAX_MEDIA_PER_POST as MAX_MEDIA } from './social/uploadUrlBudget.mjs';
 
 // Convenience alias — allows `import { C } from 'socialHelpers'` as a shorthand
 export { SOCIAL_COLORS as C };

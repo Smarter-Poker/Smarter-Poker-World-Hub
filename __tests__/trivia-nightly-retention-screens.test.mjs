@@ -111,11 +111,12 @@ test('the 1v1 shortcut shows before 8 PM CT and while watching, not mid-run', ()
     for (const viewState of ['play', 'playing', 'advance', 'waiting', 'settling', 'eliminated']) {
         assert.equal(nightlyPvpShortcutVisible(viewState), false, viewState);
     }
-    assert.match(page, /!knockedOutSteps && nightlyPvpShortcutVisible\(viewState\) \? <NightlyPvpShortcut \/> : null/);
+    // 2026-12-17: the shortcut, like the result invitation, shows only while PvP is released.
+    assert.match(page, /!knockedOutSteps && pvpEnabled && nightlyPvpShortcutVisible\(viewState\) \? <NightlyPvpShortcut \/> : null/);
 });
 
 test('entry points show the pool and the players entered, horses counted as players', () => {
-    const facts = nightlyEventFacts({ prizePoolBasis: 'projected', projectedPrizePool: 23040, humansEntered: 12, horsesEntered: 244 });
+    const facts = nightlyEventFacts({ prizePoolBasis: 'projected', projectedPrizePool: 23040, playersEntered: 256 });
     assert.equal(facts.poolLabel, '23,040 Projected Pool');
     assert.equal(facts.enteredLabel, '256 Entered');
     assert.deepEqual(nightlyEventFacts({ prizePoolBasis: 'actual', estimatedPrizePool: 0 }), { poolLabel: '', enteredLabel: '', entered: 0 });
@@ -123,7 +124,7 @@ test('entry points show the pool and the players entered, horses counted as play
 
     const now = Date.parse('2026-12-06T20:00:00Z');
     const base = { tournamentId: 't', startsAt: '2026-12-07T02:00:00Z', prizePoolBasis: 'projected', projectedPrizePool: 23040, state: 'registration' };
-    assert.match(nightlyBannerContent({ ...base, humansEntered: 12 }, now).line, /^Starts In .+ \| 23,040 Projected Pool \| 12 Entered$/);
+    assert.match(nightlyBannerContent({ ...base, playersEntered: 12 }, now).line, /^Starts In .+ \| 23,040 Projected Pool \| 12 Entered$/);
     assert.match(nightlyBannerContent(base, now).line, /Projected Pool$/, 'no count when nobody is entered yet');
 
     // One pool reading on every surface (2026-12-06 audit): never 'Projected'

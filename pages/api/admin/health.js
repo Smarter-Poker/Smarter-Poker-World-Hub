@@ -111,14 +111,19 @@ async function handler(req, res) {
               serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY ? '[SET]' : '[NOT SET]',
           },
           push: getOneSignalStatus(),
-          // Phone codes go through Prelude only (2026-12-11). The Twilio row
-          // stays as an env presence report for the remaining REST alert texts.
-          prelude: { configured: !!(process.env.PRELUDE_API_KEY || '').trim() },
+          // Twilio carries every text: phone-verification codes (Verify),
+          // second-factor codes, alerts and notices (2026-12-19).
           twilio: {
-              configured: !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN),
+              configured: !!(
+                  process.env.TWILIO_ACCOUNT_SID &&
+                  process.env.TWILIO_AUTH_TOKEN &&
+                  (process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_MESSAGING_SERVICE_SID)
+              ),
               hasAccountSid: !!process.env.TWILIO_ACCOUNT_SID,
               hasAuthToken: !!process.env.TWILIO_AUTH_TOKEN,
               hasPhoneNumber: !!process.env.TWILIO_PHONE_NUMBER,
+              hasMessagingService: !!process.env.TWILIO_MESSAGING_SERVICE_SID,
+              hasVerifyService: !!(process.env.TWILIO_VERIFY_SERVICE_SID || '').trim(),
           },
           email: getEmailStatus(),
           stripe: {

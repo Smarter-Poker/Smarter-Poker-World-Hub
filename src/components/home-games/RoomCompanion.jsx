@@ -20,7 +20,27 @@ function Code({ path, label }) {
     : <p role="status">{image ? 'QR Code Unavailable' : 'Preparing QR Code'}</p>;
 }
 
-export function CameraHealth({ ends }) {
+export function CameraHealth({ ends, session, paused }) {
+  const [metrics, setMetrics] = useState('');
+  useEffect(() => {
+    let active = true;
+    const start = session.started;
+    function measure() {
+      if (!active || !session.room) return;
+      const rates = Array.from(session.room.localParticipant.videoTrackPublications.values(), pub => pub.track?.currentBitrate)
+        .filter(Number.isFinite);
+      const rate = rates.reduce((a, b) => a + b, 0);
+      const age = Math.floor((Date.now() - start) / 1000);
+      setMetrics([
+        format(Math.max(0, age)) + ' Elapsed',
+        paused ? 'Video Blocked' : rates.length ? Math.round(rate / 1000) + ' kbps Out · Est. ' + Math.round(rate * 3600 / 8000000) + ' MB/h' : '',
+        !paused && session.room.remoteParticipants.size && rates.length && !rate && age > 20 ? 'No Outbound Video Detected' : '',
+      ].filter(Boolean).join(' · '));
+    }
+    measure();
+    const interval = setInterval(measure, 5000);
+    return () => { active = false; clearInterval(interval); };
+  }, [session, paused]);
   const [health, setHealth] = useState('');
   useEffect(() => {
     let active = true;
@@ -59,7 +79,9 @@ export function CameraHealth({ ends }) {
       lock?.release().catch(() => {});
     };
   }, [ends]);
-  return <p className="text-sm text-sky-100">{health}</p>;
+  return <div className="text-sm text-sky-100 tabular-nums">
+    <p>{metrics}</p><p>{health}</p>
+  </div>;
 }
 
 const panels = ['Floor', 'Waiting', 'Schedule', 'Join', 'Level Clock', 'Announcement'];
@@ -87,7 +109,7 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
   const running = clock.end && left > 0;
   // Keep the remote aware of control availability without transmitting
   // private floor data, venue names, media grants or member identities.
-  const states = ['Ready', 'Can Watch', 'Watching', 'Preview', 'Broadcasting', 'Connecting'];
+  const states = ['Ready', 'Can Watch', 'Watching', 'Preview', 'Broadcasting', 'Connecting', 'Paused'];
   function sendStatus() {
     const peer = connection.current;
     if (remote || !peer?.room) return;
@@ -213,7 +235,7 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
     }
   }
   async function send(action, value) {
-    if (action === 'Stop' && !window.confirm('Stop the paired camera or viewer now?')) return;
+    if (action === 'Stop' && !window.confirm('Stop The Paired Camera Or Viewer Now?')) return;
     if (!remote) return receive({ action, value });
     try {
       if (!linked || !connection.current?.room) return;
@@ -274,4 +296,23 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
       <button className={button} onClick={() => send('Message', draft)}>{draft.trim() ? 'Show On TV' : 'Clear TV Message'}</button>
     </details>}
   </section>;
+}
+
+export function ViewerAlerts({ group }) {
+  const [Dialog, setDialog] = useState(null);
+  const [message, setMessage] = useState('');
+  async function open() {
+    setMessage('Opening Alerts');
+    try {
+      const { AlertDialog } = await import('./HomeAlertPreferences');
+      setDialog(() => AlertDialog);
+      setMessage('');
+    } catch { setMessage('Could Not Open Alerts. Try Again.'); }
+  }
+  return <div className="space-y-1">
+    <button className={button} onClick={open} disabled={message === 'Opening Alerts'}>Notify Me When Live</button>
+    <p className="text-sm text-sky-100">Enable Room Streaming In My Game Alerts And Save.</p>
+    {message && <span role="status">{message}</span>}
+    {Dialog && <Dialog groupId={group} mode="player" onClose={() => setDialog(null)} />}
+  </div>;
 }

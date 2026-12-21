@@ -14,6 +14,7 @@ import { supabase } from '../../../src/lib/supabase';
 import { getAccessToken } from '../../../src/lib/authUtils';
 import { estimateWaitMinutes } from '../../../src/lib/social/clubLiveSnapshot.mjs';
 import LivePromoTickerBar from '../../../src/components/social/LivePromoTickerBar';
+import { CLUB_FLOOR_REFRESH, pacedTimeout } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 export default function EmbedClubLiveBoard() {
   const router = useRouter();
@@ -131,7 +132,7 @@ export default function EmbedClubLiveBoard() {
 
     const scheduleRefresh = () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(loadBoard, 450);
+      debounceRef.current = pacedTimeout(CLUB_FLOOR_REFRESH, loadBoard, 450);
     };
 
     let ch = supabase.channel(`embed-club-board:${venueId || pageId}`);

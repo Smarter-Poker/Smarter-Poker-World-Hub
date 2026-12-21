@@ -48,6 +48,10 @@ const EXPECTED_PG17_SUITES = [
     commandMatch: /__tests__\/reels-measured-delivery-postgres\.test\.mjs/,
   },
   {
+    name: 'Trivia Blind Decisions And Wagered Series PostgreSQL 17',
+    commandMatch: /^bash scripts\/trivia\/pvp-runback-replica\/run\.sh$/,
+  },
+  {
     name: 'Trivia Phase 12 PostgreSQL 17 Cutover Authority',
     commandMatch: /bash scripts\/trivia\/p12-cutover-replica-tests\/run\.sh/,
   },
@@ -206,6 +210,9 @@ const EXPECTED_PG17_SUITES = [
   {
     name: 'Owner Operational Notification PostgreSQL Contracts',
     commandMatch: /python3 scripts\/ci\/test-owner-operational-notification-postgres\.py/,
+  },  {
+    name: 'VIP Card Signup Over Any Running Term PostgreSQL 17',
+    commandMatch: /node --test __tests__\/vip-card-signup-over-any-running-term\.test\.mjs/,
   },
 ];
 

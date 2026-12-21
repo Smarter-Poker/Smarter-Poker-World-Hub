@@ -78,7 +78,7 @@ test('round-live pushes honor the Tournament Starting preference', () => {
 
 test('deleted accounts never appear on the public 1v1 leaderboard', () => {
     const route = read('pages/api/trivia/pvp/ratings.js');
-    assert.match(route, /select\('id, display_name, username, is_horse, status'\)/);
+    assert.match(route, /select\('id, display_name, username, status'\)/);
     assert.match(route, /=== 'deleted'\) return false;/);
     assert.match(route, /if \(!profile\) return false;/);
 });

@@ -35,13 +35,12 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
-import crypto from 'crypto';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { resolveMfaSigningSecret } from '../../../../src/lib/adminMfaProof.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { checkSmsCode, resolveFactorPhone, factorSecretFor } from '../../../../src/lib/mfaSmsCode';
+import { checkSmsCode, resolveFactorPhone, factorSecretFor, consumeBackupCode, sendBackupCodeRefusal, looksLikeBackupCode } from '../../../../src/lib/mfaSmsCode';
 import { signMfaProofToken } from '../../../../src/lib/mfaGate';
 import { record2faFailureAndAlert } from '../../../../src/lib/security/authAnomalyAlerts.mjs';
 
@@ -60,10 +59,8 @@ const MFA_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;              // 12 hours
 const TRUSTED_DEVICE_TTL_MS = 30 * 24 * 60 * 60 * 1000;    // 30 days
 
 
-/** A backup code is 8 hex chars. Anything else is treated as a text code. */
-function looksLikeBackupCode(code) {
-    return /^[0-9a-fA-F]{8}$/.test(String(code || '').trim());
-}
+// A backup code is 8 hex chars (looksLikeBackupCode). Anything else is treated
+// as a text code.
 
 export default async function handler(req, res) {
   try {
@@ -117,22 +114,15 @@ export default async function handler(req, res) {
         if (!looksLikeBackupCode(code)) {
             return res.status(400).json({ error: 'Backup codes are 8 characters.' });
         }
-        // Hash and atomically consume. The RPC holds SELECT ... FOR UPDATE so
-        // two concurrent requests with the same code can't both succeed.
-        const hashed = crypto.createHash('sha256')
-            .update(String(code).trim().toUpperCase())
-            .digest('hex');
-        const { data: rpcResult, error: rpcError } = await supabase
-            .rpc('fn_consume_mfa_backup_code', {
-                p_user_id: user.id,
-                p_hashed_code: hashed,
-            });
-        if (rpcError) {
-            console.warn('[mfa/challenge] consume RPC error:', rpcError.message);
+        // Counted per account, then hashed and atomically consumed, by the one
+        // shared door (src/lib/mfaSmsCode.js consumeBackupCode, 2026-12-20).
+        const backup = await consumeBackupCode(supabase, user.id, code);
+        if (sendBackupCodeRefusal(res, backup)) return;
+        if (!backup.ok && backup.reason === 'error') {
+            console.warn('[mfa/challenge] consume RPC error:', backup.error?.message);
             return res.status(500).json({ error: 'Failed to verify backup code' });
         }
-        const row = Array.isArray(rpcResult) ? rpcResult[0] : rpcResult;
-        if (!row?.consumed) {
+        if (!backup.ok) {
             await record2faFailureAndAlert({ db: supabase, userId: user.id, method: 'backup_code', route: '/api/auth/mfa/challenge' });
             return res.status(400).json({ error: 'Invalid or already-used backup code' });
         }

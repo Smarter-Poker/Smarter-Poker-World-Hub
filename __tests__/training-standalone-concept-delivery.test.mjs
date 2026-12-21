@@ -1,6 +1,6 @@
 import { lessons, exerciseGameType } from '../src/lib/training/catalogLessons.mjs';
 import assert from 'node:assert/strict';
-import test, { after } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { resolvePresetForGame, resolveArenaPresetForGame } from '../src/lib/training/trainingPresets.mjs';
@@ -52,10 +52,22 @@ assert.equal(rows.length, 20);
 const sourceRows = new Map(allRows.map(row => [row.question_id, row]));
 const secret = randomBytes(32).toString('hex');
 const userId = '22222222-2222-4222-8222-222222222222';
-const priorFetch = globalThis.fetch;
-let networkAttempts = 0;
-globalThis.fetch = async () => { networkAttempts += 1; throw new Error('No network in concept delivery regression'); };
-after(() => { globalThis.fetch = priorFetch; assert.equal(networkAttempts, 0); });
+// The network is refused only while one of this file's tests runs, and each
+// test proves it made no attempt. It was once replaced for the whole process
+// at import time, so every other file imported into the same process lost fetch.
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    const priorFetch = globalThis.fetch;
+    let networkAttempts = 0;
+    globalThis.fetch = async () => { networkAttempts += 1; throw new Error('No network in concept delivery regression'); };
+    try {
+      await fn(t);
+    } finally {
+      globalThis.fetch = priorFetch;
+    }
+    assert.equal(networkAttempts, 0);
+  });
+}
 
 function database(seed = rows) {
   const db = createInMemorySupabase({ tables: { training_question_cache: seed } });

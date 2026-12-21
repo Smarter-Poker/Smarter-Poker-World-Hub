@@ -21,12 +21,10 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  * Body:
  *   clubCode          (required) — 5-digit club code
  *   agentPlayerNumber (optional) — agent's player_number (Club Arena assignment)
- *   agentUserId       (optional) — direct UUID assignment (owner/admin only)
  *
  * Auth: Bearer token (any authenticated user)
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { notifyClubAdmins } from '../../../src/lib/club-arena/notify';
 const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
@@ -63,14 +61,14 @@ export default async function handler(req, res) {
       // agentPlayerNumber is the agent's profiles.player_number.
       // Same number as the platform referral code, but here it means:
       // "attach me to this agent in the club" — no diamonds, no reward claim.
-      const { clubCode, clubId, agentPlayerNumber, agentUserId: explicitAgentUserId } = req.body;
+      const { clubCode, clubId, agentPlayerNumber } = req.body;
       const resolvedCode = clubCode || clubId; // Accept either param name
       if (!resolvedCode) return res.status(400).json({ success: false, error: 'Club code required' });
 
       // Rate limit — prevent brute-force of club codes
       if (!applyRateLimit(req, res, 'club-arena/join-club')) return;
 
-      const codeNum = parseInt(resolvedCode);
+      const codeNum = /^[0-9]{5,6}$/.test(String(resolvedCode).trim()) ? Number(resolvedCode) : NaN;
       if (!Number.isFinite(codeNum) || codeNum <= 0) {
           return res.status(400).json({ success: false, error: 'Invalid club code' });
       }
@@ -124,12 +122,12 @@ export default async function handler(req, res) {
               // 2026-08-15 CHECK 13 fix: no `id` column on club_members — the check
               // 42703'd, `existing` was always null, and the duplicate-membership
               // guard never fired.
-              .select('user_id')
+              .select('user_id,membership_lifecycle_status')
               .eq('club_id', club.id)
               .eq('user_id', user.id)
               .maybeSingle();
 
-          if (existing) {
+          if (existing && existing.membership_lifecycle_status !== 'departed') {
               return res.status(409).json({ success: false, error: 'You are already a member of this club' });
           }
 
@@ -142,7 +140,6 @@ export default async function handler(req, res) {
           // If no agentPlayerNumber: player joins unassigned (agent_id = null).
           // Owner/admin can manually assign them to any agent later.
           //
-          // Priority: agentPlayerNumber > explicitAgentUserId (admin-only)
           let resolvedAgentUserId = null;
           let resolvedAgentPlayerNumber = null;
 
@@ -168,64 +165,42 @@ export default async function handler(req, res) {
 
                       if (agentRecord) {
                           resolvedAgentUserId = agentRecord.user_id;
-                          resolvedAgentPlayerNumber = pn;
+                          resolvedAgentPlayerNumber = agentProfile.player_number;
                       }
                       // player_number exists on platform but not an agent in this club
                       // → join unassigned, silently ignore
                   }
               }
-          } else if (explicitAgentUserId) {
-              // Admin-side direct assignment — requires caller to be owner/admin
-              const { data: callerMember } = await getSupabase()
-                  .from('club_members')
-                  .select('role')
-                  .eq('club_id', club.id)
-                  .eq('user_id', user.id)
-                  .maybeSingle();
-
-              if (callerMember && ['owner', 'admin'].includes(callerMember.role)) {
-                  const { data: agentCheck } = await getSupabase()
-                      .from('agents')
-                      .select('user_id')
-                      .eq('club_id', club.id)
-                      .eq('user_id', explicitAgentUserId)
-                      .eq('status', 'active')
-                      .maybeSingle();
-                  if (agentCheck) resolvedAgentUserId = agentCheck.user_id;
-              }
           }
+          // This self-service endpoint cannot assign a raw UUID. Only an
+          // existing club administrator can pick an agent on another account,
+          // and existing memberships have already been handled above.
 
-          // Insert membership
-          const memberStatus = club.requires_approval ? 'pending' : 'active';
-          const { error: joinErr } = await getSupabase()
-              .from('club_members')
-              .insert({
-                  club_id: club.id,
-                  user_id: user.id,
-                  role: 'player',
-                  status: memberStatus,
-                  agent_id: resolvedAgentUserId,
-                  joined_at: new Date().toISOString(),
-              });
-
+          // Membership, approval state and admin/invite delivery share one transaction.
+          // Applicants stay in the club's review queue until an actual admission.
+          const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+          if (!anonKey) throw new Error('Player client unavailable');
+          const player = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, anonKey, {
+              auth: { persistSession: false, autoRefreshToken: false },
+              global: { headers: { Authorization: 'Bearer ' + token } },
+          });
+          const { data: admission, error: joinErr } = await player.rpc('hub_join_by_code', {
+              p_code: String(codeNum), p_agent_number: resolvedAgentPlayerNumber == null ? null : String(resolvedAgentPlayerNumber),
+          });
+          const memberStatus = admission?.status;
+          if (joinErr?.code === '23505' || memberStatus === 'existing') {
+              return res.status(409).json({ success: false, error: 'You are already a member of this club' });
+          }
           if (joinErr) throw joinErr;
-
-          // If pending, notify owner and return early
+          if (memberStatus === 'banned') return res.status(403).json({ success: false, error: 'banned' });
+          if (admission?.club_id !== club.id || !['pending', 'active', 'approved', 'automatic'].includes(memberStatus)) {
+              return res.status(409).json({ success: false, error: 'Club membership was not confirmed' });
+          }
+          if (!admission.assigned) {
+              resolvedAgentUserId = null;
+              resolvedAgentPlayerNumber = null;
+          }
           if (memberStatus === 'pending') {
-              // Notify club owner
-              try {
-                  const { notifyClubAdmins } = require('../../../src/lib/club-arena/notify');
-                  const { data: profile } = await getSupabase().from('profiles').select('display_name, username').eq('id', user.id).maybeSingle();
-                  const playerName = profile?.display_name || profile?.username || 'A new player';
-                   await notifyClubAdmins(supabaseAdmin, {
-                       clubId: club.id,
-                       type: 'join_request',
-                       title: '🙋 New Join Request',
-                       message: `${playerName} is requesting to join your club.`,
-                       data: { userId: user.id, clubId: club.id },
-                   });
-              } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-
               return res.status(200).json({
                   success: true,
                   status: 'pending',
@@ -234,39 +209,11 @@ export default async function handler(req, res) {
               });
           }
 
-          // Atomically increment agent's player count
-          if (resolvedAgentUserId) {
-              await getSupabase().rpc('fn_increment_agent_player_count', {
-                  p_agent_user_id: resolvedAgentUserId,
-                  p_club_id: club.id,
-              }).then(({ error }) => { if (error) throw error; }).catch(e => { console.warn('[App] Handled promise rejection:', e?.message || e); });
-          }
 
-          // Atomically increment club member count
-          await getSupabase().rpc('fn_increment_club_member_count', {
-              p_club_id: club.id,
-          }).then(({ error }) => { if (error) throw error; }).catch(async () => {
-              // Fallback if RPC not yet deployed
-              const { count } = await getSupabase()
-                  .from('club_members')
-                  .select('*', { count: 'exact', head: true })
-                  .eq('club_id', club.id);
-              const { error: err_clubs_8tsi7 } = await getSupabase()
-                .from('clubs')
-                .update({ member_count: count || 0 })
-                  .eq('id', club.id);
-              if (err_clubs_8tsi7) console.warn('[Supabase] Silent mutation failed in clubs:', err_clubs_8tsi7.message);
-          });
-
-          // Notify club admins of new member
-          notifyClubAdmins(supabaseAdmin, {
-            clubId: club.id,
-            type: 'member_joined',
-            title: '👤 New Member Joined',
-            message: `A new player has joined ${club.name}.`,
-            data: { clubName: club.name, newUserId: user.id },
-            excludeUserId: user.id,
-          }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+          await import('../../../src/lib/push/fastClubJoin.mjs')
+              .then(({ afterJoin }) => afterJoin(getSupabase(), user.id, club.id))
+              .catch(() => console.warn('[JoinPush] Dispatch deferred'));
+          // Membership triggers own both agent and club counts.
 
           // Phase 24: Instant auto-payout for owner-authorized club invite chip offers
           // (e.g. KINGS CLUB 25 free promo chips upon joining). Non-fatal if no offer exists.
@@ -274,6 +221,66 @@ export default async function handler(req, res) {
             await getSupabase().rpc('fn_claim_club_invite_chip_offers', { p_user_id: user.id });
           } catch (offerErr) {
             console.warn('[join-club] club invite chip offer claim skipped:', offerErr?.message || offerErr);
+          }
+
+          // Kings Club Ad Offer Auto-Payout (25 Chips / 35 Ticket from Midway Union promo wallet):
+          // Fires immediately if the player already verified BOTH phone and email before joining.
+          if (Number(codeNum) === 25450 || String(club.id) === 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4') {
+            try {
+              const { attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+              await attemptKingsClubAdOfferAutoPayout(getSupabase(), {
+                userId: user.id,
+                email: user.email || '',
+              });
+            } catch (adOfferErr) {
+              console.warn('[join-club] Kings Club ad offer auto-payout skipped:', adOfferErr?.message || adOfferErr);
+            }
+          }
+
+          // Mark pending host ticket queue entry as joined + log club_joined funnel milestone
+          try {
+            const { data: qRows } = await getSupabase()
+              .from('club_invite_ticket_queue')
+              .update({ club_joined: true, updated_at: new Date().toISOString() })
+              .eq('user_id', user.id)
+              .eq('club_id', club.id)
+              .select('invite_code, auth_method, utm_source, utm_medium, utm_campaign, utm_content');
+            if (Array.isArray(qRows) && qRows[0]?.invite_code) {
+              const qr = qRows[0];
+              await getSupabase().from('club_invite_funnel_events').insert({
+                invite_code: qr.invite_code,
+                step: 'club_joined',
+                provider: qr.auth_method || null,
+                utm_source: qr.utm_source || null,
+                utm_medium: qr.utm_medium || null,
+                utm_campaign: qr.utm_campaign || null,
+                utm_content: qr.utm_content || null,
+              });
+            }
+          } catch {
+            /* non-blocking ticket queue & funnel update */
+          }
+
+          // Deduplicated server-side Meta CAPI KingsClubJoined conversion event
+          if (Number(codeNum) === 25450 || String(club.id) === 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4') {
+            try {
+              const { sendMetaActivationEvent } = await import('../../../src/lib/meta/conversionsApi.mjs');
+              const { readMetaCookiesFromRequest, extractClientIp } = await import('../../../src/lib/meta/capiServer.mjs');
+              const metaCtx = readMetaCookiesFromRequest(req);
+              await sendMetaActivationEvent({
+                eventName: 'KingsClubJoined',
+                eventId: `kc_join_${user.id}_25450`,
+                userId: user.id,
+                email: user.email || '',
+                clientIp: extractClientIp(req),
+                userAgent: String(req.headers?.['user-agent'] || ''),
+                fbp: metaCtx?.fbp || '',
+                fbc: metaCtx?.fbc || '',
+                fbclid: metaCtx?.attr?.fbclid || '',
+                eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
+                customData: { club_number: '25450' },
+              });
+            } catch { /* non-blocking CAPI signal */ }
           }
 
           return res.status(200).json({

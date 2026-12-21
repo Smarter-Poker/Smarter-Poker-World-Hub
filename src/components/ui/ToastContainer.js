@@ -12,7 +12,8 @@
 
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { useToastStore } from '../../stores/toastStore';
+import { useToastStore, toast } from '../../stores/toastStore';
+import { onRefusalNotice } from '../../lib/refusedRequest.mjs';
 import { ToastPlainList } from './ToastCard';
 
 // While the animated stack downloads, nothing extra paints (it is quick
@@ -31,6 +32,13 @@ export default function ToastContainer() {
     useEffect(() => {
         if (hasToasts) setArmed(true);
     }, [hasToasts]);
+
+    // REFUSED-REQUESTS-EXPLAIN-AND-RETRY-1: while a refused read waits to be
+    // sent again, say so in plain words ("Slow Down A Moment. Retrying In 20
+    // Seconds.") instead of leaving the page looking stuck.
+    useEffect(() => onRefusalNotice(({ message, waitMs }) => {
+        toast.info(message, Math.min(Math.max(Number(waitMs) || 0, 3000), 8000));
+    }), []);
 
     return (
         <div style={{

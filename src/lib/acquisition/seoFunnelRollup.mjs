@@ -61,7 +61,7 @@ function safeRatePct(numerator, denominator) {
   if (!Number.isFinite(denominator) || denominator <= 0) return null;
   if (!Number.isFinite(numerator) || numerator < 0) return null;
   const pct = Math.round((numerator / denominator) * 1000) / 10;
-  return Number.isFinite(pct) ? pct : null;
+  return Number.isFinite(pct) ? Math.min(100, pct) : null;
 }
 
 function cloneSummary(summary, extra = null) {
@@ -195,6 +195,7 @@ export async function loadSeoFunnelRollup({
   windowDays = 7,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   now = Date.now(),
+  bypassCache = false,
 } = {}) {
   const safeWindowDays = normalizeWindowDays(windowDays);
   const safeTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0
@@ -214,7 +215,7 @@ export async function loadSeoFunnelRollup({
   }
 
   const cacheKey = `${projectId}:${safeWindowDays}`;
-  const cached = rollupCache.get(cacheKey);
+  const cached = !bypassCache ? rollupCache.get(cacheKey) : null;
   if (cached && nowMs < cached.expiresAt) {
     return cloneSummary(cached.value);
   }

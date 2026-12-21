@@ -19,8 +19,8 @@
     position: relative;
     width: 100%;
     aspect-ratio: 1000 / 348;
-    background: url('/assets/video-library/console/spade-console-v1/top.png') top center / 100% auto no-repeat;
-    background-image: image-set(url('/assets/video-library/console/spade-console-v1/top.webp') type('image/webp'), url('/assets/video-library/console/spade-console-v1/top.png') type('image/png'));
+    background: url('/assets/video-library/console/spade-console-v1/top-opt-v1.webp') top center / 100% auto no-repeat;
+    background-image: image-set(url('/assets/video-library/console/spade-console-v1/top-opt-v1.webp') type('image/webp'), url('/assets/video-library/console/spade-console-v1/top.png') type('image/png'));
 }
 
 .body {

@@ -111,25 +111,25 @@ export default function TournamentEditModal({
     setError(null);
 
     // Client-side validation
-    if (!form.name.trim()) return setError('Name is required');
-    if (form.name.length > 120) return setError('Name must be 120 characters or less');
+    if (!form.name.trim()) return setError('Name Is Required');
+    if (form.name.length > 120) return setError('Name Must Be 120 Characters Or Less');
     // audit F-21: Number('') === 0, so an EMPTY buy-in passed this check and
     // the tournament was published advertising "Free" entry. Reject the blank
     // before coercing.
-    if (String(form.buy_in).trim() === '') return setError('Buy-in is required');
+    if (String(form.buy_in).trim() === '') return setError('Buy-In Is Required');
     const buyIn = Number(form.buy_in);
-    if (!Number.isFinite(buyIn) || buyIn < 0) return setError('Buy-in must be a non-negative number');
+    if (!Number.isFinite(buyIn) || buyIn < 0) return setError('Buy-In Must Be A Non-Negative Number');
     const startingStack = form.starting_stack === '' ? null : Number(form.starting_stack);
     if (startingStack != null && (!Number.isFinite(startingStack) || startingStack < 0)) {
-      return setError('Starting stack must be a non-negative number');
+      return setError('Starting Stack Must Be A Non-Negative Number');
     }
-    if (!form.scheduled_date || !form.scheduled_time) return setError('Date and time are required');
+    if (!form.scheduled_date || !form.scheduled_time) return setError('Date And Time Are Required');
     if (form.scheduled_date < localISODate()) {
-      return setError('Cannot schedule a tournament in the past');
+      return setError('Cannot Schedule A Tournament In The Past');
     }
     const entriesCap = form.entries_cap === '' ? null : Number(form.entries_cap);
     if (entriesCap != null && (!Number.isFinite(entriesCap) || entriesCap < 2)) {
-      return setError('Entries cap, if set, must be at least 2');
+      return setError('Entries Cap, If Set, Must Be At Least 2');
     }
 
     setSubmitting(true);
@@ -141,7 +141,7 @@ export default function TournamentEditModal({
 
       let result, err;
       if (mode === 'create') {
-        if (!groupId) throw new Error('Group ID is required for create mode');
+        if (!groupId) throw new Error('Group ID Is Required For Create Mode');
         ({ data: result, error: err } = await sb.rpc('rpc_hg_create_tournament', {
           p_group_id:       groupId,
           p_name:           form.name.trim().slice(0, 120),
@@ -155,7 +155,7 @@ export default function TournamentEditModal({
         }));
       } else {
         // edit
-        if (!tournament?.id) throw new Error('Tournament ID is required for edit mode');
+        if (!tournament?.id) throw new Error('Tournament ID Is Required For Edit Mode');
         ({ data: result, error: err } = await sb.rpc('rpc_hg_update_tournament', {
           p_tournament_id:  tournament.id,
           p_name:           form.name.trim().slice(0, 120),
@@ -173,7 +173,7 @@ export default function TournamentEditModal({
       if (err) throw err;
       onSaved && onSaved(result);
     } catch (ex) {
-      setError(ex?.message || 'Failed to save tournament');
+      setError(ex?.message || 'Failed To Save Tournament');
     } finally {
       setSubmitting(false);
     }
@@ -208,7 +208,7 @@ export default function TournamentEditModal({
             onClick={() => !submitting && onClose && onClose()}
             className="p-1 rounded-md hover:bg-[#132240] text-[#94A3B8]"
             disabled={submitting}
-            aria-label="Close tournament editor"
+            aria-label="Close Tournament Editor"
           >
             <X className="w-5 h-5" />
           </button>
@@ -224,7 +224,7 @@ export default function TournamentEditModal({
                 type="text" maxLength={120}
                 value={form.name}
                 onChange={(e) => update('name', e.target.value)}
-                placeholder="e.g., Sunday Major"
+                placeholder="Sunday Major"
                 className="cmd-input w-full h-11 px-3"
                 disabled={submitting}
               />
@@ -321,7 +321,7 @@ export default function TournamentEditModal({
                 rows={2}
                 value={form.description}
                 onChange={(e) => update('description', e.target.value)}
-                placeholder="Optional notes for players"
+                placeholder="Optional Notes For Players"
                 className="cmd-input w-full px-3 py-2 resize-none"
                 disabled={submitting}
               />

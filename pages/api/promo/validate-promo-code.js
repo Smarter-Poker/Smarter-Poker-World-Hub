@@ -1,7 +1,9 @@
 // Validate a promo code — used by signup form for real-time checking
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, applyDurableRateLimit, durableCallerKey } from '../../../src/lib/apiRateLimit';
+import { PROMO_CODE_CHECK } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
+import { promoCheckLimit } from '../../../src/lib/promo/promoGuessLimits.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 let _supabase = null;
@@ -17,7 +19,7 @@ function getSupabase() {
 export default async function handler(req, res) {
   try {
     if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
-      if (!applyRateLimit(req, res, LIMITS.write)) return;
+      if (!applyRateLimit(req, res, PROMO_CODE_CHECK.limit)) return;
     }
 
       if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -28,6 +30,11 @@ export default async function handler(req, res) {
       }
 
       try {
+          // Signed out, and the answer says whether a code exists and what it
+          // pays: every check is counted per network address in the database
+          // BEFORE the lookup (2026-12-20, src/lib/promo/promoGuessLimits.mjs).
+          if (!(await applyDurableRateLimit(getSupabase(), res, promoCheckLimit(durableCallerKey(req))))) return;
+
           const { data, error } = await getSupabase()
               .from('promo_codes')
               .select('id, code, description, reward_type, reward_value, max_uses, times_used, is_active, expires_at')

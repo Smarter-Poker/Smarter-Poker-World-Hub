@@ -39,6 +39,7 @@ export const REQUIRED_EVENTS = [
     'customer.subscription.created',
     'customer.subscription.updated',
     'customer.subscription.deleted',
+    'invoice.upcoming',
     'invoice.payment_succeeded',
     'invoice.payment_failed',
     'charge.refunded',

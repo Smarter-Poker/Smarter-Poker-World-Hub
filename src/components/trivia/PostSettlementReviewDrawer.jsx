@@ -618,10 +618,10 @@ export default function PostSettlementReviewDrawer({
                                                 <strong className={`tc-ink--${statusInk}`}>{statusLabel}</strong>
                                             </div>
                                         </div>
-                                        <p style={{ margin: 0, color: '#f4f7fb', fontWeight: 600 }}>
+                                        <p data-question-content="true" style={{ margin: 0, color: '#f4f7fb', fontWeight: 600 }}>
                                             <TriviaCardText text={item.question || ''} cardStyle="mini" />
                                         </p>
-                                        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                        <ul data-question-content="true" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                             {(item.options || []).map((optionText, optionIndex) => {
                                                 const isCorrectOpt = optionIndex === item.correctIndex;
                                                 const isPickedOpt = optionIndex === item.selectedIndex;
@@ -697,7 +697,7 @@ export default function PostSettlementReviewDrawer({
                                         {item.explanation?.trim() ? (
                                             <>
                                                 <strong className="tc-ink--blue">Answer Explained</strong>
-                                                <p style={{ margin: 0, color: '#e4e7ec', fontSize: '14px', lineHeight: 1.5 }}>
+                                                <p data-question-content="true" style={{ margin: 0, color: '#e4e7ec', fontSize: '14px', lineHeight: 1.5 }}>
                                                     <TriviaCardText text={item.explanation} formatText={String} cardStyle="mini" />
                                                 </p>
                                                 <TriviaFormulaPill
@@ -710,6 +710,7 @@ export default function PostSettlementReviewDrawer({
                                         {!item.wasCorrect && distractorNotes.length > 0 ? (
                                             <section
                                                 data-distractor-coaching="true"
+                                                data-question-content="true"
                                                 aria-label="Why Other Options Miss"
                                                 style={{
                                                     padding: '10px 12px',

@@ -110,7 +110,7 @@ test('a failed home games search does not show the person a parser error', () =>
     );
     assert.match(
         HOME_GAMES,
-        /if \(!isJson\) throw new Error\('Home games could not be loaded/,
+        /if \(!isJson\) throw new Error\('Home Games Could Not Be Loaded/,
         'and only swallow the non-JSON case',
     );
     assert.match(

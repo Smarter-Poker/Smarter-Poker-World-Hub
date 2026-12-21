@@ -21,8 +21,19 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r3 from '../../src/components/tools/ToolPagesR3.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
+import {
+  SHOT_CLOCK_DEFAULTS,
+  SHOT_CLOCK_MODEL_LINE,
+  burnTimeBankCard,
+  normalizePrimarySeconds,
+  normalizeTimeBankSeconds,
+  shotClockProgressPct,
+  timeBankCardsFor,
+} from '../../src/lib/poker/tools/shot-clock.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const SHOT_CLOCK_PRESETS = [
@@ -76,7 +87,7 @@ const SHOT_CLOCK_FAQS = [
   {
     question: 'How Many Extra Hands Per Hour Does A 30-Second Shot Clock Add To A Live Game?',
     answer:
-      'Empirical Live Tournament Tracking Shows That Enforcing A 30-Second Action Clock Increases Dealing Speed From 24 Hands Per Hour Up To 31 To 34 Hands Per Hour (+30% More Hands Dealt Per Blind Level).',
+      'Empirical Live Tournament Tracking Shows That Enforcing A 30-Second Action Clock Increases Dealing Speed From 24 Hands Per Hour Up To 31 To 34 Hands Per Hour (Roughly 30% To 40% More Hands Dealt Per Blind Level).',
   },
 ];
 
@@ -105,9 +116,9 @@ function playBeep(freq = 880, durationMs = 120) {
 
 export default function ShotClockPage() {
   const router = useRouter();
-  const [primarySec, setPrimarySec] = useState(30);
-  const [timeBankSec, setTimeBankSec] = useState(30);
-  const [secondsLeft, setSecondsLeft] = useState(30);
+  const [primarySec, setPrimarySec] = useState(SHOT_CLOCK_DEFAULTS.primary);
+  const [timeBankSec, setTimeBankSec] = useState(SHOT_CLOCK_DEFAULTS.bank);
+  const [secondsLeft, setSecondsLeft] = useState(SHOT_CLOCK_DEFAULTS.primary);
   const [isRunning, setIsRunning] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [activeSeat, setActiveSeat] = useState(1);
@@ -120,11 +131,11 @@ export default function ShotClockPage() {
     if (!router.isReady) return;
     const q = router.query;
     if (q.primary !== undefined) {
-      const p = Number(q.primary) || 30;
+      const p = normalizePrimarySeconds(q.primary);
       setPrimarySec(p);
       setSecondsLeft(p);
     }
-    if (q.bank !== undefined) setTimeBankSec(Number(q.bank) || 30);
+    if (q.bank !== undefined) setTimeBankSec(normalizeTimeBankSeconds(q.bank));
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync({
@@ -157,10 +168,11 @@ export default function ShotClockPage() {
   };
 
   const handleUseTimeBankCard = (seatNum) => {
-    setSeats((prev) =>
-      prev.map((s) => (s.seat === seatNum && s.cards > 0 ? { ...s, cards: s.cards - 1 } : s))
-    );
-    setSecondsLeft((prev) => prev + timeBankSec);
+    // No card, no time: the rule lives in src/lib/poker/tools/shot-clock.mjs.
+    const next = burnTimeBankCard({ seats, seatNum, secondsLeft, timeBankSec });
+    if (!next.burned) return;
+    setSeats(next.seats);
+    setSecondsLeft(next.secondsLeft);
     setIsRunning(true);
   };
 
@@ -220,12 +232,19 @@ export default function ShotClockPage() {
     });
   }, [pageDesc]);
 
-  const progressPct = Math.min(100, Math.round((secondsLeft / Math.max(1, primarySec)) * 100));
-  const timerColor = secondsLeft <= 5 ? '#ef4444' : secondsLeft <= 10 ? '#38bdf8' : '#34d399';
+  const progressPct = shotClockProgressPct(secondsLeft, primarySec);
+  const activeSeatCards = timeBankCardsFor(seats, activeSeat);
   const summaryText = `Smarter.Poker Action Clock: ${primarySec}s Primary Decision Timer | +${timeBankSec}s Time-Bank Extension Cards | Active Seat ${activeSeat}`;
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Use This Tablet-Ready <strong>WPT &amp; Triton Action Clock</strong> To Enforce A <strong>15s, 20s, 30s, Or 45s Decision Window</strong> At Your Live Table While Tracking <strong>30s Or 60s Time-Bank Extension Cards</strong> Across All 9 Seats.
+    </p>
+  );
+  const urgency = secondsLeft <= 5 ? 'critical' : secondsLeft <= 10 ? 'warn' : 'calm';
+
   return (
-    <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Poker Action Clock And Shot Timer"
         description={pageDesc}
@@ -233,40 +252,23 @@ export default function ShotClockPage() {
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Poker Action Clock &amp; Shot Timer</span>
-          </nav>
-          <Link
-            href="/search"
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              color: '#38bdf8',
-              background: '#101a20',
-              border: '1px solid #334155',
-              borderRadius: '2px',
-              padding: '5px 10px',
-              textDecoration: 'none',
-            }}
-          >
-            Press Cmd+K To Search All 400+ Tools &amp; Guides
-          </Link>
-        </div>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Poker Action Clock &amp; Home Game Shot-Clock Timer
-        </h1>
-
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-          <strong>Direct Answer:</strong> Use This Tablet-Ready <strong>WPT &amp; Triton Action Clock</strong> To Enforce A <strong>15s, 20s, 30s, Or 45s Decision Window</strong> At Your Live Table While Tracking <strong>30s Or 60s Time-Bank Extension Cards</strong> Across All 9 Seats.
-        </p>
-
+      <ToolPageShell
+        slug="shot-clock"
+        crumb="Poker Action Clock & Shot Timer"
+        heading="Poker Action Clock & Home Game Shot-Clock Timer"
+        helpAnswer={directAnswer}
+        faqs={SHOT_CLOCK_FAQS}
+        intro={(
+          <>
+            {directAnswer}
+            <div className={r3.inlineRow}>
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
+          </>
+        )}
+      >
         <CalculatorShareAndPresets
           toolTitle="Poker Action Clock And Shot Timer"
           toolPath={canonicalPath}
@@ -276,238 +278,135 @@ export default function ShotClockPage() {
           activePresetId={activePresetId}
         />
 
-        <section
-          aria-label="Interactive Tournament Action Clock"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {[15, 20, 30, 45].map((sec) => (
-                <button
-                  key={sec}
-                  type="button"
-                  onClick={() => {
-                    setPrimarySec(sec);
-                    setSecondsLeft(sec);
-                    setIsRunning(false);
-                  }}
-                  style={{
-                    padding: '8px 14px',
-                    borderRadius: '2px',
-                    border: primarySec === sec ? '1px solid #25c8ff' : '1px solid #334155',
-                    background: primarySec === sec ? '#25c8ff' : '#020608',
-                    color: primarySec === sec ? '#020608' : '#e2e8f0',
-                    fontSize: 13,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {sec}s Primary Clock
-                </button>
-              ))}
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {[30, 60].map((tb) => (
-                <button
-                  key={tb}
-                  type="button"
-                  onClick={() => setTimeBankSec(tb)}
-                  style={{
-                    padding: '8px 14px',
-                    borderRadius: '2px',
-                    border: timeBankSec === tb ? '1px solid #38bdf8' : '1px solid #334155',
-                    background: timeBankSec === tb ? '#38bdf8' : '#020608',
-                    color: timeBankSec === tb ? '#020608' : '#e2e8f0',
-                    fontSize: 13,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
-                >
-                  +{tb}s Time-Bank Card
-                </button>
-              ))}
-
+        <section className="sd-panel sd-tool-panel" aria-label="Interactive Tournament Action Clock">
+          <div className={r3.choices}>
+            {[15, 20, 30, 45].map((sec) => (
               <button
+                key={sec}
                 type="button"
-                onClick={() => setSoundEnabled((s) => !s)}
-                style={{
-                  padding: '8px 14px',
-                  borderRadius: '2px',
-                  border: '1px solid #334155',
-                  background: '#020608',
-                  color: soundEnabled ? '#34d399' : '#94a3b8',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: 'pointer',
+                className="sd-button"
+                aria-pressed={primarySec === sec}
+                onClick={() => {
+                  setPrimarySec(sec);
+                  setSecondsLeft(sec);
+                  setIsRunning(false);
                 }}
               >
-                {soundEnabled ? 'Audio Alerts: On' : 'Audio Alerts: Muted'}
+                {sec}s Primary Clock
               </button>
-            </div>
+            ))}
+          </div>
+
+          <div className={r3.choices}>
+            {[30, 60].map((tb) => (
+              <button
+                key={tb}
+                type="button"
+                className="sd-button"
+                aria-pressed={timeBankSec === tb}
+                onClick={() => setTimeBankSec(tb)}
+              >
+                +{tb}s Time-Bank Card
+              </button>
+            ))}
+
+            <button
+              type="button"
+              className="sd-button"
+              aria-pressed={soundEnabled}
+              onClick={() => setSoundEnabled((s) => !s)}
+            >
+              {soundEnabled ? 'Audio Alerts: On' : 'Audio Alerts: Muted'}
+            </button>
           </div>
 
           {/* High-Contrast Countdown Display */}
-          <div
-            style={{
-              background: '#020608',
-              border: `2px solid ${timerColor}`,
-              borderRadius: '2px',
-              padding: '28px 20px',
-              textAlign: 'center',
-              marginBottom: 20,
-            }}
-          >
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+          <div className={r3.clock} data-urgency={urgency} data-running={isRunning ? 'true' : 'false'}>
+            <p className={r3.clockEyebrow}>
               Active Decision Seat {activeSeat} Countdown
-            </div>
-            <div style={{ fontSize: 84, fontWeight: 900, color: timerColor, lineHeight: 1.05, margin: '8px 0 14px' }}>
+            </p>
+            <p className={r3.clockTime} role="timer" aria-live="off">
               {secondsLeft}s
+            </p>
+
+            <div className={r3.bar} aria-hidden="true">
+              {/* The one computed value on this page: the share of the decision
+                  window still left. */}
+              <div className={r3.barFill} style={{ width: `${progressPct}%` }} />
             </div>
 
-            <div style={{ height: 10, background: '#101a20', borderRadius: 2, overflow: 'hidden', maxWidth: 520, margin: '0 auto 20px' }}>
-              <div
-                style={{
-                  width: `${progressPct}%`,
-                  height: '100%',
-                  background: timerColor,
-                  transition: 'width 0.25s linear',
-                }}
-              />
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
+            <div className={r3.clockActions}>
               <button
                 type="button"
+                className="sd-button sd-primary"
                 onClick={handleResetNextAction}
-                style={{
-                  padding: '14px 26px',
-                  background: '#34d399',
-                  color: '#020608',
-                  border: 0,
-                  borderRadius: '2px',
-                  fontSize: 16,
-                  fontWeight: 900,
-                  cursor: 'pointer',
-                }}
               >
                 Next Player Action (Reset {primarySec}s)
               </button>
 
               <button
                 type="button"
+                className="sd-button"
                 onClick={() => setIsRunning((r) => !r)}
-                style={{
-                  padding: '14px 22px',
-                  background: isRunning ? '#e2e8f0' : '#38bdf8',
-                  color: '#020608',
-                  border: 0,
-                  borderRadius: '2px',
-                  fontSize: 15,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
               >
                 {isRunning ? 'Pause Clock' : 'Resume Clock'}
               </button>
 
               <button
                 type="button"
+                className="sd-button"
                 onClick={() => handleUseTimeBankCard(activeSeat)}
-                style={{
-                  padding: '14px 22px',
-                  background: '#101a20',
-                  color: '#38bdf8',
-                  border: '1px solid #38bdf8',
-                  borderRadius: '2px',
-                  fontSize: 15,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
+                disabled={activeSeatCards <= 0}
               >
-                Burn Seat {activeSeat} Time-Bank (+{timeBankSec}s)
+                {activeSeatCards > 0
+                  ? `Burn Seat ${activeSeat} Time-Bank (+${timeBankSec}s)`
+                  : `Seat ${activeSeat} Has No Time-Bank Cards`}
               </button>
             </div>
           </div>
 
+          <p className="sd-tool-note">
+            {SHOT_CLOCK_MODEL_LINE}
+          </p>
+
           {/* 9-Seat Time-Bank Card Counter */}
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+          <h3 className={r3.cardTitle}>
             Per-Seat Time-Bank Card Inventory (Seats 1 To 9)
           </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: 10 }}>
+          <div className={r3.seatGrid}>
             {seats.map((s) => {
               const isSelected = activeSeat === s.seat;
               return (
-                <div
-                  key={s.seat}
-                  style={{
-                    background: '#020608',
-                    border: isSelected ? '1px solid #25c8ff' : '1px solid #1e293b',
-                    borderRadius: '2px',
-                    padding: 12,
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <div key={s.seat} className={r3.seat} data-active={isSelected ? 'true' : 'false'}>
+                  <div className={r3.seatHead}>
                     <button
                       type="button"
+                      className="sd-button"
+                      aria-pressed={isSelected}
                       onClick={() => setActiveSeat(s.seat)}
-                      style={{
-                        background: 'transparent',
-                        border: 0,
-                        color: isSelected ? '#25c8ff' : '#f8fafc',
-                        fontSize: 14,
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                        padding: 0,
-                      }}
                     >
                       Seat {s.seat} {isSelected ? '(Active)' : ''}
                     </button>
-                    <span style={{ fontSize: 13, fontWeight: 800, color: s.cards > 0 ? '#38bdf8' : '#ef4444' }}>
+                    <span className={r3.seatCount} data-empty={s.cards > 0 ? 'false' : 'true'}>
                       {s.cards} Cards
                     </span>
                   </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
+                  <div className={r3.seatActions}>
                     <button
                       type="button"
+                      className="sd-button"
                       onClick={() => {
                         setActiveSeat(s.seat);
                         handleUseTimeBankCard(s.seat);
                       }}
                       disabled={s.cards <= 0}
-                      style={{
-                        flex: 1,
-                        padding: '6px 8px',
-                        background: s.cards > 0 ? '#38bdf8' : '#1e293b',
-                        color: s.cards > 0 ? '#020608' : '#64748b',
-                        border: 0,
-                        borderRadius: '2px',
-                        fontSize: 11,
-                        fontWeight: 800,
-                        cursor: s.cards > 0 ? 'pointer' : 'not-allowed',
-                      }}
                     >
                       Use +{timeBankSec}s
                     </button>
                     <button
                       type="button"
+                      className="sd-button"
                       onClick={() => handleAdjustSeatCards(s.seat, 1)}
-                      style={{
-                        padding: '6px 9px',
-                        background: '#101a20',
-                        color: '#34d399',
-                        border: '1px solid #334155',
-                        borderRadius: '2px',
-                        fontSize: 12,
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                      }}
                     >
                       +1
                     </button>
@@ -518,23 +417,21 @@ export default function ShotClockPage() {
           </div>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="shot-clock"
-            toolName="Poker Action Clock & Shot Timer"
-            eyebrow="Free Clock Cloud Sync"
-            title="Save This Poker Shot Clock Configuration Free"
-            description="Sync Action Countdown Lengths, Time-Bank Chips & Audio Alert Presets For Live Play Free."
-            ctaLabel="Save Shot Clock Free"
-            summaryText={summaryText}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-shot-clock"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="shot-clock"
+          toolName="Poker Action Clock & Shot Timer"
+          eyebrow="Free Clock Cloud Sync"
+          title="Save This Poker Shot Clock Configuration Free"
+          description="Sync Action Countdown Lengths, Time-Bank Chips & Audio Alert Presets For Live Play Free."
+          ctaLabel="Save Shot Clock Free"
+          summaryText={summaryText}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-shot-clock"
+          redirectPath={canonicalPath}
+        />
 
         <SmarterConversionCta
           compact
@@ -564,8 +461,8 @@ export default function ShotClockPage() {
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

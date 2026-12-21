@@ -8,6 +8,8 @@
  * single-use across automated and manual Weekly Wire dispatches.
  */
 
+import { WEEKLY_WIRE_KK_SPOT } from '../research/satelliteFacts.mjs';
+
 export const PLATFORM_UPDATES_CATALOG = [
     {
         slug: 'gto-specialty-trainers-16-pack-202611',
@@ -441,7 +443,7 @@ export const SPOT_OF_THE_WEEK_CATALOG = [
         ],
         correctKey: 'B',
         solverFrequency: '100% Fold',
-        evSummary: 'In an equal-prize satellite, doubling from 22bb to 44bb lifts your seat chance only from about 98.5% to 99.9%, while losing costs the whole $1,100 seat. Even with about 82% equity, calling is worth about $180 less than folding.',
+        evSummary: WEEKLY_WIRE_KK_SPOT.evSummary,
         variant: 'nlh',
         heroCards: ['K♣', 'K♦'],
         boardCards: ['', '', '', '', ''],

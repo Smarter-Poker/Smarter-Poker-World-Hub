@@ -1,8 +1,10 @@
+import PvpRunback from './PvpRunback';
 import {Portrait, Scoreboard, Series, Practice, Season} from './PvpMatchCenter';
 import { elapsed } from './pvpProgress.mjs';
 import QuestionShow, { useQuestionRace } from '../QuestionShow';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { PVP_VERIFY_PHONE_LABEL, PVP_VERIFY_PHONE_PATH } from '../../../lib/trivia/pvpEntryPointModel.mjs';
 import { useRouter } from 'next/router';
 import { getFreshAccessToken } from '../../../lib/authUtils';
 import { supabase } from '../../../lib/supabase';
@@ -40,13 +42,14 @@ import {
     formatPvpTimestamp,
     isActivePvpState,
     isAuthoritativePvpQuote,
-    isPvpHorseOpponent,
     pvpDecisionSummary,
     pvpErrorCopy,
     pvpOutcomeInk,
     pvpOutcomeLabel,
     pvpPollDelay,
+    pvpSearchWindowSeconds,
     pvpSecondsUntil,
+    pvpStakeEnterable,
     pvpServerAnchor,
     pvpStakeKeyboardTarget,
     resolvePvpOpponentKey,
@@ -56,6 +59,7 @@ const DIAMOND_FORMAT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0
 const ACTIVE_SESSION_STATES = new Set(['dealing', 'playing']);
 const TERMINAL_STATES = new Set(['result', 'search_ended']);
 const PVP_ACTION_ENDPOINTS = Object.freeze({
+    runback: '/api/trivia/pvp/runback',
     quote: '/api/trivia/pvp/quote',
     join: '/api/trivia/pvp/join',
     status: '/api/trivia/pvp/status',
@@ -192,7 +196,8 @@ function LiveNotices({ connection, connectionMessage, notice, actionError, onRet
 function EntryQuote({ quote, selectedStake, onSelectStake, disabled }) {
     const selected = quote.stakes.find((entry) => entry.stake === selectedStake) || null;
     const optionRefs = useRef(new Map());
-    const affordableStakes = quote.stakes.filter((entry) => entry.stake <= quote.balance);
+    const freeStake = quote.firstMatchFree?.eligible === true ? quote.firstMatchFree.stake : null;
+    const affordableStakes = quote.stakes.filter((entry) => pvpStakeEnterable(quote, entry.stake));
     const rovingStake = affordableStakes.some((entry) => entry.stake === selectedStake)
         ? selectedStake
         : affordableStakes[0]?.stake;
@@ -204,6 +209,7 @@ function EntryQuote({ quote, selectedStake, onSelectStake, disabled }) {
             quote.balance,
             currentStake,
             event.key,
+            freeStake,
         );
         if (nextStake == null) return;
         event.preventDefault();
@@ -213,9 +219,15 @@ function EntryQuote({ quote, selectedStake, onSelectStake, disabled }) {
 
     return (
         <>
+            {freeStake ? (
+                <p className="trivia-pvp-notice" data-tone="info" data-pvp-first-match-free="true">
+                    {`First Match Free: Your ${formatDiamonds(freeStake)} Diamond Stake Is Covered. Same Questions, Same Clock, Same Payout.`}
+                </p>
+            ) : null}
             <div className="trivia-pvp-stakes" role="radiogroup" aria-label="Diamond Stake">
                 {quote.stakes.map((entry) => {
-                    const affordable = entry.stake <= quote.balance;
+                    const affordable = pvpStakeEnterable(quote, entry.stake);
+                    const free = entry.stake === freeStake;
                     return (
                         <button
                             key={entry.stake}
@@ -225,6 +237,7 @@ function EntryQuote({ quote, selectedStake, onSelectStake, disabled }) {
                             className="trivia-pvp-stake"
                             data-selected={entry.stake === selectedStake ? 'true' : 'false'}
                             data-affordable={affordable ? 'true' : 'false'}
+                            data-first-match-free={free ? 'true' : undefined}
                             disabled={disabled || !affordable}
                             tabIndex={!disabled && affordable && entry.stake === rovingStake ? 0 : -1}
                             ref={(node) => {
@@ -235,18 +248,28 @@ function EntryQuote({ quote, selectedStake, onSelectStake, disabled }) {
                             onKeyDown={(event) => handleStakeKeyDown(event, entry.stake)}
                         >
                             <span>{formatDiamonds(entry.stake)} Diamonds</span>
-                            <span>{affordable ? `${formatDiamonds(entry.possibleReturn)} Return` : 'Balance Too Low'}</span>
+                            <span>{free ? 'First Match Free' : (affordable ? `${formatDiamonds(entry.possibleReturn)} Return` : 'Balance Too Low')}</span>
                         </button>
                     );
                 })}
             </div>
             {selected ? (
                 <dl className="trivia-pvp-data">
-                    <DataRow label="Stake" value={`${formatDiamonds(selected.stake)} Diamonds`} ink="blue" />
+                    <DataRow
+                        label="Stake"
+                        value={selected.stake === freeStake
+                            ? `${formatDiamonds(selected.stake)} Diamonds, First Match Free`
+                            : `${formatDiamonds(selected.stake)} Diamonds`}
+                        ink={selected.stake === freeStake ? 'green' : 'blue'}
+                    />
                     <DataRow label="Match Pot" value={`${formatDiamonds(selected.pot)} Diamonds`} />
                     <DataRow label="Win Rake" value={`${formatDiamonds(selected.rake)} Diamonds`} />
                     <DataRow label="Possible Return" value={`${formatDiamonds(selected.possibleReturn)} Diamonds`} ink="green" />
-                    <DataRow label="Net Win" value={`${formatNet(selected.netWin)} Diamonds`} ink="green" />
+                    <DataRow
+                        label="Net Win"
+                        value={`${formatNet(selected.stake === freeStake ? selected.possibleReturn : selected.netWin)} Diamonds`}
+                        ink="green"
+                    />
                 </dl>
             ) : null}
         </>
@@ -350,6 +373,13 @@ function ResultReceipts({ result, match = null, headingId = 'pvp-receipts-title'
         <section className="trivia-pvp-receipts" aria-labelledby={headingId}>
             <h3 id={headingId} className="tc-label">Transaction Record</h3>
             <dl className="trivia-pvp-data">
+                {result?.firstMatchFree ? (
+                    <DataRow
+                        label="Entry"
+                        value={`First Match Free, ${formatDiamonds(result.coveredStake ?? result.stake)} Diamond Stake Covered`}
+                        ink="green"
+                    />
+                ) : null}
                 <DataRow label="Stake Entry" value={formatReceiptLabel(result?.stakeReference, 'Stake')} />
                 <DataRow label="Settlement" value={formatReceiptLabel(result?.settlementReference, 'Settlement')} />
                 <DataRow label="Settled" value={formatPvpTimestamp(result?.settledAt)} />
@@ -734,14 +764,11 @@ function PvpRivalryCards({ cards, onRematch, source = 'history', matchesScanned 
                                         opponent: {
                                             id: card.opponentId,
                                             displayName: card.opponentName,
-                                            isHorse: card.isHorse,
                                         },
-                                        matchType: card.isHorse ? 'human_horse' : 'human_human',
-                                        isHorse: card.isHorse,
                                     })}
                                 >
                                     {card.lastStake
-                                        ? `${card.isHorse ? "Play Another Match" : "Rematch"} (${formatDiamonds(card.lastStake)} Diamonds)`
+                                        ? `Rematch (${formatDiamonds(card.lastStake)} Diamonds)`
                                         : 'Draft Rematch'}
                                 </button>
                                 {Number(card.lastStake) > 0 && Number(card.lastStake) < 100 ? (
@@ -765,14 +792,11 @@ function PvpRivalryCards({ cards, onRematch, source = 'history', matchesScanned 
                                             const doubledStake = ladders.find((s) => s >= baseStake * 2) || 100;
                                             onRematch({
                                                 matchId: card.lastMatchId || null,
-                                                stake: doubledStake,
+                                                higherStake: true, stake: doubledStake,
                                                 opponent: {
                                                     id: card.opponentId,
                                                     displayName: card.opponentName,
-                                                    isHorse: card.isHorse,
                                                 },
-                                                matchType: card.isHorse ? 'human_horse' : 'human_human',
-                                                isHorse: card.isHorse,
                                             });
                                         }}
                                     >
@@ -825,7 +849,6 @@ function PvpHistory({ query,onSearch,onReview,cards,history, loading, error, onP
                     <ol className="trivia-pvp-history-list">
                         {items.map((item, index) => {
                             const itemNumber = offset + index + 1;
-                            const isHorse = isPvpHorseOpponent(item);
                             const opponentLabel = opponentDisplayName(item.opponent);
                             const opponentKey = resolvePvpOpponentKey(item);
                             const h2h = opponentKey ? cards.find(c=>c.opponentKey===opponentKey) : null;
@@ -839,7 +862,7 @@ function PvpHistory({ query,onSearch,onReview,cards,history, loading, error, onP
                                                 <span>{formatNet(item.net)} Diamonds</span>
                                                 {h2h && h2h.played >= 1 ? (
                                                     <span className="tc-ink--blue" data-pvp-h2h-series="true" data-preserve-case="true">
-                                                        Series Vs {h2h.opponentName}: {formatSeriesRecord(h2h)} ({formatNet(h2h.netDiamonds)} Diamonds)
+                                                        Record Vs {h2h.opponentName}: {formatSeriesRecord(h2h)} ({formatNet(h2h.netDiamonds)} Diamonds)
                                                     </span>
                                                 ) : null}
                                             </summary>
@@ -854,7 +877,7 @@ function PvpHistory({ query,onSearch,onReview,cards,history, loading, error, onP
                                                     <DataRow label="Payout" value={`${formatDiamonds(item.payout)} Diamonds`} ink={item.payout > 0 ? 'green' : 'silver'} />
                                                     {h2h && h2h.played >= 1 ? (
                                                         <DataRow
-                                                            label="Head To Head Series"
+                                                            label="Head To Head Record"
                                                             value={`${formatSeriesRecord(h2h)} (${formatNet(h2h.netDiamonds)} Diamonds)`}
                                                             ink={h2h.netDiamonds >= 0 ? 'green' : 'red'}
                                                         />
@@ -882,13 +905,9 @@ function PvpHistory({ query,onSearch,onReview,cards,history, loading, error, onP
                                                     matchId: item.matchId || item.id || null,
                                                     stake: item.stake,
                                                     opponent: item.opponent,
-                                                    matchType: isHorse ? 'human_horse' : 'human_human',
-                                                    isHorse,
                                                 })}
                                             >
-                                                {isHorse
-                                                    ? `Play Another Match (${formatDiamonds(item.stake)} Diamonds)`
-                                                    : 'Rematch'}
+                                                {'Rematch'}
                                             </button>
                                         ) : null}
                                     </div>
@@ -920,7 +939,6 @@ function PvpHistory({ query,onSearch,onReview,cards,history, loading, error, onP
 export default function PvpCompetitiveExperience({
     user,
     authLoading,
-    pvpHorsesEnabled = false,
     onMatchActiveChange = null,
     onMatchSettled = null,
     onSyncContextChange = null,
@@ -958,6 +976,7 @@ export default function PvpCompetitiveExperience({
     const [notice, setNotice] = useState(null);
     const [actionError, setActionError] = useState(null);
     const [busyAction, setBusyAction] = useState(null);
+    const [rematchTarget, setRematchTarget] = useState(null);
     const [showLobby, setShowLobby] = useState(false);
     const [questions, setQuestions] = useState([]);
     const [questionIndex, setQuestionIndex] = useState(0);
@@ -1250,22 +1269,22 @@ export default function PvpCompetitiveExperience({
         if (
             Number.isInteger(requestedStake)
             && appliedPreferredStakeRef.current !== requestedStake
-            && quote.stakes.some((entry) => entry.stake === requestedStake && entry.stake <= quote.balance)
+            && quote.stakes.some((entry) => entry.stake === requestedStake && pvpStakeEnterable(quote, entry.stake))
         ) {
             appliedPreferredStakeRef.current = requestedStake;
             setSelectedStake(requestedStake);
             return;
         }
-        const available = quote.stakes.some((entry) => entry.stake === selectedStake && entry.stake <= quote.balance);
+        const available = quote.stakes.some((entry) => entry.stake === selectedStake && pvpStakeEnterable(quote, entry.stake));
         if (!available) setSelectedStake(defaultPvpStake(quote));
     }, [preferredStake, quote, selectedStake]);
 
     useEffect(() => {
-        const hasDeadline = dto?.ticket?.horseEligibleAt || dto?.ticket?.searchExpiresAt || dto?.match?.deadlineAt;
+        const hasDeadline = dto?.ticket?.searchExpiresAt || dto?.match?.deadlineAt;
         if (!hasDeadline) return undefined;
         const timer = window.setInterval(() => setClockNow(Date.now()), 1_000);
         return () => window.clearInterval(timer);
-    }, [dto?.match?.deadlineAt, dto?.ticket?.horseEligibleAt, dto?.ticket?.searchExpiresAt]);
+    }, [dto?.match?.deadlineAt, dto?.ticket?.searchExpiresAt]);
 
     useEffect(() => () => {
         if (answerTransitionRef.current) window.clearTimeout(answerTransitionRef.current);
@@ -1510,12 +1529,12 @@ export default function PvpCompetitiveExperience({
             const roster = Array.isArray(started.questions) ? started.questions : [];
             if (roster.length === 0) throw new Error('no_questions_available');
             const progress = derivePvpSessionProgress(roster);
-            if (!progress.valid || progress.blocked) {
+            if (!progress.valid || (progress.blocked && !started.suddenDeath)) {
                 const error = new Error(progress.error || 'question_not_open');
                 error.payload = { error: progress.error || 'question_not_open' };
                 throw error;
             }
-            loadedMatchRef.current = { id: match.id, completedCount: progress.completedCount };
+            loadedMatchRef.current = { id: match.id, completedCount: progress.completedCount, suddenDeath: started.suddenDeath === true, blocked: progress.blocked };
             if (progress.complete) {
                 // PvP status advances fully answered seats. A restoring device
                 // must not submit over the device that recorded the last answer.
@@ -1531,7 +1550,6 @@ export default function PvpCompetitiveExperience({
                 source: 'pvp',
                 action: 'open_play',
                 state: 'playing',
-                opponent_kind: match.opponent?.isHorse ? 'smarter_horse' : 'human',
             });
         } catch (error) {
             if (error?.name === 'AbortError') return;
@@ -1551,7 +1569,8 @@ export default function PvpCompetitiveExperience({
         const loaded = loadedMatchRef.current;
         if (loaded?.id === dto.match.id) {
             if (answerState === 'sending' || answerState === 'recorded') return;
-            if (!Number.isInteger(dto.match.me?.answered) || dto.match.me.answered <= loaded.completedCount) return;
+            const unlocked = loaded.suddenDeath && loaded.blocked && dto.match.opponent?.answered >= loaded.completedCount;
+            if (!unlocked && (!Number.isInteger(dto.match.me?.answered) || dto.match.me.answered <= loaded.completedCount)) return;
         }
         loadMatchSession(dto.match);
     }, [answerState, dto, finishing, loadMatchSession, showLobby]);
@@ -1567,7 +1586,6 @@ export default function PvpCompetitiveExperience({
         journeyTrackerRef.current.track('pvp', 'commitment', {
             source: 'pvp',
             state: dto.state === 'dealing' ? 'matched' : dto.state,
-            opponent_kind: dto.match.opponent?.isHorse ? 'smarter_horse' : 'human',
         });
     }, [dto?.match, dto?.state]);
 
@@ -1587,10 +1605,9 @@ export default function PvpCompetitiveExperience({
         journeyTrackerRef.current.track('pvp', 'verified_settlement_receipt', {
             source: 'pvp',
             state: 'verified',
-            opponent_kind: dto.match?.opponent?.isHorse ? 'smarter_horse' : 'human',
             settlement_kind: settlementKind,
         });
-    }, [dto?.match?.opponent?.isHorse, dto?.result, dto?.state]);
+    }, [dto?.result, dto?.state]);
 
     useEffect(() => {
         const settlementReference = dto?.state === 'result' ? dto?.result?.settlementReference : null;
@@ -1634,7 +1651,7 @@ export default function PvpCompetitiveExperience({
             return;
         }
         const selected = quote.stakes.find((entry) => entry.stake === requestedStake);
-        if (!selected || selected.stake > quote.balance) {
+        if (!selected || !pvpStakeEnterable(quote, selected.stake)) {
             setActionError('Your Current Diamond Balance Cannot Cover This Stake.');
             return;
         }
@@ -1770,12 +1787,13 @@ export default function PvpCompetitiveExperience({
             const receipt = await serverRun.answer({ questionId: question.id, displayIndex });
             if (!authority.isActionCurrent(actionGeneration)) return;
             const applied = applyPvpAnswerReceipt(questions, question.id, receipt);
-            if (!applied.ok || applied.blocked) {
+            const suddenDeath = loadedMatchRef.current?.suddenDeath === true;
+            if (!applied.ok || (applied.blocked && !suddenDeath)) {
                 const error = new Error(applied.error || 'question_not_open');
                 error.payload = { error: applied.error || 'question_not_open' };
                 throw error;
             }
-            loadedMatchRef.current = { id: matchId, completedCount: applied.completedCount };
+            loadedMatchRef.current = { id: matchId, completedCount: applied.completedCount, suddenDeath, blocked: applied.blocked };
             setSelectedAnswer(applied.storedDisplayIndex);
             setQuestions(applied.questions);
             setAnswerState('recorded');
@@ -1796,7 +1814,7 @@ export default function PvpCompetitiveExperience({
             answerTransitionRef.current = window.setTimeout(() => {
                 answerTransitionRef.current = null;
                 if (latestDtoRef.current?.match?.id !== matchId || !ACTIVE_SESSION_STATES.has(latestDtoRef.current.state)) return;
-                if (applied.complete) {
+                if (applied.complete && !suddenDeath) {
                     completeSession(matchId);
                 } else {
                     setQuestionIndex(applied.currentIndex);
@@ -1825,7 +1843,17 @@ export default function PvpCompetitiveExperience({
         loadMatchSession(match);
     }, [loadMatchSession, serverRun.reset]);
 
+    const resumeRunback = useCallback(async expected => {
+        const restored = await readDto('resume', { method: 'GET' });
+        if (restored?.match?.id !== expected && latestDtoRef.current?.match?.id !== expected) {
+            throw new Error('match_not_restored');
+        }
+        setShowLobby(false);
+        setRematchTarget(null);
+    }, [readDto]);
+
     const handlePlayAgain = useCallback(async () => {
+        setRematchTarget(null);
         if (!TERMINAL_STATES.has(latestDtoRef.current?.state)) return null;
         if (answerTransitionRef.current) {
             window.clearTimeout(answerTransitionRef.current);
@@ -1853,7 +1881,14 @@ export default function PvpCompetitiveExperience({
 
     const handleRematch = useCallback(async (target = null) => {
         if (!target || typeof target !== 'object') return;
-        const horse = Boolean(target.isHorse || isPvpHorseOpponent(target));
+        if (!target.higherStake && isValidTriviaUuid(target.matchId)) {
+            setRematchTarget(target.matchId);
+            await loadQuote();
+            return;
+        }
+        // Raising the stake opens a new entry. Everything else drafts the same
+        // direct rematch whoever the last opponent was, horses included (ledger 187).
+        const openEntry = Boolean(target.higherStake);
         const requestedStake = Number(target.stake);
         const validStake = Number.isInteger(requestedStake) && requestedStake > 0 ? requestedStake : null;
 
@@ -1867,16 +1902,15 @@ export default function PvpCompetitiveExperience({
         const activeQuote = isAuthoritativePvpQuote(freshQuote) ? freshQuote : quote;
         if (validStake && isAuthoritativePvpQuote(activeQuote)) {
             const affordableMatch = activeQuote.stakes.find(
-                (entry) => entry.stake === validStake && entry.stake <= activeQuote.balance,
+                (entry) => entry.stake === validStake && pvpStakeEnterable(activeQuote, entry.stake),
             );
             if (affordableMatch) {
                 setSelectedStake(validStake);
             }
         }
 
-        if (horse) {
-            // House Player opponents never trigger a direct Friend Challenge rematch.
-            onRequestRematch?.({ isHorse: true, stake: validStake });
+        if (openEntry) {
+            onRequestRematch?.({ openEntry: true, stake: validStake });
             if (validStake) {
                 setNotice(`Selected ${formatDiamonds(validStake)} Diamond Stake. Review The Server Quote And Join When Ready.`);
             }
@@ -1890,14 +1924,13 @@ export default function PvpCompetitiveExperience({
         const rawMatchId = typeof target.matchId === 'string' ? target.matchId.trim() : '';
         const matchId = isValidTriviaUuid(rawMatchId) ? rawMatchId : null;
         onRequestRematch?.({
-            isHorse: false,
             matchId,
             stake: validStake,
             stakeAmount: validStake,
             opponentId,
             opponentName,
         });
-    }, [handlePlayAgain, onRequestRematch, quote]);
+    }, [handlePlayAgain, loadQuote, onRequestRematch, quote]);
 
     // Both entry buttons must share one operation identity and the same resume path.
     const handleInstantRematch = useCallback((stake) => {
@@ -1983,6 +2016,7 @@ export default function PvpCompetitiveExperience({
     const serverState = showLobby ? 'idle' : (dto?.state || 'idle');
     const effectiveState = finishing ? 'settling' : serverState;
     const isPvpActive = isActivePvpState(effectiveState);
+    useEffect(() => { if (isPvpActive) setRematchTarget(null); }, [isPvpActive]);
 
     useEffect(() => {
         if (!user?.id || typeof window === 'undefined' || !supabase?.channel) {
@@ -2086,7 +2120,6 @@ export default function PvpCompetitiveExperience({
         }
     }, [incomingRematchToast?.challengeCode, readDto, rematchToastBusy, router, user?.id]);
     const selectedQuote = quote?.stakes?.find((entry) => entry.stake === selectedStake) || null;
-    const horseSeconds = pvpSecondsUntil(dto?.ticket?.horseEligibleAt, serverAnchor, clockNow);
     const searchSeconds = pvpSecondsUntil(dto?.ticket?.searchExpiresAt, serverAnchor, clockNow);
     const matchSeconds = pvpSecondsUntil(dto?.match?.deadlineAt, serverAnchor, clockNow);
     const currentQuestion = questions[questionIndex] || null;
@@ -2346,11 +2379,15 @@ export default function PvpCompetitiveExperience({
         title = 'Choose Your Stake';
         subtitle = 'Head To Head Matchmaking';
         primaryAction = {
-            label: busyAction === 'join' ? 'Joining' : (selectedQuote ? `Join For ${formatDiamonds(selectedQuote.stake)}` : 'Join Unavailable'),
+            label: busyAction === 'join' ? 'Joining' : (selectedQuote
+                ? (quote?.firstMatchFree?.eligible === true && quote.firstMatchFree.stake === selectedQuote.stake
+                    ? 'Play My Free Match'
+                    : `Join For ${formatDiamonds(selectedQuote.stake)}`)
+                : 'Join Unavailable'),
             disabled: busyAction !== null
                 || quote?.joinsEnabled !== true
                 || !selectedQuote
-                || selectedQuote.stake > (quote?.balance ?? -1),
+                || !pvpStakeEnterable(quote, selectedQuote.stake),
             onClick: () => handleJoin(),
         };
         body = (
@@ -2368,6 +2405,11 @@ export default function PvpCompetitiveExperience({
                                 : activeChallenge?.challengeCode
                                     ? `Friend Duel ${activeChallenge.challengeCode} (${formatDiamonds(activeChallenge.stakeAmount)} Diamonds). Review The Server Quote Below And Join When Ready.`
                                     : `Friend Challenge Link Detected (${queryChallengeCode}). Accept Below Or Review The Server Quote To Join.`}
+                        </p>
+                    ) : null}
+                    {quote?.firstMatchFree?.reason === 'phone_required' ? (
+                        <p className="trivia-pvp-notice" data-tone="info" data-pvp-verify-phone="true">
+                            <Link href={PVP_VERIFY_PHONE_PATH} prefetch={false} className="tc-ink--green">{PVP_VERIFY_PHONE_LABEL}</Link>
                         </p>
                     ) : null}
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '10px' }}>
@@ -2407,12 +2449,6 @@ export default function PvpCompetitiveExperience({
                                 <DataRow label="Current Balance" value={`${formatDiamonds(quote.balance)} Diamonds`} ink="blue" />
                                 <DataRow label="Questions" value={formatDiamonds(quote.questionCount)} />
                                 <DataRow label="Rules Version" value={quote.rulesVersion} preserveCase />
-                                <DataRow
-                                    label="AI Opponents"
-                                    value={pvpHorsesEnabled && quote.horseFallbackEnabled
-                                        ? `Eligible After ${quote.horseWaitSeconds.min} To ${quote.horseWaitSeconds.max} Seconds`
-                                        : 'Not In Rotation'}
-                                />
                                 <DataRow label="Tie" value="Stake Refunded" />
                                 <DataRow label="Cancellation" value="Search Only, Before Match" />
                             </dl>
@@ -2436,11 +2472,16 @@ export default function PvpCompetitiveExperience({
             disabled: busyAction !== null,
             onClick: handleCancel,
         };
-        const totalWait = Math.max(1, Number(dto.ticket?.horseWaitSeconds) || 30);
-        const remainingWait = Number.isFinite(horseSeconds) ? Math.max(0, Math.min(totalWait, horseSeconds)) : totalWait;
-        const radarPct = dto.ticket?.horseFallbackEnabled
-            ? Math.max(6, Math.min(100, Math.round(((totalWait - remainingWait) / totalWait) * 100)))
-            : 50;
+        // One search display for every searcher: time spent searching against
+        // the published search window. Nothing here counts down to the moment
+        // a particular kind of opponent may be seated (ledger 192).
+        const searchWindowSeconds = pvpSearchWindowSeconds(dto.ticket);
+        const searchedSeconds = Number.isFinite(searchWindowSeconds) && Number.isFinite(searchSeconds)
+            ? Math.max(0, searchWindowSeconds - searchSeconds)
+            : null;
+        const radarPct = Number.isFinite(searchedSeconds) && searchWindowSeconds > 0
+            ? Math.max(6, Math.min(100, Math.round((searchedSeconds / searchWindowSeconds) * 100)))
+            : 6;
         body = (
             <div className="trivia-pvp-layout trivia-pvp-layout--active">
                 <PvpArt priority />
@@ -2466,16 +2507,12 @@ export default function PvpCompetitiveExperience({
                     </dl>
                 </section>
                 <aside className="trivia-pvp-side">
-                    <p className="tc-label">Opponent Gate</p>
+                    <p className="tc-label">Time Searching</p>
                     <p className="trivia-pvp-countdown">
-                        {dto.ticket?.horseFallbackEnabled
-                            ? formatPvpDuration(horseSeconds)
-                            : 'Searching'}
+                        {Number.isFinite(searchedSeconds) ? formatPvpDuration(searchedSeconds) : 'Searching'}
                     </p>
                     <p className="trivia-pvp-fine-print">
-                        {dto.ticket?.horseFallbackEnabled
-                            ? 'Until The Search Expands To Include AI Opponents.'
-                            : 'Waiting For A Match.'}
+                        You Are Matched With The Next Available Player At This Stake.
                     </p>
                     <hr className="tc-rule" />
                     <p className="tc-label">Search Window</p>
@@ -2512,7 +2549,9 @@ export default function PvpCompetitiveExperience({
             </div>
         );
     } else if (effectiveState === 'playing') {
-        title = currentQuestion ? `Question ${currentQuestion.position || questionIndex + 1} Of ${questions.length}` : 'Restoring Questions';
+        title = loadedMatchRef.current?.suddenDeath
+            ? (currentQuestion ? `Sudden Death · Round ${questionIndex + 1}` : 'Sudden Death')
+            : currentQuestion ? `Question ${currentQuestion.position || questionIndex + 1} Of ${questions.length}` : 'Restoring Questions';
         subtitle = `Versus ${displayOpponent(match)}`;
         pill = formatPvpDuration(matchSeconds);
         pillInk = matchSeconds === 0 ? 'red' : 'blue';
@@ -2539,6 +2578,7 @@ export default function PvpCompetitiveExperience({
                             <QuestionShow race={race} index={questionIndex} total={questions.length} />
                             <p
                                 className="trivia-pvp-question"
+                                data-question-content="true"
                                 data-copy-protected="true"
                                 style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
                             >
@@ -2546,6 +2586,7 @@ export default function PvpCompetitiveExperience({
                             </p>
                             <div
                                 className="trivia-pvp-options"
+                                data-question-content="true"
                                 role="group"
                                 aria-label={`Question ${currentQuestion.position || questionIndex + 1} Answers`}
                                 style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
@@ -2594,7 +2635,7 @@ export default function PvpCompetitiveExperience({
                             ) : null}
                         </>
                     ) : (
-                        <p className="trivia-pvp-state" aria-live="polite">Restoring Your Bound Question Roster.</p>
+                        <p className="trivia-pvp-state" aria-live="polite">{loadedMatchRef.current?.blocked ? `Waiting For ${displayOpponent(match)}` : 'Restoring Your Bound Question Roster.'}</p>
                     )}
                 </section>
                 <aside className="trivia-pvp-side">
@@ -2639,7 +2680,6 @@ export default function PvpCompetitiveExperience({
             </div>
         );
     } else if (effectiveState === 'result') {
-        const settledIsHorse = isPvpHorseOpponent(match);
         const settledOpponentKey = resolvePvpOpponentKey(match);
         const settledH2h = settledOpponentKey ? rivalryCards.find(c=>c.opponentKey===settledOpponentKey) : null;
         title = pvpOutcomeLabel(result);
@@ -2673,7 +2713,7 @@ export default function PvpCompetitiveExperience({
                                     }}
                                 >
                                     <strong className="tc-ink--blue" data-preserve-case="true">
-                                        Series Vs {settledH2h.opponentName}: {formatSeriesRecord(settledH2h)}
+                                        Record Vs {settledH2h.opponentName}: {formatSeriesRecord(settledH2h)}
                                     </strong>
                                     <span className={settledH2h.netDiamonds >= 0 ? 'tc-ink--green' : 'tc-ink--red'}>
                                         {formatNet(settledH2h.netDiamonds)} Diamonds
@@ -2731,13 +2771,9 @@ export default function PvpCompetitiveExperience({
                                             matchId: match?.id || effectiveShareMatch?.id || result?.matchId || null,
                                             stake: result.stake,
                                             opponent: match?.opponent,
-                                            matchType: settledIsHorse ? 'human_horse' : 'human_human',
-                                            isHorse: settledIsHorse,
                                         })}
                                     >
-                                        {settledIsHorse
-                                            ? `Play Another Match (${formatDiamonds(result.stake)} Diamonds)`
-                                            : `Rematch (${formatDiamonds(result.stake)} Diamonds)`}
+                                        {`Rematch (${formatDiamonds(result.stake)} Diamonds)`}
                                     </button>
                                     {effectiveReviewSessionId ? (
                                         <TriviaGlassAction
@@ -2900,6 +2936,16 @@ export default function PvpCompetitiveExperience({
                 </div>
             ) : null}
             {body}
+            {bootState === 'ready' && !isPvpActive && user?.id && (
+                <PvpRunback
+                    key={rematchTarget || (isSettledResult && match?.id) || 'incoming'}
+                    source={rematchTarget || (isSettledResult ? match?.id : null)}
+                    request={requestPvp} quote={isAuthoritativePvpQuote(quote) ? quote : null}
+                    refreshQuote={loadQuote} resume={resumeRunback}
+                    busy={Boolean(busyAction) || quoteLoading} setBusy={setBusyAction}
+                    eventCount={realtimeEventCount} focus={Boolean(rematchTarget)}
+                />
+            )}
             {friendChallengeSlot}
             {user?.id && bootState === 'ready' && !isActivePvpState(effectiveState) && rivalryCards.length > 0 ? (
                 <PvpRivalryCards

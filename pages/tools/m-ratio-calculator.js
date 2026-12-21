@@ -20,43 +20,56 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r3 from '../../src/components/tools/ToolPagesR3.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderMRatioCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  M_RATIO_METHOD_LINE,
+  numberOr,
+  solveMRatio,
+  zoneReferenceRows,
+} from '../../src/lib/poker/tools/m-ratio-calculator.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
-const M_RATIO_BENCHMARK_TABLE = [
-  {
-    zone: 'Green Zone (M > 20)',
-    approxBb: '50+ Big Blinds (With BBA)',
-    orbitWindow: '20+ Full Orbits Remaining',
+// Strategy wording per zone. The zone itself, its range, its big blind
+// equivalent and its orbit window come from the shared M-ratio module.
+const ZONE_PRESENTATION = {
+  green: {
     tacticalPosture: 'Full Postflop Flexibility: Play Suited Connectors, Set-Mine, And Multi-Street Bluff',
+    strategy:
+      'Full Postflop Playability: Open Standard Ranges, Defend Big Blind Widely, And Execute Multi-Street Plans.',
   },
-  {
-    zone: 'Yellow Zone (M 10 To 20)',
-    approxBb: '25 To 50 Big Blinds',
-    orbitWindow: '10 To 20 Orbits Remaining',
+  yellow: {
     tacticalPosture: 'Aggressive Steal & 3-Bet Re-Steal Phase: Avoid Passive Speculative Calls Out Of Position',
+    strategy:
+      'Active Steal Zone: Attack Medium Stacks On Bubbles, Fold Small Pairs To 3-Bets, And Preserve 3-Bet Jam Leverage.',
   },
-  {
-    zone: 'Orange Zone (M 6 To 10)',
-    approxBb: '15 To 25 Big Blinds',
-    orbitWindow: '6 To 10 Orbits Remaining',
+  orange: {
     tacticalPosture: 'First-In Fold Equity Focus: Prioritize 3-Bet Shoves Over Flatting Raises',
+    strategy:
+      'Re-Steal & Stop-And-Go Zone: Tighten Speculative Calls And Look For 3-Bet All-In Re-Steal Spots Over Late-Position Opens.',
   },
-  {
-    zone: 'Red Zone (M 1 To 5)',
-    approxBb: '2.5 To 12.5 Big Blinds',
-    orbitWindow: '1 To 5 Orbits Remaining',
+  red: {
     tacticalPosture: 'Strict Push-Or-Fold Mode: Open-Shove Before The Big Blind And Ante Consume Your Stack',
+    strategy:
+      'Strict Push-Or-Fold Mode: Open-Shove Your Profitable Hands Directly To Maximize First-In Fold Equity.',
   },
-  {
-    zone: 'Dead Zone (M < 1)',
-    approxBb: 'Under 2.5 Big Blinds',
-    orbitWindow: 'Less Than 1 Orbit Left',
+  dead: {
     tacticalPosture: 'Zero Fold Equity: Commit With Any Two Live High Cards In First-In Spots',
+    strategy:
+      'Critical Emergency: Zero Fold Equity Remains. Commit Immediately With Any Two Live High Cards Before Paying The Next Big Blind.',
   },
-];
+};
+
+const M_RATIO_BENCHMARK_TABLE = zoneReferenceRows().map((row) => ({
+  zone: `${row.name} (${row.rangeLabel})`,
+  approxBb: `${row.approxBb} (With Big Blind Ante)`,
+  orbitWindow: row.orbitWindow,
+  tacticalPosture: ZONE_PRESENTATION[row.id].tacticalPosture,
+}));
 
 const M_RATIO_FAQS = [
   {
@@ -114,7 +127,8 @@ export default function MRatioCalculatorPage({
     if (q.stack !== undefined) setStack(Math.max(100, Number(q.stack) || 24000));
     if (q.sb !== undefined) setSb(Math.max(1, Number(q.sb) || 400));
     if (q.bb !== undefined) setBb(Math.max(2, Number(q.bb) || 800));
-    if (q.ante !== undefined) setAnte(Math.max(0, Number(q.ante) || 800));
+    // An ante of 0 is a real value (a level with no ante), so it is kept.
+    if (q.ante !== undefined) setAnte(Math.max(0, numberOr(q.ante, 800)));
     if (q.players !== undefined) setPlayers(Math.max(2, Math.min(10, Math.round(Number(q.players) || 9))));
     if (q.avg !== undefined) setAvgStack(Math.max(100, Number(q.avg) || 35000));
     if (q.level !== undefined) setLevelMins(Math.max(5, Math.min(120, Number(q.level) || 30)));
@@ -128,75 +142,47 @@ export default function MRatioCalculatorPage({
     ante,
     players,
     avg: avgStack,
+    // Every input restored from the URL is written back to it.
+    level: levelMins,
+    hph: handsPerHour,
   });
 
   const metrics = useMemo(() => {
-    const safeStack = Math.max(1, Number(stack) || 24000);
-    const safeSb = Math.max(1, Number(sb) || 400);
-    const safeBb = Math.max(1, Number(bb) || 800);
-    const safeAnte = Math.max(0, Number(ante) || 800);
-    const safePlayers = Math.max(2, Math.min(10, Math.round(Number(players) || 9)));
-    const safeAvg = Math.max(1, Number(avgStack) || 35000);
-    const safeLevel = Math.max(5, Math.min(120, Number(levelMins) || 30));
-    const safeHph = Math.max(10, Math.min(90, Number(handsPerHour) || 28));
-
-    const orbitCost = safeSb + safeBb + safeAnte;
-    const mRatio = orbitCost > 0 ? safeStack / orbitCost : 0;
-    const effectiveM = mRatio * (safePlayers / 10);
-    const qRatio = safeStack / safeAvg;
-    const stackBb = safeStack / safeBb;
-
-    const totalHandsBeforeBlindOut = mRatio * safePlayers;
-    const minutesBeforeBlindOut = Math.round((totalHandsBeforeBlindOut / safeHph) * 60);
-    const levelsBeforeBlindOut = (minutesBeforeBlindOut / safeLevel).toFixed(1);
-
-    let zoneLabel = 'Green Zone M > 20';
-    let zoneColor = '#34d399';
-    let zoneStrategy =
-      'Full Postflop Playability: Open Standard GTO Ranges, Defend Big Blind Widely, And Execute Multi-Street Plans.';
-
-    if (effectiveM < 1) {
-      zoneLabel = 'Dead Zone M < 1';
-      zoneColor = '#ef4444';
-      zoneStrategy =
-        'Critical Emergency: Zero Fold Equity Remains. Commit Immediately With Any Two Live High Cards Before Paying The Next Big Blind.';
-    } else if (effectiveM < 6) {
-      zoneLabel = 'Red Zone M 1-5';
-      zoneColor = '#f87171';
-      zoneStrategy =
-        'Strict Push-Or-Fold Mode: Open-Shove All Profitable Nash Hands Directly To Maximize First-In Fold Equity.';
-    } else if (effectiveM <= 10) {
-      zoneLabel = 'Orange Zone M 6-10';
-      zoneColor = '#e2e8f0';
-      zoneStrategy =
-        'Re-Steal & Stop-And-Go Zone: Tighten Speculative Calls And Look For 15BB-22BB 3-Bet All-In Re-Steal Spots Over Late-Position Opens.';
-    } else if (effectiveM <= 20) {
-      zoneLabel = 'Yellow Zone M 10-20';
-      zoneColor = '#38bdf8';
-      zoneStrategy =
-        'Active Steal Zone: Attack Medium Stacks On Bubbles, Fold Small Pairs To 3-Bets, And Preserve 3-Bet Jam Leverage.';
-    }
+    // One shared module computes M, effective M, Q and the zone for the page,
+    // its Markdown twin, the share card, the MCP tool and the stream command.
+    const m = solveMRatio({
+      stack: Math.max(1, Number(stack) || 24000),
+      sb: Math.max(1, Number(sb) || 400),
+      bb: Math.max(1, Number(bb) || 800),
+      ante: Math.max(0, numberOr(ante, 800)),
+      players,
+      avgStack: Math.max(1, Number(avgStack) || 35000),
+      levelMinutes: Math.max(5, Math.min(120, Number(levelMins) || 30)),
+      handsPerHour: Math.max(10, Math.min(90, Number(handsPerHour) || 28)),
+    });
+    const minutesBeforeBlindOut = Math.round(m.minutesBeforeBlindOut);
+    const presentation = ZONE_PRESENTATION[m.zone.id];
 
     return {
-      safeStack,
-      safeSb,
-      safeBb,
-      safeAnte,
-      safePlayers,
-      safeAvg,
-      safeLevel,
-      safeHph,
-      orbitCost,
-      mRatio: mRatio.toFixed(2),
-      effectiveM: effectiveM.toFixed(2),
-      qRatio: qRatio.toFixed(2),
-      stackBb: stackBb.toFixed(1),
-      orbitsLeft: mRatio.toFixed(1),
+      safeStack: m.stack,
+      safeSb: m.sb,
+      safeBb: m.bb,
+      safeAnte: m.ante,
+      safePlayers: m.players,
+      safeAvg: m.avgStack,
+      safeLevel: m.levelMinutes,
+      safeHph: m.handsPerHour,
+      orbitCost: m.orbitCost,
+      mRatio: m.mRatio.toFixed(2),
+      effectiveM: m.effectiveM.toFixed(2),
+      qRatio: m.qRatio.toFixed(2),
+      stackBb: m.stackBb.toFixed(1),
+      orbitsLeft: m.mRatio.toFixed(1),
       minutesBeforeBlindOut,
-      levelsBeforeBlindOut,
-      zoneLabel,
-      zoneColor,
-      zoneStrategy,
+      levelsBeforeBlindOut: (minutesBeforeBlindOut / m.levelMinutes).toFixed(1),
+      zoneLabel: `${m.zone.name} ${m.zone.rangeLabel}`,
+      zoneId: m.zone.id,
+      zoneStrategy: presentation.strategy,
     };
   }, [stack, sb, bb, ante, players, avgStack, levelMins, handsPerHour]);
 
@@ -241,17 +227,23 @@ export default function MRatioCalculatorPage({
           },
           {
             name: 'Review Effective M, Q-Ratio, And Harrington Zone Strategy',
-            text: 'Check Your Harrington Zone Classification And Exact Minutes Remaining Before Blinding Out.',
+            text: 'Check Your Harrington Zone Classification And The Minutes Before Blinding Out At The Current Blinds.',
           },
         ],
       },
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Dan Harrington <strong>M-Ratio</strong> Divides Your Chip Stack By The Cost Of One Full Orbit (<strong>Small Blind + Big Blind + Orbit Antes</strong>). Multiply M By <strong>(Players At Table / 10)</strong> To Compute <strong>Effective M</strong> For Short-Handed Tables, And Divide Your Stack By The Tournament Average To Track Your <strong>Q-Ratio</strong>.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Tournament M-Ratio And Q-Ratio Calculator"
         description="Calculate Dan Harrington M-Ratio, Short-Handed Effective M, Q-Ratio, Cost Per Orbit, And Harrington Zone Survival Strategy For Live And Online Tournaments."
@@ -259,223 +251,142 @@ export default function MRatioCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
-        {!isEmbed && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-            <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-              {' / '}
-              <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-              {' / '}
-              <span>Tournament M-Ratio Calculator</span>
-            </nav>
-            <Link
-              href="/search"
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#38bdf8',
-                background: '#101a20',
-                border: '1px solid #334155',
-                borderRadius: '2px',
-                padding: '5px 10px',
-                textDecoration: 'none',
-              }}
-            >
-              Press Cmd+K To Search All 400+ Tools &amp; Guides
-            </Link>
-          </div>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Tournament M-Ratio, Effective M &amp; Q-Ratio Survival Calculator
-        </h1>
-
-        {!isEmbed && (
+      <ToolPageShell
+        slug="m-ratio-calculator"
+        crumb="Tournament M-Ratio Calculator"
+        heading="Tournament M-Ratio, Effective M & Q-Ratio Survival Calculator"
+        helpAnswer={directAnswer}
+        faqs={M_RATIO_FAQS}
+        embed={isEmbed}
+        intro={isEmbed ? null : (
           <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> Dan Harrington <strong>M-Ratio</strong> Divides Your Chip Stack By The Cost Of One Full Orbit (<strong>Small Blind + Big Blind + Orbit Antes</strong>). Multiply M By <strong>(Players At Table / 10)</strong> To Compute <strong>Effective M</strong> For Short-Handed Tables, And Divide Your Stack By The Tournament Average To Track Your <strong>Q-Ratio</strong>.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="Tournament M-Ratio And Q-Ratio Calculator"
-              toolPath={canonicalPath}
-              summaryText={`Stack ${metrics.safeStack} (${metrics.stackBb}BB) At ${metrics.safeSb}/${metrics.safeBb}/${metrics.safeAnte} (${metrics.safePlayers}-Handed): M = ${metrics.mRatio} | Effective M = ${metrics.effectiveM} (${metrics.zoneLabel}) | Q-Ratio = ${metrics.qRatio}`}
-              presets={[
-                { id: 'green_deep', label: 'Green Zone Deep Stack (60,000 At 400/800/800)', stack: 60000, sb: 400, bb: 800, ante: 800, players: 9, avg: 45000 },
-                { id: 'orange_re_steal', label: 'Orange Zone Re-Steal (16,000 At 500/1000/1000)', stack: 16000, sb: 500, bb: 1000, ante: 1000, players: 9, avg: 35000 },
-                { id: 'red_push_fold', label: 'Red Zone Push/Fold (11,000 At 1000/2000/2000)', stack: 11000, sb: 1000, bb: 2000, ante: 2000, players: 8, avg: 48000 },
-                { id: 'ft_short_5h', label: 'Final Table 5-Handed (120,000 At 5000/10000/10000)', stack: 120000, sb: 5000, bb: 10000, ante: 10000, players: 5, avg: 240000 },
-              ]}
-              onSelectPreset={(p) => {
-                setStack(p.stack);
-                setSb(p.sb);
-                setBb(p.bb);
-                setAnte(p.ante);
-                setPlayers(p.players);
-                setAvgStack(p.avg);
-              }}
-            />
+            {directAnswer}
+            <div className={r3.inlineRow}>
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
           </>
         )}
+      >
+        {!isEmbed && (
+          <CalculatorShareAndPresets
+            toolTitle="Tournament M-Ratio And Q-Ratio Calculator"
+            toolPath={canonicalPath}
+            summaryText={`Stack ${metrics.safeStack} (${metrics.stackBb}BB) At ${metrics.safeSb}/${metrics.safeBb}/${metrics.safeAnte} (${metrics.safePlayers}-Handed): M = ${metrics.mRatio} | Effective M = ${metrics.effectiveM} (${metrics.zoneLabel}) | Q-Ratio = ${metrics.qRatio}`}
+            presets={[
+              { id: 'green_deep', label: 'Green Zone Deep Stack (60,000 At 400/800/800)', stack: 60000, sb: 400, bb: 800, ante: 800, players: 9, avg: 45000 },
+              { id: 'orange_re_steal', label: 'Orange Zone Re-Steal (16,000 At 500/1000/1000)', stack: 16000, sb: 500, bb: 1000, ante: 1000, players: 9, avg: 35000 },
+              { id: 'red_push_fold', label: 'Red Zone Push/Fold (11,000 At 1000/2000/2000)', stack: 11000, sb: 1000, bb: 2000, ante: 2000, players: 8, avg: 48000 },
+              { id: 'ft_short_5h', label: 'Final Table 5-Handed (120,000 At 5000/10000/10000)', stack: 120000, sb: 5000, bb: 10000, ante: 10000, players: 5, avg: 240000 },
+            ]}
+            onSelectPreset={(p) => {
+              setStack(p.stack);
+              setSb(p.sb);
+              setBb(p.bb);
+              setAnte(p.ante);
+              setPlayers(p.players);
+              setAvgStack(p.avg);
+            }}
+          />
+        )}
 
-        <section
-          aria-label="Interactive Tournament M-Ratio Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+        <section className="sd-panel sd-tool-panel" aria-label="Interactive Tournament M-Ratio Calculator">
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive Harrington M-Ratio, Effective M &amp; Q-Ratio Solver
             </h2>
             <button
               type="button"
+              className="sd-button sd-primary"
               onClick={handleCopyScenarioLink}
-              style={{
-                padding: '8px 14px',
-                background: copiedLink ? '#059669' : '#25c8ff',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
+          <div className="sd-tool-fields">
             {[
-              { label: 'Hero Chip Stack', val: stack, set: setStack, step: 1000, color: '#34d399' },
-              { label: 'Small Blind', val: sb, set: setSb, step: 100, color: '#f8fafc' },
-              { label: 'Big Blind', val: bb, set: setBb, step: 100, color: '#f8fafc' },
-              { label: 'Big Blind Ante (Orbit Ante)', val: ante, set: setAnte, step: 100, color: '#38bdf8' },
-              { label: 'Average Stack At Table', val: avgStack, set: setAvgStack, step: 1000, color: '#25c8ff' },
-              { label: 'Level Duration (Minutes)', val: levelMins, set: setLevelMins, step: 5, color: '#f8fafc' },
-              { label: 'Hands Dealt Per Hour', val: handsPerHour, set: setHandsPerHour, step: 2, color: '#f8fafc' },
+              { label: 'Hero Chip Stack', val: stack, set: setStack, step: 1000 },
+              { label: 'Small Blind', val: sb, set: setSb, step: 100 },
+              { label: 'Big Blind', val: bb, set: setBb, step: 100 },
+              { label: 'Big Blind Ante (Orbit Ante)', val: ante, set: setAnte, step: 100 },
+              { label: 'Average Stack At Table', val: avgStack, set: setAvgStack, step: 1000 },
+              { label: 'Level Duration (Minutes)', val: levelMins, set: setLevelMins, step: 5 },
+              { label: 'Hands Dealt Per Hour', val: handsPerHour, set: setHandsPerHour, step: 2 },
             ].map((input) => (
-              <div key={input.label}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                  {input.label}
-                  <input
-                    type="number"
-                    min="0"
-                    step={input.step}
-                    value={input.val}
-                    onChange={(e) => input.set(e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '10px 12px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#020608',
-                      color: input.color,
-                      fontSize: 15,
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
+              <label key={input.label} className="sd-field">
+                <span className="sd-field-label">{input.label}</span>
+                <input
+                  className="sd-input"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  step={input.step}
+                  value={input.val}
+                  onChange={(e) => input.set(e.target.value)}
+                />
+              </label>
             ))}
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Players At Table (2 To 10)
-                <select
-                  value={players}
-                  onChange={(e) => setPlayers(Number(e.target.value))}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
-                    <option key={num} value={num}>
-                      {num} Players At Table
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Players At Table (2 To 10)</span>
+              <select
+                className="sd-select"
+                value={players}
+                onChange={(e) => setPlayers(Number(e.target.value))}
+              >
+                {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
+                  <option key={num} value={num}>
+                    {num} Players At Table
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           {/* KPI Output Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(205px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Harrington M-Ratio &amp; Orbit Cost
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                M = {metrics.mRatio}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Cost Per Orbit: {metrics.orbitCost.toLocaleString('en-US')} Chips ({metrics.stackBb} BB)
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Harrington M-Ratio &amp; Orbit Cost</span>
+              <span className="sd-metric-value sd-emphasis">M = {metrics.mRatio}</span>
+              <span className="sd-metric-note">Cost Per Orbit: {metrics.orbitCost.toLocaleString('en-US')} Chips ({metrics.stackBb} BB)</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: `1px solid ${metrics.zoneColor}` }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Short-Handed Effective M
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: metrics.zoneColor, marginTop: 4 }}>
-                Eff M = {metrics.effectiveM}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {metrics.zoneLabel} ({metrics.safePlayers}-Handed Table)
-              </div>
+            <div className={'sd-metric ' + r3.zoneTile} data-zone={metrics.zoneId}>
+              <span className="sd-metric-label">Short-Handed Effective M</span>
+              <span className="sd-metric-value">Eff M = {metrics.effectiveM}</span>
+              <span className="sd-metric-note">{metrics.zoneLabel} ({metrics.safePlayers}-Handed Table)</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Q-Ratio (Vs Average Stack)
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                Q = {metrics.qRatio}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {Number(metrics.qRatio) >= 1 ? 'Above Average Field Stack' : 'Below Average Field Stack'}
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Q-Ratio (Vs Average Stack)</span>
+              <span className="sd-metric-value">Q = {metrics.qRatio}</span>
+              <span className="sd-metric-note">{Number(metrics.qRatio) >= 1 ? 'Above Average Field Stack' : 'Below Average Field Stack'}</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Survival Runway Before Blind-Out
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {metrics.orbitsLeft} Orbits ({metrics.minutesBeforeBlindOut} Mins)
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Approx {metrics.levelsBeforeBlindOut} Blind Levels At Current Pace
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Survival Runway Before Blind-Out</span>
+              <span className="sd-metric-value">{metrics.orbitsLeft}<span className="sd-metric-unit">Orbits ({metrics.minutesBeforeBlindOut} Mins)</span></span>
+              <span className="sd-metric-note">Approx {metrics.levelsBeforeBlindOut} Blind Levels At Current Pace</span>
             </div>
           </div>
 
-          <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: metrics.zoneColor, marginBottom: 4 }}>
+          <div className={r3.card + ' ' + r3.zonePlan} data-zone={metrics.zoneId}>
+            <h3 className={r3.cardTitle}>
               Recommended Harrington Zone Tactical Plan ({metrics.zoneLabel})
-            </div>
-            <div style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
+            </h3>
+            <p className="sd-tool-readout">
               {metrics.zoneStrategy}
-            </div>
+            </p>
           </div>
+          <p data-m-ratio-method-line="true" className="sd-tool-note">
+            {M_RATIO_METHOD_LINE} The Zone Plan Is A Strategy Rule Of Thumb.
+          </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="m-ratio-calculator"
               toolName="Tournament M-Ratio & Q-Ratio Calculator"
@@ -491,34 +402,34 @@ export default function MRatioCalculatorPage({
               context="tools-m-ratio-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Reference Matrix */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Dan Harrington M-Ratio Zone Classification &amp; Strategy Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Harrington On Holdem M-Ratio Zones, Approximate Big Blind Equivalents, And Optimal Tournament Adjustments
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Harrington Zone</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Approx Big Blinds</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Survival Orbits</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Recommended Tournament Strategy</th>
+                <tr>
+                  <th scope="col">Harrington Zone</th>
+                  <th scope="col">Approx Big Blinds</th>
+                  <th scope="col">Survival Orbits</th>
+                  <th scope="col">Recommended Tournament Strategy</th>
                 </tr>
               </thead>
               <tbody>
                 {M_RATIO_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.zone} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.zone}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.approxBb}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.orbitWindow}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.tacticalPosture}</td>
+                  <tr key={row.zone}>
+                    <td className="sd-cell-head" data-label="Harrington Zone">{row.zone}</td>
+                    <td className="sd-cell-emphasis" data-label="Approx Big Blinds">{row.approxBb}</td>
+                    <td className="sd-cell-value" data-label="Survival Orbits">{row.orbitWindow}</td>
+                    <td data-label="Recommended Tournament Strategy">{row.tacticalPosture}</td>
                   </tr>
                 ))}
               </tbody>
@@ -527,24 +438,24 @@ export default function MRatioCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Short-Stack &amp; Tournament Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/push-fold-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/push-fold-calculator" className="sd-button sd-primary">
               Short-Stack Push/Fold Nash Chart
             </Link>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/icm-calculator" className="sd-button">
               Tournament ICM &amp; Bubble Solver
             </Link>
-            <Link href="/tools/satellite-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/satellite-calculator" className="sd-button">
               Satellite Seat-Bubble Calculator
             </Link>
-            <Link href="/tools/blind-structure-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/blind-structure-calculator" className="sd-button">
               Tournament Blind Structure Generator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -582,8 +493,8 @@ export default function MRatioCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

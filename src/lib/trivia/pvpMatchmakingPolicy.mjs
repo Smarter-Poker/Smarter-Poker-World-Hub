@@ -110,25 +110,29 @@ function sanitizeTicket(t) {
         stake: int(t.stake),
         rulesVersion: str(t.rules_version_id),
         joinedAt: str(t.joined_at),
-        horseWaitSeconds: int(t.horse_wait_seconds),
-        horseEligibleAt: str(t.horse_eligible_at),
-        secondsUntilHorseEligible: int(t.seconds_until_horse_eligible),
-        horseFallbackEnabled: bool(t.horse_fallback_enabled),
+        // The search widening to the horse fleet (`horse_wait_seconds`,
+        // `horse_eligible_at`, `seconds_until_horse_eligible`,
+        // `horse_fallback_enabled`) never leaves the server (ledger 192): a
+        // countdown that ends when a horse may be seated tells the player that
+        // the opponent who appears then is a horse. Matchmaking stays on time
+        // through `pvpSearchAlignDelayMs`, which reads the raw row server-side.
         leaseExpiresAt: str(t.lease_expires_at),
         presence: str(t.presence),
         searchExpiresAt: str(t.search_expires_at),
         endedAt: str(t.ended_at),
         endReason: str(t.end_reason),
-        matchKind: str(t.match_kind),
+        firstMatchFree: t.first_match_free === true,
     };
 }
 
+/**
+ * Every opponent, horse or person, leaves here in one identical shape (ledger
+ * 190). The database still sends `kind`, `is_horse` and a house `label`; none
+ * of them is read, so nothing that names a horse can reach a browser.
+ */
 function sanitizeOpponent(o) {
-    const isHorse = o.is_horse === true || o.kind === 'horse';
     const displayName = opponentDisplayName({ display_name: str(o.display_name) });
     return {
-        kind: isHorse ? 'horse' : 'human',
-        isHorse,
         label: displayName,
         displayName,
         opponentKey: isPvpOpponentKey(o.opponent_key) ? o.opponent_key : null,
@@ -141,7 +145,6 @@ function sanitizeMatch(m) {
     const o = m.opponent && typeof m.opponent === 'object' ? m.opponent : {};
     return {
         id: uuid(m.id),
-        kind: str(m.kind),
         status: str(m.status),
         stake: int(m.stake),
         rulesVersion: str(m.rules_version_id),
@@ -151,6 +154,7 @@ function sanitizeMatch(m) {
         deadlineAt: str(m.deadline_at),
         mySide: int(m.my_side),
         mySessionId: uuid(m.my_session_id),
+        firstMatchFree: m.first_match_free === true,
         me: {
             answered: int(m.me?.answered) ?? 0,
             finished: bool(m.me?.finished),
@@ -180,6 +184,8 @@ function sanitizeResult(r) {
         rakeOnWin: int(r.rake_on_win),
         payout: int(r.payout),
         net: int(r.net),
+        firstMatchFree: r.first_match_free === true,
+        coveredStake: r.first_match_free === true ? int(r.covered_stake) : null,
         receipts: (Array.isArray(r.receipts) ? r.receipts : []).slice(0, 4).map((x) => ({
             reference: str(x?.reference),
             kind: str(x?.kind),
@@ -211,6 +217,7 @@ function sanitizeHistoryItem(value) {
         rake: int(value.rake),
         payout: int(value.payout),
         net: int(value.net),
+        firstMatchFree: value.first_match_free === true,
         receipts: (Array.isArray(value.receipts) ? value.receipts : []).slice(0, 4).map((receipt) => ({
             reference: str(receipt?.reference),
             kind: str(receipt?.kind),
@@ -247,13 +254,17 @@ export function toPvpDto(raw) {
     )) {
         throw new Error('invalid_pvp_dto');
     }
+    const heartbeatSeconds = int(d.heartbeat_seconds);
     const out = {
         success: true,
         engine: 'pvp-v2',
         serverNow: str(d.server_now),
         state,
-        pollAfterMs: int(d.poll_after_ms),
-        heartbeatSeconds: int(d.heartbeat_seconds),
+        // A searching poll is the heartbeat for every searcher. The database
+        // shortens it toward the horse instant; that shortening would date the
+        // instant, so the browser always gets the plain heartbeat (ledger 192).
+        pollAfterMs: state === 'searching' && heartbeatSeconds ? heartbeatSeconds * 1000 : int(d.poll_after_ms),
+        heartbeatSeconds,
         ticket,
         match,
         result,
@@ -265,7 +276,7 @@ export function toPvpDto(raw) {
 }
 
 /** Allowlist projection for the pre-commit rules and balance quote. */
-export function toPvpQuoteDto(raw, { horsesAllowed = false } = {}) {
+export function toPvpQuoteDto(raw) {
     const d = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     return {
         success: true,
@@ -274,9 +285,7 @@ export function toPvpQuoteDto(raw, { horsesAllowed = false } = {}) {
         balance: int(d.balance) ?? 0,
         rulesVersion: str(d.rulesVersion),
         joinsEnabled: d.joinsEnabled === true,
-        // The database owns the operational capability; the server-only
-        // release flag is the final gate. Neither one can imply the other.
-        horseFallbackEnabled: d.horseFallbackEnabled === true && horsesAllowed === true,
+        // No horse capability or horse wait window is quoted (ledger 192).
         stakes: (Array.isArray(d.stakes) ? d.stakes : []).slice(0, PVP_V2_STAKES.length).map((quote) => ({
             stake: int(quote?.stake),
             pot: int(quote?.pot),
@@ -285,14 +294,15 @@ export function toPvpQuoteDto(raw, { horsesAllowed = false } = {}) {
             netWin: int(quote?.netWin),
         })).filter((quote) => PVP_V2_STAKES.includes(quote.stake)),
         questionCount: int(d.questionCount),
-        humanFirst: d.humanFirst === true,
-        horseWaitSeconds: {
-            min: int(d.horseWaitSeconds?.min),
-            max: int(d.horseWaitSeconds?.max),
-        },
-        horseLabel: 'House Player',
         cancellation: d.cancellation === 'search_only_before_match' ? d.cancellation : null,
         tie: d.tie === 'stake_refund' ? d.tie : null,
+        // First Match Free: the server decides eligibility; the client only displays it.
+        firstMatchFree: {
+            eligible: d.firstMatchFree?.eligible === true && PVP_V2_STAKES.includes(int(d.firstMatchFree?.stake)),
+            stake: PVP_V2_STAKES.includes(int(d.firstMatchFree?.stake)) ? int(d.firstMatchFree.stake) : null,
+            // Why it is not offered, when the only missing step is a verified phone.
+            reason: ['eligible', 'phone_required'].includes(d.firstMatchFree?.reason) ? d.firstMatchFree.reason : null,
+        },
     };
 }
 
@@ -341,15 +351,19 @@ export function pvpErrorStatus(code) {
 }
 
 /**
- * Milliseconds a status poll should wait server-side so the House Player
- * claim happens at the stored deadline rather than at the next client poll.
- * Only for a live searching ticket with horse fallback enabled.
+ * Milliseconds a status poll should wait server-side so the horse claim
+ * happens at the stored instant rather than at the next client poll. Reads
+ * the raw database reply, because the browser DTO never carries the instant
+ * (ledger 192). Only for a live searching ticket with horse fallback enabled
+ * by both the database and the server release flag. The browser polls every
+ * heartbeat (5 s), inside the 6 s window, so some poll always lands on it.
  */
-export function deadlineAlignDelayMs(dto, maxMs = PVP_DEADLINE_ALIGN_MAX_MS) {
-    const t = dto?.ticket;
-    if (dto?.state !== 'searching' || !t || t.presence !== 'live' || t.horseFallbackEnabled !== true) return 0;
-    const now = Date.parse(dto.serverNow);
-    const eligible = Date.parse(t.horseEligibleAt);
+export function pvpSearchAlignDelayMs(raw, { horsesAllowed = false, maxMs = PVP_DEADLINE_ALIGN_MAX_MS } = {}) {
+    const t = raw?.ticket;
+    if (horsesAllowed !== true || raw?.state !== 'searching' || !t || t.presence !== 'live'
+        || t.horse_fallback_enabled !== true) return 0;
+    const now = Date.parse(raw.server_now);
+    const eligible = Date.parse(t.horse_eligible_at);
     if (!Number.isFinite(now) || !Number.isFinite(eligible)) return 0;
     const wait = eligible - now;
     return wait > 0 && wait <= maxMs ? wait + 25 : 0;

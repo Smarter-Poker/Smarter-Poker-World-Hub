@@ -65,6 +65,12 @@ function isDoubleHeaderEntry(entry, doubleHeaderNames) {
     return false;
 }
 
+/** Which board a ?board= link asks for; null when it names none, so the saved board stays. */
+function boardFromQuery(raw) {
+    const clean = String((Array.isArray(raw) ? raw[0] : raw) || '').trim().toLowerCase();
+    return [SOLO_BOARD, TOURNAMENT_BOARD, SEASON_BOARD, PVP_ELO_BOARD].includes(clean) ? clean : null;
+}
+
 function titleName(name) {
     return String(name || '').replace(/(^|[\s_.-])(\p{Ll})/gu, (match, lead, letter) => lead + letter.toUpperCase());
 }
@@ -547,6 +553,17 @@ export default function TriviaLeaderboard() {
     const [connectionState, setConnectionState] = useState('connecting');
     const [reloadKey, setReloadKey] = useState(0);
     const lastTournamentQuery = useRef('');
+    const appliedQueryBoard = useRef(null);
+
+    // Declared after usePersistedState, so a link's board wins over the saved one.
+    // Applied once per link: a board tapped afterwards is never pulled back.
+    useEffect(() => {
+        if (!router.isReady) return;
+        const requested = boardFromQuery(router.query?.board);
+        if (requested === appliedQueryBoard.current) return;
+        appliedQueryBoard.current = requested;
+        if (requested) setBoard(requested);
+    }, [router.isReady, router.query?.board, setBoard]);
 
     const validBoard = board === TOURNAMENT_BOARD
         ? TOURNAMENT_BOARD
@@ -696,7 +713,7 @@ export default function TriviaLeaderboard() {
         async function loadSeason() {
             if (!online) throw new Error('offline');
             const slotQuery = `&slot=${encodeURIComponent(validEventSlot)}`;
-            const url = `/api/trivia/championship?includeHorses=true&limit=100${slotQuery}`;
+            const url = `/api/trivia/championship?limit=100${slotQuery}`;
             const response = currentUserId
                 ? await authedFetch(url)
                 : await fetch(url, { credentials: 'include', cache: 'no-store' });

@@ -48,6 +48,7 @@ function seriesHydrationFixture() {
     '../../src/lib/poker-near-me/offlineCache': { etagFetchJson: async () => null },
     // The real status, order and filter rules (2026-11-30), not a stand-in.
     '../../src/lib/poker-near-me/seriesDirectory.mjs': require('../src/lib/poker-near-me/seriesDirectory.mjs'),
+    '../../src/lib/poker-near-me/mapPoint.mjs': require('../src/lib/poker-near-me/mapPoint.mjs'),
   };
   const mod = { exports: {} };
   new Function('require', 'module', 'exports', code)(name => {

@@ -253,6 +253,8 @@ test('2. [useAssistant & leaks.js] Account-scoped 30s SWR cache isolates account
       '../lib/sandbox/VillainArchetypeRanges': { ARCHETYPE_CONFIG: {} },
       '../lib/sandbox/actionGrading': { gradeAction: () => false },
       '../lib/training/sessionEvidence.mjs': { deriveTrainingSessionAccuracy: () => 0 },
+      '../lib/personal-assistant/leakAuditBudget.mjs': { LEAK_AUDIT_POLL_INTERVAL_MS: 2000, createLeakAuditPollState: () => ({}) },
+      '../lib/retryAfter.mjs': { retryAfterMs: () => 1000 },
     });
 
     const {

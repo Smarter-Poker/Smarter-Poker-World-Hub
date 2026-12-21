@@ -28,19 +28,78 @@ export function validateContinuityWrite(body) {
         : field === 'position' ? { messageId: value.messageId || null, offset: value.offset } : value;
 }
 
-export async function writeMessengerContinuity(db, userId, body) {
-    const value = validateContinuityWrite(body);
-    // Repeat access inside the database CAS; only owned-save cleanup may run
-    // after membership loss, returning its own ID/revision and no content.
-    if (!(body.field === 'saved' && value.saved === false)) {
-        await getMessengerWorkspace(db, userId, { workspace: 'resolve', conversationId: body.conversationId }, { countsOnly: true, authorizeOnly: true });
-    }
+// Repeat access inside the database CAS; only owned-save cleanup may run
+// after membership loss, returning its own ID/revision and no content.
+const authorizeWrite = (db, userId, conversationId) => getMessengerWorkspace(db, userId, { workspace: 'resolve', conversationId }, { countsOnly: true, authorizeOnly: true });
+
+async function commitWrite(db, userId, body, value) {
     const result = await rpc(db, 'fn_messenger_continuity_write', {
         p_user_id: userId, p_conversation_id: body.conversationId, p_field: body.field,
         p_expected_revision: body.expectedRevision, p_value: value,
     });
     if (typeof result.success !== 'boolean' || result.field !== body.field || !Number.isSafeInteger(result.revision) || result.revision < 0 || !Object.hasOwn(result, 'value')) fail(503, 'Messenger State Unavailable');
     return result.success ? result : { ...result, error: 'Changed On Another Device' };
+}
+
+export async function writeMessengerContinuity(db, userId, body) {
+    const value = validateContinuityWrite(body);
+    if (!(body.field === 'saved' && value.saved === false)) await authorizeWrite(db, userId, body.conversationId);
+    return commitWrite(db, userId, body, value);
+}
+
+// One request that saves a conversation's draft and reading position
+// together (2026-12-21, src/lib/messenger/continuitySaveBatch.mjs). Leaving a
+// conversation used to send the two as separate requests. Each field is still
+// its own save: its own expected revision, its own validation, its own
+// compare-and-set in the database and its own answer, exactly as if it had
+// arrived alone, so a refused draft never stops the position and the reverse.
+// Only the sign-in and the access check are shared. The body of a one-field
+// save is unchanged and never comes through here.
+export const COMBINED_SAVE_FIELDS = Object.freeze(['draft', 'position']);
+
+export async function writeMessengerContinuityCombined(db, userId, body) {
+    const writes = body?.writes;
+    if (!object(body) || !uuid(body.conversationId) || !Array.isArray(writes) || writes.length < 1 || writes.length > COMBINED_SAVE_FIELDS.length
+        || !writes.every(write => fields(write, ['field', 'expectedRevision', 'value']) && COMBINED_SAVE_FIELDS.includes(write.field))
+        || new Set(writes.map(write => write.field)).size !== writes.length) fail(400, 'Invalid Messenger State');
+    let access;
+    const results = [];
+    for (const write of writes) {
+        const single = { conversationId: body.conversationId, field: write.field, expectedRevision: write.expectedRevision, value: write.value };
+        try {
+            const value = validateContinuityWrite(single);
+            access ??= authorizeWrite(db, userId, body.conversationId).then(() => null, error => error);
+            const denied = await access;
+            if (denied) throw denied;
+            const result = await commitWrite(db, userId, single, value);
+            results.push({ field: write.field, status: result.success ? 200 : 409, body: result });
+        } catch (error) {
+            results.push({ field: write.field, status: [400, 403, 404, 503].includes(error.status) ? error.status : 503, body: null });
+        }
+    }
+    return { success: true, results };
+}
+
+// Clears the sender's draft once their message is committed, so the client
+// does not have to follow every send with a separate save (2026-12-20).
+// It goes through the same writer and the same revision check as any other
+// draft save: a draft changed on another device is left alone. The message is
+// already sent when this runs, so it never throws and never waits longer than
+// `timeoutMs`; any other outcome is null and the client clears the draft
+// itself, as it always did. Resolves to the draft's new revision or null.
+export async function clearDraftAfterSend(db, userId, conversationId, expectedRevision, { timeoutMs = 2000 } = {}) {
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) return null;
+    let timer;
+    const clearing = (async () => {
+        try {
+            const result = await writeMessengerContinuity(db, userId, { conversationId, field: 'draft', expectedRevision,
+                value: { text: '', replyToId: null } });
+            return result.success === true ? result.revision : null;
+        } catch { return null; }
+    })();
+    try {
+        return await Promise.race([clearing, new Promise(resolve => { timer = setTimeout(() => resolve(null), timeoutMs); })]);
+    } finally { clearTimeout(timer); }
 }
 
 export async function readMessengerContinuity(db, userId, body) {

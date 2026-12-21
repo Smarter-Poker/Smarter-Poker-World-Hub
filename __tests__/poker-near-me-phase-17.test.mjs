@@ -480,7 +480,9 @@ test('Phase 5 stays on the shared route family instead of forking handlers or da
 test('home game night filters combine with privacy-scoped enrichment on every page', async () => {
   const text = await source('src/components/home-games/NightDirectory.jsx');
   const helpers = text.slice(text.indexOf('export async function nightDetails'), text.indexOf('export function useNightDirectory'));
-  const { browseGames, nightDetails } = new Function('idBatches',helpers.replaceAll('export ', '') + ';return {browseGames,nightDetails}')(idBatches);
+  // browseGames filters amenities and styles through the shared multi-select predicate.
+  const { matchesListingChoices } = await import('../src/lib/home-games/amenityFilters.mjs');
+  const { browseGames, nightDetails } = new Function('idBatches','matchesListingChoices',helpers.replaceAll('export ', '') + ';return {browseGames,nightDetails}')(idBatches,matchesListingChoices);
   const rows = Array.from({ length: 101 }, (_, i) => ({ id: 'g' + i, distance_mi: i }));
   Object.assign(rows[100], { variant: 'plo', stakes: '5/10', format: 'cash', requires_approval: false,
     frequency: 'weekly', page_verified: true, next_game_date: '2027-01-03', next_game_time: '18:00:00',
@@ -498,6 +500,16 @@ test('home game night filters combine with privacy-scoped enrichment on every pa
   const prefs = {variant:'plo', stakes:'5/10', format:'cash', entry:'instant', start:'17:00', day:'0',
     soon:true, now:true, friends:true, verified:true, recurring:true, open:true};
   assert.equal(browseGames(rows,details,{...prefs,amenity:'food'},100).length,0);
+  rows[100].amenities=['food','social','byob','invite'];
+  assert.equal(browseGames(rows,details,{...prefs,amenity:'byob',style:'social',invite:true},100).length,1);
+  assert.equal(browseGames(rows,details,{...prefs,amenity:'byob',style:'competitive'},100).length,0);
+  // Multi-select: every chosen amenity is required, any one chosen style is enough.
+  assert.equal(browseGames(rows,details,{...prefs,amenity:'byob,food',style:'competitive,social'},100).length,1);
+  assert.equal(browseGames(rows,details,{...prefs,amenity:'byob,parking'},100).length,0);
+  assert.equal(browseGames(rows,details,{...prefs,inviteOnly:true},100).length,0);
+  rows[100].amenities=['pets_present','multiple_tvs','invite_only','casual'];
+  assert.equal(browseGames(rows,details,{...prefs,style:'casual',inviteOnly:true,amenity:'pets_present'},100).length,1);
+  assert.equal(browseGames(rows,details,{...prefs,amenity:'pets'},100).length,0);
   rows[100].amenities=['food']; rows[100].confirmed=true; rows[100].welcoming=true;
   assert.equal(browseGames(rows,details,{...prefs,amenity:'food',confirmed:true,welcoming:true},100).length,1);
   const games = browseGames(rows, details, prefs, 100);

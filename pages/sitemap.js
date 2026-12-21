@@ -11,23 +11,10 @@
  * House style: Title Case, zero em dashes.
  */
 import Link from 'next/link';
-import { TOOL_HAND_MATCHUPS } from '../src/content/tools/handMatchups.js';
 import SEOHead from '../src/components/seo/SEOHead';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
 import SmarterSeoMasthead from '../src/components/seo/SmarterSeoMasthead';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
-import { US_POKER_STATES, stateGuidePath } from '../src/content/guides/states';
-import { POKER_MARKET_GUIDES, marketGuidePath } from '../src/content/guides/markets';
-import { LESSONS } from '../src/content/learn/lessons';
-import { RESEARCH_REPORTS, researchPath } from '../src/content/research/reports';
-import { POKER_RULES, rulePath } from '../src/content/rules/rules';
-import { POKER_VARIANTS, gameVariantPath } from '../src/content/games/variants';
-import { COMPARE_PAGES, comparePath } from '../src/content/compare/pages';
-import { PLO_MATCHUP_SPOTS } from '../src/content/tools/ploMatchupSpots.mjs';
-import { PUSH_FOLD_SPOTS } from '../src/content/tools/pushFoldSpots.mjs';
-import { reviewedGameId } from '../src/lib/training/trainingReviewCoverage.mjs';
-import { isFixedFlopGame } from '../src/lib/training/pioV31GameIds.mjs';
-import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY';
 import { SITE_URL, ORGANIZATION_ID } from '../src/lib/learn/learnSite.js';
 
 const CANONICAL_PATH = '/sitemap';
@@ -167,7 +154,37 @@ const COMMERCIAL_COMPARE_HUB_LINKS = [
 ];
 
 export async function getStaticProps() {
-  const { ACADEMY_PHASES } = await import('../src/content/academy/curriculum.js');
+  const [
+    { ACADEMY_PHASES },
+    { TOOL_HAND_MATCHUPS },
+    { US_POKER_STATES, stateGuidePath },
+    { POKER_MARKET_GUIDES, marketGuidePath },
+    { LESSONS },
+    { RESEARCH_REPORTS, researchPath },
+    { POKER_RULES, rulePath },
+    { POKER_VARIANTS, gameVariantPath },
+    { COMPARE_PAGES, comparePath },
+    { PLO_MATCHUP_SPOTS },
+    { PUSH_FOLD_SPOTS },
+    { reviewedGameId },
+    { isFixedFlopGame },
+    { TRAINING_LIBRARY },
+  ] = await Promise.all([
+    import('../src/content/academy/curriculum.js'),
+    import('../src/content/tools/handMatchups.js'),
+    import('../src/content/guides/states'),
+    import('../src/content/guides/markets'),
+    import('../src/content/learn/lessons'),
+    import('../src/content/research/reports'),
+    import('../src/content/rules/rules'),
+    import('../src/content/games/variants'),
+    import('../src/content/compare/pages'),
+    import('../src/content/tools/ploMatchupSpots.mjs'),
+    import('../src/content/tools/pushFoldSpots.mjs'),
+    import('../src/lib/training/trainingReviewCoverage.mjs'),
+    import('../src/lib/training/pioV31GameIds.mjs'),
+    import('../src/data/TRAINING_LIBRARY'),
+  ]);
   const academyCourses = [
     { href: '/hub/poker-academy', label: 'Zero-To-Hero Poker Academy Command Center (5 Phases, 20 Courses, 100 Lessons)' },
     { href: '/hub/training/academy/felt-lab', label: 'The Felt Lab Playable 6-Max Practice Table (Play Credits Only)' },
@@ -332,7 +349,7 @@ export default function HtmlSitemapPage({
         <SitemapSection title="Poker Hand Matchup Odds" items={handMatchups} />
         <SitemapSection title="Featured Free Poker Calculators & Tools" items={FEATURED_TOOL_LINKS} />
         <SitemapSection title="PLO4, PLO5, PLO6 & PLO8 Matchup Equity Guides" items={ploMatchups} />
-        <SitemapSection title="Short-Stack (5BB To 20BB) Nash Push/Fold Charts" items={pushFoldCharts} />
+        <SitemapSection title="Short-Stack (5BB To 20BB) Push/Fold Charts By Seat" items={pushFoldCharts} />
         <SitemapSection title="Flagship Interactive GTO Training Drills" items={topGtoDrills} />
         <SitemapSection title="GTO Poker Strategy Lessons" items={lessons} />
         <SitemapSection title="Open Poker Industry Research & Data Studies" items={reports} />

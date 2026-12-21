@@ -2,7 +2,7 @@
  * Welcome-Back Offer Status & Acceptance API (/api/promo/accept-welcome-back)
  *
  * GET  /api/promo/accept-welcome-back?wb=<token> -> check authenticated player's eligibility / claimed status
- * POST /api/promo/accept-welcome-back            -> accept offer & atomically grant 25 Free Chips + 500 Diamonds + 30-Day VIP
+ * POST /api/promo/accept-welcome-back            -> accept offer & atomically grant 25 Free Chips + 500 Diamonds (no VIP: VIP is only ever bought, Dan 2026-12-17)
  */
 import { createClient as createSupabaseJsClient } from '@supabase/supabase-js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -74,6 +74,10 @@ export default async function handler(req, res) {
         if (!outcome.success) {
             return res.status(403).json(outcome);
         }
+
+        await import('../../../src/lib/push/fastClubJoin.mjs')
+            .then(({ afterJoin }) => afterJoin(sb, user.id))
+            .catch(() => console.warn('[JoinPush] Dispatch deferred'));
         return res.status(200).json(outcome);
     } catch (error) {
         try { reportApiError(error, req); } catch (_e) { /* noop */ }

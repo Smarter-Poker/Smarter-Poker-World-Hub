@@ -11,6 +11,8 @@
  * House style: Title Case, zero em dashes.
  */
 
+import { SATELLITE_KK_FOLD_FAQ_ANSWER } from '../../lib/research/satelliteFacts.mjs';
+
 export const TOURNAMENT_STAGES_AS_OF = '2026-11-24';
 export const TOURNAMENT_STAGES_BASE_PATH = '/learn/tournament-stages';
 export const TOURNAMENT_STAGES_URL = 'https://smarter.poker/learn/tournament-stages';
@@ -72,9 +74,9 @@ export const TOURNAMENT_STAGES = [
     averageBubbleFactor: '1.06 - 1.14 (Early ICM Chip Appreciation)',
     optimalVpipPfr: '21% - 25% VPIP / 18% - 22% PFR',
     summary:
-      'Entering Or Grinding Through The Late-Registration Window (20BB To 45BB) Captures An Immediate +5% To +14% Malmuth-Harville ICM Equity Boost Because 30% To 50% Of The Starting Field Has Already Busted. At 25BB To 35BB Depth, Eliminate Set-Mining Calls And Shift To Compact 2.0x-2.2x Opens Paired With Aggressive 3-Bet Resteal Shoves.',
+      'Entering Or Grinding Through The Late-Registration Window (20BB To 45BB) Captures A Small Malmuth-Harville ICM Premium, About +1% To +3% When 25% To 50% Of The Starting Field Has Already Busted (400 Entries, Top 15% Paid, Equal Stacks; See The Late-Registration Calculator For Your Event). At 25BB To 35BB Depth, Eliminate Set-Mining Calls And Shift To Compact 2.0x-2.2x Opens Paired With Aggressive 3-Bet Resteal Shoves.',
     strategyPillars: [
-      'Instant ICM Chip Appreciation: A Fresh Starting Stack Bought At The Close Of Late Registration Is Worth 108% To 114% Of Its Net Prize-Pool Contribution Because Early Eliminations Move You Closer To The Money For Free.',
+      'Instant ICM Chip Appreciation: A Fresh Starting Stack Bought At The Close Of Late Registration Is Worth About 102% Of Its Net Prize-Pool Contribution With 40% Of The Field Gone And About 105% With 60% Gone (Exact ICM, 400 Entries, Top 15% Paid, Equal Stacks), Because Early Eliminations Move You Closer To The Money For Free.',
       'Compact 2.0x-2.1x Open Sizing: At 25BB To 35BB Depth, Opening To 2.0x Risks Only 4BB To Win 2.5BB Dead Money While Keeping Postflop SPR Manageable.',
       'The 18BB-28BB 3-Bet Resteal Jam: Punish Wide Late-Position Openers By 3-Bet Shoving High-Card Blockers (AJo+, KQo, A9s+, A5s) And Pocket Pairs (55-TT) Over Their 2.2x Opens.',
       'Retire Implied-Odds Set-Mining: Calling A 2.2x Open With 33 Or 44 At 22BB Depth Loses EV Because You Lack The 15x Stack Behind Required To Paid Off When Hitting A Set.',
@@ -83,7 +85,7 @@ export const TOURNAMENT_STAGES = [
       'If Entering Or Playing At 20BB To 30BB As Late Registration Closes -> Then Replace Passive Preflop Flat-Calls With 3-Bet All-In Resteals Or Folds -> Because A 25BB Shove Over A 2.2x Open Captures 4.7BB Dead Money (+18.8% Stack Increase) Uncontested.',
     recommendedCalculators: [
       { name: 'Late-Registration ICM Equity Calculator', href: '/tools/late-reg-calculator' },
-      { name: 'Push/Fold Nash Equilibrium Chart', href: '/tools/push-fold-calculator' },
+      { name: 'Push/Fold Chart By Seat', href: '/tools/push-fold-calculator' },
       { name: '3-Bet & Resteal EV Calculator', href: '/tools/3bet-calculator' },
     ],
     faqs: [
@@ -164,7 +166,7 @@ export const TOURNAMENT_STAGES = [
     recommendedCalculators: [
       { name: 'Malmuth-Harville ICM Calculator', href: '/tools/icm-calculator' },
       { name: 'Satellite & Bubble Survival Calculator', href: '/tools/satellite-calculator' },
-      { name: 'Push/Fold Nash Equilibrium Calculator', href: '/tools/push-fold-calculator' },
+      { name: 'Push/Fold Chart Calculator', href: '/tools/push-fold-calculator' },
     ],
     faqs: [
       {
@@ -173,7 +175,7 @@ export const TOURNAMENT_STAGES = [
       },
       {
         q: 'When Is It Correct To Fold Pocket Kings On A Tournament Bubble?',
-        a: 'In A Milestone Satellite Where The Top 10 Players All Win Identical $10,000 Seats And 11 Players Remain: If You Are In 3rd Place And Two 2BB Stacks Are All-In, Calling A Covering Stack Shove With KK Is A Mathematical Blunder (You Need 99%+ Equity!).',
+        a: SATELLITE_KK_FOLD_FAQ_ANSWER,
       },
       {
         q: 'How Do I Counter A Big Stack Who Opens Every Single Hand On The Bubble?',
@@ -203,7 +205,7 @@ export const TOURNAMENT_STAGES = [
       'If The Money Bubble Just Burst And A 7BB Short Stack Open-Shoves Into Your Big Blind -> Then Call At Near-Chip-EV Pot Odds (35% To 38% Equity Required) -> Because Flat Early Pay Jumps Carry Less Than A 3% ICM Risk Premium.',
     recommendedCalculators: [
       { name: 'Tournament Payout Structure Calculator', href: '/tools/payout-calculator' },
-      { name: 'Push/Fold Nash Calculator', href: '/tools/push-fold-calculator' },
+      { name: 'Push/Fold Chart Calculator', href: '/tools/push-fold-calculator' },
       { name: 'Pot Odds & Breakeven Calculator', href: '/tools/pot-odds-calculator' },
     ],
     faqs: [
@@ -316,13 +318,13 @@ export const TOURNAMENT_STAGES = [
     strategyPillars: [
       'Instant Switch Back To 1.00 Bubble Factor: Shed All Final-Table ICM Tightness Immediately. A 51% vs 49% All-In Coinflip Is Once Again Automatically +EV.',
       'Button / Small Blind 80%+ Engagement: On The Button (Which Posts The Small Blind And Acts First Preflop And Last Postflop), Open-Raise Or Limp-Mix 78% To 88% Of All Starting Hands depending On Stack Depth.',
-      'Shallow Heads-Up Nash Push/Fold And Limp-Trapping (<20BB): Below 20BB Effective Depth, Mix 2.0x Min-Raises, Limp-Shoves (With Small Pairs And Strong Aces), And Direct Open-Shoves.',
+      'Shallow Heads-Up Nash Push/Fold/Limping (<20BB): Below 20BB Effective Depth, Mix 2.0x Min-Raises, Limp-Shoves (With Small Pairs And Strong Aces), And Direct Open-Shoves.',
       'Aggressive River Bluff-Catching: Because Ranges Are Ultra-Wide (80% Vs 65%), One-Pair Hands Like Second Pair Or Ace-High Are Strong Showdown Bluff-Catchers Heads-Up.',
     ],
     ifThenBecause:
       'If The Tournament Reaches Heads-Up (2 Players Remaining) -> Then Revert Immediately To 1.00 Bubble Factor Chip-EV Thresholds And Open 80%+ Of Buttons -> Because 2nd Place Money Is Locked And You Are Playing A Pure Linear Match For The Top Differential.',
     recommendedCalculators: [
-      { name: 'Heads-Up Push/Fold Nash Calculator', href: '/tools/push-fold-calculator' },
+      { name: 'Heads-Up Push/Fold Nash Calculator', href: '/tools/heads-up-push-fold-calculator' },
       { name: 'Multi-Way & Heads-Up Odds Calculator', href: '/tools/poker-odds-calculator' },
       { name: 'Final Table Deal & Trophy Chop Tool', href: '/tools/chop-calculator' },
     ],

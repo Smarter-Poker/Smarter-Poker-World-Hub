@@ -27,6 +27,51 @@ export async function readVipIntroEligibility(supabase, userId) {
 }
 
 /**
+ * Would Card checkout refuse this account because a VIP term is already
+ * running? Asked of the database, never re-derived here:
+ * public.vip_running_term_blocks_card_checkout is the SAME function
+ * claim_vip_subscription_checkout and admit_vip_subscription_checkout call
+ * (migration 20261218023611), so a display and checkout cannot disagree.
+ *
+ * Dan, 2026-12-17: "make sure if they have never signed up for the $1 vip it
+ * is never hidden." A running term (a free month, Diamonds, a gift) never
+ * blocks a member who has not subscribed by Card; only Lifetime, Lifetime
+ * provenance, or an account that already holds or held a Card or in-app
+ * subscription is refused.
+ *
+ * WHY THERE IS NO JAVASCRIPT COPY: the first fix mirrored the SQL condition
+ * here. Two copies of one rule drift; the database is the one place it lives.
+ *
+ * true / false / null (could not be read; unknown stops a $1 checkout).
+ */
+export async function readVipRunningTermBlocksCard(supabase, userId) {
+  if (!supabase || typeof userId !== 'string' || !userId) return null;
+  try {
+    const { data, error } = await supabase.rpc('vip_running_term_blocks_card_checkout', { p_user_id: userId });
+    if (error || typeof data !== 'boolean') return null;
+    return data;
+  } catch (_error) {
+    return null;
+  }
+}
+
+/**
+ * Is the running term a free one (phone verification, a promotional grant, no
+ * paid record anywhere)? Labels only ("Free VIP Month" versus "Diamond Pass");
+ * it decides nothing about checkout. true / false / null.
+ */
+export async function readVipRunningTermIsComplimentary(supabase, userId) {
+  if (!supabase || typeof userId !== 'string' || !userId) return null;
+  try {
+    const { data, error } = await supabase.rpc('vip_running_term_is_complimentary', { p_user_id: userId });
+    if (error || typeof data !== 'boolean') return null;
+    return data;
+  } catch (_error) {
+    return null;
+  }
+}
+
+/**
  * Does this account have a contact the platform has verified? For the $1
  * first month that is a PROVEN EMAIL ADDRESS (auth `email_confirmed_at`, plus
  * `profiles.email_verified` for an account marked unproven),
@@ -70,13 +115,16 @@ export async function readVipIntroContactVerified(supabase, user) {
   }
 }
 
+/** A Lifetime term, or a term on an account that already subscribed; Card checkout refuses until it ends. */
+export const VIP_TERM_RUNNING_REASON = 'vip_term_running';
+
 /**
  * THE one decision every surface reads: is the $1 first month available to
  * this account right now?
  *
  *   { eligible: true,  reason: null }
- *   { eligible: false, reason: 'offer_off' | 'already_subscribed' | 'verify_contact' }
- *   { eligible: null,  reason: 'eligibility_unknown' | 'contact_unknown' | 'switch_unknown' }
+ *   { eligible: false, reason: 'offer_off' | 'already_subscribed' | 'vip_term_running' | 'verify_contact' }
+ *   { eligible: null,  reason: 'eligibility_unknown' | 'term_unknown' | 'contact_unknown' | 'switch_unknown' }
  *
  * Checkout charges from it and the membership status route displays from it,
  * so the two cannot disagree. `null` is unknown and stops a $1 checkout; it is
@@ -89,6 +137,11 @@ export async function resolveVipIntroOffer(supabase, user, { env = process.env }
   const firstSubscription = await readVipIntroEligibility(supabase, user?.id);
   if (firstSubscription === null) return { eligible: null, reason: 'eligibility_unknown' };
   if (firstSubscription === false) return { eligible: false, reason: 'already_subscribed' };
+
+  // The same running-term rule Card checkout enforces (see above).
+  const termBlocks = await readVipRunningTermBlocksCard(supabase, user?.id);
+  if (termBlocks === null) return { eligible: null, reason: 'term_unknown' };
+  if (termBlocks === true) return { eligible: false, reason: VIP_TERM_RUNNING_REASON };
 
   const contactVerified = await readVipIntroContactVerified(supabase, user);
   if (contactVerified === false) return { eligible: false, reason: 'verify_contact' };

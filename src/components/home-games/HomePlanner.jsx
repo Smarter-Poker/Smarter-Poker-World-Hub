@@ -1,12 +1,12 @@
 import {useState,useRef,useEffect,useCallback} from 'react';
 import {supabase} from '../../lib/supabase';
+import {listenToLineup} from './HomeGameLineup';
+import FriendInvitation from './FriendInvitation';
 import styles from './HomeCommunity.module.css';
+import {GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 
-export async function planner(group,game=null,action='read',payload={}) {
-  const {data,error}=await supabase.rpc('hg_planner',{p_group:group,p_game:game||null,p_action:action,p_data:payload});
-  if (error || !data || (action!=='read' && !data.success)) throw new Error('Planning Access Unavailable');
-  return data;
-}
+import {planner} from '../../lib/home-games/plannerRpc';
+export {planner};
 
 function Arrival({row,save}) {
   const {setup,venues,helpers}=row;
@@ -74,7 +74,7 @@ function GameNotes({row,save,game}) {
   </>;
 }
 
-function HostPlanning({row,save,invite}) {
+function HostPlanning({row,save,invite,groupId}) {
   const stats=row.summary;
   return <>
     <details>
@@ -93,6 +93,7 @@ function HostPlanning({row,save,invite}) {
         <button>Create One-Time Link</button>
       </form>
       {invite && <label>Copy This Link Now<input aria-label="Private Invitation" readOnly value={invite} onFocus={e=>e.target.select()}/></label>}
+      {invite&&<FriendInvitation key={invite} invite={invite}/>}
       {row.links.map(l=><article key={l.id}>
         <p>Created {new Date(l.created_at).toLocaleString()} · {l.redeemed?'Used':l.revoked?'Revoked':new Date(l.expires_at)<=new Date()?'Expired':'Expires '+new Date(l.expires_at).toLocaleString()}</p>
         {!l.redeemed&&!l.revoked&&new Date(l.expires_at)>new Date()&&<button type="button" onClick={()=>save('revoke',{id:l.id})}>Revoke Link</button>}
@@ -110,12 +111,7 @@ function HostPlanning({row,save,invite}) {
         <li>Check The Guest List And Waitlist Before Sending A Seat Alert.</li>
       </ul>
     </details>}
-    {stats && <details>
-      <summary>Attendance And Feedback</summary>
-      <p>Games From The Last 90 Days And Upcoming · {stats.games} Scheduled Or Played · {stats.completed} Completed · {stats.cancelled} Cancelled</p>
-      <p>{stats.confirmed} Confirmations · {stats.checked} Check-Ins · {stats.repeat} Returning Players</p>
-      {row.feedback?<p>Selected Game · {row.feedback.responses} Responses · {row.feedback.organized} Organized · {row.feedback.accurate} Accurate Listing · {row.feedback.returning} Would Play Again</p>:<p>Feedback Totals Appear After Five Checked-In Players Respond To The Selected Game.</p>}
-    </details>}
+    {stats && <p><a href={'/hub/commander/home-games/'+encodeURIComponent(groupId)+'/manage?tab=night#'+GAME_HEALTH_ANCHOR}>Attendance And Feedback Figures Are In Game Health And Insights</a></p>}
   </>;
 }
 
@@ -136,7 +132,7 @@ export default function HomePlanner({groupId,initialGame}) {
       if (!game && result.games.length) { choose(result.games[0].id);return; }
       set(result);
     } catch {
-      if (generation.current===id) {set(null);tell('Could Not Verify Membership Or Game. Refresh To Retry.');}
+      if (generation.current===id) {set(null);show('');tell('Could Not Verify Membership Or Game. Refresh To Retry.');}
     }
   },[groupId,game]);
   useEffect(()=>{
@@ -144,9 +140,14 @@ export default function HomePlanner({groupId,initialGame}) {
     const update=()=>{if(!locked.current||document.hidden||!navigator.onLine){tell('');read();}};
     update();
     document.addEventListener('visibilitychange',update);window.addEventListener('online',update);window.addEventListener('offline',update);
+    let pending;
+    const detach=listenToLineup(groupId,()=>{
+      if(document.hidden||locked.current||pending)return;
+      pending=setTimeout(()=>{pending=null;if(!locked.current)read();},200);
+    });
     const timer=setInterval(()=>{if(!document.hidden && navigator.onLine && !locked.current) read();},30000);
-    return ()=>{generation.current++;clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('online',update);window.removeEventListener('offline',update);};
-  },[read]);
+    return ()=>{generation.current++;detach();clearTimeout(pending);clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('online',update);window.removeEventListener('offline',update);};
+  },[read,groupId]);
   async function save(action,data,form) {
     if (locked.current || !row) return;
     if (['delete','revoke','forget_venue'].includes(action)&&!window.confirm('Confirm This Removal?')) return;
@@ -181,7 +182,7 @@ export default function HomePlanner({groupId,initialGame}) {
         </details>}
       </article>}
       {row.staff && row.active && <Arrival key={'arrival:'+game} row={row} save={save}/>}
-      {row.staff && <HostPlanning row={row} save={save} invite={invite}/>}
+      {row.staff && <HostPlanning row={row} save={save} invite={invite} groupId={groupId}/>}
       {row.attended && (row.answered?<p>Feedback Received</p>:<form onSubmit={e=>{
         e.preventDefault();save('feedback',Object.fromEntries(new FormData(e.currentTarget)));
       }}>

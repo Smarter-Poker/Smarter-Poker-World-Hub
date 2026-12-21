@@ -169,3 +169,88 @@ test('a viewer who may not review is told so, and bad input is refused', async (
     assert.match(denied.body.error, /Owner, CO Owner Or An Admin/);
     assert.equal((await h.call({ clubId: CLUB, playerId: PLAYER, decision: 'maybe' })).code, 400);
 });
+
+test('signup callbacks queue tickets silently before and after the one membership receipt', async () => {
+    const { recordClubInviteSignup: record } = await import('../src/lib/acquisition/hostInviteTicketAlert.mjs');
+    const sends = [];
+    const writes = [];
+    const send = async () => { sends.push('sent'); return { ok: true }; };
+    for (const inviterId of [OPERATOR, 'other-host']) {
+        for (const status of [null, 'pending', 'active', 'approved']) {
+            const db = { from(table) {
+                return {
+                    select() { return this; }, eq() { return this; }, neq() { return this; },
+                    async maybeSingle() {
+                        return { data: table === 'club_members' && status ? { user_id: PLAYER, status } : null };
+                    },
+                    async upsert(row, options) { writes.push({ table, row, options }); return { error: null }; },
+                    async insert() { return { error: null }; },
+                };
+            } };
+            const signup = () => record(db, { userId: PLAYER, inviterId, clubId: CLUB, inviteCode: 'abc123',
+                notifyFn: send, sendEmail: send, sendSmsFn: send });
+            const results = await Promise.all([signup(), signup()]);
+            assert.deepEqual(sends, []);
+            for (const result of results) assert.equal(result.queued, true);
+            assert.equal(writes.length, 2);
+            for (const { table, row, options } of writes.splice(0)) {
+                assert.equal(table, 'club_invite_ticket_queue');
+                assert.equal(options.onConflict, 'user_id,invite_code');
+                assert.equal(row.invite_code, 'ABC123');
+                assert.equal(row.club_joined, ['active', 'approved'].includes(status) ? true : undefined);
+                assert.equal(row.host_alert_sent_at, undefined);
+            }
+        }
+    }
+});
+
+test('the confirmed invite shows a single current name, even after an alias change', async () => {
+    const { notificationMessageText } = await import('../src/lib/notificationMessageText.mjs');
+    const n = joined('active', { actor_name: 'Redsoxjoe', message: 'Joe1554 Joined KINGS CLUB From Your Invite.' });
+    assert.equal(notificationMessageText(n), 'Joined KINGS CLUB From Your Invite.');
+    assert.equal(notificationMessageText({ ...n, actor_name: 'Joe1554' }), 'Joined KINGS CLUB From Your Invite.');
+    assert.equal(notificationMessageText({ ...n, type: 'member_joined', message: 'Joe1554 Joined KINGS CLUB.' }), 'Joined KINGS CLUB.');
+    assert.equal(notificationMessageText({ ...n, message: 'Joe1554 Joined KINGS CLUB From Sam’s Invite. Joined On Dec 1.' }), 'Joined KINGS CLUB From Sam’s Invite. Joined On Dec 1.');
+    assert.equal(notificationMessageText({ ...n, actor_name: null }), n.message);
+    assert.equal(notificationMessageText({ ...n, type: 'system' }), n.message);
+});
+
+test('a bound club referral is never independent, even before attribution arrives', async () => {
+    const { isOwnerSignupAlertEligible } = await import('../src/lib/acquisition/ownerNewUserAlert.mjs');
+    const user = { id: PLAYER, email: 'player@gmail.com' };
+    assert.equal(isOwnerSignupAlertEligible(user), true);
+    assert.equal(isOwnerSignupAlertEligible({ ...user, app_metadata: {
+        signup_referral: { kind: 'club', code: 'ABC123' },
+    } }), false);
+});
+
+test('incomplete signup or failed membership and attribution reads never announce an independent player', async () => {
+    const { notifyOwnerOfIndependentSignup } = await import('../src/lib/acquisition/ownerNewUserAlert.mjs');
+    const delivered = [];
+    const send = async () => { delivered.push(true); return { ok: true }; };
+    for (const [unavailable, reason] of [['pending', 'profile_pending'], ['club_members', 'membership_unavailable'],
+        ['club_invite_attributions', 'attribution_unavailable']]) {
+        const db = { from(table) { return {
+            select() { return this; }, eq() { return this; },
+            async limit() { return table === unavailable ? { error: { message: 'failed' } } : { data: [] }; },
+        }; } };
+        const user = { id: PLAYER, email: 'player@gmail.com', app_metadata: { signup_profile_details_pending: unavailable === 'pending' } };
+        const result = await notifyOwnerOfIndependentSignup(db, user, { includeAllOrganicSignups: true, notifyFn: send, sendEmail: send });
+        assert.equal(result.reason, reason);
+    }
+    assert.deepEqual(delivered, []);
+});
+
+test('legacy Kings and Midway titles do not repeat the alias or hide a name behind a generic title', async () => {
+    const { notificationMessageText } = await import('../src/lib/notificationMessageText.mjs');
+    const row = joined('active',{type:'member_joined', data:{club_id:CLUB}, actor_name:'Postdeploy741E9543Ad',
+        title:'Postdeploy741E9543Ad', message:'Postdeploy741E9543Ad Joined Midway Union.'});
+    assert.equal(notificationMessageText(row),'Joined Midway Union.');
+    assert.equal(notificationMessageText({...row,title:'New Member Joined', actor_name:'New Member Joined'}),row.message);
+    assert.equal(notificationMessageText({...row,title:'New Member Joined', actor_name:'NewAlias', actor_username:'NewAlias'}),'Joined Midway Union.');
+    assert.equal(notificationMessageText({...row,title:'Joe1962',actor_name:'Joe1962',type:'club_invite_joined',
+        message:'Joe1962 Joined KINGS CLUB From Your Invite.'}), 'Joined KINGS CLUB From Your Invite.');
+    assert.equal(notificationMessageText({...row,actor_name:'A Joined B',message:'A Joined B Joined Midway Union.'}),'Joined Midway Union.');
+    assert.equal(notificationMessageText({...row,actor_name:'Alias',message:'Alias Joined On Monday.'}), 'Alias Joined On Monday.');
+    assert.equal(notificationMessageText({...row,type:'home_group_friend_joined'}),row.message);
+});

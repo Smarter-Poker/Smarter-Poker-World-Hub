@@ -45,6 +45,10 @@ node_modules/
 # file (python3 scripts/ci/measure-build-memory.py -- npm run build:vercel).
 !/scripts/ci/measure-build-memory.py
 /scripts/academy-voice/
+# Offline push-fold solver sources (2026-12-17): run by hand to produce the checked-in
+# chart data. Main reached the 14,000-file ceiling and blocked every pull request;
+# nothing in the app or build:vercel reads these.
+/scripts/nash-pushfold/
 /scripts/upload-academy-clips-to-storage.mjs
 /scripts/verify-academy-felt-mobile.mjs
 # One-off local Python audit scripts (never read by Vercel build/runtime or build:vercel tests).
@@ -96,10 +100,76 @@ data/pokeratlas-logs/
 .ocr/
 
 # ── Database migrations (executed separately via Supabase) ────
-# The Marketplace build gate reads migrations as deployment evidence. Keep the
-# complete 10 MB migration tree: Vercel CLI cannot reliably re-include children
-# of an ignored parent directory, and an incomplete direct upload fails closed.
-# The explicit entries below document the minimum commerce contract as well.
+# 2026-12-17: main sat at 13,909 of the 14,000-file ceiling and 1,925 of those
+# were migrations. Next never serves or bundles supabase/migrations (runtime code
+# only names them in comments) and Supabase installs them, not Vercel. Only the
+# build:vercel tests read a few by path, so ignore the directory's CHILDREN
+# (`/*`, never the directory itself, so the `!` re-includes below stay live)
+# and re-include exactly the files those tests read. The list was taken by
+# tracing every fs read of the build:vercel test chain, plus every file that
+# names a retired solver RPC (training-solver-contract scans the whole directory
+# for those) and every migration a build test names literally. A build test
+# that starts reading another migration fails the Vercel Build Parity job,
+# which applies this file before running build:vercel: add its `!` line here.
+# The Marketplace build gate reads the commerce migrations below as
+# deployment evidence; they stay re-included.
+/supabase/migrations/*
+!/supabase/migrations/20260506005000_pio_options_align_with_herohand_solver_freqs.sql
+!/supabase/migrations/20260506015000_refresh_chart_cache_with_real_solver_frequencies.sql
+!/supabase/migrations/20260506016000_add_frequency_to_legacy_chart_rows.sql
+!/supabase/migrations/20260506_security_fix_2_search_path.sql
+!/supabase/migrations/20260513_drop_zombie_functions.sql
+!/supabase/migrations/20260819_club_shop_function_bodies.sql
+!/supabase/migrations/20260827190000_solver_leak_evidence.sql
+!/supabase/migrations/20260827191000_hand_audit_solver_decisions.sql
+!/supabase/migrations/20260829121500_training_tool_records.sql
+!/supabase/migrations/20260831141500_training_solver_provenance.sql
+!/supabase/migrations/20260901130000_training_levels_one_through_twelve.sql
+!/supabase/migrations/20260906101500_retire_legacy_solver_option_rpcs.sql
+!/supabase/migrations/20260906160000_guard_retired_solver_option_rpcs.sql
+!/supabase/migrations/20260907005900_award_diamonds_v2_serialized_family_caps.sql
+!/supabase/migrations/20260907010000_training_server_authoritative_completion.sql
+!/supabase/migrations/20260907010100_training_solution_bookmark_uniqueness.sql
+!/supabase/migrations/20260907010200_memory_practice_authority_lockdown.sql
+!/supabase/migrations/20260907010300_training_advisor_and_weekly_stats_authority.sql
+!/supabase/migrations/20260907010400_training_session_evidence_projection_followup.sql
+!/supabase/migrations/20260907070000_training_cache_truth_enforcement.sql
+!/supabase/migrations/20260907193000_training_daily_immutable_snapshot_and_midnight_recovery.sql
+!/supabase/migrations/20260907200000_training_cache_event_idempotent_replay.sql
+!/supabase/migrations/20260907200500_training_phase6_acl_contract_closeout.sql
+!/supabase/migrations/20260907201000_training_solver_artifact_catalog.sql
+!/supabase/migrations/20260907202000_training_streak_out_of_order_completion.sql
+!/supabase/migrations/20260907203000_training_attempt_decision_delivery_authority.sql
+!/supabase/migrations/20260907204000_training_solver_spot_security_hardening.sql
+!/supabase/migrations/20260907204100_training_solver_worker_signed_ingestion.sql
+!/supabase/migrations/20260908023000_pnm_daily_tournaments_read_in_buy_in_order.sql
+!/supabase/migrations/20260908140000_training_cache_event_integrity.sql
+!/supabase/migrations/20260908151000_training_phase6_cache_and_level_stats_authority.sql
+!/supabase/migrations/20260908192000_training_session_projection_policy_checksum.sql
+!/supabase/migrations/20260910120000_training_solver_bounded_canary_authority.sql
+!/supabase/migrations/20260913170000_training_solver_operation_scope_binding.sql
+!/supabase/migrations/20260913170312_engine_alert_delivery_receipts.sql
+!/supabase/migrations/20260917120000_marketplace_diamond_offer_confirmation.sql
+!/supabase/migrations/20261001170000_lifetime_vip_card_reversal_safety.sql
+!/supabase/migrations/20261001173000_lifetime_vip_monthly_expiring_diamonds.sql
+!/supabase/migrations/20261001180000_marketplace_first_party_operations.sql
+!/supabase/migrations/20261017003200_vip_gift_redemption_binding.sql
+!/supabase/migrations/20261017122737_unfulfillable_printful_merch_is_not_for_sale.sql
+!/supabase/migrations/20261017123820_merch_with_no_fulfilment_path_is_not_for_sale.sql
+!/supabase/migrations/20261114163112_welcome_back_only_for_players_who_never_received_chips.sql
+!/supabase/migrations/20261114171206_welcome_back_refused_at_the_ledger_write.sql
+!/supabase/migrations/20261127081342_vip_first_month_card_and_comeback_ledgers.sql
+!/supabase/migrations/20261128060000_training_leaderboard_minimum_sample.sql
+!/supabase/migrations/20261201120000_training_poker_academy_tables.sql
+!/supabase/migrations/20261201120100_training_poker_academy_rewards.sql
+!/supabase/migrations/20261202020000_training_icm_ev_grade_parity.sql
+!/supabase/migrations/20261202030000_training_poker_academy_phase4_telemetry.sql
+!/supabase/migrations/20261202200000_training_poker_academy_analytics_duels.sql
+!/supabase/migrations/20261202221500_training_wave9_pvp_and_queue_indexes.sql
+!/supabase/migrations/20261203024000_training_wave9_hardening_rpc_realtime_indexes.sql
+!/supabase/migrations/20261203024716_digest_rakeback_invoices_split_by_side.sql
+!/supabase/migrations/20261207222720_academy_atomic_milestone_shield.sql
+!/supabase/migrations/20261215203000_training_events_reports_indexes.sql
 !/supabase/migrations/20260828010000_neural_steel_catalog_expansion.sql
 !/supabase/migrations/20260829120000_reserve_merch_order_dry_run.sql
 !/supabase/migrations/20260830040000_atomic_diamond_merch_orders.sql
@@ -174,6 +244,10 @@ _legacy_sql/
 # every-* and no-* law test families (run in GitHub Actions, not build:vercel).
 /__tests__/every-*.test.mjs
 /__tests__/no-*.test.mjs
+# 2026-12-17: main sat at exactly 14,000 of the 14,000-file ceiling, so the
+# Sign Up For VIP menu row (two files) was refused. The the-* law family has no
+# member in build:vercel; GitHub runs it.
+/__tests__/the-*.test.mjs
 !/__tests__/helpers/
 !/__tests__/helpers/*
 !/__tests__/solver-matrix-trust-runtime-probe.cjs
@@ -266,6 +340,13 @@ _legacy_sql/
 /logs/
 
 # ── Documentation ─────────────────────────────────────────────
+# 2026-12-17: root-level Markdown (laws, checkpoints, audits, plans) is never
+# imported or served; next.config's *.md entries are URL routes, not these
+# files, and vercel-should-build.mjs reads Git, not the upload. The traced
+# build:vercel test chain reads only the two re-included below.
+/*.md
+!/STRIPE_SETUP.md
+!/DEPLOY-RUNBOOK-rewards-v2.md
 /docs/*
 # The Training build gate exercises the actual reviewed concept packets.
 # Keep this single source record without uploading the remaining documentation.
@@ -317,7 +398,14 @@ _legacy_sql/
 /scripts/transcode-worker/
 
 !/__tests__/marketplace-whole-dollar-prices.test.mjs
+!/__tests__/a-paid-vip-reward-is-never-silently-unpaid.law.test.mjs
 !/__tests__/vip-first-month-one-dollar.test.mjs
+!/__tests__/vip-operations.test.mjs
+!/__tests__/vip-member-history.test.mjs
+!/__tests__/vip-check-current-rewards.test.mjs
+!/__tests__/vip-verified-signup-receipt.test.mjs
+!/__tests__/vip-promo-enhancements.law.test.mjs
+!/__tests__/vip-signup-promo-is-earned-by-the-dollar-signup.law.test.mjs
 !/__tests__/vip-intro-knowledge.test.mjs
 !/__tests__/vip-complimentary-term-does-not-block-card.test.mjs
 !/supabase/migrations/20261127074620_vip_complimentary_term_does_not_block_card_subscription.sql
@@ -424,3 +512,64 @@ _legacy_sql/
 /supabase/migrations/20261217001501_home_game_listing.sql
 /supabase/migrations/20261217002000_home_game_planner.sql
 /supabase/migrations/20261217002001_home_game_feedback_receipt.sql
+/supabase/migrations/20261217020520_home_game_atmosphere.sql
+/supabase/migrations/20261217021000_home_game_smart_fill.sql
+/supabase/migrations/20261217021100_home_game_physical_layout.sql
+/supabase/migrations/20261217021101_home_game_my_nights.sql
+/supabase/migrations/20261217021200_home_game_desk.sql
+/supabase/migrations/20261217021201_home_game_desk_api.sql
+
+/supabase/migrations/20261217031000_home_game_match_actions.sql
+/supabase/migrations/20261217031100_home_game_floor.sql
+/supabase/migrations/20261217031110_home_game_private_album.sql
+/supabase/migrations/20261217031201_home_game_expectations.sql
+/supabase/migrations/20261217031300_home_game_admissions.sql
+/supabase/migrations/20261217031301_home_game_trust.sql
+/supabase/migrations/20261217031302_home_game_continuity.sql
+/supabase/migrations/20261217031303_home_game_quality.sql
+/supabase/migrations/20261217041000_home_game_alert_categories.sql
+
+# SQL and local-only database qualifications for confirmed PvP series.
+/supabase/migrations/20261217015000_trivia_pvp_runbacks.sql
+/supabase/migrations/20261217020406_trivia_pvp_blind_solver.sql
+/supabase/migrations/20261217020411_trivia_pvp_blind_planner.sql
+/scripts/trivia/pvp-runback-replica/
+/supabase/migrations/20261217021400_trivia_revision_evidence.sql
+/docs/trivia/revision-review-20261217.tsv
+/supabase/migrations/20261217014900_trivia_pvp_runback_storage.sql
+/supabase/migrations/20261217031200_trivia_runback_transaction_budget.sql
+# 2026-12-17: main sat at 13,995 of the 14,000-file ceiling and the Home Games
+# desk, player and staff work adds nine runtime files. These root files are
+# process ids, archives, documents, patches, captured output and debugging
+# screenshots: nothing imports them and no build or test reads them.
+/.dev-server.pid
+/dev_server.pid
+/.next_build_pid
+/.next_clean_pid
+/.npm_build_pid
+/.npm_build_webpack_pid
+/.npm_debug_pid
+/.fuse_hidden*
+/FORENSIC-INCIDENT-REPORT-2026-03-07.docx
+/SmarterPoker_Valuation_Report.docx
+/_pnm_audit.tar.gz
+/wh-commander-audit.tar.gz
+/wh-fixes2.tar.gz
+/SCRAPER-FIX.patch
+/header-a11y-spa.patch
+/header-perf.patch
+/PUSH-SCRAPER-FIX.command
+/REVERT-POKERATLAS-RETIREMENT.command
+/build_output.txt
+/node_output.txt
+/stdout.txt
+/stderr.txt
+/output.txt
+/diff.txt
+/banner-fix-proof.png
+/map_debug.png
+/media__1781888029719.png
+/messenger_error.png
+/production_screenshot.png
+/profile_verification.png
+/test_transparent.png

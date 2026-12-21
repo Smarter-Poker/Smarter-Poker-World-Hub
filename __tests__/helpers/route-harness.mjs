@@ -9,12 +9,14 @@
  * Run a test that uses this with: node --experimental-vm-modules --test <file>
  */
 import { execFileSync } from 'node:child_process';
+import * as pacedRouteBudget from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import vm from 'node:vm';
 import { serviceRoleKeyDoubleFor } from './service-role-key-double.mjs';
 import * as realWebhookReplay from '../../src/lib/security/webhookReplay.mjs';
+import * as realRefusedRequest from '../../src/lib/refusedRequest.mjs';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -80,7 +82,14 @@ export async function loadRoute(routePath, { imports = {}, requires = {}, global
     const exports = imports[name]
       || (name === 'serviceRoleKey' ? keyDouble : undefined)
       || (name === 'decoyCredentials' ? decoyDouble : undefined)
-      || (name === 'webhookReplay' ? webhookReplayDouble : undefined);
+      || (name === 'webhookReplay' ? webhookReplayDouble : undefined)
+      // The limiter's refusal counter (src/lib/rateLimitRefusals.mjs) reports to the
+      // database; under test it counts nothing unless a suite supplies its own.
+      || (name === 'rateLimitRefusals' ? { noteRefusal: () => {} } : undefined)
+      // Paced route budgets are plain numbers shared by pages and routes; a route under test gets the real ones.
+      || (name === 'pacedRouteBudget' ? pacedRouteBudget : undefined)
+      // authUtils sends through the real refusal handling (src/lib/refusedRequest.mjs).
+      || (name === 'refusedRequest' ? realRefusedRequest : undefined);
     if (!exports) throw new Error(`Unexpected import in ${routePath}: ${specifier}`);
     return new vm.SyntheticModule(Object.keys(exports), function () {
       for (const [key, value] of Object.entries(exports)) this.setExport(key, value);

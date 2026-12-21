@@ -16,7 +16,8 @@
 
 import { useState, useCallback, useRef, useEffect } from 'react';
 
-const MAX_TABLES = 4;
+// The engine's request caps are computed from this number, so it lives with them.
+import { MAX_OPEN_TABLES as MAX_TABLES } from '../lib/poker-engine/tableRequestBudget.mjs';
 const STORAGE_KEY = 'club-arena-multi-tables';
 
 // ── SessionStorage helpers ──────────────────────────────────────────────

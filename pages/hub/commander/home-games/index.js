@@ -16,6 +16,9 @@ import { supabase } from '../../../../src/lib/supabase';
 import { usePersistedFilters } from '../../../../src/hooks/usePersistedFilters';
 import PlayerSchedule from '../../../../src/components/home-games/PlayerSchedule';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
+import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
+import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
+import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import { getAccessToken, getFreshAccessToken, ensureAuthReady } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
@@ -35,6 +38,7 @@ export default function PlayerHomeGamesHub() {
   const [searchQuery, setSearchQuery] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [showJoinModal, setShowJoinModal] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [showFiltersModal, setShowFiltersModal] = useState(false);
   const [filters, setFilters] = useState({
     gameType: 'all',
@@ -186,6 +190,13 @@ export default function PlayerHomeGamesHub() {
       }
       const token = await getFreshAccessToken();
       if (!token) throw new Error('Sign In Required');
+      // The database refuses a join request without the player age confirmation.
+      try {
+        await ensurePlayerAge(supabase, ageConfirmed);
+      } catch (ageError) {
+        setMessage({ type: 'error', text: trustErrorMessage(ageError) || 'Confirm Your Age Before Joining.' });
+        return;
+      }
       const code = joinCode.trim();
       const data = await joinOperation.current.run(code, async key => {
         const res = await fetch('/api/commander/home-games/join/'+encodeURIComponent(code), {
@@ -221,7 +232,7 @@ export default function PlayerHomeGamesHub() {
         signal,
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
       const data = await res.json();
       if (!Array.isArray(data.groups)) throw new Error('Invalid Directory Response');
       if (!signal.aborted) {
@@ -259,7 +270,7 @@ export default function PlayerHomeGamesHub() {
         {message && (
           <div className={`fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center font-bold uppercase tracking-wide ${
             message.type === 'success'
-              ? 'bg-[#10B981]/20 border-b-2 border-[#10B981] text-[#10B981]'
+              ? 'bg-[#86DAFF]/20 border-b-2 border-[#86DAFF] text-[#86DAFF]'
               : 'bg-[#EF4444]/20 border-b-2 border-[#EF4444] text-[#EF4444]'
           }`}>
             {message.text}
@@ -517,12 +528,13 @@ export default function PlayerHomeGamesHub() {
                 ref={joinDialog.initialFocusRef}
                 id="home-games-join-code"
                 type="text"
-                placeholder="Enter Code (e.g., ABC123)"
+                placeholder="Enter Code, Like ABC123"
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                 className="cmd-input text-center text-lg font-mono tracking-wider"
                 maxLength={8}
               />
+              <div className="mt-4"><AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} /></div>
               <div className="flex gap-2 mt-4">
                 <button
                   type="button"
@@ -534,7 +546,7 @@ export default function PlayerHomeGamesHub() {
                 <button
                   type="button"
                   onClick={handleJoinByCode}
-                  disabled={!joinCode.trim()}
+                  disabled={!joinCode.trim() || !ageConfirmed}
                   className="cmd-btn cmd-btn-primary flex-1 justify-center disabled:opacity-50"
                 >
                   JOIN

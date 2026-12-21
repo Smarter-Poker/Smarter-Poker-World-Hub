@@ -83,6 +83,10 @@ export default async function handler(req, res) {
       deviceFingerprint,
       userSupabaseFactory: createUserScopedClient,
     });
+    await import('../../../src/lib/push/fastClubJoin.mjs')
+        .then(({ afterJoin }) => afterJoin(supabaseAdmin, user.id))
+        .catch(() => console.warn('[JoinPush] Dispatch deferred'));
+
 
     return res.status(200).json({ ok: true, bonus });
   } catch (err) {

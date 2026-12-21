@@ -259,8 +259,11 @@ jobs:
       - name: Commander Room Health Uses Recorded Opening State
         run: node --test __tests__/digest-commander-room-health.test.mjs __tests__/digest-shows-the-fix.test.mjs
 
+      - name: Provider Account Watch Contracts
+        run: node --test __tests__/provider-account-watch.test.mjs
+
       - name: Operational Alert Delivery Contracts
-        run: node --test __tests__/tournament-critical-pager-chat-only.test.mjs __tests__/deploy-autofix-inbox.test.mjs __tests__/engine-alert-receipts.test.mjs __tests__/deploy-monitor-inbox.test.mjs __tests__/alertmanager-page.test.mjs __tests__/operational-alert-inbox.test.mjs __tests__/openclaw-critical-jobs.test.mjs __tests__/operational-notification-destination.test.mjs __tests__/operational-push-routing.test.mjs __tests__/operational-push-metadata.test.mjs __tests__/notifications-send-operational-persistence.test.mjs
+        run: node --test __tests__/tournament-critical-pager-chat-only.test.mjs __tests__/deploy-autofix-inbox.test.mjs __tests__/engine-alert-receipts.test.mjs __tests__/deploy-monitor-inbox.test.mjs __tests__/alertmanager-page.test.mjs __tests__/operational-alert-inbox.test.mjs __tests__/openclaw-critical-jobs.test.mjs __tests__/operational-notification-destination.test.mjs __tests__/operational-push-routing.test.mjs __tests__/operational-push-metadata.test.mjs __tests__/notifications-send-operational-persistence.test.mjs __tests__/failing-scheduled-jobs-and-a-silent-hetzner-reach-someone.law.test.mjs __tests__/trivia-vercel-failover-and-backup-page.law.test.mjs __tests__/worldhub-slow-crons-stay-bounded.law.test.mjs
 
       - name: Queued Open Claw Publications Keep Protected Source Identity
         run: node --test __tests__/openclaw-queued-publication.test.mjs __tests__/openclaw*.test.mjs
@@ -297,6 +300,72 @@ jobs:
 
       - name: Home Games Privacy Membership Publication And Qualification Safety
         run: node --test __tests__/poker-near-me-console-home-games.test.mjs __tests__/home-games-emergency-gate.test.mjs __tests__/home-games-join-outcome.test.mjs __tests__/home-games-alternate-privacy.test.mjs __tests__/home-games-phase3-qualification-safety.test.mjs __tests__/social-feed-author-cap.test.mjs __tests__/a-post-never-says-who-wrote-it.law.test.mjs
+
+      - name: Home Games Source Contracts That No Workflow Ran
+        # 2026-12-17: these files existed and passed but no workflow named
+        # them, so a regression in the host desk, trust, planner or public
+        # listing wiring would have merged. The law test fails on the next
+        # Home Games test that is added without a line here.
+        run: >-
+          node --experimental-vm-modules --test
+          __tests__/every-home-game-test-runs-in-ci.law.test.mjs
+          __tests__/pnm-discovery-search-alerts-planner.test.mjs
+          __tests__/pnm-commander-social-triangle.law.test.mjs
+          __tests__/pnm-phase32-directory-highhands-homegames.law.test.mjs
+          __tests__/pnm-phase33-embeds-homegames-attribution-jsonld.law.test.mjs
+          __tests__/pnm-listing-privacy-and-seo.test.mjs
+          __tests__/a-server-route-hands-a-stranger-no-private-field.law.test.mjs
+          __tests__/social-pages-get-hides-the-owner-from-strangers.test.mjs
+          __tests__/home-game-operations-page.test.mjs
+          __tests__/home-game-desk-phase.test.mjs
+          __tests__/home-game-tonight-card.test.mjs
+          __tests__/home-game-preferred-seat.test.mjs
+          __tests__/home-game-amenity-filters.test.mjs
+          __tests__/home-game-open-seats-nearby.test.mjs
+          __tests__/home-game-house-rules.test.mjs
+          __tests__/home-game-no-emoji.test.mjs
+          __tests__/home-game-star-into-a-list.law.test.mjs
+          __tests__/home-game-listing-text.test.mjs
+          __tests__/home-game-migrations-pass-the-live-table-guard.law.test.mjs
+          __tests__/home-game-migrations-meet-the-applier-laws.law.test.mjs
+          __tests__/home-game-feature-switches.law.test.mjs
+          __tests__/home-game-trust-terms.test.mjs
+          __tests__/home-game-trust-messages.test.mjs
+          __tests__/home-games-state-rules-draft.test.mjs
+          __tests__/home-games-no-stranded-onboarding-gate.law.test.mjs
+          __tests__/home-games-refusal-codes.law.test.mjs
+          __tests__/home-games-live-check-uses-isolated-fixtures.law.test.mjs
+          __tests__/home-game-round3-messages.test.mjs
+          __tests__/home-game-round3-rpc-contract.law.test.mjs
+          __tests__/home-game-host-guide.test.mjs
+          __tests__/home-game-day-is-the-rooms-day.law.test.mjs
+          __tests__/home-game-spanish.test.mjs
+          __tests__/home-game-offline-queue.test.mjs
+          __tests__/home-game-address-views.test.mjs
+          __tests__/home-game-staff-review.test.mjs
+          __tests__/home-game-host-tools.test.mjs
+          __tests__/home-game-reputation.test.mjs
+          __tests__/home-game-verified-host.test.mjs
+          __tests__/home-game-safety.test.mjs
+          __tests__/home-game-seat-claim.test.mjs
+          __tests__/home-games-hub-contract.test.mjs
+          __tests__/home-game-alert-email.test.mjs
+          __tests__/home-game-alert-rsvp-intent.test.mjs
+          __tests__/home-game-camera-cohost.test.mjs
+          __tests__/home-game-community-boards.test.mjs
+          __tests__/home-game-daily-digest.test.mjs
+          __tests__/home-game-diagnostics.test.mjs
+          __tests__/home-game-health-insights.test.mjs
+          __tests__/home-game-host-help.test.mjs
+          __tests__/home-game-listing-options.test.mjs
+          __tests__/home-game-manage-split.test.mjs
+          __tests__/home-game-one-table.law.test.mjs
+          __tests__/home-game-owner-palette-and-title-case.law.test.mjs
+          __tests__/home-game-my-invitations.test.mjs
+          __tests__/home-game-operations-journey.test.mjs
+          __tests__/home-game-seat-accessibility.test.mjs
+          __tests__/home-game-setup-wizard.test.mjs
+          __tests__/home-game-timezone-fallback.law.test.mjs
 
       - name: Bankroll Writes Name Their Natural Key
         # 2026-11-26: 193 + 96 unique-key refusals a day from upserts that
@@ -376,6 +445,9 @@ jobs:
           __tests__/messenger-send-live-safety.test.mjs
           __tests__/messenger-continuity-client.test.mjs
           __tests__/messenger-continuity-server.test.mjs
+          __tests__/messenger-autosave-is-never-throttled.law.test.mjs
+          __tests__/messenger-one-save-per-conversation.law.test.mjs
+          __tests__/limiter-refusals-are-recorded-and-reported.law.test.mjs
           __tests__/messenger-continuity-live-safety.test.mjs
           __tests__/messenger-read-state.test.mjs
           __tests__/messenger-bug-report-owner-inbox.test.mjs
@@ -391,6 +463,7 @@ jobs:
           __tests__/realtime-notifications-and-unread-badge.test.mjs
           __tests__/round2-notifications-mark-read-and-realtime.test.mjs
           __tests__/notification-long-press-mute.test.mjs
+          __tests__/turned-off-notification-types-never-show.law.test.mjs
           __tests__/notification-feed-groups.test.mjs
           __tests__/messenger-accounting-ui.test.mjs
           __tests__/messenger-statements.test.mjs
@@ -409,7 +482,7 @@ jobs:
       # repositories' tests passed alone. Contract shared byte-for-byte with Club
       # Arena tests/the-world-hub-join-contract-holds.law.test.ts.
       - name: An Invite Signup Reaches The Club Join
-        run: node --experimental-vm-modules --test __tests__/invite-signup-reaches-the-club-join.law.test.mjs
+        run: node --experimental-vm-modules --test __tests__/invite-signup-reaches-the-club-join.law.test.mjs __tests__/club-join-card.test.mjs __tests__/club-join-welcome.test.mjs __tests__/club-join-channels.test.mjs __tests__/club-join-preferences.test.mjs __tests__/club-join-operations.test.mjs __tests__/notification-center.test.mjs __tests__/notification-lifecycle.test.mjs __tests__/join-follow-up-api.test.mjs __tests__/join-explorer.test.mjs __tests__/kings-club-ad-offer-autopayout.law.test.mjs __tests__/world-hub-phase25-kings-email-embed-cro.law.test.mjs
 
       # Executes the real useHideOnScroll hook (esbuild + react-test-renderer),
       # so it runs here where node_modules exist, not in the dependency-free
@@ -503,7 +576,8 @@ jobs:
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
             | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends postgresql-17 locales
+          # libfaketime pins the server clock in home-game-alerts-postgres (2026-12-18).
+          sudo apt-get install --yes --no-install-recommends postgresql-17 locales libfaketime
           sudo locale-gen en_US.UTF-8
 
       - name: Resolve Exact PostgreSQL 17 Training Test Binaries
@@ -585,6 +659,11 @@ jobs:
               mkdir -p "$REELS_METRICS_POSTGRES_ROOT"
               node --test __tests__/reels-measured-delivery-postgres.test.mjs __tests__/native-upload-queue-authority.test.mjs __tests__/reels-native-captions-postgres.test.mjs __tests__/reel-reaction-intent-postgres.test.mjs __tests__/native-reels-worker-publication-postgres.test.mjs __tests__/private-native-reels-story-isolation-postgres.test.mjs __tests__/reels-source-post-reward-return-postgres.test.mjs
 
+          - name: Trivia Blind Decisions And Wagered Series PostgreSQL 17
+            env:
+              PVP_RUNBACK_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: bash scripts/trivia/pvp-runback-replica/run.sh
+
           - name: "Trivia Phase 12 PostgreSQL 17 Cutover Authority"
             run: bash scripts/trivia/p12-cutover-replica-tests/run.sh
 
@@ -628,6 +707,11 @@ jobs:
               mkdir -p "$VIP_GIFT_POSTGRES_ROOT"
               node --test __tests__/vip-gifts-postgres.test.mjs
 
+          - name: VIP Card Signup Over Any Running Term PostgreSQL 17
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: node --test __tests__/vip-card-signup-over-any-running-term.test.mjs __tests__/vip-paid-settlement.test.mjs
+
           - name: Notice Cashout Authorization And Bank Settlement PostgreSQL
             run: python3 scripts/ci/test-notice-cashout-postgres.py
 
@@ -647,7 +731,9 @@ jobs:
             env:
               NOTIFICATION_POLICY_POSTGRES_ROOT: ${{ runner.temp }}
               PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: node --test __tests__/notification-delivery-policy.test.mjs __tests__/notification-delivery-policy-postgres.test.mjs
+            run: |
+              node --test __tests__/notification-delivery-policy.test.mjs __tests__/notification-delivery-policy-postgres.test.mjs
+              node --test __tests__/confirmed-club-join-postgres.test.mjs __tests__/club-join-channels-postgres.test.mjs __tests__/join-feed-history.test.mjs __tests__/notification-center-postgres.test.mjs __tests__/notification-lifecycle-postgres.test.mjs
 
           - name: Video Library Channel Follows PostgreSQL 17
             env:
@@ -703,6 +789,15 @@ jobs:
               node --test __tests__/home-game-event-seats-postgres.test.mjs
               node --test __tests__/home-game-alerts-postgres.test.mjs
               node --test __tests__/home-game-planner-postgres.test.mjs
+              node --test __tests__/home-game-trust-postgres.test.mjs
+              node --test __tests__/home-game-reliability-postgres.test.mjs
+              node --test __tests__/home-game-my-invitations-postgres.test.mjs
+              node --test __tests__/home-game-operations-postgres.test.mjs
+              node --test __tests__/home-game-setup-drafts-postgres.test.mjs
+              node --test __tests__/home-game-onboarding-gate-postgres.test.mjs
+              node --test __tests__/home-game-round3-postgres.test.mjs
+              node --test __tests__/home-game-report-inbox-postgres.test.mjs
+              node --test __tests__/home-game-feature-switches-postgres.test.mjs
 
           - name: Poker Near Me Contributions PostgreSQL 17 Contract
             env:
@@ -1696,6 +1791,11 @@ jobs:
           "$RUNNER_TEMP/v31-public215-contracts/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r scripts/horse-solver-v31/requirements-public215-tests.txt
           echo "V31_NUMERIC_PYTHON=$RUNNER_TEMP/v31-public215-contracts/bin/python" >> "$GITHUB_ENV"
 
+      # 2026-12-21: a magazine test read the wall clock and turned every branch
+      # red at midnight. The tests that have done that are run 400 days ahead.
+      - name: Tests do not depend on the date
+        run: node scripts/ci/check-tests-under-shifted-clock.mjs
+
       - name: "CHECK 8: Auth-critical files exist"
         run: |
           if [ ! -f __tests__/auth-routes-exist.test.mjs ]; then
@@ -1711,6 +1811,10 @@ jobs:
           node --experimental-vm-modules --test \
             __tests__/_test-guards-exist.test.mjs \
             __tests__/auth-routes-exist.test.mjs \
+            __tests__/meta-oauth-pixel-hardening.law.test.mjs \
+            __tests__/meta-growth-hardening-phase2.law.test.mjs \
+            __tests__/lead-pipeline-e2e-hardening.law.test.mjs \
+            __tests__/meta-pixel-and-capi.test.mjs \
             __tests__/commander-orb-sso.test.mjs \
             __tests__/player-waitlist-mobile-access.test.mjs \
             __tests__/hub-commander-smarterdesign.law.test.mjs \
@@ -1726,6 +1830,24 @@ jobs:
             __tests__/phase-3-deliverables.test.mjs \
             __tests__/phase-4-deliverables.test.mjs \
             __tests__/trivia-phase-8-auth-boundary.test.mjs \
+            __tests__/trivia-solo-leaderboards-rank-every-player.law.test.mjs \
+            __tests__/trivia-pvp-abandoned-match.law.test.mjs \
+            __tests__/trivia-friend-challenges-reach-horses.law.test.mjs \
+            __tests__/trivia-client-never-learns-who-is-a-horse.law.test.mjs \
+            __tests__/trivia-growth-resume-roundping-and-club-freeroll.law.test.mjs \
+            __tests__/ai-opponents-are-disclosed-up-front.law.test.mjs \
+            __tests__/trivia-challenge-notifications.law.test.mjs \
+            __tests__/trivia-solo-runs-settle-on-their-answers.law.test.mjs \
+            __tests__/trivia-health-reads-the-pool-once.law.test.mjs \
+            __tests__/trivia-solo-runs-settle-on-their-answers.test.mjs \
+            __tests__/trivia-free-entry-one-per-identity.law.test.mjs \
+            __tests__/trivia-tournament-horse-answers-on-their-plan.law.test.mjs \
+            __tests__/trivia-economy-audit-finishes.law.test.mjs \
+            __tests__/cron-health-failure-alert-wiring.test.mjs \
+            __tests__/trivia-pvp-summoned-seat-no-contest.law.test.mjs \
+            __tests__/trivia-pvp-rating-failure-is-recorded.law.test.mjs \
+            __tests__/trivia-money-watch.law.test.mjs \
+            __tests__/trivia-pvp-proof-uses-an-isolated-player.law.test.mjs \
             __tests__/trivia-phase-8-custody-consumers.test.mjs \
             __tests__/trivia-phase-8-daily-ui.test.mjs \
             __tests__/trivia-phase-8-gto-ev-provenance.test.mjs \
@@ -1808,7 +1930,17 @@ jobs:
             __tests__/login-bridge-probe-relay.test.mjs \
             __tests__/commander-floor-call-alerts-relay.test.mjs \
             __tests__/commander-tournament-watch-relay.test.mjs \
+            __tests__/commander-cashier-jobs-relay.test.mjs \
             __tests__/commander-tournament-alerts-relay.test.mjs \
+            __tests__/commander-sms-relay.test.mjs \
+            __tests__/international-phone-verification.test.mjs \
+            __tests__/sms-send-guard-refuses-pumping.test.mjs \
+            __tests__/twilio-status-webhook.test.mjs \
+            __tests__/sms-carrier-refused-numbers.test.mjs \
+            __tests__/world-hub-phase23-click-to-user-conversion-engine.law.test.mjs \
+            __tests__/push-dedicated-worker.test.mjs \
+            __tests__/push-service-worker.test.mjs \
+            __tests__/push-receipt-dedup.test.mjs \
             __tests__/commander-tournaments-proxy-my-checkin.test.mjs \
             scripts/ci/test-world-hub-schema-contract.mjs \
             scripts/ci/test-migration-column-safety.mjs \
@@ -1936,10 +2068,16 @@ jobs:
           __tests__/trivia-phase-12-historical-reconciliation.test.mjs
           __tests__/trivia-phase-12-cutover-readiness.test.mjs
           __tests__/trivia-pvp-engine-v2.test.mjs
+          __tests__/trivia-pvp-blind-planner.test.mjs
+          __tests__/trivia-pvp-runback.test.mjs
+          __tests__/trivia-verified-math-questions.test.mjs
           __tests__/trivia-tournament-containment.test.mjs
+          __tests__/trivia-nightly-streak.test.mjs
+          __tests__/trivia-nightly-production-dto-rehearsal.test.mjs
           __tests__/trivia-phase-11-ci-hardening.test.mjs
           __tests__/trivia-pwa-rollback.test.mjs
           __tests__/trivia-narration-watchdog.test.mjs
+          __tests__/trivia-links-settings-and-late-reads.law.test.mjs
 
       # ═══════════════════════════════════════════════════════════════
       # CHECK 6: Cron governance — enforce CLAUDE.md section 11
@@ -2095,7 +2233,7 @@ jobs:
           # this allowlist entry retires with it, exactly as §11.4 required.
           # Do not re-add either: Open Claw owns the digest now, and a second
           # scheduler at the same instant mails the subscriber list twice.
-          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry agent-autopilot publish-watchdog academy-nightly-live-check"
+          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry agent-autopilot publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check vip-menu-nightly-live-check home-games-live-check"
           SCHEDULED_WORKFLOWS=$(grep -rlE '^on:|schedule:' .github/workflows/*.yml 2>/dev/null | while read wf; do
             if grep -qE '^\s*-?\s*cron:' "$wf"; then
               basename "$wf" .yml

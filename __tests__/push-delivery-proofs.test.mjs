@@ -13,6 +13,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import * as gate from '../src/lib/push/push-gate.js';
+import * as turnedOff from '../src/lib/notifications/turnedOff.mjs';
+import * as joinDevices from '../src/lib/push/joinDeviceDelivery.mjs';
 import * as deviceReceipt from '../src/lib/push/device-receipt.js';
 import * as pushDigest from '../src/lib/push/push-digest.mjs';
 import * as pushActions from '../src/lib/push/push-actions.mjs';
@@ -123,7 +125,7 @@ function dispatchFixture({ quiet }) {
         const q = {
             select() { return q; }, update(v) { patch = v; return q; }, insert(v) { inserted = v; return q; },
             eq(k, v) { filters.push(r => r[k] === v); return q; }, in(k, v) { filters.push(r => v.includes(r[k])); return q; },
-            gte() { return q; }, maybeSingle() { single = true; return q; },
+            gte() { return q; }, limit() { return q; }, maybeSingle() { single = true; return q; },
             then(resolve, reject) { return Promise.resolve().then(() => {
                 if (inserted) {
                     if (state.slot) return { data: null, error: { code: '23505' } };
@@ -165,6 +167,8 @@ function dispatchFixture({ quiet }) {
     const cron = load('../pages/api/cron/push-dispatch.js', {
         '../../../src/lib/push/satellite-award-messages.mjs': { dispatchSatelliteAwardMessages: async () => ({ sent: 0, skipped: 0, deferred: 0 }) },
         '../../../src/lib/email/weeklyRakeback.mjs': { deliverWeeklyRakebackEmails: async () => ({ sent: 0, unconfirmed: 0 }) },
+        '../../../src/lib/push/homeGameEmail.mjs': { deliverHomeGameAlertEmails: async () => ({ sent: 0, unconfirmed: 0 }) },
+        '../../../src/lib/push/clubJoinEmail.mjs': { deliverClubJoinEmails: async () => ({ sent: 0, unconfirmed: 0 }) },
         '../../../src/lib/notifications/deliveryPolicy.mjs': deliveryPolicy,
         '../../../src/lib/supabaseServerClient': { createClient: () => db },
         '../../../src/utils/cron-auth': { validateCronAuth: () => true },
@@ -176,7 +180,10 @@ function dispatchFixture({ quiet }) {
         '../../../src/lib/push/operational-push-routing.mjs': { routeOperationalPushRows: async (_c, rows) => ({ remaining: rows, routed: 0, pending: 0 }), routeQueuedOperationalPushes: async () => ({ routed: 0, pending: 0 }) },
         '../../../src/lib/push/tournament-reminder-delivery': { isTournamentReminder: () => false },
         '../../../src/lib/push/push-gate': gate,
+        // 2026-12-17: a notification stored turned off is never pushed (the real check).
+        '../../../src/lib/notifications/turnedOff.mjs': turnedOff,
         '../../../src/lib/push/device-receipt': deviceReceipt,
+        '../../../src/lib/push/joinDeviceDelivery.mjs': joinDevices,
         '../../../src/lib/push/receipt-gap.mjs': { notePushAccepted: async () => false },
         '../../../src/lib/push/sms-backup.mjs': { dispatchNoticeSmsBackups: async () => ({ candidates: 0 }) },
         '../../../src/lib/push/push-digest.mjs': pushDigest,
@@ -229,4 +236,14 @@ test('Home Game dispatch validates the original notification, consent and seat d
             assert.equal(f.row.attempts,0);
         } else assert.equal(f.row.status,'skipped');
     }
+});
+
+test('dispatch delivers specific Home Game action URLs from the authenticated gate',async()=>{
+    const f=dispatchFixture({quiet:false});
+    const base='/hub/home-games/group?lineupEvent='+USER;
+    Object.assign(f.row,{event:'home_game_reminder',related_entity_id:WEB,created_at:new Date().toISOString(),url:base+'#lineup'});
+    f.state.alerts={data:{[WEB]:{intent:'confirmed'}}};
+    assert.equal((await f.run()).code,200);
+    assert.equal(f.state.sends.length,1);
+    assert.deepEqual(f.state.sends[0].data.actionUrls,{view:base+'#lineup',calendar:base+'&rsvpAction=calendar#lineup'});
 });

@@ -174,7 +174,8 @@ test('D3: Weak-Spot Smart Practice, Nightly Season leaderboard board & referral 
 
     const lbSrc = readText('pages/hub/trivia/leaderboard.js');
     assert.match(lbSrc, /const SEASON_BOARD = 'nightly_season'/);
-    assert.match(lbSrc, /\/api\/trivia\/championship\?includeHorses=/);
+    assert.match(lbSrc, /\/api\/trivia\/championship\?limit=/);
+    assert.doesNotMatch(lbSrc, /includeHorses/);
     assert.match(lbSrc, /data-nightly-season-board="true"/);
     assert.match(lbSrc, /data-nightly-season-table="true"/);
     assert.doesNotMatch(lbSrc, /\.from\(['"]profiles['"]\)/, 'leaderboard.js must never query profiles directly');

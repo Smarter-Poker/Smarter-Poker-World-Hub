@@ -10,12 +10,14 @@ import { openPageOverlay } from '../../stores/pageOverlayStore';
 import { broadcastSync, listenBroadcast, BROADCAST_TAB_ID } from '../../lib/broadcastSync';
 import { persistMarkAllNotificationsRead, persistNotificationReads } from '../../lib/notificationReads.mjs';
 import { resolveNotificationRoute } from '../../lib/notificationRoute';
+import { formatNotificationDisplayText } from '../../lib/notifications/operationalCopy.mjs';
 import {
   LONG_PRESS_MS,
   LONG_PRESS_MOVE_PX,
-  listMutedNotificationTargets,
+  listTurnedOffNotificationTargets,
   resolveNotificationMuteTarget,
-  fetchMutedNotificationTypes,
+  isNotificationTypeTurnedOff,
+  fetchTurnedOffNotificationTypes,
   setNotificationTypeEnabled,
 } from '../../lib/notificationTypeMute.mjs';
 import Link from 'next/link';
@@ -50,6 +52,10 @@ export default function NotificationBell({ userId }) {
   const [loading, setLoading] = useState(false);
   const [menuNotifId, setMenuNotifId] = useState(null);
   const [mutedTypeKeys, setMutedTypeKeys] = useState(() => new Set());
+  // A type the player turned off is not received (Dan, 2026-12-17): its rows
+  // are left out of this list and its badge, never painted "Muted".
+  const shownNotifications = notifications.filter(n => !isNotificationTypeTurnedOff(n, mutedTypeKeys));
+  const shownUnreadCount = Math.min(unreadCount, shownNotifications.filter(n => !(n.read === true || n.is_read === true)).length);
   const [mutingKey, setMutingKey] = useState(null);
   const [muteNotice, setMuteNotice] = useState(null);
   const [muteError, setMuteError] = useState(null);
@@ -109,12 +115,12 @@ export default function NotificationBell({ userId }) {
     try {
       const token = getAccessToken();
       if (!token) return;
-      const muted = await fetchMutedNotificationTypes(token);
+      const muted = await fetchTurnedOffNotificationTypes(token);
       if (mountedRef.current) setMutedTypeKeys(muted);
     } catch (_) { /* best-effort pref sync */ }
   }, []);
 
-  // Hydrate muted types whenever the dropdown opens so "Muted" pills show immediately
+  // Hydrate turned-off types whenever the dropdown opens so their rows are left out immediately
   useEffect(() => {
     if (open && userId) void hydrateMutedTypes();
   }, [open, userId, hydrateMutedTypes]);
@@ -280,7 +286,7 @@ export default function NotificationBell({ userId }) {
       {/* Bell button */}
       <button
         type="button"
-        aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+        aria-label={shownUnreadCount > 0 ? `Notifications (${shownUnreadCount} unread)` : 'Notifications'}
         onClick={() => { setOpen(p => !p); if (!open) loadNotifications(); }}
         style={{
           background: 'none', border: 'none', cursor: 'pointer',
@@ -291,7 +297,7 @@ export default function NotificationBell({ userId }) {
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </svg>
-        {unreadCount > 0 && (
+        {shownUnreadCount > 0 && (
           <span style={{
             position: 'absolute', top: 2, right: 2,
             background: FB.danger, color: '#fff', fontSize: 9, fontWeight: 800,
@@ -299,7 +305,7 @@ export default function NotificationBell({ userId }) {
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             padding: '0 4px',
           }}>
-            {unreadCount > 99 ? '99+' : unreadCount}
+            {shownUnreadCount > 99 ? '99+' : shownUnreadCount}
           </span>
         )}
       </button>
@@ -321,23 +327,23 @@ export default function NotificationBell({ userId }) {
             <span style={{ color: FB.text, fontSize: 15, fontWeight: 700 }}>Notifications</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {(() => {
-                const mutedCount = listMutedNotificationTargets(mutedTypeKeys).length;
-                if (mutedCount === 0) return null;
+                const turnedOffCount = listTurnedOffNotificationTargets(mutedTypeKeys).length;
+                if (turnedOffCount === 0) return null;
                 return (
                   <button
                     type="button"
-                    data-testid="bell-muted-manager-trigger"
+                    data-testid="bell-turned-off-manager-trigger"
                     onClick={() => setShowMutedPanel(p => !p)}
                     style={{
                       background: '#3A3B3C', border: 'none', borderRadius: 12,
                       color: FB.text, fontSize: 11, fontWeight: 600, cursor: 'pointer', padding: '3px 8px',
                     }}
                   >
-                    {`Muted (${mutedCount})`}
+                    {`Turned Off (${turnedOffCount})`}
                   </button>
                 );
               })()}
-              {unreadCount > 0 && (
+              {shownUnreadCount > 0 && (
                 <button
                   onClick={markAllRead}
                   style={{ background: 'none', border: 'none', color: FB.primary, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
@@ -349,11 +355,11 @@ export default function NotificationBell({ userId }) {
           </div>
 
           {showMutedPanel && (() => {
-            const mutedTargets = listMutedNotificationTargets(mutedTypeKeys);
+            const mutedTargets = listTurnedOffNotificationTargets(mutedTypeKeys);
             if (mutedTargets.length === 0) return null;
             return (
-              <div data-testid="bell-muted-manager-panel" style={{ padding: '8px 14px', background: '#18191A', borderBottom: `1px solid ${FB.border}` }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: FB.dim, marginBottom: 6 }}>Muted Notifications</div>
+              <div data-testid="bell-turned-off-manager-panel" style={{ padding: '8px 14px', background: '#18191A', borderBottom: `1px solid ${FB.border}` }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: FB.dim, marginBottom: 6 }}>Turned Off Notifications</div>
                 {mutedTargets.map(target => (
                   <div key={target.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 0' }}>
                     <span style={{ fontSize: 12, color: FB.text }}>{target.label}</span>
@@ -421,12 +427,12 @@ export default function NotificationBell({ userId }) {
           )}
 
           {/* Notification list */}
-          {notifications.length === 0 ? (
+          {shownNotifications.length === 0 ? (
             <div style={{ padding: '30px 16px', textAlign: 'center', color: FB.dim, fontSize: 13 }}>
               No Notifications Yet
             </div>
           ) : (
-            notifications.map(n => {
+            shownNotifications.map(n => {
               const isRead = n.read === true || n.is_read === true;
               const targetUrl = resolveNotificationRoute(n);
               const muteTarget = resolveNotificationMuteTarget(n);
@@ -484,19 +490,17 @@ export default function NotificationBell({ userId }) {
                   </span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ color: FB.text, fontSize: 13, fontWeight: isRead ? 400 : 600, lineHeight: 1.4 }}>
-                      {n.title || n.message || 'Notification'}
+                      {formatNotificationDisplayText(n.title || n.message || 'Notification', n.type, n.data)}
                     </div>
                     {n.message && n.title && (
                       <div style={{ color: FB.dim, fontSize: 11, marginTop: 2, lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {n.message}
+                        {formatNotificationDisplayText(n.message, n.type, n.data)}
                       </div>
                     )}
                     <div style={{ color: FB.dim, fontSize: 10, marginTop: 3, display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span>{timeAgo(n.created_at)}</span>
-                      {isMuted && (
-                        <span style={{ padding: '1px 6px', borderRadius: 999, background: 'rgba(176,179,184,0.18)', color: FB.dim, fontWeight: 600 }}>
-                          Muted
-                        </span>
+                      {n.operationalResolution && n.operationalResolution.status !== 'resolved' && (
+                        <span>· {n.operationalResolution.status === 'open' ? 'Open' : 'Status Unavailable'}</span>
                       )}
                     </div>
                   </div>

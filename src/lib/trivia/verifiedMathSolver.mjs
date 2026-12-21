@@ -414,7 +414,7 @@ export function inputsStated(question) {
         case 'icm': case 'icm_winner_take_all': case 'icm_heads_up': case 'icm_flat_tail': return icmStated(false);
         case 'icm_equal_stacks': return icmStated(true);
         case 'mdf': case 'pot_odds': case 'alpha': case 'bluff_share': return has(num(v.pot)) && has(num(v.bet));
-        case 'pot_after_action': return has(`$${num(v.sb)}/$${num(v.bb)}`) && has(`to ${num(v.open)}`);
+        case 'pot_after_action': return Number.isInteger(v.open) && has(`$${num(v.sb)}/$${num(v.bb)}`) && has(`to ${num(v.open)}`);
         case 'spr': return has(`${num(v.pot)} chips`) && has(`${num(v.behind)} chips`);
         case 'm_ratio': return has(`${num(v.sb)}/${num(v.bb)}`) && has(`${num(v.stack)} chips`);
         case 'big_blinds': return has(`/${num(v.bb)}`) && has(`${num(v.stack)} chips`);

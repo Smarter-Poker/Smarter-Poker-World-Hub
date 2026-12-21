@@ -46,6 +46,7 @@ import {
     syncSpacedRepetitionWithServer,
 } from '../../../src/lib/trivia/spacedRepetition.mjs';
 import { buildSpoilerFreeSpotShareText } from '../../../src/lib/trivia/referralAttribution.mjs';
+import { createStudyReviewSender } from '../../../src/lib/trivia/studyReviewSender.mjs';
 import useOnlineStatus from '../../../src/hooks/useOnlineStatus';
 import TriviaFormulaPill from '../../../src/components/trivia/TriviaFormulaPill';
 import ReportQuestionButton from '../../../src/components/trivia/ReportQuestionButton';
@@ -674,6 +675,35 @@ export default function TriviaStudyDeck() {
         return () => { stopped = true; };
     }, [avatarLoading, avatarUser?.id, categoryFilter, loadDeck, reloadKey]);
 
+    const reviewSenderRef = useRef(null);
+    useEffect(() => {
+        if (!userId) return undefined;
+        const sender = createStudyReviewSender({
+            send: (body, { keepalive }) => authedFetch('/api/trivia/study-srs', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify(body),
+                ...(keepalive ? { keepalive: true } : {}),
+            }),
+            readRecord: (questionId) => {
+                const map = readSpacedRepetitionMap(userId);
+                return map[questionId] || map[String(questionId).toLowerCase()] || null;
+            },
+        });
+        reviewSenderRef.current = sender;
+        const leave = () => sender.flushOnLeave();
+        const onVisibility = () => { if (document.visibilityState === 'hidden') leave(); };
+        window.addEventListener('pagehide', leave);
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => {
+            window.removeEventListener('pagehide', leave);
+            document.removeEventListener('visibilitychange', onVisibility);
+            leave();
+            if (reviewSenderRef.current === sender) reviewSenderRef.current = null;
+        };
+    }, [userId]);
+
     const applySrsReview = useCallback((questionId, gotIt) => {
         const now = Date.now();
         if (!userId || !questionId) return;
@@ -681,22 +711,19 @@ export default function TriviaStudyDeck() {
         setSpacedMap(nextSpaced);
         publishTriviaTabEvent('srs_updated', { action: 'review', questionId, gotIt: Boolean(gotIt) }, { accountId: userId });
         const updatedRecord = nextSpaced[questionId] || null;
-        authedFetch('/api/trivia/study-srs', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'same-origin',
-            body: JSON.stringify({
-                action: 'review',
-                questionId,
-                wasCorrect: Boolean(gotIt),
-                ...(updatedRecord ? {
-                    box: updatedRecord.box,
-                    nextDueAt: updatedRecord.nextDueAt,
-                    streak: updatedRecord.streak,
-                    reviews: updatedRecord.reviews,
-                } : {}),
-            }),
-        }).catch(() => {});
+        // TRIVIA-REQUEST-BUDGET-2: graded cards leave through the paced queue, never one
+        // call per card straight from here (src/lib/trivia/studyReviewSender.mjs).
+        reviewSenderRef.current?.enqueue({
+            action: 'review',
+            questionId,
+            wasCorrect: Boolean(gotIt),
+            ...(updatedRecord ? {
+                box: updatedRecord.box,
+                nextDueAt: updatedRecord.nextDueAt,
+                streak: updatedRecord.streak,
+                reviews: updatedRecord.reviews,
+            } : {}),
+        });
     }, [userId]);
 
     const handleResetMasteredCard = useCallback((questionId) => {

@@ -62,6 +62,25 @@
      • new MFA codes are 6 digits. A 4-digit code already in flight still
        verifies, by exact match with what was stored.
 
+   ═══ A REPEAT TAP IS NOT A FAILED SEND (2026-12-18) ════════════════════
+   The provider refused a second send seconds after the first. Passing that on told
+   a person whose code had just arrived "too many codes, try again in a few
+   minutes". A repeat inside the 60 second resend interval now answers with the
+   code already sent (same challenge id, time left). It asks nobody and spends
+   no allowance; every cap below is unchanged for a real send. Same rule as
+   /api/sms/send-otp, from one function: recentCodeSend (phoneVerification.mjs).
+
+   ═══ BACKUP CODES ARE COUNTED TOO (2026-12-20) ═════════════════════════
+   The text code had the durable per-account counter above; the backup code,
+   checked by three routes (challenge, disable, authenticator remove), had
+   only each route's in-memory limiter, and fn_consume_mfa_backup_code keeps
+   no count of misses. Someone holding the password could keep guessing: a
+   new server instance, or a new address, started them at zero again.
+   consumeBackupCode below is the ONE door to that function: it counts the
+   attempt per account (10 per 15 minutes, hit or miss, its own key so a
+   locked text code still leaves the backup code usable) BEFORE the consume
+   call, and a counter that cannot be read is a refusal.
+
    ═══ THE FACTOR IS BOUND TO ITS NUMBER (2026-12-08, review F2.3) ═══════
    Codes used to go to whatever profiles.phone said at that moment, and a
    password-only session could change that column. The enrolled number is now
@@ -71,13 +90,19 @@
    challenge binds it.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { smsNumberSuppressed, sendSms } from './dailyDigest/delivery.mjs';
-import { guardSmsSend, preludeSignalsFor } from './smsSendGuard.mjs';
+import crypto from 'crypto';
+import { smsNumberSuppressed, sendSms, smsStatusCallbackUrl } from './dailyDigest/delivery.mjs';
+import { guardSmsSend } from './smsSendGuard.mjs';
 import { durableCallerKey } from './apiRateLimit';
 import {
-    sendPreludeVerification,
-    checkPreludeVerification,
-    PRELUDE_VERIFY_MARKER,
+    sendTwilioCodeText,
+    checkTwilioVerification,
+    twilioCredentials,
+    twilioTextConfigured,
+    twilioVerifyConfigured,
+    recentCodeSend,
+    TWILIO_VERIFY_MARKER,
+    OTP_RESEND_SECONDS,
 } from './phoneVerification.mjs';
 import { sendTransactionalEmail, isDeliverableAddress } from './email/transactionalEmail.mjs';
 
@@ -92,16 +117,15 @@ export const FACTOR_SECRET_PREFIX = 'sms:';
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-/* ── Prelude is the only code provider (2026-12-11, security lane X1). The
-      Twilio fallback is retired: the account is suspended, and a direct
-      Twilio text skipped Prelude's fraud screening. The .trim() is
-      load-bearing: production env values have carried a trailing newline. */
-const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
-
+/* ── Twilio texts every second-factor code (owner direction, 2026-12-19:
+      Twilio is back; the stand-in provider used while it was locked is
+      removed). A 6-digit code is generated here and texted from the
+      platform's own number; every send still passes guardSmsSend and the
+      durable caps below. Credentials are read per call and trimmed:
+      production env values have carried a trailing newline. */
 export function smsProviderConfigured() {
-    return Boolean(preludeApiKey);
+    return twilioTextConfigured(twilioCredentials());
 }
-/** @deprecated name kept for existing imports; Prelude only. */
 export const twilioConfigured = smsProviderConfigured;
 
 /** Normalise any phone input to E.164. Identical to send-otp.js. */
@@ -176,14 +200,94 @@ export async function durableAllow(supabase, key, limit, windowSeconds) {
     }
 }
 
+/* ── Backup codes: one counted door to fn_consume_mfa_backup_code ───────── */
+
+export const MAX_BACKUP_CODE_CHECKS_PER_WINDOW = 10;
+export const BACKUP_CODE_CHECK_WINDOW_SECONDS = 15 * 60;
+
+/** A backup code is 8 hex characters. */
+export function looksLikeBackupCode(code) {
+    return /^[0-9a-fA-F]{8}$/.test(String(code || '').trim());
+}
+
+/** Backup codes are stored as the sha256 of their upper-case form. */
+export function hashBackupCode(code) {
+    return crypto.createHash('sha256').update(String(code).trim().toUpperCase()).digest('hex');
+}
+
+/**
+ * Count one backup-code attempt for `userId`, then consume the code.
+ * `userId` must be the id verified from the session, never a body value.
+ *
+ * @returns {ok:true, remaining}
+ *        | {ok:false, reason:'limited'|'unavailable', status, body}  counter refused: nothing was consumed
+ *        | {ok:false, reason:'error', error}                         the consume call failed
+ *        | {ok:false, reason:'invalid'}                              wrong or already-used code
+ */
+export async function consumeBackupCode(supabase, userId, rawCode) {
+    if (!supabase || !userId || !looksLikeBackupCode(rawCode)) {
+        return { ok: false, reason: 'invalid' };
+    }
+    const lock = await durableAllow(
+        supabase, `backup-code-check:mfa:${userId}`,
+        MAX_BACKUP_CODE_CHECKS_PER_WINDOW, BACKUP_CODE_CHECK_WINDOW_SECONDS,
+    );
+    if (lock === 'unavailable') {
+        return {
+            ok: false, reason: 'unavailable', status: 503,
+            body: { error: 'Unable to verify right now. Please try again.' },
+        };
+    }
+    if (lock !== 'ok') {
+        return {
+            ok: false, reason: 'limited', status: 429,
+            body: {
+                error: 'Too many attempts. Try again in 15 minutes.',
+                tooManyAttempts: true,
+                locked: true,
+                retryAfter: BACKUP_CODE_CHECK_WINDOW_SECONDS,
+            },
+        };
+    }
+    // The RPC holds SELECT ... FOR UPDATE, so two concurrent requests with
+    // the same code cannot both succeed.
+    const { data, error } = await supabase.rpc('fn_consume_mfa_backup_code', {
+        p_user_id: userId,
+        p_hashed_code: hashBackupCode(rawCode),
+    });
+    if (error) return { ok: false, reason: 'error', error };
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row?.consumed) return { ok: false, reason: 'invalid' };
+    return { ok: true, remaining: row.remaining_count };
+}
+
+/**
+ * Answer for a counter refusal from consumeBackupCode. True when it answered.
+ * `titleCase` is for the routes whose copy is Title Case.
+ */
+export function sendBackupCodeRefusal(res, result, { titleCase = false } = {}) {
+    if (!result || result.ok || (result.reason !== 'limited' && result.reason !== 'unavailable')) return false;
+    const body = { ...result.body };
+    if (titleCase) {
+        body.error = result.reason === 'limited'
+            ? 'Too Many Attempts. Try Again In 15 Minutes.'
+            : 'Backup Code Could Not Be Checked. Try Again';
+    }
+    if (result.reason === 'limited') res.setHeader('Retry-After', String(BACKUP_CODE_CHECK_WINDOW_SECONDS));
+    res.status(result.status).json(body);
+    return true;
+}
+
 /**
  * Send an MFA code through the shared sms_otp_codes pipeline.
  * `userId` adds the per-account hourly cap; every route passes it.
+ * A repeat inside the resend interval is ok:true with alreadySent, retryAfter
+ * and the message to show; nothing new is texted.
  * @returns {ok:true, challengeId, phoneHint} | {ok:false, status, error, ...hints}
  */
 export async function sendMfaCode(supabase, phone, { userId = null, req = null } = {}) {
     if (!smsProviderConfigured()) {
-        console.warn('[mfaSmsCode] PRELUDE_API_KEY not configured');
+        console.warn('[mfaSmsCode] Twilio is not configured');
         return {
             ok: false,
             status: 503,
@@ -203,6 +307,9 @@ export async function sendMfaCode(supabase, phone, { userId = null, req = null }
     }
 
     const key = mfaPhoneKey(phone);
+
+    const live = await recentCodeSend(supabase, { userId, phoneKey: key, label: 'mfaSmsCode' });
+    if (live) return alreadySent(live, phone, key);
 
     // Housekeeping — purge expired rows. Safe to leave unscoped: it only ever
     // removes rows that can no longer be verified by anyone.
@@ -265,7 +372,7 @@ export async function sendMfaCode(supabase, phone, { userId = null, req = null }
         return cannotTell;
     }
 
-    const otpCode = PRELUDE_VERIFY_MARKER;
+    const otpCode = crypto.randomInt(10 ** (MFA_CODE_LENGTH - 1), 10 ** MFA_CODE_LENGTH).toString();
     const expiresAt = new Date(Date.now() + OTP_TTL_MS).toISOString();
 
     // Namespaced insert, falling back to the bare number if the column
@@ -295,14 +402,10 @@ export async function sendMfaCode(supabase, phone, { userId = null, req = null }
     row = data;
 
     try {
-        const signals = preludeSignalsFor(req);
-        await sendPreludeVerification({
-            apiKey: preludeApiKey,
+        await sendTwilioCodeText({
             phone,                              // always the REAL number
-            channel: 'sms',
-            codeSize: MFA_CODE_LENGTH,
-            ip: signals.ip,
-            userAgent: signals.userAgent,
+            body: `Your Smarter.Poker code is: ${otpCode}. Expires in 10 min.`,
+            statusCallback: smsStatusCallbackUrl(),
         });
     } catch (err) {
         // Do not leave an unusable code behind if the carrier refused it.
@@ -311,11 +414,17 @@ export async function sendMfaCode(supabase, phone, { userId = null, req = null }
             if (delErr) console.warn('[mfaSmsCode] Failed to clean up unsent OTP:', delErr.message);
         }
         console.warn('[mfaSmsCode] SMS send error:', err?.message || err);
-        if (err?.code === 21211 || err?.code === 'invalid_phone_number') return { ok: false, status: 400, error: 'Invalid phone number format', useBackupCode: true };
+        if (err?.code === 21211) return { ok: false, status: 400, error: 'Invalid phone number format', useBackupCode: true };
         if (err?.code === 21614) return { ok: false, status: 400, error: 'That number is not a valid mobile number', useBackupCode: true };
-        if (err?.code === 21608 || err?.code === 'blocked') return { ok: false, status: 400, error: 'Cannot send SMS to that phone number', useBackupCode: true };
+        if (err?.code === 21608 || err?.code === 21610) return { ok: false, status: 400, error: 'Cannot send SMS to that phone number', useBackupCode: true };
+        if (err?.code === 'too_many_requests') {
+            // Two taps that raced past the check above: the first one's code is
+            // on its way. Only this request's own row was removed.
+            const first = await recentCodeSend(supabase, { userId, phoneKey: key, label: 'mfaSmsCode' });
+            if (first) return alreadySent(first, phone, key);
+        }
         if (err?.code === 'too_many_requests') return { ok: false, status: 429, error: 'Too many codes requested. Try again in a few minutes, or use a backup code.', useBackupCode: true };
-        if (err?.code === 20003 || err?.code === 20005 || err?.code === 'unauthorized' || err?.code === 'insufficient_balance') {
+        if (err?.code === 'unauthorized') {
             return { ok: false, status: 503, error: 'Text messaging is temporarily unavailable. Use a backup code to continue.', useBackupCode: true };
         }
         return { ok: false, status: 502, error: 'Failed to send your code. Try again, or use a backup code.', useBackupCode: true };
@@ -328,6 +437,21 @@ export async function sendMfaCode(supabase, phone, { userId = null, req = null }
         codeLength: MFA_CODE_LENGTH,
         expiresInSec: Math.floor(OTP_TTL_MS / 1000),
         storageKey: usedKey,
+    };
+}
+
+/** The answer to a repeat tap: the code already sent, under its own challenge id. */
+function alreadySent({ id, retryAfter, message }, phone, storageKey) {
+    return {
+        ok: true,
+        alreadySent: true,
+        retryAfter,
+        message,
+        challengeId: id || null,
+        phoneHint: maskPhone(phone),
+        codeLength: MFA_CODE_LENGTH,
+        expiresInSec: Math.floor(OTP_TTL_MS / 1000) - (OTP_RESEND_SECONDS - retryAfter),
+        storageKey,
     };
 }
 
@@ -378,16 +502,19 @@ async function checkAgainstKey(supabase, key, code, challengeId, userId) {
     }
 
     let codeMatched = false;
-    if (stored.code === PRELUDE_VERIFY_MARKER) {
-        if (!preludeApiKey) {
+    if (stored.code === TWILIO_VERIFY_MARKER) {
+        // A code the phone-verification page asked Twilio Verify to send
+        // (a current-number proof during a number change reads that row).
+        const twilio = twilioCredentials();
+        if (!twilioVerifyConfigured(twilio)) {
             return { ok: false, status: 503, error: 'Text messaging is temporarily unavailable. Use a backup code to continue.', useBackupCode: true };
         }
         try {
             const rawPhone = key.startsWith(MFA_KEY_PREFIX) ? key.slice(MFA_KEY_PREFIX.length) : key;
-            const check = await checkPreludeVerification({
-                apiKey: preludeApiKey,
+            const check = await checkTwilioVerification({
                 phone: rawPhone,
                 code,
+                creds: twilio,
             });
             if (check.expired) {
                 const { error: e } = await supabase.from('sms_otp_codes').delete().eq('id', stored.id);
@@ -395,8 +522,8 @@ async function checkAgainstKey(supabase, key, code, challengeId, userId) {
                 return { ok: false, status: 400, error: 'That code has expired. Please request a new one.', expired: true };
             }
             codeMatched = check.approved === true;
-        } catch (preludeErr) {
-            console.warn('[mfaSmsCode] Prelude check failed:', preludeErr?.message || preludeErr);
+        } catch (verifyErr) {
+            console.warn('[mfaSmsCode] Twilio Verify check failed:', verifyErr?.message || verifyErr);
             codeMatched = false;
         }
     } else {

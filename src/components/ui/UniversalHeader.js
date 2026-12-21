@@ -27,8 +27,6 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabase';
 
-import { useLiveHelp, LiveHelpPanel } from '../../world/components/Geeves';
-
 import { usePageOverlayStore } from '../../stores/pageOverlayStore';
 
 // ── PERF: Lazy-load DiamondWalletModal only when opened (saves ~95KB from initial bundle) ──
@@ -167,7 +165,11 @@ function installHeaderFetchSingleflight() {
   const nativeFetch = window.fetch.bind(window);
   const wrappedFetch = function headerSingleflightFetch(input, init) {
     const pathname = extractSingleflightPath(input);
-    if (!pathname) return nativeFetch(input, init);
+    // getHeaderStats already shares and invalidates its own requests. A
+    // second cache here returned the pre-read count even after invalidation.
+    if (!pathname || (pathname === '/api/user/get-header-stats' && init?.cache === 'no-store')) {
+      return nativeFetch(input, init);
+    }
 
     const userId = readSingleflightUserId();
     if (headerSingleflightLastUserId !== null && headerSingleflightLastUserId !== userId) {
@@ -486,16 +488,6 @@ export default function UniversalHeader({
   }, []);
 
   const [user, setUser] = useState(_cachedHeader);
-  const [notificationCount, setNotificationCount] = useState(() => {
-    if (typeof window === 'undefined') return 0;
-    try {
-      const n = parseInt(localStorage.getItem('sp-notif-count') || '0', 10);
-      return isNaN(n) ? 0 : Math.max(0, n); // NaN-safe + clamp to 0
-    } catch (_) {
-      return 0;
-    }
-  });
-
   const [isWalletOpen, setIsWalletOpen] = useState(false);
 
   // ── FULL-SCREEN OVERLAY ──
@@ -577,24 +569,10 @@ export default function UniversalHeader({
     refreshNotifications,
   } = useUnreadCount();
 
-  // Track whether an authoritative notification count has been loaded or mutated
-  // so the initial unhydrated `0` in UnreadProvider does not clobber `sp-notif-count`
-  // in localStorage before getHeaderStats resolves.
-  const hasAuthoritativeNotifCountRef = useRef(false);
-
-  useEffect(() => {
-    if (typeof liveNotificationCount === 'number') {
-      if (liveNotificationCount > 0 || hasAuthoritativeNotifCountRef.current) {
-        hasAuthoritativeNotifCountRef.current = true;
-        setNotificationCount(liveNotificationCount);
-        try {
-          localStorage.setItem('sp-notif-count', String(liveNotificationCount));
-        } catch (_) {
-          /* private browsing - ignore */
-        }
-      }
-    }
-  }, [liveNotificationCount]);
+  // Only UnreadProvider sequences responses across reads and account changes.
+  // A device-wide saved count could outlive its owner and mask a real zero.
+  const refreshBadge = useRef(refreshNotifications);
+  useIsomorphicLayoutEffect(() => { refreshBadge.current = refreshNotifications; }, [refreshNotifications]);
 
   // 🛡️ INSTANT UI: Mark mounted for hydration-safe gates.
   // Cache read is now synchronous in _cachedHeader above - no extra effect needed.
@@ -624,13 +602,8 @@ export default function UniversalHeader({
   // the full file. Pinned by __tests__/site-wide-payload-budget.test.mjs.
   const displayAvatar = isMounted ? resolvedPortrait || HEADER_DEFAULT_AVATAR : null;
   const safeUnreadCount = isMounted ? unreadCount : 0;
-  const safeNotificationCount = isMounted
-    ? (hasAuthoritativeNotifCountRef.current ? liveNotificationCount : notificationCount)
-    : 0;
+  const safeNotificationCount = isMounted ? liveNotificationCount : 0;
   const safeIsVip = isMounted ? isVip : false;
-
-  // Live Help state
-  const liveHelp = useLiveHelp();
 
   // ── OVERLAY HELPERS ──
   // `profile` is the one page whose address depends on who is signed in, so it
@@ -655,14 +628,7 @@ export default function UniversalHeader({
   // the bridge misses is reconciled by useUnreadCount's realtime subscription.
   useEffect(() => {
     if (notifCleared && typeof notifCleared.count === 'number') {
-      hasAuthoritativeNotifCountRef.current = true;
-      setNotificationCount(notifCleared.count);
       setLiveNotificationCount(notifCleared.count);
-      try {
-        localStorage.setItem('sp-notif-count', String(notifCleared.count));
-      } catch (_) {
-        /* private browsing - ignore */
-      }
       void refreshNotifications({ force: true, invalidate: true });
     }
     // Keyed on the whole object, which carries a timestamp, so a second clear
@@ -772,10 +738,6 @@ export default function UniversalHeader({
                   useAvatarAsProfilePic: use_avatar_as_profile_pic === true,
                   name: username || full_name,
                 }));
-                if (typeof result.notificationCount === 'number') {
-                  setNotificationCount(result.notificationCount);
-                  setLiveNotificationCount(result.notificationCount);
-                }
                 // 🛡️ INSTANT UI: Cache user data for next page load (with TTL timestamp)
                 // Lowercase username before caching - prevents stale mixed-case
                 // values propagating into profileHref via the cache init path.
@@ -973,30 +935,9 @@ export default function UniversalHeader({
             }
           }
 
-          // BUG-11 FIX: fetchProfileWithRetry already sets notificationCount (line 291-292)
-          // above. The separate fetchUnreadCount() call here was a duplicate 3s API hit.
-          // fetchUnreadCount is now only used by the BroadcastChannel refresh listener below.
-          const fetchUnreadCount = async () => {
-            try {
-              // force: this only runs from the cross-tab "notifications were
-              // read elsewhere" broadcast, which exists precisely to pick up a
-              // change the cached payload predates.
-              clearHeaderSingleflightPath('/api/user/get-header-stats');
-              const result = await getHeaderStats({ userId: authUser.id, force: true });
-              if (result?.success && typeof result.notificationCount === 'number' && mounted) {
-                setNotificationCount(result.notificationCount);
-                setLiveNotificationCount(result.notificationCount);
-                try {
-                  localStorage.setItem('sp-notif-count', String(result.notificationCount));
-                } catch (_) {
-                  console.warn('[App] Handled exception:', _?.message || _);
-                }
-              }
-            } catch (e) {
-              console.warn('[UniversalHeader] fetchUnreadCount failed:', e);
-            }
-          };
-          // NOTE: Do NOT call fetchUnreadCount() here - count already set by fetchProfileWithRetry above.
+          // A profile request may finish after a newer read. It cannot write
+          // the badge. Cross-tab changes also go through the sequenced reader.
+          const fetchUnreadCount = () => refreshBadge.current({ force: true, invalidate: true });
 
           // ── CROSS-TAB SYNC: Listen for read notifications in other tabs ──
           // BUGFIX (header-audit #5): the awaits above (up to 3 retries with
@@ -1011,13 +952,11 @@ export default function UniversalHeader({
             if (msg && typeof msg === 'object' && msg.tabId && msg.tabId === BROADCAST_TAB_ID) {
               return;
             }
+            if (msg?.userId && msg.userId !== readSingleflightUserId()) return;
             // Support both legacy string and new object payloads
             const action = typeof msg === 'string' ? msg : msg?.action;
             if (action === 'mark_all_read') {
-              hasAuthoritativeNotifCountRef.current = true;
-              setNotificationCount(0);
               setLiveNotificationCount(0);
-              try { localStorage.setItem('sp-notif-count', '0'); } catch (_) {}
               fetchUnreadCount();
               return;
             }
@@ -1055,11 +994,8 @@ export default function UniversalHeader({
   // The actual count lives at event.payload.count
   useEffect(() => {
     const unsub = eventBus.on(EventType.NOTIFICATIONS_READ, (event) => {
-      hasAuthoritativeNotifCountRef.current = true;
       if (event?.payload?.allRead === true) {
-        setNotificationCount(0);
         setLiveNotificationCount(0);
-        try { localStorage.setItem('sp-notif-count', '0'); } catch (_) {}
         return;
       }
       const count = event?.payload?.count || 1;
@@ -1068,7 +1004,6 @@ export default function UniversalHeader({
       if (event?.payload?.liveCountApplied === true) {
         return;
       }
-      setNotificationCount((prev) => Math.max(0, prev - count));
       setLiveNotificationCount((prev) => Math.max(0, (typeof prev === 'number' ? prev : 0) - count));
     });
     return () => unsub();
@@ -1783,10 +1718,6 @@ export default function UniversalHeader({
       )}
       {headerInPlace}
 
-
-      {/* Live Help Panel */}
-      <LiveHelpPanel {...liveHelp} />
-
       <DiamondWalletModal
         isOpen={isWalletOpen}
         onClose={() => setIsWalletOpen(false)}
@@ -1810,6 +1741,4 @@ export default function UniversalHeader({
   );
 }
 
-// GEEVES LIVE HELP PANEL EXPORT
-export { LiveHelpPanel } from '../../world/components/Geeves';
 // trigger deploy

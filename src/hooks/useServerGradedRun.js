@@ -536,6 +536,7 @@ export default function useServerGradedRun(mode, opts = {}) {
             return {
                 sessionId: json.sessionId,
                 questions: json.questions || [],
+                suddenDeath: mode === 'pvp' && json.suddenDeath === true,
                 entryCost: Number(json.entryCost) || 0,
                 entryState: json.entryState || 'free',
                 newBalance: json.newBalance == null ? null : Number(json.newBalance),
@@ -815,6 +816,19 @@ export default function useServerGradedRun(mode, opts = {}) {
             integrityTelemetry.flushTelemetry(id, mode, accuracyPct);
             lastSettlementRef.current = json;
             setLastSettlement(json);
+            if (accountId) {
+                void import('../lib/meta/activation')
+                    .then((m) => m.reportMetaActivation({
+                        eventName: 'FirstTriviaCompleted',
+                        userId: accountId,
+                        customData: {
+                            mode: typeof mode === 'string' ? mode : 'trivia',
+                            ...(correctCount !== null ? { correct: correctCount } : {}),
+                            ...(totalQuestions !== null ? { total: totalQuestions } : {}),
+                        },
+                    }))
+                    .catch(() => {});
+            }
             // The session is single-use in memory, but keep the durable
             // settling pointer until the result screen acknowledges custody.
             // A reload after the HTTP response but before React commits can
@@ -941,6 +955,24 @@ export default function useServerGradedRun(mode, opts = {}) {
         setRecoverableSession(recovery);
     }, [accountId, captureCurrentOperation, clearActiveRun, mode, retireRecovery]);
 
+    const discardRecovery = useCallback(() => {
+        try { captureCurrentOperation(); } catch (error) {
+            if (isStaleAccountOperation(error)) return false;
+            throw error;
+        }
+        if (mode === 'daily') return false;
+        sessionRef.current = null;
+        contractSignatureRef.current = null;
+        pendingStartNonceRef.current = null;
+        lastSettlementRef.current = null;
+        setSessionId(null);
+        setLastSettlement(null);
+        setError(null);
+        clearActiveRun();
+        retireRecovery();
+        return true;
+    }, [captureCurrentOperation, clearActiveRun, mode, retireRecovery]);
+
     return {
         isEnabled,
         sessionId,
@@ -957,6 +989,7 @@ export default function useServerGradedRun(mode, opts = {}) {
         pendingTimeoutQuestionId: recoverableSession?.pendingTimeoutQuestionId || null,
         lastSettlement,
         acknowledgeSettlement,
+        discardRecovery,
         start,
         resume,
         answer,

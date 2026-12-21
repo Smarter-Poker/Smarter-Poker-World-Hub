@@ -18,6 +18,7 @@ import {
   deriveOfferValidFrom,
 } from '../../../src/lib/seo/eventSchemaHelpers.mjs';
 import { redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
+import { toLeafletLatLng } from '../../../src/lib/poker-near-me/mapPoint.mjs';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
@@ -1829,8 +1830,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Fetch nearby venues (once we have venue lat/lng)
   useEffect(function () {
-    if (!venue || locationConflict || !venue.latitude || !venue.longitude) return;
-    fetch('/api/poker/venues?lat=' + venue.latitude + '&lng=' + venue.longitude + '&radius=80&limit=6')
+    var coords = venue && !locationConflict ? toLeafletLatLng(venue.latitude, venue.longitude) : null;
+    if (!coords) return;
+    fetch('/api/poker/venues?lat=' + coords[0] + '&lng=' + coords[1] + '&radius=80&limit=6')
       .then(function (r) { return r.json(); })
       .then(function (json) {
         if (json.success) {
@@ -1909,7 +1911,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Initialize venue map once Leaflet is ready and venue loaded
   useEffect(function () {
-    if (!mapReady || !venue || locationConflict || !venue.latitude || !venue.longitude) return;
+    var coords = venue && !locationConflict ? toLeafletLatLng(venue.latitude, venue.longitude) : null;
+    if (!mapReady || !coords) return;
     if (!mapContainerRef.current) return;
     if (mapInstanceRef.current) return;
 
@@ -1922,7 +1925,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       attribution: false,
       onTileStatus: ({ status }) => { if (sessionActive) setTileStatus(status); },
       mapOptions: {
-        center: [venue.latitude, venue.longitude],
+        center: coords,
         zoom: 15,
         scrollWheelZoom: false,
       },
@@ -1930,7 +1933,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     var map = session.map;
     mapSessionRef.current = session;
 
-    var venueMarker = L.marker([venue.latitude, venue.longitude], {
+    var venueMarker = L.marker(coords, {
       icon: createPokerVenueIcon(L, venue),
       keyboard: true,
       title: venue.name || 'Poker venue',
@@ -2129,13 +2132,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           unlockKey: 'venue-follow',
           eyebrow: 'Free Poker Room Alerts',
           title: 'Save Your Followed Room & Get Live Waitlist Alerts',
-          subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Sync Followed Rooms, Live Schedules, And Claim 30-Day Free VIP On Phone Verify.',
+          subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Sync Followed Rooms, Live Schedules, And Claim 500 Free Diamonds On Phone Verify.',
           source: 'venue-follow-button',
           redirectPath: venuePath,
           benefits: [
             '100% Free Forever - Zero Credit Card Required',
             'Sync Followed Poker Rooms & Live Tournament Schedules',
-            'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
+            '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
           ],
         });
       }
@@ -2250,13 +2253,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         unlockKey: 'venue-follow',
         eyebrow: 'Live Poker Room Alerts',
         title: 'Get Live Stake & Waitlist Alerts For ' + venueName,
-        subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Receive Live Cash Stake Alerts, Waitlist Movement, And Claim 30-Day Free VIP On Phone Verify.',
+        subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Receive Live Cash Stake Alerts, Waitlist Movement, And Claim 500 Free Diamonds On Phone Verify.',
         source: 'venue-stake-alert-button',
         redirectPath: venuePath,
         benefits: [
           '100% Free Forever - Zero Credit Card Required',
           'Instant Alerts When Live Stakes & Waitlists Open',
-          'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
+          '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
         ],
       });
       return;
@@ -3280,7 +3283,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* MAP & DIRECTIONS SECTION                     */}
             {/* ============================================ */}
-            {venue.latitude && venue.longitude && !locationConflict && (
+            {Boolean(toLeafletLatLng(venue.latitude, venue.longitude)) && !locationConflict && (
               <section className="map-section">
                 <h2 className="section-title">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px', verticalAlign: 'middle' }}>

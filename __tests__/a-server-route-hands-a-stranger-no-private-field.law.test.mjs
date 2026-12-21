@@ -43,6 +43,7 @@ const PRIVATE = new Set([...OWNER_ONLY_PROFILE_COLUMNS, ...SENSITIVE_PROFILE_COL
 
 // Reviewed 2026-10-06. Each entry says why the read never reaches a stranger.
 const REVIEWED = {
+  'src/lib/server/messengerAccounts.mjs': 'STAFF: caller-token fn_is_platform_admin must return true before reading real names of authorized direct conversation peers',
   'pages/api/admin/check-auth-uuid.js': 'STAFF: 404 in production before any read',
   'pages/api/admin/check-notification-actors.js': 'STAFF: 404 in production before any read',
   'pages/api/admin/check-profiles-avatars.js': 'STAFF: 404 in production before any read',
@@ -57,6 +58,7 @@ const REVIEWED = {
   'pages/api/live-help/create-ticket.js': "SELF: the caller's own email, to support",
   'pages/api/public/venue/[id].js': "not profiles: the social page's own public phone",
   'pages/api/rewards/birthday-reward.js': "SELF: the caller's own birthday",
+  'pages/api/admin/host-ticket-action.js': "STAFF: withAdminSecondFactor + verified profiles.is_admin or ADMIN_ROUTE_SECRET; reads the invited player's verified phone only to send their own ticket-ready SMS reminder, never returned in response",
   'pages/api/auth/ensure-profile.js': "SELF: 403 unless the body user_id is the JWT user's",
   'pages/api/club-arena/agent-dashboard.js': 'derives only an online boolean from last_seen; the timestamp is stripped before the response',
   'pages/api/club-arena/marketplace-items.js': "SELF: the caller's own Diamond balance",
@@ -70,6 +72,7 @@ const REVIEWED = {
   'pages/api/horses/fleet-admin.js': 'STAFF: withOperatorRoute fleet.read (balances only with money.read)',
   'pages/api/horses/mint.js': 'STAFF: withOperatorRoute money.read / money.write',
   'pages/api/live-help/start-conversation.js': 'SELF: greets the caller in their own support thread',
+  'pages/api/meta/complete-registration.js': "SELF: verified JWT caller's own row (.eq('id', caller.userId)); phone is only SHA-256 hashed server-side for Meta CAPI EMQ and never returned in response",
   'pages/api/news/digest.js': "STAFF: CRON_SECRET or verified admin role; sends each recipient's own Diamond balance only in their own email",
   'pages/api/poker/ai-hand-reader.js': "SELF: the caller's own balance gates VIP, never returned",
   'pages/api/poker/player-preferences.js': "SELF: verified contributionSession JWT selects only session.user.id; private no-store response goes only to that caller",

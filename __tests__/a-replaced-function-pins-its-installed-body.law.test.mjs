@@ -45,6 +45,15 @@ export const INSTALLED_BEFORE_THE_LAW_WAS_READ = Object.freeze({
     'public.trivia_nightly_email_reminder_claim_v1', 'public.trivia_nightly_email_reminder_mark_v1']),
   '20261207011357_trivia_nightly_noshow_alerts_redeliver_and_digest_accuracy.sql': Object.freeze([
     'public.trivia_nightly_noshow_pending_alerts_v1', 'public.trivia_nightly_noshow_alerts_delivered_v1']),
+  // Installed directly on 2026-12-17 16:13 UTC, before the Home Games files
+  // moved to Club Arena's applier and before this law was run against them.
+  // Production holds these exact bytes (schema_migrations 20261217161320;
+  // recorded byte for byte in Club Arena), so the file cannot gain a pin. It
+  // refuses when the function is missing but does not compare its body. Every
+  // later Home Games file pins what it replaces, and
+  // home-game-migrations-meet-the-applier-laws.law.test.mjs holds them to it.
+  '20261217161320_home_game_group_timezone_source.sql': Object.freeze([
+    'public.fn_validate_home_group_timezone']),
 });
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -73,7 +82,11 @@ export function unpinnedReplacements(sql) {
     const pinnedByVariable = new RegExp(
       `'${q}\\([^']*\\)'::regprocedure[\\s\\S]{0,400}?md5\\(\\s*(?:pg_get_functiondef\\(\\s*)?v_`, 'i',
     ).test(code);
-    const pinned = hasRecordedHash && (pinnedByRegprocedure || pinnedByName || pinnedByVariable);
+    // A loop over (signature, hash) rows, each compared with the installed body
+    // (2026-12-17, Home Games one board signal: seven functions in one check).
+    const pinnedByValuesRow = new RegExp(`\\(\\s*'${q}\\([^']*\\)'\\s*,\\s*'[0-9a-f]{32}'\\s*\\)`, 'i').test(code)
+      && /md5\(\s*pg_get_functiondef\(\s*to_regprocedure\(\s*[a-z_]+\.[a-z_]+\s*\)\s*\)\s*\)\s*(?:<>|!=|IS\s+DISTINCT\s+FROM)\s*[a-z_]+\.[a-z_]+/i.test(code);
+    const pinned = hasRecordedHash && (pinnedByRegprocedure || pinnedByName || pinnedByVariable || pinnedByValuesRow);
     // "IS NOT NULL ... THEN RAISE": the migration aborts when the function is
     // already there. The reverse (IS NULL ... RAISE) only proves it exists
     // afterwards and says nothing about which body was replaced.
@@ -141,6 +154,19 @@ test('the checker refuses the replacement that caused the incident', () => {
   assert.deepEqual(unpinnedReplacements(`
     CREATE OR REPLACE FUNCTION fn_unqualified() RETURNS int LANGUAGE sql AS $f$ SELECT 1 $f$;
   `), ['public.fn_unqualified']);
+  // A row of (signature, hash) checked in a loop is a pin; a row nobody
+  // compares is not.
+  assert.deepEqual(unpinnedReplacements(`
+    DO $$ DECLARE f record; BEGIN FOR f IN SELECT * FROM (VALUES
+      ('public.fn_row()','60eaaf01e48a4b9c7757a62268f8f252')) v(sig,hash) LOOP
+      IF md5(pg_get_functiondef(to_regprocedure(f.sig)))<>f.hash THEN RAISE EXCEPTION 'drift'; END IF; END LOOP; END $$;
+    CREATE OR REPLACE FUNCTION public.fn_row() RETURNS int LANGUAGE sql AS $f$ SELECT 1 $f$;
+  `), []);
+  assert.deepEqual(unpinnedReplacements(`
+    DO $$ DECLARE f record; BEGIN FOR f IN SELECT * FROM (VALUES
+      ('public.fn_row()','60eaaf01e48a4b9c7757a62268f8f252')) v(sig,hash) LOOP NULL; END LOOP; END $$;
+    CREATE OR REPLACE FUNCTION public.fn_row() RETURNS int LANGUAGE sql AS $f$ SELECT 1 $f$;
+  `), ['public.fn_row']);
   // Proving the function exists AFTER replacing it is not a pin.
   assert.deepEqual(unpinnedReplacements(`
     CREATE OR REPLACE FUNCTION public.fn_after() RETURNS int LANGUAGE sql AS $f$ SELECT 1 $f$;
@@ -177,6 +203,7 @@ test('the installed-before-the-law list is closed and names exactly what it excu
   assert.deepEqual(Object.keys(INSTALLED_BEFORE_THE_LAW_WAS_READ).sort(), [
     '20261207011004_trivia_nightly_email_reminder_respects_optouts_and_releases.sql',
     '20261207011357_trivia_nightly_noshow_alerts_redeliver_and_digest_accuracy.sql',
+    '20261217161320_home_game_group_timezone_source.sql',
   ]);
   const dir = new URL('../supabase/migrations/', import.meta.url);
   for (const [file, fns] of Object.entries(INSTALLED_BEFORE_THE_LAW_WAS_READ)) {

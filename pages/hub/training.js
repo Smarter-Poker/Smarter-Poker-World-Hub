@@ -1732,9 +1732,10 @@ function GameCardNew({ game, isFirstCard = false, variantOverride = null, progre
         <div className="sp-card-cover-shade" aria-hidden />
         <picture>
           <source type="image/avif" srcSet="/images/training/training-card-hud-overlay.avif" />
+          <source type="image/webp" srcSet="/images/training/training-card-hud-overlay-opt-v1.webp" />
           <source type="image/webp" srcSet="/images/training/training-card-hud-overlay.webp" />
           <img
-            src="/images/training/training-card-hud-overlay.png"
+            src="/images/training/training-card-hud-overlay-opt-v1.webp"
             alt=""
             loading="lazy"
             decoding="async"
@@ -2406,8 +2407,8 @@ function GlobalStyle() {
           linear-gradient(0deg, rgba(3,11,20,.82), transparent 42%),
           image-set(
             url('/images/training/training-orb-hero.avif') type('image/avif'),
-            url('/images/training/training-orb-hero.webp') type('image/webp'),
-            url('/images/training/training-orb-hero.png') type('image/png')
+            url('/images/training/training-orb-hero-opt-v1.webp') type('image/webp'),
+            url('/images/training/training-orb-hero.webp') type('image/webp')
           ) 62% center / cover no-repeat;
         box-shadow:
           inset 0 1px 0 rgba(255,255,255,.35),
@@ -2759,8 +2760,8 @@ function GlobalStyle() {
             linear-gradient(180deg, rgba(0, 5, 13, .04) 0, rgba(0, 7, 17, .08) 29%, rgba(0, 8, 18, .82) 42%, rgba(2, 10, 18, .98) 54%, #020a12 100%),
             image-set(
               url('/images/training/training-orb-hero.avif') type('image/avif'),
-              url('/images/training/training-orb-hero.webp') type('image/webp'),
-              url('/images/training/training-orb-hero.png') type('image/png')
+              url('/images/training/training-orb-hero-opt-v1.webp') type('image/webp'),
+              url('/images/training/training-orb-hero.webp') type('image/webp')
             ) 67% top / auto 360px no-repeat,
             #020a12;
           box-shadow:

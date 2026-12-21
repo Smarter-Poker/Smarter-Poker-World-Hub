@@ -31,6 +31,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { PokerSoundManager } from './PokerSoundManager';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 import ThrowableEmojis from './ThrowableEmojis';
+import { TOURNAMENT_STATE_POLL_MS } from '../../lib/poker-engine/tableRequestBudget.mjs';
 import BBJTicker from './BBJTicker';
 import { getHandStrength } from '../../lib/handStrength';
 import { dealSeatAvatars, HERO_DEFAULT_AVATAR } from '../../lib/tableAvatars';
@@ -4399,7 +4400,7 @@ function TournamentHUD({ tournamentId, userId }) {
       } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
     };
     poll();
-    const iv = setInterval(poll, 5000);
+    const iv = setInterval(poll, TOURNAMENT_STATE_POLL_MS);
     return () => { active = false; clearInterval(iv); };
   }, [tournamentId]);
 

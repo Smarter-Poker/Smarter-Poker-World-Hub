@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { paymentTest } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -64,6 +65,7 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
         amount_paid: 2000,
     };
     const notice = buildVipRenewalRewardNotice({
+        award: { success: true, status: 'awarded', diamonds: 500, amount: 20 },
         subscription: baseSub,
         invoice: paidRenewal,
         tier: 'monthly',
@@ -78,6 +80,7 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
     // Must not fire on intro invoice, unpaid invoice, or inactive subscription
     assert.equal(
         buildVipRenewalRewardNotice({
+            award: { success: true, status: 'awarded', diamonds: 500, amount: 20 },
             subscription: baseSub,
             invoice: { ...paidRenewal, billing_reason: 'subscription_create' },
             tier: 'monthly',
@@ -87,6 +90,7 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
     );
     assert.equal(
         buildVipRenewalRewardNotice({
+            award: { success: true, status: 'awarded', diamonds: 500, amount: 20 },
             subscription: baseSub,
             invoice: { ...paidRenewal, paid: false },
             tier: 'monthly',
@@ -96,6 +100,7 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
     );
     assert.equal(
         buildVipRenewalRewardNotice({
+            award: { success: true, status: 'awarded', diamonds: 500, amount: 20 },
             subscription: baseSub,
             invoice: paidRenewal,
             tier: 'monthly',
@@ -121,11 +126,12 @@ test('VIP visual polish: Promo Chips badge, guest bar single-line desktop & no V
     assert.match(bar, /\.sd-guest-bar__inner\s*\{\s*flex-wrap:\s*nowrap;/);
 });
 
-test('buildVipPaymentFailedNotice reminds members of their 20 Promo Chips and 500 Diamonds', () => {
+paymentTest('buildVipPaymentFailedNotice reminds members of their 20 Promo Chips and 500 Diamonds', () => {
     const notice = buildVipPaymentFailedNotice({
-        subscription: { id: 'sub_fail_1' },
+        subscription: { id: 'sub_fail_1', latest_invoice: 'in_fail_1', customer: 'cus_fail_1', livemode: false },
         invoice: {
             id: 'in_fail_1',
+            customer: 'cus_fail_1', livemode: false, currency: 'usd', status: 'open',
             subscription: 'sub_fail_1',
             billing_reason: 'subscription_cycle',
             paid: false,

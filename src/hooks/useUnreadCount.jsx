@@ -11,6 +11,27 @@ import { listenBroadcast, broadcastSync, BROADCAST_TAB_ID } from '../lib/broadca
 import { getHeaderStats, invalidateHeaderStats } from '../lib/headerStats';
 import toast from '../stores/toastStore';
 import { requestPushNudge } from '../lib/push/enrollment-nudge.mjs';
+// Keep a large cross-device mark-all to one active enumeration per tab.
+const pendingBanners = new Set();
+let closingBanners = false;
+function clearJoinBanners(ids) {
+    if (typeof navigator==='undefined' || !navigator.serviceWorker) return;
+    if (!ids) pendingBanners.add(null);
+    else for (const id of ids) pendingBanners.add(id);
+    if (closingBanners) return;
+    closingBanners=true;
+    import('../lib/notifications/joinSeen.mjs').then(async module=>{
+        while (pendingBanners.size) {
+            const batch=pendingBanners.has(null) ? null : [...pendingBanners];
+            pendingBanners.clear();
+            await module.closeJoinBanners(batch);
+        }
+    }).catch(error=>{
+        pendingBanners.clear();
+        console.warn('[UnreadProvider] Banner Cleanup Unavailable:',error?.name);
+    }).finally(()=>{closingBanners=false;});
+}
+
 // The dock announces incoming messages with this same-tab event
 // (src/lib/messenger/refreshGate.mjs, MESSENGER_ACTIVITY_EVENT). Spelled here
 // rather than imported: this hook is in pages/_app.js's static module graph,
@@ -192,10 +213,19 @@ export function UnreadProvider({ children }) {
     const [notificationCount, setNotificationCount] = useState(0);
     const [userId, setUserId] = useState(null);
     const notifDebounceRef = useRef(null);
+    // The overlay and full page consume the badge's authenticated channel.
+    // Independent listeners can detach without disconnecting each other.
+    const feedListeners = useRef(new Set());
+    const subscribeToNotifications = useCallback(listener => {
+        const listeners = feedListeners.current;
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+    }, []);
     const [messengerUnread, setMessengerUnread] = useState(null);
     const identityRef = useRef(userId);
     identityRef.current = userId;
     const refreshSequence = useRef(0);
+    const prevUserIdRef = useRef(null);
     const handledWaitlistOffersRef = useRef(new Map());
     const lastWaitlistOfferCheckRef = useRef(0);
 
@@ -216,11 +246,32 @@ export function UnreadProvider({ children }) {
         let sub = null;
         try {
             const { data } = supabase.auth.onAuthStateChange((event, session) => {
-                if (event === 'SIGNED_OUT') { setUserId(null); return; }
+                if (event === 'SIGNED_OUT') {
+                    clearJoinBanners();
+                    identityRef.current = null;
+                    ++refreshSequence.current;
+                    setMessageCount(0);
+                    setNotificationCount(0);
+                    setMessengerUnread(null);
+                    setUserId(null);
+                    return;
+                }
                 if (session?.access_token && typeof supabase.realtime?.setAuth === 'function') {
-                    supabase.realtime.setAuth(session.access_token);
+                    Promise.resolve(supabase.realtime.setAuth(session.access_token))
+                        .catch(error => console.warn('[UnreadProvider] Channel Auth Unavailable:', error?.name));
                 }
                 const next = session?.user?.id || getAuthUser()?.id || null;
+                if (next !== identityRef.current) {
+                    if (identityRef.current) clearJoinBanners();
+                    identityRef.current = next;
+                    ++refreshSequence.current;
+                    setMessageCount(0);
+                    setNotificationCount(0);
+                    setMessengerUnread(null);
+                } else if (next && event === 'TOKEN_REFRESHED') {
+                    invalidateHeaderStats();
+                    for (const listener of feedListeners.current) listener('RECONNECT', null, next);
+                }
                 setUserId(prev => (prev === next ? prev : next));
             });
             sub = data?.subscription || null;
@@ -233,7 +284,7 @@ export function UnreadProvider({ children }) {
     // One authoritative snapshot serves both badges and the club tab counts.
     // Explicit read events invalidate in-flight pre-read responses as well.
     const refreshCounts = async (opts = {}) => {
-        if (!userId) return;
+        if (!userId || identityRef.current !== userId || globalThis.navigator?.onLine === false) return;
         const requestId = ++refreshSequence.current;
         if (opts?.invalidate) invalidateHeaderStats();
         try {
@@ -259,8 +310,12 @@ export function UnreadProvider({ children }) {
         setNotificationCount(0);
         setMessengerUnread(null);
         ++refreshSequence.current;
-        invalidateHeaderStats();
+        if (prevUserIdRef.current && prevUserIdRef.current !== userId) {
+            invalidateHeaderStats();
+        }
+        prevUserIdRef.current = userId;
         if (userId) {
+            const mountedAt = Date.now();
             lastWaitlistOfferCheckRef.current = 0;
             refreshNotifications();
 
@@ -283,7 +338,9 @@ export function UnreadProvider({ children }) {
             // receive the same update event in real time.
             //
             const scheduleNotifRefresh = () => {
-                if (notifDebounceRef.current) clearTimeout(notifDebounceRef.current);
+                // A busy club can receive events continuously. Coalesce into
+                // bounded windows without postponing the badge indefinitely.
+                if (cancelled || identityRef.current !== userId || notifDebounceRef.current) return;
                 notifDebounceRef.current = setTimeout(() => {
                     notifDebounceRef.current = null;
                     refreshCounts({ force: true, invalidate: true });
@@ -292,6 +349,12 @@ export function UnreadProvider({ children }) {
 
             let notifChannel = null;
             let cancelled = false;
+            const publish = (event, payload) => {
+                if (cancelled || identityRef.current !== userId) return;
+                for (const listener of feedListeners.current) listener(event, payload, userId);
+            };
+            let everSubscribed = false;
+            let sawDisconnect = false;
             const openNotificationChannel = () => {
                 if (cancelled || identityRef.current !== userId) return;
                 try {
@@ -304,7 +367,14 @@ export function UnreadProvider({ children }) {
                             table: 'notifications',
                             filter: `user_id=eq.${userId}`,
                         }, (payload) => {
+                            if (cancelled || identityRef.current !== userId || (payload.new?.user_id && payload.new.user_id !== userId)) return;
                             scheduleNotifRefresh();
+                            publish('INSERT', payload);
+                            if (payload.new?.data?.join_delivery === true && payload.new.user_id === userId) {
+                                void import('../lib/notifications/joinSound.mjs')
+                                    .then(({ playJoinSound }) => playJoinSound(payload.new, () => identityRef.current, window, Date.now(), getAccessToken))
+                                    .catch(error => console.warn('[UnreadProvider] Join sound unavailable:', error?.name));
+                            }
                             // A received message is the moment an alert is most
                             // obviously useful. The shared policy decides whether
                             // an ask may actually appear (never when push is on,
@@ -338,7 +408,11 @@ export function UnreadProvider({ children }) {
                             schema: 'public',
                             table: 'notifications',
                             filter: `user_id=eq.${userId}`,
-                        }, () => {
+                        }, (payload) => {
+                            const row=payload.new;
+                            if (!cancelled && identityRef.current===userId && row?.user_id===userId && row.data?.join_delivery===true &&
+                                (row.read || row.is_read || row.data.join_dismissed)) clearJoinBanners([row.id]);
+                            publish('UPDATE', payload);
                             // Mark-as-read updates — recalculate the count, since UPDATE
                             // payloads don't tell us whether `read` flipped.
                             // PERF (header-audit #9): Supabase emits ONE event per row, so a
@@ -351,7 +425,8 @@ export function UnreadProvider({ children }) {
                             schema: 'public',
                             table: 'notifications',
                             filter: `user_id=eq.${userId}`,
-                        }, () => {
+                        }, (payload) => {
+                            publish('DELETE', payload);
                             scheduleNotifRefresh();
                         })
                         .on('postgres_changes', {
@@ -364,8 +439,19 @@ export function UnreadProvider({ children }) {
                             }
                         })
                         .subscribe((status) => {
-                            if (status === 'SUBSCRIBED' && !cancelled) {
-                                scheduleNotifRefresh();
+                            if (cancelled) return;
+                            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                                sawDisconnect = true;
+                                return;
+                            }
+                            if (status === 'SUBSCRIBED') {
+                                const shouldRefresh = sawDisconnect || (everSubscribed && Date.now() - mountedAt >= 2500);
+                                everSubscribed = true;
+                                sawDisconnect = false;
+                                if (shouldRefresh) {
+                                    scheduleNotifRefresh();
+                                    publish('RECONNECT');
+                                }
                             }
                         });
                 } catch (realtimeErr) {
@@ -391,8 +477,8 @@ export function UnreadProvider({ children }) {
             });
 
             const cleanupNotificationSync = listenBroadcast('smarter_poker_notif_sync', msg => {
-                if (msg?.tabId === BROADCAST_TAB_ID) return;
-                refreshCounts({ force: true, invalidate: true });
+                if (msg?.tabId === BROADCAST_TAB_ID || (msg?.userId && msg.userId !== userId)) return;
+                scheduleNotifRefresh();
             });
 
             // CHANGE-DRIVEN BADGES (2026-12-05). This was a forced full
@@ -437,6 +523,10 @@ export function UnreadProvider({ children }) {
                     checkPendingWaitlistOffer();
                 }
             };
+            const onReconnect = event => {
+                if (event.type === 'pageshow' && !event.persisted) return;
+                if (!isHidden()) scheduleNotifRefresh();
+            };
             const onWindowFocus = () => {
                 checkPendingWaitlistOffer();
             };
@@ -452,6 +542,8 @@ export function UnreadProvider({ children }) {
             }
             if (typeof window !== 'undefined') {
                 window.addEventListener('focus', onWindowFocus);
+                window.addEventListener('online', onReconnect);
+                window.addEventListener('pageshow', onReconnect);
                 window.addEventListener(MESSENGER_ACTIVITY_EVENT, onActivity);
                 window.addEventListener('sp:notif-cleared', onNotifClearedEvent);
                 for (const type of UNREAD_INPUT_EVENTS) window.addEventListener(type, onInput, { passive: true });
@@ -467,6 +559,8 @@ export function UnreadProvider({ children }) {
                 }
                 if (typeof window !== 'undefined') {
                     window.removeEventListener('focus', onWindowFocus);
+                    window.removeEventListener('online', onReconnect);
+                    window.removeEventListener('pageshow', onReconnect);
                     window.removeEventListener(MESSENGER_ACTIVITY_EVENT, onActivity);
                     window.removeEventListener('sp:notif-cleared', onNotifClearedEvent);
                     for (const type of UNREAD_INPUT_EVENTS) window.removeEventListener(type, onInput);
@@ -524,6 +618,8 @@ export function UnreadProvider({ children }) {
             refreshUnread,
             refreshNotifications,
             setNotificationCount: syncNotificationCount,
+            subscribeToNotifications,
+            notificationUserId: userId,
             setUnreadCount: setAndBroadcastUnreadCount,
         }}>
             {children}

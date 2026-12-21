@@ -365,6 +365,20 @@ export default function DailyChallengePage() {
         },
         'DailyChallenge'
       );
+      void import('../../../src/lib/meta/activation')
+        .then((m) => {
+          void m.reportMetaActivation({
+            eventName: 'FirstHandPlayed',
+            userId: 'daily_challenge',
+            customData: { source: 'daily_challenge' },
+          });
+          return m.reportMetaActivation({
+            eventName: 'FirstDrillCompleted',
+            userId: 'daily_challenge',
+            customData: { source: 'daily_challenge' },
+          });
+        })
+        .catch(() => {});
       return true;
     } catch (completionError) {
       console.warn('[DailyChallenge] Completion failed:', completionError?.message || completionError);

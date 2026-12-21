@@ -1,12 +1,15 @@
+import VerifiedHostBadge from './VerifiedHostBadge';
 import { idBatches } from '../../lib/inBatches.mjs';
-import { listingAmenities } from './HomeListing';
+import { LISTING_AMENITIES as listingAmenities, LISTING_STYLES as listingStyles, listingFilterParams } from '../../lib/home-games/listingOptions.mjs';
 import React, { useEffect, useState } from 'react';
 import { playerSchedule } from '../../lib/home-games/playerSchedule.mjs';
+import { matchesListingChoices, selectedKeys, toggleKey } from '../../lib/home-games/amenityFilters.mjs';
 import { LobbyPodAction, LobbyPodPanel, LobbyPodField } from '../poker-near-me/lobby/LobbyPodConsole';
 
 export function listingFields(g) {
   return {
     page_verified: g.page_verified,
+    host_verified: g.host_verified === true,
     amenities: g.amenities || [],
     confirmed: g.host_confirmed,
     welcoming: g.new_players_welcome,
@@ -58,7 +61,9 @@ export function browseGames(rows, details, prefs, now = Date.now()) {
       || (prefs.format && prefs.format !== row.format)
       || (prefs.variant && row.variant !== prefs.variant)
       || (prefs.stakes && row.stakes !== prefs.stakes)
-      || (prefs.amenity && !row.amenities?.includes(prefs.amenity))
+      || (prefs.inviteOnly && !row.amenities?.includes('invite_only'))
+      || (prefs.invite && !row.amenities?.includes('invite'))
+      || (prefs.serverIds ? !prefs.serverIds.has(String(row.id)) : !matchesListingChoices(row.amenities, prefs))
       || (prefs.welcoming && !row.welcoming) || (prefs.confirmed && !row.confirmed)
       || (prefs.entry === 'instant' && row.requires_approval !== false)
       || (prefs.entry === 'approval' && !row.requires_approval)
@@ -77,7 +82,31 @@ export function browseGames(rows, details, prefs, now = Date.now()) {
   });
 }
 
-export function useNightDirectory(podHomeGames, userId, sort) {
+// Amenity and style choices are applied by the discover API (amenities=ALL,
+// styles=ANY) when the caller passes the query it searched with. The ids the
+// server returns become the filter; the client predicate stays only as the
+// fallback while that answer is pending, unavailable or not requested.
+export async function serverListingIds(fetcher, baseQuery, prefs, maxPages = 5) {
+  const extra = listingFilterParams(prefs);
+  if (baseQuery == null || !Object.keys(extra).length) return null;
+  const params = new URLSearchParams(baseQuery);
+  params.delete('amenities'); params.delete('styles');
+  for (const [k, v] of Object.entries(extra)) params.set(k, v);
+  const ids = new Set();
+  let offset = 0;
+  for (let page = 0; page < maxPages; page += 1) {
+    params.set('offset', String(offset));
+    const data = await fetcher('/api/public/home-games/discover?' + params.toString());
+    if (!data || data.success === false || !Array.isArray(data.groups)) throw new Error('Listing Filter Unavailable');
+    data.groups.forEach(g => { if (g?.id != null) ids.add(String(g.id)); });
+    const next = data.pagination?.next_offset;
+    if (data.pagination?.has_more !== true || !Number.isSafeInteger(next) || next <= offset) return ids;
+    offset = next;
+  }
+  return null; // too many pages to be sure; the client predicate decides
+}
+
+export function useNightDirectory(podHomeGames, userId, sort, discoverQuery = null) {
   const [personal, setPersonal] = useState(null);
   useEffect(() => {
     if (!userId || !podHomeGames?.length) { setPersonal(null); return; }
@@ -101,7 +130,19 @@ export function useNightDirectory(podHomeGames, userId, sort) {
   const displayGames = podHomeGames || [];
   const [prefs, setPrefs] = useState({});
   const change = (key, value) => setPrefs(prev => ({ ...prev, [key]: value }));
-  const options = userId ? prefs : { ...prefs, now: false, friends: false };
+  const [server, setServer] = useState(null);
+  const listingKey = discoverQuery == null ? '' : discoverQuery + '|' + (prefs.amenity || '') + '|' + (prefs.style || '');
+  useEffect(() => {
+    if (!listingKey || !(prefs.amenity || prefs.style)) { setServer(null); return; }
+    let stale = false;
+    const fetcher = url => fetch(url, { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : null);
+    serverListingIds(fetcher, discoverQuery, prefs).then(ids => { if (!stale) setServer(ids ? { key: listingKey, ids } : null); },
+      () => { if (!stale) setServer(null); });
+    return () => { stale = true; };
+  }, [listingKey]);
+  const serverIds = server && server.key === listingKey ? server.ids : null;
+  const base = serverIds ? { ...prefs, serverIds } : prefs;
+  const options = userId ? base : { ...base, now: false, friends: false };
   const matches = browseGames(displayGames, current?.details || {}, sort ? {...options, sort} : options);
   const labels = key => [...new Set([...displayGames.map(row => row[key]), prefs[key]].filter(Boolean))].sort();
   const choose = (key, label, options) => (
@@ -110,6 +151,21 @@ export function useNightDirectory(podHomeGames, userId, sort) {
         {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
       </select>
     </LobbyPodField>
+  );
+  // Amenities and styles are multi-select chips. Each chip is a toggle button
+  // whose pressed state is announced, and the group is named for screen readers.
+  const picked = selectedKeys(prefs.amenity).length + selectedKeys(prefs.style).length;
+  const chips = (key, label, hint, options) => (
+    <div role="group" aria-label={label}>
+      <p>{label} · {hint}</p>
+      <div className="pnm-lobby-pod__actions">
+        {Object.entries(options).map(([value, name]) => {
+          const on = selectedKeys(prefs[key]).includes(value);
+          return <LobbyPodAction key={value} variant={on ? 'primary' : 'secondary'} aria-pressed={on}
+            onClick={() => setPrefs(prev => ({ ...prev, [key]: toggleKey(prev[key], value) }))}>{name}</LobbyPodAction>;
+        })}
+      </div>
+    </div>
   );
 
   const loading = !!(userId && displayGames.length && !current);
@@ -127,14 +183,21 @@ export function useNightDirectory(podHomeGames, userId, sort) {
                 {!sort && choose('format', 'Format', [['', 'Any Format'], ['cash', 'Cash'], ['tournament', 'Tournament'], ['sitngo', 'Sit And Go'], ['mixed', 'Mixed']])}
                 {!sort && choose('variant', 'Game Type', [['', 'All Games'], ...labels('variant').map(v => [v, v.toUpperCase()])])}
                 {choose('stakes', 'Stakes', [['', 'All Stakes'], ...labels('stakes').map(v => [v, v])])}
-                {choose('amenity', 'Amenities', [['', 'Any Amenity'], ...Object.entries(listingAmenities)])}
                 {choose('entry', 'New Players', [['', 'Any Entry'], ['instant', 'No Approval Required'], ['approval', 'Host Approval']])}
               </div>
+              {chips('amenity', 'Amenities', 'A Game Must Have Every Amenity You Select.', listingAmenities)}
+              {chips('style', 'Atmosphere And Games', 'A Game Can Match Any Style You Select.', listingStyles)}
+              {picked > 0 && <div className="pnm-lobby-pod__actions">
+                <LobbyPodAction variant="secondary" onClick={() => setPrefs(prev => ({ ...prev, amenity: '', style: '' }))}>
+                  Clear All Amenities And Styles ({picked})</LobbyPodAction>
+              </div>}
               <div className="pnm-lobby-pod__actions">
-                {[['welcoming', 'New Players Welcome'], ['confirmed', 'Host Confirmed This Week'], ['open', 'Open Seats'], ['soon', 'Starting Soon'], ['recurring', 'Recurring'], ['verified', 'Verified Page'],
+                {[['welcoming', 'New Players Welcome'], ['invite', 'Invitation Preferred'], ['inviteOnly', 'Invitation Only'], ['confirmed', 'Host Confirmed This Week'], ['open', 'Open Seats'], ['soon', 'Starting Soon'], ['recurring', 'Recurring'], ['verified', 'Verified Page'],
                   ...(userId ? [['friends', 'Friends Attending'], ['now', 'Playing Now']] : [])].map(([key, label]) => (
                     <LobbyPodAction key={key} variant={prefs[key] ? 'primary' : 'secondary'}
-                      aria-pressed={!!prefs[key]} onClick={() => change(key, !prefs[key])}>{label}</LobbyPodAction>
+                      aria-pressed={!!prefs[key]} onClick={() => setPrefs(prev => ({...prev,
+                        ...(['invite', 'inviteOnly', 'welcoming'].includes(key) ? { welcoming: false, invite: false, inviteOnly: false } : {}),
+                        [key]: !prev[key] }))}>{label}</LobbyPodAction>
                   ))}
                 <LobbyPodAction variant="secondary" onClick={() => setPrefs({})}>Reset Filters</LobbyPodAction>
               </div>
@@ -152,10 +215,11 @@ export function NightBadges({ game, onCamera, compact = false }) {
   const { row: v, live, friends, member, soon, recurring } = game;
   return (
                 <div className="flex flex-wrap items-center gap-2 text-sm text-sky-100">
+                  <VerifiedHostBadge row={v} />
                   {v.page_verified && <strong>Verified Page</strong>}
                   {v.confirmed && <span>Host Confirmed This Week</span>}
                   {v.welcoming && <strong>New Players Welcome</strong>}
-                  {v.amenities?.length > 0 && <span>{v.amenities.map(k => listingAmenities[k]).filter(Boolean).join(' · ')}</span>}
+                  {v.amenities?.length > 0 && <span>{v.amenities.map(k => k === 'invite' ? 'Invitation Preferred' : k === 'invite_only' ? 'Invitation Only' : listingAmenities[k] || listingStyles[k]).filter(Boolean).join(' · ')}</span>}
                   {live && <strong>Playing Now</strong>}
                   {soon && <span>Starting Soon</span>}
                   {friends > 0 && <span>{friends} {friends === 1 ? 'Friend' : 'Friends'} Attending</span>}
@@ -182,7 +246,7 @@ export function SavedHomeSearch({ userId, value, rows, loading, restore }) {
   useEffect(() => {
     try {
       const stored = JSON.parse(localStorage.getItem(key) || '[]');
-      if (!Array.isArray(stored)) throw new Error('Invalid searches');
+      if (!Array.isArray(stored)) throw new Error('Invalid Searches');
       const entries = stored.filter(({ name, value, events } = {}) => typeof name === 'string'
         && typeof value?.search === 'string' && typeof value.sortBy === 'string'
         && ['gameType', 'selectedState', 'format'].every(k => typeof value.filters?.[k] === 'string')

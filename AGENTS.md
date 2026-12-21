@@ -94,6 +94,14 @@ Outstanding inputs, all owned by Dan:
 
 Product facts follow the reddit-agent skill's "Verified Product Facts". Chips are never written with a currency symbol, and freeroll copy uses the schedule in `src/lib/freerolls/freeBuySchedule.mjs`.
 
+## Messenger
+
+Before changing the messenger composer, draft or reading-position sync, the rate limiter or `pages/api/messenger/`, read `docs/messenger/ROOT-CAUSE-AND-HARDENING-LEDGER.md`. It records each fix's cause and the guard that fails if it returns; add an entry for every fix and include it in handoffs.
+
+## Request caps
+
+Before adding a timer, an autosave, a per-recipient send loop or a rate limit to a route, read `docs/rate-limits/ROOT-CAUSE-AND-HARDENING-LEDGER.md`. A page's pacing and its route's cap come from one budget file.
+
 ## Trivia
 
 Before changing Nightly, 1v1, the question pool, the treasury or reminders, read `docs/trivia/ROOT-CAUSE-AND-HARDENING-LEDGER.md`. It also holds the fix, root-cause and harden method every fix set follows; include it in handoffs.

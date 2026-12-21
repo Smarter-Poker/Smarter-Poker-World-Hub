@@ -1681,25 +1681,33 @@ test('MAG LAW 17: competitor online-poker promos/outlets never leak into vault o
                 metadata_json: { startDate: '2026-01-01', endDate: '2026-12-31', city: '', state: '' },
                 editorial_score: 88,
             },
-            // Genuine multi-week championship stop -> KEPT on pp. 38-39
-            {
-                id: 'real-venetian-series',
-                issue_period: '2026-11',
-                section: 'series_calendar',
-                source_type: 'tournament_series',
-                source_id: '777',
-                headline: 'DeepStack Extravaganza Championship',
-                summary: 'The Venetian Resort, Las Vegas, NV • 2026-11-28 to 2026-12-20',
-                metadata_json: {
-                    venueName: 'The Venetian Resort',
-                    city: 'Las Vegas',
-                    state: 'NV',
-                    startDate: '2026-11-28',
-                    endDate: '2026-12-20',
-                },
-                editorial_score: 85,
-            },
+            // Genuine multi-week championship stop -> KEPT on pp. 38-39 (dynamic future dates so UTC rollover never expires the fixture)
+            (() => {
+                const startDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+                const endDate = new Date(Date.now() + 28 * 86400000).toISOString().slice(0, 10);
+                return {
+                    id: 'real-venetian-series',
+                    issue_period: '2026-11',
+                    section: 'series_calendar',
+                    source_type: 'tournament_series',
+                    source_id: '777',
+                    headline: 'DeepStack Extravaganza Championship',
+                    summary: `The Venetian Resort, Las Vegas, NV • ${startDate} to ${endDate}`,
+                    metadata_json: {
+                        venueName: 'The Venetian Resort',
+                        city: 'Las Vegas',
+                        state: 'NV',
+                        startDate,
+                        endDate,
+                    },
+                    editorial_score: 85,
+                };
+            })(),
         ],
+        // The radar drops a series that ended before the draft date. Pin that date:
+        // read from the wall clock, this fixture's 2026-12-20 end date turned the
+        // law red for every branch at midnight UTC on 2026-12-21.
+        overrides: { nowMs: Date.UTC(2026, 11, 1) },
     });
 
     const fullManifestStr = JSON.stringify(compiledManifest);
@@ -2672,7 +2680,7 @@ test('MAG LAW 25: decks and paragraphs clip on a full sentence, never mid-word, 
     const chunk = mark.toString('ascii', 12, 16);
     assert.ok(chunk === 'VP8L' || (chunk === 'VP8X' && (mark[20] & 0x10) !== 0), 'The wordmark must carry a real alpha channel');
     const phone = read('src/index.css');
-    for (const sel of ['img:not(.sp-avatar):not([style*="border-radius: 50%"]):not([style*="borderRadius"]):not(.spm-sheet *)', 'h1:not(.spm-sheet *)', 'h2:not(.spm-sheet *)', 'h3:not(.spm-sheet *)', 'a:not(.spm-sheet *)']) {
+    for (const sel of ['img:not(.sp-avatar):not([style*="border-radius: 50%"]):not([style*="borderRadius"]):not(.spm-sheet *, .news-hub *)', 'h1:not(.spm-sheet *)', 'h2:not(.spm-sheet *)', 'h3:not(.spm-sheet *)', 'a:not(.spm-sheet *)']) {
         assert.ok(phone.includes(sel), `The phone reset must skip magazine sheets: ${sel}`);
     }
 });

@@ -52,9 +52,14 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { serviceRoleKeyOrNull, SERVICE_ROLE_KEY_MISSING } from '../../../src/lib/server/serviceRoleKey.js';
 import { serviceClient } from './tournament-lifecycle';
 import { getDailyDiamondsEarned, clampToCap } from '../../../src/lib/trivia/diamondCap';
-import { getTodayCST, getTodayStartCST } from '../../../src/lib/trivia/getTodayCST';
-import { calculateDiamonds, DAILY_DIAMOND_CAPS, getModeConfig } from '../../../src/lib/trivia/triviaEngine';
-import { computeStakePot, ARCADE_MAX_RUN_PAYOUT, CASH_OUT_MIN_ANSWERED } from '../../../src/lib/trivia/arcadeStakes';
+import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
+import {
+    settleSoloRun,
+    sessionDiamondsForDay,
+    soloRunRawDiamonds,
+    soloRunTimeRemainingSec,
+} from '../../../src/lib/trivia/soloRunSettlement';
+import { DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
 import {
     isTriviaPvpReleased,
     rejectUnavailableTriviaPvp,
@@ -415,36 +420,6 @@ async function reloadStoredLegacySession(sb, userId, sessionId) {
     return data;
 }
 
-/**
- * Engine v3 reward: today's formulas (calculateDiamonds / arcade stake pot / daily
- * caps) applied to the DATABASE grade. The database re-grades inside
- * trivia_session_settle_solo_v5 and refuses any stale grade basis
- * ('grade_changed').
- */
-async function v3RewardDiamonds(sb, userId, mode, grade, ageMs, cashedOut, playDate) {
-    const cfg = getModeConfig(mode);
-    const limit = Number(cfg?.timeLimit);
-    const elapsedSec = Number.isFinite(ageMs) ? Math.max(0, Math.floor(ageMs / 1000)) : 0;
-    const timeRemaining = Number.isFinite(limit) && limit > 0 ? Math.max(0, limit - elapsedSec) : 0;
-    const seq = Array.isArray(grade.sequence) ? grade.sequence : [];
-    let raw;
-    if (mode === 'arcade' && seq.length > 0) {
-        const { pot, answered } = computeStakePot(seq);
-        const runComplete = seq.length >= Number(grade.graded_total || 0);
-        const legitimateCashOut = cashedOut === true && answered >= CASH_OUT_MIN_ANSWERED;
-        raw = (runComplete || legitimateCashOut) ? Math.min(ARCADE_MAX_RUN_PAYOUT, Math.max(0, Math.floor(pot))) : 0;
-    } else {
-        raw = Math.max(0, Math.floor(calculateDiamonds(mode, Number(grade.correct) || 0, Number(grade.graded_total) || 0, timeRemaining) || 0));
-    }
-    const cap = DAILY_DIAMOND_CAPS[mode];
-    if (!Number.isFinite(cap)) return 0;
-    const [fromScores, fromSessions] = await Promise.all([
-        getDailyDiamondsEarned(sb, userId, mode, playDate),
-        sessionDiamondsForDay(sb, userId, mode, playDate),
-    ]);
-    return Math.max(0, Math.floor(clampToCap(Math.max(fromScores || 0, fromSessions || 0), raw, cap)));
-}
-
 async function submitV3(req, res, sb, userId, session) {
     const survivalAuthority = authoritativeSurvivalLevel(session);
     if (!survivalAuthority.ok) {
@@ -473,32 +448,27 @@ async function submitV3(req, res, sb, userId, session) {
             replayed: data.replayed === true, diamondsAwarded: 0, resultHash: data.result_hash,
         });
     }
-    const createdMs = session.created_at ? new Date(session.created_at).getTime() : NaN;
-    const ageMs = Number.isFinite(createdMs) ? Date.now() - createdMs : Number.POSITIVE_INFINITY;
-    const playDate = Number.isFinite(createdMs) ? getTodayCST(new Date(createdMs)) : null;
-    if (!playDate || !/^\d{4}-\d{2}-\d{2}$/.test(playDate)) {
+    // One formula, one place (ledger row 182): the player's own submit and the
+    // hourly deadline settlement both price the run in soloRunSettlement. A late
+    // submit settles on the answers recorded before the deadline (the database
+    // refuses any answer after it), so it pays exactly what the deadline
+    // settlement pays, and a run the sweep already settled replays its receipt.
+    const nowMs = Date.now();
+    const expiresMs = session.expires_at ? new Date(session.expires_at).getTime() : NaN;
+    const outcome = await settleSoloRun(sb, session, {
+        requestId, cashedOut: req.body?.cashedOut === true, nowMs,
+    });
+    if (outcome.error === 'invalid_session_time') {
         return res.status(500).json({ success: false, error: 'invalid_session_time' });
     }
-    let settled = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
-        const { data: grade, error: gradeErr } = await sb.rpc('trivia_session_grade_v3', { p_session_id: session.id });
-        if (gradeErr || !grade || grade.success !== true) {
-            return res.status(500).json({ success: false, error: 'grading_failed' });
-        }
-        const diamonds = session.status === 'open'
-            ? await v3RewardDiamonds(
-                sb, userId, session.mode, grade, ageMs,
-                req.body?.cashedOut === true, playDate,
-            )
-            : 0;
-        const { data, error } = await sb.rpc('trivia_session_settle_solo_v5', {
-            p_session_id: session.id, p_user_id: userId, p_diamonds: diamonds,
-            p_grade_basis: grade, p_request_id: requestId,
-        });
-        if (error) return res.status(500).json({ success: false, error: 'award_failed' });
-        settled = data;
-        if (data?.error !== 'grade_changed') break;
+    if (outcome.error === 'grading_failed') {
+        return res.status(500).json({ success: false, error: 'grading_failed' });
     }
+    if (outcome.error === 'award_failed' && !outcome.refusal) {
+        return res.status(500).json({ success: false, error: 'award_failed' });
+    }
+    const playDate = outcome.playDate || getTodayCST(new Date(session.created_at));
+    const settled = outcome.settled || outcome.refusal;
     if (!settled || settled.success !== true) {
         return res.status(v3ErrorStatus(settled?.error)).json({
             success: false,
@@ -530,7 +500,8 @@ async function submitV3(req, res, sb, userId, session) {
         scoreId: settled.score_id ?? null, diamondsAwarded: Number(settled.diamonds_awarded) || 0,
         dailyBonusAwarded: Number(settled.daily_bonus_awarded) || 0,
         newBalance: settled.new_balance == null ? null : Number(settled.new_balance),
-        replayed: settled.replayed === true, deadlinePassed: false,
+        replayed: settled.replayed === true,
+        deadlinePassed: Number.isFinite(expiresMs) && nowMs > expiresMs,
         resultHash: typeof settled.result_hash === 'string' ? settled.result_hash : null,
         perQuestion: Array.isArray(settled.per_question) ? settled.per_question.map(p => {
             const voided = p.outcome === 'void';
@@ -592,50 +563,8 @@ const MAX_POINTS_PER_QUESTION = {
 };
 const DEFAULT_MAX_POINTS_PER_QUESTION = 100;
 
-/**
- * Diamonds already banked on the session's immutable CST play day from
- * server-graded sessions.
- *
- * getDailyDiamondsEarned() reads trivia_scores.diamonds_earned, which this
- * route does not write, so on its own it would report 0 forever and the daily
- * cap would never bind. Summing our own submitted sessions closes that gap;
- * the caller takes the LARGER of the two, so the cap holds no matter which
- * ledger a mode happens to write to.
- */
-function nextChicagoDate(chicagoDate) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(chicagoDate || ''))) return null;
-    const [year, month, day] = chicagoDate.split('-').map(Number);
-    const next = new Date(Date.UTC(year, month - 1, day + 1, 12));
-    if (Number.isNaN(next.getTime())) return null;
-    return [next.getUTCFullYear(), String(next.getUTCMonth() + 1).padStart(2, '0'),
-        String(next.getUTCDate()).padStart(2, '0')].join('-');
-}
-
-async function sessionDiamondsForDay(sb, userId, mode, chicagoDate) {
-    try {
-        const nextDate = nextChicagoDate(chicagoDate);
-        if (!nextDate) return Number.POSITIVE_INFINITY;
-        const { data, error } = await sb
-            .from('trivia_sessions')
-            .select('diamonds_awarded')
-            .eq('user_id', userId)
-            .eq('mode', mode)
-            .eq('status', 'submitted')
-            .gte('created_at', getTodayStartCST(chicagoDate))
-            .lt('created_at', getTodayStartCST(nextDate))
-            .limit(1000);
-        if (error) {
-            // Fail closed: an unreadable ledger must not read as "nothing
-            // earned today", which would hand out a fresh daily allowance.
-            console.warn('[trivia session-submit] cap query failed, treating today as full:', error.message || error);
-            return Number.POSITIVE_INFINITY;
-        }
-        return (data || []).reduce((sum, r) => sum + (r.diamonds_awarded || 0), 0);
-    } catch (e) {
-        console.warn('[trivia session-submit] cap query threw, treating today as full:', e?.message || e);
-        return Number.POSITIVE_INFINITY;
-    }
-}
+// sessionDiamondsForDay (the secondary daily-cap ledger) lives in
+// src/lib/trivia/soloRunSettlement.js with the rest of the solo reward formula.
 
 let cachedRouteServiceClient = null;
 function getRouteServiceClient() {
@@ -900,21 +829,16 @@ export default async function handler(req, res) {
         const score = correct * perQuestionPoints;
 
         // --- DIAMONDS ----------------------------------------------------
-        // Time bonus (arcade) is derived from the session's own created_at,
-        // never from a client-reported clock.
-        const cfg = getModeConfig(mode);
-        const limit = Number(cfg?.timeLimit);
-        const elapsedSec = Number.isFinite(ageMs) ? Math.max(0, Math.floor(ageMs / 1000)) : 0;
-        const timeRemaining = Number.isFinite(limit) && limit > 0
-            ? Math.max(0, limit - elapsedSec)
-            : 0;
-
+        // The formula lives in ONE place, src/lib/trivia/soloRunSettlement.js
+        // (ledger row 182). Time remaining comes from the session's own
+        // created_at, never a client clock.
+        //
         // Arcade is a STAKES mode: the pot (build on correct, bust on wrong,
         // cash out from question CASH_OUT_MIN_ANSWERED) IS the reward. It is
-        // recomputed here from the server-recorded answer sequence - never
-        // read from the client. An arcade run abandoned mid-way without a
+        // recomputed from the server-recorded answer sequence - never read
+        // from the client. An arcade run abandoned mid-way without a
         // legitimate cash-out pays nothing, exactly like the game UI says.
-        let rawDiamonds;
+        const timeRemaining = soloRunTimeRemainingSec(mode, ageMs);
         const verdictById = new Map(perQuestion.filter(p => !p.voided).map(p => [p.questionId, p.wasCorrect]));
         const recordedSeq = rosterIds
             .map(qid => ({ qid, rec: serverAnswers[qid] }))
@@ -926,16 +850,12 @@ export default async function handler(req, res) {
                     ? (verdictById.get(x.qid) ? 'correct' : 'wrong')
                     : 'skip',
             }));
-        if (mode === 'arcade' && recordedSeq.length > 0) {
-            const { pot, answered } = computeStakePot(recordedSeq);
-            const runComplete = recordedSeq.length >= total;
-            const legitimateCashOut = cashedOut === true && answered >= CASH_OUT_MIN_ANSWERED;
-            rawDiamonds = (runComplete || legitimateCashOut)
-                ? Math.min(ARCADE_MAX_RUN_PAYOUT, Math.max(0, Math.floor(pot)))
-                : 0;
-        } else {
-            rawDiamonds = Math.max(0, Math.floor(calculateDiamonds(mode, correct, total, timeRemaining) || 0));
-        }
+        const rawDiamonds = soloRunRawDiamonds({
+            mode,
+            grade: { correct, graded_total: total, sequence: recordedSeq },
+            timeRemainingSec: timeRemaining,
+            cashedOut: cashedOut === true,
+        });
 
         let diamonds = 0;
         const cap = DAILY_DIAMOND_CAPS[mode];

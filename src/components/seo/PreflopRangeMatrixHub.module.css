@@ -1,0 +1,190 @@
+/* #SMARTERDESIGN for the GTO preflop range matrix (/tools/preflop-ranges and
+   /tools/preflop-ranges/[position]). The page renders inside ToolPageShell, so
+   the panels, metric tiles, hand grid and console buttons come from
+   styles/smarterdesign.css and ToolPageShell.module.css; this module only
+   adds what the matrix needs on top: the six-seat selector, the two mixed
+   cobalt steps, the hand inspector and the link lists.
+   Law: __tests__/tool-pages-smarterdesign-rollout-R1.law.test.mjs */
+
+.actions > :global(.sd-button) { flex: 1 1 200px; padding-inline: 16px; }
+
+/* Six equal columns, repeat(6, minmax(0, 1fr)), so the SB tab never clips on a
+   390px phone (pinned by all-105-clicked-pages-hardening). */
+.positions {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.positions > :global(.sd-button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 4px;
+  font-size: 1rem;
+}
+
+/* Matrix cells are buttons: reset the browser button, keep the shell's cell.
+   A site-wide rule gives every button a 44px min-height, and with the cell's
+   square aspect ratio that forced 44px columns: 13 of them overflowed a phone.
+   The 13x13 chart is the one control that is exempt from the 44px target (it
+   must fit 375px to be read as a chart); each cell still carries its hand and
+   frequency in its accessible name and the inspector below. */
+.cell.cell {
+  min-height: 0 !important;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cell.cell:hover { border-color: #5aa8ff; }
+.cell.cell.fold { color: #6f879e; }
+.cell.cell.mixHigh {
+  border-color: #3f7fc8;
+  background: linear-gradient(180deg, #145cb0, #0b3f86 55%, #072b5e);
+  color: #eaf4ff;
+}
+.cell.cell.mixLow {
+  border-color: #2a5480;
+  background: linear-gradient(180deg, #0f325c, #0a2546 60%, #071a33);
+  color: #c9dcf0;
+}
+.cell.cell.selected {
+  outline: 2px solid #f4f8ff;
+  outline-offset: -2px;
+  position: relative;
+  z-index: 1;
+}
+.legendHigh.legendHigh.legendHigh { border-color: #3f7fc8; background: #0e4b98; }
+.legendLow.legendLow.legendLow { border-color: #2a5480; background: #0c2b50; }
+
+.inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 12px 14px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background: linear-gradient(180deg, #0f2540, #081626);
+}
+.inspectorHand {
+  margin-right: 10px;
+  color: var(--sd-white-ink);
+  font: 750 1.4rem/1.1 var(--sd-type, sans-serif);
+}
+.inspectorCombos { color: var(--sd-silver); font-size: 0.9rem; }
+.inspectorAction { color: var(--sd-silver); font: 700 1.05rem/1.25 var(--sd-type, sans-serif); }
+.inspectorOpen { color: var(--sd-ice-strong); }
+
+.slot { display: grid; gap: 16px; min-width: 0; }
+.slot > * { margin-top: 0; margin-bottom: 0; }
+
+.subhead {
+  margin: 4px 0 0;
+  color: var(--sd-ice);
+  font: 700 1.08rem/1.2 var(--sd-type, sans-serif);
+}
+.handList {
+  margin: 0;
+  color: var(--sd-silver);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.qa { display: grid; gap: 6px; }
+.qa > * { margin: 0; }
+.question {
+  color: var(--sd-white-ink);
+  font: 700 1.05rem/1.25 var(--sd-type, sans-serif);
+}
+.inlineLink { color: var(--sd-ice); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+
+.handLinks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+}
+.handLinks > :global(.sd-button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.88rem;
+}
+
+/* Printable chart bar (/tools/preflop-ranges). */
+.printBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.printCopy { flex: 1 1 280px; display: grid; gap: 4px; min-width: 0; }
+.printTitle.printTitle {
+  margin: 0;
+  color: var(--sd-white-ink);
+  font: 750 1.08rem/1.2 var(--sd-type, sans-serif) !important;
+}
+.printText { margin: 0; color: var(--sd-silver); font-size: 0.88rem; line-height: 1.5; }
+.printBar > :global(.sd-button) { flex: 1 1 220px; padding-inline: 16px; }
+
+/* Range trainer quiz (/tools/preflop-ranges/[position]). */
+.quiz { display: grid; gap: 14px; }
+.quizHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+.quizIntro { display: grid; gap: 4px; min-width: 0; flex: 1 1 260px; }
+.quizEyebrow { color: var(--sd-ice); font: 700 0.9rem/1.2 var(--sd-type, sans-serif); letter-spacing: 0.02em; }
+.quizLine { color: var(--sd-white-ink); font-size: 0.95rem; font-weight: 600; line-height: 1.4; }
+.quizModes { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 280px; }
+.quizModes > :global(.sd-button) { flex: 1 1 130px; padding-inline: 14px; }
+.quizPanel { display: grid; gap: 14px; padding-top: 14px; border-top: 1px solid #2f4862; }
+.quizStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.quizSpot { color: var(--sd-white-ink); font-size: 0.95rem; font-weight: 700; line-height: 1.4; }
+.quizHand { color: var(--sd-ice-strong); }
+.quizScore {
+  padding: 8px 14px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background: var(--sd-navy, #0b1929);
+  color: var(--sd-ice-strong);
+  font: 750 1.05rem/1.1 var(--sd-type, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+.quizPrompts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.quizPromptLabel { flex: 1 1 100%; color: var(--sd-silver-dim); font-size: 0.84rem; font-weight: 600; }
+.quizPrompts > :global(.sd-button) { min-width: 56px; padding-inline: 12px; font-size: 0.95rem; }
+.quizActions { display: flex; flex-wrap: wrap; gap: 10px; }
+.quizActions > :global(.sd-button) { flex: 1 1 160px; font-size: 1.05rem; }
+.quizFeedback {
+  padding: 12px 14px;
+  border: 1px solid #2f4862;
+  border-left-width: 4px;
+  background: #0a1828;
+  color: var(--sd-white-ink);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.quizVerdict { margin-right: 8px; }
+.isRight { border-left-color: var(--sd-house-green); }
+.isRight .quizVerdict { color: var(--sd-house-green); }
+.isWrong { border-left-color: var(--sd-error-rule); }
+.isWrong .quizVerdict { color: var(--sd-error-red); }
+.quizCtas { display: grid; gap: 10px; }
+.quizCtas > :global(.sd-button) { width: 100%; padding-inline: 14px; }
+.quizMatrixLabel { color: var(--sd-silver-dim); font-size: 0.84rem; }
+.cell.cell.gradedRight { border-color: #3c9a54; background: linear-gradient(180deg, #17432a, #0c2a1a); color: #fff; }
+.cell.cell.gradedWrong { border-color: #b2414f; background: linear-gradient(180deg, #4a1820, #2c0d13); color: #fff; }
+.quizShare { font-size: 0.95rem; }
+.quizShare[data-state='done'] { color: #dfffe6; }

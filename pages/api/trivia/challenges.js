@@ -5,6 +5,14 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { emitTriviaRealtimeBroadcasts } from '../../../src/lib/trivia/realtimeBroadcast.mjs';
 import {
+    acceptanceBroadcasts,
+    answerDueHorseInvitations as answerDue,
+} from '../../../src/lib/trivia/friendChallengeAcceptance.mjs';
+import {
+    notifyTriviaChallengeAccepted,
+    notifyTriviaChallengeReceived,
+} from '../../../src/lib/trivia/challengeNotifications.mjs';
+import {
     isTriviaPvpReleased,
     rejectUnavailableTriviaPvp,
 } from '../../../src/lib/trivia/pvpReleaseControl.mjs';
@@ -53,6 +61,16 @@ function buildPvpHandoff(challenge, existingHandoff = null) {
             ? 'Your Direct Friend Duel Is Active. Resume Your Match Below.'
             : 'Review Your Server-Quoted Stake And Join The Matched 1v1 Queue.',
     };
+}
+
+// A horse's acceptance is announced once, with the same signals and the same
+// accepted notification a person's acceptance sends (ledger 188).
+function answerDueHorseInvitations(client, scope) {
+    return answerDue(client, scope, {
+        emit: emitTriviaRealtimeBroadcasts,
+        notifyAccepted: notifyTriviaChallengeAccepted,
+        report: (error) => reportApiError(error, { route: 'trivia/challenges', operation: 'answer_due' }),
+    });
 }
 
 function errorStatus(code) {
@@ -122,6 +140,7 @@ export default async function handler(req, res) {
                 if (!CODE_RE.test(rawCode)) {
                     return res.status(400).json({ success: false, error: 'invalid_challenge_code' });
                 }
+                await answerDueHorseInvitations(client, { challengeCode: rawCode });
                 const { data, error } = await client.rpc('trivia_friend_challenge_get_v1', {
                     p_challenge_code: rawCode,
                     p_viewer_id: user?.id || null,
@@ -148,6 +167,7 @@ export default async function handler(req, res) {
             }
             const limitRaw = Number(req.query?.limit);
             const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(Math.trunc(limitRaw), 1), 50) : 20;
+            await answerDueHorseInvitations(client, { challengerId: user.id });
             const { data, error } = await client.rpc('trivia_friend_challenge_list_v1', {
                 p_user_id: user.id,
                 p_limit: limit,
@@ -165,6 +185,11 @@ export default async function handler(req, res) {
 
         const body = req.body || {};
         const action = String(body.action || '').trim().toLowerCase();
+        // Creating counts this player's open challenges, so one a horse has
+        // already answered must be answered before it is counted.
+        if (action === 'create' || action === 'rematch') {
+            await answerDueHorseInvitations(client, { challengerId: user.id });
+        }
 
         if (action === 'create') {
             const stakeAmount = Number(body.stakeAmount ?? body.stake ?? 25);
@@ -199,6 +224,16 @@ export default async function handler(req, res) {
                 const code = data?.error || 'challenge_create_failed';
                 return res.status(errorStatus(code)).json({ success: false, error: code });
             }
+            if (challengedUserId) {
+                await notifyTriviaChallengeReceived(client, {
+                    challengedUserId,
+                    challengerName: data.challenge?.challengerDisplayName,
+                    stake: Number(data.challenge?.stakeAmount),
+                    code: data.challenge?.challengeCode,
+                    expiresMinutes,
+                    challengeId: data.challenge?.id ?? null,
+                });
+            }
             return res.status(200).json(data);
         }
 
@@ -213,7 +248,7 @@ export default async function handler(req, res) {
 
             const { data: priorMatch, error: matchErr } = await client
                 .from('trivia_pvp_matches')
-                .select('id, player1_id, player2_id, stake_amount, status, match_kind, horse_side')
+                .select('id, player1_id, player2_id, stake_amount, status')
                 .eq('id', matchId)
                 .maybeSingle();
 
@@ -232,8 +267,8 @@ export default async function handler(req, res) {
                 return res.status(409).json({ success: false, error: 'match_not_completed' });
             }
             const opponentId = priorMatch.player1_id === user.id ? priorMatch.player2_id : priorMatch.player1_id;
-            const isHorseMatch = priorMatch.match_kind === 'human_horse' || priorMatch.horse_side !== null && priorMatch.horse_side !== undefined;
-            if (isHorseMatch || !opponentId || !UUID_RE.test(opponentId) || opponentId === user.id) {
+            // Any opponent can be challenged again, horses included (CLAUDE.md 10.5).
+            if (!opponentId || !UUID_RE.test(opponentId) || opponentId === user.id) {
                 return res.status(409).json({ success: false, error: 'rematch_opponent_unavailable' });
             }
 
@@ -261,6 +296,14 @@ export default async function handler(req, res) {
 
             const pvpHandoff = buildPvpHandoff(data.challenge, data.pvpHandoff);
             const challengeCode = data.challenge?.challengeCode || pvpHandoff?.challengeCode || null;
+            await notifyTriviaChallengeReceived(client, {
+                challengedUserId: opponentId,
+                challengerName: data.challenge?.challengerDisplayName,
+                stake: stakeAmount,
+                code: challengeCode,
+                expiresMinutes,
+                challengeId: data.challenge?.id ?? null,
+            });
             const resolvedMatchId = data.challenge?.matchId || pvpHandoff?.matchId || matchId;
             const rematchSignal = {
                 type: 'pvp_rematch_invite',
@@ -301,6 +344,8 @@ export default async function handler(req, res) {
             if (!CODE_RE.test(challengeCode)) {
                 return res.status(400).json({ success: false, error: 'invalid_challenge_code' });
             }
+            // A horse that already answered this challenge answered first.
+            await answerDueHorseInvitations(client, { challengeCode });
             const rpcName = action === 'accept'
                 ? 'trivia_friend_challenge_accept_v1'
                 : 'trivia_friend_challenge_cancel_v1';
@@ -320,39 +365,42 @@ export default async function handler(req, res) {
             const { broadcastTargets, ...publicData } = data;
             const resolvedMatchId = broadcastTargets?.matchId || publicData.challenge?.matchId || null;
             const challengerId = broadcastTargets?.challengerId || (action === 'cancel' ? user.id : null);
-            const broadcastEntries = [];
-            const signalPayload = {
-                type: 'state_change',
-                entityId: resolvedMatchId || publicData.challenge?.id || challengeCode,
-                state: publicData.challenge?.status || action,
-                action,
-                challengeCode: publicData.challenge?.challengeCode || challengeCode,
-                matchId: resolvedMatchId,
-            };
-
-            if (challengerId) {
+            let broadcastEntries = [];
+            if (action === 'accept') {
+                broadcastEntries = acceptanceBroadcasts({
+                    challengerId,
+                    accepterId: user.id,
+                    matchId: resolvedMatchId,
+                    challengeCode: publicData.challenge?.challengeCode || challengeCode,
+                    challengeId: publicData.challenge?.id || null,
+                    state: publicData.challenge?.status || action,
+                });
+            } else if (challengerId) {
                 broadcastEntries.push({
                     channel: `trivia:pvp:user:${challengerId}`,
-                    event: action === 'accept' ? 'match_update' : 'state_update',
-                    payload: signalPayload,
-                });
-            }
-            if (action === 'accept' && user.id && user.id !== challengerId) {
-                broadcastEntries.push({
-                    channel: `trivia:pvp:user:${user.id}`,
-                    event: 'match_update',
-                    payload: signalPayload,
-                });
-            }
-            if (resolvedMatchId) {
-                broadcastEntries.push({
-                    channel: `trivia:pvp:match:${resolvedMatchId}`,
-                    event: 'match_update',
-                    payload: signalPayload,
+                    event: 'state_update',
+                    payload: {
+                        type: 'state_change',
+                        entityId: resolvedMatchId || publicData.challenge?.id || challengeCode,
+                        state: publicData.challenge?.status || action,
+                        action,
+                        challengeCode: publicData.challenge?.challengeCode || challengeCode,
+                        matchId: resolvedMatchId,
+                    },
                 });
             }
             if (broadcastEntries.length > 0) {
                 await emitTriviaRealtimeBroadcasts(broadcastEntries);
+            }
+            if (action === 'accept' && publicData.replayed !== true && challengerId && challengerId !== user.id) {
+                await notifyTriviaChallengeAccepted(client, {
+                    challengerId,
+                    accepterName: publicData.challenge?.challengedDisplayName,
+                    stake: Number(publicData.challenge?.stakeAmount),
+                    code: publicData.challenge?.challengeCode || challengeCode,
+                    matchId: resolvedMatchId,
+                    challengeId: publicData.challenge?.id ?? null,
+                });
             }
 
             if (action === 'accept') {

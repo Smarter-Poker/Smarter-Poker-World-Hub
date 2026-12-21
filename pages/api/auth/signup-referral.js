@@ -1,5 +1,5 @@
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { bindSignupReferral, readOrPromoteSignupReferral, resolveSignupReferralCode } from '../../../src/lib/signupReferralBinding';
+import { bindSignupReferral, enrichClubReferralHost, readOrPromoteSignupReferral, resolveSignupReferralCode } from '../../../src/lib/signupReferralBinding';
 
 export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
@@ -12,7 +12,12 @@ export default async function handler(req, res) {
         const { code, mode, kind } = req.body || {};
         if (!['read', 'link', 'manual'].includes(mode)) return res.status(400).json({ error: 'Unknown Referral Request' });
         const existing = await readOrPromoteSignupReferral(req, res);
-        if (existing || mode === 'read') return res.status(200).json({ referral: existing, locked: Boolean(existing) });
+        if (existing || mode === 'read') {
+            const enriched = existing?.kind === 'club' && typeof enrichClubReferralHost === 'function'
+                ? await enrichClubReferralHost(existing)
+                : existing;
+            return res.status(200).json({ referral: enriched, locked: Boolean(enriched) });
+        }
         const referral = mode === 'link' ? await bindSignupReferral(req, res, code, kind) : await resolveSignupReferralCode(code, kind);
         if (!referral) return res.status(400).json({ error: 'Referral Code Not Found', referral: null, locked: false });
         return res.status(200).json({ referral, locked: mode === 'link' });

@@ -1,15 +1,14 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   PHONE VERIFICATION — SEND A CODE (PRELUDE VERIFY v2)
+   PHONE VERIFICATION — SEND A CODE (TWILIO VERIFY)
    POST /api/sms/send-otp
 
-   2026-12-11 (security lane X1): Prelude is the only provider. The Twilio
-   paths (direct SMS, voice TwiML, Twilio Verify, WhatsApp) are retired: the
-   Twilio account is suspended (20003) and every Twilio branch here was a way
-   to spend money without Prelude's fraud screening. Every send first passes
+   2026-12-19 (owner direction): Twilio is back and is the only provider; the
+   stand-in provider used while the Twilio account was locked is removed.
+   Twilio Verify carries SMS and voice codes worldwide and holds the code
+   itself (verify-otp asks it to check). Every send first passes
    guardSmsSend() (src/lib/smsSendGuard.mjs): allowed countries and line types,
    then durable per-number, per-account, per-address and platform-wide
-   counters, refusing when a counter cannot be read. Prelude also receives the
-   caller's address and user agent as anti-fraud signals.
+   counters, refusing when a counter cannot be read.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -20,10 +19,13 @@ import {
     isValidPhoneE164,
     normalizeChannel,
     describeOtpDeliveryError,
-    sendPreludeVerification,
-    PRELUDE_VERIFY_MARKER,
+    sendTwilioVerification,
+    twilioCredentials,
+    twilioVerifyConfigured,
+    TWILIO_VERIFY_MARKER,
+    recentCodeSend,
 } from '../../../src/lib/phoneVerification.mjs';
-import { guardSmsSend, preludeSignalsFor } from '../../../src/lib/smsSendGuard.mjs';
+import { guardSmsSend } from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
 import { FRONT_DOOR_MESSAGES } from '../../../src/lib/security/frontDoor.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -38,9 +40,8 @@ function getSupabase() {
     return _supabase;
 }
 
-// .trim() is load-bearing: production env values have carried a trailing "\n".
-const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
-const preludeWhatsAppEnabled = (process.env.PRELUDE_WHATSAPP_ENABLED || '').trim().toLowerCase() === 'true';
+// Read per request (twilioCredentials trims: production env values have
+// carried a trailing "\n").
 
 /* ── Durable send log (2026-10-23) ─────────────────────────────────────────
    sms_otp_codes is a scratch store: verify-otp deletes a code on use and every
@@ -94,17 +95,42 @@ export default async function handler(req, res) {
     }
 
       if (req.method === 'GET') {
-          const hasPrelude = Boolean(preludeApiKey);
+          const creds = twilioCredentials();
+          const hasVerify = twilioVerifyConfigured(creds);
+          let pendingAdOffer = null;
+          if (typeof req.headers?.authorization === 'string' && req.headers.authorization.startsWith('Bearer ')) {
+              try {
+                  const sb = getSupabase();
+                  const { userId: authedId } = await resolveAuthedUser(req, sb);
+                  if (authedId) {
+                      const { resolveUserKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+                      const { describeKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOffers.mjs');
+                      const resolved = await resolveUserKingsClubAdOffer(sb, { userId: authedId });
+                      if (resolved?.offerType && resolved.status !== 'auto_issued' && resolved.status !== 'declined' && resolved.status !== 'expired' && resolved.status !== 'already_claimed') {
+                          const meta = describeKingsClubAdOffer(resolved.offerType);
+                          if (meta) {
+                              pendingAdOffer = {
+                                  offerType: meta.key,
+                                  amount: meta.amount,
+                                  expiryDays: meta.expiryDays,
+                                  status: resolved.status || 'pending',
+                              };
+                          }
+                      }
+                  }
+              } catch { /* non-blocking offer lookup */ }
+          }
           return res.status(200).json({
               success: true,
               international: true,
-              provider: hasPrelude ? 'prelude' : null,
+              provider: hasVerify ? 'twilio' : null,
               channels: {
-                  sms: hasPrelude,
-                  call: hasPrelude,
-                  whatsapp: hasPrelude && preludeWhatsAppEnabled,
-                  internationalSms: hasPrelude,
+                  sms: hasVerify,
+                  call: hasVerify,
+                  whatsapp: hasVerify && creds.verifyWhatsAppEnabled,
+                  internationalSms: hasVerify,
               },
+              ...(pendingAdOffer ? { pendingAdOffer } : {}),
           });
       }
 
@@ -121,8 +147,9 @@ export default async function handler(req, res) {
       }
 
       // ── Guard: provider configured (fail closed) ──────────────────────────
-      if (!preludeApiKey) {
-          console.warn('[send-otp] PRELUDE_API_KEY not configured');
+      const twilio = twilioCredentials();
+      if (!twilioVerifyConfigured(twilio)) {
+          console.warn('[send-otp] Twilio Verify not configured');
           return res.status(503).json({ success: false, error: 'SMS service not configured' });
       }
 
@@ -137,7 +164,7 @@ export default async function handler(req, res) {
           return res.status(401).json({ success: false, error: 'Sign in to verify your phone number' });
       }
 
-      // The marker row is written BEFORE Prelude is asked to send (we never
+      // The marker row is written BEFORE Twilio is asked to send (we never
       // send a code we could not record), and removed again if the send fails.
       let persistedOtp = null;
       let requestedChannel = 'sms';
@@ -164,7 +191,7 @@ export default async function handler(req, res) {
               });
           }
 
-          if (channel === 'whatsapp' && !preludeWhatsAppEnabled) {
+          if (channel === 'whatsapp' && !twilio.verifyWhatsAppEnabled) {
               return res.status(503).json({
                   success: false,
                   error: 'WhatsApp verification is not enabled yet. Please use SMS Text or Phone Call instead.',
@@ -177,6 +204,14 @@ export default async function handler(req, res) {
           // Phone uniqueness is deliberately NOT checked here (Phase 6.1.19):
           // that would make this route an account-enumeration oracle. It is
           // enforced in verify-otp, where the number is written.
+          // ── Repeat tap: the code is already on its way (2026-12-18) ──────
+          // A second send seconds after the first is refused or replaces the
+          // code being typed. Asking anyway spent the caller's allowance, logged a failed send, and the
+          // clean-up below then deleted the marker of the code they had just
+          // received, so the good code was refused when they typed it.
+          const liveSend = await recentCodeSend(supabase, { userId: authedUserId, phoneKey: cleanPhone, label: 'send-otp' });
+          if (liveSend) return sendAlreadySent(res, liveSend, channel, cleanPhone);
+
           const verdict = await guardSmsSend(supabase, {
               phone: cleanPhone,
               purpose: 'phone-verify',
@@ -202,32 +237,30 @@ export default async function handler(req, res) {
               .lt('expires_at', new Date().toISOString());
           if (purgeErr) console.warn('[send-otp] OTP purge failed:', purgeErr.message);
 
-          const { error: insertError } = await supabase
+          const { data: inserted, error: insertError } = await supabase
               .from('sms_otp_codes')
               .insert({
                   phone: cleanPhone,
-                  code: PRELUDE_VERIFY_MARKER,
+                  code: TWILIO_VERIFY_MARKER,
                   expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
                   attempts: 0,
                   // verify-otp only matches a code on this account AND number.
                   user_id: authedUserId,
-              });
-          if (insertError) {
+              })
+              .select('id')
+              .maybeSingle();
+          if (insertError || !inserted?.id) {
               console.warn('[send-otp] DB insert error:', insertError);
               return res.status(500).json({ success: false, error: 'Failed to store verification code' });
           }
-          persistedOtp = { phone: cleanPhone, code: PRELUDE_VERIFY_MARKER, userId: authedUserId };
+          persistedOtp = { id: inserted.id, phone: cleanPhone, userId: authedUserId };
 
-          const signals = preludeSignalsFor(req);
-          const preludeVerification = await sendPreludeVerification({
-              apiKey: preludeApiKey,
+          const verification = await sendTwilioVerification({
               phone: cleanPhone,
               channel,
-              codeSize: 4,
-              ip: signals.ip,
-              userAgent: signals.userAgent,
+              creds: twilio,
           });
-          await logSendAttempt(supabase, 'sent', null, preludeVerification?.id);
+          await logSendAttempt(supabase, 'sent', null, verification?.id);
           return res.status(200).json({
               success: true,
               channel,
@@ -244,20 +277,28 @@ export default async function handler(req, res) {
           if (sendServiceKeyMissing(res, error)) return;
           console.warn('[send-otp] Error:', error);
 
-          // ── Undo the stored marker if the code was never sent ────────────
+          // ── Undo THIS request's marker, and only this one ────────────────
+          // Deleting by number and account took the marker of an earlier code
+          // that HAD been sent with it (2026-12-17, two players).
           if (persistedOtp) {
               try {
                   const { error: rollbackErr } = await supabase
                       .from('sms_otp_codes')
                       .delete()
-                      .eq('phone', persistedOtp.phone)
-                      .eq('code', persistedOtp.code)
-                      .eq('user_id', persistedOtp.userId);
+                      .eq('id', persistedOtp.id);
                   if (rollbackErr) console.warn('[send-otp] OTP rollback failed:', rollbackErr.message);
               } catch (rollbackThrow) {
                   console.warn('[send-otp] OTP rollback threw:', rollbackThrow?.message || rollbackThrow);
               }
-              await logSendAttempt(supabase, 'failed', error?.code ?? null);
+              // Two taps that raced past the check above: the first one's code
+              // is on its way, so the second is a repeat, not a failed send.
+              if (error?.code === 'too_many_requests') {
+                  await logSendAttempt(supabase, 'rate_limited', error.code);
+                  const liveSend = await recentCodeSend(supabase, { userId: persistedOtp.userId, phoneKey: persistedOtp.phone, label: 'send-otp' });
+                  if (liveSend) return sendAlreadySent(res, liveSend, requestedChannel, persistedOtp.phone);
+              } else {
+                  await logSendAttempt(supabase, 'failed', error?.code ?? null);
+              }
           }
 
           const described = describeOtpDeliveryError(error?.code, requestedChannel);
@@ -279,4 +320,16 @@ export default async function handler(req, res) {
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
   }
+}
+
+function sendAlreadySent(res, { retryAfter, message }, channel, phone) {
+    return res.status(200).json({
+        success: true,
+        alreadySent: true,
+        channel,
+        phone,
+        retryAfter,
+        message,
+        messageId: null,
+    });
 }

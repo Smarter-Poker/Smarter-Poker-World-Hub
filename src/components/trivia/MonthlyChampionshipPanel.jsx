@@ -34,7 +34,7 @@ export default function MonthlyChampionshipPanel() {
         setError('');
         try {
             const response = await authedFetch(
-                `/api/trivia/championship?includeHorses=true&limit=50`,
+                `/api/trivia/championship?limit=50`,
                 { method: 'GET', cache: 'no-store', signal },
             );
             const payload = await response.json().catch(() => ({}));

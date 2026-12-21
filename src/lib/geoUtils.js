@@ -62,16 +62,27 @@ export const CITY_COORDS = {
     'choctaw, ms': { lat: 32.7693, lng: -89.1170 },
 };
 
+import { toLeafletLatLng } from './poker-near-me/mapPoint.mjs';
+
 /**
  * Computes haversine distance between two coordinates in miles.
  */
 export function haversineDistance(lat1, lng1, lat2, lng2) {
-    if (!lat1 || !lng1 || !lat2 || !lng2) return Infinity;
+    const p1 = toLeafletLatLng(lat1, lng1);
+    const p2 = toLeafletLatLng(lat2, lng2);
+    if (!p1 || !p2) return Infinity;
+    const [aLat, aLng] = p1;
+    const [bLat, bLng] = p2;
     const R = 3959; // Earth radius in miles
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLng = (lng2 - lng1) * Math.PI / 180;
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+    const dLat = (bLat - aLat) * Math.PI / 180;
+    const dLng = (bLng - aLng) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * Math.PI / 180) * Math.cos(bLat * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function withNormalizedVenueCoords(venue) {
+    const pair = venue ? toLeafletLatLng(venue.latitude ?? venue.lat, venue.longitude ?? venue.lng) : null;
+    return pair ? { ...venue, latitude: pair[0], longitude: pair[1] } : null;
 }
 
 /**
@@ -93,17 +104,17 @@ export function resolveEntityCoordinates(entity, allVenues = []) {
 
     if (allVenues && allVenues.length > 0) {
         // 1. Exact venue name match
-        let match = allVenues.find(v => v.name && v.name.toLowerCase() === venueName && v.latitude);
-        if (match) return match;
+        let match = allVenues.find(v => v?.name && v.name.toLowerCase() === venueName && Boolean(toLeafletLatLng(v.latitude ?? v.lat, v.longitude ?? v.lng)));
+        if (match) return withNormalizedVenueCoords(match);
 
         // 2. Venue name contains or is contained in
         if (venueName.length > 3) {
             match = allVenues.find(v => {
-                if (!v.name || !v.latitude) return false;
+                if (!v?.name || !toLeafletLatLng(v.latitude ?? v.lat, v.longitude ?? v.lng)) return false;
                 const n = v.name.toLowerCase();
                 return n.includes(venueName) || venueName.includes(n);
             });
-            if (match) return match;
+            if (match) return withNormalizedVenueCoords(match);
         }
 
         // 3. City + state match (first venue in that city)
@@ -111,19 +122,20 @@ export function resolveEntityCoordinates(entity, allVenues = []) {
         const s = state || locationState;
         if (c && s) {
             match = allVenues.find(v =>
-                v.latitude &&
+                Boolean(toLeafletLatLng(v?.latitude ?? v?.lat, v?.longitude ?? v?.lng)) &&
                 (v.city || '').toLowerCase() === c &&
                 (v.state || '').toLowerCase() === s
             );
-            if (match) return match;
+            if (match) return withNormalizedVenueCoords(match);
         }
 
         // 4. City-only match
         if (c) {
             match = allVenues.find(v =>
-                v.latitude && (v.city || '').toLowerCase() === c
+                Boolean(toLeafletLatLng(v?.latitude ?? v?.lat, v?.longitude ?? v?.lng)) &&
+                (v.city || '').toLowerCase() === c
             );
-            if (match) return match;
+            if (match) return withNormalizedVenueCoords(match);
         }
     }
 

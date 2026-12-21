@@ -51,7 +51,9 @@ export function computeMatchupMathInsights(matchup) {
   const winB = Number(matchup.winB) || 0;
   const tie = Number(matchup.tie) || 0;
   const spread = Math.abs(eqA - eqB);
-  const netEv100BB = eqA - eqB; // Net BB advantage for Hand A in a 100BB pot (50BB each invested)
+  // Hand A's net EV when each player has 50BB in a 100BB pot: eqA * 100 - 50 = (eqA - eqB) / 2.
+  // (This was eqA - eqB, the gap between the two pot shares, which is twice the net EV.)
+  const netEv100BB = (eqA - eqB) / 2;
   const game = String(matchup.game || 'nlhe').toLowerCase();
   const isOmaha = game === 'plo4' || game === 'plo5';
   const isShortDeck = game === 'short_deck';
@@ -67,7 +69,7 @@ export function computeMatchupMathInsights(matchup) {
       depth: '10BB Short Stack (MTT Push/Fold)',
       favoritePlan:
         eqA >= 65
-          ? `${matchup.handA} Snap-Calls Or Jams Every Position With ${eqA.toFixed(1)}% Equity (+${netEv100BB.toFixed(1)} BB Per 100BB Pot Equivalent).`
+          ? `${matchup.handA} Snap-Calls Or Jams Every Position With ${eqA.toFixed(1)}% Equity (${netEv100BB >= 0 ? '+' : ''}${netEv100BB.toFixed(1)} BB Net EV With 50BB Each In A 100BB Pot).`
           : `${matchup.handA} Prefers First-In Shove Fold Equity To Realize ${eqA.toFixed(1)}% Showdown Equity Without Postflop Guessing.`,
       underdogPlan:
         eqB >= 38
@@ -147,4 +149,23 @@ export function computeMatchupMathInsights(matchup) {
         'Computed From Exhaustive Combinatorial Runouts And Audited By The Smarter.Poker Quantitative Solver Desk.',
     },
   };
+}
+
+/**
+ * A number with its true sign: "+1.25", "-0.40", "0.00". Callers print this
+ * instead of a typed "+" in front of a value that can be negative (the Academy
+ * matchup widget did, and showed "+-0.4 BB").
+ */
+export function formatSigned(value, digits = 2) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 'Not Available';
+  const fixed = Math.abs(n).toFixed(digits);
+  if (Number(fixed) === 0) return (0).toFixed(digits);
+  return `${n > 0 ? '+' : '-'}${fixed}`;
+}
+
+/** The same, with the big blind unit: "+1.25 BB". */
+export function formatSignedBb(value, digits = 2) {
+  const s = formatSigned(value, digits);
+  return s === 'Not Available' ? s : `${s} BB`;
 }

@@ -22,6 +22,13 @@ import { SITE_ORIGIN } from '../seo/indexingService.mjs';
 import { freeBuyAgentSchedule, FREE_BUY_SUMMARY } from '../freerolls/freeBuySchedule.mjs';
 import { calculateEquity, makeCard } from '../poker/pokerOddsEngine.js';
 import { calculateICM } from '../../engines/ICMCalculator.js';
+import {
+  SATELLITE_ICM_MAX_EXPLICIT_STACKS,
+  formatBubbleFactor as formatSatelliteBubbleFactor,
+  parseStackList as parseSatelliteStackList,
+  premiumRuling as satellitePremiumRuling,
+  solveSatelliteSpot,
+} from '../poker/satelliteIcm.mjs';
 import { RFI } from '../../config/solverRanges.js';
 import { GLOSSARY_TERMS } from '../../content/glossary/terms.js';
 import { LESSONS, LEARN_CATEGORIES, trainingCta } from '../../content/learn/lessons.js';
@@ -50,6 +57,67 @@ import { PLAYER_ARCHETYPES, findPlayerArchetype } from '../../content/learn/play
 import { BOARD_TEXTURES, findBoardTexture } from '../../content/learn/boardTextures.js';
 import { INTERNATIONAL_POKER_GUIDES, findInternationalGuide } from '../../content/guides/internationalMarkets.js';
 import { venueStatsOr } from '../venueClaims.mjs';
+// calculator-audit B2
+import { BOUNTY_MODEL_LINE, bountyChipEquivalent, requiredEquityPct as bountyRequiredEquityPct, toNumber as bountyToNumber } from '../poker/tools/bounty-calculator.mjs';
+import { MYSTERY_MODEL_LINE, solveMysteryBountySpot } from '../poker/tools/mystery-bounty-tracker.mjs';
+import { ISO_MODEL_LINE, ISO_RULE_TEXT, isoSizing } from '../poker/tools/iso-calculator.mjs';
+
+// calculator-audit A1
+import { solveLateRegSpot, LATE_REG_MODEL_LINE } from '../poker/tools/late-reg-calculator.mjs';
+
+// calculator-audit D2
+import { RAKE_MODEL_LINE, RAKE_NOT_MODELLED_LINE, numberOr as rakeNumberOr, rakeShareBasisLabel, solveRakeSpot } from '../poker/tools/rake-calculator.mjs';
+import { STRADDLE_MODEL_LINE, STRADDLE_NOT_MODELLED_LINE, callEquityFraction, solveStraddleSpot, stealLineLabel } from '../poker/tools/straddle-calculator.mjs';
+
+// calculator-audit E1
+import { solveBankroll } from '../poker/tools/bankroll-calculator.mjs';
+import { solveVariance } from '../poker/tools/variance-calculator.mjs';
+import { solveWinrateConfidence } from '../poker/tools/winrate-confidence-calculator.mjs';
+import { solveStaking } from '../poker/tools/staking-calculator.mjs';
+
+// calculator-audit F1
+import { sessionPlan, riskOfRuinBankrollBb, SESSION_STOP_LOSS_RULE, SESSION_BANKROLL_RULE, SESSION_METHOD_LINE } from '../poker/tools/session-planner.mjs';
+import { tableEstimate, TABLE_RULE_TEXT, TABLE_TIER_TEXT, TABLE_METHOD_LINE } from '../poker/tools/table-selection-calculator.mjs';
+import { mttGrindPlan, MTT_METHOD_LINE, MTT_FIELD_RULE } from '../poker/tools/mtt-grind-planner.mjs';
+import { tripBudget, TRIP_METHOD_LINE, TRIP_RAKE_LABEL } from '../poker/tools/poker-trip-planner.mjs';
+
+// calculator-audit F2
+import { CHIP_SET_SIZES as HOME_KIT_CHIP_SET_SIZES, chipTubeFormula as homeKitChipTubeFormula, computeHomeGameKit } from '../poker/tools/home-game-kit.mjs';
+
+// calculator-audit A2
+import { ICM_METHOD_LINE, solveIcm } from '../poker/tools/icm-calculator.mjs';
+import { CHOP_METHOD_LINE, SAVE_DEAL_DEFINITION, solveChop } from '../poker/tools/chop-calculator.mjs';
+import { M_RATIO_METHOD_LINE, solveMRatio } from '../poker/tools/m-ratio-calculator.mjs';
+import { BLIND_STRUCTURE_METHOD_LINE, buildBlindSchedule, describeColorUp, describeFinish, describeTargetFit } from '../poker/tools/blind-structure-calculator.mjs';
+import { BUBBLE_FACTOR_DEFAULTS, BUBBLE_FACTOR_METHOD_LINE, bubbleFactorMatrix } from '../poker/tools/bubble-factor-calculator.mjs';
+
+// calculator-audit D1
+import { computeSidePots } from '../poker/tools/side-pot-calculator.mjs';
+import { potLimitRaise, parseAmount as parsePloAmount } from '../poker/tools/plo-bet-calculator.mjs';
+import { solveGeometric, GEOMETRIC_MIN_POT } from '../poker/tools/geometric-bet-calculator.mjs';
+import { solveSpr } from '../poker/tools/spr-calculator.mjs';
+import { solveBarrelLine } from '../poker/tools/multi-street-ev-calculator.mjs';
+
+// calculator-audit E2
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_LOSS_RULE_LINE, POKER_TAX_LOSS_RULE_SHORT, POKER_TAX_MODEL_LINE, POKER_TAX_W2G_CONFIRM_LINE, estimatePokerTax, normalizeTaxStatus } from '../poker/tools/poker-tax-calculator.mjs';
+import { PROMO_EV_MODEL_LINE, PROMO_EV_ODDS_LABEL, resolveBbjTierId, solvePromoEv } from '../poker/tools/promo-ev-calculator.mjs';
+import { SHOT_TAKING_MODEL_LINE, finiteOr as shotFiniteOr, solveShotPlan } from '../poker/tools/shot-taking-calculator.mjs';
+
+// calculator-audit C1
+import { ploWrapAnswer } from '../poker/tools/plo-outs-calculator.mjs';
+import { solveOutsSpot } from '../poker/tools/outs-calculator.mjs';
+import { withExactMatchupCounts, exactSpotEquity } from '../poker/tools/poker-odds-calculator.mjs';
+import { getToolHandMatchup } from '../../content/tools/handMatchups.js';
+import { solvePotOdds } from '../poker/tools/pot-odds-calculator.mjs';
+import { solveBluffCatch } from '../poker/tools/bluff-catching-calculator.mjs';
+import { resolveHoldemShowdown } from '../poker/tools/who-wins-calculator.mjs';
+import { solveMultiwayAllIn } from '../poker/tools/multiway-all-in-calculator.mjs';
+import { analyzeFlop, guidelineLine, BOARD_TEXTURE_GUIDELINE_LABEL, BOARD_TEXTURE_GUIDELINE_BASIS } from '../poker/tools/board-texture-analyzer.mjs';
+
+// calculator-audit B1
+import { HEADS_UP_METHOD_LINE, HEADS_UP_NOT_MODELLED_LINE, solveHeadsUpPushFold } from '../poker/tools/heads-up-push-fold-calculator.mjs';
+import { CHART_MODEL_LABEL, PUSH_FOLD_CHART_METHOD_LINE, PUSH_FOLD_NOT_MODELLED_LINE, solvePushFold } from '../poker/tools/push-fold-calculator.mjs';
+import { BVB_CHART_LABEL, BVB_CHART_RULE, BVB_METHOD_LINE, BVB_NOT_MODELLED_LINE, solveBlindVsBlind } from '../poker/tools/blind-vs-blind-calculator.mjs';
 
 export const getHandMatchupBySlug = getMatchupBySlug;
 
@@ -86,8 +154,8 @@ export const SERVER_INFO = MCP_SERVER_INFO;
 export const MCP_INSTRUCTIONS = [
   'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 70 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
   'Tool Family Disambiguation Rules:',
-  '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for exact Monte Carlo / enumerative multiway card-vs-card equity with specific hole cards or board cards; use calculate_multiway_all_in_ev for 3-way/4-way main pot and side pot all-in EV calculation; use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, range advantage, and GTO C-Bet sizing); use get_flop_board_texture_guide for the 12 canonical flop board texture solver guides; use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (13, 16, 17, 20 outs) and flush redraw equity; use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
-  '2. Preflop, Positional & Exploitative Strategy Family: Use get_preflop_chart to retrieve a full 100BB 6-Max positional opening range matrix; use solve_heads_up_push_fold_nash for HU and 3-max 1BB-25BB Nash push/fold/limp equilibrium; use solve_blind_vs_blind_matrix for SB vs BB limp/raise/3-bet equilibrium; use get_poker_position_strategy for detailed seat-by-seat GTO RFI %, 3-Bet %, cold-call %, and BB/100 winrate across all 9-max/6-max seats (utg, utg-1, mp, lj, hj, co, btn, sb, bb); use get_player_archetype_exploit for exploitative counter-strategies against the 8 player archetypes (omc, calling-station, maniac, tag, lag, short-stack, trapper, gto-grinder); use lookup_starting_hand to inspect a single canonical starting hand (any of the 169 hands such as AA, AKs, 87s, 72o); use calculate_preflop_isolation_raise to compute optimal 3x/4x + 1x per limper + OOP tax preflop isolation raise sizing; use calculate_straddle_bomb_pot_ev for UTG/Button straddle effective stack reduction and single/double-board bomb pot dead money math; use calculate_geometric_bet_sizing for multi-street 2e/3e geometric pot-fraction bet sizing; use lookup_poker_math_formula for the poker formulas encyclopedia with LaTeX and worked examples; use lookup_mtt_tournament_stage_strategy for the 8 MTT stages playbook; use diagnose_poker_leak_cure for the 12 common poker leaks and EV loss in BB/100; use lookup_hud_stat_gto_benchmark for GTO 6-max/9-max targets and population exploits across 15 HUD stats; use verify_poker_myth_claim to fact-check poker myths with solver equilibrium proof; use batch_solve_poker_spots to solve an array of up to 20 poker math spots in one deterministic batch call.',
+  '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for multiway card-vs-card equity with specific hole cards or board cards (exact enumeration for every Hold\'em spot and for Omaha with a flop; Omaha preflop is a labelled sample); use calculate_multiway_all_in_ev for 2 to 6 player main pot and side pot all-in EV (exact when hole cards are given); use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, exact draw density, and an approximate rule-of-thumb C-Bet guideline that is not solver output); use get_flop_board_texture_guide for the 12 canonical flop board texture guides (strategy guidelines, not solver output); use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (exact hypergeometric hit odds, enumerated example hands); use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
+  '2. Preflop, Positional & Exploitative Strategy Family: Use get_preflop_chart to retrieve a full 100BB 6-Max positional opening range matrix; use solve_heads_up_push_fold_nash for the heads-up 1BB-20BB Nash push/fold equilibrium; use solve_blind_vs_blind_matrix for an approximate SB vs BB limp/raise/3-bet chart (a stated rule of thumb, not solver output); use get_poker_position_strategy for detailed seat-by-seat GTO RFI %, 3-Bet %, cold-call %, and BB/100 winrate across all 9-max/6-max seats (utg, utg-1, mp, lj, hj, co, btn, sb, bb); use get_player_archetype_exploit for exploitative counter-strategies against the 8 player archetypes (omc, calling-station, maniac, tag, lag, short-stack, trapper, gto-grinder); use lookup_starting_hand to inspect a single canonical starting hand (any of the 169 hands such as AA, AKs, 87s, 72o); use calculate_preflop_isolation_raise to compute standard-rule 3x/4x + 1x per limper + out-of-position preflop isolation raise sizing (a convention, not solver output); use calculate_straddle_bomb_pot_ev for UTG/Button straddle effective stack reduction and single/double-board bomb pot dead money math; use calculate_geometric_bet_sizing for multi-street 2e/3e geometric pot-fraction bet sizing; use lookup_poker_math_formula for the poker formulas encyclopedia with LaTeX and worked examples; use lookup_mtt_tournament_stage_strategy for the 8 MTT stages playbook; use diagnose_poker_leak_cure for the 12 common poker leaks and EV loss in BB/100; use lookup_hud_stat_gto_benchmark for GTO 6-max/9-max targets and population exploits across 15 HUD stats; use verify_poker_myth_claim to fact-check poker myths with solver equilibrium proof; use batch_solve_poker_spots to solve an array of up to 20 poker math spots in one deterministic batch call.',
   '3. Live Poker Venue, Table Selection, US State Law, Corridors & International Family: Use search_poker_venues to filter cardrooms by city, state, keyword, or venue type; use get_venue_details only after obtaining a numeric venue ID; use score_live_table_selection to grade live cash table profitability (S-Tier to F); use get_regional_market_guide for the 12 regional cardroom hubs; use get_us_state_poker_guide for state-by-state legal status, minimum age, tax withholding rate, rake model, and top poker cities; use lookup_poker_travel_corridor for closest legal poker rooms by metro/airport corridor; use get_international_poker_guide for the 10 global poker destinations (london, barcelona, rozvadov, monte-carlo, prague, manila, macau, melbourne, montreal, nassau).',
   '4. Tournament Series & Festival Planning Family: Use search_tournament_series to search live database schedules; use get_series_details when you have a specific numeric series ID; use get_poker_series_strategy_guide for deep festival strategy, late-reg windows, and bankroll planning across the 10 major poker tours (wsop-las-vegas, wpt-world-championship, mspt-major, etc.) or first-time-guide; use calculate_poker_trip_budget for festival travel overhead and effective expense rake %; use calculate_mtt_session_abi_plan for MTT session exposure, ABI bankroll ratio, and 0-ITM brick risk.',
   '5. Tournament Math, Satellites, Cash Session, Promotions, Staking, Taxes & Hand History Family: Use calculate_icm_payouts for Malmuth-Harville ICM equity; use calculate_bubble_factor_matrix for pairwise final table ICM bubble factors and required equity; use calculate_late_reg_icm_ev for tournament late-registration ICM chip appreciation at 15BB-30BB; use calculate_tournament_m_ratio for Harrington M-Ratio, Effective M, Q-Ratio, and Zone classification; use calculate_satellite_bubble_factor for satellite seat-lock thresholds and bubble factors; use calculate_tournament_chop to compare ICM Chop vs Chip Chop vs Save-Amount deals; use calculate_bounty_chip_equity for PKO/Mystery Bounty chip conversion; use calculate_mystery_bounty_live_pool for remaining mystery bounty envelope EV and chip equivalence; use calculate_cash_session_plan for net $/hr with comps/expenses, stop-loss, and 5% RoR bankroll; use calculate_bankroll_shot_taking_plan for 2-tier bankroll shot-taking and stop-loss triggers; use calculate_bad_beat_jackpot_ev for Bad Beat Jackpot and high-hand promotion EV; use format_poker_hand_history to convert raw hand details into Reddit/Discord markdown with street-by-street SPR; use calculate_bankroll_risk_of_ruin for Risk of Ruin; use simulate_poker_variance and calculate_winrate_confidence_interval for sample confidence intervals; use calculate_poker_taxes_w2g for IRS Form W-2G and Schedule A vs C tax math; use calculate_staking_markup_split for tournament staking markup; use calculate_home_game_chip_set for physical chip tube breakdowns.',
@@ -210,7 +278,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_poker_odds',
-    description: 'Calculate exact equity, win, and tie probabilities for Texas Hold\'em and Omaha hands with board runouts.',
+    description: 'Calculate win, tie and equity for Texas Hold\'em and Omaha hands, optionally on a board. Every Hold\'em spot and every Omaha spot with a flop is enumerated exactly over all remaining boards (method: exact); Omaha before the flop is a random sample (method: sampled, iterations deals) and is labelled as one.',
     annotations: {
       title: 'Calculate Multiway Poker Hand Equity & Odds',
       readOnlyHint: true,
@@ -246,7 +314,7 @@ export const MCP_TOOLS = [
         },
         iterations: {
           type: 'integer',
-          description: 'Monte Carlo simulation iterations (default: 10000, max: 50000).',
+          description: 'Deals to sample when a spot is too large to enumerate (Omaha before the flop only; default: 10000, max: 50000). Ignored for exact spots.',
           default: 10000,
         },
       },
@@ -277,7 +345,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_icm_payouts',
-    description: 'Calculate Independent Chip Model (ICM) tournament equity in dollars based on stack sizes and prize payouts.',
+    description: 'Calculate Malmuth-Harville Independent Chip Model (ICM) tournament equity in dollars from stack sizes and prize payouts. Exact for up to 12 players; above 12 unequal stacks the result is a seeded simulation estimate and is labelled as one (icm_method, monte_carlo_trials).',
     annotations: {
       title: 'Calculate Tournament ICM Payout Equity',
       readOnlyHint: true,
@@ -559,7 +627,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_bounty_chip_equity',
-    description: 'Convert a Progressive Knockout (PKO) or Mystery Bounty dollar amount into tournament chip-equivalent value and compute bounty-adjusted required calling equity.',
+    description: 'Convert a Progressive Knockout (PKO) or Mystery Bounty dollar amount into tournament chip-equivalent value (cash won now divided by regular-prize-pool dollars per chip; chip-proportional, no ICM) and compute bounty-adjusted required calling equity.',
     annotations: {
       title: 'Calculate PKO & Mystery Bounty Chip Equity',
       readOnlyHint: true,
@@ -584,6 +652,18 @@ export const MCP_TOOLS = [
           type: 'number',
           description: 'Tournament starting chip stack (default: 10000).',
           default: 10000,
+        },
+        regular_prize_pool_dollars: {
+          type: 'number',
+          description: 'Optional. Total regular (non-bounty) prize pool in dollars. Give it together with total_chips_in_play to use event totals instead of the per-entry figures.',
+        },
+        retained_bounty_dollars: {
+          type: 'number',
+          description: 'Optional. Bounty money that is NOT paid out when a player is eliminated and so stays attached to chips: per entry, starting bounty x (1 - share paid now), e.g. 25 for a $50 starting bounty in a standard progressive knockout. Use the event total when giving event totals. Default 0 (flat knockout or mystery bounty). With it, a standard PKO starting bounty is one third of a starting stack.',
+        },
+        total_chips_in_play: {
+          type: 'number',
+          description: 'Optional. Total chips in play that share the regular prize pool.',
         },
         pot_chips: {
           type: 'number',
@@ -635,7 +715,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'generate_blind_structure',
-    description: 'Generate a TDA-compliant poker tournament blind schedule and starting chip color distribution from starting stack, level duration, target hours, and ante format.',
+    description: 'Generate a poker tournament blind schedule, estimated finish level, colour-up schedule and starting chip breakdown from players, starting stack, level duration, target hours of play, and ante format. Blinds grow geometrically to the finish big blind (total chips / 25, a rule of thumb) across the target hours.',
     annotations: {
       title: 'Generate Tournament Blind Structure Schedule',
       readOnlyHint: true,
@@ -646,6 +726,11 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
+        players: {
+          type: 'integer',
+          description: 'Number of entries (default: 18). Sets the total chips in play and so the finish big blind.',
+          default: 18,
+        },
         starting_stack: {
           type: 'number',
           description: 'Starting tournament chip stack per player (default: 20000).',
@@ -844,15 +929,43 @@ export const MCP_TOOLS = [
         },
         promo_drop_dollars: {
           type: 'number',
-          description: 'Additional bad beat / high-hand promotional drop per pot (default: 1).',
+          description: 'Additional bad beat / high-hand promotional drop per pot (default: 1). 0 means no promo drop.',
           default: 1,
+        },
+        rake_percent: {
+          type: 'number',
+          description: 'Rake percentage taken from each raked pot before the cap (default: 10).',
+        },
+        hands_per_hour: {
+          type: 'number',
+          description: 'Hands dealt per hour at the table (default: 28).',
+        },
+        raked_hand_share_percent: {
+          type: 'number',
+          description: 'Share of hands that are raked, in percent (default: 70). Models no-flop-no-drop.',
+        },
+        average_raked_pot_dollars: {
+          type: 'number',
+          description: 'Average size of a raked pot in dollars (default: 16 big blinds).',
+        },
+        players_at_table: {
+          type: 'integer',
+          description: 'Players at the table sharing the rake equally (default: 9).',
+        },
+        raked_pots_won_per_hour: {
+          type: 'number',
+          description: 'Optional. Your own raked pots won per hour; replaces the equal share when given.',
+        },
+        time_charge_half_hour_dollars: {
+          type: 'number',
+          description: 'Timed seat charge per half hour in dollars, for comparison (default: 7).',
         },
       },
     },
   },
   {
     name: 'calculate_tournament_chop',
-    description: 'Compute final-table deal payouts comparing Malmuth-Harville ICM Chop, proportional Chip Chop, and Save-Amount Chop (setting aside a trophy cash bonus for 1st place).',
+    description: 'Compute final-table deal payouts comparing Malmuth-Harville ICM Chop, proportional Chip Chop, and a Save Deal (a cash save set aside for the winner; every prize jump is scaled down to fund it and the reduced ladder is split by ICM).',
     annotations: {
       title: 'Calculate Final Table ICM & Chip Chop Deal',
       readOnlyHint: true,
@@ -970,7 +1083,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_poker_taxes_w2g',
-    description: 'Calculates US federal/state poker tax liability, net taxable gambling income under Schedule A (itemized session loss deduction capped at winnings) vs Schedule C (professional player business expenses + self-employment tax), and IRS $5,000 Form W-2G reporting thresholds.',
+    description: `Estimates the US federal income tax a poker profit adds on top of other income (bracket by bracket, no state tax), net taxable gambling income under Schedule A (itemized session loss deduction: ${POKER_TAX_LOSS_RULE_SHORT} from tax year ${POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear}) vs Schedule C (professional player business expenses + self-employment tax), and a Form W-2G tournament threshold check. Uses tax year ${POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear} ${POKER_TAX_ILLUSTRATIVE_FIGURES.filingStatus} filer brackets verified against IRS sources on ${POKER_TAX_ILLUSTRATIVE_FIGURES.source.verifiedOn}. ${POKER_TAX_W2G_CONFIRM_LINE} Self-employment tax figures are unverified and must be confirmed in IRS Publication 1099. Not tax advice.`,
     annotations: {
       title: 'Calculate US Poker Taxes & Form W-2G Thresholds',
       readOnlyHint: true,
@@ -1009,7 +1122,7 @@ export const MCP_TOOLS = [
         },
         single_tournament_net_profit_dollars: {
           type: 'number',
-          description: 'Net profit (payout minus buy-in) from a single poker tournament to test the $5,000 IRS Form W-2G threshold (default: 6500).',
+          description: 'Net profit (payout minus buy-in) from a single poker tournament to test against the Form W-2G threshold the calculator uses (default: 6500).',
           default: 6500,
         },
       },
@@ -1063,7 +1176,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_preflop_isolation_raise',
-    description: 'Calculates optimal pre-flop isolation raise sizing (3BB + 1BB per limper + 1BB OOP tax), projected heads-up flop pot size, and effective stack-to-pot ratio (SPR).',
+    description: 'Calculates pre-flop isolation raise sizing from the standard sizing rule (a convention, not solver output: 3BB online or 4BB live, +1BB per limper, +1.0BB online or +1.5BB live out of position, +0.5BB at 150BB or deeper), projected heads-up flop pot size, and effective stack-to-pot ratio (SPR).',
     annotations: {
       title: 'Calculate Pre-Flop Isolation Raise Sizing & SPR',
       readOnlyHint: true,
@@ -1084,6 +1197,10 @@ export const MCP_TOOLS = [
           enum: ['IP', 'OOP'],
           description: 'Hero postflop position relative to the limpers: "IP" (CO/BTN) or "OOP" (SB/BB, default: "IP").',
           default: 'IP',
+        },
+        out_of_position: {
+          type: 'boolean',
+          description: 'Optional alias for position: true means "OOP", false means "IP". Used when position is not given.',
         },
         effective_stack_bb: {
           type: 'number',
@@ -1117,6 +1234,10 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
+        chip_set_size: {
+          type: 'integer',
+          description: 'Optional chip case size to split: 300, 500, or 1000. Omit to get the smallest standard case that covers the starting chips plus a 25% bank reserve.',
+        },
         players: {
           type: 'integer',
           description: 'Number of players in the home game from 2 to 30 (default: 8).',
@@ -1164,9 +1285,9 @@ export const MCP_TOOLS = [
   },
   {
     name: 'analyze_flop_board_texture',
-    description: 'Analyzes a 3-card flop (e.g. "As,Kh,7d" or "QsJsTs") for suit texture (Rainbow, Two-Tone, Monotone), board pairing (Unpaired, Paired, Trips), connectedness, PFR vs BB range/nut advantage, and recommended GTO C-Bet sizing and frequency.',
+    description: 'Analyzes a 3-card flop (e.g. "As,Kh,7d" or "QsJsTs") for suit texture (Rainbow, Two-Tone, Monotone), board pairing (Unpaired, Paired, Trips), connectedness, exact draw density over all 1,176 holdings, and an approximate rule-of-thumb C-Bet guideline by board class (not solver output).',
     annotations: {
-      title: 'Analyze Flop Board Texture & GTO C-Bet Sizing',
+      title: 'Analyze Flop Board Texture & C-Bet Guideline',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -1235,7 +1356,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_cash_session_plan',
-    description: 'Computes net hourly cash game profit ($/hr) factoring in BB/100 winrate, hands per hour, casino hourly comps, tips, and session expenses, plus monthly/annual income projection, recommended stop-loss buy-ins, and 5% Risk-of-Ruin bankroll requirement.',
+    description: 'Computes net hourly cash game profit ($/hr) factoring in BB/100 winrate, hands per hour, casino hourly comps, tips, and session expenses, plus monthly/annual income projection, a rule-of-thumb stop-loss in buy-ins, and the 5% Risk-of-Ruin bankroll from the standard formula sd^2 / (2 x winrate) x ln(20).',
     annotations: {
       title: 'Calculate Cash Game Session Plan & Net Hourly EV',
       readOnlyHint: true,
@@ -1273,6 +1394,14 @@ export const MCP_TOOLS = [
         std_dev_bb100: {
           type: 'number',
           description: 'Standard deviation in BB/100 hands (default 75 for live, 90 for online)',
+        },
+        winrate_bb_per_hour: {
+          type: 'number',
+          description: 'Optional. Win rate in big blinds per hour, as the session planner page takes it. When given it replaces winrate_bb100 x hands_per_hour / 100 for the hourly figures.',
+        },
+        buy_in_bb: {
+          type: 'number',
+          description: 'Optional. Buy-in depth in big blinds for the stop-loss and buy-in figures (default 100).',
         },
       },
       required: ['big_blind_dollars'],
@@ -1324,6 +1453,19 @@ export const MCP_TOOLS = [
           type: 'integer',
           enum: [1, 2],
           description: 'Number of bomb pot boards dealt: 1 (single-board) or 2 (double-board split pot, default 2)',
+        },
+        limpers_in_pot: {
+          type: 'integer',
+          description: 'Players who have already limped in at the straddle price before the steal raise (default 0)',
+        },
+        steal_raise_multiple: {
+          type: 'number',
+          description: 'Steal raise total as a multiple of the straddle (default 3.5)',
+        },
+        steal_raiser: {
+          type: 'string',
+          enum: ['straddler', 'other'],
+          description: 'Who raises: "straddler" (default, risks the raise less the straddle already posted) or "other" (a player with nothing posted)',
         },
       },
     },
@@ -1398,7 +1540,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_satellite_bubble_factor',
-    description: 'Computes tournament satellite target seat stack, current seat-lock probability, Satellite Bubble Factor, and the exact calling equity threshold near a "Win-A-Seat" milestone or survival bubble.',
+    description: 'Computes exact Malmuth-Harville ICM for an equal-prize satellite: target seat stack, hero seat probability, Satellite Bubble Factor, and the equity needed to call an all-in. Pass all_stacks for an exact table; with only hero_stack, every opponent is assumed to hold an equal share of the other chips. Blinds, position and skill are not modelled.',
     annotations: {
       title: 'Calculate Satellite Bubble Factor & Seat-Lock Threshold',
       readOnlyHint: true,
@@ -1429,13 +1571,22 @@ export const MCP_TOOLS = [
           type: 'number',
           description: 'Dollar value of each prize seat or package (default 10000)',
         },
+        all_stacks: {
+          type: 'array',
+          items: { type: 'number' },
+          description: 'Optional. Every remaining stack, hero first (2 to 18 stacks). When given, players_remaining and total_chips_in_play are taken from this list and the result is exact for the table.',
+        },
+        villain_stack: {
+          type: 'number',
+          description: 'Optional, with all_stacks. The stack of the player moving all in (must be one of the other listed stacks). Defaults to the largest other stack.',
+        },
       },
       required: ['players_remaining', 'seats_awarded'],
     },
   },
   {
     name: 'calculate_bad_beat_jackpot_ev',
-    description: 'Computes live poker Bad Beat Jackpot (BBJ) qualifier hit probability per hand, player/table/room share dollar EV, high-hand promotion EV, and exact breakeven jackpot pool threshold.',
+    description: 'Computes live poker Bad Beat Jackpot (BBJ) qualifier frequency per dealt hand (exactly enumerated showdown ceiling: assumes every hand reaches showdown and both hole cards play, so real tables hit less often), per-seat dollar EV from the payout shares, high-hand promotion EV, and the breakeven jackpot pool from the same formula as the calculator page.',
     annotations: {
       title: 'Calculate Bad Beat Jackpot & High-Hand Promo EV',
       readOnlyHint: true,
@@ -1452,8 +1603,24 @@ export const MCP_TOOLS = [
         },
         qualifier: {
           type: 'string',
-          enum: ['quads-8s', 'quads-tens', 'quads-jacks', 'aces-full-of-tens', 'aces-full-of-kings'],
+          enum: ['quads-2s', 'quads-8s', 'quads-tens', 'quads-jacks', 'aces-full-of-tens', 'aces-full-of-kings'],
           description: 'Minimum losing hand qualifier (default "aces-full-of-tens")',
+        },
+        room_share_percent: {
+          type: 'number',
+          description: 'Percentage of jackpot shared among players at other tables in the room (default 0). The four shares are scaled down if they total more than 100.',
+        },
+        drop_frequency_percent: {
+          type: 'number',
+          description: 'Share of dealt hands that pay the promotional drop (default 85)',
+        },
+        hands_per_hour: {
+          type: 'number',
+          description: 'Hands dealt per hour at the table (default 30)',
+        },
+        observed_one_in_hands: {
+          type: 'number',
+          description: 'Optional: the room\'s own observed jackpot frequency as "1 in N dealt hands". Replaces the enumerated showdown ceiling when given.',
         },
         promo_drop_dollars: {
           type: 'number',
@@ -1558,7 +1725,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_plo_wrap_outs',
-    description: 'Computes 4-Card and 5-Card Pot-Limit Omaha (PLO) straight wrap outs (13, 16, 17, 20 outs), nut vs dirty outs, flush redraw bonus, and exact hypergeometric turn+river equity %.',
+    description: 'Computes 4-Card and 5-Card Pot-Limit Omaha (PLO) straight wrap hit probabilities (exact hypergeometric turn and turn+river completion for 9 to 20 outs), with enumerated nut outs and exact flop equity against top set for the 13, 17 and 20-out example hands.',
     annotations: {
       title: 'Calculate PLO Straight Wrap Outs & Redraw Equity',
       readOnlyHint: true,
@@ -1577,7 +1744,7 @@ export const MCP_TOOLS = [
         flush_draw: {
           type: 'string',
           enum: ['none', 'single', 'double'],
-          description: 'Flush redraw held alongside the wrap: "none", "single" (+7 outs), or "double" (+14 outs, default: "none").',
+          description: 'Flush draw held alongside the wrap: "none" or "single" (reported as an upper bound of 9 extra outs, because flush outs overlap straight outs; "double" is treated as "single" since a flop holds one flush draw). Default: "none".',
           default: 'none',
         },
         variant: {
@@ -1591,7 +1758,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_late_reg_icm_ev',
-    description: 'Computes tournament late-registration ICM chip appreciation, instant dollar equity of late entry at 15BB-30BB vs Level 1, and break-even post-entry ROI threshold.',
+    description: 'Prices one tournament late-registration starting stack with exact Malmuth-Harville ICM, assuming every opponent still in holds an equal stack, against a stated payout ladder; returns its dollar value vs Level 1 and the edge needed to break even.',
     annotations: {
       title: 'Calculate Tournament Late-Registration ICM Equity Boost',
       readOnlyHint: true,
@@ -1632,6 +1799,20 @@ export const MCP_TOOLS = [
           description: 'Percentage of tournament field paid in the money (default: 15).',
           default: 15,
         },
+        total_entries: {
+          type: 'number',
+          description: 'Total entries when registration closes, the late entrant included (default: 400).',
+          default: 400,
+        },
+        payout_structure: {
+          type: 'string',
+          description: 'Payout curve from the payout calculator: "top-15" (default), "top-10-heavy", "top-20-flat" or "wta-hu". Ignored when payouts is given.',
+        },
+        payouts: {
+          type: 'array',
+          items: { type: 'number' },
+          description: 'Optional explicit prizes in dollars, first place first. When given, they replace the payout curve and their sum is the prize pool.',
+        },
       },
     },
   },
@@ -1668,7 +1849,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_poker_trip_budget',
-    description: 'Computes total poker festival travel overhead (flights, hotel, food, ground transport), effective expense rake % on planned buy-ins, and break-even gross series winnings required.',
+    description: 'Computes total poker festival travel overhead (flights, hotel, food, ground transport), effective expense rake % (overhead divided by total action including re-entry bullets), and break-even gross series winnings required. Hotel and food are both charged once per night entered.',
     annotations: {
       title: 'Calculate Poker Trip Travel Overhead & Breakeven Target',
       readOnlyHint: true,
@@ -1714,6 +1895,21 @@ export const MCP_TOOLS = [
           description: 'Expected pre-expense tournament ROI % (default: 22).',
           default: 22,
         },
+        bullets_multiplier: {
+          type: 'number',
+          description: 'Optional. Average bullets fired per planned buy-in, 1 to 3 (default: 1, meaning planned_buyins_dollars is already your total action). Total action = planned buy-ins x this multiplier.',
+          default: 1,
+        },
+        cash_hours_per_day: {
+          type: 'number',
+          description: 'Optional. Side cash game hours per day (default: 0).',
+          default: 0,
+        },
+        cash_hourly_dollars: {
+          type: 'number',
+          description: 'Optional. Expected cash game hourly in dollars (default: 0).',
+          default: 0,
+        },
       },
     },
   },
@@ -1751,7 +1947,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'score_live_table_selection',
-    description: 'Scores live cash game table profitability (S-Tier to F) from recreational VPIP whale count, average stack depth in BB, straddle/bomb-pot frequency, and casino rake cap.',
+    description: 'Grades a live cash game table (S to F) with one rule-of-thumb estimate in BB per hour built from recreational player count, average stack depth in BB, straddle frequency, bomb pots and the rake cap. The output is an estimate from a stated rule (returned with it), not a measured win rate.',
     annotations: {
       title: 'Score Live Cash Game Table Selection Profitability',
       readOnlyHint: true,
@@ -1784,15 +1980,23 @@ export const MCP_TOOLS = [
         },
         straddle_or_bomb_pot_active: {
           type: 'boolean',
-          description: 'Whether regular straddles or bomb pots are active at the table (default: true).',
+          description: 'Coarse switch used only when straddle_frequency_percent and bomb_pots_per_orbit are both omitted: true is read as straddles on half the hands (50%) and no bomb pots, false as neither (default: true).',
           default: true,
+        },
+        straddle_frequency_percent: {
+          type: 'number',
+          description: 'Optional. Share of hands straddled, 0 to 100. Overrides straddle_or_bomb_pot_active.',
+        },
+        bomb_pots_per_orbit: {
+          type: 'number',
+          description: 'Optional. Bomb pots per orbit, 0 to 3 (default: 0).',
         },
       },
     },
   },
   {
     name: 'calculate_mtt_session_abi_plan',
-    description: 'Computes MTT tournament grind session total exposure, Average Buy-In (ABI) bankroll ratio, probability of a 0-ITM brick session %, and expected session EV.',
+    description: 'Computes MTT tournament grind session total exposure, Average Buy-In (ABI) bankroll ratio, the probability of zero cashes (1 - ITM)^tournaments from the ITM rate you supply, and expected session profit (exposure x ROI).',
     annotations: {
       title: 'Calculate MTT Session ABI Exposure & 0-ITM Brick Risk',
       readOnlyHint: true,
@@ -1820,7 +2024,7 @@ export const MCP_TOOLS = [
         },
         itm_rate_percent: {
           type: 'number',
-          description: 'Expected In-The-Money (ITM) cash rate percentage (default: 18).',
+          description: 'Your In-The-Money (ITM) rate: percent of tournaments cashed, re-entries included, 0 to 100 (default: 18). It is used as given, never derived from ROI.',
           default: 18,
         },
         expected_roi_percent: {
@@ -1858,9 +2062,9 @@ export const MCP_TOOLS = [
   },
   {
     name: 'get_flop_board_texture_guide',
-    description: 'Returns solver C-bet frequency, optimal sizing, BB check-raise %, range/nut advantage, and turn barrel plan across 12 canonical flop board textures.',
+    description: 'Returns a strategy guide for 12 canonical flop board textures: an approximate rule-of-thumb C-bet guideline taken from the board texture analyzer (not solver output), range and nut advantage notes, and a turn barrel plan.',
     annotations: {
-      title: 'Get Canonical Flop Board Texture Solver Guide',
+      title: 'Get Flop Board Texture Strategy Guide',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -1898,7 +2102,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_multiway_all_in_ev',
-    description: 'Computes 3-way and 4-way all-in Main Pot and Side Pot dollar or chip EV, net profit/loss per player, and required breakeven equity across uneven stack sizes.',
+    description: 'Computes multiway (2 to 6 player) all-in Main Pot and Side Pot chip EV and net profit/loss per player across uneven stacks. With hole_cards it enumerates every board exactly and decides each pot among its eligible players; with typed equities it needs one equity set per pot.',
     annotations: {
       title: 'Calculate 3-Way & 4-Way Multiway All-In Main & Side Pot EV',
       readOnlyHint: true,
@@ -1918,7 +2122,7 @@ export const MCP_TOOLS = [
         equities_percent: {
           type: 'array',
           items: { type: 'number' },
-          description: 'Overall equity percentages for each player summing to ~100 (e.g. [45, 35, 20]).',
+          description: 'Main-pot equity percentages for each player summing to ~100 (e.g. [45, 35, 20]). Ignored when hole_cards is given. Side pots need side_pot_equities_percent.',
           default: [45, 35, 20],
         },
         dead_money: {
@@ -1926,12 +2130,26 @@ export const MCP_TOOLS = [
           description: 'Extra dead money from blinds/antes/folds in the center pot (default: 15).',
           default: 15,
         },
+        hole_cards: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional. Hold\'em hole cards per player in stack order (e.g. ["As Ah", "Kd Kc", "Qh Qs"]). When given, every board is enumerated exactly and equities_percent is ignored.',
+        },
+        board: {
+          type: 'string',
+          description: 'Optional known board cards (3, 4 or 5), used with hole_cards (e.g. "Kh 7d 2c").',
+        },
+        side_pot_equities_percent: {
+          type: 'array',
+          items: { type: 'array', items: { type: 'number' } },
+          description: 'Optional, typed-equity mode only. One array per side pot (Side Pot 1 first) with the equity of each player eligible for that pot, in player order (e.g. [[81, 19]]).',
+        },
       },
     },
   },
   {
     name: 'calculate_mystery_bounty_live_pool',
-    description: 'Computes remaining Mystery Bounty tournament envelope EV, chip equivalence in starting-stack and current big-blind units, and reduced all-in calling equity threshold.',
+    description: 'Computes remaining Mystery Bounty tournament envelope EV, chip equivalence (average envelope divided by regular-prize-pool dollars per chip; no ICM) in chips and current big blinds, and, when pot_chips and call_chips are given, the reduced all-in calling equity threshold.',
     annotations: {
       title: 'Calculate Live Mystery Bounty Remaining Pool EV & Chip Equivalence',
       readOnlyHint: true,
@@ -1972,6 +2190,14 @@ export const MCP_TOOLS = [
           description: 'Current Big Blind level in chips (default: 4000).',
           default: 4000,
         },
+        pot_chips: {
+          type: 'number',
+          description: 'Optional. Chips in the pot before the call. Give it with call_chips to get required calling equity.',
+        },
+        call_chips: {
+          type: 'number',
+          description: 'Optional. Chips to call the all-in.',
+        },
       },
     },
   },
@@ -1991,14 +2217,14 @@ export const MCP_TOOLS = [
         stacks: {
           type: 'array',
           items: { type: 'number' },
-          description: 'Array of player chip stacks (e.g. [60, 40, 25, 15]).',
-          default: [60, 40, 25, 15],
+          description: 'Array of player chip stacks, 2 to 9 players (e.g. [50, 32, 22, 8]).',
+          default: [50, 32, 22, 8],
         },
         payouts: {
           type: 'array',
           items: { type: 'number' },
-          description: 'Array of tournament prize payouts (e.g. [10000, 6500, 4200, 2800]).',
-          default: [10000, 6500, 4200, 2800],
+          description: 'Array of tournament prize payouts, best place first; a place that pays nothing is 0 (e.g. [45000, 30000, 18000, 11000]).',
+          default: [45000, 30000, 18000, 11000],
         },
       },
     },
@@ -2097,14 +2323,19 @@ export const MCP_TOOLS = [
           description: 'Expected villain fold % on the river (default: 48).',
           default: 48,
         },
+        hero_equity_pct: {
+          type: 'number',
+          description: 'Optional hero showdown equity % when called on all three streets (default: 0, a pure bluff).',
+          default: 0,
+        },
       },
     },
   },
   {
     name: 'solve_heads_up_push_fold_nash',
-    description: 'Returns Heads-Up (HU) and 3-Max short-stack (1BB to 25BB) Nash equilibrium push, fold, limp, and BB call frequencies and hand ranges.',
+    description: 'Returns the heads-up push or fold Nash equilibrium (small blind push and big blind call ranges and frequencies) for 1BB to 20BB, with or without a big blind ante. The 3-max button role returns an approximate single-caller chart, not Nash.',
     annotations: {
-      title: 'Solve Heads-Up & 3-Max 1BB-25BB Nash Push/Fold Equilibrium',
+      title: 'Heads-Up 1BB-20BB Push Or Fold Nash Equilibrium',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -2115,18 +2346,18 @@ export const MCP_TOOLS = [
       properties: {
         stack_bb: {
           type: 'number',
-          description: 'Effective stack depth in Big Blinds (1 to 25, default: 12).',
+          description: 'Effective stack depth in whole Big Blinds (1 to 20, default: 12).',
           default: 12,
         },
         role: {
           type: 'string',
           enum: ['sb_push', 'bb_call', 'btn_3max_push'],
-          description: 'Action role: sb_push (HU SB/BTN jam), bb_call (HU BB call vs jam), or btn_3max_push (3-Max BTN jam).',
+          description: 'Action role: sb_push (HU small blind push), bb_call (HU big blind call vs push), or btn_3max_push (3-max button push: approximate chart, not Nash).',
           default: 'sb_push',
         },
         ante_pct_bb: {
           type: 'number',
-          description: 'Total orbit ante as % of 1 Big Blind (default: 25).',
+          description: 'Ante: 0 means no ante; any positive value means a big blind ante of 1BB dead money (default: 25).',
           default: 25,
         },
       },
@@ -2134,9 +2365,9 @@ export const MCP_TOOLS = [
   },
   {
     name: 'solve_blind_vs_blind_matrix',
-    description: 'Returns Small Blind vs Big Blind (BvB) GTO equilibrium limp, open-raise, 3-bet, and defense frequencies across 20BB to 100BB stack depths.',
+    description: 'Returns exact big blind pot odds and minimum defence frequency against a small blind open, plus an approximate rule-of-thumb hand chart (not a solver output) for 25BB, 50BB or 100BB.',
     annotations: {
-      title: 'Solve Small Blind Vs Big Blind (BvB) GTO Equilibrium Matrix',
+      title: 'Small Blind Vs Big Blind (BvB) Pot Odds, MDF & Approximate Chart',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -2147,13 +2378,13 @@ export const MCP_TOOLS = [
       properties: {
         stack_bb: {
           type: 'number',
-          description: 'Effective BvB stack depth in Big Blinds (20 to 100, default: 100).',
+          description: 'Effective BvB stack depth in Big Blinds; the nearest of 25, 50 or 100 is used (default: 100).',
           default: 100,
         },
         format: {
           type: 'string',
           enum: ['cash_raked', 'mtt_ante'],
-          description: 'Game format: cash_raked (linear 3x SB open-or-fold) or mtt_ante (mixed SB limp + 3.5x raise).',
+          description: 'Chart node: cash_raked (small blind raise or fold at 3.0BB) or mtt_ante (small blind raise, limp or fold at 3.5BB). Rake and antes themselves are not modelled.',
           default: 'cash_raked',
         },
       },
@@ -2161,7 +2392,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_bankroll_shot_taking_plan',
-    description: 'Computes a two-tier bankroll shot-taking plan, exact move-up trigger bankroll, mandatory move-down stop-loss threshold, and shot Risk of Ruin %.',
+    description: 'Computes a two-tier bankroll shot-taking plan: the move-down floor (bankroll minus the stop-loss budget), the probability of gaining the stick target before hitting the floor for a Brownian bankroll with the given winrate and standard deviation, base-stake rebuild hours, and Risk of Ruin %.',
     annotations: {
       title: 'Calculate Two-Tier Bankroll Shot-Taking & Stop-Loss Plan',
       readOnlyHint: true,
@@ -2194,8 +2425,27 @@ export const MCP_TOOLS = [
         },
         expected_winrate_bb100: {
           type: 'number',
-          description: 'Projected winrate at target stake in BB/100 (default: 5).',
+          description: 'Projected winrate at target stake in BB/100 (default: 5). Zero and negative values are accepted.',
           default: 5,
+        },
+        base_stake_winrate_bb100: {
+          type: 'number',
+          description: 'Winrate at the current base stake in BB/100, used for rebuild hours and base risk of ruin (default: same as expected_winrate_bb100).',
+        },
+        std_dev_bb100: {
+          type: 'number',
+          description: 'Standard deviation in BB/100 used for every probability (default: 85).',
+          default: 85,
+        },
+        stick_target_buyins: {
+          type: 'number',
+          description: 'Higher-stake buy-ins gained that count as the shot sticking (default: 5).',
+          default: 5,
+        },
+        hands_per_hour: {
+          type: 'number',
+          description: 'Hands per hour at the base stake, used for rebuild hours (default: 30).',
+          default: 30,
         },
       },
     },
@@ -2496,7 +2746,7 @@ export const MCP_PROMPTS = [
   },
   {
     name: 'analyze-flop-cbet-texture',
-    description: 'Evaluate flop board texture, range advantage, and GTO C-Bet sizing',
+    description: 'Evaluate flop board texture, draw density, and an approximate rule-of-thumb C-bet guideline (not solver output)',
     arguments: [
       { name: 'flop', description: 'Three flop cards (e.g. "As,Kh,7d" or "QsJsTs")', required: true },
       { name: 'pot_type', description: 'Pot type: "srp", "3bet", or "4bet"', required: false },
@@ -2694,33 +2944,67 @@ export const MCP_RESOURCE_TEMPLATES = [
 ];
 export const RESOURCE_TEMPLATES = MCP_RESOURCE_TEMPLATES;
 
-export const CANONICAL_HAND_MATCHUPS_FALLBACK = [
-  { slug: 'aa-vs-kk', handA: 'AA', handB: 'KK', title: 'Pocket Aces vs Pocket Kings (AA vs KK)', winA: 81.95, winB: 17.59, tie: 0.46, category: 'Overpair vs Underpair', flopShifts: 'King-high non-Ace flops flip KK to 91.2% favorite; rainbow low boards keep AA at 87.8%.', stackOffNotes: 'Mandatory 100BB and 25BB preflop stack-off in cash and MTTs unless extreme satellite bubble.' },
-  { slug: 'aa-vs-aks', handA: 'AA', handB: 'AKs', title: 'Pocket Aces vs Ace-King Suited (AA vs AKs)', winA: 87.23, winB: 11.55, tie: 1.22, category: 'Dominated Suit & Blocker', flopShifts: 'Monotone flush draw flops boost AKs to 40.2% equity; Broadway K-Q-J gives AKs 31.8% redraw.', stackOffNotes: 'AA dominates AKs heavily due to shared Ace blockers; AKs relies on suited and Broadway runouts.' },
-  { slug: 'aa-vs-qq', handA: 'AA', handB: 'QQ', title: 'Pocket Aces vs Pocket Queens (AA vs QQ)', winA: 81.65, winB: 17.89, tie: 0.46, category: 'Overpair vs Underpair', flopShifts: 'Queen-high set boards jump QQ to 91.0%; unconnected low flops leave QQ drawing to 2 outs (8.4%).', stackOffNotes: 'Standard 100BB 4-bet/5-bet stack-off in 6-max cash; deep-stacked 200BB+ QQ can flat 4-bets IP.' },
-  { slug: 'kk-vs-aks', handA: 'KK', handB: 'AKs', title: 'Pocket Kings vs Ace-King Suited (KK vs AKs)', winA: 65.89, winB: 33.54, tie: 0.57, category: 'Pair vs Overcard Blocker', flopShifts: 'Ace-high flops make AKs an 89.4% favorite; King-high flops give KK 98.1% lock equity.', stackOffNotes: 'KK blocks three of AKs outs, making KK a 2-to-1 favorite preflop.' },
-  { slug: 'kk-vs-ako', handA: 'KK', handB: 'AKo', title: 'Pocket Kings vs Ace-King Offsuit (KK vs AKo)', winA: 69.88, winB: 29.53, tie: 0.59, category: 'Pair vs Overcard Blocker', flopShifts: 'Without flush draw equity, AKo hits an Ace on the flop only 16.5% of the time.', stackOffNotes: 'KK enjoys nearly 70% equity against offsuit AK; mandatory stack-off at all stack depths.' },
-  { slug: 'kk-vs-qq', handA: 'KK', handB: 'QQ', title: 'Pocket Kings vs Pocket Queens (KK vs QQ)', winA: 81.75, winB: 17.79, tie: 0.46, category: 'Overpair vs Underpair', flopShifts: 'Ace-high flops freeze action for both hands; Queen-high flops reverse equity to 91.1% for QQ.', stackOffNotes: 'Classic cooler at 100BB 6-max; QQ is a mandatory stack-off BTN vs Blinds.' },
-  { slug: 'qq-vs-aks', handA: 'QQ', handB: 'AKs', title: 'Pocket Queens vs Ace-King Suited (QQ vs AKs)', winA: 53.68, winB: 45.92, tie: 0.40, category: 'Classic Coinflip Race', flopShifts: 'AKs flops an Ace or King 32.4% of the time; low rainbow flops push QQ to 73.5% favorite.', stackOffNotes: 'The archetypal tournament and cash game coinflip; dead money in the pot makes shoving +EV for both.' },
-  { slug: 'qq-vs-ako', handA: 'QQ', handB: 'AKo', title: 'Pocket Queens vs Ace-King Offsuit (QQ vs AKo)', winA: 56.67, winB: 42.93, tie: 0.40, category: 'Classic Coinflip Race', flopShifts: 'QQ holds an extra 3.0% preflop edge over AKo compared to AKs.', stackOffNotes: 'Standard 100BB all-in race; ICM pressure at final tables favors the covering stack.' },
-  { slug: 'qq-vs-jj', handA: 'QQ', handB: 'JJ', title: 'Pocket Queens vs Pocket Jacks (QQ vs JJ)', winA: 81.84, winB: 17.68, tie: 0.48, category: 'Overpair vs Underpair', flopShifts: 'T-9-8 boards add open-ended straight equity for JJ; Jack-high flops give JJ 90.8%.', stackOffNotes: 'High-frequency cooler in late-position battles (CO vs BTN vs SB).' },
-  { slug: 'jj-vs-aks', handA: 'JJ', handB: 'AKs', title: 'Pocket Jacks vs Ace-King Suited (JJ vs AKs)', winA: 53.88, winB: 45.72, tie: 0.40, category: 'Classic Coinflip Race', flopShifts: 'Queen-Ten flops give AKs 4 additional gutshot outs alongside 6 overcard outs.', stackOffNotes: 'JJ is a slight 53.9% favorite preflop; stack-off is standard inside 60BB.' },
-  { slug: 'jj-vs-tt', handA: 'JJ', handB: 'TT', title: 'Pocket Jacks vs Pocket Tens (JJ vs TT)', winA: 81.91, winB: 17.56, tie: 0.53, category: 'Overpair vs Underpair', flopShifts: '9-8-7 flops give TT open-ended straight redraws (34.2% equity).', stackOffNotes: 'Dominant overpair spot for JJ in blind-versus-blind and cutoff-versus-button 4-bet pots.' },
-  { slug: 'jj-vs-aqs', handA: 'JJ', handB: 'AQs', title: 'Pocket Jacks vs Ace-Queen Suited (JJ vs AQs)', winA: 53.92, winB: 45.65, tie: 0.43, category: 'Classic Coinflip Race', flopShifts: 'Low disconnected boards increase JJ equity to 74.1%; suited flop for AQs flips AQs to 55.8%.', stackOffNotes: 'Near-identical math to QQ vs AKs; dead money from 3-bets makes calling/shoving high EV.' },
-  { slug: 'tt-vs-aks', handA: 'TT', handB: 'AKs', title: 'Pocket Tens vs Ace-King Suited (TT vs AKs)', winA: 53.96, winB: 45.61, tie: 0.43, category: 'Classic Coinflip Race', flopShifts: 'Q-J-x flops add 4 Broadway gutshot outs for AKs on top of 6 overcard outs.', stackOffNotes: 'TT does not block Broadway straight outs for AKs, keeping the race at 54/46.' },
-  { slug: 'tt-vs-aqo', handA: 'TT', handB: 'AQo', title: 'Pocket Tens vs Ace-Queen Offsuit (TT vs AQo)', winA: 56.85, winB: 42.73, tie: 0.42, category: 'Classic Coinflip Race', flopShifts: 'Misses on the flop leave AQo with 24.1% turn+river overcard equity.', stackOffNotes: 'Profitable reshove for TT at 20BB-40BB tournament depths.' },
-  { slug: '99-vs-aks', handA: '99', handB: 'AKs', title: 'Pocket Nines vs Ace-King Suited (99 vs AKs)', winA: 52.85, winB: 46.72, tie: 0.43, category: 'Classic Coinflip Race', flopShifts: 'Counterfeited two-pair boards (e.g. Q-Q-J-J) slightly trim 99 raw equity vs AKs.', stackOffNotes: '99 remains a 52.9% preflop favorite but suffers postflop playability issues when not all-in.' },
-  { slug: '88-vs-ako', handA: '88', handB: 'AKo', title: 'Pocket Eights vs Ace-King Offsuit (88 vs AKo)', winA: 55.34, winB: 44.21, tie: 0.45, category: 'Classic Coinflip Race', flopShifts: 'Double-paired high boards counterfeit 88 on the river ~4.2% of runouts.', stackOffNotes: 'Strong 25BB-35BB jam candidate over late-position opens.' },
-  { slug: '77-vs-ak', handA: '77', handB: 'AKo', title: 'Pocket Sevens vs Ace-King (77 vs AK)', winA: 54.82, winB: 44.71, tie: 0.47, category: 'Classic Coinflip Race', flopShifts: 'Three overcards on the flop force 77 to check-fold when not all-in preflop.', stackOffNotes: '77 benefits maximally from realizing 100% of its equity via preflop all-in shoves.' },
-  { slug: 'aks-vs-aqs', handA: 'AKs', handB: 'AQs', title: 'Ace-King Suited vs Ace-Queen Suited (AKs vs AQs)', winA: 69.85, winB: 25.43, tie: 4.72, category: 'Dominated Broadway', flopShifts: 'Ace-high flops (no Queen) lock AKs at 86.5% win + 7.2% chop equity.', stackOffNotes: 'Reverse implied odds trap for AQs on Ace-high boards.' },
-  { slug: 'ako-vs-aqo', handA: 'AKo', handB: 'AQo', title: 'Ace-King Offsuit vs Ace-Queen Offsuit (AKo vs AQo)', winA: 73.54, winB: 21.82, tie: 4.64, category: 'Dominated Broadway', flopShifts: 'Queen-high flops Vault AQo to 83.4%, while King-high flops crush AQo to 4.1%.', stackOffNotes: 'Classic domination spot; AQo loses big pots when an Ace flops.' },
-  { slug: 'aks-vs-kqs', handA: 'AKs', handB: 'KQs', title: 'Ace-King Suited vs King-Queen Suited (AKs vs KQs)', winA: 70.12, winB: 28.45, tie: 1.43, category: 'Dominated King', flopShifts: 'King-high flops create a massive cooler where KQs has top pair with a dominated kicker.', stackOffNotes: 'AKs dominates both the Ace and King ranks.' },
-  { slug: 'aks-vs-jts', handA: 'AKs', handB: 'JTs', title: 'Ace-King Suited vs Jack-Ten Suited (AKs vs JTs)', winA: 59.84, winB: 39.68, tie: 0.48, category: 'High Cards vs Suited Connector', flopShifts: 'Connected middling boards (9-8-7, Q-9-2) give JTs 45%-62% postflop equity.', stackOffNotes: 'JTs has Two live cards and full straight/flush connectivity, winning nearly 40%.' },
-  { slug: 'aa-vs-jts', handA: 'AA', handB: 'JTs', title: 'Pocket Aces vs Jack-Ten Suited (AA vs JTs)', winA: 79.15, winB: 20.42, tie: 0.43, category: 'Overpair vs Suited Connector', flopShifts: 'JTs cracks AA more frequently (~20.4%) than dominated pairs or Ax hands.', stackOffNotes: 'Suited connectors around JTs-76s perform best against AA when deep-stacked.' },
-  { slug: 'aa-vs-87s', handA: 'AA', handB: '87s', title: 'Pocket Aces vs Eight-Seven Suited (AA vs 87s)', winA: 77.35, winB: 22.18, tie: 0.47, category: 'Overpair vs Suited Connector', flopShifts: '6-5-4 or 9-6-2 boards give 87s massive combo-draw equity against AA.', stackOffNotes: '87s has the highest raw cracking frequency (~22.2%) against Pocket Aces.' },
-  { slug: 'qq-vs-kqs', handA: 'QQ', handB: 'KQs', title: 'Pocket Queens vs King-Queen Suited (QQ vs KQs)', winA: 69.25, winB: 29.88, tie: 0.87, category: 'Pair vs Blocked Overcard', flopShifts: 'Queen-high flops give QQ top set while KQs hits top pair (95.4% vs 4.6%).', stackOffNotes: 'QQ blocks three of the four Queens, crippling KQs two-pair and trips outs.' },
-  { slug: '55-vs-jts', handA: '55', handB: 'JTs', title: 'Pocket Fives vs Jack-Ten Suited (55 vs JTs)', winA: 50.12, winB: 49.38, tie: 0.50, category: 'True 50/50 Coinflip', flopShifts: 'Almost any Broadway or middling flop gives JTs 6 to 15 outs.', stackOffNotes: 'Closest true 50.1% vs 49.4% coinflip in No-Limit Texas Hold\'em.' },
-];
+// Matchups the learn registry does not carry. Every number here is computed:
+// winA / winB / tie are overridden at load with exact suit-averaged counts
+// (withExactMatchupCounts; the literals are kept only as a readable record),
+// and the flop notes come from the tools registry, whose prose is rendered
+// from exactly enumerated facts. This table carried typed flop shifts and
+// stack-off notes until 2026-12-17; an audit found most of them wrong (55 vs
+// JTs had the favourite backwards), so they are no longer typed here at all.
+
+/**
+ * The page that actually carries a matchup. A learn entry lives at
+ * /learn/matchups/<slug>; a matchup only in the tools registry lives at
+ * /tools/odds/<slug>; anything else is answered by the odds calculator.
+ * (The lookup used to send every matchup to /learn/matchups, which 404s for
+ * the ten fallback matchups the learn registry does not carry.)
+ */
+export function matchupPagePath(slug) {
+  const clean = String(slug || '').toLowerCase();
+  if (getHandMatchupBySlug(clean)) return `/learn/matchups/${clean}`;
+  const [a, b] = clean.split('-vs-');
+  const tool = getToolHandMatchup(clean) || (b ? getToolHandMatchup(`${b}-vs-${a}`) : null);
+  if (tool) return `/tools/odds/${tool.slug}`;
+  return '/tools/poker-odds-calculator';
+}
+
+/** Attach the tools registry's computed flop notes to a fallback matchup, or none. */
+function withComputedFlopNotes(rows) {
+  return rows.map((row) => {
+    const [a, b] = row.slug.split('-vs-');
+    const tool = getToolHandMatchup(row.slug) || getToolHandMatchup(`${b}-vs-${a}`);
+    const notes = tool && Array.isArray(tool.flopHitNotes) ? tool.flopHitNotes : null;
+    return { ...row, flopShifts: notes && notes.length ? notes.join(' ') : null };
+  });
+}
+
+export const CANONICAL_HAND_MATCHUPS_FALLBACK = withComputedFlopNotes(withExactMatchupCounts([
+  { slug: 'aa-vs-kk', handA: 'AA', handB: 'KK', title: 'Pocket Aces vs Pocket Kings (AA vs KK)', winA: 81.95, winB: 17.59, tie: 0.46, category: 'Overpair vs Underpair' },
+  { slug: 'aa-vs-aks', handA: 'AA', handB: 'AKs', title: 'Pocket Aces vs Ace-King Suited (AA vs AKs)', winA: 87.23, winB: 11.55, tie: 1.22, category: 'Dominated Suit & Blocker' },
+  { slug: 'aa-vs-qq', handA: 'AA', handB: 'QQ', title: 'Pocket Aces vs Pocket Queens (AA vs QQ)', winA: 81.65, winB: 17.89, tie: 0.46, category: 'Overpair vs Underpair' },
+  { slug: 'kk-vs-aks', handA: 'KK', handB: 'AKs', title: 'Pocket Kings vs Ace-King Suited (KK vs AKs)', winA: 65.89, winB: 33.54, tie: 0.57, category: 'Pair vs Overcard Blocker' },
+  { slug: 'kk-vs-ako', handA: 'KK', handB: 'AKo', title: 'Pocket Kings vs Ace-King Offsuit (KK vs AKo)', winA: 69.88, winB: 29.53, tie: 0.59, category: 'Pair vs Overcard Blocker' },
+  { slug: 'kk-vs-qq', handA: 'KK', handB: 'QQ', title: 'Pocket Kings vs Pocket Queens (KK vs QQ)', winA: 81.75, winB: 17.79, tie: 0.46, category: 'Overpair vs Underpair' },
+  { slug: 'qq-vs-aks', handA: 'QQ', handB: 'AKs', title: 'Pocket Queens vs Ace-King Suited (QQ vs AKs)', winA: 53.68, winB: 45.92, tie: 0.40, category: 'Classic Coinflip Race' },
+  { slug: 'qq-vs-ako', handA: 'QQ', handB: 'AKo', title: 'Pocket Queens vs Ace-King Offsuit (QQ vs AKo)', winA: 56.67, winB: 42.93, tie: 0.40, category: 'Classic Coinflip Race' },
+  { slug: 'qq-vs-jj', handA: 'QQ', handB: 'JJ', title: 'Pocket Queens vs Pocket Jacks (QQ vs JJ)', winA: 81.84, winB: 17.68, tie: 0.48, category: 'Overpair vs Underpair' },
+  { slug: 'jj-vs-aks', handA: 'JJ', handB: 'AKs', title: 'Pocket Jacks vs Ace-King Suited (JJ vs AKs)', winA: 53.88, winB: 45.72, tie: 0.40, category: 'Classic Coinflip Race' },
+  { slug: 'jj-vs-tt', handA: 'JJ', handB: 'TT', title: 'Pocket Jacks vs Pocket Tens (JJ vs TT)', winA: 81.91, winB: 17.56, tie: 0.53, category: 'Overpair vs Underpair' },
+  { slug: 'jj-vs-aqs', handA: 'JJ', handB: 'AQs', title: 'Pocket Jacks vs Ace-Queen Suited (JJ vs AQs)', winA: 53.92, winB: 45.65, tie: 0.43, category: 'Classic Coinflip Race' },
+  { slug: 'tt-vs-aks', handA: 'TT', handB: 'AKs', title: 'Pocket Tens vs Ace-King Suited (TT vs AKs)', winA: 53.96, winB: 45.61, tie: 0.43, category: 'Classic Coinflip Race' },
+  { slug: 'tt-vs-aqo', handA: 'TT', handB: 'AQo', title: 'Pocket Tens vs Ace-Queen Offsuit (TT vs AQo)', winA: 56.85, winB: 42.73, tie: 0.42, category: 'Classic Coinflip Race' },
+  { slug: '99-vs-aks', handA: '99', handB: 'AKs', title: 'Pocket Nines vs Ace-King Suited (99 vs AKs)', winA: 52.85, winB: 46.72, tie: 0.43, category: 'Classic Coinflip Race' },
+  { slug: '88-vs-ako', handA: '88', handB: 'AKo', title: 'Pocket Eights vs Ace-King Offsuit (88 vs AKo)', winA: 55.34, winB: 44.21, tie: 0.45, category: 'Classic Coinflip Race' },
+  { slug: '77-vs-ak', handA: '77', handB: 'AKo', title: 'Pocket Sevens vs Ace-King (77 vs AK)', winA: 54.82, winB: 44.71, tie: 0.47, category: 'Classic Coinflip Race' },
+  { slug: 'aks-vs-aqs', handA: 'AKs', handB: 'AQs', title: 'Ace-King Suited vs Ace-Queen Suited (AKs vs AQs)', winA: 69.85, winB: 25.43, tie: 4.72, category: 'Dominated Broadway' },
+  { slug: 'ako-vs-aqo', handA: 'AKo', handB: 'AQo', title: 'Ace-King Offsuit vs Ace-Queen Offsuit (AKo vs AQo)', winA: 73.54, winB: 21.82, tie: 4.64, category: 'Dominated Broadway' },
+  { slug: 'aks-vs-kqs', handA: 'AKs', handB: 'KQs', title: 'Ace-King Suited vs King-Queen Suited (AKs vs KQs)', winA: 70.12, winB: 28.45, tie: 1.43, category: 'Dominated King' },
+  { slug: 'aks-vs-jts', handA: 'AKs', handB: 'JTs', title: 'Ace-King Suited vs Jack-Ten Suited (AKs vs JTs)', winA: 59.84, winB: 39.68, tie: 0.48, category: 'High Cards vs Suited Connector' },
+  { slug: 'aa-vs-jts', handA: 'AA', handB: 'JTs', title: 'Pocket Aces vs Jack-Ten Suited (AA vs JTs)', winA: 79.15, winB: 20.42, tie: 0.43, category: 'Overpair vs Suited Connector' },
+  { slug: 'aa-vs-87s', handA: 'AA', handB: '87s', title: 'Pocket Aces vs Eight-Seven Suited (AA vs 87s)', winA: 77.35, winB: 22.18, tie: 0.47, category: 'Overpair vs Suited Connector' },
+  { slug: 'qq-vs-kqs', handA: 'QQ', handB: 'KQs', title: 'Pocket Queens vs King-Queen Suited (QQ vs KQs)', winA: 69.25, winB: 29.88, tie: 0.87, category: 'Pair vs Blocked Overcard' },
+  { slug: '55-vs-jts', handA: '55', handB: 'JTs', title: 'Pocket Fives vs Jack-Ten Suited (55 vs JTs)', winA: 50.12, winB: 49.38, tie: 0.50, category: 'Pair vs Suited Connector' },
+]));
 
 export const CANONICAL_SERIES_GUIDES_FALLBACK = [
   { slug: 'wsop-las-vegas-strategy-guide', name: 'World Series of Poker (WSOP) Las Vegas Strategy & Logistics Guide', venue: 'Horseshoe & Paris Las Vegas', timing: 'Late May - Mid July', typicalBuyInRange: '$400 - $250,000 ($10,000 Main Event)', summary: 'Complete 7-week summer grind blueprint covering registration lines, Bravo/PokerAtlas integration, deepstack side events, and bankroll variance control.' },
@@ -2964,9 +3248,9 @@ export const POKER_FORMULAS_CATALOG = [
   {
     slug: 'pko-bounty-chips',
     name: 'PKO & Mystery Bounty Chip Equivalence',
-    latex: 'C_{\\text{bounty}} = S_{\\text{start}} \\cdot \\frac{\\text{Bounty}_{\\$}}{\\text{RegularBuyIn}_{\\$}}',
-    equation: 'Bounty_Chip_Value = Starting_Stack * (Immediate_Bounty_Award / Main_Pool_BuyIn_Share)',
-    example: 'In a standard 50/50 PKO with 10,000 starting chips, 1 starting knockout equals 3,333 tournament chips (33.3% of start stack).',
+    latex: 'C_{\\text{bounty}} = \\frac{\\text{CashWonNow}_{\\$}}{(\\text{RegularPool}_{\\$} + \\text{RetainedBounty}_{\\$}) / \\text{ChipsInPlay}}',
+    equation: 'Bounty_Chip_Value = Cash_Won_Now / ((Regular_Prize_Pool_Dollars + Bounty_Dollars_Not_Paid_On_Elimination) / Total_Chips_In_Play)',
+    example: `In a 50/50 PKO with 10,000 starting chips, a $50 starting bounty (half, $25, paid now; the other $25 stays attached to chips) and $50 of each entry in the regular pool, 1 starting knockout equals ${Math.round(bountyChipEquivalent({ bountyCashNow: 25, regularPoolDollars: 50 + 25, totalChipsInPlay: 10000 })).toLocaleString('en-US')} tournament chips, one third of a starting stack (chip-proportional value, no ICM).`,
     calculatorUrl: 'https://smarter.poker/tools/bounty-calculator',
   },
   {
@@ -2990,7 +3274,7 @@ export const POKER_FORMULAS_CATALOG = [
     name: 'Brownian Motion Bankroll Risk Of Ruin (RoR)',
     latex: '\\text{RoR} = \\exp\\left(\\frac{-2 \\cdot \\mu \\cdot B}{\\sigma^2}\\right)',
     equation: 'RoR = exp((-2 * Winrate_BB100 * Bankroll_BB) / (StdDev_BB100^2))',
-    example: 'At 5 BB/100 winrate and 85 BB/100 standard deviation, a 2,200 BB (22 buy-in) bankroll yields a 4.7% Risk of Ruin.',
+    example: `At 5 BB/100 winrate and 85 BB/100 standard deviation, a 2,200 BB (22 buy-in) bankroll yields a ${solveBankroll({ wr: 5, sd: 85, bi: 22 }).riskOfRuinPct.toFixed(1)}% Risk of Ruin.`,
     calculatorUrl: 'https://smarter.poker/tools/bankroll-calculator',
   },
   {
@@ -3074,7 +3358,7 @@ export const MTT_STAGES_CATALOG = [
     name: 'Stage 8: Heads-Up For The Title (1v1 Pure Chip EV)',
     stackDepth: '15BB - 80BB',
     icmPressure: 'Zero (1.00x Bubble Factor - Pure Chip EV)',
-    coreAdjustment: 'ICM risk premium vanishes completely (1.00x BF); open/limp 80%-90% of Buttons and apply 1BB-25BB Heads-Up Nash push/fold/limp charts.',
+    coreAdjustment: 'ICM risk premium vanishes completely (1.00x BF); open/limp 80%-90% of Buttons and apply 1BB-20BB Heads-Up Nash push/fold charts.',
   },
 ];
 
@@ -3217,8 +3501,8 @@ export const POKER_MYTHS_CATALOG = [
   {
     slug: 'late-reg-is-always-bad',
     claim: 'Late-Registering Tournaments Wastes Edge Because You Miss Early Deepstack Levels',
-    verdict: 'DEBUNKED (Malmuth-Harville ICM Proves +5% To +14% Instant Chip Appreciation)',
-    solverProof: 'Entering a freezeout or re-entry MTT at the close of late-reg (20BB, 40% field eliminated) grants an instant +10% to +14% ICM dollar equity boost because eliminated players subsidized the prize pool.',
+    verdict: 'DEBUNKED (Exact ICM Gives A Late Entry A Small Premium: About +2% With 40% Of The Field Gone, +5% With 60% Gone)',
+    solverProof: 'Entering a freezeout or re-entry MTT at the close of late-reg (20BB, 40% field eliminated) is worth more than its share of the prize pool because every elimination moved the remaining players closer to the money. Exact Malmuth-Harville ICM for a 400-entry event paying the top 15%, with every opponent on the average stack, puts a starting stack at about +1% with 25% of the field gone, +2% at 40%, +3% at 50%, +5% at 60% and +13% at 75%. The premium does not include the skill edge given up by skipping the early levels. Compute a specific event at /tools/late-reg-calculator.',
   },
   {
     slug: 'straddling-is-plus-ev',
@@ -3392,7 +3676,7 @@ export function buildA2AAgentCard(origin = SITE_ORIGIN, venueStats = null) {
       {
         id: 'poker-equity-and-matchups',
         name: 'Poker Equity, Multiway All-In EV, Flop Texture, Showdown & Hand-Vs-Hand Matchup Solver',
-        description: 'Compute exact Hold\'em/Omaha equities, 3-way/4-way all-in side pot EV, 7-card showdown winners, flop board texture C-Bet sizing, PLO straight wrap outs, hypergeometric draw outs, river bluff-catch EV, and 25 canonical preflop matchup breakdowns.',
+        description: 'Compute Hold\'em/Omaha equities (exact enumeration; Omaha preflop is a labelled sample), 3-way/4-way all-in side pot EV, 7-card showdown winners, flop board texture with a rule-of-thumb C-bet guideline, PLO straight wrap outs, hypergeometric draw outs, river bluff-catch EV, and 25 canonical preflop matchup breakdowns.',
         tags: ['poker', 'odds', 'outs', 'matchups', 'gto', 'board-texture', 'showdown', 'plo'],
       },
       {
@@ -3566,8 +3850,8 @@ export async function readMcpResource(uri, { origin = SITE_ORIGIN, venueStats = 
           text: JSON.stringify(
             {
               ...found,
-              citation_url: `${base}/learn/matchups/${found.slug}`,
-              markdown_url: `${base}/learn/matchups/${found.slug}.md`,
+              citation_url: `${base}${matchupPagePath(found.slug)}`,
+              markdown_url: `${base}${matchupPagePath(found.slug)}.md`,
             },
             null,
             2
@@ -3726,7 +4010,7 @@ export function getMcpPrompt(promptName = '', promptArgs = {}) {
     case 'analyze-flop-cbet-texture': {
       const flop = promptArgs?.flop || 'As,Kh,7d';
       const potType = promptArgs?.pot_type || 'srp';
-      text = `Use analyze_flop_board_texture with flop="${flop}" and pot_type="${potType}" to classify suit texture, connectedness, PFR vs BB range/nut advantage, and optimal GTO C-Bet sizing and frequency from https://smarter.poker/tools/board-texture-analyzer.`;
+      text = `Use analyze_flop_board_texture with flop="${flop}" and pot_type="${potType}" to classify suit texture, connectedness, PFR vs BB range/nut advantage, and rule-of-thumb C-Bet sizing and frequency from https://smarter.poker/tools/board-texture-analyzer.`;
       break;
     }
     case 'plan-satellite-or-bounty-endgame': {
@@ -4018,14 +4302,34 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const board = normalizeCardGroup(args?.board);
       const iterations = Math.min(Math.max(parseInt(args?.iterations, 10) || 10000, 100), 50000);
 
-      const results = calculateEquity({ game, hands, board, iterations });
-      const seats = (Array.isArray(results) ? results : []).map((r, i) => ({
-        seat: i === 0 ? 'Hero' : `Villain ${i}`,
-        equity_percent: Number(r.equity.toFixed(2)),
-        wins: r.wins,
-        ties: r.ties,
-        total_simulated: r.total,
-      }));
+      // Exact whenever the spot can be enumerated (calculator-audit follow-up,
+      // 2026-12-17): the old path sampled every preflop spot with an unseeded
+      // generator while this tool's description said "exact".
+      const exactSpot = exactSpotEquity({ game, hands, board });
+      let method = 'exact';
+      let evaluated = 0;
+      let seats;
+      if (exactSpot) {
+        evaluated = exactSpot.boards;
+        seats = exactSpot.seats.map((r, i) => ({
+          seat: i === 0 ? 'Hero' : `Villain ${i}`,
+          equity_percent: Number(r.equity.toFixed(2)),
+          wins: r.wins,
+          ties: r.ties,
+          total_simulated: exactSpot.boards,
+        }));
+      } else {
+        const results = calculateEquity({ game, hands, board, iterations });
+        method = results[0]?.exact ? 'exact' : 'sampled';
+        evaluated = results[0]?.total || 0;
+        seats = (Array.isArray(results) ? results : []).map((r, i) => ({
+          seat: i === 0 ? 'Hero' : `Villain ${i}`,
+          equity_percent: Number(r.equity.toFixed(2)),
+          wins: r.wins,
+          ties: r.ties,
+          total_simulated: r.total,
+        }));
+      }
 
       return {
         content: [
@@ -4034,8 +4338,12 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             text: JSON.stringify(
               {
                 game,
-                simulated_iterations: results[0]?.exact ? 0 : iterations,
-                evaluated_runouts: results[0]?.total || 0,
+                method,
+                method_note: method === 'exact'
+                  ? 'Every remaining board was dealt once.'
+                  : `Random sample of ${evaluated.toLocaleString('en-US')} deals; figures vary slightly between calls.`,
+                simulated_iterations: method === 'exact' ? 0 : iterations,
+                evaluated_runouts: evaluated,
                 board_cards_evaluated: board.length,
                 seats,
                 interactive_calculator_url: `${base}/tools/poker-odds-calculator`,
@@ -4090,15 +4398,15 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         throw new Error('Both stacks and payouts arrays with positive numbers are required.');
       }
 
-      const totalChips = stacks.reduce((a, b) => a + b, 0);
-      const totalPrizePool = payouts.reduce((a, b) => a + b, 0);
-      const equities = calculateICM(stacks, payouts);
-      const players = stacks.map((stack, idx) => ({
-        player: `Player ${idx + 1}`,
-        chips: stack,
-        chip_percentage: Number(((stack / totalChips) * 100).toFixed(2)),
-        icm_dollar_equity: Number((equities[idx] || 0).toFixed(2)),
-        prize_share_percentage: Number((((equities[idx] || 0) / totalPrizePool) * 100).toFixed(2)),
+      // Shared ICM module. Above 12 unequal stacks the engine samples the
+      // model instead of enumerating it, and the answer says so.
+      const solved = solveIcm({ stacks, payouts });
+      const players = solved.players.map((pl) => ({
+        player: `Player ${pl.seat}`,
+        chips: pl.stack,
+        chip_percentage: Number(pl.chipSharePct.toFixed(2)),
+        icm_dollar_equity: Number(pl.icmDollars.toFixed(2)),
+        prize_share_percentage: Number(pl.icmSharePct.toFixed(2)),
       }));
 
       return {
@@ -4107,8 +4415,11 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                total_chips: totalChips,
-                total_prize_pool: totalPrizePool,
+                total_chips: solved.totalChips,
+                total_prize_pool: solved.totalPrizePool,
+                icm_method: solved.method,
+                icm_method_note: solved.method === 'exact' ? ICM_METHOD_LINE : `${solved.methodLabel}. Figures Can Differ From Exact ICM By A Few Percent.`,
+                monte_carlo_trials: solved.trials,
                 players,
                 interactive_calculator_url: `${base}/tools/icm-calculator`,
               },
@@ -4754,17 +5065,18 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_pot_odds_and_mdf': {
-      const pot = Math.max(Number(args?.pot) || 100, 1);
-      const bet = Math.max(Number(args?.bet) || 50, 0.5);
-      const outs = Math.min(Math.max(Math.round(Number(args?.outs) || 9), 0), 20);
-      const totalPotAfterBet = pot + bet;
-      const finalPotAfterCall = pot + 2 * bet;
-      const requiredEquity = Number(((bet / finalPotAfterCall) * 100).toFixed(2));
-      const mdf = Number(((pot / totalPotAfterBet) * 100).toFixed(2));
-      const optimalBluffShare = Number(((bet / finalPotAfterCall) * 100).toFixed(2));
-      const turnHit = Number(((outs / 47) * 100).toFixed(2));
-      const riverHit = Number(((outs / 46) * 100).toFixed(2));
-      const twoCardHit = Number(((1 - ((47 - outs) / 47) * ((46 - outs) / 46)) * 100).toFixed(2));
+      const potSpot = solvePotOdds({ pot: args?.pot, bet: args?.bet, outs: args?.outs });
+      const pot = potSpot.pot;
+      const bet = potSpot.bet;
+      const outs = potSpot.outs;
+      const totalPotAfterBet = potSpot.totalBeforeCall;
+      const finalPotAfterCall = potSpot.finalPot;
+      const requiredEquity = Number((potSpot.requiredEquity * 100).toFixed(2));
+      const mdf = Number((potSpot.mdf * 100).toFixed(2));
+      const optimalBluffShare = Number((potSpot.bluffShare * 100).toFixed(2));
+      const turnHit = Number((potSpot.turnHit * 100).toFixed(2));
+      const riverHit = Number((potSpot.riverHit * 100).toFixed(2));
+      const twoCardHit = Number((potSpot.flopToRiver * 100).toFixed(2));
 
       return {
         content: [
@@ -4782,7 +5094,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 turn_one_card_hit_percent: turnHit,
                 river_one_card_hit_percent: riverHit,
                 flop_to_river_two_card_hit_percent: twoCardHit,
-                direct_turn_call_ev: Number(((turnHit / 100) * finalPotAfterCall - bet).toFixed(2)),
+                bluff_break_even_fold_percent_alpha: Number((potSpot.alpha * 100).toFixed(2)),
+                direct_turn_call_ev: Number((potSpot.turnHit * finalPotAfterCall - bet).toFixed(2)),
                 interactive_calculator_url: `${base}/tools/pot-odds-calculator`,
                 markdown_url: `${base}/tools/pot-odds-calculator.md`,
               },
@@ -4795,19 +5108,16 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_bankroll_risk_of_ruin': {
-      const winrate = Number(args?.winrate_bb100) || 5;
-      const stdDev = Math.max(Number(args?.std_dev_bb100) || 85, 10);
-      const buyIns = Math.max(Number(args?.buy_ins) || 30, 1);
-      const bankrollBB = buyIns * 100;
-      const variance = stdDev * stdDev;
-      const rorPercent =
-        winrate <= 0
-          ? 100
-          : Number((Math.min(1, Math.exp((-2 * winrate * bankrollBB) / variance)) * 100).toFixed(2));
-      const buyInsFor5PctRor =
-        winrate > 0 ? Math.ceil(((-Math.log(0.05) * variance) / (2 * winrate)) / 100) : null;
-      const buyInsFor1PctRor =
-        winrate > 0 ? Math.ceil(((-Math.log(0.01) * variance) / (2 * winrate)) / 100) : null;
+      // Math: src/lib/poker/tools/bankroll-calculator.mjs. A winrate of 0 is
+      // a real input (risk of ruin 100%), not a request for the default.
+      const solvedBankroll = solveBankroll(args || {});
+      const winrate = solvedBankroll.winrate;
+      const stdDev = solvedBankroll.stdDev;
+      const buyIns = solvedBankroll.buyIns;
+      const bankrollBB = solvedBankroll.bankrollBb;
+      const rorPercent = Number(solvedBankroll.riskOfRuinPct.toFixed(2));
+      const buyInsFor5PctRor = solvedBankroll.buyInsForFivePct;
+      const buyInsFor1PctRor = solvedBankroll.buyInsForOnePct;
 
       return {
         content: [
@@ -4834,16 +5144,28 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_bounty_chip_equity': {
-      const bountyDollars = Math.max(Number(args?.bounty_dollars) || 50, 0);
-      const regularBuyin = Math.max(Number(args?.regular_pool_buyin) || 50, 1);
-      const startingStack = Math.max(Number(args?.starting_stack) || 10000, 100);
-      const potChips = Math.max(Number(args?.pot_chips) || 15000, 1);
-      const callChips = Math.max(Number(args?.call_chips) || 10000, 1);
-      const bountyChipValue = Math.round((bountyDollars / regularBuyin) * startingStack);
-      const standardRequiredEquity = Number(((callChips / (potChips + callChips)) * 100).toFixed(2));
-      const bountyAdjustedEquity = Number(
-        ((callChips / (potChips + callChips + bountyChipValue)) * 100).toFixed(2)
+      // bounty_dollars is the cash paid to the winner now (for a PKO, the immediate half).
+      const bountyDollars = Math.max(bountyToNumber(args?.bounty_dollars, 50), 0);
+      const regularBuyin = Math.max(bountyToNumber(args?.regular_pool_buyin, 50), 0.01);
+      const startingStack = Math.max(bountyToNumber(args?.starting_stack, 10000), 100);
+      const potChips = Math.max(bountyToNumber(args?.pot_chips, 15000), 0);
+      const callChips = Math.max(bountyToNumber(args?.call_chips, 10000), 1);
+      const eventPool = bountyToNumber(args?.regular_prize_pool_dollars, null);
+      const eventChips = bountyToNumber(args?.total_chips_in_play, null);
+      const useEventTotals = eventPool !== null && eventPool > 0 && eventChips !== null && eventChips > 0;
+      // One entry stands for the field when totals are not given: the entry count cancels.
+      // In a progressive knockout the part of each starting bounty that is not
+      // paid out on elimination stays attached to chips, so it is priced into
+      // a chip (see src/lib/poker/tools/bounty-calculator.mjs). Per entry when
+      // per-entry figures are used, in total when event totals are used.
+      const retainedBounty = Math.max(bountyToNumber(args?.retained_bounty_dollars, 0), 0);
+      const regularPoolDollars = (useEventTotals ? eventPool : regularBuyin) + retainedBounty;
+      const totalChipsInPlay = useEventTotals ? eventChips : startingStack;
+      const bountyChipValue = Math.round(
+        bountyChipEquivalent({ bountyCashNow: bountyDollars, regularPoolDollars, totalChipsInPlay })
       );
+      const standardRequiredEquity = Number(bountyRequiredEquityPct(callChips, potChips, 0).toFixed(2));
+      const bountyAdjustedEquity = Number(bountyRequiredEquityPct(callChips, potChips, bountyChipValue).toFixed(2));
       const equityDiscount = Number((standardRequiredEquity - bountyAdjustedEquity).toFixed(2));
 
       return {
@@ -4855,7 +5177,13 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 bounty_dollars: bountyDollars,
                 regular_pool_buyin: regularBuyin,
                 starting_stack: startingStack,
+                retained_bounty_dollars: retainedBounty,
+                chip_price_basis_dollars_used: regularPoolDollars,
+                regular_prize_pool_dollars_used: regularPoolDollars - retainedBounty,
+                total_chips_in_play_used: totalChipsInPlay,
+                dollars_per_chip: regularPoolDollars / totalChipsInPlay,
                 bounty_chip_equivalent: bountyChipValue,
+                method: BOUNTY_MODEL_LINE,
                 pot_chips: potChips,
                 call_chips: callChips,
                 standard_required_equity_percent: standardRequiredEquity,
@@ -4873,49 +5201,17 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_side_pots': {
+      // Numbers from src/lib/poker/tools/side-pot-calculator.mjs. A folded
+      // player's chips fill the layers they reach and are never refunded.
       const rawContribs = Array.isArray(args?.contributions) ? args.contributions : [];
-      const deadMoney = Math.max(Number(args?.dead_money) || 0, 0);
-      const players = rawContribs
-        .map((p, idx) => ({
+      const sidePots = computeSidePots({
+        players: rawContribs.map((p, idx) => ({
           name: String(p?.name || `Player ${idx + 1}`).trim(),
-          amount: Math.max(Number(p?.amount) || 0, 0),
+          amount: p?.amount,
           folded: Boolean(p?.folded),
-        }))
-        .filter((p) => p.amount > 0);
-
-      const liveAmounts = Array.from(
-        new Set(players.filter((p) => !p.folded).map((p) => p.amount))
-      ).sort((a, b) => a - b);
-
-      const pots = [];
-      let prevCap = 0;
-      for (let i = 0; i < liveAmounts.length; i += 1) {
-        const cap = liveAmounts[i];
-        const slice = cap - prevCap;
-        if (slice <= 0) continue;
-        let potTotal = i === 0 ? deadMoney : 0;
-        for (const p of players) {
-          const contrib = Math.max(0, Math.min(p.amount, cap) - prevCap);
-          potTotal += contrib;
-        }
-        const eligible = players.filter((p) => !p.folded && p.amount >= cap).map((p) => p.name);
-        if (eligible.length >= 2 || pots.length === 0) {
-          pots.push({
-            label: pots.length === 0 ? 'Main Pot' : `Side Pot ${pots.length}`,
-            cap_level: cap,
-            amount: potTotal,
-            eligible_players: eligible,
-          });
-          prevCap = cap;
-        }
-      }
-
-      const uncalled = [];
-      for (const p of players) {
-        if (p.amount > prevCap) {
-          uncalled.push({ player: p.name, returned_chips: p.amount - prevCap });
-        }
-      }
+        })),
+        deadMoney: args?.dead_money,
+      });
 
       return {
         content: [
@@ -4923,9 +5219,22 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                total_wagered: players.reduce((s, p) => s + p.amount, 0) + deadMoney,
-                pots,
-                uncalled_returns: uncalled,
+                total_wagered: sidePots.totalCommitted,
+                total_in_pots: sidePots.totalInPots,
+                pots: sidePots.pots.map((pot) => ({
+                  label: pot.label,
+                  cap_level: pot.capLevel,
+                  amount: pot.amount,
+                  eligible_players: pot.eligible,
+                  uncontested: pot.uncontested,
+                })),
+                uncalled_returns: sidePots.uncalledReturn
+                  ? [{ player: sidePots.uncalledReturn.player, returned_chips: sidePots.uncalledReturn.amount }]
+                  : [],
+                max_win_by_player: sidePots.players
+                  .filter((pl) => !pl.folded)
+                  .map((pl) => ({ player: pl.name, committed: pl.amount, max_win: pl.maxWin })),
+                method: 'Standard layered side pots: every contributor, folded or not, fills each layer; only players still in the hand can win it. dead_money is antes and folded blinds no larger than the shortest all-in and sits in the main pot.',
                 interactive_calculator_url: `${base}/tools/side-pot-calculator`,
                 markdown_url: `${base}/tools/side-pot-calculator.md`,
               },
@@ -4938,22 +5247,25 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'generate_blind_structure': {
-      const startingStack = Math.max(Number(args?.starting_stack) || 20000, 1000);
-      const levelMinutes = Math.max(parseInt(args?.level_minutes, 10) || 20, 5);
-      const targetHours = Math.max(Number(args?.target_hours) || 4, 1);
-      const anteFormat = args?.ante_format === 'none' ? 'none' : 'bba';
-      const baseBlinds = [
-        [100, 200], [100, 300], [200, 400], [300, 600], [400, 800], [500, 1000],
-        [600, 1200], [800, 1600], [1000, 2000], [1500, 3000], [2000, 4000], [3000, 6000],
-        [4000, 8000], [5000, 10000], [6000, 12000], [8000, 16000], [10000, 20000], [15000, 30000],
-      ];
-      const scale = Math.max(1, Math.round(startingStack / 20000));
-      const levels = baseBlinds.map(([sb, bb], idx) => ({
-        level: idx + 1,
-        duration_minutes: levelMinutes,
-        small_blind: sb * scale,
-        big_blind: bb * scale,
-        big_blind_ante: anteFormat === 'bba' && idx >= 1 ? bb * scale : 0,
+      // One ladder for the page, its Markdown twin and this tool.
+      const plan = buildBlindSchedule({
+        players: args?.players,
+        starting_stack: args?.starting_stack,
+        level_minutes: args?.level_minutes,
+        target_hours: args?.target_hours,
+        ante_format: args?.ante_format,
+      });
+      const anteFormat = plan.useBbAnte ? 'bba' : 'none';
+      const levels = plan.schedule.map((l) => ({
+        level: l.level,
+        duration_minutes: plan.levelMinutes,
+        small_blind: l.sb,
+        big_blind: l.bb,
+        big_blind_ante: l.ante,
+        total_big_blinds_in_play: Number(l.totalBbsInPlay.toFixed(1)),
+        is_estimated_finish_level: l.isEstimatedFinishLevel,
+        break_after_minutes: l.breakMinutes,
+        color_up_after: l.colorUpAfter,
       }));
 
       return {
@@ -4962,12 +5274,27 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                starting_stack: startingStack,
-                starting_big_blinds: Number((startingStack / levels[0].big_blind).toFixed(1)),
-                level_minutes: levelMinutes,
-                target_hours: targetHours,
+                players: plan.players,
+                starting_stack: plan.startingStack,
+                starting_big_blinds: Number(plan.startingBigBlinds.toFixed(1)),
+                level_minutes: plan.levelMinutes,
+                target_hours: plan.targetHours,
                 ante_format: anteFormat,
+                total_chips_in_play: plan.totalChipsInPlay,
+                estimated_finish_level: plan.finishLevel,
+                estimated_finish_big_blind: plan.finishLevelBigBlind,
+                estimated_play_hours: Number((plan.playMinutesToFinish / 60).toFixed(2)),
+                estimated_clock_hours_with_breaks: Number((plan.clockMinutesToFinish / 60).toFixed(2)),
+                finish_estimate: describeFinish(plan),
+                target_fit: describeTargetFit(plan),
                 schedule: levels,
+                starting_chips_per_player: plan.chips.rows.map((chip) => ({
+                  denomination: chip.value,
+                  count: chip.count,
+                  value: chip.stackValue,
+                  color_up: describeColorUp(plan.colorUps.find((c) => c.value === chip.value), plan),
+                })),
+                method: BLIND_STRUCTURE_METHOD_LINE,
                 interactive_calculator_url: `${base}/tools/blind-structure-calculator`,
                 markdown_url: `${base}/tools/blind-structure-calculator.md`,
               },
@@ -4980,18 +5307,18 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_spr_sizing': {
-      const effectiveStack = Math.max(Number(args?.effective_stack) || 90, 1);
-      const potSize = Math.max(Number(args?.pot_size) || 10, 1);
-      const spr = Number((effectiveStack / potSize).toFixed(2));
-      const geo1Pct = Number((spr * 100).toFixed(1));
-      const geo2Pct = Number((((Math.sqrt(1 + 2 * spr) - 1) / 2) * 100).toFixed(1));
-      const geo3Pct = Number((((Math.cbrt(1 + 2 * spr) - 1) / 2) * 100).toFixed(1));
-      const zone =
-        spr <= 3
-          ? 'Low SPR (<= 3.0) - Auto-Commit Zone'
-          : spr <= 7
-          ? 'Medium SPR (3.1 - 7.0) - Two-Street Geometric Zone'
-          : 'High SPR (> 7.0) - Deep Postflop Maneuverability Zone';
+      // Numbers and zone bands from src/lib/poker/tools/spr-calculator.mjs.
+      const sprSolved = solveSpr({
+        pot: parsePloAmount(args?.pot_size, 10),
+        stack: parsePloAmount(args?.effective_stack, 90),
+      });
+      const effectiveStack = sprSolved.stack;
+      const potSize = sprSolved.pot;
+      const spr = Number(sprSolved.spr.toFixed(2));
+      const geo1Pct = Number((sprSolved.geo1 * 100).toFixed(1));
+      const geo2Pct = Number((sprSolved.geo2 * 100).toFixed(1));
+      const geo3Pct = Number((sprSolved.geo3 * 100).toFixed(1));
+      const zone = `${sprSolved.zone.title} (Rule Of Thumb)`;
 
       return {
         content: [
@@ -5357,19 +5684,34 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_plo_max_bet_and_rake': {
-      const prevPot = Math.max(Number(args?.previous_pot) || 1.5, 0);
-      const facingBet = Math.max(Number(args?.facing_bet) || 3.5, 0);
-      const trailCalls = Math.max(Number(args?.trail_calls) || 0, 0);
-      const heroIn = Math.max(Number(args?.hero_already_in) || 0, 0);
-      const maxRaiseTotal = Number((3 * facingBet + trailCalls + prevPot - 2 * heroIn).toFixed(2));
-      const resultingPot = Number((maxRaiseTotal + facingBet + trailCalls + prevPot - heroIn).toFixed(2));
+      // Pot-limit numbers from src/lib/poker/tools/plo-bet-calculator.mjs.
+      const ploRaise = potLimitRaise({
+        previousPot: parsePloAmount(args?.previous_pot, 1.5),
+        lastBet: parsePloAmount(args?.facing_bet, 3.5),
+        trailCalls: parsePloAmount(args?.trail_calls, 0),
+        heroAlreadyIn: parsePloAmount(args?.hero_already_in, 0),
+      });
+      const prevPot = ploRaise.previousPot;
+      const facingBet = ploRaise.lastBet;
+      const trailCalls = ploRaise.trailCalls;
+      const heroIn = ploRaise.heroAlreadyIn;
+      const maxRaiseTotal = Number(ploRaise.maxRaiseTo.toFixed(2));
+      const resultingPot = Number((prevPot + facingBet + trailCalls + ploRaise.maxRaiseTo).toFixed(2));
 
-      const bbDollars = Math.max(Number(args?.big_blind_dollars) || 3, 1);
-      const rakeCap = Math.max(Number(args?.rake_cap_dollars) || 5, 0);
-      const promoDrop = Math.max(Number(args?.promo_drop_dollars) || 1, 0);
-      const avgPotsWonPerHour = 3.2;
-      const hourlyRakePaid = Number(((rakeCap * 0.86 + promoDrop) * avgPotsWonPerHour).toFixed(2));
-      const rakeDragBb100 = Number(((hourlyRakePaid / bbDollars / 30) * 100).toFixed(2));
+      // Rake: one source of truth, src/lib/poker/tools/rake-calculator.mjs.
+      // The tool's own documented defaults (3 / 5 / 1) apply only when an
+      // argument is missing; an explicit 0 stays 0.
+      const rakeSpot = solveRakeSpot({
+        ...args,
+        big_blind_dollars: rakeNumberOr(args?.big_blind_dollars, 3),
+        rake_cap_dollars: rakeNumberOr(args?.rake_cap_dollars, 5),
+        promo_drop_dollars: rakeNumberOr(args?.promo_drop_dollars, 1),
+      });
+      const bbDollars = rakeSpot.inputs.bigBlind;
+      const rakeCap = rakeSpot.inputs.rakeCap;
+      const promoDrop = rakeSpot.inputs.promoDrop;
+      const hourlyRakePaid = Number(rakeSpot.hourlyPotRake.toFixed(2));
+      const rakeDragBb100 = Number(rakeSpot.potRakeBbPer100.toFixed(2));
 
       return {
         content: [
@@ -5384,15 +5726,29 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                   hero_already_in: heroIn,
                   max_pot_raise_total: maxRaiseTotal,
                   resulting_pot_after_raise: resultingPot,
-                  dealer_formula: 'Max Raise Total = (3 * Facing Bet) + Trail Calls + Previous Pot - (2 * Hero Already In)',
+                  additional_chips_from_hero: Number(ploRaise.additionalChips.toFixed(2)),
+                  pot_if_last_bettor_calls: Number(ploRaise.potIfLastBettorCalls.toFixed(2)),
+                  dealer_formula: 'Max Raise Total = (3 * Facing Bet) + Trail Calls + Previous Pot. Previous Pot excludes the bet faced, its callers and the hero\'s own chips this street, so hero_already_in does not change the raise total.',
                   interactive_calculator_url: `${base}/tools/plo-bet-calculator`,
                 },
                 live_cash_rake_calculation: {
                   big_blind_dollars: bbDollars,
                   rake_cap_dollars: rakeCap,
                   promo_drop_dollars: promoDrop,
+                  rake_percent: rakeSpot.inputs.rakePercent,
+                  hands_per_hour: rakeSpot.inputs.handsPerHour,
+                  raked_hand_share_percent: rakeSpot.inputs.rakedHandSharePct,
+                  average_raked_pot_dollars: rakeSpot.inputs.avgRakedPot,
+                  players_at_table: rakeSpot.inputs.players,
+                  rake_per_raked_pot_dollars: Number(rakeSpot.rakePerRakedPot.toFixed(2)),
+                  table_rake_per_hour_dollars: Number(rakeSpot.tableRakePerHour.toFixed(2)),
+                  player_share_basis: rakeShareBasisLabel(rakeSpot),
                   estimated_hourly_rake_paid_dollars: hourlyRakePaid,
                   estimated_rake_drag_bb100: rakeDragBb100,
+                  time_charge_hourly_dollars: Number(rakeSpot.hourlyTimeCharge.toFixed(2)),
+                  time_charge_bb100: Number(rakeSpot.timeChargeBbPer100.toFixed(2)),
+                  estimate_method: RAKE_MODEL_LINE,
+                  not_modelled: RAKE_NOT_MODELLED_LINE,
                   interactive_calculator_url: `${base}/tools/rake-calculator`,
                 },
               },
@@ -5411,34 +5767,26 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const payouts = (Array.isArray(args?.payouts) ? args.payouts : [5000, 3000, 2000])
         .map(Number)
         .filter((n) => Number.isFinite(n) && n > 0);
-      const saveAmount = Math.max(Number(args?.saveAmount) || 0, 0);
+      const saveAmount = Math.max(Number(args?.saveAmount ?? args?.save_amount) || 0, 0);
 
-      if (stacks.length === 0 || payouts.length === 0) {
-        throw new Error('Both stacks and payouts arrays with positive numbers are required.');
+      if (stacks.length < 2 || payouts.length === 0) {
+        throw new Error('At least two stacks and one payout, all positive numbers, are required.');
       }
 
-      const totalChips = stacks.reduce((a, b) => a + b, 0);
-      const activePayouts = payouts.slice(0, stacks.length);
-      const totalPrizePool = activePayouts.reduce((a, b) => a + b, 0);
-      const minPayout = activePayouts[activePayouts.length - 1] || 0;
-      const lockedPool = minPayout * stacks.length;
-      const surplusPool = Math.max(0, totalPrizePool - lockedPool);
-      const effectiveSave = Math.min(saveAmount, surplusPool);
-      const distributableSurplus = Math.max(0, surplusPool - effectiveSave);
-
-      const icmEquities = calculateICM(stacks, activePayouts);
-      const players = stacks.map((stack, idx) => {
-        const chipShare = stack / totalChips;
-        const icmChop = Number((icmEquities[idx] || 0).toFixed(2));
-        const chipChop = Number((minPayout + surplusPool * chipShare).toFixed(2));
-        const saveChop = Number((minPayout + distributableSurplus * chipShare).toFixed(2));
+      // Shared chop module: the same ICM chop, chip chop and save deal as the
+      // page. (The save figure here used to be a chip chop of the surplus
+      // minus the save, a different deal from the page's.)
+      const deal = solveChop({ stacks, payouts, save: saveAmount });
+      const players = deal.players.map((pl) => {
+        const icmChop = Number(pl.icmChop.toFixed(2));
+        const chipChop = Number(pl.chipChop.toFixed(2));
         return {
-          player: `Player ${idx + 1}`,
-          chips: stack,
-          chip_share_percent: Number((chipShare * 100).toFixed(2)),
+          player: `Player ${pl.seat}`,
+          chips: pl.stack,
+          chip_share_percent: Number(pl.chipSharePct.toFixed(2)),
           icm_chop_dollars: icmChop,
           chip_chop_dollars: chipChop,
-          save_amount_chop_dollars: saveChop,
+          save_amount_chop_dollars: Number(pl.saveChop.toFixed(2)),
           chip_vs_icm_delta_dollars: Number((chipChop - icmChop).toFixed(2)),
         };
       });
@@ -5449,9 +5797,13 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                total_chips: totalChips,
-                total_prize_pool: totalPrizePool,
-                save_amount_for_winner: effectiveSave,
+                total_chips: deal.totalChips,
+                total_prize_pool: deal.totalPrizePool,
+                save_amount_for_winner: deal.saveAmount,
+                icm_method: deal.method,
+                monte_carlo_trials: deal.trials,
+                icm_method_note: deal.method === 'exact' ? CHOP_METHOD_LINE : `${deal.methodLabel}. Figures Can Differ From Exact ICM By A Few Percent.`,
+                save_deal_definition: SAVE_DEAL_DEFINITION,
                 players,
                 citation_url: `${base}/tools/chop-calculator`,
                 interactive_calculator_url: `${base}/tools/chop-calculator`,
@@ -5465,28 +5817,22 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'simulate_poker_variance': {
-      const winrate = Number(args?.winrateBb100 ?? args?.winrate_bb100 ?? 5);
-      const stdDev = Math.max(Number(args?.stdDevBb100 ?? args?.std_dev_bb100 ?? 85), 5);
-      const handsPlayed = Math.max(Number(args?.handsPlayed ?? args?.hands_played ?? 50000), 100);
-      const chunks = handsPlayed / 100;
-      const expectedBb = Number((winrate * chunks).toFixed(2));
-      const sampleStdDevBb = Number((stdDev * Math.sqrt(chunks)).toFixed(2));
-
-      // Standard normal CDF approximation (Abramowitz & Stegun)
-      const zZero = sampleStdDevBb > 0 ? (0 - expectedBb) / sampleStdDevBb : 0;
-      const normCdf = (z) => {
-        const t = 1 / (1 + 0.2316419 * Math.abs(z));
-        const d = 0.3989423 * Math.exp((-z * z) / 2);
-        const p =
-          d *
-          t *
-          (0.3193815 +
-            t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
-        return z > 0 ? 1 - p : p;
-      };
-      const probLossPercent = Number((normCdf(zZero) * 100).toFixed(2));
-      const minHands95Confidence =
-        winrate > 0 ? Math.ceil(Math.pow((1.96 * stdDev) / winrate, 2) * 100) : null;
+      // Math: src/lib/poker/tools/variance-calculator.mjs. This tool's own
+      // defaults (5 BB/100 over 50,000 hands) are kept.
+      const solvedVariance = solveVariance({
+        wr: args?.winrateBb100 ?? args?.winrate_bb100 ?? args?.wr ?? 5,
+        sd: args?.stdDevBb100 ?? args?.std_dev_bb100 ?? args?.sd ?? 85,
+        hands: args?.handsPlayed ?? args?.hands_played ?? args?.hands ?? 50000,
+      });
+      const winrate = solvedVariance.winrate;
+      const stdDev = solvedVariance.stdDev;
+      const handsPlayed = solvedVariance.hands;
+      const exactEvBb = solvedVariance.evBb;
+      const exactSdBb = solvedVariance.sdBb;
+      const expectedBb = Number(exactEvBb.toFixed(2));
+      const sampleStdDevBb = Number(exactSdBb.toFixed(2));
+      const probLossPercent = Number(solvedVariance.probLossPct.toFixed(2));
+      const minHands95Confidence = solvedVariance.minHands95;
 
       return {
         content: [
@@ -5502,16 +5848,16 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 sample_std_dev_bb: sampleStdDevBb,
                 confidence_intervals_bb: {
                   ci_68_percent: [
-                    Number((expectedBb - sampleStdDevBb).toFixed(1)),
-                    Number((expectedBb + sampleStdDevBb).toFixed(1)),
+                    Number((exactEvBb - exactSdBb).toFixed(1)),
+                    Number((exactEvBb + exactSdBb).toFixed(1)),
                   ],
                   ci_95_percent: [
-                    Number((expectedBb - 1.96 * sampleStdDevBb).toFixed(1)),
-                    Number((expectedBb + 1.96 * sampleStdDevBb).toFixed(1)),
+                    Number(solvedVariance.ci95LowBb.toFixed(1)),
+                    Number(solvedVariance.ci95HighBb.toFixed(1)),
                   ],
                   ci_99_7_percent: [
-                    Number((expectedBb - 3 * sampleStdDevBb).toFixed(1)),
-                    Number((expectedBb + 3 * sampleStdDevBb).toFixed(1)),
+                    Number((exactEvBb - 3 * exactSdBb).toFixed(1)),
+                    Number((exactEvBb + 3 * exactSdBb).toFixed(1)),
                   ],
                 },
                 probability_of_loss_percent: probLossPercent,
@@ -5528,15 +5874,16 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_draw_outs': {
-      const outs = Math.min(Math.max(Math.round(Number(args?.outs) || 9), 1), 21);
-      const street = String(args?.street || 'flop').toLowerCase() === 'turn' ? 'turn' : 'flop';
-      const turnPct = Number(((outs / 47) * 100).toFixed(2));
-      const riverPct = Number(((outs / 46) * 100).toFixed(2));
-      const flopToRiverPct = Number(((1 - ((47 - outs) / 47) * ((46 - outs) / 46)) * 100).toFixed(2));
+      const outsSpot = solveOutsSpot({ outs: args?.outs, street: args?.street, pot: args?.pot, call: args?.call });
+      const outs = outsSpot.outs;
+      const street = outsSpot.street;
+      const turnPct = Number((outsSpot.turnHit * 100).toFixed(2));
+      const riverPct = Number((outsSpot.riverHit * 100).toFixed(2));
+      const flopToRiverPct = Number((outsSpot.flopToRiver * 100).toFixed(2));
       const activeExactPct = street === 'turn' ? riverPct : flopToRiverPct;
-      const ruleOf4And2Pct = street === 'turn' ? outs * 2 : Math.min(outs * 4, 100);
-      const ruleErrorPct = Number((ruleOf4And2Pct - activeExactPct).toFixed(2));
-      const breakEvenOddsRatio = Number(((100 - activeExactPct) / activeExactPct).toFixed(2));
+      const ruleOf4And2Pct = outsSpot.rulePct;
+      const ruleErrorPct = Number(outsSpot.ruleErrorPct.toFixed(2));
+      const breakEvenOddsRatio = Number(outsSpot.oddsAgainst.toFixed(2));
 
       return {
         content: [
@@ -5553,6 +5900,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 rule_of_4_and_2_percent: ruleOf4And2Pct,
                 rule_of_4_and_2_error_percent: ruleErrorPct,
                 break_even_pot_odds_ratio: `${breakEvenOddsRatio} : 1`,
+                next_card_percent: Number((outsSpot.nextCard * 100).toFixed(2)),
+                note: 'A normal flop call buys one card: compare pot odds with next_card_percent. exact_flop_to_river_percent applies only to an all-in call on the flop.',
                 citation_url: `${base}/tools/outs-calculator`,
                 interactive_calculator_url: `${base}/tools/outs-calculator`,
               },
@@ -5588,7 +5937,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                     handA_equity_percent: m.handAEquity,
                     handB_equity_percent: m.handBEquity,
                     category: m.category,
-                    citation_url: `${base}/learn/matchups/${m.slug}`,
+                    citation_url: `${base}${matchupPagePath(m.slug)}`,
                   })),
                   hub_url: `${base}/learn/matchups`,
                 },
@@ -5645,8 +5994,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 ev_analysis: resolvedMatchup.evAnalysis,
                 stack_off_ev_notes: resolvedMatchup.stackOffNotes,
                 faqs: resolvedMatchup.faqs,
-                citation_url: `${base}/learn/matchups/${resolvedMatchup.slug}`,
-                markdown_url: `${base}/learn/matchups/${resolvedMatchup.slug}.md`,
+                citation_url: `${base}${matchupPagePath(resolvedMatchup.slug)}`,
+                markdown_url: `${base}${matchupPagePath(resolvedMatchup.slug)}.md`,
               },
               null,
               2
@@ -5657,58 +6006,20 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_poker_taxes_w2g': {
-      const grossWinningSessions = Math.max(
-        0,
-        Number(args?.winning_sessions_dollars ?? args?.winningSessionsDollars ?? args?.wins ?? 48000) || 48000
-      );
-      const grossLosingSessions = Math.max(
-        0,
-        Number(args?.losing_sessions_dollars ?? args?.losingSessionsDollars ?? args?.losses ?? 22000) || 22000
-      );
-      const filingStatus =
-        String(args?.filing_status ?? args?.filingStatus ?? args?.status ?? 'recreational').toLowerCase() === 'pro'
-          ? 'pro'
-          : 'recreational';
-      const businessExpenses =
-        filingStatus === 'pro'
-          ? Math.max(0, Number(args?.business_expenses_dollars ?? args?.businessExpensesDollars ?? args?.expenses ?? 3500) || 0)
-          : 0;
-      const otherTaxableIncome = Math.max(
-        0,
-        Number(args?.other_taxable_income_dollars ?? args?.otherTaxableIncomeDollars ?? args?.income ?? 85000) || 85000
-      );
-      const singleTourneyNet = Math.max(
-        0,
-        Number(args?.single_tournament_net_profit_dollars ?? args?.singleTournamentNetProfitDollars ?? args?.tourney ?? 6500) || 6500
-      );
-
-      // Schedule A vs Schedule C comparison
-      const recDeductibleLosses = Math.min(grossWinningSessions, grossLosingSessions);
-      const recNetTaxableGamblingIncome = Math.max(0, grossWinningSessions - recDeductibleLosses);
-
-      const proDeductibleTotal = Math.min(grossWinningSessions, grossLosingSessions + businessExpenses);
-      const proNetProfit = Math.max(0, grossWinningSessions - proDeductibleTotal);
-      const proSelfEmploymentTax = Math.round(proNetProfit * 0.9235 * 0.153);
-
-      const activeNetGamblingIncome =
-        filingStatus === 'pro' ? proNetProfit : recNetTaxableGamblingIncome;
-      const combinedTaxableIncome = otherTaxableIncome + activeNetGamblingIncome;
-
-      let marginalRate = 0.24;
-      if (combinedTaxableIncome <= 11600) marginalRate = 0.10;
-      else if (combinedTaxableIncome <= 47150) marginalRate = 0.12;
-      else if (combinedTaxableIncome <= 100525) marginalRate = 0.22;
-      else if (combinedTaxableIncome <= 191950) marginalRate = 0.24;
-      else if (combinedTaxableIncome <= 243725) marginalRate = 0.32;
-      else if (combinedTaxableIncome <= 609350) marginalRate = 0.35;
-      else marginalRate = 0.37;
-
-      const estimatedFederalIncomeTax = Math.round(activeNetGamblingIncome * marginalRate);
-      const activeSeTax = filingStatus === 'pro' ? proSelfEmploymentTax : 0;
-      const totalEstimatedFederalTax = estimatedFederalIncomeTax + activeSeTax;
-
-      const w2gTriggered = singleTourneyNet > 5000;
-      const w2gBackupWithholdingDollars = w2gTriggered ? Math.round(singleTourneyNet * 0.24) : 0;
+      // All arithmetic and every statutory figure (tax year 2026, single
+      // filer; see the module's `unverified` list) come from src/lib/poker/tools/poker-tax-calculator.mjs. An explicit 0
+      // is a value: estimatePokerTax only falls back when an input is absent.
+      const taxArgs = {
+        wins: args?.winning_sessions_dollars ?? args?.winningSessionsDollars ?? args?.gross_winnings ?? args?.wins,
+        losses: args?.losing_sessions_dollars ?? args?.losingSessionsDollars ?? args?.gross_losses ?? args?.losses,
+        expenses: args?.business_expenses_dollars ?? args?.businessExpensesDollars ?? args?.expenses,
+        otherIncome: args?.other_taxable_income_dollars ?? args?.otherTaxableIncomeDollars ?? args?.income,
+        tourneyNet: args?.single_tournament_net_profit_dollars ?? args?.singleTournamentNetProfitDollars ?? args?.tourney,
+      };
+      const filingStatus = normalizeTaxStatus(args?.filing_status ?? args?.filingStatus ?? args?.status);
+      const active = estimatePokerTax({ ...taxArgs, status: filingStatus });
+      const rec = estimatePokerTax({ ...taxArgs, status: 'recreational' });
+      const pro = estimatePokerTax({ ...taxArgs, status: 'pro' });
 
       return {
         content: [
@@ -5716,31 +6027,45 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
+                figures_are_illustrative: POKER_TAX_ILLUSTRATIVE_LINE,
+                figures_need_source_verification: POKER_TAX_ILLUSTRATIVE_FIGURES.needsSourceVerification,
+                unverified_figures: POKER_TAX_ILLUSTRATIVE_FIGURES.unverified,
+                tax_year: POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear,
+                bracket_filing_status: POKER_TAX_ILLUSTRATIVE_FIGURES.filingStatus,
+                figure_sources: POKER_TAX_ILLUSTRATIVE_FIGURES.source,
+                method: POKER_TAX_MODEL_LINE,
+                loss_deduction_rule: POKER_TAX_LOSS_RULE_LINE,
+                loss_deductible_share_percent: active.lossDeductibleSharePct,
                 filing_status: filingStatus,
-                gross_winning_sessions_dollars: grossWinningSessions,
-                gross_losing_sessions_dollars: grossLosingSessions,
-                business_expenses_dollars: businessExpenses,
-                other_taxable_income_dollars: otherTaxableIncome,
+                gross_winning_sessions_dollars: active.wins,
+                gross_losing_sessions_dollars: active.losses,
+                business_expenses_dollars: active.expenses,
+                other_taxable_income_dollars: active.otherIncome,
                 schedule_a_recreational: {
-                  reportable_other_income_dollars: grossWinningSessions,
-                  itemized_loss_deduction_cap_dollars: recDeductibleLosses,
-                  net_taxable_gambling_income_dollars: recNetTaxableGamblingIncome,
+                  reportable_other_income_dollars: rec.wins,
+                  itemized_loss_deduction_cap_dollars: rec.deductibleLossCap,
+                  net_taxable_gambling_income_dollars: rec.netGamblingProfit,
                   self_employment_tax_dollars: 0,
                 },
                 schedule_c_professional: {
-                  gross_receipts_dollars: grossWinningSessions,
-                  deductible_losses_and_expenses_cap_dollars: proDeductibleTotal,
-                  net_schedule_c_profit_dollars: proNetProfit,
-                  self_employment_tax_15_3_pct_dollars: proSelfEmploymentTax,
+                  gross_receipts_dollars: pro.wins,
+                  deductible_losses_and_expenses_cap_dollars: pro.deductibleLossCap,
+                  net_schedule_c_profit_dollars: pro.netGamblingProfit,
+                  self_employment_tax_15_3_pct_dollars: pro.seTaxEstimate,
+                  self_employment_tax_rate_percent_used: pro.selfEmploymentTaxRatePct,
                 },
-                estimated_marginal_federal_bracket_percent: Number((marginalRate * 100).toFixed(0)),
-                estimated_federal_income_tax_dollars: estimatedFederalIncomeTax,
-                estimated_total_federal_poker_tax_dollars: totalEstimatedFederalTax,
+                estimated_marginal_federal_bracket_percent: active.topBracketRatePct,
+                effective_federal_rate_on_poker_profit_percent: Number(active.effectiveRateOnPokerPct.toFixed(2)),
+                estimated_federal_income_tax_dollars: active.federalIncomeTaxOnPoker,
+                estimated_total_federal_poker_tax_dollars: active.totalEstimatedFederalTax,
                 form_w2g_check: {
-                  single_tournament_net_profit_dollars: singleTourneyNet,
-                  irs_w2g_threshold_dollars: 5000,
-                  triggers_form_w2g: w2gTriggered,
-                  backup_withholding_24pct_if_no_tin_dollars: w2gBackupWithholdingDollars,
+                  single_tournament_net_profit_dollars: active.tourneyNet,
+                  irs_w2g_threshold_dollars: active.w2gThresholdDollars,
+                  threshold_is_unverified: active.w2gThresholdUnverified,
+                  threshold_note: POKER_TAX_W2G_CONFIRM_LINE,
+                  triggers_form_w2g: active.triggersW2G,
+                  backup_withholding_24pct_if_no_tin_dollars: active.backupWithholdingIfNoTin,
+                  backup_withholding_rate_percent_used: active.backupWithholdingRatePct,
                 },
                 canonical_url: `${base}/tools/poker-tax-calculator`,
                 citation_url: `${base}/tools/poker-tax-calculator`,
@@ -5756,46 +6081,31 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_staking_markup_split': {
-      const packageBuyIns = Math.max(
-        100,
-        Number(args?.package_buyins_dollars ?? args?.packageBuyinsDollars ?? args?.package ?? 10000) || 10000
-      );
-      const markup = Math.max(
-        1.0,
-        Math.min(2.0, Number(args?.markup ?? 1.15) || 1.15)
-      );
-      const actionSoldPct = Math.max(
-        1,
-        Math.min(100, Number(args?.action_sold_percent ?? args?.actionSoldPercent ?? args?.sold ?? 50) || 50)
-      );
-      const investorSharePct = Math.max(
-        0.5,
-        Math.min(100, Number(args?.investor_share_percent ?? args?.investorSharePercent ?? args?.share ?? 10) || 10)
-      );
-      const grossCashes = Math.max(
-        0,
-        Number(args?.gross_cashes_dollars ?? args?.grossCashesDollars ?? args?.cashes ?? 24000) || 0
-      );
-      const estPlayerRoiPct = Number(args?.estimated_player_roi_percent ?? args?.roi ?? 25) || 25;
+      // Math: src/lib/poker/tools/staking-calculator.mjs. An estimated ROI of
+      // 0 percent and gross cashes of $0 are real inputs and are kept.
+      const solvedStaking = solveStaking(args || {});
+      const money = (n) => Number(n.toFixed(2));
+      const packageBuyIns = solvedStaking.packageDollars;
+      const markup = solvedStaking.markup;
+      const actionSoldPct = solvedStaking.soldPct;
+      const investorSharePct = solvedStaking.sharePct;
+      const grossCashes = solvedStaking.cashes;
+      const estPlayerRoiPct = solvedStaking.roiPct;
 
-      const packageTotalValueAtMarkup = Number((packageBuyIns * markup).toFixed(2));
-      const pricePerOnePercentAtPar = Number((packageBuyIns * 0.01).toFixed(2));
-      const pricePerOnePercentAtMarkup = Number((pricePerOnePercentAtPar * markup).toFixed(2));
-      const investorShareCost = Number((packageBuyIns * (investorSharePct / 100) * markup).toFixed(2));
-      const totalActionSoldCollected = Number((packageBuyIns * (actionSoldPct / 100) * markup).toFixed(2));
-      const markupPremiumCollected = Number((packageBuyIns * (actionSoldPct / 100) * (markup - 1)).toFixed(2));
-      const breakevenRoiPercent = Number(((markup - 1) * 100).toFixed(2));
+      const packageTotalValueAtMarkup = money(solvedStaking.packageValueAtMarkup);
+      const pricePerOnePercentAtPar = money(solvedStaking.costPerOnePctAtPar);
+      const pricePerOnePercentAtMarkup = money(solvedStaking.costPerOnePctAtMarkup);
+      const investorShareCost = money(solvedStaking.investorShareCost);
+      const totalActionSoldCollected = money(solvedStaking.totalSoldActionCollected);
+      const markupPremiumCollected = money(solvedStaking.markupPremiumCollected);
+      const breakevenRoiPercent = money(solvedStaking.breakevenRoiPct);
 
-      const investorGrossPayout = Number((grossCashes * (investorSharePct / 100)).toFixed(2));
-      const investorNetProfit = Number((investorGrossPayout - investorShareCost).toFixed(2));
-      const allInvestorsGrossPayout = Number((grossCashes * (actionSoldPct / 100)).toFixed(2));
-      const horseRetainedCashes = Number((grossCashes * ((100 - actionSoldPct) / 100)).toFixed(2));
-      const horseTotalNetProfit = Number(
-        (horseRetainedCashes + totalActionSoldCollected - packageBuyIns).toFixed(2)
-      );
-
-      const expectedGrossReturn = packageBuyIns * (1 + estPlayerRoiPct / 100) * (investorSharePct / 100);
-      const investorExpectedEvDollars = Number((expectedGrossReturn - investorShareCost).toFixed(2));
+      const investorGrossPayout = money(solvedStaking.singleInvestorPayout);
+      const investorNetProfit = money(solvedStaking.singleInvestorNetProfit);
+      const allInvestorsGrossPayout = money(solvedStaking.totalPayoutToAllInvestors);
+      const horseRetainedCashes = money(solvedStaking.playerRetainedCashes);
+      const horseTotalNetProfit = money(solvedStaking.playerTotalNetProfit);
+      const investorExpectedEvDollars = money(solvedStaking.investorExpectedNetEv);
 
       return {
         content: [
@@ -5814,6 +6124,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 investor_share_percent: investorSharePct,
                 investor_share_cost_dollars: investorShareCost,
                 breakeven_player_roi_required_percent: breakevenRoiPercent,
+                estimated_player_roi_percent: estPlayerRoiPct,
                 investor_expected_ev_at_target_roi_dollars: investorExpectedEvDollars,
                 settlement_breakdown: {
                   gross_cashes_dollars: grossCashes,
@@ -5837,22 +6148,34 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_preflop_isolation_raise': {
-      const limpers = Math.max(1, Math.min(8, Math.round(Number(args?.limpers) || 2)));
-      const position = String(args?.position || 'IP').toUpperCase() === 'OOP' ? 'OOP' : 'IP';
-      const effectiveStackBb = Math.max(10, Math.min(500, Number(args?.effective_stack_bb ?? args?.stack ?? 100) || 100));
-      const environment = String(args?.environment || 'online').toLowerCase() === 'live' ? 'live' : 'online';
-      const bbDollars = Math.max(0.1, Number(args?.big_blind_dollars ?? args?.bb ?? 5) || 5);
-
-      const baseOpenBb = environment === 'live' ? 4.0 : 3.0;
-      const oopTaxBb = position === 'OOP' ? 1.0 : 0.0;
-      const optimalIsoRaiseBb = Number((baseOpenBb + limpers * 1.0 + oopTaxBb).toFixed(1));
-      const optimalIsoRaiseDollars = Number((optimalIsoRaiseBb * bbDollars).toFixed(2));
-
-      const deadUncontestedBb = position === 'IP' ? 1.5 + (limpers - 1) * 1.0 : 0.5 + (limpers - 1) * 1.0;
-      const headsUpFlopPotBb = Number((optimalIsoRaiseBb * 2 + deadUncontestedBb).toFixed(1));
-      const headsUpFlopPotDollars = Number((headsUpFlopPotBb * bbDollars).toFixed(2));
-      const remainingEffectiveStackBb = Math.max(0, effectiveStackBb - optimalIsoRaiseBb);
-      const effectiveSpr = Number((remainingEffectiveStackBb / headsUpFlopPotBb).toFixed(2));
+      // position wins when given; out_of_position (boolean) is the alias.
+      const oopFlag = args?.out_of_position;
+      const positionArg =
+        args?.position !== undefined && args?.position !== null && String(args.position).trim() !== ''
+          ? args.position
+          : oopFlag === true || String(oopFlag).toLowerCase() === 'true'
+            ? 'OOP'
+            : 'IP';
+      const iso = isoSizing({
+        limpers: args?.limpers,
+        pos: positionArg,
+        env: String(args?.environment || 'online').toLowerCase() === 'live' ? 'live' : 'online',
+        stackBb: args?.effective_stack_bb ?? args?.stack,
+        bb: args?.big_blind_dollars ?? args?.bb,
+      });
+      const limpers = iso.limpers;
+      const position = iso.pos;
+      const environment = iso.env;
+      const effectiveStackBb = iso.stackBb;
+      const bbDollars = iso.bb;
+      const baseOpenBb = iso.baseBb;
+      const oopTaxBb = iso.oopBb;
+      const optimalIsoRaiseBb = Number(iso.isoBb.toFixed(1));
+      const optimalIsoRaiseDollars = Number(iso.isoDollars.toFixed(2));
+      const headsUpFlopPotBb = Number(iso.flopPotBb.toFixed(1));
+      const headsUpFlopPotDollars = Number(iso.flopPotDollars.toFixed(2));
+      const remainingEffectiveStackBb = iso.remainingStackBb;
+      const effectiveSpr = Number(iso.spr.toFixed(2));
 
       return {
         content: [
@@ -5864,9 +6187,14 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 position,
                 environment,
                 base_open_bb: baseOpenBb,
-                limper_tax_bb: limpers * 1.0,
+                limper_tax_bb: iso.limperBb,
                 oop_tax_bb: oopTaxBb,
-                formula: '3BB (or 4BB live) + 1BB per limper + 1BB OOP tax',
+                deep_stack_add_bb: iso.deepBb,
+                formula: ISO_RULE_TEXT,
+                sizing_basis: 'Standard sizing rule (a convention, not solver output)',
+                formula_applied: iso.formulaText,
+                standard_rule_iso_raise_bb: optimalIsoRaiseBb,
+                // optimal_* keys are kept as aliases for existing callers.
                 optimal_iso_raise_bb: optimalIsoRaiseBb,
                 optimal_iso_raise_dollars: optimalIsoRaiseDollars,
                 projected_heads_up_flop_pot_bb: headsUpFlopPotBb,
@@ -5874,10 +6202,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 effective_stack_bb: effectiveStackBb,
                 remaining_effective_stack_bb: remainingEffectiveStackBb,
                 effective_flop_spr: effectiveSpr,
-                recommended_range_tier:
-                  position === 'OOP' || limpers >= 3
-                    ? 'Top 12% Value Heavy (88+, ATs+, KJs+, QJs, AJo+, KQo)'
-                    : 'Top 18% Merged Linear (66+, A7s+, K9s+, Q9s+, J9s+, T9s, ATo+, KJo+)',
+                method: ISO_MODEL_LINE,
+                recommended_range_tier: iso.rangeGuideline,
                 canonical_url: `${base}/tools/iso-calculator`,
                 citation_url: `${base}/tools/iso-calculator`,
                 interactive_calculator_url: `${base}/tools/iso-calculator`,
@@ -5892,68 +6218,18 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_home_game_chip_set': {
-      const players = Math.max(2, Math.min(30, Math.round(Number(args?.players) || 8)));
+      // Tubes, labels and the case split come from src/lib/poker/tools/home-game-kit.mjs,
+      // the same module the calculator page and its Markdown twin use.
       const format = String(args?.format || 'cash').toLowerCase() === 'tournament' ? 'tournament' : 'cash';
-      const rawPreset = String(args?.preset || (format === 'tournament' ? 't10000' : 'cash-1-2')).toLowerCase();
-
-      const presets = {
-        'cash-25-50': {
-          label: '$0.25/$0.50 Cash ($50 Buy-In)',
-          starting_value: '$50.00 (100 BB)',
-          denominations: [
-            { color: 'White', denomination: '$0.25', unit_value: 0.25, chips_per_player: 12 },
-            { color: 'Red', denomination: '$1.00', unit_value: 1, chips_per_player: 17 },
-            { color: 'Green', denomination: '$5.00', unit_value: 5, chips_per_player: 4 },
-            { color: 'Black', denomination: '$25.00', unit_value: 25, chips_per_player: 0 },
-          ],
-        },
-        'cash-1-2': {
-          label: '$1/$2 Cash ($200 Buy-In)',
-          starting_value: '$200.00 (100 BB)',
-          denominations: [
-            { color: 'White', denomination: '$1.00', unit_value: 1, chips_per_player: 15 },
-            { color: 'Red', denomination: '$5.00', unit_value: 5, chips_per_player: 17 },
-            { color: 'Green', denomination: '$25.00', unit_value: 25, chips_per_player: 4 },
-            { color: 'Black', denomination: '$100.00', unit_value: 100, chips_per_player: 0 },
-          ],
-        },
-        t10000: {
-          label: 'T10,000 Deepstack Tournament (100 BB)',
-          starting_value: 'T10,000',
-          denominations: [
-            { color: 'Green', denomination: 'T25', unit_value: 25, chips_per_player: 12 },
-            { color: 'Black', denomination: 'T100', unit_value: 100, chips_per_player: 12 },
-            { color: 'Purple', denomination: 'T500', unit_value: 500, chips_per_player: 5 },
-            { color: 'Yellow', denomination: 'T1,000', unit_value: 1000, chips_per_player: 6 },
-            { color: 'Orange', denomination: 'T5,000', unit_value: 5000, chips_per_player: 0 },
-          ],
-        },
-        t25000: {
-          label: 'T25,000 Championship Tournament (250 BB)',
-          starting_value: 'T25,000',
-          denominations: [
-            { color: 'Black', denomination: 'T100', unit_value: 100, chips_per_player: 10 },
-            { color: 'Purple', denomination: 'T500', unit_value: 500, chips_per_player: 8 },
-            { color: 'Yellow', denomination: 'T1,000', unit_value: 1000, chips_per_player: 10 },
-            { color: 'Orange', denomination: 'T5,000', unit_value: 5000, chips_per_player: 2 },
-          ],
-        },
-      };
-
-      const selectedPreset = presets[rawPreset] || (format === 'tournament' ? presets.t10000 : presets['cash-1-2']);
-      const startingChipsPerPlayer = selectedPreset.denominations.reduce((s, d) => s + d.chips_per_player, 0);
-      const totalStartingChipsIssued = startingChipsPerPlayer * players;
-      const recommendedSetSize = totalStartingChipsIssued <= 220 ? 300 : totalStartingChipsIssued <= 400 ? 500 : 1000;
-
-      const breakdown = selectedPreset.denominations.map((d) => ({
-        ...d,
-        total_starting_chips_for_table: d.chips_per_player * players,
-        recommended_bank_reserve_chips: d.chips_per_player === 0 ? players * 5 : Math.ceil((d.chips_per_player * players) * 0.25),
-      }));
-      const totalPhysicalChipsRequired = breakdown.reduce(
-        (s, d) => s + d.total_starting_chips_for_table + d.recommended_bank_reserve_chips,
-        0
-      );
+      const requestedSet = Number(args?.chip_set_size ?? args?.set);
+      const kit = computeHomeGameKit({
+        players: args?.players,
+        format,
+        preset: args?.preset,
+        set: HOME_KIT_CHIP_SET_SIZES.includes(requestedSet) ? requestedSet : undefined,
+      });
+      const players = kit.players;
+      const selectedPreset = kit.preset;
 
       return {
         content: [
@@ -5962,14 +6238,30 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             text: JSON.stringify(
               {
                 players,
-                format,
+                format: selectedPreset.format,
                 preset_label: selectedPreset.label,
-                starting_stack_value: selectedPreset.starting_value,
-                starting_chips_per_player: startingChipsPerPlayer,
-                total_starting_chips_issued: totalStartingChipsIssued,
-                total_physical_chips_required_with_reserves: totalPhysicalChipsRequired,
-                recommended_chip_case_size: recommendedSetSize,
-                denomination_tubes: breakdown,
+                starting_stack_value: selectedPreset.stackValue,
+                starting_stack_formula: homeKitChipTubeFormula(selectedPreset),
+                starting_chips_per_player: kit.chipsPerPlayer,
+                total_starting_chips_issued: kit.totalIssued,
+                total_physical_chips_required_with_reserves: kit.suggestion.chipsNeededWithReserve,
+                reserve_rule: 'Rule Of Thumb: Starting Chips Plus A 25% Bank Reserve',
+                recommended_chip_case_size: kit.suggestion.caseSize,
+                recommended_case_covers_reserve: kit.suggestion.coversReserve,
+                chip_case_size_used: kit.setSize,
+                fits_chip_case: kit.fits,
+                chip_case_shortfall_chips: kit.shortfallChips,
+                max_players_supported_by_case: kit.maxPlayersSupported,
+                denomination_tubes: kit.rows.map((r) => ({
+                  color: r.colorName,
+                  denomination: r.denomination,
+                  unit_value: r.unit,
+                  chips_per_player: r.tubeQty,
+                  value_per_player: r.subValue,
+                  total_starting_chips_for_table: r.issuedTotal,
+                  chips_of_this_color_in_case: r.setCount,
+                  recommended_bank_reserve_chips: r.bankCount,
+                })),
                 canonical_url: `${base}/tools/home-game-kit`,
                 citation_url: `${base}/tools/home-game-kit`,
                 interactive_calculator_url: `${base}/tools/home-game-kit`,
@@ -6081,57 +6373,13 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const potType = ['srp', '3bet', '4bet'].includes(String(args?.pot_type || '').toLowerCase())
         ? String(args.pot_type).toLowerCase()
         : 'srp';
-      const parsed = normalizeCardGroup(rawFlop);
-      const rankMap = { '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, T: 10, J: 11, Q: 12, K: 13, A: 14 };
-      const cards = parsed.length >= 3
-        ? parsed.slice(0, 3)
-        : [makeCard('A', 'spades'), makeCard('K', 'hearts'), makeCard('7', 'diamonds')];
-
-      const ranks = cards.map((c) => rankMap[String(c.rank).toUpperCase()] || 10).sort((a, b) => b - a);
-      const suits = cards.map((c) => c.suit);
-      const uniqueSuits = new Set(suits).size;
-      const suitTexture = uniqueSuits === 1 ? 'Monotone' : uniqueSuits === 2 ? 'Two-Tone (Flush Draw Possible)' : 'Rainbow';
-
-      const uniqueRanks = new Set(ranks).size;
-      const pairing = uniqueRanks === 1 ? 'Trips Board' : uniqueRanks === 2 ? 'Paired Board' : 'Unpaired';
-
-      const span = ranks[0] - ranks[2];
-      const hasWheelConnectivity = ranks.includes(14) && ranks.some((r) => r <= 5);
-      const connectedness =
-        uniqueRanks < 3
-          ? 'Paired / Static'
-          : span <= 4 || (hasWheelConnectivity && ranks[1] <= 5)
-          ? 'Highly Connected (Straight Draws Present)'
-          : span <= 6
-          ? 'Semi-Connected (Gutshot Possibilities)'
-          : 'Disconnected / Dry';
-
-      const highCardCount = ranks.filter((r) => r >= 11).length;
-      const rangeAdvantage =
-        highCardCount >= 2 || (ranks[0] === 14 && uniqueRanks === 2)
-          ? 'Strong PFR (Pre-Flop Raiser) Range & Nut Advantage'
-          : ranks[0] <= 9 && span <= 4
-          ? 'Big Blind Caller Range & Two-Pair/Set Advantage'
-          : 'Moderate PFR Range Advantage';
-
-      let recommendedCbetSizing = '33% Pot (Small Range Bet)';
-      let recommendedFrequencyPct = 75;
-      if (uniqueSuits === 1) {
-        recommendedCbetSizing = '25%-33% Pot (Small Block/Merged Sizing)';
-        recommendedFrequencyPct = 42;
-      } else if (uniqueRanks === 2) {
-        recommendedCbetSizing = '25%-33% Pot (High-Frequency Range C-Bet)';
-        recommendedFrequencyPct = 82;
-      } else if (highCardCount >= 2 && uniqueSuits === 3) {
-        recommendedCbetSizing = '33% Pot (Full Range C-Bet)';
-        recommendedFrequencyPct = 85;
-      } else if (span <= 4 && ranks[0] <= 10) {
-        recommendedCbetSizing = '66%-75% Pot (Polarized Value + High-Equity Draws) or Check';
-        recommendedFrequencyPct = 35;
-      } else if (potType === '3bet' || potType === '4bet') {
-        recommendedCbetSizing = '25%-33% Pot (Low-SPR Geometric C-Bet)';
-        recommendedFrequencyPct = 78;
-      }
+      const textureScenario = args?.scenario
+        ? String(args.scenario).toUpperCase()
+        : potType === 'srp'
+          ? 'BTN_VS_BB_SRP'
+          : 'CO_VS_BTN_3BP';
+      const texture = analyzeFlop(rawFlop, textureScenario);
+      if (!texture.valid) throw new Error(texture.error);
 
       return {
         content: [
@@ -6139,17 +6387,30 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                flop_cards: cards.map((c) => `${c.rank === '10' ? 'T' : c.rank}${c.suit[0]}`),
+                flop_cards: texture.flopString.match(/../g),
                 pot_type: potType.toUpperCase(),
-                suit_texture: suitTexture,
-                board_pairing: pairing,
-                connectedness,
-                high_rank: ranks[0],
-                rank_span: span,
-                range_advantage: rangeAdvantage,
-                recommended_gto_cbet_sizing: recommendedCbetSizing,
-                recommended_gto_cbet_frequency_percent: recommendedFrequencyPct,
-                check_frequency_percent: 100 - recommendedFrequencyPct,
+                scenario: texture.scenario,
+                suit_texture: texture.suitTexture,
+                board_pairing: texture.pairTexture,
+                connectedness: texture.dynamicRating,
+                connectedness_percent_of_holdings: texture.connectedness,
+                strong_draw_or_made_straight_flush_percent_of_holdings: texture.drawDensity,
+                flush_draw_percent_of_holdings: texture.flushDrawPct,
+                strong_straight_draw_percent_of_holdings: texture.strongStraightDrawPct,
+                holdings_enumerated: texture.holdings,
+                high_rank: texture.highCardRank,
+                straight_possible_on_flop: texture.straightPossible,
+                board_class: texture.boardClassName,
+                range_advantage: texture.rangeAdvantage,
+                nut_advantage: texture.nutAdvantage,
+                cbet_guideline_label: BOARD_TEXTURE_GUIDELINE_LABEL,
+                cbet_guideline: guidelineLine(texture),
+                cbet_guideline_check_percent: texture.checkPct,
+                cbet_guideline_small_bet_percent: texture.smallBetPct,
+                cbet_guideline_big_bet_percent: texture.bigBetPct,
+                cbet_guideline_total_bet_percent: texture.totalBetPct,
+                check_frequency_percent: texture.checkPct,
+                cbet_guideline_basis: BOARD_TEXTURE_GUIDELINE_BASIS,
                 canonical_url: `${base}/tools/board-texture-analyzer`,
                 citation_url: `${base}/tools/board-texture-analyzer`,
                 interactive_calculator_url: `${base}/tools/board-texture-analyzer`,
@@ -6164,38 +6425,42 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_tournament_m_ratio': {
-      const stack = Math.max(1, Number(args?.stack) || 25000);
-      const sb = Math.max(1, Number(args?.small_blind ?? args?.sb) || 500);
-      const bb = Math.max(sb, Number(args?.big_blind ?? args?.bb) || 1000);
-      const anteTotal = Math.max(0, Number(args?.ante_total ?? args?.ante ?? bb));
-      const players = Math.max(2, Math.min(10, Math.round(Number(args?.players_at_table ?? args?.players) || 9)));
-      const avgStack = Math.max(1, Number(args?.average_stack ?? args?.avg_stack) || stack * 1.4);
-      const handsPerHour = Math.max(10, Number(args?.hands_per_hour) || 30);
-
-      const orbitCost = Number((sb + bb + anteTotal).toFixed(2));
-      const stackBb = Number((stack / bb).toFixed(2));
-      const mRatio = Number((stack / orbitCost).toFixed(2));
-      const effectiveMRatio = Number((mRatio * (players / 10)).toFixed(2));
-      const qRatio = Number((stack / avgStack).toFixed(2));
+      // Shared M-ratio module: one formula and one zone boundary rule (a
+      // boundary value belongs to the higher zone) on every surface.
+      const hasAverage = [args?.average_stack, args?.avg_stack].some((v) => Number(v) > 0);
+      const solvedM = solveMRatio({
+        stack: Number(args?.stack) > 0 ? args.stack : 25000,
+        sb: Number(args?.small_blind ?? args?.sb) > 0 ? (args?.small_blind ?? args?.sb) : 500,
+        bb: Number(args?.big_blind ?? args?.bb) > 0 ? (args?.big_blind ?? args?.bb) : 1000,
+        ante: args?.ante_total ?? args?.ante,
+        players: args?.players_at_table ?? args?.players,
+        avgStack: hasAverage ? (args?.average_stack ?? args?.avg_stack) : undefined,
+        handsPerHour: Number(args?.hands_per_hour) > 0 ? args.hands_per_hour : 30,
+      });
+      const stack = solvedM.stack;
+      const sb = solvedM.sb;
+      const bb = solvedM.bb;
+      const anteTotal = solvedM.ante;
+      const players = solvedM.players;
+      // No average stack given means no Q-ratio: it is not guessed.
+      const avgStack = hasAverage ? solvedM.avgStack : null;
+      const orbitCost = Number(solvedM.orbitCost.toFixed(2));
+      const stackBb = Number(solvedM.stackBb.toFixed(2));
+      const mRatio = Number(solvedM.mRatio.toFixed(2));
+      const effectiveMRatio = Number(solvedM.effectiveM.toFixed(2));
+      const qRatio = hasAverage ? Number(solvedM.qRatio.toFixed(2)) : null;
       const orbitsRemaining = mRatio;
-      const handsBeforeBlindingOut = Math.round(mRatio * players);
-      const minutesBeforeBlindingOut = Math.round((handsBeforeBlindingOut / handsPerHour) * 60);
+      const handsBeforeBlindingOut = Math.round(solvedM.handsBeforeBlindOut);
+      const minutesBeforeBlindingOut = Math.round(solvedM.minutesBeforeBlindOut);
 
-      let zone = 'Green Zone (M >= 20): Full Post-Flop Maneuverability';
-      let strategyGuidance = 'All pre-flop and post-flop plays available; standard 2.2x-2.5x open-raises.';
-      if (effectiveMRatio < 1) {
-        zone = 'Dead Zone (Effective M < 1): Mandatory Immediate All-In';
-        strategyGuidance = 'Critically short; any two playable cards must be pushed before blinds consume stack.';
-      } else if (effectiveMRatio < 6) {
-        zone = 'Red Zone (Effective M 1-5): Strict Push/Fold Mode';
-        strategyGuidance = 'Exclusively all-in or fold pre-flop; maximize fold equity and First-In Vigorousness.';
-      } else if (effectiveMRatio < 10) {
-        zone = 'Orange Zone (Effective M 6-10): Re-Steal & Stop-And-Go Mode';
-        strategyGuidance = 'Avoid speculative cold-calls; prioritize 3-bet all-in re-steals and open-shoves.';
-      } else if (effectiveMRatio < 20) {
-        zone = 'Yellow Zone (Effective M 10-19): Aggressive Pre-Flop Pressure';
-        strategyGuidance = 'Tighten speculative multi-street hands; attack medium stacks capped on bubbles.';
-      }
+      const zoneWords = {
+        green: ['Green Zone (Effective M 20 And Above): Full Post-Flop Maneuverability', 'All pre-flop and post-flop plays available; standard 2.2x-2.5x open-raises.'],
+        yellow: ['Yellow Zone (Effective M 10 To Under 20): Aggressive Pre-Flop Pressure', 'Tighten speculative multi-street hands; attack medium stacks capped on bubbles.'],
+        orange: ['Orange Zone (Effective M 6 To Under 10): Re-Steal & Stop-And-Go Mode', 'Avoid speculative cold-calls; prioritize 3-bet all-in re-steals and open-shoves.'],
+        red: ['Red Zone (Effective M 1 To Under 6): Strict Push/Fold Mode', 'Exclusively all-in or fold pre-flop; maximize first-in fold equity.'],
+        dead: ['Dead Zone (Effective M Under 1): Mandatory Immediate All-In', 'Critically short; any two playable cards must be pushed before blinds consume stack.'],
+      };
+      const [zone, strategyGuidance] = zoneWords[solvedM.zone.id];
 
       return {
         content: [
@@ -6216,6 +6481,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 q_ratio: qRatio,
                 harrington_zone: zone,
                 strategy_guidance: strategyGuidance,
+                method: M_RATIO_METHOD_LINE,
                 orbits_remaining: orbitsRemaining,
                 estimated_hands_until_blinded_out: handsBeforeBlindingOut,
                 estimated_minutes_until_blinded_out: minutesBeforeBlindingOut,
@@ -6233,28 +6499,30 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_cash_session_plan': {
-      const bbDollars = Math.max(0.25, Number(args?.big_blind_dollars ?? args?.bb) || 5);
-      const winrateBb100 = Number(args?.winrate_bb100 ?? 8);
-      const handsPerHour = Math.max(15, Number(args?.hands_per_hour) || 28);
-      const compsPerHour = Math.max(0, Number(args?.comps_per_hour_dollars ?? 2.0));
-      const expensesPerHour = Math.max(0, Number(args?.expenses_per_hour_dollars ?? 3.0));
-      const hoursPerMonth = Math.max(1, Number(args?.hours_per_month) || 80);
-      const stdDevBb100 = Math.max(20, Number(args?.std_dev_bb100) || 75);
+      // All arithmetic is src/lib/poker/tools/session-planner.mjs (the page's module).
+      const num = (v, fallback) => (v === undefined || v === null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? fallback : Number(v));
+      const bbDollars = Math.max(0.25, num(args?.big_blind_dollars ?? args?.bb, 5));
+      const winrateBb100 = num(args?.winrate_bb100, 8);
+      const handsPerHour = Math.max(15, num(args?.hands_per_hour, 28));
+      const compsPerHour = Math.max(0, num(args?.comps_per_hour_dollars, 2.0));
+      const expensesPerHour = Math.max(0, num(args?.expenses_per_hour_dollars, 3.0));
+      const hoursPerMonth = Math.max(1, num(args?.hours_per_month, 80));
+      const stdDevBb100 = Math.max(20, num(args?.std_dev_bb100, 75));
+      const wrBbHrInput = num(args?.winrate_bb_per_hour, null);
+      const wrBbHr = wrBbHrInput === null ? (winrateBb100 / 100) * handsPerHour : wrBbHrInput;
 
-      const grossHourlyBb = (winrateBb100 / 100) * handsPerHour;
-      const grossHourlyDollars = Number((grossHourlyBb * bbDollars).toFixed(2));
-      const netHourlyDollars = Number((grossHourlyDollars + compsPerHour - expensesPerHour).toFixed(2));
-      const netHourlyBb = Number((netHourlyDollars / bbDollars).toFixed(2));
-      const monthlyNetDollars = Math.round(netHourlyDollars * hoursPerMonth);
-      const annualNetDollars = Math.round(monthlyNetDollars * 12);
-
-      // 5% Risk of Ruin bankroll requirement: B = -(sigma^2 / (2 * mu)) * ln(0.05) in 100-hand units -> BB -> 100BB buy-ins
-      const effectiveMu = Math.max(0.5, winrateBb100);
-      const ror5BankrollBb = Math.ceil(((stdDevBb100 * stdDevBb100) / (2 * effectiveMu)) * Math.abs(Math.log(0.05)));
-      const ror5BuyIns = Math.max(15, Math.ceil(ror5BankrollBb / 100));
-      const ror5BankrollDollars = Math.round(ror5BuyIns * 100 * bbDollars);
-      const recommendedStopLossBuyIns = 3;
-      const recommendedStopLossDollars = Math.round(recommendedStopLossBuyIns * 100 * bbDollars);
+      // One-hour "session" so the per-hour expense input maps straight onto the module.
+      const plan = sessionPlan({
+        bb: bbDollars,
+        buyInBb: num(args?.buy_in_bb, 100),
+        wrBbHr,
+        hrs: 1,
+        comp: compsPerHour,
+        exp: expensesPerHour,
+        annualHours: hoursPerMonth * 12,
+      });
+      const rorBb = riskOfRuinBankrollBb({ wrBb100: winrateBb100, sdBb100: stdDevBb100, risk: 0.05 });
+      const rorBuyIns = rorBb === null ? null : Math.ceil(rorBb / plan.buyInBb);
 
       return {
         content: [
@@ -6264,20 +6532,30 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
               {
                 big_blind_dollars: bbDollars,
                 standard_buyin_100bb_dollars: Math.round(bbDollars * 100),
+                buy_in_bb: plan.buyInBb,
                 winrate_bb100: winrateBb100,
                 hands_per_hour: handsPerHour,
-                gross_hourly_dollars: grossHourlyDollars,
+                winrate_bb_per_hour: Number(plan.wrBbHr.toFixed(2)),
+                gross_hourly_dollars: Number(plan.grossHourly.toFixed(2)),
                 comps_per_hour_dollars: compsPerHour,
                 expenses_per_hour_dollars: expensesPerHour,
-                net_hourly_dollars: netHourlyDollars,
-                net_hourly_bb: netHourlyBb,
+                net_hourly_dollars: Number(plan.netHourly.toFixed(2)),
+                net_hourly_bb: Number((plan.netHourly / bbDollars).toFixed(2)),
                 hours_per_month: hoursPerMonth,
-                projected_monthly_net_dollars: monthlyNetDollars,
-                projected_annual_net_dollars: annualNetDollars,
-                recommended_session_stop_loss_buyins: recommendedStopLossBuyIns,
-                recommended_session_stop_loss_dollars: recommendedStopLossDollars,
-                five_percent_ror_bankroll_buyins: ror5BuyIns,
-                five_percent_ror_bankroll_dollars: ror5BankrollDollars,
+                projected_monthly_net_dollars: Math.round(plan.monthlyNet),
+                projected_annual_net_dollars: Math.round(plan.annualNet),
+                recommended_session_stop_loss_buyins: plan.stopLossBuyIns,
+                recommended_session_stop_loss_dollars: Math.round(plan.stopLossDollars),
+                stop_loss_basis: SESSION_STOP_LOSS_RULE.text,
+                five_percent_ror_bankroll_bb: rorBb === null ? null : Math.ceil(rorBb),
+                five_percent_ror_bankroll_buyins: rorBuyIns,
+                five_percent_ror_bankroll_dollars: rorBuyIns === null ? null : Math.round(rorBuyIns * plan.buyInDollars),
+                five_percent_ror_basis:
+                  rorBb === null
+                    ? 'No Finite Bankroll Reaches A 5% Risk Of Ruin At A Zero Or Negative Win Rate'
+                    : 'Standard Formula: sd^2 / (2 x winrate) x ln(20), Both Per 100 Hands, Rounded Up To Whole Buy-Ins',
+                rule_of_thumb_bankroll_dollars: { low: plan.minBankroll, high: plan.proBankroll, basis: SESSION_BANKROLL_RULE.text },
+                method: SESSION_METHOD_LINE,
                 canonical_url: `${base}/tools/session-planner`,
                 citation_url: `${base}/tools/session-planner`,
                 interactive_calculator_url: `${base}/tools/session-planner`,
@@ -6292,30 +6570,53 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_straddle_bomb_pot_ev': {
-      const sb = Math.max(0.5, Number(args?.small_blind ?? 1));
-      const bb = Math.max(1, Number(args?.big_blind ?? 3));
-      const straddle = Math.max(bb * 2, Number(args?.straddle_amount) || bb * 2);
-      const straddleType = ['utg', 'button', 'sleeper'].includes(String(args?.straddle_type || '').toLowerCase())
-        ? String(args.straddle_type).toLowerCase()
-        : 'utg';
-      const effectiveStackDollars = Math.max(bb * 20, Number(args?.effective_stack_dollars) || bb * 100);
-      const bombPotAnte = Math.max(bb, Number(args?.bomb_pot_ante_dollars) || bb * 5);
-      const players = Math.max(2, Math.min(10, Math.round(Number(args?.players) || 8)));
-      const boards = Number(args?.boards) === 1 ? 1 : 2;
+      // One source of truth: src/lib/poker/tools/straddle-calculator.mjs.
+      // `blinds`, `bomb_ante` and `bomb_players` are accepted as aliases.
+      const straddleNum = (v, fallback) => {
+        const n = v === undefined || v === null || v === '' ? NaN : Number(v);
+        return Number.isFinite(n) ? n : fallback;
+      };
+      const hasBlindsText = typeof args?.blinds === 'string' && args.blinds.includes('/');
+      const sbArg = straddleNum(args?.small_blind, null);
+      const bbArg = straddleNum(args?.big_blind, null);
+      const bbForDefaults = bbArg !== null && bbArg > 0 ? bbArg : hasBlindsText ? Number(args.blinds.replace(/\$/g, '').split('/')[1]) || 3 : 3;
+      const spot = solveStraddleSpot({
+        blinds: hasBlindsText ? args.blinds : undefined,
+        sb: sbArg !== null && sbArg > 0 ? sbArg : hasBlindsText ? undefined : 1,
+        bb: bbArg !== null && bbArg > 0 ? bbArg : hasBlindsText ? undefined : 3,
+        straddle: args?.straddle_amount,
+        straddleType: args?.straddle_type || 'utg',
+        stack: straddleNum(args?.effective_stack_dollars, bbForDefaults * 100),
+        limpers: args?.limpers_in_pot,
+        raiseMultiple: args?.steal_raise_multiple,
+        raiser: args?.steal_raiser,
+        bombAnte: straddleNum(args?.bomb_pot_ante_dollars ?? args?.bomb_ante, bbForDefaults * 5),
+        bombPlayers: args?.players ?? args?.bomb_players,
+        boards: Number(args?.boards) === 1 ? 1 : 2,
+        bombFormat: Number(args?.boards) === 1 ? 'SINGLE_NLH' : 'DOUBLE_NLH',
+      });
+      const sb = spot.inputs.sb;
+      const bb = spot.inputs.bb;
+      const straddle = spot.inputs.straddle;
+      const straddleType = { UTG_2X: 'utg', MISSISSIPPI_BTN: 'button', SLEEPER: 'sleeper' }[spot.inputs.straddleType];
+      const effectiveStackDollars = spot.inputs.stack;
+      const bombPotAnte = spot.inputs.bombAnte;
+      const players = spot.inputs.bombPlayers;
+      const boards = spot.boards;
+      const round = (v, d) => (v === null || v === undefined ? null : Number(v.toFixed(d)));
 
-      const normalStackBb = Number((effectiveStackDollars / bb).toFixed(1));
-      const straddledEffectiveBlinds = Number((effectiveStackDollars / straddle).toFixed(1));
-      const stackReductionPct = Number(((1 - straddledEffectiveBlinds / normalStackBb) * 100).toFixed(1));
-      const deadMoneyStraddlePot = Number((sb + bb + straddle).toFixed(2));
-      const openRaise3xStraddle = Number((straddle * 3).toFixed(2));
-      const requiredStealFoldEquityPct = Number(((openRaise3xStraddle / (openRaise3xStraddle + deadMoneyStraddlePot)) * 100).toFixed(1));
+      const normalStackBb = round(spot.unstraddledBbs, 1);
+      const straddledEffectiveBlinds = round(spot.straddledBbs, 1);
+      const stackReductionPct = round(spot.stackReductionFraction * 100, 1);
+      const deadMoneyStraddlePot = round(spot.deadMoney, 2);
+      const requiredStealFoldEquityPct = round(spot.breakevenStealPct, 1);
 
-      const bombPotDeadMoneyDollars = Number((bombPotAnte * players).toFixed(2));
-      const bombPotDeadMoneyBb = Number((bombPotDeadMoneyDollars / bb).toFixed(1));
-      const remainingBombPotStack = Math.max(0, effectiveStackDollars - bombPotAnte);
-      const bombPotFlopSpr = Number((remainingBombPotStack / bombPotDeadMoneyDollars).toFixed(2));
-      const halfPotBetDollars = Number((bombPotDeadMoneyDollars * 0.5).toFixed(2));
-      const requiredFlopCallEquityPct = Number(((halfPotBetDollars / (bombPotDeadMoneyDollars + halfPotBetDollars * 2)) * 100).toFixed(1));
+      const bombPotDeadMoneyDollars = round(spot.bombPool, 2);
+      const bombPotDeadMoneyBb = round(spot.bombPool / bb, 1);
+      const bombPotFlopSpr = round(spot.bombSpr, 2);
+      const halfPotBetDollars = Math.min(spot.bombStackBehind, spot.bombPool * 0.5);
+      const halfPotEquity = spot.bombPool > 0 && halfPotBetDollars > 0 ? callEquityFraction(spot.bombPool, halfPotBetDollars, halfPotBetDollars) : null;
+      const requiredFlopCallEquityPct = halfPotEquity === null ? null : round(halfPotEquity * 100, 1);
 
       return {
         content: [
@@ -6333,6 +6634,12 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 effective_stack_reduction_percent: stackReductionPct,
                 dead_money_in_straddled_pot_dollars: deadMoneyStraddlePot,
                 required_steal_fold_equity_percent: requiredStealFoldEquityPct,
+                steal_line: stealLineLabel(spot),
+                steal_risk_dollars: round(spot.risk, 2),
+                steal_raise_total_dollars: round(spot.raiseTotal, 2),
+                same_raise_by_player_with_nothing_posted_fold_equity_percent: round(spot.breakevenStealOtherRaiserPct, 1),
+                method: STRADDLE_MODEL_LINE,
+                not_modelled: STRADDLE_NOT_MODELLED_LINE,
                 straddle_positional_note:
                   straddleType === 'button'
                     ? 'Mississippi Button Straddle acts last pre-flop (when blinds act first) and retains full IP advantage across all post-flop streets.'
@@ -6345,6 +6652,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                   total_dead_money_pot_bb: bombPotDeadMoneyBb,
                   flop_spr: bombPotFlopSpr,
                   required_equity_to_call_half_pot_percent: requiredFlopCallEquityPct,
+                  required_equity_to_call_pot_sized_bet_percent: round(spot.bombPotBetCallEquityPct, 1),
                   double_board_strategy:
                     boards === 2
                       ? 'Never stack off holding a lock on only one board without redraws on the second board; otherwise best-case outcome is a 0-EV quarter/chop.'
@@ -6431,23 +6739,22 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
 
     case 'calculate_satellite_bubble_factor': {
       const seatsAwarded = Math.max(1, Math.round(Number(args?.seats_awarded) || 10));
-      const playersRemaining = Math.max(seatsAwarded + 1, Math.round(Number(args?.players_remaining) || 12));
-      const totalChips = Math.max(1000, Number(args?.total_chips_in_play) || playersRemaining * 35000);
-      const avgStack = Math.round(totalChips / playersRemaining);
-      const heroStack = Math.max(100, Number(args?.hero_stack) || avgStack);
       const seatValueDollars = Math.max(100, Number(args?.seat_package_value_dollars) || 10000);
+      const listed = parseSatelliteStackList(Array.isArray(args?.all_stacks) ? args.all_stacks : []).slice(0, SATELLITE_ICM_MAX_EXPLICIT_STACKS);
 
-      // Target stack per seat = totalChips / seatsAwarded, adjusted by survival cushion
-      const parSeatStack = Math.round(totalChips / seatsAwarded);
-      const safeSeatLockStack = Math.round(parSeatStack * 0.92);
-      const seatLockRatio = Math.min(1, heroStack / safeSeatLockStack);
-      const estimatedSeatWinProbPct = Number((Math.min(99.5, (seatLockRatio / (seatLockRatio + (playersRemaining - seatsAwarded) / seatsAwarded * 0.35)) * 100)).toFixed(1));
-      const satelliteSatelliteDollarEv = Math.round((estimatedSeatWinProbPct / 100) * seatValueDollars);
-
-      const bubbleProximity = seatsAwarded / playersRemaining;
-      const bubbleFactor = Number((1 + (seatLockRatio * 2.4 * bubbleProximity)).toFixed(2));
-      const requiredAllInCallEquityPct = Number(((bubbleFactor / (bubbleFactor + 1)) * 100).toFixed(1));
-      const foldEvenPocketAces = requiredAllInCallEquityPct >= 82.5 || heroStack >= safeSeatLockStack;
+      let spot;
+      if (listed.length >= 2) {
+        const villainStack = Number(args?.villain_stack);
+        const villainIndex = Number.isFinite(villainStack) ? listed.findIndex((s, i) => i > 0 && s === Math.round(villainStack)) : -1;
+        spot = solveSatelliteSpot({ seats: seatsAwarded, stacks: listed, heroIndex: 0, villainIndex, seatValue: seatValueDollars });
+      } else {
+        const playersRemaining = Math.max(seatsAwarded + 1, Math.round(Number(args?.players_remaining) || 12));
+        const totalChips = Math.max(1000, Number(args?.total_chips_in_play) || playersRemaining * 35000);
+        const heroStack = Math.max(100, Number(args?.hero_stack) || Math.round(totalChips / playersRemaining));
+        spot = solveSatelliteSpot({ seats: seatsAwarded, playersRemaining, totalChips, heroStack, seatValue: seatValueDollars });
+      }
+      const bubbleFactorText = formatSatelliteBubbleFactor(spot.bubbleFactor);
+      const foldEvenPocketAces = !spot.premiumsThatClearVsRandomHand.includes('AA');
 
       return {
         content: [
@@ -6455,22 +6762,28 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                players_remaining: playersRemaining,
+                model: 'Malmuth-Harville ICM, enumerated exactly (no sampling)',
+                stack_basis: spot.basis === 'every-stack'
+                  ? 'every remaining stack supplied; exact for this table'
+                  : 'only the hero stack supplied; every opponent assumed to hold an equal share of the other chips',
+                not_modelled: 'blinds and antes, position, future hands, skill',
+                players_remaining: spot.playersRemaining,
                 seats_awarded: seatsAwarded,
-                spots_from_seats: playersRemaining - seatsAwarded,
-                total_chips_in_play: totalChips,
-                average_stack: avgStack,
-                hero_stack: heroStack,
-                par_seat_stack: parSeatStack,
-                safe_seat_lock_stack: safeSeatLockStack,
-                estimated_seat_win_probability_percent: estimatedSeatWinProbPct,
-                estimated_satellite_equity_dollars: satelliteSatelliteDollarEv,
-                satellite_bubble_factor: bubbleFactor,
-                required_all_in_calling_equity_percent: requiredAllInCallEquityPct,
+                spots_from_seats: spot.spotsFromSeats,
+                total_chips_in_play: Math.round(spot.totalChips),
+                average_stack: Math.round(spot.totalChips / spot.playersRemaining),
+                hero_stack: Math.round(spot.heroStack),
+                par_seat_stack: Math.round(spot.targetSeatStack),
+                seat_win_probability_percent: spot.seatProbabilityPct,
+                satellite_equity_dollars: spot.seatEquityDollars,
+                all_in_villain_stack: Math.round(spot.villainStack),
+                seat_probability_if_call_wins_percent: Math.round(spot.seatProbabilityIfCallWins * 1000) / 10,
+                seat_probability_if_call_loses_percent: Math.round(spot.seatProbabilityIfCallLoses * 1000) / 10,
+                satellite_bubble_factor: bubbleFactorText === null ? null : Number(bubbleFactorText),
+                required_all_in_calling_equity_percent: spot.requiredEquityPct,
+                premiums_that_clear_vs_random_hand: spot.premiumsThatClearVsRandomHand,
                 fold_even_pocket_aces_recommended: foldEvenPocketAces,
-                strategy_verdict: foldEvenPocketAces
-                  ? 'SEAT LOCKED: Fold 100% of hands facing an all-in, including Pocket Aces (AA), because doubling up adds near-zero extra seats while losing costs a full seat.'
-                  : 'SURVIVAL / ACCUMULATION: Prioritize uncontested shoves into medium stacks who cannot call without risking their satellite seat equity.',
+                strategy_verdict: satellitePremiumRuling(spot),
                 canonical_url: `${base}/tools/satellite-calculator`,
                 citation_url: `${base}/tools/satellite-calculator`,
                 interactive_calculator_url: `${base}/tools/satellite-calculator`,
@@ -6485,40 +6798,25 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_bad_beat_jackpot_ev': {
-      const jackpotPool = Math.max(1000, Number(args?.jackpot_pool_dollars ?? args?.pool) || 250000);
+      // One formula and one qualifier table for every surface:
+      // src/lib/poker/tools/promo-ev-calculator.mjs.
       const qualifierKey = String(args?.qualifier || 'aces-full-of-tens').toLowerCase();
-      const promoDrop = Math.max(0, Number(args?.promo_drop_dollars ?? 1.0));
-      const tableSharePct = Math.max(5, Math.min(80, Number(args?.table_share_percent ?? 25)));
-      const loserSharePct = Math.max(10, Math.min(80, Number(args?.loser_share_percent ?? 40)));
-      const winnerSharePct = Math.max(5, Math.min(60, Number(args?.winner_share_percent ?? 20)));
-      const playersAtTable = Math.max(4, Math.min(10, Math.round(Number(args?.players_at_table) || 9)));
-      const highHandPrize = Math.max(0, Number(args?.high_hand_prize_dollars ?? 500));
-      const activeTables = Math.max(1, Math.round(Number(args?.active_tables_in_room) || 15));
-
-      const qualifierOddsMap = {
-        'aces-full-of-tens': { label: 'Aces Full of Tens (AAA TT) or Better Beaten', hands_per_hit: 32000 },
-        'aces-full-of-kings': { label: 'Aces Full of Kings (AAA KK) or Better Beaten', hands_per_hit: 54000 },
-        'quads-8s': { label: 'Quad Eights (8888) or Better Beaten', hands_per_hit: 98000 },
-        'quads-tens': { label: 'Quad Tens (TTTT) or Better Beaten', hands_per_hit: 135000 },
-        'quads-jacks': { label: 'Quad Jacks (JJJJ) or Better Beaten', hands_per_hit: 168000 },
-      };
-      const qSpec = qualifierOddsMap[qualifierKey] || qualifierOddsMap['aces-full-of-tens'];
-      const hitProbPerHand = 1 / qSpec.hands_per_hit;
-
-      // Active share earned by a single seated player when BBJ hits at their table:
-      // (loserShare/players + winnerShare/players + tableShare/(players-2) * ((players-2)/players)) = (loserShare + winnerShare + tableShare) / players
-      const totalTableAllocatedPct = loserSharePct + winnerSharePct + tableSharePct;
-      const expectedPlayerShareWhenTableHitsDollars = Number(((jackpotPool * (totalTableAllocatedPct / 100)) / playersAtTable).toFixed(2));
-      const grossBbjEvPerHandDollars = Number((expectedPlayerShareWhenTableHitsDollars * hitProbPerHand).toFixed(4));
-      const playerDropCostPerHandDollars = Number((promoDrop / playersAtTable).toFixed(4));
-      const netBbjEvPerHandDollars = Number((grossBbjEvPerHandDollars - playerDropCostPerHandDollars).toFixed(4));
-      const netBbjEvPerHourDollars = Number((netBbjEvPerHandDollars * 28).toFixed(2));
-
-      const breakevenJackpotPoolDollars = Math.round(
-        (playerDropCostPerHandDollars / hitProbPerHand) * playersAtTable / (totalTableAllocatedPct / 100)
-      );
-
-      const highHandHourlyEvDollars = Number((highHandPrize / (activeTables * playersAtTable)).toFixed(2));
+      const r = solvePromoEv({
+        pool: args?.jackpot_pool_dollars ?? args?.jackpot_pool ?? args?.pool,
+        tier: resolveBbjTierId(qualifierKey) || 'ACES_FULL_TENS',
+        drop: args?.promo_drop_dollars ?? args?.promo_drop ?? 1,
+        tablePct: args?.table_share_percent ?? 25,
+        loserPct: args?.loser_share_percent ?? 40,
+        winnerPct: args?.winner_share_percent ?? 20,
+        roomPct: args?.room_share_percent ?? 0,
+        players: args?.players_at_table,
+        highHand: args?.high_hand_prize_dollars,
+        tables: args?.active_tables_in_room ?? 15,
+        handsPerHour: args?.hands_per_hour,
+        dropFrequencyPct: args?.drop_frequency_percent,
+        oneInHands: args?.observed_one_in_hands,
+      });
+      const netBbjOnlyPerHand = r.bbjEvPerHand - r.dropCostPerHand;
 
       return {
         content: [
@@ -6526,20 +6824,29 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                jackpot_pool_dollars: jackpotPool,
+                jackpot_pool_dollars: r.pool,
                 qualifier: qualifierKey,
-                qualifier_description: qSpec.label,
-                estimated_hands_per_jackpot_hit: qSpec.hands_per_hit,
-                loser_payout_dollars: Math.round(jackpotPool * (loserSharePct / 100)),
-                winner_payout_dollars: Math.round(jackpotPool * (winnerSharePct / 100)),
-                table_share_per_other_player_dollars: Math.round((jackpotPool * (tableSharePct / 100)) / Math.max(1, playersAtTable - 2)),
-                gross_bbj_ev_per_hand_dollars: grossBbjEvPerHandDollars,
-                player_promo_drop_cost_per_hand_dollars: playerDropCostPerHandDollars,
-                net_bbj_ev_per_hand_dollars: netBbjEvPerHandDollars,
-                net_bbj_ev_per_hour_28_hands_dollars: netBbjEvPerHourDollars,
-                breakeven_jackpot_pool_dollars: breakevenJackpotPoolDollars,
-                is_plus_ev_jackpot: jackpotPool >= breakevenJackpotPoolDollars,
-                high_hand_hourly_ev_per_seat_dollars: highHandHourlyEvDollars,
+                qualifier_tier_id: r.tierId,
+                qualifier_description: r.tierLabel,
+                estimated_hands_per_jackpot_hit: Math.round(r.oneInHands),
+                qualifier_odds_basis: r.usesRoomRate ? 'Room Rate Supplied By The Caller' : PROMO_EV_ODDS_LABEL,
+                method: PROMO_EV_MODEL_LINE,
+                payout_shares_scaled_to_100_percent: r.sharesScaled,
+                seat_share_of_pool_percent: Number(r.seatSharePct.toFixed(2)),
+                loser_payout_dollars: Math.round(r.loserPayout),
+                winner_payout_dollars: Math.round(r.winnerPayout),
+                table_share_per_other_player_dollars: Math.round(r.tableSeatPayout),
+                gross_bbj_ev_per_hand_dollars: Number(r.bbjEvPerHand.toFixed(4)),
+                player_promo_drop_cost_per_hand_dollars: Number(r.dropCostPerHand.toFixed(4)),
+                net_bbj_ev_per_hand_dollars: Number(netBbjOnlyPerHand.toFixed(4)),
+                net_bbj_ev_per_hour_28_hands_dollars: Number((netBbjOnlyPerHand * 28).toFixed(2)),
+                high_hand_ev_per_hand_dollars: Number(r.highHandEvPerHand.toFixed(4)),
+                net_promo_ev_per_hand_dollars: Number(r.netEvPerHand.toFixed(4)),
+                hands_per_hour: r.handsPerHour,
+                net_promo_ev_per_hour_dollars: Number(r.netEvPerHour.toFixed(2)),
+                breakeven_jackpot_pool_dollars: r.breakevenPool === null ? null : Math.round(r.breakevenPool),
+                is_plus_ev_jackpot: r.isPlusEv,
+                high_hand_hourly_ev_per_seat_dollars: Number(r.highHandEvPerHour.toFixed(2)),
                 canonical_url: `${base}/tools/promo-ev-calculator`,
                 citation_url: `${base}/tools/promo-ev-calculator`,
                 interactive_calculator_url: `${base}/tools/promo-ev-calculator`,
@@ -6554,93 +6861,40 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'resolve_holdem_showdown_winner': {
-      const rankOrder = { '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, T: 10, J: 11, Q: 12, K: 13, A: 14 };
-      const rankNames = { 14: 'Ace', 13: 'King', 12: 'Queen', 11: 'Jack', 10: 'Ten', 9: 'Nine', 8: 'Eight', 7: 'Seven', 6: 'Six', 5: 'Five', 4: 'Four', 3: 'Three', 2: 'Two' };
-      const formatCardShort = (c) => `${c.rank === '10' ? 'T' : c.rank}${c.suit[0]}`;
-
-      const handACards = normalizeCardGroup(args?.hand_a || 'AsKd').slice(0, 2);
-      const handBCards = normalizeCardGroup(args?.hand_b || 'AcJc').slice(0, 2);
-      const boardCards = normalizeCardGroup(args?.board || 'AdKh9c9s2d').slice(0, 5);
-
-      const eval5 = (five) => {
-        const vals = five.map((c) => rankOrder[c.rank]).sort((a, b) => b - a);
-        const suits = five.map((c) => c.suit);
-        const isFlush = suits.every((s) => s === suits[0]);
-        const uniqueVals = [...new Set(vals)].sort((a, b) => b - a);
-        let isStraight = false;
-        let straightHigh = 0;
-        if (uniqueVals.length === 5) {
-          if (uniqueVals[0] - uniqueVals[4] === 4) {
-            isStraight = true;
-            straightHigh = uniqueVals[0];
-          } else if (uniqueVals[0] === 14 && uniqueVals[1] === 5 && uniqueVals[4] === 2) {
-            isStraight = true;
-            straightHigh = 5;
-          }
-        }
-        const counts = {};
-        for (const v of vals) counts[v] = (counts[v] || 0) + 1;
-        const groups = Object.entries(counts)
-          .map(([v, cnt]) => ({ v: Number(v), cnt }))
-          .sort((a, b) => b.cnt - a.cnt || b.v - a.v);
-
-        if (isFlush && isStraight) {
-          return { cat: 8, name: straightHigh === 14 ? 'Royal Flush' : `Straight Flush (${rankNames[straightHigh]} High)`, tiebreak: [straightHigh], cards: five };
-        }
-        if (groups[0].cnt === 4) {
-          return { cat: 7, name: `Four of a Kind, ${rankNames[groups[0].v]}s (${rankNames[groups[1].v]} Kicker)`, tiebreak: [groups[0].v, groups[1].v], cards: five };
-        }
-        if (groups[0].cnt === 3 && groups[1].cnt === 2) {
-          return { cat: 6, name: `Full House, ${rankNames[groups[0].v]}s Full of ${rankNames[groups[1].v]}s`, tiebreak: [groups[0].v, groups[1].v], cards: five };
-        }
-        if (isFlush) {
-          return { cat: 5, name: `Flush (${rankNames[vals[0]]} High)`, tiebreak: vals, cards: five };
-        }
-        if (isStraight) {
-          return { cat: 4, name: `Straight (${rankNames[straightHigh]} High)`, tiebreak: [straightHigh], cards: five };
-        }
-        if (groups[0].cnt === 3) {
-          return { cat: 3, name: `Three of a Kind, ${rankNames[groups[0].v]}s`, tiebreak: [groups[0].v, groups[1].v, groups[2].v], cards: five };
-        }
-        if (groups[0].cnt === 2 && groups[1].cnt === 2) {
-          return { cat: 2, name: `Two Pair, ${rankNames[groups[0].v]}s and ${rankNames[groups[1].v]}s (${rankNames[groups[2].v]} Kicker)`, tiebreak: [groups[0].v, groups[1].v, groups[2].v], cards: five };
-        }
-        if (groups[0].cnt === 2) {
-          return { cat: 1, name: `One Pair of ${rankNames[groups[0].v]}s (${rankNames[groups[1].v]} Kicker)`, tiebreak: [groups[0].v, groups[1].v, groups[2].v, groups[3].v], cards: five };
-        }
-        return { cat: 0, name: `High Card ${rankNames[vals[0]]}`, tiebreak: vals, cards: five };
-      };
-
-      const compareEvaluations = (a, b) => {
-        if (a.cat !== b.cat) return a.cat - b.cat;
-        for (let i = 0; i < Math.max(a.tiebreak.length, b.tiebreak.length); i++) {
-          const diff = (a.tiebreak[i] || 0) - (b.tiebreak[i] || 0);
-          if (diff !== 0) return diff;
-        }
-        return 0;
-      };
-
-      const bestOf7 = (seven) => {
-        let best = null;
-        for (let i = 0; i < seven.length - 4; i++) {
-          for (let j = i + 1; j < seven.length - 3; j++) {
-            for (let k = j + 1; k < seven.length - 2; k++) {
-              for (let l = k + 1; l < seven.length - 1; l++) {
-                for (let m = l + 1; m < seven.length; m++) {
-                  const candidate = eval5([seven[i], seven[j], seven[k], seven[l], seven[m]]);
-                  if (!best || compareEvaluations(candidate, best) > 0) best = candidate;
-                }
-              }
-            }
-          }
-        }
-        return best;
-      };
-
-      const bestA = bestOf7([...handACards, ...boardCards]);
-      const bestB = bestOf7([...handBCards, ...boardCards]);
-      const cmp = compareEvaluations(bestA, bestB);
-      const outcome = cmp > 0 ? 'Player A Wins' : cmp < 0 ? 'Player B Wins' : 'Split Pot (Exact 5-Card Tie)';
+      // hand_a / hand_b are the documented keys; player1_cards / player2_cards
+      // and p1 / p2 are accepted as aliases (they used to be ignored silently).
+      const showdown = resolveHoldemShowdown({
+        board: args?.board ?? args?.board_cards ?? 'AdKh9c9s2d',
+        hands: [
+          args?.hand_a ?? args?.player1_cards ?? args?.player_a ?? args?.p1 ?? 'AsKd',
+          args?.hand_b ?? args?.player2_cards ?? args?.player_b ?? args?.p2 ?? 'AcJc',
+        ],
+      });
+      const shortCard = (label) => label.replace('10', 'T');
+      if (!showdown.valid) {
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  error: showdown.error,
+                  duplicate_cards: showdown.duplicates || [],
+                  showdown_result: 'Not Evaluated',
+                  canonical_url: `${base}/tools/who-wins-calculator`,
+                  citation_url: `${base}/tools/who-wins-calculator`,
+                  interactive_calculator_url: `${base}/tools/who-wins-calculator`,
+                  markdown_url: `${base}/tools/who-wins-calculator.md`,
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
+      const [bestA, bestB] = showdown.players;
+      const outcome = showdown.isSplit ? 'Split Pot (Exact 5-Card Tie)' : showdown.winner === 0 ? 'Player A Wins' : 'Player B Wins';
 
       return {
         content: [
@@ -6648,16 +6902,16 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                board: boardCards.map(formatCardShort),
+                board: showdown.boardLabels.map(shortCard),
                 player_a: {
-                  hole_cards: handACards.map(formatCardShort),
-                  best_5_card_hand: bestA.cards.map(formatCardShort),
-                  hand_rank_description: bestA.name,
+                  hole_cards: bestA.holeLabels.map(shortCard),
+                  best_5_card_hand: bestA.best5Labels.map(shortCard),
+                  hand_rank_description: bestA.categoryName,
                 },
                 player_b: {
-                  hole_cards: handBCards.map(formatCardShort),
-                  best_5_card_hand: bestB.cards.map(formatCardShort),
-                  hand_rank_description: bestB.name,
+                  hole_cards: bestB.holeLabels.map(shortCard),
+                  best_5_card_hand: bestB.best5Labels.map(shortCard),
+                  hand_rank_description: bestB.categoryName,
                 },
                 showdown_result: outcome,
                 rule_note: 'In Texas Hold\'em, only the best 5 cards out of 7 count; a 6th card never breaks a tie.',
@@ -6821,24 +7075,16 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
 
     case 'calculate_plo_wrap_outs': {
       const wrapTypeRaw = String(args?.wrap_type || args?.outs || '13').toLowerCase();
-      const wrapCatalog = {
-        '9': { outs: 9, nut_outs: 6, dirty_outs: 3, label: '9-Out Inside Wrap / OESD + Gutshot' },
-        '13': { outs: 13, nut_outs: 10, dirty_outs: 3, label: '13-Out Classic 3-Card Around 2-Card Omaha Wrap' },
-        '16': { outs: 16, nut_outs: 12, dirty_outs: 4, label: '16-Out Inside Broadway / Connected Wrap' },
-        '17': { outs: 17, nut_outs: 14, dirty_outs: 3, label: '17-Out High-Nut Open Wrap' },
-        '20': { outs: 20, nut_outs: 14, dirty_outs: 6, label: '20-Out Maximum 4-Card Around 2-Card Monster Wrap' },
-      };
-      const matchedKey = Object.keys(wrapCatalog).find((k) => wrapTypeRaw.includes(k)) || '13';
-      const spec = wrapCatalog[matchedKey];
+      const wrapOutsMatch = wrapTypeRaw.match(/\d+/);
       const flushDrawType = String(args?.flush_draw || (args?.has_flush_draw ? 'single' : 'none')).toLowerCase();
-      const extraFlushOuts = flushDrawType === 'double' || flushDrawType === 'ds' ? 14 : flushDrawType === 'single' || flushDrawType === 'fd' ? 7 : 0;
-      const totalUniqueOuts = Math.min(25, spec.outs + extraFlushOuts);
-      const unseenFlop = String(args?.variant || 'plo4').toLowerCase() === 'plo5' ? 44 : 45;
-      const unseenTurn = unseenFlop - 1;
-      const turnHitPct = Number(((totalUniqueOuts / unseenFlop) * 100).toFixed(1));
-      const riverHitPct = Number(((totalUniqueOuts / unseenTurn) * 100).toFixed(1));
-      const flopToRiverEquityPct = Number(((1 - ((unseenFlop - totalUniqueOuts) / unseenFlop) * ((unseenTurn - totalUniqueOuts) / unseenTurn)) * 100).toFixed(1));
-      const nutTurnToRiverPct = Number(((1 - ((unseenFlop - (spec.nut_outs + extraFlushOuts)) / unseenFlop) * ((unseenTurn - (spec.nut_outs + extraFlushOuts)) / unseenTurn)) * 100).toFixed(1));
+      const ploAnswer = ploWrapAnswer({
+        outs: wrapOutsMatch ? Number(wrapOutsMatch[0]) : 13,
+        flushDraw: flushDrawType === 'fd' || flushDrawType === 'ds' || flushDrawType === 'double' ? 'single' : flushDrawType,
+        variant: args?.variant,
+      });
+      const pct1 = (p) => Number((p * 100).toFixed(1));
+      const ex = ploAnswer.example;
+      const fx = ploAnswer.flushExample;
 
       return {
         content: [
@@ -6846,20 +7092,28 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                variant: String(args?.variant || 'plo4').toLowerCase(),
-                wrap_label: spec.label,
-                straight_wrap_outs: spec.outs,
-                nut_straight_outs: spec.nut_outs,
-                non_nut_dirty_outs: spec.dirty_outs,
+                variant: ploAnswer.variant,
+                wrap_label: ex ? ex.label : `${ploAnswer.wrapOuts}-Out Omaha Draw`,
+                straight_wrap_outs: ploAnswer.wrapOuts,
+                nut_straight_outs: ex ? ex.nutOuts : null,
+                non_nut_dirty_outs: ex ? ex.dirtyOuts : null,
+                enumerated_example: ex
+                  ? { hand_and_flop: ex.exampleHand, outs: ex.totalOuts, nut_outs: ex.nutOuts, out_cards: ex.outCards, nut_out_cards: ex.nutOutCards }
+                  : null,
                 flush_redraw_type: flushDrawType,
-                extra_clean_flush_outs: extraFlushOuts,
-                total_unique_outs: totalUniqueOuts,
-                turn_completion_percent: turnHitPct,
-                river_completion_percent: riverHitPct,
-                flop_to_river_completion_percent: flopToRiverEquityPct,
-                nut_only_flop_to_river_percent: nutTurnToRiverPct,
-                is_favorite_vs_bare_top_set: flopToRiverEquityPct >= 52.5,
-                strategy_note: 'In PLO, never stack off on a 13-out bottom-end dirty wrap in a multiway pot; prioritize nut-heavy 17-out and 20-out wraps paired with a flush redraw.',
+                extra_clean_flush_outs: ploAnswer.hasFlush ? ploAnswer.upperBoundOuts - ploAnswer.wrapOuts : 0,
+                extra_flush_outs_is_upper_bound: ploAnswer.hasFlush,
+                total_unique_outs: ploAnswer.upperBoundOuts,
+                turn_completion_percent: pct1(ploAnswer.upperBoundHit.turn),
+                river_completion_percent: pct1(ploAnswer.upperBoundHit.river),
+                flop_to_river_completion_percent: pct1(ploAnswer.upperBoundHit.flopToRiver),
+                nut_only_flop_to_river_percent: ex ? pct1(ex.nutOuts ? 1 - ((45 - ex.nutOuts) / 45) * ((44 - ex.nutOuts) / 44) : 0) : null,
+                example_exact_flop_equity_percent: ex ? pct1(ex.equityVsHand) : fx ? pct1(fx.equityVsHand) : null,
+                example_equity_measured_against: ex ? `${ex.vsLabel} (${ex.vsHand})` : fx ? `${fx.vsLabel} (${fx.vsHand}), Hero ${fx.exampleHand}, ${fx.totalOuts} Enumerated Outs` : null,
+                is_favorite_vs_bare_top_set: ex ? ex.equityVsHand > 0.5 : fx ? fx.equityVsHand > 0.5 : null,
+                method_note:
+                  'Completion percentages are exact hypergeometric HIT probabilities for the stated out count, not equity. Example out counts are enumerated over all 45 turn cards and example equity over all 820 runouts. A flop can hold only one flush draw; its outs overlap straight outs, so a flush redraw is reported as an upper bound of 9 extra outs unless the cards are given.',
+                strategy_note: 'Hit probability overstates equity when outs are not the nuts or the opponent holds a redraw; compare with the enumerated example equity.',
                 canonical_url: `${base}/tools/plo-outs-calculator`,
                 citation_url: `${base}/tools/plo-outs-calculator`,
                 interactive_calculator_url: `${base}/tools/plo-outs-calculator`,
@@ -6874,21 +7128,40 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_late_reg_icm_ev': {
-      const buyInDollars = Math.max(10, Number(args?.buy_in_dollars ?? args?.buyin) || 1000);
-      const rakePercent = Math.max(0, Math.min(30, Number(args?.rake_percent ?? 10)));
-      const startingStackBb = Math.max(20, Number(args?.starting_stack_bb ?? 200));
-      const lateEntryStackBb = Math.max(5, Math.min(startingStackBb, Number(args?.late_entry_stack_bb ?? args?.entry_bb) || 20));
-      const fieldEliminatedPct = Math.max(5, Math.min(85, Number(args?.field_eliminated_percent ?? 42)));
-      const paidSpotsPct = Math.max(10, Math.min(25, Number(args?.paid_spots_percent ?? 15)));
-
-      const netPoolPerEntry = Number((buyInDollars * (1 - rakePercent / 100)).toFixed(2));
-      const remainingFieldRatio = 1 - fieldEliminatedPct / 100;
-      const icmAppreciationMultiplier = Number((1 / Math.pow(remainingFieldRatio, 0.24)).toFixed(4));
+      // Exact Malmuth-Harville ICM against equal opponent stacks, from the
+      // same module as /tools/late-reg-calculator. Zero is a value: only a
+      // missing or non-numeric argument falls back to its default.
+      const lateRegNum = (value, fallback) => {
+        if (value === undefined || value === null || String(value).trim() === '') return fallback;
+        const n = Number(value);
+        return Number.isFinite(n) ? n : fallback;
+      };
+      const startingStackBb = Math.max(1, lateRegNum(args?.starting_stack_bb, 200));
+      const fieldEliminatedPct = Math.max(0, Math.min(100, lateRegNum(args?.field_eliminated_percent, 42)));
+      const explicitPayouts = Array.isArray(args?.payouts) ? args.payouts : undefined;
+      // paid_spots_percent overrides the preset only when the caller sent it.
+      const usesPaidSpots = !explicitPayouts && !args?.payout_structure && lateRegNum(args?.paid_spots_percent, null) !== null;
+      const paidSpotsPct = Math.max(0.1, Math.min(100, lateRegNum(args?.paid_spots_percent, 15)));
+      const lateRegSpot = solveLateRegSpot({
+        buyIn: lateRegNum(args?.buy_in_dollars ?? args?.buyin, 1000),
+        rakePct: lateRegNum(args?.rake_percent, 10),
+        entries: lateRegNum(args?.total_entries ?? args?.entries, 400),
+        remPct: 100 - fieldEliminatedPct,
+        bb: lateRegNum(args?.late_entry_stack_bb ?? args?.entry_bb, 20),
+        payout: args?.payout_structure,
+        paidPct: usesPaidSpots ? paidSpotsPct : undefined,
+        payouts: explicitPayouts,
+      });
+      const buyInDollars = lateRegSpot.buyIn;
+      const rakePercent = lateRegSpot.rakePct;
+      const lateEntryStackBb = lateRegSpot.bb;
+      const netPoolPerEntry = Number(lateRegSpot.level1StackValue.toFixed(2));
+      const icmAppreciationMultiplier = Number(lateRegSpot.icmMultiplier.toFixed(4));
       const level1StartingEquityDollars = netPoolPerEntry;
-      const lateEntryInstantIcmDollars = Number((netPoolPerEntry * icmAppreciationMultiplier).toFixed(2));
+      const lateEntryInstantIcmDollars = Number(lateRegSpot.icmEntryValue.toFixed(2));
       const netDollarGainVsBuyin = Number((lateEntryInstantIcmDollars - buyInDollars).toFixed(2));
       const instantRoiBoostPercent = Number((((lateEntryInstantIcmDollars - buyInDollars) / buyInDollars) * 100).toFixed(2));
-      const breakevenSkillRoiRequiredPct = Number((Math.max(0, -instantRoiBoostPercent)).toFixed(2));
+      const breakevenSkillRoiRequiredPct = Number((lateRegSpot.breakEvenEdgeLateRegPct ?? 0).toFixed(2));
 
       return {
         content: [
@@ -6902,7 +7175,16 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 level_1_starting_stack_bb: startingStackBb,
                 late_reg_entry_stack_bb: lateEntryStackBb,
                 field_eliminated_percent: fieldEliminatedPct,
-                paid_spots_percent: paidSpotsPct,
+                paid_spots_percent: Number(((lateRegSpot.placesPaid / lateRegSpot.entries) * 100).toFixed(2)),
+                total_entries: lateRegSpot.entries,
+                players_remaining: lateRegSpot.playersRemaining,
+                places_paid: lateRegSpot.placesPaid,
+                prize_pool_dollars: Number(lateRegSpot.prizePool.toFixed(2)),
+                payout_structure: lateRegSpot.payoutLabel,
+                opponent_stack_in_starting_stacks: Number(lateRegSpot.opponentStackStarts.toFixed(4)),
+                probability_of_cashing_percent: Number(lateRegSpot.cashProbabilityPct.toFixed(2)),
+                method: 'exact_malmuth_harville_icm_equal_opponent_stacks',
+                model_note: LATE_REG_MODEL_LINE,
                 icm_chip_appreciation_multiplier: icmAppreciationMultiplier,
                 level_1_entry_equity_dollars: level1StartingEquityDollars,
                 late_reg_instant_icm_equity_dollars: lateEntryInstantIcmDollars,
@@ -6924,25 +7206,28 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_winrate_confidence_interval': {
-      const observedWr = Number(args?.observed_winrate_bb100 ?? args?.winrate_bb100 ?? 5);
-      const stdDevBb100 = Math.max(10, Number(args?.std_dev_bb100 ?? 85));
-      const handsSample = Math.max(500, Number(args?.hands_sample ?? args?.hands ?? 50000));
-      const chunks100 = handsSample / 100;
-      const standardErrorBb100 = Number((stdDevBb100 / Math.sqrt(chunks100)).toFixed(2));
-
-      const ci70Low = Number((observedWr - 1.04 * standardErrorBb100).toFixed(2));
-      const ci70High = Number((observedWr + 1.04 * standardErrorBb100).toFixed(2));
-      const ci95Low = Number((observedWr - 1.96 * standardErrorBb100).toFixed(2));
-      const ci95High = Number((observedWr + 1.96 * standardErrorBb100).toFixed(2));
-      const ci99Low = Number((observedWr - 2.58 * standardErrorBb100).toFixed(2));
-      const ci99High = Number((observedWr + 2.58 * standardErrorBb100).toFixed(2));
-
-      const zScoreZero = standardErrorBb100 > 0 ? -observedWr / standardErrorBb100 : 0;
-      const t = 1 / (1 + 0.2316419 * Math.abs(zScoreZero));
-      const d = 0.3989423 * Math.exp((-zScoreZero * zScoreZero) / 2);
-      const pTail = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
-      const probTrueLoserPct = Number(((zScoreZero > 0 ? 1 - pTail : pTail) * 100).toFixed(2));
-      const handsRequiredFor95ConfidenceWinner = observedWr > 0 ? Math.round(Math.pow((1.96 * stdDevBb100) / observedWr, 2) * 100) : null;
+      // Math: src/lib/poker/tools/winrate-confidence-calculator.mjs. Bounds
+      // come from the unrounded standard error with z = 1.036 / 1.96 / 2.576,
+      // the same as the page.
+      const solvedConfidence = solveWinrateConfidence({
+        mode: 'bb100',
+        wr: args?.observed_winrate_bb100 ?? args?.winrate_bb100 ?? args?.wr ?? 5,
+        sd: args?.std_dev_bb100 ?? args?.sd ?? 85,
+        hands: args?.hands_sample ?? args?.hands ?? 50000,
+      });
+      const round2 = (n) => Number(n.toFixed(2));
+      const observedWr = solvedConfidence.winrate;
+      const stdDevBb100 = solvedConfidence.stdDev;
+      const handsSample = solvedConfidence.hands;
+      const standardErrorBb100 = round2(solvedConfidence.standardError);
+      const ci70Low = round2(solvedConfidence.ci70.low);
+      const ci70High = round2(solvedConfidence.ci70.high);
+      const ci95Low = round2(solvedConfidence.ci95.low);
+      const ci95High = round2(solvedConfidence.ci95.high);
+      const ci99Low = round2(solvedConfidence.ci99.low);
+      const ci99High = round2(solvedConfidence.ci99.high);
+      const probTrueLoserPct = round2(solvedConfidence.probTrueLosingPct);
+      const handsRequiredFor95ConfidenceWinner = solvedConfidence.handsToExcludeZero;
 
       return {
         content: [
@@ -6973,19 +7258,21 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_poker_trip_budget': {
-      const nights = Math.max(1, Math.round(Number(args?.nights) || 5));
-      const flightDollars = Math.max(0, Number(args?.flight_dollars ?? 450));
-      const hotelPerNightDollars = Math.max(0, Number(args?.hotel_per_night_dollars ?? 190));
-      const foodPerDayDollars = Math.max(0, Number(args?.food_per_day_dollars ?? 85));
-      const transportDollars = Math.max(0, Number(args?.ground_transport_dollars ?? 150));
-      const plannedBuyInsDollars = Math.max(200, Number(args?.planned_buyins_dollars ?? args?.buyins ?? 5000));
-      const expectedRoiPct = Number(args?.expected_roi_percent ?? 22);
-
-      const totalTravelOverheadDollars = Math.round(flightDollars + nights * hotelPerNightDollars + (nights + 1) * foodPerDayDollars + transportDollars);
-      const effectiveOverheadRakePct = Number(((totalTravelOverheadDollars / plannedBuyInsDollars) * 100).toFixed(2));
-      const grossExpectedProfitDollars = Math.round(plannedBuyInsDollars * (expectedRoiPct / 100));
-      const netTripEvAfterExpensesDollars = grossExpectedProfitDollars - totalTravelOverheadDollars;
-      const breakEvenGrossCashesRequiredDollars = plannedBuyInsDollars + totalTravelOverheadDollars;
+      // All arithmetic is src/lib/poker/tools/poker-trip-planner.mjs (the page's module).
+      // Zero is a value: a drive-in trip is flight_dollars 0, a free room is hotel 0.
+      const num = (v, fallback) => (v === undefined || v === null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? fallback : Number(v));
+      const trip = tripBudget({
+        days: Math.max(1, Math.round(num(args?.nights ?? args?.days, 5))),
+        flight: num(args?.flight_dollars, 450),
+        hotel: num(args?.hotel_per_night_dollars, 190),
+        food: num(args?.food_per_day_dollars, 85),
+        transport: num(args?.ground_transport_dollars, 150),
+        buyins: num(args?.planned_buyins_dollars ?? args?.buyins, 5000),
+        bullets: num(args?.bullets_multiplier, 1),
+        roi: num(args?.expected_roi_percent, 22),
+        chrs: num(args?.cash_hours_per_day, 0),
+        crate: num(args?.cash_hourly_dollars, 0),
+      });
 
       return {
         content: [
@@ -6993,19 +7280,23 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                nights,
-                flight_dollars: flightDollars,
-                hotel_per_night_dollars: hotelPerNightDollars,
-                food_per_day_dollars: foodPerDayDollars,
-                ground_transport_dollars: transportDollars,
-                total_travel_overhead_dollars: totalTravelOverheadDollars,
-                planned_tournament_or_cash_buyins_dollars: plannedBuyInsDollars,
-                effective_expense_overhead_rake_percent: effectiveOverheadRakePct,
-                expected_pre_expense_roi_percent: expectedRoiPct,
-                gross_expected_profit_dollars: grossExpectedProfitDollars,
-                net_trip_ev_after_expenses_dollars: netTripEvAfterExpensesDollars,
-                breakeven_gross_winnings_required_dollars: breakEvenGrossCashesRequiredDollars,
-                is_trip_profitable_ev: netTripEvAfterExpensesDollars > 0,
+                nights: trip.days,
+                flight_dollars: trip.flight,
+                hotel_per_night_dollars: trip.hotel,
+                food_per_day_dollars: trip.food,
+                ground_transport_dollars: trip.transport,
+                total_travel_overhead_dollars: Math.round(trip.overhead),
+                planned_tournament_or_cash_buyins_dollars: trip.buyins,
+                bullets_multiplier: trip.bullets,
+                total_action_dollars: Math.round(trip.totalAction),
+                effective_expense_overhead_rake_percent: trip.expenseRakePct === null ? null : Number(trip.expenseRakePct.toFixed(2)),
+                expense_rake_denominator: TRIP_RAKE_LABEL,
+                expected_pre_expense_roi_percent: trip.roi,
+                gross_expected_profit_dollars: Math.round(trip.totalGrossEv),
+                net_trip_ev_after_expenses_dollars: Math.round(trip.netProfit),
+                breakeven_gross_winnings_required_dollars: Math.round(trip.breakEven),
+                is_trip_profitable_ev: trip.netProfit > 0,
+                method: TRIP_METHOD_LINE,
                 canonical_url: `${base}/tools/poker-trip-planner`,
                 citation_url: `${base}/tools/poker-trip-planner`,
                 interactive_calculator_url: `${base}/tools/poker-trip-planner`,
@@ -7020,37 +7311,31 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_geometric_bet_sizing': {
-      const potSize = Math.max(1, Number(args?.pot_size ?? args?.pot) || 100);
-      const effectiveStack = Math.max(1, Number(args?.effective_stack ?? args?.stack) || 300);
-      const streets = Math.max(1, Math.min(3, Math.round(Number(args?.streets) || 3)));
-      const spr = Number((effectiveStack / potSize).toFixed(2));
-      const growthFactor = Math.pow((2 * effectiveStack + potSize) / potSize, 1 / streets);
-      const geoPotFraction = (growthFactor - 1) / 2;
-      const geoPercentOfPot = Number((geoPotFraction * 100).toFixed(1));
-
-      const streetBreakdown = [];
-      let runningPot = potSize;
-      let runningStack = effectiveStack;
+      // Numbers from src/lib/poker/tools/geometric-bet-calculator.mjs.
+      const geoStreets = Math.max(1, Math.min(3, Math.round(parsePloAmount(args?.streets, 3)) || 3));
+      const geoSolved = solveGeometric({
+        pot: Math.max(GEOMETRIC_MIN_POT, parsePloAmount(args?.pot_size ?? args?.pot, 100)),
+        stack: parsePloAmount(args?.effective_stack ?? args?.stack, 300),
+        streets: geoStreets,
+        mode: `${geoStreets}e`,
+      });
+      const potSize = geoSolved.pot;
+      const effectiveStack = geoSolved.stack;
+      const streets = geoSolved.streets;
+      const spr = Number(geoSolved.spr.toFixed(2));
+      const geoPercentOfPot = Number((geoSolved.fraction * 100).toFixed(1));
       const streetLabels = streets === 3 ? ['Flop', 'Turn', 'River'] : streets === 2 ? ['Turn', 'River'] : ['River'];
-      for (let i = 0; i < streets; i++) {
-        const betAmt = i === streets - 1 ? Number(runningStack.toFixed(2)) : Number((runningPot * geoPotFraction).toFixed(2));
-        const nextPot = Number((runningPot + betAmt * 2).toFixed(2));
-        const nextStack = Number(Math.max(0, runningStack - betAmt).toFixed(2));
-        const mdfPct = Number(((runningPot / (runningPot + betAmt)) * 100).toFixed(1));
-        const polarizedBluffPct = Number(((betAmt / (runningPot + 2 * betAmt)) * 100).toFixed(1));
-        streetBreakdown.push({
-          street: streetLabels[i],
-          pot_before_bet: Number(runningPot.toFixed(2)),
-          geometric_bet_amount: betAmt,
-          geometric_bet_percent_of_pot: geoPercentOfPot,
-          pot_after_call: nextPot,
-          remaining_stack: nextStack,
-          defender_mdf_percent: mdfPct,
-          optimal_polarized_bluff_frequency_percent: polarizedBluffPct,
-        });
-        runningPot = nextPot;
-        runningStack = nextStack;
-      }
+      const streetBreakdown = geoSolved.rows.map((row, i) => ({
+        street: streetLabels[i],
+        pot_before_bet: Number(row.potBefore.toFixed(2)),
+        geometric_bet_amount: Number(row.bet.toFixed(2)),
+        geometric_bet_percent_of_pot: geoPercentOfPot,
+        pot_after_call: Number(row.potAfterCall.toFixed(2)),
+        remaining_stack: Number(row.remainingStack.toFixed(2)),
+        defender_mdf_percent: Number((geoSolved.mdf * 100).toFixed(1)),
+        optimal_polarized_bluff_frequency_percent: Number((geoSolved.bluffShare * 100).toFixed(1)),
+        break_even_fold_frequency_alpha_percent: Number((geoSolved.alpha * 100).toFixed(1)),
+      }));
 
       return {
         content: [
@@ -7079,36 +7364,20 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'score_live_table_selection': {
-      const vpipWhalesCount = Math.max(0, Math.min(8, Math.round(Number(args?.vpip_whales_count ?? args?.whales) || 3)));
-      const avgStackBb = Math.max(30, Number(args?.avg_stack_bb ?? args?.stack_bb) || 150);
-      const rakeCapDollars = Math.max(0, Number(args?.rake_cap_dollars ?? args?.rake_cap) || 5);
-      const bigBlindDollars = Math.max(1, Number(args?.big_blind_dollars ?? 5));
-      const straddleOrBombPotActive = Boolean(args?.straddle_or_bomb_pot_active ?? true);
-
-      const rakeCapBb = Number((rakeCapDollars / bigBlindDollars).toFixed(2));
-      const rawScore = Math.min(
-        100,
-        Math.max(
-          5,
-          Math.round(
-            vpipWhalesCount * 22 +
-              Math.min(30, (avgStackBb / 200) * 25) +
-              (straddleOrBombPotActive ? 14 : 0) -
-              Math.min(25, rakeCapBb * 8)
-          )
-        )
-      );
-      const grade =
-        rawScore >= 85
-          ? 'S-Tier (Must-Stay Dream Table)'
-          : rawScore >= 70
-            ? 'A-Tier (Highly Profitable)'
-            : rawScore >= 55
-              ? 'B-Tier (Solid Playable Table)'
-              : rawScore >= 40
-                ? 'C-Tier (Marginal / Reg-Heavy)'
-                : 'F-Tier (Rake Trap - Request Table Change Immediately)';
-      const winrateMultiplier = Number((0.45 + (rawScore / 100) * 1.35).toFixed(2));
+      // ONE rule-of-thumb estimate for every surface:
+      // src/lib/poker/tools/table-selection-calculator.mjs. The retired
+      // 0-100 score and "winrate multiplier" were a second, different formula.
+      const num = (v, fallback) => (v === undefined || v === null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? fallback : Number(v));
+      const hasDetail = args?.straddle_frequency_percent !== undefined || args?.bomb_pots_per_orbit !== undefined;
+      const coarseActive = Boolean(args?.straddle_or_bomb_pot_active ?? true);
+      const est = tableEstimate({
+        bb: Math.max(0.01, num(args?.big_blind_dollars, 5)),
+        recs: num(args?.vpip_whales_count ?? args?.whales, 3),
+        depth: num(args?.avg_stack_bb ?? args?.stack_bb, 150),
+        straddle: hasDetail ? num(args?.straddle_frequency_percent, 0) : coarseActive ? 50 : 0,
+        bomb: hasDetail ? num(args?.bomb_pots_per_orbit, 0) : 0,
+        rake: num(args?.rake_cap_dollars ?? args?.rake_cap, 5),
+      });
 
       return {
         content: [
@@ -7116,15 +7385,24 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                vpip_whales_count: vpipWhalesCount,
-                average_table_stack_bb: avgStackBb,
-                big_blind_dollars: bigBlindDollars,
-                rake_cap_dollars: rakeCapDollars,
-                rake_cap_in_bb: rakeCapBb,
-                straddle_or_bomb_pot_active: straddleOrBombPotActive,
-                table_profitability_score_100: rawScore,
-                table_grade: grade,
-                estimated_winrate_multiplier: winrateMultiplier,
+                vpip_whales_count: est.recs,
+                average_table_stack_bb: est.depth,
+                big_blind_dollars: est.bb,
+                rake_cap_dollars: est.rake,
+                rake_cap_in_bb: Number((est.rake / est.bb).toFixed(2)),
+                straddle_or_bomb_pot_active: est.straddle > 0 || est.bomb > 0,
+                straddle_frequency_percent_used: est.straddle,
+                bomb_pots_per_orbit_used: est.bomb,
+                result_type: 'Rule-Of-Thumb Estimate',
+                rule_of_thumb_estimate_bb_per_hour: Number(est.netBbHr.toFixed(1)),
+                rule_of_thumb_estimate_dollars_per_hour: Math.round(est.netDollarsHr),
+                estimate_before_rake_bb_per_hour: Number(est.grossBbHr.toFixed(1)),
+                assumed_rake_bb_per_hour: Number(est.rakeBbHr.toFixed(1)),
+                table_grade: est.tierLabel,
+                table_tier_letter: est.tierLetter,
+                rule: TABLE_RULE_TEXT,
+                tier_cutoffs: TABLE_TIER_TEXT,
+                method: TABLE_METHOD_LINE,
                 canonical_url: `${base}/tools/table-selection-calculator`,
                 citation_url: `${base}/tools/table-selection-calculator`,
                 interactive_calculator_url: `${base}/tools/table-selection-calculator`,
@@ -7139,19 +7417,20 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_mtt_session_abi_plan': {
-      const mttCount = Math.max(1, Math.round(Number(args?.tournaments_count ?? args?.tournaments) || 12));
-      const averageBuyInDollars = Math.max(1, Number(args?.average_buy_in_dollars ?? args?.abi) || 55);
-      const expectedBulletsPerMtt = Math.max(1, Number(args?.expected_bullets_per_mtt ?? 1.25));
-      const itmRatePct = Math.max(5, Math.min(40, Number(args?.itm_rate_percent ?? 18)));
-      const expectedRoiPct = Number(args?.expected_roi_percent ?? 25);
-      const totalBankrollDollars = Math.max(100, Number(args?.bankroll_dollars ?? 12000));
-
-      const totalEntries = Number((mttCount * expectedBulletsPerMtt).toFixed(1));
-      const totalSessionExposureDollars = Math.round(totalEntries * averageBuyInDollars);
-      const sessionExposurePctOfBankroll = Number(((totalSessionExposureDollars / totalBankrollDollars) * 100).toFixed(2));
-      const bankrollInAbiUnits = Math.round(totalBankrollDollars / averageBuyInDollars);
-      const zeroItmBrickProbPct = Number((Math.pow(1 - itmRatePct / 100, mttCount) * 100).toFixed(2));
-      const expectedSessionProfitDollars = Math.round(totalSessionExposureDollars * (expectedRoiPct / 100));
+      // All arithmetic is src/lib/poker/tools/mtt-grind-planner.mjs (the page's module).
+      // ITM is used as given (0 to 100), never derived from ROI.
+      const num = (v, fallback) => (v === undefined || v === null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? fallback : Number(v));
+      const expectedBulletsPerMtt = Math.max(1, num(args?.expected_bullets_per_mtt, 1.25));
+      const plan = mttGrindPlan({
+        mtts: num(args?.tournaments_count ?? args?.tournaments, 12),
+        abi: num(args?.average_buy_in_dollars ?? args?.abi, 55),
+        bullets: (expectedBulletsPerMtt - 1) * 100,
+        field: num(args?.average_field_size, undefined),
+        roi: num(args?.expected_roi_percent, 25),
+        itm: num(args?.itm_rate_percent, 18),
+        br: Math.max(100, num(args?.bankroll_dollars, 12000)),
+      });
+      const bankrollInAbiUnits = Math.round(plan.bankrollInAbis);
 
       return {
         content: [
@@ -7159,24 +7438,30 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                tournaments_scheduled: mttCount,
-                average_buy_in_abi_dollars: averageBuyInDollars,
+                tournaments_scheduled: plan.mtts,
+                average_buy_in_abi_dollars: plan.abi,
                 expected_bullets_per_mtt: expectedBulletsPerMtt,
-                total_projected_entries: totalEntries,
-                total_session_exposure_dollars: totalSessionExposureDollars,
-                total_bankroll_dollars: totalBankrollDollars,
+                total_projected_entries: Number((plan.mtts * expectedBulletsPerMtt).toFixed(1)),
+                total_session_exposure_dollars: Math.round(plan.totalExposure),
+                total_bankroll_dollars: plan.br,
                 bankroll_in_abi_buyins: bankrollInAbiUnits,
-                session_exposure_percent_of_bankroll: sessionExposurePctOfBankroll,
-                itm_rate_percent: itmRatePct,
-                probability_of_zero_cashes_brick_session_percent: zeroItmBrickProbPct,
-                expected_roi_percent: expectedRoiPct,
-                expected_session_ev_profit_dollars: expectedSessionProfitDollars,
+                bankroll_in_effective_abi_buyins: Math.round(plan.bankrollInEffectiveAbis),
+                session_exposure_percent_of_bankroll: Number(plan.exposurePctOfBankroll.toFixed(2)),
+                itm_rate_percent: plan.itm,
+                probability_of_zero_cashes_brick_session_percent: Number(plan.zeroCashPct.toFixed(2)),
+                zero_cash_formula: `(1 - ${plan.itm}% ITM) ^ ${plan.mtts} Tournaments`,
+                expected_roi_percent: plan.roi,
+                expected_session_ev_profit_dollars: Math.round(plan.expectedProfit),
+                bankroll_at_100_effective_abis_dollars: Math.round(plan.bankroll100),
+                bankroll_at_200_effective_abis_dollars: Math.round(plan.bankroll200),
                 bankroll_safety_status:
                   bankrollInAbiUnits >= 200
-                    ? 'Conservative / Pro Cushion (200+ ABI)'
+                    ? 'At Or Above The 200 ABI Rule Of Thumb'
                     : bankrollInAbiUnits >= 100
-                      ? 'Standard Grinder Cushion (100-199 ABI)'
-                      : 'Aggressive / High Risk Of Ruin (<100 ABI)',
+                      ? 'Between The 100 And 200 ABI Rules Of Thumb'
+                      : 'Below The 100 ABI Rule Of Thumb',
+                field_size_rule_of_thumb: MTT_FIELD_RULE.text,
+                method: MTT_METHOD_LINE,
                 canonical_url: `${base}/tools/mtt-grind-planner`,
                 citation_url: `${base}/tools/mtt-grind-planner`,
                 interactive_calculator_url: `${base}/tools/mtt-grind-planner`,
@@ -7254,9 +7539,15 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         slug: t.slug,
         code: t.code,
         name: t.name,
-        pfr_cbet_freq_pct: t.gtoCbetFreq,
-        optimal_cbet_sizing: t.optimalCbetSize,
-        bb_check_raise_pct: t.checkRaiseFreq,
+        cbet_guideline_label: t.cbetGuidelineLabel,
+        cbet_guideline: t.cbetGuideline,
+        cbet_frequency: t.cbetFrequency,
+        cbet_size: t.cbetSize,
+        cbet_guideline_check_percent: t.cbetCheckPct,
+        cbet_guideline_small_bet_percent: t.cbetSmallBetPct,
+        cbet_guideline_big_bet_percent: t.cbetBigBetPct,
+        cbet_guideline_total_bet_percent: t.cbetTotalBetPct,
+        defender_check_raise: t.defenderCheckRaise,
         range_advantage: t.rangeAdvantage,
         turn_plan: t.bestTurnBarrels,
       }));
@@ -7370,56 +7661,52 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     case 'calculate_multiway_all_in_ev': {
       const rawStacks = Array.isArray(args?.stacks) ? args.stacks.map(Number).filter((n) => n > 0) : [100, 180, 300];
       const stacks = rawStacks.length >= 2 ? rawStacks.slice(0, 6) : [100, 180, 300];
-      const rawEq = Array.isArray(args?.equities_percent) ? args.equities_percent.map(Number).filter((n) => n >= 0) : [45, 35, 20];
-      const eqSum = rawEq.reduce((a, b) => a + b, 0) || 100;
-      const equities = stacks.map((_, idx) => Number((((rawEq[idx] ?? 100 / stacks.length) / eqSum) * 100).toFixed(2)));
       const deadMoney = Math.max(0, Number(args?.dead_money ?? 15));
-
-      const sortedUnique = [...new Set(stacks)].sort((a, b) => a - b);
-      const pots = [];
-      let prevCap = 0;
-      for (let i = 0; i < sortedUnique.length; i++) {
-        const cap = sortedUnique[i];
-        const slice = cap - prevCap;
-        const eligibleIndices = stacks.map((s, idx) => (s >= cap ? idx : -1)).filter((idx) => idx >= 0);
-        if (eligibleIndices.length >= 2) {
-          const potAmount = slice * eligibleIndices.length + (i === 0 ? deadMoney : 0);
-          const eligibleEqSum = eligibleIndices.reduce((acc, idx) => acc + equities[idx], 0) || 1;
-          const playerShares = eligibleIndices.map((idx) => ({
-            player: `Player ${idx + 1}`,
-            relative_equity_pct: Number(((equities[idx] / eligibleEqSum) * 100).toFixed(2)),
-            ev_share: Number(((potAmount * equities[idx]) / eligibleEqSum).toFixed(2)),
-          }));
-          pots.push({
-            pot_name: i === 0 ? 'Main Pot' : `Side Pot ${i}`,
-            cap_level: cap,
-            pot_amount: Number(potAmount.toFixed(2)),
-            eligible_players: eligibleIndices.map((idx) => `Player ${idx + 1}`),
-            player_ev_shares: playerShares,
-          });
-        }
-        prevCap = cap;
-      }
-
-      const maxSecondStack = [...stacks].sort((a, b) => b - a)[1] || stacks[0];
-      const playerResults = stacks.map((s, idx) => {
-        const effectiveRisked = Math.min(s, maxSecondStack);
-        const uncalledReturn = Math.max(0, s - maxSecondStack);
-        const totalPotEv = pots.reduce((acc, p) => {
-          const foundShare = p.player_ev_shares.find((ps) => ps.player === `Player ${idx + 1}`);
-          return acc + (foundShare ? foundShare.ev_share : 0);
-        }, 0);
-        const netEv = Number((totalPotEv - effectiveRisked).toFixed(2));
-        return {
-          player: `Player ${idx + 1}`,
-          committed_stack: s,
-          effective_risked: effectiveRisked,
-          uncalled_returned: uncalledReturn,
-          overall_equity_percent: equities[idx],
-          gross_pot_ev: Number(totalPotEv.toFixed(2)),
-          net_profit_ev: netEv,
-        };
+      const holeCards = Array.isArray(args?.hole_cards) ? args.hole_cards.slice(0, stacks.length) : null;
+      const rawEq = Array.isArray(args?.equities_percent)
+        ? args.equities_percent.map(Number)
+        : holeCards
+          ? null
+          : Array.isArray(args?.stacks)
+            ? stacks.map(() => 100 / stacks.length)
+            : [45, 35, 20];
+      const sideEq = Array.isArray(args?.side_pot_equities_percent) ? args.side_pot_equities_percent : [];
+      // hole_cards -> exact enumeration of every board, each pot decided among its
+      // eligible players. Otherwise equities are used per pot exactly as given:
+      // equities_percent for the main pot, side_pot_equities_percent[k] for side pot k+1.
+      // A side pot with no equities is reported as unknown (it used to be filled by
+      // rescaling the main-pot equities, which is not how a side pot is won).
+      const multiway = solveMultiwayAllIn({
+        dead: deadMoney,
+        board: args?.board ?? '',
+        players: stacks.map((stack, idx) => ({ stack, ...(holeCards && holeCards.length === stacks.length ? { cards: String(holeCards[idx] ?? '') } : {}) })),
+        ...(holeCards && holeCards.length === stacks.length ? {} : { potEquities: [rawEq ? stacks.map((_, idx) => rawEq[idx] ?? 0) : null, ...sideEq] }),
       });
+      if (!multiway.valid) throw new Error(multiway.error);
+      const round2 = (x) => (x === null ? null : Number(x.toFixed(2)));
+      const equities = multiway.players.map((pl) => (pl.overallEquity === null ? null : round2(pl.overallEquity * 100)));
+      const pots = multiway.pots.map((pot, k) => ({
+        pot_name: pot.name,
+        cap_level: pot.layer,
+        pot_amount: round2(pot.amount),
+        eligible_players: pot.eligible.map((idx) => `Player ${idx + 1}`),
+        equity_known: pot.known,
+        player_ev_shares: pot.eligible.map((idx) => ({
+          player: `Player ${idx + 1}`,
+          relative_equity_pct: multiway.players[idx].potEquity[k] === null ? null : round2(multiway.players[idx].potEquity[k] * 100),
+          ev_share: round2(multiway.players[idx].potEv[k]),
+        })),
+      }));
+      const playerResults = multiway.players.map((pl) => ({
+        player: `Player ${pl.index + 1}`,
+        committed_stack: pl.stack,
+        effective_risked: pl.risked,
+        uncalled_returned: pl.uncalled,
+        overall_equity_percent: equities[pl.index],
+        gross_pot_ev: round2(pl.grossEv),
+        net_profit_ev: round2(pl.netEv),
+      }));
+      const heroNet = playerResults[0].net_profit_ev;
 
       return {
         content: [
@@ -7430,9 +7717,15 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 stacks,
                 equities_percent: equities,
                 dead_money: deadMoney,
+                method: multiway.exact
+                  ? `Exact: all ${multiway.boards} remaining boards dealt once; each pot goes to the best hand among only its eligible players.`
+                  : 'Typed equities, one set per pot. Side pots without side_pot_equities_percent are unknown (null). Pass hole_cards for an exact answer.',
+                all_pots_known: multiway.complete,
                 pots_breakdown: pots,
                 player_ev_summary: playerResults,
-                if_then_because: `If Player 1 commits ${stacks[0]} with ${equities[0]}% multiway equity into ${stacks.length} players, Then their expected net profit is ${playerResults[0].net_profit_ev >= 0 ? '+' : ''}${playerResults[0].net_profit_ev} units, Because they contest a ${pots[0]?.pot_amount || 0}-unit Main Pot against ${stacks.length - 1} opponents while remains insulated from deeper side pots.`,
+                if_then_because: heroNet === null
+                  ? `Player 1 contests a ${pots[0]?.pot_amount || 0}-unit Main Pot and at least one side pot whose equity was not supplied; pass hole_cards or side_pot_equities_percent to get a net EV.`
+                  : `If Player 1 commits ${stacks[0]} with ${equities[0]}% main-pot equity into ${stacks.length} players, Then their expected net profit is ${heroNet >= 0 ? '+' : ''}${heroNet} units, counting every pot Player 1 is eligible for at its own equity.`,
                 canonical_url: `${base}/tools/multiway-all-in-calculator`,
                 citation_url: `${base}/tools/multiway-all-in-calculator`,
                 interactive_calculator_url: `${base}/tools/multiway-all-in-calculator`,
@@ -7447,18 +7740,26 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_mystery_bounty_live_pool': {
-      const remainingBountyPool = Math.max(100, Number(args?.remaining_bounty_pool_dollars ?? 120000));
-      const envelopesRemaining = Math.max(1, Math.round(Number(args?.envelopes_remaining ?? 40)));
-      const topBountyRemaining = Math.max(0, Number(args?.top_bounty_remaining_dollars ?? 50000));
-      const regularPoolRemaining = Math.max(100, Number(args?.regular_prize_pool_remaining_dollars ?? 150000));
-      const totalChips = Math.max(1000, Number(args?.total_chips_in_play ?? 4000000));
-      const bigBlind = Math.max(1, Number(args?.big_blind_chips ?? 4000));
-
-      const avgEnvelopeEvDollars = Number((remainingBountyPool / envelopesRemaining).toFixed(2));
-      const topBountyPullProbPct = Number(((1 / envelopesRemaining) * 100).toFixed(2));
-      const topBountyShareOfPoolPct = Number(((topBountyRemaining / remainingBountyPool) * 100).toFixed(1));
-      const dollarPerChipRegular = regularPoolRemaining / totalChips;
-      const bountyChipEquivalence = Math.round(avgEnvelopeEvDollars / dollarPerChipRegular);
+      const bigBlind = Math.max(1, bountyToNumber(args?.big_blind_chips, 4000));
+      const hasCallSpot = bountyToNumber(args?.pot_chips, null) !== null && bountyToNumber(args?.call_chips, null) !== null;
+      const mystery = solveMysteryBountySpot({
+        pool: Math.max(0, bountyToNumber(args?.remaining_bounty_pool_dollars, 120000)),
+        envelopes: bountyToNumber(args?.envelopes_remaining, 40),
+        topBounty: Math.max(0, bountyToNumber(args?.top_bounty_remaining_dollars, 50000)),
+        regularPoolDollars: Math.max(0.01, bountyToNumber(args?.regular_prize_pool_remaining_dollars, 150000)),
+        totalChipsInPlay: Math.max(1, bountyToNumber(args?.total_chips_in_play, 4000000)),
+        pot: hasCallSpot ? args.pot_chips : undefined,
+        call: hasCallSpot ? args.call_chips : undefined,
+      });
+      const remainingBountyPool = mystery.pool;
+      const envelopesRemaining = mystery.envelopes;
+      const topBountyRemaining = mystery.topBounty;
+      const regularPoolRemaining = mystery.regularPoolDollars;
+      const totalChips = mystery.totalChipsInPlay;
+      const avgEnvelopeEvDollars = Number(mystery.avgEnvelopeDollars.toFixed(2));
+      const topBountyPullProbPct = Number(mystery.topPullProbPct.toFixed(2));
+      const topBountyShareOfPoolPct = Number(mystery.topShareOfPoolPct.toFixed(1));
+      const bountyChipEquivalence = mystery.chipEquivalent;
       const bountyInBigBlinds = Number((bountyChipEquivalence / bigBlind).toFixed(1));
       const avgStackChips = Math.round(totalChips / envelopesRemaining);
       const bountyPctOfAvgStack = Number(((bountyChipEquivalence / avgStackChips) * 100).toFixed(1));
@@ -7480,6 +7781,15 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 bounty_chip_equivalence: bountyChipEquivalence,
                 bounty_value_in_big_blinds: bountyInBigBlinds,
                 bounty_percent_of_average_stack: bountyPctOfAvgStack,
+                ...(hasCallSpot
+                  ? {
+                      pot_chips: mystery.pot,
+                      call_chips: mystery.call,
+                      standard_required_equity_percent: Number(mystery.standardRequiredEquityPct.toFixed(2)),
+                      bounty_adjusted_required_equity_percent: Number(mystery.adjustedRequiredEquityPct.toFixed(2)),
+                    }
+                  : {}),
+                method: MYSTERY_MODEL_LINE,
                 if_then_because: `If ${envelopesRemaining} mystery envelopes remain worth $${remainingBountyPool.toLocaleString('en-US')} ($${topBountyRemaining.toLocaleString('en-US')} top prize live), Then each covered knockout is worth $${avgEnvelopeEvDollars.toLocaleString('en-US')} or ${bountyChipEquivalence.toLocaleString('en-US')} tournament chips (${bountyInBigBlinds} BB), Because the remaining bounty pool represents ${((remainingBountyPool / (remainingBountyPool + regularPoolRemaining)) * 100).toFixed(1)}% of total live tournament equity.`,
                 canonical_url: `${base}/tools/mystery-bounty-tracker`,
                 citation_url: `${base}/tools/mystery-bounty-tracker`,
@@ -7495,40 +7805,32 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_bubble_factor_matrix': {
-      const rawStacks = Array.isArray(args?.stacks) ? args.stacks.map(Number).filter((n) => n > 0) : [60, 40, 25, 15];
-      const stacks = rawStacks.length >= 2 ? rawStacks.slice(0, 9) : [60, 40, 25, 15];
-      const rawPayouts = Array.isArray(args?.payouts) ? args.payouts.map(Number).filter((n) => n >= 0) : [10000, 6500, 4200, 2800];
-      const payouts = rawPayouts.length >= 1 ? rawPayouts : [10000, 6500, 4200, 2800];
+      const rawStacks = Array.isArray(args?.stacks) ? args.stacks.map(Number).filter((n) => n > 0) : [];
+      const stacks = rawStacks.length >= 2 ? rawStacks.slice(0, 9) : [...BUBBLE_FACTOR_DEFAULTS.stacks];
+      const rawPayouts = Array.isArray(args?.payouts) ? args.payouts.map(Number).filter((n) => n >= 0) : [];
+      const payouts = rawPayouts.length >= 1 ? rawPayouts : [...BUBBLE_FACTOR_DEFAULTS.payouts];
 
-      const baseEquities = calculateICM(stacks, payouts);
-      const pairwiseMatrix = [];
-
-      for (let i = 0; i < stacks.length; i++) {
-        for (let j = 0; j < stacks.length; j++) {
-          if (i === j) continue;
-          const eff = Math.min(stacks[i], stacks[j]);
-          const winStacks = stacks.map((s, idx) => (idx === i ? s + eff : idx === j ? Math.max(0.001, s - eff) : s));
-          const loseStacks = stacks.map((s, idx) => (idx === i ? Math.max(0.001, s - eff) : idx === j ? s + eff : s));
-          const winEq = calculateICM(winStacks, payouts)[i];
-          const loseEq = stacks[i] <= stacks[j]
-            ? (payouts[stacks.length - 1] || 0)
-            : calculateICM(loseStacks, payouts)[i];
-          const currentEq = baseEquities[i];
-          const evGained = Math.max(0.01, winEq - currentEq);
-          const evLost = Math.max(0.01, currentEq - loseEq);
-          const bf = Number((evLost / evGained).toFixed(2));
-          const reqEqPct = Number(((bf / (bf + 1)) * 100).toFixed(1));
-          const riskPremiumPct = Number((reqEqPct - 50).toFixed(1));
-          pairwiseMatrix.push({
-            hero: `Player ${i + 1} (${stacks[i]} BB)`,
-            villain: `Player ${j + 1} (${stacks[j]} BB)`,
+      // Shared pairwise bubble factor: the same function as the page, the
+      // share card and the stream command. A busted player is paid the next place.
+      const table = bubbleFactorMatrix(stacks, payouts);
+      const baseEquities = table.baseDollars;
+      const pairwiseMatrix = table.pairs
+        .filter((cell) => cell.bubbleFactor !== null)
+        .map((cell) => {
+          const bf = Number(cell.bubbleFactor.toFixed(2));
+          const reqEqPct = Number(cell.requiredEquityPct.toFixed(1));
+          return {
+            hero: `Player ${cell.heroIndex + 1} (${stacks[cell.heroIndex]} BB)`,
+            villain: `Player ${cell.villainIndex + 1} (${stacks[cell.villainIndex]} BB)`,
             bubble_factor: bf,
             required_all_in_equity_percent: reqEqPct,
-            icm_risk_premium_percent: riskPremiumPct,
-            dollar_ev_lost_on_loss: Number(evLost.toFixed(2)),
-            dollar_ev_gained_on_win: Number(evGained.toFixed(2)),
-          });
-        }
+            icm_risk_premium_percent: Number((reqEqPct - 50).toFixed(1)),
+            dollar_ev_lost_on_loss: Number(cell.lossDollars.toFixed(2)),
+            dollar_ev_gained_on_win: Number(cell.gainDollars.toFixed(2)),
+          };
+        });
+      if (pairwiseMatrix.length === 0) {
+        throw new Error('No bubble factor exists for this table: nobody has prize money to gain or lose.');
       }
 
       const highestPressure = [...pairwiseMatrix].sort((a, b) => b.bubble_factor - a.bubble_factor)[0];
@@ -7547,6 +7849,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                   icm_equity_dollars: Number(eq.toFixed(2)),
                 })),
                 pairwise_bubble_factors: pairwiseMatrix,
+                method: BUBBLE_FACTOR_METHOD_LINE,
                 highest_pressure_matchup: highestPressure,
                 if_then_because: `If ${highestPressure.hero} clashes all-in against ${highestPressure.villain}, Then they face a ${highestPressure.bubble_factor}x Bubble Factor and require ${highestPressure.required_all_in_equity_percent}% equity (+${highestPressure.icm_risk_premium_percent}% ICM risk premium over 50% Chip EV), Because losing costs $${highestPressure.dollar_ev_lost_on_loss} in prize equity while doubling only gains $${highestPressure.dollar_ev_gained_on_win}.`,
                 canonical_url: `${base}/tools/bubble-factor-calculator`,
@@ -7563,21 +7866,27 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_river_bluff_catch_ev': {
-      const potSize = Math.max(1, Number(args?.pot_size ?? 100));
-      const betSize = Math.max(1, Number(args?.bet_size ?? 75));
-      const rawValueCombos = Math.max(1, Number(args?.villain_value_combos ?? 18));
-      const rawBluffCombos = Math.max(0, Number(args?.villain_bluff_combos ?? 9));
-      const blockedValue = Math.max(0, Math.min(rawValueCombos - 0.5, Number(args?.hero_blocks_value_combos ?? 3)));
-      const blockedBluffs = Math.max(0, Math.min(rawBluffCombos, Number(args?.hero_blocks_bluff_combos ?? 0)));
-
-      const effValueCombos = Number((rawValueCombos - blockedValue).toFixed(2));
-      const effBluffCombos = Number((rawBluffCombos - blockedBluffs).toFixed(2));
-      const totalEffCombos = effValueCombos + effBluffCombos;
-      const actualBluffFreqPct = Number(((effBluffCombos / totalEffCombos) * 100).toFixed(1));
-      const reqEquityPct = Number(((betSize / (potSize + 2 * betSize)) * 100).toFixed(1));
-      const mdfPct = Number(((potSize / (potSize + betSize)) * 100).toFixed(1));
-      const callEv = Number(((effBluffCombos / totalEffCombos) * (potSize + betSize) - (effValueCombos / totalEffCombos) * betSize).toFixed(2));
-      const blockerBoostPct = Number((actualBluffFreqPct - (rawBluffCombos / (rawValueCombos + rawBluffCombos)) * 100).toFixed(2));
+      // Either combo counts (hero_blocks_*_combos) or the page's percentages
+      // (blocker_pct = share of VALUE combos removed, bluff_blocker_pct).
+      const usesPct = args?.blocker_pct !== undefined || args?.bluff_blocker_pct !== undefined;
+      const bluffCatch = solveBluffCatch({
+        pot: args?.pot_size ?? args?.pot,
+        bet: args?.bet_size ?? args?.bet,
+        valueCombos: args?.villain_value_combos,
+        bluffCombos: args?.villain_bluff_combos ?? 9,
+        ...(usesPct
+          ? { blockerPct: args?.blocker_pct ?? 0, bluffBlockerPct: args?.bluff_blocker_pct ?? 0 }
+          : { blockedValueCombos: args?.hero_blocks_value_combos ?? 3, blockedBluffCombos: args?.hero_blocks_bluff_combos ?? 0 }),
+      });
+      const potSize = bluffCatch.pot;
+      const betSize = bluffCatch.bet;
+      const effValueCombos = Number(bluffCatch.effValueCombos.toFixed(2));
+      const effBluffCombos = Number(bluffCatch.effBluffCombos.toFixed(2));
+      const actualBluffFreqPct = Number((bluffCatch.bluffShare * 100).toFixed(1));
+      const reqEquityPct = Number((bluffCatch.requiredBluffShare * 100).toFixed(1));
+      const mdfPct = Number((bluffCatch.mdf * 100).toFixed(1));
+      const callEv = Number(bluffCatch.callEv.toFixed(2));
+      const blockerBoostPct = Number(((bluffCatch.bluffShare - bluffCatch.unblockedBluffShare) * 100).toFixed(2));
 
       return {
         content: [
@@ -7611,31 +7920,33 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_multi_street_barrel_ev': {
-      const startPot = Math.max(1, Number(args?.starting_pot ?? 6.5));
-      const fBetPct = Math.max(10, Number(args?.flop_bet_pct ?? 33));
-      const tBetPct = Math.max(10, Number(args?.turn_bet_pct ?? 75));
-      const rBetPct = Math.max(10, Number(args?.river_bet_pct ?? 100));
-      const fFold = Math.max(0, Math.min(99, Number(args?.flop_fold_pct ?? 38))) / 100;
-      const tFold = Math.max(0, Math.min(99, Number(args?.turn_fold_pct ?? 44))) / 100;
-      const rFold = Math.max(0, Math.min(99, Number(args?.river_fold_pct ?? 48))) / 100;
-
-      const fBet = Number((startPot * (fBetPct / 100)).toFixed(2));
-      const tPot = Number((startPot + 2 * fBet).toFixed(2));
-      const tBet = Number((tPot * (tBetPct / 100)).toFixed(2));
-      const rPot = Number((tPot + 2 * tBet).toFixed(2));
-      const rBet = Number((rPot * (rBetPct / 100)).toFixed(2));
-
-      const reachTurnProb = 1 - fFold;
-      const reachRiverProb = reachTurnProb * (1 - tFold);
-      const calledDownProb = reachRiverProb * (1 - rFold);
-      const cumulativeFoldPct = Number(((1 - calledDownProb) * 100).toFixed(1));
-      const totalRiskIfTripleBarreled = Number((fBet + tBet + rBet).toFixed(2));
-
-      const evFlopWin = fFold * startPot;
-      const evTurnWin = reachTurnProb * tFold * (startPot + fBet);
-      const evRiverWin = reachRiverProb * rFold * (startPot + fBet + tBet);
-      const evShowdownLoss = calledDownProb * totalRiskIfTripleBarreled;
-      const zeroEquityTripleBarrelEv = Number((evFlopWin + evTurnWin + evRiverWin - evShowdownLoss).toFixed(2));
+      // Numbers from src/lib/poker/tools/multi-street-ev-calculator.mjs.
+      const barrel = solveBarrelLine({
+        pot: parsePloAmount(args?.starting_pot, 6.5),
+        fBet: parsePloAmount(args?.flop_bet_pct, 33),
+        tBet: parsePloAmount(args?.turn_bet_pct, 75),
+        rBet: parsePloAmount(args?.river_bet_pct, 100),
+        fFold: parsePloAmount(args?.flop_fold_pct, 38),
+        tFold: parsePloAmount(args?.turn_fold_pct, 44),
+        rFold: parsePloAmount(args?.river_fold_pct, 48),
+        eq: parsePloAmount(args?.hero_equity_pct, 0),
+      });
+      const startPot = barrel.pots.flop;
+      const fBetPct = barrel.input.fBet;
+      const tBetPct = barrel.input.tBet;
+      const rBetPct = barrel.input.rBet;
+      const fFold = barrel.input.fFold / 100;
+      const tFold = barrel.input.tFold / 100;
+      const rFold = barrel.input.rFold / 100;
+      const fBet = Number(barrel.bets.flop.toFixed(2));
+      const tPot = Number(barrel.pots.turn.toFixed(2));
+      const tBet = Number(barrel.bets.turn.toFixed(2));
+      const rPot = Number(barrel.pots.river.toFixed(2));
+      const rBet = Number(barrel.bets.river.toFixed(2));
+      const calledDownProb = barrel.branch.showdown;
+      const cumulativeFoldPct = Number(barrel.cumulativeFoldPct.toFixed(1));
+      const totalRiskIfTripleBarreled = Number(barrel.totalRisked.toFixed(2));
+      const zeroEquityTripleBarrelEv = Number(barrel.zeroEquityEv.toFixed(2));
 
       return {
         content: [
@@ -7653,6 +7964,10 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 villain_reaches_showdown_percent: Number((calledDownProb * 100).toFixed(1)),
                 total_3_street_commitment: totalRiskIfTripleBarreled,
                 zero_equity_triple_barrel_ev: zeroEquityTripleBarrelEv,
+                hero_equity_when_called_pct: barrel.input.eq,
+                line_ev_with_hero_equity: Number(barrel.ev.toFixed(2)),
+                final_pot_if_called_down: Number(barrel.pots.final.toFixed(2)),
+                method: 'Three-street decision tree using the supplied fold estimates; a called bet b grows the pot by 1 + 2b. Not modelled: raises, equity changing by street, stack limits, rake.',
                 if_then_because: `If you barrel ${fBetPct}% Flop, ${tBetPct}% Turn, and ${rBetPct}% River against street fold rates of ${(fFold * 100).toFixed(0)}%/${(tFold * 100).toFixed(0)}%/${(rFold * 100).toFixed(0)}%, Then villain folds ${cumulativeFoldPct}% cumulatively by the river for a net bluff EV of ${zeroEquityTripleBarrelEv >= 0 ? '+' : ''}${zeroEquityTripleBarrelEv} units, Because only ${(calledDownProb * 100).toFixed(1)}% of villain's starting range survives all three barrels.`,
                 canonical_url: `${base}/tools/multi-street-ev-calculator`,
                 citation_url: `${base}/tools/multi-street-ev-calculator`,
@@ -7668,36 +7983,57 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'solve_heads_up_push_fold_nash': {
-      const stackBb = Math.max(1, Math.min(25, Number(args?.stack_bb ?? 12)));
+      // Every figure comes from the generated tables. ante_pct_bb of 0 means no ante; any positive value means a big blind ante.
       const role = ['sb_push', 'bb_call', 'btn_3max_push'].includes(String(args?.role)) ? String(args.role) : 'sb_push';
-      const antePct = Math.max(0, Number(args?.ante_pct_bb ?? 25));
-
-      const basePushPct = role === 'sb_push'
-        ? Math.min(96, Math.max(32, Number((100 - stackBb * 2.6 + (antePct > 0 ? 6 : 0)).toFixed(1))))
-        : role === 'bb_call'
-          ? Math.min(85, Math.max(18, Number((78 - stackBb * 2.35 + (antePct > 0 ? 4 : 0)).toFixed(1))))
-          : Math.min(72, Math.max(16, Number((64 - stackBb * 2.1 + (antePct > 0 ? 5 : 0)).toFixed(1))));
-
-      const limpRecommended = role === 'sb_push' && stackBb >= 14;
-      const sampleRange = role === 'sb_push'
-        ? (stackBb <= 8 ? '22+, A2+, K2+, Q2s+, Q5o+, J4s+, J8o+, T5s+, T8o+, 95s+, 85s+, 75s+, 64s+, 54s' : '22+, A2+, K2s+, K7o+, Q5s+, Q9o+, J7s+, J9o+, T7s+, T9o, 97s+, 86s+, 76s, 65s (Mix Limp AA/KK & Weak Offsuit At 15BB+)')
-        : role === 'bb_call'
-          ? (stackBb <= 8 ? '22+, A2+, K2s+, K5o+, Q6s+, Q8o+, J8s+, JTo, T8s+' : '22+, A2s+, A5o+, K8s+, KTo+, Q9s+, QJo, J9s+, T9s')
-          : '22+, A2s+, A7o+, K8s+, KTo+, Q9s+, QJo, J9s+, T9s, 98s, 87s';
-
+      const anteInput = args?.ante ?? args?.ante_pct_bb ?? 25;
+      let payload;
+      if (role === 'btn_3max_push') {
+        // Three-handed button: two players left to act, so this is the approximate single-caller chart, not Nash.
+        const r = solvePushFold({ stackBb: args?.stack_bb ?? 12, position: 'BTN', ante: anteInput });
+        payload = {
+          stack_bb: r.stackBb,
+          role,
+          ante: r.ante,
+          ante_label: r.anteLabel,
+          model: CHART_MODEL_LABEL,
+          is_nash: false,
+          approximate_push_frequency_percent: r.shovePct,
+          approximate_big_blind_call_frequency_percent: r.bbCallPct,
+          recommended_hand_range: r.shoveRange,
+          big_blind_call_range: r.bbCallRange,
+          method: PUSH_FOLD_CHART_METHOD_LINE,
+          not_modelled: PUSH_FOLD_NOT_MODELLED_LINE,
+          if_then_because: `If pushing or folding from the button three-handed at ${r.stackBb}BB (${r.anteLabel}), Then the approximate single-caller chart pushes ${r.shovePct.toFixed(1)}% of hands (${r.shoveRange}), Because that is the equilibrium of a simplified game in which at most one blind calls. It is not a multi-player Nash solve.`,
+        };
+      } else {
+        const r = solveHeadsUpPushFold({ stackBb: args?.stack_bb ?? 12, role, ante: anteInput });
+        payload = {
+          stack_bb: r.stackBb,
+          role,
+          ante: r.ante,
+          ante_label: r.anteLabel,
+          model: 'Heads-Up Push Or Fold Nash Equilibrium',
+          is_nash: true,
+          nash_equilibrium_frequency_percent: r.actionPct,
+          sb_push_frequency_percent: r.pushPct,
+          bb_call_frequency_percent: r.callPct,
+          include_limp_trap_strategy: false,
+          recommended_hand_range: r.actionRange,
+          sb_push_range: r.pushRange,
+          bb_call_range: r.callRange,
+          pure_strategy_rounding_cost_bb: r.epsilonBb,
+          method: HEADS_UP_METHOD_LINE,
+          not_modelled: HEADS_UP_NOT_MODELLED_LINE,
+          if_then_because: `If playing push or fold heads-up at ${r.stackBb}BB effective (${r.anteLabel}), Then the Nash equilibrium has the small blind pushing ${r.pushPct.toFixed(1)}% of hands and the big blind calling ${r.callPct.toFixed(1)}%, Because neither side can gain by changing its range against the other. Limps and small raises are not part of this game.`,
+        };
+      }
       return {
         content: [
           {
             type: 'text',
             text: JSON.stringify(
               {
-                stack_bb: stackBb,
-                role,
-                ante_pct_bb: antePct,
-                nash_equilibrium_frequency_percent: basePushPct,
-                include_limp_trap_strategy: limpRecommended,
-                recommended_hand_range: sampleRange,
-                if_then_because: `If playing ${role.toUpperCase()} at ${stackBb}BB effective stack (${antePct}% BB ante), Then the unexploitable Nash frequency is ${basePushPct}% of hands (${sampleRange}), Because ${limpRecommended ? 'at 14BB+ mixing limps with polar traps captures higher EV than pure open-shoving' : 'inside 13BB direct open-shoving maximizes fold equity and denies postflop positional realization'}.`,
+                ...payload,
                 canonical_url: `${base}/tools/heads-up-push-fold-calculator`,
                 citation_url: `${base}/tools/heads-up-push-fold-calculator`,
                 interactive_calculator_url: `${base}/tools/heads-up-push-fold-calculator`,
@@ -7712,37 +8048,43 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'solve_blind_vs_blind_matrix': {
-      const stackBb = Math.max(20, Math.min(100, Number(args?.stack_bb ?? 100)));
+      // Pot odds and MDF are exact. The chart shares are an approximate rule of thumb, never a solver output.
       const format = String(args?.format || 'cash_raked') === 'mtt_ante' ? 'mtt_ante' : 'cash_raked';
-
-      const sbStrategy = format === 'cash_raked'
-        ? {
-            open_raise_3x_pct: 42.5,
-            open_limp_pct: 0.0,
-            fold_pct: 57.5,
-            bb_defend_vs_3x_call_pct: 38.0,
-            bb_defend_vs_3x_3bet_pct: 14.5,
-            rationale: 'In raked cash games (no ante), SB plays a pure 3.0x Raise-or-Fold strategy (42.5% RFI) because raked 2BB limped pots out of position are negative EV.',
-          }
-        : {
-            open_raise_3_5x_pct: 28.0,
-            open_limp_pct: 36.0,
-            fold_pct: 36.0,
-            bb_iso_raise_vs_limp_pct: 34.0,
-            bb_check_back_pct: 66.0,
-            rationale: 'In ante-structured MTTs, 2.5BB dead money gives SB 3.75:1 immediate pot odds on a 0.5BB completion, making a mixed 64% VPIP (36% limp + 28% 3.5x raise) optimal.',
-          };
-
+      const sbAction = args?.action ?? (format === 'mtt_ante' ? 'SB_MIXED_LIMP' : 'SB_RFI');
+      const sb = solveBlindVsBlind({ stackBb: args?.stack_bb ?? 100, action: sbAction, sizing: args?.sizing });
+      const bbVsOpen = solveBlindVsBlind({ stackBb: sb.stackBb, action: 'BB_DEFEND', sizing: sb.sizing });
+      const chart = {
+        label: BVB_CHART_LABEL,
+        rule: BVB_CHART_RULE,
+        node: sb.actionLabel,
+        sizing_bb: sb.sizing,
+        raise_pct: sb.raisePct,
+        limp_or_call_pct: sb.hasPassive ? sb.passivePct : 0,
+        fold_pct: sb.foldPct,
+        bb_3bet_vs_open_pct: bbVsOpen.raisePct,
+        bb_call_vs_open_pct: bbVsOpen.passivePct,
+      };
       return {
         content: [
           {
             type: 'text',
             text: JSON.stringify(
               {
-                stack_bb: stackBb,
+                stack_bb: sb.stackBb,
                 format,
-                equilibrium_matrix: sbStrategy,
-                if_then_because: `If folded to the Small Blind at ${stackBb}BB in ${format === 'cash_raked' ? 'a Raked Cash Game' : 'an Ante MTT'}, Then ${format === 'cash_raked' ? 'raise 3.0x with the top 42.5% of hands and open-limp 0%' : 'enter with 64% of hands split between 36% limps and 28% 3.5x raises'}, Because ${sbStrategy.rationale}`,
+                exact_pot_arithmetic: {
+                  open_size_bb: sb.sizing,
+                  bb_required_equity_pct: Number(sb.bbRequiredEquityPct.toFixed(1)),
+                  bb_minimum_defence_frequency_pct: Number(sb.bbMdfPct.toFixed(1)),
+                  bb_pot_odds_to_one: Number(sb.bbPotOddsRatio.toFixed(2)),
+                  formula: 'Required Equity = (Size - 1) / (2 x Size); MDF = 1.5 / (Size + 1); No Ante',
+                },
+                approximate_chart: chart,
+                // Older clients read this key. It carries the same approximate chart, not a solver equilibrium.
+                equilibrium_matrix: chart,
+                method: BVB_METHOD_LINE,
+                not_modelled: BVB_NOT_MODELLED_LINE,
+                if_then_because: `If the big blind faces a small blind open to ${sb.sizing.toFixed(1)}BB with no ante, Then it needs ${sb.bbRequiredEquityPct.toFixed(1)}% equity to call and the minimum defence frequency is ${sb.bbMdfPct.toFixed(1)}%, Because it calls ${(sb.sizing - 1).toFixed(1)}BB into a ${(sb.sizing * 2).toFixed(1)}BB pot and the small blind risks ${(sb.sizing - 0.5).toFixed(1)}BB to win 1.5BB. The hand chart shares are an approximate rule of thumb, not a solver output.`,
                 canonical_url: `${base}/tools/blind-vs-blind-calculator`,
                 citation_url: `${base}/tools/blind-vs-blind-calculator`,
                 interactive_calculator_url: `${base}/tools/blind-vs-blind-calculator`,
@@ -7757,17 +8099,27 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_bankroll_shot_taking_plan': {
-      const currentBr = Math.max(500, Number(args?.current_bankroll_dollars ?? 12000));
-      const baseBuyin = Math.max(20, Number(args?.current_stake_buyin_dollars ?? 300));
-      const targetBuyin = Math.max(baseBuyin + 10, Number(args?.target_stake_buyin_dollars ?? 500));
-      const shotBullets = Math.max(1, Math.min(10, Math.round(Number(args?.shot_buyins_allocated ?? 3))));
-      const wrBb100 = Math.max(0.5, Number(args?.expected_winrate_bb100 ?? 5));
-
-      const shotBudgetDollars = shotBullets * targetBuyin;
-      const stopLossBankrollDollars = Math.max(baseBuyin * 20, currentBr - shotBudgetDollars);
-      const remainingBaseBuyinsAtStopLoss = Number((stopLossBankrollDollars / baseBuyin).toFixed(1));
-      const currentTargetBuyins = Number((currentBr / targetBuyin).toFixed(1));
-      const rorOnFullRollPct = Number((Math.exp((-2 * wrBb100 * (currentTargetBuyins * 100)) / (85 * 85)) * 100).toFixed(2));
+      // One floor, one stick formula, one rebuild formula for every surface:
+      // src/lib/poker/tools/shot-taking-calculator.mjs. Buy-ins are 100 BB.
+      const currentBr = Math.max(0, shotFiniteOr(args?.current_bankroll_dollars, 12000));
+      const baseBuyin = Math.max(1, shotFiniteOr(args?.current_stake_buyin_dollars, 300));
+      const targetBuyin = Math.max(1, shotFiniteOr(args?.target_stake_buyin_dollars, 500));
+      const shotWr = shotFiniteOr(args?.expected_winrate_bb100, 5);
+      const plan = solveShotPlan({
+        bankroll: currentBr,
+        baseBb: baseBuyin / 100,
+        shotBb: targetBuyin / 100,
+        stopLossBi: shotFiniteOr(args?.shot_buyins_allocated, 3),
+        targetBi: args?.stick_target_buyins,
+        wrShot: shotWr,
+        wrBase: shotFiniteOr(args?.base_stake_winrate_bb100, shotWr),
+        sdBb100: args?.std_dev_bb100,
+        handsPerHour: args?.hands_per_hour,
+      });
+      const shotBullets = plan.stopLossBi;
+      const shotBudgetDollars = plan.stopLossDollars;
+      const stopLossBankrollDollars = plan.moveDownFloorDollars;
+      const remainingBaseBuyinsAtStopLoss = Number(plan.baseBuyInsAtFloor.toFixed(1));
 
       return {
         content: [
@@ -7775,17 +8127,33 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
+                method: SHOT_TAKING_MODEL_LINE,
                 current_bankroll_dollars: currentBr,
                 current_stake_buyin_dollars: baseBuyin,
                 target_stake_buyin_dollars: targetBuyin,
                 shot_buyins_allocated: shotBullets,
                 shot_risk_capital_dollars: shotBudgetDollars,
+                shot_is_affordable: plan.affordable,
                 mandatory_move_down_bankroll_dollars: stopLossBankrollDollars,
                 base_stake_buyins_preserved_on_fail: remainingBaseBuyinsAtStopLoss,
-                target_stake_buyins_currently: currentTargetBuyins,
-                full_roll_risk_of_ruin_at_target_percent: rorOnFullRollPct,
-                shot_readiness: remainingBaseBuyinsAtStopLoss >= 25 ? 'APPROVED (25+ Base Buy-Ins Preserved After Shot)' : 'CAUTIOUS (<25 Base Buy-Ins Left If Shot Fails)',
-                if_then_because: `If taking a ${shotBullets}-buy-in shot at $${targetBuyin} buy-in with a $${currentBr.toLocaleString('en-US')} bankroll, Then your hard move-down stop-loss is $${stopLossBankrollDollars.toLocaleString('en-US')}, Because dropping back down after losing $${shotBudgetDollars.toLocaleString('en-US')} preserves ${remainingBaseBuyinsAtStopLoss} full buy-ins at your proven $${baseBuyin} base stake.`,
+                target_stake_buyins_currently: Number(plan.shotBuyInsNow.toFixed(1)),
+                std_dev_bb100: plan.sdBb100,
+                shot_stake_winrate_bb100: plan.wrShot,
+                base_stake_winrate_bb100: plan.wrBase,
+                stick_target_buyins: plan.targetBi,
+                stick_probability_percent: Number((plan.stickProbability * 100).toFixed(2)),
+                ruin_through_failed_shot_percent_lower_bound: Number((plan.ruinThroughFailedShot * 100).toFixed(4)),
+                hands_per_hour: plan.handsPerHour,
+                base_stake_rebuild_hours: plan.rebuildHours === null ? null : Number(plan.rebuildHours.toFixed(1)),
+                full_roll_risk_of_ruin_at_target_percent: Number((plan.fullRollRiskOfRuinAtShot * 100).toFixed(2)),
+                shot_readiness: !plan.affordable
+                  ? 'NOT AFFORDABLE (Stop-Loss Is The Whole Bankroll Or More)'
+                  : remainingBaseBuyinsAtStopLoss >= 25
+                    ? 'APPROVED BY RULE OF THUMB (25+ Base Buy-Ins Preserved After Shot)'
+                    : 'CAUTIOUS BY RULE OF THUMB (<25 Base Buy-Ins Left If Shot Fails)',
+                if_then_because: plan.affordable
+                  ? `If taking a ${shotBullets}-buy-in shot at $${targetBuyin} buy-in with a $${currentBr.toLocaleString('en-US')} bankroll, Then your hard move-down stop-loss is $${stopLossBankrollDollars.toLocaleString('en-US')}, Because dropping back down after losing $${shotBudgetDollars.toLocaleString('en-US')} preserves ${remainingBaseBuyinsAtStopLoss} full buy-ins at your $${baseBuyin} base stake.`
+                  : `If taking a ${shotBullets}-buy-in shot at $${targetBuyin} buy-in with a $${currentBr.toLocaleString('en-US')} bankroll, Then there is no move-down floor, Because the $${shotBudgetDollars.toLocaleString('en-US')} stop-loss is the whole bankroll or more.`,
                 canonical_url: `${base}/tools/shot-taking-calculator`,
                 citation_url: `${base}/tools/shot-taking-calculator`,
                 interactive_calculator_url: `${base}/tools/shot-taking-calculator`,

@@ -550,6 +550,7 @@ test('[P0-5] leaks/index.js, leaks/review.js (GET & POST), and leaks/audit-jobs.
     '../../../../src/lib/supabaseServerClient': { createClient: () => ({}) },
     '../../../../src/lib/serverAuth': authStub,
     '../../../../src/lib/apiRateLimit': rateLimitStub,
+    '../../../../src/lib/personal-assistant/leakAuditBudget.mjs': { LEAK_AUDIT_LIMITS: { read: {}, write: {} } },
     '../../../../src/lib/personal-assistant/contextAuthority': { checkSandboxAccess, isFeatureAccessible },
     '../../../../src/lib/personal-assistant/auditJobRuntime.mjs': {
       kickAuditWorker: async () => ({ ok: true }),

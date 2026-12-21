@@ -1,11 +1,14 @@
+import { readArenaRewards, afterPhoneReward } from '../../src/lib/rewards/arenaRewards.mjs';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { savePendingPhoneVerification, readPendingPhoneVerification, clearPendingPhoneVerification } from '../../src/lib/pendingPhoneVerification.mjs';
+import { clearPrefillPhone, readPrefillPhone } from '../../src/lib/signupPrefill.mjs';
 import {
     COUNTRY_CODES,
     normalizePhone,
     isValidPhoneE164,
     formatPhoneDisplay,
     splitStoredPhone,
+    OTP_RESEND_SECONDS,
 } from '../../src/lib/phoneVerification.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    SMARTER.POKER — VERIFY PHONE / PICK YOUR WELCOME
@@ -23,10 +26,18 @@ import {
      vip    verify the phone, then the $1 monthly VIP checkout (or straight to
             checkout). The Stripe webhook pays the 500 Diamonds and 25 chips
             when the $1 invoice is paid (src/lib/store/vipPromoAwards.mjs).
-     phone  verify the phone for the free 30-day VIP month, nothing else.
+     phone  verify the phone for 500 free Diamonds, nothing else.
      skip   no offer today.
    ?choice=vip|phone opens straight on that path (the hamburger's item opens
-   phone). pages/api/sms/verify-otp.js pays only the VIP month.
+   phone).
+
+   PHONE VERIFICATION PAYS 500 DIAMONDS, NEVER VIP (Dan, 2026-12-17):
+   "eliminate the 'verify your phone number' for one month free vip, that
+   doesn't exist anymore, its $1 VIP Only." then "no don't retire it
+   completly, they can still get 500 diamonds for verifying there phone
+   number... make that the promo and thing to do to get more phone number
+   validations." pages/api/sms/verify-otp.js pays the 500 Diamonds once per
+   account on the first verification; VIP comes only with the $1 signup.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -49,7 +60,7 @@ import {
     rememberPromoSignupToken,
 } from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
 
-const RESEND_COOLDOWN_S = 60;
+const RESEND_COOLDOWN_S = OTP_RESEND_SECONDS;
 const DISMISS_KEY = 'phone_prompt_dismissed_at';
 const WELCOME_CHOICES = ['vip', 'phone'];
 const CHOICE_KEY = 'sp_verify_welcome_choice';
@@ -147,6 +158,9 @@ export function describePendingDestination(nextPath) {
     }
     if (pathname === '/hub/training' || pathname.startsWith('/hub/training/')) {
         return 'Your 107 GTO Training Games';
+    }
+    if (pathname.startsWith('/hub/club-arena/invite/')) {
+        return 'Your Kings Club Invite';
     }
     if (pathname === '/hub/club-arena' || pathname.startsWith('/hub/club-arena/')) {
         return 'Your Club Arena Table';
@@ -250,7 +264,15 @@ export default function VerifyPhonePage() {
     const initialPt = safePtShape(rawQueryPt) || (
         typeof window !== 'undefined' ? readPtFromSearch(window.location?.search) : null
     );
+    // Auth captures its return path on the first render. Next can still have an
+    // empty query at hydration, so recover only allowlisted values from the URL.
+    const initialQuery = router.isReady === false && typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search) : null;
+    const queryChoice = readWelcomeChoice(router.query.choice ?? initialQuery?.get('choice'));
+    const fromRewards = (router.query.from ?? initialQuery?.get('from')) === 'rewards';
     const selfParts = [];
+    if (queryChoice) selfParts.push(`choice=${queryChoice}`);
+    if (fromRewards) selfParts.push('from=rewards');
     if (isWelcome) selfParts.push('welcome=1');
     if (queryNext) selfParts.push(`next=${encodeURIComponent(queryNext)}`);
     if (initialPt) selfParts.push(`pt=${encodeURIComponent(initialPt)}`);
@@ -272,15 +294,27 @@ export default function VerifyPhonePage() {
     const { user, checking: authChecking } = useRequireAuth(selfPath);
     const [profileChecked, setProfileChecked] = useState(false);
     const [alreadyVerified, setAlreadyVerified] = useState(false);
+    const [profileEmailVerified, setProfileEmailVerified] = useState(true);
 
     const [countryCode, setCountryCode] = useState('+1');
     const countryCodeRef = useRef('+1');
     countryCodeRef.current = countryCode;
     const [channel, setChannel] = useState('sms'); // 'sms' | 'call' | 'whatsapp'
     const [whatsappEnabled, setWhatsappEnabled] = useState(false);
+    const [pendingAdOffer, setPendingAdOffer] = useState(null);
+    const [emailCodeInput, setEmailCodeInput] = useState('');
+    const [emailCodeBusy, setEmailCodeBusy] = useState(false);
+    const [emailCodeError, setEmailCodeError] = useState('');
+    const [emailCodeInfo, setEmailCodeInfo] = useState('');
+    const [emailCodeCooldown, setEmailCodeCooldown] = useState(0);
+    const [emailMasked, setEmailMasked] = useState('');
+    const [emailBounceReason, setEmailBounceReason] = useState('');
+    const [editingEmailTypo, setEditingEmailTypo] = useState(false);
+    const [correctedEmail, setCorrectedEmail] = useState('');
+    const [emailOfferUnlocked, setEmailOfferUnlocked] = useState(null);
     const [phone, setPhone] = useState('');
+    const [prefilledFromLink, setPrefilledFromLink] = useState(false);
     const [code, setCode] = useState('');
-    const queryChoice = readWelcomeChoice(router.query.choice);
     // 'choose' (the pick-one welcome) | 'phone' | 'code' | 'done'
     const [stage, setStage] = useState(queryChoice ? 'phone' : 'choose');
     const [choice, setChoice] = useState(queryChoice || 'phone');
@@ -296,19 +330,30 @@ export default function VerifyPhonePage() {
     const codeRef = useRef(null);
 
     // Discover configured OTP channels (SMS + Voice Call are always on; WhatsApp activates automatically when configured).
+    // When signed in, also checks whether this player has a reserved Kings Club ad offer (25 Chips / 35 Ticket)
+    // so we surface it clearly and skip the $1 VIP upsell wall that causes ad leads to skip phone verification.
     useEffect(() => {
         if (typeof fetch !== 'function') return undefined;
         let cancelled = false;
-        fetch('/api/sms/send-otp', { method: 'GET', cache: 'no-store' })
+        const doFetch = user?.id && typeof authedFetch === 'function'
+            ? authedFetch('/api/sms/send-otp', { method: 'GET', cache: 'no-store' })
+            : fetch('/api/sms/send-otp', { method: 'GET', cache: 'no-store' });
+        Promise.resolve(doFetch)
             .then((r) => (r && r.ok ? r.json() : null))
             .then((info) => {
-                if (!cancelled && info?.channels) {
-                    setWhatsappEnabled(Boolean(info.channels.whatsapp));
+                if (cancelled || !info) return;
+                if (info.channels) setWhatsappEnabled(Boolean(info.channels.whatsapp));
+                if (info.pendingAdOffer?.offerType === 'chips25' || info.pendingAdOffer?.offerType === 'ticket35') {
+                    setPendingAdOffer(info.pendingAdOffer);
+                    if (!queryChoice) {
+                        setChoice('phone');
+                        setStage((current) => (current === 'choose' ? 'phone' : current));
+                    }
                 }
             })
             .catch(() => { /* best-effort capability check */ });
         return () => { cancelled = true; };
-    }, []);
+    }, [user?.id, queryChoice]);
 
     // A tab reload, auth refresh or application remount must not discard an
     // in-flight ten-minute SMS challenge. Scope recovery to this account.
@@ -327,8 +372,37 @@ export default function VerifyPhonePage() {
             setChoice(recallWelcomeChoice(user.id) || 'phone');
             setStage('code');
             setCooldown(Math.max(0, Math.ceil((pending.sentAt + RESEND_COOLDOWN_S * 1000 - Date.now()) / 1000)));
+            return;
+        }
+        // Route A personal signup link carried the lead's phone (signupPrefill.mjs).
+        // Only an editable prefill: nothing is sent until the person taps Send.
+        const linked = typeof readPrefillPhone === 'function' ? readPrefillPhone() : '';
+        if (linked && typeof splitStoredPhone === 'function') {
+            const split = splitStoredPhone(linked);
+            setCountryCode(split.countryCode);
+            countryCodeRef.current = split.countryCode;
+            setPhone((current) => current || split.localPhone);
+            setPrefilledFromLink(true);
         }
     }, [user?.id]);
+
+    // ── WebOTP 1-tap SMS code autofill (Android Chrome / supported browsers) ──
+    useEffect(() => {
+        if (stage !== 'code' || typeof window === 'undefined' || typeof navigator === 'undefined') return undefined;
+        if (!('OTPCredential' in window) || typeof navigator.credentials?.get !== 'function') return undefined;
+        const ac = new AbortController();
+        navigator.credentials
+            .get({ otp: { transport: ['sms'] }, signal: ac.signal })
+            .then((otp) => {
+                const digits = String(otp?.code || '').replace(/\D/g, '').slice(0, 6);
+                if (digits.length >= 4) {
+                    setCode(digits);
+                    setError('');
+                }
+            })
+            .catch(() => { /* user dismissed or timed out */ });
+        return () => { try { ac.abort(); } catch { /* ignore */ } };
+    }, [stage]);
 
     // ── Does this player still need this? ───────────────────────────────
     useEffect(() => {
@@ -374,10 +448,48 @@ export default function VerifyPhonePage() {
     // so a missing user keeps the skeleton up instead of flashing the form.
     const checking = authChecking || !user?.id || !profileChecked;
 
-    // A completed account continues immediately without another verification form.
+    const [adOfferStatusChecked, setAdOfferStatusChecked] = useState(false);
+
     useEffect(() => {
-        if (!checking && alreadyVerified) window.location.replace(nextPath || '/hub');
-    }, [checking, alreadyVerified, nextPath]);
+        if (!alreadyVerified || !pendingAdOffer?.offerType || typeof authedFetch !== 'function') {
+            setAdOfferStatusChecked(true);
+            return undefined;
+        }
+        let cancelled = false;
+        authedFetch('/api/email/verify-code', { method: 'GET', cache: 'no-store' })
+            .then((r) => (r && r.ok ? r.json() : null))
+            .then((info) => {
+                if (cancelled) return;
+                if (info?.ok) {
+                    setProfileEmailVerified(info.emailVerified === true);
+                    if (info.emailMasked) setEmailMasked(info.emailMasked);
+                    if (info.offer?.emailBounceReason) setEmailBounceReason(info.offer.emailBounceReason);
+                    if (info.offer?.cooldownRemainingSec > 0) setEmailCodeCooldown(info.offer.cooldownRemainingSec);
+                }
+                setAdOfferStatusChecked(true);
+            })
+            .catch(() => { if (!cancelled) setAdOfferStatusChecked(true); });
+        return () => { cancelled = true; };
+    }, [alreadyVerified, pendingAdOffer?.offerType]);
+
+    const needsInPageEmailCodeForReturningPhone = Boolean(
+        alreadyVerified && adOfferStatusChecked && !profileEmailVerified && pendingAdOffer?.offerType
+    );
+
+    // A completed account continues immediately without another verification form,
+    // UNLESS they already verified their phone and returned here to enter their
+    // 6-digit email code to unlock a pending Kings Club ad offer.
+    useEffect(() => {
+        if (!checking && alreadyVerified && adOfferStatusChecked && !needsInPageEmailCodeForReturningPhone) {
+            window.location.replace(nextPath || (fromRewards ? '/hub/new-player-rewards' : '/hub'));
+        }
+    }, [checking, alreadyVerified, adOfferStatusChecked, needsInPageEmailCodeForReturningPhone, nextPath, fromRewards]);
+
+    useEffect(() => {
+        if (emailCodeCooldown <= 0) return undefined;
+        const t = setTimeout(() => setEmailCodeCooldown((c) => Math.max(0, c - 1)), 1000);
+        return () => clearTimeout(t);
+    }, [emailCodeCooldown]);
 
     // Funnel: how many players reach this screen, and from where.
     useEffect(() => {
@@ -463,12 +575,13 @@ export default function VerifyPhonePage() {
             savePendingPhoneVerification(phoneChallengeStorage(), user.id, storedDest);
             setStage('code');
             setCode('');
-            setCooldown(RESEND_COOLDOWN_S);
+            setCooldown(data.alreadySent ? data.retryAfter : RESEND_COOLDOWN_S);
+            if (data.alreadySent) setError(data.message);
             // A CODE THAT NEVER ARRIVES IS SAID SO (2026-11-07): the carrier's
             // answer lands in sms_delivery_receipts; on a refusal the player is
             // told at once and may send a new code without waiting out the timer.
             if (data.messageId) watchCodeDelivery(data.messageId);
-            try { capture(FunnelEvents.PHONE_VERIFY_CODE_SENT, { welcome: isWelcome, channel: activeChannel }); } catch (_e) { /* best-effort */ }
+            if (!data.alreadySent) try { capture(FunnelEvents.PHONE_VERIFY_CODE_SENT, { welcome: isWelcome, channel: activeChannel }); } catch (_e) { /* best-effort */ }
             setTimeout(() => codeRef.current?.focus(), 50);
         } catch (err) {
             setError(err.message || 'Failed To Send Code');
@@ -487,7 +600,7 @@ export default function VerifyPhonePage() {
         setError('');
         try {
             // authedFetch attaches the bearer token; verify-otp only pays the
-            // free VIP month on the authenticated path.
+            // 500 phone Diamonds on the authenticated path.
             const activeDial = countryCodeRef.current || '+1';
             const verifyPhone =
                 activeDial === '+1' && digits.length === 10
@@ -506,10 +619,14 @@ export default function VerifyPhonePage() {
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.success) throw new Error(data.error || 'Verification Failed');
             clearPendingPhoneVerification(phoneChallengeStorage(), user.id);
+            if (typeof clearPrefillPhone === 'function') clearPrefillPhone();
             try {
                 if (typeof clearPendingPromoSignupToken === 'function') clearPendingPromoSignupToken();
             } catch (_promoClearErr) { /* ignore */ }
+            deliveryWatch.current += 1;
             setResult(data);
+            if (data.emailMasked) setEmailMasked(data.emailMasked);
+            if (data.emailCodeSent) setEmailCodeCooldown(60);
             setStage('done');
             try {
                 capture(FunnelEvents.PHONE_VERIFIED, {
@@ -518,6 +635,15 @@ export default function VerifyPhonePage() {
                     welcome_choice: choice,
                     package_status: data.packageStatus || null,
                 });
+                import('../../src/lib/meta/completeRegistration')
+                    .then((m) => m.reportMetaActivation({
+                        eventName: 'PhoneVerified',
+                        userId: user?.id,
+                        email: user?.email,
+                        phone: digits,
+                        customData: { welcome: isWelcome },
+                    }))
+                    .catch(() => {});
             } catch (_e) { /* best-effort */ }
             // Hydrate the header and balance the way the old welcome popup did:
             // the VIP badge flips on and the diamonds land without a reload.
@@ -528,7 +654,7 @@ export default function VerifyPhonePage() {
                     window.dispatchEvent(new CustomEvent('vip-status-changed', { detail: { vipGranted: true } }));
                 }
                 if (welcome > 0) {
-                    busEmit.diamondsEarned(welcome, 'Welcome Package');
+                    busEmit.diamondsEarned(welcome, 'Phone Verified');
                 }
                 if (bonus > 0) {
                     busEmit.diamondsEarned(bonus, 'Phone Verified');
@@ -584,48 +710,204 @@ export default function VerifyPhonePage() {
     const changePick = useCallback(() => {
         if (busy) return;
         clearPendingPhoneVerification(phoneChallengeStorage(), user?.id);
+        deliveryWatch.current += 1;
         setCode('');
         setError('');
         setStage('choose');
     }, [busy, user?.id]);
     const { state: introState } = useVipIntroPrompt(user?.id || null, { enabled: Boolean(user?.id) });
 
+    const [rewards, setRewards] = useState(null);
+    const granted = result?.packageStatus === 'granted' && Number(result.welcomeDiamonds) > 0;
+    const needsReview = result?.packageStatus === 'mint_refused';
+    useEffect(() => {
+        if (!granted || !user?.id || stage !== 'done') return undefined;
+        let active = true;
+        // Read the settled balance. Never add the grant to a potentially stale cache.
+        readArenaRewards(supabase, user.id)
+            .then(snapshot => { if (active) setRewards(snapshot); })
+            .catch(() => { /* Keep the verified receipt and original destination. */ });
+        return () => { active = false; };
+    }, [granted, stage, user?.id]);
+    const currentRewards = rewards?.user_id === user?.id ? rewards : null;
+    const wheelPath = currentRewards && afterPhoneReward(currentRewards, nextPath, choice, granted, promoChips);
     const goHub = useCallback(() => {
         try { sessionStorage.setItem('just_authenticated', 'true'); } catch (_e) { /* ignore */ }
-        // Picked the $1 VIP signup: the phone is verified, now the checkout.
-        if (choice === 'vip') window.location.assign(VIP_MONTHLY_PURCHASE_PATH);
+        // Picked the $1 VIP signup: the phone is verified, preserve nextPath through checkout.
+        if (choice === 'vip') {
+            const vipUrl = nextPath
+                ? `${VIP_MONTHLY_PURCHASE_PATH}?next=${encodeURIComponent(nextPath)}`
+                : VIP_MONTHLY_PURCHASE_PATH;
+            window.location.assign(vipUrl);
+        }
+        else if (wheelPath) window.location.replace(wheelPath);
+        else if (nextPath && nextPath.startsWith('/hub/club-arena/invite/')) window.location.replace(nextPath);
         else if (promoChips > 0) window.location.replace('/hub/club-arena/?welcome=chips');
         else if (nextPath) window.location.replace(nextPath);
-        else router.replace('/hub');
-    }, [router, nextPath, promoChips, choice]);
+        else router.replace(fromRewards ? '/hub/new-player-rewards' : '/hub');
+    }, [router, nextPath, promoChips, choice, wheelPath, fromRewards]);
 
-    // The confirmed server result is shown once, then every player continues.
-    // Cancel navigation if this page unmounts before the two-second toast ends.
+    const adOfferResult = result?.adOffer || null;
+    const waitingEmailForAdOffer = Boolean(
+        !emailOfferUnlocked
+        && (adOfferResult?.status === 'waiting_email_verification' || needsInPageEmailCodeForReturningPhone)
+    );
+    const activeAdOfferType = emailOfferUnlocked?.adOffer?.offerType
+        || adOfferResult?.offerType
+        || pendingAdOffer?.offerType
+        || null;
+
+    const submitEmailCode = useCallback(async (e) => {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        if (emailCodeBusy) return;
+        const cleanDigits = emailCodeInput.replace(/\D/g, '');
+        if (cleanDigits.length !== 6) {
+            setEmailCodeError('Please Enter The 6-Digit Code From Your Email.');
+            return;
+        }
+        setEmailCodeBusy(true);
+        setEmailCodeError('');
+        setEmailCodeInfo('');
+        try {
+            const res = await authedFetch('/api/email/verify-code', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'verify_code', code: cleanDigits }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                throw new Error(data.error || 'Could Not Verify Email Code');
+            }
+            setEmailOfferUnlocked(data);
+            setProfileEmailVerified(true);
+            setEmailCodeInfo(
+                data.adOffer?.offerType === 'ticket35'
+                    ? 'Email Verified! Your 35 Free Tournament Ticket Has Been Added To Your KINGS CLUB Cashier.'
+                    : 'Email Verified! Your 25 Free Bankroll Builder Chips Have Been Added To Your KINGS CLUB Wallet.',
+            );
+        } catch (err) {
+            setEmailCodeError(err.message || 'Could Not Verify Email Code');
+        } finally {
+            setEmailCodeBusy(false);
+        }
+    }, [emailCodeBusy, emailCodeInput]);
+
+    const resendEmailCode = useCallback(async (withNewEmail = false) => {
+        if (emailCodeBusy || (emailCodeCooldown > 0 && !withNewEmail)) return;
+        setEmailCodeBusy(true);
+        setEmailCodeError('');
+        setEmailCodeInfo('');
+        try {
+            const payload = { action: 'resend' };
+            if (withNewEmail && correctedEmail.trim()) {
+                payload.newEmail = correctedEmail.trim();
+            }
+            const res = await authedFetch('/api/email/verify-code', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                if (data.retryAfter) setEmailCodeCooldown(Number(data.retryAfter));
+                throw new Error(data.error || 'Could Not Send Email Code');
+            }
+            if (data.emailMasked) setEmailMasked(data.emailMasked);
+            setEmailBounceReason('');
+            setEditingEmailTypo(false);
+            setCorrectedEmail('');
+            setEmailCodeCooldown(Number(data.cooldownSec || 60));
+            setEmailCodeInfo(`Fresh 6-Digit Code Sent To ${data.emailMasked || 'Your Email'}.`);
+        } catch (err) {
+            setEmailCodeError(err.message || 'Could Not Send Email Code');
+        } finally {
+            setEmailCodeBusy(false);
+        }
+    }, [emailCodeBusy, emailCodeCooldown, correctedEmail]);
+
+    // A refused grant must stay visible with a recovery path. Never initiate
+    // a second verification or a new award just because the read was slow.
+    const continueRef = useRef(goHub);
+    useEffect(() => { continueRef.current = goHub; }, [goHub]);
+    // Cancel navigation if this page unmounts before the toast ends.
+    // Stay on screen while waiting for the in-page 6-digit email code so mobile
+    // Facebook/Instagram In-App Browser users never get bounced away mid-step.
     useEffect(() => {
-        if (stage !== 'done') return undefined;
-        const timer = setTimeout(goHub, 2000);
+        if (stage !== 'done' || needsReview || waitingEmailForAdOffer) return undefined;
+        const timer = setTimeout(() => continueRef.current(), 2000);
         return () => clearTimeout(timer);
-    }, [stage, goHub]);
+    }, [stage, needsReview, waitingEmailForAdOffer]);
 
-    const vipDays = result?.vipDays || (result?.vipGranted ? 30 : 0);
     const welcomeDiamonds = Number(result?.welcomeDiamonds || 0);
     const bonusDiamonds = Number(result?.diamondsAwarded || 0);
     const packageStatus = result?.packageStatus || (welcomeDiamonds > 0 ? 'granted' : 'already_claimed');
     const doneLead = packageStatus === 'withheld_disposable'
-        ? 'Your Phone Number Is Verified. The Free VIP Month Is Not Available To Accounts Registered With A Temporary Email Address.'
-        : choice === 'vip'
-            ? 'Your Phone Number Is Verified. Next, Join VIP For $1 To Get 500 Diamonds And 25 Chips.'
-            : 'Your Phone Number Is Verified.';
+        ? 'Your Phone Number Is Verified. The 500 Free Diamonds Are Not Available To Accounts Registered With A Temporary Email Address.'
+        : (emailOfferUnlocked?.adOffer?.status === 'auto_issued' || adOfferResult?.status === 'auto_issued') && activeAdOfferType === 'ticket35'
+            ? 'Your Phone And Email Are Verified. Your 35 Free Tournament Ticket Has Been Added To Your KINGS CLUB Cashier (Valid 30 Days)!'
+            : (emailOfferUnlocked?.adOffer?.status === 'auto_issued' || adOfferResult?.status === 'auto_issued') && activeAdOfferType === 'chips25'
+                ? 'Your Phone And Email Are Verified. 25 Free Bankroll Builder Chips Have Been Added To Your KINGS CLUB Wallet!'
+                : waitingEmailForAdOffer && activeAdOfferType === 'ticket35'
+                    ? 'Phone Verified! Final Step: Enter The 6-Digit Code We Just Emailed You Below (Or Tap The Email Link) To Auto-Unlock Your 35 Free Tournament Ticket.'
+                    : waitingEmailForAdOffer && activeAdOfferType === 'chips25'
+                        ? 'Phone Verified! Final Step: Enter The 6-Digit Code We Just Emailed You Below (Or Tap The Email Link) To Auto-Unlock Your 25 Free Bankroll Builder Chips.'
+                        : choice === 'vip'
+                            ? 'Your Phone Number Is Verified. Next, Join VIP For $1 To Get 500 Diamonds And 25 Chips.'
+                            : 'Your Phone Number Is Verified.';
 
     return (
         <>
             <SEOHead
-                title="Verify Your Phone For A Free VIP Month"
-                description="Verify Your Phone Number On Smarter.Poker For 1 Month Of VIP Free, Or Join VIP For $1 To Also Get 500 Diamonds And 25 Chips."
+                title="Verify Your Phone For 500 Free Diamonds"
+                description="Verify Your Phone Number On Smarter.Poker For 500 Free Diamonds, Or Join VIP For $1 To Also Get 500 Diamonds And 25 Chips."
                 canonical="/hub/verify-phone"
                 noindex
             />
-            {isWelcome && nextPath && pendingDestinationLabel && !checking && !alreadyVerified && stage !== 'done' && (
+            {pendingAdOffer?.offerType && !checking && !alreadyVerified && stage !== 'done' && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    data-testid="verify-phone-ad-offer-banner"
+                    style={{
+                        width: '100%',
+                        background: '#000',
+                        padding: '12px 12px 0',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        boxSizing: 'border-box',
+                    }}
+                >
+                    <div
+                        style={{
+                            width: 'min(620px, 100%)',
+                            padding: '11px 14px',
+                            borderRadius: 6,
+                            border: pendingAdOffer.offerType === 'ticket35' ? '1px solid #38bdf8' : '1px solid #10b981',
+                            background: pendingAdOffer.offerType === 'ticket35'
+                                ? 'linear-gradient(180deg, rgba(14, 116, 144, 0.72) 0%, rgba(11, 17, 32, 0.96) 100%)'
+                                : 'linear-gradient(180deg, rgba(6, 78, 59, 0.72) 0%, rgba(11, 17, 32, 0.96) 100%)',
+                            color: '#f2f7ff',
+                            fontFamily: "var(--font-inter), system-ui, -apple-system, sans-serif",
+                            fontSize: 13,
+                            fontWeight: 600,
+                            lineHeight: 1.45,
+                            textAlign: 'center',
+                        }}
+                    >
+                        <span style={{ color: pendingAdOffer.offerType === 'ticket35' ? '#7dd3fc' : '#6ee7b7', fontWeight: 800 }}>
+                            {pendingAdOffer.offerType === 'ticket35'
+                                ? 'Reserved In KINGS CLUB: 35 Free Tournament Ticket (Valid 30 Days)'
+                                : 'Reserved In KINGS CLUB: 25 Free Bankroll Builder Chips'}
+                        </span>
+                        <span>
+                            {pendingAdOffer.offerType === 'ticket35'
+                                ? ' · Verify Your Phone Below & Tap The 1-Click Email Link To Auto-Drop Your 35 Free Ticket'
+                                : ' · Verify Your Phone Below & Tap The 1-Click Email Link To Auto-Drop Your 25 Free Chips'}
+                        </span>
+                    </div>
+                </div>
+            )}
+            {isWelcome && nextPath && pendingDestinationLabel && !pendingAdOffer?.offerType && !checking && !alreadyVerified && stage !== 'done' && (
                 <div
                     role="status"
                     aria-live="polite"
@@ -659,12 +941,278 @@ export default function VerifyPhonePage() {
                             {`Waiting Next: ${pendingDestinationLabel}`}
                         </span>
                         <span>
-                            {' · Claim Your Free 30-Day VIP In 15 Seconds, Or Skip Straight There'}
+                            {' · Claim Your 500 Free Diamonds In 15 Seconds, Or Skip Straight There'}
                         </span>
                     </div>
                 </div>
             )}
-            {stage === 'choose' && !checking && !alreadyVerified ? (
+            {prefilledFromLink && !checking && !alreadyVerified && stage === 'phone' && (
+                <div
+                    role="status"
+                    data-testid="verify-phone-prefilled-note"
+                    style={{
+                        maxWidth: 460,
+                        margin: '12px auto 0',
+                        padding: '0 16px',
+                    }}
+                >
+                    <div
+                        style={{
+                            padding: '9px 12px',
+                            borderRadius: 9,
+                            background: 'rgba(18, 158, 210, 0.16)',
+                            border: '1px solid rgba(79, 197, 255, 0.4)',
+                            color: '#dff4ff',
+                            fontSize: 13,
+                            fontWeight: 600,
+                            textAlign: 'center',
+                        }}
+                    >
+                        Phone Number Prefilled From Your Invite. Tap Send Code Below To Verify In One Tap.
+                    </div>
+                </div>
+            )}
+            {waitingEmailForAdOffer && !checking && (stage === 'done' || needsInPageEmailCodeForReturningPhone) ? (
+                <div
+                    data-testid="verify-email-code-step"
+                    style={{
+                        minHeight: '100vh',
+                        background: '#050912',
+                        color: '#eef6ff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '24px 16px',
+                        boxSizing: 'border-box',
+                        fontFamily: "var(--font-inter), system-ui, -apple-system, sans-serif",
+                    }}
+                >
+                    <div
+                        style={{
+                            width: 'min(480px, 100%)',
+                            background: '#0d1626',
+                            border: activeAdOfferType === 'ticket35' ? '1px solid #38bdf8' : '1px solid #10b981',
+                            borderRadius: 14,
+                            padding: '24px 20px',
+                            boxShadow: '0 18px 50px rgba(0, 0, 0, 0.55)',
+                        }}
+                    >
+                        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: activeAdOfferType === 'ticket35' ? '#7dd3fc' : '#6ee7b7', marginBottom: 8 }}>
+                            Step 2 Of 2 · Instant Email Unlock
+                        </div>
+                        <h1 style={{ margin: '0 0 10px', fontSize: 22, fontWeight: 800, color: '#ffffff', lineHeight: 1.25 }}>
+                            {activeAdOfferType === 'ticket35'
+                                ? 'Enter Your 6-Digit Email Code For Your 35 Free Ticket'
+                                : 'Enter Your 6-Digit Email Code For Your 25 Free Chips'}
+                        </h1>
+                        <p style={{ margin: '0 0 16px', fontSize: 14, color: '#cbd5e1', lineHeight: 1.5 }}>
+                            {`Your phone is verified${welcomeDiamonds > 0 ? ` (+${welcomeDiamonds} Diamonds)` : ''}. Enter the 6-digit code we emailed to ${emailMasked || 'your email'} (or tap the link inside that email) so your reward drops into KINGS CLUB immediately.`}
+                        </p>
+                        {emailBounceReason && (
+                            <div style={{ margin: '0 0 12px', padding: '10px 12px', borderRadius: 8, background: 'rgba(190, 18, 60, 0.2)', border: '1px solid #fb7185', color: '#fecdd3', fontSize: 13 }}>
+                                Our Last Email Bounced. Tap Fix Email Typo Below To Update Your Email And Send A Fresh Code.
+                            </div>
+                        )}
+                        <form onSubmit={submitEmailCode} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                            <input
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                maxLength={6}
+                                value={emailCodeInput}
+                                onChange={(e) => { setEmailCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6)); setEmailCodeError(''); }}
+                                placeholder="000000"
+                                aria-label="6-Digit Email Verification Code"
+                                style={{
+                                    width: '100%',
+                                    padding: '14px 16px',
+                                    borderRadius: 10,
+                                    border: activeAdOfferType === 'ticket35' ? '1px solid #38bdf8' : '1px solid #10b981',
+                                    background: '#050b14',
+                                    color: '#ffffff',
+                                    fontSize: 24,
+                                    fontWeight: 800,
+                                    letterSpacing: '0.28em',
+                                    textAlign: 'center',
+                                    boxSizing: 'border-box',
+                                }}
+                            />
+                            {emailCodeError && <div role="alert" style={{ color: '#fda4af', fontSize: 13, fontWeight: 600 }}>{emailCodeError}</div>}
+                            {emailCodeInfo && <div role="status" style={{ color: '#6ee7b7', fontSize: 13, fontWeight: 600 }}>{emailCodeInfo}</div>}
+                            <button
+                                type="submit"
+                                disabled={emailCodeBusy || emailCodeInput.length !== 6}
+                                style={{
+                                    width: '100%',
+                                    minHeight: 48,
+                                    borderRadius: 10,
+                                    border: 0,
+                                    background: activeAdOfferType === 'ticket35' ? '#38bdf8' : '#10b981',
+                                    color: '#06121f',
+                                    fontSize: 15,
+                                    fontWeight: 800,
+                                    cursor: emailCodeBusy || emailCodeInput.length !== 6 ? 'not-allowed' : 'pointer',
+                                    opacity: emailCodeBusy || emailCodeInput.length !== 6 ? 0.6 : 1,
+                                }}
+                            >
+                                {emailCodeBusy
+                                    ? 'Verifying Code...'
+                                    : activeAdOfferType === 'ticket35'
+                                        ? 'Verify Email & Unlock 35 Free Ticket'
+                                        : 'Verify Email & Unlock 25 Free Chips'}
+                            </button>
+                        </form>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
+                            <button
+                                type="button"
+                                disabled={emailCodeBusy || emailCodeCooldown > 0}
+                                onClick={() => resendEmailCode(false)}
+                                style={{
+                                    background: 'transparent',
+                                    border: '1px solid #334155',
+                                    color: '#e2e8f0',
+                                    borderRadius: 8,
+                                    padding: '8px 12px',
+                                    fontSize: 13,
+                                    fontWeight: 600,
+                                    cursor: emailCodeBusy || emailCodeCooldown > 0 ? 'not-allowed' : 'pointer',
+                                }}
+                            >
+                                {emailCodeCooldown > 0 ? `Resend Code In ${emailCodeCooldown}s` : 'Send New Code'}
+                            </button>
+                            <button
+                                type="button"
+                                disabled={emailCodeBusy}
+                                onClick={() => { setEditingEmailTypo((v) => !v); setEmailCodeError(''); }}
+                                style={{
+                                    background: 'transparent',
+                                    border: 0,
+                                    color: '#7dd3fc',
+                                    fontSize: 13,
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                    textDecoration: 'underline',
+                                }}
+                            >
+                                {editingEmailTypo ? 'Cancel Email Edit' : 'Wrong Email? Fix Typo'}
+                            </button>
+                        </div>
+                        {editingEmailTypo && (
+                            <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                <input
+                                    type="email"
+                                    value={correctedEmail}
+                                    onChange={(e) => setCorrectedEmail(e.target.value)}
+                                    placeholder="Enter Your Correct Email Address"
+                                    aria-label="Correct Email Address"
+                                    style={{
+                                        width: '100%',
+                                        padding: '10px 12px',
+                                        borderRadius: 8,
+                                        border: '1px solid #475569',
+                                        background: '#050b14',
+                                        color: '#ffffff',
+                                        fontSize: 14,
+                                        boxSizing: 'border-box',
+                                    }}
+                                />
+                                <button
+                                    type="button"
+                                    disabled={emailCodeBusy || !correctedEmail.trim()}
+                                    onClick={() => resendEmailCode(true)}
+                                    style={{
+                                        width: '100%',
+                                        minHeight: 42,
+                                        borderRadius: 8,
+                                        border: 0,
+                                        background: '#2563eb',
+                                        color: '#ffffff',
+                                        fontSize: 13,
+                                        fontWeight: 700,
+                                        cursor: emailCodeBusy ? 'not-allowed' : 'pointer',
+                                    }}
+                                >
+                                    Save Email & Send 6-Digit Code
+                                </button>
+                            </div>
+                        )}
+                        <button
+                            type="button"
+                            onClick={goHub}
+                            style={{
+                                width: '100%',
+                                marginTop: 16,
+                                minHeight: 40,
+                                background: 'transparent',
+                                border: 0,
+                                color: '#94a3b8',
+                                fontSize: 13,
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            Skip For Now And Enter KINGS CLUB
+                        </button>
+                    </div>
+                </div>
+            ) : emailOfferUnlocked ? (
+                <div
+                    data-testid="verify-email-code-unlocked"
+                    style={{
+                        minHeight: '100vh',
+                        background: '#050912',
+                        color: '#eef6ff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '24px 16px',
+                        boxSizing: 'border-box',
+                        fontFamily: "var(--font-inter), system-ui, -apple-system, sans-serif",
+                    }}
+                >
+                    <div
+                        style={{
+                            width: 'min(480px, 100%)',
+                            background: '#0d1626',
+                            border: '1px solid #10b981',
+                            borderRadius: 14,
+                            padding: '28px 22px',
+                            textAlign: 'center',
+                        }}
+                    >
+                        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#6ee7b7', marginBottom: 8 }}>
+                            Reward Unlocked In KINGS CLUB
+                        </div>
+                        <h1 style={{ margin: '0 0 12px', fontSize: 23, fontWeight: 800, color: '#ffffff' }}>
+                            {activeAdOfferType === 'ticket35'
+                                ? 'Your 35 Free Tournament Ticket Is Live!'
+                                : 'Your 25 Free Chips Are In Your Wallet!'}
+                        </h1>
+                        <p style={{ margin: '0 0 18px', fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
+                            {emailOfferUnlocked.nextTournament35?.name
+                                ? `Next 35-Chip Tournament: ${emailOfferUnlocked.nextTournament35.name}${emailOfferUnlocked.nextTournament35.startLabel ? ` (${emailOfferUnlocked.nextTournament35.startLabel})` : ''}.`
+                                : doneLead}
+                        </p>
+                        <a
+                            href={emailOfferUnlocked.playUrl || nextPath || '/hub/club-arena/'}
+                            style={{
+                                display: 'inline-block',
+                                width: '100%',
+                                padding: '14px 18px',
+                                borderRadius: 10,
+                                background: '#10b981',
+                                color: '#052e16',
+                                fontWeight: 800,
+                                fontSize: 15,
+                                textDecoration: 'none',
+                                boxSizing: 'border-box',
+                            }}
+                        >
+                            {emailOfferUnlocked.nextTournament35?.name ? 'Register For Next 35 Tournament' : 'Enter KINGS CLUB Now'}
+                        </a>
+                    </div>
+                </div>
+            ) : stage === 'choose' && !checking && !alreadyVerified ? (
                 <VerifyWelcomeChoice
                     introState={introState}
                     busy={busy}
@@ -674,6 +1222,9 @@ export default function VerifyPhonePage() {
                 />
             ) : (
             <VerificationConsole checking={checking} alreadyVerified={alreadyVerified} stage={stage}
+                balance={currentRewards?.diamond_balance}
+                wheelPath={wheelPath}
+                returningToRewards={fromRewards && !nextPath && !promoChips}
                 busy={busy} error={error} phone={phone} digits={digits} code={code} codeRef={codeRef}
                 cooldown={cooldown} formatPhone={(val) => formatPhone(val, countryCode)}
                 countryCode={countryCode} countryCodes={COUNTRY_CODES}
@@ -691,7 +1242,7 @@ export default function VerifyPhonePage() {
                 sendCode={() => sendCode()}
                 sendViaChannel={(altChannel) => sendCode(altChannel)}
                 verifyCode={verifyCode}
-                skip={skip} goHub={goHub} doneLead={doneLead} vipDays={vipDays}
+                skip={skip} goHub={goHub} doneLead={doneLead}
                 welcomeDiamonds={welcomeDiamonds} bonusDiamonds={bonusDiamonds} promoChips={promoChips} packageStatus={packageStatus}
                 continueLabel={
                     choice === 'vip'
@@ -707,7 +1258,7 @@ export default function VerifyPhonePage() {
                     setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
                     setError('');
                 }}
-                changePhone={() => { if (!busy) { clearPendingPhoneVerification(phoneChallengeStorage(), user?.id); setStage('phone'); setError(''); } }}
+                changePhone={() => { if (!busy) { deliveryWatch.current += 1; setCode(''); clearPendingPhoneVerification(phoneChallengeStorage(), user?.id); setStage('phone'); setError(''); } }}
                 choice={choice}
                 onChangeChoice={changePick}
                 checkoutHref={VIP_MONTHLY_PURCHASE_PATH}

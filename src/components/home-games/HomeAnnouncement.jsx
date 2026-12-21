@@ -5,23 +5,32 @@ import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import { supabase } from '../../lib/supabase';
 import { AlertDialog, AlertSwitch, alertControl, audiences } from './HomeAlertPreferences';
 import styles from './HomeAlertPreferences.module.css';
+import { Invitations } from './HomeMatchControls';
+import { smartCall } from './HomeSmartFill';
 import { composeText, personalText, sendAnnouncement } from './sendAnnouncement.mjs';
 
-export default function HomeAnnouncement({ groupId, onClose }) {
+export default function HomeAnnouncement({ groupId, onClose, initialMessage='', initialGameId='', initialAudience='members' }) {
   const [texting, setTexting] = useState(false);
-  const [audience, setAudience] = useState('members');
+  const [audience, setAudience] = useState(initialAudience);
+  const [limit,setLimit]=useState('8');
+  const [preview,setPreview]=useState(null);
+  const smart=audience==='smart'||audience==='return';
   const [tag,setTag]=useState('');
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(initialMessage);
   const [push, setPush] = useState(true);
   const [mode,setMode] = useState('');
   const [events,setEvents] = useState(null);
-  const [gameId,setGameId] = useState('');
+  const [gameId,setGameId] = useState(initialGameId);
   const [tableId,setTableId] = useState('');
   const [load,setLoad] = useState(0);
   const targeted = !['members','followers','both'].includes(audience);
   const game = events?.find(event => event.id===gameId);
   const tableRequired = audience==='table';
-  const ready = !targeted || (game && (audience!=='tag' || tag.trim()) && (!tableRequired || game.openTables.some(t => t.id===tableId)));
+  const draft={audience,game:gameId,push,message:message.trim(),limit:Number(limit)};
+  const draftId=JSON.stringify([groupId,draft]);
+  const review=smart && preview?.draftId===draftId ? preview : null;
+  const ready = (!smart || (Number.isInteger(draft.limit) && draft.limit>=1 && draft.limit<=50)) &&
+    (!targeted || (game && (audience!=='tag' || tag.trim()) && (!tableRequired || game.openTables.some(t => t.id===tableId))));
   useEffect(() => {
     if (!targeted) return;
     let current = true;
@@ -44,8 +53,14 @@ export default function HomeAnnouncement({ groupId, onClose }) {
     setBusy(true);
     setError('');
     try {
+      if (smart && !review?.players.length) {
+        const list=await smartCall(groupId,'preview',draft);
+        if (!Array.isArray(list.players) || !list.revision) throw new Error('Could Not Verify The Audience.');
+        setPreview({...list,draftId});
+        return;
+      }
       const token = await getAccessToken();
-      const receipt = await sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, tag, client:supabase }, attempt.current);
+      const receipt = await sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, tag, limit:draft.limit, revision:review?.revision, client:supabase }, attempt.current);
       if (!receipt.total) {
         attempt.current={}; // Confirmed empty. A later send should resolve the audience again.
         setError(audience==='standby' ? 'No Eligible Standby Players Or Open Seats. Check The Waitlist And Player Availability.' : 'No Eligible Recipients. Check The Audience And Player Preferences.');
@@ -54,6 +69,7 @@ export default function HomeAnnouncement({ groupId, onClose }) {
       toast.success(`In-App Notifications Created For ${receipt.members_notified} Members And ${receipt.followers_notified} Followers.${push ? ' Push Requested Where Enabled.' : ''}`);
       onClose();
     } catch (err) {
+      if (err.code==='STALE_PREVIEW') setPreview(null);
       setError(err.message);
     } finally {
       sending.current = false;
@@ -70,7 +86,7 @@ export default function HomeAnnouncement({ groupId, onClose }) {
       eyebrow="Group Communications"
       title="Broadcast Announcement"
       message="Only Players Who Allow Announcements Receive Updates. Keep Private Directions And Gate Codes Out Of Broadcasts."
-      confirmLabel="Send Announcement"
+      confirmLabel={smart ? review?.players.length ? 'Confirm And Send' : 'Preview Players' : 'Send Announcement'}
       busy={busy}
       confirmDisabled={!message.trim() || !ready}
       onConfirm={send}
@@ -78,14 +94,21 @@ export default function HomeAnnouncement({ groupId, onClose }) {
     >
       <fieldset disabled={busy} className={styles.panel}>
         <label>Audience
-          <select value={audience} onChange={e => {setAudience(e.target.value);setError('');setTableId('');}}>
+          <select value={audience} onChange={e => {setAudience(e.target.value);setPreview(null);setError('');setTableId('');}}>
             {Object.entries(audiences).map(([id,label]) => <option value={id} key={id}>{label}</option>)}
           </select>
         </label>
         <button type="button" onClick={()=>{
-          setAudience('standby'); setError('');
-          setMessage(current=>current || 'Seats are available. Open the lineup to RSVP and choose a seat.');
+          setAudience('smart'); setPreview(null);setError('');
+          setMessage(current=>current || 'Seats Are Available. Open The Lineup To RSVP And Choose A Seat.');
         }}>Fill The Table</button>
+        {smart && <>
+          {audience==='return' && <small>Only Matched Players Who Checked In At The Last Completed Game.</small>}
+          <small>Standby Players First, Then Opted-In Regulars. We Check Open Seats, The Waitlist, Availability And Game Preferences. Recent Seat Invitations Are Excluded For 12 Hours.</small>
+          <label>Maximum Invitations
+            <input type="number" min="1" max="50" value={limit} onChange={e=>setLimit(e.target.value)}/>
+          </label>
+        </>}
         {audience==='standby' && <small>Only Players On Standby For This Date With No Seat And A Maybe Or No Response. Waiting Players Get Priority.</small>}
         {audience==='tag' && <label>Host Tag<input value={tag} maxLength={40} onChange={e=>setTag(e.target.value)}/></label>}
         {targeted && (!events ? <p role="status">Loading Games...</p> : !events.length ?
@@ -103,12 +126,24 @@ export default function HomeAnnouncement({ groupId, onClose }) {
             </select>
           </label>}
         </>)}
+        {smart && game && <Invitations key={gameId} groupId={groupId} game={gameId} review={review}/>}
         <label>Announcement
           <textarea className="w-full" value={message} onChange={e => setMessage(e.target.value)}
             maxLength={2000} placeholder="Share A Game Update..." />
         </label>
         <div className="text-right text-xs text-[#9FB3C8]">{message.length} / 2000</div>
         <AlertSwitch label="Push On Enabled Devices" enabled={push} onChange={setPush} />
+        {review && <article className={styles.panel} aria-live="polite">
+          <strong>{review.players.length} Selected Of {review.eligible} Matches</strong>
+          <p>{review.game} · {review.format || 'Cash'} · {review.stakes || 'No Stakes Listed'}</p>
+          {review.players.length ? <>
+            <div className={styles.preview}>
+              {review.players.map((p,i)=><p key={i}>{p.name} · {p.suffix} · {p.standby?'Standby':'Regular'}{p.visits?' · '+p.visits+' Prior Check-Ins On This Weekday':''}</p>)}
+            </div>
+            <small>{review.devices} With Push Enabled And An Active Device. Account Limits Still Apply. Everyone Listed Gets An In-App Invitation.</small>
+            <button type="button" onClick={()=>setPreview(null)}>Edit Or Refresh Preview</button>
+          </> : <small>No Matches. Check Open Seats, The Waitlist And Planning Opt-Ins.</small>}
+        </article>}
         <button type="button" onClick={() => setMode('host')}>Automatic Alerts</button>
         <button type="button" onClick={() => setMode('report')}>Delivery Report</button>
         <button type="button" onClick={() => setMode('player')}>My Game Alerts</button>

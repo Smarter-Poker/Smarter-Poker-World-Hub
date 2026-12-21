@@ -11,31 +11,63 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 test('persistMarkAllNotificationsRead marks both social and poker/page inboxes read', async () => {
     const calls = [];
     const fakeFetch = async (url, init) => {
-        calls.push({ url, method: init.method, body: JSON.parse(init.body), auth: init.headers.Authorization });
-        return { ok: true, json: async () => ({ success: true }) };
+        calls.push({ url, method:init.method, body:init.body && JSON.parse(init.body), auth:init.headers.Authorization });
+        return { ok:true, status:200, json:async()=>({revision:init.method==='GET'?2:3,conflict:false}) };
     };
-    const ok = await persistMarkAllNotificationsRead('tok-123', fakeFetch);
-    assert.equal(ok, true);
-    assert.equal(calls.length, 2);
-    assert.deepEqual(
-        calls.map((c) => [c.url, c.method, c.body]).sort(),
-        [
-            ['/api/notifications/mark-read', 'POST', {}],
-            ['/api/poker/notifications', 'PUT', { mark_all: true }],
-        ],
-    );
+    assert.equal(await persistMarkAllNotificationsRead('tok-123', fakeFetch), true);
+    assert.deepEqual(calls,[
+        {url:'/api/notifications/center',method:'GET',body:undefined,auth:'Bearer tok-123'},
+        {url:'/api/notifications/center',method:'POST',body:{command:'mark',revision:2},auth:'Bearer tok-123'},
+    ]);
+    // The real transaction and rollback of both inboxes run under PG17.
+    await assert.rejects(persistMarkAllNotificationsRead('tok-123', async (url,init)=>init.method==='GET'
+        ? fakeFetch(url,init) : {ok:false,status:409,json:async()=>({revision:3,conflict:true})}),/Inbox Changed/);
 });
 
 test('UniversalHeader updates liveNotificationCount on EventType.NOTIFICATIONS_READ and getHeaderStats', () => {
     const src = read('src/components/ui/UniversalHeader.js');
     assert.match(src, /eventBus\.on\(EventType\.NOTIFICATIONS_READ,[\s\S]*?allRead === true[\s\S]*?setLiveNotificationCount\(0\)/);
     assert.match(src, /eventBus\.on\(EventType\.NOTIFICATIONS_READ,[\s\S]*?setLiveNotificationCount\(\(prev\)/);
-    assert.match(src, /setNotificationCount\(result\.notificationCount\);\s*\n\s*setLiveNotificationCount\(result\.notificationCount\);/);
+    assert.doesNotMatch(src, /setLiveNotificationCount\(result\.notificationCount\)/, 'a late profile response must never overwrite newer reads');
+    const provider = read('src/hooks/useUnreadCount.jsx');
+    assert.match(provider, /requestId !== refreshSequence\.current\) return;[\s\S]*?setNotificationCount\(result\.notificationCount\)/);
+});
+
+test('the real header fetch wrapper cannot resurrect a read badge after invalidation', async () => {
+    const header = read('src/components/ui/UniversalHeader.js');
+    const wrapper = header.slice(header.indexOf('const HEADER_SINGLEFLIGHT_PATHS'), header.indexOf('\ninstallHeaderFetchSingleflight();'));
+    const source = read('src/lib/headerStats.js').replace('export default getHeaderStats;', '').replaceAll('export function ', 'function ');
+    const storage = { getItem: () => JSON.stringify({user:{id:'member'}}) };
+    const pending = [];
+    const win = { location:{origin:'https://fixture.invalid'}, fetch: () => new Promise(resolve => pending.push(n => resolve(Response.json({success:true,notificationCount:n})))) };
+    const stats = new Function('window','localStorage', wrapper + '\ninstallHeaderFetchSingleflight(); const fetch = window.fetch;\n' + source + '\nreturn { getHeaderStats, invalidateHeaderStats };')(win, storage);
+    const get = (force = false) => stats.getHeaderStats({userId:'member',force});
+    const before = get();
+    assert.equal(get(), before);
+    pending[0](1);
+    assert.equal((await before).notificationCount,1);
+    stats.invalidateHeaderStats();
+    const after = get(true);
+    assert.equal(pending.length, 2, 'the no-store read must reach the server after a mutation');
+    pending[1](0);
+    assert.equal((await after).notificationCount,0);
+    stats.invalidateHeaderStats();
+    const delayed = get();
+    stats.invalidateHeaderStats();
+    const final = get(true);
+    assert.equal(pending.length,4);
+    pending[3](0);
+    await final;
+    pending[2](1);
+    await delayed;
+    assert.equal((await get()).notificationCount,0);
+
 });
 
 test('HubNotificationsFeed mark-all button calls markAllAsRead and clears liveNotificationCount', () => {
     const src = read('src/components/notifications/HubNotificationsFeed.jsx');
-    assert.match(src, /persistMarkAllNotificationsRead/);
+    assert.match(src, /await center\.mutate\('mark'\)/);
+    assert.match(read('src/components/notifications/JoinHistoryControls.jsx'),/await persistMarkAllNotificationsRead\(token,fetch,revision.current\)/);
     assert.match(src, /const markAllAsRead = async/);
     assert.match(src, /setLiveNotificationCount\(0\)/);
     assert.match(src, /Math\.max\(unreadCount, liveNotificationCount \|\| 0\) > 0/);
@@ -75,13 +107,16 @@ test('listMutedNotificationTargets maps muted preference keys to ordered metadat
     assert.equal(items[1].label, 'Comments');
 });
 
-test('HubNotificationsFeed exposes Muted Notifications quick-manager and per-row Muted pill', () => {
+// 2026-12-17 (Dan): a turned-off type is not received, so it is never painted
+// "Muted". The per-row Muted pill is gone; the manager is "Turned Off".
+// Full law: turned-off-notification-types-never-show.law.test.mjs.
+test('HubNotificationsFeed exposes the Turned Off Notifications manager and paints no per-row Muted pill', () => {
     const src = read('src/components/notifications/HubNotificationsFeed.jsx');
-    assert.match(src, /listMutedNotificationTargets/);
-    assert.match(src, /data-testid="notif-muted-manager-trigger"/);
-    assert.match(src, /data-testid="notif-muted-manager-sheet"/);
-    assert.match(src, /data-testid="notif-row-muted-pill"/);
-    assert.match(src, /Muted Notifications/);
+    assert.match(src, /listTurnedOffNotificationTargets/);
+    assert.match(src, /data-testid="notif-turned-off-manager-trigger"/);
+    assert.match(src, /data-testid="notif-turned-off-manager-sheet"/);
+    assert.doesNotMatch(src, /notif-row-muted-pill/);
+    assert.match(src, /Turned Off Notifications/);
     assert.match(src, /Turn On/);
 });
 
@@ -168,7 +203,7 @@ test('24h hardening: cross-surface smarter_poker_notif_prefs_sync and UniversalH
     assert.match(read('src/components/ui/UniversalHeader.js'), /action === 'mark_all_read'/);
 });
 
-test('TODO upgrades: poker notifications mark_all paginates past 100 rows with no-store, undo auto-dismisses, and bell/drawer expose Muted manager', () => {
+test('TODO upgrades: poker notifications mark_all paginates past 100 rows with no-store, undo auto-dismisses, and bell/drawer expose Turned Off manager', () => {
     const pokerNotifs = read('pages/api/poker/notifications.js');
     assert.match(pokerNotifs, /MAX_BATCHES = 10/);
     assert.match(pokerNotifs, /Cache-Control', 'private, no-store'/);
@@ -178,13 +213,13 @@ test('TODO upgrades: poker notifications mark_all paginates past 100 rows with n
 
     const bell = read('src/components/club-arena/NotificationBell.js');
     assert.match(bell, /setTimeout\(\(\) => setMuteNotice\(null\), 8000\)/);
-    assert.match(bell, /data-testid="bell-muted-manager-trigger"/);
-    assert.match(bell, /data-testid="bell-muted-manager-panel"/);
+    assert.match(bell, /data-testid="bell-turned-off-manager-trigger"/);
+    assert.match(bell, /data-testid="bell-turned-off-manager-panel"/);
 
     const social = read('pages/hub/social-media/index.js');
     assert.match(social, /setTimeout\(\(\) => setNotifUndoMute\(null\), 8000\)/);
-    assert.match(social, /data-testid="social-muted-manager-trigger"/);
-    assert.match(social, /data-testid="social-muted-manager-panel"/);
+    assert.match(social, /data-testid="social-turned-off-manager-trigger"/);
+    assert.match(social, /data-testid="social-turned-off-manager-panel"/);
     assert.match(social, /if \(cancelled\) return;[\s\S]*?setNotifications/);
 });
 
@@ -201,7 +236,7 @@ test('root-cause hardening: delete and mark-read refuse silent 0-row outcomes an
     assert.match(markReadApi, /if \(updatedCount === 0\)[\s\S]*?status\(404\)[\s\S]*?success:\s*false/);
 
     const feed = read('src/components/notifications/HubNotificationsFeed.jsx');
-    assert.match(feed, /typeof data\?\.deleted === 'number' && data\.deleted === 0/);
+    assert.match(feed, /data\?\.success !== true \|\| data\.deleted !== 1/, 'dismissal requires exactly one acknowledged row');
     assert.match(feed, /toast\.error\('Notification Could Not Be Dismissed\. Please Try Again\.'\)/);
 });
 
@@ -283,7 +318,9 @@ test('mega-hardening: API validation, atomicity, cache safety, and zero double-p
 
     const list = read('pages/api/notifications/list.js');
     assert.match(list, /'share', 'tag', 'hand_reaction'/);
-    assert.match(list, /type\.is\.null,type\.not\.in\.\(/, 'blocked filter must keep type IS NULL rows');
+    // The null-safe in-list is built by visibleTypeOrFilter (2026-12-17).
+    assert.match(list, /withTurnedOffFilters\([\s\S]*?FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys, blockedTypes\)/);
+    assert.match(read('src/lib/notifications/turnedOff.mjs'), /type\.is\.null,type\.not\.in\.\(/, 'blocked filter must keep type IS NULL rows');
     assert.match(list, /read: n\.read === true \|\| n\.is_read === true/);
     assert.match(list, /Cache-Control', 'private, no-store'/);
 
@@ -341,7 +378,8 @@ test('mega-hardening: API validation, atomicity, cache safety, and zero double-p
 
 test('mega-hardening: UI badge sync, Escape isolation, Social Media visibility, and Settings upsert', () => {
     const header = read('src/components/ui/UniversalHeader.js');
-    assert.match(header, /hasAuthoritativeNotifCountRef/);
+    assert.match(header, /const safeNotificationCount = isMounted \? liveNotificationCount : 0;/);
+    assert.doesNotMatch(header, /getItem\('sp-notif-count'\)/, 'a cached number must never override a real zero after reload');
     assert.match(header, /event\?\.payload\?\.liveCountApplied === true/);
     assert.match(header, /msg\.tabId === BROADCAST_TAB_ID/);
 
@@ -356,7 +394,8 @@ test('mega-hardening: UI badge sync, Escape isolation, Social Media visibility, 
     const feedUi = read('src/components/notifications/HubNotificationsFeed.jsx');
     assert.match(feedUi, /window\.addEventListener\('keydown', onKeyDown, true\)/);
     assert.match(feedUi, /e\.stopImmediatePropagation\(\)/);
-    assert.match(feedUi, /deleteTimersRef/);
+    assert.doesNotMatch(feedUi, /deleteTimersRef/, 'an old timer cannot race a newer authoritative response');
+    assert.match(feedUi, /if \(deleteRefused\) throw[\s\S]*?action: 'delete'[\s\S]*?persisted: true/, 'peer removal must follow a persisted dismissal');
     assert.doesNotMatch(feedUi, /swipedId|confirmDeleteId/);
 
     const social = read('pages/hub/social-media/index.js');

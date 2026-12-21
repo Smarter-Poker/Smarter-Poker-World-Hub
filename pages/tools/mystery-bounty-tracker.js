@@ -22,9 +22,18 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  MYSTERY_DEFAULTS,
+  MYSTERY_MODEL_LINE,
+  mysteryDrumStateRows,
+  solveMysteryBountySpot,
+} from '../../src/lib/poker/tools/mystery-bounty-tracker.mjs';
+import { toNumber } from '../../src/lib/poker/tools/bounty-calculator.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const MYSTERY_PRESETS = [
   {
@@ -69,26 +78,15 @@ const MYSTERY_PRESETS = [
   },
 ];
 
-const MYSTERY_BENCHMARK_TABLE = [
-  {
-    drumState: 'Day-2 Start (100% Of Envelopes & Top Jackpot In Drum)',
-    avgEnvelopeMultiple: '1.00x Base Day-2 Bounty Average',
-    chipEquivalent: '33% To 45% Of Average Tournament Stack',
-    strategicAdjustment: 'Widen Covering All-In Calls By +6% To +9% Equity Against Short Stacks',
-  },
-  {
-    drumState: 'Concentrated Jackpot Drum (Top Bounty Alive In Last 20% Envelopes)',
-    avgEnvelopeMultiple: '1.85x To 2.60x Base Bounty Average',
-    chipEquivalent: '65% To 110% Of Average Tournament Stack',
-    strategicAdjustment: 'Ultra-Loose Covering Calls: Call Any Two Suited Or Connected Cards Covering <12BB Shoves',
-  },
-  {
-    drumState: 'Depleted Drum (Top 2 Jackpots Already Pulled Early On Day 2)',
-    avgEnvelopeMultiple: '0.45x To 0.62x Base Bounty Average',
-    chipEquivalent: '15% To 22% Of Average Tournament Stack',
-    strategicAdjustment: 'Revert Immediately To Standard Malmuth-Harville ICM Ladder Preservation',
-  },
-];
+const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
+
+// Generated from the shared module for the example event named in the caption.
+const MYSTERY_BENCHMARK_TABLE = mysteryDrumStateRows().map((row) => ({
+  drumState: row.drumState,
+  avgEnvelope: `$${fmtInt(row.avgEnvelopeDollars)}`,
+  chipEquivalent: `+${fmtInt(row.chipEquivalent)} Chips (${row.chipEquivalentInStartStacks.toFixed(1)}x Starting Stack)`,
+  requiredEquity: `${row.adjustedRequiredEquityPct.toFixed(1)}% (${row.standardRequiredEquityPct.toFixed(1)}% Without A Bounty)`,
+}));
 
 const MYSTERY_FAQS = [
   {
@@ -99,12 +97,12 @@ const MYSTERY_FAQS = [
   {
     question: 'How Do You Convert A Mystery Bounty Dollar Average Into Tournament Chips?',
     answer:
-      'In A Standard 50% Regular Pool / 50% Mystery Bounty Tournament, One Starting Bounty Unit Is Worth Roughly 33.3% Of A Starting Stack At The Start Of Day 1, Scaling On Day 2 By The Ratio Of Current Average Envelope Dollar Value To The Base Bounty Contribution Per Entry.',
+      'Divide The Average Envelope By The Dollars Each Chip Is Worth In The Regular Prize Pool: Chips = Average Envelope / (Regular Prize Pool Dollars / Chips In Play). With 1,000 Entries, A 40,000 Starting Stack And $300 Of Each Entry In The Regular Pool, One Chip Is Worth $0.0075, So A $5,000 Average Envelope Equals 666,667 Chips. This Is Chip-Proportional Value And Does Not Include ICM.',
   },
   {
     question: 'What Happens Strategically The Moment The Top Mystery Bounty Envelope Is Pulled?',
     answer:
-      'Because The Top Jackpot Often Represents 20% To 35% Of The Total Bounty Pool, Seeing It Pulled Instantly Cuts The Remaining Envelope Average By Up To 40%, Meaning Covering Stacks Must Immediately Stop Making Wide Speculative Bounty Calls And Pivot Back To Standard Final Table ICM.',
+      'The Remaining Pool Drops By The Full Top Prize While The Envelope Count Drops By Only One, So The Average Falls At Once. Example: $200,000 In 40 Envelopes Averages $5,000. Pull The $50,000 Top Prize And $150,000 In 39 Envelopes Averages $3,846, A 23.1% Drop, So Bounty Calls Should Tighten Immediately.',
   },
 ];
 
@@ -115,6 +113,8 @@ export default function MysteryBountyTrackerPage({
   initialPlayers = 1000,
   initialStartChips = 40000,
   initialFee = 300,
+  initialPot = 140000,
+  initialCall = 100000,
 }) {
   const router = useRouter();
   const [pool, setPool] = useState(initialPool);
@@ -123,18 +123,22 @@ export default function MysteryBountyTrackerPage({
   const [players, setPlayers] = useState(initialPlayers);
   const [startChips, setStartChips] = useState(initialStartChips);
   const [fee, setFee] = useState(initialFee);
+  const [potChips, setPotChips] = useState(initialPot);
+  const [callChips, setCallChips] = useState(initialCall);
   const [topPulled, setTopPulled] = useState(false);
   const [activePresetId, setActivePresetId] = useState('wsop_millions_fresh');
 
   useSolvedSpotUrlSync(
-    { pool, topBounty, envelopes, players, startChips, fee },
+    { pool, topBounty, envelopes, players, startChips, fee, pot: potChips, call: callChips },
     {
-      pool: (v) => setPool(Math.max(500, Number(v) || 200000)),
-      topBounty: (v) => setTopBounty(Math.max(100, Number(v) || 50000)),
-      envelopes: (v) => setEnvelopes(Math.max(1, Math.round(Number(v) || 40))),
-      players: (v) => setPlayers(Math.max(10, Math.round(Number(v) || 1000))),
-      startChips: (v) => setStartChips(Math.max(1000, Math.round(Number(v) || 40000))),
-      fee: (v) => setFee(Math.max(10, Number(v) || 300)),
+      pool: (v) => setPool(Math.max(0, toNumber(v, MYSTERY_DEFAULTS.pool))),
+      topBounty: (v) => setTopBounty(Math.max(0, toNumber(v, MYSTERY_DEFAULTS.topBounty))),
+      envelopes: (v) => setEnvelopes(Math.max(1, Math.round(toNumber(v, MYSTERY_DEFAULTS.envelopes)))),
+      players: (v) => setPlayers(Math.max(1, Math.round(toNumber(v, MYSTERY_DEFAULTS.players)))),
+      startChips: (v) => setStartChips(Math.max(1, Math.round(toNumber(v, MYSTERY_DEFAULTS.startChips)))),
+      fee: (v) => setFee(Math.max(0.01, toNumber(v, MYSTERY_DEFAULTS.fee))),
+      pot: (v) => setPotChips(Math.max(0, toNumber(v, MYSTERY_DEFAULTS.pot))),
+      call: (v) => setCallChips(Math.max(1, toNumber(v, MYSTERY_DEFAULTS.call))),
     }
   );
 
@@ -146,51 +150,39 @@ export default function MysteryBountyTrackerPage({
     setPlayers(preset.players);
     setStartChips(preset.startChips);
     setFee(preset.fee);
+    // Example call scaled to the event: 2.5 starting stacks into a 3.5 starting stack pot. Both stay editable.
+    setPotChips(preset.startChips * 3.5);
+    setCallChips(preset.startChips * 2.5);
     setTopPulled(false);
   };
 
   const metrics = useMemo(() => {
-    const safePool = Math.max(500, Number(pool) || 200000);
-    const safeTop = Math.max(100, Math.min(safePool, Number(topBounty) || 50000));
-    const safeEnvelopes = Math.max(1, Math.round(Number(envelopes) || 40));
-    const safePlayers = Math.max(10, Math.round(Number(players) || 1000));
-    const safeStartChips = Math.max(1000, Math.round(Number(startChips) || 40000));
-    const safeFee = Math.max(10, Number(fee) || 300);
-
-    const activePool = topPulled ? Math.max(100, safePool - safeTop) : safePool;
-    const activeEnvelopes = topPulled ? Math.max(1, safeEnvelopes - 1) : safeEnvelopes;
-
-    const avgEnvelopeDollars = activePool / activeEnvelopes;
-    const onePullTopProbPct = topPulled ? 0 : (1 / activeEnvelopes) * 100;
-
-    // Chip equivalence conversion:
-    // Total tournament chips in play = safePlayers * safeStartChips
-    // Base regular prize pool approx = safePlayers * safeFee
-    // 1 Dollar of Mystery Bounty in tournament chips (using 0.78 ICM discount on Day 2)
-    const totalChipsInPlay = safePlayers * safeStartChips;
-    const estRegularPool = safePlayers * safeFee;
-    const chipsPerRegularDollar = totalChipsInPlay / Math.max(1, estRegularPool);
-    const bountyChipEquivalent = Math.round(avgEnvelopeDollars * chipsPerRegularDollar * 0.78);
-
-    // Calling equity discount facing a 15-starting-stack (or average Day-2 20BB = 2.5x starting stack) all-in
-    const samplePotChips = safeStartChips * 3.5;
-    const sampleShoveChips = safeStartChips * 2.5;
-    const stdReqEquity = (sampleShoveChips / (samplePotChips + sampleShoveChips)) * 100;
-    const bountyAdjReqEquity =
-      (sampleShoveChips / (samplePotChips + sampleShoveChips + bountyChipEquivalent)) * 100;
-    const equityDiscountPct = Math.max(0, stdReqEquity - bountyAdjReqEquity);
+    const spot = solveMysteryBountySpot({
+      pool,
+      topBounty,
+      envelopes,
+      players,
+      startChips,
+      fee,
+      topPulled,
+      pot: potChips,
+      call: callChips,
+    });
 
     return {
-      activePool: Math.round(activePool),
-      activeEnvelopes,
-      avgEnvelopeDollars: Math.round(avgEnvelopeDollars),
-      onePullTopProbPct: onePullTopProbPct.toFixed(2),
-      bountyChipEquivalent,
-      stdReqEquity: stdReqEquity.toFixed(1),
-      bountyAdjReqEquity: bountyAdjReqEquity.toFixed(1),
-      equityDiscountPct: equityDiscountPct.toFixed(1),
+      activePool: Math.round(spot.activePool),
+      activeEnvelopes: spot.activeEnvelopes,
+      avgEnvelopeDollars: Math.round(spot.avgEnvelopeDollars),
+      onePullTopProbPct: spot.topPullProbPct.toFixed(2),
+      bountyChipEquivalent: spot.chipEquivalent,
+      chipInStartStacks: spot.chipEquivalentInStartStacks.toFixed(1),
+      pot: Math.round(spot.pot),
+      call: Math.round(spot.call),
+      stdReqEquity: spot.standardRequiredEquityPct.toFixed(1),
+      bountyAdjReqEquity: spot.adjustedRequiredEquityPct.toFixed(1),
+      equityDiscountPct: spot.equityDiscountPct.toFixed(1),
     };
-  }, [pool, topBounty, envelopes, players, startChips, fee, topPulled]);
+  }, [pool, topBounty, envelopes, players, startChips, fee, topPulled, potChips, callChips]);
 
   const canonicalPath = '/tools/mystery-bounty-tracker';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
@@ -233,10 +225,16 @@ export default function MysteryBountyTrackerPage({
   }, [pageDesc]);
 
   const summaryText = `Day-2 Mystery Bounty Drum ($${metrics.activePool.toLocaleString('en-US')} Pool Across ${metrics.activeEnvelopes} Envelopes): Avg Envelope = $${metrics.avgEnvelopeDollars.toLocaleString('en-US')} (+${metrics.bountyChipEquivalent.toLocaleString('en-US')} Chips) | Calling Equity Discount = -${metrics.equityDiscountPct}%`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Unlike Fixed Knockouts, Day-2 <strong>Mystery Bounty Envelope Value Fluctuates After Every Single Elimination</strong>. Whenever Small Envelopes Are Pulled While The Top Jackpot Remains In The Drum, Average Bounty Value Surges; The Instant The Top Jackpot Is Pulled, Average Envelope Value Falls At Once.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -244,157 +242,117 @@ export default function MysteryBountyTrackerPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
+      <ToolPageShell
+        slug="mystery-bounty-tracker"
+        crumb="Mystery Bounty Envelope Tracker"
+        heading="Live Day-2 Mystery Bounty Envelope Removal & Chip Equity Tracker"
+        helpAnswer={directAnswer}
+        faqs={MYSTERY_FAQS}
+        intro={isEmbed ? null : directAnswer}
+        embed={isEmbed}
+      >
         {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Mystery Bounty Envelope Tracker</span>
-          </nav>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Live Day-2 Mystery Bounty Envelope Removal &amp; Chip Equity Tracker
-        </h1>
-
-        {!isEmbed && (
-          <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-              <strong>Direct Answer:</strong> Unlike Fixed Knockouts, Day-2 <strong>Mystery Bounty Envelope Value Fluctuates After Every Single Elimination</strong>. Whenever Small Envelopes Are Pulled While The Top Jackpot Remains In The Drum, Average Bounty Value Surges; The Instant The Top Jackpot Is Pulled, Average Envelope Value Plummets By Up To 40%.
-            </p>
-
-            <CalculatorShareAndPresets
-              toolTitle="Mystery Bounty Envelope Tracker"
-              toolPath={canonicalPath}
-              summaryText={summaryText}
-              presets={MYSTERY_PRESETS}
-              onSelectPreset={handleSelectPreset}
-              activePresetId={activePresetId}
-            />
-          </>
+          <CalculatorShareAndPresets
+            toolTitle="Mystery Bounty Envelope Tracker"
+            toolPath={canonicalPath}
+            summaryText={summaryText}
+            presets={MYSTERY_PRESETS}
+            onSelectPreset={handleSelectPreset}
+            activePresetId={activePresetId}
+          />
         )}
 
         <section
           aria-label="Interactive Mystery Bounty Envelope Drum Tracker"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Live Day-2 Mystery Bounty Drum &amp; Envelope Removal Console
             </h2>
             <button
               type="button"
+              className="sd-button"
+              aria-pressed={topPulled}
               onClick={() => setTopPulled((prev) => !prev)}
-              style={{
-                padding: '8px 14px',
-                background: topPulled ? '#ef4444' : '#34d399',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12.5,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
             >
               {topPulled ? 'Top Jackpot Pulled (Click To Restore)' : 'Simulate Top Jackpot Pulled From Drum'}
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
+          <div className="sd-tool-fields">
             {[
-              { label: 'Remaining Bounty Pool ($)', val: pool, set: setPool, step: 5000, color: '#34d399' },
-              { label: 'Top Jackpot Envelope ($)', val: topBounty, set: setTopBounty, step: 2500, color: '#38bdf8' },
-              { label: 'Remaining Unopened Envelopes', val: envelopes, set: setEnvelopes, step: 1, color: '#25c8ff' },
-              { label: 'Total Day-1 Tournament Entries', val: players, set: setPlayers, step: 50, color: '#f8fafc' },
-              { label: 'Day-1 Starting Chip Stack', val: startChips, set: setStartChips, step: 5000, color: '#f8fafc' },
-              { label: 'Regular Prize Pool Per Entry ($)', val: fee, set: setFee, step: 25, color: '#cbd5e1' },
+              { label: 'Remaining Bounty Pool ($)', val: pool, set: setPool, step: 5000 },
+              { label: 'Top Jackpot Envelope ($)', val: topBounty, set: setTopBounty, step: 2500 },
+              { label: 'Remaining Unopened Envelopes', val: envelopes, set: setEnvelopes, step: 1 },
+              { label: 'Total Day-1 Tournament Entries', val: players, set: setPlayers, step: 50 },
+              { label: 'Day-1 Starting Chip Stack', val: startChips, set: setStartChips, step: 5000 },
+              { label: 'Regular Prize Pool Per Entry ($)', val: fee, set: setFee, step: 25 },
+              { label: 'Pot Before Your Call (Chips)', val: potChips, set: setPotChips, step: 5000 },
+              { label: 'Chips To Call The All-In', val: callChips, set: setCallChips, step: 5000 },
             ].map((inp) => (
-              <div key={inp.label}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                  {inp.label}
-                  <input
-                    type="number"
-                    step={inp.step}
-                    value={inp.val}
-                    onChange={(e) => inp.set(e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '10px 12px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#020608',
-                      color: inp.color,
-                      fontSize: 15,
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
+              <label key={inp.label} className="sd-field">
+                <span className="sd-field-label">{inp.label}</span>
+                <input
+                  className="sd-input"
+                  type="number"
+                  inputMode="decimal"
+                  step={inp.step}
+                  value={inp.val}
+                  onChange={(e) => inp.set(e.target.value)}
+                />
+              </label>
             ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 14 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Live Average Envelope EV
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Live Average Envelope EV</span>
+              <span className="sd-metric-value sd-emphasis">
                 ${metrics.avgEnvelopeDollars.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 ${metrics.activePool.toLocaleString('en-US')} Across {metrics.activeEnvelopes} Envelopes
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Tournament Chip Equivalence
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                +{metrics.bountyChipEquivalent.toLocaleString('en-US')} Chips
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Added To Pot For Covering Stack Calls
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Tournament Chip Equivalence</span>
+              <span className="sd-metric-value sd-emphasis">
+                +{metrics.bountyChipEquivalent.toLocaleString('en-US')}<span className="sd-metric-unit">Chips</span>
+              </span>
+              <span className="sd-metric-note">
+                {metrics.chipInStartStacks}x Starting Stack, Added To The Pot When You Cover
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                1-Pull Top Jackpot Odds
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.onePullTopProbPct}%
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">1-Pull Top Jackpot Odds</span>
+              <span className="sd-metric-value">
+                {metrics.onePullTopProbPct}<span className="sd-metric-unit">%</span>
+              </span>
+              <span className="sd-metric-note">
                 {topPulled ? 'Top Jackpot Already Claimed' : `1 In ${metrics.activeEnvelopes} Next Pull`}
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                All-In Calling Equity Discount
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
-                -{metrics.equityDiscountPct}% Req Eq
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Drops From {metrics.stdReqEquity}% To {metrics.bountyAdjReqEquity}%
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">All-In Calling Equity Discount</span>
+              <span className="sd-metric-value">
+                -{metrics.equityDiscountPct}<span className="sd-metric-unit">% Req Eq</span>
+              </span>
+              <span className="sd-metric-note">
+                Calling {metrics.call.toLocaleString('en-US')} Into {metrics.pot.toLocaleString('en-US')}: {metrics.stdReqEquity}% To {metrics.bountyAdjReqEquity}%
+              </span>
             </div>
           </div>
+          <p className="sd-tool-note">
+            {MYSTERY_MODEL_LINE}
+          </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="mystery-bounty-tracker"
               toolName="Mystery Bounty Envelope Tracker"
@@ -410,33 +368,33 @@ export default function MysteryBountyTrackerPage({
               context="tools-mystery-bounty-tracker"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
-            Day-2 Mystery Bounty Drum State &amp; Tactical Adjustment Matrix
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
+            Day-2 Mystery Bounty Drum State Examples
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                How Envelope Removal Shifts Average Knockout Value And Covering All-In Calling Ranges
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
+                Computed For 1,000 Entries, A 40,000 Starting Stack, $300 Of Each Entry In The Regular Prize Pool, And A 100,000 Call Into A 140,000 Pot
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Day-2 Drum Configuration</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Envelope EV Multiple</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Chip Equivalence</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Covering Stack Strategy</th>
+                <tr>
+                  <th scope="col">Day-2 Drum Configuration</th>
+                  <th scope="col">Average Envelope EV</th>
+                  <th scope="col">Chip Equivalence</th>
+                  <th scope="col">Required Equity To Call</th>
                 </tr>
               </thead>
               <tbody>
                 {MYSTERY_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.drumState} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.drumState}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.avgEnvelopeMultiple}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.chipEquivalent}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.strategicAdjustment}</td>
+                  <tr key={row.drumState}>
+                    <td className="sd-cell-head" data-label="Day-2 Drum Configuration">{row.drumState}</td>
+                    <td className="sd-cell-emphasis" data-label="Average Envelope EV">{row.avgEnvelope}</td>
+                    <td className="sd-cell-value" data-label="Chip Equivalence">{row.chipEquivalent}</td>
+                    <td data-label="Required Equity To Call">{row.requiredEquity}</td>
                   </tr>
                 ))}
               </tbody>
@@ -444,21 +402,21 @@ export default function MysteryBountyTrackerPage({
           </div>
         </section>
 
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Bounty &amp; Tournament ICM Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/bounty-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/bounty-calculator" className="sd-button sd-primary">
               PKO Bounty Chip Calculator
             </Link>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/icm-calculator" className="sd-button">
               Final Table ICM Calculator
             </Link>
-            <Link href="/tools/bubble-factor-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/bubble-factor-calculator" className="sd-button">
               Bubble Factor Matrix
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#34d399', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -498,8 +456,8 @@ export default function MysteryBountyTrackerPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 
@@ -524,12 +482,14 @@ export async function getServerSideProps({ req, res, query }) {
   setPublicSeoHtmlCache(res);
   return {
     props: {
-      initialPool: Number(query?.pool) || 200000,
-      initialTopBounty: Number(query?.topBounty) || 50000,
-      initialEnvelopes: Number(query?.envelopes) || 40,
-      initialPlayers: Number(query?.players) || 1000,
-      initialStartChips: Number(query?.startChips) || 40000,
-      initialFee: Number(query?.fee) || 300,
+      initialPool: Math.max(0, toNumber(query?.pool, MYSTERY_DEFAULTS.pool)),
+      initialTopBounty: Math.max(0, toNumber(query?.topBounty ?? query?.top, MYSTERY_DEFAULTS.topBounty)),
+      initialEnvelopes: Math.max(1, Math.round(toNumber(query?.envelopes ?? query?.env, MYSTERY_DEFAULTS.envelopes))),
+      initialPlayers: Math.max(1, Math.round(toNumber(query?.players, MYSTERY_DEFAULTS.players))),
+      initialStartChips: Math.max(1, Math.round(toNumber(query?.startChips, MYSTERY_DEFAULTS.startChips))),
+      initialFee: Math.max(0.01, toNumber(query?.fee, MYSTERY_DEFAULTS.fee)),
+      initialPot: Math.max(0, toNumber(query?.pot, MYSTERY_DEFAULTS.pot)),
+      initialCall: Math.max(1, toNumber(query?.call, MYSTERY_DEFAULTS.call)),
     },
   };
 }

@@ -14,6 +14,7 @@ import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import TriviaFormulaPill from '../../../../src/components/trivia/TriviaFormulaPill';
 import TriviaCardText from '../../../../src/components/trivia/TriviaCardText';
+import TriviaUpcomingCountdownBanner from '../../../../src/components/trivia/TriviaUpcomingCountdownBanner';
 import useTriviaPreferenceRuntime from '../../../../src/hooks/useTriviaPreferenceRuntime';
 import { useAvatar } from '../../../../src/contexts/AvatarContext';
 import { buildQuizSchema } from '../../../../src/lib/seo/quizStructuredData.mjs';
@@ -253,6 +254,8 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                         <span>/</span>
                         <span style={{ color: '#f2f7ff' }}>{topic.heading}</span>
                     </nav>
+
+                    <TriviaUpcomingCountdownBanner signedIn={Boolean(user?.id)} enabled={true} />
 
                     <header
                         style={{
@@ -556,13 +559,34 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                                 Open Trivia Lobby
                             </Link>
                             {allAnswered ? (
-                                <button
-                                    type="button"
-                                    data-quiz-challenge-friend="true"
-                                    onClick={handleChallengeFriend}
-                                    style={{
-                                        minHeight: 44,
-                                        padding: '10px 16px',
+                                <>
+                                    <Link
+                                        href="/hub/trivia/tournaments?tab=challenges&fromQuiz=1"
+                                        prefetch={false}
+                                        data-challenge-friend-cta="true"
+                                        style={{
+                                            minHeight: 44,
+                                            padding: '10px 16px',
+                                            borderRadius: 8,
+                                            background: '#0c4ea9',
+                                            border: '1px solid #4ade80',
+                                            color: '#f2f7ff',
+                                            fontWeight: 700,
+                                            fontSize: 14,
+                                            textDecoration: 'none',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                        }}
+                                    >
+                                        Challenge A Friend
+                                    </Link>
+                                    <button
+                                        type="button"
+                                        data-quiz-challenge-friend="true"
+                                        onClick={handleChallengeFriend}
+                                        style={{
+                                            minHeight: 44,
+                                            padding: '10px 16px',
                                         borderRadius: 8,
                                         background: '#050607',
                                         border: '1px solid #4ade80',
@@ -574,6 +598,7 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                                 >
                                     {shareMessage || `Challenge A Friend To Beat ${correctCount}/${topic.questions.length}`}
                                 </button>
+                                </>
                             ) : null}
                             {topic.relatedTrainingHref ? (
                                 <Link

@@ -25,7 +25,7 @@ const CALCULATOR_BADGE_VALUES = {
   'preflop-ranges': '100BB 6-Max GTO Matrix',
   'pot-odds-calculator': 'Pot Odds & MDF Solver',
   'push-fold-calculator': '3BB-20BB Push/Fold',
-  'bankroll-calculator': 'Bankroll & Kelly Solver',
+  'bankroll-calculator': 'Bankroll & Risk Of Ruin',
   'bounty-calculator': 'PKO & Mystery Bounty',
   'poker-winrate-calculator': 'BB/100 To $/Hr Converter',
   'side-pot-calculator': 'Multi-Way Side Pot Solver',
@@ -67,11 +67,11 @@ const CALCULATOR_BADGE_VALUES = {
   'bubble-factor-calculator': 'ICM Bubble Factor & Risk Matrix',
   'bluff-catching-calculator': 'River Bluff-Catch & Blocker EV',
   'multi-street-ev-calculator': 'Multi-Street Barrel & Fold Equity',
-  'heads-up-push-fold-calculator': 'HU & 3-Max Nash Push/Fold Solver',
+  'heads-up-push-fold-calculator': 'HU Nash Push/Fold Chart',
   'blind-vs-blind-calculator': 'SB Vs BB Limp/Raise GTO Matrix',
   'shot-taking-calculator': 'Bankroll Shot-Taking & Stop-Loss',
   'warmup-cooldown-routine': 'Pre-Session Mental Game Diagnostic',
-  'home-game-director': 'Home Game Seat Draw & Ledger',
+  'home-game-director': 'Home Game Clock & Payouts',
 };
 
 const ADDITIONAL_NEW_CALCULATORS = [
@@ -112,17 +112,17 @@ const ADDITIONAL_NEW_CALCULATORS = [
   },
   {
     slug: 'heads-up-push-fold-calculator',
-    title: 'Smarter.Poker Heads-Up (HU) & 3-Max Short-Stack Nash Push/Fold/Limp Equilibrium Solver',
+    title: 'Smarter.Poker Heads-Up (HU) Short-Stack Nash Push/Fold Equilibrium Chart',
     url: `${SITE_URL}/tools/heads-up-push-fold-calculator`,
-    summary: 'Unexploitable 1BB-to-25BB Heads-Up and 3-Max Small Blind open-shove, limp-trap, and Big Blind calling Nash equilibrium charts.',
+    summary: 'Unexploitable 1BB-To-20BB Heads-Up Small Blind open-shove and Big Blind calling Nash equilibrium charts.',
     badgeValue: 'HU & 3-Max Nash Push/Fold Solver',
   },
   {
     slug: 'blind-vs-blind-calculator',
-    title: 'Smarter.Poker Blind-Vs-Blind (SB Vs BB) GTO Range & Limp-Raise Matrix Calculator',
+    title: 'Smarter.Poker Blind-Vs-Blind (SB Vs BB) Pot Odds, MDF & Approximate Chart Calculator',
     url: `${SITE_URL}/tools/blind-vs-blind-calculator`,
-    summary: 'Solves Small Blind versus Big Blind (BvB) limp, open-raise, iso-raise, and limp-3-bet equilibrium frequencies across 20BB to 100BB stack depths.',
-    badgeValue: 'SB Vs BB Limp/Raise GTO Matrix',
+    summary: 'Exact big blind pot odds and minimum defence frequency against a small blind open, plus an approximate rule-of-thumb hand chart for 25BB, 50BB or 100BB.',
+    badgeValue: 'SB Vs BB Pot Odds & MDF',
   },
   {
     slug: 'shot-taking-calculator',
@@ -140,10 +140,10 @@ const ADDITIONAL_NEW_CALCULATORS = [
   },
   {
     slug: 'home-game-director',
-    title: 'Smarter.Poker Home Game Host Director: Live Waitlist, Random Seat Draw & Payout Ledger',
+    title: 'Smarter.Poker Home Game Tournament Director, Blind Clock, Prize Pool & Payout Splitter',
     url: `${SITE_URL}/tools/home-game-director`,
-    summary: 'Browser-native home poker operations console with Fisher-Yates random seat draws, buy-in/rebuy ledger verification, and minimum-transfer net settlement.',
-    badgeValue: 'Home Game Seat Draw & Ledger',
+    summary: 'Browser home tournament console: a blind level clock with a big blind ante, a prize pool counter for buy-ins, rebuys and add-ons, a table average M-ratio monitor, and payouts split by a stated house rule for the field size.',
+    badgeValue: 'Home Game Clock & Payouts',
   },
 ];
 

@@ -1,14 +1,17 @@
 // A visible notification can come from either inbox. Never send synthetic
 // poker IDs to the social endpoint, or treat a failed write as a read receipt.
 export async function persistNotificationReads(ids, token, request = fetch) {
-    const unique = [...new Set(ids)];
+    const unique = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && id.trim().length > 0))];
     if (!unique.length) return [];
+    if (typeof token !== 'string' || !token.trim()) {
+        throw Object.assign(new Error('Read Status Could Not Be Saved'), { savedIds: [] });
+    }
     const savedIds = [];
     const failures = [];
     const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
     const save = async (url, method, body, batch) => {
         try {
-            const response = await request(url, { method, headers, body: JSON.stringify(body) });
+            const response = await request(url, { method, headers, body: JSON.stringify(body), keepalive: true });
             const receipt = await response.json();
             if (!response.ok || receipt?.success !== true) throw new Error('Read Status Could Not Be Saved');
             savedIds.push(...batch);
@@ -30,21 +33,33 @@ export async function persistNotificationReads(ids, token, request = fetch) {
     return savedIds;
 }
 
-// Mark ALL unread notifications read across both social and poker/page inboxes
-// (not just the 60 rows loaded on page 1) so the header badge actually clears.
-export async function persistMarkAllNotificationsRead(token, request = fetch) {
-    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
-    const [socialRes, pokerRes] = await Promise.all([
-        request('/api/notifications/mark-read', { method: 'POST', headers, body: JSON.stringify({}) }),
-        request('/api/poker/notifications', { method: 'PUT', headers, body: JSON.stringify({ mark_all: true }) }),
-    ]);
-    const socialReceipt = await socialRes.json().catch(() => null);
-    if (!socialRes.ok || socialReceipt?.success !== true) {
-        throw new Error('Read Status Could Not Be Saved');
+export async function changeNotificationCenter(token, change, request=fetch) {
+    if (!token) throw new Error('Sign In Required');
+    const response = await request('/api/notifications/center', {
+        method:change?'POST':'GET',
+        headers:{ 'Content-Type':'application/json', Authorization:'Bearer '+token },
+        body:change ? JSON.stringify(change) : undefined,
+        cache:'no-store', keepalive:!!change, signal:globalThis.AbortSignal?.timeout?.(15000),
+    });
+    const receipt = await response.json();
+    if ((!response.ok && response.status!==409) || !Number.isSafeInteger(receipt?.revision) ||
+        receipt.conflict !== (response.status===409) || (change && !receipt.conflict && receipt.revision!==change.revision+1)) {
+        throw new Error('Could Not Confirm Notification Changes');
     }
-    const pokerReceipt = await pokerRes.json().catch(() => null);
-    if (!pokerRes.ok || pokerReceipt?.success !== true) {
-        throw new Error('Read Status Could Not Be Saved');
+    return receipt;
+}
+
+export async function persistMarkAllNotificationsRead(token, request = fetch, revision) {
+    if (typeof token !== 'string' || !token.trim()) {
+        throw Object.assign(new Error('Read Status Could Not Be Saved'), { socialSaved: false, pokerSaved: false });
     }
+    // One atomic write covers both personal and followed-page inboxes.
+    // Other bells do not hold a revision. Read it before deciding to mark,
+    // and refuse a stale write instead of clearing the badge speculatively.
+    const explicit = Number.isSafeInteger(revision);
+    const expected = explicit ? revision : (await changeNotificationCenter(token,null,request)).revision;
+    const receipt = await changeNotificationCenter(token,{command:'mark',revision:expected},request);
+    if (explicit) return receipt;
+    if (receipt.conflict) throw new Error('Inbox Changed. Try Again.');
     return true;
 }

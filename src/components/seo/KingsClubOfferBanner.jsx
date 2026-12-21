@@ -34,6 +34,7 @@ export default function KingsClubOfferBanner() {
   const router = useRouter();
   const [offer, setOffer] = useState(null);
   const [dismissed, setDismissed] = useState(false);
+  const [claiming, setClaiming] = useState(false);
 
   const pathname = router?.pathname || '';
   const isExcluded = EXCLUDED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -55,12 +56,16 @@ export default function KingsClubOfferBanner() {
       if (!token && !cancelled) setOffer(null);
       if (!token) return;
       fetch('/api/club-arena/my-pending-chip-offer', {
+        credentials: 'include',
         headers: { Authorization: `Bearer ${token}` },
       })
         .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
-          if (!cancelled && json?.success && json.hasOffer) {
+          if (cancelled) return;
+          if (json?.success && json.hasOffer) {
             setOffer(json);
+          } else {
+            setOffer(null);
           }
         })
         .catch(() => {
@@ -77,7 +82,7 @@ export default function KingsClubOfferBanner() {
       window.removeEventListener('storage', checkOffer);
       window.removeEventListener('smarter-auth-changed', checkOffer);
     };
-  }, [isExcluded]);
+  }, [isExcluded, router?.asPath]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -101,6 +106,39 @@ export default function KingsClubOfferBanner() {
     }
   };
 
+  const handleOneTapClaim = async () => {
+    if (claiming) return;
+    trackSeoFunnelEvent('kings_club_banner_claim_click', { chips: offer.chips, mode: 'one_tap_join' });
+    const token = readAccessToken();
+    const fallbackUrl = offer.claimUrl || '/i/ZG9YGMZ';
+    if (!token) {
+      router.push(fallbackUrl);
+      return;
+    }
+    setClaiming(true);
+    try {
+      const resp = await fetch('/api/club-arena/join-club', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ clubCode: offer.clubCode || 25450 }),
+      });
+      if (resp.ok || resp.status === 409) {
+        setOffer(null);
+        router.push(offer.clubLobbyUrl || '/hub/club-arena/club/a41434bb-8d0c-400a-8f0d-e8b3d65afed4?welcome=chips');
+        return;
+      }
+    } catch (_) {
+      /* fall through to invite link */
+    } finally {
+      setClaiming(false);
+    }
+    router.push(fallbackUrl);
+  };
+
   return (
     <aside
       aria-label="KINGS CLUB Free Chips Offer"
@@ -109,7 +147,7 @@ export default function KingsClubOfferBanner() {
         position: 'fixed',
         left: 16,
         right: 16,
-        bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+        bottom: 'calc(var(--sp-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px) + 14px)',
         maxWidth: 680,
         margin: '0 auto',
         zIndex: 9990,
@@ -134,9 +172,11 @@ export default function KingsClubOfferBanner() {
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <Link
-          href={offer.claimUrl || '/i/ZG9YGMZ'}
-          onClick={() => trackSeoFunnelEvent('kings_club_banner_claim_click', { chips: offer.chips })}
+        <button
+          type="button"
+          data-testid="kings-club-banner-one-tap-claim"
+          disabled={claiming}
+          onClick={handleOneTapClaim}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -146,12 +186,13 @@ export default function KingsClubOfferBanner() {
             fontWeight: 800,
             background: '#00d4ff',
             color: '#06101f',
-            textDecoration: 'none',
+            border: 'none',
+            cursor: claiming ? 'wait' : 'pointer',
             whiteSpace: 'nowrap',
           }}
         >
-          Claim {offer.chips} Free Chips
-        </Link>
+          {claiming ? 'Joining Club...' : `Join & Claim ${offer.chips} Free Chips`}
+        </button>
         <button
           type="button"
           onClick={handleDismiss}

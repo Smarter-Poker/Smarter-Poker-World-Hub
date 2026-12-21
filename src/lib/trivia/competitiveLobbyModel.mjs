@@ -73,10 +73,8 @@ function sanitizeTournamentInstance(raw) {
         entryFee: safeInteger(raw.entryFee),
         rakePerEntry: safeInteger(raw.rakePerEntry),
         bracketCapacity: safeInteger(raw.bracketCapacity),
-        horseTarget: safeInteger(raw.horseTarget),
-        horsesEntered: safeInteger(raw.horsesEntered),
-        humansEntered: safeInteger(raw.humansEntered),
-        humanSeatsRemaining: safeInteger(raw.humanSeatsRemaining),
+        playersEntered: safeInteger(raw.playersEntered),
+        seatsRemaining: safeInteger(raw.seatsRemaining),
         estimatedPrizePool: safeInteger(raw.estimatedPrizePool),
         projectedEntrants: safeInteger(raw.projectedEntrants),
         projectedPrizePool: safeInteger(raw.projectedPrizePool),
@@ -113,10 +111,11 @@ export function getLobbyPrizePoolDisplay(tournament) {
 }
 
 // Only confirmed entries belong in the field. Targets and projections are not players.
+// The server sends one count for everyone entered; it never splits the field.
 export function formatPlayerCount(tournament) {
-    const counts = [tournament?.humansEntered, tournament?.horsesEntered];
-    if (!counts.every(value => Number.isSafeInteger(value) && value >= 0)) return 'Pending';
-    return (counts[0] + counts[1]).toLocaleString('en-US');
+    const count = tournament?.playersEntered;
+    if (!Number.isSafeInteger(count) || count < 0) return 'Pending';
+    return count.toLocaleString('en-US');
 }
 
 export function sanitizeNightlySchedule(raw) {
@@ -142,7 +141,6 @@ export function sanitizePvpResume(raw) {
     const opponentRaw = matchRaw?.opponent && typeof matchRaw.opponent === 'object'
         ? matchRaw.opponent
         : null;
-    const isHorse = opponentRaw?.isHorse === true || opponentRaw?.kind === 'horse';
     const displayName = opponentDisplayName({ displayName: safeString(opponentRaw?.displayName, 80) });
     const resultRaw = raw.result && typeof raw.result === 'object' && !Array.isArray(raw.result)
         ? raw.result
@@ -151,19 +149,13 @@ export function sanitizePvpResume(raw) {
     const ticket = ticketRaw ? {
         status: safeString(ticketRaw.status, 40),
         stake: safeInteger(ticketRaw.stake),
-        horseEligibleAt: safeDate(ticketRaw.horseEligibleAt),
-        secondsUntilHorseEligible: safeInteger(ticketRaw.secondsUntilHorseEligible, { max: 3600 }),
-        horseFallbackEnabled: ticketRaw.horseFallbackEnabled === true,
         presence: safeString(ticketRaw.presence, 40),
-        matchKind: safeString(ticketRaw.matchKind, 40),
     } : null;
 
     const match = matchRaw ? {
-        kind: safeString(matchRaw.kind, 40),
         status: safeString(matchRaw.status, 40),
         stake: safeInteger(matchRaw.stake),
         opponent: opponentRaw ? {
-            kind: isHorse ? 'horse' : 'human',
             label: displayName,
             displayName,
         } : null,

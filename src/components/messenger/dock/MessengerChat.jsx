@@ -1,10 +1,14 @@
+import MessengerChips from './MessengerChips';
+import { ArenaRewardMessage, useArenaRewards } from '../ArenaRewardMessage';
+import { arenaCard } from '../../../lib/messenger/arenaRewards.mjs';
+import { PokerAlias, SupportBadge } from './PokerAlias';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, X, Maximize2, Send, ImagePlus, Reply, Smile, ThumbsUp, Phone, VideoCamera } from './DockIcons';
 import { requestCall } from '../../calls/CallProvider';
 import { messengerPreviewText } from '../../../lib/messengerPreview.mjs';
-import { dockFailureText, dockName } from './dockState.mjs';
+import { dockFailureText, dockName, dockAccount, dockAccountLabel } from './dockState.mjs';
 import { visibleMessageBoundary, isMessageId, CONTINUITY_PREFIX } from './messengerContinuity.mjs';
-import { createMessengerSendOperation, restoreMessengerSendOperations, performMessengerSend,
+import { createMessengerSendOperation, restoreMessengerSendOperations, performMessengerSend, takeClearedDraftRevision,
     mergeMessengerPendingMessages, reconcileMessengerMessage, messengerOperationMessage, acknowledgeMessengerSend } from './messengerSendOperation.mjs';
 import { persistReadWithRetry, readFailureMessage } from '../../../lib/messengerReadRetry.mjs';
 import { encodeMessageMedia, extractMediaDimensions, extractReplyPrefix, formatReplyQuote, isVisualMediaKind, mediaThumbnailUrl, parseMessageMedia, resolveUploadMedia, videoPreviewUrl } from '../../../lib/messenger/messageMedia.mjs';
@@ -95,6 +99,7 @@ function DockMediaView({ media, dimensions = null, replyQuote }) {
 export default function MessengerChat({ actorId, identity, conversation, services, continuityOwner, onMinimize, onClose, onRead }) {
     const id = conversation.id;
     const [messages, setMessages] = useState([]);
+    const arenaRewards = useArenaRewards(services.supabase, actorId, messages);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [typing, setTyping] = useState(false);
@@ -119,7 +124,6 @@ export default function MessengerChat({ actorId, identity, conversation, service
     const typingSent = useRef(0);
     const readThrough = useRef(null);
     const reading = useRef(false);
-    const positionTimer = useRef(null);
     const hasLoaded = useRef(false);
     const ops = useRef(new Map());
     const request = async (path, body) => {
@@ -132,61 +136,95 @@ export default function MessengerChat({ actorId, identity, conversation, service
     const continuity = useMemo(() => {
         let storage = null;
         try { storage = window.localStorage; } catch { /* Controller reports the failure. */ }
+        // The owner announces this controller's saves and ignores its own
+        // announcements, delays and flushes its saves, and quietly resends an
+        // automatic save the server refused (dockContinuityOwner.mjs).
         return continuityOwner.get(actorId, conversation.dockWorkspace || { workspace: 'social' }, { storage,
-            committed: (conversationId, receipt) => services.broadcastSync('smarter_poker_continuity_sync', { actorId, conversationId,
-                workspace: conversation.dockWorkspace || { workspace: 'social' }, receipt: { field: receipt.field, revision: receipt.revision } }),
+            broadcast: services.broadcastSync, listen: services.listenBroadcast,
             request: async body => {
-                const response = await services.request('/api/messenger/continuity', { method: 'POST', body: JSON.stringify(body), actorId, currentActor: () => identity.current });
-                return { ok: response.ok, status: response.status, body: await response.json() };
+                // A save must survive the tab closing (pagehide, tab hidden), as on the full page.
+                const response = await services.request('/api/messenger/continuity', { method: 'POST', body: JSON.stringify(body), actorId, currentActor: () => identity.current, ...(body?.action === 'write' ? { keepalive: true } : {}) });
+                let data = null;
+                try { data = await response.json(); } catch { data = { success: false, error: 'Change Could Not Be Saved' }; }
+                return { ok: response.ok, status: response.status, body: data };
             },
         });
     }, [actorId, id, services, continuityOwner]);
-    const draftTimer = useRef(null);
+    const inFlightLoad = useRef(null);
+    const loadMutationSeq = useRef(0);
     const draft = continuity.state(id).draft;
     const editDraft = text => {
-        continuity.edit(id, 'draft', { text, replyToId: continuity.state(id).draft.replyToId });
-        clearTimeout(draftTimer.current);
-        draftTimer.current = setTimeout(() => void continuity.write(id, 'draft'), 600);
+        // Saved to the account after a pause in typing (dockContinuityOwner.mjs).
+        continuityOwner.edit(continuity, id, 'draft', { text, replyToId: continuity.state(id).draft.replyToId });
     };
     const load = useCallback(async (before = null, anchor = null) => {
+        const isLatestRead = before === null && anchor === null;
+        if (isLatestRead && inFlightLoad.current && inFlightLoad.current.actorId === actorId && inFlightLoad.current.id === id
+            && !inFlightLoad.current.dirty && inFlightLoad.current.mutationSeq === loadMutationSeq.current) {
+            return inFlightLoad.current.promise;
+        }
+        const active = isLatestRead ? {
+            actorId,
+            id,
+            mutationSeq: loadMutationSeq.current,
+            dirty: false,
+            promise: null,
+        } : null;
         const requestSequence = ++sequence.current;
         const previousHeight = scroll.current?.scrollHeight || 0;
         const position = continuity.state(id).position;
         const boundary = visibleMessageBoundary(scroll.current);
         const anchorId = anchor || (!hasLoaded.current && isMessageId(position.messageId) ? position.messageId : null);
         const offset = boundary?.first === anchorId ? boundary.offset : position.messageId === anchorId ? position.offset : 0;
-        try {
-            const data = await request('get-messages', { conversationId: id, limit: 50,
-                ...(before ? { before: before.created_at, beforeId: before.id } : anchorId ? { anchorMessageId: anchorId } : {}) });
-            if (!current() || sequence.current !== requestSequence || !Array.isArray(data.messages)) return;
-            setMessages(previous => {
-                let next = before ? previous : [];
-                for (const message of data.messages) next = reconcileMessengerMessage(next, message);
-                for (const operation of ops.current.values()) {
-                    const receipt = data.messages.find(message => message.request_id === operation.requestId && message.sender_id === actorId);
-                    if (receipt) acknowledgeMessengerSend(operation, receipt, window.localStorage);
-                }
-                next = mergeMessengerPendingMessages(next, [...ops.current.values()], actorId, id);
-                return next.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
-            });
-            hasLoaded.current = true;
-            setOlder(data.hasOlder === true || data.messages.length === 50);
-            setError('');
-            requestAnimationFrame(() => {
-                if (!current() || !scroll.current) return;
-                if (anchorId) {
-                    const row = scroll.current.querySelector(`[data-message-id="${anchorId}"]`);
-                    if (row) scroll.current.scrollTop += row.getBoundingClientRect().top - scroll.current.getBoundingClientRect().top - offset;
-                }
-                else if (before) scroll.current.scrollTop += scroll.current.scrollHeight - previousHeight;
-                else if (nearBottom.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-            });
-        } catch (failure) { if (current() && sequence.current === requestSequence) { if ([401,403,404].includes(failure.status)) setMessages([]); setError(dockFailureText(failure)); } }
-        finally { if (current() && sequence.current === requestSequence) setLoading(false); }
+        const run = (async () => {
+            try {
+                const data = await request('get-messages', { conversationId: id, limit: 50,
+                    ...(before ? { before: before.created_at, beforeId: before.id } : anchorId ? { anchorMessageId: anchorId } : {}) });
+                if (!current() || sequence.current !== requestSequence || !Array.isArray(data.messages)) return;
+                setMessages(previous => {
+                    let next = before ? previous : [];
+                    for (const message of data.messages) next = reconcileMessengerMessage(next, message);
+                    for (const operation of ops.current.values()) {
+                        const receipt = data.messages.find(message => message.request_id === operation.requestId && message.sender_id === actorId);
+                        if (receipt) acknowledgeMessengerSend(operation, receipt, window.localStorage);
+                    }
+                    next = mergeMessengerPendingMessages(next, [...ops.current.values()], actorId, id);
+                    return next.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+                });
+                hasLoaded.current = true;
+                setOlder(data.hasOlder === true || data.messages.length === 50);
+                setError('');
+                requestAnimationFrame(() => {
+                    if (!current() || !scroll.current) return;
+                    if (anchorId) {
+                        const row = scroll.current.querySelector(`[data-message-id="${anchorId}"]`);
+                        if (row) scroll.current.scrollTop += row.getBoundingClientRect().top - scroll.current.getBoundingClientRect().top - offset;
+                    }
+                    else if (before) scroll.current.scrollTop += scroll.current.scrollHeight - previousHeight;
+                    else if (nearBottom.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+                });
+            } catch (failure) { if (current() && sequence.current === requestSequence) { if ([401,403,404].includes(failure.status)) setMessages([]); setError(dockFailureText(failure)); } }
+            finally {
+                if (active && inFlightLoad.current === active) inFlightLoad.current = null;
+                if (current() && sequence.current === requestSequence) setLoading(false);
+            }
+        })();
+        if (active) {
+            active.promise = run;
+            inFlightLoad.current = active;
+        }
+        await run;
+        if (active && (active.dirty || loadMutationSeq.current !== active.mutationSeq) && current()) {
+            void load(null, !nearBottom.current ? visibleMessageBoundary(scroll.current)?.first : null);
+        }
     }, [actorId, id, services]);
 
     useEffect(() => {
         mounted.current = true;
+        inFlightLoad.current = null;
+        const mountedAt = Date.now();
+        let everSubscribed = false;
+        let sawDisconnect = false;
         try {
             const pending = restoreMessengerSendOperations(window.localStorage, actorId).filter(operation => operation.conversationId === id);
             ops.current = new Map(pending.map(operation => [operation.requestId, operation]));
@@ -195,6 +233,8 @@ export default function MessengerChat({ actorId, identity, conversation, service
         let refreshTimer = null;
         const refresh = payload => {
             if (!current()) return;
+            ++loadMutationSeq.current;
+            if (inFlightLoad.current) inFlightLoad.current.dirty = true;
             clearTimeout(refreshTimer);
             if (payload?.eventType === 'INSERT' && !nearBottom.current) { setNewAvailable(true); return; }
             const anchor = !nearBottom.current ? visibleMessageBoundary(scroll.current)?.first : null;
@@ -202,7 +242,23 @@ export default function MessengerChat({ actorId, identity, conversation, service
         };
         const realtime = services.supabase.channel(`dock-conversation:${actorId}:${id}:${Math.random().toString(36).slice(2, 8)}`)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'social_messages', filter: `conversation_id=eq.${id}` }, refresh)
-            .subscribe(status => { if (status === 'SUBSCRIBED' && current()) void load(); });
+            .subscribe(status => {
+                if (!current()) return;
+                if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                    sawDisconnect = true;
+                    return;
+                }
+                if (status === 'SUBSCRIBED') {
+                    const shouldReload = sawDisconnect || (everSubscribed && Date.now() - mountedAt >= 2500);
+                    everSubscribed = true;
+                    sawDisconnect = false;
+                    if (shouldReload) {
+                        ++loadMutationSeq.current;
+                        if (inFlightLoad.current) inFlightLoad.current.dirty = true;
+                        void load(null, !nearBottom.current ? visibleMessageBoundary(scroll.current)?.first : null);
+                    }
+                }
+            });
         const existingTyping = typeof services.supabase.getChannels === 'function'
             ? services.supabase.getChannels().find(ch => ch.topic === `realtime:typing:${id}` || ch.topic === `typing:${id}`)
             : null;
@@ -220,25 +276,31 @@ export default function MessengerChat({ actorId, identity, conversation, service
             });
         if (ownsTyping) live.subscribe();
         channel.current = live;
-        const returned = () => { if (document.visibilityState === 'visible') { void load(null, !nearBottom.current ? visibleMessageBoundary(scroll.current)?.first : null); void continuity.read(id); } };
+        // Hiding the tab is leaving: phones often never fire pagehide.
+        const leaving = () => continuityOwner.flush(continuity, id);
+        const returned = () => {
+            if (document.visibilityState === 'hidden') { leaving(); return; }
+            if (document.visibilityState === 'visible') { void load(null, !nearBottom.current ? visibleMessageBoundary(scroll.current)?.first : null); void continuity.read(id); }
+        };
         const stored = event => { if (event.key === `${CONTINUITY_PREFIX}${actorId}:${id}`) continuity.acceptLocal(id); };
-        const stop = services.listenBroadcast('smarter_poker_continuity_sync', event => {
-            if (event?.actorId === actorId && event.conversationId === id) continuity.acceptCommit(id, event.receipt, event.workspace);
-        });
+        const stop = continuityOwner.subscribe(continuity, id);
         document.addEventListener('visibilitychange', returned);
         window.addEventListener('online', returned);
         window.addEventListener('storage', stored);
+        window.addEventListener('pagehide', leaving);
         return () => {
-            clearTimeout(draftTimer.current); clearTimeout(positionTimer.current); void continuity.write(id, 'draft'); void continuity.write(id, 'position');
+            // Closing or minimising the chat saves what is still waiting: the
+            // draft's last words and the reading position.
+            leaving();
             mounted.current = false; ++sequence.current;
             if (uploadAbort.current) { try { uploadAbort.current.abort(); } catch { /* unmounting */ } }
             if (pendingPreviewUrl.current) { URL.revokeObjectURL(pendingPreviewUrl.current); pendingPreviewUrl.current = null; }
             clearTimeout(refreshTimer); clearTimeout(typingTimer.current); stop();
             services.supabase.removeChannel(realtime); if (ownsTyping) services.supabase.removeChannel(live);
             channel.current = null;
-            document.removeEventListener('visibilitychange', returned); window.removeEventListener('online', returned); window.removeEventListener('storage', stored);
+            document.removeEventListener('visibilitychange', returned); window.removeEventListener('online', returned); window.removeEventListener('storage', stored); window.removeEventListener('pagehide', leaving);
         };
-    }, [actorId, id, services, continuity, load]);
+    }, [actorId, id, services, continuity, continuityOwner, load]);
 
     const markVisible = useCallback(async () => {
         if (!engaged || !current() || reading.current || document.visibilityState !== 'visible') return;
@@ -277,19 +339,23 @@ export default function MessengerChat({ actorId, identity, conversation, service
     useEffect(() => { const frame = requestAnimationFrame(() => void markVisible()); return () => cancelAnimationFrame(frame); }, [messages, engaged, markVisible]);
 
     const attempt = async (operation, capturedDraft) => {
+        // The send clears the draft it was written from; the server answers
+        // with the draft's new revision and no separate save follows.
+        const ticket = capturedDraft && !operation.inFlight && !operation.receipt ? continuityOwner.beginSend(continuity, id, capturedDraft) : null;
         try {
-            await performMessengerSend(operation, { storage: window.localStorage, currentActor: () => identity.current,
+            await performMessengerSend(operation, { storage: window.localStorage, currentActor: () => identity.current, draftRevision: ticket?.revision,
                 send: body => services.request('/api/messenger/send-message', { method: 'POST', body, actorId, currentActor: () => identity.current }),
                 changed: changed => {
                     if (!current()) return;
                     setMessages(previous => reconcileMessengerMessage(previous, changed.receipt || messengerOperationMessage(changed)));
                 },
             });
-            if (current() && operation.receipt) {
-                if (capturedDraft) { continuity.clearDraftIfUnchanged(id, capturedDraft); void continuity.write(id, 'draft'); }
-                nearBottom.current = true; void load();
-            }
-        } catch (failure) { if (current()) setError(dockFailureText(failure)); }
+            continuityOwner.endSend(continuity, id, ticket, capturedDraft, { sent: Boolean(operation.receipt), clearedRevision: ticket ? takeClearedDraftRevision(operation) : null });
+            if (current() && operation.receipt) { nearBottom.current = true; void load(); }
+        } catch (failure) {
+            continuityOwner.endSend(continuity, id, ticket, capturedDraft, { sent: false });
+            if (current()) setError(dockFailureText(failure));
+        }
     };
     const send = (content = draft.text, consume = true, metadata = null) => {
         if (!current() || !content.trim() || content.length > 2000) return;
@@ -390,6 +456,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
         return { ok: response.ok, status: response.status, data };
     };
     const name = dockName(conversation);
+    const account = dockAccount(conversation, actorId);
     const rawChatAvatar = typeof conversation.otherUser?.avatar_url === 'string' ? conversation.otherUser.avatar_url.trim() : '';
     const isLegacyChatSvg = /^data:image\/svg\+xml\b/i.test(rawChatAvatar) && (() => {
         let decoded = rawChatAvatar;
@@ -405,25 +472,31 @@ export default function MessengerChat({ actorId, identity, conversation, service
     const canCall = !!conversation.otherUser?.id && !conversation.is_group && !conversation.isRequest && !conversation.isAccounting;
     const call = type => void requestCall({ conversationId: id, otherUser: conversation.otherUser, callType: type, isGroup: !!conversation.is_group, isRequest: !!conversation.isRequest });
     return <div className={`dock-chat ${dragOver ? 'dock-chat-dragover' : ''}`} data-dock-conversation={id} onFocusCapture={() => setEngaged(true)} onPointerDown={() => setEngaged(true)} onDragOver={event => { if (Array.from(event.dataTransfer?.types || []).includes('Files')) { event.preventDefault(); setDragOver(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDragOver(false); }} onDrop={event => { event.preventDefault(); setDragOver(false); const dropped = Array.from(event.dataTransfer?.files || []).find(f => resolveUploadMedia(f)); if (dropped) stageMedia(dropped); }} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onMinimize(); } }}>
-        <header className="dock-chat-header">
+        <header className="dock-chat-header" data-account={account.alias ? "true" : undefined}>
             <img className="dock-chat-avatar" src={chatAvatarSrc} alt="" />
-            <button type="button" className="dock-chat-person" onClick={openFull}><strong>{name}</strong><small><span key={typing ? 'typing' : 'idle'}>{typing ? 'Typing...' : 'Messenger'}</span></small></button>
+            <div className="dock-chat-person">
+              <button type="button" className="dock-open-chat" title={dockAccountLabel(conversation, actorId)} aria-label={`Open Conversation With ${account.name}`} onClick={openFull} />
+              <strong data-user-content><SupportBadge thread={conversation} />{account.alias ? account.name : <PokerAlias conversation={conversation} account={account} />}</strong>
+              <small data-user-content>{account.alias ? <PokerAlias conversation={conversation} account={account} /> : <span key={typing ? 'typing' : 'idle'}>{typing ? 'Typing...' : 'Messenger'}</span>}</small>
+            </div>
             {canCall && <button type="button" className="dock-call" aria-label={`Voice Call ${name}`} title="Voice Call" onClick={() => call('audio')}><Phone size={19} /></button>}
             {canCall && <button type="button" className="dock-call" aria-label={`Video Call ${name}`} title="Video Call" onClick={() => call('video')}><VideoCamera size={21} /></button>}
             <button type="button" aria-label="Expand Conversation" title="Open In Messenger" onClick={openFull}><Maximize2 size={17} /></button>
             <button type="button" aria-label="Minimize Conversation" onClick={onMinimize}><Minus size={20} /></button>
             <button type="button" aria-label="Close Conversation" onClick={onClose}><X size={20} /></button>
         </header>
+        <MessengerChips db={services.supabase} viewer={actorId} conversation={conversation} account={account} />
         {conversation.relationshipTags?.length > 0 && <div className="dock-chat-relationships" aria-label="Club Relationships">
             {conversation.relationshipTags.map(tag => <p key={tag.clubId}>{tag.label}</p>)}
         </div>}
         {error && <div key="dock-error" className="dock-chat-error" role="alert"><span>{error}</span>{' '}<button type="button" onClick={() => { void load(); void markVisible(); }}>Retry</button></div>}
-        {[...continuity.errors.values()].some(item => !(['draft', 'position'].includes(item.field) && continuity.state(item.conversationId || id)[item.field]?.conflict)) && <div key="dock-sync-error" className="dock-chat-error" role="status"><span>Conversation Sync Needs Attention</span>{' '}<button type="button" onClick={() => { void continuity.read(id); void continuity.write(id, 'draft'); void continuity.write(id, 'position'); }}>Retry</button></div>}
+        {continuityOwner.needsAttention(continuity, id) && <div key="dock-sync-error" className="dock-chat-error" role="status"><span>Conversation Sync Needs Attention</span>{' '}<button type="button" onClick={() => { void continuity.read(id); void continuity.write(id, 'draft'); void continuity.write(id, 'position'); }}>Retry</button></div>}
         <div className="dock-chat-messages" ref={scroll} role="log" aria-label={`Messages With ${name}`} aria-live="polite" onScroll={() => {
             if (scroll.current) nearBottom.current = scroll.current.scrollHeight - scroll.current.clientHeight - scroll.current.scrollTop < 64;
             if (engaged) {
                 const boundary = visibleMessageBoundary(scroll.current);
-                if (boundary) { continuity.edit(id, 'position', { messageId: boundary.first, offset: boundary.offset }); clearTimeout(positionTimer.current); positionTimer.current = setTimeout(() => void continuity.write(id, 'position'), 400); }
+                // Remembered on the device now; saved to the account on leaving.
+                if (boundary) continuityOwner.edit(continuity, id, 'position', { messageId: boundary.first, offset: boundary.offset });
             }
             void markVisible();
         }}>
@@ -432,6 +505,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
             {!loading && !messages.length && !error && <p key="dock-empty" className="dock-empty"><span>{`Start A Conversation With ${name}`}</span></p>}
             {messages.map(message => {
                 const own = message.sender_id === actorId;
+                const rewardCard = arenaCard(message, actorId, arenaRewards);
                 const { replyQuote, body } = extractReplyPrefix(message.content || '');
                 const media = !message.is_deleted && message.message_type !== 'invoice' && safeMedia(message.content);
                 const visualMedia = Boolean(media && isVisualMediaKind(media.kind));
@@ -443,10 +517,11 @@ export default function MessengerChat({ actorId, identity, conversation, service
                             : visualMedia ? <DockMedia key="dock-visual-media" media={media} dimensions={extractMediaDimensions(message.media_metadata || message.metadata)} replyQuote={replyQuote} />
                             : media?.kind === 'audio' ? <Fragment key="dock-audio-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<DockAudio url={media.url} /></Fragment>
                             : String(body || '').startsWith('[CALL_RECEIPT]') ? <span className="dock-call-receipt">{messengerPreviewText(body, 0)}</span>
+                            : rewardCard ? <ArenaRewardMessage key="dock-reward" card={rewardCard} messageId={message.id} />
                             : <Fragment key="dock-text-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<span>{body}</span></Fragment>}
                     </div>
                     {own && <small className="dock-message-status">{message.status === 'sending' ? <span key="status-sending">Sending...</span> : message.status === 'failed' ? <button key="status-failed" type="button" onClick={() => { const operation = ops.current.get(message.request_id); if (operation) void attempt(operation); }}>Not Sent. Retry</button> : message.is_read || message.status === 'read' ? <span key="status-read">Seen</span> : <span key="status-sent">Sent</span>}</small>}
-                    {!message.is_deleted && isMessageId(message.id) && <button type="button" className="dock-reply" aria-label="Reply To Message" onClick={() => { continuity.edit(id, 'draft', { text: draft.text, replyToId: message.id }); composer.current?.focus(); }}><Reply size={14} /></button>}
+                    {!message.is_deleted && isMessageId(message.id) && <button type="button" className="dock-reply" aria-label="Reply To Message" onClick={() => { continuityOwner.edit(continuity, id, 'draft', { text: draft.text, replyToId: message.id }); composer.current?.focus(); }}><Reply size={14} /></button>}
                 </div>;
             })}
             {typing && <div key="dock-typing" className="dock-typing" role="status"><span>{`${name} Is Typing...`}</span></div>}

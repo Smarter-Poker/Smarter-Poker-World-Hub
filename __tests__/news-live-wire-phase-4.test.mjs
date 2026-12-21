@@ -27,7 +27,7 @@ test('Most Read is one server-ranked paginated feed, not a loaded-page-only reor
   assert.match(ARTICLES_API, /\.order\('views', \{ ascending: false, nullsFirst: false \}\)/);
   assert.match(ARTICLES_API, /\.order\('published_at', \{ ascending: false \}\)/);
   assert.match(ARTICLES_API, /pagination: \{ limit, offset, total, hasMore, sort \}/);
-  assert.match(PAGE, /newsFilterKey = `\$\{activeTab\}\|\$\{debouncedSearch\}\|\$\{storySort\}\|\$\{activeSourceFilters\.join\(','\)\}`/);
+  assert.match(PAGE, /newsFilterKey = `\$\{feedTopic\}\|\$\{debouncedSearch\}\|\$\{storySort\}\|\$\{activeSourceFilters\.join\(','\)\}`/);
   assert.match(PAGE, /newsParams\.set\('sort', 'popular'\)/);
   assert.match(PAGE, /if \(storySort === 'popular'\) return \(\(b\.views \|\| 0\) - \(a\.views \|\| 0\)\) \|\| publishedDelta/);
 });
@@ -54,7 +54,7 @@ test('multi-source selections round-trip through a shareable allowlisted URL', (
   assert.match(PAGE, /function parseSourceQuery\(value\)/);
   assert.match(PAGE, /return VALID_SOURCES\.filter/);
   assert.match(PAGE, /source: active\.join\(','\)/);
-  assert.match(PAGE, /newsFilterKey = `\$\{activeTab\}\|\$\{debouncedSearch\}\|\$\{storySort\}\|\$\{activeSourceFilters\.join\(','\)\}`/);
+  assert.match(PAGE, /newsFilterKey = `\$\{feedTopic\}\|\$\{debouncedSearch\}\|\$\{storySort\}\|\$\{activeSourceFilters\.join\(','\)\}`/);
   assert.match(PAGE, /source === 'Card Player' \? \['Card Player', 'CardPlayer'\]/);
   assert.match(PAGE, /newsParams\.set\('source', serverSources\.join\(','\)\)/);
   assert.match(ARTICLES_API, /if \(safeSources\.length > 1\) out = out\.in\('source_name', safeSources\)/);
@@ -64,9 +64,10 @@ test('multi-source selections round-trip through a shareable allowlisted URL', (
 
 test('failed feeds are explicit while successful empty feeds stay truthful', () => {
   assert.match(PAGE, /const newsFeedFailed = !!newsError/);
-  assert.match(PAGE, /newsFeedFailed \? getFallbackNews\(\) : \[\]/);
+  assert.match(PAGE, /const rawNews = loadedNews;/);
   assert.match(PAGE, /const sourceBoxesUnavailable =/);
-  assert.match(PAGE, /sourceBoxesUnavailable \? getFallbackNews\(\)\.slice\(0, 6\) : \[\]/);
+  assert.match(PAGE, /sourceBoxesUnavailable \? filteredNews\.slice\(0, FILTERED_TOP_GRID_SIZE\) : \[\]/);
+  assert.doesNotMatch(PAGE, /getFallbackNews|FALLBACK_MSPT|is_fallback/, "no invented headline is ever shown");
   assert.match(PAGE, /className="feed-status-alert" role="alert"/);
   assert.match(LIVE_WIRE_STYLES, /\.live-wire \.feed-status-alert/);
 });

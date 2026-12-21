@@ -1,0 +1,977 @@
+/**
+ * Server-Side Kings Club Ad Offer Seeding, Auto-Payout, Lifecycle Nudges & 30-Day Expiry Runner.
+ *
+ * Coordinates with Postgres `fn_claim_kings_club_ad_offer` and
+ * `fn_expire_kings_club_ad_promo_tickets` (migrations 20261220180500 / 20261220213025 / 20261220224447):
+ *   - Seeds the player's first-touch ad offer (`chips25` | `ticket35`) into
+ *     `public.club_invite_promo_offers` (recovering offer_type from
+ *     `meta_lead_ads_intake` and `club_invite_ad_offer_map` when Meta strips params).
+ *   - Stamps claim IP hash + carrier type before calling `fn_claim_kings_club_ad_offer`
+ *     so VoIP / IP-velocity / kill-switch / promo-wallet-floor rules run atomically.
+ *   - Sends branded confirmation email (including next 35-chip KINGS CLUB tournament
+ *     time & direct lobby deep-link for `ticket35`), and fires deduplicated server-side
+ *     Meta CAPI `OfferAutoIssued` so Meta optimizes toward verified funded players.
+ *   - Runs hourly sweep (riding `/api/cron/signup-welcome-back`, zero new crons):
+ *       1. 30-day unused `ticket35` expiration & Midway Union promo wallet refund.
+ *       2. Pending verified offer retry.
+ *       3. 45-min verification nudge (SMS if phone verified & email missing; email if phone missing).
+ *       4. Day 23 (7d left) & Day 28 (2d left) `ticket35` expiry reminders.
+ *       5. 24h first-hand activation nudge for auto-paid players still at 0 hands played.
+ *       6. Silent auto-payout stall canary alert (`fn_record_operational_alert`).
+ */
+
+import { sendTransactionalEmail } from '../email/transactionalEmail.mjs';
+import { hashClaimIpAddress } from '../email/emailVerifyCode.mjs';
+import { hashEmailForCrm, sendMetaActivationEvent } from '../meta/conversionsApi.mjs';
+import { hashPhoneForLeadMatch } from '../meta/leadPhoneMatch.mjs';
+import {
+  KINGS_CLUB_AD_OFFER_DAILY_CAP,
+  describeKingsClubAdOffer,
+  inferKingsClubAdOfferFromCampaign,
+  normalizeKingsClubAdOffer,
+} from './kingsClubAdOffers.mjs';
+
+export const KINGS_CLUB_UUID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
+export const MIDWAY_UNION_UUID = 'fade0000-0000-0000-0000-000000000001';
+export const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
+
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function cleanShort(value, max = 120) {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+function formatCentralDateTime(isoString) {
+  if (!isoString) return '';
+  try {
+    const dt = new Date(isoString);
+    if (Number.isNaN(dt.getTime())) return '';
+    return dt.toLocaleString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: 'America/Chicago',
+      timeZoneName: 'short',
+    });
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Look up the next upcoming or registering 35-chip tournament in KINGS CLUB
+ * (or Midway Union) so ticket winners get an exact time and direct deep-link.
+ * Fail-open: returns null if none scheduled or if the table is unavailable.
+ */
+export async function lookupNextKingsClub35Tournament(supabase, { nowMs = Date.now() } = {}) {
+  if (!supabase || typeof supabase.from !== 'function') return null;
+  try {
+    const cutoffIso = new Date(nowMs - 30 * 60 * 1000).toISOString();
+    const { data, error } = await supabase
+      .from('tournaments')
+      .select('id, name, club_id, union_id, status, start_time, buy_in_amount, guaranteed_prize')
+      .in('status', ['scheduled', 'registering', 'announced', 'ANNOUNCED', 'REGISTERING', 'SCHEDULED'])
+      .gte('start_time', cutoffIso)
+      .order('start_time', { ascending: true })
+      .limit(40);
+    if (error || !Array.isArray(data) || data.length === 0) return null;
+
+    const match = data.find((t) => {
+      const buyIn = Number(t?.buy_in_amount || 0);
+      const belongs = t?.club_id === KINGS_CLUB_UUID || t?.union_id === MIDWAY_UNION_UUID;
+      return belongs && buyIn >= 30 && buyIn <= 35;
+    }) || data.find((t) => t?.club_id === KINGS_CLUB_UUID && Number(t?.buy_in_amount || 0) > 0);
+
+    if (!match?.id) return null;
+    const startLabel = formatCentralDateTime(match.start_time);
+    return {
+      id: match.id,
+      name: cleanShort(match.name, 90) || '35-Chip KINGS CLUB Tournament',
+      buyIn: Number(match.buy_in_amount || 35),
+      guaranteedPrize: Number(match.guaranteed_prize || 0),
+      startTime: match.start_time || null,
+      startLabel,
+      url: `https://smarter.poker/hub/club-arena/tournaments/${encodeURIComponent(match.id)}`,
+      path: `/hub/club-arena/tournaments/${encodeURIComponent(match.id)}`,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function lookupOfferInAdMap(supabase, candidates = []) {
+  const keys = [...new Set(candidates.map((v) => cleanShort(v, 120)).filter(Boolean))];
+  if (!supabase || typeof supabase.from !== 'function' || keys.length === 0) return null;
+  try {
+    const { data } = await supabase
+      .from('club_invite_ad_offer_map')
+      .select('ad_or_campaign_id, offer_type, label')
+      .in('ad_or_campaign_id', keys.slice(0, 10))
+      .limit(5);
+    const hit = Array.isArray(data) && data.length > 0 ? data[0] : null;
+    const normalized = normalizeKingsClubAdOffer(hit?.offer_type);
+    if (!normalized) return null;
+    return {
+      offerType: normalized,
+      adId: hit.ad_or_campaign_id,
+      label: hit.label || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Look up a player's bound Kings Club ad offer across all authoritative sources
+ * in strict priority order:
+ *   1. Existing `club_invite_promo_offers` row (first offer wins)
+ *   2. Explicit offer parameter / signed `app_metadata.signup_referral.adOffer`
+ *   3. `user_metadata.club_invite_offer`
+ *   4. `club_invite_ticket_queue.offer_type`
+ *   5. Matched `meta_lead_ads_intake` row (by matched_user_id, phone_sha256, or email_sha256)
+ *   6. Numeric `ad_id` / `utm_campaign` / `utm_content` lookup in `club_invite_ad_offer_map`
+ */
+export async function resolveUserKingsClubAdOffer(
+  supabase,
+  { userId, explicitOffer = null, email = '', phone = '', utmCampaign = '', utmContent = '' } = {},
+) {
+  if (!supabase || !userId) return null;
+
+  try {
+    const { data: existing } = await supabase
+      .from('club_invite_promo_offers')
+      .select('offer_type, invite_code, ad_id, form_id, utm_campaign, offer_source, status, ticket_id, expires_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (existing?.offer_type) {
+      return {
+        offerType: normalizeKingsClubAdOffer(existing.offer_type),
+        inviteCode: existing.invite_code || 'ZG9YGMZ',
+        adId: existing.ad_id || null,
+        formId: existing.form_id || null,
+        utmCampaign: existing.utm_campaign || null,
+        offerSource: existing.offer_source || 'existing_row',
+        status: existing.status || 'pending',
+        ticketId: existing.ticket_id || null,
+        expiresAt: existing.expires_at || null,
+      };
+    }
+  } catch { /* non-blocking lookup */ }
+
+  let offerType = normalizeKingsClubAdOffer(explicitOffer);
+  let inviteCode = 'ZG9YGMZ';
+  let adId = null;
+  let formId = null;
+  let resolvedCampaign = cleanShort(utmCampaign, 120) || null;
+  let resolvedContent = cleanShort(utmContent, 120) || null;
+  let offerSource = offerType ? 'explicit_param' : null;
+  let resolvedEmail = cleanShort(email, 254);
+
+  if (!offerType && typeof supabase.auth?.admin?.getUserById === 'function') {
+    try {
+      const { data: authRes } = await supabase.auth.admin.getUserById(userId);
+      const u = authRes?.user;
+      if (u) {
+        if (!resolvedEmail && typeof u.email === 'string') resolvedEmail = u.email.trim();
+        const appRef = u.app_metadata?.signup_referral;
+        adId = cleanShort(appRef?.adId || u.user_metadata?.club_invite_ad_id, 64) || adId;
+        formId = cleanShort(appRef?.formId || u.user_metadata?.club_invite_form_id, 64) || formId;
+        resolvedCampaign = cleanShort(u.user_metadata?.acquisition_utm_campaign || resolvedCampaign, 120) || null;
+        resolvedContent = cleanShort(u.user_metadata?.acquisition_utm_content || resolvedContent, 120) || null;
+        const metaOffer = normalizeKingsClubAdOffer(appRef?.adOffer || u.user_metadata?.club_invite_offer);
+        if (metaOffer) {
+          offerType = metaOffer;
+          offerSource = appRef?.adOffer ? 'signed_referral' : 'user_metadata';
+          inviteCode = cleanShort(appRef?.code || u.user_metadata?.club_invite_code || 'ZG9YGMZ', 24).toUpperCase() || 'ZG9YGMZ';
+        }
+        if (!offerType) {
+          const inferredMeta = inferKingsClubAdOfferFromCampaign({
+            utmCampaign: resolvedCampaign,
+            utmContent: resolvedContent,
+          });
+          if (inferredMeta) {
+            offerType = inferredMeta;
+            offerSource = 'utm_campaign';
+          }
+        }
+      }
+    } catch { /* non-blocking auth read */ }
+  }
+
+  if (!offerType) {
+    try {
+      const { data: qRow } = await supabase
+        .from('club_invite_ticket_queue')
+        .select('offer_type, invite_code, utm_campaign, utm_content')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (qRow?.utm_campaign && !resolvedCampaign) resolvedCampaign = cleanShort(qRow.utm_campaign, 120) || null;
+      if (qRow?.utm_content && !resolvedContent) resolvedContent = cleanShort(qRow.utm_content, 120) || null;
+      const qOffer = normalizeKingsClubAdOffer(qRow?.offer_type)
+        || inferKingsClubAdOfferFromCampaign({ utmCampaign: qRow?.utm_campaign, utmContent: qRow?.utm_content });
+      if (qOffer) {
+        offerType = qOffer;
+        inviteCode = cleanShort(qRow?.invite_code || inviteCode, 24).toUpperCase() || 'ZG9YGMZ';
+        offerSource = 'ticket_queue';
+      }
+    } catch { /* non-blocking queue read */ }
+  }
+
+  if (!offerType) {
+    try {
+      const emailSha = resolvedEmail ? hashEmailForCrm(resolvedEmail) : '';
+      const phoneSha = phone ? hashPhoneForLeadMatch(phone) : '';
+      let leadRow = null;
+
+      const { data: byUser } = await supabase
+        .from('meta_lead_ads_intake')
+        .select('offer_type, ad_name, ad_id, form_id')
+        .eq('matched_user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (byUser) leadRow = byUser;
+
+      if (!leadRow && phoneSha) {
+        const { data: byPhone } = await supabase
+          .from('meta_lead_ads_intake')
+          .select('offer_type, ad_name, ad_id, form_id')
+          .eq('phone_sha256', phoneSha)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (byPhone) leadRow = byPhone;
+      }
+
+      if (!leadRow && emailSha) {
+        const { data: byEmail } = await supabase
+          .from('meta_lead_ads_intake')
+          .select('offer_type, ad_name, ad_id, form_id')
+          .eq('email_sha256', emailSha)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (byEmail) leadRow = byEmail;
+      }
+
+      if (leadRow) {
+        adId = cleanShort(leadRow.ad_id, 64) || adId;
+        formId = cleanShort(leadRow.form_id, 64) || formId;
+        const inferredLead = normalizeKingsClubAdOffer(leadRow.offer_type)
+          || inferKingsClubAdOfferFromCampaign({ adName: leadRow.ad_name });
+        if (inferredLead) {
+          offerType = inferredLead;
+          offerSource = 'meta_lead_intake';
+        }
+      }
+    } catch { /* non-blocking lead intake fallback */ }
+  }
+
+  if (!offerType) {
+    const fallbackUtm = inferKingsClubAdOfferFromCampaign({ utmCampaign: resolvedCampaign, utmContent: resolvedContent });
+    if (fallbackUtm) {
+      offerType = fallbackUtm;
+      offerSource = 'utm_fallback';
+    }
+  }
+
+  if (!offerType) {
+    const mapHit = await lookupOfferInAdMap(supabase, [adId, formId, resolvedCampaign, resolvedContent]);
+    if (mapHit?.offerType) {
+      offerType = mapHit.offerType;
+      adId = adId || mapHit.adId;
+      offerSource = 'ad_offer_map';
+    }
+  }
+
+  if (!offerType) return null;
+
+  return {
+    offerType,
+    inviteCode,
+    adId,
+    formId,
+    utmCampaign: resolvedCampaign,
+    offerSource: offerSource || 'inferred',
+    status: 'pending',
+    ticketId: null,
+    expiresAt: null,
+  };
+}
+
+/**
+ * Idempotently record a user's first-touch Kings Club ad offer in
+ * `public.club_invite_promo_offers` and stamp `club_invite_ticket_queue.offer_type`.
+ * Never disburses money; safe to call at signup completion before verification.
+ */
+export async function seedKingsClubAdOffer(
+  supabase,
+  {
+    userId,
+    offerType = null,
+    inviteCode = 'ZG9YGMZ',
+    adId = null,
+    formId = null,
+    utmCampaign = null,
+    utmContent = null,
+    offerSource = null,
+    email = '',
+    phone = '',
+    clientIp = '',
+    carrierType = null,
+  } = {},
+) {
+  if (!supabase || !userId) return { seeded: false, offerType: null };
+
+  const resolved = await resolveUserKingsClubAdOffer(supabase, {
+    userId,
+    explicitOffer: offerType,
+    email,
+    phone,
+    utmCampaign,
+    utmContent,
+  });
+
+  if (!resolved?.offerType) return { seeded: false, offerType: null };
+
+  const canonical = describeKingsClubAdOffer(resolved.offerType);
+  if (!canonical) return { seeded: false, offerType: null };
+
+  const cleanCode = cleanShort(inviteCode || resolved.inviteCode || 'ZG9YGMZ', 24).toUpperCase() || 'ZG9YGMZ';
+  const ipHash = clientIp ? hashClaimIpAddress(clientIp) : '';
+  const cleanCarrier = cleanShort(carrierType, 40).toLowerCase() || null;
+
+  try {
+    await supabase.from('club_invite_promo_offers').upsert(
+      {
+        user_id: userId,
+        club_id: KINGS_CLUB_UUID,
+        union_id: MIDWAY_UNION_UUID,
+        invite_code: cleanCode,
+        offer_type: canonical.key,
+        amount: canonical.amount,
+        status: 'pending',
+        ad_id: cleanShort(adId || resolved.adId, 64) || null,
+        form_id: cleanShort(formId || resolved.formId, 64) || null,
+        utm_campaign: cleanShort(utmCampaign || resolved.utmCampaign, 120) || null,
+        offer_source: cleanShort(offerSource || resolved.offerSource, 64) || null,
+        ...(ipHash ? { claim_ip_sha256: ipHash } : {}),
+        ...(cleanCarrier ? { carrier_type: cleanCarrier } : {}),
+      },
+      { onConflict: 'user_id', ignoreDuplicates: true },
+    );
+  } catch { /* non-blocking seed */ }
+
+  if (ipHash || cleanCarrier) {
+    try {
+      const patch = { updated_at: new Date().toISOString() };
+      if (ipHash) patch.claim_ip_sha256 = ipHash;
+      if (cleanCarrier) patch.carrier_type = cleanCarrier;
+      await supabase
+        .from('club_invite_promo_offers')
+        .update(patch)
+        .eq('user_id', userId)
+        .in('status', ['pending', 'manual_review']);
+    } catch { /* non-blocking telemetry stamp */ }
+  }
+
+  try {
+    await supabase
+      .from('club_invite_ticket_queue')
+      .update({
+        offer_type: canonical.key,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('user_id', userId)
+      .is('offer_type', null);
+  } catch { /* non-blocking queue stamp */ }
+
+  return { seeded: true, offerType: canonical.key, amount: canonical.amount, offer: canonical };
+}
+
+export function buildAutoPayoutConfirmationEmail({
+  offerType,
+  username = '',
+  expiresAt = null,
+  nextTournament35 = null,
+}) {
+  const offer = describeKingsClubAdOffer(offerType);
+  if (!offer) return null;
+  const alias = cleanShort(username, 40) || 'Player';
+  const playUrl = offer.key === 'ticket35'
+    ? (nextTournament35?.url || `https://smarter.poker/hub/club-arena/clubs/${KINGS_CLUB_UUID}/cashier?tab=tickets`)
+    : 'https://smarter.poker/hub/club-arena/?welcome=chips';
+
+  if (offer.key === 'chips25') {
+    const subject = 'Your 25 Free Bankroll Builder Chips Are In KINGS CLUB!';
+    const text = [
+      `Hey ${alias},`,
+      '',
+      'Both your phone and email are verified, and your 25 Free Bankroll Builder Chips have been automatically added to your KINGS CLUB wallet!',
+      '',
+      `Open KINGS CLUB and start playing: ${playUrl}`,
+      '',
+      'Good luck at the tables,',
+      'Dan (KingFish) & The Smarter.Poker Team',
+    ].join('\n');
+    const html = `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#0b0f17;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#e8eef7;">
+<div style="max-width:520px;margin:0 auto;background:#121a26;border:1px solid #223047;border-radius:12px;padding:28px;">
+<h1 style="margin:0 0 12px;font-size:22px;color:#ffffff;">25 Free Chips Added To KINGS CLUB</h1>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, both your phone and email are verified and your <strong>25 Free Bankroll Builder Chips</strong> are ready in your KINGS CLUB wallet.</p>
+<p style="margin:0 0 20px;"><a href="${playUrl}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">Open KINGS CLUB Tables</a></p>
+<p style="margin:0;font-size:12px;color:#8fa3bf;">Good luck at the tables - Dan (KingFish) &amp; Smarter.Poker</p>
+</div></body></html>`;
+    return { subject, text, html };
+  }
+
+  const expiryText = expiresAt
+    ? new Date(expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' })
+    : '30 days from today';
+  const nextEventLine = nextTournament35?.name
+    ? `Next 35-chip tournament: ${nextTournament35.name}${nextTournament35.startLabel ? ` (${nextTournament35.startLabel})` : ''}.`
+    : '';
+  const ctaText = nextTournament35?.name ? 'Register For The Next 35 Tournament' : 'View My 35 Ticket In Cashier';
+
+  const subject = 'Your 35 Free KINGS CLUB Tournament Ticket Is Ready!';
+  const text = [
+    `Hey ${alias},`,
+    '',
+    'Both your phone and email are verified, and your 35 Free Tournament Ticket has been automatically added to your KINGS CLUB Cashier under Tickets!',
+    '',
+    ...(nextEventLine ? [nextEventLine, ''] : []),
+    `Use it to enter any 35-chip KINGS CLUB tournament before ${expiryText} (valid for 30 days).`,
+    '',
+    `${ctaText}: ${playUrl}`,
+    '',
+    'Good luck at the tables,',
+    'Dan (KingFish) & The Smarter.Poker Team',
+  ].join('\n');
+  const html = `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#0b0f17;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#e8eef7;">
+<div style="max-width:520px;margin:0 auto;background:#121a26;border:1px solid #223047;border-radius:12px;padding:28px;">
+<h1 style="margin:0 0 12px;font-size:22px;color:#ffffff;">35 Tournament Ticket Added To KINGS CLUB</h1>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, both your phone and email are verified and your <strong>35 Free Tournament Ticket</strong> is waiting in your KINGS CLUB Cashier under Tickets.</p>
+${nextEventLine ? `<p style="margin:0 0 14px;padding:10px 12px;background:#0b1322;border:1px solid #38bdf8;border-radius:8px;font-size:14px;color:#dff4ff;"><strong>${escapeHtml(nextEventLine)}</strong></p>` : ''}
+<p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#cbd5e1;">Use it to enter any 35-chip tournament before <strong>${escapeHtml(expiryText)}</strong> (valid 30 days).</p>
+<p style="margin:0 0 20px;"><a href="${escapeHtml(playUrl)}" style="display:inline-block;background:#38bdf8;color:#06121f;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">${escapeHtml(ctaText)}</a></p>
+<p style="margin:0;font-size:12px;color:#8fa3bf;">Good luck at the tables - Dan (KingFish) &amp; Smarter.Poker</p>
+</div></body></html>`;
+  return { subject, text, html };
+}
+
+/**
+ * Attempt atomic auto-payout of a player's bound Kings Club ad offer
+ * (`chips25` or `ticket35`) from the Midway Union promo wallet.
+ *
+ * Safe to call repeatedly from verify-otp, email/verify, email/verify-code,
+ * signup-details, complete-registration, admin override, or cron.
+ */
+export async function attemptKingsClubAdOfferAutoPayout(
+  supabase,
+  {
+    userId,
+    explicitOffer = null,
+    email = '',
+    phone = '',
+    deviceId = null,
+    clientIp = '',
+    carrierType = null,
+    adminOverride = false,
+    sendEmail = sendTransactionalEmail,
+    sendCapi = sendMetaActivationEvent,
+  } = {},
+) {
+  if (!supabase || !userId || typeof supabase.rpc !== 'function') {
+    return { attempted: false, status: 'unavailable' };
+  }
+
+  const resolved = await resolveUserKingsClubAdOffer(supabase, {
+    userId,
+    explicitOffer,
+    email,
+    phone,
+  });
+
+  if (!resolved?.offerType) {
+    return { attempted: false, status: 'no_offer' };
+  }
+
+  // Stamp claim IP hash & carrier type before RPC so velocity & VoIP guards run atomically.
+  const ipHash = clientIp ? hashClaimIpAddress(clientIp) : '';
+  const cleanCarrier = cleanShort(carrierType, 40).toLowerCase() || null;
+  if (ipHash || cleanCarrier) {
+    try {
+      await seedKingsClubAdOffer(supabase, {
+        userId,
+        offerType: resolved.offerType,
+        inviteCode: resolved.inviteCode || 'ZG9YGMZ',
+        adId: resolved.adId || null,
+        formId: resolved.formId || null,
+        utmCampaign: resolved.utmCampaign || null,
+        offerSource: resolved.offerSource || null,
+        email,
+        phone,
+        clientIp,
+        carrierType: cleanCarrier,
+      });
+    } catch { /* non-blocking pre-stamp */ }
+  }
+
+  const { data, error } = await supabase.rpc('fn_claim_kings_club_ad_offer', {
+    p_user_id: userId,
+    p_offer_type: resolved.offerType,
+    p_invite_code: resolved.inviteCode || 'ZG9YGMZ',
+    p_ad_id: resolved.adId || null,
+    p_form_id: resolved.formId || null,
+    p_utm_campaign: resolved.utmCampaign || null,
+    p_offer_source: resolved.offerSource || null,
+    p_device_id: deviceId || null,
+    p_admin_override: adminOverride === true,
+  });
+
+  if (error) {
+    return { attempted: true, success: false, status: 'rpc_error', error: error.message, offerType: resolved.offerType };
+  }
+
+  const status = data?.status || 'unknown';
+  const offerType = normalizeKingsClubAdOffer(data?.offer_type) || resolved.offerType;
+  let nextTournament35 = null;
+  if (offerType === 'ticket35' && (status === 'auto_issued' || status === 'already_issued')) {
+    nextTournament35 = await lookupNextKingsClub35Tournament(supabase);
+  }
+  const playUrl = offerType === 'ticket35'
+    ? (nextTournament35?.path || `/hub/club-arena/clubs/${KINGS_CLUB_UUID}/cashier?tab=tickets&welcome=ticket`)
+    : '/hub/club-arena/?welcome=chips';
+
+  // Player confirmation & Meta CAPI are separate. The host's original card reads the persisted status.
+  if (data?.success === true && status === 'auto_issued' && data?.replayed !== true) {
+    let playerEmail = cleanShort(email, 254);
+    let playerPhone = cleanShort(phone, 32);
+    let username = '';
+    try {
+      const [{ data: prof }, authLookup] = await Promise.all([
+        supabase.from('profiles').select('username, phone').eq('id', userId).maybeSingle(),
+        playerEmail || typeof supabase.auth?.admin?.getUserById !== 'function'
+          ? Promise.resolve({ data: null })
+          : supabase.auth.admin.getUserById(userId).catch(() => ({ data: null })),
+      ]);
+      username = prof?.username || '';
+      if (!playerPhone && typeof prof?.phone === 'string') playerPhone = prof.phone.trim();
+      if (!playerEmail && authLookup?.data?.user?.email) {
+        playerEmail = authLookup.data.user.email.trim();
+      }
+    } catch { /* non-blocking lookup */ }
+
+    if (playerEmail && typeof sendEmail === 'function') {
+      try {
+        const msg = buildAutoPayoutConfirmationEmail({
+          offerType,
+          username,
+          expiresAt: data?.expires_at || null,
+          nextTournament35,
+        });
+        if (msg) {
+          await sendEmail({
+            to: playerEmail,
+            subject: msg.subject,
+            html: msg.html,
+            text: msg.text,
+            idempotencyKey: `kc-ad-offer-paid:${userId}:${offerType}`,
+          });
+        }
+      } catch { /* non-blocking confirmation email */ }
+    }
+
+    if (typeof sendCapi === 'function') {
+      try {
+        await sendCapi({
+          eventName: 'OfferAutoIssued',
+          eventId: `kc_offer_paid_${userId}_${offerType}`,
+          userId,
+          email: playerEmail,
+          phone: playerPhone,
+          clientIp: cleanShort(clientIp, 64) || undefined,
+          eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
+          customData: {
+            offer_type: offerType,
+            amount: Number(data?.amount || (offerType === 'ticket35' ? 35 : 25)),
+            club_id: KINGS_CLUB_UUID,
+            invite_code: resolved.inviteCode || 'ZG9YGMZ',
+          },
+        });
+      } catch { /* non-blocking CAPI feedback */ }
+    }
+
+  } else if (status === 'daily_cap_reached' || status === 'insufficient_promo_balance' || status === 'paused') {
+    // One operational incident per reason per day. No player details or personal push.
+    try {
+      const summaryText = status === 'daily_cap_reached'
+        ? 'Daily cap reached. Review queued offers in Signup Health.'
+        : status === 'paused'
+          ? `Auto-payouts are currently paused (${offerType}). Review queued offers in Signup Health.`
+          : 'Midway Union promo wallet reached its reserve floor. Review queued offers in Signup Health.';
+      const { error: issue } = await supabase.rpc('fn_record_operational_alert', {
+        p_source: 'kings-club-ad-offers',
+        p_event_key: `kc_ad_offer_breaker:${status}:${new Date().toISOString().slice(0, 10)}`,
+        p_alertname: 'KingsClubAdOfferNeedsReview',
+        p_status: 'firing',
+        p_severity: 'warning',
+        p_payload: {
+          target_task_id: '01a09b86-5ba8-7290-8657-1041f13dd3ca',
+          summary: summaryText,
+          status,
+          offer_type: offerType,
+          url: '/admin/signup-health#kings-club-tickets',
+        },
+      });
+      if (issue) throw issue;
+    } catch (issue) {
+      console.warn('[kings-club-ad-offer] Operational receipt unavailable', issue?.code || 'write_failed');
+    }
+  }
+
+  return {
+    attempted: true,
+    success: data?.success === true,
+    replayed: data?.replayed === true,
+    status,
+    reason: data?.reason || null,
+    offerType,
+    amount: Number(data?.amount || 0),
+    ticketId: data?.ticket_id || null,
+    transactionId: data?.transaction_id || null,
+    expiresAt: data?.expires_at || null,
+    todayCount: data?.today_count ?? null,
+    dailyCap: data?.daily_cap ?? KINGS_CLUB_AD_OFFER_DAILY_CAP,
+    nextTournament35,
+    playUrl,
+  };
+}
+
+/**
+ * Hourly cron job step (rides existing /api/cron/signup-welcome-back — zero net-new crons):
+ *   1. Expires unused 35-chip promo tickets past 30 days & refunds Midway Union promo wallet.
+ *   2. Retries pending dual-verified offers (e.g. player verified before joining club or during freeze).
+ *   3. 45-min verification nudge for pending ad offers (SMS if phone verified & email missing; email if phone missing).
+ *   4. Day 23 (7d left) & Day 28 (2d left) `ticket35` unused expiry reminders.
+ *   5. 24h first-hand activation nudge for auto-paid players still at 0 hands played.
+ *   6. Silent auto-payout stall canary alert (`fn_record_operational_alert`).
+ */
+export async function runKingsClubAdOfferSweep(
+  supabase,
+  { sendEmail = sendTransactionalEmail, sendSms = null, limit = 50, nowMs = Date.now(), log = () => {} } = {},
+) {
+  const out = {
+    expiredCount: 0,
+    expireFailedCount: 0,
+    retriedCount: 0,
+    paidCount: 0,
+    verifyNudgesSent: 0,
+    expiryWarn7dSent: 0,
+    expiryWarn2dSent: 0,
+    firstHandNudgesSent: 0,
+    stallCanaryAlerted: false,
+  };
+  if (!supabase || typeof supabase.rpc !== 'function') return out;
+
+  const nowIso = new Date(nowMs).toISOString();
+  const cappedLimit = Math.max(1, Math.min(Number(limit) || 50, 50));
+
+  // 1. 30-day unused ticket expiration sweep
+  try {
+    const { data: expRes, error: expErr } = await supabase.rpc('fn_expire_kings_club_ad_promo_tickets', {
+      p_limit: Math.max(1, Math.min(Number(limit) || 50, 200)),
+    });
+    if (!expErr && expRes) {
+      out.expiredCount = Number(expRes.expired_count || 0);
+      out.expireFailedCount = Number(expRes.failed_count || 0);
+    }
+  } catch (err) {
+    log(`[kings-club-ad-offers] expiry sweep failed: ${err?.message || err}`);
+  }
+
+  // 2. Pending verified retry + 45-min verification nudge
+  try {
+    const { data: pendingRows } = await supabase
+      .from('club_invite_promo_offers')
+      .select('user_id, offer_type, created_at, verify_nudge_sent_at')
+      .eq('status', 'pending')
+      .order('created_at', { ascending: true })
+      .limit(cappedLimit);
+
+    if (Array.isArray(pendingRows) && pendingRows.length > 0) {
+      const userIds = [...new Set(pendingRows.map((r) => r.user_id).filter(Boolean))];
+      const profById = new Map();
+      for (let i = 0; i < userIds.length; i += 50) {
+        const batch = userIds.slice(i, i + 50);
+        const { data: profs } = await supabase
+          .from('profiles')
+          .select('id, username, email, phone, phone_verified, email_verified')
+          .in('id', batch);
+        for (const p of profs || []) {
+          if (p?.id) profById.set(p.id, p);
+        }
+      }
+
+      const nudgeMinMs = 45 * 60 * 1000;
+      const nudgeMaxMs = 24 * 60 * 60 * 1000;
+
+      for (const row of pendingRows) {
+        const prof = profById.get(row.user_id);
+        if (!prof) continue;
+
+        if (prof.phone_verified === true && prof.email_verified === true) {
+          out.retriedCount += 1;
+          const res = await attemptKingsClubAdOfferAutoPayout(supabase, {
+            userId: row.user_id,
+            explicitOffer: row.offer_type,
+            email: prof.email || '',
+            phone: prof.phone || '',
+            sendEmail,
+          });
+          if (res?.success && res?.status === 'auto_issued' && !res?.replayed) {
+            out.paidCount += 1;
+          }
+          continue;
+        }
+
+        // 45-min to 24h single verification nudge
+        const ageMs = row.created_at ? (nowMs - Date.parse(row.created_at)) : 0;
+        if (!row.verify_nudge_sent_at && ageMs >= nudgeMinMs && ageMs <= nudgeMaxMs) {
+          const offerDesc = describeKingsClubAdOffer(row.offer_type);
+          if (!offerDesc) continue;
+          const rewardLabel = offerDesc.key === 'ticket35'
+            ? '35 Free KINGS CLUB Tournament Ticket'
+            : '25 Free Bankroll Builder Chips';
+          let nudged = false;
+
+          // Case A: Phone verified, email still missing -> send SMS nudge (most common mobile IAB drop-off)
+          if (prof.phone_verified === true && prof.email_verified !== true && typeof sendSms === 'function' && prof.phone) {
+            try {
+              const smsRes = await sendSms(
+                `Smarter.Poker KINGS CLUB: Your ${rewardLabel} is reserved! Enter your 6-digit email code or tap the email link to auto-unlock it now: https://smarter.poker/hub/verify-phone`,
+                { to: prof.phone, sb: supabase },
+              );
+              nudged = Boolean(smsRes?.ok);
+            } catch { /* non-blocking SMS nudge */ }
+          }
+
+          // Case B: Phone missing, email available -> send concise email nudge
+          if (!nudged && prof.phone_verified !== true && typeof sendEmail === 'function' && prof.email) {
+            try {
+              const alias = cleanShort(prof.username, 40) || 'Player';
+              const verifyUrl = 'https://smarter.poker/hub/verify-phone';
+              const eRes = await sendEmail({
+                to: prof.email,
+                subject: `Your ${rewardLabel} Is Still Waiting In KINGS CLUB`,
+                text: `Hey ${alias},\n\nYour ${rewardLabel} is reserved for your KINGS CLUB account. Finish verifying your phone & email in 15 seconds to unlock it automatically:\n${verifyUrl}\n\nDan (KingFish) & Smarter.Poker`,
+                html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Your ${escapeHtml(rewardLabel)} Is Waiting</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, finish verifying your phone &amp; email in 15 seconds and your <strong>${escapeHtml(rewardLabel)}</strong> will drop into KINGS CLUB automatically.</p><p style="margin:0;"><a href="${verifyUrl}" style="display:inline-block;background:#38bdf8;color:#06121f;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Unlock My KINGS CLUB Offer</a></p></div>`,
+                idempotencyKey: `kc-offer-verify-nudge:${row.user_id}`,
+              });
+              nudged = Boolean(eRes?.ok);
+            } catch { /* non-blocking email nudge */ }
+          }
+
+          if (nudged) {
+            out.verifyNudgesSent += 1;
+            try {
+              await supabase
+                .from('club_invite_promo_offers')
+                .update({ verify_nudge_sent_at: nowIso, updated_at: nowIso })
+                .eq('user_id', row.user_id)
+                .is('verify_nudge_sent_at', null);
+            } catch { /* non-blocking stamp */ }
+          }
+        }
+      }
+    }
+  } catch (err) {
+    log(`[kings-club-ad-offers] pending retry/nudge failed: ${err?.message || err}`);
+  }
+
+  // 3. Day 23 (7d left) & Day 28 (2d left) unused ticket35 expiry reminders
+  try {
+    const sevenDaysAheadIso = new Date(nowMs + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: expSoonRows } = await supabase
+      .from('club_invite_promo_offers')
+      .select('user_id, ticket_id, expires_at, expiry_warn_7d_sent_at, expiry_warn_2d_sent_at')
+      .eq('status', 'auto_issued')
+      .eq('offer_type', 'ticket35')
+      .not('ticket_id', 'is', null)
+      .gt('expires_at', nowIso)
+      .lte('expires_at', sevenDaysAheadIso)
+      .limit(30);
+
+    if (Array.isArray(expSoonRows) && expSoonRows.length > 0) {
+      const ticketIds = [...new Set(expSoonRows.map((r) => r.ticket_id).filter(Boolean))];
+      const activeTicketIds = new Set();
+      if (ticketIds.length > 0) {
+        const { data: tickets } = await supabase
+          .from('tournament_tickets')
+          .select('id, status')
+          .in('id', ticketIds.slice(0, 30));
+        for (const t of tickets || []) {
+          if (t?.id && String(t.status || '').toLowerCase() === 'active') activeTicketIds.add(t.id);
+        }
+      }
+
+      const nextTournament35 = activeTicketIds.size > 0
+        ? await lookupNextKingsClub35Tournament(supabase, { nowMs })
+        : null;
+
+      for (const row of expSoonRows) {
+        if (!activeTicketIds.has(row.ticket_id)) continue;
+        const msLeft = Date.parse(row.expires_at) - nowMs;
+        const is2dWindow = msLeft <= 2 * 24 * 60 * 60 * 1000;
+        const needs2d = is2dWindow && !row.expiry_warn_2d_sent_at;
+        const needs7d = !is2dWindow && !row.expiry_warn_7d_sent_at;
+        if (!needs2d && !needs7d) continue;
+
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('username, email')
+          .eq('id', row.user_id)
+          .maybeSingle();
+        if (!prof?.email || typeof sendEmail !== 'function') continue;
+
+        const daysLeft = Math.max(1, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
+        const alias = cleanShort(prof.username, 40) || 'Player';
+        const link = nextTournament35?.url || `https://smarter.poker/hub/club-arena/clubs/${KINGS_CLUB_UUID}/cashier?tab=tickets`;
+        const stageTag = needs2d ? '2d' : '7d';
+        const eRes = await sendEmail({
+          to: prof.email,
+          subject: `Reminder: Your 35 KINGS CLUB Ticket Expires In ${daysLeft} Day${daysLeft === 1 ? '' : 's'}`,
+          text: `Hey ${alias},\n\nYour free 35-chip KINGS CLUB tournament ticket expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}. Register for an upcoming 35-chip tournament before it expires:\n${link}\n\nGood luck at the tables,\nDan (KingFish) & Smarter.Poker`,
+          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Your 35 Ticket Expires In ${daysLeft} Day${daysLeft === 1 ? '' : 's'}</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, do not let your free <strong>35-chip KINGS CLUB Tournament Ticket</strong> go unused!${nextTournament35?.name ? ` Next up: <strong>${escapeHtml(nextTournament35.name)}</strong>${nextTournament35.startLabel ? ` (${escapeHtml(nextTournament35.startLabel)})` : ''}.` : ''}</p><p style="margin:0;"><a href="${escapeHtml(link)}" style="display:inline-block;background:#38bdf8;color:#06121f;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Use My 35 Ticket Now</a></p></div>`,
+          idempotencyKey: `kc-ticket-expiry-warn:${row.ticket_id}:${stageTag}`,
+        }).catch(() => ({ ok: false }));
+
+        if (eRes?.ok) {
+          const col = needs2d ? 'expiry_warn_2d_sent_at' : 'expiry_warn_7d_sent_at';
+          if (needs2d) out.expiryWarn2dSent += 1;
+          else out.expiryWarn7dSent += 1;
+          await supabase
+            .from('club_invite_promo_offers')
+            .update({ [col]: nowIso, updated_at: nowIso })
+            .eq('user_id', row.user_id)
+            .is(col, null);
+        }
+      }
+    }
+  } catch (err) {
+    log(`[kings-club-ad-offers] expiry warning sweep failed: ${err?.message || err}`);
+  }
+
+  // 4. 24h First-Hand Activation Nudge for auto-paid players still at 0 hands played
+  try {
+    const cutoff24hIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+    const cutoff7dIso = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: paidRows } = await supabase
+      .from('club_invite_promo_offers')
+      .select('user_id, offer_type, claimed_at')
+      .eq('status', 'auto_issued')
+      .is('first_hand_nudge_sent_at', null)
+      .lte('claimed_at', cutoff24hIso)
+      .gte('claimed_at', cutoff7dIso)
+      .limit(25);
+
+    if (Array.isArray(paidRows) && paidRows.length > 0 && typeof sendEmail === 'function') {
+      const uids = [...new Set(paidRows.map((r) => r.user_id).filter(Boolean))];
+      const { data: profs } = await supabase
+        .from('profiles')
+        .select('id, username, email, total_hands_played')
+        .in('id', uids.slice(0, 25));
+      const profMap = new Map((profs || []).map((p) => [p.id, p]));
+
+      for (const row of paidRows) {
+        const prof = profMap.get(row.user_id);
+        if (!prof?.email) continue;
+        if (Number(prof.total_hands_played || 0) > 0) {
+          await supabase
+            .from('club_invite_promo_offers')
+            .update({ first_hand_nudge_sent_at: nowIso, updated_at: nowIso })
+            .eq('user_id', row.user_id)
+            .is('first_hand_nudge_sent_at', null);
+          continue;
+        }
+        const alias = cleanShort(prof.username, 40) || 'Player';
+        const isTicket = row.offer_type === 'ticket35';
+        const url = isTicket
+          ? `https://smarter.poker/hub/club-arena/clubs/${KINGS_CLUB_UUID}/cashier?tab=tickets`
+          : 'https://smarter.poker/hub/club-arena/';
+        const eRes = await sendEmail({
+          to: prof.email,
+          subject: isTicket
+            ? 'Your 35 Free KINGS CLUB Ticket Is Sitting In Your Cashier'
+            : 'Your 25 Free KINGS CLUB Chips Are Ready At The Tables',
+          text: `Hey ${alias},\n\nYour ${isTicket ? '35 Free Tournament Ticket is' : '25 Free Bankroll Builder Chips are'} already live in KINGS CLUB waiting for your first hand!\n\nJump in now: ${url}\n\nSee you at the tables,\nDan (KingFish) & Smarter.Poker`,
+          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Ready For Your First Hand In KINGS CLUB?</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${isTicket ? '35 Free Tournament Ticket is' : '25 Free Bankroll Builder Chips are'}</strong> already waiting for you in KINGS CLUB.</p><p style="margin:0;"><a href="${escapeHtml(url)}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Open KINGS CLUB Now</a></p></div>`,
+          idempotencyKey: `kc-offer-first-hand-nudge:${row.user_id}`,
+        }).catch(() => ({ ok: false }));
+        if (eRes?.ok) {
+          out.firstHandNudgesSent += 1;
+          await supabase
+            .from('club_invite_promo_offers')
+            .update({ first_hand_nudge_sent_at: nowIso, updated_at: nowIso })
+            .eq('user_id', row.user_id)
+            .is('first_hand_nudge_sent_at', null);
+        }
+      }
+    }
+  } catch (err) {
+    log(`[kings-club-ad-offers] first-hand nudge failed: ${err?.message || err}`);
+  }
+
+  // 5. Silent Auto-Payout Stall Canary (>= 5 dual-verified pending offers in 24h & 0 auto-payouts)
+  try {
+    const since24h = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+    const { data: recentOffers } = await supabase
+      .from('club_invite_promo_offers')
+      .select('user_id, status')
+      .gte('created_at', since24h)
+      .limit(200);
+    if (Array.isArray(recentOffers) && recentOffers.length >= 5) {
+      const paid24h = recentOffers.filter((r) => r.status === 'auto_issued').length;
+      const pendingIds = recentOffers.filter((r) => r.status === 'pending').map((r) => r.user_id).filter(Boolean);
+      if (paid24h === 0 && pendingIds.length >= 5) {
+        const { data: dualProfs } = await supabase
+          .from('profiles')
+          .select('id')
+          .in('id', pendingIds.slice(0, 50))
+          .eq('phone_verified', true)
+          .eq('email_verified', true);
+        if (Array.isArray(dualProfs) && dualProfs.length >= 5) {
+          const { error: canaryErr } = await supabase.rpc('fn_record_operational_alert', {
+            p_source: 'kings-club-ad-offers',
+            p_event_key: `kc_ad_offer_stall:${nowIso.slice(0, 10)}`,
+            p_alertname: 'KingsClubAdOfferAutoPayoutStalled',
+            p_status: 'firing',
+            p_severity: 'critical',
+            p_payload: {
+              target_task_id: '01a09b86-5ba8-7290-8657-1041f13dd3ca',
+              summary: `${dualProfs.length} dual-verified ad-offer players pending with 0 auto-payouts in 24h. Check pause switches, promo wallet floor, or RPC health.`,
+              dual_verified_pending: dualProfs.length,
+              paid_24h: paid24h,
+              url: '/admin/signup-health#kings-club-tickets',
+            },
+          });
+          if (!canaryErr) out.stallCanaryAlerted = true;
+        }
+      }
+    }
+  } catch (err) {
+    log(`[kings-club-ad-offers] stall canary check failed: ${err?.message || err}`);
+  }
+
+  return out;
+}

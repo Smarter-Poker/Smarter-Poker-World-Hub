@@ -75,7 +75,9 @@ test('verified receipts build private same-surface destinations only', () => {
 
 test('checkout status requires owner and session matched backing records', async () => {
   const status = await read('pages/api/store/checkout-status.js');
-  assert.match(status, /lookupRecord\(session, userId\)/);
+  assert.match(status, /lookupRecord\(session, userId, recover = false\)/);
+  assert.match(status, /lookupRecord\(session, user\.id, recover\)/);
+  assert.match(status, /\.eq\('stripe_invoice_id', invoiceId\)/);
   assert.match(status, /\.eq\('user_id', userId\)/);
   assert.match(status, /\.eq\('stripe_checkout_session_id', session\.id\)/);
   assert.match(status, /\.eq\('stripe_subscription_id', subscriptionId\)/);

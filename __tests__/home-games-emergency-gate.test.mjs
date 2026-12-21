@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readManageConsole } from './helpers/home-game-manage-source.mjs';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
@@ -41,15 +42,6 @@ const rosterPagePath = path.join(
   'home-games',
   '[id]',
   'roster.js'
-);
-const managePagePath = path.join(
-  repoRoot,
-  'pages',
-  'hub',
-  'commander',
-  'home-games',
-  '[id]',
-  'manage.js'
 );
 const groupDetailPagePath = path.join(
   repoRoot,
@@ -309,7 +301,7 @@ test('World roster removal requires a normalized server-authorized membership id
 });
 
 test('World group settings expose only visibility states the schema can persist', async () => {
-  const source = await readFile(managePagePath, 'utf8');
+  const source = readManageConsole();
   assert.match(source, /<option value="private">/);
   assert.match(source, /<option value="public">/);
   assert.doesNotMatch(source, /<option value="friends">/);

@@ -17,7 +17,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
 import { passFrontDoor, FrontDoorRefusal } from '../../src/lib/security/frontDoorClient';
-import { getAuthUser } from '../../src/lib/authUtils';
+import { getAuthUser, getFreshAccessToken } from '../../src/lib/authUtils';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 // [2026-05-03] Defense-in-depth: this page has a 'signup' mode that uses a
 // stripped-down supabase.auth.signUp(). The canonical signup flow lives at
@@ -36,16 +36,34 @@ import {
   reportAuthError,
   takeAuthErrorDetail,
 } from '../../src/lib/authErrors';
-import { authSwitchHref, isSafeRelativePath, safeClubArenaPath } from '../../src/lib/clubInvite';
+import {
+  authSwitchHref,
+  autoJoinInvitedClub,
+  claimInvite,
+  clearPendingInvite,
+  isSafeRelativePath,
+  normalizeInviteCode,
+  readPendingInvite,
+  rememberInvite,
+  safeClubArenaPath,
+} from '../../src/lib/clubInvite';
 import {
   claimPendingCommanderInvite,
   readPendingCommanderInvite,
   safePostAuthInvitePath,
 } from '../../src/lib/commanderMemberInvite';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
+import {
+  FACEBOOK_OAUTH_SCOPES,
+  detectInAppBrowser,
+  googleBlockedInAppMessage,
+  shouldPromoteFacebookAuth,
+} from '../../src/lib/auth/inAppBrowser.mjs';
+import { firstTouchMetadata } from '../../src/lib/acquisition/firstTouch.mjs';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { readGuestQuizHandoffFromUrl } from '../../src/lib/trivia/guestQuizHandoff.mjs';
+import { formatClubHostIdentity } from '../../src/lib/clubInvitePromo.mjs';
 
 // The first screen after signing in offers the welcome package (Verify or
 // Skip) to a player who has not verified a phone and has not skipped it
@@ -83,9 +101,31 @@ function navigateWithFreshAuth(destination, router) {
   router.push(destination);
 }
 
-export default function LoginPage() {
+export async function getServerSideProps({ req, res, query }) {
+  try {
+    const binding = await import('../../src/lib/signupReferralBinding');
+    const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
+    let referral = await binding.readOrPromoteSignupReferral(req, res);
+    if (!referral && typeof rawInvite === 'string' && rawInvite.trim()) {
+      referral = await binding.bindSignupReferral(req, res, rawInvite.trim(), 'club');
+    }
+    if (referral?.kind === 'club') {
+      const enriched = typeof binding.enrichClubReferralHost === 'function'
+        ? await binding.enrichClubReferralHost(referral)
+        : referral;
+      return { props: { initialClubReferral: enriched || referral } };
+    }
+  } catch {
+    /* Non-blocking: ordinary login works unchanged. */
+  }
+  return { props: { initialClubReferral: null } };
+}
+
+export default function LoginPage({ initialClubReferral = null } = {}) {
   const router = useRouter();
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
+  const loginClubReferral = initialClubReferral?.kind === 'club' ? initialClubReferral : null;
+  const loginClubName = loginClubReferral?.clubName || '';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -97,6 +137,7 @@ export default function LoginPage() {
   const [existingUser, setExistingUser] = useState(null); // Track if already signed in
   const [oauthLoading, setOauthLoading] = useState(''); // Google OAuth loading state
   const commanderClaimDestRef = useRef(null);
+  const clubInviteDestRef = useRef(null);
 
   // The provider's own words, carried here in sessionStorage by /auth/callback.
   // Rendered under the headline message; never comes from the URL, so it cannot
@@ -137,6 +178,7 @@ export default function LoginPage() {
   // snapshotted in the same commit - so whichever ran second wrote the other's
   // deleted param straight back into the URL, and a refresh resurrected the
   // very error this is supposed to clear. They strip both params in one pass.
+  const hadAuthErrorRef = useRef(false);
   useEffect(() => {
     if (!router.isReady) return;
 
@@ -149,6 +191,7 @@ export default function LoginPage() {
         : null;
 
     if (codeRaw) {
+      hadAuthErrorRef.current = true;
       const code = String(codeRaw);
       setError(authErrorMessage(code));
       // Only shows when it adds something: takeAuthErrorDetail drops a detail
@@ -190,22 +233,29 @@ export default function LoginPage() {
     // Only allow internal redirects (prevent open redirect attacks).
     // '//evil.com' is protocol-relative and WOULD leave the site — block it.
     if (r && typeof r === 'string' && isSafeRelativePath(r)) return r;
-    const fallback = commanderClaimDestRef.current || '/hub';
+    const fallback = clubInviteDestRef.current || commanderClaimDestRef.current || '/hub';
     return typeof safeRedirectPath === 'function' ? safeRedirectPath(r, fallback) : fallback;
   }, [router.query.redirect, router.query.next, router.query.returnTo, router.query.callbackUrl]);
 
   // /auth/callback with ?next= when this page was given somewhere to return
   // to (a club invite join page, a protected page), so a magic link or OAuth
-  // sign-in lands there too. getRedirectUrl() only ever returns a same-origin
-  // relative path.
+  // sign-in lands there too. Always includes signup_profile=1 (and active
+  // signup_referral) so a brand-new user who accidentally signs up from
+  // /auth/login is routed to Step 2 (Poker Alias + Avatar + 18+ confirmation);
+  // returning users have isNewSocialSignup(user) === false and go straight in.
   const callbackUrl = useCallback(() => {
     const base = `${window.location.origin}/auth/callback`;
+    const rawInvite = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
+    const inviteCode = normalizeInviteCode(rawInvite || initialClubReferral?.code);
+    const extra = inviteCode
+      ? `signup_profile=1&signup_referral=${encodeURIComponent(inviteCode)}`
+      : 'signup_profile=1';
     if (!router.query.redirect && !router.query.next && !router.query.returnTo && !router.query.callbackUrl) {
-      return base;
+      return `${base}?${extra}`;
     }
     const target = getRedirectUrl();
-    return `${base}?next=${encodeURIComponent(target)}`;
-  }, [getRedirectUrl, router.query.redirect, router.query.next, router.query.returnTo, router.query.callbackUrl]);
+    return `${base}?next=${encodeURIComponent(target)}&${extra}`;
+  }, [getRedirectUrl, initialClubReferral?.code, router.query.redirect, router.query.next, router.query.returnTo, router.query.callbackUrl, router.query?.invite]);
 
   // ── [2026-08-04] Server-side error visibility ────────────────────────────
   // Local-only errors were invisible after the tab closed and looked
@@ -220,23 +270,34 @@ export default function LoginPage() {
       const prefill = sessionStorage.getItem('login_email_prefill');
       if (prefill) { setEmail(prefill); sessionStorage.removeItem('login_email_prefill'); return; }
     } catch { /* storage may be unavailable */ }
-    const savedEmail = localStorage.getItem('smarter-poker-remembered-email');
-    const wasRemembered = localStorage.getItem('smarter-poker-remember-me') === 'true';
-    if (savedEmail && wasRemembered) {
-      setEmail(savedEmail);
-      setRememberMe(true);
-    }
+    try {
+      const savedEmail = localStorage.getItem('smarter-poker-remembered-email');
+      const wasRemembered = localStorage.getItem('smarter-poker-remember-me') === 'true';
+      if (savedEmail && wasRemembered) {
+        setEmail(savedEmail);
+        setRememberMe(true);
+      }
+    } catch { /* storage may be unavailable */ }
   }, []);
 
   useEffect(() => {
     // Check for existing Supabase session
     async function checkSession() {
+      // Never auto-bounce a user who was sent here because their token expired
+      // or was rejected (authError=no_session / session_expired) — even after
+      // Effect 1 strips authError from router.query via shallow replace.
+      if (router.query.authError) return;
+      if (hadAuthErrorRef.current) return;
       const user = await getAuthUser();
       if (user) {
         // ONLY auto-redirect if user was bounced FROM a protected page (?redirect= or ?next= param)
-        // If they explicitly navigated to /auth/login, let them see the form
+        // AND has a verified non-expired access token.
         if (router.query.redirect || router.query.next || router.query.returnTo || router.query.callbackUrl) {
-          sessionStorage.setItem('just_authenticated', 'true');
+          if (typeof getFreshAccessToken === 'function') {
+            const freshToken = await getFreshAccessToken().catch(() => null);
+            if (!freshToken) return;
+          }
+          try { sessionStorage.setItem('just_authenticated', 'true'); } catch { /* storage blocked */ }
           navigateWithFreshAuth(getRedirectUrl(), router);
         } else {
           // Show "already signed in" banner instead of auto-redirecting
@@ -351,17 +412,24 @@ export default function LoginPage() {
       }
 
       // Remember device if checkbox is checked
-      if (rememberMe) {
-        localStorage.setItem('smarter-poker-remembered-email', safeEmail);
-        localStorage.setItem('smarter-poker-remember-me', 'true');
-      } else {
-        localStorage.removeItem('smarter-poker-remembered-email');
-        localStorage.removeItem('smarter-poker-remember-me');
+      try {
+        if (rememberMe) {
+          localStorage.setItem('smarter-poker-remembered-email', safeEmail);
+          localStorage.setItem('smarter-poker-remember-me', 'true');
+        } else {
+          localStorage.removeItem('smarter-poker-remembered-email');
+          localStorage.removeItem('smarter-poker-remember-me');
+        }
+      } catch {
+        /* storage may be blocked in restricted Safari/WebViews */
       }
 
       // Reset any prior invite destination before MFA/redirect resolution.
       if (typeof commanderClaimDestRef !== 'undefined' && commanderClaimDestRef) {
         commanderClaimDestRef.current = null;
+      }
+      if (typeof clubInviteDestRef !== 'undefined' && clubInviteDestRef) {
+        clubInviteDestRef.current = null;
       }
 
       // ── Step 2: second factor, if this browser isn't already trusted ──
@@ -395,6 +463,38 @@ export default function LoginPage() {
         }
       }
 
+      // ── Step 2.6: Claim & join any active club invite on email/password sign-in ──
+      // Never auto-join if the account still has Step 2 (Poker Alias + Avatar) pending.
+      if (!requireMfaRedirect && data?.user?.app_metadata?.signup_profile_details_pending !== true) {
+        try {
+          const accessToken = data?.session?.access_token;
+          const rawInvite = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
+          const queryCode = normalizeInviteCode(rawInvite || initialClubReferral?.code);
+          const pending = queryCode ? { code: queryCode, firstSeen: Date.now() } : (typeof readPendingInvite === 'function' ? readPendingInvite() : null);
+          if (accessToken && pending?.code && typeof claimInvite === 'function') {
+            const claimed = await claimInvite(accessToken, pending);
+            if (claimed?.success && claimed?.status !== 'blocked') {
+              if (typeof autoJoinInvitedClub === 'function' && (claimed.club?.club_id != null || claimed.club?.id)) {
+                try {
+                  await autoJoinInvitedClub(accessToken, {
+                    clubId: claimed.club.id,
+                    clubNumber: claimed.club.club_id,
+                    userId: data.user.id,
+                  });
+                } catch { /* non-blocking: club join page retries idempotently */ }
+              }
+              const safeJoin = safeClubArenaPath(claimed.join_path);
+              if (safeJoin && typeof clubInviteDestRef !== 'undefined' && clubInviteDestRef) {
+                clubInviteDestRef.current = safeJoin;
+              }
+              if (typeof clearPendingInvite === 'function') clearPendingInvite();
+            }
+          }
+        } catch (_clubInviteErr) {
+          /* non-blocking */
+        }
+      }
+
       if (requireMfaRedirect) {
         const dest = getRedirectUrl();
         await opening;
@@ -407,7 +507,7 @@ export default function LoginPage() {
 
       await opening;
       // The gesture opening has already played before authenticated navigation.
-      sessionStorage.setItem('just_authenticated', 'true');
+      try { sessionStorage.setItem('just_authenticated', 'true'); } catch { /* storage blocked */ }
       navigateWithFreshAuth(await withPhoneWelcome(getRedirectUrl(), data?.user), router);
     } catch (err) {
       cancelOpening();
@@ -416,19 +516,23 @@ export default function LoginPage() {
         setError(err.message);
         return;
       }
-      reportAuthError('login_form_submit', err);
-
       // ── [Phase 6.1.19] Account enumeration defense ──────────────────
       // Supabase normalises both "email not found" and "wrong password"
       // to a single `invalid login credentials` error, so the backend
-      // itself is enumeration-safe. The legacy copy said "Invalid
-      // Password" which implied the email was valid — we replace it
-      // with neutral wording. For rate limit / server errors we still
-      // show a generic message.
+      // itself is enumeration-safe. Expected user credential entry typos
+      // render inline validation only and are NOT logged to client_crash_log.
       const msg = (err?.message || '').toLowerCase();
-      if (msg.includes('invalid login credentials') || msg.includes('invalid credentials')) {
+      const isExpectedInvalidCredentials =
+        err?.code === 'invalid_credentials' ||
+        msg.includes('invalid login credentials') ||
+        msg.includes('invalid credentials');
+      if (!isExpectedInvalidCredentials) {
+        reportAuthError('login_form_submit', err);
+      }
+
+      if (isExpectedInvalidCredentials) {
         setError(
-          "Email Or Password Doesn't Match. Use The Magic Link Below To Sign In Without A Password."
+          "Email Or Password Doesn't Match. Use The Magic Link, Google, Or Facebook Below To Sign In."
         );
       } else if (msg.includes('email not confirmed')) {
         setError(
@@ -516,11 +620,81 @@ export default function LoginPage() {
     }
   };
 
+  const [iabInfo, setIabInfo] = useState({
+    isInAppBrowser: false,
+    isMetaIAB: false,
+    isFacebookIAB: false,
+    isMessengerIAB: false,
+    isInstagramIAB: false,
+    googleBlocked: false,
+    appName: null,
+  });
+  const [promoteFacebook, setPromoteFacebook] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const handleCopyLoginLink = async () => {
+    if (typeof window === 'undefined') return;
+    const href = window.location.href;
+    let copied = false;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(href);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied && typeof document !== 'undefined' && document.body) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = href;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 3500);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof detectInAppBrowser !== 'function') return;
+    const rawInv = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
+    if (rawInv && typeof rememberInvite === 'function') rememberInvite(rawInv);
+    const ua = window.navigator?.userAgent || '';
+    const detected = detectInAppBrowser(ua);
+    setIabInfo(detected);
+    const hasClubInvite = Boolean(loginClubReferral || rawInv);
+    setPromoteFacebook(
+      hasClubInvite
+        ? Boolean(detected?.googleBlocked)
+        : shouldPromoteFacebookAuth({
+            userAgent: ua,
+            query: router.query,
+            firstTouch: firstTouchMetadata(),
+          })
+    );
+  }, [router.query, loginClubReferral]);
+
   // ─────────────────────────────────────────────────────────────────────────
   // OAUTH SIGN IN (Google, Facebook)
   // ─────────────────────────────────────────────────────────────────────────
   const handleOAuthSignIn = async (provider) => {
     if (isLoading || oauthLoading) return;
+    if (provider === 'google' && typeof iabInfo !== 'undefined' && iabInfo?.googleBlocked) {
+      setError(googleBlockedInAppMessage(iabInfo));
+      setErrorDetail(null);
+      return;
+    }
     const opening = beginOpening();
     setError(null);
     setErrorDetail(null);
@@ -559,6 +733,13 @@ export default function LoginPage() {
       // A new Google account can be created from this page too; bind any
       // campaign to this exact flow (src/lib/acquisition/firstTouch.mjs).
       const attributionNonce = beginOAuthAttribution();
+      const loginDeepNext = router?.query?.redirect || router?.query?.next;
+      const loginDeepNextStr = Array.isArray(loginDeepNext) ? loginDeepNext[0] : loginDeepNext;
+      if (loginDeepNextStr && typeof document !== 'undefined') {
+        void import('../../src/lib/meta/attributionCookie.mjs')
+          .then((m) => m?.persistOAuthNextCookie?.(loginDeepNextStr))
+          .catch(() => {});
+      }
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
@@ -566,12 +747,10 @@ export default function LoginPage() {
           skipBrowserRedirect: true,
           queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
           // ASK FACEBOOK FOR A NAME AND A PICTURE, NOT JUST AN ADDRESS.
-          // Supabase's Facebook default is `email` alone, so the session came
-          // back with no `name` and no `picture` - which is why an OAuth
-          // signup's username fell through to `Player<N>` and its avatar to
-          // nothing. `public_profile` is granted to every Live app without
-          // review; `email` is the one that needs Meta's approval.
-          scopes: provider === 'facebook' ? 'email,public_profile' : undefined,
+          // Supabase GoTrue automatically adds `email` as Facebook's base
+          // scope; passing FACEBOOK_OAUTH_SCOPES ('public_profile') yields the
+          // clean deduplicated `scope=email public_profile`.
+          scopes: provider === 'facebook' ? FACEBOOK_OAUTH_SCOPES : undefined,
         },
       });
       if (error) throw error;
@@ -606,10 +785,19 @@ export default function LoginPage() {
       {OpeningComponent}
       <Head>
         <title>Sign In | Smarter.Poker</title>
-        <meta name="description" content="Sign In To Continue To Smarter.Poker." />
+        <meta name="description" content="Sign In To Your Smarter.Poker Account For GTO Training, Private Poker Clubs, Live Venues And Bankroll Tracking." />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="Smarter.Poker" />
+        <meta property="og:title" content="Sign In | Smarter.Poker" />
+        <meta property="og:description" content="Sign In To Your Smarter.Poker Account For GTO Training, Private Poker Clubs, Live Venues And Bankroll Tracking." />
+        <meta property="og:image" content="https://smarter.poker/images/og-card.jpg" />
+        <meta property="og:image:alt" content="Sign In To Smarter.Poker" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="Sign In | Smarter.Poker" />
+        <meta name="twitter:description" content="Sign In To Your Smarter.Poker Account For GTO Training, Private Poker Clubs, Live Venues And Bankroll Tracking." />
         <meta name="robots" content="noindex, nofollow" />
       </Head>
-      <BridgeAuthShell title="Welcome Back">
+      <BridgeAuthShell title={loginClubName ? `Sign In For ${loginClubName}` : 'Welcome Back'}>
         <AuthEntryChoices current="login" query={router.query} />
         {existingUser ? (
           <div key="existing-user" className="bridge-field" aria-label="Signed In Account">
@@ -620,7 +808,7 @@ export default function LoginPage() {
               title="Continue To Hub"
               onClick={async () => {
                 await beginOpening();
-                sessionStorage.setItem('just_authenticated', 'true');
+                try { sessionStorage.setItem('just_authenticated', 'true'); } catch { /* storage blocked */ }
                 router.push('/hub');
               }}
               disabled={isLoading}
@@ -639,6 +827,52 @@ export default function LoginPage() {
           </div>
         ) : (
           <>
+            {initialClubReferral?.kind === 'club' && (() => {
+              const host = typeof formatClubHostIdentity === 'function'
+                ? formatClubHostIdentity(initialClubReferral)
+                : { clubDisplayName: initialClubReferral.clubName || 'Smarter.Poker Club', hostDisplayName: initialClubReferral.alias || 'Your Host' };
+              return (
+                <div
+                  className="bridge-club-login-card"
+                  data-testid="login-club-invite-banner"
+                  role="status"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    marginBottom: '14px',
+                    padding: '11px 13px',
+                    borderRadius: '10px',
+                    border: '1.5px solid rgba(246, 201, 91, 0.5)',
+                    background: 'linear-gradient(155deg, rgba(246, 201, 91, 0.14), rgba(10, 24, 38, 0.94))',
+                    color: '#eef6ff',
+                  }}
+                >
+                  {initialClubReferral.clubLogoUrl ? (
+                    <img
+                      src={initialClubReferral.clubLogoUrl}
+                      alt={`${host.clubDisplayName} Logo`}
+                      style={{ width: 42, height: 42, borderRadius: 10, objectFit: 'cover', flex: 'none', border: '1px solid rgba(246, 201, 91, 0.6)' }}
+                    />
+                  ) : null}
+                  <div style={{ display: 'grid', gap: 2, minWidth: 0, flex: 1 }}>
+                    <strong style={{ fontSize: '0.94rem', color: '#ffffff' }}>
+                      Sign In To Join {host.clubDisplayName}
+                    </strong>
+                    <span style={{ fontSize: '0.8rem', color: '#f6c95b', fontWeight: 600 }}>
+                      Invited By {host.hostDisplayName} · Your {host.clubDisplayName} Host &amp; Agent
+                    </span>
+                  </div>
+                  {initialClubReferral.inviterAvatarUrl ? (
+                    <img
+                      src={initialClubReferral.inviterAvatarUrl}
+                      alt={host.hostDisplayName}
+                      className="bridge-club-login-avatar"
+                    />
+                  ) : null}
+                </div>
+              );
+            })()}
             {triviaHandoff ? (
               <div
                 data-trivia-login-handoff-callout="true"
@@ -663,6 +897,18 @@ export default function LoginPage() {
                 <div className="bridge-feedback" role={error ? 'alert' : 'status'}>
                   <span>{error || message}</span>
                   {error && errorDetail && <div>{errorDetail}</div>}
+                  {error && iabInfo?.googleBlocked && /Google Sign-In Is Blocked/i.test(String(error)) && (
+                    <div>
+                      <button
+                        type="button"
+                        className="bridge-link"
+                        data-testid="copy-login-link-btn"
+                        onClick={handleCopyLoginLink}
+                      >
+                        {linkCopied ? 'Link Copied - Paste In Safari Or Chrome' : 'Copy Sign-In Link To Open In Safari Or Chrome'}
+                      </button>
+                    </div>
+                  )}
                   <button
                     type="button"
                     className="bridge-link"
@@ -747,25 +993,50 @@ export default function LoginPage() {
               </button>
             </form>
             <div className="bridge-divider"><span>Or</span></div>
-            <div className="bridge-providers">
-              <button
-                type="button"
-                className="bridge-provider bridge-google"
-                onClick={() => handleOAuthSignIn('google')}
-                disabled={!!oauthLoading || isLoading}
-              >
-                <span aria-hidden="true" className="bridge-provider-mark" />
-                {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-              </button>
-              <button
-                type="button"
-                className="bridge-provider bridge-facebook"
-                onClick={() => handleOAuthSignIn('facebook')}
-                disabled={!!oauthLoading || isLoading}
-              >
-                <span aria-hidden="true" className="bridge-provider-mark" />
-                {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
-              </button>
+            <div className="bridge-providers" data-facebook-first={promoteFacebook ? 'true' : 'false'}>
+              {promoteFacebook ? (
+                <>
+                  <button
+                    type="button"
+                    className="bridge-provider bridge-facebook"
+                    onClick={() => handleOAuthSignIn('facebook')}
+                    disabled={!!oauthLoading || isLoading}
+                  >
+                    <span aria-hidden="true" className="bridge-provider-mark" />
+                    {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+                  </button>
+                  <button
+                    type="button"
+                    className="bridge-provider bridge-google"
+                    onClick={() => handleOAuthSignIn('google')}
+                    disabled={!!oauthLoading || isLoading}
+                  >
+                    <span aria-hidden="true" className="bridge-provider-mark" />
+                    {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="bridge-provider bridge-google"
+                    onClick={() => handleOAuthSignIn('google')}
+                    disabled={!!oauthLoading || isLoading}
+                  >
+                    <span aria-hidden="true" className="bridge-provider-mark" />
+                    {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                  </button>
+                  <button
+                    type="button"
+                    className="bridge-provider bridge-facebook"
+                    onClick={() => handleOAuthSignIn('facebook')}
+                    disabled={!!oauthLoading || isLoading}
+                  >
+                    <span aria-hidden="true" className="bridge-provider-mark" />
+                    {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+                  </button>
+                </>
+              )}
             </div>
             <p className="bridge-foot">
               New Here?{' '}

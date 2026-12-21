@@ -2,10 +2,12 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  *  TOURNAMENT LATE-REGISTRATION & RE-ENTRY ICM EV CALCULATOR (/tools/late-reg-calculator)
  * ═══════════════════════════════════════════════════════════════════════════════
- * Computes ICM chip appreciation and dollar EV of entering a tournament at
- * Level 1 vs late-registering at 15BB, 20BB, 25BB, or 30BB based on buy-in,
- * rake/fee %, total entries, % field remaining at close of registration, and
- * estimated skill edge (ROI %).
+ * Prices one late-registration starting stack with exact Malmuth-Harville ICM
+ * (every opponent still in assumed to hold an equal stack) against a payout
+ * ladder built by the payout calculator module, from buy-in, fee %, total
+ * entries and % of the field remaining. All math lives in
+ * src/lib/poker/tools/late-reg-calculator.mjs. The projected net EV lines add
+ * the player's own ROI and skill-kept inputs and are labelled as estimates.
  *
  * House style: Title Case, zero em dashes, #SmarterCasinoRealism theme.
  */
@@ -21,9 +23,20 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r3 from '../../src/components/tools/ToolPagesR3.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  LATE_REG_DEFAULTS,
+  LATE_REG_MODEL_LINE,
+  LATE_REG_PROJECTION_LINE,
+  formatSignedPct,
+  lateRegReferenceLadder,
+  solveLateRegSpot,
+} from '../../src/lib/poker/tools/late-reg-calculator.mjs';
+import { PAYOUT_STRUCTURE_PRESETS, resolvePayoutPreset, toNumber } from '../../src/lib/poker/tools/payout-calculator.mjs';
 
 const LATE_REG_PRESETS = [
   {
@@ -68,59 +81,26 @@ const LATE_REG_PRESETS = [
   },
 ];
 
-const LATE_REG_BENCHMARK_TABLE = [
-  {
-    fieldLeft: '100% Remaining (Level 1 Entry)',
-    icmBoost: '+0.0% ICM Boost',
-    startingChipValue: '$90.00 (On $100+$10)',
-    breakevenRoi: '+10.0% Skill ROI Required',
-    verdict: 'Enter Level 1 When Your Postflop Deep-Stack Skill Edge Exceeds 15% To 25% ROI',
-  },
-  {
-    fieldLeft: '75% Of Field Remaining (30BB Entry)',
-    icmBoost: '+7.2% ICM Boost',
-    startingChipValue: '$96.48',
-    breakevenRoi: '+3.6% Skill ROI Required',
-    verdict: 'Sweet Spot For Balanced MTT Grinders: Cuts 3 Hours Of Play While Offsetting 65% Of Rake',
-  },
-  {
-    fieldLeft: '60% Of Field Remaining (20BB Entry)',
-    icmBoost: '+12.8% ICM Boost',
-    startingChipValue: '$101.52',
-    breakevenRoi: '0.0% (Instant +$1.52 ICM Profit)',
-    verdict: 'Late-Reg Stack Already Worth More Than Full Buy-In + Rake Due To Early Eliminations',
-  },
-  {
-    fieldLeft: '50% Of Field Remaining (15BB Max Late-Reg)',
-    icmBoost: '+17.5% ICM Boost',
-    startingChipValue: '$105.75',
-    breakevenRoi: '0.0% (Instant +$5.75 ICM Profit)',
-    verdict: 'Highest Hourly $/Hr For Short-Stack Push/Fold Specialists And Multi-Tablers',
-  },
-  {
-    fieldLeft: '40% Of Field Remaining (12BB Near Money Bubble)',
-    icmBoost: '+23.4% ICM Boost',
-    startingChipValue: '$111.06',
-    breakevenRoi: '0.0% (Instant +$11.06 ICM Profit)',
-    verdict: 'Mandatory Max Late-Reg Spot Even For Zero-Edge Players Facing Top Regs',
-  },
-];
+// Figures quoted in the copy are computed from the same module as the
+// calculator, for the page's opening inputs.
+const DEFAULT_SPOT = solveLateRegSpot(LATE_REG_DEFAULTS);
+const money = (n) => Number(n).toFixed(2);
 
 const LATE_REG_FAQS = [
   {
     question: 'Why Does Late-Registering A Poker Tournament Increase Your Starting Stack ICM Dollar Value?',
     answer:
-      'Every Player Who Busts Before Registration Closes Forfeits Their Claim On The Prize Pool While Leaving 100% Of Their Entry Fee Inside The Net Prize Pool. When You Late-Register With Half The Field Already Eliminated, Your Fresh Starting Stack Captures An Immediate Share Of Those Eliminated Players Equity.',
+      `The Prize Pool Already Holds Every Entry, But Only The Survivors Can Win It, And ICM Values A Short Stack At More Than Its Share Of The Chips. With ${DEFAULT_SPOT.playersRemaining} Of ${DEFAULT_SPOT.entries} Entries Left And Equal Opponent Stacks, Exact Malmuth-Harville ICM Prices One Starting Stack At ${DEFAULT_SPOT.icmMultiplier.toFixed(3)}x Its Level 1 Value (${formatSignedPct(DEFAULT_SPOT.freeIcmPct)}). The Gain Is Real But Modest, And It Depends On The Payout Ladder: Under Winner-Take-All It Is Zero.`,
   },
   {
     question: 'When Is Entering At Level 1 More Profitable Than Max Late-Registration?',
     answer:
-      'Entering At Level 1 Is More Profitable When You Have A Large Deep-Stack Skill Edge Against Weak Recreational Opponents Who Bust Early. If Your Deep-Stack Skill ROI Exceeds The ICM Appreciation Gained By Waiting, Playing From Hand 1 Maximizes Total Dollar EV.',
+      'Entering At Level 1 Is More Profitable When The Skill Edge You Give Up By Skipping The Early Levels Is Worth More Than The ICM Gain From Waiting. The Calculator Shows Both Sides Using Your Own ROI And The Share Of Your Edge You Expect To Keep; Those Two Inputs Are Your Assumptions, Not Computed Values.',
   },
   {
     question: 'How Does Late-Registration Affect Your Tournament Hourly Winrate ($/Hr)?',
     answer:
-      'Even If Entering At Level 1 Produces Slightly Higher Total Dollar EV Per Tournament, Late-Registering Shaves 2 To 4 Hours Off Your Time Investment Per Bullet, Which Often Doubles Your Realized Hourly Winrate ($/Hr).',
+      'Late-Registering Removes The Hours Spent In The Early Levels From Each Entry, So The Same Dollar EV Is Earned In Less Time. This Calculator Prices The Stack, Not The Hours: Divide Each Net EV By The Hours You Expect To Play To Compare Hourly Rates.',
   },
 ];
 
@@ -132,6 +112,8 @@ export default function LateRegCalculatorPage() {
   const [fieldRemainingPct, setFieldRemainingPct] = useState(50);
   const [lateRegBb, setLateRegBb] = useState(15);
   const [playerRoiPct, setPlayerRoiPct] = useState(18);
+  const [skillKeptPct, setSkillKeptPct] = useState(LATE_REG_DEFAULTS.keepPct);
+  const [payoutPresetId, setPayoutPresetId] = useState(LATE_REG_DEFAULTS.payout);
   const [activePresetId, setActivePresetId] = useState('preset_max_late_15bb');
 
   useEffect(() => {
@@ -148,12 +130,18 @@ export default function LateRegCalculatorPage() {
   useEffect(() => {
     if (!router.isReady) return;
     const q = router.query;
-    if (q.buyin !== undefined) setBuyIn(Math.max(5, Number(q.buyin) || 500));
-    if (q.rake !== undefined) setRakePct(Math.max(0, Math.min(30, Number(q.rake) || 10)));
-    if (q.entries !== undefined) setTotalEntries(Math.max(20, Number(q.entries) || 400));
-    if (q.rem !== undefined) setFieldRemainingPct(Math.max(20, Math.min(100, Number(q.rem) || 50)));
-    if (q.bb !== undefined) setLateRegBb(Number(q.bb) || 15);
-    if (q.roi !== undefined) setPlayerRoiPct(Number(q.roi) || 18);
+    // An empty value falls back to the default; a typed 0 stays 0.
+    if (q.buyin !== undefined) setBuyIn(Math.max(1, toNumber(q.buyin, LATE_REG_DEFAULTS.buyIn)));
+    if (q.rake !== undefined) setRakePct(Math.max(0, Math.min(90, toNumber(q.rake, LATE_REG_DEFAULTS.rakePct))));
+    if (q.entries !== undefined) setTotalEntries(Math.max(2, toNumber(q.entries, LATE_REG_DEFAULTS.entries)));
+    if (q.rem !== undefined) setFieldRemainingPct(Math.max(0, Math.min(100, toNumber(q.rem, LATE_REG_DEFAULTS.remPct))));
+    if (q.bb !== undefined) setLateRegBb(toNumber(q.bb, LATE_REG_DEFAULTS.bb));
+    if (q.roi !== undefined) setPlayerRoiPct(toNumber(q.roi, LATE_REG_DEFAULTS.roiPct));
+    if (q.keep !== undefined) setSkillKeptPct(Math.max(0, Math.min(100, toNumber(q.keep, LATE_REG_DEFAULTS.keepPct))));
+    if (q.payout !== undefined) {
+      const found = resolvePayoutPreset(q.payout);
+      if (found) setPayoutPresetId(found.id);
+    }
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync({
@@ -163,6 +151,8 @@ export default function LateRegCalculatorPage() {
     rem: fieldRemainingPct,
     bb: lateRegBb,
     roi: playerRoiPct,
+    keep: skillKeptPct,
+    payout: payoutPresetId,
   });
 
   const handleSelectPreset = (preset) => {
@@ -184,6 +174,8 @@ export default function LateRegCalculatorPage() {
             rem: preset.fieldRemainingPct,
             bb: preset.lateRegBb,
             roi: preset.playerRoiPct,
+            keep: skillKeptPct,
+            payout: payoutPresetId,
           },
         },
         undefined,
@@ -192,60 +184,48 @@ export default function LateRegCalculatorPage() {
     }
   };
 
+  // All math lives in src/lib/poker/tools/late-reg-calculator.mjs.
+  const spotInput = useMemo(
+    () => ({
+      buyIn,
+      rakePct,
+      entries: totalEntries,
+      remPct: fieldRemainingPct,
+      bb: lateRegBb,
+      roiPct: playerRoiPct,
+      keepPct: skillKeptPct,
+      payout: payoutPresetId,
+    }),
+    [buyIn, rakePct, totalEntries, fieldRemainingPct, lateRegBb, playerRoiPct, skillKeptPct, payoutPresetId]
+  );
+
   const metrics = useMemo(() => {
-    const safeBuyIn = Math.max(5, Number(buyIn) || 500);
-    const safeRake = Math.max(0, Math.min(30, Number(rakePct) ?? 10));
-    const safeEntries = Math.max(20, Math.round(Number(totalEntries) || 400));
-    const safeRemainingPct = Math.max(20, Math.min(100, Number(fieldRemainingPct) || 50));
-    const safeBb = Math.max(10, Math.min(100, Number(lateRegBb) || 15));
-    const safeRoi = Math.max(-50, Math.min(200, Number(playerRoiPct) ?? 18));
-
-    const netBuyInToPool = safeBuyIn * (1 - safeRake / 100);
-    const rakeDollar = safeBuyIn - netBuyInToPool;
-
-    // Empirical Malmuth-Harville ICM power-law appreciation for a 1x starting stack
-    // entering when fraction f = (fieldRemainingPct / 100) of field remains:
-    // ICM multiplier approx f^(-0.235) for standard 15% ITM top-heavy payout curve
-    const remFrac = safeRemainingPct / 100;
-    const icmMultiplier = Math.pow(remFrac, -0.235);
-    const lateRegIcmEntryValue = netBuyInToPool * icmMultiplier;
-    const freeIcmDollarGained = lateRegIcmEntryValue - netBuyInToPool;
-    const freeIcmPctGained = (icmMultiplier - 1) * 100;
-
-    // Skill edge retention at short stack depth relative to 100BB Level 1
-    const depthEdgeRetention = Math.min(1, Math.pow(safeBb / 100, 0.35));
-    const level1ExpectedTotalVal = safeBuyIn * (1 + safeRoi / 100);
-    const level1NetEv = level1ExpectedTotalVal - safeBuyIn;
-
-    const lateRegSkillBonus = netBuyInToPool * (safeRoi / 100) * depthEdgeRetention;
-    const lateRegExpectedTotalVal = lateRegIcmEntryValue + lateRegSkillBonus;
-    const lateRegNetEv = lateRegExpectedTotalVal - safeBuyIn;
-
-    const requiredRoiAtLevel1 = (rakeDollar / netBuyInToPool) * 100;
-    const requiredRoiAtLateReg = Math.max(0, ((safeBuyIn - lateRegIcmEntryValue) / netBuyInToPool) * 100);
-
+    const spot = solveLateRegSpot(spotInput);
     return {
-      safeBuyIn,
-      safeRake,
-      safeEntries,
-      safeRemainingPct,
-      safeBb,
-      safeRoi,
-      netBuyInToPool: netBuyInToPool.toFixed(2),
-      lateRegIcmEntryValue: lateRegIcmEntryValue.toFixed(2),
-      freeIcmDollarGained: freeIcmDollarGained.toFixed(2),
-      freeIcmPctGained: freeIcmPctGained.toFixed(1),
-      level1NetEv: level1NetEv.toFixed(2),
-      lateRegNetEv: lateRegNetEv.toFixed(2),
-      requiredRoiAtLevel1: requiredRoiAtLevel1.toFixed(1),
-      requiredRoiAtLateReg: requiredRoiAtLateReg.toFixed(1),
+      spot,
+      safeBuyIn: spot.buyIn,
+      safeRake: spot.rakePct,
+      safeEntries: spot.entries,
+      safeRemainingPct: spot.remPct,
+      safeBb: spot.bb,
+      safeRoi: spot.roiPct,
+      netBuyInToPool: money(spot.level1StackValue),
+      lateRegIcmEntryValue: money(spot.icmEntryValue),
+      freeIcmDollarGained: money(spot.freeIcmDollars),
+      freeIcmPctGained: spot.freeIcmPct.toFixed(1),
+      level1NetEv: money(spot.level1NetEv),
+      lateRegNetEv: money(spot.lateRegNetEv),
+      requiredRoiAtLevel1: spot.breakEvenEdgeLevel1Pct === null ? '0.0' : spot.breakEvenEdgeLevel1Pct.toFixed(1),
+      requiredRoiAtLateReg: spot.breakEvenEdgeLateRegPct === null ? '0.0' : spot.breakEvenEdgeLateRegPct.toFixed(1),
     };
-  }, [buyIn, rakePct, totalEntries, fieldRemainingPct, lateRegBb, playerRoiPct]);
+  }, [spotInput]);
+
+  const ladderRows = useMemo(() => lateRegReferenceLadder(spotInput), [spotInput]);
 
   const canonicalPath = '/tools/late-reg-calculator';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const pageDesc =
-    'Calculate Tournament Late-Registration ICM Chip Appreciation, Free ICM Dollar Equity Gained At 15BB To 30BB, And Level 1 Vs Max Late-Reg Expected Value.';
+    'Price A Tournament Late-Registration Starting Stack With Exact Malmuth-Harville ICM (Equal Opponent Stacks), See The ICM Equity Gained Over Level 1, And Compare Projected Net EV.';
 
   const schema = useMemo(() => {
     return hubProductSchema({
@@ -253,7 +233,7 @@ export default function LateRegCalculatorPage() {
       name: 'Tournament Late-Reg ICM EV Calculator',
       description: pageDesc,
       applicationCategory: 'GameApplication',
-      applicationSubCategory: 'Tournament Late-Registration & Re-Entry ICM Solver',
+      applicationSubCategory: 'Tournament Late-Registration & Re-Entry ICM Calculator',
       trail: [
         ['Hub', '/hub'],
         ['Poker Tools', '/tools'],
@@ -274,17 +254,23 @@ export default function LateRegCalculatorPage() {
           },
           {
             name: 'Compare Level 1 Vs Max Late-Reg ICM Entry Value And Net EV',
-            text: 'Inspect The Free ICM Dollar Equity Gained And Minimum Required Player ROI To Enter Profitably.',
+            text: 'Inspect The ICM Dollar Equity Gained And The Edge Over The Field Needed To Break Even.',
           },
         ],
       },
     });
   }, [pageDesc]);
 
-  const summaryText = `$${metrics.safeBuyIn} MTT (${metrics.safeRake}% Rake, ${metrics.safeRemainingPct}% Field Remaining At ${metrics.safeBb}BB): Level 1 Stack Value = $${metrics.netBuyInToPool} | Late-Reg ICM Stack Value = $${metrics.lateRegIcmEntryValue} (+$${metrics.freeIcmDollarGained} / +${metrics.freeIcmPctGained}% Free ICM Equity)`;
+  const summaryText = `$${metrics.safeBuyIn} MTT (${metrics.safeRake}% Rake, ${metrics.spot.playersRemaining} Of ${metrics.safeEntries} Entries Left At ${metrics.safeBb}BB): Level 1 Stack Value = $${metrics.netBuyInToPool} | Late-Reg ICM Stack Value = $${metrics.lateRegIcmEntryValue} (${formatSignedPct(metrics.spot.freeIcmPct)} ICM Equity, Exact ICM With Equal Opponent Stacks, ${metrics.spot.payoutLabel})`;
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> A Late-Registration Starting Stack Is Worth More Than The Same Stack At Level 1, But By Less Than Often Claimed. With <strong>{DEFAULT_SPOT.playersRemaining} Of {DEFAULT_SPOT.entries} Entries Left</strong> And Equal Opponent Stacks, Exact Malmuth-Harville ICM Prices It At <strong>{DEFAULT_SPOT.icmMultiplier.toFixed(3)}x Its Level 1 Value ({formatSignedPct(DEFAULT_SPOT.freeIcmPct)})</strong> On The {DEFAULT_SPOT.payoutLabel}. The Gain Depends On The Payout Ladder And On How Uneven The Remaining Stacks Are.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Tournament Late-Reg ICM EV Calculator"
         description={pageDesc}
@@ -292,40 +278,23 @@ export default function LateRegCalculatorPage() {
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Tournament Late-Reg ICM EV Calculator</span>
-          </nav>
-          <Link
-            href="/search"
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              color: '#38bdf8',
-              background: '#101a20',
-              border: '1px solid #334155',
-              borderRadius: '2px',
-              padding: '5px 10px',
-              textDecoration: 'none',
-            }}
-          >
-            Press Cmd+K To Search All 400+ Tools &amp; Guides
-          </Link>
-        </div>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Tournament Late-Registration &amp; Re-Entry ICM EV Calculator
-        </h1>
-
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-          <strong>Direct Answer:</strong> When You Late-Register A Tournament After <strong>40% To 55% Of The Field Has Already Eliminated</strong>, Your Starting Stack Gains <strong>+12% To +20% Free ICM Equity</strong> Automatically, Often Making Your Fresh Stack Worth More Than The Full Buy-In Plus Rake Before A Single Card Is Dealt To You.
-        </p>
-
+      <ToolPageShell
+        slug="late-reg-calculator"
+        crumb="Tournament Late-Reg ICM EV Calculator"
+        heading="Tournament Late-Registration & Re-Entry ICM EV Calculator"
+        helpAnswer={directAnswer}
+        faqs={LATE_REG_FAQS}
+        intro={(
+          <>
+            {directAnswer}
+            <div className={r3.inlineRow}>
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
+          </>
+        )}
+      >
         <CalculatorShareAndPresets
           toolTitle="Tournament Late-Reg ICM EV Calculator"
           toolPath={canonicalPath}
@@ -335,267 +304,200 @@ export default function LateRegCalculatorPage() {
           activePresetId={activePresetId}
         />
 
-        <section
-          aria-label="Interactive Late-Registration ICM Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 16px 0' }}>
+        <section className="sd-panel sd-tool-panel" aria-label="Interactive Late-Registration ICM Calculator">
+          <h2 className="sd-section-title">
             Configure Buy-In, Rake, Field Attrition &amp; Late-Reg Stack Depth
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 20 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Total Tournament Buy-In ($)
-                <input
-                  type="number"
-                  min="5"
-                  step="50"
-                  value={buyIn}
-                  onChange={(e) => setBuyIn(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Total Tournament Buy-In ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="5"
+                step="50"
+                value={buyIn}
+                onChange={(e) => setBuyIn(e.target.value)}
+              />
+            </label>
+
+            <label className="sd-field">
+              <span className="sd-field-label">Rake &amp; Staff Fee (% Of Buy-In)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max="30"
+                step="0.5"
+                value={rakePct}
+                onChange={(e) => setRakePct(e.target.value)}
+              />
+            </label>
+
+            <label className="sd-field">
+              <span className="sd-field-label">Total Tournament Entries</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="2"
+                step="50"
+                value={totalEntries}
+                onChange={(e) => setTotalEntries(e.target.value)}
+              />
+            </label>
+
+            <label className="sd-field">
+              <span className="sd-field-label">% Field Remaining At Late-Reg</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="1"
+                max="100"
+                step="5"
+                value={fieldRemainingPct}
+                onChange={(e) => setFieldRemainingPct(e.target.value)}
+              />
+            </label>
+
+            <label className="sd-field">
+              <span className="sd-field-label">Late-Reg Starting Depth (BB, Display Only)</span>
+              <select
+                className="sd-select"
+                value={lateRegBb}
+                onChange={(e) => setLateRegBb(Number(e.target.value))}
+              >
+                {[15, 20, 25, 30].map((bbVal) => (
+                  <option key={bbVal} value={bbVal}>
+                    {bbVal} Big Blinds At Entry
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="sd-field">
+              <span className="sd-field-label">Your Full-Tournament ROI (%)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="-30"
+                max="150"
+                step="1"
+                value={playerRoiPct}
+                onChange={(e) => setPlayerRoiPct(e.target.value)}
+              />
+            </label>
+
+            <label className="sd-field">
+              <span className="sd-field-label">Skill Edge Kept Entering Late (%, Your Assumption)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max="100"
+                step="5"
+                value={skillKeptPct}
+                onChange={(e) => setSkillKeptPct(e.target.value)}
+              />
+            </label>
+
+            <label className="sd-field">
+              <span className="sd-field-label">Payout Structure</span>
+              <select
+                className="sd-select"
+                value={payoutPresetId}
+                onChange={(e) => setPayoutPresetId(e.target.value)}
+              >
+                {PAYOUT_STRUCTURE_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Level 1 Starting Stack Value</span>
+              <span className="sd-metric-value">${metrics.netBuyInToPool}</span>
+              <span className="sd-metric-note">Projected Level 1 Net EV (Your {metrics.safeRoi}% ROI): ${metrics.level1NetEv}</span>
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Rake &amp; Staff Fee (% Of Buy-In)
-                <input
-                  type="number"
-                  min="0"
-                  max="30"
-                  step="0.5"
-                  value={rakePct}
-                  onChange={(e) => setRakePct(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Late-Reg ICM Entry Value</span>
+              <span className="sd-metric-value sd-emphasis">${metrics.lateRegIcmEntryValue}</span>
+              <span className="sd-metric-note">Projected Late-Reg Net EV ({metrics.spot.keepPct}% Of Edge Kept): ${metrics.lateRegNetEv}</span>
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Total Tournament Entries
-                <input
-                  type="number"
-                  min="20"
-                  step="50"
-                  value={totalEntries}
-                  onChange={(e) => setTotalEntries(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
+            <div className="sd-metric">
+              <span className="sd-metric-label">ICM Equity Gained Over Level 1</span>
+              <span className="sd-metric-value sd-emphasis">+${metrics.freeIcmDollarGained} ({formatSignedPct(metrics.spot.freeIcmPct)})</span>
+              <span className="sd-metric-note">
+                {metrics.spot.playersRemaining} Of {metrics.spot.entries} Left, {metrics.spot.placesPaid} Paid, Cash Chance {metrics.spot.cashProbabilityPct.toFixed(1)}%
+              </span>
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                % Field Remaining At Late-Reg
-                <input
-                  type="number"
-                  min="20"
-                  max="100"
-                  step="5"
-                  value={fieldRemainingPct}
-                  onChange={(e) => setFieldRemainingPct(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Late-Reg Starting Depth (BB)
-                <select
-                  value={lateRegBb}
-                  onChange={(e) => setLateRegBb(Number(e.target.value))}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  {[15, 20, 25, 30].map((bbVal) => (
-                    <option key={bbVal} value={bbVal}>
-                      {bbVal} Big Blinds At Entry
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Your Full-Tournament ROI (%)
-                <input
-                  type="number"
-                  min="-30"
-                  max="150"
-                  step="1"
-                  value={playerRoiPct}
-                  onChange={(e) => setPlayerRoiPct(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Break-Even Edge Over The Field</span>
+              <span className="sd-metric-value">{metrics.requiredRoiAtLateReg}<span className="sd-metric-unit">%</span></span>
+              <span className="sd-metric-note">Vs {metrics.requiredRoiAtLevel1}% Needed At Level 1</span>
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 14 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Level 1 Starting Stack Value
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
-                ${metrics.netBuyInToPool}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Level 1 Net EV (With {metrics.safeRoi}% ROI): ${metrics.level1NetEv}
-              </div>
-            </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Late-Reg ICM Entry Value
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                ${metrics.lateRegIcmEntryValue}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Late-Reg Net EV (At {metrics.safeBb}BB): ${metrics.lateRegNetEv}
-              </div>
-            </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Free ICM Equity Gained
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                +${metrics.freeIcmDollarGained} (+{metrics.freeIcmPctGained}%)
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Captured From {100 - metrics.safeRemainingPct}% Eliminated Field
-              </div>
-            </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Required Break-Even Skill ROI
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.requiredRoiAtLateReg}% ROI
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Vs {metrics.requiredRoiAtLevel1}% Needed At Level 1
-              </div>
-            </div>
-          </div>
+          <p className="sd-tool-note">
+            {LATE_REG_MODEL_LINE} Here: You Hold 1 Starting Stack ({metrics.safeBb} BB), Each Of The {metrics.spot.playersRemaining - 1} Opponents Holds {metrics.spot.opponentStackStarts.toFixed(2)} Starting Stacks ({metrics.spot.opponentStackBb.toFixed(1)} BB), And The Prize Pool Of ${metrics.spot.prizePool.toLocaleString('en-US')} Is Paid On The {metrics.spot.payoutLabel}. Break-Even Edge = (Buy-In - Stack Value) / Stack Value. {LATE_REG_PROJECTION_LINE}
+          </p>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="late-reg-calculator"
-            toolName="Tournament Late-Reg ICM EV Calculator"
-            eyebrow="Free MTT Cloud Sync"
-            title="Save This Late-Registration ICM EV Spot Free"
-            description="Store Late-Entry Equity Boosts, Starting Stack Depths & Tournament ROI Projections Free."
-            ctaLabel="Save Late-Reg Spot Free"
-            summaryText={summaryText}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-late-reg-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="late-reg-calculator"
+          toolName="Tournament Late-Reg ICM EV Calculator"
+          eyebrow="Free MTT Cloud Sync"
+          title="Save This Late-Registration ICM EV Spot Free"
+          description="Store Late-Entry Equity Boosts, Starting Stack Depths & Tournament ROI Projections Free."
+          ctaLabel="Save Late-Reg Spot Free"
+          summaryText={summaryText}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-late-reg-calculator"
+          redirectPath={canonicalPath}
+        />
 
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Tournament Field Attrition &amp; Late-Registration ICM Boost Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Malmuth-Harville Starting Stack ICM Appreciation By Percentage Of Field Remaining At Registration Close
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
+                Exact Malmuth-Harville Value Of One Starting Stack By Share Of Field Remaining, Computed For Your Inputs Above (${metrics.safeBuyIn} Buy-In, {metrics.safeRake}% Fee, {metrics.safeEntries} Entries, {metrics.spot.payoutLabel}), Equal Opponent Stacks Assumed
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Field Remaining</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>ICM Equity Boost</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Stack Value ($100+$10)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Break-Even ROI</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Strategic Verdict</th>
+                <tr>
+                  <th scope="col">Field Remaining</th>
+                  <th scope="col">ICM Equity Boost</th>
+                  <th scope="col">Stack Value</th>
+                  <th scope="col">Break-Even Edge</th>
+                  <th scope="col">Share Of Fee Recovered</th>
                 </tr>
               </thead>
               <tbody>
-                {LATE_REG_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.fieldLeft} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.fieldLeft}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.icmBoost}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.startingChipValue}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.breakevenRoi}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.verdict}</td>
+                {ladderRows.map((row) => (
+                  <tr key={row.remPct}>
+                    <td className="sd-cell-head" data-label="Field Remaining">{row.remPct}% ({row.playersRemaining} Of {row.entries} Players)</td>
+                    <td className="sd-cell-emphasis" data-label="ICM Equity Boost">{formatSignedPct(row.freeIcmPct)}</td>
+                    <td className="sd-cell-value" data-label="Stack Value">${money(row.icmEntryValue)}</td>
+                    <td data-label="Break-Even Edge">{row.breakEvenEdgeLateRegPct === null ? 'N/A' : `${row.breakEvenEdgeLateRegPct.toFixed(1)}%`}</td>
+                    <td data-label="Share Of Fee Recovered">{row.feeRecoveredPct === null ? 'No Fee' : `${row.feeRecoveredPct.toFixed(1)}%`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -620,9 +522,9 @@ export default function LateRegCalculatorPage() {
           title="Tournament Late-Reg ICM EV Calculator"
           canonicalUrl={canonicalUrl}
           badgeType="gto"
-          badgeLabel="Late-Reg ICM Engine"
-          badgeValue="Field Attrition $EV Solver"
-          summary="Calculates Tournament Late-Registration ICM Chip Appreciation, Free ICM Equity Gained, And Break-Even ROI Thresholds."
+          badgeLabel="Late-Reg ICM Calculator"
+          badgeValue="Exact Equal-Stack ICM"
+          summary="Prices A Late-Registration Starting Stack With Exact Malmuth-Harville ICM Against Equal Opponent Stacks And A Stated Payout Ladder, With The Break-Even Edge Over The Field."
           slug="late-reg-calculator"
         />
 
@@ -631,8 +533,8 @@ export default function LateRegCalculatorPage() {
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

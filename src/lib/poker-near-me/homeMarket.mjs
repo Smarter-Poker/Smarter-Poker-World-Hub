@@ -4,6 +4,8 @@
  * corridors with one tap without fighting browser geolocation prompts.
  */
 
+import { toLeafletLatLng } from './mapPoint.mjs';
+
 export const HOME_MARKET_STORAGE_KEY = 'sp_pnm_home_market_v1';
 
 export const TRAVEL_HUB_PRESETS = Object.freeze([
@@ -26,9 +28,9 @@ export function readSavedHomeMarket() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return null;
-    const lat = Number(parsed.lat);
-    const lng = Number(parsed.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    const coords = toLeafletLatLng(parsed.lat, parsed.lng);
+    if (!coords) return null;
+    const [lat, lng] = coords;
     return {
       label: String(parsed.label || [parsed.city, parsed.state].filter(Boolean).join(', ') || 'Saved Home'),
       city: String(parsed.city || ''),
@@ -44,9 +46,9 @@ export function readSavedHomeMarket() {
 
 export function saveHomeMarket(market) {
   if (typeof window === 'undefined' || !window.localStorage || !market) return false;
-  const lat = Number(market.lat);
-  const lng = Number(market.lng);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  const coords = toLeafletLatLng(market.lat, market.lng);
+  if (!coords) return false;
+  const [lat, lng] = coords;
   const record = {
     label: String(market.label || [market.city, market.state].filter(Boolean).join(', ') || 'Home Market').slice(0, 80),
     city: String(market.city || '').slice(0, 60),

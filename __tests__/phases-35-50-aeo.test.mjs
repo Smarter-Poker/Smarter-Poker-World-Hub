@@ -196,6 +196,7 @@ test('Phase 44: MCP Server exposes 70 tools and 24 resource templates plus .well
 
   const bountyResult = await executeMcpTool('calculate_bounty_chip_equity', { bounty_dollars: 50, regular_pool_buyin: 50, starting_stack: 10000, pot_chips: 15000, call_chips: 10000 });
   const bountyJson = JSON.parse(bountyResult.content[0].text);
+  // Computed by the shared bounty module: $50 cash won now / ($50 regular pool / 10,000 chips) = 10,000 chips.
   assert.equal(bountyJson.bounty_chip_equivalent, 10000);
   assert.ok(bountyJson.bounty_adjusted_required_equity_percent < bountyJson.standard_required_equity_percent);
 
@@ -354,7 +355,8 @@ test('Phase 50+: Static HUB_PAGE_SUMMARIES export and 100% World Hub surface Mar
   assert.ok(brMd.includes('Risk Of Ruin (RoR)'), 'bankroll Markdown computes Risk of Ruin');
 
   const pfMd = renderPushFoldCalculatorMarkdown({ stackBb: 10, position: 'BTN' });
-  assert.ok(pfMd.includes('Poker Push/Fold Short-Stack Nash Equilibrium Chart & Calculator'), 'push/fold Markdown renders');
+  // calculator-audit B1: the title no longer says Nash Equilibrium, because seats other than the small blind are an approximate chart.
+  assert.ok(pfMd.includes('Poker Push/Fold Short-Stack Chart & Calculator'), 'push/fold Markdown renders');
 
   const btyMd = renderBountyCalculatorMarkdown({ bountyDollars: 50, startingBuyInPool: 50, startingStack: 10000 });
   assert.ok(btyMd.includes('PKO & Mystery Bounty Chip Conversion & Calling Equity Calculator'), 'bounty Markdown renders');

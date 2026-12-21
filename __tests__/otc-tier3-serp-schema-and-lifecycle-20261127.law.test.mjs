@@ -21,6 +21,7 @@
  *      tiles inside the `#SMARTERDESIGN` Organic SEO & Conversion Funnel Attribution scorecard.
  */
 
+import joinExplorerModule from './helpers/join-explorer.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -207,8 +208,8 @@ test('buildOrganicWelcomeEmail and buildDay1ActivationNudgeEmail produce complia
     assert.equal(day0Url.origin, 'https://smarter.poker');
     assert.equal(day0Url.pathname, '/hub/verify-phone');
     assert.doesNotMatch(day0.ctaUrl, /secret=should-strip/, 'raw query strings must never leak into ctaUrl');
-    assert.match(day0.html, /Free 30-Day VIP On Phone Verify/);
-    assert.match(day0.text, /Free 30-Day VIP On Phone Verify/);
+    assert.match(day0.html, /500 Free Diamonds On Phone Verify/);
+    assert.match(day0.text, /500 Free Diamonds On Phone Verify/);
     assert.doesNotMatch(day0.html + day0.text, /500 Diamonds/, 'phone verification pays the VIP month only (Dan, 2026-12-14)');
     assert.doesNotMatch(day0.subject, /[—–]/, `Day-0 subject for ${track} must have zero em/en dashes`);
     assert.doesNotMatch(day0.previewText, /[—–]/, `Day-0 previewText for ${track} must have zero em/en dashes`);
@@ -229,7 +230,7 @@ test('buildOrganicWelcomeEmail and buildDay1ActivationNudgeEmail produce complia
     const day1Url = new URL(day1.ctaUrl);
     assert.equal(day1Url.origin, 'https://smarter.poker');
     assert.equal(day1Url.pathname, '/hub/training/hand-lab');
-    assert.match(day1.html, /Free 30-Day VIP On Phone Verify/);
+    assert.match(day1.html, /500 Free Diamonds On Phone Verify/);
     assert.doesNotMatch(day1.subject, /[—–]/, `Day-1 subject for ${track} must have zero em/en dashes`);
     assert.doesNotMatch(day1.previewText, /[—–]/, `Day-1 previewText for ${track} must have zero em/en dashes`);
     assert.doesNotMatch(day1.html, /[—–]/, `Day-1 html for ${track} must have zero em/en dashes`);
@@ -252,7 +253,7 @@ test('weeklyWireEngine non_account promo block delivers compliant account-upgrad
   process.env.PROMO_SIGNUP_SECRET = 'otc-tier3-test-secret-20261127';
   try {
     const block = buildPromoBlockForSegment('non_account', { siteUrl: 'https://smarter.poker' });
-    assert.match(block.headline, /Create Your Free Smarter\.Poker Account.*30-Day VIP On Phone Verify/);
+    assert.match(block.headline, /Create Your Free Smarter\.Poker Account.*500 Free Diamonds On Phone Verify/);
     assert.doesNotMatch(block.headline, /500 Diamonds/);
     assert.match(block.body, /\$1 for your first month and get 500 Diamonds plus 25 Chips/);
     assert.doesNotMatch(block.headline, /[—–]/);
@@ -272,8 +273,8 @@ test('weeklyWireEngine non_account promo block delivers compliant account-upgrad
       promoBlock: block,
       siteUrl: 'https://smarter.poker',
     });
-    assert.match(rendered.html, /Create Your Free Smarter\.Poker Account: Claim 30-Day VIP On Phone Verify/);
-    assert.match(rendered.text, /Create Your Free Smarter\.Poker Account: Claim 30-Day VIP On Phone Verify/);
+    assert.match(rendered.html, /Create Your Free Smarter\.Poker Account: Claim 500 Free Diamonds On Phone Verify/);
+    assert.match(rendered.text, /Create Your Free Smarter\.Poker Account: Claim 500 Free Diamonds On Phone Verify/);
     assert.doesNotMatch(rendered.html, /[—–]/);
     assert.doesNotMatch(rendered.text, /[—–]/);
   } finally {
@@ -428,6 +429,7 @@ test('pages/admin/signup-health.js renders A/B Offer Experiment Breakdown and AI
       if (name === 'react' || name === 'react/jsx-runtime') return require(name);
       if (name === '@supabase/supabase-js') return { createClient: () => ({}) };
       if (name.endsWith('OperatorAdminSurface.module.css')) return { __esModule: true, default: mockStyles, ...mockStyles };
+      if (name.endsWith('JoinExplorer')) return joinExplorerModule;
       if (name.endsWith('GrowthScorecard')) return { __esModule: true, default: () => React.createElement('div', { id: 'mock-growth' }) };
       if (name.endsWith('growthScorecard.mjs')) return { loadGrowthScorecard: async () => null };
       if (name.endsWith('attributionSummary.mjs')) return { loadRecentSignupAttribution: async () => null };

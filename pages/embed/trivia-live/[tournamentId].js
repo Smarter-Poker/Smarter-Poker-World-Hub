@@ -111,7 +111,7 @@ function resolveRemainingCount(summary, tournament) {
     const bracketSize = Number(summary?.field?.bracketSize || tournament?.bracketCapacity || 0);
     const entrants = Number(
         summary?.field?.entrants
-        || ((Number(tournament?.humansEntered) || 0) + (Number(tournament?.horsesEntered) || 0)),
+        || (Number(tournament?.playersEntered) || 0),
     );
     const state = String(tournament?.state || '').toLowerCase();
     if (state === 'settled') return 1;

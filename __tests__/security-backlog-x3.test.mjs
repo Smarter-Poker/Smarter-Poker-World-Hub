@@ -62,6 +62,8 @@ async function uploadUrl(body, { participants = [] } = {}) {
       'auth-middleware': { requireAuth: async () => ({ id: ME }) },
       apiErrorHandler: { reportApiError: () => {} },
       apiRateLimit: { applyRateLimit: () => true, LIMITS: { upload: {} } },
+      // 2026-12-20: the route's cap now comes from the upload budget module.
+      uploadUrlBudget: { UPLOAD_URL_LIMIT: {} },
       privateMessengerMedia: privateMedia,
       uploadValidation,
     },

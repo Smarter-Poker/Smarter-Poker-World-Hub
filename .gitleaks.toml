@@ -64,6 +64,10 @@ regexes = [
   # base64url characters starting with B. The private key is 43 characters
   # and is still caught.
   '''^B[A-Za-z0-9_-]{86}$''',
+  # Public HTML <meta name="facebook-domain-verification"> ownership tag for
+  # smarter.poker (served publicly in pages/_document.js and checked by the
+  # Meta OAuth canary; not a secret).
+  '''^4biffukm6rd9wm7ogpjnepwrimua7c$''',
 ]
 
 [[allowlists]]

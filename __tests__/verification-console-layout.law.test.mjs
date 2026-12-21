@@ -52,9 +52,12 @@ test('code step: Skip For Now lives in its own row of the panel; the claim line 
   const panel = footer.slice(0, footer.indexOf('</div>}'));
   assert.match(panel, /className=\{styles\.footerSkip\} onClick=\{skip\}[^>]*>Skip For Now<\/button>/);
   assert.doesNotMatch(panel, /Enter The Code To Claim/);
-  // VIP SIGNUP PROMO (Dan, 2026-12-14): the claim line names the free VIP month only.
-  assert.match(jsx, /\{!complete && !checking && <p className=\{styles\.codeHeadline\}><strong>\{headline\}<\/strong><\/p>\}/);
-  assert.match(jsx, /'Enter The Code To Claim 1 Month Free VIP'/);
+  // Loading returns before the artwork. Verification replaces the claim
+  // in the same position so a completed account never sees a new offer.
+  assert.ok(jsx.indexOf('if (checking) return') >= 0 && jsx.indexOf('if (checking) return') < jsx.indexOf('className={styles.codeHeadline}'));
+  assert.match(jsx, /<p className=\{styles\.codeHeadline\}><strong>\{complete \? 'Your Phone Is Verified' : headline\}<\/strong><\/p>/);
+  assert.match(jsx, /'Enter The Code, Then Join VIP For \$1'/);
+  assert.match(jsx, /'Enter The Code To Claim 500 Free Diamonds'/);
   assert.doesNotMatch(jsx, /Claim 1 Month Free VIP And 500 Diamonds/);
   assert.equal((jsx.match(/Skip For Now/g) || []).length, 2, 'one Skip For Now per step (phone hit area, code panel)');
 });

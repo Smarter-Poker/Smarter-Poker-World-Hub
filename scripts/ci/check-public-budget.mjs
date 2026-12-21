@@ -97,12 +97,20 @@ import process from 'node:process';
  * measured net 1,645,742 bytes; file count is unchanged. The inherited
  * main-branch excess is not absorbed into this card-art allowance.
  *
+ * DECEMBER 18, 2026: 39 /tools pages borrowed another page's header art.
+ * Each now has its own WebP seal (352 px) and scene (1080 by 500), 78 files
+ * and a measured 1,938,192 bytes, held to the existing art's weight by
+ * __tests__/tool-header-art-is-its-own.law.test.mjs. Nothing was superseded:
+ * the borrowed pairs still belong to the pages they were made for. Allow only
+ * this change's measured net. The inherited main-branch excess is not
+ * absorbed into this allowance.
+ *
  * THE NUMBER GOES DOWN. If you lower it, say in the commit what you removed.
  */
-const BUDGET_BYTES = 278_535_256;
+const BUDGET_BYTES = 280_473_448;
 
 /** Also a ratchet: a thousand new files is a problem a size cap can miss. */
-const BUDGET_FILES = 2_094;
+const BUDGET_FILES = 2_172;
 
 function walk(dir) {
   let bytes = 0;

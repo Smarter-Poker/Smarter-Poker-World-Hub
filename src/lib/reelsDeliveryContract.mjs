@@ -15,6 +15,28 @@ export const REELS_MOBILE_BUDGETS = Object.freeze({
   maxTelemetryEventsPerSession: 120,
 });
 
+// Reels delivery telemetry: how many reports a viewer's page sends, and how
+// many the server must therefore accept. One source for both sides.
+//
+// 2026-12-20 root cause (startup and stall measurements went missing for
+// anyone swiping quickly): every reel sends REELS_TELEMETRY_EVENTS_PER_REEL
+// reports (one when it starts playing, one summary when it is left), so a
+// swipe every two seconds is 60 a minute, while /api/reels/delivery-metrics
+// used the generic 30-a-minute write cap and refused the rest without a
+// trace. The page already stops itself at maxTelemetryEventsPerSession
+// reports per page load, so the server accepts exactly that many in one
+// window: a page can never be refused, and the cap is still a cap.
+//
+// REELS-TELEMETRY-BUDGET-1: __tests__/social-reels-table-request-caps.law.test.mjs
+// fails if the page starts sending more per reel or the route stops using this.
+export const REELS_TELEMETRY_EVENTS_PER_REEL = 2;
+export const REELS_TELEMETRY_WINDOW_MS = 60_000;
+export const REELS_TELEMETRY_LIMIT = Object.freeze({
+  max: REELS_MOBILE_BUDGETS.maxTelemetryEventsPerSession,
+  windowMs: REELS_TELEMETRY_WINDOW_MS,
+  scope: ':reels-telemetry',
+});
+
 const MODE_IDS = new Set(REELS_FEED_MODES.map((mode) => mode.id));
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

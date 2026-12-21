@@ -15,10 +15,11 @@ const EMAIL = 'player@example.invalid';
 const OLD = '+13125550001';
 const NEW = '+13125550002';
 
-function world({ phone = OLD, verified = true, factor = { enabled: true, secret: `sms:${OLD}` }, failures = {} } = {}) {
+function world({ reward = {}, phone = OLD, verified = true, factor = { enabled: true, secret: `sms:${OLD}` }, failures = {} } = {}) {
     return fakeSupabase({
         failures,
         rpc: {
+            ...reward,
             check_rate_limit_strict: strictLimiter(),
             fn_consume_mfa_backup_code: async () => ({ data: [{ consumed: false }], error: null }),
         },
@@ -31,7 +32,7 @@ function world({ phone = OLD, verified = true, factor = { enabled: true, secret:
     });
 }
 
-async function routes(db) {
+async function routes(db, paid = true) {
     const stack = await loadSmsStack();
     const common = {
         ...stack.shared,
@@ -43,7 +44,7 @@ async function routes(db) {
         mfaGate: stack.mfaGate,
         adminMfaProof: stack.shared.adminMfaProof,
         antiAbuse: { isDisposableEmail: () => false },
-        welcomePackage: { welcomePackageAlreadyPaid: async () => ({ paid: true, reason: 'test' }) },
+        welcomePackage: { welcomePackageAlreadyPaid: async () => ({ paid, reason: 'test' }) },
         promoSignupToken: { isValidDeviceUuid: () => false, verifyPromoSignupToken: () => ({ valid: false }) },
         sendEmailVerification: { sendEmailVerification: async () => ({ ok: true }) },
         vipSignupPromo: { requestVipSignupChips: async () => ({ status: 'not_eligible' }) },
@@ -187,4 +188,29 @@ test('turning two-factor off still needs a current code and tells the account ho
     assert.equal(factor(db).enabled, false);
     assert.equal(r.emails.length, 1);
     assert.match(r.texts.at(-1).body, /Two-factor sign-in was turned off/);
+});
+
+
+test('the verified phone gate is server-bound and fail-closed, and never replaces MFA or the Mint', async () => {
+    for (const [binding, expected] of [
+        [{ data: false }, 'already_claimed'],
+        [{ data: null, error: {code:'timeout'} }, 'mint_refused'],
+        [{ data: true }, 'granted'],
+    ]) {
+        const db = world({ phone: null, verified: false, factor: null, reward: {
+            fn_prepare_phone_diamond_receipt: async () => binding,
+            fn_ca_mint: async () => ({ data: { ok: true } }),
+        }});
+        const r = await routes(db, false);
+        const res = await r.verifyOtp({ phone: NEW, code: r.codeForNewPhone() });
+        assert.equal(res.statusCode, 200);
+        assert.equal(res.body.packageStatus, expected);
+        assert.equal(res.body.welcomeDiamonds, expected === 'granted' ? 500 : 0);
+        const gate = db.calls.rpc.filter(call => call.name === 'fn_prepare_phone_diamond_receipt');
+        assert.equal(gate.length, 1);
+        assert.equal(gate[0].args.p_user_id, USER);
+        assert.equal(Object.keys(gate[0].args).length, 1);
+        assert.equal(db.calls.rpc.filter(call => call.name === 'fn_ca_mint').length, expected === 'granted' ? 1 : 0);
+        assert.equal(profile(db).phone_verified, true);
+    }
 });

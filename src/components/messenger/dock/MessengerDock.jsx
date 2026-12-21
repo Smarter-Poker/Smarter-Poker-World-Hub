@@ -1,6 +1,7 @@
+import { AccountLabel } from './PokerAlias';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { MessageCircle, X, ExternalLink, Settings, Check } from './DockIcons';
-import { DOCK_STORAGE_PREFIX, dockId, dockName, dockLayout, dockNotificationLayout, dockHasSurface, dockFailureText, dockPreviewLayout, isDockResolutionCurrent, restoreDock, updateDock, updateDockPreviews } from './dockState.mjs';
+import { DOCK_STORAGE_PREFIX, dockId, dockName, dockAccount, dockAccountLabel, dockLayout, dockNotificationLayout, dockHasSurface, dockFailureText, dockPreviewLayout, isDockResolutionCurrent, restoreDock, updateDock, updateDockPreviews } from './dockState.mjs';
 import MessengerChat from './MessengerChat';
 import { createDockContinuityOwner } from './dockContinuityOwner.mjs';
 import { messengerPreviewText } from '../../../lib/messengerPreview.mjs';
@@ -8,6 +9,7 @@ import { createRefreshGate, documentIsHidden, announceMessengerActivity } from '
 
 // The dock's first inbox read waits for its realtime subscription, at most this long.
 const DOCK_FIRST_READ_FALLBACK_MS = 3000;
+const DOCK_INITIAL_SUBSCRIBED_COALESCE_MS = 2500;
 
 const DOCK_DEFAULT_AVATAR = '/avatars/table/free_ninja@2x.webp';
 function resolveDockAvatar(url) {
@@ -69,6 +71,9 @@ export default function MessengerDock({ services }) {
     automatic.current = popups;
     const startedAt = useRef(Date.now());
     const lastTimes = useRef(new Map());
+    const inFlightRefresh = useRef(null);
+    const mutationSeq = useRef(0);
+    const lastRefreshStart = useRef({ actor: null, epoch: -1, at: 0 });
     const layout = dockLayout(chats, viewport, inbox);
 
     const performResolve = useCallback(async (id, incoming = false) => {
@@ -140,34 +145,75 @@ export default function MessengerDock({ services }) {
         const actor = identity.current;
         if (!actor) return;
         const epoch = generation.current;
+        const existing = inFlightRefresh.current;
+        if (existing && existing.actor === actor && existing.epoch === epoch && !existing.dirty && existing.mutationSeq === mutationSeq.current) {
+            if (catchUp) existing.catchUp = true;
+            return existing.promise;
+        }
+        const active = {
+            actor,
+            epoch,
+            mutationSeq: mutationSeq.current,
+            catchUp: !!catchUp,
+            dirty: false,
+            dirtyCatchUp: false,
+            promise: null,
+        };
+        lastRefreshStart.current = { actor, epoch, at: Date.now() };
         const sequence = ++inboxSequence.current;
         setLoading(true);
-        try {
-            const data = await inboxRequest({ workspace: 'dock' });
-            if (identity.current !== actor || generation.current !== epoch || sequence !== inboxSequence.current) return;
-            setConversations(data.conversations);
-            setError(''); setInboxError('');
-            for (const conversation of data.conversations) {
-                const previous = lastTimes.current.get(conversation.id) || startedAt.current;
-                const next = Date.parse(conversation.last_message_at);
-                lastTimes.current.set(conversation.id, Math.max(previous, next || 0));
-                if (catchUp && next > previous && conversation.unreadCount > 0) void resolve(conversation.id, true);
-                if (chatsRef.current.some(chat => chat.id === conversation.id)) dispatch({ type: 'refresh', conversation: { ...conversation, dockWorkspace: chatsRef.current.find(chat => chat.id === conversation.id)?.conversation?.dockWorkspace } });
+        const run = (async () => {
+            try {
+                const data = await inboxRequest({ workspace: 'dock' });
+                if (identity.current !== actor || generation.current !== epoch || sequence !== inboxSequence.current) return;
+                setConversations(data.conversations);
+                setError(''); setInboxError('');
+                for (const conversation of data.conversations) {
+                    const previous = lastTimes.current.get(conversation.id) || startedAt.current;
+                    const next = Date.parse(conversation.last_message_at);
+                    lastTimes.current.set(conversation.id, Math.max(previous, next || 0));
+                    if (active.catchUp && next > previous && conversation.unreadCount > 0) void resolve(conversation.id, true);
+                    if (chatsRef.current.some(chat => chat.id === conversation.id)) dispatch({ type: 'refresh', conversation: { ...conversation, dockWorkspace: chatsRef.current.find(chat => chat.id === conversation.id)?.conversation?.dockWorkspace } });
+                }
+            } catch (failure) {
+                if (identity.current === actor && generation.current === epoch && sequence === inboxSequence.current) setInboxError(dockFailureText(failure));
+            } finally {
+                if (inFlightRefresh.current === active) inFlightRefresh.current = null;
+                if (identity.current === actor && generation.current === epoch && sequence === inboxSequence.current) setLoading(false);
             }
-        } catch (failure) {
-            if (identity.current === actor && generation.current === epoch && sequence === inboxSequence.current) setInboxError(dockFailureText(failure));
-        } finally {
-            if (identity.current === actor && generation.current === epoch && sequence === inboxSequence.current) setLoading(false);
+        })();
+        active.promise = run;
+        inFlightRefresh.current = active;
+        await run;
+        if ((active.dirty || mutationSeq.current !== active.mutationSeq) && identity.current === actor && generation.current === epoch && !gate.current?.pending.queued) {
+            gate.current?.request(active.dirtyCatchUp);
         }
     }, [resolve]);
     // Every automatic re-read goes through one gate: at most one inbox read in
     // flight plus one trailing read, and none while the tab is hidden (the
-    // visibility handler runs the single catch-up). See refreshGate.mjs.
+    // visibility handler runs the single catch-up). Clean concurrent requests
+    // for the same actor reuse the in-flight read when no mutation intervened.
     const refreshRef = useRef(refresh);
     refreshRef.current = refresh;
     const gate = useRef(null);
     if (!gate.current) gate.current = createRefreshGate(catchUp => refreshRef.current(catchUp), { isHidden: documentIsHidden });
-    const requestRefresh = useCallback((catchUp = false) => gate.current.request(catchUp), []);
+    const markRefreshDirty = useCallback((catchUp = false) => {
+        ++mutationSeq.current;
+        const active = inFlightRefresh.current;
+        if (active && active.actor === identity.current && active.epoch === generation.current) {
+            active.dirty = true;
+            if (catchUp) active.dirtyCatchUp = true;
+        }
+    }, []);
+    const requestRefresh = useCallback((catchUp = false) => {
+        const active = inFlightRefresh.current;
+        if (!documentIsHidden() && active && active.actor === identity.current && active.epoch === generation.current
+            && !active.dirty && active.mutationSeq === mutationSeq.current) {
+            if (catchUp) active.catchUp = true;
+            return 'coalesced';
+        }
+        return gate.current.request(catchUp);
+    }, []);
 
     useEffect(() => {
         let mounted = true;
@@ -181,6 +227,7 @@ export default function MessengerDock({ services }) {
             setConversations([]); setInbox(false); setError(''); setInboxError('');
             previewAction({ type: 'clear' });
             seen.current.clear(); lastTimes.current.clear(); interactions.current.clear(); resolutions.current.clear(); resolveGates.current.clear();
+            inFlightRefresh.current = null; lastRefreshStart.current = { actor: null, epoch: -1, at: 0 };
             loadedActor.current = null; setHydrated(null);
             startedAt.current = Date.now();
             preferences.current = user?.id ? getPreferences(user.id).catch(() => ({ notifications: false })) : null;
@@ -218,30 +265,53 @@ export default function MessengerDock({ services }) {
         // Reading on SUBSCRIBED alone still covers everything sent before the
         // subscription; the fallback reads if the channel never subscribes.
         let firstRead = setTimeout(() => { firstRead = null; requestRefresh(true); }, DOCK_FIRST_READ_FALLBACK_MS);
-        const subscribed = () => { if (firstRead) { clearTimeout(firstRead); firstRead = null; } requestRefresh(true); };
+        let sawDisconnect = false;
+        const subscribed = () => {
+            if (firstRead) { clearTimeout(firstRead); firstRead = null; }
+            const recentStart = lastRefreshStart.current.actor === actorId
+                && lastRefreshStart.current.epoch === epoch
+                && (Date.now() - lastRefreshStart.current.at) < DOCK_INITIAL_SUBSCRIBED_COALESCE_MS;
+            if (!sawDisconnect && recentStart) {
+                if (inFlightRefresh.current?.actor === actorId && inFlightRefresh.current.epoch === epoch) {
+                    inFlightRefresh.current.catchUp = true;
+                }
+                return;
+            }
+            if (sawDisconnect) {
+                sawDisconnect = false;
+                markRefreshDirty(true);
+            }
+            requestRefresh(true);
+        };
 
         const channel = supabase.channel(`messenger-dock:${actorId}:${Math.random().toString(36).slice(2, 8)}`)
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'social_messages' }, payload => {
                 const message = payload.new;
                 if (identity.current !== actorId || generation.current !== epoch || message.sender_id === actorId || !dockId(message.id)) return;
-                if (seen.current.has(message.id)) return;
-                seen.current.add(message.id);
-                if (seen.current.size > 512) seen.current.delete(seen.current.values().next().value);
+                const isUpdate = payload.eventType === 'UPDATE';
+                if (!isUpdate && seen.current.has(message.id)) return;
+                if (!isUpdate) {
+                    seen.current.add(message.id);
+                    if (seen.current.size > 512) seen.current.delete(seen.current.values().next().value);
+                }
+                markRefreshDirty();
                 announceMessengerActivity();
                 // A hidden tab shows nothing: the catch-up read on return opens
                 // what arrived meanwhile (refresh(true) resolves every newer
                 // unread thread), so neither read is spent while hidden.
                 if (documentIsHidden()) { gate.current.request(true); return; }
-                void resolve(message.conversation_id, true);
+                if (!isUpdate) void resolve(message.conversation_id, true);
                 requestRefresh();
             }).subscribe(status => {
                 if (identity.current !== actorId || generation.current !== epoch) return;
+                const disconnected = status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED';
                 // SUBSCRIBED (first or after a reconnect) catches up; a failed
                 // subscription only brings the first read forward.
                 if (status === 'SUBSCRIBED' || (firstRead && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT'))) subscribed();
+                if (disconnected) sawDisconnect = true;
             });
         const stop = listenBroadcast('smarter_poker_unread_sync', message => {
-            if (message === 'refresh_unread') requestRefresh();
+            if (message === 'refresh_unread') { markRefreshDirty(); requestRefresh(); }
         });
         let lastWakeRefreshAt = 0;
         // Returning to a hidden tab re-reads once (its socket may have slept).
@@ -354,15 +424,24 @@ export default function MessengerDock({ services }) {
                     {loading && !conversations.length && <p key="dock-inbox-loading" role="status"><span>Loading Messages...</span></p>}
                     {(error || inboxError) && <div key="dock-inbox-error" role="alert"><p>{error || inboxError}</p><button type="button" onClick={() => requestRefresh()}>Retry</button></div>}
                     {!loading && !error && !inboxError && !conversations.length && <p key="dock-inbox-empty"><span>No Conversations Yet</span></p>}
-                    {conversations.map(conversation => <button type="button" className="dock-conversation" key={conversation.id} onClick={() => resolve(conversation.id)}>
-                        <Portrait conversation={conversation} /><span><strong>{dockName(conversation)}</strong><small>{messengerPreviewText(conversation.last_message_preview, 60) || 'Open Conversation'}</small></span>
-                        {conversation.unreadCount > 0 && <b className="dock-count">{conversation.unreadCount}</b>}
-                    </button>)}
+                    {conversations.map(conversation => (
+                        <div className="dock-conversation" key={conversation.id}>
+                            <button type="button" className="dock-open-chat" aria-label={`Open Conversation With ${dockAccountLabel(conversation, actorId)}`} onClick={() => resolve(conversation.id)} />
+                            <Portrait conversation={conversation} />
+                            <span>
+                                <strong data-user-content title={dockAccountLabel(conversation, actorId)}>
+                                    <AccountLabel conversation={conversation} account={dockAccount(conversation, actorId)} />
+                                </strong>
+                                <small>{messengerPreviewText(conversation.last_message_preview, 60) || 'Open Conversation'}</small>
+                            </span>
+                            {conversation.unreadCount > 0 && <b className="dock-count">{conversation.unreadCount}</b>}
+                        </div>
+                    ))}
                 </div>
                 <button type="button" className="dock-open-full" onClick={() => openMessenger()}><span>Open Messenger</span>{' '}<ExternalLink size={16} /></button>
             </section> : layout.expanded.map(chat => <section className="dock-window" key={chat.id} aria-label={`Chat With ${dockName(chat.conversation)}`}>
                 <MessengerChat key={`${actorId}:${chat.id}`} actorId={actorId} identity={identity} conversation={chat.conversation} services={services} continuityOwner={continuityOwner.current}
-                    onMinimize={() => windowAction('minimize', chat.id)} onClose={() => windowAction('close', chat.id)} onRead={() => { dispatch({ type: 'read', id: chat.id }); requestRefresh(); }} />
+                    onMinimize={() => windowAction('minimize', chat.id)} onClose={() => windowAction('close', chat.id)} onRead={() => { dispatch({ type: 'read', id: chat.id }); markRefreshDirty(); requestRefresh(); }} />
             </section>)}
             <nav className="dock-rail" aria-label="Minimized Chats">
                 {layout.bubbles.map(chat => <div className="dock-bubble-wrap" key={chat.id}>

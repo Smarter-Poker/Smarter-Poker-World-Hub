@@ -26,17 +26,17 @@ test('the Meta pixel has one documented host list and its own transfer allowance
 test('only the documented Meta hosts leave the first-party script total', () => {
   const pixel = [
     'https://connect.facebook.net/en_US/fbevents.js',
-    'https://www.facebook.com/signals/config/2162276821049992',
-    'https://facebook.com/signals/config/2162276821049992',
-    'https://m.facebook.com/signals/config/2162276821049992',
-    'https://graph.facebook.com/v21.0/2162276821049992/events',
+    'https://www.facebook.com/signals/config/1146750628163022',
+    'https://facebook.com/signals/config/1146750628163022',
+    'https://m.facebook.com/signals/config/1146750628163022',
+    'https://graph.facebook.com/v25.0/1146750628163022/events',
   ];
   const ours = [
     'https://smarter.poker/_next/static/chunks/pages/_app.js',
     'http://127.0.0.1:3000/_next/static/chunks/main.js',
     'https://smarter.poker/_next/static/chunks/foo.js?redirect=https://www.facebook.com/sharer',
     'https://connect.facebook.net.evil.example/en_US/fbevents.js',
-    'https://www.facebook.com.evil.example/signals/config/2162276821049992',
+    'https://www.facebook.com.evil.example/signals/config/1146750628163022',
     'https://notfacebook.com/en_US/fbevents.js',
     'https://evil.example/.facebook.com/fbevents.js',
     'not a url',

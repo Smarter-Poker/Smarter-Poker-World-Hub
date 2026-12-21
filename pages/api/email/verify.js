@@ -24,6 +24,7 @@ function getSupabase() {
 
 const DONE = '/hub/club-arena/?emailVerified=1';
 const DONE_WITH_CHIPS = '/hub/club-arena/?emailVerified=1&welcome=chips';
+const DONE_WITH_TICKET = '/hub/club-arena/clubs/a41434bb-8d0c-400a-8f0d-e8b3d65afed4/cashier?tab=tickets&emailVerified=1&welcome=ticket';
 const FAILED = '/hub?emailVerify=expired';
 
 export default async function handler(req, res) {
@@ -52,29 +53,72 @@ export default async function handler(req, res) {
         }
 
         // The mailbox is proven now. Accounts created by /api/reddit/start-signup
-        // carry app_metadata.email_ownership = 'unproven' (2026-12-08, F2.1);
-        // record the proof there too. profiles.email_verified above is the
-        // authority, so a failure here is logged and never undoes it.
-        if (data.user.app_metadata?.email_ownership === 'unproven') {
+        // carry app_metadata.email_ownership = 'unproven' (2026-12-08, F2.1), and
+        // accounts with null email_confirmed_at also need Auth confirmation synced.
+        // profiles.email_verified above is the authority, so a failure here is
+        // logged and never undoes it.
+        if (data.user.app_metadata?.email_ownership === 'unproven' || !data.user.email_confirmed_at) {
             try {
                 const { error: markErr } = await supabase.auth.admin.updateUserById(check.userId, {
-                    app_metadata: { ...data.user.app_metadata, email_ownership: 'proven' },
+                    email_confirm: true,
+                    app_metadata: { ...(data.user.app_metadata || {}), email_ownership: 'proven' },
                 });
-                if (markErr) console.warn('[email-verify] email_ownership marker not cleared:', markErr.message);
+                if (markErr) console.warn('[email-verify] email_ownership/confirm sync failed:', markErr.message);
             } catch (markThrow) {
-                console.warn('[email-verify] email_ownership marker update threw:', markThrow?.message || markThrow);
+                console.warn('[email-verify] email_ownership/confirm sync threw:', markThrow?.message || markThrow);
             }
         }
 
-        let granted = false;
         try {
-            const { data: bonus, error: bonusErr } = await supabase.rpc('fn_ca_kingfish_signup_bonus', { p_user_id: check.userId });
-            if (bonusErr) console.warn('[email-verify] fn_ca_kingfish_signup_bonus failed:', bonusErr.message);
-            else granted = bonus?.success === true && bonus?.status === 'granted';
-        } catch (bonusThrow) {
-            console.warn('[email-verify] fn_ca_kingfish_signup_bonus threw:', bonusThrow?.message || bonusThrow);
+            await supabase
+                .from('club_invite_promo_offers')
+                .update({
+                    email_code_hash: null,
+                    email_code_expires_at: null,
+                    email_code_attempts: 0,
+                    email_bounce_reason: null,
+                    updated_at: new Date().toISOString(),
+                })
+                .eq('user_id', check.userId);
+        } catch { /* non-blocking code clear */ }
+
+        let granted = false;
+        let grantedTicket = false;
+        let ticketRedirectPath = DONE_WITH_TICKET;
+        try {
+            const { attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+            const fwd = req.headers?.['x-forwarded-for'];
+            const clientIp = typeof fwd === 'string' && fwd.trim()
+                ? fwd.split(',')[0].trim()
+                : String(req.socket?.remoteAddress || '').trim();
+            const adOfferRes = await attemptKingsClubAdOfferAutoPayout(supabase, {
+                userId: check.userId,
+                email,
+                clientIp,
+            });
+            if (adOfferRes?.success && (adOfferRes?.status === 'auto_issued' || adOfferRes?.status === 'already_issued')) {
+                if (adOfferRes.offerType === 'ticket35') {
+                    grantedTicket = true;
+                    if (adOfferRes.nextTournament35?.path) {
+                        ticketRedirectPath = `${adOfferRes.nextTournament35.path}?emailVerified=1&welcome=ticket`;
+                    }
+                } else if (adOfferRes.offerType === 'chips25') {
+                    granted = true;
+                }
+            }
+        } catch (adOfferThrow) {
+            console.warn('[email-verify] Kings Club ad offer auto-payout threw:', adOfferThrow?.message || adOfferThrow);
         }
-        return res.redirect(302, granted ? DONE_WITH_CHIPS : DONE);
+        if (!granted && !grantedTicket) {
+            try {
+                const { data: bonus, error: bonusErr } = await supabase.rpc('fn_ca_kingfish_signup_bonus', { p_user_id: check.userId });
+                if (bonusErr) console.warn('[email-verify] fn_ca_kingfish_signup_bonus failed:', bonusErr.message);
+                else granted = bonus?.success === true && bonus?.status === 'granted';
+            } catch (bonusThrow) {
+                console.warn('[email-verify] fn_ca_kingfish_signup_bonus threw:', bonusThrow?.message || bonusThrow);
+            }
+        }
+        return res.redirect(302, grantedTicket ? ticketRedirectPath : granted ? DONE_WITH_CHIPS : DONE);
     } catch (err) {
         if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_e) { console.warn('[App] Handled exception:', _e?.message || _e); }

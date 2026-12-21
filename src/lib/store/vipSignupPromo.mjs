@@ -10,19 +10,29 @@
  * One place owns the terms and the words, so every screen, email and help
  * answer says the same thing and the figures match what the server pays.
  *
+ * PHONE VERIFICATION (Dan, 2026-12-17, superseding the 2026-12-14 VIP month):
+ *   "eliminate the 'verify your phone number' for one month free vip, that
+ *    doesn't exist anymore, its $1 VIP Only." and then "no don't retire it
+ *    completly, they can still get 500 diamonds for verifying there phone
+ *    number... make that the promo and thing to do to get more phone number
+ *    validations."
+ *
  * Who pays what:
- *   - Verifying a phone: the free 30-day VIP month (pages/api/sms/verify-otp.js).
- *     Nothing else.
+ *   - Verifying a phone: 500 promotional Diamonds once per account, never VIP
+ *     (pages/api/sms/verify-otp.js, Mint op signup:<uid>).
  *   - The paid $1 first month of VIP (a card subscription whose first invoice
  *     is paid): 500 promotional Diamonds once per account and the 25 signup
- *     chips for new players (public.fn_sp_vip_signup_promo_award, called by
+ *     chips for paid signups (public.fn_sp_vip_signup_promo_award, called by
  *     the Stripe webhook). The chips keep every existing signup-chip law:
- *     new players only, a verified phone, one award per account.
+ *     a verified phone and one award per account.
  *   - Every paid renewal invoice: 20 promo chips from the Midway Union, once
- *     per invoice (public.fn_sp_vip_renewal_promo_award), plus the existing
- *     500 Diamonds VIP monthly stipend (pages/api/cron/vip-stipend.js).
+ *     per invoice (public.fn_sp_vip_renewal_promo_award), plus 500 Diamonds on the
+ *     same invoice. The calendar stipend excludes these paid months.
  */
 
+// Immutable offer identifier. New economics require a new version. Historical
+// sessions without metadata predate the version and retain their original terms.
+export const VIP_MONTHLY_VERSION = 'monthly-usd-1-20-v1';
 export const VIP_SIGNUP_PROMO = Object.freeze({
   priceUsd: 1,
   vipDays: 30,
@@ -30,7 +40,8 @@ export const VIP_SIGNUP_PROMO = Object.freeze({
   chips: 25,
   renewalChips: 20,
   renewalDiamonds: 500,
-  phoneVipDays: 30,
+  phoneVipDays: 0,
+  phoneDiamonds: 500,
 });
 
 /* Display copy, written once. Title Case for UI labels (#SmarterDesign). */
@@ -41,17 +52,32 @@ export const VIP_SIGNUP_PROMO_COPY = Object.freeze({
   offerShort: '$1 VIP: 500 Diamonds + 25 Chips',
   offerIncludes: 'Includes 500 Diamonds, 25 Chips And Your First Month Of VIP',
   offerChipsNote: '25 Chips Available Once Per Account With Verified Phone.',
+  changeCard: 'A Saved Card Has Already Received The $1 Offer. No New Charge Was Made. Choose A Different Card At Checkout.',
+  paymentLimit: 'One $1 Signup Per Account And Payment Method. If Your Payment Method Was Used Before, We Refund The $1 And Cancel The New Subscription.',
+  reusedRefund: 'This Payment Method Already Received The $1 Offer. We Refunded The Full $1 And Canceled This Signup. No New VIP Month, Chips Or Diamonds Were Added. Use A Different Eligible Payment Method.',
   offerCta: 'Join VIP For $1',
   // Phone verification only.
-  phoneTitle: 'Verify Your Phone For A Free VIP Month',
-  phoneLine: 'Verify Your Phone Number To Get 1 Month Of VIP Free. No Card Needed.',
-  phoneShort: 'Free VIP Month On Phone Verify',
-  phoneMenu: 'Get 1 Month Of VIP Free',
+  phoneTitle: 'Verify Your Phone For 500 Free Diamonds',
+  phoneLine: 'Verify Your Phone Number To Get 500 Free Diamonds. No Card Needed.',
+  phoneShort: '500 Free Diamonds On Phone Verify',
+  phoneMenu: 'Get 500 Free Diamonds',
   // Both, for marketing lines that name the two ways in.
-  bothShort: 'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
+  bothShort: '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
   // The renewal perk.
   renewalPerk: '20 Promo Chips And 500 Diamonds Every Paid Renewal',
   renewalPerkShort: '20 Promo Chips + 500 Diamonds Each Renewal',
+  /* What the $1 buyer must know before paying (Dan, 2026-12-17: "user who
+     sign up for the $1 vip need to know that the following month, they will
+     be charged the $20, but they will receive 20 in promo chips, 500 diamonds
+     and the one month vip for there $20 monthly vip card charge."). */
+  renewalDisclosure: 'Next Month Your Card Is Charged $20. Every $20 Charge Includes 20 Promo Chips, 500 Diamonds And 1 Month Of VIP. Cancel Anytime.',
+  renewalDisclosureShort: 'Then $20/Month With 20 Promo Chips, 500 Diamonds And VIP. Cancel Anytime.',
+  /* A member whose VIP is already running (a promotional grant; the phone
+     verification month was retired on 2026-12-17) may still take the $1 signup. It adds no VIP
+     time: the membership month restarts on the signup day (Dan, 2026-12-17). */
+  activeMemberTitle: 'Your VIP Is Active. The $1 Signup Is Still Yours.',
+  activeMemberLine: 'Pay $1 Today And Get 500 Diamonds And 25 Chips. No Extra VIP Time Is Added: Your Membership Month Restarts Today.',
+  activeMemberCta: 'Sign Up For $1',
 });
 
 /** Chip statuses that end in the 25 chips being paid later, not refused. */

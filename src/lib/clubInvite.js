@@ -207,7 +207,16 @@ async function rpc(name, body, accessToken) {
         const text = await res.text().catch(() => '');
         throw new Error(`${name} ${res.status}: ${text.slice(0, 200)}`);
     }
-    return res.json();
+    const result = await res.json();
+    if (name === 'fn_join_club_atomic' && accessToken && result?.success === true &&
+        ['active', 'approved', 'automatic'].includes(result.status) && typeof window !== 'undefined' && window.location) {
+        // Request dispatch only after commit. No identity or push payload travels
+        // from the browser. Navigation must not depend on push availability.
+        void fetch('/api/notifications/dispatch-join', {
+            method: 'POST', headers: { Authorization: 'Bearer ' + accessToken }, keepalive: true,
+        }).catch(() => console.warn('[JoinPush] Dispatch deferred'));
+    }
+    return result;
 }
 
 /**
@@ -308,6 +317,54 @@ export function isLinkPreviewBot(userAgent) {
     );
 }
 
+/**
+ * Deterministic RFC-4122-shaped UUID for idempotent club auto-join on signup.
+ * Works identically in browser and Node without pulling Node crypto into client bundles.
+ */
+export function deterministicClubJoinRequestId(userId, clubIdentifier) {
+    const seed = `club-invite-auto-join:${String(userId || '').trim()}:${String(clubIdentifier || '').trim().toLowerCase()}`;
+    const lane = (salt) => {
+        let h = (0x811c9dc5 ^ salt) >>> 0;
+        for (let i = 0; i < seed.length; i += 1) {
+            h ^= seed.charCodeAt(i);
+            h = Math.imul(h, 0x01000193) >>> 0;
+        }
+        h ^= h >>> 16;
+        h = Math.imul(h, 0x85ebca6b) >>> 0;
+        h ^= h >>> 13;
+        h = Math.imul(h, 0xc2b2ae35) >>> 0;
+        h ^= h >>> 16;
+        return (h >>> 0).toString(16).padStart(8, '0');
+    };
+    const hex = lane(1) + lane(2) + lane(3) + lane(4);
+    const variant = ((parseInt(hex.slice(16, 18), 16) & 0x3f) | 0x80).toString(16).padStart(2, '0');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${variant}${hex.slice(18, 20)}-${hex.slice(20, 32)}`;
+}
+
+/**
+ * Immediately attach a club-invited player to the club via fn_join_club_atomic
+ * (idempotent per user + club). Runs as the player so Club Arena's membership
+ * rules, inviter upline placement (fn_redeem_club_invite_code), and
+ * fn_club_invite_emit_joined execute atomically in one DB transaction.
+ */
+export async function autoJoinInvitedClub(accessToken, { clubId, clubNumber, referralCode, userId } = {}) {
+    const identifier = String(clubNumber ?? clubId ?? '').trim();
+    if (!accessToken || !identifier || !userId) return null;
+    const requestId = deterministicClubJoinRequestId(userId, identifier);
+    const ref = String(referralCode || '').trim();
+    if (ref) {
+        return await rpc('fn_join_club_atomic', {
+            p_identifier: identifier,
+            p_request_id: requestId,
+            p_referral_code: ref,
+        }, accessToken);
+    }
+    return await rpc('fn_join_club_atomic', {
+        p_identifier: identifier,
+        p_request_id: requestId,
+    }, accessToken);
+}
+
 /** Finish an email-code signup using its returned session, before auth caches settle. */
 export async function resolveSignupClubPath(session, redirect) {
     let next = safeClubArenaPath(redirect);
@@ -323,6 +380,16 @@ export async function resolveSignupClubPath(session, redirect) {
         if (invite) {
             const claimed = await claimInvite(token, invite);
             next = safeClubArenaPath(claimed?.join_path) || next;
+            if (claimed?.success && claimed?.status !== 'blocked' && session.user?.id
+                && (claimed?.club?.club_id != null || claimed?.club?.id)) {
+                try {
+                    await autoJoinInvitedClub(token, {
+                        clubId: claimed.club.id,
+                        clubNumber: claimed.club.club_id,
+                        userId: session.user.id,
+                    });
+                } catch { /* non-blocking: the club join page retries idempotently */ }
+            }
         }
     } catch { /* the safe join page can claim again */ }
     return next || await fetchPendingJoinPath(token) || safeClubArenaPath(meta.club_join_path);

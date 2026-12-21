@@ -1,6 +1,7 @@
 import {gameCountdown,calendarLinks,calendarFile,playerSchedule} from '../src/lib/home-games/playerSchedule.mjs';
 import { sendAnnouncement } from '../src/components/home-games/sendAnnouncement.mjs';
 import assert from 'node:assert/strict';
+import { readManageConsole } from './helpers/home-game-manage-source.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -206,7 +207,8 @@ function runPublicHomeGameHandler(file, tables, query = {}, request = {}) {
       return Promise.resolve({ data: this.one ? rows[0] || null : rows, error: null, count: rows.length }).then(resolve, reject);
     }
   }
-  const supabase = { from: (table) => new Query(table) };
+  // hg_hosts_verified answers no verified hosts here.
+  const supabase = { from: (table) => new Query(table), rpc: async () => ({ data: {}, error: null }) };
   const load = (path) => {
     const compiled = nodeRequire('@babel/core').transformSync(read(path), {
       babelrc: false, configFile: false,
@@ -690,7 +692,8 @@ test('GPS discovery behavior pages and returns more than 500 in-radius groups', 
     }
   }
 
-  const supabase = { from: (table) => new Query(table) };
+  // hg_hosts_verified answers no verified hosts here.
+  const supabase = { from: (table) => new Query(table), rpc: async () => ({ data: {}, error: null }) };
   const module = { exports: {} };
   const context = {
     module,
@@ -702,6 +705,8 @@ test('GPS discovery behavior pages and returns more than 500 in-radius groups', 
       if (specifier.endsWith('/apiErrorHandler')) return { reportApiError: () => undefined };
       if (specifier.endsWith('/geoDirectoryServer.mjs')) return nodeRequire('../src/lib/home-games/geoDirectoryServer.mjs');
       if (specifier.endsWith('/publicScheduleServer.mjs')) return nodeRequire('../src/lib/home-games/publicScheduleServer.mjs');
+      if (specifier.endsWith('/listingOptions.mjs')) return nodeRequire('../src/lib/home-games/listingOptions.mjs');
+      if (specifier.endsWith('/hostVerification.mjs')) return nodeRequire('../src/lib/home-games/hostVerification.mjs');
       throw new Error(`Unexpected import in discover handler: ${specifier}`);
     },
     console,
@@ -879,7 +884,7 @@ test('the secret invite credential never reaches a public surface', () => {
     }
   }
   // Exactly one owned surface prints it, and it is the host's manage page.
-  assert.ok(read(CMD_MANAGE).includes('group?.invite_code'), 'the host can still read their own code');
+  assert.ok(readManageConsole().includes('group?.invite_code'), 'the host can still read their own code');
 });
 
 test('the seat request keeps its signed-out gate, its guest policy and its clamps', () => {
@@ -907,13 +912,14 @@ test('the seat list stays member-gated and the host is not asked to join their o
 
 test('the Commander management console keeps its ownership gate', () => {
   const src = read(CMD_MANAGE);
+  const everyPart = readManageConsole();
   assert.ok(src.includes('const isGroupStaff ='), 'staff-ness is derived');
   assert.ok(
     src.includes("['owner', 'admin', 'co_host'].includes(viewerMembership.role)"),
     'and from an approved role, not from any membership row'
   );
   assert.ok(src.includes("viewerMembership.status === 'approved'"), 'status is checked with role');
-  assert.ok(!/isHost\s*=\s*true/.test(src), 'isHost must never be hardcoded true again');
+  assert.ok(!/isHost\s*=\s*\{?true/.test(everyPart), 'isHost must never be hardcoded true again');
   assert.ok(src.includes('You Do Not Manage This Game'), 'the refusal state still exists');
   assert.ok(src.includes('noindex={true}'), 'a staff console is never indexed');
 });
@@ -930,7 +936,8 @@ test('the host dashboard checks membership status as well as role', () => {
 
 test('mutating home-game calls still carry an idempotency key', () => {
   const src = read('src/components/home-games/HomeGamesSeatReservation.jsx');
-  assert.ok(src.includes("'X-Idempotency-Key': makeIdemKey()"), 'a retried claim must not double-seat');
+  // A retry of one action reuses that action's key (src/lib/home-games/seatClaim.mjs).
+  assert.ok(src.includes("'X-Idempotency-Key': idempotencyKey || makeIdemKey()"), 'a retried claim must not double-seat');
 });
 
 test('the geography directory degrades to 503, never to a 500 or a lie', () => {
@@ -977,7 +984,7 @@ test('both host composers share a receipt-safe audience contract', async t => {
   });
   const attempt = {};
   const draft = {groupId:'group', message:' Game night ', token:'test', audience:'members', push:false};
-  await assert.rejects(sendAnnouncement(draft,attempt), /unconfirmed/);
+  await assert.rejects(sendAnnouncement(draft,attempt), /Unconfirmed/);
   assert.deepEqual(await sendAnnouncement(draft,attempt), result);
   assert.equal(calls[0].headers['X-Idempotency-Key'],calls[1].headers['X-Idempotency-Key']);
   assert.equal(calls[0].url,'/api/commander/home-games/groups/group/broadcast');
@@ -985,7 +992,7 @@ test('both host composers share a receipt-safe audience contract', async t => {
   await sendAnnouncement({...draft,audience:'followers',push:true},attempt);
   assert.notEqual(calls[2].headers['X-Idempotency-Key'],calls[1].headers['X-Idempotency-Key']);
   assert.deepEqual(JSON.parse(calls[2].body),{title:'Announcement',body:'Game night',include_members:false,include_followers:true,push:true});
-  await assert.rejects(sendAnnouncement({...draft,audience:'both'},attempt), /unconfirmed/);
+  await assert.rejects(sendAnnouncement({...draft,audience:'both'},attempt), /Unconfirmed/);
   assert.equal(JSON.parse(calls[3].body).include_members,true);
   assert.equal(JSON.parse(calls[3].body).include_followers,true);
 });
@@ -1061,12 +1068,12 @@ test('calendar providers honor room time and receive only title and times',()=>{
 });
 
 test('directory admits only explicitly advertised amenities and current host confirmations', async () => {
-  const listing={ accepting:true, confirmed_at:new Date().toISOString(), amenities:['parking','invite_code','food'], privateNotes:'secret' };
+  const listing={ accepting:true, confirmed_at:new Date().toISOString(), amenities:['parking','invite_code','food','pets','mixed','social','pets_present','multiple_tvs'], privateNotes:'secret' };
   const tables={ commander_home_groups:[publicGroupFixture], social_pages:[{...publicPageFixture,home_listing:listing}] };
   const result=async()=> (await runPublicHomeGameHandler(DISCOVER_API,tables)).body.groups[0];
   const row=await result();
   assert.equal(row.new_players_welcome,true);
-  assert.deepEqual([...row.amenities],['parking','food']);
+  assert.deepEqual([...row.amenities],['parking','food','pets','social','mixed','pets_present','multiple_tvs']);
   assert.doesNotMatch(JSON.stringify(row),/secret|invite_code/);
   listing.confirmed_at='2001-01-01';
   assert.equal((await result()).new_players_welcome,false);

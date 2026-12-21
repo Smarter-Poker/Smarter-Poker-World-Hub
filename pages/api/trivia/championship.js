@@ -4,6 +4,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { hasAuthCredentialHeader } from '../../../src/lib/trivia/authCookieHelper.mjs';
+import { toPublicEventStatus, toPublicStandings } from '../../../src/lib/trivia/playerFacingProjections.mjs';
 
 const MONTH_RE = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
 const VALID_SLOTS = new Set(['all', 'matinee', 'nightly']);
@@ -48,7 +49,7 @@ function nextMonthBounds(monthStr) {
     return { startDate, endDate };
 }
 
-async function computeSlotFilteredChampionship(client, { month, slot, includeHorses, limit }) {
+async function computeSlotFilteredChampionship(client, { month, slot, limit }) {
     if (!client || typeof client.from !== 'function' || !MONTH_RE.test(month || '')) {
         return null;
     }
@@ -76,14 +77,10 @@ async function computeSlotFilteredChampionship(client, { month, slot, includeHor
     const resultsRows = [];
     for (let start = 0; start < tournamentIds.length; start += CHUNK_SIZE) {
         const chunk = tournamentIds.slice(start, start + CHUNK_SIZE);
-        let q = client
+        const { data: chunkRows, error: resErr } = await client
             .from('trivia_tournament_results')
-            .select('tournament_id, entrant_id, participant_kind, display_name, final_rank, payout, correct_total')
+            .select('tournament_id, entrant_id, display_name, final_rank, payout, correct_total')
             .in('tournament_id', chunk);
-        if (!includeHorses) {
-            q = q.eq('participant_kind', 'human');
-        }
-        const { data: chunkRows, error: resErr } = await q;
         if (resErr) return { error: resErr };
         if (Array.isArray(chunkRows)) resultsRows.push(...chunkRows);
     }
@@ -108,9 +105,7 @@ async function computeSlotFilteredChampionship(client, { month, slot, includeHor
     for (const row of resultsRows) {
         const participantId = participantByEntrant.get(row.entrant_id);
         if (!participantId) continue;
-        const kind = row.participant_kind || 'human';
-        if (!includeHorses && kind !== 'human') continue;
-        const key = `${participantId}:${kind}`;
+        const key = participantId;
         const finalRank = Math.max(1, Math.trunc(Number(row.final_rank) || 999));
         const payout = Math.max(0, Math.trunc(Number(row.payout) || 0));
         const correctTotal = Math.max(0, Math.trunc(Number(row.correct_total) || 0));
@@ -121,7 +116,6 @@ async function computeSlotFilteredChampionship(client, { month, slot, includeHor
         if (!existing) {
             byParticipant.set(key, {
                 participantId,
-                participantKind: kind,
                 displayName: row.display_name || 'Player',
                 latestDate: localDate,
                 points: pts,
@@ -160,7 +154,6 @@ async function computeSlotFilteredChampionship(client, { month, slot, includeHor
         .map((entry, idx) => ({
             rank: idx + 1,
             participantId: entry.participantId,
-            participantKind: entry.participantKind,
             displayName: entry.displayName,
             points: entry.points,
             wins: entry.wins,
@@ -203,9 +196,9 @@ export default async function handler(req, res) {
         return res.status(400).json({ success: false, error: 'invalid_slot' });
     }
 
-    // Horses are players (CLAUDE.md 10.5): standings include them unless the
-    // caller explicitly asks for humans only with includeHorses=false.
-    const includeHorses = String(req.query?.includeHorses ?? '').trim().toLowerCase() !== 'false';
+    // Horses are players (CLAUDE.md 10.5): standings always rank everyone, and
+    // there is no "people only" view to diff against it (ledger 190). Any
+    // includeHorses query value is ignored.
     const limitRaw = Number(req.query?.limit);
     const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(Math.trunc(limitRaw), 1), 100) : 50;
 
@@ -234,7 +227,7 @@ export default async function handler(req, res) {
         const [standingsRes, eventRes] = await Promise.all([
             client.rpc('trivia_monthly_championship_standings_v1', {
                 p_month: rawMonth || null,
-                p_include_horses: includeHorses,
+                p_include_horses: true,
                 p_limit: limit,
             }),
             client.rpc('trivia_championship_event_status_v1', {
@@ -252,14 +245,16 @@ export default async function handler(req, res) {
         }
 
         const data = standingsRes.data;
-        const eventStatus = eventRes.data;
-        if (!data || data.success !== true || !eventStatus || eventStatus.success !== true) {
+        const rawEventStatus = eventRes.data;
+        if (!data || data.success !== true || !rawEventStatus || rawEventStatus.success !== true) {
             res.setHeader('Cache-Control', 'no-store');
             return res.status(400).json({
                 success: false,
-                error: data?.error || eventStatus?.error || 'championship_standings_failed',
+                error: data?.error || rawEventStatus?.error || 'championship_standings_failed',
             });
         }
+        // Qualifiers are standings rows; they leave through the same allowlist (ledger 191).
+        const eventStatus = toPublicEventStatus(rawEventStatus);
 
         let standingsPayload = data;
         if (slot !== 'all') {
@@ -268,7 +263,6 @@ export default async function handler(req, res) {
                 const filtered = await computeSlotFilteredChampionship(client, {
                     month: resolvedMonth,
                     slot,
-                    includeHorses,
                     limit,
                 });
                 if (filtered && filtered.error) {
@@ -300,9 +294,9 @@ export default async function handler(req, res) {
         res.setHeader('Server-Timing', `rpc;dur=${rpcDur}, total;dur=${totalDur}`);
 
         return res.status(200).json({
-            ...standingsPayload,
+            ...toPublicStandings(standingsPayload),
             slot,
-            awards: Array.isArray(eventStatus.awards) ? eventStatus.awards : [],
+            awards: eventStatus.awards,
             eventStatus,
         });
     } catch (error) {

@@ -44,7 +44,7 @@ export default function CardDeckPreferenceSection({ profile, updateField }) {
                                     }}
                                 >
                                     <img
-                                        src={`/images/card-backs/${deck}.png`}
+                                        src={`/images/card-backs/${deck}-opt-v1.webp`}
                                         alt={`${deck} deck`}
                                         loading="lazy"
                                         style={{

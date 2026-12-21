@@ -25,7 +25,12 @@ import PokerSoundManager from '../../../src/components/poker/PokerSoundManager';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
+import { MAX_SIMULTANEOUS_TABLES } from '../../../src/lib/training/answerRecordingBudget.mjs';
 import tp from '../../../src/styles/training/training-play.module.css';
+
+// Every table records answers against one server counter, and that cap is computed from
+// the largest table count offered here (answerRecordingBudget.mjs).
+const TABLE_COUNT_OPTIONS = Array.from({ length: MAX_SIMULTANEOUS_TABLES - 1 }, (_, index) => index + 2);
 function computePaneSpatialPan(paneIndex, totalTables) {
   const count = Math.max(1, Number(totalTables) || 1);
   if (count <= 1) return 0;
@@ -209,7 +214,7 @@ export default function MultiTablePage() {
     if (!router.isReady) return;
     const q = router.query;
     const requested = parseInt(q.tables, 10);
-    if (Number.isFinite(requested) && requested >= 2 && requested <= 4) {
+    if (Number.isFinite(requested) && requested >= 2 && requested <= MAX_SIMULTANEOUS_TABLES) {
       setTableCount(requested);
     }
     if (typeof q.variant === 'string' && ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(q.variant.toLowerCase())) {
@@ -939,7 +944,7 @@ export default function MultiTablePage() {
             <section className={`sd-panel ${tp.panel}`} aria-labelledby="multi-table-count-title">
               <h3 id="multi-table-count-title" className={tp.subTitle}>Number Of Tables</h3>
               <div className={tp.segmented} role="group" aria-labelledby="multi-table-count-title">
-                {[2, 3, 4].map((n) => (
+                {TABLE_COUNT_OPTIONS.map((n) => (
                   <motion.button
                     key={n}
                     type="button"

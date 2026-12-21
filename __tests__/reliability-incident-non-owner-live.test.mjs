@@ -8,7 +8,9 @@ test('the non-owner incident proof is manual-only and uses the existing CI test 
     assert.match(workflow, /github\.event_name == 'workflow_dispatch' && inputs\.reliability_incident_non_owner_live/);
     assert.match(workflow, /!inputs\.reliability_incident_non_owner_live \}\}/, 'the footer contract must not also run on this dispatch');
     assert.match(workflow, /run: node scripts\/qualification\/reliabilityIncidentNonOwnerLive\.mjs/);
-    const job = workflow.slice(workflow.indexOf('reliability-incident-non-owner-live:'));
+    const start = workflow.indexOf('reliability-incident-non-owner-live:');
+    // Only this job: the next job (trivia-live) has its own fixture mint step.
+    const job = workflow.slice(start, workflow.indexOf('\n  trivia-live:', start));
     assert.match(job, /TEST_USER_EMAIL: \$\{\{ vars\.TEST_USER_EMAIL \|\| secrets\.TEST_USER_EMAIL \}\}/);
     assert.match(job, /TEST_USER_PASSWORD: \$\{\{ secrets\.TEST_USER_PASSWORD \}\}/);
     assert.doesNotMatch(job, /SUPABASE_SERVICE_ROLE_KEY/, 'the proof must use only the publishable key the app ships');

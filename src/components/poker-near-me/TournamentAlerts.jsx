@@ -8,6 +8,7 @@ import { haversineMiles } from './pnm-utils';
 import { getAccessToken } from '../../lib/authUtils';
 import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
+import { TOURNAMENT_ALERTS_SAVE, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
 const GAME_TYPES = ['NLH', 'PLO', 'Mixed', 'Omaha Hi-Lo', 'Stud'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -212,7 +213,7 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
         if (serialized === lastSyncedRef.current) return;
 
         // Debounce so typing "250" into Min $ is one upsert, not three.
-        const timer = setTimeout(() => {
+        const timer = pacedTimeout(TOURNAMENT_ALERTS_SAVE, () => {
             // Offline: keep the local prefs, explain, and retry on the next change
             // (mobile phase 3 online guard; the page supplies requireOnline).
             if (typeof requireOnline === 'function' && !requireOnline()) return;

@@ -1,4 +1,6 @@
+import { deliverClubJoinEmails } from '../../../src/lib/push/clubJoinEmail.mjs';
 import { deliverWeeklyRakebackEmails } from '../../../src/lib/email/weeklyRakeback.mjs';
+import { deliverHomeGameAlertEmails } from '../../../src/lib/push/homeGameEmail.mjs';
 import { mayDeliverNotification } from '../../../src/lib/notifications/deliveryPolicy.mjs';
 /**
  * ===========================================================================
@@ -38,7 +40,9 @@ import { recordSendFailure } from '../../../src/lib/push/push-deliver';
 import { routeOperationalPushRows, routeQueuedOperationalPushes } from '../../../src/lib/push/operational-push-routing.mjs';
 import { isAccountingPush, deliverAccountingPush, releaseAccountingPush } from '../../../src/lib/push/accounting-delivery';
 import { isTournamentReminder, deliverTournamentReminder } from '../../../src/lib/push/tournament-reminder-delivery';
-import { loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch } from '../../../src/lib/push/push-gate';
+import { loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch, reserveOptionalPush } from '../../../src/lib/push/push-gate';
+import { loadNotificationPushFacts } from '../../../src/lib/notifications/turnedOff.mjs';
+import { sendJoinAlerts } from '../../../src/lib/push/joinDeviceDelivery.mjs';
 import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from '../../../src/lib/push/device-receipt';
 import { notePushAccepted } from '../../../src/lib/push/receipt-gap.mjs';
 import { dispatchNoticeSmsBackups } from '../../../src/lib/push/sms-backup.mjs';
@@ -80,6 +84,11 @@ const SLOT_MINUTES = 1;
 
 // Plural nouns for the digest line. Anything not listed falls back to
 // "notifications", which is accurate if bland.
+const DIGEST_SAFE = new Set([
+    'new_message','friend_request','friend_accept','new_follow','like','comment','mention',
+    'home_game_new','home_group_announcement','club_announcement','notice_board_mention','notice_board_reply',
+    'club_invite_joined','member_joined','video_library_upload',
+]);
 const DIGEST_LABEL = {
     new_message: 'messages',
     friend_request: 'friend requests',
@@ -152,6 +161,7 @@ const EVENT_TTL_SECONDS = {
 };
 
 function resolveEventTtlSeconds(row) {
+    if (row?.confirmedJoin) return Math.floor((row.joinDeadline - Date.now()) / 1000);
     if (row?.homeDeadline) return Math.floor((row.homeDeadline - Date.now()) / 1000);
     if (!row || typeof row.event !== 'string') return undefined;
     if (
@@ -218,7 +228,6 @@ async function handler(req, res) {
     const runId = runRow?.id || null;
 
     const stats = { requeued: 0, claimed: 0, sent: 0, failed: 0, skipped: 0, deactivated: 0, digested: 0, deferred: 0 };
-    let accountingFailures = 0;
 
     const finish = async (note) => {
         if (!runId) return;
@@ -247,7 +256,32 @@ async function handler(req, res) {
 
     // Preserve other pushes even when the email provider is unavailable.
     stats.rakebackEmails = await deliverWeeklyRakebackEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 }));
-    const emailIncomplete = stats.rakebackEmails.unconfirmed > 0;
+    // Home Games (2026-12-17), all on this existing minute slot, no new schedule:
+    //  - the email fallback for urgent alerts of players with no working push
+    //    device (the database selects, re-checks consent and composes);
+    //  - at most one "You Have N More Home Game Updates" per player per day
+    //    once the daily push cap kept alerts in the bell;
+    //  - the operational checks for the internal alert fleet (seat claim
+    //    failures, Home Game push failure rate, stuck games). They write
+    //    operational_alert_events only; they never text or message the owner.
+    // A Home Games failure never blocks unrelated pushes.
+    [stats.homeEmails, stats.joinEmails] = await Promise.all([
+        deliverHomeGameAlertEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 })),
+        deliverClubJoinEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 })),
+    ]);
+    try {
+        const { data, error } = await supabase.rpc('hg_fatigue_summaries');
+        stats.homeSummaries = error ? -1 : Number(data) || 0;
+    } catch { stats.homeSummaries = -1; }
+    try {
+        const { data, error } = await supabase.rpc('hg_ops_watch', { p_force: false });
+        stats.homeOps = error ? { ran: false, error: true } : data;
+    } catch { stats.homeOps = { ran: false, error: true }; }
+    // A Home Game email the provider did not accept stays queued in the
+    // database and is retried on a later slot; it is reported in stats, the
+    // staff page and the daily digest, not as a failed dispatcher run.
+    const emailIncomplete = stats.rakebackEmails.unconfirmed > 0 || stats.joinEmails.unconfirmed > 0;
+    const emailReason = stats.joinEmails.unconfirmed ? 'club_join_email_unconfirmed' : 'rakeback_email_unconfirmed';
     // The DB retains every undelivered award. This RPC is separate from both
     // settlement and phone delivery, including when web push is disabled.
     stats.satelliteMessages = await dispatchSatelliteAwardMessages(supabase);
@@ -284,9 +318,42 @@ async function handler(req, res) {
 
         const claimedRows = batch || [];
         stats.claimed = claimedRows.length;
+        const result = await processClaimedRows(supabase, claimedRows, {
+            startedAt, stats, slot, finish, homeIncomplete, messagesIncomplete, emailIncomplete, emailReason,
+        });
+        return res.status(result.ok ? 200 : 503).json(result);
+    } catch (e) {
+        await finish(`threw:${e?.message || e}`);
+        console.warn('[push-dispatch] fatal:', e?.message || e);
+        return res.status(500).json({ error: 'push_dispatch_failed' });
+    }
+}
+
+// The authenticated admission path already owns these exact outbox claims.
+// It must never run scheduled maintenance, claim other rows or send other events.
+export async function dispatchClaimedJoins(supabase, claimedRows) {
+    if (!Array.isArray(claimedRows) || claimedRows.length > BATCH_LIMIT ||
+        new Set(claimedRows.map(row => row.id)).size !== claimedRows.length ||
+        claimedRows.some(row => !row.id || row.status !== 'processing' || !row.claimed_at ||
+            !row.recipient_user_id || row.id !== row.related_entity_id || row.accounting_notification_id ||
+            !['club_invite_joined','member_joined'].includes(row.event))) {
+        throw new Error('Invalid join delivery claims');
+    }
+    if (!isPushConfigured()) throw new Error('Push delivery is unavailable');
+    return processClaimedRows(supabase, claimedRows, {
+        joinOnly: true, startedAt: Date.now(), finish: async () => {},
+        stats: { claimed: claimedRows.length, sent: 0, failed: 0, skipped: 0, deactivated: 0, digested: 0, deferred: 0 },
+    });
+}
+
+async function processClaimedRows(supabase, claimedRows, {
+    joinOnly = false, startedAt, stats, slot, finish, homeIncomplete, messagesIncomplete, emailIncomplete, emailReason,
+}) {
+        let accountingFailures = 0;
         // Route every original operational notice before preferences, age
         // gates and digest rewriting can discard or combine its evidence.
-        const routing = await routeOperationalPushRows(supabase, claimedRows);
+        const routing = joinOnly ? { remaining: claimedRows, routed: 0, pending: 0 }
+            : await routeOperationalPushRows(supabase, claimedRows);
         const rows = routing.remaining;
         stats.skipped += routing.routed;
         stats.failed += routing.pending;
@@ -306,8 +373,42 @@ async function handler(req, res) {
         );
 
         if (rows.length === 0) {
-            await finish(routing.pending ? 'operational_inbox_pending' : emailIncomplete ? 'rakeback_email_unconfirmed' : messagesIncomplete ? 'satellite_message_pending' : homeIncomplete ? 'home_alert_pending' : 'nothing_pending');
-            return res.status(routing.pending || emailIncomplete || messagesIncomplete || homeIncomplete ? 503 : 200).json({ ok: routing.pending === 0 && !emailIncomplete && !messagesIncomplete && !homeIncomplete, ...stats, slot });
+            await finish(routing.pending ? 'operational_inbox_pending' : emailIncomplete ? emailReason : messagesIncomplete ? 'satellite_message_pending' : homeIncomplete ? 'home_alert_pending' : 'nothing_pending');
+            return { ok: routing.pending === 0 && !emailIncomplete && !messagesIncomplete && !homeIncomplete, ...stats, slot };
+        }
+
+        // A NOTIFICATION STORED TURNED OFF IS NEVER PUSHED (2026-12-17).
+        //
+        // Dan: a type the player shuts off should "just stop being received".
+        // The shared database stores such a row already read with
+        // data.turned_off = true (Club Arena 20261218015640) instead of
+        // dropping it, and fn_mirror_notification_to_push_outbox still mirrors
+        // it here with related_entity_id = the notification id. The preference
+        // gate below also refuses it while the type is off, but a player who
+        // turns the type back on between the insert and this run would
+        // otherwise be pushed a notification that was never received. So the
+        // stored marker decides, independent of current preferences. A read we
+        // could not make holds those rows (attempt given back) rather than
+        // guessing; accounting rows keep their own strict sender.
+        //
+        // The same read names the switch each notification answers to: an
+        // owner operations alert (type system, data.source owner-real-alert)
+        // answers to ops_<kind>, which its outbox row cannot carry, so the
+        // gate below is told it (Club Arena 20261218051241). Snoozes and the
+        // phone:<key> switch are judged by the gate itself (pushTypeAllowed).
+        let pushFacts = new Map();
+        let joinPrefsMissing = false;
+        let turnedOffUnconfirmed = false;
+        const turnedOffCandidates = rows
+            .filter(r => r.related_entity_id && !isAccountingPush(r))
+            .map(r => r.related_entity_id);
+        if (turnedOffCandidates.length) {
+            try {
+                pushFacts = await loadNotificationPushFacts(supabase, turnedOffCandidates);
+            } catch (e) {
+                turnedOffUnconfirmed = true;
+                console.warn('[push-dispatch] turned-off check failed:', e?.message || e);
+            }
         }
 
         const homeRows = rows.filter(r => r.related_entity_id &&
@@ -322,6 +423,16 @@ async function handler(req, res) {
                 if (!error && data && typeof data === 'object' && !Array.isArray(data)) permitted = data;
             } catch { /* No push without current consent. */ }
             if (!permitted) homeIncomplete = true;
+        }
+        // A receipt is historical. Before each batch, verify that the
+        // admission, membership and exact recipient relationship still hold.
+        let joinAccess = null;
+        const confirmedIds = [...pushFacts].filter(([, f]) => f.confirmedJoin).map(([id]) => id);
+        if (confirmedIds.length) {
+            try {
+                const { data, error } = await supabase.rpc('club_join_alert_eligible', { p_ids: confirmedIds });
+                if (!error && Array.isArray(data)) joinAccess = new Map(data.map(item => [item.notification_id, item]));
+            } catch { /* Only join claims are returned to pending on an unknown read. */ }
         }
         // Daily-cap counts for the whole batch in one query, but ONLY for the
         // users who actually have a cap configured -- most do not, so this is
@@ -357,6 +468,59 @@ async function handler(req, res) {
         };
 
         for (const row of rows) {
+            if (row.related_entity_id && !isAccountingPush(row)) {
+                const fact = pushFacts.get(row.related_entity_id);
+                if (fact?.confirmedJoin && (row.event === 'club_invite_joined' || row.event === 'member_joined')) {
+                    row.confirmedJoin = true;
+                    const choices = gateCtx.get(row.recipient_user_id)?.prefs?.preferences?.club_join || {};
+                    const club = choices.clubs?.[fact.clubId];
+                    const event = choices.events?.[fact.role];
+                    const favorite = club?.favorite === true || choices.players?.[fact.playerId] === true;
+                    if (fact.userId && fact.userId !== row.recipient_user_id) { suppress(row, 'join_recipient_changed'); continue; }
+                    if (fact.seen) { suppress(row, 'join_already_read'); continue; }
+                    if (fact.recovered) { suppress(row, 'join_recovered'); continue; }
+                    if (fact.pushOff || choices.mutedUntil > Date.now() || event?.push === false || club?.push === false ||
+                        (choices.favoritesOnly === true && !favorite)) { suppress(row, 'join_preferences_disabled'); continue; }
+                    row.feedOff = fact.feedOff || event?.feed === false || club?.feed === false;
+                    row.joinDeadline = Date.parse(row.created_at) + 60_000;
+                    if (!Number.isFinite(row.joinDeadline) || row.joinDeadline <= Date.now()) {
+                        suppress(row, 'join_expired'); continue;
+                    }
+                    row.soundOff = fact.soundOff || choices.sound === false || choices.volume === 0 ||
+                        club?.sound === false || event?.sound === false;
+                }
+                if (turnedOffUnconfirmed) {
+                    // Keep the claim recoverable without spending a send attempt.
+                    const { error } = await supabase.from('push_outbox').update({
+                        status: 'pending', claimed_at: null, attempts: Math.max(0, (row.attempts || 1) - 1),
+                        failure_reason: 'turned_off_unconfirmed',
+                    }).eq('id', row.id).eq('status', 'processing');
+                    if (error) stats.failed += 1;
+                    continue;
+                }
+                if (!row.confirmedJoin && (joinOnly || (row.id === row.related_entity_id &&
+                    ['member_joined', 'club_invite_joined'].includes(row.event) && !fact))) {
+                    suppress(row, 'join_receipt_missing');
+                    continue;
+                }
+                if (row.confirmedJoin && (!joinAccess || gateCtx.get(row.recipient_user_id)?.unavailable)) {
+                    joinPrefsMissing = true;
+                    const { error } = await supabase.from('push_outbox').update({
+                        status: 'pending', claimed_at: null, attempts: Math.max(0, (row.attempts || 1) - 1),
+                        failure_reason: 'club_join_preferences_unavailable',
+                    }).eq('id', row.id).eq('status', 'processing').eq('claimed_at', row.claimed_at);
+                    if (error) stats.failed += 1;
+                    continue;
+                }
+                if (row.confirmedJoin) {
+                    const access = joinAccess.get(row.related_entity_id);
+                    if (access?.recipient_user_id !== row.recipient_user_id || access.push_allowed !== true) {
+                        suppress(row, 'join_no_longer_eligible');
+                        continue;
+                    }
+                }
+                if (pushFacts.get(row.related_entity_id)?.turnedOff) { suppress(row, 'notification_turned_off'); continue; }
+            }
             if (homeIds.has(row.id)) {
                 if (!permitted) {
                     // Keep the claim recoverable without spending a send attempt.
@@ -369,6 +533,7 @@ async function handler(req, res) {
                 }
                 const allowed = permitted[row.related_entity_id];
                 if (!allowed) { suppress(row, 'home_alert_ineligible'); continue; }
+                row.homeIntent = allowed.intent;
                 if (allowed.expires) {
                     row.homeDeadline = Date.parse(allowed.expires);
                     if (!Number.isFinite(row.homeDeadline) || row.homeDeadline <= Date.now()) {
@@ -392,7 +557,7 @@ async function handler(req, res) {
             }
 
             const entry = gateCtx.get(row.recipient_user_id) || { prefs: null, legacy: null };
-            const gateOpts = {};
+            const gateOpts = row.confirmedJoin ? { confirmedJoin: true } : {};
             if (needsDailyCount(entry, row.event)) {
                 // Precomputed in ONE query before the loop. This used to be a
                 // per-row `count: exact` awaited inside the send loop -- up to
@@ -401,6 +566,8 @@ async function handler(req, res) {
                 // undid the batching loadGateContext exists to provide.
                 gateOpts.sentToday = capCounts.get(row.recipient_user_id) || 0;
             }
+            const factKey = row.related_entity_id && !isAccountingPush(row) ? pushFacts.get(row.related_entity_id)?.prefKey : null;
+            if (factKey) gateOpts.prefKey = factKey;
             const gate = gateDecision(entry, row.event, gateOpts);
             if (!gate.allowed && row.event === 'weekly_rakeback_credit'
                 && (gate.reason === 'quiet_hours' || gate.reason.startsWith('daily_cap_reached:'))) {
@@ -427,6 +594,7 @@ async function handler(req, res) {
             if (needsDailyCount(entry, row.event)) {
                 capCounts.set(row.recipient_user_id, (capCounts.get(row.recipient_user_id) || 0) + 1);
             }
+            if (gate.topic) row.attentionTopic = gate.topic;
             deliverable.push(row);
         }
 
@@ -464,6 +632,9 @@ async function handler(req, res) {
         const digestGroups = new Map();
         for (const row of deliverable) {
             if (!row.event || isTournamentReminder(row) || homeIds.has(row.id)) continue;
+            // New or unclassified events never silently enter a digest. Keep
+            // financial, security and time-sensitive actions individually actionable.
+            if (!DIGEST_SAFE.has(row.event) || row.confirmedJoin) continue;
             if (isAccountingPush(row) || row.event === 'weekly_rakeback_credit') continue;
             // Same person, same type. Invite joins also split joined from
             // requested to join (push-digest.mjs).
@@ -515,6 +686,24 @@ async function handler(req, res) {
                 // individually rather than dropping them.
                 for (const r of rest) absorbed.delete(r.id);
                 console.warn('[push-dispatch] digest bookkeeping failed:', e?.message || e);
+            }
+        }
+
+        const optional = deliverable.filter(r => r.attentionTopic && !absorbed.has(r.id))
+            .map(r => ({ id:r.id, topic:r.attentionTopic }));
+        if (optional.length) {
+            const decisions = await reserveOptionalPush(supabase, optional);
+            for (const reason of new Set(decisions.values())) {
+                const ids = [...decisions].filter(([,why]) => why === reason).map(([id]) => id);
+                for (const id of ids) absorbed.add(id);
+                // in-list: bounded by BATCH_LIMIT (300 UUIDs), split for PostgREST URL limits.
+                for (let offset=0; offset<ids.length; offset+=75) {
+                    const { error } = await supabase.from('push_outbox')
+                        .update({ status:'skipped',failure_reason:reason })
+                        .eq('status','processing').in('id',ids.slice(offset,offset+75));
+                    if (error) throw error;
+                }
+                stats.skipped += ids.length;
             }
         }
 
@@ -574,7 +763,7 @@ async function handler(req, res) {
 
             const { data: subs, error: subsErr } = await supabase
                 .from('push_subscriptions')
-                .select(SUBSCRIPTION_COLUMNS)
+                .select(row.confirmedJoin ? SUBSCRIPTION_COLUMNS + ',device_id,created_at,rotation_revision::text' : SUBSCRIPTION_COLUMNS)
                 .eq('user_id', row.recipient_user_id)
                 .eq('is_active', true);
 
@@ -591,7 +780,8 @@ async function handler(req, res) {
                 continue;
             }
 
-            if (!subs || subs.length === 0) {
+            let destinations = subs;
+            if (!destinations || destinations.length === 0) {
                 const { error: noSubErr } = await supabase.from('push_outbox')
                     .update({ status: 'skipped', failure_reason: 'no_subscription' })
                     .eq('id', row.id);
@@ -603,7 +793,18 @@ async function handler(req, res) {
                 continue;
             }
 
-            const payload = {
+            // Never relay names, attribution, campaign codes, risk, actor IDs
+            // or avatars for a confirmed join. Keep request actions separate.
+            const payload = row.confirmedJoin ? {
+                title: 'New Club Activity',
+                body: 'Open Smarter Poker To View Club Joins',
+                url: row.feedOff || gateCtx.get(row.recipient_user_id)?.prefs?.preferences?.club_join?.feed === false
+                    ? '/hub/club-arena/' : '/hub/notifications',
+                tag: 'club-join:' + row.id,
+                renotify: false,
+                silent: row.soundOff === true,
+                data: { event: row.event, outboxId: row.id, confirmedJoin: true },
+            } : {
                 title: row.title,
                 body: row.body,
                 url: row.url,
@@ -619,6 +820,14 @@ async function handler(req, res) {
             // and delivers it to a phone that reconnects long after the seat
             // was given away.
             const ttl = resolveEventTtlSeconds(row);
+            if (row.confirmedJoin && ttl < 1) {
+                const { error } = await supabase.from('push_outbox').update({
+                    status: 'skipped', failure_reason: 'join_expired',
+                }).eq('id', row.id).eq('status', 'processing');
+                if (error) stats.failed += 1;
+                else stats.skipped += 1;
+                continue;
+            }
             if (row.homeDeadline && ttl < 1) {
                 const { error } = await supabase.from('push_outbox').update({
                     status: 'skipped', failure_reason: 'home_offer_expired',
@@ -631,7 +840,8 @@ async function handler(req, res) {
                 // `expiresAt` rides along so the service worker can close a
                 // banner that outlived its offer while the device was awake —
                 // the TTL only governs delivery, not what is already on screen.
-                payload.data.expiresAt = Date.parse(row.created_at || Date.now()) + ttl * 1000;
+                if (row.confirmedJoin) payload.data.expiresAt = row.joinDeadline;
+                else payload.data.expiresAt = Date.parse(row.created_at || Date.now()) + ttl * 1000;
             }
             if (QUIET_EVENTS.has(row.event)) {
                 // Replaces the banner it shares a tag with, without a second buzz.
@@ -640,7 +850,7 @@ async function handler(req, res) {
             // A single request to join carries Approve / Deny. Each button only
             // opens the club's Applicants page for that request; the page asks
             // and decides under the operator's own session (push-actions.mjs).
-            const joinActions = joinRequestPushActions(row) || homeGamePushActions(row);
+            const joinActions = row.confirmedJoin ? null : joinRequestPushActions(row) || homeGamePushActions(row);
             if (joinActions) {
                 payload.actions = joinActions.actions;
                 payload.data.actionUrls = joinActions.actionUrls;
@@ -656,21 +866,37 @@ async function handler(req, res) {
             // per-device token so the receiving worker can prove THIS push
             // reached THIS device (src/lib/push/device-receipt.js). A mint
             // failure sends the push exactly as before, without a token.
-            const results = await Promise.all(
-                subs.map(async (sub) => {
-                    const token = isReceiptEvent(row.event) ? await mintDeviceReceipt(supabase, row, sub) : null;
-                    return sendPush(sub, withDeviceReceipt(payload, row.id, token),
-                        typeof ttl === 'number' ? { ttl } : undefined);
-                })
-            );
+            async function deliverToDevice(sub, payload) {
+                const token = isReceiptEvent(row.event) ? await mintDeviceReceipt(supabase, row, sub) : null;
+                return sendPush(sub, withDeviceReceipt(payload, row.id, token),
+                    typeof ttl === 'number' ? { ttl } : undefined);
+            }
+            let results;
+            if (row.confirmedJoin) {
+                const delivery = await sendJoinAlerts(supabase, row, destinations, payload, joinOnly ? 'immediate' : 'scheduled', sendPush);
+                const { data: saved, error } = await supabase.from('push_outbox').update({
+                    status: delivery.status, failure_reason: delivery.reason,
+                    ...(delivery.status === 'sent' ? { sent_at: new Date().toISOString() } : {}),
+                }).eq('id', row.id).eq('status', 'processing').eq('claimed_at', row.claimed_at).select('id');
+                if (error || saved?.length !== 1) stats.failed += 1;
+                else stats[delivery.status] += 1;
+                destinations = delivery.attempts.map(a => a.sub);
+                results = delivery.attempts.map(a => a.result);
+            } else {
+                results = await Promise.all(destinations.map(sub => deliverToDevice(sub, payload)));
+            }
 
             await Promise.all(results.map(async (result, i) => {
-                const sub = subs[i];
+                const sub = destinations[i];
                 if (result.ok) {
                     accepted += 1;
-                    await supabase.from('push_subscriptions')
+                    const success = supabase.from('push_subscriptions')
                         .update({ last_used_at: nowIso, failure_count: 0, last_failure_reason: null })
                         .eq('id', sub.id);
+                    if (row.confirmedJoin) {
+                        const ack = await success.eq('user_id', row.recipient_user_id).eq('rotation_revision', sub.rotation_revision).select('id');
+                        if (ack.error || ack.data?.length !== 1) return;
+                    } else await success;
                     // Accepted is not shown: a subscription that never sends a
                     // receipt again is retired here (src/lib/push/receipt-gap.mjs).
                     if (await notePushAccepted(supabase, sub)) stats.deactivated += 1;
@@ -678,16 +904,24 @@ async function handler(req, res) {
                 }
                 lastError = result.error;
                 if (result.expired) {
-                    stats.deactivated += 1;
-                    await supabase.from('push_subscriptions')
+                    const retirement = supabase.from('push_subscriptions')
                         .update({
                             is_active: false,
                             last_failure_reason: `expired_${result.statusCode || 410}`,
                             updated_at: nowIso,
                         })
                         .eq('id', sub.id);
+                    if (row.confirmedJoin) {
+                        const ack = await retirement.eq('user_id', row.recipient_user_id).eq('rotation_revision', sub.rotation_revision).select('id');
+                        if (ack.error) stats.failed += 1;
+                        else if (ack.data?.length === 1) stats.deactivated += 1;
+                    } else {
+                        await retirement;
+                        stats.deactivated += 1;
+                    }
                     return;
                 }
+                if (row.confirmedJoin) return; // An uncertain outcome cannot retire a device.
                 // Shared with deliverPushNow so the two delivery paths cannot
                 // drift. This copy previously incremented failure_count and
                 // never acted on it, so a permanently-failing endpoint was
@@ -699,6 +933,7 @@ async function handler(req, res) {
                 }
             }));
 
+            if (row.confirmedJoin) continue;
             if (accepted > 0) {
                 stats.sent += 1;
                 const { error: sentErr } = await supabase.from('push_outbox')
@@ -728,19 +963,14 @@ async function handler(req, res) {
             }
         }
 
-        const note = [homeIncomplete && 'home_alert_pending', messagesIncomplete && 'satellite_message_pending', ranOutOfTime && 'time_budget_exhausted', routing.pending > 0 && 'operational_inbox_pending',
+        const note = [joinPrefsMissing && 'club_join_preferences_unavailable', emailIncomplete && emailReason, homeIncomplete && 'home_alert_pending', turnedOffUnconfirmed && 'turned_off_unconfirmed', messagesIncomplete && 'satellite_message_pending', ranOutOfTime && 'time_budget_exhausted', routing.pending > 0 && 'operational_inbox_pending',
             accountingFailures > 0 && `accounting_delivery_incomplete:${accountingFailures}`,
             stats.deferred > 0 && `accounting_deferred:${stats.deferred}`].filter(Boolean).join(' ');
         await finish(note || null);
         // Neither an unresolved operational destination nor an uncertain
         // accounting receipt may be reported as a healthy dispatcher result.
-        const incomplete = routing.pending > 0 || accountingFailures > 0 || emailIncomplete || messagesIncomplete || homeIncomplete;
-        return res.status(incomplete ? 503 : 200).json({ ok: !incomplete, ...stats, slot });
-    } catch (e) {
-        await finish(`threw:${e?.message || e}`);
-        console.warn('[push-dispatch] fatal:', e?.message || e);
-        return res.status(500).json({ error: 'push_dispatch_failed' });
-    }
+        const incomplete = (joinOnly && stats.failed > 0) || routing.pending > 0 || accountingFailures > 0 || emailIncomplete || messagesIncomplete || homeIncomplete || joinPrefsMissing || turnedOffUnconfirmed;
+        return { ok: !incomplete, ...stats, slot };
 }
 
 export default withCronHealth('push-dispatch', handler);

@@ -16,6 +16,19 @@ function isProductionRuntime(env = process.env) {
   return env.NODE_ENV === 'production';
 }
 
+// A preview can inherit the live database URL. Test events must never
+// credit those wallets, and preview builds must never use live card keys.
+function stripeModeAllowed(mode, env) {
+  if (isProductionRuntime(env)) return mode === 'live';
+  if (mode !== 'test') return false;
+  return ![env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_URL].some(value => {
+    if (!value) return false;
+    try {
+      return new URL(value).hostname.replace(/\.$/, '') === 'kuklfnapbkmacvwxktbh.supabase.co';
+    } catch { return true; }
+  });
+}
+
 function inspectStripeRuntime(env = process.env, {
   requirePublishable = true,
   requireWebhook = false,
@@ -34,7 +47,7 @@ function inspectStripeRuntime(env = process.env, {
   const keyMode = requirePublishable
     ? secretMode && secretMode === publishableMode ? secretMode : null
     : secretMode;
-  const productionModeAllowed = !isProductionRuntime(env) || keyMode === 'live';
+  const productionModeAllowed = stripeModeAllowed(keyMode, env);
   const ready = secretConfigured
     && Boolean(secretMode)
     && (!requirePublishable || (publishableConfigured && Boolean(publishableMode)))
@@ -55,7 +68,8 @@ function inspectStripeRuntime(env = process.env, {
 }
 
 function stripeEventModeAllowed(event, env = process.env) {
-  return !isProductionRuntime(env) || event?.livemode === true;
+  if (typeof event?.livemode !== 'boolean') return false;
+  return stripeModeAllowed(event.livemode ? 'live' : 'test', env);
 }
 
 module.exports = {

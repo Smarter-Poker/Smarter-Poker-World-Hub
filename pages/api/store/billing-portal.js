@@ -45,7 +45,8 @@ const RETURN_URL = 'https://smarter.poker/hub/vip-membership/manage';
 function verifiedPortalUrl(value) {
     try {
         const url = new URL(String(value || ''));
-        return url.protocol === 'https:' && url.hostname === BILLING_PORTAL_HOST ? url.toString() : null;
+        return url.protocol === 'https:' && url.hostname === BILLING_PORTAL_HOST
+            && !url.username && !url.password && !url.port ? url.toString() : null;
     } catch {
         return null;
     }

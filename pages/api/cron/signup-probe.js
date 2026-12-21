@@ -49,8 +49,8 @@ import { unconfiguredProbe } from '../../../src/lib/probeUnconfigured';
 let _admin = null;
 function getAdmin() {
     if (_admin) return _admin;
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+    const key = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
     if (!url || !key) return null;
     _admin = createClient(url, key, { auth: { persistSession: false } });
     return _admin;
@@ -155,13 +155,21 @@ async function handler(req, res) {
             checks.wallet_exists = await rowCheck(admin, 'wallets', 'user_id', probeUserId);
             checks.diamonds_exists = await rowCheck(admin, 'user_diamonds', 'user_id', probeUserId);
 
-            // handle_new_user records what it swallowed; attach it (informational)
+            // handle_new_user records what it swallowed; any error row for the
+            // throwaway probe user is a real trigger failure, not a silent pass.
             const { data: sErr } = await admin
                 .from('signup_errors')
                 .select('trigger_name, error_code, error_msg')
                 .eq('user_id', probeUserId)
                 .limit(5);
-            if (Array.isArray(sErr) && sErr.length) checks.signup_errors = { ok: null, rows: sErr };
+            if (Array.isArray(sErr) && sErr.length) {
+                checks.signup_errors = { ok: false, rows: sErr };
+                // Clean up synthetic probe error row after capturing it in checks
+                // so a throwaway probe error does not page /api/health/signup for 1h.
+                try {
+                    await admin.from('signup_errors').delete().eq('user_id', probeUserId);
+                } catch (_) { /* best-effort cleanup */ }
+            }
         }
     } catch (err) {
         checks.exception = { ok: false, error: err?.message || String(err) };
@@ -172,25 +180,24 @@ async function handler(req, res) {
     }
 
     try {
-        // signup_errors is informational (ok: null); every other check must be ok.
         const failedChecks = Object.keys(checks).filter((k) => checks[k].ok === false);
         const allOk = failedChecks.length === 0 && checks.user_created?.ok === true && checks.cleanup?.ok === true;
 
         const duration_ms = Date.now() - startedAt;
 
         // Heartbeat write (best-effort — never fail a healthy probe because of this)
-        // Supabase's PostgREST builder is a THENABLE, not a Promise — it has
-        // .then() but no .catch(), so this threw TypeError before the await
-        // ran. Crashing daily since 2026-06-17: the probe meant to detect a
-        // broken signup flow was itself broken, so nobody would have been told.
-        const { error: heartbeatErr } = await admin.from('probe_heartbeats').insert({
-            probe_name: 'signup-probe',
-            status: allOk ? 'ok' : 'failed',
-            duration_ms,
-            details: { checks, failed_checks: failedChecks },
-        });
-        if (heartbeatErr) {
-            console.warn('[signup-probe] heartbeat write failed:', heartbeatErr.message);
+        try {
+            const { error: heartbeatErr } = await admin.from('probe_heartbeats').insert({
+                probe_name: 'signup-probe',
+                status: allOk ? 'ok' : 'failed',
+                duration_ms,
+                details: { checks, failed_checks: failedChecks },
+            });
+            if (heartbeatErr) {
+                console.warn('[signup-probe] heartbeat write failed:', heartbeatErr.message);
+            }
+        } catch (hbErr) {
+            console.warn('[signup-probe] heartbeat write threw:', hbErr?.message || hbErr);
         }
 
         if (!allOk) {
@@ -216,14 +223,18 @@ async function handler(req, res) {
         // Same thenable-not-a-Promise bug as above. This one sits in the error
         // path, so it converted a probe FAILURE into a TypeError and lost the
         // original error entirely.
-        const { error: failHeartbeatErr } = await admin.from('probe_heartbeats').insert({
-            probe_name: 'signup-probe',
-            status: 'failed',
-            duration_ms,
-            details: { error: err?.message || String(err), checks },
-        });
-        if (failHeartbeatErr) {
-            console.warn('[signup-probe] failure heartbeat write failed:', failHeartbeatErr.message);
+        try {
+            const { error: failHeartbeatErr } = await admin.from('probe_heartbeats').insert({
+                probe_name: 'signup-probe',
+                status: 'failed',
+                duration_ms,
+                details: { error: err?.message || String(err), checks },
+            });
+            if (failHeartbeatErr) {
+                console.warn('[signup-probe] failure heartbeat write failed:', failHeartbeatErr.message);
+            }
+        } catch (hbErr) {
+            console.warn('[signup-probe] failure heartbeat write threw:', hbErr?.message || hbErr);
         }
 
         return res.status(503).json({

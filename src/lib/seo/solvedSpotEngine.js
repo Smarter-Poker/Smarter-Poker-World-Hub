@@ -17,6 +17,72 @@
  */
 
 import { useEffect, useRef } from 'react';
+import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../poker/satelliteIcm.mjs';
+// calculator-audit B2
+import { solveBountySpot } from '../poker/tools/bounty-calculator.mjs';
+import { solveMysteryBountySpot } from '../poker/tools/mystery-bounty-tracker.mjs';
+import { solveThreeBetSpot } from '../poker/tools/3bet-calculator.mjs';
+import { isoSizing } from '../poker/tools/iso-calculator.mjs';
+
+// calculator-audit A1
+import { buildPayoutStructure, formatPayoutDollars } from '../poker/tools/payout-calculator.mjs';
+import { solveLateRegSpot, lateRegSummarySentence, lateRegInputFromQuery } from '../poker/tools/late-reg-calculator.mjs';
+
+// calculator-audit D2
+import { formatRakeDollars, formatRakeNumber, rakeShareBasisLabel, solveRakeSpot } from '../poker/tools/rake-calculator.mjs';
+import { formatRatio as formatStraddleRatio, formatStraddleNumber, solveStraddleSpot, stealLineLabel } from '../poker/tools/straddle-calculator.mjs';
+
+// calculator-audit E1
+import { solveBankroll } from '../poker/tools/bankroll-calculator.mjs';
+import { solveVariance } from '../poker/tools/variance-calculator.mjs';
+import { solveWinrateConfidence } from '../poker/tools/winrate-confidence-calculator.mjs';
+import { solvePokerWinrate } from '../poker/tools/poker-winrate-calculator.mjs';
+import { solveStaking } from '../poker/tools/staking-calculator.mjs';
+
+// calculator-audit F1
+import { sessionPlan } from '../poker/tools/session-planner.mjs';
+import { tableEstimate, TABLE_RULE_TEXT, TABLE_TIER_TEXT } from '../poker/tools/table-selection-calculator.mjs';
+import { mttGrindPlan, signedDollars } from '../poker/tools/mtt-grind-planner.mjs';
+import { tripBudget } from '../poker/tools/poker-trip-planner.mjs';
+
+// calculator-audit F2
+import { computeHomeGameDirector, formatDirectorDollars } from '../poker/tools/home-game-director.mjs';
+import { CHIP_SET_SIZES, HOME_GAME_KIT_DEFAULTS, chipTubeFormula, computeHomeGameKit, homeGameKitSummary } from '../poker/tools/home-game-kit.mjs';
+import { normalizePrimarySeconds, normalizeTimeBankSeconds } from '../poker/tools/shot-clock.mjs';
+
+// calculator-audit A2
+import { parseIcmQuery, solveIcm } from '../poker/tools/icm-calculator.mjs';
+import { solveChop } from '../poker/tools/chop-calculator.mjs';
+import { solveMRatio } from '../poker/tools/m-ratio-calculator.mjs';
+import { buildBlindSchedule, describeFinish } from '../poker/tools/blind-structure-calculator.mjs';
+import { parseBubbleFactorQuery, solveBubbleFactorTable } from '../poker/tools/bubble-factor-calculator.mjs';
+
+// calculator-audit D1
+import { solveSidePotQuery } from '../poker/tools/side-pot-calculator.mjs';
+import { potLimitRaise, parsePloQuery } from '../poker/tools/plo-bet-calculator.mjs';
+import { solveGeometric, parseGeometricQuery, GEOMETRIC_MIN_POT } from '../poker/tools/geometric-bet-calculator.mjs';
+import { solveSpr, SPR_MIN_POT } from '../poker/tools/spr-calculator.mjs';
+import { solveBarrelLine, BARREL_MIN_POT } from '../poker/tools/multi-street-ev-calculator.mjs';
+
+// calculator-audit E2
+import { estimatePokerTax } from '../poker/tools/poker-tax-calculator.mjs';
+import { formatOneIn, formatPromoMoney, formatSignedDollars, resolveBbjTierId, solvePromoEv } from '../poker/tools/promo-ev-calculator.mjs';
+import { formatProbabilityPct, formatRebuildHours, solveShotPlan } from '../poker/tools/shot-taking-calculator.mjs';
+
+// calculator-audit C1
+import { solvePloOutsSpot } from '../poker/tools/plo-outs-calculator.mjs';
+import { solveOutsSpot } from '../poker/tools/outs-calculator.mjs';
+import { exactMatchup, classMatchup } from '../poker/tools/poker-odds-calculator.mjs';
+import { solvePotOdds } from '../poker/tools/pot-odds-calculator.mjs';
+import { solveBluffCatch } from '../poker/tools/bluff-catching-calculator.mjs';
+import { resolveHoldemShowdown } from '../poker/tools/who-wins-calculator.mjs';
+import { solveThreeWayQuery } from '../poker/tools/multiway-all-in-calculator.mjs';
+import { analyzeFlop, guidelineLine } from '../poker/tools/board-texture-analyzer.mjs';
+
+// calculator-audit B1
+import { solvePushFold, pushFoldSummaryText } from '../poker/tools/push-fold-calculator.mjs';
+import { solveHeadsUpPushFold, headsUpSummaryText, normalizeHeadsUpRole } from '../poker/tools/heads-up-push-fold-calculator.mjs';
+import { solveBlindVsBlind, bvbChartLine, bvbSummaryText } from '../poker/tools/blind-vs-blind-calculator.mjs';
 
 export const TOOL_OG_PRESETS = Object.freeze({
   'pot-odds-calculator': {
@@ -133,7 +199,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
   },
   'rake-calculator': {
     tool: 'rake-calculator',
-    badge: 'LIVE CASH RAKE SOLVER',
+    badge: 'LIVE CASH RAKE ESTIMATE',
     title: 'Live Cash Game Rake & Time-Charge Calculator',
     subtitle: 'Compare Percentage Pot Drops Vs. Half-Hour Seat Charges In Dollars/Hr & BB/100',
     statLabel: 'CARDROOM ECONOMICS',
@@ -141,7 +207,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
   },
   rake: {
     tool: 'rake-calculator',
-    badge: 'LIVE CASH RAKE SOLVER',
+    badge: 'LIVE CASH RAKE ESTIMATE',
     title: 'Live Cash Game Rake & Time-Charge Calculator',
     subtitle: 'Compare Percentage Pot Drops Vs. Half-Hour Seat Charges In Dollars/Hr & BB/100',
     statLabel: 'CARDROOM ECONOMICS',
@@ -151,7 +217,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'poker-tax-calculator',
     badge: 'IRS FORM W-2G & TAX',
     title: 'US Poker Tax & IRS Form W-2G Calculator',
-    subtitle: 'IRC Section 165(d) Loss Deductions, $5,000 W-2G Withholding & Schedule C Math',
+    subtitle: 'IRC Section 165(d) Loss Deductions, Form W-2G Threshold & Schedule C Math (Illustrative Figures)',
     statLabel: 'TAX ESTIMATOR',
     statValue: 'IRC SEC 165(D)',
   },
@@ -159,7 +225,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'poker-tax-calculator',
     badge: 'IRS FORM W-2G & TAX',
     title: 'US Poker Tax & IRS Form W-2G Calculator',
-    subtitle: 'IRC Section 165(d) Loss Deductions, $5,000 W-2G Withholding & Schedule C Math',
+    subtitle: 'IRC Section 165(d) Loss Deductions, Form W-2G Threshold & Schedule C Math (Illustrative Figures)',
     statLabel: 'TAX ESTIMATOR',
     statValue: 'IRC SEC 165(D)',
   },
@@ -183,7 +249,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'iso-calculator',
     badge: 'PREFLOP ISO SIZING',
     title: 'Preflop Isolation Raise Sizing & SPR Calculator',
-    subtitle: 'Optimal 3x/4x Base + 1x Per Limper + OOP Tax Sizing & Resulting Flop SPR',
+    subtitle: 'Standard Sizing Rule: 3 BB / 4 BB Base + 1 BB Per Limper + Out Of Position Add, With Resulting Flop SPR',
     statLabel: 'PREFLOP ENGINE',
     statValue: 'ISO RAISE & SPR',
   },
@@ -191,7 +257,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'iso-calculator',
     badge: 'PREFLOP ISO SIZING',
     title: 'Preflop Isolation Raise Sizing & SPR Calculator',
-    subtitle: 'Optimal 3x/4x Base + 1x Per Limper + OOP Tax Sizing & Resulting Flop SPR',
+    subtitle: 'Standard Sizing Rule: 3 BB / 4 BB Base + 1 BB Per Limper + Out Of Position Add, With Resulting Flop SPR',
     statLabel: 'PREFLOP ENGINE',
     statValue: 'ISO RAISE & SPR',
   },
@@ -201,7 +267,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
     title: 'PKO & Mystery Bounty Chip Equity Calculator',
     subtitle: 'Convert Knockout Dollar Bounties Into Tournament Chips & Adjusted Pot Odds',
     statLabel: 'BOUNTY ENGINE',
-    statValue: '33.3% POWER FACTOR',
+    statValue: 'CASH / DOLLARS PER CHIP',
   },
   bounty: {
     tool: 'bounty-calculator',
@@ -209,13 +275,13 @@ export const TOOL_OG_PRESETS = Object.freeze({
     title: 'PKO & Mystery Bounty Chip Equity Calculator',
     subtitle: 'Convert Knockout Dollar Bounties Into Tournament Chips & Adjusted Pot Odds',
     statLabel: 'BOUNTY ENGINE',
-    statValue: '33.3% POWER FACTOR',
+    statValue: 'CASH / DOLLARS PER CHIP',
   },
   '3bet-calculator': {
     tool: '3bet-calculator',
-    badge: '3-BET & 4-BET SOLVER',
+    badge: '3-BET & 4-BET SIZING',
     title: 'Preflop 3-Bet & 4-Bet Sizing & MDF Calculator',
-    subtitle: 'IP 3x / OOP 4x Sizing Multipliers, Caller Adjustments & Minimum Defense Frequency',
+    subtitle: 'Standard Sizing Rule (IP 3x / OOP 4x, +1x Per Caller) With Computed Minimum Defense Frequency',
     statLabel: 'PREFLOP ENGINE',
     statValue: '3-BET & 4-BET MDF',
   },
@@ -229,11 +295,11 @@ export const TOOL_OG_PRESETS = Object.freeze({
   },
   'push-fold-calculator': {
     tool: 'push-fold-calculator',
-    badge: 'NASH PUSH/FOLD SOLVER',
-    title: 'Short-Stack Push/Fold Nash Equilibrium Calculator',
-    subtitle: 'Unexploitable 2BB To 20BB Open-Shove Frequencies & Harrington M-Ratio Thresholds',
-    statLabel: 'SHORT-STACK ENGINE',
-    statValue: 'NASH PUSH/FOLD',
+    badge: 'PUSH/FOLD CHART',
+    title: 'Short-Stack Push/Fold Chart Calculator',
+    subtitle: 'Heads-Up Nash For SB Vs BB, Approximate Chart For Other Seats, 1BB To 20BB & M-Ratio',
+    statLabel: 'SHORT-STACK CHART',
+    statValue: 'PUSH/FOLD 1-20 BB',
   },
   'poker-winrate-calculator': {
     tool: 'poker-winrate-calculator',
@@ -246,9 +312,9 @@ export const TOOL_OG_PRESETS = Object.freeze({
   'board-texture-analyzer': {
     tool: 'board-texture-analyzer',
     badge: 'FLOP TEXTURE & C-BET',
-    title: 'Flop Board Texture & GTO C-Bet Strategy Analyzer',
-    subtitle: 'Suit Texture, Connectedness, PFR Vs. BB Range Advantage & Optimal C-Bet Sizing',
-    statLabel: 'POSTFLOP SOLVER',
+    title: 'Flop Board Texture & C-Bet Guideline Analyzer',
+    subtitle: 'Suit Texture, Exact Draw Density & An Approximate C-Bet Guideline By Board Class',
+    statLabel: 'POSTFLOP TEXTURE',
     statValue: 'RANGE ADVANTAGE',
   },
   'm-ratio-calculator': {
@@ -271,9 +337,9 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'session-planner',
     badge: 'CASH SESSION PLANNER',
     title: 'Live Cash Game Session, Stop-Loss & Annual Income Planner',
-    subtitle: 'Net Hourly Earn With Comps/Expenses, Stop-Loss Rules & 5% RoR Bankroll Targets',
+    subtitle: 'Net Hourly Earn With Comps/Expenses, Stop-Loss And Bankroll Rules Of Thumb',
     statLabel: 'SESSION ECONOMICS',
-    statValue: 'NET $/HR & ROR',
+    statValue: 'NET $/HR & STOP-LOSS',
   },
   'straddle-calculator': {
     tool: 'straddle-calculator',
@@ -287,7 +353,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'promo-ev-calculator',
     badge: 'BAD BEAT JACKPOT EV',
     title: 'Bad Beat Jackpot (BBJ) & High-Hand Promo EV Calculator',
-    subtitle: 'Exact Breakeven Jackpot Pool Thresholds & Hourly Promo Drop Rebate Value',
+    subtitle: 'Breakeven Jackpot Pools From Enumerated Qualifier Odds & Hourly Promo Drop Value',
     statLabel: 'PROMO ECONOMICS',
     statValue: 'BBJ BREAKEVEN POOL',
   },
@@ -438,10 +504,10 @@ export const TOOL_OG_PRESETS = Object.freeze({
   'mtt-grind-planner': {
     tool: 'mtt-grind-planner',
     badge: 'MTT GRIND & ABI PLANNER',
-    title: 'MTT Session ABI, Bullet Budget & Bankroll RoR Planner',
+    title: 'MTT Session ABI, Bullet Budget & Bankroll Planner',
     subtitle: 'Session Capital Requirement, Re-Entry Bullet Allowance, Expected EV & Downswing Cushion',
     statLabel: 'MTT BANKROLL',
-    statValue: 'ABI & ROR PLAN',
+    statValue: 'ABI & ZERO-CASH RISK',
   },
   'plo-outs-calculator': {
     tool: 'plo-outs-calculator',
@@ -471,9 +537,9 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'table-selection-calculator',
     badge: 'LIVE TABLE SCORER',
     title: 'Live Cash Game Table Selection & Hourly Winrate Scorer',
-    subtitle: 'Grade Table Profitability (A+ To F) From Recreational Seats, Stack Depth, Straddles & Rake',
+    subtitle: 'Rule-Of-Thumb Table Tier (S To F) From Recreational Seats, Stack Depth, Straddles & Rake',
     statLabel: 'GAME SELECTION',
-    statValue: 'TABLE EV GRADE',
+    statValue: 'RULE-OF-THUMB TIER',
   },
   'winrate-confidence-calculator': {
     tool: 'winrate-confidence-calculator',
@@ -525,27 +591,27 @@ export const TOOL_OG_PRESETS = Object.freeze({
   },
   'heads-up-push-fold-calculator': {
     tool: 'heads-up-push-fold-calculator',
-    badge: 'HEADS-UP NASH SOLVER',
-    title: 'Heads-Up & 3-Max Spin Push/Fold Nash Equilibrium Solver',
-    subtitle: '1BB-25BB Unexploitable Small Blind Shove, Big Blind Call & Limp-Trap 13x13 Matrices',
-    statLabel: 'HU NASH ENGINE',
-    statValue: '1BB-25BB HU NASH',
+    badge: 'HEADS-UP NASH CHART',
+    title: 'Heads-Up Push Or Fold Nash Equilibrium Chart',
+    subtitle: '1BB-20BB Small Blind Push & Big Blind Call Ranges, With And Without A Big Blind Ante',
+    statLabel: 'HU PUSH OR FOLD NASH',
+    statValue: '1BB-20BB HU NASH',
   },
   'blind-vs-blind-calculator': {
     tool: 'blind-vs-blind-calculator',
     badge: 'BLIND VS BLIND EXPLORER',
-    title: 'Blind-Vs-Blind (SB Vs. BB) Limp, Open & 3-Bet Matrix Explorer',
-    subtitle: '100BB, 50BB & 25BB Small Blind Limp/Raise And Big Blind Iso-Raise/3-Bet Defense Grids',
-    statLabel: 'BVB GTO MATRIX',
-    statValue: 'SB VS BB RANGES',
+    title: 'Blind-Vs-Blind (SB Vs. BB) Pot Odds, MDF & Hand Chart Explorer',
+    subtitle: 'Exact Big Blind Pot Odds And Minimum Defence Frequency, Plus An Approximate 13x13 Chart',
+    statLabel: 'BVB EXPLORER',
+    statValue: 'SB VS BB POT ODDS',
   },
   'shot-taking-calculator': {
     tool: 'shot-taking-calculator',
     badge: 'SHOT-TAKING PLANNER',
     title: '2-Tier Bankroll Shot-Taking & Move-Down Stop-Loss Planner',
-    subtitle: 'Mandatory Move-Down Trigger Floors, Blended Risk Of Ruin & Base-Stake Rebuild Hours',
+    subtitle: 'Mandatory Move-Down Floors, Stick Probability & Base-Stake Rebuild Hours',
     statLabel: 'SHOT PLANNER',
-    statValue: 'STOP-LOSS & ROR',
+    statValue: 'STOP-LOSS & STICK ODDS',
   },
   'warmup-cooldown-routine': {
     tool: 'warmup-cooldown-routine',
@@ -572,33 +638,6 @@ function clampNum(val, min, max, fallback = null) {
   return Math.max(min, Math.min(max, n));
 }
 
-export function computeMalmuthHarvilleIcm(stacks = [], payouts = []) {
-  const n = stacks.length;
-  const totalChips = stacks.reduce((a, b) => a + b, 0);
-  if (totalChips <= 0 || n === 0) return stacks.map(() => 0);
-
-  const equities = new Array(n).fill(0);
-
-  function recurse(activeMask, remainingTotal, placeIdx, probPrefix) {
-    if (placeIdx >= n || placeIdx >= payouts.length || probPrefix < 1e-10) return;
-    const prize = payouts[placeIdx] || 0;
-    for (let i = 0; i < n; i += 1) {
-      if ((activeMask & (1 << i)) === 0) continue;
-      const stack = stacks[i];
-      if (stack <= 0) continue;
-      const pWinPlace = remainingTotal > 0 ? stack / remainingTotal : 0;
-      const branchProb = probPrefix * pWinPlace;
-      equities[i] += branchProb * prize;
-      if (placeIdx + 1 < n && placeIdx + 1 < payouts.length) {
-        recurse(activeMask ^ (1 << i), remainingTotal - stack, placeIdx + 1, branchProb);
-      }
-    }
-  }
-
-  recurse((1 << n) - 1, totalChips, 0, 1);
-  return equities;
-}
-
 /**
  * Validates raw query parameters for a calculator and reproduces the exact
  * calculation from maintained formulas. Caller-supplied ?result= or ?statValue=
@@ -613,19 +652,18 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const pot = clampNum(q.pot, 1, 10000000, null);
     const bet = clampNum(q.bet, 1, 10000000, null);
     if (pot !== null && bet !== null) {
-      const outs = clampNum(q.outs, 0, 25, 9);
-      const totalPotBeforeCall = pot + bet;
-      const finalPotAfterCall = pot + bet * 2;
-      const reqEquity = (bet / finalPotAfterCall) * 100;
-      const mdf = (pot / totalPotBeforeCall) * 100;
-      const potOddsRatio = totalPotBeforeCall / bet;
-      const flopToRiverExact = (1 - ((47 - outs) / 47) * ((46 - outs) / 46)) * 100;
+      const potSpot = solvePotOdds({ pot, bet, outs: q.outs });
+      const outs = potSpot.outs;
+      const reqEquity = potSpot.requiredEquity * 100;
+      const mdf = potSpot.mdf * 100;
+      const potOddsRatio = potSpot.potOddsRatio;
+      const flopToRiverExact = potSpot.flopToRiver * 100;
       return {
         hasValidatedSpot: true,
         tool: 'pot-odds-calculator',
         statLabel: `SOLVED POT ODDS ($${Math.round(pot)} POT / $${Math.round(bet)} BET)`,
         statValue: `${reqEquity.toFixed(1)}% Eq • ${mdf.toFixed(1)}% MDF (${potOddsRatio.toFixed(2)}:1)`,
-        summaryText: `Pot $${Math.round(pot)} Facing $${Math.round(bet)} Bet: ${reqEquity.toFixed(1)}% Required Equity (${potOddsRatio.toFixed(2)}:1 Odds), ${mdf.toFixed(1)}% Minimum Defense Frequency, ${flopToRiverExact.toFixed(1)}% Flop-To-River Draw Equity (${Math.round(outs)} Outs).`,
+        summaryText: `Pot $${Math.round(pot)} Facing $${Math.round(bet)} Bet: ${reqEquity.toFixed(1)}% Required Equity (${potOddsRatio.toFixed(2)}:1 Odds), ${mdf.toFixed(1)}% Minimum Defense Frequency, ${flopToRiverExact.toFixed(1)}% Flop-To-River Hit Probability (${Math.round(outs)} Outs).`,
         normalizedQuery: { pot: Math.round(pot), bet: Math.round(bet), outs: Math.round(outs) },
       };
     }
@@ -635,16 +673,17 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
   if (key === 'outs-calculator' || key === 'outs') {
     const outs = clampNum(q.outs, 1, 21, null);
     if (outs !== null) {
-      const safeOuts = Math.round(outs);
-      const street = String(q.street || 'flop').toLowerCase() === 'turn' ? 'turn' : 'flop';
-      const pot = clampNum(q.pot, 1, 10000000, 100);
-      const call = clampNum(q.call, 0, 10000000, 50);
-      const turnPct = (safeOuts / 47) * 100;
-      const riverPct = (safeOuts / 46) * 100;
-      const flopToRiverPct = (1 - ((47 - safeOuts) / 47) * ((46 - safeOuts) / 46)) * 100;
-      const activePct = street === 'turn' ? riverPct : flopToRiverPct;
-      const rulePct = street === 'turn' ? safeOuts * 2 : safeOuts * 4;
-      const ruleErr = rulePct - activePct;
+      const outsSpot = solveOutsSpot({ outs, street: q.street, pot: q.pot, call: q.call });
+      const safeOuts = outsSpot.outs;
+      const street = outsSpot.street;
+      const pot = outsSpot.pot;
+      const call = outsSpot.call;
+      const turnPct = outsSpot.turnHit * 100;
+      const riverPct = outsSpot.riverHit * 100;
+      const flopToRiverPct = outsSpot.flopToRiver * 100;
+      const activePct = outsSpot.active * 100;
+      const rulePct = outsSpot.rulePct;
+      const ruleErr = outsSpot.ruleErrorPct;
       return {
         hasValidatedSpot: true,
         tool: 'outs-calculator',
@@ -661,41 +700,54 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 3. Final Table Chop & ICM Calculator
   if (key === 'chop-calculator' || key === 'chop' || key === 'icm-calculator' || key === 'icm') {
-    if (q.stacks && q.payouts) {
-      const stacks = String(q.stacks)
-        .split(',')
-        .map((v) => clampNum(v, 1, 1000000000, null))
-        .filter((v) => v !== null)
-        .slice(0, 6);
-      const payouts = String(q.payouts)
-        .split(',')
-        .map((v) => clampNum(v, 0, 1000000000, null))
-        .filter((v) => v !== null)
-        .slice(0, 6);
-      if (stacks.length >= 2 && payouts.length >= 2) {
-        const count = Math.min(stacks.length, payouts.length);
-        const activeStacks = stacks.slice(0, count);
-        const activePayouts = payouts.slice(0, count);
-        const totalPool = activePayouts.reduce((a, b) => a + b, 0);
-        const minPrize = activePayouts[count - 1] || 0;
-        const maxSave = Math.max(0, totalPool - minPrize * count);
-        const save = clampNum(q.save, 0, maxSave, 0);
-        const scale = totalPool > minPrize * count ? (totalPool - save - minPrize * count) / (totalPool - minPrize * count) : 1;
-        const scaledPayouts = activePayouts.map((p) => minPrize + (p - minPrize) * scale);
-        const icm = computeMalmuthHarvilleIcm(activeStacks, save > 0 ? scaledPayouts : activePayouts);
-        const totalChips = activeStacks.reduce((a, b) => a + b, 0);
-        const distributePool = Math.max(0, totalPool - save - minPrize * count);
-        const chipChop = activeStacks.map((s) => minPrize + distributePool * (s / totalChips));
+    if (q.stacks && (q.payouts || q.prizes)) {
+      const isIcm = key.includes('icm');
+      // Every stack is kept: on a bubble there are more players than prizes,
+      // and the unpaid places simply pay 0. (This block used to cut the
+      // players down to the number of prizes, which turned a 5-handed bubble
+      // into a 4-handed table where everyone was already paid.)
+      const parsed = parseIcmQuery({
+        stacks: q.stacks,
+        payouts: q.payouts ?? q.prizes,
+        prizePool: isIcm ? q.prizePool : undefined,
+        maxPlayers: isIcm ? 9 : 6,
+      });
+      const stacks = parsed.stacks.map((v) => clampNum(v, 1, 1000000000, null)).filter((v) => v !== null);
+      const payouts = parsed.payouts.map((v) => clampNum(v, 0, 1000000000, 0));
+      if (stacks.length >= 2 && payouts.filter((p) => p > 0).length >= 1) {
+        const count = stacks.length;
+        const money = (n) => `$${n.toFixed(2)}`;
+        if (isIcm) {
+          const solved = solveIcm({ stacks, payouts });
+          const eq = solved.players.map((pl) => pl.icmDollars);
+          const paid = solved.paidPlaces;
+          return {
+            hasValidatedSpot: true,
+            tool: 'icm-calculator',
+            statLabel: `SOLVED ${count}-HANDED ICM ($${Math.round(solved.totalPrizePool).toLocaleString('en-US')} POOL, ${paid} PAID)`,
+            statValue: `P1 ${money(eq[0])} • P2 ${money(eq[1])}${count >= 3 ? ` • P3 ${money(eq[2])}` : ''}`,
+            summaryText: `${count}-Handed Malmuth-Harville ICM (${solved.stacks.join(' / ')} Chips, $${Math.round(solved.totalPrizePool).toLocaleString('en-US')} Pool, ${paid} ${paid === 1 ? 'Place' : 'Places'} Paid): P1 ICM ${money(eq[0])} (Chip EV ${money(solved.players[0].chipEvDollars)}), P2 ICM ${money(eq[1])} (Chip EV ${money(solved.players[1].chipEvDollars)}).`,
+            normalizedQuery: {
+              stacks: solved.stacks.join(','),
+              payouts: solved.payouts.filter((p) => p > 0).map((p) => Math.round(p * 100) / 100).join(','),
+            },
+          };
+        }
+        const deal = solveChop({ stacks, payouts, save: clampNum(q.save, 0, 1000000000, 0) });
+        const p1 = deal.players[0];
+        const p2 = deal.players[1];
+        const saveWords = deal.saveAmount > 0 ? `, Save Deal ${money(p1.saveChop)}` : '';
+        const saveWords2 = deal.saveAmount > 0 ? `, Save Deal ${money(p2.saveChop)}` : '';
         return {
           hasValidatedSpot: true,
-          tool: key.includes('icm') ? 'icm-calculator' : 'chop-calculator',
-          statLabel: `SOLVED ${count}-HANDED ICM ($${Math.round(totalPool).toLocaleString('en-US')} POOL)`,
-          statValue: `P1 $${icm[0].toFixed(2)} • P2 $${icm[1].toFixed(2)}${count >= 3 ? ` • P3 $${icm[2].toFixed(2)}` : ''}`,
-          summaryText: `${count}-Handed Malmuth-Harville ICM (${activeStacks.join(' / ')} Chips, $${Math.round(totalPool).toLocaleString('en-US')} Pool${save > 0 ? `, $${Math.round(save)} Save` : ''}): P1 ICM $${icm[0].toFixed(2)} (Chip Chop $${chipChop[0].toFixed(2)}), P2 ICM $${icm[1].toFixed(2)} (Chip Chop $${chipChop[1].toFixed(2)}).`,
+          tool: 'chop-calculator',
+          statLabel: `SOLVED ${count}-HANDED ICM ($${Math.round(deal.totalPrizePool).toLocaleString('en-US')} POOL)`,
+          statValue: `P1 ${money(p1.icmChop)} • P2 ${money(p2.icmChop)}${count >= 3 ? ` • P3 ${money(deal.players[2].icmChop)}` : ''}`,
+          summaryText: `${count}-Handed Malmuth-Harville ICM (${deal.stacks.join(' / ')} Chips, $${Math.round(deal.totalPrizePool).toLocaleString('en-US')} Pool${deal.saveAmount > 0 ? `, $${Math.round(deal.saveAmount)} Save` : ''}): P1 ICM ${money(p1.icmChop)} (Chip Chop ${money(p1.chipChop)}${saveWords}), P2 ICM ${money(p2.icmChop)} (Chip Chop ${money(p2.chipChop)}${saveWords2}).`,
           normalizedQuery: {
-            stacks: activeStacks.join(','),
-            payouts: activePayouts.join(','),
-            ...(save > 0 ? { save: Math.round(save) } : {}),
+            stacks: deal.stacks.join(','),
+            payouts: deal.payouts.join(','),
+            ...(deal.saveAmount > 0 ? { save: Math.round(deal.saveAmount) } : {}),
           },
         };
       }
@@ -704,36 +756,39 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 4. SPR & Geometric Bet Sizing Calculator
   if (key === 'spr-calculator' || key === 'spr') {
-    const pot = clampNum(q.pot, 1, 10000000, null);
-    const stack = clampNum(q.stack, 1, 10000000, null);
+    const pot = clampNum(q.pot, SPR_MIN_POT, 10000000, null);
+    const stack = clampNum(q.stack ?? q.effectiveStack, 0, 10000000, null);
     if (pot !== null && stack !== null) {
-      const spr = stack / pot;
-      const geo2 = ((Math.pow(1 + 2 * spr, 1 / 2) - 1) / 2) * 100;
-      const geo3 = ((Math.pow(1 + 2 * spr, 1 / 3) - 1) / 2) * 100;
+      // Numbers from src/lib/poker/tools/spr-calculator.mjs.
+      const r = solveSpr({ pot, stack });
+      const geo2 = r.geo2 * 100;
+      const geo3 = r.geo3 * 100;
       return {
         hasValidatedSpot: true,
         tool: 'spr-calculator',
-        statLabel: `SOLVED SPR ($${Math.round(stack)} STACK / $${Math.round(pot)} POT)`,
-        statValue: `${spr.toFixed(2)} SPR • ${geo3.toFixed(1)}% 3-St Geo`,
-        summaryText: `Effective Stack $${Math.round(stack)} Into $${Math.round(pot)} Pot = ${spr.toFixed(2)} SPR: 3-Street Geometric Sizing ${geo3.toFixed(1)}% Pot ($${Math.round(pot * (geo3 / 100))} Flop Bet), 2-Street Geometric Sizing ${geo2.toFixed(1)}% Pot.`,
-        normalizedQuery: { pot: Math.round(pot), stack: Math.round(stack) },
+        statLabel: `SOLVED SPR (${r.stack} STACK / ${r.pot} POT)`,
+        statValue: `${r.spr.toFixed(2)} SPR • ${geo3.toFixed(1)}% 3-St Geo`,
+        summaryText: `Effective Stack ${r.stack} Into ${r.pot} Pot = ${r.spr.toFixed(2)} SPR: 3-Street Geometric Sizing ${geo3.toFixed(1)}% Pot (${r.threeStreet.flopBet.toFixed(1)} Flop Bet), 2-Street Geometric Sizing ${geo2.toFixed(1)}% Pot.`,
+        normalizedQuery: { pot: r.pot, stack: r.stack },
       };
     }
   }
 
   // 5. Variance & Confidence Interval Calculator
   if (key === 'variance-calculator' || key === 'variance') {
-    const wr = clampNum(q.wr ?? q.winrate, -50, 50, null);
-    const sd = clampNum(q.sd ?? q.stdDev, 20, 300, null);
-    const hands = clampNum(q.hands, 1000, 10000000, null);
-    if (wr !== null && sd !== null && hands !== null) {
-      const safeHands = Math.round(hands);
-      const nBlocks = safeHands / 100;
-      const evBb = nBlocks * wr;
-      const totalSdBb = Math.sqrt(nBlocks) * sd;
-      const ciLow = Math.round(evBb - 1.96 * totalSdBb);
-      const ciHigh = Math.round(evBb + 1.96 * totalSdBb);
-      const minHands95 = wr > 0 ? Math.round(Math.pow((1.96 * sd) / wr, 2) * 100) : null;
+    const wrGiven = clampNum(q.wr ?? q.winrate, -50, 100, null);
+    const sdGiven = clampNum(q.sd ?? q.stdDev, 10, 300, null);
+    const handsGiven = clampNum(q.hands, 100, 10000000, null);
+    if (wrGiven !== null && sdGiven !== null && handsGiven !== null) {
+      // Math: src/lib/poker/tools/variance-calculator.mjs.
+      const solved = solveVariance(q);
+      const wr = solved.winrate;
+      const sd = solved.stdDev;
+      const safeHands = solved.hands;
+      const evBb = solved.evBb;
+      const ciLow = Math.round(solved.ci95LowBb);
+      const ciHigh = Math.round(solved.ci95HighBb);
+      const minHands95 = solved.minHands95;
       return {
         hasValidatedSpot: true,
         tool: 'variance-calculator',
@@ -747,43 +802,57 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 6. PLO Max Bet Calculator
   if (key === 'plo-bet-calculator' || key === 'plo') {
-    const pot = clampNum(q.pot, 1, 10000000, null);
-    const bet = clampNum(q.bet ?? q.call, 0, 10000000, null);
+    const pot = clampNum(q.pot ?? q.previousPot, 0, 10000000, null);
+    const bet = clampNum(q.bet ?? q.lastBet ?? q.call, 0, 10000000, null);
     if (pot !== null && bet !== null) {
-      const trail = clampNum(q.trail ?? q.dead, 0, 10000000, 0);
-      const maxBet = 3 * bet + trail + pot;
-      const resultingPot = pot + bet + trail + maxBet;
+      // Numbers from src/lib/poker/tools/plo-bet-calculator.mjs. The page
+      // writes trail calls as `calls` and the hero's chips as `hero`.
+      const r = potLimitRaise(parsePloQuery(q));
+      const n = (v) => Number(v.toFixed(2));
       return {
         hasValidatedSpot: true,
         tool: 'plo-bet-calculator',
-        statLabel: `SOLVED PLO 3X+POT ($${Math.round(pot)} POT / $${Math.round(bet)} BET)`,
-        statValue: `Max Bet $${Math.round(maxBet)} (Pot $${Math.round(resultingPot)})`,
-        summaryText: `PLO 3x Shortcut: 3 x $${Math.round(bet)} Last Bet + $${Math.round(trail)} Trail Calls + $${Math.round(pot)} Previous Pot = $${Math.round(maxBet)} Max Pot Raise (Resulting Pot $${Math.round(resultingPot)}).`,
-        normalizedQuery: { pot: Math.round(pot), bet: Math.round(bet), trail: Math.round(trail) },
+        statLabel: `SOLVED PLO POT RAISE (${n(r.previousPot)} POT / ${n(r.lastBet)} BET)`,
+        statValue: `Max Raise To ${n(r.maxRaiseTo)} (Pot ${n(r.potIfLastBettorCalls)} If Called)`,
+        summaryText: `PLO 3x Shortcut: 3 x ${n(r.lastBet)} Last Bet + ${n(r.trailCalls)} Trail Calls + ${n(r.previousPot)} Previous Pot = ${n(r.maxRaiseTo)} Max Pot Raise Total (${n(r.additionalChips)} More From The Raiser, Pot ${n(r.potIfLastBettorCalls)} If The Last Bettor Calls).`,
+        normalizedQuery: {
+          pot: n(r.previousPot),
+          bet: n(r.lastBet),
+          ...(r.trailCalls > 0 ? { calls: n(r.trailCalls) } : {}),
+          ...(r.heroAlreadyIn > 0 ? { hero: n(r.heroAlreadyIn) } : {}),
+        },
       };
     }
   }
 
   // 7. Live Cash Game Rake Calculator
   if (key === 'rake-calculator' || key === 'rake') {
-    const bb = clampNum(q.bb, 1, 1000, null);
-    const cap = clampNum(q.cap, 0, 100, null);
+    const bb = clampNum(q.bb, 0.01, 1000000, null);
+    const cap = clampNum(q.cap, 0, 1000000, null);
     if (bb !== null && cap !== null) {
-      const promo = clampNum(q.promo, 0, 20, 2);
-      const hph = clampNum(q.hph, 10, 500, 28);
-      const potsWon = clampNum(q.pots, 0.5, 25, 3.5);
-      const halfHour = clampNum(q.time, 0, 100, 7);
-      const avgRakePerPot = cap * 0.82 + promo;
-      const hourlyPotRake = potsWon * avgRakePerPot;
-      const potRakeBb100 = ((hourlyPotRake / bb) / hph) * 100;
-      const hourlyTime = halfHour * 2;
+      // One source of truth: src/lib/poker/tools/rake-calculator.mjs. An
+      // estimate from stated inputs, so the label says estimate, not solved.
+      const spot = solveRakeSpot(q);
+      const i = spot.inputs;
+      const normalizedQuery = {
+        bb: i.bigBlind,
+        pct: i.rakePercent,
+        cap: i.rakeCap,
+        promo: i.promoDrop,
+        hph: i.handsPerHour,
+        share: i.rakedHandSharePct,
+        avgpot: i.avgRakedPot,
+        players: i.players,
+        time: i.timeChargeHalfHour,
+      };
+      if (i.potsWonPerHour !== null) normalizedQuery.pots = i.potsWonPerHour;
       return {
         hasValidatedSpot: true,
         tool: 'rake-calculator',
-        statLabel: `SOLVED LIVE RAKE ($${cap} CAP + $${promo} DROP @ $${bb} BB)`,
-        statValue: `$${hourlyPotRake.toFixed(2)}/Hr (${potRakeBb100.toFixed(2)} BB/100)`,
-        summaryText: `Live $${bb} BB Cash Game ($${cap} Cap + $${promo} Promo Drop, ${potsWon} Pots Won/Hr): $${hourlyPotRake.toFixed(2)}/Hr Pot Rake (${potRakeBb100.toFixed(2)} BB/100) Vs. $${hourlyTime.toFixed(2)}/Hr Timed Seat Charge.`,
-        normalizedQuery: { bb, cap, promo, hph: Math.round(hph), pots: potsWon, time: halfHour },
+        statLabel: `ESTIMATED LIVE RAKE (${formatRakeNumber(i.rakePercent)}% TO $${formatRakeDollars(i.rakeCap)} CAP + $${formatRakeDollars(i.promoDrop)} DROP @ $${formatRakeDollars(i.bigBlind)} BB)`,
+        statValue: `$${spot.hourlyPotRake.toFixed(2)}/Hr (${spot.potRakeBbPer100.toFixed(2)} BB/100)`,
+        summaryText: `Live $${formatRakeDollars(i.bigBlind)} BB Cash Game (${formatRakeNumber(i.rakePercent)}% Up To $${formatRakeDollars(i.rakeCap)} Cap + $${formatRakeDollars(i.promoDrop)} Promo Drop, $${formatRakeDollars(i.avgRakedPot)} Average Raked Pot, ${formatRakeNumber(i.handsPerHour)} Hands/Hr With ${formatRakeNumber(i.rakedHandSharePct)}% Raked, ${rakeShareBasisLabel(spot)}): Estimated $${spot.hourlyPotRake.toFixed(2)}/Hr Pot Rake (${spot.potRakeBbPer100.toFixed(2)} BB/100) Vs. $${spot.hourlyTimeCharge.toFixed(2)}/Hr Timed Seat Charge.`,
+        normalizedQuery,
       };
     }
   }
@@ -793,41 +862,63 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const wins = clampNum(q.wins, 0, 100000000, null);
     const losses = clampNum(q.losses, 0, 100000000, null);
     if (wins !== null && losses !== null) {
-      const status = String(q.status || 'recreational').toLowerCase() === 'pro' ? 'pro' : 'recreational';
-      const expenses = status === 'pro' ? clampNum(q.expenses, 0, 10000000, 0) : 0;
-      const tourney = clampNum(q.tourney, 0, 100000000, 0);
-      const deductible = Math.min(wins, losses + expenses);
-      const netProfit = Math.max(0, wins - deductible);
-      const w2g = tourney > 5000;
+      // All arithmetic and every statutory figure (tax year 2026, single
+      // filer; W-2G threshold unverified) come from
+      // src/lib/poker/tools/poker-tax-calculator.mjs.
+      const income = clampNum(q.income, 0, 100000000, null);
+      const r = estimatePokerTax({
+        wins,
+        losses,
+        status: q.status,
+        expenses: clampNum(q.expenses, 0, 10000000, 0),
+        otherIncome: income ?? 0,
+        tourneyNet: clampNum(q.tourney, 0, 100000000, 0),
+      });
+      const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+      const w2gText = r.triggersW2G
+        ? `Form W-2G Flagged Above The ${usd(r.w2gThresholdDollars)} Tournament Net Working Figure`
+        : `At Or Below The ${usd(r.w2gThresholdDollars)} Form W-2G Working Figure`;
       return {
         hasValidatedSpot: true,
         tool: 'poker-tax-calculator',
-        statLabel: `SOLVED POKER TAX (${status.toUpperCase()} FILING)`,
-        statValue: `$${Math.round(netProfit).toLocaleString('en-US')} Net (${w2g ? 'W-2G Required' : 'No W-2G'})`,
-        summaryText: `IRC Sec 165(d) Tax Summary ($${Math.round(wins).toLocaleString('en-US')} Gross Wins, $${Math.round(losses).toLocaleString('en-US')} Losses): $${Math.round(netProfit).toLocaleString('en-US')} Net Taxable Gambling Income (${w2g ? 'Form W-2G Triggered On >$5,000 Tournament Net' : 'Below $5,000 Form W-2G Threshold'}).`,
-        normalizedQuery: { wins: Math.round(wins), losses: Math.round(losses), status, tourney: Math.round(tourney) },
+        statLabel: `POKER TAX ESTIMATE (${r.status.toUpperCase()} FILING)`,
+        statValue: `${usd(r.netGamblingProfit)} Net (${r.triggersW2G ? 'W-2G Flagged' : 'No W-2G'})`,
+        summaryText: `IRC Sec 165(d) Tax Summary (${usd(r.wins)} Gross Wins, ${usd(r.losses)} Losses): ${usd(r.netGamblingProfit)} Net Taxable Gambling Income, About ${usd(r.totalEstimatedFederalTax)} Federal Tax Added On Top Of ${usd(r.otherIncome)} Other Income (${w2gText}). Tax Year ${r.taxYear} Single Filer Brackets, ${r.lossDeductibleSharePct}% Of Losses Deductible And Never More Than Winnings. Confirm The ${r.taxYear} Poker Form W-2G Threshold In The Current IRS Form W-2G Instructions. An Estimate, Not Tax Advice.`,
+        normalizedQuery: {
+          wins: Math.round(r.wins),
+          losses: Math.round(r.losses),
+          status: r.status,
+          expenses: Math.round(r.expenses),
+          income: Math.round(r.otherIncome),
+          tourney: Math.round(r.tourneyNet),
+        },
       };
     }
   }
 
   // 9. Tournament Staking & Markup Calculator
   if (key === 'staking-calculator' || key === 'staking') {
-    const pkg = clampNum(q.package, 100, 10000000, null);
-    const markup = clampNum(q.markup, 1.0, 2.0, null);
-    if (pkg !== null && markup !== null) {
-      const sold = clampNum(q.sold, 1, 95, 50);
-      const share = clampNum(q.share, 1, 95, 10);
-      const cashes = clampNum(q.cashes, 0, 100000000, 0);
-      const shareCost = pkg * (share / 100) * markup;
-      const sharePayout = cashes * (share / 100);
-      const breakevenRoi = (markup - 1) * 100;
+    const pkgGiven = clampNum(q.package, 100, 10000000, null);
+    const markupGiven = clampNum(q.markup, 1.0, 2.0, null);
+    if (pkgGiven !== null && markupGiven !== null) {
+      // Math: src/lib/poker/tools/staking-calculator.mjs. The share card
+      // settles on $0 cashes unless the link carries a cashes figure.
+      const solved = solveStaking({ ...q, cashes: q.cashes ?? 0 });
+      const pkg = solved.packageDollars;
+      const markup = solved.markup;
+      const sold = solved.soldPct;
+      const share = solved.sharePct;
+      const cashes = solved.cashes;
+      const shareCost = solved.investorShareCost;
+      const sharePayout = solved.singleInvestorPayout;
+      const breakevenRoi = solved.breakevenRoiPct;
       return {
         hasValidatedSpot: true,
         tool: 'staking-calculator',
         statLabel: `SOLVED STAKING ($${Math.round(pkg).toLocaleString('en-US')} @ ${markup.toFixed(2)}X MARKUP)`,
         statValue: `${share}% Cost $${Math.round(shareCost).toLocaleString('en-US')} • Payout $${Math.round(sharePayout).toLocaleString('en-US')}`,
         summaryText: `$${Math.round(pkg).toLocaleString('en-US')} Package At ${markup.toFixed(2)}x Markup (${breakevenRoi.toFixed(1)}% Break-Even ROI): ${share}% Investor Share Costs $${Math.round(shareCost).toLocaleString('en-US')} And Receives $${Math.round(sharePayout).toLocaleString('en-US')} On $${Math.round(cashes).toLocaleString('en-US')} Cashes.`,
-        normalizedQuery: { package: Math.round(pkg), markup, sold: Math.round(sold), share: Math.round(share), cashes: Math.round(cashes) },
+        normalizedQuery: { package: Math.round(pkg), markup, sold: Math.round(sold), share: Math.round(share), cashes: Math.round(cashes), roi: solved.roiPct },
       };
     }
   }
@@ -837,51 +928,53 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const limpers = clampNum(q.limpers, 1, 8, null);
     const stack = clampNum(q.stack, 20, 500, null);
     if (limpers !== null && stack !== null) {
-      const safeLimpers = Math.round(limpers);
-      const pos = String(q.pos || 'IP').toUpperCase() === 'OOP' ? 'OOP' : 'IP';
-      const env = String(q.env || 'live').toLowerCase() === 'online' ? 'online' : 'live';
-      const bb = clampNum(q.bb, 0.1, 1000, 5);
-      const baseBb = env === 'live' ? 4.0 : 3.0;
-      const oopBb = pos === 'IP' ? 0 : env === 'live' ? 1.5 : 1.0;
-      const deepBb = stack >= 150 ? 0.5 : 0;
-      const isoBb = Math.min(stack, Math.round((baseBb + safeLimpers + oopBb + deepBb) * 2) / 2);
-      const deadBb = (pos === 'IP' ? 1.5 : 0.5) + (safeLimpers - 1);
-      const flopPotBb = isoBb * 2 + deadBb;
-      const spr = flopPotBb > 0 ? Math.max(0, stack - isoBb) / flopPotBb : 0;
+      const s = isoSizing({
+        limpers,
+        pos: q.pos,
+        env: q.env,
+        stackBb: stack,
+        bb: clampNum(q.bb, 0.1, 1000, 5),
+      });
       return {
         hasValidatedSpot: true,
         tool: 'iso-calculator',
-        statLabel: `SOLVED ISO RAISE (${safeLimpers} LIMPERS, ${pos}, ${Math.round(stack)} BB)`,
-        statValue: `${isoBb.toFixed(1)} BB ($${Math.round(isoBb * bb)}) • ${spr.toFixed(2)} SPR`,
-        summaryText: `Preflop Isolation Over ${safeLimpers} Limper(s) (${pos}, ${env === 'live' ? 'Live' : 'Online'}, ${Math.round(stack)} BB Stack): Optimal Iso Size ${isoBb.toFixed(1)} BB ($${Math.round(isoBb * bb)}), Heads-Up Flop Pot ${flopPotBb.toFixed(1)} BB, Resulting Flop SPR ${spr.toFixed(2)}.`,
-        normalizedQuery: { bb, limpers: safeLimpers, pos, stack: Math.round(stack), env },
+        statLabel: `STANDARD RULE ISO RAISE (${s.limpers} LIMPERS, ${s.pos}, ${Math.round(s.stackBb)} BB)`,
+        statValue: `${s.isoBb.toFixed(1)} BB ($${Math.round(s.isoDollars)}) • ${s.spr.toFixed(2)} SPR`,
+        summaryText: `Preflop Isolation Over ${s.limpers} Limper(s) (${s.pos}, ${s.isLive ? 'Live' : 'Online'}, ${Math.round(s.stackBb)} BB Stack): Standard Sizing Rule Iso Size ${s.isoBb.toFixed(1)} BB ($${Math.round(s.isoDollars)}), Heads-Up Flop Pot ${s.flopPotBb.toFixed(1)} BB, Resulting Flop SPR ${s.spr.toFixed(2)}.`,
+        normalizedQuery: { bb: s.bb, limpers: s.limpers, pos: s.pos, stack: Math.round(s.stackBb), env: s.env },
       };
     }
   }
 
   // 11. PKO & Mystery Bounty Calculator
   if (key === 'bounty-calculator' || key === 'bounty') {
-    const startStack = clampNum(q.startStack, 1000, 10000000, null);
-    const startBounty = clampNum(q.startBounty, 1, 1000000, null);
-    const targetBounty = clampNum(q.targetBounty, 1, 1000000, null);
+    const startStack = clampNum(q.startStack, 100, 1000000000, null);
+    const startBounty = clampNum(q.startBounty, 0.01, 1000000, null);
+    const targetBounty = clampNum(q.targetBounty, 0, 1000000, null);
     if (startStack !== null && startBounty !== null && targetBounty !== null) {
-      const pot = clampNum(q.pot, 100, 100000000, 12000);
-      const call = clampNum(q.call, 100, 100000000, 8000);
-      const oneStartBountyChips = startStack / 3;
-      const chipEq = Math.round(oneStartBountyChips * (targetBounty / startBounty));
-      const adjReqEq = (call / (pot + call + chipEq)) * 100;
+      const s = solveBountySpot({
+        startStack,
+        startBounty,
+        targetBounty,
+        regularPerEntry: clampNum(q.regular, 0.01, 1000000, undefined),
+        immediateSharePct: clampNum(q.nowPct, 0, 100, undefined),
+        pot: clampNum(q.pot, 0, 100000000, 12000),
+        call: clampNum(q.call, 1, 100000000, 8000),
+      });
       return {
         hasValidatedSpot: true,
         tool: 'bounty-calculator',
-        statLabel: `SOLVED BOUNTY ($${targetBounty} TARGET / ${Math.round(startStack).toLocaleString('en-US')} START)`,
-        statValue: `+${chipEq.toLocaleString('en-US')} Chips • ${adjReqEq.toFixed(1)}% Req Eq`,
-        summaryText: `$${targetBounty} Knockout Bounty (Starting Stack ${Math.round(startStack).toLocaleString('en-US')}, Starting Bounty $${startBounty}): Worth +${chipEq.toLocaleString('en-US')} Tournament Chips (33.3% Power Factor), Reducing Required All-In Calling Equity To ${adjReqEq.toFixed(1)}%.`,
+        statLabel: `COMPUTED BOUNTY ($${s.targetBounty} TARGET / ${Math.round(s.startStack).toLocaleString('en-US')} START)`,
+        statValue: `+${s.chipEquivalent.toLocaleString('en-US')} Chips • ${s.adjustedRequiredEquityPct.toFixed(1)}% Req Eq`,
+        summaryText: `$${s.targetBounty} Knockout Bounty With ${s.immediateSharePct}% Paid Now (Starting Stack ${Math.round(s.startStack).toLocaleString('en-US')}, $${s.regularPerEntry} Regular Prize Pool Per Entry): Worth +${s.chipEquivalent.toLocaleString('en-US')} Tournament Chips (Cash Won Now / Dollars Per Chip, No ICM), Reducing Required All-In Calling Equity From ${s.standardRequiredEquityPct.toFixed(1)}% To ${s.adjustedRequiredEquityPct.toFixed(1)}%.`,
         normalizedQuery: {
-          startStack: Math.round(startStack),
-          startBounty,
-          targetBounty,
-          pot: Math.round(pot),
-          call: Math.round(call),
+          startStack: Math.round(s.startStack),
+          startBounty: s.startBounty,
+          targetBounty: s.targetBounty,
+          regular: s.regularPerEntry,
+          nowPct: s.immediateSharePct,
+          pot: Math.round(s.pot),
+          call: Math.round(s.call),
         },
       };
     }
@@ -892,109 +985,99 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const open = clampNum(q.open, 2.0, 15.0, null);
     const stack = clampNum(q.stack, 15, 500, null);
     if (open !== null && stack !== null) {
-      const callers = Math.round(clampNum(q.callers, 0, 7, 0));
-      const pos = String(q.pos || 'IP').toUpperCase() === 'OOP' ? 'OOP' : 'IP';
-      const deepBonus = stack >= 140 ? 0.5 : 0;
-      const baseMult = (pos === 'IP' ? 3.0 : 4.0) + callers * 1.0 + deepBonus;
-      const threeBetBb = Math.min(stack, Math.round(open * baseMult * 2) / 2);
-      const potBefore = 1.5 + open * (1 + callers);
-      const villainMdf = 100 - (threeBetBb / (threeBetBb + potBefore)) * 100;
+      const s = solveThreeBetSpot({ open, stack, callers: clampNum(q.callers, 0, 7, 0), pos: q.pos });
       return {
         hasValidatedSpot: true,
         tool: '3bet-calculator',
-        statLabel: `SOLVED 3-BET (${open.toFixed(1)} BB OPEN, ${callers} CALLERS, ${pos})`,
-        statValue: `${threeBetBb.toFixed(1)} BB 3-Bet • ${villainMdf.toFixed(1)}% Villain MDF`,
-        summaryText: `Facing ${open.toFixed(1)} BB Open With ${callers} Caller(s) (${pos}, ${Math.round(stack)} BB Deep): Optimal 3-Bet Size ${threeBetBb.toFixed(1)} BB, Villain Minimum Defense Frequency ${villainMdf.toFixed(1)}%.`,
-        normalizedQuery: { open, callers, stack: Math.round(stack), pos },
+        statLabel: `STANDARD RULE 3-BET (${s.open.toFixed(1)} BB OPEN, ${s.callers} CALLERS, ${s.pos})`,
+        statValue: `${s.threeBetBb.toFixed(1)} BB 3-Bet • ${s.villainMdfPct.toFixed(1)}% Villain MDF`,
+        summaryText: `Facing ${s.open.toFixed(1)} BB Open With ${s.callers} Caller(s) (${s.pos}, ${Math.round(s.stack)} BB Deep): Standard Sizing Rule 3-Bet ${s.threeBetBb.toFixed(1)} BB, Villain Minimum Defense Frequency ${s.villainMdfPct.toFixed(1)}%, Opener Pot Odds ${s.potOddsOfferedPct.toFixed(1)}%.`,
+        normalizedQuery: { open: s.open, callers: s.callers, stack: Math.round(s.stack), pos: s.pos },
       };
     }
   }
 
   // 13. Bankroll & Risk-Of-Ruin Calculator
   if (key === 'bankroll-calculator' || key === 'bankroll') {
-    const wr = clampNum(q.wr, 0.5, 40, null);
-    const sd = clampNum(q.sd, 20, 250, null);
-    if (wr !== null && sd !== null) {
-      const bi = Math.round(clampNum(q.bi, 5, 500, 30));
-      const dollars = Math.round(clampNum(q.dollars, 10, 100000, 300));
-      const bankrollBb = bi * 100;
-      const rorPct = Math.min(100, Math.max(0.01, Math.exp((-2 * wr * bankrollBb) / (sd * sd)) * 100));
-      const onePctBi = Math.ceil((4.60517 * sd * sd) / (2 * wr * 100));
+    const wrGiven = clampNum(q.wr ?? q.winrate, -50, 100, null);
+    const sdGiven = clampNum(q.sd ?? q.stdDev, 10, 300, null);
+    if (wrGiven !== null && sdGiven !== null) {
+      // Math: src/lib/poker/tools/bankroll-calculator.mjs. A winrate of 0 is kept.
+      const solved = solveBankroll(q);
+      const wr = solved.winrate;
+      const sd = solved.stdDev;
+      const bi = solved.buyIns;
+      const dollars = solved.buyInDollars;
+      const ror = solved.riskOfRuinDisplay.replace('< ', '<');
+      const onePct = solved.buyInsForOnePct;
       return {
         hasValidatedSpot: true,
         tool: 'bankroll-calculator',
         statLabel: `SOLVED RISK OF RUIN (${wr.toFixed(1)} BB/100, ${Math.round(sd)} SD, ${bi} BI)`,
-        statValue: `${rorPct < 0.05 ? '<0.05' : rorPct.toFixed(2)}% RoR • ${onePctBi} BI For <1% RoR`,
-        summaryText: `Bankroll Risk Of Ruin At ${wr.toFixed(1)} BB/100 Winrate (${Math.round(sd)} BB/100 SD, ${bi} Buy-Ins = $${(bi * dollars).toLocaleString('en-US')}): ${rorPct < 0.05 ? '<0.05' : rorPct.toFixed(2)}% RoR (${onePctBi} Buy-Ins Required For <1% RoR).`,
-        normalizedQuery: { wr, sd: Math.round(sd), bi, dollars },
+        statValue: onePct === null ? `${ror}% RoR • No Finite Bankroll Reaches 1% RoR` : `${ror}% RoR • ${onePct} BI For 1% RoR`,
+        summaryText: `Bankroll Risk Of Ruin At ${wr.toFixed(1)} BB/100 Winrate (${Math.round(sd)} BB/100 SD, ${bi} Buy-Ins = $${solved.bankrollDollars.toLocaleString('en-US')}): ${ror}% RoR (${onePct === null ? 'No Finite Bankroll Reaches 1% RoR Because The Winrate Is Not Positive' : `${onePct} Buy-Ins Required For 1% RoR`}).`,
+        normalizedQuery: { wr, sd, bi, dollars },
       };
     }
   }
 
-  // 14. Push/Fold Nash Calculator
+  // 14. Push/Fold Calculator (src/lib/poker/tools/push-fold-calculator.mjs)
   if (key === 'push-fold-calculator' || key === 'push-fold') {
-    const stack = clampNum(q.stack, 2, 25, null);
-    if (stack !== null) {
-      const posMap = { UTG: 19.4, MP: 23.5, HJ: 29.1, CO: 37.4, BTN: 48.2, SB: 64.8 };
-      const pos = posMap[String(q.pos || 'BTN').toUpperCase()] ? String(q.pos || 'BTN').toUpperCase() : 'BTN';
-      const ante = clampNum(q.ante, 0, 25, 12.5);
-      const shovePct = Math.min(96.0, Math.max(5.0, posMap[pos] * Math.pow(10 / stack, 0.58) * (0.85 + (ante / 12.5) * 0.15)));
-      const deadBb = 1.5 + (ante / 12.5) * 1.0;
-      const mRatio = stack / deadBb;
+    const rawStack = clampNum(q.stack ?? q.stackBb ?? q.bb, 1, 20, null);
+    if (rawStack !== null) {
+      const r = solvePushFold({ stackBb: rawStack, position: q.pos ?? q.position, ante: q.ante ?? q.antePct });
       return {
         hasValidatedSpot: true,
         tool: 'push-fold-calculator',
-        statLabel: `SOLVED PUSH/FOLD (${stack.toFixed(1)} BB FROM ${pos}, ${ante.toFixed(1)}% ANTE)`,
-        statValue: `Shove ${shovePct.toFixed(1)}% • M-Ratio ${mRatio.toFixed(2)}`,
-        summaryText: `Short-Stack Push/Fold At ${stack.toFixed(1)} BB From ${pos} (${ante.toFixed(1)}% Ante): Unexploitable Nash Open-Shove Frequency ${shovePct.toFixed(1)}% (${Math.round((shovePct / 100) * 1326)} Combos), M-Ratio ${mRatio.toFixed(2)}.`,
-        normalizedQuery: { stack, pos, ante },
+        statLabel: `${r.isNash ? 'HEADS-UP NASH PUSH/FOLD' : 'APPROXIMATE PUSH CHART'} (${r.stackBb} BB FROM ${r.position}, ${r.anteLabel.toUpperCase()})`,
+        statValue: `Push ${r.shovePct.toFixed(1)}% • M-Ratio ${r.mRatio.toFixed(2)}`,
+        summaryText: pushFoldSummaryText({ stackBb: r.stackBb, position: r.position, ante: r.ante }),
+        normalizedQuery: { stack: r.stackBb, pos: r.position, ante: r.ante },
       };
     }
   }
 
   // 15. Poker Winrate Calculator
   if (key === 'poker-winrate-calculator' || key === 'winrate') {
-    const profit = clampNum(q.profit, -10000000, 10000000, null);
-    const bb = clampNum(q.bb, 0.05, 10000, null);
-    const hours = clampNum(q.hours, 1, 100000, null);
-    if (profit !== null && bb !== null && hours !== null) {
-      const hph = Math.round(clampNum(q.hph, 10, 1500, 28));
-      const totalHands = Math.max(1, Math.round(hours * hph));
-      const bbPer100 = ((profit / bb) / totalHands) * 100;
-      const hourlyDollars = profit / hours;
+    const profitGiven = clampNum(q.profit, -1000000000, 1000000000, null);
+    const bbGiven = clampNum(q.bb, 0.01, 100000, null);
+    const hoursGiven = clampNum(q.hours, 1, 1000000, null);
+    if (profitGiven !== null && bbGiven !== null && hoursGiven !== null) {
+      // Math: src/lib/poker/tools/poker-winrate-calculator.mjs.
+      const solved = solvePokerWinrate(q);
+      const profit = solved.profit;
+      const bb = solved.bigBlind;
+      const hours = solved.hours;
+      const hph = solved.handsPerHour;
+      const totalHands = solved.totalHands;
+      const bbPer100 = solved.bbPer100;
+      const hourlyDollars = solved.hourlyDollars;
       return {
         hasValidatedSpot: true,
         tool: 'poker-winrate-calculator',
         statLabel: `SOLVED WINRATE ($${Math.round(profit).toLocaleString('en-US')} OVER ${Math.round(hours)} HRS @ $${bb} BB)`,
         statValue: `${bbPer100.toFixed(2)} BB/100 • $${hourlyDollars.toFixed(2)}/Hr`,
         summaryText: `$${Math.round(profit).toLocaleString('en-US')} Net Profit Over ${Math.round(hours)} Hours (${totalHands.toLocaleString('en-US')} Hands At $${bb} BB): ${bbPer100.toFixed(2)} BB/100 Winrate And $${hourlyDollars.toFixed(2)}/Hr Hourly Earn.`,
-        normalizedQuery: { profit: Math.round(profit), bb, hours: Math.round(hours), hph },
+        normalizedQuery: { profit, bb, hours, hph },
       };
     }
   }
 
   // 16. Flop Board Texture Analyzer
   if (key === 'board-texture-analyzer' || key === 'board-texture' || key === 'board') {
-    const rawFlop = String(q.flop || '').trim();
-    const tokens = rawFlop.match(/(?:10|[2-9TJQKA])[shdc]/gi);
-    if (tokens && tokens.length >= 3) {
-      const cards = tokens.slice(0, 3).map((t) => `${t.slice(0, -1).toUpperCase()}${t.slice(-1).toLowerCase()}`);
-      const rankMap = { '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, T: 10, J: 11, Q: 12, K: 13, A: 14 };
-      const ranks = cards.map((c) => rankMap[c.slice(0, -1)] || 10).sort((a, b) => b - a);
-      const suits = cards.map((c) => c.slice(-1));
-      const uniqueSuits = new Set(suits).size;
-      const suitLabel = uniqueSuits === 1 ? 'Monotone' : uniqueSuits === 2 ? 'Two-Tone' : 'Rainbow';
-      const uniqueRanks = new Set(ranks).size;
-      const pairLabel = uniqueRanks === 1 ? 'Trips' : uniqueRanks === 2 ? 'Paired' : 'Unpaired';
-      const cbetSizing = uniqueSuits === 1 || uniqueRanks <= 2 ? '33% Pot (68% Freq)' : ranks[0] >= 13 && (ranks[0] - ranks[2] >= 5) ? '33% Pot (75% Freq)' : '66% Pot (45% Freq)';
-      const scenario = String(q.scenario || 'BTN_VS_BB_SRP').toUpperCase();
+    const rawFlop = String(q.flop || q.board || '').trim();
+    const texture = rawFlop ? analyzeFlop(rawFlop, String(q.scenario || 'BTN_VS_BB_SRP').toUpperCase()) : { valid: false };
+    // Duplicate or unreadable cards are not a valid flop and get no share card.
+    if (texture.valid) {
+      const pairLabel = texture.pairClass === 'trips' ? 'Trips' : texture.pairClass === 'paired' ? 'Paired' : 'Unpaired';
+      const suitLabel = texture.suitClass === 'monotone' ? 'Monotone' : texture.suitClass === 'two-tone' ? 'Two-Tone' : 'Rainbow';
       return {
         hasValidatedSpot: true,
         tool: 'board-texture-analyzer',
-        statLabel: `SOLVED FLOP TEXTURE (${cards.join(' ').toUpperCase()} • ${scenario})`,
-        statValue: `${suitLabel} ${pairLabel} • C-Bet ${cbetSizing}`,
-        summaryText: `Flop ${cards.join(' ')} (${scenario}): ${suitLabel} ${pairLabel} Texture, Recommended GTO C-Bet Strategy ${cbetSizing}.`,
-        normalizedQuery: { flop: cards.join(''), scenario },
+        statLabel: `FLOP TEXTURE (${texture.flopString.toUpperCase()} \u2022 ${texture.scenario})`,
+        statValue: `${suitLabel} ${pairLabel} \u2022 ${texture.drawDensity}% Strong Draws`,
+        summaryText: `Flop ${texture.flopString} (${texture.scenarioLabel}): ${suitLabel} ${pairLabel} Texture, ${texture.drawDensity}% Of Holdings Have A Strong Draw Or A Made Straight Or Flush. Approximate Guideline (Rule Of Thumb, Not Solver Output): ${guidelineLine(texture)}.`,
+        normalizedQuery: { flop: texture.flopString, scenario: texture.scenario },
       };
     }
   }
@@ -1004,20 +1087,29 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const stack = clampNum(q.stack, 100, 100000000, null);
     const bb = clampNum(q.bb, 2, 10000000, null);
     if (stack !== null && bb !== null) {
-      const sb = clampNum(q.sb, 1, bb, Math.round(bb / 2));
-      const ante = clampNum(q.ante, 0, bb * 10, bb);
-      const players = Math.round(clampNum(q.players, 2, 10, 9));
-      const orbitCost = sb + bb + ante;
-      const mRatio = orbitCost > 0 ? stack / orbitCost : 0;
-      const effM = mRatio * (players / 10);
-      const zone = effM >= 20 ? 'Green Zone' : effM >= 10 ? 'Yellow Zone' : effM >= 6 ? 'Orange Zone' : effM >= 1 ? 'Red Zone' : 'Dead Zone';
+      const m = solveMRatio({
+        stack,
+        bb,
+        sb: clampNum(q.sb, 1, bb, Math.round(bb / 2)),
+        ante: clampNum(q.ante, 0, bb * 10, bb),
+        players: Math.round(clampNum(q.players, 2, 10, 9)),
+        avgStack: clampNum(q.avg ?? q.avgStack, 1, 1000000000, undefined),
+      });
+      const zone = m.zone.name;
       return {
         hasValidatedSpot: true,
         tool: 'm-ratio-calculator',
-        statLabel: `SOLVED M-RATIO (${Math.round(stack).toLocaleString('en-US')} STACK @ ${Math.round(sb)}/${Math.round(bb)}/${Math.round(ante)})`,
-        statValue: `M = ${mRatio.toFixed(1)} • Eff M = ${effM.toFixed(1)} (${zone})`,
-        summaryText: `Stack ${Math.round(stack).toLocaleString('en-US')} (${ (stack / bb).toFixed(1) } BB) At ${Math.round(sb)}/${Math.round(bb)}/${Math.round(ante)} (${players}-Handed): Raw M = ${mRatio.toFixed(2)}, Effective M = ${effM.toFixed(2)} (${zone}).`,
-        normalizedQuery: { stack: Math.round(stack), sb: Math.round(sb), bb: Math.round(bb), ante: Math.round(ante), players },
+        statLabel: `SOLVED M-RATIO (${Math.round(m.stack).toLocaleString('en-US')} STACK @ ${Math.round(m.sb)}/${Math.round(m.bb)}/${Math.round(m.ante)})`,
+        statValue: `M = ${m.mRatio.toFixed(1)} • Eff M = ${m.effectiveM.toFixed(1)} (${zone})`,
+        summaryText: `Stack ${Math.round(m.stack).toLocaleString('en-US')} (${m.stackBb.toFixed(1)} BB) At ${Math.round(m.sb)}/${Math.round(m.bb)}/${Math.round(m.ante)} (${m.players}-Handed): Raw M = ${m.mRatio.toFixed(2)}, Effective M = ${m.effectiveM.toFixed(2)} (${zone}).`,
+        normalizedQuery: {
+          stack: Math.round(m.stack),
+          sb: Math.round(m.sb),
+          bb: Math.round(m.bb),
+          ante: Math.round(m.ante),
+          players: m.players,
+          ...(q.avg !== undefined || q.avgStack !== undefined ? { avg: Math.round(m.avgStack) } : {}),
+        },
       };
     }
   }
@@ -1032,63 +1124,61 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
       const total = Math.round(clampNum(q.total, safeRem, 50000, 100));
       const startStack = Math.round(clampNum(q.start, 1000, 1000000, 10000));
       const totalChips = total * startStack;
-      const avgSeatStack = totalChips / safeSeats;
-      const seatLockStack = Math.round(avgSeatStack * 0.88);
-      const bubbleFactor = +(1.8 + (safeSeats / Math.max(1, safeRem - safeSeats)) * 0.85).toFixed(2);
-      const reqEq = +((bubbleFactor / (bubbleFactor + 1)) * 100).toFixed(1);
+      // Exact Malmuth-Harville ICM from the shared module. With no hero stack
+      // in the link, the hero is an average stack.
+      const hero = Math.round(clampNum(q.hero, 1, totalChips - (safeRem - 1), totalChips / safeRem));
+      const spot = solveSatelliteSpot({ seats: safeSeats, playersRemaining: safeRem, totalChips, heroStack: hero });
+      const bfText = formatSatelliteBubbleFactor(spot.bubbleFactor);
+      const bfLabel = bfText === null ? 'No Profitable Call' : `BF ${bfText}x`;
+      const seatPct = spot.seatProbabilityPct.toFixed(1);
+      const reqEq = spot.requiredEquityPct.toFixed(1);
       return {
         hasValidatedSpot: true,
         tool: 'satellite-calculator',
         statLabel: `SOLVED SATELLITE (${safeRem} LEFT FOR ${safeSeats} SEATS)`,
-        statValue: `Lock ${seatLockStack.toLocaleString('en-US')} • BF ${bubbleFactor}x (${reqEq}% Eq)`,
-        summaryText: `Satellite Bubble (${safeRem} Players Remaining For ${safeSeats} Seats, ${totalChips.toLocaleString('en-US')} Total Chips): Seat-Lock Target ${seatLockStack.toLocaleString('en-US')} Chips, Bubble Factor ${bubbleFactor}x (${reqEq}% Required All-In Equity).`,
-        normalizedQuery: { total, seats: safeSeats, rem: safeRem },
+        statValue: `Seat ${seatPct}% \u2022 ${bfLabel} (${reqEq}% Eq)`,
+        summaryText: `Satellite Bubble (${safeRem} Players Remaining For ${safeSeats} Seats, ${totalChips.toLocaleString('en-US')} Total Chips): A ${hero.toLocaleString('en-US')}-Chip Stack Wins A Seat ${seatPct}% Of The Time (Exact ICM, Equal Opponents) And Needs ${reqEq}% Equity To Call An All-In${bfText === null ? '' : ` (Bubble Factor ${bfText}x)`}.`,
+        normalizedQuery: { total, seats: safeSeats, rem: safeRem, hero },
       };
     }
   }
 
   // 19. Cash Game Session Planner
   if (key === 'session-planner' || key === 'session') {
-    const wr = clampNum(q.wr, -20, 50, null);
+    const wr = clampNum(q.wr, -50, 100, null);
     const hrs = clampNum(q.hrs, 1, 24, null);
     if (wr !== null && hrs !== null) {
-      const stake = String(q.stake || '2/5').trim();
-      const bbParts = stake.split('/');
-      const bbVal = clampNum(bbParts[1], 1, 1000, 5);
-      const comp = clampNum(q.comp, 0, 50, 2);
-      const exp = clampNum(q.exp, 0, 1000, 25);
-      const grossHr = wr * bbVal;
-      const netSession = (grossHr + comp) * hrs - exp;
-      const netHr = netSession / hrs;
+      // Same module and same defaults as the page (src/lib/poker/tools/session-planner.mjs).
+      const plan = sessionPlan({ stake: q.stake, buyInBb: q.buyin, wrBbHr: wr, hrs, sess: q.sess, weeks: q.weeks, comp: q.comp, exp: q.exp });
+      const netSession = Math.round(plan.netPerSession);
+      const sessionText = `${netSession < 0 ? '-' : '+'}$${Math.abs(netSession)}`;
       return {
         hasValidatedSpot: true,
         tool: 'session-planner',
-        statLabel: `SOLVED SESSION PLAN ($${stake} @ ${wr.toFixed(1)} BB/HR, ${hrs} HRS)`,
-        statValue: `Net $${netHr.toFixed(2)}/Hr • +$${Math.round(netSession)}/Session`,
-        summaryText: `$${stake} Live Cash Session Plan (${wr.toFixed(1)} BB/Hr Over ${hrs} Hrs, +$${comp}/Hr Comps, -$${exp} Expenses): Net Earn $${netHr.toFixed(2)}/Hr ($${Math.round(netSession)} Per Session).`,
-        normalizedQuery: { stake, wr, hrs: Math.round(hrs), comp, exp: Math.round(exp) },
+        statLabel: `SESSION PLAN ($${plan.stake} @ ${plan.wrBbHr.toFixed(1)} BB/HR, ${plan.hrs} HRS)`,
+        statValue: `Net $${plan.netHourly.toFixed(2)}/Hr \u2022 ${sessionText}/Session`,
+        summaryText: `$${plan.stake} Live Cash Session Plan (${plan.wrBbHr.toFixed(1)} BB/Hr Over ${plan.hrs} Hrs, +$${plan.comp}/Hr Comps, -$${plan.exp} Expenses): Net Earn $${plan.netHourly.toFixed(2)}/Hr (${sessionText} Per Session), $${Math.round(plan.annualNet).toLocaleString('en-US')} Per Year Over ${plan.annualHours.toLocaleString('en-US')} Hours.`,
+        normalizedQuery: { stake: plan.stake, buyin: plan.buyInBb, wr: plan.wrBbHr, hrs: plan.hrs, sess: plan.sess, weeks: plan.weeks, comp: plan.comp, exp: plan.exp },
       };
     }
   }
 
   // 20. Straddle & Bomb Pot EV Calculator
   if (key === 'straddle-calculator' || key === 'straddle') {
-    const stack = clampNum(q.stack, 100, 1000000, null);
-    const ante = clampNum(q.ante, 1, 5000, null);
+    const stack = clampNum(q.stack, 0.01, 100000000, null);
+    const ante = clampNum(q.ante, 0, 1000000, null);
     if (stack !== null && ante !== null) {
-      const blinds = String(q.blinds || '2/5').trim();
-      const bb = clampNum(blinds.split('/')[1], 1, 1000, 5);
-      const straddleAmt = bb * 2;
-      const effBb = stack / straddleAmt;
-      const players = Math.round(clampNum(q.players, 2, 10, 8));
-      const bombDead = ante * players;
+      // One source of truth: src/lib/poker/tools/straddle-calculator.mjs.
+      const spot = solveStraddleSpot(q);
+      const i = spot.inputs;
+      const n = formatStraddleNumber;
       return {
         hasValidatedSpot: true,
         tool: 'straddle-calculator',
-        statLabel: `SOLVED STRADDLE & BOMB POT ($${blinds} -> $${straddleAmt} STRADDLE)`,
-        statValue: `${effBb.toFixed(1)} Straddle BBs • $${Math.round(bombDead)} Bomb Pot`,
-        summaryText: `$${blinds} Cash Game With $${straddleAmt} Straddle ($${Math.round(stack)} Stack): Effective Depth ${effBb.toFixed(1)} Straddle BBs; ${players}-Way $${Math.round(ante)} Bomb Pot Creates $${Math.round(bombDead)} Dead Money.`,
-        normalizedQuery: { blinds, stack: Math.round(stack), ante: Math.round(ante), players },
+        statLabel: `STRADDLE & BOMB POT MATH ($${i.blinds} -> $${n(i.straddle)} STRADDLE)`,
+        statValue: `${spot.straddledBbs.toFixed(1)} Straddle BBs • $${n(spot.bombPool)} Bomb Pot`,
+        summaryText: `$${i.blinds} Cash Game With $${n(i.straddle)} ${i.straddleTypeLabel} ($${n(i.stack)} Stack): Effective Depth ${spot.straddledBbs.toFixed(1)} Straddle BBs; Steal Breakeven ${formatStraddleRatio(spot.breakevenStealPct, 1)}% Folds (${stealLineLabel(spot)}); ${i.bombPlayers}-Way $${n(i.bombAnte)} Bomb Pot Creates $${n(spot.bombPool)} Dead Money At Flop SPR ${formatStraddleRatio(spot.bombSpr)}.`,
+        normalizedQuery: { blinds: i.blinds, type: i.straddleType, stack: i.stack, limpers: i.limpers, raise: i.raiseMultiple, ante: i.bombAnte, players: i.bombPlayers, board: i.bombFormat },
       };
     }
   }
@@ -1097,18 +1187,41 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
   if (key === 'promo-ev-calculator' || key === 'promo-ev') {
     const pool = clampNum(q.pool, 5000, 10000000, null);
     if (pool !== null) {
-      const qual = String(q.qual || 'quad_8s').toLowerCase();
-      const drop = clampNum(q.drop, 0, 10, 2);
-      const oddsHands = qual === 'quad_deuces' ? 32000 : qual === 'quad_10s' ? 68000 : qual === 'aces_full_kings' ? 18500 : 48000;
-      const breakevenPool = Math.round(oddsHands * drop * 1.45);
-      const evPerHand = +((pool * 0.7) / oddsHands - drop * 0.11).toFixed(2);
+      // One formula and one qualifier table for every surface:
+      // src/lib/poker/tools/promo-ev-calculator.mjs. The page writes `tier`;
+      // `qual` is the older key and still accepted.
+      const r = solvePromoEv({
+        pool,
+        tier: resolveBbjTierId(q.tier ?? q.qual) || 'QUAD_8S',
+        drop: clampNum(q.drop, 0, 10, 2),
+        highHand: clampNum(q.hh, 0, 1000000, 0),
+        tables: clampNum(q.tables, 1, 500, 12),
+        players: clampNum(q.players, 2, 10, 9),
+        loserPct: clampNum(q.loser, 0, 100, 45),
+        winnerPct: clampNum(q.winner, 0, 100, 25),
+        tablePct: clampNum(q.table, 0, 100, 15),
+        roomPct: clampNum(q.room, 0, 100, 15),
+      });
+      const be = r.breakevenPool === null ? 'None' : formatPromoMoney(r.breakevenPool);
       return {
         hasValidatedSpot: true,
         tool: 'promo-ev-calculator',
-        statLabel: `SOLVED BBJ PROMO EV ($${Math.round(pool).toLocaleString('en-US')} POOL, $${drop} DROP)`,
-        statValue: `${evPerHand >= 0 ? '+EV' : '-EV'} ($${evPerHand}/Hand • BE $${breakevenPool.toLocaleString('en-US')})`,
-        summaryText: `Bad Beat Jackpot Pool $${Math.round(pool).toLocaleString('en-US')} (${qual}, $${drop}/Hand Drop): Breakeven Pool $${breakevenPool.toLocaleString('en-US')}, Net Jackpot EV ${evPerHand >= 0 ? '+' : ''}$${evPerHand}/Hand.`,
-        normalizedQuery: { pool: Math.round(pool), qual, drop },
+        statLabel: `BBJ PROMO EV (${formatPromoMoney(r.pool).toUpperCase()} POOL, $${r.drop} DROP)`,
+        statValue: `${r.isPlusEv ? '+EV' : '-EV'} (${formatSignedDollars(r.netEvPerHand, 3)}/Hand • BE ${be})`,
+        summaryText: `Bad Beat Jackpot Pool ${formatPromoMoney(r.pool)} (${r.tierLabel}, ${r.players}-Handed, $${r.drop} Drop On ${r.dropFrequencyPct}% Of Hands, $${Math.round(r.highHand)}/Hr High Hand): Breakeven Pool ${be}, Net Promo EV ${formatSignedDollars(r.netEvPerHand, 3)}/Hand. Qualifier ${formatOneIn(r.oneInHands)} Hands Is An Enumerated Showdown Ceiling; Real Tables Hit Less Often Because Hands Fold.`,
+        normalizedQuery: {
+          pool: Math.round(r.pool),
+          tier: r.tierId,
+          qual: r.tierId,
+          drop: r.drop,
+          hh: Math.round(r.highHand),
+          tables: r.tables,
+          players: r.players,
+          loser: +r.loserPct.toFixed(2),
+          winner: +r.winnerPct.toFixed(2),
+          table: +r.tablePct.toFixed(2),
+          room: +r.roomPct.toFixed(2),
+        },
       };
     }
   }
@@ -1119,14 +1232,21 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
       const board = String(q.board).trim().slice(0, 30);
       const p1 = String(q.p1).trim().slice(0, 15);
       const p2 = String(q.p2).trim().slice(0, 15);
-      return {
-        hasValidatedSpot: true,
-        tool: 'who-wins-calculator',
-        statLabel: `SOLVED 7-CARD SHOWDOWN (BOARD ${board.toUpperCase()})`,
-        statValue: `P1 [${p1.toUpperCase()}] Vs P2 [${p2.toUpperCase()}]`,
-        summaryText: `7-Card Hold'em Showdown Verification On Board [${board}]: Player 1 [${p1}] Vs. Player 2 [${p2}].`,
-        normalizedQuery: { board, p1, p2 },
-      };
+      const showdown = resolveHoldemShowdown({ board, hands: [p1, p2] });
+      // Unreadable or duplicated cards are not a solved spot.
+      if (showdown.valid) {
+        const verdict = showdown.isSplit
+          ? `Split Pot (${showdown.players[0].categoryName})`
+          : `Player ${showdown.winner + 1} Wins: ${showdown.players[showdown.winner].categoryName}`;
+        return {
+          hasValidatedSpot: true,
+          tool: 'who-wins-calculator',
+          statLabel: `7-CARD SHOWDOWN (BOARD ${board.toUpperCase()})`,
+          statValue: verdict,
+          summaryText: `Hold'em Showdown On Board [${board}], Player 1 [${p1}] Vs. Player 2 [${p2}]: ${verdict} (${showdown.players[0].best5Display} Vs ${showdown.players[1].best5Display}).`,
+          normalizedQuery: { board, p1, p2 },
+        };
+      }
     }
   }
 
@@ -1186,23 +1306,25 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
   // 26. Multi-Way Side Pot Calculator
   if (key === 'side-pot-calculator' || key === 'side-pot') {
     if (q.stacks) {
-      const stacks = String(q.stacks)
-        .split(',')
-        .map((v) => clampNum(v, 10, 1000000000, null))
-        .filter((v) => v !== null)
-        .slice(0, 9);
-      if (stacks.length >= 2) {
-        const dead = Math.round(clampNum(q.deadMoney ?? q.dead, 0, 100000000, 0));
-        const totalPot = stacks.reduce((a, b) => a + b, 0) + dead;
-        const uniqueLevels = [...new Set(stacks)].sort((a, b) => a - b);
-        const mainPot = uniqueLevels[0] * stacks.length + dead;
+      const entered = String(q.stacks).split(',').filter((v) => Number(v) > 0);
+      if (entered.length >= 2) {
+        // Numbers from src/lib/poker/tools/side-pot-calculator.mjs.
+        const r = solveSidePotQuery({ stacks: q.stacks, deadMoney: q.deadMoney ?? q.dead, folded: q.folded });
+        const n = (v) => Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+        const mainPot = r.pots[0] ? r.pots[0].amount : 0;
+        const foldedNote = r.folded.length ? `, Folded Seats: ${r.folded.join(' / ')}` : '';
+        const uncalledNote = r.uncalledReturn ? `, ${n(r.uncalledReturn.amount)} Returned Uncalled To ${r.uncalledReturn.player}` : '';
         return {
           hasValidatedSpot: true,
           tool: 'side-pot-calculator',
-          statLabel: `SOLVED ${stacks.length}-WAY SIDE POTS (${totalPot.toLocaleString('en-US')} TOTAL)`,
-          statValue: `Main Pot ${mainPot.toLocaleString('en-US')} • ${Math.max(0, uniqueLevels.length - 1)} Side Pot(s)`,
-          summaryText: `${stacks.length}-Way All-In Side Pot Breakdown (Stacks: ${stacks.join(' / ')}, Dead Money: ${dead}): Main Pot ${mainPot.toLocaleString('en-US')}, Total Pot ${totalPot.toLocaleString('en-US')}.`,
-          normalizedQuery: { stacks: stacks.join(','), ...(dead > 0 ? { deadMoney: dead } : {}) },
+          statLabel: `SOLVED ${r.stacks.length}-WAY SIDE POTS (${n(r.totalCommitted)} COMMITTED)`,
+          statValue: `Main Pot ${n(mainPot)} • ${r.sidePotCount} Side Pot(s)`,
+          summaryText: `${r.stacks.length}-Way Side Pot Breakdown (Chips In: ${r.stacks.join(' / ')}${foldedNote}, Antes And Folded Blinds: ${n(r.deadMoney)}): ${r.pots.map((pot) => `${pot.label} ${n(pot.amount)}`).join(', ')}${uncalledNote}. Total In Pots ${n(r.totalInPots)}.`,
+          normalizedQuery: {
+            stacks: r.stacks.join(','),
+            ...(r.deadMoney > 0 ? { deadMoney: r.deadMoney } : {}),
+            ...(r.folded.length ? { folded: r.folded.join(',') } : {}),
+          },
         };
       }
     }
@@ -1213,17 +1335,27 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const stack = clampNum(q.stack, 1000, 10000000, null);
     const hours = clampNum(q.hours, 1, 24, null);
     if (stack !== null && hours !== null) {
-      const players = Math.round(clampNum(q.players, 2, 5000, 18));
-      const mins = Math.round(clampNum(q.mins, 5, 120, 20));
-      const ante = String(q.ante || 'bba').toLowerCase() === 'none' ? 'none' : 'bba';
-      const levels = Math.max(6, Math.round((hours * 60) / mins));
+      const plan = buildBlindSchedule({
+        players: clampNum(q.players, 2, 5000, 18),
+        hours,
+        stack,
+        mins: clampNum(q.mins, 5, 120, 20),
+        ante: q.ante,
+      });
+      const anteWords = plan.useBbAnte ? 'Big Blind Ante' : 'No Ante';
       return {
         hasValidatedSpot: true,
         tool: 'blind-structure-calculator',
-        statLabel: `SOLVED TDA BLIND SCHEDULE (${players} PLAYERS, ${hours} HRS)`,
-        statValue: `${Math.round(stack).toLocaleString('en-US')} Chips • ${levels} x ${mins}m Levels`,
-        summaryText: `TDA Blind Schedule For ${players} Players (${hours}-Hour Target, ${Math.round(stack).toLocaleString('en-US')} Starting Stack, ${mins}-Minute Levels, ${ante.toUpperCase()}).`,
-        normalizedQuery: { players, hours, stack: Math.round(stack), mins, ante },
+        statLabel: `BLIND SCHEDULE (${plan.players} PLAYERS, ${plan.targetHours} HR TARGET)`,
+        statValue: `${plan.startingStack.toLocaleString('en-US')} Chips • Est Finish Level ${plan.finishLevel} (${(plan.playMinutesToFinish / 60).toFixed(1)} Hrs Play)`,
+        summaryText: `Blind Schedule For ${plan.players} Players (${plan.targetHours}-Hour Target, ${plan.startingStack.toLocaleString('en-US')} Starting Stack, ${plan.levelMinutes}-Minute Levels, ${anteWords}): ${describeFinish(plan)} At A ${plan.finishLevelBigBlind.toLocaleString('en-US')} Big Blind (Rule Of Thumb: About 25 Big Blinds In Play).`,
+        normalizedQuery: {
+          players: plan.players,
+          hours: plan.targetHours,
+          stack: plan.startingStack,
+          mins: plan.levelMinutes,
+          ante: plan.useBbAnte ? 'bba' : 'none',
+        },
       };
     }
   }
@@ -1233,17 +1365,23 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const entries = clampNum(q.entries, 2, 100000, null);
     const buyIn = clampNum(q.buyIn ?? q.buyin, 1, 1000000, null);
     if (entries !== null && buyIn !== null) {
-      const rebuys = Math.round(clampNum(q.rebuys, 0, 100000, 0));
-      const added = Math.round(clampNum(q.added, 0, 10000000, 0));
-      const pool = (Math.round(entries) + rebuys) * buyIn + added;
-      const paidSpots = Math.max(1, Math.round(entries * 0.15));
+      // One pool formula and one payout builder for every surface. A key the
+      // link leaves out takes the page default, so the card matches the page.
+      const st = buildPayoutStructure({
+        entries,
+        rebuys: q.rebuys,
+        buyIn,
+        fee: q.fee ?? q.houseFee,
+        added: q.added ?? q.addedMoney,
+        preset: q.preset,
+      });
       return {
         hasValidatedSpot: true,
         tool: 'payout-calculator',
-        statLabel: `SOLVED PRIZE POOL (${Math.round(entries)} ENTRIES @ $${buyIn})`,
-        statValue: `$${Math.round(pool).toLocaleString('en-US')} Pool • ${paidSpots} Places Paid`,
-        summaryText: `Tournament Prize Pool (${Math.round(entries)} Entries + ${rebuys} Rebuys At $${buyIn}): $${Math.round(pool).toLocaleString('en-US')} Total Pool Paying Top ${paidSpots} Places.`,
-        normalizedQuery: { entries: Math.round(entries), rebuys, buyIn, added },
+        statLabel: `PRIZE POOL (${st.entries} ENTRIES @ $${st.buyIn})`,
+        statValue: `${formatPayoutDollars(st.prizePool)} Pool • ${st.placesPaid} Places Paid`,
+        summaryText: `Tournament Prize Pool (${st.entries} Entries + ${st.rebuys} Rebuys At $${st.buyIn}, $${st.fee} Fee Per Entry, ${formatPayoutDollars(st.added)} Added): ${formatPayoutDollars(st.prizePool)} Total Pool Paying Top ${st.placesPaid} Places On The Smarter.Poker Default Payout Curve (An Estimate): 1st ${formatPayoutDollars(st.firstPrize)}, Min-Cash ${formatPayoutDollars(st.minCash)}.`,
+        normalizedQuery: { entries: st.entries, rebuys: st.rebuys, buyIn: st.buyIn, fee: st.fee, added: st.added, preset: st.presetId },
       };
     }
   }
@@ -1252,17 +1390,16 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
   if (key === 'home-game-kit') {
     const players = clampNum(q.players, 2, 30, null);
     if (players !== null) {
-      const safePlayers = Math.round(players);
-      const format = String(q.format || 'cash').toLowerCase() === 'tournament' ? 'tournament' : 'cash';
-      const setSize = [300, 500, 1000].includes(Number(q.set)) ? Number(q.set) : 500;
-      const preset = String(q.preset || (format === 'tournament' ? 't10000' : 'cash-1-2'));
+      // Chip counts come from the same solved tubes as the page.
+      const kit = computeHomeGameKit({ players, format: q.format, preset: q.preset, set: CHIP_SET_SIZES.includes(Number(q.set)) ? Number(q.set) : HOME_GAME_KIT_DEFAULTS.set });
+      const format = kit.preset.format;
       return {
         hasValidatedSpot: true,
         tool: 'home-game-kit',
-        statLabel: `SOLVED HOME GAME KIT (${safePlayers} PLAYERS • ${setSize}-CHIP SET)`,
-        statValue: `${format.toUpperCase()} (${preset.toUpperCase()})`,
-        summaryText: `Home Game Chip Distribution For ${safePlayers} Players (${format.toUpperCase()}, ${setSize}-Chip Set, Preset ${preset}).`,
-        normalizedQuery: { format, players: safePlayers, set: setSize, preset },
+        statLabel: `SOLVED HOME GAME KIT (${kit.players} PLAYERS • ${kit.setSize}-CHIP SET)`,
+        statValue: `${kit.chipsPerPlayer} Chips/Player • ${kit.fits ? `${kit.reserveChips} Reserve` : `${kit.shortfallChips} Short`}`,
+        summaryText: `Home Game Chip Distribution: ${homeGameKitSummary(kit)}. Starting Tube: ${chipTubeFormula(kit.preset)}.`,
+        normalizedQuery: { format, players: kit.players, set: kit.setSize, preset: kit.preset.id },
       };
     }
   }
@@ -1289,21 +1426,22 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 31. Geometric Bet Sizing Calculator
   if (key === 'geometric-bet-calculator' || key === 'geometric') {
-    const pot = clampNum(q.pot, 0.5, 10000000, null);
-    const stack = clampNum(q.stack, 1, 10000000, null);
+    const pot = clampNum(q.pot, GEOMETRIC_MIN_POT, 10000000, null);
+    const stack = clampNum(q.stack, 0, 10000000, null);
     if (pot !== null && stack !== null) {
-      const mode = ['3e', '2e', 'check_2e'].includes(String(q.mode)) ? String(q.mode) : '3e';
-      const streets = mode === '3e' ? 3 : 2;
-      const spr = stack / pot;
-      const pct = ((Math.pow(1 + 2 * spr, 1 / streets) - 1) / 2) * 100;
-      const firstBet = +(pot * (pct / 100)).toFixed(1);
+      // Numbers from src/lib/poker/tools/geometric-bet-calculator.mjs.
+      const parsed = parseGeometricQuery({ pot, stack, mode: q.mode, streets: q.streets });
+      const r = solveGeometric(parsed);
+      const streets = r.streets;
+      const pct = r.fraction * 100;
+      const firstBet = +r.firstBet.toFixed(1);
       return {
         hasValidatedSpot: true,
         tool: 'geometric-bet-calculator',
         statLabel: `SOLVED ${streets}-STREET GEOMETRIC (${stack} STACK / ${pot} POT)`,
         statValue: `${pct.toFixed(1)}% Pot Per Street (${firstBet} Bet 1)`,
-        summaryText: `${streets}-Street Geometric Sizing (${stack} Effective Stack Into ${pot} Pot, ${spr.toFixed(2)} SPR): Bet ${pct.toFixed(1)}% Pot On Each Street (${firstBet} First Bet).`,
-        normalizedQuery: { pot, stack, mode },
+        summaryText: `${streets}-Street Geometric Sizing (${stack} Effective Stack Into ${pot} Pot, ${r.spr.toFixed(2)} SPR): Bet ${pct.toFixed(1)}% Pot On Each Street (${firstBet} First Bet). Defender MDF ${(r.mdf * 100).toFixed(1)}%, Balanced Bluff Share Of Betting Range ${(r.bluffShare * 100).toFixed(1)}%.`,
+        normalizedQuery: { pot, stack, mode: parsed.mode },
       };
     }
   }
@@ -1311,22 +1449,29 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
   // 32. Tournament Late-Registration ICM Calculator
   if (key === 'late-reg-calculator' || key === 'late-reg') {
     const buyin = clampNum(q.buyin, 5, 1000000, null);
-    const rem = clampNum(q.rem, 15, 100, null);
+    const rem = clampNum(q.rem, 0, 100, null);
     if (buyin !== null && rem !== null) {
-      const rake = clampNum(q.rake, 0, 30, 10);
-      const entries = Math.round(clampNum(q.entries, 10, 50000, 400));
-      const bb = clampNum(q.bb, 5, 100, 15);
-      const roi = clampNum(q.roi, -20, 200, 18);
-      const netTicket = buyin * (1 - rake / 100);
-      const icmMult = +(1 + ((100 - rem) / 100) * 0.24).toFixed(3);
-      const startEq = +(netTicket * icmMult).toFixed(2);
+      // Exact Malmuth-Harville ICM against equal opponent stacks, from the
+      // same module as the page.
+      const spot = solveLateRegSpot({ ...lateRegInputFromQuery(q), buyIn: buyin, remPct: rem });
+      const startEq = spot.icmEntryValue.toFixed(2);
+      const icmMult = spot.icmMultiplier.toFixed(3);
       return {
         hasValidatedSpot: true,
         tool: 'late-reg-calculator',
-        statLabel: `SOLVED LATE-REG ICM ($${buyin} BUY-IN, ${rem}% FIELD LEFT)`,
-        statValue: `$${startEq} Instant Stack Equity (${icmMult}x ICM)`,
-        summaryText: `Late Registration At ${rem}% Field Remaining ($${buyin} Buy-In, ${rake}% Fee, ${bb} BB Stack): Starting Stack ICM Value $${startEq} (${icmMult}x Appreciation).`,
-        normalizedQuery: { buyin, rake, entries, rem, bb, roi },
+        statLabel: `LATE-REG ICM ($${spot.buyIn} BUY-IN, ${spot.playersRemaining} OF ${spot.entries} LEFT)`,
+        statValue: `$${startEq} Stack Value (${icmMult}x Level 1)`,
+        summaryText: lateRegSummarySentence(spot),
+        normalizedQuery: {
+          buyin: spot.buyIn,
+          rake: spot.rakePct,
+          entries: spot.entries,
+          rem: spot.remPct,
+          bb: spot.bb,
+          roi: spot.roiPct,
+          keep: spot.keepPct,
+          payout: spot.payoutPresetId,
+        },
       };
     }
   }
@@ -1336,19 +1481,17 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const mtts = clampNum(q.mtts, 1, 100, null);
     const abi = clampNum(q.abi, 1, 100000, null);
     if (mtts !== null && abi !== null) {
-      const safeMtts = Math.round(mtts);
-      const bullets = clampNum(q.bullets, 0, 200, 30);
-      const roi = clampNum(q.roi, -20, 200, 22);
-      const br = clampNum(q.br, 100, 10000000, 12000);
-      const totalRisk = Math.round(safeMtts * abi * (1 + bullets / 100));
-      const evProfit = Math.round(totalRisk * (roi / 100));
+      // Same module as the page (src/lib/poker/tools/mtt-grind-planner.mjs). ITM is an input, never guessed from ROI.
+      const plan = mttGrindPlan({ mtts, abi, bullets: q.bullets, field: q.field, roi: q.roi, br: q.br, itm: q.itm });
+      const totalRisk = Math.round(plan.totalExposure);
+      const evText = signedDollars(Math.round(plan.expectedProfit));
       return {
         hasValidatedSpot: true,
         tool: 'mtt-grind-planner',
-        statLabel: `SOLVED MTT SLATE (${safeMtts} MTTS @ $${abi} ABI + ${bullets}% BULLETS)`,
-        statValue: `$${totalRisk.toLocaleString('en-US')} Slate Risk • +$${evProfit} EV`,
-        summaryText: `${safeMtts}-Tournament Session At $${abi} ABI (+${bullets}% Re-Entry Budget): Total Slate Capital $${totalRisk.toLocaleString('en-US')}, Expected Profit +$${evProfit} At ${roi}% ROI.`,
-        normalizedQuery: { mtts: safeMtts, abi, bullets, roi, br: Math.round(br) },
+        statLabel: `MTT SLATE (${plan.mtts} MTTS @ $${plan.abi} ABI + ${plan.bullets}% BULLETS)`,
+        statValue: `$${totalRisk.toLocaleString('en-US')} Slate Risk \u2022 ${evText} Expected`,
+        summaryText: `${plan.mtts}-Tournament Session At $${plan.abi} ABI (+${plan.bullets}% Re-Entry Budget): Total Slate Capital $${totalRisk.toLocaleString('en-US')}, Expected Profit ${evText} At ${plan.roi}% ROI, ${plan.zeroCashPct.toFixed(1)}% Chance Of Zero Cashes At A ${plan.itm}% ITM Rate ((1 - ITM) ^ ${plan.mtts}).`,
+        normalizedQuery: { mtts: plan.mtts, abi: plan.abi, bullets: plan.bullets, field: plan.field, roi: plan.roi, br: Math.round(plan.br), itm: plan.itm },
       };
     }
   }
@@ -1358,42 +1501,40 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const outs = clampNum(q.outs, 1, 30, null);
     if (outs !== null) {
       const safeOuts = Math.round(outs);
-      const nut = Math.min(safeOuts, Math.round(clampNum(q.nut, 0, 30, Math.max(0, safeOuts - 3))));
-      const wrap = String(q.wrap || 'wrap_20');
-      const pot = clampNum(q.pot, 1, 10000000, 120);
-      const bet = clampNum(q.bet, 0, 10000000, 120);
-      const flopToRiver = (1 - ((45 - safeOuts) / 45) * ((44 - safeOuts) / 44)) * 100;
-      const nutRatio = Math.round((nut / safeOuts) * 100);
+      const wrap = String(q.wrap || 'wrap20');
+      const ploSpot = solvePloOutsSpot({ outs: safeOuts, nutOuts: q.nut, pot: q.pot, bet: q.bet });
+      const nut = ploSpot.nutOuts;
+      const flopToRiver = ploSpot.flopToRiverHit * 100;
+      const nutOnly = ploSpot.nutFlopToRiverHit * 100;
       return {
         hasValidatedSpot: true,
         tool: 'plo-outs-calculator',
-        statLabel: `SOLVED PLO WRAP (${safeOuts} TOTAL OUTS / ${nut} NUT OUTS)`,
-        statValue: `${flopToRiver.toFixed(1)}% By River (${nutRatio}% Nut Share)`,
-        summaryText: `PLO Wrap Analysis (${safeOuts} Clean Outs, ${nut} Nut Outs On 45 Unseen Cards): ${flopToRiver.toFixed(1)}% Flop-To-River Completion (${nutRatio}% Nut-Out Purity).`,
-        normalizedQuery: { wrap, outs: safeOuts, nut, pot: Math.round(pot), bet: Math.round(bet) },
+        statLabel: `PLO WRAP HIT PROBABILITY (${safeOuts} TOTAL OUTS / ${nut} NUT OUTS)`,
+        statValue: `${flopToRiver.toFixed(1)}% By River (${nutOnly.toFixed(1)}% Nut Outs Only)`,
+        summaryText: `PLO Wrap Analysis (${safeOuts} Outs, ${nut} Nut Outs On 45 Unseen Cards): ${flopToRiver.toFixed(1)}% Flop-To-River Hit Probability, ${nutOnly.toFixed(1)}% Counting Nut Outs Only. Hit Probability Is Not Equity.`,
+        normalizedQuery: { wrap, outs: safeOuts, nut, pot: Math.round(ploSpot.pot), bet: Math.round(ploSpot.bet) },
       };
     }
   }
 
   // 35. Live Poker Trip Budget Planner
   if (key === 'poker-trip-planner' || key === 'trip-planner') {
-    const days = clampNum(q.days, 1, 90, null);
-    const buyins = clampNum(q.buyins, 100, 10000000, null);
+    const days = clampNum(q.days, 1, 365, null);
+    const buyins = clampNum(q.buyins, 0, 100000000, null);
     if (days !== null && buyins !== null) {
-      const safeDays = Math.round(days);
-      const flight = clampNum(q.flight, 0, 50000, 480);
-      const hotel = clampNum(q.hotel, 0, 5000, 165);
-      const food = clampNum(q.food, 0, 2000, 85);
-      const roi = clampNum(q.roi, -20, 200, 22);
-      const travelCost = Math.round(flight + safeDays * (hotel + food));
-      const overheadPct = +((travelCost / buyins) * 100).toFixed(1);
+      // Same module as the page (src/lib/poker/tools/poker-trip-planner.mjs):
+      // expense rake = overhead / total action INCLUDING re-entry bullets.
+      const trip = tripBudget({ days, flight: q.flight, hotel: q.hotel, food: q.food, buyins, bullets: q.bullets, roi: q.roi, chrs: q.chrs, crate: q.crate });
+      const travelCost = Math.round(trip.overhead);
+      const action = Math.round(trip.totalAction);
+      const rakeText = trip.expenseRakePct === null ? 'No Action Planned' : `${trip.expenseRakePct.toFixed(1)}% Of Total Action`;
       return {
         hasValidatedSpot: true,
         tool: 'poker-trip-planner',
-        statLabel: `SOLVED POKER TRIP (${safeDays} DAYS, $${Math.round(buyins).toLocaleString('en-US')} ACTION)`,
-        statValue: `$${travelCost.toLocaleString('en-US')} Travel (${overheadPct}% Overhead)`,
-        summaryText: `${safeDays}-Day Poker Trip ($${Math.round(buyins).toLocaleString('en-US')} Planned Action, $${travelCost.toLocaleString('en-US')} Travel Expenses): ${overheadPct}% Travel Overhead Drag.`,
-        normalizedQuery: { days: safeDays, flight: Math.round(flight), hotel: Math.round(hotel), food: Math.round(food), buyins: Math.round(buyins), roi },
+        statLabel: `POKER TRIP (${trip.days} DAYS, $${action.toLocaleString('en-US')} TOTAL ACTION)`,
+        statValue: `$${travelCost.toLocaleString('en-US')} Travel (${rakeText})`,
+        summaryText: `${trip.days}-Day Poker Trip ($${Math.round(trip.buyins).toLocaleString('en-US')} Base Buy-Ins x ${trip.bullets} Bullets = $${action.toLocaleString('en-US')} Total Action, $${travelCost.toLocaleString('en-US')} Travel Overhead): Expense Rake ${rakeText} (Re-Entry Bullets Included), Break-Even Gross Winnings $${Math.round(trip.breakEven).toLocaleString('en-US')}.`,
+        normalizedQuery: { days: trip.days, flight: Math.round(trip.flight), hotel: Math.round(trip.hotel), food: Math.round(trip.food), buyins: Math.round(trip.buyins), bullets: trip.bullets, roi: trip.roi, chrs: trip.chrs, crate: trip.crate },
       };
     }
   }
@@ -1402,8 +1543,8 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
   if (key === 'shot-clock') {
     const primary = clampNum(q.primary, 5, 180, null);
     if (primary !== null) {
-      const safePrimary = Math.round(primary);
-      const bank = Math.round(clampNum(q.bank, 10, 300, 30));
+      const safePrimary = normalizePrimarySeconds(primary);
+      const bank = normalizeTimeBankSeconds(q.bank);
       return {
         hasValidatedSpot: true,
         tool: 'shot-clock',
@@ -1420,42 +1561,47 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const recs = clampNum(q.recs, 0, 8, null);
     const depth = clampNum(q.depth, 20, 1000, null);
     if (recs !== null && depth !== null) {
-      const safeRecs = Math.round(recs);
-      const stake = String(q.stake || '2_5');
-      const straddle = Math.round(clampNum(q.straddle, 0, 100, 65));
-      const bomb = Math.round(clampNum(q.bomb, 0, 3, 1));
-      const rake = clampNum(q.rake, 0, 30, 6);
-      const score = Math.min(100, Math.max(10, Math.round(safeRecs * 12 + Math.min(25, depth / 10) + straddle * 0.12 + bomb * 5 - rake * 1.2)));
-      const grade = score >= 85 ? 'A+ Must-Sit' : score >= 72 ? 'A Strong' : score >= 58 ? 'B Playable' : 'C/D Table-Change';
+      // ONE rule-of-thumb estimate for every surface
+      // (src/lib/poker/tools/table-selection-calculator.mjs). Never "solved".
+      const est = tableEstimate({ stake: q.stake, recs, depth, straddle: q.straddle, bomb: q.bomb, rake: q.rake });
       return {
         hasValidatedSpot: true,
         tool: 'table-selection-calculator',
-        statLabel: `SOLVED TABLE SCORE (${safeRecs} RECS, ${Math.round(depth)} BB DEEP)`,
-        statValue: `Score ${score}/100 (${grade})`,
-        summaryText: `Live Cash Table Selection (${safeRecs} Recreational Seats, ${Math.round(depth)} BB Avg Stack, ${straddle}% Straddles, $${rake} Rake Cap): Table Profitability Score ${score}/100 (${grade}).`,
-        normalizedQuery: { stake, recs: safeRecs, depth: Math.round(depth), straddle, bomb, rake },
+        statLabel: `RULE-OF-THUMB TABLE ESTIMATE (${est.recs} RECS, ${Math.round(est.depth)} BB DEEP)`,
+        statValue: `${est.tierLabel} (About ${est.netBbHr.toFixed(1)} BB/Hr)`,
+        summaryText: `Live Cash Table Selection (${est.recs} Recreational Seats, ${Math.round(est.depth)} BB Avg Stack, ${est.straddle}% Straddles, ${est.bomb} Bomb Pots Per Orbit, $${est.rake} Rake Cap): Rule-Of-Thumb Estimate ${est.netBbHr.toFixed(1)} BB/Hr After Rake, Tier ${est.tierLabel}. ${TABLE_RULE_TEXT} ${TABLE_TIER_TEXT}`,
+        normalizedQuery: { stake: est.stake, recs: est.recs, depth: Math.round(est.depth), straddle: est.straddle, bomb: est.bomb, rake: est.rake },
       };
     }
   }
 
   // 38. Winrate Confidence Interval Calculator
   if (key === 'winrate-confidence-calculator' || key === 'winrate-confidence') {
-    const wr = clampNum(q.wr, -50, 100, null);
-    const sd = clampNum(q.sd, 5, 300, null);
-    const hands = clampNum(q.hands, 100, 10000000, null);
-    if (wr !== null && sd !== null && hands !== null) {
-      const safeHands = Math.round(hands);
-      const mode = String(q.mode || 'bb100') === 'hourly' ? 'hourly' : 'bb100';
-      const se = sd / Math.sqrt(safeHands / 100);
-      const ci95Low = +(wr - 1.96 * se).toFixed(2);
-      const ci95High = +(wr + 1.96 * se).toFixed(2);
+    const wrGiven = clampNum(q.wr ?? q.winrate, -100000, 100000, null);
+    const sdGiven = clampNum(q.sd ?? q.stdDev, 5, 100000, null);
+    const handsGiven = clampNum(q.hands, 100, 10000000, null);
+    if (wrGiven !== null && sdGiven !== null && handsGiven !== null) {
+      // Math: src/lib/poker/tools/winrate-confidence-calculator.mjs. In
+      // hourly mode the unit is one hour (hands / hands per hour) and every
+      // figure is in dollars per hour, exactly as the page shows it.
+      const solved = solveWinrateConfidence(q);
+      const { mode, winrate: wr, stdDev: sd, hands: safeHands, handsPerHour: hph, unitLabel } = solved;
+      const hourly = mode === 'hourly';
+      // Same layout as the page: plain numbers followed by the unit.
+      const ci95Low = `${+solved.ci95.low.toFixed(2)}`;
+      const ci95High = hourly ? `${+solved.ci95.high.toFixed(2)}` : `+${+solved.ci95.high.toFixed(2)}`;
+      const margin = solved.ci95.margin.toFixed(2);
+      const observed = hourly ? `$${wr}/Hr` : `${wr} BB/100`;
+      const sample = hourly
+        ? `${safeHands.toLocaleString('en-US')} Hands (${Math.round(solved.hours).toLocaleString('en-US')} Hours At ${hph} Hands/Hr)`
+        : `${safeHands.toLocaleString('en-US')} Hands`;
       return {
         hasValidatedSpot: true,
         tool: 'winrate-confidence-calculator',
-        statLabel: `SOLVED 95% WINRATE CI (${safeHands.toLocaleString('en-US')} HANDS @ ${wr} BB/100)`,
-        statValue: `[${ci95Low}, +${ci95High}] BB/100 (±${(1.96 * se).toFixed(2)})`,
-        summaryText: `Winrate Confidence Bounds Over ${safeHands.toLocaleString('en-US')} Hands (${wr} BB/100 Observed, ${sd} BB/100 SD): 95% Confidence Interval [${ci95Low}, +${ci95High}] BB/100.`,
-        normalizedQuery: { mode, wr, sd, hands: safeHands },
+        statLabel: `SOLVED 95% WINRATE CI (${safeHands.toLocaleString('en-US')} HANDS @ ${observed.toUpperCase()})`,
+        statValue: `[${ci95Low}, ${ci95High}] ${unitLabel} (±${margin})`,
+        summaryText: `Winrate Confidence Bounds Over ${sample} (${observed} Observed, ${hourly ? `$${sd}/Hr` : `${sd} BB/100`} SD): 95% Confidence Interval [${ci95Low}, ${ci95High}] ${unitLabel}.`,
+        normalizedQuery: hourly ? { mode, wr, sd, hands: safeHands, hph } : { mode, wr, sd, hands: safeHands },
       };
     }
   }
@@ -1467,12 +1613,33 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
       const hand1 = String(q.hand1 || (q.hands ? String(q.hands).split(',')[0] : 'AsAh')).trim().slice(0, 16);
       const hand2 = String(q.hand2 || (q.hands ? String(q.hands).split(',')[1] || 'KsKh' : 'KsKh')).trim().slice(0, 16);
       const board = String(q.board || '').trim().slice(0, 20);
+      // Hold'em only: explicit cards are enumerated here; hand classes read the
+      // generated exact counts. Anything else is shown as a link, with no figure.
+      const isHoldem = game === 'holdem' || game === 'nlhe';
+      const classSlug = `${hand1}-vs-${hand2}`.toLowerCase();
+      const oddsExact = !isHoldem
+        ? null
+        : /[shdc]/i.test(hand1.slice(1)) && hand1.length >= 4
+          ? exactMatchup(hand1, hand2, board)
+          : board
+            ? null
+            : classMatchup(classSlug);
+      if (oddsExact) {
+        return {
+          hasValidatedSpot: true,
+          tool: 'poker-odds-calculator',
+          statLabel: `EXACT ${game.toUpperCase()} EQUITY${board ? ` (BOARD ${board.toUpperCase()})` : ''}`,
+          statValue: `${hand1.toUpperCase()} ${oddsExact.equityA.toFixed(2)}% Vs ${hand2.toUpperCase()} ${oddsExact.equityB.toFixed(2)}%`,
+          summaryText: `${hand1} Vs. ${hand2}${board ? ` On Board [${board}]` : ' Preflop'}: ${oddsExact.equityA.toFixed(2)}% To ${oddsExact.equityB.toFixed(2)}% (${oddsExact.winA.toFixed(2)}% Win, ${oddsExact.winB.toFixed(2)}% Lose, ${oddsExact.tie.toFixed(2)}% Tie), Exact Enumeration Of ${oddsExact.boards.toLocaleString('en-US')} Boards.`,
+          normalizedQuery: { game, hand1, hand2, ...(board ? { board } : {}) },
+        };
+      }
       return {
         hasValidatedSpot: true,
         tool: 'poker-odds-calculator',
-        statLabel: `SOLVED ${game.toUpperCase()} EQUITY MATCHUP${board ? ` (BOARD ${board.toUpperCase()})` : ''}`,
+        statLabel: `${game.toUpperCase()} EQUITY MATCHUP${board ? ` (BOARD ${board.toUpperCase()})` : ''}`,
         statValue: `${hand1.toUpperCase()} Vs ${hand2.toUpperCase()}`,
-        summaryText: `${game.toUpperCase()} Combinatorial Equity Simulation: ${hand1} Vs. ${hand2}${board ? ` On Board [${board}]` : ' (52-Card Pre-Flop Enumeration)'}.`,
+        summaryText: `${game.toUpperCase()} Matchup: ${hand1} Vs. ${hand2}${board ? ` On Board [${board}]` : ''}. Open The Calculator To Run The Equity.`,
         normalizedQuery: { game, hand1, hand2, ...(board ? { board } : {}) },
       };
     }
@@ -1501,53 +1668,64 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const p2 = clampNum(q.p2, 1, 10000000, null);
     if (p1 !== null && p2 !== null) {
       const p3 = clampNum(q.p3, 1, 10000000, 30);
-      const eq1 = clampNum(q.eq1, 0, 100, 48);
-      const eq2 = clampNum(q.eq2, 0, 100, 32);
-      const eq3 = clampNum(q.eq3, 0, 100, 20);
-      const dead = clampNum(q.dead, 0, 1000000, 2.5);
-      const eqSum = Math.max(0.01, eq1 + eq2 + eq3);
-      const n1 = eq1 / eqSum;
-      const n2 = eq2 / eqSum;
-      const n3 = eq3 / eqSum;
-      const sorted = [p1, p2, p3].slice().sort((a, b) => a - b);
-      const mainPot = sorted[0] * 3 + dead;
-      const sidePot1 = Math.max(0, sorted[1] - sorted[0]) * 2;
-      const uncalled = Math.max(0, sorted[2] - sorted[1]);
-      const p1Risk = Math.min(p1, sorted[1]);
-      const p1SideShare = p1 > sorted[0] ? n1 / Math.max(0.01, (p1 > sorted[0] ? n1 : 0) + (p2 > sorted[0] ? n2 : 0) + (p3 > sorted[0] ? n3 : 0)) : 0;
-      const p1Ev = mainPot * n1 + sidePot1 * p1SideShare - p1Risk;
-      return {
-        hasValidatedSpot: true,
-        tool: 'multiway-all-in-calculator',
-        statLabel: `SOLVED 3-WAY ALL-IN (${Math.round(p1)} / ${Math.round(p2)} / ${Math.round(p3)} BB)`,
-        statValue: `Main ${mainPot.toFixed(1)} BB • P1 EV ${p1Ev >= 0 ? '+' : ''}${p1Ev.toFixed(2)} BB`,
-        summaryText: `3-Way All-In (${Math.round(p1)}/${Math.round(p2)}/${Math.round(p3)} BB Stacks, ${ (n1 * 100).toFixed(1) }%/${ (n2 * 100).toFixed(1) }%/${ (n3 * 100).toFixed(1) }% Equities): Main Pot ${mainPot.toFixed(1)} BB, Side Pot ${sidePot1.toFixed(1)} BB, Uncalled ${uncalled.toFixed(1)} BB, Hero Net EV ${p1Ev >= 0 ? '+' : ''}${p1Ev.toFixed(2)} BB.`,
-        normalizedQuery: { p1: Math.round(p1), p2: Math.round(p2), p3: Math.round(p3), eq1, eq2, eq3, dead },
-      };
+      // Hole cards (h1..h3) give exact per-pot equity. Typed equities are used
+      // per pot as typed; a side pot with no equity entered stays unknown.
+      const multiway = solveThreeWayQuery({ ...q, p1, p2, p3 });
+      if (multiway.valid) {
+        const mainPot = multiway.pots[0]?.amount || 0;
+        const sidePot1 = multiway.pots[1]?.amount || 0;
+        const uncalled = multiway.uncalled.reduce((a, c) => a + c, 0);
+        const hero = multiway.players[0];
+        const heroEv = hero.netEv === null ? 'Needs Side Pot Equity' : `${hero.netEv >= 0 ? '+' : ''}${hero.netEv.toFixed(2)} BB`;
+        const eqText = multiway.players.map((pl) => (pl.overallEquity === null ? 'n/a' : `${(pl.overallEquity * 100).toFixed(1)}%`)).join('/');
+        const hands = [q.h1, q.h2, q.h3].map((h) => String(h ?? '').trim().slice(0, 8));
+        return {
+          hasValidatedSpot: true,
+          tool: 'multiway-all-in-calculator',
+          statLabel: `${multiway.exact ? 'EXACT ' : ''}3-WAY ALL-IN (${Math.round(p1)} / ${Math.round(p2)} / ${Math.round(p3)} BB)`,
+          statValue: `Main ${mainPot.toFixed(1)} BB • P1 EV ${heroEv}`,
+          summaryText: `3-Way All-In (${Math.round(p1)}/${Math.round(p2)}/${Math.round(p3)} BB Stacks, ${eqText} Main Pot Equities${multiway.exact ? ', Exact Enumeration From Hole Cards' : ', Typed Equities'}): Main Pot ${mainPot.toFixed(1)} BB, Side Pot ${sidePot1.toFixed(1)} BB, Uncalled ${uncalled.toFixed(1)} BB, Player 1 Net EV ${heroEv}.`,
+          normalizedQuery: multiway.exact
+            ? { p1: Math.round(p1), p2: Math.round(p2), p3: Math.round(p3), h1: hands[0], h2: hands[1], h3: hands[2], dead: multiway.dead }
+            : {
+                p1: Math.round(p1),
+                p2: Math.round(p2),
+                p3: Math.round(p3),
+                eq1: clampNum(q.eq1, 0, 100, 0),
+                eq2: clampNum(q.eq2, 0, 100, 0),
+                eq3: clampNum(q.eq3, 0, 100, 0),
+                ...(q.side !== undefined && q.side !== '' ? { side: clampNum(q.side, 0, 100, 50) } : {}),
+                dead: multiway.dead,
+              },
+        };
+      }
     }
   }
 
   // 42. Mystery Bounty Envelope Tracker
   if (key === 'mystery-bounty-tracker' || key === 'mystery-bounty') {
-    const pool = clampNum(q.pool, 100, 100000000, null);
+    const pool = clampNum(q.pool, 0, 100000000, null);
     const envelopes = clampNum(q.envelopes, 1, 10000, null);
     if (pool !== null && envelopes !== null) {
-      const safeEnv = Math.round(envelopes);
-      const topBounty = clampNum(q.topBounty, 10, pool, Math.round(pool * 0.25));
-      const players = Math.round(clampNum(q.players, safeEnv, 50000, 400));
-      const startChips = Math.round(clampNum(q.startChips, 1000, 10000000, 25000));
-      const fee = clampNum(q.fee, 10, 1000000, 500);
-      const avgBounty = pool / safeEnv;
-      const totalChips = players * startChips;
-      const chipPerDollar = totalChips / Math.max(1, players * fee);
-      const chipEq = Math.round(avgBounty * chipPerDollar * 0.35);
+      // Defaults for inputs the link leaves out are the page's own defaults.
+      const s = solveMysteryBountySpot({
+        pool,
+        envelopes,
+        topBounty: clampNum(q.topBounty, 0, pool, undefined),
+        players: clampNum(q.players, 1, 1000000, undefined),
+        startChips: clampNum(q.startChips, 1, 10000000, undefined),
+        fee: clampNum(q.fee, 0.01, 1000000, undefined),
+        pot: clampNum(q.pot, 0, 10000000000, undefined),
+        call: clampNum(q.call, 1, 10000000000, undefined),
+      });
+      const usd = (n) => Math.round(n).toLocaleString('en-US');
       return {
         hasValidatedSpot: true,
         tool: 'mystery-bounty-tracker',
-        statLabel: `SOLVED MYSTERY BOUNTY (${safeEnv} ENVELOPES / $${Math.round(pool).toLocaleString('en-US')} POOL)`,
-        statValue: `Avg $${Math.round(avgBounty).toLocaleString('en-US')} • +${chipEq.toLocaleString('en-US')} Chips`,
-        summaryText: `Day-2 Mystery Bounty Pool ($${Math.round(pool).toLocaleString('en-US')} Remaining Across ${safeEnv} Envelopes, Top Prize $${Math.round(topBounty).toLocaleString('en-US')}): Average Envelope Value $${Math.round(avgBounty).toLocaleString('en-US')} (+${chipEq.toLocaleString('en-US')} Chip Equivalent).`,
-        normalizedQuery: { pool: Math.round(pool), topBounty: Math.round(topBounty), envelopes: safeEnv, players, startChips, fee },
+        statLabel: `COMPUTED MYSTERY BOUNTY (${s.envelopes} ENVELOPES / $${usd(s.pool)} POOL)`,
+        statValue: `Avg $${usd(s.avgEnvelopeDollars)} • +${s.chipEquivalent.toLocaleString('en-US')} Chips`,
+        summaryText: `Day-2 Mystery Bounty Pool ($${usd(s.pool)} Remaining Across ${s.envelopes} Envelopes, Top Prize $${usd(s.topBounty)}): Average Envelope Value $${usd(s.avgEnvelopeDollars)} (+${s.chipEquivalent.toLocaleString('en-US')} Chip Equivalent At $${usd(s.regularPoolDollars)} Regular Prize Pool Over ${s.totalChipsInPlay.toLocaleString('en-US')} Chips, No ICM). Calling ${usd(s.call)} Into ${usd(s.pot)} Needs ${s.adjustedRequiredEquityPct.toFixed(1)}% Instead Of ${s.standardRequiredEquityPct.toFixed(1)}%.`,
+        normalizedQuery: { pool: Math.round(s.pool), topBounty: Math.round(s.topBounty), envelopes: s.envelopes, players: s.players, startChips: s.startChips, fee: s.fee, pot: Math.round(s.pot), call: Math.round(s.call) },
       };
     }
   }
@@ -1557,30 +1735,34 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const s1 = clampNum(q.s1, 1, 10000000, null);
     const s2 = clampNum(q.s2, 1, 10000000, null);
     if (s1 !== null && s2 !== null) {
-      const s3 = clampNum(q.s3, 1, 10000000, 22);
-      const s4 = clampNum(q.s4, 1, 10000000, 13);
-      const p1 = clampNum(q.p1, 10, 100000000, 42000);
-      const p2 = clampNum(q.p2, 10, 100000000, 27000);
-      const p3 = clampNum(q.p3, 10, 100000000, 18000);
-      const p4 = clampNum(q.p4, 0, 100000000, 13000);
-      const stacks = [s1, s2, s3, s4];
-      const payouts = [p1, p2, p3, p4];
-      const baseEq = computeMalmuthHarvilleIcm(stacks, payouts);
-      const eff = Math.min(s1, s2);
-      const winEq = computeMalmuthHarvilleIcm([s1 + eff, s2 - eff, s3, s4], payouts);
-      const loseEq = computeMalmuthHarvilleIcm([s1 - eff, s2 + eff, s3, s4], payouts);
-      const dWin = Math.max(0.01, winEq[0] - baseEq[0]);
-      const dLose = Math.max(0.01, baseEq[0] - loseEq[0]);
-      const bf = +(dLose / dWin).toFixed(2);
-      const reqEq = +((bf / (bf + 1)) * 100).toFixed(1);
-      return {
-        hasValidatedSpot: true,
-        tool: 'bubble-factor-calculator',
-        statLabel: `SOLVED ICM BUBBLE FACTOR (${Math.round(s1)} BB VS ${Math.round(s2)} BB)`,
-        statValue: `BF ${bf.toFixed(2)}x • ${reqEq.toFixed(1)}% Req Equity`,
-        summaryText: `Final Table 4-Handed ICM Bubble Factor (P1 ${Math.round(s1)} BB Vs. P2 ${Math.round(s2)} BB): Bubble Factor ${bf.toFixed(2)}x, Required All-In Calling Equity ${reqEq.toFixed(1)}% (+${(reqEq - 50).toFixed(1)}% Risk Premium).`,
-        normalizedQuery: { s1: Math.round(s1), s2: Math.round(s2), s3: Math.round(s3), s4: Math.round(s4), p1: Math.round(p1), p2: Math.round(p2), p3: Math.round(p3), p4: Math.round(p4) },
-      };
+      // Same defaults and the same pairwise bubble factor as the page: a
+      // player who busts is paid the next place. (This block used to value a
+      // covered hero's loss at $0 instead of 4th-place money.)
+      const parsed = parseBubbleFactorQuery(q);
+      const stacks = parsed.stacks.map((v) => clampNum(v, 1, 10000000, 1));
+      const payouts = parsed.payouts.map((v) => clampNum(v, 0, 100000000, 0));
+      const cell = solveBubbleFactorTable({ stacks, payouts }).heroVsVillain;
+      if (cell && cell.bubbleFactor !== null) {
+        const bf = cell.bubbleFactor;
+        const reqEq = cell.requiredEquityPct;
+        return {
+          hasValidatedSpot: true,
+          tool: 'bubble-factor-calculator',
+          statLabel: `SOLVED ICM BUBBLE FACTOR (${Math.round(stacks[0])} BB VS ${Math.round(stacks[1])} BB)`,
+          statValue: `BF ${bf.toFixed(2)}x • ${reqEq.toFixed(1)}% Req Equity`,
+          summaryText: `Final Table 4-Handed ICM Bubble Factor (P1 ${Math.round(stacks[0])} BB Vs. P2 ${Math.round(stacks[1])} BB): Bubble Factor ${bf.toFixed(2)}x, Required All-In Calling Equity ${reqEq.toFixed(1)}% (${reqEq >= 50 ? '+' : ''}${(reqEq - 50).toFixed(1)}% Risk Premium).`,
+          normalizedQuery: {
+            s1: Math.round(stacks[0]),
+            s2: Math.round(stacks[1]),
+            s3: Math.round(stacks[2]),
+            s4: Math.round(stacks[3]),
+            p1: Math.round(payouts[0]),
+            p2: Math.round(payouts[1]),
+            p3: Math.round(payouts[2]),
+            p4: Math.round(payouts[3]),
+          },
+        };
+      }
     }
   }
 
@@ -1589,20 +1771,29 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const pot = clampNum(q.pot, 1, 10000000, null);
     const bet = clampNum(q.bet, 1, 10000000, null);
     if (pot !== null && bet !== null) {
-      const valueCombos = clampNum(q.valueCombos, 1, 500, 18);
-      const bluffCombos = clampNum(q.bluffCombos, 0, 500, 11);
-      const blockerPct = clampNum(q.blockerPct, 0, 95, 35);
-      const reqEq = (bet / (pot + 2 * bet)) * 100;
-      const mdf = (pot / (pot + bet)) * 100;
-      const effBluffs = bluffCombos * (1 - blockerPct / 100);
-      const actualBluffShare = (effBluffs / Math.max(0.01, valueCombos + effBluffs)) * 100;
-      const callEv = (actualBluffShare / 100) * (pot + bet) - (1 - actualBluffShare / 100) * bet;
+      // Same module, same defaults and same blocker meaning as the page:
+      // blockerPct removes VALUE combos (it used to remove bluffs here).
+      const bluffCatch = solveBluffCatch({
+        pot,
+        bet,
+        valueCombos: q.valueCombos,
+        bluffCombos: q.bluffCombos,
+        blockerPct: q.blockerPct,
+        bluffBlockerPct: q.bluffBlockerPct,
+      });
+      const valueCombos = bluffCatch.valueCombos;
+      const bluffCombos = bluffCatch.bluffCombos;
+      const blockerPct = bluffCatch.blockerPct;
+      const reqEq = bluffCatch.requiredBluffShare * 100;
+      const mdf = bluffCatch.mdf * 100;
+      const actualBluffShare = bluffCatch.bluffShare * 100;
+      const callEv = bluffCatch.callEv;
       return {
         hasValidatedSpot: true,
         tool: 'bluff-catching-calculator',
-        statLabel: `SOLVED RIVER BLUFF-CATCH ($${Math.round(bet)} INTO $${Math.round(pot)})`,
+        statLabel: `RIVER BLUFF-CATCH EV ($${Math.round(bet)} INTO $${Math.round(pot)})`,
         statValue: `${actualBluffShare.toFixed(1)}% Bluffs Vs ${reqEq.toFixed(1)}% Req (EV ${callEv >= 0 ? '+' : ''}$${callEv.toFixed(2)})`,
-        summaryText: `River Bluff-Catching ($${Math.round(bet)} Bet Into $${Math.round(pot)} Pot, ${valueCombos} Value / ${bluffCombos} Bluff Combos, ${blockerPct}% Hero Blocker Removal): Effective Villain Bluff Share ${actualBluffShare.toFixed(1)}% Vs. ${reqEq.toFixed(1)}% Required (${mdf.toFixed(1)}% MDF), Call EV ${callEv >= 0 ? '+' : ''}$${callEv.toFixed(2)}.`,
+        summaryText: `River Bluff-Catching ($${Math.round(bet)} Bet Into $${Math.round(pot)} Pot, ${valueCombos} Value / ${bluffCombos} Bluff Combos, ${blockerPct}% Of Value Combos Blocked By Hero): Effective Villain Bluff Share ${actualBluffShare.toFixed(1)}% Vs. ${reqEq.toFixed(1)}% Required (${mdf.toFixed(1)}% MDF), Call EV ${callEv >= 0 ? '+' : ''}$${callEv.toFixed(2)}.`,
         normalizedQuery: { pot: Math.round(pot), bet: Math.round(bet), valueCombos: Math.round(valueCombos), bluffCombos: Math.round(bluffCombos), blockerPct: Math.round(blockerPct) },
       };
     }
@@ -1610,67 +1801,57 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 45. Multi-Street Barrel EV Solver
   if (key === 'multi-street-ev-calculator' || key === 'multi-street-ev') {
-    const pot = clampNum(q.pot, 1, 1000000, null);
-    const fBet = clampNum(q.fBet, 10, 300, null);
+    const pot = clampNum(q.pot, BARREL_MIN_POT, 1000000, null);
+    const fBet = clampNum(q.fBet ?? q.f1, 0, 300, null);
     if (pot !== null && fBet !== null) {
-      const fFold = clampNum(q.fFold, 0, 95, 32);
-      const tBet = clampNum(q.tBet, 10, 300, 75);
-      const tFold = clampNum(q.tFold, 0, 95, 42);
-      const rBet = clampNum(q.rBet, 10, 400, 120);
-      const rFold = clampNum(q.rFold, 0, 95, 48);
-      const eq = clampNum(q.eq, 0, 100, 0);
-      const cumFold = (1 - (1 - fFold / 100) * (1 - tFold / 100) * (1 - rFold / 100)) * 100;
-      const flopBetAmt = pot * (fBet / 100);
-      const turnPot = pot + 2 * flopBetAmt;
-      const turnBetAmt = turnPot * (tBet / 100);
-      const riverPot = turnPot + 2 * turnBetAmt;
-      const riverBetAmt = riverPot * (rBet / 100);
-      const totalRisk = flopBetAmt + turnBetAmt + riverBetAmt;
+      // Numbers from src/lib/poker/tools/multi-street-ev-calculator.mjs,
+      // with the page's own defaults for anything the link leaves out.
+      const r = solveBarrelLine(q);
+      const i = r.input;
+      const evText = `${r.ev >= 0 ? '+' : ''}${r.ev.toFixed(2)} BB`;
       return {
         hasValidatedSpot: true,
         tool: 'multi-street-ev-calculator',
-        statLabel: `SOLVED TRIPLE-BARREL (${fBet}% / ${tBet}% / ${rBet}% POT)`,
-        statValue: `${cumFold.toFixed(1)}% Cumul Fold • ${totalRisk.toFixed(1)} BB Total Risk`,
-        summaryText: `Triple-Barrel Geometry (Starting Pot ${pot} BB, Sizings ${fBet}%/${tBet}%/${rBet}%, Street Folds ${fFold}%/${tFold}%/${rFold}%): Cumulative Fold Equity ${cumFold.toFixed(1)}%, Total 3-Street Risk ${totalRisk.toFixed(1)} BB.`,
-        normalizedQuery: { pot, fBet: Math.round(fBet), fFold: Math.round(fFold), tBet: Math.round(tBet), tFold: Math.round(tFold), rBet: Math.round(rBet), rFold: Math.round(rFold), eq },
+        statLabel: `SOLVED TRIPLE-BARREL (${i.fBet}% / ${i.tBet}% / ${i.rBet}% POT)`,
+        statValue: `${r.cumulativeFoldPct.toFixed(1)}% Cumul Fold • ${r.totalRisked.toFixed(1)} BB Total Risk`,
+        summaryText: `Triple-Barrel Line (Starting Pot ${i.pot} BB, Sizings ${i.fBet}%/${i.tBet}%/${i.rBet}%, Your Street Fold Estimates ${i.fFold}%/${i.tFold}%/${i.rFold}%, ${i.eq}% Equity When Called): Cumulative Fold Equity ${r.cumulativeFoldPct.toFixed(1)}%, Total 3-Street Risk ${r.totalRisked.toFixed(1)} BB, Line EV ${evText}.`,
+        normalizedQuery: { pot: i.pot, fBet: i.fBet, fFold: i.fFold, tBet: i.tBet, tFold: i.tFold, rBet: i.rBet, rFold: i.rFold, eq: i.eq },
       };
     }
   }
 
-  // 46. Heads-Up Push/Fold Nash Solver
+  // 46. Heads-Up Push Or Fold Nash (src/lib/poker/tools/heads-up-push-fold-calculator.mjs)
   if (key === 'heads-up-push-fold-calculator' || key === 'heads-up-push-fold') {
-    const bb = clampNum(q.bb, 1, 25, null);
-    if (bb !== null) {
-      const role = ['sb_push', 'bb_call', 'sb_limp'].includes(String(q.role)) ? String(q.role) : 'sb_push';
-      const ante = clampNum(q.ante, 0, 25, 0);
-      const baseFreq = role === 'sb_push' ? Math.min(96, 38 + (25 - bb) * 2.4 + (ante > 0 ? 6 : 0)) : role === 'bb_call' ? Math.min(88, 22 + (25 - bb) * 2.1 + (ante > 0 ? 5 : 0)) : Math.min(75, 45 - (25 - bb) * 0.8);
-      const roleLabel = role === 'sb_push' ? 'SB Open-Shove' : role === 'bb_call' ? 'BB Call Vs. Shove' : 'SB Limp-Trap';
+    const rawBb = clampNum(q.bb ?? q.stack, 1, 20, null);
+    if (rawBb !== null) {
+      const r = solveHeadsUpPushFold({ stackBb: rawBb, role: normalizeHeadsUpRole(q.role), ante: q.ante });
       return {
         hasValidatedSpot: true,
         tool: 'heads-up-push-fold-calculator',
-        statLabel: `SOLVED HU NASH (${bb.toFixed(1)} BB • ${roleLabel.toUpperCase()})`,
-        statValue: `${baseFreq.toFixed(1)}% Range (${Math.round((baseFreq / 100) * 1326)} Combos)`,
-        summaryText: `Heads-Up Nash Equilibrium At ${bb.toFixed(1)} BB (${roleLabel}, ${ante}% Ante): Unexploitable Frequency ${baseFreq.toFixed(1)}% (${Math.round((baseFreq / 100) * 1326)} Of 1,326 Combos).`,
-        normalizedQuery: { bb, role, ante },
+        statLabel: `HEADS-UP PUSH OR FOLD NASH (${r.stackBb} BB • ${r.roleLabel.toUpperCase()})`,
+        statValue: `${r.actionPct.toFixed(1)}% Range (${r.actionCombos} Combos)`,
+        summaryText: headsUpSummaryText({ stackBb: r.stackBb, role: r.role, ante: r.ante }),
+        normalizedQuery: { bb: r.stackBb, role: r.role, ante: r.ante },
       };
     }
   }
 
-  // 47. Blind Vs Blind (SB Vs BB) Explorer
+  // 47. Blind Vs Blind (SB Vs BB) Explorer (src/lib/poker/tools/blind-vs-blind-calculator.mjs)
   if (key === 'blind-vs-blind-calculator' || key === 'blind-vs-blind') {
-    const bb = clampNum(q.bb, 15, 200, null);
-    if (bb !== null) {
-      const safeBb = [25, 50, 100].includes(Math.round(bb)) ? Math.round(bb) : 100;
-      const action = ['sb_first_in', 'bb_vs_limp', 'bb_vs_raise', 'sb_vs_3bet'].includes(String(q.action)) ? String(q.action) : 'sb_first_in';
-      const sizing = String(q.sizing || '3.0bb');
-      const vpip = action === 'sb_first_in' ? (sizing === 'limp_mix' ? '56.3% VPIP' : '42.8% RFI') : action === 'bb_vs_limp' ? '36.2% Iso-Raise' : action === 'bb_vs_raise' ? '53.6% Defend' : '48.2% Defend';
+    const rawBb = clampNum(q.bb ?? q.stack, 15, 200, null);
+    if (rawBb !== null) {
+      const r = solveBlindVsBlind({ stackBb: rawBb, action: q.action, sizing: q.sizing });
+      const input = { stackBb: r.stackBb, action: r.action, sizing: r.sizing };
       return {
         hasValidatedSpot: true,
         tool: 'blind-vs-blind-calculator',
-        statLabel: `SOLVED BVB MATRIX (${safeBb} BB • ${action.replace(/_/g, ' ').toUpperCase()})`,
-        statValue: `${vpip} (${sizing.toUpperCase()})`,
-        summaryText: `Blind-Vs-Blind GTO Strategy (${safeBb} BB Effective, ${action.replace(/_/g, ' ')}, Sizing ${sizing}): Solver Equilibrium ${vpip}.`,
-        normalizedQuery: { bb: safeBb, action, sizing },
+        statLabel: `BLIND VS BLIND (${r.stackBb} BB • ${r.actionLabel.toUpperCase()})`,
+        statValue: r.oddsApply
+          ? `MDF ${r.bbMdfPct.toFixed(1)}% • BB Needs ${r.bbRequiredEquityPct.toFixed(1)}% (${r.sizing.toFixed(1)} BB Open)`
+          : `Approximate Chart: ${r.raiseWord} ${r.raisePct.toFixed(1)}%`,
+        summaryText: bvbSummaryText(input),
+        chartLine: `${bvbChartLine(input)} (Approximate Chart)`,
+        normalizedQuery: { bb: r.stackBb, action: r.action, sizing: r.sizing },
       };
     }
   }
@@ -1680,21 +1861,40 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const bankroll = clampNum(q.bankroll, 200, 10000000, null);
     const shotBb = clampNum(q.shotBb, 0.5, 10000, null);
     if (bankroll !== null && shotBb !== null) {
-      const baseBb = clampNum(q.baseBb, 0.25, shotBb, Math.max(1, Math.round(shotBb / 2)));
-      const stopLossBi = Math.round(clampNum(q.stopLossBi, 1, 20, 3));
-      const wrBase = clampNum(q.wrBase, 0.5, 40, 8);
-      const wrShot = clampNum(q.wrShot, 0.5, 40, 5);
-      const shotBuyIn = shotBb * 100;
-      const stopLossDollars = stopLossBi * shotBuyIn;
-      const moveDownFloor = Math.max(0, bankroll - stopLossDollars);
-      const rebuildHours = Math.ceil(stopLossDollars / Math.max(1, (wrBase / 100) * 30 * baseBb));
+      // One floor, one stick formula, one rebuild formula for every surface:
+      // src/lib/poker/tools/shot-taking-calculator.mjs.
+      const plan = solveShotPlan({
+        bankroll,
+        shotBb,
+        baseBb: clampNum(q.baseBb, 0.01, shotBb, shotBb / 2),
+        stopLossBi: clampNum(q.stopLossBi, 0.5, 50, 3),
+        targetBi: clampNum(q.targetBi, 0.5, 200, null),
+        wrBase: clampNum(q.wrBase, -50, 100, 8),
+        wrShot: clampNum(q.wrShot, -50, 100, 5),
+        sdBb100: clampNum(q.sd, 10, 500, null),
+        handsPerHour: clampNum(q.hph, 1, 2000, null),
+      });
+      const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+      const floorText = plan.affordable ? `${usd(plan.moveDownFloorDollars)} Floor` : 'Not Affordable';
       return {
         hasValidatedSpot: true,
         tool: 'shot-taking-calculator',
-        statLabel: `SOLVED SHOT PLAN ($${Math.round(bankroll).toLocaleString('en-US')} BR -> $${shotBb} BB SHOT)`,
-        statValue: `Stop-Loss ${stopLossBi} BI ($${Math.round(moveDownFloor).toLocaleString('en-US')} Floor)`,
-        summaryText: `2-Tier Shot-Taking Plan ($${Math.round(bankroll).toLocaleString('en-US')} Bankroll, Base $${baseBb} BB -> Shot $${shotBb} BB, ${stopLossBi} Buy-In Stop-Loss): Move-Down Trigger At $${Math.round(moveDownFloor).toLocaleString('en-US')} (${rebuildHours} Base-Stake Rebuild Hours).`,
-        normalizedQuery: { bankroll: Math.round(bankroll), baseBb, shotBb, stopLossBi, wrBase, wrShot },
+        statLabel: `SHOT PLAN (${usd(plan.bankroll)} BR -> $${plan.shotBb} BB SHOT)`,
+        statValue: `Stop-Loss ${plan.stopLossBi} BI (${floorText})`,
+        summaryText: plan.affordable
+          ? `2-Tier Shot-Taking Plan (${usd(plan.bankroll)} Bankroll, Base $${plan.baseBb} BB -> Shot $${plan.shotBb} BB, ${plan.stopLossBi} Buy-In Stop-Loss): Move Down At ${usd(plan.moveDownFloorDollars)}; ${formatProbabilityPct(plan.stickProbability)}% To Gain ${plan.targetBi} Shot Buy-Ins Before The Floor At ${plan.wrShot} BB/100 And ${plan.sdBb100} SD; Rebuild ${formatRebuildHours(plan.rebuildHours)} At ${plan.wrBase} BB/100 And ${plan.handsPerHour} Hands/Hr.`
+          : `2-Tier Shot-Taking Plan (${usd(plan.bankroll)} Bankroll, Shot $${plan.shotBb} BB, ${plan.stopLossBi} Buy-In Stop-Loss): The ${usd(plan.stopLossDollars)} Stop-Loss Is The Whole Bankroll Or More, So No Move-Down Floor Remains.`,
+        normalizedQuery: {
+          bankroll: Math.round(plan.bankroll),
+          baseBb: plan.baseBb,
+          shotBb: plan.shotBb,
+          stopLossBi: plan.stopLossBi,
+          wrBase: plan.wrBase,
+          wrShot: plan.wrShot,
+          sd: plan.sdBb100,
+          hph: plan.handsPerHour,
+          targetBi: plan.targetBi,
+        },
       };
     }
   }
@@ -1724,20 +1924,18 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const players = clampNum(q.players, 2, 200, null);
     const buyin = clampNum(q.buyin, 1, 100000, null);
     if (players !== null && buyin !== null) {
-      const safePlayers = Math.round(players);
-      const rebuys = Math.round(clampNum(q.rebuys, 0, 500, 3));
-      const addons = Math.round(clampNum(q.addons, 0, 500, 6));
-      const stack = Math.round(clampNum(q.stack, 1000, 1000000, 15000));
-      const levelMins = Math.round(clampNum(q.levelMins, 5, 90, 20));
-      const pool = (safePlayers + rebuys + addons) * buyin;
-      const totalChips = (safePlayers + rebuys + addons) * stack;
+      // Same module, defaults and payout ladder as the page.
+      const d = computeHomeGameDirector(q);
+      const { players: safePlayers, buyin: safeBuyin, rebuys, addons, stack, levelMins } = d.inputs;
+      const pool = formatDirectorDollars(d.prizePool);
+      const ladder = d.payouts.map((p) => `${p.place} ${formatDirectorDollars(p.amount)}`).join(', ');
       return {
         hasValidatedSpot: true,
         tool: 'home-game-director',
-        statLabel: `HOME GAME TD CONSOLE (${safePlayers} PLAYERS @ $${buyin})`,
-        statValue: `$${Math.round(pool).toLocaleString('en-US')} Pool • ${levelMins}m Levels`,
-        summaryText: `Home Game Tournament Director (${safePlayers} Players, ${rebuys} Rebuys, ${addons} Add-Ons At $${buyin}, ${levelMins}-Min Levels): $${Math.round(pool).toLocaleString('en-US')} Total Prize Pool, ${totalChips.toLocaleString('en-US')} Chips In Play.`,
-        normalizedQuery: { players: safePlayers, buyin, rebuys, addons, stack, levelMins },
+        statLabel: `HOME GAME TD CONSOLE (${safePlayers} PLAYERS @ $${safeBuyin})`,
+        statValue: `${pool} Pool • ${levelMins}m Levels`,
+        summaryText: `Home Game Tournament Director (${safePlayers} Players, ${rebuys} Rebuys, ${addons} Add-Ons At $${safeBuyin}, ${levelMins}-Min Levels): ${pool} Total Prize Pool, ${d.totalChipsInPlay.toLocaleString('en-US')} Chips In Play. Payouts: ${ladder}.`,
+        normalizedQuery: { players: safePlayers, buyin: safeBuyin, rebuys, addons, stack, levelMins },
       };
     }
   }

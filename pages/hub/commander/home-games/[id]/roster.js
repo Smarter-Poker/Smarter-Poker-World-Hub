@@ -131,7 +131,7 @@ export default function HomeGameRosterPage() {
   async function handleRemove(memberId) {
     const normalizedMemberId = normalizeMemberId(memberId);
     if (!normalizedMemberId) {
-      toast.error('This roster entry cannot be removed until its membership ID is available.');
+      toast.error('This Roster Entry Cannot Be Removed Until Its Membership ID Is Available.');
       return;
     }
     try {
@@ -156,7 +156,7 @@ export default function HomeGameRosterPage() {
   function requestRemove(memberId, displayName) {
     const normalizedMemberId = normalizeMemberId(memberId);
     if (!normalizedMemberId) {
-      toast.error('This roster entry cannot be removed until its membership ID is available.');
+      toast.error('This Roster Entry Cannot Be Removed Until Its Membership ID Is Available.');
       return;
     }
     setRemoveTarget({
@@ -240,13 +240,13 @@ export default function HomeGameRosterPage() {
                       {['member', 'follower'].includes(p.role?.toLowerCase()) && <span className="text-sm text-[#9FB3C8] capitalize">{p.role}</span>}
                     </td>
                     <td className="p-4 capitalize">
-                      {p.status === 'banned' ? <span className="text-[#EF4444] font-medium border border-[#EF4444]/30 px-2 py-1 rounded">Banned</span> : <span className="text-[#10B981]">{p.status}</span>}
+                      {p.status === 'banned' ? <span className="text-[#EF4444] font-medium border border-[#EF4444]/30 px-2 py-1 rounded">Banned</span> : <span className="text-[#86DAFF]">{p.status}</span>}
                     </td>
                     <td className="p-4 text-sm text-[#BAC5D6]">
                       {p.last_attended_date ? new Date(p.last_attended_date).toLocaleDateString() : 'Never'}
                     </td>
                     <td className="p-4 text-center">
-                      <span className={`text-xs px-2 py-1 rounded ${p.notifications_enabled !== false ? 'bg-[#10B981]/10 text-[#10B981]' : 'bg-[#EF4444]/10 text-[#EF4444]'}`}>
+                      <span className={`text-xs px-2 py-1 rounded ${p.notifications_enabled !== false ? 'bg-[#86DAFF]/10 text-[#86DAFF]' : 'bg-[#EF4444]/10 text-[#EF4444]'}`}>
                         {p.notifications_enabled !== false ? 'ON' : 'OFF'}
                       </span>
                     </td>

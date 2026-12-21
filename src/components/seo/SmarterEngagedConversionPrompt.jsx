@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import { isGuestBarHiddenRoute } from './GuestConversionBar';
-import { openQuickSignup, QUICK_SIGNUP_STATE_EVENT } from './SmarterQuickSignupSheet';
+import { openQuickSignup, QUICK_SIGNUP_STATE_EVENT } from './quickSignup';
 import styles from './SmarterSeoKit.module.css';
 import { VENUE_COUNT_LABEL } from '../../lib/venueCount.mjs';
 

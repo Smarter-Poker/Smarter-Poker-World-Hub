@@ -12,6 +12,15 @@
  * every day, and returns HTTP 200 with `healthy:false` (not an error status, so
  * Vercel does not retry a job that has nothing to retry).
  *
+ * MONEY IS DIFFERENT (2026-12-17). After the stale-session sweep, the Trivia
+ * money watch (src/lib/trivia/moneyWatch.mjs) checks for escrow held more than
+ * 15 minutes past due, a failed sweep (pvp_failed > 0) and unrated decided PvP
+ * matches. Any of those raises a self-clearing Production Alert and answers
+ * HTTP 503, so cron_health_log and the Trivia ops watchdog show the run as
+ * failing too. This job is a Vercel cron, not an Open Claw job, so the
+ * dispatcher's CRITICAL_JOBS paging does not see it; the inbox alert is the
+ * page.
+ *
  * DEPTH MATH
  *   required(category) = questionsServedPerDay(mode backed by that category)
  *                        x NO_REPEAT_WINDOW_DAYS
@@ -47,21 +56,41 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { recordOperationalAlerts } from '../../../src/lib/operationalAlerts.mjs';
 import { phase3HealthFailureEvent } from '../../../src/lib/trivia/phase3Engine.mjs';
+import { settleOverdueSoloRuns } from '../../../src/lib/trivia/soloRunSettlement';
+import { runMoneyWatch } from '../../../src/lib/trivia/moneyWatch.mjs';
+import { announceHorseAcceptances } from '../../../src/lib/trivia/friendChallengeAcceptance.mjs';
+import { notifyTriviaChallengeAccepted } from '../../../src/lib/trivia/challengeNotifications.mjs';
+import { emitTriviaRealtimeBroadcasts } from '../../../src/lib/trivia/realtimeBroadcast.mjs';
 
 /** Operational inbox source for Trivia question/session domain alerts (Phase 3). */
 export const TRIVIA_QUESTIONS_ALERT_SOURCE = 'worldhub.trivia-questions';
 
 /**
- * Phase 3 domain pass: reconcile stale open sessions, measure the eligible pool and
+ * Phase 3 domain pass: settle every solo run whose deadline passed with recorded
+ * answers (ledger row 182: settled on those answers exactly as if the player had
+ * submitted at the deadline, through the same formula module as the submit
+ * route), then reconcile stale open sessions, measure the eligible pool and
  * session integrity (trivia_question_health_v1 keeps one alert episode per condition)
  * and deliver firing/recovered episodes to the Production Alerts inbox. Never throws:
  * the depth report above must still be returned.
  */
-export async function runPhase3Health(supabase, record = recordOperationalAlerts) {
-    const out = { sweep: null, healthy: null, conditions: [], metrics: null, delivered: 0, error: null, alert_error: null };
+export async function runPhase3Health(supabase, record = recordOperationalAlerts, settleOverdue = settleOverdueSoloRuns) {
+    const out = { soloDeadlineSettlement: null, sweep: null, healthy: null, conditions: [], metrics: null, delivered: 0, error: null, alert_error: null };
     try {
+        // Settlement runs BEFORE the sweep. The sweep also holds back any solo run
+        // with recorded answers for seven days, so a failed settlement here is
+        // retried next hour (and counted as sessions_stale_open) instead of
+        // being expired unpaid. settleOverdueSoloRuns never throws.
+        out.soloDeadlineSettlement = await settleOverdue(supabase);
         const { data: sweep, error: sweepErr } = await supabase.rpc('trivia_expire_stale_sessions_v1', { p_limit: 500 });
         out.sweep = sweepErr ? { error: sweepErr.message } : sweep;
+        // The sweep may have performed a challenged horse's acceptance; announce
+        // each one once, exactly as a person's acceptance is announced (ledger 188).
+        out.horse_acceptances_announced = await announceHorseAcceptances(supabase, {}, {
+            emit: emitTriviaRealtimeBroadcasts,
+            notifyAccepted: notifyTriviaChallengeAccepted,
+            report: (error) => reportApiError(error, { route: 'trivia-pool-guard', operation: 'announce_horse_acceptances' }),
+        });
         const { data: health, error: healthErr } = await supabase.rpc('trivia_question_health_v1', { p_record: true });
         if (healthErr || !health || health.success !== true) {
             const reason = String(healthErr?.message || 'health_failed').slice(0, 200);
@@ -112,6 +141,13 @@ export async function runPhase3Health(supabase, record = recordOperationalAlerts
     } catch (e) {
         out.error = String(e?.message || e).slice(0, 200);
         console.warn('[TriviaPoolGuard] phase 3 health failed:', out.error);
+    }
+    // A run that could not be settled at its deadline makes the pass unhealthy:
+    // it stays open (the sweep holds it) and is retried next hour.
+    const settle = out.soloDeadlineSettlement;
+    if (settle && (settle.error || Number(settle.failed) > 0)) {
+        out.healthy = false;
+        out.conditions = [...out.conditions, 'trivia_solo_deadline_settlement_failed'];
     }
     return out;
 }
@@ -363,8 +399,9 @@ async function handler(req, res) {
 
         if (seatTickets.error) actions.push(`Daily seat ticket issue failed: ${seatTickets.error}`);
         const phase3 = await runPhase3Health(supabase);
+        const moneyWatch = await runMoneyWatch(supabase, phase3?.sweep); // ledger 183, 184
         if (noShowReview.error) actions.push(`Nightly no-show review failed: ${noShowReview.error}`);
-        const phase3Healthy = !phase3?.error && phase3?.healthy !== false;
+        const phase3Healthy = !phase3?.error && phase3?.healthy !== false && moneyWatch.healthy;
         if (!phase3Healthy) {
             actions.push(phase3?.error
                 ? `Phase 3 engine health check failed: ${phase3.error}`
@@ -375,6 +412,16 @@ async function handler(req, res) {
         // A failed seat-ticket or no-show step is unhealthy, never silently 'healthy'.
         const stepsHealthy = !seatTickets.error && !noShowReview.error;
         const healthy = poolHealthy && phase3Healthy && stepsHealthy;
+        // Money held past due raised its own Production Alert above and fails this run (503 below).
+        for (const name of moneyWatch.conditions) actions.push(`Money watch: ${name}`);
+
+
+        const soloSettle = phase3?.soloDeadlineSettlement;
+        if (soloSettle && (soloSettle.error || Number(soloSettle.failed) > 0)) {
+            actions.push(soloSettle.error
+                ? `Solo deadline settlement failed: ${soloSettle.error}`
+                : `Solo deadline settlement could not settle ${soloSettle.failed} run(s); they stay open and are retried next hour: ${(soloSettle.errors || []).join(', ')}`);
+        }
 
         if (!healthy) {
             console.warn(
@@ -384,7 +431,8 @@ async function handler(req, res) {
             );
         }
 
-        return res.status(200).json({
+        return res.status(moneyWatch.failing ? 503 : 200).json({
+            moneyWatch,
             phase3,
             noShowReview,
             seatTickets,

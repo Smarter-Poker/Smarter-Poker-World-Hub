@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSessionToken } from '../../src/lib/authUtils';
+import { adminFetch } from '../../src/lib/admin/adminClientFetch';
 import { PokerNearMePanelShell } from '../../src/components/poker-near-me/PokerNearMeConsole';
 import { ContributionButton, ContributionField, ContributionWriteState, useContributionWrite } from '../../src/components/poker-near-me/VenueContributions';
 import { readContributionJson } from '../../src/components/poker-near-me/venueContributionClient.mjs';
@@ -31,9 +32,14 @@ export default function VenueContributionReview() {
     const token = getSessionToken();
     if (!token) { setLoading(false); setError('Sign in with a staff account to read venue contributions.'); return; }
     try {
-      const response = await fetch(`/api/admin/venue-contributions?status=${encodeURIComponent(status)}&offset=${offset}${venueFilter ? `&venue_id=${venueFilter}` : ''}`, {
-        credentials: 'include', cache: 'no-store', headers: { Authorization: `Bearer ${token}` },
-      });
+      const { response, tokenMissing } = await adminFetch(
+        `/api/admin/venue-contributions?status=${encodeURIComponent(status)}&offset=${offset}${venueFilter ? `&venue_id=${venueFilter}` : ''}`,
+        { redirectOn401: false, credentials: 'include', cache: 'no-store' },
+      );
+      if (tokenMissing || !response) {
+        if (current === sequence.current) setError('Sign in with a staff account to read venue contributions.');
+        return;
+      }
       const payload = await readContributionJson(response);
       if (current !== sequence.current) return;
       setQueue({ claims: payload.claims || [], corrections: payload.corrections || [], has_more: payload.has_more === true });

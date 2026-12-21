@@ -1,5 +1,5 @@
 // The Trivia live player proof plays Nightly and 1v1 on production as the
-// existing CI test identity, at phone width, by tapping the real buttons.
+// isolated Trivia PvP fixture, at phone width, by tapping the real buttons.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,11 +23,17 @@ test('the proof is manual-only and never also runs the footer contract', () => {
     assert.equal((workflow.match(/\(inputs\.trivia_live == '' \|\| inputs\.trivia_live == 'none'\)/g) || []).length, 3);
 });
 
-test('the proof uses only the dedicated CI identity and the publishable key', () => {
-    const job = workflow.slice(workflow.indexOf('  trivia-live:'));
-    assert.match(job, /TEST_USER_EMAIL: \$\{\{ vars\.TEST_USER_EMAIL \|\| secrets\.TEST_USER_EMAIL \}\}/);
-    assert.doesNotMatch(job, /SUPABASE_SERVICE_ROLE_KEY/);
-    assert(proof.indexOf('isDedicatedProbeAccount(email)') < proof.indexOf('signInWithPassword'));
+test('the proof plays only as the isolated fixture and holds only the publishable key', () => {
+    // 2026-12-17: the shared brand-account password is gone from this job. A
+    // separate mint step holds the service credential and signs the isolated
+    // fixture in password-less; the proof step itself never holds it
+    // (__tests__/trivia-pvp-proof-uses-an-isolated-player.law.test.mjs).
+    const job = workflow.slice(workflow.indexOf('  trivia-live:'), workflow.indexOf('  trivia-crowd:'));
+    assert.doesNotMatch(job, /TEST_USER_EMAIL|TEST_USER_PASSWORD|E2E_TRIVIA/);
+    const proofStep = job.slice(job.indexOf('Play Trivia On Production'));
+    assert.doesNotMatch(proofStep.slice(0, proofStep.indexOf('run: node scripts/qualification/triviaLive.mjs')), /SUPABASE_SERVICE_ROLE_KEY/);
+    assert(proof.indexOf('assertTriviaPvpQaUser(who.data.user)') < proof.indexOf('chromium.launch()'));
+    assert.doesNotMatch(proof, /signInWithPassword/);
 });
 
 test('the proof plays through real controls at phone width', () => {
@@ -92,8 +98,56 @@ test('live PvP verifies the same settlement after reload and scans each rendered
     assert.match(proof, /page\.addInitScript\(observePlayerLabels\)/);
     assert.match(proof, /document\.body\.innerText/);
     assert.match(proof, /await page\.reload\([\s\S]+reference\.trim\(\), \{ exact: true \}/);
-    assert.match(proof, /await checkMatchHistory\(page\)/);
+    assert.match(proof, /await checkMatchHistory\(page, prior, answered\)/);
     assert.match(proof, /assert\.deepEqual\(audit\.findings, \[\]/);
-    assert.match(proof, /assert\.equal\(report\.matchLabels\.questions, 20\)/);
+    assert.match(proof, /assert\.equal\(report\.matchLabels\.questions, taps\)/);
+    assert.match(proof, /else assert\.equal\(answered, 20/);
+    assert.match(proof, /assert\.equal\(screenName, prior/);
+    assert.match(proof, /assert\(!receipts\.has\(reference\)\)/);
+    assert.match(proof, /For 10 Diamonds\$/);
     assert.equal(proof.match(/await join\.first\(\)\.click\(\)/g)?.length, 1);
+});
+
+test('served question content is counted out of the player label scan and nothing else is', () => {
+    // 2026-12-16: a best-of-five game served "Horse racing" as an answer about
+    // the 1973 Harville model and the scan called it a player label. Question
+    // copy is poker knowledge; the scoreboard, history and receipts are not.
+    const scan = proof.slice(proof.indexOf('function observePlayerLabels'), proof.indexOf('async function checkMatchHistory'));
+    assert.match(scan, /querySelectorAll\('\[data-question-content="true"\]'\)/);
+    assert.match(scan, /words\(el\.innerText\)/);
+    assert.match(scan, /words\(document\.body\.innerText\)/);
+    assert.match(scan, /if \(n > \(served\.get\(word\) \|\| 0\)\) findings\.add/);
+    assert.match(scan, /!el\.getClientRects\(\)\.length \|\| el\.parentElement\?\.closest/);
+    assert.doesNotMatch(scan, /trivia-pvp-layout|data-pvp-board|trivia-pvp-history|article/);
+    const marked = file => (readFileSync(new URL(file, import.meta.url), 'utf8').match(/data-question-content="true"/g) || []).length;
+    assert.equal(marked('../src/components/trivia/pvp/PvpCompetitiveExperience.jsx'), 2);
+    assert.equal(marked('../src/components/trivia/pvp/PvpMatchCenter.jsx'), 3);
+    assert.equal(marked('../src/components/trivia/PostSettlementReviewDrawer.jsx'), 4);
+    const board = readFileSync(new URL('../src/components/trivia/pvp/PvpCompetitiveExperience.jsx', import.meta.url), 'utf8');
+    for (const line of board.split('\n').filter(row => /data-pvp-opponent-name|data-pvp-board|trivia-pvp-history/.test(row))) {
+        assert.doesNotMatch(line, /data-question-content/);
+    }
+});
+
+test('an interrupted series resumes at its recorded game, never as a new format', () => {
+    const start = proof.indexOf('if (restore) {');
+    const block = proof.slice(start, proof.indexOf('} else {', start));
+    assert.match(block, /data-pvp-runback="available"\],\[data-pvp-runback="complete"/);
+    assert.match(block, /\[data-format\]'\)\.count\(\), 0/);
+    assert.match(block, /first = Number\(at\[2\]\) \+ 1/);
+    assert.doesNotMatch(block, /\.click\(|fetch\(/);
+    assert.match(proof, /for \(let game=first;game<=limits\[format\];game\+\+\)/);
+    assert.match(proof, /assert\.equal\(dto\.runback\?\.gameNumber,game\)/);
+});
+
+test('review-only mode cannot enter a match and counts every played row even without mixed outcomes',()=>{
+    const start=proof.indexOf("if (requested === 'review_latest')");
+    const end=proof.indexOf('const restore =',start);
+    assert(start>0 && end>start && end<proof.indexOf('await join.first().click()'));
+    const block=proof.slice(start,end);
+    assert.match(block,/await checkMatchHistory\(page, null, null\);[\s\S]*return;/);
+    assert.doesNotMatch(block,/\.click\(|fetch\(/);
+    assert.match(proof,/assert.equal\(await reviewed.count\(\), score.total\)/);
+    assert.match(proof,/score.correct > 0 && score.correct < score.total \? 1 : 0/);
+    assert.match(proof,/if \(taps !== null\) assert.equal\(report.reviewedScore.total,taps\)/);
 });

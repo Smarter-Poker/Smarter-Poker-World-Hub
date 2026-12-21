@@ -27,12 +27,19 @@ import { isValidTriviaUuid } from '../../lib/trivia/socialGrowthHelpers.mjs';
 import useTriviaKeyboardControls from '../../hooks/useTriviaKeyboardControls';
 import { isTriviaScreenShakeEnabled } from '../../hooks/useTriviaPreferenceRuntime';
 import usePhase9ReducedMotion from './phase9/usePhase9ReducedMotion';
+import {
+    TIME_ATTACK_GAME_SECONDS,
+    TIME_ATTACK_REVEAL_MS,
+    TIME_ATTACK_TAP_GUARD_MS,
+} from '../../lib/trivia/requestBudget.mjs';
 
-const GAME_DURATION = 30; // seconds
+// The clock, the reveal and the tap guard set how fast this page can send
+// answers; /api/trivia/session-answer computes its cap from the same three.
+const GAME_DURATION = TIME_ATTACK_GAME_SECONDS; // seconds
 // Single source of truth for the cap lives in triviaEngine.
 const DAILY_DIAMOND_CAP = DAILY_DIAMOND_CAPS?.['time-attack'] ?? 5;
 const LOAD_MORE_THRESHOLD = 5;
-const POST_ADVANCE_TAP_GUARD_MS = 220;
+const POST_ADVANCE_TAP_GUARD_MS = TIME_ATTACK_TAP_GUARD_MS;
 
 export default function TimeAttackGame({
     questions = [],
@@ -314,7 +321,7 @@ export default function TimeAttackGame({
             } else {
                 setGameOver(true);
             }
-        }, 400); // Fast reveal for speed mode
+        }, TIME_ATTACK_REVEAL_MS); // Fast reveal for speed mode
     };
 
     const handleGameOver = () => {

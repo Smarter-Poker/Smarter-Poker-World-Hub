@@ -129,7 +129,19 @@ test('the diamond cost shown matches the server formula (100 per dollar)', () =>
 
 test('an existing member is told so before being invited to pay again', () => {
   assert.match(STORE, /You Are Already A VIP Member/, 'no already-VIP state is rendered');
-  assert.match(STORE, /\{isVip && !vipProduct\?\.gift && \(/, 'isVip must gate that banner');
+  // A member who never took the $1 signup is offered it instead (Dan,
+  // 2026-12-17); every other member still gets the already-VIP banner.
+  assert.match(
+    STORE,
+    /\{isVip && !\(vipTier !== 'lifetime' && vipIntro\.display\) && !vipProduct\?\.gift && \(/,
+    'isVip must gate that banner'
+  );
+  assert.match(
+    STORE,
+    /\{isVip && vipTier !== 'lifetime' && vipIntro\.display && !vipProduct\?\.gift && \(/,
+    'a member the server confirmed for the $1 signup must be offered it'
+  );
+  assert.match(STORE, /VIP_SIGNUP_PROMO_COPY\.renewalDisclosure/, 'the $20 renewal and what it includes must be stated before paying');
   assert.match(STORE, /vipExpiresAt/, 'the expiry must be shown, not just the boolean');
 });
 
@@ -192,12 +204,15 @@ test('VIP owns its surface and excludes unrelated marketplace navigation', () =>
 // Exercise the page's real event handler with isolated provider boundaries.
 // The API/Stripe lifecycle has separate executable marketplace tests; these
 // checks protect the UI-to-request-to-navigation connection reshaped here.
-function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = null } = {}) {
-  const requests = [], destinations = [], messages = [];
+function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = null, entry = null } = {}) {
+  const requests = [], destinations = [], messages = [], events = [];
   const accountId = 'vip-checkout-fixture';
   const processingRef = { current: false };
   const dependencies = {
     processingRef,
+    vipIntro: { eligible: false },
+    comebackAvailable: false,
+    VIP_MONTHLY_VERSION: 'monthly-usd-1-20-v1',
     getAuthUser: () => signedIn ? { id: accountId } : null,
     committedStoreAccountId: accountId,
     activeStoreAccountRef: { current: accountId },
@@ -213,7 +228,9 @@ function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = nu
     setStoreProcessing: (value) => { processingRef.current = value; },
     getVerifiedCheckoutAuthorization: async () => ({ accessToken: 'isolated-test-token' }),
     getOrCreateCommerceRequestId: () => 'fixed-protected-request',
-    captureStoreEvent: () => {},
+    captureStoreEvent: (name, properties) => events.push([name, properties]),
+    // The Sign Up For VIP surface this tab came from (2026-12-17).
+    storedVipSignupEntry: () => entry,
     vipCheckoutAnalytics: VIP_ANALYTICS.vipCheckoutAnalytics,
     boundedCommerceFetch: async (url, init) => {
       requests.push({ url, ...init, body: JSON.parse(init.body) });
@@ -230,16 +247,29 @@ function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = nu
   };
   const source = STORE.slice(STORE.indexOf('const startStripeCheckout = async'), STORE.indexOf('// Merchandise checkout lives'));
   const handler = new Function(...Object.keys(dependencies), `${source}; return startStripeCheckout;`)(...Object.values(dependencies));
-  return { handler, requests, destinations, messages, processingRef };
+  return { handler, requests, destinations, messages, processingRef, events };
 }
+
+test('the Sign Up For VIP surface a checkout came from rides on its started event (2026-12-17)', async () => {
+  const h = checkoutHarness({ entry: 'wh_menu' });
+  await h.handler({ id: 'vip-monthly', oneTime: false });
+  const started = h.events.find(([name]) => name === 'checkout_started');
+  assert.ok(started, 'checkout_started fired');
+  assert.equal(started[1].entry, 'wh_menu');
+  const plain = checkoutHarness();
+  await plain.handler({ id: 'vip-monthly', oneTime: false });
+  assert.equal(plain.events.find(([name]) => name === 'checkout_started')[1].entry, 'none');
+});
 
 test('each selected card plan reaches checkout with the correct server-owned plan and payment type', async () => {
   for (const [id, oneTime] of [['vip-monthly', false], ['vip-yearly', false], ['vip-lifetime', true]]) {
     const h = checkoutHarness();
-    await Promise.all([h.handler({ id, oneTime }), h.handler({ id, oneTime })]);
+    const plan = { id, oneTime, interval: id === 'vip-monthly' ? 'month' : 'year' };
+    await Promise.all([h.handler(plan), h.handler(plan)]);
     assert.equal(h.requests.length, 1, 'double-tap must create only one request');
     assert.equal(h.requests[0].url, '/api/store/create-checkout-session');
     assert.equal(h.requests[0].headers['X-Checkout-Request-ID'], 'fixed-protected-request');
+    assert.equal(h.requests[0].headers['X-VIP-Terms'], id === 'vip-monthly' ? 'monthly-usd-1-20-v1' : undefined);
     assert.deepEqual(h.requests[0].body.items, [{ plan: id }]);
     assert.equal(h.requests[0].body.type, oneTime ? 'vip_lifetime' : 'subscription');
     assert.equal(h.destinations.length, 1);
@@ -268,4 +298,85 @@ test('individual membership guest checkout returns to its exact canonical term',
     assert.equal(h.requests.length, 0);
     assert.deepEqual(h.destinations, [`/auth/login?redirect=${encodeURIComponent(`/hub/vip-membership/${plan}`)}`]);
   }
+});
+
+test('store profile refreshes cannot apply an old account or superseded VIP snapshot', async () => {
+  // Run the page's initial, Realtime and cross-tab callbacks with deferred owner reads.
+  const source = STORE.slice(
+    STORE.indexOf('  // Bind every private profile field'),
+    STORE.indexOf('  const refreshDiamondPackageCatalog')
+  );
+  const reads = [];
+  const writes = {};
+  const cleanups = [];
+  const activeStoreAccountRef = { current: 'A' };
+  const account = { id: 'A' };
+  let storedAccount = account;
+  let onChange, onSync;
+  const channel = {
+    on(_event, scope, callback) {
+      assert.equal(scope.filter, 'id=eq.A');
+      onChange = callback;
+      return this;
+    },
+    subscribe() { return this; },
+  };
+  const dependencies = {
+    user: account, contextUser: account, getAuthUser: () => storedAccount, authInitializing: false,
+    committedStoreAccountId: account.id, activeStoreAccountRef, storeProfileReadRef: { current: 0 },
+    useCallback: (callback) => callback,
+    useEffect: (setup) => cleanups.push(setup()),
+    supabase: { channel: () => channel, removeChannel() {} },
+    listenBroadcast(_name, callback) { onSync = callback; return () => {}; },
+    readOwnProfile(_client, _fields, { expectId }) {
+      assert.equal(expectId, account.id);
+      return new Promise((resolve) => reads.push((data) => resolve({ data })));
+    },
+    setUser() {}, setAuthResolved() {},
+    setIsVip: (value) => { writes.vip = value; },
+    setVipTier: (value) => { writes.tier = value; },
+    setVipExpiresAt: (value) => { writes.expires = value; },
+    setDiamondBalance: (value) => { writes.balance = value; },
+    setDiamondMultiplier: (value) => { writes.multiplier = value; },
+  };
+  new Function(...Object.keys(dependencies), source)(...Object.values(dependencies));
+  const old = { is_vip: true, vip_tier: 'lifetime', diamonds: 700, diamond_multiplier: 2 };
+  const change = () => onChange({ new: { id: 'A', is_vip: true, vip_tier: 'lifetime' } });
+  const pending = change();
+  // The layout effect commits B before passive cleanup removes A's channel.
+  activeStoreAccountRef.current = 'B';
+  reads[1](old);
+  await pending;
+  assert.deepEqual(writes, {}, 'A must not hide the signup or leak its balance to B');
+
+  activeStoreAccountRef.current = 'A';
+  const sync = onSync();
+  const latest = change();
+  reads[3]({ is_vip: false, vip_tier: null, diamonds: 40, diamond_multiplier: 1 });
+  await latest;
+  reads[2](old);
+  reads[0](old);
+  await sync;
+  const expected = { vip: false, tier: null, expires: null, balance: 40, multiplier: 1 };
+  assert.deepEqual(writes, expected, 'only the latest owner snapshot can apply');
+
+  const logout = onSync();
+  storedAccount = null;
+  reads[4](old);
+  await logout;
+  assert.deepEqual(writes, expected, 'sign-out during a refresh invalidates the result');
+
+  // The authenticated context and owner RPC may precede persisted storage on cold load.
+  const cold = onSync();
+  reads[5]({ is_vip: false, diamonds: 41, diamond_multiplier: 1 });
+  await cold;
+  expected.balance = 41;
+  assert.deepEqual(writes, expected);
+
+  storedAccount = account;
+  const late = change();
+  cleanups.forEach((cleanup) => cleanup());
+  reads[6](old);
+  await late;
+  assert.deepEqual(writes, expected, 'removed subscriptions must ignore in-flight reads');
 });

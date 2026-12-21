@@ -29,6 +29,17 @@ export default function ArenaReferralLanding({ arenaCode, signupHref, preview })
         <>
             <Head>
                 <title>Friend Invite - Smarter.Poker</title>
+                <meta name="description" content="Accept Your Friend Invite To Join Smarter.Poker For Free GTO Training, Private Poker Clubs And Live Poker Rooms." />
+                <meta property="og:type" content="website" />
+                <meta property="og:site_name" content="Smarter.Poker" />
+                <meta property="og:title" content="You Were Invited To Join Smarter.Poker" />
+                <meta property="og:description" content="Accept Your Friend Invite To Join Smarter.Poker For Free GTO Training, Private Poker Clubs And Live Poker Rooms." />
+                <meta property="og:image" content="https://smarter.poker/images/og-card.jpg" />
+                <meta property="og:image:alt" content="Smarter.Poker Friend Invitation" />
+                <meta name="twitter:card" content="summary_large_image" />
+                <meta name="twitter:title" content="You Were Invited To Join Smarter.Poker" />
+                <meta name="twitter:description" content="Accept Your Friend Invite To Join Smarter.Poker For Free GTO Training, Private Poker Clubs And Live Poker Rooms." />
+                <meta name="robots" content="noindex" />
             </Head>
             <BridgeInviteHandoff title="Friend Invitation" signupHref={signupHref} />
         </>

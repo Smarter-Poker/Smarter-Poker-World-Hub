@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
@@ -17,6 +17,8 @@ import {
   consumeVipIntroCheckoutAllowance,
   readVipIntroContactVerified,
   resolveVipIntroOffer,
+  readVipRunningTermBlocksCard,
+  VIP_TERM_RUNNING_REASON,
 } from '../src/lib/store/vipIntroEligibility.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -26,7 +28,14 @@ const USER_ID = '11111111-1111-4111-8111-111111111111';
 /* A minimal service client: `subscriptions` is the rows the first-subscription
    read returns (or an Error), `authUser` what auth.admin.getUserById returns,
    `rpc` the durable limiter. Every call is recorded. */
-function fakeSupabase({ subscriptions = [], authUser = undefined, rpc = null } = {}) {
+/* `blocks` is what public.vip_running_term_blocks_card_checkout answers (the
+   rule Card checkout itself calls), or an Error. */
+function fakeSupabase({
+  subscriptions = [],
+  authUser = undefined,
+  rpc = null,
+  blocks = false,
+} = {}) {
   const calls = { tables: [], adminLookups: 0, rpc: [] };
   return {
     calls,
@@ -56,6 +65,9 @@ function fakeSupabase({ subscriptions = [], authUser = undefined, rpc = null } =
     },
     async rpc(name, params) {
       calls.rpc.push({ name, params });
+      if (name === 'vip_running_term_blocks_card_checkout') {
+        return blocks instanceof Error ? { data: null, error: blocks } : { data: blocks, error: null };
+      }
       return rpc(name, params);
     },
   };
@@ -120,6 +132,49 @@ test('one decision: first subscription, verified email, switch on', async () => 
     await resolveVipIntroOffer(fakeSupabase({ subscriptions: new Error('down') }), verifiedUser, { env: {} }),
     { eligible: null, reason: 'eligibility_unknown' }
   );
+});
+
+/* ---------- 1b. A running VIP term: the display asks what checkout asks ---------- */
+
+test('a member who never subscribed keeps the $1 month whatever term runs (Dan, 2026-12-17)', async () => {
+  const supabase = fakeSupabase({ blocks: false });
+  assert.deepEqual(await resolveVipIntroOffer(supabase, verifiedUser, { env: {} }), { eligible: true, reason: null });
+  assert.deepEqual(
+    supabase.calls.rpc.map((c) => [c.name, c.params.p_user_id]),
+    [['vip_running_term_blocks_card_checkout', USER_ID]],
+    'the decision asks the database rule, with the account it decides for'
+  );
+});
+
+test('a term checkout refuses is told the truth, never shown a $1 checkout would refuse', async () => {
+  assert.deepEqual(await resolveVipIntroOffer(fakeSupabase({ blocks: true }), verifiedUser, { env: {} }), {
+    eligible: false,
+    reason: VIP_TERM_RUNNING_REASON,
+  });
+  assert.equal(await readVipRunningTermBlocksCard(fakeSupabase({ blocks: true }), USER_ID), true);
+});
+
+test('an unreadable rule is unknown and stops a $1 checkout, never a price', async () => {
+  for (const blocks of [new Error('rpc down'), null, 'no', 1]) {
+    assert.deepEqual(await resolveVipIntroOffer(fakeSupabase({ blocks }), verifiedUser, { env: {} }), {
+      eligible: null,
+      reason: 'term_unknown',
+    }, String(blocks));
+  }
+  assert.equal(await readVipRunningTermBlocksCard(null, USER_ID), null);
+  assert.equal(await readVipRunningTermBlocksCard(fakeSupabase(), ''), null);
+});
+
+test('the rule lives in the database once: no JavaScript copy, and checkout calls the same function', async () => {
+  const eligibility = await read('src/lib/store/vipIntroEligibility.js');
+  assert.match(eligibility, /rpc\('vip_running_term_blocks_card_checkout', \{ p_user_id: userId \}\)/);
+  assert.doesNotMatch(eligibility, /\.from\('profiles'\)\s*\.select\('vip_tier, vip_expires_at'\)/, 'no re-derived copy of the rule');
+  // The installing migration's text is checked in vip-card-signup-over-any-running-term.test.mjs:
+  // this file also runs in the .vercelignore view, which has no migrations.
+  const status = await read('pages/api/store/vip-membership-status.js');
+  assert.match(status, /readVipRunningTermBlocksCard\(getSupabase\(\), user\.id\)/);
+  assert.match(status, /const checkoutOpensAt = termBlocksCard === true \? profile\.vip_expires_at : null;/,
+    'checkoutOpensAt is set only when checkout would really refuse');
 });
 
 /* ---------- 2. Card-testing protection ---------- */

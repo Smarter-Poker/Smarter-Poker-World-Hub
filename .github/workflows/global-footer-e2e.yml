@@ -34,6 +34,15 @@ on:
         type: choice
         default: none
         options: [none, pvp, nightly]
+      trivia_runback:
+        description: Optional PvP Proof (10 Diamonds Per Game, Review Latest Makes No Entry)
+        type: choice
+        default: none
+        options: [none, rematch, best_of_three, best_of_five, sudden_death, restored_sudden_death, restored_best_of_three, restored_best_of_five, restored_rematch, review_latest]
+      update_world_menu_references:
+        description: Regenerate The World Menu Reference Images (uploads world-menu-references)
+        type: boolean
+        default: false
       expected_revision:
         description: Exact Published Video Library Revision
         type: string
@@ -305,6 +314,14 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
+      - name: Verify Meta IAB auth UX, Pixel 1146750628163022, WebView guard and /data-deletion
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/meta-growth-hardening.spec.ts --project=meta-growth-chromium --workers=1
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
       # 2026-12-08: scan yourself before someone else does. The first OWASP
       # ZAP scan of production found the shipped Next.js runtime inside a
       # published advisory range (rule 10003, Vulnerable JS Library, High).
@@ -533,6 +550,28 @@ jobs:
           CI: true
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # Home Games with several signed-in phones on one game, a phone that
+      # loses its signal, and every page at 320 pixels, in Chromium and WebKit.
+      # The seats live in one in-memory room (e2e/fixtures/homeGamesRoom.ts):
+      # no account, no secret and no production traffic. No retries: a seat
+      # that shows up on the second try is the defect this looks for.
+      - name: Verify Home Games live seats, offline recovery and 320-pixel layout
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/home-games-live-seats.spec.ts e2e/home-games-320.spec.ts --project=home-games-chromium --project=home-games-webkit --workers=2 --retries=0
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - name: Retain Home Games browser failure evidence
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: home-games-browser-failures
+          path: test-results/**/*home-games*/**
+          if-no-files-found: ignore
+          retention-days: 14
 
       # Trivia owns the new release evidence in this shared production-build
       # job. Run it as soon as the server is ready so unrelated World/footer
@@ -880,15 +919,55 @@ jobs:
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
       - name: Verify premium World menu presentation
+        id: world_menu_visual
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
         # Training is the heaviest World route. Running its Chromium screenshot
         # while WebKit hydrates the same route can starve screenshot stability on
         # the shared production server, even though both browser contracts pass
         # independently. Keep this cross-browser visual gate deterministic.
-        run: npx playwright test e2e/022-world-menu-visual.spec.ts e2e/023-world-menu-webkit.spec.ts --project=world-menu-visual --project=world-menu-webkit --workers=1
+        #
+        # THE REFERENCES ARE REGENERATED HERE, NEVER BY HAND (2026-12-17). They
+        # were recorded once, on 2026-09-05, and every approved drawer change
+        # after that drifted under the tolerance unseen (and hid the Training
+        # skin leak of 2026-11-27). After an approved drawer change, dispatch
+        # this workflow on the branch with update_world_menu_references: the
+        # run rewrites every reference on this runner, proves the whole
+        # contract against them, and uploads them as the world-menu-references
+        # artifact to commit with the change. Never loosen the tolerance.
+        run: |
+          if [ "$UPDATE_WORLD_MENU_REFERENCES" = "true" ]; then
+            npx playwright test e2e/022-world-menu-visual.spec.ts --project=world-menu-visual --workers=1 --update-snapshots=all
+          fi
+          npx playwright test e2e/022-world-menu-visual.spec.ts e2e/023-world-menu-webkit.spec.ts --project=world-menu-visual --project=world-menu-webkit --workers=1
         env:
           CI: true
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          UPDATE_WORLD_MENU_REFERENCES: ${{ github.event_name == 'workflow_dispatch' && inputs.update_world_menu_references }}
+
+      - name: Upload regenerated World menu references
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.update_world_menu_references }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: world-menu-references
+          path: e2e/022-world-menu-visual.spec.ts-snapshots/
+          retention-days: 14
+
+      # A drawer that changes on purpose (2026-12-17: the Sign Up For VIP row
+      # joined every World drawer and the Training reference went red on main
+      # for every PR) is re-baselined from THIS renderer's own image, never a
+      # local browser's. Keep the actual/expected/diff images of a failed
+      # drawer snapshot so the new reference can be read and committed.
+      - name: Keep failed World menu snapshots
+        if: ${{ !cancelled() && steps.world_menu_visual.outcome == 'failure' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: world-menu-visual-diffs
+          path: |
+            test-results/**/*-actual.png
+            test-results/**/*-expected.png
+            test-results/**/*-diff.png
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Verify Phase 3 mobile World menu behavior
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
@@ -1093,13 +1172,24 @@ jobs:
           node --test __tests__/playwright-hosted-dependencies.test.mjs
           node scripts/ci/install-playwright-hosted-deps.mjs chromium
           npx playwright install chromium
-      - name: Play Trivia On Production As The Existing CI Test Identity
+      # 2026-12-17: the proof plays only as the isolated Trivia PvP fixture
+      # (scripts/ci/trivia-pvp-qa-identity.mjs), never the public brand account
+      # whose shared CI password it used before. This step alone holds the
+      # service credential: it checks the fixture's marker, profile and balance
+      # and mints one password-less session into a file. The proof step holds
+      # only the publishable key and that session.
+      - name: Mint A Session For The Isolated Trivia PvP Fixture
         env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/trivia-pvp-qa-identity.mjs mint-session "$RUNNER_TEMP/trivia-pvp-session.json"
+      - name: Play Trivia On Production As The Isolated Trivia PvP Fixture
+        env:
+          TRIVIA_RUNBACK: ${{ inputs.trivia_runback }}
           TRIVIA_LIVE_MODE: ${{ inputs.trivia_live }}
           TRIVIA_LIVE_EVIDENCE_DIR: ${{ runner.temp }}/trivia-live-evidence
-          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          TRIVIA_PVP_SESSION_FILE: ${{ runner.temp }}/trivia-pvp-session.json
+          NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: node scripts/qualification/triviaLive.mjs
       - name: Retain Trivia Live Evidence

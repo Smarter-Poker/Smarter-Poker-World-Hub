@@ -9,6 +9,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { acquireScrollLock } from '../../lib/scrollLock';
 
 export default function FullScreenPageOverlay({ isOpen, onClose, url, title, onNotifCleared, children }) {
     /**
@@ -25,6 +26,13 @@ export default function FullScreenPageOverlay({ isOpen, onClose, url, title, onN
     const isNative = !!children;
     const [loaded, setLoaded] = useState(false);
     const iframeRef = useRef(null);
+
+    // Reset loading shimmer whenever an already-open framed overlay switches URL.
+    useEffect(() => {
+        if (isOpen && !isNative) {
+            setLoaded(false);
+        }
+    }, [isOpen, isNative, url]);
     const closeButtonRef = useRef(null);
     const panelRef = useRef(null);
     const previousFocusRef = useRef(null);
@@ -45,25 +53,10 @@ export default function FullScreenPageOverlay({ isOpen, onClose, url, title, onN
             return;
         }
 
-        /*
-         * SCROLL LOCK: RESTORE WHAT WAS THERE, DO NOT BLANK IT.
-         *
-         * This used to end with `document.body.style.overflow = ''` and a note
-         * saying "Always clear — don't restore saved value (race condition
-         * risk)". Blanking is not the safe option, it is a silent bug: a page
-         * that had deliberately locked its own scroll — a poker table, a modal
-         * already open beneath this one — got quietly unlocked the moment
-         * somebody dismissed a notification popup over it, and started
-         * scrolling behind content that was supposed to hold it still.
-         *
-         * There is no race here to be afraid of. Capture is per-open and the
-         * restore is in that same effect's cleanup, so a nested overlay
-         * captures 'hidden', restores 'hidden', and the outer one still puts
-         * the true original back. Blanking is what loses information; saving
-         * and restoring is what preserves it.
-         */
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
+        // Use the shared reference-counted scroll-lock registry so a nested
+        // overlay or route-change cleanup never stamps a stale 'hidden' back
+        // onto document.body after NavigationGuard unlocks it.
+        const releaseScrollLock = acquireScrollLock('full-screen-page-overlay');
 
         /*
          * FOCUS: put the keyboard inside the popup and remember where it came
@@ -113,7 +106,7 @@ export default function FullScreenPageOverlay({ isOpen, onClose, url, title, onN
         window.addEventListener('keydown', handleKey);
 
         return () => {
-            document.body.style.overflow = previousOverflow;
+            releaseScrollLock();
             cancelAnimationFrame(focusFrame);
             window.removeEventListener('keydown', handleKey);
             const returnTo = previousFocusRef.current;

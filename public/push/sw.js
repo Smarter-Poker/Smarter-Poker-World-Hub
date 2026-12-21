@@ -29,7 +29,7 @@
  * still open any URL on the origin.
  */
 
-const SP_PUSH_SW = 'sp-push-dedicated-v4-device-receipt';
+const SP_PUSH_SW = 'sp-push-dedicated-v6-club-joins';
 
 self.addEventListener('install', () => {
     // Nothing to cache. Take over immediately rather than waiting for every
@@ -150,6 +150,68 @@ function pickActionUrls(value) {
     return Object.keys(out).length ? out : null;
 }
 
+// Both registration scopes share this origin. Remember only successfully
+// displayed outbox IDs in a bounded ledger so retries and duplicate scopes
+// cannot sound again, including after the first banner was dismissed.
+async function showClubJoinOnce(title, options, checkDisplay, receipt) {
+    const show = async () => {
+        let ledger;
+        let recent = [];
+        const key = '/push/club-join-receipts';
+        try {
+            ledger = await self.caches.open('sp-join-display-v1');
+            const state = await ledger.match(key);
+            if (state) recent = (await state.json()).filter(r => Date.now() - r.at < 86400000);
+        } catch { ledger = null; }
+        // A confirmed viewport read shares this ledger with both workers.
+        // No stale banner and no false display receipt on a suppressed push.
+        if (recent.some(r => r.id === options.data.outboxId) ||
+            (options.data.expiresAt && options.data.expiresAt <= Date.now())) return false;
+        // A click gets a separate, one-purpose proof. The delivery token
+        // never enters banner metadata. Unknown and duplicate checks fail closed.
+        if (checkDisplay) {
+            try {
+                const res = await sendDeliveryReceipt(receipt, 'present');
+                const proof = res?.ok && await res.json();
+                if (proof?.stage !== 'present' || proof.result !== 'recorded' || !/^[a-f0-9]{64}$/.test(proof.click)) return false;
+                options.data.joinClick = proof.click;
+            } catch { return false; }
+        }
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => []);
+        const foreground = options.data.url !== '/hub/club-arena/' && windows.some(c => c.visibilityState === 'visible' && c.url?.startsWith(self.location.origin + '/hub'));
+        if ((!checkDisplay && foreground) || recent.some(r => Date.now() - r.at < 3000)) options.silent = true;
+        if (options.silent) delete options.vibrate;
+        // The visibility check and the permission round trip can both
+        // outlive this alert. Without Web Locks, a read in a different
+        // window can also reach the shared ledger while we await permission.
+        if (ledger && !self.navigator?.locks?.request) {
+            try {
+                const latest = await ledger.match(key);
+                if (latest) recent = (await latest.json()).filter(r => Date.now() - r.at < 86400000);
+                if (recent.some(r => r.id === options.data.outboxId)) return false;
+            } catch { return false; }
+        }
+        const expired = () => options.data.expiresAt && options.data.expiresAt <= Date.now();
+        if (expired()) return false;
+        try {
+            await self.registration.showNotification(title, options);
+        } catch (err) {
+            if (err?.name !== 'TypeError' || expired()) return false;
+            // Retry only a definite options rejection while holding the lock.
+            await self.registration.showNotification(title, {
+                body: options.body, data: options.data, tag: options.tag, renotify: false,
+                ...(options.silent ? { silent: true } : {}),
+            });
+        }
+        if (ledger) {
+            recent.push({ id: options.data.outboxId, at: Date.now() });
+            try { await ledger.put(key, new Response(JSON.stringify(recent.slice(-256)))); }
+            catch { /* The stable tag also replaces any visible copy silently. */ }
+        }
+    };
+    return self.navigator?.locks?.request ? self.navigator.locks.request('sp-join-display', show) : show();
+}
+
 self.addEventListener('push', (event) => {
     let data = {};
     try {
@@ -165,7 +227,7 @@ self.addEventListener('push', (event) => {
 
     // Older in-flight accounting payloads can contain private invoice text.
     // These markers only restrict presentation; they never establish access.
-    const details = data?.data && typeof data.data === 'object' ? data.data : {};
+    let details = data?.data && typeof data.data === 'object' ? data.data : {};
     const deliveryReceipt = readDeliveryReceipt(details);
     let displayed = false;
     const accounting = data?.event === 'accounting_invoice' || details.event === 'accounting_invoice' ||
@@ -179,8 +241,22 @@ self.addEventListener('push', (event) => {
             event: 'accounting_invoice', outboxId: details.outboxId ?? data.outboxId,
             accountingNotificationId: details.accountingNotificationId ?? data.accountingNotificationId,
         };
+        details = {};
     }
 
+    const join = !accounting && (details.confirmedJoin === true || (details.privateJoin === true && details.privatePreview === true)) &&
+        ['club_invite_joined', 'member_joined'].includes(details.event) && /^[0-9a-f-]{36}$/i.test(details.outboxId);
+    const checkDisplay = join && details.checkDisplay === true;
+    if (join) {
+        data = {
+            title: details.privatePreview === true ? 'Smarter Poker' : 'New Club Activity',
+            body: details.privatePreview === true ? 'New Notification' : 'Open Smarter Poker To View Club Joins',
+            url: data.url === '/hub/club-arena/' ? '/hub/club-arena/' : '/hub/notifications',
+            tag: 'club-join:' + details.outboxId,
+            renotify: false, silent: data.silent === true,
+        };
+        details = { event: details.event, outboxId: details.outboxId, expiresAt: details.expiresAt };
+    }
     const title = toTitleCase(data.title || 'Smarter Poker');
     const url = data.url || '/hub';
 
@@ -198,10 +274,12 @@ self.addEventListener('push', (event) => {
             event: data.event ?? details.event ?? null,
             outboxId: data.outboxId ?? details.outboxId ?? null,
             accountingNotificationId: data.accountingNotificationId || null,
-            expiresAt: typeof data.expiresAt === 'number' ? data.expiresAt : null,
+            expiresAt: typeof data.expiresAt === 'number'
+                ? data.expiresAt
+                : (typeof details.expiresAt === 'number' ? details.expiresAt : null),
             actionUrls: pickActionUrls(details.actionUrls ?? data.actionUrls),
         },
-        vibrate: data.vibrate || [120, 60, 120],
+        ...(join && data.silent ? { silent: true } : { vibrate: data.vibrate || [120, 60, 120] }),
         requireInteraction: data.requireInteraction === true,
         // CHROME TRAP: showNotification throws and displays NOTHING when
         // renotify is true without a tag. Never set renotify unconditionally.
@@ -221,13 +299,15 @@ self.addEventListener('push', (event) => {
         // case where the new push is about a DIFFERENT table and the dead
         // banner would otherwise just sit there.
         sweepExpiredNotifications()
-            .then(() => self.registration.showNotification(title, options))
+            .then(() => join ? showClubJoinOnce(title, options, checkDisplay, deliveryReceipt).catch(() => false) : self.registration.showNotification(title, options))
             // A rejected showNotification means the OS refused these options.
             // Retry with the bare minimum rather than showing nothing at all.
             .catch(() => self.registration.showNotification(title, {
                 body: options.body, data: options.data, tag: options.tag, renotify: false,
+                    ...(join && options.silent ? { silent: true } : {}),
             }))
-            .then(() => {
+            .then(shown => {
+                if (join && shown === false) return;
                 displayed = true;
                 try {
                     if (self.navigator && self.navigator.setAppBadge) {
@@ -245,7 +325,7 @@ self.addEventListener('push', (event) => {
                     .then((clients) => {
                         for (const c of clients) {
                             try {
-                                c.postMessage({ type: 'SP_PUSH_RECEIVED', event: data.event || null, url });
+                                c.postMessage({ type: 'SP_PUSH_RECEIVED', event: data.event ?? details.event ?? null, url });
                             } catch (e) { /* one bad client must not stop the rest */ }
                         }
                     })
@@ -278,7 +358,7 @@ function readDeliveryReceipt(details) {
     const r = details && typeof details === 'object' ? details.receipt : null;
     if (!r || typeof r !== 'object' || typeof r.id !== 'string' || typeof r.token !== 'string') return null;
     if (!/^[0-9a-f]{64}$/.test(r.token)) return null;
-    return { id: r.id, token: r.token };
+    return { id: r.id, token: r.token, ...(r.scope === 'home' ? { scope: 'home' } : {}) };
 }
 
 function sendDeliveryReceipt(receipt, stage) {
@@ -287,7 +367,7 @@ function sendDeliveryReceipt(receipt, stage) {
         return fetch('/api/push/delivery-receipt', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: receipt.id, token: receipt.token, stage }),
+            body: JSON.stringify({ id: receipt.id, token: receipt.token, stage, ...(receipt.scope === 'home' ? { scope: 'home' } : {}) }),
             credentials: 'same-origin',
             keepalive: true,
         }).catch(() => null);
@@ -321,6 +401,10 @@ function sendReceipt() {
 
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
+    const opened = event.notification.data;
+    if (opened?.joinClick && /^[a-f0-9]{64}$/.test(opened.joinClick)) {
+        event.waitUntil(sendDeliveryReceipt({ id: opened.outboxId, token: opened.joinClick }, 'opened'));
+    }
     // The second moment the worker is provably alive. Opening one banner is a
     // good time to clear any sibling that has outlived what it described.
     event.waitUntil(sweepExpiredNotifications());
@@ -330,14 +414,13 @@ self.addEventListener('notificationclick', (event) => {
         }
     } catch (e) { /* ignore */ }
 
-    if (event.action === 'decline') return;
-
     const baseUrl = (event.notification.data && event.notification.data.url) || '/hub';
     // Tapping Accept on a ringing call answers it as the page opens
     // (CallProvider reads ?incomingCall=<room>&answer=1). Tapping the banner
     // itself opens the ringing screen so the user can still choose.
     const actionUrls = event.notification.data && pickActionUrls(event.notification.data.actionUrls);
     const actionUrl = event.action && actionUrls ? actionUrls[event.action] : null;
+    if (event.action === 'decline' && !actionUrl) return;
     const url = actionUrl
         ? actionUrl
         : event.action === 'accept' && baseUrl.indexOf('incomingCall=') !== -1
@@ -360,13 +443,21 @@ self.addEventListener('notificationclick', (event) => {
         self.clients
             .matchAll({ type: 'window', includeUncontrolled: true })
             .then(async (clients) => {
+                // 1. Prefer any open window already at the exact destination.
+                if (url) {
+                    const exact = clients.find((c) => 'focus' in c && sameDestination(c.url, url));
+                    if (exact) return exact.focus();
+                }
+                // 2. Otherwise navigate an existing window. Because this SW is scoped
+                // to /push/, W3C WindowClient.navigate(outOfScopeUrl) navigates the tab
+                // and resolves to null — focus the client instead of opening a duplicate tab.
                 for (const c of clients) {
                     if ('focus' in c) {
                         if (url && !sameDestination(c.url, url)) {
                             if ('navigate' in c) {
                                 try {
                                     const navigated = await c.navigate(url);
-                                    if (navigated) return navigated.focus();
+                                    return (navigated || c).focus();
                                 } catch (e) { /* open the exact destination below */ }
                             }
                             return self.clients.openWindow ? self.clients.openWindow(url) : null;
@@ -413,11 +504,13 @@ self.addEventListener('pushsubscriptionchange', (event) => {
                     }
                 } catch (e) { /* ignore */ }
 
+                const oldEndpoint = (event.oldSubscription && event.oldSubscription.endpoint) || null;
                 const rotationResponse = await fetch('/api/push/rotate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
                     body: JSON.stringify({
-                        oldEndpoint: (event.oldSubscription && event.oldSubscription.endpoint) || null,
+                        oldEndpoint,
                         endpoint: sub.endpoint,
                         keys: json.keys,
                         oldKeys,
@@ -431,7 +524,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
                 const receipt = outcome && outcome.receipt;
                 if (outcome.ok !== true || outcome.rotated !== true || !receipt ||
                     receipt.schema_version !== 1 || receipt.success !== true ||
-                    receipt.old_endpoint !== (event.oldSubscription && event.oldSubscription.endpoint) ||
+                    (receipt.old_endpoint || null) !== oldEndpoint ||
                     receipt.endpoint !== sub.endpoint || receipt.transport !== 'webpush') {
                     console.warn('[push] Rotation receipt unconfirmed; authenticated enrollment is required.');
                     return;

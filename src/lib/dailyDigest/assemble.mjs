@@ -111,6 +111,19 @@ export async function loadPromoChips(sb, day, retry = {}) {
     } catch (err) { return { day, error: String(err?.message || err) }; }
 }
 
+/**
+ * Home Games (hg_daily_summary, 2026-12-17): new groups, games run, seats
+ * filled, alerts sent and failed, open support reports and open Home Games
+ * operational alerts for the Central day. A card only (see homeGames.mjs). A
+ * failure never stops the digest; the card then says it could not be read.
+ */
+export async function loadHomeGames(sb, day, retry = {}) {
+    try {
+        const { data, error } = await rpcWithRetry(sb, 'hg_daily_summary', { p_day: day }, retry);
+        return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
 export async function loadDailyResults(sb, day, retry = {}) {
     try {
         const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_daily_results', { p_day: day }, retry);
@@ -355,6 +368,56 @@ export async function loadUndeliveredTexts(sb, day) {
         }
         return { day, total: (data || []).length, by_code: byCode };
     } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+// Requests the rate limiter refused that day (2026-12-20). One row per route
+// and cap, written in batches by src/lib/rateLimitRefusals.mjs. The counts are
+// a floor: a server instance that shuts down before its next batch loses what
+// it had not sent. Shown so a limit that is turning real people away is seen
+// the next morning instead of being reported by a player.
+export const LIMITER_REFUSALS_ATTENTION_AT = 50;
+
+export async function loadLimiterRefusals(sb, day) {
+    try {
+        const { data, error } = await sb.from('api_rate_limit_refusals').select('route, cap, refusals')
+            .eq('day', day).order('refusals', { ascending: false }).limit(500);
+        if (error) return { day, error: error.message };
+        const byRoute = new Map();
+        for (const r of data || []) {
+            const n = Number(r.refusals) || 0;
+            if (n <= 0 || typeof r.route !== 'string') continue;
+            const entry = byRoute.get(r.route) || { route: r.route, refusals: 0, caps: [] };
+            entry.refusals += n;
+            if (typeof r.cap === 'string' && !entry.caps.includes(r.cap)) entry.caps.push(r.cap);
+            byRoute.set(r.route, entry);
+        }
+        const routes = [...byRoute.values()].sort((a, b) => b.refusals - a.refusals || a.route.localeCompare(b.route));
+        return { day, total: routes.reduce((sum, r) => sum + r.refusals, 0), route_count: routes.length, routes: routes.slice(0, 5) };
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+export function limiterRefusalsTitle(l) {
+    const top = (l.routes || [])[0];
+    return `${Number(l.total).toLocaleString('en-US')} request${l.total === 1 ? ' was' : 's were'} refused for volume`
+        + (top ? ` (most: ${top.route}, ${Number(top.refusals).toLocaleString('en-US')})` : '');
+}
+
+/** Attaches the day's refusals and raises one attention item when a single route is refusing a lot. */
+export function addLimiterRefusalAttention(digest, refusals) {
+    if (!digest) return;
+    digest.limiter_refusals = refusals;
+    const top = refusals && !refusals.error ? (refusals.routes || [])[0] : null;
+    // A guess counter that could not be read ("unavailable:...") needs attention at one.
+    const unreadable = refusals && !refusals.error && (refusals.routes || []).some(r => String(r.route).startsWith('unavailable:'));
+    if (!top || (top.refusals < LIMITER_REFUSALS_ATTENTION_AT && !unreadable)) return;
+    pushAttention(digest, {
+        rule: 'limiter_refusals_high',
+        severity: 'warning',
+        status: 'not_picked_up',
+        title: limiterRefusalsTitle(refusals),
+        detail: refusals,
+        dispatch: false,
+    });
 }
 
 export function undeliveredTextsTitle(u) {
@@ -1061,31 +1124,37 @@ const REPORT_BUDGET_MS = 150000;
  * rows so a failed grant surfaces in Needs Your Attention. Never throws.
  */
 export async function loadVipPromoReconciliation(sb, day) {
-    try {
-        if (!sb || typeof sb.from !== 'function') return { day, failedTotal: 0, failedSignup: [], failedRenewal: [] };
-        const sinceIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
-        const [signupRes, renewalRes] = await Promise.all([
-            sb
-                .from('vip_signup_promo_awards')
-                .select('stripe_invoice_id, user_id, diamonds_status, chips_status, created_at')
-                .gte('created_at', sinceIso)
-                .limit(200),
-            sb
-                .from('vip_renewal_promo_awards')
-                .select('stripe_invoice_id, user_id, status, last_error, created_at')
-                .gte('created_at', sinceIso)
-                .limit(200),
-        ]);
-        if (signupRes?.error) return { day, error: signupRes.error.message };
-        if (renewalRes?.error) return { day, error: renewalRes.error.message };
-        const summary = summarizeFailedVipPromoAwards({
-            signupAwards: signupRes?.data || [],
-            renewalAwards: renewalRes?.data || [],
-        });
-        return { day, ...summary };
-    } catch (err) {
-        return { day, error: String(err?.message || err) };
+    const until = Date.now();
+    const since = new Date(until - 48 * 60 * 60 * 1000).toISOString();
+    const signal = AbortSignal.timeout(8000);
+    // The provider can return fewer rows than requested. Page by the unique
+    // invoice ID and verify coverage against the count for each remaining page.
+    // Preserve readable evidence if one journal fails or exceeds the budget.
+    async function journal(table, fields) {
+        const rows = [];
+        try {
+            let cursor;
+            for (let page = 0; page < 20; page++) {
+                let request = sb.from(table).select('stripe_invoice_id,reversed_at,' + fields, { count: 'exact' })
+                    .gte('created_at', since).lt('created_at', new Date(until).toISOString())
+                    .order('stripe_invoice_id', { ascending: true }).limit(200);
+                if (cursor) request = request.gt('stripe_invoice_id', cursor);
+                const { data, error, count } = await request.abortSignal(signal);
+                if (error || !Array.isArray(data) || !Number.isSafeInteger(count) || count < data.length) break;
+                rows.push(...data);
+                if (data.length === count) return { rows, complete: true };
+                const next = data.at(-1)?.stripe_invoice_id;
+                if (!next || next === cursor) break;
+                cursor = next;
+            }
+        } catch { /* Never forward raw database errors into an operator email. */ }
+        return { rows, complete: false };
     }
+    const signup = await journal('vip_signup_promo_awards', 'diamonds_status,chips_status,diamonds,chips_detail');
+    const renewal = await journal('vip_renewal_promo_awards', 'status,diamonds,chips');
+    const summary = summarizeFailedVipPromoAwards({ signupAwards: signup.rows, renewalAwards: renewal.rows });
+    const partial = !signup.complete || !renewal.complete;
+    return { day, ...summary, partial, ok: !partial && summary.ok };
 }
 
 /**
@@ -1107,6 +1176,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     const promoChips = await loadPromoChips(sb, day, withBudget);
     const rakebackInvoices = await loadRakebackInvoices(sb, day, withBudget);
     const trivia = await loadTrivia(sb, day, withBudget);
+    const homeGames = await loadHomeGames(sb, day, withBudget);
     if (digest && playerTotals) digest.player_totals = playerTotals;
     if (digest) digest.promo_chips = promoChips;
     if (digest) digest.spins_spend = spinsSpend;
@@ -1115,6 +1185,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest) digest.house_figures = houseFigures;
     if (digest) digest.daily_results = dailyResults;
     if (digest) digest.trivia = trivia;
+    if (digest) digest.home_games = homeGames;
     // Promo rule violations (Dan 2026-11-14): the database refuses them, so one
     // here means a guard was bypassed; it leads the email, not the card.
     if (digest && promoChips && !promoChips.error && Number(promoChips.violation_count) > 0) {
@@ -1158,6 +1229,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest && !digest.week) {
         digest.week = await loadWeeklySummary(sb, day);
     }
+    addLimiterRefusalAttention(digest, await loadLimiterRefusals(sb, day));
     const undelivered = await loadUndeliveredTexts(sb, day);
     if (digest) digest.undelivered_texts = undelivered;
     if (digest && undelivered && !undelivered.error && undelivered.total > 0) {
@@ -1198,13 +1270,22 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest) addTourSourceAttention(digest, await loadTourSourceHealth(sb));
     const vipPromoRecon = await loadVipPromoReconciliation(sb, day);
     if (digest) digest.vip_promo_reconciliation = vipPromoRecon;
-    if (digest && vipPromoRecon && !vipPromoRecon.error && vipPromoRecon.failedTotal > 0) {
+    if (digest && vipPromoRecon.partial) {
+        pushAttention(digest, {
+            rule: 'vip_promo_reconciliation_incomplete',
+            severity: 'warning',
+            status: 'not_picked_up',
+            title: 'VIP reward checks were incomplete for the last 48 hours. Review payments in VIP Operations.',
+            dispatch: false,
+        });
+    }
+    if (digest && vipPromoRecon.failedTotal > 0) {
         pushAttention(digest, {
             rule: 'vip_promo_award_failed',
             severity: 'warning',
             status: 'not_picked_up',
-            title: `${vipPromoRecon.failedTotal} VIP promo award(s) failed in the last 48 hours (${vipPromoRecon.failedSignup.length} signup, ${vipPromoRecon.failedRenewal.length} renewal)`,
-            detail: vipPromoRecon,
+            title: `${vipPromoRecon.partial ? 'At least ' : ''}${vipPromoRecon.failedTotal} VIP promo award(s) failed in the last 48 hours (${vipPromoRecon.failedSignup.length} signup, ${vipPromoRecon.failedRenewal.length} renewal)`,
+            detail: { failedTotal: vipPromoRecon.failedTotal, partial: vipPromoRecon.partial },
             dispatch: false,
         });
     }

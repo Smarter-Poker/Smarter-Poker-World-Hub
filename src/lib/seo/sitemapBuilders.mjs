@@ -265,6 +265,7 @@ export const STATIC_PAGES = [
   { path: '/about', priority: '0.8', changefreq: 'monthly' },
   { path: '/press', priority: '0.8', changefreq: 'monthly' },
   { path: '/facts', priority: '0.85', changefreq: 'monthly' },
+  { path: '/corrections', priority: '0.6', changefreq: 'monthly' },
   { path: '/sitemap', priority: '0.8', changefreq: 'weekly' },
   { path: '/search', priority: '0.8', changefreq: 'weekly' },
   { path: '/verification-methodology', priority: '0.7', changefreq: 'monthly' },

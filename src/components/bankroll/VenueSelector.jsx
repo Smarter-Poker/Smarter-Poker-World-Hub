@@ -20,6 +20,7 @@ import { GRADIENTS, METAL } from './metalStyles';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { MapPin } from 'lucide-react';
 import LocationMapPicker from './LocationMapPicker';
+import { VENUE_SEARCH, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
 const VENUE_TYPES = [
     { id: 'casino', label: 'Casino / Card Room' },
@@ -134,7 +135,7 @@ export default function VenueSelector({ inputId, value, venueType, onChange, use
         // Debounce search for casino/club
         if (selectedType !== 'home_game') {
             if (debounceRef.current) clearTimeout(debounceRef.current);
-            debounceRef.current = setTimeout(() => searchVenues(val), 300);
+            debounceRef.current = pacedTimeout(VENUE_SEARCH, () => searchVenues(val), 300);
         }
 
         // Show saved-location suggestions while typing (especially for home games)

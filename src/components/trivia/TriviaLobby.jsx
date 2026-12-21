@@ -10,6 +10,8 @@ import { useRouter } from 'next/router';
 import { authedFetch } from '../../lib/authUtils';
 import CompetitiveLobbyBriefing from './competitive/CompetitiveLobbyBriefing';
 import SeatTicketCountdownPill from './SeatTicketCountdownPill';
+import TriviaUpcomingCountdownBanner from './TriviaUpcomingCountdownBanner';
+import PvpInviteCard from './pvp/PvpInviteCard';
 import TriviaBodyIcon from './TriviaBodyIcon';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import styles from './TriviaLobby.module.css';
@@ -651,6 +653,14 @@ export default function TriviaLobby({
         </span>
       </button>
 
+      {/* PvP entry point (2026-12-17): a visible way into 1v1 from the lobby. */}
+      <PvpInviteCard
+        pvpEnabled={modeAvailability?.pvp === true}
+        authState={authState}
+        accountKey={accountKey}
+        surface="lobby"
+      />
+
       <dl className={`lobby-metrics ${styles.metrics}`} aria-label="Player Trivia Summary">
         <div className={styles.metric}>
           <dt className={styles.srOnly}>Diamonds</dt>
@@ -698,6 +708,11 @@ export default function TriviaLobby({
           </dd>
         </div>
       </dl>
+
+      <TriviaUpcomingCountdownBanner
+        signedIn={authState === 'authenticated'}
+        enabled={modeAvailability?.tournaments === true}
+      />
 
       <SeatTicketCountdownPill
         signedIn={authState === 'authenticated'}

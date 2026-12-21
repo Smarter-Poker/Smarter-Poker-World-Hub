@@ -3,9 +3,9 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit } from '../../../../src/lib/apiRateLimit';
 import { checkSandboxAccess, isFeatureAccessible } from '../../../../src/lib/personal-assistant/contextAuthority';
 import { kickAuditWorker, publicAuditJob } from '../../../../src/lib/personal-assistant/auditJobRuntime.mjs';
+import { LEAK_AUDIT_LIMITS } from '../../../../src/lib/personal-assistant/leakAuditBudget.mjs';
 
 export const config = { maxDuration: 15 };
-const LIMIT = { max: 30, windowMs: 60_000 };
 
 let client;
 export function _setSupabaseForTesting(mockClient) {
@@ -24,8 +24,30 @@ function db() {
   return client;
 }
 
+const PA_LEAK_AUDIT_JOB_SELECT = [
+  'id',
+  'user_id',
+  'status',
+  'stage',
+  'progress',
+  'result',
+  'reconciliation',
+  'engine_version',
+  'attempt_count',
+  'audit_cursor',
+  'lease_expires_at',
+  'error_code',
+  'error_message',
+  'queued_at',
+  'started_at',
+  'heartbeat_at',
+  'completed_at',
+  'updated_at',
+  'created_at',
+].join(', ');
+
 async function latestJob(userId) {
-  return db().from('pa_leak_audit_jobs').select('*')
+  return db().from('pa_leak_audit_jobs').select(PA_LEAK_AUDIT_JOB_SELECT)
     .eq('user_id', userId).order('created_at', { ascending: false }).limit(1).maybeSingle();
 }
 
@@ -37,7 +59,10 @@ export default async function handler(req, res) {
       res.setHeader('Allow', 'GET, POST');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
-    if (!applyRateLimit(req, res, LIMIT)) return;
+    // TRAINING-REQUEST-CAPS-1: progress asks (GET) and audit starts (POST) each
+    // have their own counter, and the GET cap is computed from the page's poll
+    // interval, so watching an audit can never use up the Start Audit allowance.
+    if (!applyRateLimit(req, res, req.method === 'GET' ? LEAK_AUDIT_LIMITS.read : LEAK_AUDIT_LIMITS.write)) return;
     const { user, error, status: authStatus } = await getServerUserWithFallback(req, db());
     if (error || !user) {
       return res.status(authStatus === 503 ? 503 : 401).json({
@@ -93,7 +118,7 @@ export default async function handler(req, res) {
         .eq('id', job.id)
         .eq('user_id', user.id)
         .eq('status', 'queued')
-        .select('*')
+        .select(PA_LEAK_AUDIT_JOB_SELECT)
         .maybeSingle();
       if (updatedJob) job = updatedJob;
     }

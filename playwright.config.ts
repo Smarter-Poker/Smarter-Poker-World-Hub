@@ -130,6 +130,19 @@ export default defineConfig({
       use: { ...devices['Desktop Safari'], serviceWorkers: 'block' },
     },
     {
+      // Home Games with several signed-in phones on one in-memory room, a phone
+      // that loses its signal, and every page at 320 pixels. Offline fixtures
+      // and synthetic sessions (e2e/fixtures/homeGamesRoom.ts); no setup project.
+      name: 'home-games-chromium',
+      testMatch: /home-games-(live-seats|320)\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'], serviceWorkers: 'block', storageState: { cookies: [], origins: [] } },
+    },
+    {
+      name: 'home-games-webkit',
+      testMatch: /home-games-(live-seats|320)\.spec\.ts$/,
+      use: { ...devices['Desktop Safari'], serviceWorkers: 'block', storageState: { cookies: [], origins: [] } },
+    },
+    {
       name: 'world-menu-visual',
       testMatch: /022-world-menu-visual\.spec\.ts$/,
       fullyParallel: false,
@@ -316,6 +329,18 @@ export default defineConfig({
       fullyParallel: true,
       retries: 1,
       use: { ...devices['Pixel 7'], serviceWorkers: 'block', storageState: { cookies: [], origins: [] } },
+    },
+    {
+      // Phase 2 Meta IAB auth UX, verified Pixel 1146750628163022, WebView guard & /data-deletion gate.
+      name: 'meta-growth-chromium',
+      testMatch: /meta-growth-hardening\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 0,
+      use: {
+        ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
     },
   ],
 });

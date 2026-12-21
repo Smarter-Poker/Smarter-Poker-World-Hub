@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import * as gate from '../src/lib/push/push-gate.js';
+import * as turnedOff from '../src/lib/notifications/turnedOff.mjs';
+import * as joinDevices from '../src/lib/push/joinDeviceDelivery.mjs';
 import * as deviceReceipt from '../src/lib/push/device-receipt.js';
 import * as pushDigest from '../src/lib/push/push-digest.mjs';
 import * as pushActions from '../src/lib/push/push-actions.mjs';
@@ -85,6 +87,8 @@ function fixture(count = 1, recipientId = 'recipient') {
     const cron = load('../pages/api/cron/push-dispatch.js', {
         '../../../src/lib/push/satellite-award-messages.mjs': { dispatchSatelliteAwardMessages: async () => ({ sent: 0, skipped: 0, deferred: 0 }) },
         '../../../src/lib/email/weeklyRakeback.mjs': { deliverWeeklyRakebackEmails: async () => ({ sent: 0, unconfirmed: 0 }) },
+        '../../../src/lib/push/homeGameEmail.mjs': { deliverHomeGameAlertEmails: async () => ({ sent: 0, unconfirmed: 0 }) },
+        '../../../src/lib/push/clubJoinEmail.mjs': { deliverClubJoinEmails: async () => ({ sent: 0, unconfirmed: 0 }) },
         '../../../src/lib/notifications/deliveryPolicy.mjs': deliveryPolicy,
         '../../../src/lib/supabaseServerClient': { createClient: () => db },
         '../../../src/utils/cron-auth': { validateCronAuth: () => true },
@@ -101,7 +105,10 @@ function fixture(count = 1, recipientId = 'recipient') {
         },
         '../../../src/lib/push/tournament-reminder-delivery': { isTournamentReminder: () => false },
         '../../../src/lib/push/push-gate': gate,
+        // 2026-12-17: a notification stored turned off is never pushed (the real check).
+        '../../../src/lib/notifications/turnedOff.mjs': turnedOff,
         '../../../src/lib/push/device-receipt': deviceReceipt,
+        '../../../src/lib/push/joinDeviceDelivery.mjs': joinDevices,
         '../../../src/lib/push/receipt-gap.mjs': { notePushAccepted: async () => false },
         '../../../src/lib/push/sms-backup.mjs': { dispatchNoticeSmsBackups: async () => ({ candidates: 0 }) },
         '../../../src/lib/push/push-digest.mjs': pushDigest,

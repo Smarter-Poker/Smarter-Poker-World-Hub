@@ -20,44 +20,27 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r3 from '../../src/components/tools/ToolPagesR3.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderChopCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  CHOP_DEFAULTS,
+  CHOP_METHOD_LINE,
+  SAVE_DEAL_DEFINITION,
+  chopBenchmarkRows,
+  solveChop,
+} from '../../src/lib/poker/tools/chop-calculator.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
-const DEFAULT_STACKS = [450000, 320000, 210000, 120000, 80000, 50000];
-const DEFAULT_PAYOUTS = [15000, 10000, 7000, 5000, 3500, 2500];
+const DEFAULT_STACKS = [...CHOP_DEFAULTS.stacks];
+const DEFAULT_PAYOUTS = [...CHOP_DEFAULTS.payouts];
 
-const CHOP_BENCHMARK_TABLE = [
-  {
-    scenario: '4-Handed Equal Stacks (25% Chips Each)',
-    icmShare: '25.0% Prize Pool Each',
-    chipChopShare: '25.0% Prize Pool Each',
-    winnerBias: 'Zero Divergence ($0 Delta)',
-    negotiationNote: 'Identical Stacks Produce Identical ICM And Chip Chop Numbers',
-  },
-  {
-    scenario: '4-Handed Dominant Chip Leader (55% Of Chips In Play)',
-    icmShare: '38.5% To 41.2% Of Remaining Pool',
-    chipChopShare: '46.0% To 50.5% Of Remaining Pool',
-    winnerBias: 'Chip Chop Overpays Leader Above 1st Place Prize',
-    negotiationNote: 'Short Stacks Should Never Accept Pure Chip Chop Against A Monster Stack',
-  },
-  {
-    scenario: '3-Handed With 10% Trophy Save Set Aside',
-    icmShare: '90% ICM Locked + Play For 10% Trophy Save',
-    chipChopShare: '90% Linear + Play For 10% Trophy Save',
-    winnerBias: 'Preserves Competitive Endgame Integrity',
-    negotiationNote: 'Required By Most Major Tours (WSOP Circuit, WPT, EPT) For Official Deals',
-  },
-  {
-    scenario: 'Heads-Up 2:1 Chip Lead ($15,000 Vs $10,000 Prizes)',
-    icmShare: '$13,333 Leader / $11,667 Second (66.7% Of Diff)',
-    chipChopShare: '$13,333 Leader / $11,667 Second',
-    winnerBias: 'Zero Divergence Heads-Up ($0 Delta)',
-    negotiationNote: 'In Heads-Up Play, Exact Malmuth-Harville ICM Equals Linear Chip Chop',
-  },
-];
+// Every figure in the reference table is computed by the shared chop module
+// for the scenario named in its first column. Nothing here is typed in.
+const CHOP_BENCHMARK_TABLE = chopBenchmarkRows();
 
 const CHOP_CALCULATOR_FAQS = [
   {
@@ -76,36 +59,6 @@ const CHOP_CALCULATOR_FAQS = [
       'Because A Tournament Chip Leader Cannot Win More Than First Place Even If They Hold 75% Of The Chips In Play, Tournament Chips Have Diminishing Marginal Dollar Value. ICM Captures This Diminishing Return, Whereas Chip Chop Pretends Every Chip Has Equal Linear Cash Value.',
   },
 ];
-
-function computeExactIcmEquities(stacks, payouts) {
-  const n = stacks.length;
-  const totalChips = stacks.reduce((a, b) => a + b, 0);
-  if (totalChips <= 0 || n === 0) return stacks.map(() => 0);
-
-  const equities = new Array(n).fill(0);
-
-  function recurse(activeMask, remainingTotal, placeIdx, probPrefix) {
-    if (placeIdx >= n || probPrefix < 1e-9) return;
-    const prize = payouts[placeIdx] || 0;
-
-    for (let i = 0; i < n; i += 1) {
-      if ((activeMask & (1 << i)) === 0) continue;
-      const stack = stacks[i];
-      if (stack <= 0) continue;
-      const pWinPlace = remainingTotal > 0 ? stack / remainingTotal : 0;
-      const branchProb = probPrefix * pWinPlace;
-      equities[i] += branchProb * prize;
-
-      if (placeIdx + 1 < n) {
-        recurse(activeMask ^ (1 << i), remainingTotal - stack, placeIdx + 1, branchProb);
-      }
-    }
-  }
-
-  const fullMask = (1 << n) - 1;
-  recurse(fullMask, totalChips, 0, 1);
-  return equities;
-}
 
 export default function ChopCalculatorPage({
   initialPlayerCount = 4,
@@ -167,62 +120,38 @@ export default function ChopCalculatorPage({
 
   const dealMetrics = useMemo(() => {
     const safeCount = Math.max(2, Math.min(6, Math.round(Number(playerCount) || 4)));
-    const activeStacks = stacks.slice(0, safeCount).map((s) => Math.max(1, Number(s) || 10000));
+    const activeStacks = stacks.slice(0, safeCount).map((s) => Math.max(1, Number(s) || 0));
     const activePayouts = payouts.slice(0, safeCount).map((p) => Math.max(0, Number(p) || 0));
-    const totalChips = activeStacks.reduce((acc, s) => acc + s, 0);
-    const totalPrizePool = activePayouts.reduce((acc, p) => acc + p, 0);
-    const minPayout = activePayouts[safeCount - 1] || 0;
-    const maxSaveAllowed = Math.max(0, totalPrizePool - minPayout * safeCount);
-    const safeSave = Math.max(0, Math.min(50000, Math.min(maxSaveAllowed, Number(saveAmount) || 0)));
 
-    // 1. Exact Malmuth-Harville ICM Chop (100% distributed)
-    const exactIcmDollars = computeExactIcmEquities(activeStacks, activePayouts);
-
-    // 2. Linear Chip Chop: every player locks up minPayout, surplus divided by chip share
-    const guaranteedFloorTotal = minPayout * safeCount;
-    const surplusPool = Math.max(0, totalPrizePool - guaranteedFloorTotal);
-    const chipChopDollars = activeStacks.map(
-      (s) => minPayout + (totalChips > 0 ? (s / totalChips) * surplusPool : 0)
-    );
-
-    // 3. Hybrid Save-Amount ICM Chop: scale prize jumps proportionally after removing safeSave from top
-    const poolAfterSave = Math.max(0, totalPrizePool - safeSave);
-    const saveScaleRatio =
-      totalPrizePool - guaranteedFloorTotal > 0
-        ? Math.max(0, poolAfterSave - guaranteedFloorTotal) / (totalPrizePool - guaranteedFloorTotal)
-        : 0;
-    const saveAdjustedPayouts = activePayouts.map(
-      (p) => minPayout + (p - minPayout) * saveScaleRatio
-    );
-    const saveIcmDollars = computeExactIcmEquities(activeStacks, saveAdjustedPayouts);
-
-    const rows = activeStacks.map((stack, idx) => {
-      const chipPct = totalChips > 0 ? (stack / totalChips) * 100 : 0;
-      const icmVal = exactIcmDollars[idx] || 0;
-      const chipVal = chipChopDollars[idx] || 0;
-      const saveVal = saveIcmDollars[idx] || 0;
-      const deltaIcmVsChip = icmVal - chipVal;
-      return {
-        seat: idx + 1,
-        stack,
-        chipPct: chipPct.toFixed(1),
-        scheduledPrize: activePayouts[idx] || 0,
-        icmChop: Math.round(icmVal),
-        chipChop: Math.round(chipVal),
-        saveChop: Math.round(saveVal),
-        deltaIcmVsChip: Math.round(deltaIcmVsChip),
-      };
+    // ICM chop, chip chop and the save deal all come from the one shared
+    // module, the same one the Markdown twin, the share card, the MCP tool
+    // and the stream command use.
+    const deal = solveChop({
+      stacks: activeStacks,
+      payouts: activePayouts,
+      save: Math.max(0, Math.min(50000, Number(saveAmount) || 0)),
     });
+
+    const rows = deal.players.map((pl) => ({
+      seat: pl.seat,
+      stack: pl.stack,
+      chipPct: pl.chipSharePct.toFixed(1),
+      scheduledPrize: pl.scheduledPrize,
+      icmChop: Math.round(pl.icmChop),
+      chipChop: Math.round(pl.chipChop),
+      saveChop: Math.round(pl.saveChop),
+      deltaIcmVsChip: Math.round(pl.icmMinusChipChop),
+    }));
 
     return {
       safeCount,
       activeStacks,
       activePayouts,
-      totalChips,
-      totalPrizePool,
-      minPayout,
-      safeSave,
-      poolAfterSave,
+      totalChips: deal.totalChips,
+      totalPrizePool: deal.totalPrizePool,
+      minPayout: deal.minPayout,
+      safeSave: deal.saveAmount,
+      poolAfterSave: deal.poolAfterSave,
       rows,
     };
   }, [playerCount, stacks, payouts, saveAmount]);
@@ -303,10 +232,16 @@ export default function ChopCalculatorPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> An <strong>Independent Chip Model (ICM) Chop</strong> Recursively Computes Each Seat Exact Probability Of Finishing In Every Remaining Payout Spot Using The Malmuth-Harville Theorem, Whereas A <strong>Linear Chip Chop</strong> Awards Everyone Last-Place Money And Splits The Surplus Strictly By Chip Percentage. Adding A <strong>10% Winner Save Amount</strong> Locks Up Immediate Equity While Preserving Championship Competition.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Final Table Deal & ICM Chop Calculator"
         description="Compare Exact Malmuth-Harville ICM Chop, Chip Chop, And Save-Amount Final Table Deal Payouts Side By Side With Shareable Scenario Permalinks."
@@ -314,207 +249,115 @@ export default function ChopCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
+      <ToolPageShell
+        slug="chop-calculator"
+        crumb="Final Table Chop Calculator"
+        heading="Final Table Deal & ICM Chop Calculator"
+        helpAnswer={directAnswer}
+        faqs={CHOP_CALCULATOR_FAQS}
+        embed={isEmbed}
+        intro={isEmbed ? null : directAnswer}
+      >
         {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Final Table Chop Calculator</span>
-          </nav>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Final Table Deal &amp; ICM Chop Calculator
-        </h1>
-
-        {!isEmbed && (
-          <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> An <strong>Independent Chip Model (ICM) Chop</strong> Recursively Computes Each Seat Exact Probability Of Finishing In Every Remaining Payout Spot Using The Malmuth-Harville Theorem, Whereas A <strong>Linear Chip Chop</strong> Awards Everyone Last-Place Money And Splits The Surplus Strictly By Chip Percentage. Adding A <strong>10% Winner Save Amount</strong> Locks Up Immediate Equity While Preserving Championship Competition.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="Final Table Deal And ICM Chop Calculator"
-              toolPath={canonicalPath}
-              summaryText={`${dealMetrics.safeCount}-Handed Final Table (Prize Pool $${dealMetrics.totalPrizePool.toLocaleString('en-US')}, Save $${dealMetrics.safeSave.toLocaleString('en-US')}): Leader ICM = $${dealMetrics.rows[0]?.icmChop.toLocaleString('en-US')} Vs Chip Chop = $${dealMetrics.rows[0]?.chipChop.toLocaleString('en-US')}`}
-              presets={[
-                { id: 'ft_4h_leader', label: '4-Handed Dominant Leader (450K / 320K / 210K / 120K)', count: 4, stacks: [450000, 320000, 210000, 120000, 80000, 50000], payouts: [15000, 10000, 7000, 5000, 3500, 2500], save: 1500 },
-                { id: 'ft_3h_even', label: '3-Handed Balanced Podium ($30K / $20K / $14K)', count: 3, stacks: [400000, 360000, 320000, 120000, 80000, 50000], payouts: [30000, 20000, 14000, 5000, 3500, 2500], save: 3000 },
-                { id: 'ft_2h_hu', label: 'Heads-Up 2:1 Chip Lead ($25K Vs $15K)', count: 2, stacks: [800000, 400000, 210000, 120000, 80000, 50000], payouts: [25000, 15000, 7000, 5000, 3500, 2500], save: 2000 },
-              ]}
-              onSelectPreset={(p) => {
-                setPlayerCount(p.count);
-                setStacks(p.stacks);
-                setPayouts(p.payouts);
-                setSaveAmount(p.save);
-              }}
-            />
-          </>
+          <CalculatorShareAndPresets
+            toolTitle="Final Table Deal And ICM Chop Calculator"
+            toolPath={canonicalPath}
+            summaryText={`${dealMetrics.safeCount}-Handed Final Table (Prize Pool $${dealMetrics.totalPrizePool.toLocaleString('en-US')}, Save $${dealMetrics.safeSave.toLocaleString('en-US')}): Leader ICM = $${dealMetrics.rows[0]?.icmChop.toLocaleString('en-US')} Vs Chip Chop = $${dealMetrics.rows[0]?.chipChop.toLocaleString('en-US')}`}
+            presets={[
+              { id: 'ft_4h_leader', label: '4-Handed Dominant Leader (450K / 320K / 210K / 120K)', count: 4, stacks: [450000, 320000, 210000, 120000, 80000, 50000], payouts: [15000, 10000, 7000, 5000, 3500, 2500], save: 1500 },
+              { id: 'ft_3h_even', label: '3-Handed Balanced Podium ($30K / $20K / $14K)', count: 3, stacks: [400000, 360000, 320000, 120000, 80000, 50000], payouts: [30000, 20000, 14000, 5000, 3500, 2500], save: 3000 },
+              { id: 'ft_2h_hu', label: 'Heads-Up 2:1 Chip Lead ($25K Vs $15K)', count: 2, stacks: [800000, 400000, 210000, 120000, 80000, 50000], payouts: [25000, 15000, 7000, 5000, 3500, 2500], save: 2000 },
+            ]}
+            onSelectPreset={(p) => {
+              setPlayerCount(p.count);
+              setStacks(p.stacks);
+              setPayouts(p.payouts);
+              setSaveAmount(p.save);
+            }}
+          />
         )}
 
         {/* Interactive Final Table Deal Panel */}
-        <section
-          aria-label="Interactive Final Table Chop Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
-              Interactive Final Table ICM Vs. Chip Chop Solver
-            </h2>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              <button
-                type="button"
-                onClick={handleCopyScenarioLink}
-                style={{
-                  padding: '8px 14px',
-                  background: copiedLink ? '#059669' : '#25c8ff',
-                  color: '#020608',
-                  border: 0,
-                  borderRadius: '2px',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
-              >
-                {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
-              </button>
-              <button
-                type="button"
-                onClick={handleCopyDealSummary}
-                style={{
-                  padding: '8px 14px',
-                  background: copiedSummary ? '#059669' : '#020608',
-                  color: '#38bdf8',
-                  border: '1px solid #38bdf8',
-                  borderRadius: '2px',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                {copiedSummary ? 'Copied Deal Summary!' : 'Copy Final Table Deal Summary'}
-              </button>
-            </div>
+        <section className="sd-panel sd-tool-panel" aria-label="Interactive Final Table Chop Calculator">
+          <h2 className="sd-section-title">
+            Interactive Final Table ICM Vs. Chip Chop Solver
+          </h2>
+          <div className="sd-tool-actions">
+            <button
+              type="button"
+              className="sd-button sd-primary"
+              onClick={handleCopyScenarioLink}
+            >
+              {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
+            </button>
+            <button
+              type="button"
+              className="sd-button"
+              onClick={handleCopyDealSummary}
+            >
+              {copiedSummary ? 'Copied Deal Summary!' : 'Copy Final Table Deal Summary'}
+            </button>
           </div>
 
           {/* Top Controls: Remaining Players & Optional Save Amount */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Remaining Final Table Players (2 To 6)
-                <select
-                  value={playerCount}
-                  onChange={(e) => setPlayerCount(Number(e.target.value))}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value={2}>2 Players (Heads-Up Deal)</option>
-                  <option value={3}>3 Players (3-Handed Podium)</option>
-                  <option value={4}>4 Players (4-Handed Final Table)</option>
-                  <option value={5}>5 Players (5-Handed Final Table)</option>
-                  <option value={6}>6 Players (6-Max Final Table)</option>
-                </select>
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Remaining Final Table Players (2 To 6)</span>
+              <select
+                className="sd-select"
+                value={playerCount}
+                onChange={(e) => setPlayerCount(Number(e.target.value))}
+              >
+                <option value={2}>2 Players (Heads-Up Deal)</option>
+                <option value={3}>3 Players (3-Handed Podium)</option>
+                <option value={4}>4 Players (4-Handed Final Table)</option>
+                <option value={5}>5 Players (5-Handed Final Table)</option>
+                <option value={6}>6 Players (6-Max Final Table)</option>
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Optional Save Amount For Winner ($0 To $50,000)
-                <input
-                  type="number"
-                  min="0"
-                  max="50000"
-                  step="100"
-                  value={saveAmount}
-                  onChange={(e) => setSaveAmount(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Optional Save Amount For Winner ($0 To $50,000)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max="50000"
+                step="100"
+                value={saveAmount}
+                onChange={(e) => setSaveAmount(e.target.value)}
+              />
+            </label>
           </div>
 
           {/* Seat Stacks & Scheduled Payouts Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14, marginBottom: 22 }}>
+          <div className={r3.seatInputs}>
             {Array.from({ length: dealMetrics.safeCount }).map((_, idx) => (
-              <div
-                key={`seat-input-${idx + 1}`}
-                style={{
-                  background: '#020608',
-                  border: '1px solid #1e293b',
-                  borderRadius: '2px',
-                  padding: 14,
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: 10,
-                }}
-              >
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#38bdf8' }}>
-                  Seat #{idx + 1} Chip Stack
+              <div key={`seat-input-${idx + 1}`} className={r3.card + ' ' + r3.pair}>
+                <label className="sd-field">
+                  <span className="sd-field-label">Seat #{idx + 1} Chip Stack</span>
                   <input
+                    className="sd-input"
                     type="number"
+                    inputMode="numeric"
                     min="1"
                     step="5000"
                     value={stacks[idx]}
                     onChange={(e) => handleStackChange(idx, e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '8px 10px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#101a20',
-                      color: '#f8fafc',
-                      fontSize: 14,
-                      fontWeight: 700,
-                    }}
                   />
                 </label>
 
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#38bdf8' }}>
-                  Place #{idx + 1} Payout ($)
+                <label className="sd-field">
+                  <span className="sd-field-label">Place #{idx + 1} Payout ($)</span>
                   <input
+                    className="sd-input"
                     type="number"
+                    inputMode="decimal"
                     min="0"
                     step="250"
                     value={payouts[idx]}
                     onChange={(e) => handlePayoutChange(idx, e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '8px 10px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#101a20',
-                      color: '#34d399',
-                      fontSize: 14,
-                      fontWeight: 700,
-                    }}
                   />
                 </label>
               </div>
@@ -522,89 +365,65 @@ export default function ChopCalculatorPage({
           </div>
 
           {/* KPI Summary Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(205px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Remaining Prize Pool
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                ${dealMetrics.totalPrizePool.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Guaranteed Floor: ${dealMetrics.minPayout.toLocaleString('en-US')}
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Remaining Prize Pool</span>
+              <span className="sd-metric-value sd-emphasis">${dealMetrics.totalPrizePool.toLocaleString('en-US')}</span>
+              <span className="sd-metric-note">Guaranteed Floor: ${dealMetrics.minPayout.toLocaleString('en-US')}</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Trophy Save Set Aside
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                ${dealMetrics.safeSave.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Chopped Immediately: ${dealMetrics.poolAfterSave.toLocaleString('en-US')}
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Trophy Save Set Aside</span>
+              <span className="sd-metric-value">${dealMetrics.safeSave.toLocaleString('en-US')}</span>
+              <span className="sd-metric-note">Chopped Immediately: ${dealMetrics.poolAfterSave.toLocaleString('en-US')}</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Total Chips In Play
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {dealMetrics.totalChips.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Average Stack: {Math.round(dealMetrics.totalChips / dealMetrics.safeCount).toLocaleString('en-US')}
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Total Chips In Play</span>
+              <span className="sd-metric-value">{dealMetrics.totalChips.toLocaleString('en-US')}</span>
+              <span className="sd-metric-note">Average Stack: {Math.round(dealMetrics.totalChips / dealMetrics.safeCount).toLocaleString('en-US')}</span>
             </div>
           </div>
 
           {/* Side-By-Side Comparison Table */}
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#020608', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 12px', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Side-By-Side Final Table Deal Comparison: Exact Malmuth-Harville ICM Vs. Linear Chip Chop Vs. Save-Amount Hybrid
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Seat</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Chip Stack (%)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Original Payout</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Exact ICM Chop ($)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Linear Chip Chop ($)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Save-Amount Chop ($)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>ICM Vs Chip Chop Delta</th>
+                <tr>
+                  <th scope="col">Seat</th>
+                  <th scope="col">Chip Stack (%)</th>
+                  <th scope="col">Original Payout</th>
+                  <th scope="col">Exact ICM Chop ($)</th>
+                  <th scope="col">Linear Chip Chop ($)</th>
+                  <th scope="col">Save Deal, ICM ($)</th>
+                  <th scope="col">ICM Vs Chip Chop Delta</th>
                 </tr>
               </thead>
               <tbody>
                 {dealMetrics.rows.map((row) => (
-                  <tr key={row.seat} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>
+                  <tr key={row.seat}>
+                    <td className="sd-cell-head" data-label="Seat">
                       Seat #{row.seat}
                     </td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
+                    <td data-label="Chip Stack (%)">
                       {row.stack.toLocaleString('en-US')} ({row.chipPct}%)
                     </td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>
+                    <td data-label="Original Payout">
                       ${row.scheduledPrize.toLocaleString('en-US')}
                     </td>
-                    <td style={{ padding: '10px 14px', fontWeight: 800, color: '#25c8ff' }}>
+                    <td className="sd-cell-emphasis" data-label="Exact ICM Chop ($)">
                       ${row.icmChop.toLocaleString('en-US')}
                     </td>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#cbd5e1' }}>
+                    <td className="sd-cell-value" data-label="Linear Chip Chop ($)">
                       ${row.chipChop.toLocaleString('en-US')}
                     </td>
-                    <td style={{ padding: '10px 14px', fontWeight: 800, color: '#38bdf8' }}>
+                    <td className="sd-cell-emphasis" data-label="Save Deal, ICM ($)">
                       ${row.saveChop.toLocaleString('en-US')}
                     </td>
-                    <td
-                      style={{
-                        padding: '10px 14px',
-                        fontWeight: 700,
-                        color: row.deltaIcmVsChip >= 0 ? '#34d399' : '#f87171',
-                      }}
-                    >
+                    <td className={row.deltaIcmVsChip >= 0 ? r3.gain : r3.loss} data-label="ICM Vs Chip Chop Delta">
                       {row.deltaIcmVsChip >= 0 ? '+' : '-'}${Math.abs(row.deltaIcmVsChip).toLocaleString('en-US')}
                     </td>
                   </tr>
@@ -612,10 +431,13 @@ export default function ChopCalculatorPage({
               </tbody>
             </table>
           </div>
+          <p data-chop-method-line="true" className="sd-tool-note">
+            {CHOP_METHOD_LINE} Save Deal: {SAVE_DEAL_DEFINITION}
+          </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="chop-calculator"
               toolName="Final Table ICM Deal & Chop Calculator"
@@ -631,36 +453,36 @@ export default function ChopCalculatorPage({
               context="tools-chop-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Reference Matrix */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Final Table Deal Negotiation Benchmarks: ICM Vs. Chip Chop
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                How Stack Distribution Affects Malmuth-Harville ICM Equity Compared To Linear Chip Chop Formulas
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack sd-stack-text">
+              <caption>
+                How Stack Distribution Affects Malmuth-Harville ICM Equity Compared To Linear Chip Chop, Computed By This Calculator For Each Scenario
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Final Table Configuration</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Exact ICM Allocation</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Linear Chip Chop Allocation</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Mathematical Bias</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Negotiation Strategy</th>
+                <tr>
+                  <th scope="col">Final Table Configuration</th>
+                  <th scope="col">Exact ICM Allocation</th>
+                  <th scope="col">Linear Chip Chop Allocation</th>
+                  <th scope="col">Difference</th>
+                  <th scope="col">What It Shows</th>
                 </tr>
               </thead>
               <tbody>
                 {CHOP_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.scenario} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.scenario}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.icmShare}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.chipChopShare}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.winnerBias}</td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.negotiationNote}</td>
+                  <tr key={row.scenario}>
+                    <td className="sd-cell-head" data-label="Final Table Configuration">{row.scenario}</td>
+                    <td className="sd-cell-emphasis" data-label="Exact ICM Allocation">{row.icmShare}</td>
+                    <td className="sd-cell-value" data-label="Linear Chip Chop Allocation">{row.chipChopShare}</td>
+                    <td data-label="Difference">{row.winnerBias}</td>
+                    <td data-label="What It Shows">{row.negotiationNote}</td>
                   </tr>
                 ))}
               </tbody>
@@ -669,24 +491,24 @@ export default function ChopCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Tournament ICM &amp; Payout Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/icm-calculator" className="sd-button sd-primary">
               Full Tournament ICM &amp; Bubble Factor Solver
             </Link>
-            <Link href="/tools/payout-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/payout-calculator" className="sd-button">
               TDA Tournament Payout Calculator
             </Link>
-            <Link href="/tools/staking-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/staking-calculator" className="sd-button">
               Staking &amp; Markup Split Calculator
             </Link>
-            <Link href="/tools/poker-tax-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/poker-tax-calculator" className="sd-button">
               US Poker Tax &amp; Form W-2G Calculator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -724,8 +546,8 @@ export default function ChopCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

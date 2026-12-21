@@ -143,6 +143,38 @@ async function run() {
     report.before = { messages: before.total, notifications: before.header.notificationCount, clubs: before.workspaces[0].clubs.length };
     report.checks.push('Authenticated header counts match every reachable workspace and tab');
 
+    // Compare with the designated caller's public read. Keep account details
+    // out of assertions and receipts, including on a privacy failure.
+    report.phase = 'account-lookup';
+    const dock = await api('/api/messenger/get-conversations', { workspace: 'dock' });
+    const permission = await auth.rpc('fn_is_platform_admin');
+    assert.ok(!permission.error && typeof permission.data === 'boolean', 'Staff check unavailable');
+    const direct = dock.conversations.filter(row => !row.is_group && !row.isAccounting &&
+      row.otherUser?.id && !row.otherUser.is_club_identity);
+    assert.ok(dock.conversations.every(row => !row.staffName || (permission.data === true &&
+      direct.includes(row) && row.staffName.viewerId === session.user.id)), 'Unexpected private name');
+    const managesKings = dock.clubs.some(club =>
+      club.id === 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4' && club.canManage === true);
+    assert.ok(dock.conversations.every(row => {
+      if (!managesKings || !direct.includes(row) || !row.pokerAlias) return !row.kingsManager;
+      return row.kingsManager?.viewerId === session.user.id &&
+        row.kingsManager.playerId === row.otherUser.id;
+    }), 'Unexpected player management destination');
+    report.coverage.kingsManagementLinks = direct.filter(row => row.kingsManager).length;
+    report.checks.push('Kings Club links match the signed-in manager and direct-message peer');
+    report.coverage.directAccounts = direct.length;
+    report.coverage.staffNames = direct.filter(row => row.staffName).length;
+    const peer = direct.find(row => row.otherUser.username);
+    if (direct.length) {
+      assert.ok(direct.every(row => Object.hasOwn(row, 'pokerAlias')), 'Missing account projection');
+      if (peer) {
+        const profile = await auth.from('profiles').select('username').eq('id', peer.otherUser.id).maybeSingle();
+        assert.ok(!profile.error && profile.data?.username?.trim() === peer.pokerAlias, 'Unexpected poker alias');
+        report.checks.push('Dock alias matches the public account username');
+      }
+    }
+    report.checks.push('Private names respect the signed-in viewer and platform role');
+
     report.phase = 'browser-start';
     const { chromium } = await import('playwright');
     browser = await chromium.launch({ headless: true });
@@ -218,6 +250,15 @@ async function run() {
       assert.ok(loaded.has(conversation.id) && messageReceipts.has(conversation.id), 'Selected visible conversation had no successful read receipt');
       const refreshed = await api('/api/messenger/get-conversations', { workspace: 'resolve', conversationId: conversation.id });
       assert.equal(refreshed.conversation?.unreadCount, 0, 'Persisted conversation unread count did not clear');
+      const target = refreshed.conversation;
+      if (managesKings && target?.pokerAlias && target.otherUser?.id && !target.is_group &&
+          !target.isAccounting && !target.otherUser.is_club_identity) {
+        const path = '/hub/club-arena/clubs/kings-club/members/' + target.otherUser.id;
+        const linked = await page.locator('.messenger-page main a[title="Manage Player In A New Tab"]')
+          .evaluateAll((links, expected) => links.some(link => link.getAttribute('href') === expected), path);
+        assert.ok(linked, 'The conversation did not link to the matching Kings Club record');
+        report.coverage.renderedPlayerLinks = (report.coverage.renderedPlayerLinks || 0) + 1;
+      }
       // Refresh, then reopen the same conversation from its link. Messenger
       // removes ?conversation= from the address once it has opened the chat,
       // so a bare reload lands on the inbox; the reopen is explicit. The read

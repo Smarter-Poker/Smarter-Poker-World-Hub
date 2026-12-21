@@ -33,7 +33,13 @@ const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 /** The last migration that (re)defines `fn`, by name or by pg_get_functiondef rewrite. */
 // Additive exact-once patches that keep every earlier line of the function and
 // are pinned by their own tests; the content checks here read the full definer.
-const ADDITIVE_PATCHES = new Set(['20261206214455_trivia_daily_earns_nightly_seat.sql']);
+const ADDITIVE_PATCHES = new Set([
+    '20261206214455_trivia_daily_earns_nightly_seat.sql',
+    // Adds the one-per-person identity rule in place (ledger 179); the base rule is unchanged.
+    '20261217224820_trivia_free_entry_one_per_identity.sql',
+    // Adds the 1 PM mention to the noon invite in place (ledger 200); checked by its own test below.
+    '20261219002418_trivia_noon_invite_names_the_1_pm_event.sql',
+]);
 
 function latestDefiner(fn) {
     return files.filter(f => !ADDITIVE_PATCHES.has(f)).filter(f => {
@@ -250,4 +256,16 @@ test('Daily results invite players to tonight\'s Nightly and the Nightly page li
     assert.match(sections, /href="\/hub\/trivia\/daily"[^>]*>Warm Up With The Daily</);
     assert.match(sections, /\.\.\.prizePoolRows\(tournament\)/);
     for (const text of [card, sections]) assert.doesNotMatch(text, /—/, 'no em dashes in product copy');
+});
+
+test('the noon invite names the 1 PM event while it is open (ledger 200)', () => {
+    // Every file from the patch on that defines the invite must carry the mention.
+    const patch = files.findIndex(f => f.endsWith('_trivia_noon_invite_names_the_1_pm_event.sql'));
+    assert.ok(patch >= 0);
+    for (const file of files.slice(patch)) {
+        const sql = readMigration(file);
+        if (!sql.includes('FUNCTION public.trivia_dispatch_nightly_invites_v1(')
+            && !sql.includes("pg_get_functiondef('public.trivia_dispatch_nightly_invites_v1(")) continue;
+        assert.match(sql, /Also Today At 1 PM CT\./, `${file} drops the 1 PM mention`);
+    }
 });

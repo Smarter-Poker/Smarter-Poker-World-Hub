@@ -56,11 +56,11 @@ export function Series({request,opponentKey,name}) {
     if(!rows)return <p role="status">Loading Series...</p>;
     const s=summarizeSeries(rows,size);
     return <details data-pvp-series-tracker="true" className="pvp-panel">
-        <summary>Best Of {size} Vs <bdi data-preserve-case="true">{name}</bdi> · {s.wins} - {s.losses}</summary>
+        <summary>Recent Matches Vs <bdi data-preserve-case="true">{name}</bdi></summary>
         {summary && <p>Lifetime · {summary.wins} Wins · {summary.losses} Losses · {summary.ties} Ties · {summary.netDiamonds} Net Diamonds</p>}
         {[3,5].map(n=><button className="pvp-control" key={n} aria-pressed={n===size} onClick={()=>setSize(n)}>Best Of {n}</button>)}
-        <p>{s.closed ? (s.wins>s.losses?'Series Won':'Series Lost') : s.decider?'Sudden Death · Next Win Takes The Series':'First To '+((size+1)/2)+' Wins'} · {s.ties} Tied</p>
-        <small>Tracked Across Your Latest 20 Meetings. Each Match Settles Separately. Ties Do Not Count Toward The Win Target. No Automatic Entry.</small>
+        <p>Best Of {size} Preview · {s.wins} Wins · {s.losses} Losses · {s.ties} Tied</p>
+        <small>Preview Based On Recent Meetings. See Same Opponent For Your Wagered Series Score.</small>
     </details>;
 }
 
@@ -73,9 +73,9 @@ export function Practice({items}) {
     return <details className="pvp-panel" data-pvp-practice="true"><summary>Practice Missed Questions ({missed.length})</summary>
         {!q ? <button className="pvp-control" onClick={()=>setIndex(0)}>Practice Again</button> : <>
         <p>Question {index+1} Of {missed.length} · Practice Only</p>
-        <TriviaCardText text={q.question} structured cardStyle="mini" />
-        {q.options.map((opt,i)=><button key={i} className="pvp-control" disabled={choice!==null} aria-pressed={choice===i} onClick={()=>setChoice(i)}><TriviaCardText text={opt} cardStyle="mini"/></button>)}
-        {choice!==null && <div role="status">
+        <span data-question-content="true"><TriviaCardText text={q.question} structured cardStyle="mini" /></span>
+        {q.options.map((opt,i)=><button key={i} className="pvp-control" data-question-content="true" disabled={choice!==null} aria-pressed={choice===i} onClick={()=>setChoice(i)}><TriviaCardText text={opt} cardStyle="mini"/></button>)}
+        {choice!==null && <div role="status" data-question-content="true">
             <strong>{choice===q.correctIndex?'Correct':'Correct Answer'} · <TriviaCardText text={q.options[q.correctIndex]} cardStyle="mini"/></strong>
             {q.explanation && <p><TriviaCardText text={q.explanation} cardStyle="mini"/></p>}
             <button className="pvp-control" onClick={()=>{setChoice(null);setIndex(i=>i+1);}}>{index+1===missed.length?'Finish Practice':'Next Question'}</button>

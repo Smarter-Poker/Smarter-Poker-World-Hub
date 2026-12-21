@@ -288,6 +288,14 @@ export default async function handler(req, res) {
             }
             suppressed += 1;
 
+            // Mirror bounce/complaint to smarter_private.lead_contacts so Mac Lead
+            // Watcher immediately stops sending follow-ups to dead addresses.
+            if (typeof sb.rpc === 'function') {
+                try {
+                    await sb.rpc('fn_record_lead_bounce', { p_email: email });
+                } catch { /* non-blocking lead bounce suppression */ }
+            }
+
             const { data: matchedProfiles } = await sb
                 .from('profiles')
                 .select('id')
@@ -301,6 +309,18 @@ export default async function handler(req, res) {
                         { user_id: profile.id, marketing_enabled: false, updated_at: nowIso },
                         { onConflict: 'user_id' }
                     );
+                try {
+                    const bounceDetail = String(
+                        event?.data?.bounce?.message
+                        || event?.data?.bounce?.type
+                        || (type === 'email.complained' ? 'spam_complaint' : 'email_bounced')
+                    ).trim().slice(0, 180);
+                    await sb
+                        .from('club_invite_promo_offers')
+                        .update({ email_bounce_reason: bounceDetail, updated_at: nowIso })
+                        .eq('user_id', profile.id)
+                        .in('status', ['pending', 'manual_review']);
+                } catch { /* non-blocking offer bounce stamp */ }
             }
         }
     } catch (err) {

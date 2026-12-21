@@ -18,35 +18,62 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  BOUNTY_DEFAULTS,
+  BOUNTY_MODEL_LINE,
+  bountyReferenceRows,
+  solveBountySpot,
+  toNumber,
+} from '../../src/lib/poker/tools/bounty-calculator.mjs';
+import { mysteryDrumStateRows } from '../../src/lib/poker/tools/mystery-bounty-tracker.mjs';
 
-const PKO_STAGE_CONVERSIONS = [
-  { stage: 'Tournament Start (Level 1 - 100% Starting Stacks)', bountyRatio: '1.0x Starting Bounty', bountyPowerPct: '33.3% Of Starting Stack', chipValue20k: '6,667 Chips', equityDiscount: '5% To 7% Wider Call' },
-  { stage: 'Late Registration Close (Average Stack 2x Starting)', bountyRatio: '1.0x Base Bounty', bountyPowerPct: '37.0% Of Starting Stack', chipValue20k: '7,400 Chips', equityDiscount: '6% To 8% Wider Call' },
-  { stage: 'Mid-Stage PKO (2x Doubled Bounty Target)', bountyRatio: '2.0x Progressive Bounty', bountyPowerPct: '74.0% Of Starting Stack', chipValue20k: '14,800 Chips', equityDiscount: '11% To 14% Wider Call' },
-  { stage: 'Late-Stage PKO (4x Super Bounty Target)', bountyRatio: '4.0x Progressive Bounty', bountyPowerPct: '160.0% Of Starting Stack', chipValue20k: '32,000 Chips', equityDiscount: '18% To 24% Wider Call' },
-  { stage: 'Final Table PKO (ICM Pressure + Large Bounties)', bountyRatio: '6.0x+ Progressive Bounty', bountyPowerPct: '240.0% Of Starting Stack', chipValue20k: '48,000 Chips', equityDiscount: 'Adjusted By Bubble Factor' },
+const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
+
+// Reference rows are generated from the shared modules for a stated example.
+// Nothing in either table is typed in.
+const PKO_REFERENCE_EXAMPLE = { startStack: 20000, startBounty: 50, regularPerEntry: 50, immediateSharePct: 50, pot: 30000, call: 20000 };
+const PKO_REFERENCE_ROWS = bountyReferenceRows(PKO_REFERENCE_EXAMPLE);
+
+const MYSTERY_REFERENCE_EXAMPLE = { players: 1000, startChips: 40000, fee: 300, pot: 140000, call: 100000 };
+const MYSTERY_REFERENCE_NOTES = [
+  'Every Unopened Envelope Has The Same Expectation',
+  'Small Envelopes Pulled First Raise The Average',
+  'The Average Falls The Moment The Top Prize Leaves',
 ];
-
-const MYSTERY_BOUNTY_EXAMPLES = [
-  { scenario: 'Standard Mystery Phase Start (All Top Envelopes Live)', avgEnvelope: '1.0x Base Buy-In', chipEquivPct: '50% To 66% Starting Stack', callAdjustment: 'Call 10% To 14% Wider When Covering', strategyNote: 'Prioritize Chip Accumulation Before ITM' },
-  { scenario: 'Top Jackpot Envelope Still Unclaimed (15 Players Left)', avgEnvelope: '2.2x Base Buy-In', chipEquivPct: '120%+ Starting Stack', callAdjustment: 'Call 18% To 25% Wider When Covering', strategyNote: 'Aggressively Isolate Short Stacks' },
-  { scenario: 'Top Jackpot Envelope Already Pulled Early', avgEnvelope: '0.55x Base Buy-In', chipEquivPct: '28% Starting Stack', callAdjustment: 'Revert Near Standard MTT ICM Ranges', strategyNote: 'Avoid High-Variance Marginal Calls' },
-  { scenario: 'Short Stack Covered By All Opponents (Cannot Win Bounty)', avgEnvelope: '0.0x Effective Value', chipEquivPct: '0 Chips Won On Shove', callAdjustment: 'Zero Bounty Discount (Tighter Shove Range)', strategyNote: 'Shove High-Card Equity Hands Only' },
+const MYSTERY_REFERENCE_ROWS = [
+  ...mysteryDrumStateRows(MYSTERY_REFERENCE_EXAMPLE).map((row, i) => ({
+    scenario: row.drumState,
+    avgEnvelope: `$${fmtInt(row.avgEnvelopeDollars)}`,
+    chipEquiv: `+${fmtInt(row.chipEquivalent)} Chips (${row.chipEquivalentInStartStacks.toFixed(1)}x Starting Stack)`,
+    requiredEquity: `${row.adjustedRequiredEquityPct.toFixed(1)}% (${row.standardRequiredEquityPct.toFixed(1)}% Without A Bounty)`,
+    note: MYSTERY_REFERENCE_NOTES[i],
+  })),
+  (() => {
+    const plain = solveBountySpot({ targetBounty: 0, pot: MYSTERY_REFERENCE_EXAMPLE.pot, call: MYSTERY_REFERENCE_EXAMPLE.call });
+    return {
+      scenario: 'You Do Not Cover The All-In Player (No Bounty Can Be Won)',
+      avgEnvelope: '$0',
+      chipEquiv: '+0 Chips',
+      requiredEquity: `${plain.adjustedRequiredEquityPct.toFixed(1)}% (Plain Pot Odds)`,
+      note: 'A Bounty Only Counts When You Cover The Player',
+    };
+  })(),
 ];
 
 const BOUNTY_CALCULATOR_FAQS = [
   {
     question: 'How Do You Convert A PKO Bounty Into Tournament Chips?',
     answer:
-      'In A Standard 50% Progressive Knockout (PKO) Tournament, An Initial Starting Knockout Is Worth Exactly 33.3% (One-Third) Of A Starting Stack In Chips. If The Starting Stack Is 20,000 Chips, Each Starting Bounty Unit Adds 6,667 Extra Chips To The Pot When You Cover The All-In Player.',
+      `Divide The Cash You Win Right Now By The Dollars Each Chip Is A Claim On (Its Share Of The Regular Prize Pool Plus The Bounty Money That Is Not Paid Out On Elimination): Bounty Chips = Cash Won Now / Dollars Per Chip, Where Dollars Per Chip = (Regular Prize Pool Dollars + Bounty Dollars Not Paid On Elimination) / Chips In Play. In A Progressive Knockout With A 20,000 Starting Stack, $50 Of Each Entry In The Regular Pool And A $50 Starting Bounty, Half The Bounty ($25) Is Paid Now, So One Starting Bounty Is Worth ${fmtInt(PKO_REFERENCE_ROWS[0].chipEquivalent)} Chips. This Is Chip-Proportional Value And Does Not Include ICM.`,
   },
   {
     question: 'How Does Bounty Power Change Required Calling Equity?',
     answer:
-      'Add The Bounty Chip Equivalent Directly To The Current Pot Before Dividing Your Call Size: Adjusted Required Equity = Call / (PotBeforeCall + Call + BountyChips). This Reduces Break-Even Calling Equity By 5% To 20% Depending On Stack Size.',
+      'Add The Bounty Chip Equivalent Directly To The Current Pot Before Dividing Your Call Size: Adjusted Required Equity = Call / (PotBeforeCall + Call + BountyChips). The Bigger The Bounty Relative To The Pot, The Bigger The Drop.',
   },
   {
     question: 'How Do Mystery Bounty Calculations Differ From PKO Tournaments?',
@@ -61,69 +88,72 @@ export default function BountyCalculatorPage({
   initialTargetBounty = 100,
   initialPotChips = 15000,
   initialCallChips = 10000,
+  initialRegularPerEntry = null,
+  initialImmediateSharePct = 50,
 }) {
   const [startingStack, setStartingStack] = useState(initialStartingStack);
   const [startBounty, setStartBounty] = useState(initialStartBounty);
   const [targetBounty, setTargetBounty] = useState(initialTargetBounty);
   const [potChips, setPotChips] = useState(initialPotChips);
   const [callChips, setCallChips] = useState(initialCallChips);
+  // Blank means "same as the starting bounty" (an even split between pool and bounty).
+  const [regularPerEntry, setRegularPerEntry] = useState(initialRegularPerEntry ?? '');
+  const [immediateSharePct, setImmediateSharePct] = useState(initialImmediateSharePct);
 
   useSolvedSpotUrlSync(
     {
       startStack: startingStack,
       startBounty,
       targetBounty,
+      regular: regularPerEntry,
+      nowPct: immediateSharePct,
       pot: potChips,
       call: callChips,
     },
     {
-      startStack: (v) => setStartingStack(Math.max(1000, Number(v) || 20000)),
-      startBounty: (v) => setStartBounty(Math.max(1, Number(v) || 50)),
-      targetBounty: (v) => setTargetBounty(Math.max(0, Number(v) || 100)),
-      pot: (v) => setPotChips(Math.max(100, Number(v) || 15000)),
-      call: (v) => setCallChips(Math.max(100, Number(v) || 10000)),
+      startStack: (v) => setStartingStack(Math.max(100, toNumber(v, BOUNTY_DEFAULTS.startStack))),
+      startBounty: (v) => setStartBounty(Math.max(0.01, toNumber(v, BOUNTY_DEFAULTS.startBounty))),
+      targetBounty: (v) => setTargetBounty(Math.max(0, toNumber(v, BOUNTY_DEFAULTS.targetBounty))),
+      regular: (v) => setRegularPerEntry(toNumber(v, '') === '' ? '' : Math.max(0.01, toNumber(v, ''))),
+      nowPct: (v) => setImmediateSharePct(Math.max(0, Math.min(100, toNumber(v, BOUNTY_DEFAULTS.immediateSharePct)))),
+      pot: (v) => setPotChips(Math.max(0, toNumber(v, BOUNTY_DEFAULTS.pot))),
+      call: (v) => setCallChips(Math.max(1, toNumber(v, BOUNTY_DEFAULTS.call))),
     }
   );
 
   const metrics = useMemo(() => {
-    const safeStartStack = Math.max(1000, Number(startingStack) || 20000);
-    const safeStartBounty = Math.max(1, Number(startBounty) || 50);
-    const safeTargetBounty = Math.max(0, Number(targetBounty) || 100);
-    const safePot = Math.max(100, Number(potChips) || 15000);
-    const safeCall = Math.max(100, Number(callChips) || 10000);
-
-    // Standard PKO Bounty Power Factor: 1 starting knockout (50% captured in cash, 50% added to head)
-    // equals 1/3 (33.33%) of a starting stack in early/mid stages.
-    const oneStartingBountyChips = safeStartStack / 3;
-    const bountyMultiplier = safeTargetBounty / safeStartBounty;
-    const bountyChipEquivalent = Math.round(oneStartingBountyChips * bountyMultiplier);
-
-    const standardFinalPot = safePot + safeCall;
-    const standardReqEquity = (safeCall / standardFinalPot) * 100;
-
-    const bountyAdjustedPot = safePot + safeCall + bountyChipEquivalent;
-    const bountyAdjustedReqEquity = (safeCall / bountyAdjustedPot) * 100;
-    const equityDiscount = Math.max(0, standardReqEquity - bountyAdjustedReqEquity);
-    const effectivePotOddsRatio = (safePot + bountyChipEquivalent) / safeCall;
+    const spot = solveBountySpot({
+      startStack: startingStack,
+      startBounty,
+      targetBounty,
+      regularPerEntry: regularPerEntry === '' ? undefined : regularPerEntry,
+      immediateSharePct,
+      pot: potChips,
+      call: callChips,
+    });
 
     return {
-      safeStartStack: safeStartStack.toLocaleString('en-US'),
-      safeStartBounty,
-      safeTargetBounty,
-      bountyMultiplier: bountyMultiplier.toFixed(2),
-      bountyChipEquivalent: bountyChipEquivalent.toLocaleString('en-US'),
-      standardReqEquity: standardReqEquity.toFixed(1),
-      bountyAdjustedReqEquity: bountyAdjustedReqEquity.toFixed(1),
-      equityDiscount: equityDiscount.toFixed(1),
-      effectivePotOddsRatio: effectivePotOddsRatio.toFixed(2),
+      safeStartStack: spot.startStack.toLocaleString('en-US'),
+      safeStartBounty: spot.startBounty,
+      safeTargetBounty: spot.targetBounty,
+      safeRegularPerEntry: spot.regularPerEntry,
+      immediateSharePct: spot.immediateSharePct,
+      bountyCashNow: Number.isInteger(spot.bountyCashNow) ? String(spot.bountyCashNow) : spot.bountyCashNow.toFixed(2),
+      bountyMultiplier: spot.bountyMultiplier.toFixed(2),
+      bountyChipEquivalent: spot.chipEquivalent.toLocaleString('en-US'),
+      chipPctOfStartStack: spot.chipEquivalentPctOfStartStack.toFixed(1),
+      standardReqEquity: spot.standardRequiredEquityPct.toFixed(1),
+      bountyAdjustedReqEquity: spot.adjustedRequiredEquityPct.toFixed(1),
+      equityDiscount: spot.equityDiscountPct.toFixed(1),
+      effectivePotOddsRatio: spot.effectivePotOddsRatio.toFixed(2),
     };
-  }, [startingStack, startBounty, targetBounty, potChips, callChips]);
+  }, [startingStack, startBounty, targetBounty, regularPerEntry, immediateSharePct, potChips, callChips]);
 
   const canonicalPath = '/tools/bounty-calculator';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const pageTitle = 'PKO & Mystery Bounty Chip Equity Calculator';
   const pageDesc =
-    'Convert Progressive Knockout (PKO) And Mystery Bounty Dollar Values Into Exact Tournament Chip Equivalents, Bounty Power Ratios, And Adjusted Calling Pot Odds.';
+    'Convert Progressive Knockout (PKO) And Mystery Bounty Dollar Values Into Tournament Chip Equivalents (Cash Won Now Divided By Dollars Per Chip) And Bounty-Adjusted Calling Pot Odds.';
 
   const schema = useMemo(() => {
     return hubProductSchema({
@@ -144,7 +174,7 @@ export default function BountyCalculatorPage({
         steps: [
           {
             name: 'Enter Tournament Starting Stack And Initial Bounty',
-            text: 'Input The Event Starting Chip Count And Initial Knockout Value To Establish The Baseline 33.3% Bounty Power Factor.',
+            text: 'Input The Starting Stack, The Starting Bounty, And The Regular Prize Pool Dollars Per Entry So The Calculator Knows What One Chip Is Worth.',
           },
           {
             name: 'Input Target Opponent Bounty And Pot Size',
@@ -152,15 +182,18 @@ export default function BountyCalculatorPage({
           },
           {
             name: 'Compare Standard Vs. Bounty-Adjusted Required Equity',
-            text: 'Review The Exact Chip Equivalent Added To The Pot And The Reduced Break-Even Equity Needed To Call Profitably.',
+            text: 'Review The Chip Equivalent Added To The Pot And The Reduced Break-Even Equity Needed To Call Profitably.',
           },
         ],
       },
     });
   }, [pageDesc]);
 
+  const introText =
+    'In Progressive Knockout (PKO) And Mystery Bounty Tournaments, Eliminating A Covered Opponent Awards Immediate Cash Plus Added Bounty Equity, Lowering The Break-Even Equity Required To Call An All-In. Enter Your Tournament Starting Stack, Bounty Values, And Current Pot Below To Calculate Bounty Chip Equivalents And Adjusted Calling Thresholds.';
+
   return (
-    <div style={{ minHeight: '100vh', background: '#070b14', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -168,23 +201,14 @@ export default function BountyCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1020, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-          <Link href="/" style={{ color: '#38bdf8', textDecoration: 'none' }}>Smarter.Poker</Link>
-          {' / '}
-          <Link href="/tools/poker-odds-calculator" style={{ color: '#38bdf8', textDecoration: 'none' }}>Poker Tools</Link>
-          {' / '}
-          <span>PKO &amp; Mystery Bounty Calculator</span>
-        </nav>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          PKO &amp; Mystery Bounty Chip Equity &amp; Pot Odds Calculator
-        </h1>
-
-        <p style={{ fontSize: 17, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-          In Progressive Knockout (PKO) And Mystery Bounty Tournaments, Eliminating A Covered Opponent Awards Immediate Cash Plus Added Bounty Equity, Lowering The Break-Even Equity Required To Call An All-In. Enter Your Tournament Starting Stack, Bounty Values, And Current Pot Below To Calculate Exact Bounty Chip Equivalents And Adjusted Calling Thresholds.
-        </p>
-
+      <ToolPageShell
+        slug="bounty-calculator"
+        crumb="PKO & Mystery Bounty Calculator"
+        heading="PKO & Mystery Bounty Chip Equity & Pot Odds Calculator"
+        helpAnswer={introText}
+        faqs={BOUNTY_CALCULATOR_FAQS}
+        intro={<p className="sd-tool-lead">{introText}</p>}
+      >
         <CalculatorShareAndPresets
           toolTitle="PKO And Mystery Bounty Chip Equity Calculator"
           toolPath={canonicalPath}
@@ -200,156 +224,216 @@ export default function BountyCalculatorPage({
             setTargetBounty(p.targetBounty);
             setPotChips(p.pot);
             setCallChips(p.call);
+            setRegularPerEntry('');
+            setImmediateSharePct(50);
           }}
         />
 
         {/* Interactive Calculator Grid */}
-        <section style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-          gap: 20,
-          marginBottom: 36,
-        }}>
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 0, padding: 24 }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
+        <section className="sd-tool-grid" aria-label="PKO And Mystery Bounty Calculator">
+          <div className="sd-panel sd-tool-panel">
+            <h2 className="sd-section-title">
               1. Tournament &amp; Bounty Inputs
             </h2>
 
-            <div style={{ marginBottom: 14 }}>
-              <label htmlFor="start-stack-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
-                Tournament Starting Stack (Chips)
-              </label>
-              <input
-                id="start-stack-input"
-                type="number"
-                min="1000"
-                step="1000"
-                value={startingStack}
-                onChange={(e) => setStartingStack(Number(e.target.value))}
-                style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
-              />
-            </div>
+            <div className="sd-tool-fields">
+              <div className="sd-field">
+                <label htmlFor="start-stack-input" className="sd-field-label">
+                  Tournament Starting Stack (Chips)
+                </label>
+                <input
+                  id="start-stack-input"
+                  className="sd-input"
+                  type="number"
+                  inputMode="numeric"
+                  min="1000"
+                  step="1000"
+                  value={startingStack}
+                  onChange={(e) => setStartingStack(Number(e.target.value))}
+                />
+              </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
-              <div>
-                <label htmlFor="start-bounty-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
-                  Initial Bounty ($)
+              <div className="sd-field">
+                <label htmlFor="start-bounty-input" className="sd-field-label">
+                  Starting Bounty ($)
                 </label>
                 <input
                   id="start-bounty-input"
+                  className="sd-input"
                   type="number"
+                  inputMode="decimal"
                   min="1"
                   value={startBounty}
                   onChange={(e) => setStartBounty(Number(e.target.value))}
-                  style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
                 />
               </div>
-              <div>
-                <label htmlFor="target-bounty-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
+
+              <div className="sd-field">
+                <label htmlFor="target-bounty-input" className="sd-field-label">
                   Target Bounty ($)
                 </label>
                 <input
                   id="target-bounty-input"
+                  className="sd-input"
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   value={targetBounty}
                   onChange={(e) => setTargetBounty(Number(e.target.value))}
-                  style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
                 />
               </div>
-            </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div>
-                <label htmlFor="pot-chips-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
+              <div className="sd-field">
+                <label htmlFor="regular-per-entry-input" className="sd-field-label">
+                  Regular Prize Pool Per Entry ($)
+                </label>
+                <input
+                  id="regular-per-entry-input"
+                  className="sd-input"
+                  type="number"
+                  inputMode="decimal"
+                  min="0.01"
+                  placeholder={`Same As Starting Bounty ($${metrics.safeStartBounty})`}
+                  value={regularPerEntry}
+                  onChange={(e) => setRegularPerEntry(e.target.value)}
+                />
+              </div>
+
+              <div className="sd-field">
+                <label htmlFor="immediate-share-input" className="sd-field-label">
+                  Bounty Paid Now (%)
+                </label>
+                <input
+                  id="immediate-share-input"
+                  className="sd-input"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value={immediateSharePct}
+                  onChange={(e) => setImmediateSharePct(e.target.value)}
+                />
+              </div>
+
+              <div className="sd-field">
+                <label htmlFor="pot-chips-input" className="sd-field-label">
                   Pot Before Call (Chips)
                 </label>
                 <input
                   id="pot-chips-input"
+                  className="sd-input"
                   type="number"
-                  min="100"
+                  inputMode="numeric"
+                  min="0"
                   step="500"
                   value={potChips}
                   onChange={(e) => setPotChips(Number(e.target.value))}
-                  style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
                 />
               </div>
-              <div>
-                <label htmlFor="call-chips-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
+
+              <div className="sd-field">
+                <label htmlFor="call-chips-input" className="sd-field-label">
                   Chips To Call All-In
                 </label>
                 <input
                   id="call-chips-input"
+                  className="sd-input"
                   type="number"
+                  inputMode="numeric"
                   min="100"
                   step="500"
                   value={callChips}
                   onChange={(e) => setCallChips(Number(e.target.value))}
-                  style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
                 />
               </div>
             </div>
           </div>
 
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 0, padding: 24 }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
+          <div className="sd-panel sd-tool-panel">
+            <h2 className="sd-section-title">
               2. Bounty Power &amp; Adjusted Equity Output
             </h2>
-            <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9, color: '#cbd5e1', fontSize: 15 }}>
-              <li><strong>Bounty Chip Equivalent:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>+{metrics.bountyChipEquivalent} Chips</span> ({metrics.bountyMultiplier}x Starting Bounty)</li>
-              <li><strong>Bounty-Adjusted Required Equity:</strong> <span style={{ color: '#34d399', fontWeight: 700 }}>{metrics.bountyAdjustedReqEquity}%</span> (When Covering Opponent)</li>
-              <li><strong>Standard Non-Bounty Equity Needed:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>{metrics.standardReqEquity}%</span> (If Covered By Opponent)</li>
-              <li><strong>Bounty Equity Discount:</strong> <span style={{ color: '#34d399', fontWeight: 700 }}>-{metrics.equityDiscount}%</span> Less Equity Required To Call</li>
-              <li><strong>Effective Bounty Pot Odds Ratio:</strong> {metrics.effectivePotOddsRatio} : 1</li>
-            </ul>
+            <div className="sd-tool-metrics sd-tool-metrics-compact">
+              <div className="sd-metric">
+                <span className="sd-metric-label">Cash Won Now</span>
+                <span className="sd-metric-value">${metrics.bountyCashNow}</span>
+                <span className="sd-metric-note">{metrics.immediateSharePct}% Of The ${metrics.safeTargetBounty} Bounty, {metrics.bountyMultiplier}x Starting Bounty</span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">Bounty Chip Equivalent</span>
+                <span className="sd-metric-value sd-emphasis">+{metrics.bountyChipEquivalent}<span className="sd-metric-unit">Chips</span></span>
+                <span className="sd-metric-note">{metrics.chipPctOfStartStack}% Of A Starting Stack</span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">Bounty-Adjusted Required Equity</span>
+                <span className="sd-metric-value sd-emphasis">{metrics.bountyAdjustedReqEquity}<span className="sd-metric-unit">%</span></span>
+                <span className="sd-metric-note">When Covering Opponent</span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">Standard Non-Bounty Equity Needed</span>
+                <span className="sd-metric-value">{metrics.standardReqEquity}<span className="sd-metric-unit">%</span></span>
+                <span className="sd-metric-note">If Covered By Opponent</span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">Bounty Equity Discount</span>
+                <span className="sd-metric-value">-{metrics.equityDiscount}<span className="sd-metric-unit">%</span></span>
+                <span className="sd-metric-note">Less Equity Required To Call</span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">Effective Bounty Pot Odds Ratio</span>
+                <span className="sd-metric-value">{metrics.effectivePotOddsRatio}<span className="sd-metric-unit">: 1</span></span>
+              </div>
+            </div>
+            <p className="sd-tool-note">
+              {BOUNTY_MODEL_LINE} Uses ${metrics.safeRegularPerEntry} Of Regular Prize Pool Per {metrics.safeStartStack} Chip Starting Stack.
+            </p>
           </div>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="bounty-calculator"
-            toolName="PKO & Mystery Bounty Calculator"
-            eyebrow="Free Bounty Cloud Sync"
-            title="Save This PKO & Mystery Bounty Spot Free"
-            description="Sync Bounty Chip Equivalents, Calling Equity Discounts & MTT Knockout Spots To Your Free Account."
-            ctaLabel="Save Bounty Spot Free"
-            summaryText={`Target Bounty $${metrics.safeTargetBounty} (${metrics.bountyMultiplier}x): +${metrics.bountyChipEquivalent} Chips, Adjusted Req Equity ${metrics.bountyAdjustedReqEquity}%`}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-bounty-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="bounty-calculator"
+          toolName="PKO & Mystery Bounty Calculator"
+          eyebrow="Free Bounty Cloud Sync"
+          title="Save This PKO & Mystery Bounty Spot Free"
+          description="Sync Bounty Chip Equivalents, Calling Equity Discounts & MTT Knockout Spots To Your Free Account."
+          ctaLabel="Save Bounty Spot Free"
+          summaryText={`Target Bounty $${metrics.safeTargetBounty} (${metrics.bountyMultiplier}x): +${metrics.bountyChipEquivalent} Chips, Adjusted Req Equity ${metrics.bountyAdjustedReqEquity}%`}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-bounty-calculator"
+          redirectPath={canonicalPath}
+        />
 
-        {/* Reference Table 1: PKO Bounty Power Conversions */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
-            PKO Bounty Power Chip Conversion Chart (20,000 Starting Stack)
+        {/* Reference Table 1: PKO chip equivalents, generated from the shared module */}
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
+            PKO Bounty Chip Conversion Chart (20,000 Starting Stack)
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Progressive Knockout Bounty Power Multipliers And Chip Equivalents Across Tournament Stages
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
+                Computed For A $50 Starting Bounty, $50 Of Each Entry In The Regular Prize Pool, And 50% Of The Bounty Paid Now. Dollars Per Chip Do Not Change After Registration Closes, So The Same Row Applies At Every Stage.
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Tournament Stage</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Target Bounty Multiplier</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Bounty Power (% Starting Stack)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Chip Value (20K Start Stack)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Typical Calling Equity Discount</th>
+                <tr>
+                  <th scope="col">Bounty On The Covered Player</th>
+                  <th scope="col">Cash Won Now</th>
+                  <th scope="col">Chip Equivalent</th>
+                  <th scope="col">Share Of A Starting Stack</th>
+                  <th scope="col">Required Equity Calling 20,000 Into 30,000 ({PKO_REFERENCE_ROWS[0].standardRequiredEquityPct.toFixed(1)}% Without A Bounty)</th>
                 </tr>
               </thead>
               <tbody>
-                {PKO_STAGE_CONVERSIONS.map((row) => (
-                  <tr key={row.stage} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.stage}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.bountyRatio}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.bountyPowerPct}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.chipValue20k}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.equityDiscount}</td>
+                {PKO_REFERENCE_ROWS.map((row) => (
+                  <tr key={row.multiplier}>
+                    <td className="sd-cell-head" data-label="Bounty On The Covered Player">${fmtInt(row.targetBounty)} ({row.multiplier.toFixed(1)}x Starting Bounty)</td>
+                    <td className="sd-cell-value" data-label="Cash Won Now">${row.bountyCashNow.toFixed(2)}</td>
+                    <td className="sd-cell-emphasis" data-label="Chip Equivalent">{fmtInt(row.chipEquivalent)} Chips</td>
+                    <td data-label="Share Of A Starting Stack">{row.chipEquivalentPctOfStartStack.toFixed(1)}%</td>
+                    <td className="sd-cell-value" data-label="Required Equity To Call">{row.adjustedRequiredEquityPct.toFixed(1)}%</td>
                   </tr>
                 ))}
               </tbody>
@@ -357,33 +441,33 @@ export default function BountyCalculatorPage({
           </div>
         </section>
 
-        {/* Reference Table 2: Mystery Bounty Envelope Valuation */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
-            Mystery Bounty Envelope Valuation &amp; Strategy Adjustments
+        {/* Reference Table 2: Mystery Bounty envelope valuation, generated from the shared module */}
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
+            Mystery Bounty Envelope Valuation Examples
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Expected Mystery Envelope Values And Strategic Range Adjustments Based On Remaining Jackpot Prizes
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
+                Computed For 1,000 Entries, A 40,000 Starting Stack, $300 Of Each Entry In The Regular Prize Pool, And A 100,000 Call Into A 140,000 Pot
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Mystery Bounty Scenario</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Average Envelope Value</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Chip Stack Equivalent</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Calling Range Adjustment</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Key Strategic Priority</th>
+                <tr>
+                  <th scope="col">Mystery Bounty Scenario</th>
+                  <th scope="col">Average Envelope Value</th>
+                  <th scope="col">Chip Equivalent</th>
+                  <th scope="col">Required Equity To Call</th>
+                  <th scope="col">What To Notice</th>
                 </tr>
               </thead>
               <tbody>
-                {MYSTERY_BOUNTY_EXAMPLES.map((m) => (
-                  <tr key={m.scenario} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{m.scenario}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{m.avgEnvelope}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{m.chipEquivPct}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{m.callAdjustment}</td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{m.strategyNote}</td>
+                {MYSTERY_REFERENCE_ROWS.map((m) => (
+                  <tr key={m.scenario}>
+                    <td className="sd-cell-head" data-label="Mystery Bounty Scenario">{m.scenario}</td>
+                    <td className="sd-cell-value" data-label="Average Envelope Value">{m.avgEnvelope}</td>
+                    <td className="sd-cell-emphasis" data-label="Chip Equivalent">{m.chipEquiv}</td>
+                    <td className="sd-cell-value" data-label="Required Equity To Call">{m.requiredEquity}</td>
+                    <td data-label="What To Notice">{m.note}</td>
                   </tr>
                 ))}
               </tbody>
@@ -392,27 +476,27 @@ export default function BountyCalculatorPage({
         </section>
 
         {/* Cross-Link Navigation */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 0, border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Calculators &amp; Strategy Guides
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#1f6feb', color: '#fff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/poker-odds-calculator" className="sd-button sd-primary">
               Multiway Equity Calculator
             </Link>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/icm-calculator" className="sd-button">
               Tournament ICM Calculator
             </Link>
-            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/pot-odds-calculator" className="sd-button">
               Pot Odds &amp; MDF Calculator
             </Link>
-            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/bankroll-calculator" className="sd-button">
               Bankroll &amp; Risk Of Ruin Calculator
             </Link>
-            <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/preflop-ranges" className="sd-button">
               13x13 GTO Preflop Ranges
             </Link>
-            <Link href="/learn/hands" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn/hands" className="sd-button">
               169 Starting Hand Guides
             </Link>
           </div>
@@ -435,9 +519,9 @@ export default function BountyCalculatorPage({
           title="PKO & Mystery Bounty Chip Equity Calculator"
           canonicalUrl={canonicalUrl}
           badgeType="gto"
-          badgeLabel="Tournament Bounty Solver"
+          badgeLabel="Tournament Bounty Calculator"
           badgeValue="PKO & Mystery Bounty"
-          summary="Interactive Progressive Knockout (PKO) And Mystery Bounty Chip Conversion, Bounty Power Factor, And Calling Odds Calculator."
+          summary="Interactive Progressive Knockout (PKO) And Mystery Bounty Chip Conversion And Calling Odds Calculator."
           slug="bounty-calculator"
         />
 
@@ -446,8 +530,8 @@ export default function BountyCalculatorPage({
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 
@@ -461,11 +545,13 @@ export async function getServerSideProps({ req, res, query }) {
   if (isMarkdownRequested) {
     const { renderBountyCalculatorMarkdown } = await import('../../src/lib/seo/markdownIngestion.mjs');
     const mdContent = renderBountyCalculatorMarkdown({
-      startingStack: query?.startingStack || 20000,
-      startBounty: query?.startBounty || 50,
-      targetBounty: query?.targetBounty || 100,
-      potChips: query?.potChips || 15000,
-      callChips: query?.callChips || 10000,
+      startStack: query?.startStack ?? query?.startingStack,
+      startBounty: query?.startBounty,
+      targetBounty: query?.targetBounty,
+      regular: query?.regular,
+      nowPct: query?.nowPct,
+      pot: query?.pot ?? query?.potChips,
+      call: query?.call ?? query?.callChips,
     });
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
@@ -477,11 +563,13 @@ export async function getServerSideProps({ req, res, query }) {
   setPublicSeoHtmlCache(res);
   return {
     props: {
-      initialStartingStack: Number(query?.startingStack) || 20000,
-      initialStartBounty: Number(query?.startBounty) || 50,
-      initialTargetBounty: Number(query?.targetBounty) || 100,
-      initialPotChips: Number(query?.potChips) || 15000,
-      initialCallChips: Number(query?.callChips) || 10000,
+      initialStartingStack: Math.max(100, toNumber(query?.startStack ?? query?.startingStack, BOUNTY_DEFAULTS.startStack)),
+      initialStartBounty: Math.max(0.01, toNumber(query?.startBounty, BOUNTY_DEFAULTS.startBounty)),
+      initialTargetBounty: Math.max(0, toNumber(query?.targetBounty, BOUNTY_DEFAULTS.targetBounty)),
+      initialPotChips: Math.max(0, toNumber(query?.pot ?? query?.potChips, BOUNTY_DEFAULTS.pot)),
+      initialCallChips: Math.max(1, toNumber(query?.call ?? query?.callChips, BOUNTY_DEFAULTS.call)),
+      initialRegularPerEntry: toNumber(query?.regular, null),
+      initialImmediateSharePct: Math.max(0, Math.min(100, toNumber(query?.nowPct, BOUNTY_DEFAULTS.immediateSharePct))),
     },
   };
 }

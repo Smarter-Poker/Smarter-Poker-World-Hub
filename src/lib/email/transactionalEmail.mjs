@@ -23,6 +23,8 @@ export async function sendTransactionalEmail({
     html,
     text,
     idempotencyKey,
+    scheduledAt = null,
+    retryOn429 = false,
     from = TRANSACTIONAL_FROM,
     fetchImpl = globalThis.fetch,
     timeoutMs = 8000,
@@ -36,7 +38,17 @@ export async function sendTransactionalEmail({
         if (typeof idempotencyKey !== 'string' || !idempotencyKey || idempotencyKey.length > 256) {
             return { ok: false, error: 'missing_idempotency_key' };
         }
-        const response = await fetchImpl(RESEND_ENDPOINT, {
+        const payload = {
+            from: resendFrom(from, env),
+            to: [to.trim()],
+            subject,
+            html,
+            text,
+        };
+        if (typeof scheduledAt === 'string' && scheduledAt.trim()) {
+            payload.scheduled_at = scheduledAt.trim();
+        }
+        const sendOnce = () => fetchImpl(RESEND_ENDPOINT, {
             method: 'POST',
             headers: {
                 Authorization: `Bearer ${apiKey}`,
@@ -44,17 +56,21 @@ export async function sendTransactionalEmail({
                 'Idempotency-Key': idempotencyKey,
             },
             signal: AbortSignal.timeout(timeoutMs),
-            body: JSON.stringify({
-                from: resendFrom(from, env),
-                to: [to.trim()],
-                subject,
-                html,
-                text,
-            }),
+            body: JSON.stringify(payload),
         });
+        let response = await sendOnce();
+        if (response.status === 429 && retryOn429 === true) {
+            await new Promise((resolve) => setTimeout(resolve, 650));
+            response = await sendOnce();
+        }
         const body = await response.json().catch(() => ({}));
         if (response.ok && body?.id) return { ok: true, id: String(body.id) };
-        return { ok: false, error: `resend_${response.status}` };
+        const detail = typeof body?.message === 'string' && body.message.trim()
+            ? body.message.trim().slice(0, 200)
+            : undefined;
+        return detail
+            ? { ok: false, error: `resend_${response.status}`, detail }
+            : { ok: false, error: `resend_${response.status}` };
     } catch (error) {
         return { ok: false, error: `resend_threw:${String(error?.name || 'Error')}` };
     }

@@ -245,7 +245,6 @@ function renderBonusConfirmation(bonus) {
   const heading = document.getElementById('bonus-heading');
   const summary = document.getElementById('bonus-summary');
   const rewards = document.getElementById('bonus-rewards');
-  const vipItem = document.getElementById('reward-vip');
   const diamondsItem = document.getElementById('reward-diamonds');
   const chipsItem = document.getElementById('reward-chips');
 
@@ -255,7 +254,6 @@ function renderBonusConfirmation(bonus) {
     if (summary) {
       summary.textContent = 'Your Account Is Active. Your Rewards Are Ready.';
     }
-    if (vipItem) vipItem.textContent = String(bonus.vipDays || 30);
     if (diamondsItem) diamondsItem.textContent = String(bonus.diamonds || 500);
     if (chipsItem) chipsItem.textContent = String(bonus.chips || 25);
     if (rewards) rewards.hidden = false;

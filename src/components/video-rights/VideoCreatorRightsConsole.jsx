@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
+import { resolveFreshAccessToken } from '../../lib/admin/adminClientFetch';
 import { createLatestRequestGuard } from '../../lib/latestRequestGuard.mjs';
 import { createReelAccountScope } from '../../lib/reelAccountScope.mjs';
 import { supabase } from '../../lib/supabase';
@@ -115,7 +116,7 @@ function CreatorSources({ rows, mutate, busy }) {
         <Field label="Evidence Type"><select value={draft.evidence_kind} onChange={event => setDraft(current => ({ ...current, evidence_kind: event.target.value }))}><option value="provider_verification">Provider Verification</option><option value="ownership_document">Ownership Document</option><option value="creator_authorization">Creator Authorization</option></select></Field>
         <Field label="Evidence Reference"><input required value={draft.evidence_reference} onChange={event => setDraft(current => ({ ...current, evidence_reference: event.target.value }))} /></Field>
       </div>
-      <ActionButton disabled={busy}>Submit Source Claim</ActionButton>
+      <ActionButton type="submit" disabled={busy}>Submit Source Claim</ActionButton>
     </form>
     <RecordList rows={rows} empty="No source claims yet. Submit a channel above to begin verification." />
   </>;
@@ -183,7 +184,7 @@ function CreatorSubmissions({ rows, mutate, busy }) {
         <Field label="Rights Expire"><input type="date" value={draft.valid_until} onChange={event => setDraft(current => ({ ...current, valid_until: event.target.value }))} /></Field>
       </div>
       {uploadState ? <p className={styles.detail} role="status">{uploadState}</p> : null}
-      <ActionButton disabled={busy}>Submit Media For Review</ActionButton>
+      <ActionButton type="submit" disabled={busy}>Submit Media For Review</ActionButton>
     </form>
     <RecordList rows={rows} empty="No source master submissions are attached to this account." />
   </>;
@@ -231,7 +232,7 @@ function CreatorCases({ rows, mutate, busy }) {
         <Field label="Case Type"><select value={draft.reason} onChange={event => setDraft(current => ({ ...current, reason: event.target.value }))}><option value="rights_revoked">Rights Revoked</option><option value="copyright">Copyright Or Rights</option><option value="incorrect_attribution">Incorrect Attribution</option><option value="unlabeled_sponsored">Sponsored Media Not Labeled</option><option value="unlabeled_generated">Generated Media Not Labeled</option></select></Field>
         <Field label="Case Details" wide><textarea required minLength={10} value={draft.details} onChange={event => setDraft(current => ({ ...current, details: event.target.value }))} /></Field>
       </div>
-      <ActionButton danger disabled={busy}>Submit Rights Case</ActionButton>
+      <ActionButton type="submit" danger disabled={busy}>Submit Rights Case</ActionButton>
     </form>
     <RecordList rows={rows} empty="No open or historical rights cases for this account." />
   </>;
@@ -320,9 +321,16 @@ export default function VideoCreatorRightsConsole({ mode = 'creator' }) {
     setError('');
     try {
       if (!owner.ownerId) throw Object.assign(new Error('Sign in to open this rights console.'), { status: 401 });
-      const token = getAccessToken();
+      let token = mode === 'admin' ? ((await resolveFreshAccessToken(false)) || getAccessToken()) : getAccessToken();
       if (!token) throw Object.assign(new Error('Your session must be refreshed.'), { status: 401 });
-      const response = await fetch(endpoint, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: request.signal });
+      let response = await fetch(endpoint, { credentials: 'include', headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: request.signal });
+      if (response.status === 401 && mode === 'admin') {
+        const refreshed = await resolveFreshAccessToken(true);
+        if (refreshed && refreshed !== token) {
+          token = refreshed;
+          response = await fetch(endpoint, { credentials: 'include', headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: request.signal });
+        }
+      }
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw Object.assign(new Error(body.error || 'The rights console could not be loaded.'), { status: response.status });
       if (!request.isCurrent() || !owner.isCurrent()) return;
@@ -346,13 +354,27 @@ export default function VideoCreatorRightsConsole({ mode = 'creator' }) {
     setMutating(true);
     setError('');
     try {
-      const token = getAccessToken();
+      let token = mode === 'admin' ? ((await resolveFreshAccessToken(false)) || getAccessToken()) : getAccessToken();
       if (!token) throw new Error('Your session must be refreshed.');
-      const response = await fetch(endpoint, {
+      const payload = JSON.stringify({ action, operationId: crypto.randomUUID(), ownerId: owner.ownerId, ...values });
+      let response = await fetch(endpoint, {
         method: 'POST',
+        credentials: 'include',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, operationId: crypto.randomUUID(), ownerId: owner.ownerId, ...values }),
+        body: payload,
       });
+      if (response.status === 401 && mode === 'admin') {
+        const refreshed = await resolveFreshAccessToken(true);
+        if (refreshed && refreshed !== token) {
+          token = refreshed;
+          response = await fetch(endpoint, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: payload,
+          });
+        }
+      }
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'The rights operation did not complete.');
       if (!owner.isCurrent()) return null;

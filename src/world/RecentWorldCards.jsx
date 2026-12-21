@@ -1,9 +1,17 @@
 import styles from './WorldHubLayout.module.css';
+import { hubNightCard } from '../lib/home-games/tonightCard.mjs';
 
 /** Reuse the complete hub artwork, uniformly scaled into a fixed recent row. */
-export function RecentWorldCards({ cards, onOrbSelect }) {
+export function RecentWorldCards({ cards, onOrbSelect, upcoming }) {
+    const night = hubNightCard(upcoming);
     return (
         <nav className={styles.recentRail} aria-labelledby="hub-recent-worlds-heading" data-hub-recent-worlds>
+            {night && <a className={styles.upcoming} href="/hub/my-poker-nights" data-playing-tonight={night.tonight || undefined}>
+                <strong>{night.heading}</strong>
+                <span title={night.name}>{night.name}</span>
+                <span>{night.when}</span>
+                <span>{night.detail}</span>
+            </a>}
             <h2 className={styles.recentHeading} id="hub-recent-worlds-heading">Recently Visited</h2>
             <ol className={styles.recentCards}>
                 {cards.map((card) => (

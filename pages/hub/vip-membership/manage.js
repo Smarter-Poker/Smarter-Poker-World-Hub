@@ -14,11 +14,17 @@ import {
   VipSeal,
   vipKitStyles as k,
 } from '../../../src/components/vip/VipKit';
+import { VipRenewalDetails } from '../../../src/components/vip/VipRenewalDetails';
+import { withVerifiedBilling } from '../../../src/lib/store/vipMemberTools.mjs';
+import { VipMemberHistory, vipHelpLink } from '../../../src/components/vip/VipMemberHistory';
 import m from '../../../src/components/vip/VipManage.module.css';
 import { authedFetch, ensureAuthReady, getAuthUser } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import { acquireScrollLock } from '../../../src/lib/scrollLock';
 import supabase from '../../../src/lib/supabase';
+import { broadcastSync } from '../../../src/lib/broadcastSync';
+import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../../../src/lib/store/vipSignupPromo.mjs';
+import { VIP_MONTHLY_PURCHASE_PATH } from '../../../src/lib/store/vipIntroPrompt.mjs';
 
 const EMPTY_MEMBERSHIP = {
   isVip: false,
@@ -31,6 +37,9 @@ const EMPTY_MEMBERSHIP = {
   canSwitch: false,
   canCancel: false,
   partial: false,
+  /* The server's own answer: this account may still take the $1 signup. */
+  signupOffer: false,
+  renewalFailed: false,
 };
 
 const MEMBERSHIP_ACTION_TIMEOUT_MS = 20_000;
@@ -70,13 +79,14 @@ function formatDate(value) {
   if (!value) return 'No Expiration Recorded';
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return 'Pending Verification';
-  return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' });
 }
 
 function verifiedBillingPortalUrl(value) {
   try {
     const url = new URL(String(value || ''));
     return url.protocol === 'https:' && url.hostname === BILLING_PORTAL_HOST
+      && !url.username && !url.password && !url.port
       ? url.toString()
       : null;
   } catch {
@@ -87,6 +97,7 @@ function verifiedBillingPortalUrl(value) {
 function sourceLabel(source) {
   if (source === 'card') return 'Card Subscription';
   if (source === 'diamonds') return 'Diamond Pass';
+  if (source === 'complimentary') return 'Free VIP Month';
   if (source === 'lifetime') return 'Lifetime Entitlement';
   return 'No Active Settlement';
 }
@@ -121,11 +132,11 @@ export default function VipManagePage() {
     actionOwnerId === committedAccountId ? action : { status: 'idle', message: '' };
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingPlan, setPendingPlan] = useState(null);
-  const [cancelReason, setCancelReason] = useState('not_using');
+  const [cancelReason, setCancelReason] = useState('unspecified');
   const [cancelDetails, setCancelDetails] = useState('');
   const [portal, setPortal] = useState({ status: 'idle', message: '' });
   const [portalOwnerId, setPortalOwnerId] = useState(null);
-  const portalBusyRef = useRef(false);
+  const portalControllerRef = useRef(null);
   const dialogTitleRef = useRef(null);
   const dialogRef = useRef(null);
   const cancelTriggerRef = useRef(null);
@@ -157,7 +168,9 @@ export default function VipManagePage() {
     setConfirmOpen(false);
     setPendingPlan(null);
     setCancelDetails('');
-    portalBusyRef.current = false;
+    setCancelReason('unspecified');
+    portalControllerRef.current?.abort();
+    portalControllerRef.current = null;
     setPortalOwnerId(committedAccountId);
     setPortal({ status: 'idle', message: '' });
   }, [committedAccountId]);
@@ -205,7 +218,7 @@ export default function VipManagePage() {
       authResolvedForExpectedAccount = true;
       const response = await Promise.race([
         authedFetch('/api/store/vip-membership-status', {
-          headers: { Accept: 'application/json' },
+          headers: { Accept: 'application/json', 'X-VIP-History': '1' },
           cache: 'no-store',
           signal: controller.signal,
         }),
@@ -214,14 +227,19 @@ export default function VipManagePage() {
       if (!attemptOwnsCurrentAccount()) return;
       const body = await Promise.race([response.json().catch(() => null), deadline]);
       if (!attemptOwnsCurrentAccount()) return;
-      if (!response.ok || !body?.success)
+      if (!response.ok || !body?.success || typeof body.membership?.isVip !== 'boolean')
         throw new Error(body?.error || 'Could not read your membership record.');
       if (!attemptOwnsCurrentAccount()) return;
       setView((current) =>
         commitIsCurrent()
           ? {
               status: 'ready',
-              membership: { ...EMPTY_MEMBERSHIP, ...body.membership },
+              membership: {
+                ...EMPTY_MEMBERSHIP,
+                ...withVerifiedBilling(body.membership),
+                signupOffer: body.introOffer?.eligible === true,
+                comebackOffer: body.comebackOffer?.eligible === true,
+              },
               message: '',
             }
           : current
@@ -266,6 +284,35 @@ export default function VipManagePage() {
   useEffect(() => {
     if (authInitializing || !committedAccountId) return;
     void loadMembership();
+    // A back-forward cache restore skips mount and would leave the portal
+    // permanently disabled, showing the pre-payment membership.
+    const onReturn = (event) => {
+      if (!event.persisted || actionBusyRef.current) return;
+      portalControllerRef.current?.abort();
+      portalControllerRef.current = null;
+      setPortal({ status: 'idle', message: '' });
+      setConfirmOpen(false);
+      setPendingPlan(null);
+      void loadMembership();
+    };
+    // Re-read on foreground or reconnect, never on a polling loop. A
+    // different device may have paid or canceled while this tab was hidden.
+    const onForeground = () => {
+      if (document.visibilityState !== 'visible' || actionBusyRef.current ||
+          membershipControllerRef.current || portalControllerRef.current) return;
+      setConfirmOpen(false);
+      setPendingPlan(null);
+      setAction({ status: 'idle', message: '' });
+      void loadMembership();
+    };
+    window.addEventListener('pageshow', onReturn);
+    window.addEventListener('online', onForeground);
+    document.addEventListener('visibilitychange', onForeground);
+    return () => {
+      window.removeEventListener('pageshow', onReturn);
+      window.removeEventListener('online', onForeground);
+      document.removeEventListener('visibilitychange', onForeground);
+    };
   }, [authInitializing, committedAccountId, loadMembership]);
 
   useEffect(
@@ -277,6 +324,8 @@ export default function VipManagePage() {
       actionControllerRef.current?.abort();
       actionControllerRef.current = null;
       actionBusyRef.current = false;
+      portalControllerRef.current?.abort();
+      portalControllerRef.current = null;
     },
     []
   );
@@ -323,7 +372,7 @@ export default function VipManagePage() {
   const runAction = async (endpoint, body, successUpdate) => {
     const expectedAccountId = committedAccountId;
     if (
-      actionBusyRef.current ||
+      actionBusyRef.current || portalControllerRef.current ||
       !expectedAccountId ||
       viewOwnerId !== expectedAccountId ||
       accountView.status !== 'ready' ||
@@ -336,7 +385,8 @@ export default function VipManagePage() {
     const controller = new AbortController();
     actionControllerRef.current = controller;
     actionBusyRef.current = true;
-    setAction({ status: 'busy', message: '' });
+    const rewardCheck = endpoint === '/api/store/check-vip-rewards';
+    setAction({ status: 'busy', rewardCheck, message: rewardCheck ? 'Checking Your Current VIP Payment…' : '' });
     let retainedAction;
     try {
       retainedAction = retainedMembershipAction(expectedAccountId, endpoint, body);
@@ -384,6 +434,7 @@ export default function VipManagePage() {
             'Content-Type': 'application/json',
             Accept: 'application/json',
             'X-Idempotency-Key': intentKey,
+            ...(membership.currentPeriodEnd ? { 'X-VIP-Period-End': membership.currentPeriodEnd } : {}),
           },
           body: JSON.stringify(body),
           signal: controller.signal,
@@ -393,12 +444,49 @@ export default function VipManagePage() {
       if (!attemptOwnsCurrentAccount()) return;
       const payload = await Promise.race([response.json().catch(() => null), deadline]);
       if (!attemptOwnsCurrentAccount()) return;
-      if (!response.ok || !payload?.success)
+      if (rewardCheck) {
+        if (!response.ok || payload?.success !== true || payload.accountId !== expectedAccountId)
+          throw new Error('Unverified VIP Reward Response');
+        const signup = payload.kind === 'signup';
+        const verified = payload.status === 'verified' && (signup || payload.kind === 'renewal')
+          && payload.chips === (signup ? VIP_SIGNUP_PROMO.chips : VIP_SIGNUP_PROMO.renewalChips)
+          && payload.diamonds === (signup ? VIP_SIGNUP_PROMO.diamonds : VIP_SIGNUP_PROMO.renewalDiamonds);
+        const message = verified
+          ? (signup ? 'Signup' : 'Renewal') + ' Confirmed. ' + payload.chips + ' Promo Chips And ' + payload.diamonds + ' Diamonds Posted.'
+          : payload.status === 'reversed'
+            ? 'We Found A Refund Or Dispute On This Payment. Contact VIP Support Before Paying Again.'
+            : payload.status === 'pending'
+              ? 'Your Payment Or Rewards Are Still Pending. Check Your Activity Below Or Contact VIP Support. Do Not Pay Again.'
+              : 'We Could Not Confirm The Rewards For This Payment. Check Your Receipts Or Contact VIP Support Before Paying Again.';
+        setAction(current => commitOwnsCurrentAccount()
+          ? { status: verified ? 'success' : 'error', rewardCheck, message } : current);
+        // A reward receipt is not a new entitlement or the player's wallet
+        // balance. Ask each consumer to read back its own authoritative data.
+        void loadMembership();
+        if (verified || payload.status === 'pending' || payload.status === 'reversed') {
+          broadcastSync('smarter_poker_diamond_sync', 'refresh');
+          broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
+          window.dispatchEvent(new CustomEvent('diamond-balance-refresh'));
+          window.dispatchEvent(new CustomEvent('vip-status-changed'));
+        }
+        return;
+      }
+      if (!response.ok || !payload?.success) {
+        if ([400, 402, 404, 409].includes(response.status) && !payload?.reconciliationPending) {
+          clearRetainedMembershipAction(intentIdentity, intentKey);
+        }
         throw new Error(payload?.error || 'The membership change could not be completed.');
+      }
       if (!attemptOwnsCurrentAccount()) return;
       setView((current) => {
         if (!commitOwnsCurrentAccount()) return current;
-        return { ...current, membership: { ...current.membership, ...successUpdate } };
+        const next = { ...current.membership, ...successUpdate };
+        if (body.plan && !body.resume) {
+          // Old invoice previews no longer apply to the new interval.
+          next.currentPeriodEnd = payload.currentPeriodEnd || null;
+          next.history = { ...next.history, billing: null, billingUnavailable: true };
+        }
+        return { ...current, membership: next };
       });
       setAction((current) =>
         commitOwnsCurrentAccount()
@@ -408,12 +496,17 @@ export default function VipManagePage() {
       clearRetainedMembershipAction(intentIdentity, intentKey);
       setConfirmOpen(false);
       setPendingPlan(null);
+      if (body.plan) void loadMembership();
     } catch (error) {
       if (!operationOwnsCurrentAccount() || getAuthUser()?.id !== expectedAccountId) return;
       if (error?.name === 'AbortError' && !timedOut) return;
       setAction((current) => {
         if (!generationOwnsCurrentAccount() || getAuthUser()?.id !== expectedAccountId)
           return current;
+        if (rewardCheck) return {
+          status: 'error', rewardCheck,
+          message: 'We Could Not Verify Your Rewards. Please Try Again Or Contact VIP Support. Do Not Pay Again.',
+        };
         return {
           status: 'error',
           message:
@@ -424,6 +517,9 @@ export default function VipManagePage() {
       });
     } finally {
       if (timer) clearTimeout(timer);
+      // Reward settlement is keyed by invoice. Unlike plan changes, recovery
+      // does not need to reserve a browser intent after completion or failure.
+      if (rewardCheck) clearRetainedMembershipAction(intentIdentity, intentKey);
       if (actionGenerationRef.current === actionId && actionControllerRef.current === controller) {
         actionControllerRef.current = null;
         actionBusyRef.current = false;
@@ -440,11 +536,16 @@ export default function VipManagePage() {
     }
   };
 
+  const checkRewards = () => runAction('/api/store/check-vip-rewards', {
+    action: 'check_current_rewards', accountId: committedAccountId,
+  });
+
   const switchPlan = (plan) =>
     runAction(
       '/api/store/switch-vip-plan',
-      { plan },
-      { tier: plan, cancelAtPeriodEnd: false, canCancel: true, canSwitch: true }
+      plan === 'resume' ? { plan: membership.tier, resume: true } : { plan },
+      { tier: plan === 'resume' ? membership.tier : plan, cancelAtPeriodEnd: false,
+        canCancel: true, canSwitch: true, canResume: false }
     );
 
   const scheduleCancellation = () => {
@@ -452,7 +553,7 @@ export default function VipManagePage() {
     return runAction(
       '/api/store/cancel-vip',
       details ? { reason: cancelReason, reasonText: details } : { reason: cancelReason },
-      { cancelAtPeriodEnd: true, canCancel: false, canSwitch: false }
+      { cancelAtPeriodEnd: true, canCancel: false, canSwitch: false, canResume: membership.recurring && !billingProblem }
     );
   };
 
@@ -462,16 +563,16 @@ export default function VipManagePage() {
   const openBillingPortal = async () => {
     const expectedAccountId = committedAccountId;
     if (
-      portalBusyRef.current ||
+      portalControllerRef.current || actionBusyRef.current ||
       !expectedAccountId ||
       activeAccountIdRef.current !== expectedAccountId ||
       getAuthUser()?.id !== expectedAccountId
     )
       return;
-    portalBusyRef.current = true;
+    const controller = new AbortController();
+    portalControllerRef.current = controller;
     setPortalOwnerId(expectedAccountId);
     setPortal({ status: 'busy', message: '' });
-    const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), MEMBERSHIP_ACTION_TIMEOUT_MS);
     try {
       const response = await authedFetch('/api/store/billing-portal', {
@@ -481,8 +582,9 @@ export default function VipManagePage() {
         signal: controller.signal,
       });
       const payload = await response.json().catch(() => null);
-      if (activeAccountIdRef.current !== expectedAccountId) return;
+      if (portalControllerRef.current !== controller || activeAccountIdRef.current !== expectedAccountId) return;
       if (getAuthUser()?.id !== expectedAccountId) return;
+      controller.signal.throwIfAborted();
       const url = verifiedBillingPortalUrl(payload?.url);
       if (!response.ok || !payload?.success || !url) {
         throw new Error(payload?.error || 'The Card Update Page Could Not Be Opened.');
@@ -490,7 +592,7 @@ export default function VipManagePage() {
       setPortal({ status: 'leaving', message: 'Opening The Secure Card Page.' });
       window.location.assign(url);
     } catch (error) {
-      if (activeAccountIdRef.current !== expectedAccountId) return;
+      if (portalControllerRef.current !== controller || activeAccountIdRef.current !== expectedAccountId) return;
       setPortal({
         status: 'error',
         message:
@@ -500,25 +602,28 @@ export default function VipManagePage() {
       });
     } finally {
       clearTimeout(timer);
-      portalBusyRef.current = false;
+      if (portalControllerRef.current === controller) portalControllerRef.current = null;
     }
   };
 
   const accountPortal =
     portalOwnerId === committedAccountId ? portal : { status: 'idle', message: '' };
   const accessEndLabel = formatDate(
-    accountView.membership.currentPeriodEnd || accountView.membership.expiresAt
+    accountView.membership.expiresAt || accountView.membership.currentPeriodEnd
   );
 
   const membership = accountView.membership;
+  const billingProblem = membership.renewalFailed || membership.paymentDue || membership.billingPending;
   const stateLabel =
     accountView.status === 'loading'
       ? 'Checking Membership'
-      : membership.isVip
-        ? membership.cancelAtPeriodEnd
-          ? 'VIP Ending At Renewal'
-          : 'VIP Active'
-        : 'No Active VIP';
+      : accountView.status !== 'ready'
+        ? 'Membership Unconfirmed'
+        : membership.isVip
+          ? membership.cancelAtPeriodEnd
+            ? 'Nonrenewing VIP'
+            : 'VIP Active'
+          : 'No Active VIP';
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
@@ -528,8 +633,9 @@ export default function VipManagePage() {
   };
 
   const busyPortal = accountPortal.status === 'busy' || accountPortal.status === 'leaving';
+  const controlsBusy = busyPortal || accountAction.status === 'busy';
   const renewalLabel = membership.cancelAtPeriodEnd
-    ? 'Access Ends'
+    ? 'Card Term Ends'
     : membership.recurring
       ? 'Next Renewal'
       : 'Expiration';
@@ -538,7 +644,7 @@ export default function VipManagePage() {
     <MarketplaceDetailExperience
       canonical={canonical}
       title="VIP Command Center"
-      description="Review your verified entitlement, billing circuit, expiration signal, and eligible subscription controls without leaving the marketplace."
+      description="Review your VIP benefits, membership history and renewal date. Manage your plan, card or cancellation."
       eyebrow="High Limit Access / Membership Record"
       image="/images/store-v3/vip-hero.webp"
       imageAlt="Smarter.Poker VIP command platform"
@@ -575,6 +681,9 @@ export default function VipManagePage() {
       structuredData={schema}
       noindex
     >
+      {accountView.status !== 'ready' && accountAction.rewardCheck && accountAction.message && (
+        <p role="status" className={m.notice}>{accountAction.message}</p>
+      )}
       {accountView.status === 'loading' && (
         <section className={`${k.kit} ${k.frame} ${m.panel}`} role="status" aria-live="polite">
           <h2 className={m.panelTitle}>Synchronizing VIP Record</h2>
@@ -618,7 +727,8 @@ export default function VipManagePage() {
                   Your Membership
                 </h2>
                 <p className={m.sub}>
-                  The Server, Not This Browser, Decides Whether Your VIP Access Is Active.
+                  {billingProblem ? 'Check Your Card Subscription Below Before Paying Again.'
+                    : 'Review Your Plan And Reward Receipts. Billing Dates Are In Central Time.'}
                 </p>
               </div>
             </div>
@@ -640,22 +750,44 @@ export default function VipManagePage() {
                 <dd>{formatDate(membership.currentPeriodEnd || membership.expiresAt)}</dd>
               </div>
               {membership.recurring && !membership.cancelAtPeriodEnd && (
-                <div>
-                  <dt>Next Renewal Reward</dt>
-                  <dd>+20 Promo Chips &amp; +500 Diamonds</dd>
-                </div>
+                <>
+                  <div>
+                    <dt>Standard Plan Rate</dt>
+                    <dd>{membership.tier === 'yearly' ? '$200/Year' : membership.tier === 'monthly' ? '$20/Month' : 'Check Billing'}</dd>
+                  </div>
+                  <div>
+                    <dt>Next Renewal Reward</dt>
+                    <dd>+20 Promo Chips &amp; +500 Diamonds</dd>
+                  </div>
+                </>
               )}
             </dl>
+            <VipRenewalDetails membership={membership} />
+            <VipGhost disabled={controlsBusy} onClick={checkRewards} sub="Checks Your Current VIP Card Payment Without Charging You">
+              Check Missing Rewards
+            </VipGhost>
+            {accountAction.rewardCheck && accountAction.message && (
+              <p className={m.notice} role="status">
+                {accountAction.message}
+                {accountAction.status === 'error' && <>{' '}
+                  <a className={m.helpLink} href={vipHelpLink(membership.history?.reference)}>Contact VIP Support</a>
+                </>}
+              </p>
+            )}
             {membership.cancelAtPeriodEnd && (
               <p className={m.notice}>
-                Cancellation Is Scheduled. VIP Remains Active Through The Date Shown Above And No
-                New Renewal Will Be Created.
+                Cancellation Is Scheduled. This Card Subscription Will Not Renew.
+                {membership.isVip && ' VIP Access Continues Through ' + accessEndLabel + '.'}
               </p>
+            )}
+            {membership.canResume && (
+              <VipGhost disabled={controlsBusy} onClick={() => setPendingPlan('resume')}>
+                Review Automatic Renewal
+              </VipGhost>
             )}
             {membership.partial && (
               <p className={m.notice}>
-                Your Entitlement Is Verified, But Detailed Subscription Telemetry Is Temporarily
-                Partial.
+                Some Billing Details Are Unavailable. Refresh Membership Before Paying Again.
               </p>
             )}
           </section>
@@ -667,41 +799,62 @@ export default function VipManagePage() {
             <h2 id="secure-controls-title" className={m.panelTitle}>
               Secure Controls
             </h2>
-            {!membership.isVip && (
+            {billingProblem && (
               <>
-                <p className={m.copy}>
-                  No Active VIP Entitlement Was Found. Choose A Monthly, Yearly, Or Lifetime Plan To
-                  Activate The Suite.
+                <p className={m.copy} role="status">
+                  {membership.paymentDue || membership.renewalFailed
+                    ? 'Your VIP Renewal Payment Failed. Update Your Card And Check For An Unpaid Invoice. Card Benefits Resume After Payment Succeeds.'
+                    : 'Your Card Subscription Is Paused Or Incomplete. Check Your Payment Status Before Trying Again.'}
+                  {' '}Do Not Start Another Signup.
                 </p>
-                <VipCta href="/hub/vip-membership">Choose A VIP Plan</VipCta>
-                <p className={m.notice}>
-                  Did A Renewal Payment Fail? VIP From A Card Subscription Turns Off Until The
-                  Payment Succeeds. Update Your Card And VIP Returns When The Payment Goes Through.
-                </p>
-                <VipGhost disabled={busyPortal} onClick={openBillingPortal}>
+                {membership.history?.billing?.nextAttempt && (
+                  <p className={m.notice}>Next Payment Attempt · {formatDate(membership.history.billing.nextAttempt)}</p>
+                )}
+                <VipCta disabled={controlsBusy} onClick={openBillingPortal}>
                   {accountPortal.status === 'busy' ? 'Opening…' : 'Update Payment Card'}
-                </VipGhost>
+                </VipCta>
               </>
             )}
 
-            {membership.isVip && !membership.recurring && (
+            {!billingProblem && !membership.isVip && !membership.recurring && !membership.partial && (
+              membership.comebackOffer ? (
+                <>
+                  <p className={m.copy}>Come Back For $10 For One Month. Then $20/Month Until You Cancel.</p>
+                  <VipCta href={VIP_MONTHLY_PURCHASE_PATH}>Review Comeback Offer</VipCta>
+                </>
+              ) : (
+                <VipCta href="/hub/vip-membership">Choose A VIP Plan</VipCta>
+              )
+            )}
+
+            {membership.isVip && !membership.recurring && !billingProblem && !membership.partial && (
               <>
                 <p className={m.copy}>
                   {marketplaceCopy(
                     membership.source === 'lifetime'
                       ? 'Lifetime VIP has no recurring bill to manage.'
-                      : 'Diamond VIP passes expire automatically and never renew a card.'
+                      : membership.source === 'complimentary'
+                        ? 'Your free VIP month ends on its own and never charges a card.'
+                        : 'Diamond VIP passes expire automatically and never renew a card.'
                   )}
                 </p>
                 <p className={m.notice}>No Cancellation Is Needed For This Membership Source.</p>
+                {membership.signupOffer && (
+                  <>
+                    <p className={m.copy}>{VIP_SIGNUP_PROMO_COPY.activeMemberLine}</p>
+                    <p className={m.notice}>{VIP_SIGNUP_PROMO_COPY.paymentLimit}</p>
+                    <p className={m.notice}>{VIP_SIGNUP_PROMO_COPY.renewalDisclosure}</p>
+                    <VipCta href={VIP_MONTHLY_PURCHASE_PATH}>{VIP_SIGNUP_PROMO_COPY.activeMemberCta}</VipCta>
+                  </>
+                )}
               </>
             )}
 
             {membership.recurring && (
               <>
                 <p className={m.copy}>
-                  Switching Plans Keeps Your Renewal Date. Stripe Applies Unused Paid Time As A
-                  Prorated Credit To The Next Invoice.
+                  Switching Billing Intervals Can Change Your Renewal Date And Charge Your Card
+                  Immediately. Stripe Credits Eligible Unused Time.
                 </p>
                 <div className={m.planGrid} role="group" aria-label="VIP Recurring Plan Controls">
                   <div
@@ -718,7 +871,7 @@ export default function VipManagePage() {
                       disabled={
                         !membership.canSwitch ||
                         membership.tier === 'monthly' ||
-                        accountAction.status === 'busy'
+                        controlsBusy
                       }
                       onClick={() => setPendingPlan('monthly')}
                     >
@@ -739,7 +892,7 @@ export default function VipManagePage() {
                       disabled={
                         !membership.canSwitch ||
                         membership.tier === 'yearly' ||
-                        accountAction.status === 'busy'
+                        controlsBusy
                       }
                       onClick={() => setPendingPlan('yearly')}
                     >
@@ -753,23 +906,35 @@ export default function VipManagePage() {
                     Switch To Yearly.
                   </p>
                 )}
-                <div className={m.actions}>
-                  <VipGhost disabled={busyPortal} onClick={openBillingPortal}>
-                    {accountPortal.status === 'busy' ? 'Opening…' : 'Update Payment Card'}
-                  </VipGhost>
-                  {membership.canCancel && (
-                    <VipGhost ref={cancelTriggerRef} onClick={() => setConfirmOpen(true)}>
-                      Schedule End Of Membership
-                    </VipGhost>
-                  )}
-                </div>
-                <p className={m.finePrint}>
-                  Plan Changes And Cancellations Require Your Verified Session. Cancellation Takes
-                  Effect At The End Of The Paid Billing Period.
-                </p>
               </>
             )}
+            {(membership.recurring || (billingProblem && membership.canCancel)) && (
+              <div className={m.actions}>
+                {!billingProblem && (
+                  <VipGhost disabled={controlsBusy} onClick={openBillingPortal}>
+                    {accountPortal.status === 'busy' ? 'Opening…' : 'Update Payment Card'}
+                  </VipGhost>
+                )}
+                {membership.canCancel && (
+                  <VipGhost disabled={controlsBusy} ref={cancelTriggerRef} onClick={() => setConfirmOpen(true)}>
+                    {billingProblem ? 'Schedule End Of Card Subscription' : 'Schedule End Of Membership'}
+                  </VipGhost>
+                )}
+              </div>
+            )}
+            {membership.recurring && (
+              <p className={m.finePrint}>
+                Plan Changes And Cancellations Require Your Verified Session. Cancellation Takes
+                Effect At The End Of The Paid Billing Period.
+              </p>
+            )}
 
+            {(membership.recurring || billingProblem) && (
+              <p className={m.finePrint}>
+                Review Payment Methods And Invoices Securely On Stripe. Return Here And Refresh
+                Membership To Check Payment And Rewards.
+              </p>
+            )}
             {accountPortal.message && (
               <p
                 className={`${m.notice} ${accountPortal.status === 'error' ? m.noticeError : ''}`}
@@ -780,7 +945,7 @@ export default function VipManagePage() {
               </p>
             )}
 
-            {accountAction.message && (
+            {!accountAction.rewardCheck && accountAction.message && (
               <p
                 className={`${m.notice} ${accountAction.status === 'error' ? m.noticeError : ''}`}
                 role={accountAction.status === 'error' ? 'alert' : 'status'}
@@ -790,6 +955,13 @@ export default function VipManagePage() {
               </p>
             )}
           </section>
+          <VipMemberHistory
+            accountId={committedAccountId}
+            history={membership.history}
+            formatDate={formatDate}
+            refresh={loadMembership}
+            busy={controlsBusy}
+          />
         </div>
       )}
 
@@ -822,14 +994,18 @@ export default function VipManagePage() {
                   ref={dialogTitleRef}
                   tabIndex={-1}
                 >
-                  {pendingPlan ? 'Confirm Plan Switch' : 'Confirm End Of Membership'}
+                  {pendingPlan === 'resume' ? 'Restore Automatic Renewal?' : pendingPlan ? 'Confirm Plan Switch' : 'Confirm End Of Membership'}
                 </h2>
               </div>
             </div>
             <div className={`${k.dialogBody} ${m.dialogBody}`}>
               <p id="vip-action-copy" className={k.dialogLead}>
-                {pendingPlan
-                  ? `Switch To The ${marketplaceCopy(pendingPlan)} Plan While Keeping Your Current Renewal Date? Stripe Will Apply Eligible Unused Paid Time As A Prorated Credit On Your Next Invoice.`
+                {pendingPlan === 'resume'
+                  ? `Keep Your Current Plan And Restore Automatic Renewal On ${formatDate(membership.currentPeriodEnd)} At ${membership.tier === 'yearly' ? '$200/Year' : '$20/Month'} Until You Cancel?`
+                  : pendingPlan
+                  ? `Switch To ${pendingPlan === 'yearly' ? '$200/Year' : '$20/Month'}? Your Card May Be Charged Immediately And Your Renewal Date May Change. Stripe Credits Eligible Unused Time. This Plan Renews Until You Cancel.`
+                  : billingProblem
+                  ? 'Stop Future Card Renewals At The End Of This Billing Period?'
                   : marketplaceCopy(
                       'Your card will not renew. VIP access stays active until the current paid period ends.'
                     )}
@@ -837,18 +1013,17 @@ export default function VipManagePage() {
               {confirmOpen && (
                 <>
                   <ul className={k.checks}>
-                    <li>Every VIP Benefit Stays On Through {accessEndLabel}.</li>
+                    {membership.isVip && (
+                      <li>Every VIP Benefit Stays On Through {accessEndLabel}.</li>
+                    )}
+                    <li>{billingProblem ? 'Existing Invoices May Still Be Collected.' : 'Your Card Is Not Charged Again.'}</li>
                     <li>
-                      After That Date VIP Turns Off And Your Account Returns To Standard Access.
+                      {membership.tier === 'monthly'
+                        ? 'You Will Give Up Your Monthly Renewal Reward Of 20 Promo Chips And 500 Diamonds.'
+                        : 'Future Renewal Rewards Stop. You Keep Rewards Already Posted.'}
                     </li>
-                    <li>Your Card Is Not Charged Again.</li>
                     <li>
-                      You Will Give Up Your Monthly Renewal Reward Of 20 Promo Chips And 500
-                      Diamonds.
-                    </li>
-                    <li>
-                      Coming Back Later Is At The Regular Price. The $1 First Month Is One Time Per
-                      Account.
+                      The $1 First Month Is One Time Per Account. Returning Offers Depend On Eligibility.
                     </li>
                   </ul>
                   <p className={m.dialogNote}>
@@ -858,7 +1033,7 @@ export default function VipManagePage() {
                     <Link href="/hub/vip-membership/compare">See Every VIP Benefit</Link>
                   </p>
                   <label className={m.label} htmlFor="cancel-reason">
-                    Why Are You Leaving?
+                    Why Are You Leaving? (Optional)
                   </label>
                   <select
                     id="cancel-reason"
@@ -866,6 +1041,7 @@ export default function VipManagePage() {
                     value={cancelReason}
                     onChange={(event) => setCancelReason(event.target.value)}
                   >
+                    <option value="unspecified">Prefer Not To Say</option>
                     <option value="not_using">Not Using It Enough</option>
                     <option value="too_expensive">Price</option>
                     <option value="missing_features">Missing Features</option>
@@ -873,6 +1049,12 @@ export default function VipManagePage() {
                     <option value="technical_issues">Technical Issues</option>
                     <option value="other">Other</option>
                   </select>
+                  {cancelReason === 'technical_issues' && (
+                    <a className={m.helpLink} href={vipHelpLink(membership.history?.reference)}>Get Technical Support</a>
+                  )}
+                  {cancelReason === 'not_using' && (
+                    <p className={m.dialogNote}>VIP Includes Training And Table Tools Like Rabbit Hunt And Player HUD.</p>
+                  )}
                   <label className={m.label} htmlFor="cancel-details">
                     Anything We Should Know? (Optional)
                   </label>
@@ -899,7 +1081,7 @@ export default function VipManagePage() {
                     setPendingPlan(null);
                   }}
                 >
-                  {pendingPlan ? 'Keep Current Plan' : 'Keep Membership'}
+                  {pendingPlan === 'resume' ? 'Keep Cancellation' : pendingPlan ? 'Keep Current Plan' : 'Keep Membership'}
                 </VipCta>
                 {pendingPlan ? (
                   <VipGhost
@@ -908,7 +1090,7 @@ export default function VipManagePage() {
                   >
                     {accountAction.status === 'busy'
                       ? 'Switching…'
-                      : `Confirm ${marketplaceCopy(pendingPlan)} Plan`}
+                      : pendingPlan === 'resume' ? 'Confirm Automatic Renewal' : `Confirm ${marketplaceCopy(pendingPlan)} Plan`}
                   </VipGhost>
                 ) : (
                   <VipGhost

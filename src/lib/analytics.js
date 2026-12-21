@@ -173,9 +173,28 @@ export function capture(event, properties = {}) {
 
 /**
  * Identify the current user. Call this on login + after signup.
+ * Optional third argument (`setOnceProperties`) stamps permanent first-touch
+ * acquisition properties via PostHog `$set_once` (e.g. `iab_source`, `auth_method`,
+ * `utm_campaign`, `has_fbclid`).
  */
-export function identify(userId, properties = {}) {
+export function identify(userId, properties = {}, setOnceProperties) {
+    if (setOnceProperties && typeof setOnceProperties === 'object' && Object.keys(setOnceProperties).length > 0) {
+        proxy('identify', [userId, properties, setOnceProperties]);
+        return;
+    }
     proxy('identify', [userId, properties]);
+}
+
+/**
+ * Update person properties (and optional `$set_once` properties) on the
+ * currently identified PostHog user.
+ */
+export function setPersonProperties(properties = {}, setOnceProperties) {
+    if (setOnceProperties && typeof setOnceProperties === 'object' && Object.keys(setOnceProperties).length > 0) {
+        proxy('setPersonProperties', [properties, setOnceProperties]);
+        return;
+    }
+    proxy('setPersonProperties', [properties]);
 }
 
 /**
@@ -221,12 +240,14 @@ export const FunnelEvents = Object.freeze({
     BANKROLL_FIRST_TRIP: 'bankroll_first_trip',
     BANKROLL_FIRST_RECEIPT_FILED: 'bankroll_first_receipt_filed',
     // Phone verification after login (2026-10-08). The welcome package
-    // (the free 30-day VIP month) is earned on /hub/verify-phone, so
+    // (500 Diamonds since 2026-12-17, never VIP) is earned on /hub/verify-phone, so
     // the question is how many new players reach it, verify, or skip.
     PHONE_VERIFY_SHOWN: 'phone_verify_shown',
     PHONE_VERIFY_CODE_SENT: 'phone_verify_code_sent',
     PHONE_VERIFIED: 'phone_verified',
     PHONE_VERIFY_SKIPPED: 'phone_verify_skipped',
+    // Meta / OAuth funnel diagnostics (Phase 2 hardening, 2026-12-19)
+    OAUTH_ERROR: 'oauth_error',
 });
 
-export default { capture, identify, reset, register, FunnelEvents };
+export default { capture, identify, setPersonProperties, reset, register, FunnelEvents };

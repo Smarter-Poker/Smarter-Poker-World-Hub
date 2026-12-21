@@ -1,0 +1,293 @@
+#!/usr/bin/env node
+/**
+ * THE ISOLATED HOME GAMES QUALIFICATION HOST AND PLAYER
+ * ═══════════════════════════════════════════════════════════════════════════
+ * Nothing tested production as a real host and a real player: every Home
+ * Games proof ran on scratch PostgreSQL or with mocks. The live check
+ * (scripts/qualification/homeGamesLive.mjs) now plays one game night on
+ * https://smarter.poker as these two fixtures after every Home Games release
+ * and once a day. Owner approval: Dan, 2026-12-17 21:08 Chicago ("YES
+ * APPROVED", answering "Want me to create the two test accounts for the
+ * signed-in check on the live site?").
+ *
+ * Modelled on the Trivia PvP fixture (scripts/ci/trivia-pvp-qa-identity.mjs):
+ *   - addresses under probe.smarter.poker (src/lib/probeIdentity.js), never
+ *     the platform service identity, which the alert email destination
+ *     refuses (smarter_private.weekly_rakeback_email_destination);
+ *   - an app_metadata marker only the service credential can set, so an
+ *     ordinary signup with the same address can never pass for a fixture;
+ *   - ordinary, non-admin players that are not horses, carrying no owner,
+ *     brand or admin name;
+ *   - NO PASSWORD: created without one; CI signs in through the service
+ *     credential (auth.admin.generateLink magiclink, which sends no email,
+ *     then auth.verifyOtp) and hands the live step only the two sessions.
+ *
+ * WHAT SETUP BUILDS (idempotent, explicit HOME_GAMES_QA_SETUP=1 only):
+ *   - both fixtures; email alerts off in their own notification preferences;
+ *   - the host's Home Game Terms and the player's age confirmation, through
+ *     the same hg_accept_terms the screens use;
+ *   - one private group, "Home Games QA Table", owned by the host and created
+ *     through the production groups API, never listed in Poker Near Me, its
+ *     social page kept private;
+ *   - the player as an approved member, by joining with the group code and
+ *     the host approving, through the production APIs.
+ * It never moves a chip or a diamond.
+ *
+ * USAGE (from a workflow holding SUPABASE_SERVICE_ROLE_KEY):
+ *   HOME_GAMES_QA_SETUP=1 node scripts/ci/home-games-qa-identity.mjs setup
+ *   node scripts/ci/home-games-qa-identity.mjs mint-sessions <absolute file>
+ * Pinned by __tests__/home-games-live-check-uses-isolated-fixtures.law.test.mjs.
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { PROBE_ALLOWED_ACCOUNTS, isDedicatedProbeAccount } from '../../src/lib/probeIdentity.js';
+
+export const AUTH_ORIGIN = 'https://kuklfnapbkmacvwxktbh.supabase.co';
+export const SITE_ORIGIN = 'https://smarter.poker';
+export const HOME_GAMES_QA_PURPOSE = 'home-games-qualification';
+export const HOME_GAMES_QA_GROUP_NAME = 'Home Games QA Table';
+export const HOME_GAMES_QA_FIXTURES = Object.freeze({
+  host: Object.freeze({ email: 'home-games-host@probe.smarter.poker', alias: 'HomeGamesQAHost', role: 'host' }),
+  player: Object.freeze({ email: 'home-games-player@probe.smarter.poker', alias: 'HomeGamesQAPlayer', role: 'player' }),
+});
+
+/** Accounts the Home Games check must never sign in as: brand, owner and admin. */
+export const HOME_GAMES_QA_FORBIDDEN_ACCOUNT_IDS = Object.freeze([
+  '2d1cd6c3-5700-4af9-a271-d4863fdab20d',
+  '47965354-0e56-43ef-931c-ddaab82af765',
+  '3bb71bfe-f723-427c-aac7-a853ba04a014',
+]);
+export const HOME_GAMES_QA_FORBIDDEN_NAMES = Object.freeze(['kingfish', 'danimal', 'smarterpokerofficial', 'danielsmarter', 'smarterpoker']);
+const ADMIN_ROLES = ['admin', 'god', 'owner', 'super_admin', 'superadmin'];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const plainName = (value) => String(value || '').toLowerCase().replace(/[^a-z]/g, '');
+
+function fixture(role) {
+  const f = HOME_GAMES_QA_FIXTURES[role];
+  assert.ok(f, `unknown Home Games fixture role ${role}`);
+  return f;
+}
+
+/** Throws unless the Auth user is the marked fixture for `role`. */
+export function assertHomeGamesQaUser(user, role) {
+  const f = fixture(role);
+  const email = String(user?.email || '').trim().toLowerCase();
+  assert.equal(email, f.email, `the Home Games check signs in as the ${role} only as its isolated fixture`);
+  assert.ok(isDedicatedProbeAccount(email) && !PROBE_ALLOWED_ACCOUNTS.includes(email),
+    'a Home Games fixture must be a dedicated probe address, never the service identity');
+  assert.equal(user?.app_metadata?.home_games_qualification_fixture, true, 'an unmarked account is never used or changed');
+  assert.equal(user.app_metadata.purpose, HOME_GAMES_QA_PURPOSE);
+  assert.equal(user.app_metadata.fixture_role, role);
+  assert.ok(!ADMIN_ROLES.includes(String(user.app_metadata?.role || '').toLowerCase()), 'a Home Games fixture is never an admin');
+  for (const field of [user.user_metadata?.username, user.user_metadata?.poker_alias, user.user_metadata?.full_name]) {
+    assert.ok(!HOME_GAMES_QA_FORBIDDEN_NAMES.includes(plainName(field)), 'a Home Games fixture must not carry an owner, brand or admin name');
+  }
+  assert.match(String(user.id || ''), UUID_RE);
+  assert.ok(!HOME_GAMES_QA_FORBIDDEN_ACCOUNT_IDS.includes(user.id), 'refused: the brand, owner or an admin account');
+  return user.id;
+}
+
+/** Throws unless the profile is an ordinary, non-horse, non-admin player. */
+export function assertHomeGamesQaProfile(profile, userId) {
+  assert.ok(profile, 'the Home Games fixture has no profile');
+  assert.equal(profile.id, userId);
+  assert.notEqual(profile.is_horse, true, 'a Home Games fixture is never a horse');
+  assert.ok(!ADMIN_ROLES.includes(String(profile.role || '').toLowerCase()), 'a Home Games fixture profile is never an admin');
+  assert.ok(!HOME_GAMES_QA_FORBIDDEN_NAMES.includes(plainName(profile.username)), 'the fixture profile carries a forbidden name');
+  return profile;
+}
+
+/** Bounded lookup of a marked fixture by its exact address. Null when absent. */
+export async function findHomeGamesQaUser(admin, role, { maxPages = 50, perPage = 1000 } = {}) {
+  const { email } = fixture(role);
+  for (let page = 1; page <= maxPages; page += 1) {
+    const result = await admin.auth.admin.listUsers({ page, perPage });
+    if (result.error) throw new Error('Home Games fixture Auth inventory is unavailable');
+    const users = result.data?.users;
+    assert.ok(Array.isArray(users));
+    const matches = users.filter((user) => user.email?.toLowerCase() === email);
+    assert.ok(matches.length <= 1, 'Home Games fixture identity is ambiguous');
+    if (matches.length) {
+      assertHomeGamesQaUser(matches[0], role);
+      return matches[0];
+    }
+    if (users.length < perPage) return null;
+  }
+  throw new Error('Bounded Auth inventory did not reach its terminal page; fixture absence is unknown');
+}
+
+async function readProfile(admin, userId) {
+  const { data, error } = await admin.from('profiles').select('id, username, role, is_horse').eq('id', userId).maybeSingle();
+  if (error) throw new Error('Home Games fixture profile read failed');
+  return assertHomeGamesQaProfile(data, userId);
+}
+
+async function ensureFixture(admin, role) {
+  const f = fixture(role);
+  let user = await findHomeGamesQaUser(admin, role);
+  let created = false;
+  if (!user) {
+    const result = await admin.auth.admin.createUser({
+      email: f.email,
+      email_confirm: true,
+      app_metadata: { home_games_qualification_fixture: true, purpose: HOME_GAMES_QA_PURPOSE, fixture_role: role },
+      user_metadata: { poker_alias: f.alias, username: f.alias, full_name: `Home Games QA ${role === 'host' ? 'Host' : 'Player'}` },
+    });
+    if (result.error) throw new Error(`Home Games ${role} fixture creation was not acknowledged; read back before retrying`);
+    user = result.data?.user;
+    created = true;
+  }
+  const confirmed = await admin.auth.admin.getUserById(user.id);
+  if (confirmed.error) throw new Error(`Home Games ${role} fixture readback failed`);
+  const userId = assertHomeGamesQaUser(confirmed.data?.user, role);
+  await readProfile(admin, userId);
+  // Alerts stay in the app: a probe mailbox never receives email.
+  const prefs = await admin.from('notification_preferences').upsert({ user_id: userId, email_enabled: false }, { onConflict: 'user_id' });
+  if (prefs.error) throw new Error(`Home Games ${role} fixture email preference was not saved: ${prefs.error.message}`);
+  return { userId, created };
+}
+
+/** Password-less sign-in for one fixture; refuses any other account. */
+export async function mintHomeGamesQaSession({ admin, anon, role }) {
+  const user = await findHomeGamesQaUser(admin, role);
+  if (!user) throw new Error(`fixture-missing: run the Home Games live check once with identity_setup (${role})`);
+  const userId = assertHomeGamesQaUser(user, role);
+  await readProfile(admin, userId);
+  const link = await admin.auth.admin.generateLink({ type: 'magiclink', email: fixture(role).email });
+  const tokenHash = link.data?.properties?.hashed_token;
+  if (link.error || !tokenHash) throw new Error(`Home Games ${role} sign-in token was not issued`);
+  const verified = await anon.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
+  const session = verified.data?.session;
+  if (verified.error || !session) throw new Error(`Home Games ${role} sign-in was refused`);
+  assert.equal(assertHomeGamesQaUser(session.user, role), userId, 'the minted session belongs to another account');
+  return { session, userId };
+}
+
+async function api(session, method, route, body) {
+  const res = await fetch(`${SITE_ORIGIN}${route}`, {
+    method,
+    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { json = { raw: text.slice(0, 300) }; }
+  return { status: res.status, json };
+}
+
+function userClient(createClient, session) {
+  return createClient(AUTH_ORIGIN, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${session.access_token}` } },
+  });
+}
+
+/** Finds the fixture group by owner and exact name. Null when absent. */
+export async function findQaGroup(admin, hostId) {
+  const { data, error } = await admin.from('commander_home_groups')
+    .select('id, name, owner_id, is_private, is_active, club_code, invite_code')
+    .eq('owner_id', hostId).eq('name', HOME_GAMES_QA_GROUP_NAME).eq('is_active', true);
+  if (error) throw new Error(`Home Games QA group lookup failed: ${error.message}`);
+  assert.ok((data || []).length <= 1, 'the Home Games QA group is ambiguous');
+  return data?.[0] || null;
+}
+
+/** Idempotent setup of both fixtures, the private group and the membership. */
+export async function setupHomeGamesQa({ admin, anon, createClient }) {
+  const host = await ensureFixture(admin, 'host');
+  const player = await ensureFixture(admin, 'player');
+  const hostSession = (await mintHomeGamesQaSession({ admin, anon, role: 'host' })).session;
+  const playerSession = (await mintHomeGamesQaSession({ admin, anon, role: 'player' })).session;
+  const hostDb = userClient(createClient, hostSession);
+  const playerDb = userClient(createClient, playerSession);
+  for (const [db, kind] of [[hostDb, 'host'], [playerDb, 'player_age']]) {
+    const { error } = await db.rpc('hg_accept_terms', { p_kind: kind, p_version: 1 });
+    if (error) throw new Error(`hg_accept_terms(${kind}) was refused: ${error.message}`);
+  }
+  let group = await findQaGroup(admin, host.userId);
+  if (!group) {
+    const made = await api(hostSession, 'POST', '/api/commander/home-games/groups', {
+      name: HOME_GAMES_QA_GROUP_NAME,
+      description: 'Automated Home Games release check. Private and unlisted.',
+      is_private: true,
+      requires_approval: true,
+      city: 'Chicago',
+      state: 'IL',
+      default_game_type: 'nlhe',
+      default_stakes: '1/2',
+      max_players: 10,
+      profile_photo_url: `${SITE_ORIGIN}/images/smarter-poker-logo.png`,
+      settings: { qualification_fixture: true },
+    });
+    if (made.status !== 201) throw new Error(`group creation returned ${made.status}: ${JSON.stringify(made.json).slice(0, 300)}`);
+    group = await findQaGroup(admin, host.userId);
+    assert.ok(group, 'the created group did not read back');
+  }
+  assert.equal(group.is_private, true, 'the QA group must stay private');
+  // Never discoverable: its auto-created social page stays private.
+  const page = await admin.from('social_pages').select('id, is_public, metadata')
+    .eq('linked_entity_type', 'home_group').eq('linked_entity_id', String(group.id)).maybeSingle();
+  if (page.error) throw new Error(`QA social page lookup failed: ${page.error.message}`);
+  if (page.data && page.data.is_public !== false) {
+    const hidden = await admin.from('social_pages').update({ is_public: false }).eq('id', page.data.id);
+    if (hidden.error) throw new Error(`QA social page could not be made private: ${hidden.error.message}`);
+  }
+  // Membership through the production join and approval routes.
+  const member = async () => (await admin.from('commander_home_members').select('id, status')
+    .eq('group_id', group.id).eq('user_id', player.userId).maybeSingle()).data;
+  let m = await member();
+  if (!m) {
+    const code = group.club_code || group.invite_code;
+    assert.ok(code, 'the QA group has no join code');
+    const joined = await api(playerSession, 'POST', `/api/commander/home-games/join/${encodeURIComponent(code)}`, {});
+    if (joined.status >= 300) throw new Error(`join returned ${joined.status}: ${JSON.stringify(joined.json).slice(0, 300)}`);
+    m = await member();
+  }
+  assert.ok(m, 'the player membership did not read back');
+  if (m.status !== 'approved') {
+    const approved = await api(hostSession, 'PUT', `/api/commander/home-games/groups/${group.id}/members`, { member_id: m.id, action: 'approve' });
+    if (approved.status >= 300) throw new Error(`approval returned ${approved.status}: ${JSON.stringify(approved.json).slice(0, 300)}`);
+    m = await member();
+  }
+  assert.equal(m?.status, 'approved', 'the player is not an approved member');
+  return { hostId: host.userId, playerId: player.userId, groupId: group.id, created: { host: host.created, player: player.created } };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const env = process.env;
+  const command = process.argv[2];
+  try {
+    assert.ok(['setup', 'mint-sessions'].includes(command), 'usage: setup | mint-sessions <absolute file>');
+    for (const key of ['SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY']) assert.ok(env[key]?.trim(), `${key} is required`);
+    const { createClient } = await import('@supabase/supabase-js');
+    const options = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
+    const admin = createClient(AUTH_ORIGIN, env.SUPABASE_SERVICE_ROLE_KEY, options);
+    const anon = createClient(AUTH_ORIGIN, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options);
+    if (command === 'setup') {
+      assert.equal(env.HOME_GAMES_QA_SETUP, '1', 'Explicit fixture setup required (HOME_GAMES_QA_SETUP=1)');
+      console.log(JSON.stringify({ status: 'ready', ...(await setupHomeGamesQa({ admin, anon, createClient })) }));
+    } else {
+      const out = process.argv[3];
+      assert.ok(out && path.isAbsolute(out), 'mint-sessions needs an absolute output file');
+      const host = await mintHomeGamesQaSession({ admin, anon, role: 'host' });
+      const player = await mintHomeGamesQaSession({ admin, anon, role: 'player' });
+      const group = await findQaGroup(admin, host.userId);
+      if (!group) throw new Error('fixture-missing: the QA group is absent; run with identity_setup');
+      if (env.GITHUB_ACTIONS === 'true') {
+        for (const s of [host.session, player.session]) {
+          console.log(`::add-mask::${s.access_token}`);
+          console.log(`::add-mask::${s.refresh_token}`);
+        }
+      }
+      fs.writeFileSync(out, JSON.stringify({ host: host.session, player: player.session, groupId: group.id }), { mode: 0o600 });
+      console.log(JSON.stringify({ status: 'sessions-ready', hostId: host.userId, playerId: player.userId, groupId: group.id }));
+    }
+  } catch (error) {
+    console.error('HOME_GAMES_QA_IDENTITY_FAILED:', error.message);
+    process.exitCode = 1;
+  }
+}

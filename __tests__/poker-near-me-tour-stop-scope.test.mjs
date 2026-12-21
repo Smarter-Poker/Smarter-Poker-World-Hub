@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import test, { mock } from 'node:test';
+import { test as nodeTest, mock } from 'node:test';
 import vm from 'node:vm';
 import * as eventTruth from '../src/lib/poker-near-me/tourScheduleData.mjs';
 import { databaseTourStops, tourScheduleSourceIdentity, tourStopIdentityKey } from '../src/lib/poker/tourSchedule.mjs';
@@ -11,7 +11,20 @@ import { serviceRoleKeyDoubleFor } from './helpers/service-role-key-double.mjs';
 // The fixtures are dated (the summary stop runs 2026-12-01 to 2026-12-10), so the
 // suite pins the clock it classifies against. Unpinned, the summary turned
 // "current" on 2026-12-01 and every pull request failed this file.
-mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-15T18:00:00Z') });
+// The pinned clock is on only while one of this file's tests runs. It was once
+// switched on for the whole process at import time, which broke the next file
+// to use fake timers when both were imported into one process.
+const PINNED_NOW = Date.parse('2026-11-15T18:00:00Z');
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    mock.timers.enable({ apis: ['Date'], now: PINNED_NOW });
+    try {
+      await fn(t);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+}
 
 const source = readFileSync(new URL('../pages/api/poker/tour-schedule.js', import.meta.url), 'utf8')
   .replace(/^import[\s\S]*?;\n/gm, '')

@@ -4,12 +4,14 @@ import { toast } from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
 import { enablePush, sendTestPush, thisDeviceServerEnrolled } from '../../lib/push-client';
 import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
+import { MyAttendance, MatchingPreferences, profileForm, profilePayload, smartCall } from './HomeSmartFill';
+import { MatchSubscriptions, Reachability } from './HomeMatchControls';
 import { rosterCall } from './rosterImport.mjs';
 import styles from './HomeAlertPreferences.module.css';
 
 export const audiences = {
   members:'Approved Members', followers:'Followers', both:'Members And Followers',
-  regulars:'Regulars', last:'Last Game Attendees', maybe:'Maybe', standby:'Available Standby Players', tag:'Host Tag',
+  smart:'Smart Fill My Game', return:'Invite Back · Last Game Matches', regulars:'Regulars', last:'Last Game Attendees', maybe:'Maybe', standby:'Available Standby Players', tag:'Host Tag',
   confirmed:'Coming', unanswered:'No Response', waiting:'Waitlist', seated:'Seated Now', table:'One Table',
 };
 const labels = {
@@ -39,7 +41,7 @@ function Coverage({ groupId }) {
   const [coverage,setCoverage]=useState(null);
   useEffect(()=>{
     let live=true;
-    rosterCall(supabase,groupId,'coverage').then(data=>{if (live) setCoverage(data);})
+    smartCall(groupId,'health').then(data=>{if (live) setCoverage(data);})
       .catch(()=>{if (live) setCoverage(false);});
     return ()=>{live=false;};
   },[groupId]);
@@ -49,11 +51,15 @@ function Coverage({ groupId }) {
     <p>{coverage.subscribed} Of {coverage.members} Other Members Have An Active Device</p>
     <p>{coverage.recent} With A Device Receipt In 30 Days · {coverage.standby} On Standby</p>
     <p>{coverage.muted} Limit Or Mute Announcement Push</p>
-    <small>These Counts Can Overlap. Device Receipts Can Be For Any Notification. Quiet Hours And Account Settings May Further Limit Delivery.</small>
+    <Reachability groupId={groupId}/>
+    <strong>Smart Invitations · Last 30 Days</strong>
+    <p>{coverage.alerts} Created · {coverage.reads} Read · {coverage.responses} With Later RSVPs</p>
+    <p>{coverage.accepted} Provider Accepted · {coverage.failed} Failed · {coverage.pending} Pending · {coverage.skipped} Skipped</p>
+    <small>Later RSVPs Do Not Prove A Notification Caused A Response. These Counts Can Overlap. Device Receipts Can Be For Any Notification. Quiet Hours And Account Settings May Further Limit Delivery.</small>
   </article>;
 }
 
-function DeviceTest() {
+export function DeviceTest({label='Test Push On My Account'}) {
   const [note,setNote]=useState('');
   const [running,setRunning]=useState(false);
   const sending=useRef(false);
@@ -76,21 +82,23 @@ function DeviceTest() {
     finally {sending.current=false;setRunning(false);}
   }
   return <>
-    <button type="button" disabled={running} onClick={test}>{running?'Sending Test...':'Test Push On My Account'}</button>
+    <button type="button" className="cmd-btn cmd-btn-secondary" disabled={running} onClick={test}>{running?'Sending Test...':label}</button>
     <small>Checks This Device. Other Devices On Your Account May Also Receive The Test.</small>
     {note && <p role="status">{note}</p>}
   </>;
 }
 
+const extras={confirmed:'Game Is On',deadline:'Decision Deadline',location:'Location Updated',friend:'Friend Playing',preferred:'Preferred Seat'};
 function DeliveryReport({ rows }) {
   if (!rows.length) return <p>No Alerts In The Last 30 Days.</p>;
   return <>
-    <small>Last 30 Updates. Push Acceptance Means A Provider Accepted The Request. Read Counts Come From The In-App Inbox.</small>
+    <small>Last 30 Updates. Push Acceptance Means A Provider Accepted The Request. Read Counts Come From The In-App Inbox. Players Without A Working Device Get Urgent Updates By Email.</small>
     {rows.map(r => <article key={r.at+r.kind+r.audience}>
-      <strong>{labels[r.kind] || 'Update'} · {audiences[r.audience] || (r.audience === 'direct' ? 'Individual' : 'Game Update')}</strong>
+      <strong>{extras[r.audience] && r.kind!=='announcement' ? extras[r.audience] : (labels[r.kind] || 'Update') + ' · ' + (audiences[r.audience] || (r.audience === 'direct' ? 'Individual' : 'Game Update'))}</strong>
       <p>{new Date(r.at).toLocaleString()}</p>
       <p>In App {r.created} · Read {r.opened} · Push Accepted {r.accepted}</p>
       <p>Pending {r.pending} · Skipped {r.skipped} · Unconfirmed {r.unconfirmed}</p>
+      {(r.emailed>0||r.email_failed>0) && <p>Emailed {r.emailed||0} · Email Failed {r.email_failed||0}</p>}
     </article>)}
   </>;
 }
@@ -193,6 +201,8 @@ export default function HomeAlertPreferences({ groupId }) {
   const [open,setOpen] = useState(false);
   return <>
     <MyAvailability key={groupId} groupId={groupId}/>
+    <MatchSubscriptions key={'extras-'+groupId} groupId={groupId}/>
+    <MyAttendance key={"attendance-"+groupId} groupId={groupId}/>
     <button type="button" className={styles.action} onClick={() => setOpen(true)}>My Game Alerts</button>
     {open && createPortal(<AlertDialog key={groupId} groupId={groupId} mode="player" onClose={() => setOpen(false)} />,document.body)}
   </>;
@@ -221,9 +231,14 @@ function MyAvailability({groupId}) {
     try {
       const key=input.trim().split('#claim=').pop();
       if (action==='claim' && !/^[a-f0-9-]{36}$/i.test(key)) throw new Error('Paste The Claim Link From Your Host.');
-      const result=await rosterCall(supabase,groupId,action,
-        action==='claim'?{key}:action==='availability'?{days:value.days,today:value.today,standby:value.standby}:{});
-      setValue(result);
+      if (action==='claim') {
+        const result=await rosterCall(supabase,groupId,'claim',{key});
+        setValue(current=>({...current,pending:result.pending}));
+      } else {
+        const result=action==='availability'
+          ? await smartCall(groupId,'save',profilePayload(value)) : await smartCall(groupId,'profile');
+        setValue(profileForm(result));
+      }
       if (action==='claim') {
         try { sessionStorage.removeItem(cache); } catch { /* Single use is enforced on the server. */ }
         setInput('');
@@ -253,9 +268,10 @@ function MyAvailability({groupId}) {
               setValue({...value,days:value.days.includes(i) ? value.days.filter(n=>n!==i) : [...value.days,i]});
             }}>{day}</button>)}
         </div>
+        <MatchingPreferences value={value} setValue={setValue}/>
         <AlertSwitch label="Standby Alerts" enabled={value.standby} onChange={standby=>setValue({...value,standby})}/>
         <small>Get Open Seat Alerts For Selected Dates When The Waitlist Clears. Your Game Alert Preferences Apply.</small>
-        {value.standby && !(value.today || value.days.length) && <small>Choose Tonight Or A Weekday To Receive Alerts.</small>}
+        {value.standby && !(value.today || value.days.length || (value.preferences.invites && value.preferences.vote)) && <small>Choose Tonight Or A Weekday To Receive Alerts.</small>}
         <button type="button" onClick={()=>update('availability')}>Save Availability</button>
       </>}
       {error && <><p role="alert">{error}</p><button type="button" onClick={()=>update('mine')}>Refresh Availability</button></>}

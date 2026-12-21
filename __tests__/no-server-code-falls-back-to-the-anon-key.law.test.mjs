@@ -100,7 +100,7 @@ test('source: the scan recognises every fallback shape it guards against', () =>
 
 // ── the resolver ─────────────────────────────────────────────────────────────
 async function withEnv(env, fn) {
-  const names = ['SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_URL', 'PRELUDE_API_KEY'];
+  const names = ['SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_URL', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_PHONE_NUMBER', 'TWILIO_VERIFY_SERVICE_SID'];
   const before = Object.fromEntries(names.map((n) => [n, process.env[n]]));
   for (const n of names) delete process.env[n];
   Object.assign(process.env, env);
@@ -261,7 +261,7 @@ for (const [route, request] of ROUTES) {
     const warn = console.warn;
     console.warn = () => {};
     try {
-      await withEnv({ NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON, NEXT_PUBLIC_SUPABASE_URL: 'https://law.invalid', PRELUDE_API_KEY: 'law-test-prelude-key' }, async () => {
+      await withEnv({ NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON, NEXT_PUBLIC_SUPABASE_URL: 'https://law.invalid', TWILIO_ACCOUNT_SID: 'AClawtest', TWILIO_AUTH_TOKEN: 'law-test-token', TWILIO_PHONE_NUMBER: '+18885550100', TWILIO_VERIFY_SERVICE_SID: 'VAlawtest' }, async () => {
         const ns = await loadWith(route, {
           'src/lib/supabaseServerClient': { createClient: (_u, key) => recordingClient(key, built) },
           'src/lib/supabaseServerClient.js': { createClient: (_u, key) => recordingClient(key, built) },

@@ -201,3 +201,72 @@ textarea.field {
 .panel .copy {
   font-size: 14px;
 }
+
+.history {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.history a:not([class]),
+.helpLink {
+  color: #86daff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.history a:focus-visible,
+.helpLink:focus-visible {
+  outline: 2px solid #86daff;
+  outline-offset: 3px;
+}
+.activityTitle {
+  color: #f2f7ff;
+  margin: 0;
+  font: 700 18px/1.3 var(--font-roboto-condensed), Arial, sans-serif;
+}
+.timeline {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  color: #f2f7ff;
+  font: 500 15px/1.5 var(--font-inter), Arial, sans-serif;
+}
+.timeline li {
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid #36516d;
+  padding: 12px 0;
+}
+.timeline time {
+  color: #bdd0e2;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 640px) {
+  .timeline li {
+    grid-template-columns: 12rem 1fr;
+  }
+}
+
+.history summary,
+.history a:not([class]),
+.helpLink {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+  color: #86daff;
+}
+.history summary {
+  display: list-item;
+  padding: 12px 0;
+}
+.history summary:focus-visible {
+  outline: 2px solid #86daff;
+  outline-offset: 3px;
+}
+.invoices {
+  padding: 0 12px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
+}
