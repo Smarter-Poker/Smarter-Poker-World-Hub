@@ -22,6 +22,8 @@ import toast from '../../stores/toastStore';
 import { SharedAvatar as Avatar } from './SharedAvatar';
 import { PokerCardSnippet } from './PokerCardText';
 import { readablePokerText } from '../../lib/pokerCardMarkup';
+import { sendPaced, sendOutcomeText } from '../../lib/messenger/pacedSend.mjs';
+import { PACED_SEND_BUDGET } from '../../lib/messenger/sendBudget.mjs';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // CONSTANTS
@@ -254,6 +256,14 @@ function SendToFriendTab({ post, authorUsername, currentUser, onClose, onShared 
     const [selected, setSelected] = useState(new Set());
     const [sending, setSending] = useState(false);
     const [message, setMessage] = useState('');
+    // MSGR-PACED-SEND-1: progress while sending, the honest result line, and
+    // the not-sent messages (kept so a retry reuses each one's requestId).
+    const [progress, setProgress] = useState(null);
+    const [notice, setNotice] = useState('');
+    const unsentRef = useRef(new Map());
+    const countedRef = useRef(false);
+    const mountedRef = useRef(true);
+    useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
 
     // Load friends list
     useEffect(() => {
@@ -331,85 +341,94 @@ function SendToFriendTab({ post, authorUsername, currentUser, onClose, onShared 
         if (!token) { setSending(false); toast.error('Please sign in to share'); return; }
 
         const postUrl = `${window.location.origin}/hub/post/${post?.id}`;
-        let successCount = 0;
-        for (const friendId of selected) {
-            try {
-                // 1. Get or create direct conversation via RPC (social_* tables)
+        const richPayload = buildRichSharePayload(post, postUrl, message.trim());
+        const messages = [...selected].map(friendId => {
+            const built = {
+                key: friendId,
+                content: richPayload.text,
+                message_type: 'shared_post',
+                media_metadata: richPayload.media_metadata,
+                // Get or create the direct conversation via RPC (social_* tables).
                 // CRITICAL: the param names are p_user_id / p_other_user_id and must
                 // match the SQL signature exactly, because PostgREST binds RPC
-                // arguments BY NAME. The previous user1_id / user2_id call matched no
-                // overload and returned PGRST202, so the RPC never ran and sharing a
-                // post to a friend's DM silently failed for every friend.
-                const { data: convResult, error: convErr } = await supabase.rpc('fn_get_or_create_conversation', {
-                    p_user_id: currentUser.id,
-                    p_other_user_id: friendId,
-                });
-                if (convErr) throw convErr;
-                // The RPC returns jsonb { success, conversation_id, created } — not a
-                // bare UUID. Treating the whole jsonb as a UUID (the previous bug) made
-                // convId a truthy object, so the guard below passed and a malformed
-                // conversationId flowed downstream. Fix mirrors
-                // pages/api/messenger/start-conversation.js and
-                // pages/api/club-arena/approve-cashout.js.
-                if (!convResult?.success || !convResult?.conversation_id) {
-                    throw new Error('Failed to get or create conversation');
-                }
-                const convId = convResult.conversation_id;
+                // arguments BY NAME. The RPC returns jsonb
+                // { success, conversation_id, created } — not a bare UUID.
+                openConversation: async () => {
+                    const { data: convResult, error: convErr } = await supabase.rpc('fn_get_or_create_conversation', {
+                        p_user_id: currentUser.id,
+                        p_other_user_id: friendId,
+                    });
+                    if (convErr) throw convErr;
+                    if (!convResult?.success || !convResult?.conversation_id) {
+                        throw new Error('Failed to get or create conversation');
+                    }
+                    return convResult.conversation_id;
+                },
+            };
+            // A friend whose earlier send was not confirmed keeps that send's
+            // requestId, so the server answers a repeat as the same message.
+            const earlier = unsentRef.current.get(friendId);
+            return earlier && earlier.content === built.content
+                ? { ...built, requestId: earlier.requestId, conversationId: earlier.conversationId }
+                : built;
+        });
 
-                // 2. Send via authenticated API (handles social_messages + participant verify + rate limit)
-                const richPayload = buildRichSharePayload(post, postUrl, message.trim());
-                const sendRes = await fetch('/api/messenger/send-message', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                    body: JSON.stringify({
-                        conversationId: convId,
-                        content: richPayload.text,
-                        message_type: 'shared_post',
-                        media_metadata: richPayload.media_metadata,
-                    }),
-                });
-                if (!sendRes.ok) throw new Error(`Send failed: ${sendRes.status}`);
+        setNotice('');
+        setProgress({ done: 0, total: messages.length });
+        // Paced inside the server's send cap; reports exactly who was reached.
+        const outcome = await sendPaced(messages, {
+            headers: () => ({ Authorization: `Bearer ${getAccessToken() || token}` }),
+            onProgress: setProgress,
+        });
+        const sentIds = outcome.sent.map(m => m.key);
+        const resultText = sendOutcomeText({ sent: sentIds.length, total: outcome.total, one: 'Friend', many: 'Friends' });
+        unsentRef.current = new Map(outcome.notSent.map(m => [m.key, m]));
 
-                successCount++;
-            } catch (err) {
-                console.warn('[SendToFriend] Error sending to friend:', friendId, err);
-            }
-        }
-
-        if (successCount > 0) {
+        if (sentIds.length > 0) {
             // Update recent shares cache for optimized sorting later
             try {
                 const cacheKey = `recent_shares_${currentUser.id}`;
                 let recents = JSON.parse(localStorage.getItem(cacheKey) || '[]');
-                recents = [...selected, ...recents.filter(id => !selected.has(id))].slice(0, 50);
+                recents = [...sentIds, ...recents.filter(id => !sentIds.includes(id))].slice(0, 50);
                 localStorage.setItem(cacheKey, JSON.stringify(recents));
             } catch (_) {}
 
-            toast.success(`Sent to ${successCount} friend${successCount > 1 ? 's' : ''}!`);
-            // Increment share count + trigger streak reward
-            try {
-                const token = getAccessToken();
-                if (token) {
-                    fetch('/api/social/share-count', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                        body: JSON.stringify({ post_id: post?.id, destination: 'messenger' }),
-                    })
-                    .then(r => r.json())
-                    .then(data => {
-                        if (data?.streak?.diamonds_awarded > 0) {
-                            const streakDay = data.streak.streak_length;
-                            toast.success(`💎 +${data.streak.diamonds_awarded} Diamond${data.streak.diamonds_awarded > 1 ? 's' : ''} - ${streakDay}-Day Share Streak!`);
-                        }
-                    })
-                    .catch(() => {});
-                }
-            } catch (_) {}
-            onShared?.('messenger');
-            onClose();
-        } else {
-            toast.error('Could not send to any friends');
+            // Increment share count + trigger streak reward (once per share)
+            if (!countedRef.current) {
+                countedRef.current = true;
+                try {
+                    const token = getAccessToken();
+                    if (token) {
+                        fetch('/api/social/share-count', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                            body: JSON.stringify({ post_id: post?.id, destination: 'messenger' }),
+                        })
+                        .then(r => r.json())
+                        .then(data => {
+                            if (data?.streak?.diamonds_awarded > 0) {
+                                const streakDay = data.streak.streak_length;
+                                toast.success(`💎 +${data.streak.diamonds_awarded} Diamond${data.streak.diamonds_awarded > 1 ? 's' : ''} - ${streakDay}-Day Share Streak!`);
+                            }
+                        })
+                        .catch(() => {});
+                    }
+                } catch (_) {}
+                onShared?.('messenger');
+            }
         }
+
+        if (outcome.notSent.length === 0) {
+            toast.success(resultText);
+            if (mountedRef.current) { onClose(); setSending(false); }
+            return;
+        }
+        // Some were not sent: say so, keep the modal open, and leave exactly
+        // those friends selected so Send retries them.
+        if (!mountedRef.current) { toast.error(resultText); return; }
+        setSelected(new Set(outcome.notSent.map(m => m.key)));
+        setNotice(`${resultText}. The ${outcome.notSent.length} Not Sent ${outcome.notSent.length === 1 ? 'Is' : 'Are'} Still Selected. Send Again To Retry.`);
+        setProgress(null);
         setSending(false);
     };
 
@@ -521,8 +540,20 @@ function SendToFriendTab({ post, authorUsername, currentUser, onClose, onShared 
                     cursor: (sending || selected.size === 0) ? 'not-allowed' : 'pointer',
                 }}
             >
-                {sending ? 'Sending...' : `Send${selected.size > 0 ? ` To ${selected.size} Friend${selected.size > 1 ? 's' : ''}` : ''}`}
+                {sending
+                    ? (progress && progress.total > 1 ? `Sending ${progress.done} Of ${progress.total}...` : 'Sending...')
+                    : `Send${selected.size > 0 ? ` To ${selected.size} Friend${selected.size > 1 ? 's' : ''}` : ''}`}
             </button>
+            {sending && progress && progress.total > PACED_SEND_BUDGET && (
+                <div role="status" style={{ marginTop: 8, fontSize: 12, color: C.textSec, textAlign: 'center' }}>
+                    Messenger Sends {PACED_SEND_BUDGET} A Minute. Keep This Open Until It Finishes.
+                </div>
+            )}
+            {!sending && notice && (
+                <div role="alert" style={{ marginTop: 8, fontSize: 13, color: '#B42318', textAlign: 'center' }}>
+                    {notice}
+                </div>
+            )}
         </div>
     );
 }
@@ -543,6 +574,13 @@ function GroupsTab({ post, onClose }) {
     const [groups, setGroups] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selected, setSelected] = useState(new Set());
+    // MSGR-PACED-SEND-1: see SendToFriendTab.
+    const [progress, setProgress] = useState(null);
+    const [notice, setNotice] = useState('');
+    const unsentRef = useRef(new Map());
+    const countedRef = useRef(false);
+    const mountedRef = useRef(true);
+    useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
     const [message, setMessage] = useState('');
     const [sending, setSending] = useState(false);
 
@@ -608,30 +646,31 @@ function GroupsTab({ post, onClose }) {
         if (!token) { setSending(false); return; }
 
         const postUrl = `${window.location.origin}/hub/post/${post?.id}`;
-        let successCount = 0;
-        for (const groupId of selected) {
-            try {
-                // Send to group conversation via authenticated API (social_messages)
-                const richPayload2 = buildRichSharePayload(post, postUrl, message.trim());
-                const sendRes = await fetch('/api/messenger/send-message', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                    body: JSON.stringify({
-                        conversationId: groupId,
-                        content: richPayload2.text,
-                        message_type: 'shared_post',
-                        media_metadata: { ...richPayload2.media_metadata, shared_from: 'share_modal_group' },
-                    }),
-                });
-                if (!sendRes.ok) throw new Error(`Group send failed: ${sendRes.status}`);
+        const richPayload2 = buildRichSharePayload(post, postUrl, message.trim());
+        const messages = [...selected].map(groupId => {
+            const built = {
+                key: groupId,
+                conversationId: groupId,
+                content: richPayload2.text,
+                message_type: 'shared_post',
+                media_metadata: { ...richPayload2.media_metadata, shared_from: 'share_modal_group' },
+            };
+            const earlier = unsentRef.current.get(groupId);
+            return earlier && earlier.content === built.content ? { ...built, requestId: earlier.requestId } : built;
+        });
 
-                successCount++;
-            } catch (err) {
-                console.warn(`[GroupsTab] error sending to ${groupId}:`, err);
-            }
-        }
+        setNotice('');
+        setProgress({ done: 0, total: messages.length });
+        // Paced inside the server's send cap; reports exactly which groups were reached.
+        const outcome = await sendPaced(messages, {
+            headers: () => ({ Authorization: `Bearer ${getAccessToken() || token}` }),
+            onProgress: setProgress,
+        });
+        const resultText = sendOutcomeText({ sent: outcome.sent.length, total: outcome.total, one: 'Group', many: 'Groups' });
+        unsentRef.current = new Map(outcome.notSent.map(m => [m.key, m]));
 
-        if (successCount > 0) {
+        if (outcome.sent.length > 0 && !countedRef.current) {
+            countedRef.current = true;
             try {
                 fetch('/api/social/share-count', {
                     method: 'POST',
@@ -645,11 +684,20 @@ function GroupsTab({ post, onClose }) {
                     })
                 }).catch(() => {});
             } catch (_) {}
-
-            closeTimerRef.current = setTimeout(() => { onClose(); }, 500);
-        } else {
-            setSending(false);
         }
+
+        if (outcome.notSent.length === 0) {
+            toast.success(resultText);
+            if (mountedRef.current) closeTimerRef.current = setTimeout(() => { onClose(); }, 500);
+            return;
+        }
+        // Some were not sent: say so, keep the modal open, and leave exactly
+        // those groups selected so Send retries them.
+        if (!mountedRef.current) { toast.error(resultText); return; }
+        setSelected(new Set(outcome.notSent.map(m => m.key)));
+        setNotice(`${resultText}. The ${outcome.notSent.length} Not Sent ${outcome.notSent.length === 1 ? 'Is' : 'Are'} Still Selected. Send Again To Retry.`);
+        setProgress(null);
+        setSending(false);
     };
 
     return (
@@ -736,8 +784,20 @@ function GroupsTab({ post, onClose }) {
                     transition: 'all 0.2s', opacity: sending ? 0.7 : 1
                 }}
             >
-                {sending ? 'Sending...' : `Send${selected.size > 0 ? ` To ${selected.size} Group${selected.size > 1 ? 's' : ''}` : ''}`}
+                {sending
+                    ? (progress && progress.total > 1 ? `Sending ${progress.done} Of ${progress.total}...` : 'Sending...')
+                    : `Send${selected.size > 0 ? ` To ${selected.size} Group${selected.size > 1 ? 's' : ''}` : ''}`}
             </button>
+            {sending && progress && progress.total > PACED_SEND_BUDGET && (
+                <div role="status" style={{ margin: '0 16px 12px', fontSize: 12, color: C.textSec, textAlign: 'center' }}>
+                    Messenger Sends {PACED_SEND_BUDGET} A Minute. Keep This Open Until It Finishes.
+                </div>
+            )}
+            {!sending && notice && (
+                <div role="alert" style={{ margin: '0 16px 12px', fontSize: 13, color: '#B42318', textAlign: 'center' }}>
+                    {notice}
+                </div>
+            )}
         </div>
     );
 }
