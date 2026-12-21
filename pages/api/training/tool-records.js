@@ -1,6 +1,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { TOOL_RECORDS_SAVE } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { verifyTrainingDuelToken } from '../../../src/lib/training/gradingReceipt.mjs';
 
@@ -32,7 +33,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
 
-  const limitGroup = req.method === 'GET' ? LIMITS.read : LIMITS.write;
+  const limitGroup = req.method === 'GET' ? LIMITS.read : TOOL_RECORDS_SAVE.limit;
   if (!applyRateLimit(req, res, limitGroup)) return;
 
   const token = req.headers.authorization?.replace('Bearer ', '');

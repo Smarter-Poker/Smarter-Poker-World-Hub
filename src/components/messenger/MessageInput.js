@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { defaultTheme } from './MessengerTheme';
 import { getAccessToken, authedFetch } from '../../lib/authUtils';
 import { resolveUploadMedia, selectVoiceRecordingMime } from '../../lib/messenger/messageMedia.mjs';
+import { GIF_SEARCH, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
 export function MessageInput({ 
     onSend, 
@@ -292,7 +293,7 @@ export function MessageInput({
             loadTrendingGifs();
             return;
         }
-        gifSearchTimer.current = setTimeout(async () => {
+        gifSearchTimer.current = pacedTimeout(GIF_SEARCH, async () => {
             setLoadingGifs(true);
             setGifError('');
             try {

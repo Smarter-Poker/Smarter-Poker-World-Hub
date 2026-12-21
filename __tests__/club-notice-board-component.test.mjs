@@ -4,6 +4,8 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as board from '../src/lib/clubNoticeBoard.mjs';
+// 2026-12-21: the board's refresh timer and the route's cap read one budget file.
+import * as pacedRouteBudget from '../src/lib/requestPace/pacedRouteBudget.mjs';
 const require=createRequire(import.meta.url),React=require('react'),{act,create}=require('react-test-renderer'),{transformSync}=require('esbuild');
 
 test('rendered board hydrates socket events, removes pins/tombstones and isolates an unmounted identity',async()=>{
@@ -25,7 +27,7 @@ test('rendered board hydrates socket events, removes pins/tombstones and isolate
   const snapshot=records;
   if(wait)await new Promise(resolve=>{pending=resolve;});
   return {status:allow?200:403,ok:allow,json:async()=>allow?{success:true,entries:snapshot,pinned:snapshot.filter(r=>r.is_pinned),canManage:true,hasMore:false,cursor:null}:{success:false,error:'Active Club Membership Required'}};
- }}),'../../lib/broadcastSync':synthetic({listenBroadcast:()=>()=>{},BROADCAST_TAB_ID:'test-tab'}),'../../lib/clubNoticeBoard.mjs':synthetic(board), './CashoutRequestActions':synthetic({default:()=>null})};
+ }}),'../../lib/broadcastSync':synthetic({listenBroadcast:()=>()=>{},BROADCAST_TAB_ID:'test-tab'}),'../../lib/clubNoticeBoard.mjs':synthetic(board),'../../lib/requestPace/pacedRouteBudget.mjs':synthetic(pacedRouteBudget), './CashoutRequestActions':synthetic({default:()=>null})};
  const source=transformSync(readFileSync('src/components/messenger/NoticeBoard.jsx','utf8'),{loader:'jsx',format:'esm'}).code;
  const module=new vm.SourceTextModule(source,{context});await module.link(name=>modules[name]);await module.evaluate();
  const scrollBox={scrollTop:0,scrollHeight:1000,clientHeight:100,getBoundingClientRect:()=>({top:0}),querySelectorAll:()=>[]};
@@ -82,6 +84,7 @@ test('notice API forwards manager notes with verified actor and returns database
   '../../../src/lib/serverAuth':synthetic({getServerUserWithFallback:async()=>({user:{id:'verified-actor'}})}),
   '../../../src/lib/apiRateLimit':synthetic({applyRateLimit:()=>true,LIMITS:{read:{},write:{}}}),
   '../../../src/lib/clubNoticeBoard.mjs':synthetic(board),
+  '../../../src/lib/requestPace/pacedRouteBudget.mjs':synthetic(pacedRouteBudget),
  };
  const mod=new vm.SourceTextModule(readFileSync('pages/api/messenger/notice-board.js','utf8'),{context});await mod.link(name=>modules[name]);await mod.evaluate();
  const headers={};let status,body;const res={setHeader:(key,value)=>{headers[key]=value;},status:n=>{status=n;return res;},json:value=>{body=value;return res;}};
@@ -135,7 +138,7 @@ test('Telegram-style Notice Board renders member counts, role badges, pinned clu
    };
   }}),
   '../../lib/broadcastSync':synthetic({listenBroadcast:()=>()=>{},BROADCAST_TAB_ID:'test-tab'}),
-  '../../lib/clubNoticeBoard.mjs':synthetic(board),
+  '../../lib/clubNoticeBoard.mjs':synthetic(board),'../../lib/requestPace/pacedRouteBudget.mjs':synthetic(pacedRouteBudget),
   './CashoutRequestActions':synthetic({default:()=>null}),
  };
  const source=transformSync(readFileSync('src/components/messenger/NoticeBoard.jsx','utf8'),{loader:'jsx',format:'esm'}).code;

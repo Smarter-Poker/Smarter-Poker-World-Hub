@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import styles from '../../styles/VenueIntegrityConsole.module.css';
 import { getSessionToken } from '../../src/lib/authUtils';
 import { adminFetch, buildAdminMfaHref, readLocalAccessToken } from '../../src/lib/admin/adminClientFetch';
+import { VENUE_INTEGRITY_QUEUE, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 export async function getServerSideProps() {
   // A fixture-backed render path for local visual regression. It is impossible
@@ -149,7 +150,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
 
   useEffect(() => {
     if (previewQueue) return undefined;
-    const timer = setTimeout(() => loadQueue(), 250);
+    const timer = pacedTimeout(VENUE_INTEGRITY_QUEUE, () => loadQueue(), 250);
     return () => clearTimeout(timer);
   }, [loadQueue, previewQueue]);
 

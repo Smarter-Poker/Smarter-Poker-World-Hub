@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { SIGNUP_ALIAS_CHECK } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import {
     SIGNUP_ALIAS_HINT,
@@ -11,7 +12,7 @@ import {
 export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
-    if (!applyRateLimit(req, res, LIMITS.read)) return;
+    if (!applyRateLimit(req, res, SIGNUP_ALIAS_CHECK.limit)) return;
     const alias = req.body?.pokerAlias;
     if (typeof alias !== 'string' || !SIGNUP_ALIAS_PATTERN.test(alias)) return res.status(400).json({ error: SIGNUP_ALIAS_HINT });
     try {

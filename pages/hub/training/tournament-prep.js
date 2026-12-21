@@ -15,6 +15,7 @@ import { computePkoBountyAdjustment } from '../../../src/lib/training/pkoBountyI
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import PreSessionWarmupCard from '../../../src/components/training/PreSessionWarmupCard';
 import s from '../../../src/styles/training/training-play.module.css';
+import { TOOL_RECORDS_SAVE, pacedTimeout } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 // BUG FIX (TRAIN-TPP-A11Y-1): SVG icons replacing the bare back-arrow +
 // strategy-tip lightbulb. Strict build-safety rules from PR #362/#365/#369
 // — no JSX comments inside conditional expressions, no emoji chars in
@@ -194,7 +195,7 @@ export default function TournamentPrepPlanner() {
 
   useEffect(() => {
     if (!plannerLoaded) return undefined;
-    const timer = setTimeout(savePlannerState, 400);
+    const timer = pacedTimeout(TOOL_RECORDS_SAVE, savePlannerState, 400);
     return () => clearTimeout(timer);
   }, [buyIn, startStack, blindLevelLength, currentLevel, pkoBountyRatio, plannerLoaded, savePlannerState]);
 

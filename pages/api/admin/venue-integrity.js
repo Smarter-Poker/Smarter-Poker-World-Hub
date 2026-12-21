@@ -4,6 +4,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { requireMfaEnrolled } from '../../../src/lib/mfaGate';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { VENUE_INTEGRITY_QUEUE } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { assessVenueLocation } from '../../../src/lib/poker-near-me/venueIntegrityServer';
 import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
@@ -272,7 +273,7 @@ async function handler(req, res) {
     res.setHeader('Allow', allowed.join(', '));
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
-  if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
+  if (!applyRateLimit(req, res, req.method === 'GET' ? VENUE_INTEGRITY_QUEUE.limit : LIMITS.write)) return;
   res.setHeader('Cache-Control', 'private, no-store');
   try {
     const admin = await requirePlatformAdmin(req, res);

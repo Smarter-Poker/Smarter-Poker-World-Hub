@@ -19,11 +19,10 @@ const ENDPOINT_LIMITS = {
   // ─── Poker Engine ──────────────────────────────────────────
   'poker/engine/action': 120,
   'poker/engine/seat': 30,
-  // connect (heartbeat), chat and state: see tableRequestBudget.mjs
+  // connect (heartbeat), chat, state and the tournament poll: see tableRequestBudget.mjs
   ...TABLE_ENDPOINT_LIMITS,
   'poker/engine/club-connect': 20,
   'poker/engine/tables': 60,
-  'poker/engine/tournament': 30,
   'poker/create-live-table': 10,
 
   // ─── Club Arena — Read / Dashboard (generous) ──────────────

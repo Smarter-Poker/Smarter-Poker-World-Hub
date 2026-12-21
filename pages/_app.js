@@ -219,6 +219,7 @@ import { useJarvis } from '../src/world/components/Jarvis/useJarvis';
 import { ToastProvider } from '../src/components/club-arena/ToastProvider';
 import { isStandaloneAcademyPage, WORLD_COPY_SCOPE_CLASS } from '../src/lib/world-copy-policy.mjs';
 import { installLastRouteRecorder } from '../src/lib/resumeRoute';
+import { stopRunawayRequest } from '../src/lib/requestRunawayGuard.mjs';
 import {
   advanceScrollLockGeneration,
   sweepStaleScrollLocks,
@@ -507,6 +508,7 @@ if (typeof window !== 'undefined') {
   // ═══════════════════════════════════════════════════════════════════════════
   const _originalFetch = window.fetch;
   window.fetch = function patchedFetch(input, init) {
+    const runaway = stopRunawayRequest(input, init); if (runaway) return runaway; // REQUEST-RUNAWAY-GUARD-1
     // Determine the URL from the input
     let url = '';
     if (typeof input === 'string') {

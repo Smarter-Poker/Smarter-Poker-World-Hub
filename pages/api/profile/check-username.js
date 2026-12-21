@@ -14,7 +14,8 @@
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { USERNAME_CHECK } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -25,7 +26,7 @@ export default async function handler(req, res) {
         if (req.method !== 'POST') {
             return res.status(405).json({ error: 'Method not allowed' });
         }
-        if (!applyRateLimit(req, res, LIMITS.read)) return;
+        if (!applyRateLimit(req, res, USERNAME_CHECK.limit)) return;
 
         const { username } = req.body || {};
         if (typeof username !== 'string' || !username.trim()) {

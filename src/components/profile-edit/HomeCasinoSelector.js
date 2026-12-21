@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { C } from './constants';
+import { VENUE_SEARCH, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
 
 function HomeCasinoSelector({ value, onChange }) {
     const [query, setQuery] = useState(value || '');
@@ -47,7 +48,7 @@ function HomeCasinoSelector({ value, onChange }) {
         setQuery(val);
         onChange(val);
         if (debounceRef.current) clearTimeout(debounceRef.current);
-        debounceRef.current = setTimeout(() => searchVenues(val), 300);
+        debounceRef.current = pacedTimeout(VENUE_SEARCH, () => searchVenues(val), 300);
     };
 
     const handleSelect = (venue) => {

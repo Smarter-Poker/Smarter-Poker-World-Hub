@@ -9,6 +9,7 @@
  * already loaded by loadModule() in the same context.
  */
 import { readFile } from 'node:fs/promises';
+import * as pacedRouteBudget from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 import vm from 'node:vm';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -50,7 +51,9 @@ export async function loadModule(path, dependencies, context) {
         // The limiter's refusal counter reports to the database; under test it
         // counts nothing unless a suite supplies its own double.
         const dep = dependencies[name] || (name === 'serviceRoleKey' ? keyDouble : undefined)
-            || (name === 'rateLimitRefusals' ? { noteRefusal: () => {} } : undefined);
+            || (name === 'rateLimitRefusals' ? { noteRefusal: () => {} } : undefined)
+            // Paced route budgets are plain numbers shared by pages and routes; a route under test gets the real ones.
+            || (name === 'pacedRouteBudget' ? pacedRouteBudget : undefined);
         if (!dep) throw new Error(`Unexpected import in ${path}: ${specifier}`);
         if (dep instanceof vm.Module) return dep;
         return new vm.SyntheticModule(Object.keys(dep), function () {

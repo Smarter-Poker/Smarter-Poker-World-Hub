@@ -1,7 +1,8 @@
 // Validate a promo code — used by signup form for real-time checking
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, applyDurableRateLimit, durableCallerKey, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, applyDurableRateLimit, durableCallerKey } from '../../../src/lib/apiRateLimit';
+import { PROMO_CODE_CHECK } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { promoCheckLimit } from '../../../src/lib/promo/promoGuessLimits.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
@@ -18,7 +19,7 @@ function getSupabase() {
 export default async function handler(req, res) {
   try {
     if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
-      if (!applyRateLimit(req, res, LIMITS.write)) return;
+      if (!applyRateLimit(req, res, PROMO_CODE_CHECK.limit)) return;
     }
 
       if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });

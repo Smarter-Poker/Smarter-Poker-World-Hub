@@ -6,6 +6,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { TOURNAMENT_ALERTS_SAVE } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyListedRoomFilter } from '../../../src/lib/poker-near-me/listedRooms.mjs';
@@ -82,7 +83,7 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
 try {
       if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-          if (!applyRateLimit(req, res, LIMITS.write)) return;
+          if (!applyRateLimit(req, res, TOURNAMENT_ALERTS_SAVE.limit)) return;
       } else if (req.method === 'GET') {
           if (!applyRateLimit(req, res, LIMITS.read)) return;
       }
