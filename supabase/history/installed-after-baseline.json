@@ -2515,6 +2515,12 @@
       "sha256": "e3b8cf781e973780b56bb1e1d9ea2b4fb8ebc0f049d733c48017e364dd6018d9",
       "installedVersion": "20261221033424",
       "installedName": "notification_receipt_privacy"
+    },
+    {
+      "path": "supabase/migrations/20261221122249_wave9_lead_pipeline_offer_inference.sql",
+      "sha256": "d4a1e913b4731b830cba48f4d637584c20c4712609daf2776d052e58136b522f",
+      "installedVersion": "20261221122249",
+      "installedName": "wave9_lead_pipeline_offer_inference"
     }
   ]
 }

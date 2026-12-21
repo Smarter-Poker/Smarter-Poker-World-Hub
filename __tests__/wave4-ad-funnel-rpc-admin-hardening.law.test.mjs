@@ -21,7 +21,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { loadRealHumanSignupActivity } from '../src/lib/acquisition/attributionSummary.mjs';
+import {
+  loadRealHumanSignupActivity,
+  canonicalizeAttributionSource,
+  summarizeSignupAttribution,
+} from '../src/lib/acquisition/attributionSummary.mjs';
+import { isRetryableChipOfferSmsError } from '../src/lib/acquisition/kingsClubInviteOffers.mjs';
 import { firstTouchMetadata } from '../src/lib/acquisition/firstTouch.mjs';
 import { runStep2AbandonmentRecovery } from '../src/lib/acquisition/step2Recovery.mjs';
 import {
@@ -43,6 +48,8 @@ import {
   summarizeClientAuthErrors,
   summarizeSmsOtpDelivery,
   buildCampaignFunnelCsv,
+  RETIRED_PROBE_NAMES,
+  filterActiveProbeHeartbeats,
 } from '../src/lib/acquisition/metaLeadPipelineSummary.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -971,4 +978,91 @@ test('Wave 8 Law 15: checkBulkMailDns recognizes Resend bounce.mail & send.mail 
   }));
   assert.equal(missingRes.severity, 'warn');
   assert.match(missingRes.detail, /missing Resend SPF record/i);
+});
+
+test('Wave 9 Law 16: chip-offer SMS transient retry & no_phone recovery, attribution source canonicalization, and retired probe filtering', () => {
+  // 1. Transient Twilio errors retry; permanent/suppressed outcomes do not
+  assert.equal(isRetryableChipOfferSmsError('twilio 401: authentication failed, account not active'), true);
+  assert.equal(isRetryableChipOfferSmsError('twilio 429: too many requests'), true);
+  assert.equal(isRetryableChipOfferSmsError('twilio 503: service unavailable'), true);
+  assert.equal(isRetryableChipOfferSmsError('twilio threw: timeout'), true);
+  assert.equal(isRetryableChipOfferSmsError('no_phone'), false);
+  assert.equal(isRetryableChipOfferSmsError('number refused by the carrier (suppressed)'), false);
+  assert.equal(isRetryableChipOfferSmsError(''), false);
+
+  const offerSrc = read('src/lib/acquisition/kingsClubInviteOffers.mjs');
+  assert.match(offerSrc, /SMS_RETRIED_TAG/);
+  assert.match(offerSrc, /canRetryTransientSms/);
+  assert.match(offerSrc, /canRecoverNoPhoneSms/);
+
+  // 2. Attribution sources merge fb/facebook -> facebook and ig/instagram -> instagram
+  assert.equal(canonicalizeAttributionSource('fb'), 'facebook');
+  assert.equal(canonicalizeAttributionSource('Facebook'), 'facebook');
+  assert.equal(canonicalizeAttributionSource('ig'), 'instagram');
+  assert.equal(canonicalizeAttributionSource('button: guest-bar'), 'button: guest-bar');
+
+  const attrSummary = summarizeSignupAttribution([
+    { user_metadata: { acquisition_utm_source: 'fb' }, app_metadata: { provider: 'facebook' } },
+    { user_metadata: { acquisition_utm_source: 'facebook' }, app_metadata: { provider: 'email' } },
+    { user_metadata: { acquisition_utm_source: 'ig' }, app_metadata: { provider: 'google' } },
+    { user_metadata: { acquisition_utm_source: 'instagram' }, app_metadata: { provider: 'email' } },
+  ]);
+  const fbSrc = attrSummary.sources.find((s) => s.source === 'facebook');
+  const igSrc = attrSummary.sources.find((s) => s.source === 'instagram');
+  assert.equal(fbSrc?.count, 2, 'fb and facebook must roll into one canonical facebook row');
+  assert.equal(igSrc?.count, 2, 'ig and instagram must roll into one canonical instagram row');
+  assert.equal(attrSummary.sources.some((s) => s.source === 'fb' || s.source === 'ig'), false);
+
+  // 3. Retired probes filtered from all admin heartbeat views & sms_errors exposed
+  assert.ok(RETIRED_PROBE_NAMES.includes('sentry-signup-bridge'));
+  assert.ok(RETIRED_PROBE_NAMES.includes('video-library-stale'));
+  const filtered = filterActiveProbeHeartbeats([
+    { probe_name: 'sentry-signup-bridge', status: 'failed' },
+    { probe_name: 'video-library-stale', status: 'partial' },
+    { probe_name: 'recovery-probe', status: 'ok' },
+    { probe_name: 'email-deliverability', status: 'ok' },
+  ]);
+  assert.deepEqual(filtered.map((r) => r.probe_name), ['recovery-probe', 'email-deliverability']);
+
+  for (const rel of [
+    'pages/admin/signup-health.js',
+    'pages/api/admin/auth-health-data.js',
+    'pages/admin/auth-health.js',
+  ]) {
+    assert.match(read(rel), /filterActiveProbeHeartbeats/, `${rel} must filter retired probes`);
+  }
+  assert.match(read('pages/admin/signup-health.js'), /sms_errors:/);
+  assert.match(read('pages/api/admin/auth-health-data.js'), /sms_errors:/);
+});
+
+test('Wave 9 Law 17: CAPI EMQ profile+geo enrichment, non-trapping Meta IAB Google demotion, post-verify CTA+PWA prompt, and lead offer inference RPC', () => {
+  // 1. CAPI EMQ enrichment wired into both complete-registration and track-event
+  const capiServerSrc = read('src/lib/meta/capiServer.mjs');
+  assert.match(capiServerSrc, /export async function enrichCapiUserData\(/);
+  assert.match(capiServerSrc, /x-vercel-ip-city/);
+  assert.match(capiServerSrc, /x-vercel-ip-country-region/);
+  assert.match(capiServerSrc, /x-vercel-ip-country/);
+  assert.match(read('pages/api/meta/complete-registration.js'), /enrichCapiUserData\(/);
+  assert.match(read('pages/api/meta/track-event.js'), /enrichCapiUserData\(/);
+
+  // 2. Meta IAB signup promotes Facebook 1-tap and replaces blocked Google button with non-trapping copy fallback
+  const signupSrc = read('pages/auth/signup.js');
+  assert.match(signupSrc, /Fastest In \$\{iabInfo\.appName \|\| 'App'\}/);
+  assert.match(signupSrc, /signup-iab-google-copy-fallback/);
+  assert.match(signupSrc, /signup-iab-google-demoted/);
+  assert.match(signupSrc, /oauth_blocked_iab/);
+
+  // 3. VerificationConsole done stage stays stateless and offers Play Your First Hand CTA + PWA install tip wired from verify-phone.js
+  const vcSrc = read('src/components/gates/VerificationConsole.jsx');
+  assert.match(vcSrc, /verify-phone-continue-now/);
+  assert.match(vcSrc, /Play Your First Hand Now/);
+  assert.match(vcSrc, /verify-phone-pwa-install/);
+  assert.doesNotMatch(vcSrc, /useState|useEffect/, 'VerificationConsole must remain pure stateless for direct-call tests');
+  assert.match(read('pages/hub/verify-phone.js'), /beforeinstallprompt/);
+
+  // 4. Wave 9 lead offer inference migration exists with service_role-only grants
+  const migSrc = read('supabase/migrations/20261221122249_wave9_lead_pipeline_offer_inference.sql');
+  assert.match(migSrc, /CREATE OR REPLACE FUNCTION public\.fn_lead_pipeline_7d_summary/);
+  assert.match(migSrc, /club_invite_ad_offer_map/);
+  assert.match(migSrc, /REVOKE ALL ON FUNCTION public\.fn_lead_pipeline_7d_summary/);
 });
