@@ -921,8 +921,8 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
                 >
                   <span>
                     {iabInfo.isAndroid
-                      ? `Opening Inside ${iabInfo.appName || 'This App'}? Open In Chrome For The Best Experience And 1-Tap Google Sign-In.`
-                      : `Opening Inside ${iabInfo.appName || 'This App'}? Tap The Menu (⋯) And Choose "Open In External Browser" (Safari) For The Best Experience And 1-Tap Google Sign-In.`}
+                      ? `Inside ${iabInfo.appName || 'This App'}? Sign In Right Here With Email, Magic Link, Or Facebook Below. Prefer Google? Open In Chrome.`
+                      : `Inside ${iabInfo.appName || 'This App'}? Sign In Right Here With Email, Magic Link, Or Facebook Below. Prefer Google? Tap (⋯) And Choose "Open In External Browser" (Safari).`}
                   </span>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                     {androidChromeHref && (
@@ -1060,27 +1060,61 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
                     <span aria-hidden="true" className="bridge-provider-mark" />
                     {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
                   </button>
-                  <button
-                    type="button"
-                    className="bridge-provider bridge-google"
-                    onClick={() => handleOAuthSignIn('google')}
-                    disabled={!!oauthLoading || isLoading}
-                  >
-                    <span aria-hidden="true" className="bridge-provider-mark" />
-                    {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-                  </button>
+                  {!iabInfo?.googleBlocked ? (
+                    <button
+                      type="button"
+                      className="bridge-provider bridge-google"
+                      onClick={() => handleOAuthSignIn('google')}
+                      disabled={!!oauthLoading || isLoading}
+                    >
+                      <span aria-hidden="true" className="bridge-provider-mark" />
+                      {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                    </button>
+                  ) : (
+                    <p
+                      className="bridge-foot"
+                      data-testid="login-iab-google-hidden"
+                      style={{ margin: '4px 0 0', textAlign: 'left', fontSize: '0.82rem' }}
+                    >
+                      Google Sign-In Is Disabled Inside {iabInfo.appName || 'In-App'} Browsers. Use Email, Magic Link, Or Facebook Above, Or{' '}
+                      <button
+                        type="button"
+                        className="bridge-link"
+                        onClick={handleCopyLoginLink}
+                      >
+                        {linkCopied ? 'Link Copied For Safari / Chrome' : 'Copy Link For Safari Or Chrome'}
+                      </button>
+                    </p>
+                  )}
                 </>
               ) : (
                 <>
-                  <button
-                    type="button"
-                    className="bridge-provider bridge-google"
-                    onClick={() => handleOAuthSignIn('google')}
-                    disabled={!!oauthLoading || isLoading}
-                  >
-                    <span aria-hidden="true" className="bridge-provider-mark" />
-                    {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-                  </button>
+                  {!iabInfo?.googleBlocked ? (
+                    <button
+                      type="button"
+                      className="bridge-provider bridge-google"
+                      onClick={() => handleOAuthSignIn('google')}
+                      disabled={!!oauthLoading || isLoading}
+                    >
+                      <span aria-hidden="true" className="bridge-provider-mark" />
+                      {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                    </button>
+                  ) : (
+                    <p
+                      className="bridge-foot"
+                      data-testid="login-iab-google-hidden"
+                      style={{ margin: '4px 0 0', textAlign: 'left', fontSize: '0.82rem' }}
+                    >
+                      Google Sign-In Is Disabled Inside {iabInfo.appName || 'In-App'} Browsers. Use Email, Magic Link, Or Facebook Above, Or{' '}
+                      <button
+                        type="button"
+                        className="bridge-link"
+                        onClick={handleCopyLoginLink}
+                      >
+                        {linkCopied ? 'Link Copied For Safari / Chrome' : 'Copy Link For Safari Or Chrome'}
+                      </button>
+                    </p>
+                  )}
                   <button
                     type="button"
                     className="bridge-provider bridge-facebook"
