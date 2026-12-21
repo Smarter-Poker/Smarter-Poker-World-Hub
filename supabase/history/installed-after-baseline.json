@@ -2515,6 +2515,18 @@
       "sha256": "e3b8cf781e973780b56bb1e1d9ea2b4fb8ebc0f049d733c48017e364dd6018d9",
       "installedVersion": "20261221033424",
       "installedName": "notification_receipt_privacy"
+    },
+    {
+      "path": "supabase/migrations/20261221122017_home_game_confirmation_epoch.sql",
+      "sha256": "f37bbb69bd635930a902b338a3f625e4b8205ad4581dde94ddf2f110630392d0",
+      "installedVersion": "20261221122017",
+      "installedName": "home_game_confirmation_epoch"
+    },
+    {
+      "path": "supabase/migrations/20261221122022_home_game_health_window.sql",
+      "sha256": "1d104cb50581e662bb0fbc571c2eaefe3966d4e8a810ea0f7d40745212ef4f44",
+      "installedVersion": "20261221122022",
+      "installedName": "home_game_health_window"
     }
   ]
 }
