@@ -205,8 +205,11 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, s
                 <div className={styles.ticket}>
                     <div className={styles.panel}>
                         <h1 className={styles.title}>This Invite Did Not Work</h1>
-                        <p className={styles.sub}>The Link May Be Mistyped Or The Club Is No Longer Available.</p>
-                        <a href="/hub/club-arena/clubs-list" className={styles.primary}>Browse Clubs</a>
+                        <p className={styles.sub}>The Link May Be Mistyped Or The Club Is No Longer Available. You Can Still Create Your Free Account And Claim 500 Welcome Diamonds.</p>
+                        <div className={styles.actions}>
+                            <a href="/auth/signup" className={styles.primary} data-testid="invite-fallback-signup">Create Free Account (500 Welcome Diamonds)</a>
+                            <a href="/hub/club-arena/clubs-list" className={styles.secondary}>Browse Clubs</a>
+                        </div>
                     </div>
                 </div>
             </main>

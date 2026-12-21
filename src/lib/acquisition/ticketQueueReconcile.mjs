@@ -318,9 +318,22 @@ export async function evaluateSilentFunnelHealth(
       capiTotal += 1;
       if (r?.meta_sent === true) capiSent += 1;
     }
-    for (const l of leadsRes?.data || []) {
-      leadsUnmatchedOlder24h += 1;
-      if (!l?.followup_24h_email_id) leadsMissing24hFollowup += 1;
+    let usedLeadRpc = false;
+    if (typeof supabase.rpc === 'function') {
+      try {
+        const { data: leadSum, error: leadRpcErr } = await supabase.rpc('fn_lead_pipeline_7d_summary', { p_window_days: 7 });
+        if (!leadRpcErr && leadSum && typeof leadSum === 'object' && Number.isFinite(Number(leadSum.unmatchedOver24h))) {
+          leadsUnmatchedOlder24h = Number(leadSum.unmatchedOver24h || 0);
+          leadsMissing24hFollowup = Number(leadSum.unmatchedMissing24hFollowup || 0);
+          usedLeadRpc = true;
+        }
+      } catch { /* fall back to direct meta_lead_ads_intake scan */ }
+    }
+    if (!usedLeadRpc) {
+      for (const l of leadsRes?.data || []) {
+        leadsUnmatchedOlder24h += 1;
+        if (!l?.followup_24h_email_id) leadsMissing24hFollowup += 1;
+      }
     }
     for (const f of funnelRes?.data || []) {
       if (f?.step === 'oauth_tap') oauthTaps += 1;

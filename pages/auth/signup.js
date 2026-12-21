@@ -1509,6 +1509,15 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       const door = await passFrontDoor('signup', formData.email.trim().toLowerCase());
       if (!door.ok) throw new FrontDoorRefusal(door.message);
 
+      const ftSnapshot = firstTouchMetadata();
+      let signupExpVariant = ftSnapshot?.experiment_variant || null;
+      if (!signupExpVariant) {
+        try {
+          const expMod = await import('../../src/lib/seo/seoExperiment');
+          signupExpVariant = expMod?.getSeoOfferExperiment?.()?.variant || null;
+        } catch { /* non-blocking */ }
+      }
+
       // Step 1: Create auth user with email/password
       // [2026-08-04] Normalize the email the same way login.js does —
       // "Dan@X.com " and "dan@x.com" must be the same account.
@@ -1552,10 +1561,11 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             // First UTM-tagged landing (LinkedIn, Reddit, ...), plus dark-social
             // landing path and SEO unlock intent metadata kept on
             // auth.users.raw_user_meta_data. src/lib/acquisition/firstTouch.mjs
-            ...firstTouchMetadata(),
+            ...ftSnapshot,
+            ...(signupExpVariant ? { experiment_variant: signupExpVariant } : {}),
             ...redditWelcomeMetadata({
               query: router.query,
-              firstTouch: firstTouchMetadata(),
+              firstTouch: ftSnapshot,
               promoCode: formData.promoCode,
             }),
             ...(selectedReferral?.kind === 'arena' ? { arena_invite_code: selectedReferral.code.toLowerCase() } : {}),
@@ -1575,9 +1585,14 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         // Auth can mask a unique-index collision as a database error. Recheck
         // only a definite server rejection, never a lost signup response.
         if (signUpError.status >= 500 && !isAbortedAuthRequest(signUpError)) {
-          const stillAvailable = await checkPokerAlias(pokerAlias, null).catch(() => null);
-          if (stillAvailable === false) {
-            setAliasResult({ alias: pokerAlias, account: null, status: 'taken' });
+          const recheck = await checkPokerAlias(pokerAlias, null).catch(() => null);
+          if (recheck && recheck.available === false) {
+            setAliasResult({
+              alias: pokerAlias,
+              account: null,
+              status: 'taken',
+              suggestions: Array.isArray(recheck.suggestions) ? recheck.suggestions : [],
+            });
             return;
           }
         }
