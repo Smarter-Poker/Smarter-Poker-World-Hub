@@ -34,6 +34,15 @@ computed from the pacing, and a test drives the real page code against the real 
 | Tournament tables | The level clock of a tournament table could go stale with several tables open | Each open table polls every 5 s (48 a minute with four tables) against a typed-in 30 | `TOURNAMENT_STATE_POLL_MS` and the cap in `src/lib/poker-engine/tableRequestBudget.mjs` | same test |
 | Every route (the check) | Each row above was found one report at a time | Nothing compared a page's timer with its route's cap | `scripts/ci/timed-callers-scan.mjs` reads every page for calls on a timer, per keystroke or per item and fails when the route has a generic or literal cap; calls clearly under the cap are recorded with their numbers | same test |
 | Every page (the backstop) | A loop in a page ran for days before anyone saw it | Nothing in the browser noticed one route being called without end | `src/lib/requestRunawayGuard.mjs`, one line in the fetch patch in `pages/_app.js`: past 600 calls a minute to one method and path it answers the refusal itself for 30 s and reports once to the crash log. Sign-in, payments, sending a message and table actions are never stopped | `request-runaway-guard.law.test.mjs`, marker `REQUEST-RUNAWAY-GUARD-1` |
+| Players on one network | The 14th player in one room was refused on Nightly Trivia, the 7th on Time Attack, each inside their own cap | `src/lib/apiRateLimit.js` counted every token-bearing request against one address allowance (5x one cap) | A sign-in token whose signature verifies (ES256 against the project's published keys, or HS256) is counted by account alone; anything unproven is counted as before | `verified-accounts-are-counted-by-account.law.test.mjs`, marker `RATELIMIT-VERIFIED-ACCOUNT-1` |
+| Refused requests on screen | The raw "Too many requests", and a retry by hand inside the refused minute | `authedFetch` passed a 429 straight through | `src/lib/refusedRequest.mjs`: a refused read waits the named time and is sent again (at most twice); a refused write is never re-sent and carries a plain sentence | `refused-requests-explain-and-retry.law.test.mjs`, marker `REFUSED-REQUESTS-EXPLAIN-AND-RETRY-1` |
+| Messenger saves on leaving | Two save requests for one action; a save started while the tab closed could be dropped | One request per field, sent without `keepalive` | Draft and position leave as one request (`src/lib/messenger/continuitySaveBatch.mjs`), with `keepalive`, each field keeping its own revision | `messenger-one-save-per-conversation.law.test.mjs`, marker `MSGR-ONE-SAVE-PER-CONVERSATION-1` |
+| GTO trainer question requests | A refused question pack was refused twice more within a second | `useGTOTrainer.js` retried a 429 like a server error at 250 and 500 ms | `src/lib/training/questionDeliveryTransport.mjs` waits the named time, then sends once more | `gto-trainer-retries-and-study-saves.law.test.mjs`, marker `TRAINING-REQUEST-CAPS-2` |
+| Trivia Study reviews | The account's review list fell behind the device with no message | One POST per graded card against the generic 30 cap, refusals ignored | `src/lib/trivia/studyReviewSender.mjs` paces reviews; `STUDY_SRS_POST_LIMIT` is computed (79) | same test, marker `TRIVIA-REQUEST-BUDGET-2` |
+| Trivia speed beacon | Speed samples silently refused for people sharing an address | Generic 30 cap per address, and one beacon per collector (about three a visit), not per page | Sender stops at 12 per tab per minute; route cap computed from it (240) | `trivia-beacon-cap-and-load-shift.law.test.mjs`, marker `TRIVIA-RUM-BEACON-BUDGET-1` |
+| Mail and billed lookups | A stranger could be mailed, or Google lookups billed, past the cap by reaching a new server | `email/verify-code`, `news/subscribe` and `social/geocode-locations` had only the in-memory limiter | Counted in Postgres, by account or by address (`src/lib/security/crossServerCaps.mjs`) | `money-and-mail-caps-are-counted-across-servers.law.test.mjs` |
+| Same-hour visibility | A day could pass before the digest showed a refusal spike; an unreadable guess counter was only a console line | Refusals reached the owner once a day | `src/lib/rateLimitRefusalAlert.mjs` emails within the hour (one per route per hour, claimed in the database); an unreadable counter is recorded as `unavailable:...` | `limiter-refusals-are-recorded-and-reported.law.test.mjs`, marker `RATELIMIT-REFUSAL-ALERT-1` |
+| Commander staff PIN (Commander repository) | The per-address burst cap on PIN guesses could be dodged with a made-up header | `verify-pin.js` and 15 other routes read the leftmost `X-Forwarded-For` | One shared `src/lib/trustedClientAddress.js` | `tests/unit/staffPinGuessesAreCountedByRealAddress.law.test.js` |
 
 ## Found on the way, not part of the report
 
@@ -52,6 +61,22 @@ computed from the pacing, and a test drives the real page code against the real 
   page drew its two buttons under a one-line loading message and then swapped in the full intro, which moved the
   buttons about 400px. The buttons now arrive with the intro (measured 0.1019 before, 0.0008 after).
 
+- `/hub/trivia/settings` moved its button off screen when the settings arrived (0.0348 to 0.0008), the same shape as
+  Endless. `/hub/trivia/study` is at 0.0245 and is NOT fixed: its heading re-wraps when the web font arrives, which is
+  a site-wide font decision.
+- The first version of the account-counting rule checked HS256 only. Production signs sign-in tokens with ES256, so
+  the rule did nothing live until the ES256 check followed an hour later. A rule about production tokens is checked
+  against what production publishes before it is called done.
+- `pages/_app.js` has a ceiling of 75 statically imported modules. The runaway guard is loaded after the page starts
+  for that reason.
+- Test suite: 38 places in 21 test files changed process-wide state at import time (fake timers, `fetch`, environment
+  values, root hooks). Eight are fixed; 29 environment writes and one root hook are allowlisted by name with a count
+  that may only shrink (`tests-do-not-leak-process-state.law.test.mjs`). 1,231 dated test files were run 30, 90 and
+  400 days ahead; none fails except `phase31-security-txt.test.mjs`, which is meant to fail after 2027-12-09 unless
+  `security.txt` is renewed.
+- Test runs wrote Trivia speed samples to production; the route now stores only when `VERCEL_ENV` is `production`.
+  Still open: store funnel events, invite funnel events and search telemetry are written by test browsers too.
+
 ## Rules that follow
 
 1. A route that a page calls on a timer or per keystroke gets its cap from a budget file the page also reads. A literal
@@ -62,3 +87,6 @@ computed from the pacing, and a test drives the real page code against the real 
 5. A test that depends on the date passes the date in.
 6. A timer restarted by typing or by a live update is counted as 60000 / its delay calls a minute. If that is over the
    route's cap, the page is paced and the cap is computed (`pacedRouteBudget.mjs`); it is never allowlisted.
+7. A signed-in person is counted by account. Do not add a per-address cap in front of a route that signed-in people in
+   one room use together.
+8. A refused write is never re-sent by shared code. Only the caller can say a write is safe to repeat.
