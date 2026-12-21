@@ -4,9 +4,8 @@
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import useSWR from 'swr';
-import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import { Gift, Clock, TrendingUp, History, Star, ChevronRight, Utensils, CreditCard } from 'lucide-react';
 import CompBalanceCard from '../../../../src/components/commander/comps/CompBalanceCard';
@@ -45,84 +44,52 @@ function StatCard({ icon: Icon, label, value, subtext, color = '#22D3EE' }) {
   );
 }
 
-function TransactionRow({ transaction }) {
-  const isEarn = transaction.type === 'earn';
-  const date = new Date(transaction.created_at);
-
-  return (
-    <div className="flex items-center justify-between p-4 border-b border-[#445E77] last:border-b-0">
-      <div className="flex items-center gap-3">
-        <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 ${isEarn ? 'bg-[#10B981]/10 border-[#10B981]/30' : 'bg-[#22D3EE]/10 border-[#22D3EE]/30'
-          }`}>
-          {isEarn ? (
-            <TrendingUp className="w-5 h-5 text-[#10B981]" />
-          ) : (
-            <Gift className="w-5 h-5 text-[#22D3EE]" />
-          )}
-        </div>
-        <div>
-          <p className="font-medium text-white">{transaction.description}</p>
-          <p className="text-sm text-[#9FB3C8]">
-            {date.toLocaleDateString()} At {date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-          </p>
-        </div>
-      </div>
-      <span className={`font-bold ${isEarn ? 'text-[#10B981]' : 'text-[#22D3EE]'}`}>
-        {isEarn ? '+' : '-'}${transaction.amount}
-      </span>
-    </div>
-  );
+export default function PlayerRewardsPage() {
+  const { user, checking } = useRequireAuth('/hub/commander/rewards');
+  useTrainingBus('rewards');
+  const playerId = !checking && (user?.id || getAuthUser()?.id);
+  return playerId ? <Rewards key={playerId} playerId={playerId} /> : <SkeletonLoader variant="rows" rows={6} />;
 }
 
-export default function PlayerRewardsPage() {
-  const router = useRouter();
+function Rewards({ playerId }) {
+  const [active, setActive] = useState(null);
+  const [venue, setVenue] = useState('');
+  const [amount, setAmount] = useState('');
+  const [notice, setNotice] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
 
-  const [selectedCategory, setSelectedCategory] = useState(null);
-  const [comingSoonMessage, setComingSoonMessage] = useState(null);
-  const [redeemAmount, setRedeemAmount] = useState('');
-  const [showRedeemInput, setShowRedeemInput] = useState(false);
-  const [redeemingId, setRedeemingId] = useState(null);
-
-  const { user, checking: authChecking } = useRequireAuth('/hub/commander/rewards');
-  useTrainingBus('rewards');
-
-  // useSWR declared BEFORE the useEffect that references refreshRewards.
-  // Turbopack enforces strict TDZ - const bindings cannot be referenced
-  // before their declaration line, unlike webpack which masked this.
-  const { data: swrData, isLoading: loading, mutate: refreshRewards } = useSWR(authChecking ? null : '/api/commander/comps/balances', async () => {
+  const { data: swrData, error, isLoading: loading, mutate: refreshRewards } = useSWR(playerId ? ['/api/commander/comps/balances', playerId] : null, async () => {
     const token = getAccessToken();
-    if (!token) return null;
-    const h = { Authorization: `Bearer ${token}` };
-    const [balRes, txRes, rateRes] = await Promise.all([
-      fetch('/api/commander/comps/balances', { headers: h }).catch(() => ({ ok: false })),
-      fetch('/api/commander/comps/transactions?limit=20', { headers: h }).catch(() => ({ ok: false })),
-      fetch('/api/commander/comps/rates', { headers: h }).catch(() => ({ ok: false }))
+    if (!token) throw new Error('Sign In Required');
+    async function read(url) {
+      const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error('Rewards Unavailable');
+      const body = await response.json();
+      if (body?.success !== true || body.error || !body.data) throw new Error('Invalid Rewards');
+      return body.data;
+    }
+    const [bal, tx, rates] = await Promise.all([
+      read('/api/commander/comps/balances'),
+      read('/api/commander/comps/transactions?limit=20').catch(() => null),
+      read('/api/commander/comps/rates').catch(() => null),
     ]);
-    if (!balRes.ok) throw new Error(`Request failed (${balRes.status})`);
-    const [bal, tx, rates] = await Promise.all([balRes.json(), txRes.json(), rateRes.json()]);
-    return {
-      balance: bal.success ? (bal.data?.balance || 0) : 0,
-      lifetimeEarned: bal.success ? (bal.data?.lifetime_earned || 0) : 0,
-      hoursPlayed: bal.success ? (bal.data?.total_hours || 0) : 0,
-      // 2026-07-25 audit fix: keep the per-venue balance rows - redemption is
-      // venue-scoped, so the redeem call needs a venue_id from this list.
-      venueBalances: bal.success ? (bal.data?.balances || []) : [],
-      transactions: tx.success ? (tx.data?.transactions || []) : [],
-      earnRate: rates.success ? (rates.data?.rate_per_hour || 1) : 1
-    };
-  });
-  const balance = swrData?.balance || 0;
-  const venueBalances = swrData?.venueBalances || [];
-  const lifetimeEarned = swrData?.lifetimeEarned || 0;
-  const hoursPlayed = swrData?.hoursPlayed || 0;
-  const transactions = swrData?.transactions || [];
-  const earnRate = swrData?.earnRate || 1;
+    if (!Array.isArray(bal.balances) || bal.balance == null || !Number.isFinite(Number(bal.balance))) throw new Error('Invalid Balance');
+    return { ...bal, transactions: Array.isArray(tx?.transactions) ? tx.transactions : null, earnRate: rates?.rate_per_hour };
+  }, { shouldRetryOnError: false });
+  const { balance, balances = [], lifetime_earned: lifetimeEarned = 0, total_hours: hoursPlayed = 0, transactions, earnRate } = swrData || {};
+  const options = balances.filter(row => row?.venue_id && Number(row.current_balance) > 0);
+  const target = options.find(row => String(row.venue_id) === venue);
+  const maximum = Number(target?.current_balance);
+  const parsed = Number(amount);
+  const valid = /^\d+(?:\.\d{1,2})?$/.test(amount) && parsed > 0 && parsed <= maximum &&
+    Number.isSafeInteger(Math.round(parsed * 100)) && Math.round(parsed * 100) / 100 === parsed;
 
   // Realtime listener - refreshRewards is now initialized above, safe to use here
   useEffect(() => {
-    if (!user?.id) return;
+    if (!playerId) return;
     const ch = supabase
-      .channel(`rewards:${user?.id}`)
+      .channel(`rewards:${playerId}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'commander_comp_balances' }, () => {
         refreshRewards();
       })
@@ -131,101 +98,73 @@ export default function PlayerRewardsPage() {
       })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [user?.id, refreshRewards]);
+  }, [playerId, refreshRewards]);
 
-  function handleRedeemClick(category) {
-    if (balance <= 0) {
-      setComingSoonMessage('No Balance Available To Redeem');
-      setTimeout(() => setComingSoonMessage(null), 3000);
-      return;
-    }
-
-    setRedeemingId(category.id);
-    setShowRedeemInput(true);
-    setRedeemAmount('');
+  function selectCategory(category) {
+    if (submitting.current) return;
+    setNotice(null);
+    setAmount('');
+    setVenue(options.length === 1 ? String(options[0].venue_id) : '');
+    setActive(category?.id || null);
   }
 
-  function handleRedeemCancel() {
-    setShowRedeemInput(false);
-    setRedeemingId(null);
-    setRedeemAmount('');
-  }
-
-  async function handleRedeemSubmit(category) {
-    const parsed = parseFloat(redeemAmount);
-    if (!redeemAmount || isNaN(parsed) || parsed <= 0) {
+  async function redeem(category) {
+    if (submitting.current || !valid || !target || error || active !== category.id) return;
+    const token = getAccessToken();
+    if (!token || getAuthUser()?.id !== playerId) {
+      setNotice({ id: category.id, text: 'Sign In Again To Redeem' });
       return;
     }
-
-    // 2026-07-25 audit fix: the redeem API requires {venue_id, player_id,
-    // amount, redemption_type} - the old {category, amount} body always 400'd.
-    // This page has no single venue context, so redeem against the venue
-    // balance being spent: the first venue whose balance covers the amount
-    // (falling back to the largest balance; the list is sorted descending).
-    const playerId = user?.id || getAuthUser()?.id;
-    const target = venueBalances.find(b => parseFloat(b.current_balance || 0) >= parsed) || venueBalances[0];
-    if (!playerId || !target?.venue_id) {
-      setComingSoonMessage('No Venue Balance Available To Redeem');
-      handleRedeemCancel();
-      setTimeout(() => setComingSoonMessage(null), 3000);
-      return;
-    }
-    const finalAmount = Math.min(parsed, parseFloat(target.current_balance || 0));
-
+    submitting.current = true;
+    setSaving(true);
+    setNotice(null);
     try {
-      const token = getAccessToken();
       const res = await fetch('/api/commander/comps/redeem', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          venue_id: target.venue_id,
-          player_id: playerId,
-          amount: finalAmount,
-          redemption_type: category.id,
-          description: `${category.label} redemption`
-        })
+          venue_id: target.venue_id, player_id: playerId, amount: parsed,
+          redemption_type: category.id, description: `${category.label} redemption`,
+        }),
       });
-
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.success) {
+      const data = await res.json();
+      if (res.ok && data?.success === true && !data.error) {
+        setNotice({ id: category.id, text: `Redeemed $${parsed.toFixed(2)} For ${category.label}` });
         busEmit.dataMutated('rewards');
-        setComingSoonMessage(`Successfully redeemed $${finalAmount} for ${category.label}!`);
-        refreshRewards(); // Refresh data
+      } else if (res.status < 500 && data?.success === false) {
+        const reason = data.error?.message || data.error;
+        setNotice({ id: category.id, text: typeof reason === 'string' ? reason : 'Redemption Declined' });
+        return;
       } else {
-        // 2026-07-25 audit fix: surface the server's error message.
-        const msg = data.error?.message || (typeof data.error === 'string' ? data.error : '') || `Redemption failed (${res.status})`;
-        setComingSoonMessage(msg);
+        throw new Error('Unconfirmed');
       }
-    } catch (err) {
-      console.warn('Redeem failed:', err);
-      setComingSoonMessage('Redemption Failed. Please Try Again.');
+    } catch {
+      setNotice({ id: category.id, text: 'Redemption Unconfirmed. Check Recent Activity Before Trying Again.' });
+    } finally {
+      setSaving(false);
+      submitting.current = false;
     }
-    handleRedeemCancel();
-    setTimeout(() => setComingSoonMessage(null), 3000);
+    setActive(null);
+    setAmount('');
+    refreshRewards();
   }
 
-  if (loading) return <div style={{ padding: 40 }}><SkeletonLoader variant="rows" rows={6} /></div>;
+  if (loading) return <SkeletonLoader variant="rows" rows={6} />;
+  if (error || !swrData) return (
+    <CommanderPageShell>
+      <main className="cmd-page p-4">
+        {notice && <p role="status">{notice.text}</p>}
+        <p role="alert">Rewards Unavailable</p>
+        <button className="cmd-btn min-h-11" onClick={() => refreshRewards()}>Try Again</button>
+      </main>
+    </CommanderPageShell>
+  );
 
   return (
     <CommanderPageShell>
     <>
-      <SEOHead
-        title="Rewards"
-        description="Smarter.Poker - The Future Of The Game."
-        noindex={true}
-      />
-
+      <SEOHead title="Rewards" description="Smarter.Poker - The Future Of The Game." noindex={true} />
       <div className="cmd-page">
-        {/* Coming Soon Banner */}
-        {comingSoonMessage && (
-          <div className="fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center font-bold bg-[#22D3EE]/20 border-b-2 border-[#22D3EE] text-[#22D3EE] uppercase tracking-wide">
-            {comingSoonMessage}
-          </div>
-        )}
-
         {/* Header */}
         <header className="cmd-header-full">
           <div className="max-w-lg mx-auto px-4 py-6">
@@ -250,7 +189,7 @@ export default function PlayerRewardsPage() {
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
           {/* Stats */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-4">
             <StatCard
               icon={TrendingUp}
               label="Lifetime Earned"
@@ -272,14 +211,16 @@ export default function PlayerRewardsPage() {
             <div className="cmd-panel overflow-hidden p-0">
               {REWARD_CATEGORIES.map((category, index) => {
                 const Icon = category.icon;
-                const isActive = showRedeemInput && redeemingId === category.id;
+                const isActive = active === category.id;
                 return (
                   <div
                     key={category.id}
                     className={index < REWARD_CATEGORIES.length - 1 ? 'border-b border-[#445E77]' : ''}
                   >
                     <button
-                      onClick={() => handleRedeemClick(category)}
+                      disabled={saving}
+                      aria-expanded={isActive}
+                      onClick={() => selectCategory(isActive ? null : category)}
                       className="w-full flex items-center justify-between p-4 hover:bg-[#0F1C32] transition-colors"
                     >
                       <div className="flex items-center gap-3">
@@ -293,40 +234,33 @@ export default function PlayerRewardsPage() {
                       </div>
                       <ChevronRight className="w-5 h-5 text-[#9FB3C8]" />
                     </button>
-                    {isActive && (
-                      <div className="px-4 pb-4">
-                        <label className="block text-sm text-[#9FB3C8] mb-2">
-                          Enter Amount To Redeem (Max ${balance})
+                    {isActive && (options.length ? (
+                      <form className="px-4 pb-4 grid gap-3 min-w-0" onSubmit={event => { event.preventDefault(); redeem(category); }}
+                        onKeyDown={event => { if (event.key === 'Escape') selectCategory(null); }}>
+                        <label className="grid gap-1 min-w-0">Reward Venue
+                          <select aria-label="Reward Venue" className="cmd-input w-full min-w-0 min-h-11" disabled={saving}
+                            value={target ? venue : ''} onChange={event => { setVenue(event.target.value); setNotice(null); setAmount(''); }}>
+                            <option value="">Choose Venue</option>
+                            {options.map(row => <option key={row.venue_id} value={row.venue_id}>
+                              {row.poker_venues?.name || `Venue ${row.venue_id}`} · ${Number(row.current_balance).toFixed(2)}
+                            </option>)}
+                          </select>
                         </label>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="number"
-                            min="0.01"
-                            max={balance}
-                            step="0.01"
-                            value={redeemAmount}
-                            onChange={(e) => setRedeemAmount(e.target.value)}
-                            onKeyDown={(e) => { if (e.key === 'Enter') handleRedeemSubmit(category); if (e.key === 'Escape') handleRedeemCancel(); }}
-                            placeholder="0.00"
-                            autoFocus
-                            className="cmd-input h-10 px-3 flex-1"
-                          />
-                          <button
-                            onClick={() => handleRedeemSubmit(category)}
-                            disabled={!redeemAmount || isNaN(parseFloat(redeemAmount)) || parseFloat(redeemAmount) <= 0}
-                            className="cmd-btn cmd-btn-primary h-10 px-4 disabled:opacity-50"
-                          >
-                            Redeem
+                        <label className="grid gap-1 min-w-0">Redemption Amount
+                          <input aria-label="Redemption Amount" type="text" inputMode="decimal" disabled={saving || !target}
+                            value={amount} onChange={event => { setAmount(event.target.value); setNotice(null); }}
+                            placeholder="0.00" className="cmd-input min-h-11 px-3 min-w-0 w-full" />
+                        </label>
+                        {target && <p className="text-sm" role="status">{amount && !valid ? 'Enter A Valid Amount. ' : ''}Maximum ${maximum.toFixed(2)}</p>}
+                        <div className="grid grid-cols-2 gap-2">
+                          <button type="submit" disabled={!valid || saving} className="cmd-btn cmd-btn-primary min-h-11 disabled:opacity-50">
+                            {saving ? 'Sending' : 'Redeem'}
                           </button>
-                          <button
-                            onClick={handleRedeemCancel}
-                            className="cmd-btn h-10 px-4 border border-[#445E77] text-[#9FB3C8] hover:text-white"
-                          >
-                            Cancel
-                          </button>
+                          <button type="button" disabled={saving} onClick={() => selectCategory(null)} className="cmd-btn min-h-11">Cancel</button>
                         </div>
-                      </div>
-                    )}
+                      </form>
+                    ) : <p className="p-4" role="status">No Balance Available To Redeem</p>)}
+                    {notice?.id === category.id && <p className="p-4 break-words" role="status">{notice.text}</p>}
                   </div>
                 );
               })}
@@ -339,21 +273,21 @@ export default function PlayerRewardsPage() {
               <History className="w-5 h-5 text-[#9FB3C8]" />
               Recent Activity
             </h2>
-            <CompTransactionList
+            {transactions ? <CompTransactionList
               transactions={transactions.map(tx => ({
                 ...tx,
                 transaction_type: tx.transaction_type || tx.type || 'earn',
                 amount: tx.type === 'earn' ? Math.abs(tx.amount) : -Math.abs(tx.amount)
               }))}
               isLoading={loading}
-            />
+            /> : <button className="cmd-btn min-h-11" onClick={() => refreshRewards()}>Retry Recent Activity</button>}
           </div>
 
           {/* Info */}
           <div className="cmd-inset rounded-xl p-5">
             <h3 className="font-bold text-[#22D3EE] mb-3 uppercase tracking-wide text-sm">How It Works</h3>
             <ul className="text-sm text-[#CBD5E1] space-y-2">
-              <li>Earn ${earnRate} For Every Hour You Play</li>
+              {earnRate != null && <li>Earn ${earnRate} For Every Hour You Play</li>}
               <li>Bonus Rewards During Promotional Hours</li>
               <li>Redeem Anytime For Food, Merchandise, Or Free Play</li>
               <li>Balance Never Expires</li>
