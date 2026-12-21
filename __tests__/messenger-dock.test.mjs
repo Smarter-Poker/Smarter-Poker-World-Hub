@@ -76,7 +76,9 @@ test('native dock has no iframe bridge, polling, forced focus or alternate send 
  const panel=readFileSync(new URL('../src/components/messenger/dock/MessengerChat.jsx',import.meta.url),'utf8');
  assert.doesNotMatch(root+panel,/<iframe|postMessage|setInterval|autoFocus/);
  assert.match(root,/event === 'SIGNED_OUT'.*if \(!identity.current\) \+\+generation.current/);assert.match(root,/let firstRead = setTimeout\(\(\) => \{ firstRead = null; requestRefresh\(true\); \}, DOCK_FIRST_READ_FALLBACK_MS\);/);assert.match(root,/status === 'SUBSCRIBED' \|\| \(firstRead && \(status === 'CHANNEL_ERROR' \|\| status === 'TIMED_OUT'\)\)\) subscribed\(\)/);assert.match(root,/workspace: 'resolve'/);assert.match(root,/generation\.current !== epoch/);assert.match(root,/table: 'social_messages'/);
- assert.match(panel,/onMinimize\(\); services.openMessenger\(id\)/);assert.match(panel,/performMessengerSend/);assert.match(panel,/visibleMessageBoundary/);assert.match(panel,/clearDraftIfUnchanged/);
+ assert.match(panel,/onMinimize\(\); services.openMessenger\(id\)/);assert.match(panel,/performMessengerSend/);assert.match(panel,/visibleMessageBoundary/);
+ // The draft is cleared by the send; the owner keeps the old clearing save only as the fallback.
+ assert.match(panel,/continuityOwner\.endSend\(continuity, id, ticket, capturedDraft/);assert.match(readFileSync(new URL('../src/components/messenger/dock/dockContinuityOwner.mjs',import.meta.url),'utf8'),/clearDraftIfUnchanged/);
  assert.match(panel,/nativeEvent\.isComposing/);assert.match(panel,/pending.*ops\.current/);
 });
 
@@ -311,6 +313,8 @@ test('Messenger opens the same Kings Club cashier in both direct-message views',
     const live = () => true;
     const row = { user_id: recipient, player_wallet: 0, agent_wallet: null, promo_wallet: null };
     let sessionId = viewer, staff = true, success = false;
+    let readingClaim = false;
+    let alternate;
     const writes = [];
     const db = {
         auth: { getSession: async () => ({ data: { session: { user: { id: sessionId }, access_token: 'test' } } }) },
@@ -321,10 +325,12 @@ test('Messenger opens the same Kings Club cashier in both direct-message views',
                 assert.equal(value, 'Bearer test');
                 return { abortSignal: async () => {
                     if (name === 'fn_can_use_club_bank') return { data: staff };
-                    if (name === 'fn_club_money_panel') return { data: { authorized: true, club_id: club, club_treasury: 500 } };
+                    if (name === 'fn_club_money_panel') return { data: { authorized: true, club_id: club, club_treasury: 500, club_promo_wallet: 40 } };
                     if (name === 'fn_cashier_recipient_wallet_balances') {
-                        assert.deepEqual(args.p_user_ids, [recipient]);
-                        return { data: [row] };
+                        assert.deepEqual(args.p_user_ids, readingClaim ? [recipient] : [recipient, viewer]);
+                        return { data: readingClaim ? [row] : [
+                            { user_id: viewer, agent_wallet: 25, player_wallet: 15, promo_wallet: 30 }, row,
+                        ] };
                     }
                     if (name === 'fn_club_wallet_claim_back') {
                         writes.push(args);
@@ -332,6 +338,13 @@ test('Messenger opens the same Kings Club cashier in both direct-message views',
                             amount: args.p_amount, source: args.p_source, destination: args.p_destination,
                             returned_amount: success ? args.p_amount : 0, credit_repaid: 0,
                             holder_balance_after: 3.5, destination_balance_after: 200 } };
+                    }
+                    if (alternate) {
+                        assert.equal(name, alternate.rpc);
+                        writes.push(args);
+                        return { data: { success: true, transaction_id: id(5), amount: args.p_amount,
+                            source: alternate.source, [alternate.after]: 0, recipient_balance_after: 30,
+                            destination: args.p_destination } };
                     }
                     assert.equal(name, 'fn_club_bank_send');
                     writes.push(args);
@@ -386,6 +399,7 @@ test('Messenger opens the same Kings Club cashier in both direct-message views',
 
         row.player_wallet = 13.75;
         row.promo_wallet = 15;
+        readingClaim = true;
         const snapshot = await loadCashier(db, viewer, recipient, live, false);
         assert.equal(snapshot.balance, undefined);
         const claim = (text = '10.25', source = 'player_wallet') =>
@@ -412,6 +426,31 @@ test('Messenger opens the same Kings Club cashier in both direct-message views',
         assert.notEqual(writes[3].p_op_id, writes[4].p_op_id);
         await claim();
         assert.deepEqual(writes[5], writes[3]);
+        assert.deepEqual(snapshot.sources, {});
+        assert.deepEqual(cashier.sources, { club_bank: 500, club_promo_wallet: 40,
+            player_wallet: 15, agent_wallet: 25, promo_wallet: 30 });
+        readingClaim = false;
+        const both = await loadCashier(db, viewer, recipient, live);
+        const pay = (source, amount = '10.25') => sendChips(db, viewer, recipient, live, both, amount, 'promo_wallet', source);
+        assert.throws(() => pay('player_wallet', '15.01'));
+        assert.throws(() => pay('unavailable'));
+        const ids = new Set();
+        for (const [source, rpc, after, destination] of [
+            ['player_wallet', 'fn_cashier_player_wallet_send', 'player_wallet_after', 'promo_wallet'],
+            ['agent_wallet', 'fn_agent_wallet_send', 'agent_wallet_after', 'promo_wallet'],
+            ['promo_wallet', 'fn_promo_wallet_send', 'sender_promo_after', 'cashier_promo_wallet'],
+            ['club_promo_wallet', 'fn_club_promo_wallet_send', 'pot_after', 'cashier_promo_wallet'],
+        ]) {
+            alternate = { source, rpc, after: 'bank_after' };
+            await assert.rejects(pay(source), /Not Confirmed/);
+            const pending = writes.at(-1);
+            assert.equal(pending.p_destination, destination);
+            ids.add(pending.p_op_id);
+            alternate.after = after;
+            await pay(source);
+            assert.deepEqual(writes.at(-1), pending);
+        }
+        assert.equal(ids.size, 4);
     } finally {
         if (prior === undefined) delete globalThis.window; else globalThis.window = prior;
         if (locks) Object.defineProperty(navigator, 'locks', locks); else delete navigator.locks;
