@@ -12,6 +12,7 @@ export default function InstallTutorialRow({ onClose }) {
         <button
           type="button"
           key={phone}
+          data-pa-verbatim={phone === 'iPhone' ? 'true' : undefined}
           aria-label={'Watch ' + phone + ' Web App Tutorial'}
           onClick={() => {
             onClose?.();

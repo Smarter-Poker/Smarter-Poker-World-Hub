@@ -170,6 +170,9 @@ test('the real Hub drawer links to Arena, opens the wallet and retains non-Hub m
   const trigger = label => {
     const buttons = tree.root.findAll(node => node.type === 'button' && node.props['aria-label']?.startsWith(label));
     assert.equal(buttons.length, 1);
+    if (label.includes('iPhone')) {
+      assert.equal(buttons[0].props['data-pa-verbatim'], 'true', 'world copy rules keep the exact iPhone name and accessible label');
+    }
     act(() => buttons[0].props.onClick());
   };
   trigger('Watch Tutorial');
