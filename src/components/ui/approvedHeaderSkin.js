@@ -310,8 +310,14 @@ export const approvedHeaderCss = `
   [data-header-theme='cobalt'] .sp-header-actions { grid-template-columns: minmax(32px, 1fr) minmax(31px, 1.08fr) 1fr 1fr; }
   [data-header-theme='cobalt'] .approved-global-header__menu,
   [data-header-theme='cobalt'] .sp-header-actions .sp-header-button { padding-bottom: 15px; }
-  /* Keep a capped 99+ badge above its own icon even on a 320px VIP screen. */
-  [data-header-theme='cobalt'] .sp-header-badge { right: 0; padding-inline: 1px; letter-spacing: -.04em; }
+  /* The narrowest VIP Inbox is 26px. Linux system-ui made 99+ wider
+     than its slot. Use the caption's compact type and keep all digits. */
+  [data-header-theme='cobalt'] .sp-header-badge {
+    right: 0;
+    padding-inline: 1px;
+    font: 700 10px/1 Arial, sans-serif;
+    letter-spacing: -.04em;
+  }
   .sp-header-caption, .sp-header-short-name {
     position: absolute;
     bottom: 4px;

@@ -369,6 +369,11 @@ test('approved header keeps labels, badges and artwork inside one row at phone a
   // compact-target and former stacking breakpoints, with a capture for each.
   test.setTimeout(90_000);
   const noop = () => undefined;
+  // Start at the server origin. Some WebKit builds reject the image
+  // requests from about:blank despite a base tag in the document.
+  const fixture = new URL('/__header_geometry__', baseURL || process.env.NEXT_PUBLIC_BASE_URL || 'http://127.0.0.1:3000').href;
+  await page.route(fixture, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+  await page.goto(fixture);
   for (const width of [320, 360, 375, 390, 430, 498, 599, 600, 768, 810, 840, 841, 896, 1280, 1440, 1920, 2560]) {
     await page.setViewportSize({ width, height: 500 });
     for (const isVip of [false, true]) {
@@ -380,6 +385,7 @@ test('approved header keeps labels, badges and artwork inside one row at phone a
         isVip, unreadCount: 100, notificationCount: 100,
       }));
       await page.setContent(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><base href="${baseURL || process.env.NEXT_PUBLIC_BASE_URL || 'http://127.0.0.1:3000'}"><style>body{margin:0;background:#000}</style></head><body>${markup}</body></html>`, { waitUntil: 'networkidle' });
+      await page.locator('.sp-header-avatar').evaluate((image: HTMLImageElement) => image.decode());
       const actions = page.locator('.sp-header-actions');
       await expect(actions.locator('button')).toHaveCount(isVip ? 5 : 4);
       const names = isVip ? [width < 600 ? 'Me' : 'Profile', 'Wallet', 'VIP'] : ['Profile', 'Wallet'];
