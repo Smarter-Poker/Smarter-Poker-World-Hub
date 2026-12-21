@@ -219,7 +219,6 @@ import { useJarvis } from '../src/world/components/Jarvis/useJarvis';
 import { ToastProvider } from '../src/components/club-arena/ToastProvider';
 import { isStandaloneAcademyPage, WORLD_COPY_SCOPE_CLASS } from '../src/lib/world-copy-policy.mjs';
 import { installLastRouteRecorder } from '../src/lib/resumeRoute';
-import { stopRunawayRequest } from '../src/lib/requestRunawayGuard.mjs';
 import {
   advanceScrollLockGeneration,
   sweepStaleScrollLocks,
@@ -507,8 +506,15 @@ if (typeof window !== 'undefined') {
   // Existing Authorization headers are preserved (not overwritten).
   // ═══════════════════════════════════════════════════════════════════════════
   const _originalFetch = window.fetch;
+  // REQUEST-RUNAWAY-GUARD-1: loaded after the page starts, not with the
+  // site-wide bundle (which has a module ceiling). Until it arrives nothing is
+  // stopped, which is how the page behaved before the guard existed.
+  let stopRunawayRequest = null;
+  import('../src/lib/requestRunawayGuard.mjs')
+    .then((guard) => { stopRunawayRequest = guard.stopRunawayRequest; })
+    .catch(() => { /* the page works without the guard */ });
   window.fetch = function patchedFetch(input, init) {
-    const runaway = stopRunawayRequest(input, init); if (runaway) return runaway; // REQUEST-RUNAWAY-GUARD-1
+    const runaway = stopRunawayRequest ? stopRunawayRequest(input, init) : null; if (runaway) return runaway;
     // Determine the URL from the input
     let url = '';
     if (typeof input === 'string') {

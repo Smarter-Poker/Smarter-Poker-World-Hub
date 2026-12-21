@@ -242,9 +242,12 @@ test('on the server it does nothing; in a browser the one wired call stops a loo
 
 test('the guard is wired once, as the first line of the app fetch patch', () => {
     const app = fs.readFileSync(path.join(ROOT, 'pages/_app.js'), 'utf8');
-    assert.equal(app.match(/stopRunawayRequest\(/g)?.length, 1, 'one call');
-    assert.match(app, /import \{ stopRunawayRequest \} from '\.\.\/src\/lib\/requestRunawayGuard\.mjs';/);
-    assert.match(app, /window\.fetch = function patchedFetch\(input, init\) \{\n\s*const runaway = stopRunawayRequest\(input, init\); if \(runaway\) return runaway;/);
+    assert.equal(app.match(/stopRunawayRequest\(input, init\)/g)?.length, 1, 'one call');
+    // Loaded after the page starts: pages/_app.js has a static-module ceiling
+    // (phase2-world-hub-css-media-and-query-hardening law), so it is not a static import.
+    assert.doesNotMatch(app, /^import[^\n]*requestRunawayGuard/m);
+    assert.match(app, /import\('\.\.\/src\/lib\/requestRunawayGuard\.mjs'\)\s*\.then\(\(guard\) => \{ stopRunawayRequest = guard\.stopRunawayRequest; \}\)/);
+    assert.match(app, /window\.fetch = function patchedFetch\(input, init\) \{\n\s*const runaway = stopRunawayRequest \? stopRunawayRequest\(input, init\) : null; if \(runaway\) return runaway;/);
     const guardSource = fs.readFileSync(path.join(ROOT, 'src/lib/requestRunawayGuard.mjs'), 'utf8');
     assert.doesNotMatch(guardSource, /setInterval|addEventListener|^import /m, 'pure: no timers, listeners or imports');
 });
