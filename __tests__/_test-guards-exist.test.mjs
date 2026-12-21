@@ -1705,6 +1705,8 @@ import './world-hub-perf-and-crash-hardening.law.test.mjs';
 import './invite-signup-branding.test.mjs';
 // 2026-12-20: per-recipient messenger sends are paced, never duplicated, and reported honestly.
 import './share-and-invite-sends-are-paced.law.test.mjs';
+// 2026-12-21: the messenger browser harnesses find the page's suffixed conversation channel.
+import './messenger-harness-matches-the-page-channel.law.test.mjs';
 // 2026-12-21: Training does not prefetch the 66.7 KB Leak Finder page on load.
 import './training-does-not-prefetch-the-leak-finder.law.test.mjs';
 import './many-players-at-full-pace-are-never-refused.law.test.mjs';
