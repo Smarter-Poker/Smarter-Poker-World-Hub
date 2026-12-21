@@ -204,6 +204,65 @@ export const COMMANDER_PAGES = [
       },
     ],
   },
+  {
+    slug: 'pricing',
+    category: 'Comparison',
+    title: 'Poker Room Software Pricing',
+    heading: 'Club Commander Poker Room Software Pricing & Hardware ROI',
+    description:
+      'Compare Club Commander Cloud Poker Room Software Pricing Against Legacy Proprietary Hardware Systems. Free Venue Listing Claims, Free Website Embeds, And Zero Server Lock-In.',
+    lead:
+      'Stop Paying Thousands Upfront For Proprietary On-Premise Servers And Locked TV Display Boxes. Club Commander Deploys On Standard Tablets And Smart TVs In Minutes.',
+    comparisonRows: [
+      { feature: 'Venue Directory Claim & Live Schedule', commander: 'Free On Smarter.Poker', competitor: 'Paid Enterprise Tier Only' },
+      { feature: 'Proprietary Server Hardware', commander: '$0 (100% Cloud Browser)', competitor: '$5,000+ Upfront Server CapEx' },
+      { feature: 'Floor TV Display Hardware', commander: 'Any Smart TV Or Browser Stick', competitor: 'Proprietary Display Boxes Per Screen' },
+      { feature: 'Website Waitlist & Schedule Embeds', commander: 'Free Zero-Cookie Iframes', competitor: 'Custom Dev Or Add-On Fees' },
+      { feature: 'Onboarding Speed', commander: 'Same-Day Self-Service Setup', competitor: 'Multi-Week Hardware Lead Time' },
+    ],
+    bullets: [
+      'Free Self-Service Venue Claiming And Live Daily Schedule Publishing Across Smarter.Poker.',
+      'Zero Proprietary On-Premise Server Costs Or Specialized TV Display Hardware.',
+      'Transparent Scalable Plans For Home Games, Charity Rooms, Social Clubs, And Full Casino Floors.',
+      'Instant Website Waitlist And Tournament Schedule Embeds Included At Zero Extra Cost.',
+    ],
+    faqs: [
+      {
+        q: 'Does Club Commander Offer A Free Tier For Clubs And Venues?',
+        a: 'Yes. Venues Can Claim Their Smarter.Poker Listing, Publish Daily Tournament Schedules, And Embed Live Website Widgets Free, With Self-Service Floor Operations Ready Immediately.',
+      },
+      {
+        q: 'Why Does Club Commander Cost Less Than Legacy Casino Poker Systems?',
+        a: 'Because Club Commander Runs 100% In Standard Cloud Browsers, Tablets, And Smart TVs, Eliminating Proprietary Server Racks, Specialized TV Boxes, And On-Site Hardware Maintenance.',
+      },
+    ],
+  },
+  {
+    slug: 'charity-and-social-clubs',
+    category: 'Feature',
+    title: 'Charity & Social Poker Software',
+    heading: 'Poker Room Management Software For Charity Rooms & Social Clubs',
+    description:
+      'Cloud Poker Room Software Built For Texas Social Poker Clubs, Charity Poker Rooms, And Private Cardrooms. Manage Waitlists, Tournament Clocks, Member Check-Ins, And TV Displays.',
+    lead:
+      'Purpose-Built Cloud Operations For Texas Card Houses, Michigan And Illinois Charity Poker Rooms, Florida Cardrooms, And Member-Driven Social Poker Clubs.',
+    bullets: [
+      'Launch Full Cash Game Waitlists And Tournament Clocks On Existing iPads And Smart TVs.',
+      'Member Check-In, Seat-Ready Notifications, And Floor TV Waitlist Boards With Zero Server Racks.',
+      'Publish Daily Tournaments, Guarantees, And Active Cash Games Directly To Smarter.Poker Local Players.',
+      'Embed Live Waitlists And Tournament Schedules Directly On Your Club Website Free.',
+    ],
+    faqs: [
+      {
+        q: 'Can Texas Social Poker Clubs And Charity Rooms Use Club Commander?',
+        a: 'Yes. Club Commander Is Designed For Social Poker Clubs, Charity Poker Rooms, And Independent Cardrooms That Need Fast Cloud Waitlists, Tournament Clocks, And TV Displays Without Casino Hardware Budgets.',
+      },
+      {
+        q: 'How Quickly Can A Charity Room Or Social Club Go Live?',
+        a: 'Most Rooms Claim Their Venue Listing, Configure Games And Blind Structures, And Launch Live Floor TV Displays In Under 30 Minutes Using Existing Tablets And Smart TVs.',
+      },
+    ],
+  },
 ];
 
 export function findCommanderPage(slug) {
