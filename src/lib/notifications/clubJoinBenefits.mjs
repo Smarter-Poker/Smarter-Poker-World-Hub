@@ -25,20 +25,27 @@ function ticketStatus(row) {
     if (row.auto_payout_status === 'auto_issued' || row.ticket_status === 'issued') return 'Issued';
     if (row.ticket_status === 'declined') return 'Declined';
     if (row.ticket_status === 'duplicate') return 'Duplicate';
-    if (row.ticket_status === 'pending' && !['manual_review', 'daily_cap_reached'].includes(row.auto_payout_status)) return 'Pending';
+    if (row.ticket_status === 'pending' && !['manual_review', 'daily_cap_reached', 'paused', 'insufficient_promo_balance'].includes(row.auto_payout_status)) return 'Pending';
     return 'Review Needed';
 }
 
 function ticketView(row, issued) {
     const sourceName = campaignPart(row.utm_source);
     const campaign = campaignPart(row.utm_campaign);
+    const matched = issued?.holder_id === row.user_id && issued?.club_id === row.club_id;
+    let status = ticketStatus(row);
+    if (matched && status === 'Issued') {
+        if (issued.redeemed_at || issued.status === 'redeemed') status = 'Redeemed';
+        else if (issued.cancelled_at || issued.status === 'cancelled') status = 'Cancelled';
+        else if (issued.status === 'expired') status = 'Expired';
+    }
     return {
         label: row.offer_type === 'chips25' ? 'Promo Chips' : 'Tournament Ticket',
-        status: ticketStatus(row),
+        status,
+        firstHandPlayed: row.first_hand_played === true,
         paid: /^(?:paid[_ -]?(?:social|search)?|ppc|cpc|cpm|ads?)$/i.test(row.utm_medium || ''),
         // An issued offer is not evidence that the ticket is still usable.
-        unused: row.offer_type === 'ticket35' && ticketStatus(row) === 'Issued' &&
-            issued?.holder_id === row.user_id && issued?.club_id === row.club_id &&
+        unused: row.offer_type === 'ticket35' && status === 'Issued' && matched &&
             issued?.status === 'active' && !issued.redeemed_at && !issued.cancelled_at &&
             (!row.auto_payout_expires_at || Date.parse(row.auto_payout_expires_at) > Date.now()),
         sourceName: sourceName || 'Invite Link',
@@ -82,7 +89,7 @@ export async function readJoinBenefits(db, active) {
     for (let start = 0; start < pairs.length; start += 40) {
         const batch = pairs.slice(start, start + 40);
         requests.push(db.from('club_invite_ticket_queue')
-            .select('id,user_id,club_id,inviter_id,invite_code,ticket_status,auto_payout_status,auto_payout_ticket_id,auto_payout_expires_at,offer_type,utm_source,utm_medium,utm_campaign')
+            .select('id,user_id,club_id,inviter_id,invite_code,ticket_status,auto_payout_status,auto_payout_ticket_id,auto_payout_expires_at,offer_type,first_hand_played,utm_source,utm_medium,utm_campaign')
             .eq('club_id', KINGS_CLUB_UUID).or(batch.join(',')).limit(batch.length));
     }
     let unavailable = !invites || !bonuses;

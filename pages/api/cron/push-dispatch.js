@@ -40,7 +40,7 @@ import { recordSendFailure } from '../../../src/lib/push/push-deliver';
 import { routeOperationalPushRows, routeQueuedOperationalPushes } from '../../../src/lib/push/operational-push-routing.mjs';
 import { isAccountingPush, deliverAccountingPush, releaseAccountingPush } from '../../../src/lib/push/accounting-delivery';
 import { isTournamentReminder, deliverTournamentReminder } from '../../../src/lib/push/tournament-reminder-delivery';
-import { loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch } from '../../../src/lib/push/push-gate';
+import { loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch, reserveOptionalPush } from '../../../src/lib/push/push-gate';
 import { loadNotificationPushFacts } from '../../../src/lib/notifications/turnedOff.mjs';
 import { sendJoinAlerts } from '../../../src/lib/push/joinDeviceDelivery.mjs';
 import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from '../../../src/lib/push/device-receipt';
@@ -84,6 +84,11 @@ const SLOT_MINUTES = 1;
 
 // Plural nouns for the digest line. Anything not listed falls back to
 // "notifications", which is accurate if bland.
+const DIGEST_SAFE = new Set([
+    'new_message','friend_request','friend_accept','new_follow','like','comment','mention',
+    'home_game_new','home_group_announcement','club_announcement','notice_board_mention','notice_board_reply',
+    'club_invite_joined','member_joined','video_library_upload',
+]);
 const DIGEST_LABEL = {
     new_message: 'messages',
     friend_request: 'friend requests',
@@ -477,7 +482,7 @@ async function processClaimedRows(supabase, claimedRows, {
                     if (fact.pushOff || choices.mutedUntil > Date.now() || event?.push === false || club?.push === false ||
                         (choices.favoritesOnly === true && !favorite)) { suppress(row, 'join_preferences_disabled'); continue; }
                     row.feedOff = fact.feedOff || event?.feed === false || club?.feed === false;
-                    row.joinDeadline = Date.parse(row.created_at) + 5 * 60_000;
+                    row.joinDeadline = Date.parse(row.created_at) + 60_000;
                     if (!Number.isFinite(row.joinDeadline) || row.joinDeadline <= Date.now()) {
                         suppress(row, 'join_expired'); continue;
                     }
@@ -589,6 +594,7 @@ async function processClaimedRows(supabase, claimedRows, {
             if (needsDailyCount(entry, row.event)) {
                 capCounts.set(row.recipient_user_id, (capCounts.get(row.recipient_user_id) || 0) + 1);
             }
+            if (gate.topic) row.attentionTopic = gate.topic;
             deliverable.push(row);
         }
 
@@ -626,6 +632,9 @@ async function processClaimedRows(supabase, claimedRows, {
         const digestGroups = new Map();
         for (const row of deliverable) {
             if (!row.event || isTournamentReminder(row) || homeIds.has(row.id)) continue;
+            // New or unclassified events never silently enter a digest. Keep
+            // financial, security and time-sensitive actions individually actionable.
+            if (!DIGEST_SAFE.has(row.event) || row.confirmedJoin) continue;
             if (isAccountingPush(row) || row.event === 'weekly_rakeback_credit') continue;
             // Same person, same type. Invite joins also split joined from
             // requested to join (push-digest.mjs).
@@ -677,6 +686,24 @@ async function processClaimedRows(supabase, claimedRows, {
                 // individually rather than dropping them.
                 for (const r of rest) absorbed.delete(r.id);
                 console.warn('[push-dispatch] digest bookkeeping failed:', e?.message || e);
+            }
+        }
+
+        const optional = deliverable.filter(r => r.attentionTopic && !absorbed.has(r.id))
+            .map(r => ({ id:r.id, topic:r.attentionTopic }));
+        if (optional.length) {
+            const decisions = await reserveOptionalPush(supabase, optional);
+            for (const reason of new Set(decisions.values())) {
+                const ids = [...decisions].filter(([,why]) => why === reason).map(([id]) => id);
+                for (const id of ids) absorbed.add(id);
+                // in-list: bounded by BATCH_LIMIT (300 UUIDs), split for PostgREST URL limits.
+                for (let offset=0; offset<ids.length; offset+=75) {
+                    const { error } = await supabase.from('push_outbox')
+                        .update({ status:'skipped',failure_reason:reason })
+                        .eq('status','processing').in('id',ids.slice(offset,offset+75));
+                    if (error) throw error;
+                }
+                stats.skipped += ids.length;
             }
         }
 

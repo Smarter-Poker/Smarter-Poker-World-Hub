@@ -11,6 +11,27 @@ import { listenBroadcast, broadcastSync, BROADCAST_TAB_ID } from '../lib/broadca
 import { getHeaderStats, invalidateHeaderStats } from '../lib/headerStats';
 import toast from '../stores/toastStore';
 import { requestPushNudge } from '../lib/push/enrollment-nudge.mjs';
+// Keep a large cross-device mark-all to one active enumeration per tab.
+const pendingBanners = new Set();
+let closingBanners = false;
+function clearJoinBanners(ids) {
+    if (typeof navigator==='undefined' || !navigator.serviceWorker) return;
+    if (!ids) pendingBanners.add(null);
+    else for (const id of ids) pendingBanners.add(id);
+    if (closingBanners) return;
+    closingBanners=true;
+    import('../lib/notifications/joinSeen.mjs').then(async module=>{
+        while (pendingBanners.size) {
+            const batch=pendingBanners.has(null) ? null : [...pendingBanners];
+            pendingBanners.clear();
+            await module.closeJoinBanners(batch);
+        }
+    }).catch(error=>{
+        pendingBanners.clear();
+        console.warn('[UnreadProvider] Banner Cleanup Unavailable:',error?.name);
+    }).finally(()=>{closingBanners=false;});
+}
+
 // The dock announces incoming messages with this same-tab event
 // (src/lib/messenger/refreshGate.mjs, MESSENGER_ACTIVITY_EVENT). Spelled here
 // rather than imported: this hook is in pages/_app.js's static module graph,
@@ -226,6 +247,7 @@ export function UnreadProvider({ children }) {
         try {
             const { data } = supabase.auth.onAuthStateChange((event, session) => {
                 if (event === 'SIGNED_OUT') {
+                    clearJoinBanners();
                     identityRef.current = null;
                     ++refreshSequence.current;
                     setMessageCount(0);
@@ -240,6 +262,7 @@ export function UnreadProvider({ children }) {
                 }
                 const next = session?.user?.id || getAuthUser()?.id || null;
                 if (next !== identityRef.current) {
+                    if (identityRef.current) clearJoinBanners();
                     identityRef.current = next;
                     ++refreshSequence.current;
                     setMessageCount(0);
@@ -386,6 +409,9 @@ export function UnreadProvider({ children }) {
                             table: 'notifications',
                             filter: `user_id=eq.${userId}`,
                         }, (payload) => {
+                            const row=payload.new;
+                            if (!cancelled && identityRef.current===userId && row?.user_id===userId && row.data?.join_delivery===true &&
+                                (row.read || row.is_read || row.data.join_dismissed)) clearJoinBanners([row.id]);
                             publish('UPDATE', payload);
                             // Mark-as-read updates — recalculate the count, since UPDATE
                             // payloads don't tell us whether `read` flipped.

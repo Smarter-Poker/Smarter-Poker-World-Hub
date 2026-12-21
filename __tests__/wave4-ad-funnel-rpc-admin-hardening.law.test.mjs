@@ -933,3 +933,42 @@ test('Wave 8 Law 14: Resend lead bounce suppression, verify-otp chip feedback, b
   const recSrc = read('pages/api/cron/recovery-probe.js');
   assert.doesNotMatch(recSrc, /admin\.auth\.admin\.(createUser|deleteUser)\s*\(/);
 });
+
+test('Wave 8 Law 15: checkBulkMailDns recognizes Resend bounce.mail & send.mail Return-Path SPF and warns when neither authorizes Resend', async () => {
+  const emailSrc = read('pages/api/cron/email-deliverability-check.js');
+  assert.match(emailSrc, /checkBulkMailDnsForDomain/);
+
+  const { checkBulkMailDnsForDomain } = await import('../src/lib/email/resendAccount.mjs');
+
+  const mkFetch = (records) => async (url) => {
+    const u = new URL(url);
+    const name = u.searchParams.get('name');
+    const ans = records[name] || [];
+    return { ok: true, json: async () => ({ Answer: ans.map((data) => ({ data })) }) };
+  };
+
+  // Case A: Live Resend Pro shape — bounce.mail.smarter.poker has SES SPF, send.mail has none
+  const liveRes = await checkBulkMailDnsForDomain('smarter.poker', mkFetch({
+    'bounce.mail.smarter.poker': ['"v=spf1 include:amazonses.com ~all"'],
+    '_dmarc.smarter.poker': ['"v=DMARC1; p=reject; adkim=r; aspf=r; pct=100"'],
+  }));
+  assert.equal(liveRes.ok, true);
+  assert.equal(liveRes.severity, undefined, 'verified bounce.mail.smarter.poker SPF must not emit warn');
+  assert.match(liveRes.detail, /bounce\.mail\.smarter\.poker/);
+
+  // Case B: Fallback send.mail.smarter.poker shape
+  const sendRes = await checkBulkMailDnsForDomain('smarter.poker', mkFetch({
+    'send.mail.smarter.poker': ['"v=spf1 include:amazonses.com ~all"'],
+    '_dmarc.smarter.poker': ['"v=DMARC1; p=reject;"'],
+  }));
+  assert.equal(sendRes.ok, true);
+  assert.equal(sendRes.severity, undefined);
+  assert.match(sendRes.detail, /send\.mail\.smarter\.poker/);
+
+  // Case C: Missing SPF on both Return-Path hosts still warns
+  const missingRes = await checkBulkMailDnsForDomain('smarter.poker', mkFetch({
+    '_dmarc.smarter.poker': ['"v=DMARC1; p=reject;"'],
+  }));
+  assert.equal(missingRes.severity, 'warn');
+  assert.match(missingRes.detail, /missing Resend SPF record/i);
+});

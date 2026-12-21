@@ -50,7 +50,9 @@ export default function JoinWelcomeToolbar({ notifications, onSent, textColor, s
     const preview = welcomePreview(selected, draft?.template);
     const changed = selected.some(person=>!eligible.some(member=>member.id===person.id &&
         member.recipientId===person.recipientId && member.clubId===person.clubId &&
-        member.campaign===person.campaign && member.player===person.player));
+        member.campaign===person.campaign && member.player===person.player &&
+        member.staffRevision===person.staffRevision && member.playerNumber===person.playerNumber &&
+        member.club===person.club && member.actorId===person.actorId));
 
     const open = () => {
         const people = eligible.slice(0, WELCOME_LIMIT);
@@ -112,6 +114,7 @@ export default function JoinWelcomeToolbar({ notifications, onSent, textColor, s
                 <strong>Review Club Welcomes</strong>
                 {changed && !busy && <span role="status">Selection Changed. Cancel And Review Again Before Sending.</span>}
                 <span>One Private Message Per Selected Player From Your Account.
+                    {' '}Closed Cases And Other Staff Assignments Are Excluded.
                     {eligible.length > WELCOME_LIMIT && ' Review The First 30 Matching Players In This Batch.'}</span>
                 {draft.scopes.length>1 && <label>Template For
                     <select style={field} disabled={busy} value={draft.scope} onChange={event=>{

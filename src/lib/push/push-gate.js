@@ -70,7 +70,7 @@ export async function loadGateContext(supabase, userIds, { strict = false } = {}
  *
  * @returns {{ allowed: boolean, reason: string }}
  */
-export function gateDecision({ prefs, legacy } = {}, event, opts = {}) {
+export function gateDecision({ prefs, legacy, unavailable } = {}, event, opts = {}) {
     // opts.prefKey: the switch a specific notification row answers to when it
     // is not its type's (owner operations alerts use ops_<kind>; see
     // notificationRowPrefKey in push-prefs.js). Urgency stays the type's.
@@ -79,6 +79,8 @@ export function gateDecision({ prefs, legacy } = {}, event, opts = {}) {
     // by quiet hours reports a broken subscription that is perfectly healthy.
     const urgent = isUrgentType(key) || isDiagnosticEvent(event);
 
+    const topic = attentionTopic(key);
+    if (topic && unavailable) return { allowed: false, reason:'preferences_unavailable' };
     if (!prefs) {
         // No new-style row, but a legacy opt-out must still be honoured.
         if (!legacyPrefAllowed(legacy, key)) return { allowed: false, reason: `legacy_disabled:${key}` };
@@ -104,6 +106,10 @@ export function gateDecision({ prefs, legacy } = {}, event, opts = {}) {
         return { allowed: false, reason: `daily_cap_reached:${cap}` };
     }
 
+    const attention = prefs.preferences?.attention;
+    if (topic && (attention?.focus === true || attention?.[topic] > 0)) {
+        return { allowed: true, reason:'allowed', topic };
+    }
     return { allowed: true, reason: 'allowed' };
 }
 
@@ -184,3 +190,29 @@ export async function countSentTodayBatch(supabase, userIds, { strict = false } 
 }
 
 export default { loadGateContext, gateDecision, needsDailyCount, countSentToday, countSentTodayBatch };
+
+
+// Only these optional phone interruptions participate. The inbox, join
+// receipts, calls, seats, messages, money and security keep their own rules.
+function attentionTopic(key) {
+    if (['like','comment','new_follow','friend_request','friend_accept','mention'].includes(key)) return 'social';
+    if (['live','video_library_upload'].includes(key)) return 'streams';
+    if (['academy_reminder','personal_assistant_review_due','personal_assistant_weekly_digest','daily_challenge','nightly_invites'].includes(key)) return 'reminders';
+    return null;
+}
+
+export async function reserveOptionalPush(db, items) {
+    const decisions = new Map();
+    if (!items.length) return decisions;
+    let receipts;
+    try {
+        const { data, error } = await db.rpc('reserve_optional_push',{ p_items:items });
+        if (!error) receipts = data;
+    } catch { /* a missing decision is not permission to interrupt */ }
+    for (const { id } of items) {
+        const reason = receipts?.[id];
+        if (reason !== 'allow') decisions.set(id, ['category_cooldown','playing_focus'].includes(reason)
+            ? reason : 'attention_unconfirmed');
+    }
+    return decisions;
+}
