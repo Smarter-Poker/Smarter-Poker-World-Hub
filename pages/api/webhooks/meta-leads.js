@@ -250,10 +250,14 @@ export default async function handler(req, res) {
         updatePatch.welcome_email_id = mailResult.id || null;
       } else if (welcomeClaimed && supabase && typeof supabase.rpc === 'function') {
         // Release cross-system welcome claim on send failure so a retry can succeed.
-        await supabase.rpc('fn_service_lead_welcome_unclaim', {
-          p_lead_id: evt.leadgenId,
-          p_source: 'meta_webhook',
-        }).catch(() => {});
+        try {
+          await supabase.rpc('fn_service_lead_welcome_unclaim', {
+            p_lead_id: evt.leadgenId,
+            p_source: 'meta_webhook',
+          });
+        } catch {
+          /* best-effort unclaim on send failure */
+        }
       }
     }
 
