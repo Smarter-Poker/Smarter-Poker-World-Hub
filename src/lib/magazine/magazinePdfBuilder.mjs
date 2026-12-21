@@ -286,8 +286,8 @@ export function extendBoxToBleed(x, y, w, h, bleed = PRESS_BLEED_IN) {
     return [nx, ny, nw, nh];
 }
 
-function drawPhotoCover(doc, img, x0, y0, w0, h0) {
-    const [x, y, w, h] = doc.__smarterPress ? extendBoxToBleed(x0, y0, w0, h0) : [x0, y0, w0, h0];
+function drawPhotoCover(doc, img, x, y, w, h) {
+    if (doc.__smarterPress) [x, y, w, h] = extendBoxToBleed(x, y, w, h);
     const imgAspect = img.width / img.height;
     const boxAspect = w / h;
     let drawW = w;

@@ -108,6 +108,14 @@ function safeUrl(url) {
     return '';
 }
 
+/** A series link; the bare Poker Near Me entry only redirects, so it goes straight to the lobby. */
+const PNM_LOBBY = '/hub/poker-near-me/lobby';
+function seriesUrl(url) {
+    const u = safeUrl(url);
+    if (!u || /^(?:https:\/\/smarter\.poker)?\/hub\/poker-near-me\/?$/i.test(u)) return PNM_LOBBY;
+    return u;
+}
+
 /**
  * Builds the board. `vaultItems` are magazine_vault_items rows for the
  * periods weekBoardPeriods() names; `releaseNotes` are RELEASE_NOTES-shaped
@@ -220,7 +228,7 @@ export function buildWeekBoard({ vaultItems = [], releaseNotes = [], now = new D
             start,
             end: end && end !== start ? end : '',
             dateLabel: end && end !== start ? rangeLabel(start, end) : shortDayLabel(start),
-            url: safeUrl(r.canonical_url) || '/hub/poker-near-me',
+            url: seriesUrl(r.canonical_url),
         }));
 
     return {
