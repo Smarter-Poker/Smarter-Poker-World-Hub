@@ -15,6 +15,7 @@
 
 import { DEFAULT_POLL_JITTER_RATIO } from './realtimeJitter.mjs';
 import { currentRules } from './rules/index.mjs';
+import { mostCallsInWindow } from '../requestPace/windowCeiling.mjs';
 
 export const TRIVIA_BUDGET_WINDOW_MS = 60_000;
 
@@ -29,7 +30,9 @@ export const SRS_MISS_BATCH_MAX = 100;
 // unless the server names a longer wait in Retry-After.
 export const SRS_MISS_RETRY_DELAY_MS = 30_000;
 // One send per flush delay, plus the one made when the page is left.
-export const SRS_MISS_POSTS_PER_WINDOW = Math.ceil(TRIVIA_BUDGET_WINDOW_MS / SRS_MISS_FLUSH_DELAY_MS) + 1;
+export const SRS_MISS_LEAVE_POSTS_PER_WINDOW = 1;
+export const SRS_MISS_POSTS_PER_WINDOW = mostCallsInWindow(SRS_MISS_FLUSH_DELAY_MS, TRIVIA_BUDGET_WINDOW_MS)
+    + SRS_MISS_LEAVE_POSTS_PER_WINDOW;
 
 // ── 1b. Study page graded cards (the same POST /api/trivia/study-srs) ──────
 // TRIVIA-REQUEST-BUDGET-2 (2026-12-21). Every graded card on the Study page
@@ -49,7 +52,7 @@ export const STUDY_REVIEW_MAX_SENDS = 3;
 // (MAX_MERGE_LOCAL in the route; the law test holds the numbers equal).
 export const STUDY_REVIEW_QUEUE_MAX = 100;
 // Starts that far apart: the most that fit in any one window.
-export const STUDY_REVIEW_TIMED_POSTS_PER_WINDOW = Math.floor(TRIVIA_BUDGET_WINDOW_MS / STUDY_REVIEW_MIN_INTERVAL_MS) + 1;
+export const STUDY_REVIEW_TIMED_POSTS_PER_WINDOW = mostCallsInWindow(STUDY_REVIEW_MIN_INTERVAL_MS, TRIVIA_BUDGET_WINDOW_MS);
 // Leave calls: each needs a newly graded card first.
 export const STUDY_REVIEW_LEAVE_POST_ALLOWANCE = 5;
 // Calls a person causes directly on the same counter: Bookmark, Reset A
@@ -78,8 +81,8 @@ export const TIME_ATTACK_ANSWER_CYCLE_MS = TIME_ATTACK_REVEAL_MS + TIME_ATTACK_T
 // The most answers the page can send in a window if games are replayed with
 // no pause at all: one per answer cycle, plus the one answer each game may
 // still send while its clock is running out.
-export const SOLO_ANSWER_PACE_CEILING = Math.ceil(TRIVIA_BUDGET_WINDOW_MS / TIME_ATTACK_ANSWER_CYCLE_MS)
-    + Math.ceil(TRIVIA_BUDGET_WINDOW_MS / (TIME_ATTACK_GAME_SECONDS * 1000));
+export const SOLO_ANSWER_PACE_CEILING = mostCallsInWindow(TIME_ATTACK_ANSWER_CYCLE_MS, TRIVIA_BUDGET_WINDOW_MS)
+    + mostCallsInWindow(TIME_ATTACK_GAME_SECONDS * 1000, TRIVIA_BUDGET_WINDOW_MS);
 
 // "Tap The Same Answer Again" after a failed call: each tap is one more call
 // for an answer already counted above.
@@ -122,7 +125,7 @@ export const NIGHTLY_PLAY_LIMIT = Object.freeze({
 // the shortest gap the timer alone can produce.
 export const NIGHTLY_FASTEST_POLL_MS = 3_000;
 export const NIGHTLY_LIVE_RELOAD_MIN_INTERVAL_MS = Math.round(NIGHTLY_FASTEST_POLL_MS * (1 - DEFAULT_POLL_JITTER_RATIO));
-export const NIGHTLY_LIVE_RELOADS_PER_WINDOW = Math.floor(TRIVIA_BUDGET_WINDOW_MS / NIGHTLY_LIVE_RELOAD_MIN_INTERVAL_MS) + 1;
+export const NIGHTLY_LIVE_RELOADS_PER_WINDOW = mostCallsInWindow(NIGHTLY_LIVE_RELOAD_MIN_INTERVAL_MS, TRIVIA_BUDGET_WINDOW_MS);
 // One reload reads the bracket page on screen and up to two rounds of
 // featured matches (semi-final and final).
 export const NIGHTLY_BRACKET_GETS_PER_RELOAD = 3;

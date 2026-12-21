@@ -1,5 +1,5 @@
 /**
- * Is this server the live site?
+ * Is this server the live site?  (TEST-HYGIENE-PROD-WRITES-2)
  *
  * CI builds and Vercel preview deployments are given the real database address
  * and service key so pages can render. "A key is configured" therefore does

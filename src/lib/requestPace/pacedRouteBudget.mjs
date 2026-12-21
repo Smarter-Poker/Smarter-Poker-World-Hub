@@ -21,10 +21,12 @@
 // cap follows; __tests__/timed-callers-use-a-budgeted-route.law.test.mjs fails
 // if a page stops using the pace or a route stops using the cap.
 
+import { mostCallsInWindow } from './windowCeiling.mjs';
+
 export const PACE_WINDOW_MS = 60_000;
 
 /** The most calls that fit in one window when two calls are at least gapMs apart. */
-export const pacedCeiling = (gapMs) => Math.floor(PACE_WINDOW_MS / gapMs) + 1;
+export const pacedCeiling = (gapMs) => mostCallsInWindow(gapMs, PACE_WINDOW_MS);
 
 function paced(name, { minGapMs, direct }) {
     const ceiling = pacedCeiling(minGapMs);

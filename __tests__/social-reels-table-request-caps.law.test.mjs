@@ -29,6 +29,8 @@ import { createReelsPlaybackMeasurement, recordReelsDeliveryMetric } from '../sr
 import * as uploadBudget from '../src/lib/social/uploadUrlBudget.mjs';
 import * as tableBudget from '../src/lib/poker-engine/tableRequestBudget.mjs';
 import * as transcodePolling from '../src/lib/video/transcodePolling.mjs';
+// 2026-12-21: ceilings use the shared closed-window count (window / gap + 1), not Math.ceil.
+import { mostCallsInWindow } from '../src/lib/requestPace/windowCeiling.mjs';
 
 const {
     REELS_MOBILE_BUDGETS, REELS_TELEMETRY_EVENTS_PER_REEL, REELS_TELEMETRY_LIMIT,
@@ -259,11 +261,11 @@ function connectRoute() {
 }
 
 test('table: the caps are computed from the heartbeat interval, the table limit and the engine\'s action floor', () => {
-    const beatsPerTable = Math.ceil(TABLE_REQUEST_WINDOW_MS / TABLE_HEARTBEAT_MS);
+    const beatsPerTable = mostCallsInWindow(TABLE_HEARTBEAT_MS, TABLE_REQUEST_WINDOW_MS);
     assert.equal(HEARTBEAT_CEILING, MAX_OPEN_TABLES * beatsPerTable);
     assert.equal(TABLE_ENDPOINT_LIMITS['poker/engine/connect'], HEARTBEAT_CEILING + MAX_OPEN_TABLES * PRESENCE_EVENTS_PER_TABLE);
     assert.equal(TABLE_ENDPOINT_LIMITS['poker/engine/chat'], TABLE_CHAT_PER_WINDOW);
-    assert.equal(STATE_READ_CEILING, MAX_OPEN_TABLES * Math.ceil(TABLE_REQUEST_WINDOW_MS / MIN_ACTION_GAP_MS) * STATE_READS_PER_ACTION);
+    assert.equal(STATE_READ_CEILING, MAX_OPEN_TABLES * mostCallsInWindow(MIN_ACTION_GAP_MS, TABLE_REQUEST_WINDOW_MS) * STATE_READS_PER_ACTION);
     assert.equal(TABLE_ENDPOINT_LIMITS['poker/engine/state'], STATE_READ_CEILING);
     for (const [key, max] of Object.entries(TABLE_ENDPOINT_LIMITS)) {
         assert.equal(pokerLimiter.ENDPOINT_LIMITS[key], max, `${key} is enforced at the computed cap`);
@@ -279,7 +281,7 @@ test('table: the real route accepts a minute of heartbeats from every open table
     const player = caller('/api/poker/engine/connect');
     const send = async body => { const res = response(); await handler({ ...player, method: 'POST', body }, res); return res; };
     const refused = [];
-    const beatsPerTable = Math.ceil(TABLE_REQUEST_WINDOW_MS / TABLE_HEARTBEAT_MS);
+    const beatsPerTable = mostCallsInWindow(TABLE_HEARTBEAT_MS, TABLE_REQUEST_WINDOW_MS);
     // Interleaved the way the page sends them: every table beats, and the
     // person chats in between.
     let lines = 0;
@@ -288,7 +290,8 @@ test('table: the real route accepts a minute of heartbeats from every open table
             const res = await send({ tableId: `t${table}`, type: 'heartbeat' });
             if (res.statusCode !== 200) refused.push(`heartbeat ${beat + 1} table ${table + 1}: ${res.statusCode}`);
         }
-        for (let n = 0; n < TABLE_CHAT_PER_WINDOW / beatsPerTable; n++) {
+        // spread the minute's chat over the beats (7 beats since 2026-12-21, so not an even split)
+        for (let n = 0; lines < TABLE_CHAT_PER_WINDOW && n < Math.ceil(TABLE_CHAT_PER_WINDOW / beatsPerTable); n++) {
             const res = await send({ tableId: 't0', type: 'chat', message: `line ${++lines}` });
             if (res.statusCode !== 200) refused.push(`chat ${lines}: ${res.statusCode}`);
         }
@@ -377,7 +380,7 @@ test('table: the client and the engine still use the numbers the caps were compu
 test('table: four tables re-reading state after every action at the engine\'s fastest pace are all answered', () => {
     const player = caller('/api/poker/engine/state');
     const refused = [];
-    const actionsPerTable = Math.ceil(TABLE_REQUEST_WINDOW_MS / MIN_ACTION_GAP_MS);
+    const actionsPerTable = mostCallsInWindow(MIN_ACTION_GAP_MS, TABLE_REQUEST_WINDOW_MS);
     for (let action = 0; action < actionsPerTable; action++) {
         for (let table = 0; table < MAX_OPEN_TABLES; table++) {
             for (let readNo = 0; readNo < STATE_READS_PER_ACTION; readNo++) {

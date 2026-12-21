@@ -1704,6 +1704,10 @@ import './world-hub-perf-and-crash-hardening.law.test.mjs';
 import './invite-signup-branding.test.mjs';
 // 2026-12-20: per-recipient messenger sends are paced, never duplicated, and reported honestly.
 import './share-and-invite-sends-are-paced.law.test.mjs';
+// 2026-12-21: Training does not prefetch the 66.7 KB Leak Finder page on load.
+import './training-does-not-prefetch-the-leak-finder.law.test.mjs';
+import './many-players-at-full-pace-are-never-refused.law.test.mjs';
+import './rajdhani-fallback-keeps-heading-lines.law.test.mjs';
 // 2026-12-21: the Home Games join relay signs the caller's address so Commander never counts everyone on smarter.poker as one guesser.
 import './home-games-relay-signs-the-caller.law.test.mjs';
 // 2026-12-21: a draft another tab is typing is shown, never kept as this page's own draft (the stray "y").
