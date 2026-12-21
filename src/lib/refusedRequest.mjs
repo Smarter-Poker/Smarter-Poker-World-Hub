@@ -40,6 +40,10 @@ export const REFUSAL_SELF_HANDLED_PREFIXES = Object.freeze(
 // The limiter's own generic text. A route that wrote a specific reason of its
 // own ("Code Already Sent", a named cooldown) keeps that reason.
 const GENERIC_REFUSAL_TEXT = /^\s*too many requests[.!]?\s*$/i;
+// The limiter's generic second line ("Rate limit exceeded. Please try again later.").
+const GENERIC_REFUSAL_DETAIL = /^\s*(?:too many requests|rate limit exceeded)[.!]?(?:\s*please try again later[.!]?)?\s*$/i;
+// The limiter's refusal is under 200 bytes. A larger 429 body is a route's own answer.
+const GENERIC_REFUSAL_MAX_BYTES = 4096;
 
 function wholeSeconds(waitMs) {
     return Math.max(1, Math.ceil((Number(waitMs) || 0) / 1000));
@@ -146,9 +150,72 @@ function plainRefusal(response, payload, waitMs) {
     headers.delete('content-length');
     headers.delete('content-encoding');
     headers.set('content-type', 'application/json; charset=utf-8');
-    const body = { ...payload, error: refusalMessage(waitMs), refused: true };
+    const sentence = refusalMessage(waitMs);
+    // `refused: true` is the field code reads; the sentence is for people only.
+    const body = { ...payload, error: sentence, refused: true };
+    // A route's own second line stays. The limiter's generic one, or none, becomes the sentence.
+    if (payload.message === undefined || payload.message === null || GENERIC_REFUSAL_DETAIL.test(String(payload.message))) body.message = sentence;
     if (!Number.isFinite(Number(body.retryAfter))) body.retryAfter = wholeSeconds(waitMs);
-    return new Response(JSON.stringify(body), { status: 429, statusText: response.statusText, headers });
+    const plain = new Response(JSON.stringify(body), { status: 429, statusText: response.statusText, headers });
+    // A rebuilt Response has no address of its own; keep the one the caller asked.
+    try {
+        if (response.url) Object.defineProperty(plain, 'url', { value: response.url });
+    } catch (_) { /* the address is a convenience, never a reason to fail */ }
+    return plain;
+}
+
+// REFUSED-REQUESTS-READ-PLAINLY-EVERYWHERE-1 (2026-12-21)
+//
+// What people saw: the raw "Too many requests" on pages that call a route
+// with plain `fetch` and print the server's `error` or `message`. The sentence
+// above only reached callers of authedFetch (about 100); about 800 calls in
+// pages and components use plain `fetch`.
+//
+// The two functions below are the one place that closes it for every plain
+// call: the site-wide fetch patch in pages/_app.js hands each answer of one
+// of our own routes to `plainRefusals`. Nothing is sent, held back or sent
+// again here. Only the limiter's generic 429 JSON is rebuilt, with the same
+// status, headers and `retryAfter`; every other answer is returned as the
+// very same object.
+
+/**
+ * The same refusal with the plain sentence, or the response itself when it
+ * is not the limiter's generic JSON refusal. Never throws and never uses up
+ * the body the caller will read.
+ */
+export async function readRefusalPlainly(response) {
+    try {
+        if (!response || response.status !== 429 || response.bodyUsed) return response;
+        if (typeof response.clone !== 'function' || typeof Response === 'undefined') return response;
+        const type = String(response.headers?.get?.('content-type') || '');
+        if (!/\bjson\b/i.test(type)) return response;
+        const declared = Number(response.headers.get('content-length'));
+        if (Number.isFinite(declared) && declared > GENERIC_REFUSAL_MAX_BYTES) return response;
+        const text = await response.clone().text();
+        if (text.length > GENERIC_REFUSAL_MAX_BYTES) return response;
+        const payload = JSON.parse(text);
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return response;
+        return plainRefusal(response, payload, retryAfterMs(response, payload));
+    } catch (_) {
+        return response;
+    }
+}
+
+/**
+ * `sent` is the promise of the answer to `input`. For a call to one of this
+ * site's own routes (`/api/...`, relative or on `origin`) the answer passes
+ * through `readRefusalPlainly`; for anything else `sent` is returned as is.
+ */
+export function plainRefusals(input, sent, origin = '') {
+    let path = '';
+    try {
+        path = typeof input === 'string' ? input : String(input?.url ?? input?.href ?? input ?? '');
+    } catch (_) {
+        return sent;
+    }
+    if (origin && path.startsWith(`${origin}/`)) path = path.slice(origin.length);
+    if (!path.startsWith('/api/') || typeof sent?.then !== 'function') return sent;
+    return sent.then((response) => (response?.status === 429 ? readRefusalPlainly(response) : response));
 }
 
 /**
