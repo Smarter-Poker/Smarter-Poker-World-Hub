@@ -529,6 +529,9 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                     type="text"
                     value={manualCity}
                     onChange={(e) => setManualCity(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && (manualCity)) { e.preventDefault(); e.stopPropagation(); setManualCity(''); } }}
                     placeholder="City (Optional)"
                     className={homeGameStyles.fieldControl}
                   />

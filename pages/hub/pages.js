@@ -238,6 +238,9 @@ export default function PokerPagesPage() {
                                 placeholder="Search Pages..."
                                 value={searchInput}
                                 onChange={e => setSearchInput(e.target.value)}
+                                autoComplete="off"
+                                spellCheck={false}
+                                onKeyDown={(e) => { if (e.key === 'Escape' && (searchInput)) { e.preventDefault(); e.stopPropagation(); setSearchInput(''); } }}
                                 className="search-input"
                             />
                             {searchInput && (

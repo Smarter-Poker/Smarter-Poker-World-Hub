@@ -1043,6 +1043,20 @@ const MessengerDockHost = dynamic(() => import('../src/components/messenger/Mess
 
 export default function App({ Component, pageProps }) {
   useEffect(() => installSingleFieldFocus(document), []);
+  useEffect(() => {
+    let cleanup = null;
+    let cancelled = false;
+    import('../src/lib/searchInputHardening.mjs')
+      .then((m) => {
+        if (cancelled) return;
+        cleanup = m.installGlobalSearchInputHardening(document, window);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      if (typeof cleanup === 'function') cleanup();
+    };
+  }, []);
   // One global header store per app instance (per request on the server).
   const [globalHeaderStore] = useState(createGlobalHeaderStore);
   const router = useRouter();

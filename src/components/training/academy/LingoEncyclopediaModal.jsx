@@ -144,7 +144,10 @@ export default function LingoEncyclopediaModal({
   }
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setQuery('');
+      return;
+    }
     if (typeof initialQuery === 'string' && initialQuery.trim()) {
       setQuery(initialQuery.trim());
       setCategory('All');
@@ -152,6 +155,14 @@ export default function LingoEncyclopediaModal({
       setFlipped(false);
     }
   }, [isOpen, initialQuery]);
+
+  const prevModeRef = useRef(mode);
+  useEffect(() => {
+    if (prevModeRef.current !== mode) {
+      prevModeRef.current = mode;
+      setQuery('');
+    }
+  }, [mode]);
 
   useEffect(() => {
     if (!isOpen || typeof document === 'undefined') return undefined;
@@ -611,6 +622,10 @@ export default function LingoEncyclopediaModal({
                 setQuery(e.target.value);
                 setFlipped(false);
               }}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); setQuery('');
+                setFlipped(false); } }}
               placeholder="Search A Term, Such As Flop Or Call"
               aria-label="Search Poker Lingo Terms"
               style={{

@@ -48,6 +48,12 @@ import { getAuthUser } from '../../lib/authUtils';
 import { showStoreToast } from './StoreToast';
 import { eventBus, EventType, busEmit } from '../../engine/EventBus';
 import supabase from '../../lib/supabase';
+import { broadcastSync, BROADCAST_TAB_ID } from '../../lib/broadcastSync';
+import { subscribeResilientRealtimeChannel } from '../../lib/walletRealtimeResilience.mjs';
+import {
+  createWalletSyncEnvelope,
+  recordWalletBalanceMutation,
+} from '../../lib/walletBalanceAuthority.mjs';
 import CapHitPopup from '../diamonds/CapHitPopup';
 // One definition of what each wallet tab means, shared with the API that counts
 // and queries them. See the file header for why it is not a list of type names.
@@ -799,39 +805,47 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
     const unsubSpent = eventBus.on(EventType.DIAMONDS_SPENT, handleBusEvent);
 
     // ── REALTIME DB SYNC: Listen for raw database inserts on diamond_transactions ──
-    // This captures backend/admin grants directly from the database
-    let realtimeChannel = null;
+    // Self-recovering channel with bounded backoff, retirement, wake/network-handoff,
+    // and proactive 30s JWT expiry refresh.
+    let realtimeSub = null;
     const user = getAuthUser();
     if (user && user.id) {
-      const instanceSuffix = Math.random().toString(36).slice(2, 8);
-      realtimeChannel = supabase
-        .channel(`diamond-wallet-${user.id}-${instanceSuffix}`)
-        .on(
-          'postgres_changes',
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'diamond_transactions',
-            filter: `user_id=eq.${user.id}`,
-          },
-          (payload) => {
-            // balance_after is written by the ledger itself: authoritative
-            if (payload.new && payload.new.balance_after != null) {
-              setBalance(payload.new.balance_after);
-            }
-            // Refetch the transaction list to show the new item
-            refreshBalanceFromServer();
-          }
-        )
-        .subscribe();
+      realtimeSub = subscribeResilientRealtimeChannel({
+        supabase,
+        isPrivate: true,
+        onReconnect: () => {
+          refreshBalanceFromServer();
+        },
+        createChannel: (instanceSuffix) =>
+          supabase
+            .channel(`diamond-wallet-${user.id}-${instanceSuffix}`)
+            .on(
+              'postgres_changes',
+              {
+                event: 'INSERT',
+                schema: 'public',
+                table: 'diamond_transactions',
+                filter: `user_id=eq.${user.id}`,
+              },
+              (payload) => {
+                // balance_after is written by the ledger itself: authoritative
+                if (payload.new && payload.new.balance_after != null) {
+                  recordWalletBalanceMutation(user.id, payload.new.balance_after);
+                  setBalance(payload.new.balance_after);
+                }
+                // Refetch the transaction list to show the new item
+                refreshBalanceFromServer();
+              }
+            ),
+      });
     }
 
     return () => {
       window.removeEventListener('diamond-balance-refresh', handleBalanceRefresh);
       unsubEarned();
       unsubSpent();
-      if (realtimeChannel) {
-        supabase.removeChannel(realtimeChannel);
+      if (realtimeSub) {
+        realtimeSub.dispose();
       }
     };
   }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1315,10 +1329,25 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
           setDailyLimitInfo({ sent: dailySent, limit: dailyLimit, tier: data.tier });
         }
         setTransferRecipient(null);
+        const senderUid = getAuthUser()?.id || null;
+        const authoritativeSenderBalance = Number.isFinite(Number(data.newBalance))
+          ? Number(data.newBalance)
+          : null;
+        if (senderUid) {
+          broadcastSync(
+            'smarter_poker_diamond_sync',
+            createWalletSyncEnvelope({
+              userId: senderUid,
+              balance: authoritativeSenderBalance,
+              action: 'diamond_transfer',
+              tabId: BROADCAST_TAB_ID,
+            })
+          );
+        }
         refreshBalanceFromServer();
         window.dispatchEvent(
           new CustomEvent('diamond-balance-refresh', {
-            detail: { source: 'diamond-transfer' },
+            detail: { source: 'diamond-transfer', userId: senderUid },
           })
         );
         // #7: Recipient notification event (other components can listen)
@@ -1400,6 +1429,16 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
     transferLoading,
     refreshBalanceFromServer,
   ]);
+
+  const prevWalletSubViewRef = useRef(`${filter}|0|0`);
+  useEffect(() => {
+    const nextKey = `${filter}|${showTransfer ? 1 : 0}|${showStats ? 1 : 0}`;
+    if (prevWalletSubViewRef.current !== nextKey) {
+      prevWalletSubViewRef.current = nextKey;
+      setSearchQuery('');
+      setFriendSearch('');
+    }
+  }, [filter, showTransfer, showStats]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -1877,6 +1916,9 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                 placeholder="Search Transactions..."
                 aria-label="Search Transactions"
                 className={styles.searchInput}
@@ -2062,6 +2104,9 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                           type="text"
                           value={friendSearch}
                           onChange={(e) => setFriendSearch(e.target.value)}
+                          autoComplete="off"
+                          spellCheck={false}
+                          onKeyDown={(e) => { if (e.key === 'Escape' && (friendSearch)) { e.preventDefault(); e.stopPropagation(); setFriendSearch(''); } }}
                           placeholder="Type A Friend's Name..."
                           aria-label="Search Your Friends"
                           autoFocus

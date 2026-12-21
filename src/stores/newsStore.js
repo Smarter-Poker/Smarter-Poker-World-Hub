@@ -189,6 +189,12 @@ export const useNewsStore = create(
         {
             name: 'news-storage',
             storage: resolveStorage(),
+            merge: (persistedState, currentState) => ({
+                ...currentState,
+                ...(persistedState && typeof persistedState === 'object' ? persistedState : {}),
+                // Free-text search strings NEVER persist across page leaves or reloads.
+                searchQuery: '',
+            }),
             partialize: (state) => ({
                 // Persist slimmed rows only — full article content blows the
                 // web-storage quota (see slimArticle above)

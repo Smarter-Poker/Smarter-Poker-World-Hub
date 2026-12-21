@@ -514,6 +514,9 @@ export default function StudyFolders({ onClose, onLoadTarget }) {
                         <input
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
+                            autoComplete="off"
+                            spellCheck={false}
+                            onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }}
                             placeholder="Search hand, board or tag"
                             style={{
                                 flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none',

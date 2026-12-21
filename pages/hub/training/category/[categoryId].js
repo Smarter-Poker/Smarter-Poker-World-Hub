@@ -240,6 +240,9 @@ export default function CategoryPage() {
                     placeholder={`Search ${category.title}…`}
                     value={query}
                     onChange={(e) => updateFilters({ query: e.target.value })}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); updateFilters({ query: '' }); } }}
                   />
                   {query && (
                     <button

@@ -1067,6 +1067,18 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
     const [inviteLoading, setInviteLoading] = useState(false);
     const [invitedIds, setInvitedIds] = useState(new Set());
     const [inviteSearch, setInviteSearch] = useState('');
+    const prevSocialPageTabRef = useRef(activeTab);
+    useEffect(() => {
+        if (prevSocialPageTabRef.current !== activeTab) {
+            prevSocialPageTabRef.current = activeTab;
+            setMemberSearch('');
+        }
+    }, [activeTab]);
+    useEffect(() => {
+        if (!showInviteModal) {
+            setInviteSearch('');
+        }
+    }, [showInviteModal]);
 
     // Reviews (#1)
     const [reviews, setReviews] = useState([]);
@@ -2979,10 +2991,13 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                     {/* Member Search */}
                                     <input
                                         type="text" value={memberSearch} onChange={e => setMemberSearch(e.target.value)}
+                                        autoComplete="off"
+                                        spellCheck={false}
+                                        onKeyDown={(e) => { if (e.key === 'Escape' && (memberSearch)) { e.preventDefault(); e.stopPropagation(); setMemberSearch(''); } }}
                                         placeholder="Search members..."
                                         style={{
                                             width: '100%', padding: '8px 12px', borderRadius: 20,
-                                            border: `1px solid ${C.border}`, fontSize: 13,
+                                            border: `1px solid ${C.border}`, fontSize: 16,
                                             fontFamily: 'inherit', outline: 'none', background: C.bg,
                                             marginBottom: 12, boxSizing: 'border-box',
                                         }}
@@ -3802,10 +3817,13 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                               <input
                                   type="text" value={inviteSearch}
                                   onChange={e => setInviteSearch(e.target.value)}
+                                  autoComplete="off"
+                                  spellCheck={false}
+                                  onKeyDown={(e) => { if (e.key === 'Escape' && (inviteSearch)) { e.preventDefault(); e.stopPropagation(); setInviteSearch(''); } }}
                                   placeholder="Search friends..."
                                   style={{
                                       width: '100%', padding: '8px 12px', borderRadius: 20,
-                                      border: `1px solid ${C.border}`, fontSize: 13,
+                                      border: `1px solid ${C.border}`, fontSize: 16,
                                       fontFamily: 'inherit', outline: 'none', background: C.bg,
                                       boxSizing: 'border-box',
                                   }}

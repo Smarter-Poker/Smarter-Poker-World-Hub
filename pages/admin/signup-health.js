@@ -2084,6 +2084,9 @@ function LatestRealSignupsCard({ signups, nowMs }) {
                         type="search"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        onKeyDown={(e) => { if (e.key === 'Escape' && (searchTerm)) { e.preventDefault(); e.stopPropagation(); setSearchTerm(''); } }}
                         placeholder="Search Player, Provider, Or Status"
                         aria-label="Search Real Signups"
                         style={{ ...S.noteInput, minWidth: 220, flex: '1 1 220px' }}
@@ -2840,6 +2843,9 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                     type="search"
                     value={ticketSearch}
                     onChange={(e) => setTicketSearch(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && (ticketSearch)) { e.preventDefault(); e.stopPropagation(); setTicketSearch(''); } }}
                     placeholder="Search Ticket Queue By Player, Campaign, Or Note"
                     aria-label="Search Ticket Queue"
                     style={{ ...S.noteInput, minWidth: 220, flex: '1 1 220px' }}

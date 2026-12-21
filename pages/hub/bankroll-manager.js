@@ -1496,7 +1496,7 @@ export default function BankrollManagerPage() {
     setShowAllEntries(false);
     setOpenFilter(null);
   }, [activeSection, categoryFilter]);
-  // Realtime subscription - live updates with debounce
+  // Realtime subscription - live updates with debounce & self-healing reconnect
   useEffect(() => {
     if (!userId) return;
     const debouncedReload = () => {
@@ -1505,14 +1505,25 @@ export default function BankrollManagerPage() {
         if (isMountedRef.current) loadData();
       }, 500);
     };
-    const _ch = supabase
-      .channel(`bankroll:${userId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bankroll_ledger', filter: `user_id=eq.${userId}` }, debouncedReload)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bankroll_trips', filter: `user_id=eq.${userId}` }, debouncedReload)
-      .subscribe();
+    let sub = null;
+    import('../../src/lib/walletRealtimeResilience.mjs')
+      .then(({ subscribeResilientRealtimeChannel }) => {
+        if (!isMountedRef.current) return;
+        sub = subscribeResilientRealtimeChannel({
+          supabase,
+          isPrivate: true,
+          onReconnect: debouncedReload,
+          createChannel: (instanceSuffix) =>
+            supabase
+              .channel(`bankroll:${userId}:${instanceSuffix}`)
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'bankroll_ledger', filter: `user_id=eq.${userId}` }, debouncedReload)
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'bankroll_trips', filter: `user_id=eq.${userId}` }, debouncedReload),
+        });
+      })
+      .catch(() => {});
     return () => {
       if (rtTimerRef.current) clearTimeout(rtTimerRef.current);
-      supabase.removeChannel(_ch);
+      if (sub) sub.dispose();
     };
   }, [userId, loadData]);
 

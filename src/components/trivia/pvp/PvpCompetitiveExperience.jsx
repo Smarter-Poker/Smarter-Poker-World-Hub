@@ -833,7 +833,7 @@ function PvpHistory({ query,onSearch,onReview,cards,history, loading, error, onP
                 </summary>
                 <div style={{ marginTop: '10px', marginBottom: '10px' }}>
                     <form className="pvp-search" onSubmit={e=>{e.preventDefault();if(!loading)onSearch(draft.trim());}}>
-                        <input type="search" aria-label="Opponent Screen Name" placeholder="Opponent Screen Name" maxLength={64} value={draft} onChange={e=>setDraft(e.target.value)}/>
+                        <input type="search" aria-label="Opponent Screen Name" placeholder="Opponent Screen Name" maxLength={64} value={draft} onChange={e=>setDraft(e.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (draft)) { e.preventDefault(); e.stopPropagation(); setDraft(''); } }}/>
                         <button className="pvp-control" disabled={loading}>Search</button>
                         {query && <button className="pvp-control" type="button" onClick={()=>{setDraft('');onSearch('');}}>Clear</button>}
                     </form>

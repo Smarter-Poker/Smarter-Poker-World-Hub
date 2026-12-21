@@ -62,12 +62,24 @@ function HomeCasinoSelector({ value, onChange }) {
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                 <input
                     type="text"
+                    autoComplete="off"
+                    spellCheck={false}
                     value={query}
                     onChange={handleInputChange}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Escape' && query) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setQuery('');
+                            setSuggestions([]);
+                            setShowDropdown(false);
+                            onChange('');
+                        }
+                    }}
                     onFocus={() => { if (suggestions.length > 0) setShowDropdown(true); }}
                     placeholder="Search venues or type a name..."
                     style={{
-                        width: '100%', padding: 12, fontSize: 15,
+                        width: '100%', padding: 12, fontSize: 16,
                         background: '#ffffff', border: `1px solid ${C.border}`,
                         borderRadius: 8, color: '#000000', outline: 'none',
                         boxSizing: 'border-box',

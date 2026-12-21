@@ -514,6 +514,9 @@ export default function OrderHistory() {
                       type="search"
                       value={searchQuery}
                       onChange={(event) => setSearchQuery(event.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                       aria-label="Search Orders"
                       placeholder="Order Number, Item, Or Status"
                       className={accountControls.field}

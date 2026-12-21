@@ -9,6 +9,14 @@
 
 import { supabase } from './supabase';
 import { getAuthUser } from './authUtils';
+import { sanitizePersistedFilterObject } from './searchInputHardening.mjs';
+
+function sanitizeSettingValue(value) {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+        return sanitizePersistedFilterObject(value);
+    }
+    return value;
+}
 
 // Coalescing queue: collects all pending key-value pairs and flushes
 // them in a single atomic DB write. Prevents race conditions when
@@ -72,13 +80,14 @@ async function _flushPendingSettings() {
  * @param {string} [localStorageKey] - Optional localStorage key to also update
  */
 export function saveAppSetting(key, value, localStorageKey) {
+    const safeValue = sanitizeSettingValue(value);
     // 1. Write to localStorage immediately (fast cache)
     if (localStorageKey && typeof window !== 'undefined') {
-        try { localStorage.setItem(localStorageKey, typeof value === 'object' ? JSON.stringify(value) : String(value)); } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+        try { localStorage.setItem(localStorageKey, typeof safeValue === 'object' ? JSON.stringify(safeValue) : String(safeValue)); } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
     }
 
     // 2. Queue for coalesced DB write
-    _pendingValues[key] = value;
+    _pendingValues[key] = safeValue;
     if (_flushTimer) clearTimeout(_flushTimer);
     _flushTimer = setTimeout(_flushPendingSettings, 500);
 }
@@ -106,7 +115,11 @@ export async function saveAppSettingsBatch(settingsMap) {
         }
 
         const current = profile?.app_settings || {};
-        const merged = { ...current, ...settingsMap };
+        const sanitizedMap = {};
+        for (const [k, v] of Object.entries(settingsMap || {})) {
+            sanitizedMap[k] = sanitizeSettingValue(v);
+        }
+        const merged = { ...current, ...sanitizedMap };
 
         const { error } = await supabase.from('profiles').update({ app_settings: merged }).eq('id', user.id);
         if (error) console.warn('[AppSettings] Batch DB error:', error.message);
@@ -133,7 +146,11 @@ export async function loadAppSettings(userId) {
             .eq('id', uid)
             .maybeSingle();
 
-        const loaded = profile?.app_settings || {};
+        const rawLoaded = profile?.app_settings || {};
+        const loaded = {};
+        for (const [k, v] of Object.entries(rawLoaded)) {
+            loaded[k] = sanitizeSettingValue(v);
+        }
         // Overlay any coalesced writes still awaiting their 500ms flush so a
         // fast reopen (e.g. saving a PokerCardPicker preset and reopening the
         // picker within 500ms) never regresses to stale DB state.
@@ -193,7 +210,7 @@ export async function seedLocalStorageFromDB(userId) {
 
         for (const [dbKey, lsKey] of Object.entries(DB_TO_LS_MAP || {})) {
             if (settings[dbKey] !== undefined && settings[dbKey] !== null) {
-                const val = settings[dbKey];
+                const val = sanitizeSettingValue(settings[dbKey]);
                 const str = typeof val === 'object' ? JSON.stringify(val) : String(val);
                 try { localStorage.setItem(lsKey, str); } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
             }

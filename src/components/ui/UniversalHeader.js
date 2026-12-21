@@ -41,6 +41,10 @@ const HamburgerMenu = dynamic(() => import('./HamburgerMenu'), {
 import { useAvatar } from '../../contexts/AvatarContext';
 import { useUnreadCount } from '../../hooks/useUnreadCount';
 import { useDiamondBalance } from '../../hooks/useDiamondBalance';
+import {
+  getLatestAuthoritativeBalance,
+  getWalletMutationEpoch,
+} from '../../lib/walletBalanceAuthority.mjs';
 import useCurrentUser from '../../hooks/useCurrentUser';
 import { useActiveIdentity } from '../../contexts/ActiveIdentityContext';
 import { eventBus, EventType } from '../../engine/EventBus';
@@ -706,6 +710,7 @@ export default function UniversalHeader({
               // they collapse into a single request.
               // force from attempt 2 on: a retry must re-hit the network rather
               // than be handed back the cached failure it is retrying.
+              const startWalletEpoch = getWalletMutationEpoch(authUser.id);
               const result = await getHeaderStats({
                 userId: authUser.id,
                 force: attempt > 1,
@@ -725,11 +730,18 @@ export default function UniversalHeader({
                   is_admin,
                 } = result.profile;
                 const vipActive = resolveActiveVip(!!is_vip, vip_expires_at);
-                setDiamondBalance(diamonds ?? 0);
+                const walletMutatedDuringFetch =
+                  getWalletMutationEpoch(authUser.id) !== startWalletEpoch;
+                const committedDiamonds = walletMutatedDuringFetch
+                  ? (getLatestAuthoritativeBalance(authUser.id) ?? diamondBalance)
+                  : (diamonds ?? 0);
+                if (!walletMutatedDuringFetch) {
+                  setDiamondBalance(committedDiamonds, { fromBootFetch: true });
+                }
                 setIsVip(vipActive);
                 setIsAdmin(!!is_admin);
                 try {
-                  localStorage.setItem('sp-profile-diamonds', String(diamonds ?? 0));
+                  localStorage.setItem('sp-profile-diamonds', String(committedDiamonds));
                 } catch (_) {}
                 try {
                   localStorage.setItem('sp-profile-vip', String(vipActive));
@@ -762,7 +774,7 @@ export default function UniversalHeader({
                       portraitPolicyVersion: 2,
                       name: normalizedUsername || full_name,
                       username: normalizedUsername,
-                      diamonds: diamonds ?? 0,
+                      diamonds: committedDiamonds,
                       is_vip: vipActive,
                       _ts: Date.now(),
                     })
@@ -858,6 +870,7 @@ export default function UniversalHeader({
               // (2026-09-30): the table refuses them to every signed-in
               // account, so this reads the caller's own row through the
               // owner path, never profiles?select=.
+              const fallbackStartWalletEpoch = getWalletMutationEpoch(authUser.id);
               const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${OWNER_PROFILE_RPC}`, {
                 method: 'POST',
                 headers: {
@@ -873,7 +886,14 @@ export default function UniversalHeader({
 
               if (profile && mounted) {
                 const vipActive = resolveActiveVip(!!profile.is_vip, profile.vip_expires_at);
-                setDiamondBalance(profile.diamonds ?? 0);
+                const fallbackMutated =
+                  getWalletMutationEpoch(authUser.id) !== fallbackStartWalletEpoch;
+                const committedFallbackDiamonds = fallbackMutated
+                  ? (getLatestAuthoritativeBalance(authUser.id) ?? diamondBalance)
+                  : (profile.diamonds ?? 0);
+                if (!fallbackMutated) {
+                  setDiamondBalance(committedFallbackDiamonds, { fromBootFetch: true });
+                }
                 setIsVip(vipActive);
                 setIsAdmin(!!profile.is_admin);
                 setUser((prev) => ({
@@ -901,7 +921,7 @@ export default function UniversalHeader({
                       portraitPolicyVersion: 2,
                       name: normalizedFallbackUsername || profile.full_name,
                       username: normalizedFallbackUsername,
-                      diamonds: profile.diamonds ?? 0,
+                      diamonds: committedFallbackDiamonds,
                       is_vip: vipActive,
                       _ts: Date.now(),
                     })

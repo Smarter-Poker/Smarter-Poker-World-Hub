@@ -21,6 +21,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
+import { sanitizePersistedFilterObject } from '../lib/searchInputHardening.mjs';
 
 const FILTER_PREFIX = 'sp-filters-';
 const DEFAULT_TTL = 30 * 24 * 60 * 60 * 1000; // 30 days
@@ -59,7 +60,18 @@ export function usePersistedFilters(pageKey, defaults, options = {}) {
         return;
       }
 
-      const stored = parsed.__v || parsed;
+      const rawStored = parsed.__v || parsed;
+      const stored = sanitizePersistedFilterObject(rawStored);
+      if (JSON.stringify(rawStored) !== JSON.stringify(stored)) {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify({
+            __v: stored,
+            __exp: parsed.__exp || (Date.now() + ttl),
+          }));
+        } catch {
+          // ignore quota error during legacy purge
+        }
+      }
       setFiltersRaw((prev) => ({ ...prev, ...stored }));
     } catch {
       // ignore corrupt storage
@@ -98,12 +110,13 @@ export function usePersistedFilters(pageKey, defaults, options = {}) {
     }
   }, [router.isReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── Write helper ─────────────────────────────────────────────────────
+  // ── Write helper (never persists free-text search strings) ───────────
   const writeToStorage = useCallback((data) => {
     if (typeof window === 'undefined') return;
     try {
+      const sanitized = sanitizePersistedFilterObject(data);
       localStorage.setItem(storageKey, JSON.stringify({
-        __v: data,
+        __v: sanitized,
         __exp: Date.now() + ttl,
       }));
     } catch (error) {

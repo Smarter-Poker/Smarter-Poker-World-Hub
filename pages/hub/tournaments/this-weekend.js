@@ -952,6 +952,9 @@ function TournamentsThisWeekendPage({
                 placeholder="Search Venue Or City..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
               />
             </div>
           </div>

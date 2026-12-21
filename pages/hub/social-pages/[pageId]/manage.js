@@ -31,6 +31,9 @@ export default function ManageSocialPage() {
     const [members, setMembers] = useState([]);
     const [posts, setPosts] = useState([]);
     const [memberSearch, setMemberSearch] = useState('');
+    useEffect(() => {
+        setMemberSearch('');
+    }, [tab]);
     const [deleteConfirm, setDeleteConfirm] = useState('');
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -781,10 +784,13 @@ export default function ManageSocialPage() {
                                             <input
                                                 type="text" placeholder="Search members..."
                                                 value={memberSearch} onChange={e => setMemberSearch(e.target.value)}
+                                                autoComplete="off"
+                                                spellCheck={false}
+                                                onKeyDown={(e) => { if (e.key === 'Escape' && (memberSearch)) { e.preventDefault(); e.stopPropagation(); setMemberSearch(''); } }}
                                                 aria-label="Search members"
                                                 style={{
                                                     padding: '6px 12px', borderRadius: 20, border: `1px solid ${C.border}`,
-                                                    fontSize: 13, fontFamily: 'inherit', background: C.bg, color: C.text,
+                                                    fontSize: 16, fontFamily: 'inherit', background: C.bg, color: C.text,
                                                     outline: 'none', width: 180,
                                                 }}
                                             />

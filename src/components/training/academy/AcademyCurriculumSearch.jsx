@@ -141,6 +141,9 @@ export default function AcademyCurriculumSearch({ onOpenLingoTerm = null, course
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }}
             aria-label="Search 100 Lessons, 20 Courses And 120 Lingo Terms"
             placeholder="Search 100 Lessons, 20 Courses & 120 Lingo Terms (e.g. Pot Odds, Button, String Bet, Flush)..."
             style={{

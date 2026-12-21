@@ -625,11 +625,21 @@ export default function PlayersPanel({
           </p>
           <div className={styles.filterRow}>
             <input
+              type="search"
+              autoComplete="off"
+              spellCheck={false}
               className={styles.input}
-              style={{ width: 'auto', flex: '1 1 220px' }}
+              style={{ width: 'auto', flex: '1 1 220px', fontSize: 16 }}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') runSearch(); }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') runSearch();
+                else if (e.key === 'Escape' && q) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setQ('');
+                }
+              }}
               placeholder="Name, Username, Email Or Player Number"
               aria-label="Search Players"
             />

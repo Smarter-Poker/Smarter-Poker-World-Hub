@@ -3957,6 +3957,13 @@ function SocialMediaPage() {
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [globalSearchResults, setGlobalSearchResults] = useState({ users: [], posts: [] });
   const [globalSearchLoading, setGlobalSearchLoading] = useState(false);
+  useEffect(() => {
+    if (!showGlobalSearch) {
+      setGlobalSearchQuery('');
+      setGlobalSearchResults({ users: [], posts: [] });
+      setGlobalSearchLoading(false);
+    }
+  }, [showGlobalSearch]);
   const searchTimeout = useRef(null);
   const globalSearchTimeout = useRef(null);
   // Stable ref to always-fresh loadFeed — prevents stale closure in BroadcastChannel/Realtime listeners
@@ -7611,6 +7618,9 @@ function SocialMediaPage() {
                   type="text"
                   value={globalSearchQuery}
                   onChange={(e) => handleGlobalSearch(e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onKeyDown={(e) => { if (e.key === 'Escape' && (globalSearchQuery)) { e.preventDefault(); e.stopPropagation(); handleGlobalSearch(''); } }}
                   placeholder="Search Smarter.Poker..."
                   autoFocus
                   style={{

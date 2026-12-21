@@ -138,6 +138,9 @@ export default function TripCostCalculator({ venues = [], userLocation }) {
                             placeholder="Search venues..."
                             value={venueSearch}
                             onChange={e => { setVenueSearch(e.target.value); setSelectedVenue(null); setShowResults(false); }}
+                            autoComplete="off"
+                            spellCheck={false}
+                            onKeyDown={(e) => { if (e.key === 'Escape' && (venueSearch)) { e.preventDefault(); e.stopPropagation(); setVenueSearch(''); setSelectedVenue(null); setShowResults(false); } }}
                             className="tc-input"
                         />
                         {filteredVenues.length > 0 && !selectedVenue && (

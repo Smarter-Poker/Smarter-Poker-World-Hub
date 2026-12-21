@@ -201,6 +201,9 @@ export default function VenueCompare({ venues = [], userLocation, onClose, initi
               placeholder="Search Venues..."
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (searchTerm)) { e.preventDefault(); e.stopPropagation(); setSearchTerm(''); } }}
             />
           </label>
           <div className="pnm-venue-compare__list" role="group" aria-label="Venues">

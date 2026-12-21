@@ -1268,6 +1268,9 @@ export default function UniversalPokerSearchPage() {
               type="search"
               value={query}
               onChange={(e) => handleQueryChange(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); handleQueryChange(''); } }}
               placeholder="Search ICM, AA Vs KK, Showdown Order, PLO, Las Vegas, WSOP, Rake..."
               style={styles.searchInput}
             />
@@ -1523,7 +1526,7 @@ const styles = {
     borderRadius: '6px',
     padding: '13px 16px',
     color: '#f8fafc',
-    fontSize: '15px',
+    fontSize: '16px',
     boxSizing: 'border-box',
   },
   categoryPills: {

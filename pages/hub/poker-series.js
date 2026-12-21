@@ -915,6 +915,8 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                 placeholder="Search Series, Venues Or Cities"
                                 value={searchQuery}
                                 onChange={e => setSearchQuery(e.target.value)}
+                                spellCheck={false}
+                                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                                 onFocus={() => setSearchFocused(true)}
                                 onBlur={() => setSearchFocused(false)}
                                 autoComplete="off"
@@ -1623,7 +1625,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         background: transparent;
                         border: none !important;
                         color: #e2e8f0;
-                        font-size: 15px;
+                        font-size: 16px;
                         font-family: inherit;
                         font-weight: 500;
                         outline: none !important;
@@ -2504,7 +2506,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                         }
                         .tours-search-bar { padding: 0 10px; margin-top: 12px; }
                         .tours-search-wrap { height: 46px; border-radius: 12px; padding: 0 12px; }
-                        .tours-search-bar-input { font-size: 13px; }
+                        .tours-search-bar-input { font-size: 16px; }
                         .tours-date-select { font-size: 12px; min-width: 100px; }
                         .pnm-layout { flex-direction: column; }
                         .pnm-sidebar {

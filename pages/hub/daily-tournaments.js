@@ -1200,6 +1200,9 @@ export default function DailyTournaments() {
                                 placeholder="Search venues"
                                 value={searchQuery}
                                 onChange={(e) => handleSearchChange(e.target.value)}
+                                autoComplete="off"
+                                spellCheck={false}
+                                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); handleSearchChange(''); } }}
                             />
                         </form>
                     </div>

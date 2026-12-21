@@ -60,7 +60,10 @@ function CohostPickerModal({ isOpen, onClose, currentUser, onPick }) {
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setSearch('');
+      return;
+    }
     let cancelled = false;
     const fetchFriends = async () => {
       setLoading(true);
@@ -158,6 +161,9 @@ function CohostPickerModal({ isOpen, onClose, currentUser, onPick }) {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }}
           placeholder="Search friends..."
           style={{
             width: '100%',
@@ -166,7 +172,7 @@ function CohostPickerModal({ isOpen, onClose, currentUser, onPick }) {
             border: '1px solid #333',
             background: '#0f1012',
             color: '#fff',
-            fontSize: 14,
+            fontSize: 16,
             marginBottom: 12,
             boxSizing: 'border-box',
             outline: 'none',
@@ -270,7 +276,10 @@ function GuestInviteModal({ isOpen, onClose, streamId, inviteCode, currentUser }
   const [guestSearch, setGuestSearch] = useState('');
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setGuestSearch('');
+      return;
+    }
     // 2026-08-15 final sweep: reset loading on every open (a re-open showed
     // the stale list with no spinner) and guard against setState after the
     // modal closes mid-fetch.
@@ -379,6 +388,9 @@ function GuestInviteModal({ isOpen, onClose, streamId, inviteCode, currentUser }
               type="text"
               value={guestSearch}
               onChange={(e) => setGuestSearch(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (guestSearch)) { e.preventDefault(); e.stopPropagation(); setGuestSearch(''); } }}
               placeholder="Search friends to invite..."
               autoFocus
               style={{
@@ -388,7 +400,7 @@ function GuestInviteModal({ isOpen, onClose, streamId, inviteCode, currentUser }
                 border: '1.5px solid #444',
                 background: '#2a2c2f',
                 color: '#fff',
-                fontSize: 15,
+                fontSize: 16,
                 outline: 'none',
                 marginBottom: 12,
                 boxSizing: 'border-box',
