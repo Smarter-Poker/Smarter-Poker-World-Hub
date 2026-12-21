@@ -66,7 +66,7 @@ export default function MagazineLiveEditionStrip({ board }) {
                         {board.issue?.periodLabel ? `The ${board.issue.periodLabel} Issue, Live` : 'This Month\u2019s Issue, Live'}
                     </h2>
                     {board.issue?.nextIssueDateLabel ? (
-                        <p style={{ margin: '4px 0 0 0', color: C.soft, fontSize: '14px' }}>Prints {board.issue.nextIssueDateLabel}. Read it as it comes together.</p>
+                        <p style={{ margin: '4px 0 0 0', color: C.soft, fontSize: '14px' }}>Prints {board.issue.nextIssueDateLabel}. Read It As It Comes Together.</p>
                     ) : null}
                 </div>
                 <Link
@@ -123,7 +123,7 @@ export default function MagazineLiveEditionStrip({ board }) {
                             ))}
                         </ul>
                     ) : (
-                        <p style={{ margin: 0, color: C.soft, fontSize: '14px' }}>No live series start in the next seven days.</p>
+                        <p style={{ margin: 0, color: C.soft, fontSize: '14px' }}>No Live Series Start In The Next Seven Days.</p>
                     )}
                 </div>
             </div>
