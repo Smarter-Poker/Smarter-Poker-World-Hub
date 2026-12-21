@@ -37,8 +37,6 @@ import {
     attemptKingsClubAdOfferAutoPayout,
     lookupNextKingsClub35Tournament,
 } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
-import { readDeviceIdFromRequest } from '../../../src/lib/acquisition/deviceIdCookie.mjs';
-import { lookupAndMatchLeadId } from '../../../src/lib/meta/capiReceipts.mjs';
 
 const PLACEHOLDER_ALIAS_RE = /^Player[0-9a-f]{8,}$/i;
 
@@ -242,6 +240,7 @@ export default async function handler(req, res) {
             // so leads whose original Meta form email differed can bind their offer.
             if (emailChanged) {
                 try {
+                    const { lookupAndMatchLeadId } = await import('../../../src/lib/meta/capiReceipts.mjs');
                     await lookupAndMatchLeadId(supabase, { email: targetEmail, userId });
                 } catch { /* non-blocking lead re-match */ }
             }
@@ -418,11 +417,16 @@ export default async function handler(req, res) {
                 .eq('user_id', userId);
         } catch { /* non-blocking code clear */ }
 
+        let deviceId = null;
+        try {
+            const { readDeviceIdFromRequest } = await import('../../../src/lib/acquisition/deviceIdCookie.mjs');
+            deviceId = readDeviceIdFromRequest(req);
+        } catch { /* non-blocking device cookie read */ }
         const adOffer = await attemptKingsClubAdOfferAutoPayout(supabase, {
             userId,
             explicitOffer: offerRow.offer_type,
             email: currentEmail,
-            deviceId: readDeviceIdFromRequest(req),
+            deviceId,
             clientIp: extractClientIp(req),
         });
 
