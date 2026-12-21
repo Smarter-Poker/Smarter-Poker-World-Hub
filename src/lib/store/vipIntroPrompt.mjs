@@ -38,12 +38,31 @@ const REGULAR = `$${VIP_INTRO_OFFER.regularCents / 100}`;
 export function parseVipIntroOfferStatus(ok, body) {
   const offer = body?.introOffer;
   if (ok !== true || body?.success !== true || typeof offer?.eligible !== 'boolean') {
-    return { eligible: null, reason: null };
+    return { eligible: null, reason: null, bankrollChallenge: null };
   }
   const reason = offer.eligible === false && typeof offer.reason === 'string' && offer.reason
     ? offer.reason
     : null;
-  return { eligible: offer.eligible, reason };
+  const rawChallenge = offer.bankrollChallenge;
+  const bankrollChallenge =
+    rawChallenge &&
+    typeof rawChallenge === 'object' &&
+    !Array.isArray(rawChallenge) &&
+    rawChallenge.active === true &&
+    typeof rawChallenge.requiresTargetIncreaseConfirmation === 'boolean' &&
+    Number.isSafeInteger(rawChallenge.currentTarget) &&
+    Number.isSafeInteger(rawChallenge.newTarget)
+      ? Object.freeze({
+          active: true,
+          requiresTargetIncreaseConfirmation: rawChallenge.requiresTargetIncreaseConfirmation,
+          currentTarget: rawChallenge.currentTarget,
+          newTarget: rawChallenge.newTarget,
+          bonusAmount: Number.isSafeInteger(rawChallenge.bonusAmount) ? rawChallenge.bonusAmount : 2500,
+          promoDiamonds: Number.isSafeInteger(rawChallenge.promoDiamonds) ? rawChallenge.promoDiamonds : 500,
+          promoChips: Number.isSafeInteger(rawChallenge.promoChips) ? rawChallenge.promoChips : 25,
+        })
+      : null;
+  return { eligible: offer.eligible, reason, bankrollChallenge };
 }
 
 /**
