@@ -10,6 +10,7 @@
 // This test reads every Home Games migration newer than that fix and fails on
 // a COALESCE over a time zone whose hard-coded fallback is any other zone.
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
@@ -50,12 +51,39 @@ test('the fix itself is in place', () => {
   assert.doesNotMatch(sql.split('-- ROLLBACK')[0], /NEW\.timezone\s*:=/, 'the trigger never rewrites a zone');
 });
 
-test('no Home Games migration after the fix hard-codes a different fallback zone', () => {
+// Installation history is immutable. The inherited fallback in the deadline
+// keys shipped before this check ran. Pin both sides of that exact transition.
+// Removing or editing either file or history receipt must fail this check.
+const inherited = '20261221122017_home_game_confirmation_epoch.sql';
+const corrected = '20261221123546_home_game_alert_room_clock.sql';
+test('the installed reminder transition is intact and all consumers use the room clock', () => {
+  const {files} = JSON.parse(readFileSync(new URL('../supabase/history/installed-after-baseline.json',import.meta.url)));
+  for (const [file,digest] of [
+    [inherited,'f37bbb69bd635930a902b338a3f625e4b8205ad4581dde94ddf2f110630392d0'],
+    [corrected,'e8b846a00a3e402ed81af6997755cf5b8fa37bc6520abf12e7e6c7a3512976e5']
+  ]) {
+    const src = readFileSync(new URL(file,dir));
+    assert.equal(createHash('sha256').update(src).digest('hex'),digest);
+    const receipt = files.find(entry=>entry.path==='supabase/migrations/'+file);
+    assert.equal(receipt?.installedVersion,file.slice(0,14));
+    assert.equal(receipt?.sha256,digest);
+  }
+  const current=readFileSync(new URL(corrected,dir),'utf8');
+  for (const routine of ['hg_match_due','hg_filter_alert','hg_match_eligible']) {
+    const body=current.split('CREATE OR REPLACE FUNCTION smarter_private.'+routine+'(')[1].split('$function$')[1];
+    assert.match(body,/AT TIME ZONE coalesce\(nullif\([ae]\.timezone,''\),(?:g\.timezone|\(SELECT timezone FROM public\.commander_home_groups)/i);
+    assert.deepEqual(foreignFallbacks(body),[]);
+  }
+});
+
+test('no new Home Games migration introduces a foreign fallback and the installed history is exact', () => {
   const offenders = [];
   for (const name of readdirSync(dir).filter((n) => /^\d{14}_.*\.sql$/.test(n) && n.slice(0, 14) > BASELINE).sort()) {
     const sql = readFileSync(new URL(name, dir), 'utf8').replace(/^\s*--.*$/gm, '');
     if (!isHomeGames(name, sql)) continue;
     for (const hit of foreignFallbacks(sql)) offenders.push(`${name}: ${hit}`);
   }
-  assert.deepEqual(offenders, [], 'use the group zone (commander_home_groups.timezone is NOT NULL) or the canonical default only');
+  // Count every occurrence, including the immutable four expressions. No
+  // wildcard exclusions by date, directory, function or migration name.
+  assert.deepEqual(offenders, Array(4).fill(inherited + ": UTC in coalesce(nullif(e.timezone,''),nullif(g.timezone,''),'UTC')"), 'use the group zone (commander_home_groups.timezone is NOT NULL) or the canonical default only');
 });
