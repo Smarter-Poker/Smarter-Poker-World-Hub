@@ -2283,6 +2283,12 @@
       "installedName": "kings_club_ad_offer_hardening_triggers"
     },
     {
+      "path": "supabase/migrations/20261220224302_api_rate_limit_refusals.sql",
+      "sha256": "5ffc56c88747ca89b8b3f6b45dd641ca3380b01cfbbacd07cee923def009cd67",
+      "installedVersion": "20261220224302",
+      "installedName": "api_rate_limit_refusals"
+    },
+    {
       "path": "supabase/migrations/20261220224347_kings_club_ad_offer_suite_schema.sql",
       "sha256": "3c8683ab86ac1642151464d072af5a42b721b1aea2df98d8c0619090681c7d0c",
       "installedVersion": "20261220224347",

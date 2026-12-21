@@ -11,6 +11,7 @@
 // Re-export the rateLimit function from the shared package but with our fixed applyRateLimit
 import { LIMITS } from '@smarter-poker/commander-shared/lib/apiRateLimit.js';
 export { LIMITS };
+import { noteRefusal } from './rateLimitRefusals.mjs';
 
 const store = new Map();
 
@@ -172,6 +173,10 @@ export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '' } = {})
     const rep = results.find((r) => !r.ok) ||
         results.reduce((a, b) => (a.remaining <= b.remaining ? a : b));
 
+    // Every refusal is counted for the Daily Operations Digest (route with ids
+    // removed, cap, count; see rateLimitRefusals.mjs). Allowed requests cost nothing.
+    if (!rep.ok) noteRefusal(req.url, `${max}/${windowMs}${rep.max === max ? '' : ':address'}`);
+
     return {
         ok: rep.ok,
         remaining: rep.remaining,
@@ -221,6 +226,7 @@ export async function applyDurableRateLimit(supabase, res, {
         return false;
     }
     if (data !== true) {
+        noteRefusal(`durable:${String(key).split(':').slice(0, -1).join(':') || 'key'}`, `${Math.max(1, Math.trunc(max))}/${Math.max(1, Math.trunc(windowSeconds))}s`);
         res.setHeader('Retry-After', String(windowSeconds));
         res.status(429).json({ success: false, error: 'Too many requests', retryAfter: windowSeconds });
         return false;

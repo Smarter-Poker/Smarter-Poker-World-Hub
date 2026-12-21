@@ -443,6 +443,7 @@ jobs:
           __tests__/messenger-continuity-client.test.mjs
           __tests__/messenger-continuity-server.test.mjs
           __tests__/messenger-autosave-is-never-throttled.law.test.mjs
+          __tests__/limiter-refusals-are-recorded-and-reported.law.test.mjs
           __tests__/messenger-continuity-live-safety.test.mjs
           __tests__/messenger-read-state.test.mjs
           __tests__/messenger-bug-report-owner-inbox.test.mjs

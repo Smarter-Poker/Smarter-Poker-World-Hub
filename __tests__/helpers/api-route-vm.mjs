@@ -47,7 +47,10 @@ export async function loadModule(path, dependencies, context) {
     const keyDouble = dependencies.serviceRoleKey ? null : serviceRoleKeyFor(context);
     await module.link(specifier => {
         const name = specifier.split('/').at(-1).replace(/\.(mjs|js)$/, '');
-        const dep = dependencies[name] || (name === 'serviceRoleKey' ? keyDouble : undefined);
+        // The limiter's refusal counter reports to the database; under test it
+        // counts nothing unless a suite supplies its own double.
+        const dep = dependencies[name] || (name === 'serviceRoleKey' ? keyDouble : undefined)
+            || (name === 'rateLimitRefusals' ? { noteRefusal: () => {} } : undefined);
         if (!dep) throw new Error(`Unexpected import in ${path}: ${specifier}`);
         if (dep instanceof vm.Module) return dep;
         return new vm.SyntheticModule(Object.keys(dep), function () {
