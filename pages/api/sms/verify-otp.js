@@ -745,9 +745,13 @@ export default async function handler(req, res) {
                   // ── Claim any pending club_invite_chip_offers once phone is verified ──
                   // Players who joined Kings Club before verifying their phone shouldn't
                   // wait for the scheduled sweep to receive their pending promo chips.
+                  let claimedInviteChips = 0;
                   if (!isDisposable) {
                       try {
-                          await supabase.rpc('fn_claim_club_invite_chip_offers', { p_user_id: authedUserId });
+                          const { data: claimRes } = await supabase.rpc('fn_claim_club_invite_chip_offers', { p_user_id: authedUserId });
+                          if (claimRes && Number(claimRes.claimed_count || 0) > 0 && Array.isArray(claimRes.claimed)) {
+                              claimedInviteChips = claimRes.claimed.reduce((sum, item) => sum + Number(item?.amount || 0), 0);
+                          }
                       } catch { /* non-blocking: fn_claim_club_invite_chip_offers is idempotent */ }
                   }
 
@@ -758,7 +762,10 @@ export default async function handler(req, res) {
                   if (!isDisposable) {
                       const chips = await requestVipSignupChips(supabase, authedUserId);
                       promoChipsStatus = chips.status;
-                      promoChipsGranted = chips.amount;
+                      promoChipsGranted = Number(chips.amount || 0) + claimedInviteChips;
+                      if (claimedInviteChips > 0 && promoChipsStatus !== 'granted') {
+                          promoChipsStatus = 'granted';
+                      }
                   }
               }
           } catch (profileErr) {

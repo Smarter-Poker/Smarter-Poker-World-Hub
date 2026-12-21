@@ -2367,6 +2367,12 @@
       "installedName": "join_summary_members"
     },
     {
+      "path": "supabase/migrations/20261221020354_wave8_record_lead_bounce_rpc.sql",
+      "sha256": "2d16dbc027fbfd62a4f94dc158016eae80811b89b27f263fd67beb82e9cdbe7a",
+      "installedVersion": "20261221020354",
+      "installedName": "wave8_record_lead_bounce_rpc"
+    },
+    {
       "path": "supabase/migrations/20261220224601_join_alert_eligibility.sql",
       "sha256": "ee6f1a5dd0a89f6ce8ac37eecc58ec55d8e40b733e25f1fdb407b49e2fb34874",
       "installedVersion": "20261220224625",

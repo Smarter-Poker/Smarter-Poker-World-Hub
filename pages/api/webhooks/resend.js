@@ -288,6 +288,14 @@ export default async function handler(req, res) {
             }
             suppressed += 1;
 
+            // Mirror bounce/complaint to smarter_private.lead_contacts so Mac Lead
+            // Watcher immediately stops sending follow-ups to dead addresses.
+            if (typeof sb.rpc === 'function') {
+                try {
+                    await sb.rpc('fn_record_lead_bounce', { p_email: email });
+                } catch { /* non-blocking lead bounce suppression */ }
+            }
+
             const { data: matchedProfiles } = await sb
                 .from('profiles')
                 .select('id')

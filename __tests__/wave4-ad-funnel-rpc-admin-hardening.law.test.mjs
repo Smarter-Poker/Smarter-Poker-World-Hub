@@ -36,6 +36,9 @@ import {
 import { buildSeoFunnelSummary } from '../src/lib/acquisition/seoFunnelRollup.mjs';
 import {
   classifyAuthErrorBrowser,
+  encodeFunnelBrowserSessionHash,
+  decodeFunnelBrowserBucket,
+  summarizeFunnelByBrowser,
   summarizeMetaLeadPipeline,
   summarizeClientAuthErrors,
   summarizeSmsOtpDelivery,
@@ -883,4 +886,50 @@ test('Wave 7 Law 13: SMS OTP delivery summary, 30d provider retention, cross-dev
   const smoke = read('scripts/ops/verify-signup-funnel-live.mjs');
   assert.match(smoke, /\/api\/health\/signup/);
   assert.match(smoke, /\/api\/profile\/signup-alias/);
+});
+
+test('Wave 8 Law 14: Resend lead bounce suppression, verify-otp chip feedback, browser funnel breakdown, and recovery-probe MAU safety', () => {
+  // 1. Browser session hash encoding/decoding emits zero raw UA PII and aggregates cleanly
+  const fbHash = encodeFunnelBrowserSessionHash('Mozilla/5.0 FBAN/FBIOS;FBAV/440', 'abc123');
+  const igHash = encodeFunnelBrowserSessionHash('Mozilla/5.0 Instagram 301.0', null);
+  assert.equal(fbHash, 'bw:fb_iab:abc123');
+  assert.equal(igHash, 'bw:ig_iab');
+  assert.equal(decodeFunnelBrowserBucket(fbHash), 'Facebook IAB');
+  assert.equal(decodeFunnelBrowserBucket(igHash), 'Instagram IAB');
+  assert.equal(decodeFunnelBrowserBucket('plain_hex_hash'), null);
+
+  const byBrowser = summarizeFunnelByBrowser([
+    { step: 'click', session_hash: fbHash },
+    { step: 'view_step1', session_hash: fbHash },
+    { step: 'oauth_blocked_iab', session_hash: fbHash },
+    { step: 'click', session_hash: igHash },
+    { step: 'signup_completed', session_hash: igHash },
+    { step: 'click', session_hash: 'legacy_untagged' },
+  ]);
+  assert.equal(byBrowser.length, 2);
+  const fbRow = byBrowser.find((r) => r.browser === 'Facebook IAB');
+  assert.equal(fbRow.click, 1);
+  assert.equal(fbRow.oauth_blocked_iab, 1);
+
+  // 2. Both funnel producers tag session_hash; both admin readers select session_hash & summarize byBrowser
+  assert.match(read('pages/api/analytics/invite-funnel.js'), /encodeFunnelBrowserSessionHash/);
+  assert.match(read('pages/i/[code].js'), /encodeFunnelBrowserSessionHash/);
+  assert.match(read('pages/api/admin/auth-health-data.js'), /summarizeFunnelByBrowser/);
+  assert.match(read('pages/admin/signup-health.js'), /summarizeFunnelByBrowser/);
+  assert.match(read('pages/admin/signup-health.js'), /funnel-by-browser-table/);
+
+  // 3. Resend bounce/complaint webhook mirrors suppression to smarter_private.lead_contacts
+  assert.match(read('pages/api/webhooks/resend.js'), /fn_record_lead_bounce/);
+  const bounceMig = read('supabase/migrations/20261221020354_wave8_record_lead_bounce_rpc.sql');
+  assert.match(bounceMig, /fn_record_lead_bounce\(text\)/);
+  assert.match(bounceMig, /REVOKE ALL ON FUNCTION public\.fn_record_lead_bounce/);
+
+  // 4. verify-otp folds claimed club_invite_chip_offers into promoChipsGranted
+  const verifyOtpSrc = read('pages/api/sms/verify-otp.js');
+  assert.match(verifyOtpSrc, /claimedInviteChips/);
+  assert.match(verifyOtpSrc, /Number\(claimRes\.claimed_count \|\| 0\) > 0/);
+
+  // 5. recovery-probe remains strictly read-only on auth.users (MAU-safety law)
+  const recSrc = read('pages/api/cron/recovery-probe.js');
+  assert.doesNotMatch(recSrc, /admin\.auth\.admin\.(createUser|deleteUser)\s*\(/);
 });
