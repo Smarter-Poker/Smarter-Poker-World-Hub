@@ -2526,31 +2526,31 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                             ? `Continue With Facebook (Fastest In ${iabInfo.appName || 'App'})`
                             : 'Continue With Facebook'}
                       </button>
-                      {iabInfo?.googleBlocked ? (
+                      <button
+                        type="button"
+                        className={`bridge-provider bridge-google${iabInfo?.googleBlocked ? ' is-iab-demoted' : ''}`}
+                        disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                        onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}
+                      >
+                        <span className="bridge-provider-mark" aria-hidden="true" />
+                        {oauthLoading === 'google'
+                          ? 'Connecting To Google…'
+                          : iabInfo?.googleBlocked
+                            ? 'Google Sign-In (Requires Safari / Chrome)'
+                            : 'Continue With Google'}
+                      </button>
+                      {iabInfo?.googleBlocked && (
                         <p className="signup-iab-google-note" data-testid="signup-iab-google-demoted">
                           Google Sign-In Blocks {iabInfo.appName || 'In-App'} Browsers. Use Facebook Above, Email Below, Or{' '}
                           <button
                             type="button"
                             className="bridge-link"
                             data-testid="signup-iab-google-copy-fallback"
-                            onClick={() => {
-                              sendInviteFunnelBeacon('oauth_blocked_iab', 'google');
-                              handleCopySignupLink();
-                            }}
+                            onClick={handleCopySignupLink}
                           >
                             {linkCopied ? 'Link Copied For Safari / Chrome' : 'Copy Link For Safari Or Chrome'}
                           </button>
                         </p>
-                      ) : (
-                        <button
-                          type="button"
-                          className="bridge-provider bridge-google"
-                          disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
-                          onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}
-                        >
-                          <span className="bridge-provider-mark" aria-hidden="true" />
-                          {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-                        </button>
                       )}
                     </>
                   ) : (

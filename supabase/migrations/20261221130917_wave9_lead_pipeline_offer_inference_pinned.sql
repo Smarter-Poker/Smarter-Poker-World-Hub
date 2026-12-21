@@ -1,7 +1,15 @@
--- Wave 9: Infer offer_type in fn_lead_pipeline_7d_summary from club_invite_ad_offer_map
--- and active ad_name patterns (matching src/lib/acquisition/kingsClubAdOffers.mjs)
--- when historical meta_lead_ads_intake rows had offer_type IS NULL.
+-- Wave 9: Pin installed body and ensure fn_lead_pipeline_7d_summary infers offer_type
+-- from club_invite_ad_offer_map and active ad_name patterns (matching kingsClubAdOffers.mjs).
 -- Pure function replacement (zero table locks).
+
+DO $$
+DECLARE
+    v_installed_md5 text := md5(pg_get_functiondef('public.fn_lead_pipeline_7d_summary(integer)'::regprocedure));
+BEGIN
+    IF v_installed_md5 IS DISTINCT FROM '1d05bcac54c56caf9e9a1a61020a6d28' THEN
+        RAISE EXCEPTION 'fn_lead_pipeline_7d_summary(integer) body changed (got %)', v_installed_md5;
+    END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.fn_lead_pipeline_7d_summary(
     p_window_days integer DEFAULT 7

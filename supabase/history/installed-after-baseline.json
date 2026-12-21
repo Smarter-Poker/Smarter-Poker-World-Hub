@@ -2517,10 +2517,10 @@
       "installedName": "notification_receipt_privacy"
     },
     {
-      "path": "supabase/migrations/20261221122249_wave9_lead_pipeline_offer_inference.sql",
-      "sha256": "d4a1e913b4731b830cba48f4d637584c20c4712609daf2776d052e58136b522f",
-      "installedVersion": "20261221122249",
-      "installedName": "wave9_lead_pipeline_offer_inference"
+      "path": "supabase/migrations/20261221130917_wave9_lead_pipeline_offer_inference_pinned.sql",
+      "sha256": "7200b6228deb1f83167329900305f3e8252a57349570bd97cff061e413079c30",
+      "installedVersion": "20261221130917",
+      "installedName": "wave9_lead_pipeline_offer_inference_pinned"
     }
   ]
 }

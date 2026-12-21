@@ -1045,9 +1045,10 @@ test('Wave 9 Law 17: CAPI EMQ profile+geo enrichment, non-trapping Meta IAB Goog
   assert.match(read('pages/api/meta/complete-registration.js'), /enrichCapiUserData\(/);
   assert.match(read('pages/api/meta/track-event.js'), /enrichCapiUserData\(/);
 
-  // 2. Meta IAB signup promotes Facebook 1-tap and replaces blocked Google button with non-trapping copy fallback
+  // 2. Meta IAB signup promotes Facebook 1-tap and demotes Google with explicit Safari/Chrome label + copy fallback
   const signupSrc = read('pages/auth/signup.js');
   assert.match(signupSrc, /Fastest In \$\{iabInfo\.appName \|\| 'App'\}/);
+  assert.match(signupSrc, /Google Sign-In \(Requires Safari \/ Chrome\)/);
   assert.match(signupSrc, /signup-iab-google-copy-fallback/);
   assert.match(signupSrc, /signup-iab-google-demoted/);
   assert.match(signupSrc, /oauth_blocked_iab/);
@@ -1060,8 +1061,9 @@ test('Wave 9 Law 17: CAPI EMQ profile+geo enrichment, non-trapping Meta IAB Goog
   assert.doesNotMatch(vcSrc, /useState|useEffect/, 'VerificationConsole must remain pure stateless for direct-call tests');
   assert.match(read('pages/hub/verify-phone.js'), /beforeinstallprompt/);
 
-  // 4. Wave 9 lead offer inference migration exists with service_role-only grants
-  const migSrc = read('supabase/migrations/20261221122249_wave9_lead_pipeline_offer_inference.sql');
+  // 4. Wave 9 lead offer inference migration pins installed body and keeps service_role-only grants
+  const migSrc = read('supabase/migrations/20261221130917_wave9_lead_pipeline_offer_inference_pinned.sql');
+  assert.match(migSrc, /md5\(pg_get_functiondef\('public\.fn_lead_pipeline_7d_summary\(integer\)'::regprocedure\)\)/);
   assert.match(migSrc, /CREATE OR REPLACE FUNCTION public\.fn_lead_pipeline_7d_summary/);
   assert.match(migSrc, /club_invite_ad_offer_map/);
   assert.match(migSrc, /REVOKE ALL ON FUNCTION public\.fn_lead_pipeline_7d_summary/);
