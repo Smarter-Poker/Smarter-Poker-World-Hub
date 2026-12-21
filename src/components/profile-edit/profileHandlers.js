@@ -456,6 +456,9 @@ const handleSave = async () => {
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
         const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
+        // A bio or photo edit must not copy a public handle over a separate poker alias.
+        const handle = (profile.username || '').trim() || null;
+        const handleChanged = handle !== ((originalProfile?.username || '').trim() || null);
         const updatePayload = {
             full_name: `${(profile.first_name || '').trim()} ${(profile.last_name || '').trim()}`.trim(),
             // Ruling 25: display_name is what strangers see, so it is the
@@ -465,8 +468,7 @@ const handleSave = async () => {
             display_name: displayName || null,
             first_name: (profile.first_name || '').trim(),
             last_name: (profile.last_name || '').trim(),
-            username: (profile.username || '').trim() || null,
-            alias: (profile.username || '').trim() || null,
+            ...(handleChanged ? { username: handle, alias: handle } : {}),
             bio: profile.bio,
             city: profile.city,
             state: profile.state,
@@ -538,7 +540,7 @@ const handleSave = async () => {
                     },
                     body: JSON.stringify({
                         metadata: {
-                            poker_alias: (profile.username || '').trim() || null,
+                            ...(handleChanged ? { poker_alias: handle } : {}),
                             full_name: `${(profile.first_name || '').trim()} ${(profile.last_name || '').trim()}`.trim(),
                             avatar_url: profile.avatar_url || null
                         }

@@ -107,6 +107,44 @@ test('native signup skips occupied numbers, creates dependent rows, and preserve
     sql(signup(36, 'AnotherLongExample19', false));
     assert.equal(sql("SELECT length(username) FROM profiles WHERE email='alias36@example.invalid'"), '15', 'other signup clients retain their existing behavior');
 
+    // The official poker alias is independent of the publisher's public URL.
+    // Rebuild the live preimage from the sole list addition. Its installed
+    // MD5 is checked by the migration itself, including in this fixture.
+    const reserve = read('supabase/migrations/20261221142316_reserve_official_donkeyfish_alias.sql');
+    const definition = reserve.match(/CREATE OR REPLACE FUNCTION public\.is_reserved_username\([\s\S]*?\$function\$;/)[0];
+    const guard = reserve.match(/CREATE OR REPLACE FUNCTION public\.fn_protect_profile_username_and_gate\(\)[\s\S]*?\$function\$;/)[0];
+    // Preserve the installed function's original trailing space for the hash pin.
+    const originalGuard = guard.replace(/  -- Official alias reservation\.[\s\S]*?  -- Trusted callers/, '  -- Trusted callers')
+      .replace('NEW.social_profile_completed = true\n', 'NEW.social_profile_completed = true \n');
+    const official = '2d1cd6c3-5700-4af9-a271-d4863fdab20d';
+    sql(`ALTER TABLE profiles ADD COLUMN alias text, ADD COLUMN display_name text, ADD COLUMN social_profile_completed boolean, ADD COLUMN phone text;
+      DROP FUNCTION is_reserved_username(text);
+      ${definition.replace("'donkeyfish','kingfish'", "'kingfish'")}
+      INSERT INTO profiles(id,username,alias,display_name)
+        VALUES ('${official}', 'smarterpoker', 'SmarterPokerOfficial', 'Smarter.Poker Official');
+      ${originalGuard}
+      CREATE TRIGGER trg_protect_profile_username_and_gate BEFORE INSERT OR UPDATE ON profiles
+        FOR EACH ROW EXECUTE FUNCTION fn_protect_profile_username_and_gate();`);
+    assert.equal(sql("SELECT is_reserved_username('DonkeyFish')"), 'f');
+    sql("UPDATE profiles SET alias = 'DONKEYFISH' WHERE player_number='100'");
+    assert.throws(() => sql(reserve), /already in use/);
+    sql("UPDATE profiles SET alias = NULL WHERE player_number='100'");
+    sql(reserve);
+    assert.equal(sql(`SELECT username,alias,display_name FROM profiles WHERE id='${official}'`),
+      'smarterpoker|DonkeyFish|Smarter.Poker Official');
+    assert.throws(() => sql(signup(91, 'donkeyFISH', true)), /Invalid Poker Alias/);
+    assert.equal(sql("SELECT count(*) FROM auth.users WHERE email='alias91@example.invalid'"), '0');
+    for (const col of ['username', 'alias']) {
+      assert.throws(() => sql(`UPDATE profiles SET ${col}=' @DONKEYfish ' WHERE player_number='100'`), /Poker Alias Is Reserved/);
+      assert.throws(() => sql(`INSERT INTO profiles(id,${col}) VALUES (gen_random_uuid(),'DonkeyFish')`), /Poker Alias Is Reserved/);
+    }
+    assert.throws(() => sql(`UPDATE profiles SET alias=NULL WHERE id='${official}'`), /Alias Is Locked/);
+    sql(`UPDATE profiles SET alias=username WHERE id='${official}'`);
+    assert.equal(sql(`SELECT alias FROM profiles WHERE id='${official}'`), 'DonkeyFish');
+    sql("UPDATE profiles SET alias='RiverSeat77' WHERE player_number='100'");
+    assert.throws(() => sql(reserve), /preimage changed/);
+    sql(`DELETE FROM profiles WHERE id='${official}'`);
+    assert.throws(() => sql("UPDATE profiles SET alias='DonkeyFish' WHERE player_number='100'"), /Poker Alias Is Reserved/);
   } finally {
     if (started) execFileSync(join(bindir,'pg_ctl'), ['-D',join(scratch,'data'),'-m','immediate','-w','stop'], {stdio:'pipe'});
     rmSync(scratch,{recursive:true,force:true});
