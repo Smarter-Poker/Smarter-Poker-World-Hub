@@ -152,6 +152,7 @@ async function resolveAuthedUser(req, supabase) {
             userId: data.user.id,
             email: typeof data.user.email === 'string' ? data.user.email.trim() : '',
             userMetadata: data.user.user_metadata || {},
+            authUser: data.user,
         };
     } catch (err) {
         console.warn('[verify-otp] auth.getUser threw:', err?.message || err);
@@ -176,7 +177,7 @@ export default async function handler(req, res) {
       // A present-but-invalid token is rejected outright so a stale session
       // is never mistaken for a signed-out caller.
       // ═══════════════════════════════════════════════════════════════════
-      const { userId: authedUserId, email: authedEmail, userMetadata: authedUserMetadata, error: authError } = await resolveAuthedUser(req, supabase);
+      const { userId: authedUserId, email: authedEmail, userMetadata: authedUserMetadata, authUser: authedUserObj, error: authError } = await resolveAuthedUser(req, supabase);
       if (authError) {
           return res.status(401).json({ success: false, error: authError });
       }
@@ -650,11 +651,29 @@ export default async function handler(req, res) {
                   } catch { /* non-blocking lead phone match */ }
                   if (!isDisposable) {
                       try {
-                          const {
-                              resolveUserKingsClubAdOffer,
-                              seedKingsClubAdOffer,
-                              attemptKingsClubAdOfferAutoPayout,
-                          } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+                          const [
+                              {
+                                  resolveUserKingsClubAdOffer,
+                                  seedKingsClubAdOffer,
+                                  attemptKingsClubAdOfferAutoPayout,
+                              },
+                              { readDeviceIdFromRequest, isVerifiedGoogleOAuthUser },
+                              smsGuardMod,
+                          ] = await Promise.all([
+                              import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs'),
+                              import('../../../src/lib/acquisition/deviceIdCookie.mjs'),
+                              import('../../../src/lib/smsSendGuard.mjs').catch(() => null),
+                          ]);
+                          // Google OAuth accounts already verified email ownership with Google:
+                          // auto-stamp profiles.email_verified = true so Google signups unlock
+                          // their KINGS CLUB offer immediately on phone verification (1 step).
+                          if (profile.email_verified !== true && isVerifiedGoogleOAuthUser(authedUserObj)) {
+                              const { error: gUpdErr } = await supabase
+                                  .from('profiles')
+                                  .update({ email_verified: true })
+                                  .eq('id', authedUserId);
+                              if (!gUpdErr) profile.email_verified = true;
+                          }
                           const resolvedOffer = await resolveUserKingsClubAdOffer(supabase, {
                               userId: authedUserId,
                               email: authedEmail || '',
@@ -666,9 +685,13 @@ export default async function handler(req, res) {
                               const clientIp = typeof fwdHeader === 'string' && fwdHeader.trim()
                                   ? fwdHeader.split(',')[0].trim()
                                   : String(req.socket?.remoteAddress || '').trim();
-                              const carrierType = typeof lookupPhoneCarrierType === 'function'
+                              const deviceId = readDeviceIdFromRequest(req);
+                              let carrierType = typeof lookupPhoneCarrierType === 'function'
                                   ? await lookupPhoneCarrierType({ phone: cleanPhone }).catch(() => null)
                                   : null;
+                              if (!carrierType && typeof smsGuardMod?.checkSmsDestination === 'function') {
+                                  carrierType = smsGuardMod.checkSmsDestination(cleanPhone)?.type || null;
+                              }
                               await seedKingsClubAdOffer(supabase, {
                                   userId: authedUserId,
                                   offerType: resolvedAdOfferType,
@@ -687,6 +710,7 @@ export default async function handler(req, res) {
                                   explicitOffer: resolvedAdOfferType,
                                   email: authedEmail || '',
                                   phone: cleanPhone || '',
+                                  deviceId,
                                   clientIp,
                                   carrierType,
                               });

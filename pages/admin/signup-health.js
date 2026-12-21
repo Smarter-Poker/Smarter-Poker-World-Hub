@@ -2171,8 +2171,12 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
     const [copiedUserId, setCopiedUserId] = useState(null);
     const [capDraft, setCapDraft] = useState('');
     const [floorDraft, setFloorDraft] = useState('');
+    const [mapAdIdDraft, setMapAdIdDraft] = useState('');
+    const [mapOfferDraft, setMapOfferDraft] = useState('ticket35');
+    const [mapLabelDraft, setMapLabelDraft] = useState('');
     const copyTimerRef = useRef(null);
     const roiRows = Array.isArray(adOfferRoi) ? adOfferRoi : [];
+    const adOfferMapRows = Array.isArray(adOfferHealth?.adOfferMap) ? adOfferHealth.adOfferMap : [];
 
     useEffect(() => {
         if (adOfferHealth) {
@@ -2395,6 +2399,104 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
             if (typeof onReconciled === 'function') onReconciled();
         } catch (err) {
             setFeedback({ type: 'error', text: err?.message || 'Control Update Failed' });
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const saveAdOfferMapping = async () => {
+        const cleanId = mapAdIdDraft.trim();
+        if (!cleanId) {
+            setFeedback({ type: 'error', text: 'Enter A Meta Ad ID Or Campaign ID First.' });
+            return;
+        }
+        setBusyId('map_upsert');
+        setFeedback(null);
+        try {
+            let token = await resolveFreshAccessToken(false);
+            if (!token) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
+            const sendReq = (bearer) => fetch('/api/admin/host-ticket-action', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${bearer}`,
+                },
+                credentials: 'include',
+                body: JSON.stringify({
+                    action: 'upsert_ad_offer_map',
+                    adOrCampaignId: cleanId,
+                    offerType: mapOfferDraft,
+                    label: mapLabelDraft.trim(),
+                    backfill: true,
+                }),
+            });
+            let res = await sendReq(token);
+            if (res.status === 401) {
+                const refreshed = await resolveFreshAccessToken(true);
+                if (refreshed && refreshed !== token) {
+                    token = refreshed;
+                    res = await sendReq(token);
+                }
+            }
+            const json = await res.json().catch(() => ({}));
+            if (res.status === 403 && json?.requiresMfa) {
+                setFeedback({
+                    type: 'error',
+                    text: json.error || 'Second-Factor Verification Required For Ad Offer Mapping.',
+                    actionHref: buildMfaActionHref(Boolean(json.requiresEnrollment), '/admin/signup-health#kings-club-tickets'),
+                    actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+                });
+                return;
+            }
+            if (!res.ok) {
+                setFeedback({ type: 'error', text: json?.error || 'Could Not Save Ad ID Offer Mapping.' });
+                return;
+            }
+            setMapAdIdDraft('');
+            setMapLabelDraft('');
+            setFeedback({
+                type: 'ok',
+                text: `Mapped ${cleanId} To ${mapOfferDraft === 'ticket35' ? '35 Ticket' : '25 Chips'} (Backfilled ${Number(json?.backfilledLeads || 0)} Lead(s), Auto-Paid ${Number(json?.autoPaidCount || 0)}).`,
+            });
+            if (typeof onReconciled === 'function') onReconciled();
+        } catch {
+            setFeedback({ type: 'error', text: 'Ad Offer Mapping Request Failed.' });
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const removeAdOfferMapping = async (adOrCampaignId) => {
+        if (!adOrCampaignId) return;
+        setBusyId(`map_del_${adOrCampaignId}`);
+        setFeedback(null);
+        try {
+            let token = await resolveFreshAccessToken(false);
+            if (!token) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
+            const res = await fetch('/api/admin/host-ticket-action', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                credentials: 'include',
+                body: JSON.stringify({ action: 'delete_ad_offer_map', adOrCampaignId }),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setFeedback({ type: 'error', text: json?.error || 'Could Not Remove Ad ID Mapping.' });
+                return;
+            }
+            setFeedback({ type: 'ok', text: `Removed Mapping For ${adOrCampaignId}.` });
+            if (typeof onReconciled === 'function') onReconciled();
+        } catch {
+            setFeedback({ type: 'error', text: 'Remove Mapping Request Failed.' });
         } finally {
             setBusyId(null);
         }
@@ -2636,6 +2738,95 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                         >
                             {busyId === 'controls' ? 'Saving...' : 'Save Limits'}
                         </button>
+                    </div>
+                    <div
+                        data-testid="ad-offer-id-mapper"
+                        style={{
+                            borderTop: '1px solid #1e334a',
+                            paddingTop: 10,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 8,
+                            fontSize: 12,
+                            color: '#cbd5e1',
+                        }}
+                    >
+                        <div style={{ fontWeight: 700, color: '#e2e8f0' }}>
+                            Meta Ad ID Offer Mapper (Auto-Backfills Last 14 Days)
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                            <input
+                                type="text"
+                                value={mapAdIdDraft}
+                                onChange={(e) => setMapAdIdDraft(e.target.value)}
+                                placeholder="Meta Ad ID Or Campaign ID"
+                                aria-label="Meta Ad ID Or Campaign ID"
+                                style={{ ...S.builderInput, width: 210, padding: '5px 8px', fontSize: 12 }}
+                            />
+                            <select
+                                value={mapOfferDraft}
+                                onChange={(e) => setMapOfferDraft(e.target.value)}
+                                aria-label="Mapped Offer Type"
+                                style={{ ...S.builderInput, width: 150, padding: '5px 8px', fontSize: 12 }}
+                            >
+                                <option value="ticket35">35 Free Ticket</option>
+                                <option value="chips25">25 Free Chips</option>
+                            </select>
+                            <input
+                                type="text"
+                                value={mapLabelDraft}
+                                onChange={(e) => setMapLabelDraft(e.target.value)}
+                                placeholder="Optional Ad Label"
+                                aria-label="Optional Ad Label"
+                                style={{ ...S.builderInput, width: 190, padding: '5px 8px', fontSize: 12 }}
+                            />
+                            <button
+                                type="button"
+                                disabled={busyId !== null || !mapAdIdDraft.trim()}
+                                onClick={saveAdOfferMapping}
+                                style={S.actionBtnPrimary}
+                            >
+                                {busyId === 'map_upsert' ? 'Mapping...' : 'Map Ad ID & Backfill'}
+                            </button>
+                        </div>
+                        {adOfferMapRows.length > 0 && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                {adOfferMapRows.map((m) => (
+                                    <span
+                                        key={m.ad_or_campaign_id}
+                                        style={{
+                                            ...S.attrBadge,
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: 6,
+                                            fontSize: 12,
+                                        }}
+                                    >
+                                        <span>
+                                            {m.ad_or_campaign_id} ({m.offer_type === 'ticket35' ? '35 Ticket' : '25 Chips'})
+                                            {m.label ? ` · ${m.label}` : ''}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            disabled={busyId !== null}
+                                            onClick={() => removeAdOfferMapping(m.ad_or_campaign_id)}
+                                            aria-label={`Remove Mapping ${m.ad_or_campaign_id}`}
+                                            style={{
+                                                background: 'transparent',
+                                                border: 0,
+                                                color: '#fda4af',
+                                                cursor: 'pointer',
+                                                fontSize: 12,
+                                                fontWeight: 700,
+                                                padding: '0 2px',
+                                            }}
+                                        >
+                                            ×
+                                        </button>
+                                    </span>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

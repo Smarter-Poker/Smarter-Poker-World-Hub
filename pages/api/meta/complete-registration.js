@@ -177,20 +177,31 @@ export default async function handler(req, res) {
           phoneVerified: profRow?.phone_verified === true,
         });
         try {
-          const { seedKingsClubAdOffer, attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+          const [
+            { seedKingsClubAdOffer, attemptKingsClubAdOfferAutoPayout },
+            { readDeviceIdFromRequest },
+          ] = await Promise.all([
+            import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs'),
+            import('../../../src/lib/acquisition/deviceIdCookie.mjs'),
+          ]);
+          const deviceId = readDeviceIdFromRequest(req) || attrRow?.device_id || null;
+          const clientIp = extractClientIp(req);
           const seededOffer = await seedKingsClubAdOffer(supabase, {
             userId: caller.userId,
             inviteCode,
-            explicitOffer,
+            offerType: explicitOffer,
             utmCampaign: resolvedUtm.utmCampaign || null,
             utmContent: resolvedUtm.utmContent || null,
             email: caller.email || '',
+            clientIp,
           });
           if (seededOffer?.seeded && profRow?.phone_verified === true) {
             await attemptKingsClubAdOfferAutoPayout(supabase, {
               userId: caller.userId,
               explicitOffer: seededOffer.offerType,
               email: caller.email || '',
+              deviceId,
+              clientIp,
             });
           }
         } catch { /* non-blocking ad offer seed/payout */ }
