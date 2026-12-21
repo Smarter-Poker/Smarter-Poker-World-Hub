@@ -518,8 +518,16 @@ if (typeof window !== 'undefined') {
   import('../src/lib/requestRunawayGuard.mjs')
     .then((guard) => { stopRunawayRequest = guard.stopRunawayRequest; })
     .catch(() => { /* the page works without the guard */ });
+  // REFUSED-REQUESTS-READ-PLAINLY-EVERYWHERE-1: the limiter's generic refusal
+  // is given its plain sentence here, once, for every plain fetch of one of
+  // our routes. Loaded after the page starts for the same reason as the guard;
+  // until it arrives an answer is returned exactly as before.
+  let plainRefusals = null;
+  import('../src/lib/refusedRequest.mjs')
+    .then((refusals) => { plainRefusals = refusals.plainRefusals; })
+    .catch(() => { /* the page works without it */ });
   window.fetch = function patchedFetch(input, init) {
-    const runaway = stopRunawayRequest ? stopRunawayRequest(input, init) : null; if (runaway) return runaway;
+    const runaway = stopRunawayRequest ? stopRunawayRequest(input, init) : null; if (runaway) return plainRefusals ? plainRefusals(input, runaway, window.location.origin) : runaway;
     // Determine the URL from the input
     let url = '';
     if (typeof input === 'string') {
@@ -574,7 +582,8 @@ if (typeof window !== 'undefined') {
       }
     }
 
-    return _originalFetch.call(window, input, init);
+    const sent = _originalFetch.call(window, input, init);
+    return plainRefusals ? plainRefusals(input, sent, window.location.origin) : sent;
   };
   console.log('[ANTIGRAVITY] Global auth fetch interceptor installed');
 }
