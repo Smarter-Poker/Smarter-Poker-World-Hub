@@ -1842,3 +1842,5 @@ import './kings-club-7bug-audit-hardening.law.test.mjs';
 import './kings-club-conversion-overhaul-hardening.law.test.mjs';
 // 2026-12-20: Wave 4 single-RPC real-human signup health, ad-to-signup automation, CAPI receipts, admin auth standardization, PwaUpdatePill, and synthetic-account drift guard.
 import './wave4-ad-funnel-rpc-admin-hardening.law.test.mjs';
+// 2026-12-21: Authoritative resolution for all 10 fn_ca_owner_page_kind operational alert sources + operational snake_case and digit/plural copy hardening.
+import './operational-alert-resolution-and-copy.law.test.mjs';
