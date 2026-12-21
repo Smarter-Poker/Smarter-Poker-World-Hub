@@ -184,3 +184,117 @@ test('a test build or a preview deployment never records, even with the database
     }
     resetRefusalsForTest();
 });
+
+// ── Same-hour alert (RATELIMIT-REFUSAL-ALERT-1, 2026-12-21) ─────────────────
+import {
+    ALERT_WINDOW_SECONDS, MAX_ALERTS_PER_BATCH, SPIKE_PER_BATCH, alertOnRefusals, alertText, alertWorthy,
+} from '../src/lib/rateLimitRefusalAlert.mjs';
+import { applyDurableRateLimit, durableRateLimitAllows } from '../src/lib/apiRateLimit.js';
+
+const MAIL_ENV = { ...KEY, RESEND_API_KEY: 'law-mail-key', DAILY_DIGEST_TO: 'owner@example.test' };
+function alertNet({ claim = true } = {}) {
+    const calls = [];
+    const fetch = async (url, options) => {
+        calls.push({ url, body: JSON.parse(options.body) });
+        if (url.includes('/rpc/check_rate_limit_strict')) return { ok: true, json: async () => claim };
+        return { ok: true, json: async () => ({ id: 'mail-1' }) };
+    };
+    return { calls, fetch, mails: () => calls.filter(c => c.url.includes('api.resend.com')), claims: () => calls.filter(c => c.url.includes('check_rate_limit_strict')) };
+}
+const alertDeps = net => ({ env: MAIL_ENV, fetch: net.fetch, url: KEY.NEXT_PUBLIC_SUPABASE_URL, key: KEY.SUPABASE_SERVICE_ROLE_KEY });
+
+test('only a spike or an unreadable counter is worth an email, and at most three per batch', () => {
+    assert.deepEqual(alertWorthy([{ route: '/api/a', cap: '30/60000', n: SPIKE_PER_BATCH - 1 }]), []);
+    assert.equal(alertWorthy([{ route: '/api/a', cap: '30/60000', n: SPIKE_PER_BATCH }]).length, 1);
+    assert.equal(alertWorthy([{ route: 'unavailable:backup-code-check:mfa', cap: 'counter-unreadable', n: 1 }]).length, 1);
+    const many = Array.from({ length: 9 }, (_, i) => ({ route: `/api/r${i}`, cap: '30/60000', n: SPIKE_PER_BATCH + i }));
+    const picked = alertWorthy([...many, { route: 'unavailable:lead-phone-match:a', cap: 'counter-unreadable', n: 2 }]);
+    assert.equal(picked.length, MAX_ALERTS_PER_BATCH);
+    assert.equal(picked[0].route, 'unavailable:lead-phone-match:a', 'an unreadable counter comes first');
+    assert.equal(picked[1].n, SPIKE_PER_BATCH + 8, 'then the worst spike');
+});
+
+test('the email is plain words with no em dash', () => {
+    for (const row of [{ route: '/api/messenger/send-message', cap: '30/60000', n: 140 }, { route: 'unavailable:promo-redeem', cap: 'counter-unreadable', n: 1 }]) {
+        const { subject, text } = alertText(row);
+        assert.doesNotMatch(subject + text, /\u2014/);
+        assert.ok(subject.length < 120 && text.length > 40);
+    }
+    assert.match(alertText({ route: '/api/x', cap: '30/60000', n: 140 }).text, /refused 140 requests to \/api\/x/);
+    assert.match(alertText({ route: 'unavailable:promo-redeem', cap: 'counter-unreadable', n: 1 }).text, /refused for everyone/);
+});
+
+test('one email per route per hour: the hour is claimed in the database first', async () => {
+    const row = { route: '/api/messenger/send-message', cap: '30/60000', n: 140 };
+    const won = alertNet({ claim: true });
+    assert.equal(await alertOnRefusals([row], alertDeps(won)), 1);
+    assert.deepEqual(won.claims()[0].body, { p_key: 'refusal-alert:/api/messenger/send-message', p_limit: 1, p_window_seconds: ALERT_WINDOW_SECONDS });
+    assert.equal(won.mails().length, 1);
+    assert.deepEqual(won.mails()[0].body.to, ['owner@example.test']);
+
+    const lost = alertNet({ claim: false });
+    assert.equal(await alertOnRefusals([row], alertDeps(lost)), 0, 'another server already sent this hour');
+    assert.equal(lost.mails().length, 0);
+
+    const quiet = alertNet();
+    assert.equal(await alertOnRefusals([{ ...row, n: 5 }], alertDeps(quiet)), 0);
+    assert.equal(quiet.calls.length, 0, 'an ordinary batch costs nothing');
+
+    const broken = { calls: [], fetch: async () => { throw new Error('network'); } };
+    assert.equal(await alertOnRefusals([row], alertDeps(broken)), 0, 'a failed alert never throws into the batch');
+    const noMail = alertNet();
+    assert.equal(await alertOnRefusals([row], { ...alertDeps(noMail), env: KEY }), 0, 'no mail key or no recipient sends nothing');
+    assert.equal(noMail.calls.length, 0);
+});
+
+test('the recorder hands every recorded batch to the alert, and only after the database took it', async () => {
+    resetRefusalsForTest();
+    const h = harness();
+    const seen = [];
+    const deps = { ...h.deps, alert: async rows => { seen.push(rows); return 0; } };
+    for (let i = 0; i < 120; i++) noteRefusal('/api/a', '30/60000', deps);
+    await h.release();
+    assert.deepEqual(seen, [[{ route: '/api/a', cap: '30/60000', n: 120 }]]);
+    resetRefusalsForTest();
+    const down = harness({ ok: false });
+    const unseen = [];
+    noteRefusal('/api/a', '30/60000', { ...down.deps, alert: async rows => { unseen.push(rows); return 0; } });
+    await down.release();
+    assert.deepEqual(unseen, [], 'a batch the database refused is not alerted on; it is kept for the next one');
+    resetRefusalsForTest();
+});
+
+test('a guess counter that cannot be read is recorded, with the account or address removed', async () => {
+    resetRefusalsForTest();
+    const saved = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY, where: process.env.VERCEL_ENV, fetch: globalThis.fetch };
+    process.env.NEXT_PUBLIC_SUPABASE_URL = KEY.NEXT_PUBLIC_SUPABASE_URL; process.env.SUPABASE_SERVICE_ROLE_KEY = KEY.SUPABASE_SERVICE_ROLE_KEY; process.env.VERCEL_ENV = 'production';
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => false });
+    try {
+        const failing = { rpc: async () => ({ data: null, error: { message: 'connection refused' } }) };
+        const throwing = { rpc: async () => { throw new Error('socket hang up'); } };
+        const res = { statusCode: 0, status(code) { this.statusCode = code; return this; }, json() { return this; }, setHeader() {} };
+        assert.equal(await applyDurableRateLimit(failing, res, { key: 'backup-code-check:mfa:4d1f0c1e-aaaa-bbbb-cccc-000000000001', max: 10, windowSeconds: 900 }), false);
+        assert.equal(res.statusCode, 503, 'it still refuses');
+        assert.equal(await durableRateLimitAllows(failing, { key: 'lead-phone-match:a:0123456789abcdef0123456789abcdef', max: 20, windowSeconds: 3600 }), false);
+        assert.equal(await durableRateLimitAllows(throwing, { key: 'lead-phone-match:a:0123456789abcdef0123456789abcdef', max: 20, windowSeconds: 3600 }), false);
+        assert.deepEqual([...pendingRefusals()].sort(), [
+            ['unavailable:backup-code-check:mfa counter-unreadable', 1],
+            ['unavailable:lead-phone-match:a counter-unreadable', 2],
+        ]);
+    } finally {
+        for (const [name, value] of [['NEXT_PUBLIC_SUPABASE_URL', saved.url], ['SUPABASE_SERVICE_ROLE_KEY', saved.key], ['VERCEL_ENV', saved.where]]) {
+            if (value === undefined) delete process.env[name]; else process.env[name] = value;
+        }
+        globalThis.fetch = saved.fetch; resetRefusalsForTest();
+    }
+});
+
+test('the digest asks for attention at ONE unreadable counter, not at fifty', () => {
+    const digest = { attention: [], needs_attention: [] };
+    addLimiterRefusalAttention(digest, { day: '2026-12-21', total: 1, route_count: 1, routes: [{ route: 'unavailable:promo-redeem', refusals: 1, caps: ['counter-unreadable'] }] });
+    const raised = JSON.stringify(digest);
+    assert.match(raised, /limiter_refusals_high/);
+    const calm = { attention: [], needs_attention: [] };
+    addLimiterRefusalAttention(calm, { day: '2026-12-21', total: 3, route_count: 1, routes: [{ route: '/api/a', refusals: 3, caps: ['30/60000'] }] });
+    assert.doesNotMatch(JSON.stringify(calm), /limiter_refusals_high/);
+});

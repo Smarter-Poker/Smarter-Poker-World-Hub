@@ -407,7 +407,9 @@ export function addLimiterRefusalAttention(digest, refusals) {
     if (!digest) return;
     digest.limiter_refusals = refusals;
     const top = refusals && !refusals.error ? (refusals.routes || [])[0] : null;
-    if (!top || top.refusals < LIMITER_REFUSALS_ATTENTION_AT) return;
+    // A guess counter that could not be read ("unavailable:...") needs attention at one.
+    const unreadable = refusals && !refusals.error && (refusals.routes || []).some(r => String(r.route).startsWith('unavailable:'));
+    if (!top || (top.refusals < LIMITER_REFUSALS_ATTENTION_AT && !unreadable)) return;
     pushAttention(digest, {
         rule: 'limiter_refusals_high',
         severity: 'warning',

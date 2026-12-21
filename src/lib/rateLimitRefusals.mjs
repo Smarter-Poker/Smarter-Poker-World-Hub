@@ -24,6 +24,8 @@
 //
 // No node: imports. src/lib/apiRateLimit.js is in the browser build graph.
 
+import { alertOnRefusals } from './rateLimitRefusalAlert.mjs';
+
 export const MIN_FLUSH_GAP_MS = 15_000;
 export const BURST_WAIT_MS = 3_000;
 export const MAX_PENDING_KEYS = 200;
@@ -73,6 +75,9 @@ export async function flushRefusals(deps = {}) {
             body: JSON.stringify({ p_rows: rows }),
         });
         if (!response?.ok) throw new Error(`refusal record answered ${response?.status}`);
+        // A spike, or a counter that cannot be read, is emailed within the hour
+        // (rateLimitRefusalAlert.mjs). It rides on this batch; it has no timer.
+        await (deps.alert || alertOnRefusals)(rows, { env: deps.env || globalThis.process?.env || {}, fetch: send, url, key });
         return rows.length;
     } catch {
         // Keep the counts for the next batch; never lose them to one bad send.
