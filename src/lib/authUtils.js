@@ -29,6 +29,7 @@ import {
     trainingDeadlineIsActive,
     TRAINING_REQUEST_TIMEOUT_MS,
 } from './training/boundedTrainingFetch';
+import { createRefusalAwareFetch } from './refusedRequest.mjs';
 
 // Supabase credentials — use env vars with hardcoded fallback for production stability
 // Dan-fix/authutils-exports (B-AUTH-EXPORTS-1): these were declared without
@@ -449,9 +450,16 @@ async function performAuthedFetch(url, requestOptions = {}) {
     return response;
 }
 
+// REFUSED-REQUESTS-EXPLAIN-AND-RETRY-1: a 429 from any route outside the
+// self-handled families (src/lib/refusedRequest.mjs) is answered here once for
+// every caller. A read waits out the time the server named and is sent again
+// (bounded); a write is never re-sent and comes back with a plain sentence in
+// `error` instead of the limiter's raw text.
+const refusalAwareAuthedFetch = createRefusalAwareFetch((url, options) => performAuthedFetch(url, options));
+
 export async function authedFetch(url, options = {}) {
     if (!isBoundedTrainingApiUrl(url) || trainingDeadlineIsActive(options.signal)) {
-        return performAuthedFetch(url, options);
+        return refusalAwareAuthedFetch(url, options);
     }
 
     return boundedTrainingFetch(

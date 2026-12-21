@@ -21,6 +21,7 @@ import {
     trainingDeadlineIsActive,
     TRAINING_REQUEST_TIMEOUT_MS,
 } from './training/boundedTrainingFetch';
+import { createRefusalAwareFetch } from './refusedRequest.mjs';
 
 // Storage key used by Supabase client (must match supabase.ts config)
 const AUTH_STORAGE_KEY = 'smarter-poker-auth';
@@ -606,6 +607,12 @@ async function performAuthedFetch(url: string, options: RequestInit = {}): Promi
     return resp;
 }
 
+// REFUSED-REQUESTS-EXPLAIN-AND-RETRY-1: same handling as authUtils.js. A
+// refused read waits out the named time and is sent again; a write is never
+// re-sent and comes back with a plain sentence instead of the raw text.
+const refusalAwareAuthedFetch: (url: string, options?: RequestInit) => Promise<Response> =
+    createRefusalAwareFetch((url: string, options: RequestInit) => performAuthedFetch(url, options));
+
 /**
  * Send the browser to the second-factor challenge and bring it back to the
  * page it was on. The one place this redirect is written: the authed fetch
@@ -621,7 +628,7 @@ export function redirectToMfaChallenge(): boolean {
 
 export async function authedFetch(url: string, options: RequestInit = {}): Promise<Response> {
     if (!isBoundedTrainingApiUrl(url) || trainingDeadlineIsActive(options.signal)) {
-        return performAuthedFetch(url, options);
+        return refusalAwareAuthedFetch(url, options);
     }
 
     return boundedTrainingFetch(
