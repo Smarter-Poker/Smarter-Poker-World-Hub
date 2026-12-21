@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { delayFromJoin, joinReportCsv, joinReportSearch } from '../../lib/notifications/joinReport.mjs';
+import { delayFromJoin, formatJoinTime, joinReportCsv, joinReportSearch, joinTiming, registrationEvidence, timingLabels } from '../../lib/notifications/joinReport.mjs';
 
 const field = { padding: '8px 10px', fontSize: 16, minWidth: 0, width: '100%', minHeight: 44, boxSizing: 'border-box',
     color: '#e5f2ff', background: '#101d30', border: '1px solid #536a84', borderRadius: 7 };
@@ -18,7 +18,43 @@ function download(report) {
     setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-function Admission({ event }) {
+const evidenceLabels = {
+    missing:'Missing Receipt After Five Minutes', noProof:'Receipt Tracking Unconfirmed',
+    repeatedAck:'Repeated Acknowledgements', afterRead:'Display Acknowledged After Read',
+    afterDismissal:'Display Acknowledged After Dismissal', slow:'Display Acknowledged After Three Seconds',
+    stale:'Display Acknowledged After One Minute', suppressed:'Suppressed',
+};
+
+function Timing({ report }) {
+    const {counts,stages}=joinTiming(report);
+    return <section style={row} aria-label="Delivery Timing">
+        <h4>Delivery Timing · This Page</h4>
+        <p>{report.rows.length} Admissions · {counts.notices} Recipient Notices · {counts.registrations} Registration Records</p>
+        <p>{counts.displayed} Display Acknowledgements · {counts.multiDisplay} Notices Displayed On Multiple Registrations</p>
+        <div style={{display:'grid',gap:8,gridTemplateColumns:'repeat(auto-fit,minmax(min(100%, 210px),1fr))'}}>
+            {Object.entries(evidenceLabels).map(([key,title])=><div key={key}>
+                <strong>{counts[key]}</strong> {title}
+            </div>)}
+        </div>
+        <p>Registrations Can Share A Device. Repeat Acknowledgements Alone Cannot Confirm Duplicate Banners.</p>
+        <details>
+            <summary style={summary}>Stage Timing · Median, P95, P99 And Maximum</summary>
+            <p>Only Confirmed Intervals Count. Missing Or Reversed Times Are Unknown.
+                A Single Callback Cannot Measure The Gap Between Receipt And Display.</p>
+            {Object.entries(stages).map(([key,s])=><div key={key} style={row}>
+                <strong>{timingLabels[key]}</strong> · {s.count} Measured · {s.unknown} Unknown
+                {s.count>0 && <div style={{display:'flex',flexWrap:'wrap',gap:'4px 16px'}}>
+                    <span>Median {formatJoinTime(s.p50)}</span><span>P95 {formatJoinTime(s.p95)}</span>
+                    <span>P99 {formatJoinTime(s.p99)}</span><span>Max {formatJoinTime(s.max)}</span>
+                </div>}
+            </div>)}
+        </details>
+        <p>Report Request · {formatJoinTime(report.reportMs)}
+            {report.observedAt && ' · As Of ' + new Date(report.observedAt).toLocaleString()}</p>
+    </section>;
+}
+
+function Admission({ event, observedAt }) {
     const elapsed = time => delayFromJoin(event.confirmed_at,time);
     return <details style={row}>
         <summary style={summary}>{event.player || 'Player'} · {event.club} · {event.returning ? 'Returning' : 'First Recorded Join'}</summary>
@@ -29,13 +65,17 @@ function Admission({ event }) {
         {event.deliveries?.map(d=><div key={d.notification_id} style={{ borderLeft:'3px solid #629de8',paddingLeft:12, margin:'10px 0' }}>
             <strong>{d.recipient || 'Recipient'} · {label(d.recipient_role)} · {label(d.state)}</strong>
             <p>Push · {label(d.push_status)} {d.suppression && ' / ' + label(d.suppression)}</p>
-            {Object.entries({Queued:d.queued_at,Sent:d.sent_at,Opened:d.opened_at,Welcomed:d.welcome_sent_at,Dismissed:d.dismissed_at})
+            {Object.entries({Queued:d.queued_at,Sent:d.sent_at,Read:d.read_at,Opened:d.opened_at,Welcomed:d.welcome_sent_at,Dismissed:d.dismissed_at})
                 .filter(([,time])=>time).map(([name,time])=><div key={name}>{name} · {elapsed(time)} After Confirmation</div>)}
             {d.devices?.map(r=><p key={r.registration}>
                 {label(r.platform)} · {r.transport} · {r.registration}<br />
                 {label(r.route)} {r.is_backup ? 'Backup' : ''} · {label(r.outcome)}
                 {r.suppressed_reason && ' / ' + label(r.suppressed_reason)}<br />
-                Received · {elapsed(r.received_at)} / Displayed · {elapsed(r.displayed_at)} / Opened · {elapsed(r.opened_at)}
+                Attempted · {elapsed(r.started_at)} / Finished · {elapsed(r.finished_at)}<br />
+                Received · {elapsed(r.received_at)} / Displayed · {elapsed(r.displayed_at)} / Opened · {elapsed(r.opened_at)}<br />
+                Acknowledgements · {r.ack_count ?? 'Unknown'}
+                {Object.entries(registrationEvidence(r,d,observedAt,event.confirmed_at)).map(([key,active])=>
+                    active && <strong key={key} style={{display:'block'}}>{evidenceLabels[key]}</strong>)}
             </p>)}
         </div>)}
     </details>;
@@ -70,7 +110,8 @@ export default function JoinExplorer({getToken}) {
             });
             if (!response.ok) throw new Error();
             const json=await response.json();
-            if (!Array.isArray(json.rows) || !json.sessions) throw new Error();
+            if (!Array.isArray(json.rows) || !json.sessions || !Array.isArray(json.campaigns) ||
+                !Array.isArray(json.missing)) throw new Error();
             if (!controller.signal.aborted) setReport(json);
         } catch {
             if (!controller.signal.aborted) {
@@ -94,8 +135,10 @@ export default function JoinExplorer({getToken}) {
         </form>
         <p role="status">{error || (report && report.admissions+' Admissions · '+report.players+' Players · '+report.suppressed+' Rapid Rejoins Muted')}</p>
         {report && <>
+            {report.rows.length>0 && <Timing report={report}/>}
+            <h4>All Matching Admissions</h4>
             <p>Excluded Certification Records · {report.qa}</p>
-            {report.missing.map(m=><p key={m.registration}>Device {m.registration} · {m.missing} Missing Receipts After Five Minutes</p>)}
+            {report.missing.map(m=><p key={m.registration}>Registration {m.registration} · {m.missing} Missing Receipts After Five Minutes</p>)}
             <h4>Arena Sessions After Joining</h4>
             <p>{report.sessions.first} With A Session · {report.sessions.second} With A Return Session</p>
             <p>{[1,7,30].map(day=>'Day '+day+' · '+(report.sessions['n'+day] ? report.sessions['d'+day]+' / '+report.sessions['n'+day] : 'No Mature Cohort')).join(' | ')}</p>
@@ -105,9 +148,10 @@ export default function JoinExplorer({getToken}) {
                 <strong>{[c.source,c.campaign].filter(Boolean).join(' / ')}</strong><br />
                 {c.signups} Signups · {c.joined} Joined · {c.played} Played · {c.tournament} Entered Tournament Play
             </p>)}
+            {report.rows.length>0 && <h4>Admission History · This Page</h4>}
             {!report.rows.length && <p>No Matching Joins</p>}
             {report.rows.length>0 && <button type="button" style={action} disabled={busy} onClick={()=>download(report)}>Export This Page As CSV</button>}
-            {report.rows.map(event=><Admission key={event.admission_id} event={event}/>)}
+            {report.rows.map(event=><Admission key={event.admission_id} event={event} observedAt={report.observedAt}/>)}
             {report.hasMore && <button type="button" style={action} disabled={busy} onClick={()=>load(report.rows.at(-1))}>Older Joins</button>}
         </>}
     </details>;

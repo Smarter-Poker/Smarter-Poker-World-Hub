@@ -209,3 +209,19 @@ test('recheck campaign, stale and dismissed receipts before sending scoped welco
         assert.equal(io.starts.length,0);
     }
 });
+
+test('bulk welcomes recheck staff ownership and revision without consuming a changed case',async()=>{
+    const row=join(1);
+    const assigned=(status,revision,assigneeId=actor)=>({...row,joinNotice:{...row.joinNotice,followUp:{status,revision,assigneeId}}});
+    const mine=assigned('handling',2);
+    const eligible=preview([mine]);
+    assert.equal(eligible.length,1);
+    for (const other of [assigned('closed',3),assigned('handling',3,id(90))]) {
+        assert.equal(preview([other]).length,0);
+    }
+    for (const changed of [assigned('closed',3),assigned('handling',3,id(90)),assigned('handling',3)]) {
+        const io=transport([changed]);
+        assert.equal((await sendWelcomePreview(eligible,io))[0].status,'Skipped');
+        assert.equal(io.starts.length,0);
+    }
+});

@@ -59,20 +59,27 @@ import { broadcastSync, BROADCAST_TAB_ID } from '../lib/broadcastSync';
  * behind it claiming five unread. The count clearing has to belong to the ACT
  * of opening notifications, not to one control that happens to open them.
  *
- * An empty body means mark-all (pages/api/notifications/mark-read.js), and that
+ * A revision protects the combined mark-all request. The notification center
  * endpoint writes BOTH `read` and `is_read`, which is what stops the count
  * resurrecting on the next poll.
  */
 async function acknowledgeNotifications(set) {
   try {
-    const [{ getAccessToken }, { persistMarkAllNotificationsRead }, { invalidateHeaderStats }] = await Promise.all([
+    const [{ getAccessToken, getAuthUser }, { persistMarkAllNotificationsRead, changeNotificationCenter }, { invalidateHeaderStats }] = await Promise.all([
       import('../lib/authUtils'),
       import('../lib/notificationReads.mjs'),
       import('../lib/headerStats'),
     ]);
-    const accessToken = getAccessToken();
-    if (!accessToken) return;
-    await persistMarkAllNotificationsRead(accessToken);
+    const actor = getAuthUser()?.id;
+    const accessToken = await getAccessToken();
+    if (!actor || !accessToken || actor !== getAuthUser()?.id) return;
+    const { revision } = await changeNotificationCenter(accessToken);
+    if (actor !== getAuthUser()?.id) return;
+    const receipt = await persistMarkAllNotificationsRead(accessToken, fetch, revision);
+    if (receipt.conflict || actor !== getAuthUser()?.id) return;
+    try {
+      localStorage.setItem('sp:center-revision:'+actor, String(receipt.revision));
+    } catch { /* Foreground reload revalidates when storage is unavailable. */ }
     invalidateHeaderStats();
     try {
       localStorage.setItem('sp-notif-count', '0');
@@ -89,7 +96,7 @@ async function acknowledgeNotifications(set) {
       /* non-DOM environment */
     }
     try {
-      broadcastSync('smarter_poker_notif_sync', { action: 'mark_all_read', tabId: BROADCAST_TAB_ID });
+      broadcastSync('smarter_poker_notif_sync', { action: 'mark_all_read', userId: actor, tabId: BROADCAST_TAB_ID });
     } catch (_) {
       /* no BroadcastChannel — other tabs reconcile on their own poll */
     }
