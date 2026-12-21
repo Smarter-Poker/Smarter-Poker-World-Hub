@@ -189,16 +189,15 @@ export default function PreflopVipUpsell({
       }
       // The VIP page owns the explicit change-card confirmation and the
       // latest server-priced offer. Never silently opt into another charge.
+      if (!requestController.signal.aborted && error?.code === 'BANKROLL_CHALLENGE_VIP_CONFIRMATION_REQUIRED') {
+        router.push('/hub/vip-membership/monthly');
+        return;
+      }
       if (!requestController.signal.aborted && [
         'VIP_INTRO_CHANGE_PAYMENT', 'VIP_COMEBACK_OFFER_AVAILABLE',
         'VIP_INTRO_OFFER_USED', 'VIP_INTRO_OFFER_AVAILABLE',
-        'BANKROLL_CHALLENGE_VIP_CONFIRMATION_REQUIRED',
       ].includes(error?.code)) {
-        router.push(
-          error?.code === 'BANKROLL_CHALLENGE_VIP_CONFIRMATION_REQUIRED'
-            ? '/hub/vip-membership/monthly'
-            : '/hub/vip-membership'
-        );
+        router.push('/hub/vip-membership');
         return;
       }
       console.warn('[MemoryGames] VIP upgrade error:', error);
