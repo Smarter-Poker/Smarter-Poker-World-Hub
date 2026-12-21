@@ -3,9 +3,9 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit } from '../../../../src/lib/apiRateLimit';
 import { checkSandboxAccess, isFeatureAccessible } from '../../../../src/lib/personal-assistant/contextAuthority';
 import { kickAuditWorker, publicAuditJob } from '../../../../src/lib/personal-assistant/auditJobRuntime.mjs';
+import { LEAK_AUDIT_LIMITS } from '../../../../src/lib/personal-assistant/leakAuditBudget.mjs';
 
 export const config = { maxDuration: 15 };
-const LIMIT = { max: 30, windowMs: 60_000 };
 
 let client;
 export function _setSupabaseForTesting(mockClient) {
@@ -59,7 +59,10 @@ export default async function handler(req, res) {
       res.setHeader('Allow', 'GET, POST');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
-    if (!applyRateLimit(req, res, LIMIT)) return;
+    // TRAINING-REQUEST-CAPS-1: progress asks (GET) and audit starts (POST) each
+    // have their own counter, and the GET cap is computed from the page's poll
+    // interval, so watching an audit can never use up the Start Audit allowance.
+    if (!applyRateLimit(req, res, req.method === 'GET' ? LEAK_AUDIT_LIMITS.read : LEAK_AUDIT_LIMITS.write)) return;
     const { user, error, status: authStatus } = await getServerUserWithFallback(req, db());
     if (error || !user) {
       return res.status(authStatus === 503 ? 503 : 401).json({

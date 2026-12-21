@@ -6,7 +6,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { ANSWER_RECORDING_LIMIT } from '../../../src/lib/training/answerRecordingBudget.mjs';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import {
@@ -271,7 +272,9 @@ export default async function handler(req, res) {
     res.setHeader('Vary', 'Authorization');
     withTiming(res);
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-      if (!applyRateLimit(req, res, LIMITS.write)) return;
+      // TRAINING-REQUEST-CAPS-1: computed from the Arena's own answer pace and table
+      // count (answerRecordingBudget.mjs), not the generic write cap.
+      if (!applyRateLimit(req, res, ANSWER_RECORDING_LIMIT)) return;
     }
 
     // Require JWT auth for write operations

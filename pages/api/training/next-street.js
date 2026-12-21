@@ -4,7 +4,8 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { deterministicEngine } from '../../../src/engines/DeterministicGTOEngine';
 import { applyDeterministicEnginePatches } from '../../../src/engines/deterministicEnginePatches';
 import { pioQueryService } from '../../../src/services/PIOQueryService';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { NEXT_STREET_LIMIT } from '../../../src/lib/training/answerRecordingBudget.mjs';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import {
@@ -292,7 +293,9 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Vary', 'Authorization');
     withTiming(res);
-    if (!applyRateLimit(req, res, LIMITS.write)) return;
+    // TRAINING-REQUEST-CAPS-1: one next street per recorded answer at most, so the cap
+    // is the live answer ceiling (answerRecordingBudget.mjs), not the generic write cap.
+    if (!applyRateLimit(req, res, NEXT_STREET_LIMIT)) return;
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'POST');
       return res.status(405).json({ success: false, error: 'Method not allowed' });

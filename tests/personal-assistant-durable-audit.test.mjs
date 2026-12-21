@@ -190,7 +190,7 @@ test('internal detection is job-bound and the UI restores server checkpoints', (
   assert.match(middleware, /!hasInternalAuditCredential/);
   assert.match(hooks, /\/api\/assistant\/leaks\/audit-jobs/);
   assert.match(hooks, /Restore failed/);
-  assert.match(hooks, /setInterval\(poll, 2000\)/);
+  assert.match(hooks, /setInterval\(poll, LEAK_AUDIT_POLL_INTERVAL_MS\)/);
   assert.doesNotMatch(hooks, /auditCursorRef/);
   assert.match(page, /You Can Safely Leave This Page And Return Later/);
   assert.match(page, /Resume Saved Audit/);

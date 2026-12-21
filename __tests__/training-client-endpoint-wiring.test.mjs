@@ -282,7 +282,9 @@ test('legacy questionGenerator is unreachable and cannot create unsigned submiss
   assert.match(utility, /decisionOrdinal/);
   assert.match(utility, /A signed training question is required/);
   assert.match(utility, /const immutableSubmission = JSON\.stringify/);
-  assert.match(utility, /response\.status === 429 \|\| response\.status >= 500/);
+  // TRAINING-REQUEST-CAPS-1 (2026-12-20): the helper's own loop re-sent a refused (429) answer 250 ms later,
+  // inside the refused minute. Retrying now lives in the paced sender.
+  assert.match(utility, /sendAnswerRecording\(\(\) => authedFetch\('\/api\/training\/record-question', \{/);
   assert.match(utility, /payload\?\.success !== true[\s\S]*payload\?\.attemptId[\s\S]*payload\?\.snapshotKey/);
   assert.doesNotMatch(utility, /catch \(err\).*Handled exception/);
 });

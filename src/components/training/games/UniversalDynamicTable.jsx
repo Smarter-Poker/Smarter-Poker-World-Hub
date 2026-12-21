@@ -87,6 +87,7 @@ import { isVerifiedSolverQuestion } from '../../../lib/training/solverDecisionEv
 import { recordedRngFeedback } from '../../../lib/training/rngDecisionContract.mjs';
 import { measuredActionFrequencies } from '../../../lib/training/decisionCoaching.mjs';
 import { trainingSourcePresentation } from '../../../lib/training/cacheTruthContract.mjs';
+import { SPEED_GRIND_ADVANCE_DELAY_MS } from '../../../lib/training/answerRecordingBudget.mjs';
 import {
     CLUB_ARENA_GEOMETRY_SOURCE,
     TRAINING_SEAT_CONFIGS as SEAT_CONFIGS,
@@ -3638,7 +3639,8 @@ function UniversalDynamicTable({
     }, []);
     useEffect(() => {
         if (!speedGrindMode || !showFeedback || feedbackResult !== 'correct' || isMultiStreetActive || !onNextHand) return undefined;
-        const timer = setTimeout(() => { onNextHand(); }, 450);
+        // The record-question cap is computed from this delay (answerRecordingBudget.mjs).
+        const timer = setTimeout(() => { onNextHand(); }, SPEED_GRIND_ADVANCE_DELAY_MS);
         return () => clearTimeout(timer);
     }, [speedGrindMode, showFeedback, feedbackResult, isMultiStreetActive, onNextHand]);
     const formatTableAmount = useCallback((bbAmount, { unit = true } = {}) => {

@@ -89,6 +89,7 @@ async function loadAuthorityHelpers({
       pioQueryService: { getGameConfig: () => pioGameConfig },
     },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {} } },
+    '../../../src/lib/training/answerRecordingBudget.mjs': { NEXT_STREET_LIMIT: {} },
     '../../../src/utils/trainingApiUtils': { withTiming: () => {} },
     '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
     '../../../src/lib/training/questionContract.mjs': {
@@ -487,7 +488,9 @@ test('next-street accepts only an authenticated signed POST continuation', () =>
   const api = read('pages/api/training/next-street.js');
 
   assert.match(api, /req\.method !== 'POST'/);
-  assert.match(api, /LIMITS\.write/);
+  // TRAINING-REQUEST-CAPS-1 (2026-12-20): the cap is computed from the Arena's answer pace instead of the
+  // generic write cap (src/lib/training/answerRecordingBudget.mjs).
+  assert.match(api, /applyRateLimit\(req, res, NEXT_STREET_LIMIT\)/);
   assert.match(api, /verifyTrainingGradingReceiptEnvelope\(gradingReceipt/);
   assert.match(api, /verifyTrainingGradingReceipt\(gradingReceipt/);
   assert.match(api, /training_question_snapshots/);
