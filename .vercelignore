@@ -400,6 +400,7 @@ _legacy_sql/
 !/__tests__/marketplace-whole-dollar-prices.test.mjs
 !/__tests__/a-paid-vip-reward-is-never-silently-unpaid.law.test.mjs
 !/__tests__/vip-first-month-one-dollar.test.mjs
+!/__tests__/vip-bankroll-challenge-1500-notice.test.mjs
 !/__tests__/vip-operations.test.mjs
 !/__tests__/vip-member-history.test.mjs
 !/__tests__/vip-check-current-rewards.test.mjs
