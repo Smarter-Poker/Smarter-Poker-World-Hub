@@ -31,63 +31,86 @@ export async function cancelScheduledResendEmail(emailId, fetchImpl = globalThis
  * matched_user_id + matched_at on the intake row and cancels any scheduled
  * Day 1 / Day 3 Resend follow-up emails so converted players are never nagged.
  */
-export async function lookupAndMatchLeadId(supabase, { email, phone = '', userId, fetchImpl = globalThis.fetch, env = process.env }) {
-  if (!supabase || (!email && !phone)) return '';
+export async function lookupAndMatchLeadId(supabase, { email, phone = '', leadId = '', userId, fetchImpl = globalThis.fetch, env = process.env }) {
+  const cleanLeadId = typeof leadId === 'string' && /^[0-9]{5,32}$/.test(leadId.trim()) ? leadId.trim() : '';
+  if (!supabase || (!email && !phone && !cleanLeadId)) return cleanLeadId || '';
   const emailHash = email ? hashEmailForCrm(email) : '';
   const phoneHash = phone ? hashPhoneForLeadMatch(phone) : '';
-  if (!emailHash && !phoneHash) return '';
+  if (!emailHash && !phoneHash && !cleanLeadId) return '';
+  const cols = 'leadgen_id, matched_user_id, followup_24h_email_id, followup_72h_email_id, followups_cancelled_at';
+  const fetchMany = async (builder) => {
+    try {
+      const res = typeof builder?.then === 'function'
+        ? await builder
+        : (typeof builder?.maybeSingle === 'function' ? await builder.maybeSingle() : await builder);
+      if (res?.error || !res?.data) return [];
+      return Array.isArray(res.data) ? res.data : [res.data];
+    } catch {
+      return [];
+    }
+  };
   try {
-    let data = null;
-    if (emailHash) {
-      const res = await supabase
-        .from('meta_lead_ads_intake')
-        .select('leadgen_id, matched_user_id, followup_24h_email_id, followup_72h_email_id, followups_cancelled_at')
-        .eq('email_sha256', emailHash)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (!res.error && res.data?.leadgen_id) data = res.data;
-    }
-    if (!data && phoneHash) {
-      const res = await supabase
-        .from('meta_lead_ads_intake')
-        .select('leadgen_id, matched_user_id, followup_24h_email_id, followup_72h_email_id, followups_cancelled_at')
-        .eq('phone_sha256', phoneHash)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (!res.error && res.data?.leadgen_id) data = res.data;
-    }
-    if (!data?.leadgen_id) return '';
-    const nowIso = new Date().toISOString();
-    let cancelledAny = false;
-    if (!data.followups_cancelled_at) {
-      const ids = [data.followup_24h_email_id, data.followup_72h_email_id].filter(Boolean);
-      for (const id of ids) {
-        const ok = await cancelScheduledResendEmail(id, fetchImpl, env);
-        if (ok) cancelledAny = true;
+    const matchedMap = new Map();
+    const addRows = (rows) => {
+      for (const r of rows) {
+        if (r?.leadgen_id && !matchedMap.has(r.leadgen_id)) {
+          matchedMap.set(r.leadgen_id, r);
+        }
       }
+    };
+    if (cleanLeadId) {
+      addRows(await fetchMany(
+        supabase.from('meta_lead_ads_intake').select(cols).eq('leadgen_id', cleanLeadId).limit(1)
+      ));
     }
-    if ((userId && !data.matched_user_id) || cancelledAny) {
+    if (emailHash) {
+      addRows(await fetchMany(
+        supabase.from('meta_lead_ads_intake').select(cols).eq('email_sha256', emailHash).order('created_at', { ascending: false }).limit(10)
+      ));
+    }
+    if (phoneHash) {
+      addRows(await fetchMany(
+        supabase.from('meta_lead_ads_intake').select(cols).eq('phone_sha256', phoneHash).order('created_at', { ascending: false }).limit(10)
+      ));
+    }
+    const rows = Array.from(matchedMap.values());
+    if (rows.length === 0) return cleanLeadId || '';
+
+    const nowIso = new Date().toISOString();
+    for (const row of rows) {
+      let allCancelled = false;
+      if (!row.followups_cancelled_at) {
+        const ids = [row.followup_24h_email_id, row.followup_72h_email_id].filter(Boolean);
+        if (ids.length > 0) {
+          let okCount = 0;
+          for (const id of ids) {
+            const ok = await cancelScheduledResendEmail(id, fetchImpl, env);
+            if (ok) okCount += 1;
+          }
+          // Only stamp followups_cancelled_at when EVERY scheduled email for this row
+          // was actually cancelled so partial failures remain retryable.
+          allCancelled = okCount === ids.length;
+        }
+      }
       const patch = {};
-      if (userId && !data.matched_user_id) {
+      if (userId && !row.matched_user_id) {
         patch.matched_user_id = userId;
         patch.matched_at = nowIso;
       }
-      if (cancelledAny && !data.followups_cancelled_at) {
+      if (allCancelled && !row.followups_cancelled_at) {
         patch.followups_cancelled_at = nowIso;
       }
       if (Object.keys(patch).length > 0) {
         await supabase
           .from('meta_lead_ads_intake')
           .update(patch)
-          .eq('leadgen_id', data.leadgen_id)
+          .eq('leadgen_id', row.leadgen_id)
           .select('leadgen_id');
       }
       if (userId && typeof supabase.rpc === 'function') {
         try {
           await supabase.rpc('fn_sync_lead_contact_match', {
-            p_leadgen_id: data.leadgen_id,
+            p_leadgen_id: row.leadgen_id,
             p_user_id: userId,
           });
         } catch {
@@ -95,9 +118,9 @@ export async function lookupAndMatchLeadId(supabase, { email, phone = '', userId
         }
       }
     }
-    return data.leadgen_id;
+    return rows[0].leadgen_id;
   } catch {
-    return '';
+    return cleanLeadId || '';
   }
 }
 

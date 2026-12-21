@@ -169,12 +169,16 @@ export function writePrefillCookie(res, query = {}, secure = process.env.NODE_EN
     const cleanFormId = typeof decryptedOverride?.formId === 'string' && /^[0-9A-Za-z_-]{1,64}$/.test(decryptedOverride.formId.trim())
         ? decryptedOverride.formId.trim()
         : '';
+    const cleanLeadgenId = typeof decryptedOverride?.leadgenId === 'string' && /^[0-9]{5,32}$/.test(decryptedOverride.leadgenId.trim())
+        ? decryptedOverride.leadgenId.trim()
+        : '';
     if (!prefill.firstName && !prefill.lastName && !prefill.email && !prefill.phone && !cleanOffer) return false;
     const payload = {
         ...prefill,
         ...(cleanOffer ? { offer: cleanOffer } : {}),
         ...(cleanAdId ? { adId: cleanAdId } : {}),
         ...(cleanFormId ? { formId: cleanFormId } : {}),
+        ...(cleanLeadgenId ? { leadgenId: cleanLeadgenId } : {}),
     };
     const value = encodeURIComponent(JSON.stringify(payload));
     appendSetCookie(res, `${PREFILL_COOKIE}=${value}; Max-Age=${PREFILL_COOKIE_TTL_S}; Path=/auth/signup; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`);
@@ -194,12 +198,14 @@ export function takePrefillCookie(req, res, secure = process.env.NODE_ENV === 'p
         const cleanOffer = rawOffer === 'chips25' || rawOffer === 'ticket35' ? rawOffer : '';
         const cleanAdId = typeof raw?.adId === 'string' && /^[0-9A-Za-z_-]{1,64}$/.test(raw.adId.trim()) ? raw.adId.trim() : '';
         const cleanFormId = typeof raw?.formId === 'string' && /^[0-9A-Za-z_-]{1,64}$/.test(raw.formId.trim()) ? raw.formId.trim() : '';
+        const cleanLeadgenId = typeof raw?.leadgenId === 'string' && /^[0-9]{5,32}$/.test(raw.leadgenId.trim()) ? raw.leadgenId.trim() : '';
         if (!clean.firstName && !clean.lastName && !clean.email && !clean.phone && !cleanOffer) return null;
         return {
             ...clean,
             ...(cleanOffer ? { offer: cleanOffer } : {}),
             ...(cleanAdId ? { adId: cleanAdId } : {}),
             ...(cleanFormId ? { formId: cleanFormId } : {}),
+            ...(cleanLeadgenId ? { leadgenId: cleanLeadgenId } : {}),
         };
     } catch {
         return null;

@@ -9,7 +9,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { META_GRAPH_API_VERSION, hashEmailForCrm } from './conversionsApi.mjs';
 
-const LEADGEN_ID_RE = /^[0-9]{6,32}$/;
+const LEADGEN_ID_RE = /^[0-9]{5,32}$/;
 
 export function verifyMetaHubSignature256(rawBody, signatureHeader, appSecret) {
   if (typeof appSecret !== 'string' || !appSecret.trim()) {
@@ -69,6 +69,7 @@ export function extractLeadgenEvents(payload) {
         pageId: val.page_id ? String(val.page_id).trim().slice(0, 64) : null,
         formId: val.form_id ? String(val.form_id).trim().slice(0, 64) : null,
         adId: val.ad_id ? String(val.ad_id).trim().slice(0, 64) : null,
+        adName: val.ad_name ? String(val.ad_name).trim().slice(0, 160) : null,
         adgroupId: val.adgroup_id ? String(val.adgroup_id).trim().slice(0, 64) : null,
         fieldData: Array.isArray(val.field_data) ? val.field_data : null,
       });

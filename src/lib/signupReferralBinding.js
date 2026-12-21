@@ -213,14 +213,20 @@ export async function bindSignupReferral(req, res, code, kind) {
  */
 export function upgradeSignupReferralOffer(req, res, { adOffer = null, adId = null, formId = null } = {}) {
     const cleanOffer = normalizeAdOffer(adOffer);
+    const cleanAdId = typeof adId === 'string' && adId.trim() ? adId.trim().slice(0, 64) : null;
+    const cleanFormId = typeof formId === 'string' && formId.trim() ? formId.trim().slice(0, 64) : null;
     const existing = readSignupReferralBinding(req);
-    if (!existing || !cleanOffer || existing.kind !== 'club') return existing;
-    if (normalizeAdOffer(existing.adOffer)) return existing;
+    if (!existing || existing.kind !== 'club') return existing;
+    const existingOffer = normalizeAdOffer(existing.adOffer);
+    const nextOffer = !existingOffer && cleanOffer ? cleanOffer : null;
+    const nextAdId = !existing.adId && cleanAdId ? cleanAdId : null;
+    const nextFormId = !existing.formId && cleanFormId ? cleanFormId : null;
+    if (!nextOffer && !nextAdId && !nextFormId) return existing;
     const updated = {
         ...existing,
-        adOffer: cleanOffer,
-        ...(typeof adId === 'string' && adId.trim() ? { adId: adId.trim().slice(0, 64) } : {}),
-        ...(typeof formId === 'string' && formId.trim() ? { formId: formId.trim().slice(0, 64) } : {}),
+        ...(nextOffer ? { adOffer: nextOffer } : {}),
+        ...(nextAdId ? { adId: nextAdId } : {}),
+        ...(nextFormId ? { formId: nextFormId } : {}),
     };
     const payload = Buffer.from(JSON.stringify(updated)).toString('base64url');
     const remaining = Math.max(1, Math.ceil(((updated.firstSeen || Date.now()) + CLUB_INVITE_TTL_MS - Date.now()) / 1000));
