@@ -13,6 +13,8 @@ fs.mkdirSync(evidence, { recursive: false });
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const user = { id: uuid(1), email: 'messenger-send-fixture@example.invalid', user_metadata: { full_name: 'Send Fixture', username: 'send_fixture' } };
 const conversationId = uuid(3);
+// The page names its conversation channel `conversation:<id>:<random suffix>`.
+const isConversationTopic = topic => topic === `realtime:conversation:${conversationId}` || String(topic).startsWith(`realtime:conversation:${conversationId}:`);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let browser;
 const report = { observedAt: new Date().toISOString(), base: base.origin, passed: false, cases: [], errors: [], limitation: 'Actual local frontend with isolated API persistence and WebSocket fixtures; database correctness and published API proof are separate checks. No physical device or real peer delivery is asserted.' };
@@ -50,12 +52,12 @@ async function scenario(name, behavior) {
         const filters = (message.payload?.config?.postgres_changes || []).map((filter, index) => ({ ...filter, id: index + 1 }));
         send('phx_reply', { status: 'ok', response: { postgres_changes: filters } });
         joins.push({ topic: message.topic, filters, send });
-        if (message.topic === `realtime:conversation:${conversationId}`) conversationJoined?.();
+        if (isConversationTopic(message.topic)) conversationJoined?.();
       } else if (['heartbeat', 'phx_leave'].includes(message.event)) send('phx_reply', { status: 'ok', response: {} });
     });
   });
   function insertRealtime(row) {
-    const channel = joins.findLast(join => join.topic === `realtime:conversation:${conversationId}`);
+    const channel = joins.findLast(join => isConversationTopic(join.topic));
     assert.ok(channel, 'Actual conversation socket must have joined before fixture event');
     channel.send('postgres_changes', { ids: channel.filters.filter(filter => filter.event === 'INSERT').map(filter => filter.id), data: { schema: 'public', table: 'social_messages', type: 'INSERT', commit_timestamp: row.created_at, record: row, old_record: {}, columns: Object.keys(row).map(name => ({ name, type: 'text' })), errors: null } });
   }
@@ -118,8 +120,10 @@ async function scenario(name, behavior) {
   try {
     await page.goto(`${base.origin}/hub/messenger?conversation=${conversationId}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.getByPlaceholder('Aa', { exact: true }).waitFor();
-    await page.getByText(seed.content, { exact: true }).waitFor();
-    if (behavior === 'realtime-first' && !joins.some(join => join.topic === `realtime:conversation:${conversationId}`)) {
+    // The seed text is on screen twice (the conversation list preview and the
+    // message itself), so wait for the message by its id, not by its words.
+    await page.locator(`[data-message-id="${seed.id}"]`).waitFor();
+    if (behavior === 'realtime-first' && !joins.some(join => isConversationTopic(join.topic))) {
       await new Promise((resolve, reject) => {
         const deadline = setTimeout(() => reject(new Error('Conversation socket did not join')), 30000);
         conversationJoined = () => { clearTimeout(deadline); resolve(); };
@@ -146,7 +150,12 @@ async function scenario(name, behavior) {
         await page.getByRole('button', { name: 'Retry Message', exact: true }).click();
         await page.locator('[data-send-status="sent"]').waitFor();
         assert.equal(requests.length, 2, 'Exactly one explicit retry expected');
-        assert.deepEqual(requests[1], requests[0], 'Explicit retry must preserve exact operation payload');
+        // Since 2026-12-20 the first send also carries the revision of the draft it was
+        // written from (MSGR-SEND-CLEARS-ITS-DRAFT-1). That is about the draft, not the
+        // message: a retry leaves it out so it can never clear a newer draft.
+        const message = ({ expectedDraftRevision: _draftRevision, ...payload }) => payload;
+        assert.deepEqual(message(requests[1]), message(requests[0]), 'Explicit retry must preserve exact operation payload');
+        assert.equal('expectedDraftRevision' in requests[1], false, 'A retry must not carry a draft revision');
         assert.equal(sent.size, 1, 'Retry inserted a duplicate persisted message');
         assert.equal(await page.locator(`[data-client-request-id="${requests[0].requestId}"]`).count(), 1);
       } else {

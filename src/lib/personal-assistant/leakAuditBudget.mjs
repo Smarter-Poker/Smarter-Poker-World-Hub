@@ -17,6 +17,7 @@
 // fails if the hook's timer stops using this constant.
 
 import { createThrottleGate } from '../retryAfter.mjs';
+import { mostCallsInWindow } from '../requestPace/windowCeiling.mjs';
 
 export const LEAK_AUDIT_POLL_INTERVAL_MS = 2_000;
 export const LEAK_AUDIT_WINDOW_MS = 60_000;
@@ -33,7 +34,7 @@ export const LEAK_AUDIT_DIRECT_READ_ALLOWANCE = 20;
 // allowed before, it just no longer shares a counter with progress asks.
 export const LEAK_AUDIT_START_ALLOWANCE = 30;
 
-export const LEAK_AUDIT_POLL_CEILING = Math.ceil(LEAK_AUDIT_WINDOW_MS / LEAK_AUDIT_POLL_INTERVAL_MS) * LEAK_AUDIT_OPEN_VIEWS;
+export const LEAK_AUDIT_POLL_CEILING = mostCallsInWindow(LEAK_AUDIT_POLL_INTERVAL_MS, LEAK_AUDIT_WINDOW_MS) * LEAK_AUDIT_OPEN_VIEWS;
 
 export const LEAK_AUDIT_LIMITS = Object.freeze({
     read: Object.freeze({ max: LEAK_AUDIT_POLL_CEILING + LEAK_AUDIT_DIRECT_READ_ALLOWANCE, windowMs: LEAK_AUDIT_WINDOW_MS }),

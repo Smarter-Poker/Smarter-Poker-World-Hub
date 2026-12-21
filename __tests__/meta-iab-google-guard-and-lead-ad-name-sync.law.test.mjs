@@ -57,8 +57,8 @@ test('LAW: Meta lead ad_name tagging cannot drop to NULL across webhook, prefill
   assert.match(webhook, /if \(\(!fieldData \|\| !adName\) && graphToken\)/);
   assert.match(webhook, /\.select\('offer_type, label'\)/);
   assert.match(webhook, /if \(!adName && typeof mapped\[0\]\.label === 'string'/);
-  assert.match(webhook, /if \(evt\.adId && !existing\.ad_id\) backfillPatch\.ad_id = evt\.adId/);
-  assert.match(webhook, /if \(evt\.formId && !existing\.form_id\) backfillPatch\.form_id = evt\.formId/);
+  assert.match(webhook, /if \(adId && !existing\.ad_id\) backfillPatch\.ad_id = adId/);
+  assert.match(webhook, /if \(formId && !existing\.form_id\) backfillPatch\.form_id = formId/);
 
   // 2. lead-prefill-link falls back to club_invite_ad_offer_map.label when adName is omitted
   const prefill = readRepo('pages/api/internal/lead-prefill-link.js');

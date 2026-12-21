@@ -22,6 +22,15 @@ test('pages/_app.js configures display: swap and adjustFontFallback: true on all
     assert.ok(match, `${fontName} declaration must exist in pages/_app.js`);
     const body = match[1];
     assert.match(body, /display:\s*'swap'/, `${fontName} must set display: 'swap'`);
+    // 2026-12-21: Rajdhani's stand-in faces are declared by hand, per weight, in
+    // styles/smarterdesign.css (the automatic one matched the regular weight only
+    // and moved bold headings). rajdhani-fallback-keeps-heading-lines.law.test.mjs
+    // holds that side; here it must name those families instead.
+    if (fontName === 'Rajdhani') {
+      assert.match(body, /adjustFontFallback:\s*false/, 'Rajdhani uses its hand-declared stand-in faces');
+      assert.match(body, /fallback:\s*\['Rajdhani Fallback Arial', 'Rajdhani Fallback Roboto'\]/, 'Rajdhani must name its stand-in faces to prevent hydration CLS');
+      continue;
+    }
     assert.match(
       body,
       /adjustFontFallback:\s*true/,

@@ -106,6 +106,9 @@ export default async function handler(req, res) {
   for (const evt of events) {
     let fieldData = evt.fieldData;
     let adName = typeof evt.adName === 'string' && evt.adName.trim() ? evt.adName.trim().slice(0, 160) : null;
+    let adId = evt.adId || null;
+    let adgroupId = evt.adgroupId || null;
+    let formId = evt.formId || null;
     if ((!fieldData || !adName) && graphToken) {
       const details = await fetchLeadDetailsFromGraph(evt.leadgenId, graphToken);
       if (!fieldData && details && Array.isArray(details.field_data)) {
@@ -114,15 +117,18 @@ export default async function handler(req, res) {
       if (!adName && typeof details?.ad_name === 'string' && details.ad_name.trim()) {
         adName = details.ad_name.trim().slice(0, 160);
       }
+      if (!adId && details?.ad_id) adId = String(details.ad_id).trim().slice(0, 64);
+      if (!adgroupId && details?.adgroup_id) adgroupId = String(details.adgroup_id).trim().slice(0, 64);
+      if (!formId && details?.form_id) formId = String(details.form_id).trim().slice(0, 64);
     }
     const { email, firstName, lastName, fullName, phone } = parseLeadFieldData(fieldData);
     const emailSha256 = hashEmailForCrm(email);
     const phoneSha256 = hashPhoneForLeadMatch(phone);
     if (!emailSha256 && !phoneSha256) continue;
     let offerType = inferKingsClubAdOfferFromCampaign({ adName: adName || '' });
-    if ((!offerType || !adName) && supabase && (evt.adId || evt.formId)) {
+    if ((!offerType || !adName) && supabase && (adId || formId)) {
       try {
-        const keys = [evt.adId, evt.formId].filter(Boolean);
+        const keys = [adId, formId].filter(Boolean);
         const { data: mapped } = await supabase
           .from('club_invite_ad_offer_map')
           .select('offer_type, label')
@@ -145,20 +151,26 @@ export default async function handler(req, res) {
       email,
       phone,
       offer: offerType || undefined,
-      adId: evt.adId || undefined,
-      formId: evt.formId || undefined,
+      adId: adId || undefined,
+      formId: formId || undefined,
+      leadgenId: evt.leadgenId,
     });
 
     let alreadyEmailed = false;
+    let welcomeClaimed = false;
+    let ineligibleForFollowups = false;
     let existingFollowup24h = null;
     let existingFollowup72h = null;
     let alreadyMatched = false;
     if (supabase) {
-      const { data: existing } = await supabase
+      const { data: existing, error: selErr } = await supabase
         .from('meta_lead_ads_intake')
         .select('leadgen_id, welcome_email_sent_at, matched_user_id, followup_24h_email_id, followup_72h_email_id, phone_sha256, encrypted_prefill, ad_id, form_id, ad_name, offer_type')
         .eq('leadgen_id', evt.leadgenId)
         .maybeSingle();
+      if (selErr) {
+        console.warn('[meta-leads] meta_lead_ads_intake lookup failed:', selErr.message);
+      }
 
       if (existing) {
         alreadyEmailed = Boolean(existing.welcome_email_sent_at);
@@ -168,20 +180,27 @@ export default async function handler(req, res) {
         const backfillPatch = {};
         if (phoneSha256 && !existing.phone_sha256) backfillPatch.phone_sha256 = phoneSha256;
         if (prefillToken && !existing.encrypted_prefill) backfillPatch.encrypted_prefill = prefillToken;
-        if (evt.adId && !existing.ad_id) backfillPatch.ad_id = evt.adId;
-        if (evt.formId && !existing.form_id) backfillPatch.form_id = evt.formId;
+        if (adId && !existing.ad_id) backfillPatch.ad_id = adId;
+        if (formId && !existing.form_id) backfillPatch.form_id = formId;
         if (adName && !existing.ad_name) backfillPatch.ad_name = adName;
         if (offerType && !existing.offer_type) backfillPatch.offer_type = offerType;
         if (Object.keys(backfillPatch).length > 0) {
-          await supabase.from('meta_lead_ads_intake').update(backfillPatch).eq('leadgen_id', evt.leadgenId);
+          const { data: updRows, error: updErr } = await supabase
+            .from('meta_lead_ads_intake')
+            .update(backfillPatch)
+            .eq('leadgen_id', evt.leadgenId)
+            .select('leadgen_id');
+          if (updErr || !updRows?.length) {
+            console.warn('[meta-leads] meta_lead_ads_intake backfill failed:', updErr?.message || 'no_rows');
+          }
         }
       } else {
-        await supabase.from('meta_lead_ads_intake').insert({
+        const { error: insErr } = await supabase.from('meta_lead_ads_intake').insert({
           leadgen_id: evt.leadgenId,
           page_id: evt.pageId,
-          form_id: evt.formId,
-          ad_id: evt.adId,
-          adgroup_id: evt.adgroupId,
+          form_id: formId,
+          ad_id: adId,
+          adgroup_id: adgroupId,
           ad_name: adName || null,
           offer_type: offerType || null,
           email_sha256: emailSha256 || null,
@@ -189,18 +208,28 @@ export default async function handler(req, res) {
           encrypted_prefill: prefillToken || null,
           first_name: firstName || null,
         });
+        if (insErr) console.warn('[meta-leads] meta_lead_ads_intake insert failed:', insErr.message);
       }
 
       // Cross-system atomic welcome claim shared with the Mac Lead Watcher so
       // neither system can ever send a second welcome email to the same lead.
+      // Fail CLOSED on RPC error so transient DB errors never double-email.
       if (!alreadyEmailed && email && typeof supabase.rpc === 'function') {
         const { data: claim, error: claimErr } = await supabase.rpc('fn_service_lead_welcome_claim', {
           p_lead_id: evt.leadgenId,
           p_email: email,
           p_source: 'meta_webhook',
         });
-        if (!claimErr && claim && claim !== 'claimed') {
+        if (claimErr) {
+          console.warn('[meta-leads] fn_service_lead_welcome_claim failed (fail-closed):', claimErr.message);
           alreadyEmailed = true;
+        } else if (claim === 'claimed') {
+          welcomeClaimed = true;
+        } else {
+          alreadyEmailed = true;
+          if (claim === 'has_account' || claim === 'suppressed') {
+            ineligibleForFollowups = true;
+          }
         }
       }
     }
@@ -220,7 +249,7 @@ export default async function handler(req, res) {
         email,
         phone,
         leadgenId: evt.leadgenId,
-        inviteCode: defaultInviteCode,
+        inviteCode: targetCode,
         clubName: defaultClubName,
         hostName: defaultHostName,
         signupUrlOverride,
@@ -237,83 +266,110 @@ export default async function handler(req, res) {
         emailed += 1;
         updatePatch.welcome_email_sent_at = new Date().toISOString();
         updatePatch.welcome_email_id = mailResult.id || null;
+      } else if (welcomeClaimed && supabase && typeof supabase.rpc === 'function') {
+        // Release cross-system welcome claim on send failure so a retry can succeed.
+        try {
+          await supabase.rpc('fn_service_lead_welcome_unclaim', {
+            p_lead_id: evt.leadgenId,
+            p_source: 'meta_webhook',
+          });
+        } catch {
+          /* best-effort unclaim on send failure */
+        }
       }
     }
 
     // Schedule Day 1 (+24h) and Day 3 (+72h) auto-chase via Resend scheduled_at
-    // for EVERY unmatched lead with an email — EVEN when the Mac Lead Watcher
-    // already sent the immediate welcome email (fixing the 0/61 live follow-up gap).
-    // Uses encrypted ?p= prefill URLs so zero raw PII appears in email links.
+    // strictly for eligible unmatched leads (verified against unsubscribes, bounces,
+    // existing accounts, and replies via fn_service_lead_followup_eligible; fail-closed).
     if (email && !alreadyMatched) {
-      const nowMs = Date.now();
-      if (!existingFollowup24h) {
-        const d1 = buildLeadFollowupEmail({
-          day: 1,
-          firstName,
-          lastName,
-          email,
-          phone,
-          leadgenId: evt.leadgenId,
-          inviteCode: targetCode,
-          clubName: defaultClubName,
-          hostName: defaultHostName,
-          signupUrlOverride,
-          offerType: offerType || '',
+      let followupEligible = !ineligibleForFollowups;
+      if (followupEligible && supabase && typeof supabase.rpc === 'function') {
+        const { data: elig, error: eligErr } = await supabase.rpc('fn_service_lead_followup_eligible', {
+          p_lead_id: evt.leadgenId,
+          p_email: email,
         });
-        const d1Res = await sendTransactionalEmail({
-          to: email,
-          subject: d1.subject,
-          html: d1.html,
-          text: d1.text,
-          idempotencyKey: d1.idempotencyKey,
-          scheduledAt: new Date(nowMs + 24 * 60 * 60 * 1000).toISOString(),
-          retryOn429: true,
-        });
-        if (d1Res.ok && d1Res.id) {
-          updatePatch.followup_24h_email_id = d1Res.id;
-          scheduledFollowups += 1;
-        } else {
-          console.warn('[meta-leads] Day 1 follow-up scheduling failed:', d1Res.error, d1Res.detail || '');
+        if (eligErr || !elig || elig.eligible !== true) {
+          followupEligible = false;
+          if (eligErr) {
+            console.warn('[meta-leads] fn_service_lead_followup_eligible failed (fail-closed):', eligErr.message);
+          }
         }
       }
-      if (!existingFollowup72h) {
-        const d3 = buildLeadFollowupEmail({
-          day: 3,
-          firstName,
-          lastName,
-          email,
-          phone,
-          leadgenId: evt.leadgenId,
-          inviteCode: targetCode,
-          clubName: defaultClubName,
-          hostName: defaultHostName,
-          signupUrlOverride,
-          offerType: offerType || '',
-        });
-        const d3Res = await sendTransactionalEmail({
-          to: email,
-          subject: d3.subject,
-          html: d3.html,
-          text: d3.text,
-          idempotencyKey: d3.idempotencyKey,
-          scheduledAt: new Date(nowMs + 71 * 60 * 60 * 1000).toISOString(),
-          retryOn429: true,
-        });
-        if (d3Res.ok && d3Res.id) {
-          updatePatch.followup_72h_email_id = d3Res.id;
-          scheduledFollowups += 1;
-        } else {
-          console.warn('[meta-leads] Day 3 follow-up scheduling failed:', d3Res.error, d3Res.detail || '');
+      if (followupEligible) {
+        const nowMs = Date.now();
+        if (!existingFollowup24h) {
+          const d1 = buildLeadFollowupEmail({
+            day: 1,
+            firstName,
+            lastName,
+            email,
+            phone,
+            leadgenId: evt.leadgenId,
+            inviteCode: targetCode,
+            clubName: defaultClubName,
+            hostName: defaultHostName,
+            signupUrlOverride,
+            offerType: offerType || '',
+          });
+          const d1Res = await sendTransactionalEmail({
+            to: email,
+            subject: d1.subject,
+            html: d1.html,
+            text: d1.text,
+            idempotencyKey: d1.idempotencyKey,
+            scheduledAt: new Date(nowMs + 24 * 60 * 60 * 1000).toISOString(),
+            retryOn429: true,
+          });
+          if (d1Res.ok && d1Res.id) {
+            updatePatch.followup_24h_email_id = d1Res.id;
+            scheduledFollowups += 1;
+          } else {
+            console.warn('[meta-leads] Day 1 follow-up scheduling failed:', d1Res.error, d1Res.detail || '');
+          }
+        }
+        if (!existingFollowup72h) {
+          const d3 = buildLeadFollowupEmail({
+            day: 3,
+            firstName,
+            lastName,
+            email,
+            phone,
+            leadgenId: evt.leadgenId,
+            inviteCode: targetCode,
+            clubName: defaultClubName,
+            hostName: defaultHostName,
+            signupUrlOverride,
+            offerType: offerType || '',
+          });
+          const d3Res = await sendTransactionalEmail({
+            to: email,
+            subject: d3.subject,
+            html: d3.html,
+            text: d3.text,
+            idempotencyKey: d3.idempotencyKey,
+            scheduledAt: new Date(nowMs + 71 * 60 * 60 * 1000).toISOString(),
+            retryOn429: true,
+          });
+          if (d3Res.ok && d3Res.id) {
+            updatePatch.followup_72h_email_id = d3Res.id;
+            scheduledFollowups += 1;
+          } else {
+            console.warn('[meta-leads] Day 3 follow-up scheduling failed:', d3Res.error, d3Res.detail || '');
+          }
         }
       }
     }
 
     if (supabase && Object.keys(updatePatch).length > 0) {
-      await supabase
+      const { data: patchedRows, error: patchErr } = await supabase
         .from('meta_lead_ads_intake')
         .update(updatePatch)
         .eq('leadgen_id', evt.leadgenId)
         .select('leadgen_id');
+      if (patchErr || !patchedRows?.length) {
+        console.warn('[meta-leads] meta_lead_ads_intake update failed:', patchErr?.message || 'no_rows');
+      }
     }
   }
 

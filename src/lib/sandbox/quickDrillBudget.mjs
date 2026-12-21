@@ -24,6 +24,7 @@
 // names and is sent once more.
 
 import { FASTEST_DECISION_MS } from '../training/answerRecordingBudget.mjs';
+import { mostCallsInWindow } from '../requestPace/windowCeiling.mjs';
 
 export const QUICK_DRILL_WINDOW_MS = 60_000;
 
@@ -34,7 +35,8 @@ export const QUICK_DRILL_WINDOW_MS = 60_000;
 export const QUICK_DRILL_MIN_SEND_GAP_MS = FASTEST_DECISION_MS;
 
 // The most one drill can send to one route in a window, by construction.
-export const QUICK_DRILL_SENDS_PER_WINDOW = Math.ceil(QUICK_DRILL_WINDOW_MS / QUICK_DRILL_MIN_SEND_GAP_MS);
+// A limiter window is closed at both ends, so sends one gap apart fit window / gap + 1 times (windowCeiling.mjs).
+export const QUICK_DRILL_SENDS_PER_WINDOW = mostCallsInWindow(QUICK_DRILL_MIN_SEND_GAP_MS, QUICK_DRILL_WINDOW_MS);
 
 // How many server-ordered waits one answer sits out before the drill gives the
 // refusal back to the page. One wait reaches a fresh window.

@@ -20,6 +20,8 @@
 // cap with it; __tests__/training-assistant-request-caps.law.test.mjs fails if
 // either side stops using them.
 
+import { mostCallsInWindow } from '../requestPace/windowCeiling.mjs';
+
 export const ANSWER_WINDOW_MS = 60_000;
 
 // Speed Grind: the next hand is dealt this long after a correct answer
@@ -36,11 +38,11 @@ export const FASTEST_DECISION_MS = 500;
 export const MAX_SIMULTANEOUS_TABLES = 4;
 
 // One table: an answer, the Speed Grind pause, the next decision.
-export const ANSWERS_PER_TABLE_CEILING = Math.ceil(
-    ANSWER_WINDOW_MS / (SPEED_GRIND_ADVANCE_DELAY_MS + FASTEST_DECISION_MS),
+export const ANSWERS_PER_TABLE_CEILING = mostCallsInWindow(
+    SPEED_GRIND_ADVANCE_DELAY_MS + FASTEST_DECISION_MS, ANSWER_WINDOW_MS,
 );
 // One person: however many tables are open, decisions are made one at a time.
-export const ANSWERS_PER_PERSON_CEILING = Math.ceil(ANSWER_WINDOW_MS / FASTEST_DECISION_MS);
+export const ANSWERS_PER_PERSON_CEILING = mostCallsInWindow(FASTEST_DECISION_MS, ANSWER_WINDOW_MS);
 
 export const LIVE_ANSWER_CEILING = Math.min(
     ANSWERS_PER_TABLE_CEILING * MAX_SIMULTANEOUS_TABLES,
@@ -57,7 +59,7 @@ export const OUTBOX_MAX_FAILURES_PER_RUN = 3;
 // The most re-sends one window can hold: the whole queue accepted once, plus
 // the failed tries of every run that fits in the window.
 export const OUTBOX_FLUSH_CEILING = RECORD_OUTBOX_MAX_ENTRIES
-    + Math.ceil(ANSWER_WINDOW_MS / OUTBOX_RETRY_BACKOFF_MS) * OUTBOX_MAX_FAILURES_PER_RUN;
+    + mostCallsInWindow(OUTBOX_RETRY_BACKOFF_MS, ANSWER_WINDOW_MS) * OUTBOX_MAX_FAILURES_PER_RUN;
 
 export const ANSWER_RECORDING_LIMIT = Object.freeze({
     max: LIVE_ANSWER_CEILING + OUTBOX_FLUSH_CEILING,

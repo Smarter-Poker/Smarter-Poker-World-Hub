@@ -78,7 +78,8 @@ const accepted = () => new Response(JSON.stringify({ success: true }), { status:
 
 test('the caps are computed from the drill pace, one counter per route', () => {
     assert.equal(QUICK_DRILL_MIN_SEND_GAP_MS, FASTEST_DECISION_MS, 'the gap is the quickest a person answers a dealt spot');
-    assert.equal(QUICK_DRILL_SENDS_PER_WINDOW, Math.ceil(QUICK_DRILL_WINDOW_MS / QUICK_DRILL_MIN_SEND_GAP_MS));
+    // A limiter window is closed at both ends: sends one gap apart fit window / gap + 1 times.
+    assert.equal(QUICK_DRILL_SENDS_PER_WINDOW, Math.floor(QUICK_DRILL_WINDOW_MS / QUICK_DRILL_MIN_SEND_GAP_MS) + 1);
     for (const limit of [QUICK_DRILL_RESULT_LIMIT, QUICK_DRILL_ANSWER_LIMIT]) {
         assert.equal(limit.max, QUICK_DRILL_SENDS_PER_WINDOW);
         assert.equal(limit.windowMs, QUICK_DRILL_WINDOW_MS);
@@ -186,7 +187,7 @@ test('what the sender sends in its busiest minute passes the real limiter at the
     const all = [];
     for (let i = 0; i < 400; i += 1) {
         all.push(sendDrillWrite(async () => {
-            if (clock.now() - start < QUICK_DRILL_WINDOW_MS) {
+            if (clock.now() - start <= QUICK_DRILL_WINDOW_MS) {
                 inFirstWindow += 1;
                 if (!rateLimit(req, QUICK_DRILL_RESULT_LIMIT).ok) refused += 1;
             }
