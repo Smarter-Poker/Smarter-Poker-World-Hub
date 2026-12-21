@@ -28,8 +28,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${CRON_SECRET:-}" ]; then
-            echo "::notice::CRON_SECRET is not configured in Actions secrets; skipping live probe."
-            exit 0
+            echo "::error::CRON_SECRET is required for the live provider coverage probe."
+            exit 1
           fi
           body_file=$(mktemp)
           http_code=$(curl -sS -o "$body_file" -w "%{http_code}" \
@@ -48,6 +48,7 @@ jobs:
             const endpointCount = Object.keys(endpoints).length;
             console.log("Run ID:", data?.run_id ?? "unknown");
             console.log("Endpoints observed:", endpointCount);
+            if (!Array.isArray(complete)) process.exit(1);
             console.log("Complete kinds:", complete.join(", "));
             if (endpointCount === 0) {
               console.error("No endpoint statuses returned; refusing vacuous pass.");
@@ -57,6 +58,13 @@ jobs:
             console.log("Auth errors (401/403):", authErrors.length);
             if (authErrors.length > 0) {
               console.error("Failing endpoints:", authErrors.map(([k, v]) => `${k}=${v}`).join(", "));
+              process.exit(1);
+            }
+            const required = ["user-tokens", "team-members", "integrations", "team-events", "user-events"];
+            const missing = required.filter(k => endpoints["vercel:" + k] !== 200);
+            const incomplete = ["token", "member", "integration", "access-client"].filter(k => !complete.includes("vercel:" + k));
+            if (data.ok !== true || !data.run_id || missing.length || incomplete.length) {
+              console.error("Incomplete provider snapshot", { missing, incomplete });
               process.exit(1);
             }
           ' "$body_file"
