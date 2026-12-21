@@ -75,6 +75,7 @@ test('invite callback requests delivery only after success, including when navig
 test('only an authorized operator can retry the exact failed attempt and no ticket action runs', async () => {
     let outcome='queued';
     const calls=[], logs=[];
+    const unrelated=()=>calls.push(['unexpected verification or payout action']);
     const db = {
         rpc:async(name,args)=>{calls.push([name,{...args}]);return {data:outcome};},
         from:name=>{assert.equal(name,'admin_audit_log');return {insert:async log=>logs.push(log)};},
@@ -85,9 +86,11 @@ test('only an authorized operator can retry the exact failed attempt and no tick
         adminSecondFactor:{withAdminSecondFactor:fn=>fn,isPlatformAdminProfile:()=>false},
         apiRateLimit:limits,supabaseServerClient:{createClient:()=>db},apiErrorHandler:{reportApiError:()=>{}},
         operationalAlerts:{authorizedAlert:()=>false},transactionalEmail:{sendTransactionalEmail:null},
+        sendEmailVerification:{sendEmailVerification:unrelated},
+        emailVerifyCode:{EMAIL_CODE_TTL_MS:600000,generateSixDigitEmailCode:unrelated,hashEmailVerifyCode:unrelated},
         delivery:{sendSms:null},signupPrefillToken:{sealPrefillToken:null},
         ticketQueueReconcile:{reconcileTicketQueueStatuses:null,flushPendingMetaCapiReceipts:null,evaluateSilentFunnelHealth:null},
-        kingsClubAdOffers:{normalizeKingsClubAdOffer:null},kingsClubAdOfferPayout:{attemptKingsClubAdOfferAutoPayout:null},
+        kingsClubAdOffers:{normalizeKingsClubAdOffer:null},kingsClubAdOfferPayout:{attemptKingsClubAdOfferAutoPayout:unrelated},
     }});
     const act=async (admin,attempt)=>{
         const res=fakeRes();

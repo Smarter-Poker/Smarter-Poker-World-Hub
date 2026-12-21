@@ -303,6 +303,51 @@ async function handler(req, res) {
                 !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(selectedTicket))) {
                 return res.status(400).json({ error: 'Invalid Ticket Link' });
             }
+            const safeAdOfferSuiteQuery = async () => {
+                try {
+                    const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+                    const [offersQ, settingsQ, unionQ] = await Promise.all([
+                        safePromise(
+                            adm
+                                .from('club_invite_promo_offers')
+                                .select('user_id, offer_type, amount, status, hold_reason, ad_id, utm_campaign, carrier_type, email_bounce_reason, claimed_at, created_at')
+                                .gte('created_at', since30d)
+                                .order('created_at', { ascending: false })
+                                .limit(500),
+                            { data: [] },
+                        ),
+                        safePromise(
+                            adm
+                                .from('sp_digest_settings')
+                                .select('key, value')
+                                .in('key', [
+                                    'kings_club_ad_offer_daily_cap',
+                                    'kings_club_ad_offer_min_promo_wallet',
+                                    'kings_club_ad_offer_paused_all',
+                                    'kings_club_ad_offer_paused_chips25',
+                                    'kings_club_ad_offer_paused_ticket35',
+                                ]),
+                            { data: [] },
+                        ),
+                        safePromise(
+                            adm
+                                .from('unions')
+                                .select('promo_wallet')
+                                .eq('id', 'fade0000-0000-0000-0000-000000000001')
+                                .maybeSingle(),
+                            { data: null },
+                        ),
+                    ]);
+                    return {
+                        offers: Array.isArray(offersQ?.data) ? offersQ.data : [],
+                        settings: Array.isArray(settingsQ?.data) ? settingsQ.data : [],
+                        promoWalletBalance: unionQ?.data?.promo_wallet != null ? Number(unionQ.data.promo_wallet) : null,
+                    };
+                } catch {
+                    return { offers: [], settings: [], promoWalletBalance: null };
+                }
+            };
+
             const realActivityPromise = loadSharedRealActivity(true);
             const ticketQuery = adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, offer_type, auto_payout_status, auto_payout_ticket_id, auto_payout_expires_at, created_at');
             const corePromises = [
@@ -315,10 +360,11 @@ async function handler(req, res) {
                 safeFunnelQuery(),
                 realActivityPromise,
                 safeOperatorAuditQuery(),
+                safeAdOfferSuiteQuery(),
                 safeMetaLeadsQuery(),
                 safeClientAuthErrorsQuery(),
             ];
-            const [healthRes, heartbeatsRes, errorsRes, offersRes, ticketsRes, funnelRes, realActivity, auditRes, metaLeadsRes, clientAuthErrRes] = await Promise.all(corePromises);
+            const [healthRes, heartbeatsRes, errorsRes, offersRes, ticketsRes, funnelRes, realActivity, auditRes, adOfferSuite, metaLeadsRes, clientAuthErrRes] = await Promise.all(corePromises);
             const slowBlock = section === 'all' ? await loadSlowBlock(realActivity) : null;
 
             const useCanonicalCounts = Boolean(
@@ -372,7 +418,119 @@ async function handler(req, res) {
             if (selectedTicket && (ticketsRes?.error || !Array.isArray(ticketsRes?.data))) {
                 return res.status(503).json({ error: 'Ticket Lookup Unavailable' });
             }
-            const ticketRows = Array.isArray(ticketsRes?.data) ? ticketsRes.data : [];
+            const ticketRowsRaw = Array.isArray(ticketsRes?.data) ? ticketsRes.data : [];
+            const promoOffersList = Array.isArray(adOfferSuite?.offers) ? adOfferSuite.offers : [];
+            const promoOfferByUser = new Map();
+            for (const o of promoOffersList) {
+                if (o?.user_id && !promoOfferByUser.has(o.user_id)) promoOfferByUser.set(o.user_id, o);
+            }
+            const enrichUserIds = [...new Set([
+                ...ticketRowsRaw.map((r) => r?.user_id).filter(Boolean),
+                ...promoOffersList.map((o) => o?.user_id).filter(Boolean),
+            ])].slice(0, 200);
+            const profEnrichById = new Map();
+            if (enrichUserIds.length > 0) {
+                for (let i = 0; i < enrichUserIds.length; i += 50) {
+                    const batch = enrichUserIds.slice(i, i + 50);
+                    try {
+                        const pq = adm.from('profiles').select('id, phone_verified, email_verified, total_hands_played');
+                        if (typeof pq?.in === 'function') {
+                            const profBatch = await safePromise(pq.in('id', batch), { data: [] });
+                            for (const p of profBatch?.data || []) {
+                                if (p?.id) profEnrichById.set(p.id, p);
+                            }
+                        }
+                    } catch { /* non-blocking profile enrichment */ }
+                }
+            }
+            const ticketRows = ticketRowsRaw.map((r) => {
+                const p = profEnrichById.get(r.user_id);
+                const o = promoOfferByUser.get(r.user_id);
+                if (!p && !o) return r;
+                return {
+                    ...r,
+                    ...(p ? {
+                        email_verified: p.email_verified === true,
+                        total_hands_played: Number(p.total_hands_played || 0),
+                    } : {}),
+                    ...(o ? {
+                        email_bounce_reason: o.email_bounce_reason || null,
+                        hold_reason: o.hold_reason || null,
+                        carrier_type: o.carrier_type || null,
+                    } : {}),
+                };
+            });
+
+            const settingsMap = Object.fromEntries(
+                (Array.isArray(adOfferSuite?.settings) ? adOfferSuite.settings : []).map((s) => [s.key, Number(s.value)])
+            );
+            const todayCentralStr = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+            let todayPaid = 0;
+            let pendingPhone = 0;
+            let pendingEmail = 0;
+            let manualReview = 0;
+            let autoIssuedTotal = 0;
+            let expiredTotal = 0;
+            const roiMap = new Map();
+
+            for (const o of promoOffersList) {
+                const prof = profEnrichById.get(o.user_id);
+                const hands = Number(prof?.total_hands_played || 0);
+                if (o.status === 'auto_issued') {
+                    autoIssuedTotal += 1;
+                    if (o.claimed_at) {
+                        const claimedDay = new Date(o.claimed_at).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+                        if (claimedDay === todayCentralStr) todayPaid += 1;
+                    }
+                } else if (o.status === 'manual_review') {
+                    manualReview += 1;
+                } else if (o.status === 'expired') {
+                    expiredTotal += 1;
+                } else if (o.status === 'pending') {
+                    if (prof && prof.phone_verified !== true) pendingPhone += 1;
+                    else if (prof && prof.email_verified !== true) pendingEmail += 1;
+                }
+
+                const rKey = `${o.ad_id || o.utm_campaign || 'untagged'}|${o.offer_type || 'unknown'}`;
+                if (!roiMap.has(rKey)) {
+                    roiMap.set(rKey, {
+                        key: rKey,
+                        adOrCampaign: o.ad_id || o.utm_campaign || 'Direct / Untagged',
+                        offerType: o.offer_type || 'unknown',
+                        signups: 0,
+                        autoPaid: 0,
+                        played1Plus: 0,
+                        played50Plus: 0,
+                        promoChipsCost: 0,
+                    });
+                }
+                const bucket = roiMap.get(rKey);
+                bucket.signups += 1;
+                if (o.status === 'auto_issued') {
+                    bucket.autoPaid += 1;
+                    bucket.promoChipsCost += Number(o.amount || 0);
+                }
+                if (hands >= 1) bucket.played1Plus += 1;
+                if (hands >= 50) bucket.played50Plus += 1;
+            }
+
+            const adOfferHealth = {
+                todayPaid,
+                dailyCap: Number.isFinite(settingsMap.kings_club_ad_offer_daily_cap) ? settingsMap.kings_club_ad_offer_daily_cap : 50,
+                minPromoWallet: Number.isFinite(settingsMap.kings_club_ad_offer_min_promo_wallet) ? settingsMap.kings_club_ad_offer_min_promo_wallet : 5000,
+                promoWalletBalance: adOfferSuite?.promoWalletBalance ?? null,
+                pausedAll: Number(settingsMap.kings_club_ad_offer_paused_all || 0) >= 1,
+                pausedChips25: Number(settingsMap.kings_club_ad_offer_paused_chips25 || 0) >= 1,
+                pausedTicket35: Number(settingsMap.kings_club_ad_offer_paused_ticket35 || 0) >= 1,
+                pendingPhone,
+                pendingEmail,
+                manualReview,
+                autoIssuedTotal,
+                expiredTotal,
+            };
+            const adOfferRoi = [...roiMap.values()]
+                .sort((a, b) => b.autoPaid - a.autoPaid || b.signups - a.signups)
+                .slice(0, 20);
             const funnelRows = Array.isArray(funnelRes?.data) ? funnelRes.data : [];
             const byCampaign = {};
             const byProvider = {};
@@ -443,6 +601,8 @@ async function handler(req, res) {
                 signupTrend,
                 kingsClubInvites,
                 kingsClubTickets: ticketRows,
+                adOfferHealth,
+                adOfferRoi,
                 selectedTicket: selectedTicket || null,
                 kingsClubAdFunnel,
                 metaLeadPipeline: typeof summarizeMetaLeadPipeline === 'function'

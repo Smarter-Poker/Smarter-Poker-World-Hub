@@ -226,11 +226,14 @@ async function handler(req, res) {
         // Kings Club paid ad offer auto-payout sweep (2026-12-20):
         //   1. Expires unused 35-chip promo tickets past 30 days (returns 35 chips to Midway Union promo wallet).
         //   2. Retries pending verified (phone + email) ad offers that waited on club join or freeze.
+        //   3. Sends 45-min verification nudges (SMS/email), Day 23/28 ticket expiry warnings,
+        //      24h first-hand activation nudges, and runs the silent auto-payout stall canary.
         // Rides this existing hourly schedule (zero net-new crons). Isolated try/catch.
         let kingsClubAdOffers = null;
         try {
             kingsClubAdOffers = await runKingsClubAdOfferSweep(sb, {
                 sendEmail: sendBulkEmail,
+                sendSms,
                 log: (m) => console.log(m),
             });
         } catch (e) {

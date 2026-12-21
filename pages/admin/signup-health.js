@@ -549,6 +549,8 @@ export default function SignupHealthDashboard(props) {
                 kingsClubInvites: json.kingsClubInvites || null,
                 selectedTicket: json.selectedTicket || null,
                 kingsClubTickets: Array.isArray(json.kingsClubTickets) ? json.kingsClubTickets : [],
+                adOfferHealth: json.adOfferHealth || null,
+                adOfferRoi: Array.isArray(json.adOfferRoi) ? json.adOfferRoi : [],
                 kingsClubAdFunnel: json.kingsClubAdFunnel || null,
                 hasPayload: true,
             }));
@@ -837,6 +839,8 @@ export default function SignupHealthDashboard(props) {
 
             <KingsClubTicketQueueCard
                 tickets={state.kingsClubTickets}
+                adOfferHealth={state.adOfferHealth}
+                adOfferRoi={state.adOfferRoi}
                 selectedTicket={state.selectedTicket}
                 nowMs={nowMs}
                 onReconciled={() => loadDashboard({ isRefresh: true })}
@@ -2098,14 +2102,24 @@ function LatestRealSignupsCard({ signups, nowMs }) {
     );
 }
 
-function KingsClubTicketQueueCard({ tickets, selectedTicket, onRowUpdated, onRowsUpdated, onReconciled, nowMs }) {
+function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selectedTicket, onRowUpdated, onRowsUpdated, onReconciled, nowMs }) {
     const [busyId, setBusyId] = useState(null);
     const [feedback, setFeedback] = useState(null);
     const [statusFilter, setStatusFilter] = useState('all');
     const [ticketSearch, setTicketSearch] = useState('');
     const [noteDrafts, setNoteDrafts] = useState({});
     const [copiedUserId, setCopiedUserId] = useState(null);
+    const [capDraft, setCapDraft] = useState('');
+    const [floorDraft, setFloorDraft] = useState('');
     const copyTimerRef = useRef(null);
+    const roiRows = Array.isArray(adOfferRoi) ? adOfferRoi : [];
+
+    useEffect(() => {
+        if (adOfferHealth) {
+            setCapDraft(String(adOfferHealth.dailyCap ?? 50));
+            setFloorDraft(String(adOfferHealth.minPromoWallet ?? 5000));
+        }
+    }, [adOfferHealth?.dailyCap, adOfferHealth?.minPromoWallet]);
     const rows = Array.isArray(tickets) ? tickets : [];
     const pendingCount = rows.filter((r) => r.ticket_status === 'pending').length;
     const issuedCount = rows.filter((r) => r.ticket_status === 'issued').length;
@@ -2277,8 +2291,57 @@ function KingsClubTicketQueueCard({ tickets, selectedTicket, onRowUpdated, onRow
         }
     };
 
-    const runAction = async (id, action) => {
-        setBusyId(`${id}:${action}`);
+    const updateControls = async (patch) => {
+        setBusyId('controls');
+        setFeedback(null);
+        try {
+            let token = await resolveFreshAccessToken(false);
+            if (!token) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
+            const sendReq = (bearer) => fetch('/api/admin/host-ticket-action', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${bearer}`,
+                },
+                credentials: 'include',
+                body: JSON.stringify({ action: 'update_ad_offer_controls', ...patch }),
+            });
+            let res = await sendReq(token);
+            if (res.status === 401) {
+                const refreshed = await resolveFreshAccessToken(true);
+                if (refreshed && refreshed !== token) {
+                    token = refreshed;
+                    res = await sendReq(token);
+                }
+            }
+            const json = await res.json().catch(() => ({}));
+            if (res.status === 403 && json?.requiresMfa) {
+                setFeedback({
+                    type: 'error',
+                    text: json.error || 'Second-Factor Verification Required For Auto-Payout Controls.',
+                    actionHref: buildMfaActionHref(Boolean(json.requiresEnrollment), '/admin/signup-health#kings-club-tickets'),
+                    actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+                });
+                return;
+            }
+            if (!res.ok) {
+                setFeedback({ type: 'error', text: json.error || `Control Update Failed (HTTP ${res.status})` });
+                return;
+            }
+            setFeedback({ type: 'ok', text: 'Auto-Payout Controls Saved.' });
+            if (typeof onReconciled === 'function') onReconciled();
+        } catch (err) {
+            setFeedback({ type: 'error', text: err?.message || 'Control Update Failed' });
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const runAction = async (id, action, extraPayload = null) => {
+        setBusyId(`${id}:${action}${extraPayload?.offerType ? `:${extraPayload.offerType}` : ''}`);
         setFeedback(null);
         try {
             let token = await resolveFreshAccessToken(false);
@@ -2289,7 +2352,12 @@ function KingsClubTicketQueueCard({ tickets, selectedTicket, onRowUpdated, onRow
             const noteText = Object.prototype.hasOwnProperty.call(noteDrafts, id)
                 ? String(noteDrafts[id] || '').trim()
                 : undefined;
-            const payload = noteText !== undefined ? { id, action, notes: noteText } : { id, action };
+            const payload = {
+                id,
+                action,
+                ...(noteText !== undefined ? { notes: noteText } : {}),
+                ...(extraPayload && typeof extraPayload === 'object' ? extraPayload : {}),
+            };
             const sendReq = (bearer) => fetch('/api/admin/host-ticket-action', {
                 method: 'POST',
                 headers: {
@@ -2340,6 +2408,7 @@ function KingsClubTicketQueueCard({ tickets, selectedTicket, onRowUpdated, onRow
                 mark_duplicate: 'Entry Marked Duplicate.',
                 mark_declined: 'Entry Marked Declined.',
                 approve_and_payout: 'Auto-Payout Disbursed From Midway Union Promo Wallet.',
+                resend_verify_email: 'Fresh 6-Digit Email Verification Code Sent To Player.',
                 send_reminder: json.alreadySent
                     ? 'Reminder Was Already Sent Earlier.'
                     : `Ticket Ready Reminder Sent (Email: ${json.emailSent ? 'Yes' : 'No'}, SMS: ${json.smsSent ? 'Yes' : 'No'}).`,
@@ -2420,6 +2489,96 @@ function KingsClubTicketQueueCard({ tickets, selectedTicket, onRowUpdated, onRow
                     </a>
                 </div>
             </div>
+
+            {adOfferHealth && !selectedTicket && (
+                <div
+                    data-testid="ad-offer-health-controls"
+                    style={{
+                        marginBottom: 16,
+                        padding: 14,
+                        border: '1px solid #2b4663',
+                        background: '#081423',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 12,
+                    }}
+                >
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                            <span style={{ ...S.attrBadge, borderColor: '#10b981', color: '#6ee7b7' }}>
+                                Today Auto-Paid: {adOfferHealth.todayPaid} / {adOfferHealth.dailyCap}
+                            </span>
+                            <span style={S.attrBadge}>
+                                Promo Wallet: {adOfferHealth.promoWalletBalance != null ? Math.floor(adOfferHealth.promoWalletBalance).toLocaleString() : 'Unknown'} Chips (Floor: {Number(adOfferHealth.minPromoWallet || 0).toLocaleString()})
+                            </span>
+                            <span style={S.attrBadge}>Pending Phone: {adOfferHealth.pendingPhone}</span>
+                            <span style={S.attrBadge}>Pending Email: {adOfferHealth.pendingEmail}</span>
+                            <span style={{ ...S.attrBadge, color: adOfferHealth.manualReview > 0 ? '#fca5a5' : '#bdd0e2' }}>
+                                Manual Review: {adOfferHealth.manualReview}
+                            </span>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                            <button
+                                type="button"
+                                disabled={busyId !== null}
+                                onClick={() => updateControls({ pausedAll: !adOfferHealth.pausedAll })}
+                                style={adOfferHealth.pausedAll ? S.actionBtnDanger : S.actionBtnSecondary}
+                            >
+                                {adOfferHealth.pausedAll ? 'Resume All Auto-Payouts' : 'Pause All Auto-Payouts'}
+                            </button>
+                            <button
+                                type="button"
+                                disabled={busyId !== null}
+                                onClick={() => updateControls({ pausedChips25: !adOfferHealth.pausedChips25 })}
+                                style={adOfferHealth.pausedChips25 ? S.actionBtnDanger : S.actionBtnSecondary}
+                            >
+                                {adOfferHealth.pausedChips25 ? 'Resume 25 Chips' : 'Pause 25 Chips'}
+                            </button>
+                            <button
+                                type="button"
+                                disabled={busyId !== null}
+                                onClick={() => updateControls({ pausedTicket35: !adOfferHealth.pausedTicket35 })}
+                                style={adOfferHealth.pausedTicket35 ? S.actionBtnDanger : S.actionBtnSecondary}
+                            >
+                                {adOfferHealth.pausedTicket35 ? 'Resume 35 Ticket' : 'Pause 35 Ticket'}
+                            </button>
+                        </div>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', fontSize: 12, color: '#cbd5e1' }}>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <span>Daily Cap:</span>
+                            <input
+                                type="number"
+                                min={0}
+                                max={500}
+                                value={capDraft}
+                                onChange={(e) => setCapDraft(e.target.value)}
+                                style={{ ...S.builderInput, width: 76, padding: '4px 8px', fontSize: 12 }}
+                            />
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <span>Promo Wallet Floor:</span>
+                            <input
+                                type="number"
+                                min={0}
+                                max={1000000}
+                                step={100}
+                                value={floorDraft}
+                                onChange={(e) => setFloorDraft(e.target.value)}
+                                style={{ ...S.builderInput, width: 104, padding: '4px 8px', fontSize: 12 }}
+                            />
+                        </label>
+                        <button
+                            type="button"
+                            disabled={busyId !== null}
+                            onClick={() => updateControls({ dailyCap: Number(capDraft), minPromoWallet: Number(floorDraft) })}
+                            style={S.actionBtnPrimary}
+                        >
+                            {busyId === 'controls' ? 'Saving...' : 'Save Limits'}
+                        </button>
+                    </div>
+                </div>
+            )}
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14, alignItems: 'center' }} role="group" aria-label="Filter Ticket Queue">
                 <input
@@ -2526,6 +2685,14 @@ function KingsClubTicketQueueCard({ tickets, selectedTicket, onRowUpdated, onRow
                                             <div style={{ fontSize: 12, color: row.phone_verified ? '#65e8aa' : '#aabcc4' }}>
                                                 Phone: {row.phone_verified ? 'Verified' : 'Unverified'}
                                             </div>
+                                            <div style={{ fontSize: 12, color: row.email_verified ? '#65e8aa' : '#aabcc4' }}>
+                                                Email: {row.email_verified ? 'Verified' : 'Unverified'}
+                                            </div>
+                                            {row.email_bounce_reason && (
+                                                <div style={{ fontSize: 12, color: '#fca5a5', fontWeight: 700 }}>
+                                                    Bounced: {row.email_bounce_reason}
+                                                </div>
+                                            )}
                                             <div style={{ fontSize: 12, color: row.first_hand_played ? '#65e8aa' : '#aabcc4' }}>
                                                 First Hand: {row.first_hand_played ? 'Played' : 'Pending'}
                                             </div>
@@ -2556,6 +2723,11 @@ function KingsClubTicketQueueCard({ tickets, selectedTicket, onRowUpdated, onRow
                                                     Exp: {new Date(row.auto_payout_expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                                                 </div>
                                             )}
+                                            {row.hold_reason && (
+                                                <div style={{ fontSize: 12, color: '#fca5a5', marginTop: 2 }}>
+                                                    Hold: {row.hold_reason}
+                                                </div>
+                                            )}
                                         </td>
                                         <td style={S.td}>
                                             <input
@@ -2576,6 +2748,36 @@ function KingsClubTicketQueueCard({ tickets, selectedTicket, onRowUpdated, onRow
                                                         style={{ ...S.actionBtnPrimary, background: '#059669', borderColor: '#10b981', opacity: busyId !== null ? 0.6 : 1 }}
                                                     >
                                                         {busyId === `${row.id}:approve_and_payout` ? 'Paying...' : `Auto-Pay ${row.offer_type === 'chips25' ? '25 Chips' : '35 Ticket'}`}
+                                                    </button>
+                                                )}
+                                                {row.ticket_status !== 'issued' && !row.offer_type && !isRejected && (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            disabled={busyId !== null}
+                                                            onClick={() => runAction(row.id, 'approve_and_payout', { offerType: 'chips25' })}
+                                                            style={{ ...S.actionBtnPrimary, background: '#059669', borderColor: '#10b981', opacity: busyId !== null ? 0.6 : 1 }}
+                                                        >
+                                                            {busyId === `${row.id}:approve_and_payout:chips25` ? 'Paying...' : 'Pay 25 Chips'}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            disabled={busyId !== null}
+                                                            onClick={() => runAction(row.id, 'approve_and_payout', { offerType: 'ticket35' })}
+                                                            style={{ ...S.actionBtnPrimary, background: '#0369a1', borderColor: '#38bdf8', opacity: busyId !== null ? 0.6 : 1 }}
+                                                        >
+                                                            {busyId === `${row.id}:approve_and_payout:ticket35` ? 'Paying...' : 'Pay 35 Ticket'}
+                                                        </button>
+                                                    </>
+                                                )}
+                                                {!isRejected && row.email_verified !== true && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={busyId !== null}
+                                                        onClick={() => runAction(row.id, 'resend_verify_email')}
+                                                        style={{ ...S.actionBtnSecondary, opacity: busyId !== null ? 0.6 : 1 }}
+                                                    >
+                                                        {busyId === `${row.id}:resend_verify_email` ? 'Sending...' : 'Resend Email Code'}
                                                     </button>
                                                 )}
                                                 {row.ticket_status !== 'issued' && (
@@ -2625,6 +2827,39 @@ function KingsClubTicketQueueCard({ tickets, selectedTicket, onRowUpdated, onRow
                             })}
                         </tbody>
                     </table>
+                </div>
+            )}
+            {roiRows.length > 0 && !selectedTicket && (
+                <div style={{ marginTop: 18 }} data-testid="ad-offer-roi-table">
+                    <h3 style={S.attrSubhead}>Ad-Offer Auto-Payout ROI (Last 30 Days)</h3>
+                    <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Ad Offer ROI">
+                        <table style={S.table}>
+                            <thead>
+                                <tr>
+                                    <th style={S.th}>Ad ID Or Campaign</th>
+                                    <th style={S.th}>Offer</th>
+                                    <th style={S.th}>Signups</th>
+                                    <th style={S.th}>Auto-Paid</th>
+                                    <th style={S.th}>Played 1+ Hand</th>
+                                    <th style={S.th}>Played 50+ Hands</th>
+                                    <th style={S.th}>Promo Chips Cost</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {roiRows.map((r) => (
+                                    <tr key={r.key}>
+                                        <td style={S.td}><code>{r.adOrCampaign}</code></td>
+                                        <td style={S.td}>{r.offerType === 'chips25' ? '25 Chips' : r.offerType === 'ticket35' ? '35 Ticket' : r.offerType}</td>
+                                        <td style={S.td}>{r.signups}</td>
+                                        <td style={S.td}>{r.autoPaid}</td>
+                                        <td style={S.td}>{r.played1Plus}</td>
+                                        <td style={S.td}>{r.played50Plus}</td>
+                                        <td style={S.td}>{Number(r.promoChipsCost || 0).toLocaleString()} Chips</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             )}
         </section>
