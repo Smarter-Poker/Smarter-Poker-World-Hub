@@ -57,15 +57,25 @@ export function rememberFeedChange(changes, id, patch, insert = false) {
 // The API validates ownership, visibility and current privileges. A burst of
 // INSERTs or ticket updates needs a bounded batched read, not one full feed
 // per event. A newer version while fetching takes a single trailing read.
-export function createJoinRefresh({ request, apply, failed, batchMs = 80 }) {
+export function createJoinRefresh({ request, apply, failed, overflow, batchMs = 80 }) {
     const waiting = new Set();
     const cancelled = new Set();
+    // Two pages of distinct changes between full snapshots is the point
+    // where one bounded page refresh is cheaper than retaining more IDs.
+    const touched = new Set();
+    let catchUp = false;
     let active = false, timer, closed = false, generation = 0;
     function schedule() {
-        if (!closed && !active && !timer && waiting.size) timer = setTimeout(flush, batchMs);
+        if (!closed && !active && !timer && (catchUp || waiting.size)) timer = setTimeout(flush, batchMs);
     }
     async function flush() {
         timer = null;
+        if (!closed && catchUp) {
+            catchUp = false;
+            touched.clear();
+            overflow();
+            return;
+        }
         if (closed || !waiting.size) return;
         const ids = Array.from(waiting).slice(0, 30);
         ids.forEach(id => waiting.delete(id));
@@ -75,24 +85,34 @@ export function createJoinRefresh({ request, apply, failed, batchMs = 80 }) {
         try {
             const result = await request(ids);
             if (!result?.success || !Array.isArray(result.notifications)) throw new Error('Join Details Unavailable');
-            if (!closed && generation === current) {
+            if (!closed && !catchUp && generation === current) {
                 const rows = new Map(result.notifications.map(row => [row.id, row]));
                 for (const id of ids) if (!waiting.has(id) && !cancelled.has(id)) apply(id, rows.get(id));
             }
         } catch (error) {
             const failedIds = ids.filter(id => !waiting.has(id) && !cancelled.has(id));
-            if (!closed && generation === current && failedIds.length) failed(error, failedIds);
+            if (!closed && !catchUp && generation === current && failedIds.length) failed(error, failedIds);
         } finally {
             if (generation === current) { active = false; schedule(); }
         }
     }
     return {
-        queue(id) { if (!closed) { waiting.add(id); schedule(); } },
+        queue(id) {
+            if (closed || catchUp) return false;
+            if (overflow && touched.add(id).size > 120) {
+                catchUp = true;
+                waiting.clear();
+            } else waiting.add(id);
+            schedule();
+            return !catchUp;
+        },
         cancel(id) { waiting.delete(id); if (active) cancelled.add(id); },
         // A full catch-up supersedes any outstanding partial hydration. The
         // prior network response must not restore revoked privileges or rows.
         reset() {
             generation++;
+            catchUp = false;
+            touched.clear();
             waiting.clear();
             cancelled.clear();
             clearTimeout(timer);

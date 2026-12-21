@@ -18,13 +18,14 @@ export function welcomeRecipients(rows, actorId) {
     const eligible = new Map();
     for (const row of rows) {
         const { id, joinNotice: notice } = row;
-        if (!uuid(id) || !uuid(notice?.playerId) || !uuid(notice.clubId) ||
+        if (notice?.stale || row.data?.join_closed || row.data?.join_dismissed || !uuid(id) || !uuid(notice?.playerId) || !uuid(notice.clubId) ||
             !canUseWelcome(row, actorId, notice.playerId, id)) continue;
         // One DM per person in a batch, including a player in multiple clubs.
         if (eligible.has(notice.playerId)) continue;
         eligible.set(notice.playerId, {
             id, actorId, recipientId: notice.playerId, clubId: notice.clubId,
             player: row.actor_name || 'Player', playerNumber: notice.playerNumber || null,
+            campaign: notice.campaign || notice.ticket?.campaign || null,
             club: notice.clubName || 'the club',
         });
     }
@@ -49,7 +50,7 @@ export function validPreview(preview) {
 }
 
 function unchanged(target, current) {
-    return current && ['id', 'actorId', 'recipientId', 'clubId', 'player', 'playerNumber', 'club']
+    return current && ['id', 'actorId', 'recipientId', 'clubId', 'player', 'playerNumber', 'club', 'campaign']
         .every(key => target[key] === current[key]);
 }
 

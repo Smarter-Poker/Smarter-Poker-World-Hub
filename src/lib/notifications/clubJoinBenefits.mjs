@@ -1,3 +1,4 @@
+import { selectInBatches } from '../inBatches.mjs';
 import { isPlatformAdminProfile } from '../adminSecondFactor.js';
 import { KINGS_CLUB_UUID } from '../acquisition/hostInviteTicketAlert.mjs';
 
@@ -28,12 +29,18 @@ function ticketStatus(row) {
     return 'Review Needed';
 }
 
-function ticketView(row) {
+function ticketView(row, issued) {
     const sourceName = campaignPart(row.utm_source);
     const campaign = campaignPart(row.utm_campaign);
     return {
         label: row.offer_type === 'chips25' ? 'Promo Chips' : 'Tournament Ticket',
         status: ticketStatus(row),
+        paid: /^(?:paid[_ -]?(?:social|search)?|ppc|cpc|cpm|ads?)$/i.test(row.utm_medium || ''),
+        // An issued offer is not evidence that the ticket is still usable.
+        unused: row.offer_type === 'ticket35' && ticketStatus(row) === 'Issued' &&
+            issued?.holder_id === row.user_id && issued?.club_id === row.club_id &&
+            issued?.status === 'active' && !issued.redeemed_at && !issued.cancelled_at &&
+            (!row.auto_payout_expires_at || Date.parse(row.auto_payout_expires_at) > Date.now()),
         sourceName: sourceName || 'Invite Link',
         campaign,
         source: [...new Set([sourceName, campaign].filter(Boolean))].join(' / ') || 'Invite Link',
@@ -75,7 +82,7 @@ export async function readJoinBenefits(db, active) {
     for (let start = 0; start < pairs.length; start += 40) {
         const batch = pairs.slice(start, start + 40);
         requests.push(db.from('club_invite_ticket_queue')
-            .select('id,user_id,inviter_id,invite_code,ticket_status,auto_payout_status,offer_type,utm_source,utm_campaign')
+            .select('id,user_id,club_id,inviter_id,invite_code,ticket_status,auto_payout_status,auto_payout_ticket_id,auto_payout_expires_at,offer_type,utm_source,utm_medium,utm_campaign')
             .eq('club_id', KINGS_CLUB_UUID).or(batch.join(',')).limit(batch.length));
     }
     let unavailable = !invites || !bonuses;
@@ -87,14 +94,27 @@ export async function readJoinBenefits(db, active) {
         }
         for (const row of result.value.data || []) tickets.set(row.user_id, row);
     }
+    const issued = new Map();
+    try {
+        const ids = [...tickets.values()].filter(t => t.offer_type === 'ticket35' && t.auto_payout_ticket_id)
+            .map(t => t.auto_payout_ticket_id);
+        const { data, error } = await selectInBatches(ids, batch => db.from('tournament_tickets')
+            .select('id,club_id,holder_id,status,redeemed_at,cancelled_at').eq('club_id', KINGS_CLUB_UUID).in('id', batch));
+        if (error) throw error;
+        for (const row of data) issued.set(row.id, row);
+    } catch (error) {
+        unavailable = true;
+        console.warn('[Notifications] Ticket Status Unavailable', error?.code || 'read_failed');
+    }
     for (const [n, {playerId}] of active) {
         const details = {};
         if (unavailable) details.benefitsUnavailable = true;
         const invite = accepted.get(playerId);
         const ticket = tickets.get(playerId);
-        if (invite && ticket && (!n.data?.inviter_id || invite.inviter_id === n.data.inviter_id) &&
+        if (invite && (!n.data?.inviter_id || invite.inviter_id === n.data.inviter_id)) details.acceptedInvite = true;
+        if (details.acceptedInvite && ticket &&
             ticket.inviter_id === invite.inviter_id && ticket.invite_code === invite.code) {
-            details.ticket = ticketView(ticket);
+            details.ticket = ticketView(ticket, issued.get(ticket.auto_payout_ticket_id));
         }
         const bonus = bonuses?.find(b => b.user_id === playerId);
         if (bonus?.status === 'claimed') details.bonusStatus = 'Claimed';

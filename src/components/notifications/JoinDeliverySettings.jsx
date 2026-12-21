@@ -181,9 +181,13 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
                 <button type="button" className={button} disabled={saving || volume === (options.volume ?? 35)}
                     onClick={() => save('volume',volume)}>Save Volume</button>
             </div>
+            <Choice label="Hide Club Activity On Lock Screens" checked={options.privatePreview === true}
+                disabled={saving} onChange={v => save('privatePreview',v)} />
+            <p className={hint}>Push Alerts Never Include Player Names, Club Names Or Referral Codes.</p>
             {preview && <div role="status" className="mt-3 rounded-lg bg-slate-800 p-3">
                 <p className={hint}>Push Preview</p>
-                <strong>New Club Activity</strong><p>Open Smarter Poker To View Club Joins</p>
+                <strong>{options.privatePreview ? 'Smarter Poker' : 'New Club Activity'}</strong>
+                <p>{options.privatePreview ? 'New Notification' : 'Open Smarter Poker To View Club Joins'}</p>
             </div>}
             <p className={hint}>Preview Plays At The Selected Volume. Your Phone Controls System Alert Volume. Zero Silences Join Alerts.</p>
         </details>
@@ -197,7 +201,18 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
                     {active.map(d => <option key={d.id} value={d.id}>{d.label} · {d.id.slice(-6)}{localId === d.deviceId ? ' (This Device)' : ''}</option>)}
                 </select>
             </label>
-            <p className={hint}>Other Devices Still Receive Silent Banners Where Supported. Browser And Installed App Registrations May Look Alike. Remove Only Devices You Recognize.</p>
+            <Choice label="Send Banners Only To The Selected Device" checked={options.singleDevice === true}
+                disabled={saving || (!primary && !options.singleDevice)} onChange={v => save('singleDevice',v)} />
+            {!options.primaryDevice && <p className={hint}>Choose A Device Above To Limit Join Banners.</p>}
+            {options.primaryDevice && !options.singleDevice && <p className={hint}>Other Devices Still Receive Silent Banners Where Supported.</p>}
+            {options.singleDevice && <>
+                <Choice label="Allow One Backup Device" checked={options.failover === true}
+                    disabled={saving || (!primary && !options.failover)} onChange={v => save('failover',v)} />
+                <p className={hint}>{options.failover
+                    ? 'If The Device Is Removed Or Its Registration Expires, Use The Most Recently Confirmed Other Device. Never Retry An Unconfirmed Send.'
+                    : 'A Removed Or Expired Device Pauses Banners Until You Choose Another.'}</p>
+            </>}
+            <p className={hint}>A Foreground Alert Takes Priority Over Push. Browser And Installed App Registrations May Look Alike. Remove Only Devices You Recognize.</p>
             {!state.devices.length && <p className={hint}>No Devices Enrolled.</p>}
             {state.devices.map(d => <div key={d.id} className="mt-2 break-words rounded-lg bg-slate-800 p-3">
                 <strong>{d.label} · {d.id.slice(-6)}</strong>{d.deviceId && d.deviceId === localId && ' (This Device)'}

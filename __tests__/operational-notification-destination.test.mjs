@@ -82,7 +82,7 @@ function gateway(options = {}) {
       const insertReply = (singular) => {
         if (options.insertThrows) return Promise.reject(new Error('socket hang up'));
         if (options.insertError) return Promise.resolve({ data: null, error: { message: 'original persistence refused' } });
-        const rows = options.storeOnly && routed ? [] : [{ id: options.invalidInsertId ? 'invalid' : db.id }];
+        const rows = options.suppressed || (options.storeOnly && routed) ? [] : [{ id: options.invalidInsertId ? 'invalid' : db.id }];
         if (!singular) return Promise.resolve({ data: call.selected ? rows : null, error: null });
         if (rows.length !== 1) {
           db.captured = false; // PostgREST condemns the transaction: capture and receipt are gone
@@ -478,4 +478,24 @@ test('actual gateway refuses a non-owner platform alert before any persistence o
  const g=gateway();const out=await g.notify({userId:OTHER,type:'system',title:'Push Health Alert'});
  assert.equal(out.ok,false);assert.equal(out.refused,'platform_alert_recipient_not_allowed');
  assert.equal(g.calls.length,0);assert.equal(g.originals.length,0);assert.equal(g.sent.length,0);
+});
+
+test('an explicitly suppressed social notification never becomes a standalone phone alert', async () => {
+  const g = gateway({ suppressed: true });
+  const out = await g.notify({ userId: OTHER, type: 'friend_request', title: 'New Request' });
+  assert.equal(out.ok, false);
+  assert.equal(out.push.reason, 'notification_suppressed');
+  assert.equal(g.sent.length, 0);
+});
+
+test('an unknown insert outcome cannot bypass the actor and admission checks in the database', async () => {
+  for (const failure of [{insertThrows:true},{insertError:true}]) {
+    for (const fields of [{actorId:OTHER}, {data:{sender_id:OTHER}}, {data:{referee_id:OTHER}}, {type:'member_joined'}, {type:'club_invite_joined'}]) {
+      const g = gateway(failure);
+      const out = await g.notify({ userId: OTHER, type: 'friend_request', title: 'New Request', ...fields });
+      assert.equal(out.ok, false);
+      assert.equal(out.push.reason, 'notification_unconfirmed');
+      assert.equal(g.sent.length, 0);
+    }
+  }
 });

@@ -107,12 +107,13 @@ test('foreground join sound is scoped to the current account, one tab and one cu
     const row = { id: 'one', type: 'member_joined', data: { join_delivery: true }, user_id: 'a', created_at: new Date(now).toISOString() };
     let lock = Promise.resolve();
     const browser = {
+        fetch: async () => ({ ok:true, json:async()=>({ claimed:true }) }),
         document: { visibilityState: 'visible' }, location: { pathname: '/hub/notifications' },
         navigator: { locks: { request: (_, fn) => lock = lock.then(fn) } },
         localStorage: { getItem: key => store.get(key), setItem: (key, value) => store.set(key, value) },
         Audio: class { constructor(url) { this.url = url; } play() { cues.push(this.url); } },
     };
-    const play = (r, t = now) => playJoinSound(r, () => 'a', browser, t);
+    const play = (r, t = now) => playJoinSound(r, () => 'a', browser, t, () => 'fixture');
     await Promise.all([play(row), play(row), play({ ...row, id: 'two' })]);
     assert.equal(cues.length, 1);
     // A successful GET and a play() call both passed with a header-only file.
@@ -165,11 +166,11 @@ test('an observed read can be shared but a failed save is never replayed', async
 
 test('foreground audio honors primary device and volume and never plays older recovered or restored arrivals', async () => {
     const now = Date.now(), store = new Map([['smarter-poker-push-device-id', 'my-browser']]), volumes = [];
-    const browser = { navigator: { onLine: true }, location: { pathname: '/hub' }, document: { visibilityState: 'visible', hasFocus: () => true },
+    const browser = { fetch:async()=>({ ok:true,json:async()=>({claimed:true}) }), navigator: { onLine: true }, location: { pathname: '/hub' }, document: { visibilityState: 'visible', hasFocus: () => true },
         localStorage: { getItem: key => store.get(key), setItem: (key, value) => store.set(key, value) },
         Audio: class { play() { volumes.push(this.volume); } } };
     const play = data => playJoinSound({ id: 'event', user_id: 'me', type: 'member_joined', created_at: new Date(now).toISOString(),
-        data: { join_delivery: true, ...data } }, () => 'me', browser, now);
+        data: { join_delivery: true, ...data } }, () => 'me', browser, now, () => 'fixture');
     for (const params of [{ join_volume: 0 }, { join_primary_device: 'other' }, { join_closed: true }, { recovered: true },
         { event_at: new Date(now - 61000).toISOString() }, { join_was_dismissed: true }]) assert.equal(await play(params), false);
     browser.navigator.onLine = false;
@@ -208,5 +209,23 @@ test('a reconnect supersedes partial detail reads and a dismissal cancels a late
     pending[0]();
     await settle();
     assert.deepEqual(applied, ['fresh']);
+    load.close();
+});
+
+test('a storm of distinct joins coalesces into a single bounded authoritative snapshot, then resumes targeted reads', async () => {
+    const requests=[], seen=[];
+    let snapshots=0;
+    const load=createJoinRefresh({batchMs:0, apply:id=>seen.push(id), failed:assert.fail,
+        request:async ids=>{requests.push(ids);return {success:true,notifications:ids.map(id=>({id}))};},
+        overflow:()=>{snapshots++;load.reset();}});
+    let accepted=0;
+    for(let id=0;id<10000;id++) if(load.queue(id)) accepted++;
+    assert.equal(accepted,120);
+    await new Promise(resolve=>setTimeout(resolve,10));
+    assert.equal(snapshots,1);
+    assert.equal(requests.length,0);
+    load.queue('after');
+    await new Promise(resolve=>setTimeout(resolve,10));
+    assert.deepEqual(seen,['after']);
     load.close();
 });

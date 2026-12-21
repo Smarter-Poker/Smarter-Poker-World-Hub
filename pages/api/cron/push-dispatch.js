@@ -42,6 +42,7 @@ import { isAccountingPush, deliverAccountingPush, releaseAccountingPush } from '
 import { isTournamentReminder, deliverTournamentReminder } from '../../../src/lib/push/tournament-reminder-delivery';
 import { loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch } from '../../../src/lib/push/push-gate';
 import { loadNotificationPushFacts } from '../../../src/lib/notifications/turnedOff.mjs';
+import { sendJoinAlerts } from '../../../src/lib/push/joinDeviceDelivery.mjs';
 import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from '../../../src/lib/push/device-receipt';
 import { notePushAccepted } from '../../../src/lib/push/receipt-gap.mjs';
 import { dispatchNoticeSmsBackups } from '../../../src/lib/push/sms-backup.mjs';
@@ -475,7 +476,6 @@ async function processClaimedRows(supabase, claimedRows, {
                     if (fact.recovered) { suppress(row, 'join_recovered'); continue; }
                     if (fact.pushOff || choices.mutedUntil > Date.now() || event?.push === false || club?.push === false ||
                         (choices.favoritesOnly === true && !favorite)) { suppress(row, 'join_preferences_disabled'); continue; }
-                    row.primaryDevice = choices.primaryDevice || null;
                     row.feedOff = fact.feedOff || event?.feed === false || club?.feed === false;
                     row.joinDeadline = Date.parse(row.created_at) + 5 * 60_000;
                     if (!Number.isFinite(row.joinDeadline) || row.joinDeadline <= Date.now()) {
@@ -736,7 +736,7 @@ async function processClaimedRows(supabase, claimedRows, {
 
             const { data: subs, error: subsErr } = await supabase
                 .from('push_subscriptions')
-                .select(row.confirmedJoin ? SUBSCRIPTION_COLUMNS + ',device_id,created_at' : SUBSCRIPTION_COLUMNS)
+                .select(row.confirmedJoin ? SUBSCRIPTION_COLUMNS + ',device_id,created_at,rotation_revision::text' : SUBSCRIPTION_COLUMNS)
                 .eq('user_id', row.recipient_user_id)
                 .eq('is_active', true);
 
@@ -753,18 +753,7 @@ async function processClaimedRows(supabase, claimedRows, {
                 continue;
             }
 
-            // The account may have identical phones. Only a stable enrollment
-            // identity or the exact endpoint establishes the same destination.
             let destinations = subs;
-            if (row.confirmedJoin && subs?.length) {
-                const seen = new Set();
-                destinations = [...subs].sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at)).filter(sub => {
-                    const keys = [sub.endpoint, sub.device_id].filter(Boolean);
-                    if (keys.some(k => seen.has(k))) return false;
-                    keys.forEach(k => seen.add(k));
-                    return true;
-                });
-            }
             if (!destinations || destinations.length === 0) {
                 const { error: noSubErr } = await supabase.from('push_outbox')
                     .update({ status: 'skipped', failure_reason: 'no_subscription' })
@@ -855,19 +844,32 @@ async function processClaimedRows(supabase, claimedRows, {
                 return sendPush(sub, withDeviceReceipt(payload, row.id, token),
                     typeof ttl === 'number' ? { ttl } : undefined);
             }
-            const results = await Promise.all(
-                destinations.map(sub => deliverToDevice(sub,
-                    row.confirmedJoin && row.primaryDevice && sub.device_id !== row.primaryDevice
-                        ? { ...payload, silent: true } : payload))
-            );
+            let results;
+            if (row.confirmedJoin) {
+                const delivery = await sendJoinAlerts(supabase, row, destinations, payload, joinOnly ? 'immediate' : 'scheduled', sendPush);
+                const { data: saved, error } = await supabase.from('push_outbox').update({
+                    status: delivery.status, failure_reason: delivery.reason,
+                    ...(delivery.status === 'sent' ? { sent_at: new Date().toISOString() } : {}),
+                }).eq('id', row.id).eq('status', 'processing').eq('claimed_at', row.claimed_at).select('id');
+                if (error || saved?.length !== 1) stats.failed += 1;
+                else stats[delivery.status] += 1;
+                destinations = delivery.attempts.map(a => a.sub);
+                results = delivery.attempts.map(a => a.result);
+            } else {
+                results = await Promise.all(destinations.map(sub => deliverToDevice(sub, payload)));
+            }
 
             await Promise.all(results.map(async (result, i) => {
                 const sub = destinations[i];
                 if (result.ok) {
                     accepted += 1;
-                    await supabase.from('push_subscriptions')
+                    const success = supabase.from('push_subscriptions')
                         .update({ last_used_at: nowIso, failure_count: 0, last_failure_reason: null })
                         .eq('id', sub.id);
+                    if (row.confirmedJoin) {
+                        const ack = await success.eq('user_id', row.recipient_user_id).eq('rotation_revision', sub.rotation_revision).select('id');
+                        if (ack.error || ack.data?.length !== 1) return;
+                    } else await success;
                     // Accepted is not shown: a subscription that never sends a
                     // receipt again is retired here (src/lib/push/receipt-gap.mjs).
                     if (await notePushAccepted(supabase, sub)) stats.deactivated += 1;
@@ -875,16 +877,24 @@ async function processClaimedRows(supabase, claimedRows, {
                 }
                 lastError = result.error;
                 if (result.expired) {
-                    stats.deactivated += 1;
-                    await supabase.from('push_subscriptions')
+                    const retirement = supabase.from('push_subscriptions')
                         .update({
                             is_active: false,
                             last_failure_reason: `expired_${result.statusCode || 410}`,
                             updated_at: nowIso,
                         })
                         .eq('id', sub.id);
+                    if (row.confirmedJoin) {
+                        const ack = await retirement.eq('user_id', row.recipient_user_id).eq('rotation_revision', sub.rotation_revision).select('id');
+                        if (ack.error) stats.failed += 1;
+                        else if (ack.data?.length === 1) stats.deactivated += 1;
+                    } else {
+                        await retirement;
+                        stats.deactivated += 1;
+                    }
                     return;
                 }
+                if (row.confirmedJoin) return; // An uncertain outcome cannot retire a device.
                 // Shared with deliverPushNow so the two delivery paths cannot
                 // drift. This copy previously incremented failure_count and
                 // never acted on it, so a permanently-failing endpoint was
@@ -896,6 +906,7 @@ async function processClaimedRows(supabase, claimedRows, {
                 }
             }));
 
+            if (row.confirmedJoin) continue;
             if (accepted > 0) {
                 stats.sent += 1;
                 const { error: sentErr } = await supabase.from('push_outbox')

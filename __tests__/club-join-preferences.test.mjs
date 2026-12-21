@@ -92,7 +92,8 @@ test('settings scope clubs, players and devices to the session and never expose 
 test('validated preference saves and explicit retirement cannot target a different account',async()=>{
     const {request,calls}=fixture();
     for(const body of [
-        {scope:'global',key:'volume',value:101}, {scope:'global',key:'mutedUntil',value:-1},
+        {scope:'global',key:'privatePreview',value:'true'}, {scope:'global',key:'failover',value:1},
+        {scope:'global',key:'singleDevice',value:1}, {scope:'global',key:'volume',value:101}, {scope:'global',key:'mutedUntil',value:-1},
         {scope:'global',key:'email',value:true}, {scope:'events',id:'__proto__',key:'feed',value:false},
         {scope:'clubs',id:id(6),key:'email',value:'false'}, {scope:'players',id:'corrupt',key:'favorite',value:true},
     ]) assert.equal((await request('PATCH',body)).code,400);
@@ -101,7 +102,8 @@ test('validated preference saves and explicit retirement cannot target a differe
     for (const body of [
         {scope:'global',key:'volume',value:50}, {scope:'events',id:'inviter',key:'push',value:false},
         {scope:'clubs',id:id(6),key:'favorite',value:true}, {scope:'players',id:id(8),key:'favorite',value:true},
-        {scope:'global',key:'mutedUntil',value:15}, {scope:'global',key:'primaryDevice',value:id(2)},
+        {scope:'global',key:'singleDevice',value:true}, {scope:'global',key:'failover',value:false},
+        {scope:'global',key:'privatePreview',value:true}, {scope:'global',key:'mutedUntil',value:15}, {scope:'global',key:'primaryDevice',value:id(2)},
     ]) {
         assert.equal((await request('PATCH',{...body,userId:id(9)})).code,200);
         assert.equal(calls.at(-1).args.p_user_id,viewer);
@@ -165,4 +167,61 @@ test('the player picker keeps 100 recent and 100 older favorites in bounded requ
     const result = await request('GET');
     assert.equal(result.code, 200);
     assert.deepEqual(result.body.players.map(player => player.id), players);
+});
+
+test('visible Hub sound requests one authenticated claim and rechecks the account after acknowledgement', async()=>{
+    const {playJoinSound}=await import('../src/lib/notifications/joinSound.mjs');
+    const hook=read('src/hooks/useUnreadCount.jsx');
+    assert.match(hook,/playJoinSound\(payload.new, \(\) => identityRef.current, window, Date.now\(\), getAccessToken\)/);
+    const now=Date.now(), row={id:id(10),user_id:viewer,type:'member_joined',data:{join_delivery:true},created_at:new Date(now).toISOString()};
+    for (const outcome of ['allowed','denied','switched','offline','unauthenticated']) {
+        const requests=[],claims=[],played=[];
+        let account=viewer;
+        const route=execute('pages/api/notifications/join-settings.js','handler',{
+            createClient:()=>({rpc:async(name,args)=>{claims.push([name,args]);return {data:outcome!=='denied'};}}),
+            getServerUserWithFallback:async req=>({user:req.headers.Authorization==='Bearer fixture'?{id:viewer}:null}),
+            applyRateLimit:()=>true,
+        });
+        const browser={
+            document:{visibilityState:'visible',hasFocus:()=>true},navigator:{onLine:true},location:{pathname:'/hub'},
+            localStorage:{getItem:key=>key==='smarter-poker-push-device-id'?'device002':null,setItem(){}},
+            Audio:class {play(){played.push(1);}},
+            fetch:async(path,init)=>{
+                requests.push(path);
+                if(outcome==='offline')throw new Error('interrupted');
+                const res={setHeader(){},status(code){this.ok=code===200;return this;},json(body){this.body=body;}};
+                await route({...init,body:JSON.parse(init.body)},res);
+                if(outcome==='switched') account=id(2);
+                return {ok:res.ok,json:async()=>res.body};
+            },
+        };
+        assert.equal(await playJoinSound(row,()=>account,browser,now,()=>outcome==='unauthenticated'?null:'fixture'),outcome==='allowed');
+        assert.equal(played.length,outcome==='allowed'?1:0);
+        if(outcome!=='unauthenticated')assert.deepEqual(requests,['/api/notifications/join-settings']);
+        if(!['offline','unauthenticated'].includes(outcome))assert.deepEqual(claims,[['reserve_join_foreground',{p_user:viewer,p_id:id(10),p_device:'device002'}]]);
+    }
+});
+
+test('join display and click permissions use distinct hashes, private response scope and one proof per display',async()=>{
+    const {createDeliveryReceiptHandler}=await import('../src/lib/push/delivery-receipt-handler.js');
+    const {hashReceiptToken}=await import('../src/lib/push/device-receipt.js');
+    const token='a'.repeat(64), calls=[];
+    const handler=createDeliveryReceiptHandler({rateLimit:()=>true,getClient:()=>({rpc:async(name,args)=>{
+        calls.push([name,args]);
+        return {data:{ok:true,stage:args.p_stage,result:'recorded'}};
+    }})});
+    const request=async(stage,token)=>{
+        const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;}};
+        await handler({method:'POST',body:{id:id(10),stage,token}},res);
+        assert.equal(res.code,200);
+        return res.body;
+    };
+    const {click}=await request('present',token);
+    assert.notEqual(click,token);
+    assert.equal(click,hashReceiptToken('join-open:'+token));
+    const ack=await request('opened',click);
+    assert.equal(ack.click,undefined);
+    assert.deepEqual(calls.map(([name,args])=>[name,args.p_token_sha256]),[
+        ['record_join_device',hashReceiptToken(token)],['record_join_device',hashReceiptToken(click)],
+    ]);
 });

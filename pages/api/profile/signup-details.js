@@ -13,7 +13,7 @@ import { signupAliasAvailable } from '../../../src/lib/signupAlias.mjs';
 const PROFILE_COLUMNS = 'city,state,country,birth_year,username';
 
 // The RPCs return business outcomes inside a successful HTTP response.
-async function applySocialReferral(db, accountId, token, referral) {
+async function applySocialReferral(db, accountId, token, referral, admission) {
     if (referral.kind === 'arena') {
         const { ok, result } = await bindArenaInvite(db, { userId: accountId, code: referral.code, accessToken: token });
         if (ok && result?.ok) return null;
@@ -42,7 +42,8 @@ async function applySocialReferral(db, accountId, token, referral) {
                         referralCode: referral.playerNumber || null,
                         userId: accountId,
                     });
-                    if (joined?.success === true && joined.status !== 'pending') {
+                    if (joined?.success === true && ['active', 'approved', 'automatic'].includes(joined.status)) {
+                        admission.confirmed = true;
                         await import('../../../src/lib/push/fastClubJoin.mjs')
                             .then(({ afterJoin }) => afterJoin(db, accountId, clubId))
                             .catch(() => console.warn('[JoinPush] Dispatch deferred'));
@@ -150,13 +151,14 @@ export default async function handler(req, res) {
         // Bind before settlement. A failed grant or claim leaves the exact account-bound
         // referral pending. Existing settlement RPCs own eligibility and idempotency.
         let referralNotice = null;
+        const admission = { confirmed: false };
         if (referral) {
             const { error: bindError } = await db.auth.admin.updateUserById(caller.id, {
                 user_metadata: signupReferralMetadata(referral), app_metadata: { signup_referral: referral },
             });
             if (bindError) throw new Error('Referral Could Not Be Saved');
             const token = (req.headers.authorization || '').replace(/^Bearer /i, '');
-            referralNotice = await applySocialReferral(db, caller.id, token, referral);
+            referralNotice = await applySocialReferral(db, caller.id, token, referral, admission);
         }
         const { error: metadataError } = await db.auth.admin.updateUserById(caller.id, {
             user_metadata: metadata,
@@ -216,69 +218,71 @@ export default async function handler(req, res) {
                         });
                     }
                 } catch { /* non-blocking ad offer seed/payout */ }
-                // Automatic in-app welcome message from the club host so the new player
-                // immediately sees a warm greeting and 1-tap link into the club lobby.
-                try {
-                    const { notify } = await import('../../../src/lib/notify.js');
-                    const hostLabel = referral.inviterAlias || 'KingFish';
-                    const clubTitle = referral.clubName || 'KINGS CLUB';
-                    await notify(db, {
-                        userId: caller.id,
-                        type: 'club_invite_joined',
-                        title: `Welcome To ${clubTitle}, ${chosenAlias || 'Player'}!`,
-                        body: `${hostLabel} Welcomed You To ${clubTitle}. Tap To Open The Club Lobby And Claim Your Seat.`,
-                        url: next && next.startsWith('/hub/club-arena') ? next : '/hub/club-arena',
-                        tag: `club_host_welcome:${caller.id}:${referral.code}`,
-                        data: { club_code: referral.code, host_alias: hostLabel, source: 'club_host_auto_welcome' },
-                    });
-                } catch { /* welcome notification never blocks signup completion */ }
-                // Fire deduplicated server-side Meta CAPI KingsClubJoined event once
-                // the player has chosen their Poker Alias + Avatar and joined Kings Club.
-                if (String(referral.clubNumber || '') === '25450' || /^kings\s+club$/i.test(String(referral.clubName || ''))) {
+                if (admission.confirmed) {
+                    // Automatic in-app welcome message from the club host so the new player
+                    // immediately sees a warm greeting and 1-tap link into the club lobby.
                     try {
-                        const { sendMetaActivationEvent } = await import('../../../src/lib/meta/conversionsApi.mjs');
-                        const { readMetaCookiesFromRequest: readMetaReq, extractClientIp } = await import('../../../src/lib/meta/capiServer.mjs');
-                        const { claimMetaConversionReceipt, markMetaConversionReceiptSent } = await import('../../../src/lib/meta/capiReceipts.mjs');
-                        const metaCtx = readMetaReq(req);
-                        const kcEventId = `kc_join_${caller.id}_25450`;
-                        const kcLeadId = metaCtx?.attr?.leadId || '';
-                        const kcClaim = await claimMetaConversionReceipt(db, {
+                        const { notify } = await import('../../../src/lib/notify.js');
+                        const hostLabel = referral.inviterAlias || 'KingFish';
+                        const clubTitle = referral.clubName || 'KINGS CLUB';
+                        await notify(db, {
                             userId: caller.id,
-                            eventName: 'KingsClubJoined',
-                            dedupeKey: kcEventId,
-                            eventId: kcEventId,
-                            leadId: kcLeadId || undefined,
+                            type: 'club_invite_joined',
+                            title: `Welcome To ${clubTitle}, ${chosenAlias || 'Player'}!`,
+                            body: `${hostLabel} Welcomed You To ${clubTitle}. Tap To Open The Club Lobby And Claim Your Seat.`,
+                            url: next && next.startsWith('/hub/club-arena') ? next : '/hub/club-arena',
+                            tag: `club_host_welcome:${caller.id}:${referral.code}`,
+                            data: { club_code: referral.code, host_alias: hostLabel, source: 'club_host_auto_welcome' },
                         });
-                        if (kcClaim.claimed) {
-                            const kcRes = await sendMetaActivationEvent({
-                                eventName: 'KingsClubJoined',
-                                eventId: kcEventId,
+                    } catch { /* welcome notification never blocks signup completion */ }
+                    // Fire deduplicated server-side Meta CAPI KingsClubJoined event once
+                    // the player has chosen their Poker Alias + Avatar and joined Kings Club.
+                    if (String(referral.clubNumber || '') === '25450' || /^kings\s+club$/i.test(String(referral.clubName || ''))) {
+                        try {
+                            const { sendMetaActivationEvent } = await import('../../../src/lib/meta/conversionsApi.mjs');
+                            const { readMetaCookiesFromRequest: readMetaReq, extractClientIp } = await import('../../../src/lib/meta/capiServer.mjs');
+                            const { claimMetaConversionReceipt, markMetaConversionReceiptSent } = await import('../../../src/lib/meta/capiReceipts.mjs');
+                            const metaCtx = readMetaReq(req);
+                            const kcEventId = `kc_join_${caller.id}_25450`;
+                            const kcLeadId = metaCtx?.attr?.leadId || '';
+                            const kcClaim = await claimMetaConversionReceipt(db, {
                                 userId: caller.id,
-                                email: account.email || '',
-                                phone: account.phone || profile?.phone || undefined,
-                                firstName: account.user_metadata?.first_name || parts[0] || '',
-                                lastName: account.user_metadata?.last_name || parts.slice(1).join(' ') || '',
-                                city: profile?.city || '',
-                                state: profile?.state || '',
-                                country: profile?.country || '',
+                                eventName: 'KingsClubJoined',
+                                dedupeKey: kcEventId,
+                                eventId: kcEventId,
                                 leadId: kcLeadId || undefined,
-                                clientIp: extractClientIp(req),
-                                userAgent: String(req.headers?.['user-agent'] || ''),
-                                fbp: metaCtx?.fbp || '',
-                                fbc: metaCtx?.fbc || '',
-                                fbclid: metaCtx?.attr?.fbclid || '',
-                                eventSourceUrl: 'https://smarter.poker/auth/signup',
-                                customData: { club_number: '25450', invite_code: referral.code, auth_method: membership.provider || 'oauth' },
                             });
-                            if (kcRes?.sent === true) {
-                                await markMetaConversionReceiptSent(db, {
-                                    userId: caller.id,
+                            if (kcClaim.claimed) {
+                                const kcRes = await sendMetaActivationEvent({
                                     eventName: 'KingsClubJoined',
-                                    dedupeKey: kcEventId,
+                                    eventId: kcEventId,
+                                    userId: caller.id,
+                                    email: account.email || '',
+                                    phone: account.phone || profile?.phone || undefined,
+                                    firstName: account.user_metadata?.first_name || parts[0] || '',
+                                    lastName: account.user_metadata?.last_name || parts.slice(1).join(' ') || '',
+                                    city: profile?.city || '',
+                                    state: profile?.state || '',
+                                    country: profile?.country || '',
+                                    leadId: kcLeadId || undefined,
+                                    clientIp: extractClientIp(req),
+                                    userAgent: String(req.headers?.['user-agent'] || ''),
+                                    fbp: metaCtx?.fbp || '',
+                                    fbc: metaCtx?.fbc || '',
+                                    fbclid: metaCtx?.attr?.fbclid || '',
+                                    eventSourceUrl: 'https://smarter.poker/auth/signup',
+                                    customData: { club_number: '25450', invite_code: referral.code, auth_method: membership.provider || 'oauth' },
                                 });
+                                if (kcRes?.sent === true) {
+                                    await markMetaConversionReceiptSent(db, {
+                                        userId: caller.id,
+                                        eventName: 'KingsClubJoined',
+                                        dedupeKey: kcEventId,
+                                    });
+                                }
                             }
-                        }
-                    } catch { /* non-blocking CAPI signal */ }
+                        } catch { /* non-blocking CAPI signal */ }
+                    }
                 }
             } catch {
                 /* ticket tracking never blocks signup completion */

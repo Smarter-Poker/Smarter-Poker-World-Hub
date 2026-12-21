@@ -2,7 +2,7 @@ import { isVisibleNotification } from '../notificationVisibility.mjs';
 
 // This is only an audible cue. The feed and badge are always independent of
 // autoplay, storage and locking support. A hidden app leaves sound to push.
-export async function playJoinSound(row, currentUser, browser = window, now = Date.now()) {
+export async function playJoinSound(row, currentUser, browser = window, now = Date.now(), getToken) {
     const userId = row?.user_id;
     const age = now - Date.parse(row?.data?.event_at || row?.created_at);
     const volume = Number.isFinite(row?.data?.join_volume) ? Math.min(100, row.data.join_volume) : 35;
@@ -23,6 +23,17 @@ export async function playJoinSound(row, currentUser, browser = window, now = Da
         recent.push({ id: row.id, at: now });
         store.setItem(key, JSON.stringify({ last: quiet ? record.last : now, recent: recent.slice(-128) }));
         if (quiet) return false;
+        // A single account can have several visible browsers. The same
+        // server decision gates both push delivery and this optional cue.
+        if (typeof getToken !== 'function') return false;
+        const token = getToken();
+        if (!token || browser.navigator.userActivation?.hasBeenActive === false) return false;
+        const res = await browser.fetch('/api/notifications/join-settings', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify({ id: row.id, device: store.getItem('smarter-poker-push-device-id') }),
+        });
+        if (!res.ok || (await res.json()).claimed !== true || currentUser() !== userId ||
+            browser.document.visibilityState !== 'visible' || Date.now() - now > 5000) return false;
         const audio = new browser.Audio('/audio/club-join.wav');
         audio.volume = volume / 100;
         await audio.play();

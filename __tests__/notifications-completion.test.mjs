@@ -33,6 +33,7 @@ async function apiFixture(file = 'pages/api/notifications/feed.js') {
             select(_columns, options) { call.count = options?.count; return q; }, eq(key, value) { const path = key.split(/->>?/); call.filters.push(row => { const cell = path.reduce((v, k) => v?.[k], row); return (key.includes('->>') ? String(cell) : cell) === value; }); return q; },
             not(key, _operator, value) { call.filters.push(row => row[key] !== value); return q; },
             in(key, values) { call.filters.push(row => values.includes(row[key])); return q; },
+            gte(key, value) { call.filters.push(row => row[key] >= value); return q; },
             lt(key, value) { call.filters.push(row => row[key] < value); return q; },
             lte(key, value) { call.filters.push(row => row[key] <= value); return q; },
             gt(key, value) { call.filters.push(row => row[key] > value); return q; },
@@ -388,4 +389,22 @@ test('Undo sticks below the measured header without adding a second inset inside
     const undo = slice('{activeAccount && undoJoin && (', 'ref={undoButton}');
     assert.ok(undo.includes("position: 'sticky'"));
     assert.ok(undo.includes("top: isInIframe ? 0 : 'max(var(--sp-header-height, 0px), env(safe-area-inset-top, 0px))'"));
+});
+
+test('club, day and pinned receipt constraints apply before paging and cannot expand the authenticated scope', async () => {
+    const f = await apiFixture();
+    f.state.social = [1,2,3,4,5,6].map(n => ({ id:uuid(n), type:'member_joined', user_id:n === 5 ? 'other' : 'fixture',
+        created_at:'2026-11-0'+n+'T00:00:00.000Z', data:{club_id:n === 4 ? uuid(22) : uuid(11)} }));
+    const scope = {history:'joins',clubId:uuid(11),since:'2026-11-02T00:00:00.000Z',until:'2026-11-06T00:00:00.000Z',
+        tracked:[1,2,4,5,6].map(uuid).join(','),limit:'1'};
+    const first=await f.request(scope);
+    assert.deepEqual(Array.from(first.body.notifications,n=>n.id), [uuid(2)]);
+    assert.equal(first.body.nextCursor,null);
+    assert.ok(Number.isFinite(first.body.serverTime));
+    assert.deepEqual(Array.from((await f.request({...scope,ids:uuid(3)})).body.notifications),[]);
+    assert.deepEqual(Array.from((await f.request({...scope,ids:uuid(2)})).body.notifications,n=>n.id),[uuid(2)]);
+    for (const invalid of [{clubId:['x']},{clubId:'*'},{tracked:'*'},{tracked:Array(31).fill(uuid(1)).join(',')},
+        {since:'2026-02-31T00:00:00.000Z'},{until:scope.since},{since:undefined},{history:''}]) {
+        assert.equal((await f.request({...scope,...invalid})).statusCode,400);
+    }
 });

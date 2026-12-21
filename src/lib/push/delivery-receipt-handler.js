@@ -6,7 +6,7 @@
  */
 import { hashReceiptToken, RECEIPT_TOKEN, UUID } from './device-receipt.js';
 
-const STAGES = new Set(['received', 'displayed']);
+const STAGES = new Set(['received', 'displayed', 'present', 'opened']);
 
 export function createDeliveryReceiptHandler({ getClient, rateLimit }) {
     return async function handler(req, res) {
@@ -33,7 +33,8 @@ export function createDeliveryReceiptHandler({ getClient, rateLimit }) {
 
         let data;
         try {
-            const out = await getClient().rpc(body.scope === 'home' ? 'hg_record_receipt' : 'fn_record_push_receipt', {
+            const join = stage === 'present' || stage === 'opened';
+            const out = await getClient().rpc(join ? 'record_join_device' : body.scope === 'home' ? 'hg_record_receipt' : 'fn_record_push_receipt', {
                 p_outbox_id: id.toLowerCase(),
                 p_token_sha256: hashReceiptToken(token),
                 p_stage: stage,
@@ -46,7 +47,9 @@ export function createDeliveryReceiptHandler({ getClient, rateLimit }) {
         }
 
         if (data?.ok === true && (data.result === 'recorded' || data.result === 'duplicate')) {
-            return res.status(200).json({ ok: true, result: data.result, stage: data.stage });
+            return res.status(200).json({ ok: true, result: data.result, stage: data.stage,
+                ...(stage === 'present' && data.stage === 'present' && data.result === 'recorded'
+                    ? { click: hashReceiptToken('join-open:' + token) } : {}) });
         }
         if (data?.result === 'invalid') return res.status(400).json({ error: 'invalid_receipt' });
         // not_found, or anything unexpected: one indistinguishable answer.

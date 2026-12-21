@@ -8,6 +8,7 @@ import * as digest from '../src/lib/push/push-digest.mjs';
 import { deliverClubJoinEmails } from '../src/lib/push/clubJoinEmail.mjs';
 import { buildWebPushPayload } from '../src/lib/push/web-push.js';
 import { buildFcmMessage } from '../src/lib/push/fcm.js';
+import { sendJoinAlerts } from '../src/lib/push/joinDeviceDelivery.mjs';
 import { loadNotificationPushFacts } from '../src/lib/notifications/turnedOff.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -88,12 +89,17 @@ async function dispatch({ count = 1, channels = {}, mute = false, fail = false, 
             data: { join_delivery: true, join_dismissed: dismissed, in_app_disabled: channels.feed === false, ...notice } })),
         notification_preferences: [{ user_id: recipient, mute_all: mute, preferences: { club_join: channels } }],
         user_notification_preferences: [], push_subscriptions: (devices || ['first']).map((device,i) => ({
-            id: id(40+i), user_id: recipient, is_active: true, device_id: device, endpoint: 'sub-' + i,
+            id: id(40+i), user_id: recipient, is_active: true, device_id: device, rotation_revision: '1', endpoint: 'sub-' + i,
             created_at: new Date(i*1000).toISOString(),
         })),
     };
     const db = {
-        rpc: async name => {
+        rpc: async (name,args) => {
+            if (name === 'reserve_join_push') {
+                assert.equal(args.p_route,fast?'immediate':'scheduled');
+                return {data:{ids:args.p_candidates.map(c=>c.id),primary:channels.primaryDevice}};
+            }
+            if (name === 'finish_join_push') return {data:true};
             if (name === 'club_join_alert_eligible') return access === null ? { error: 'unknown' } : { data: access ?
                 rows.map(row => ({ notification_id: row.id, recipient_user_id: recipient, push_allowed: true })) : [] };
             if (fast) throw new Error('non-join RPC on immediate path');
@@ -119,7 +125,7 @@ async function dispatch({ count = 1, channels = {}, mute = false, fail = false, 
     const sent = [];
     const noop = async () => ({ sent: 0, unconfirmed: 0 });
     const route = handler('pages/api/cron/push-dispatch.js', {
-        ...gate, ...digest, loadNotificationPushFacts,
+        ...gate, ...digest, loadNotificationPushFacts, sendJoinAlerts,
         createClient: () => db, validateCronAuth: () => true, deliverClubJoinEmails: noop,
         deliverHomeGameAlertEmails: noop, deliverWeeklyRakebackEmails: noop,
         dispatchSatelliteAwardMessages: noop, dispatchNoticeSmsBackups: noop, isPushConfigured: () => true,
@@ -232,4 +238,82 @@ test('two real worker scopes share a display receipt, suppress retries, and leav
         await scope({ ...raw, data: { ...raw.data, outboxId: id(3), expiresAt: Date.now() - 1 } });
     }
     assert.equal(displayed.length, 2, 'expired offline delivery is never shown');
+});
+
+test('single-device delivery requires a durable decision, uses one backup only for expiry and preserves unknown outcomes',async()=>{
+    const row = {id:id(1),recipient_user_id:recipient,claimed_at:'now',joinDeadline:Date.now()+300000};
+    const devices = [1,2,3].map(i=>({id:id(i),rotation_revision:'1',endpoint:'e'+i,
+        device_id:i===2?'tablet':'phone',created_at:new Date(i*1000).toISOString()}));
+    for (const failure of ['none','expired','timeout','rejected','throw','ack','claim','expired-ack']) {
+        const outcomes = [], requests = [], sent = [];
+        const db={rpc:async(name,args)=>{
+            if(name==='reserve_join_push'){
+                requests.push(args);
+                if(failure==='claim')throw new Error('interrupted');
+                return {data:{single:true,primary:'phone',privacy:true,backup:args.p_backup,failover:!args.p_backup,
+                    ids:[args.p_backup?id(2):id(3)]}};
+            }
+            outcomes.push(...args.p_results);
+            return {data:!failure.endsWith('ack')};
+        }};
+        const delivery = await sendJoinAlerts(db,row,devices,raw,'scheduled',async(sub,message)=>{
+            sent.push([sub.id,buildWebPushPayload(message),buildFcmMessage('native',message).message]);
+            if(failure==='throw')throw new Error('transport interrupted');
+            if(sent.length===2||failure==='none'||failure==='ack')return {ok:true};
+            if(failure.startsWith('expired'))return {ok:false,expired:true,statusCode:410};
+            return {ok:false,statusCode:failure==='rejected'?403:undefined};
+        });
+        assert.deepEqual(requests[0].p_candidates.map(c=>c.id),[id(3),id(2)]);
+        assert.deepEqual(sent.map(([id])=>id),failure==='claim'?[]:failure==='expired'?[id(3),id(2)]:[id(3)]);
+        assert.equal(delivery.status,['none','expired','ack'].includes(failure)?'sent':'failed');
+        for(const [,web,native] of sent){
+            assert.doesNotMatch(JSON.stringify([web,native]),/PRIVATE|Club Activity|View Club Joins/);
+            assert.equal(web.title,'Smarter Poker');
+            assert.equal(web.data.checkDisplay,true);
+            assert.equal(web.data.confirmedJoin,undefined,'legacy workers cannot restore the club title');
+            assert.equal(web.data.privateJoin,true);
+            assert.match(web.data.receipt.token,/^[a-f0-9]{64}$/);
+            assert.ok(!JSON.stringify(requests).includes(web.data.receipt.token));
+        }
+        assert.equal(outcomes.length,sent.length);
+        if(failure==='expired')assert.deepEqual(outcomes.map(o=>o.outcome),['expired','accepted']);
+        if(['timeout','throw'].includes(failure))assert.equal(outcomes[0].outcome,'unknown');
+    }
+});
+
+test('new workers verify before display, suppress seen or uncertain joins and report clicks without the receipt token',async()=>{
+    for(const path of ['public/push/sw.js','worker/index.js']){
+        const listeners={}, shown=[], calls=[];
+        let stage='suppressed';
+        const token='a'.repeat(64), click='b'.repeat(64);
+        const self={
+            location:{origin:'https://smarter.poker'},navigator:{},
+            registration:{getNotifications:async()=>[],showNotification:async(title,options)=>shown.push({title,options}),
+                pushManager:{getSubscription:async()=>null}},
+            addEventListener:(name,fn)=>{listeners[name]=fn;},clients:{matchAll:async()=>[]},
+        };
+        vm.runInNewContext(read(path),{self,URL,Response,console,fetch:async(_,init)=>{
+            const body=JSON.parse(init.body);
+            calls.push(body);
+            if(stage==='unknown')throw new Error('connection lost');
+            return {ok:true,json:async()=>({result:'recorded',stage,click})};
+        }});
+        const push=()=>new Promise(resolve=>listeners.push({data:{json:()=>buildWebPushPayload({...raw,data:{...raw.data,privatePreview:true,
+            checkDisplay:true,receipt:{id:id(1),token}}})},waitUntil:resolve}));
+        await push();
+        stage='unknown';
+        await push();
+        assert.equal(shown.length,0);
+        stage='present';
+        await push();
+        assert.equal(shown.length,1);
+        assert.equal(shown[0].title,'Smarter Poker');
+        assert.equal(shown[0].options.body,'New Notification');
+        assert.equal(JSON.stringify(shown).includes(token),false);
+        const waits=[];
+        listeners.notificationclick({notification:{...shown[0].options,close(){}},waitUntil:p=>waits.push(p)});
+        await Promise.all(waits);
+        assert.deepEqual(calls.at(-1),{id:id(1),stage:'opened',token:click});
+        assert.equal(calls.filter(c=>c.stage==='displayed').length,1);
+    }
 });

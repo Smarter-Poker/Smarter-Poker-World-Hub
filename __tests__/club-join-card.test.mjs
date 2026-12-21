@@ -9,19 +9,20 @@ const joined = { id: id(4), type:'club_invite_joined', actor_id: player, user_id
     data: {club_id: club, referee_id: player, inviter_id: viewer, membership_status:'active'} };
 const queue = {id:ticket, user_id:player, club_id:club, inviter_id:viewer, invite_code:'ABC', ticket_status:'pending',
     utm_source:'Referral', utm_campaign:'Friday Night', risk_level:'private' };
-function db({ admin=true, fail='', tickets=[queue], context={} }={}) {
+function db({ admin=true, fail='', tickets=[queue], issued=[], context={} }={}) {
     const calls = [];
     const tables = {
         profiles:[{id:viewer, is_admin:admin}], clubs:[{id:club,name:'KINGS CLUB'}],
         club_members:[{club_id:club, user_id:player, status:'active'}, {club_id:club,user_id:viewer,status:'active',role:'admin'}],
-        club_invite_ticket_queue:tickets,
+        club_invite_ticket_queue:tickets, tournament_tickets:issued,
         club_invite_attributions:[{user_id:player,club_id:club,inviter_id:viewer,code:'ABC',status:'joined'}],
         club_invite_chip_offers:[{user_id:player,club_id:club,status:'claimed'}],
     };
     return { calls, async rpc(name, args) {
         calls.push(name);
-        assert.equal(name,'club_join_card_context');
+        assert.equal(name,'club_join_follow_up_context');
         assert.equal(args.p_viewer,viewer);
+        assert.equal(args.p_details,false);
         if (fail===name) return {error:{code:'unavailable'}};
         return {data:context === null ? [] : args.p_notices.map(notification_id => ({
             notification_id, club_id:club, player_id:player, player_number:'10017',
@@ -58,7 +59,7 @@ test('one active card, one specific ticket, one welcome identity and no risk dat
     const f = db({tickets:[{...queue,id:id(7),invite_code:'OTHER'}, queue]});
     const [row] = await enrichClubJoinNotices(f,Array.from({length:30},(_,n)=>({...joined, id:id(4+n)})),viewer);
     assert.equal(f.calls.filter(t=>t==='club_invite_ticket_queue').length,1);
-    assert.equal(f.calls.filter(t=>t==='club_join_card_context').length,1);
+    assert.equal(f.calls.filter(t=>t==='club_join_follow_up_context').length,1);
     assert.equal(row.actor_name,'NewAlias');
     assert.equal(row.actor_avatar_url,'/updated.png');
     assert.equal(row.joinNotice.playerNumber,'10017');
@@ -78,7 +79,7 @@ test('one active card, one specific ticket, one welcome identity and no risk dat
     assert.equal(link.searchParams.get('recipientId'),player);
 });
 test('lost access or a missing receipt cannot expose staff fields or authorize messaging', async()=>{
-    for (const config of [{context:null},{fail:'club_join_card_context'},{context:{player_id:id(55)}},
+    for (const config of [{context:null},{fail:'club_join_follow_up_context'},{context:{player_id:id(55)}},
         {context:{club_id:id(55)}},{context:{notification_id:id(55)}}]) {
         const fixture=db(config);
         const card=await one(fixture);
@@ -244,4 +245,28 @@ test('Messenger verifies the selected recipient and active admission before acce
     ctx.selectedWelcome.current=null;
     await send('Unrelated text',{consumeDraft:true});
     assert.deepEqual(requests,[joined.id,undefined]);
+});
+
+test('feed includes staff summary only and marks actual usable tickets for the exact holder', async()=>{
+    const item={...queue,offer_type:'ticket35',ticket_status:'issued',auto_payout_ticket_id:id(99),utm_medium:'cpc'};
+    const activeTicket={id:id(99),status:'active',holder_id:player,club_id:club};
+    const details={onboarding_complete:false,phone_verified:true,welcomed_by:'Helper',welcomed:true,
+        events:[{note:'Private'}],history:[{confirmed_at:'2026-02-03'}],follow_up:{status:'handling',revision:1}};
+    const active = await one(db({context:details, tickets:[item],issued:[activeTicket]}));
+    assert.equal(active.ticket.unused,true);
+    assert.equal(active.needsOnboarding,true);
+    assert.equal(active.phoneVerified,true);
+    assert.equal(active.welcomedBy,'Helper');
+    assert.equal(active.returning,true);
+    assert.equal(active.acquisition,'Ad');
+    assert.equal(active.followUp.status,'handling');
+    assert.doesNotMatch(JSON.stringify(active),/Private/);
+    for (const bad of [{holder_id:id(9)},{club_id:id(22)},{status:'redeemed'},{redeemed_at:'now'},{cancelled_at:'now'}]) {
+        const card=await one(db({tickets:[item],issued:[{...activeTicket,...bad}]}));
+        assert.equal(card.ticket.unused,false);
+    }
+    assert.equal((await one(db({tickets:[{...item,auto_payout_expires_at:'2026-01-01'}],issued:[activeTicket]}))).ticket.unused,false);
+    assert.equal((await one(db({context:null}))).stale,true);
+    const regular=await one(db({context:{...details,can_manage:false}}));
+    assert.ok(!regular.phoneVerified && !regular.welcomedBy && !regular.followUp && !regular.history && !regular.ticket);
 });

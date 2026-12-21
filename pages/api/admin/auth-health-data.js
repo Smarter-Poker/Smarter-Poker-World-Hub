@@ -134,6 +134,24 @@ async function handler(req, res) {
         }
 
         // ── Data ───────────────────────────────────────────────────────────
+        if (req.query.view === 'join-report') {
+            const { from, through, club = '', player = '', before = '', cursor = '' } = req.query;
+            const validDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)
+                && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+            if (!validDate(from) || !validDate(through) || through < from || Date.parse(through) - Date.parse(from) > 92 * 86400000
+                || [club, player].some(s => typeof s !== 'string' || s.length > 80)
+                || typeof before !== 'string' || typeof cursor !== 'string'
+                || ((before || cursor) && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+]00:00)$/.test(before)
+                    || !Number.isFinite(Date.parse(before)) || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(cursor)))) {
+                return res.status(400).json({ error: 'Invalid Report Filters' });
+            }
+            const { data, error } = await adm.rpc('club_join_report', {
+                p_from: from, p_until: new Date(Date.parse(through) + 86400000).toISOString().slice(0, 10),
+                p_club: club.trim(), p_search: player.trim(), p_before: before || null, p_cursor: cursor || null,
+            });
+            if (error || !Array.isArray(data?.rows)) return res.status(503).json({ error: 'Join Report Unavailable' });
+            return res.status(200).json(data);
+        }
         const view = req.query.view === 'signup' ? 'signup' : 'auth';
 
         if (view === 'signup') {

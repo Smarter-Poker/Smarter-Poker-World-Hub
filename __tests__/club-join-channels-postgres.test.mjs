@@ -22,13 +22,17 @@ CREATE FUNCTION smarter_private.club_invite_join_notification_recipient(uuid,uui
 CREATE FUNCTION smarter_private.club_invite_join_upline_recipients(uuid,uuid,uuid) RETURNS TABLE(recipient_user_id uuid,upline_role text)
  LANGUAGE sql AS $$ SELECT NULL::uuid,NULL::text WHERE false $$;
 
-CREATE TABLE public.push_subscriptions(id uuid,user_id uuid,device_id text,is_active boolean);
-CREATE TABLE smarter_private.push_device_receipts(subscription_id uuid,recipient_user_id uuid,displayed_at timestamptz);
+CREATE TABLE public.push_subscriptions(id uuid,user_id uuid,device_id text,is_active boolean,
+  transport text DEFAULT 'webpush',rotation_revision bigint DEFAULT 1,last_receipt_at timestamptz,created_at timestamptz DEFAULT now(),endpoint text,p256dh text,auth text);
+CREATE TABLE smarter_private.push_device_receipts(subscription_id uuid,recipient_user_id uuid,displayed_at timestamptz,
+  push_outbox_id uuid,token_sha256 text,event text,received_at timestamptz,UNIQUE(push_outbox_id,subscription_id));
+CREATE TABLE public.push_outbox(id uuid,related_entity_id uuid,recipient_user_id uuid,event text,created_at timestamptz DEFAULT now(),
+  claimed_at timestamptz DEFAULT date_trunc('second',now()),status text DEFAULT 'processing');
 GRANT SELECT ON public.club_members,public.push_subscriptions TO service_role;
 CREATE TABLE public.notification_preferences(
  quiet_hours_start int,quiet_hours_end int,quiet_hours_tz text,
  user_id uuid PRIMARY KEY, preferences jsonb DEFAULT '{}', email_enabled boolean DEFAULT true,
- mute_all boolean DEFAULT false, push_type_prefs jsonb DEFAULT '{}', updated_at timestamptz);
+ push_enabled boolean DEFAULT true,mute_all boolean DEFAULT false, push_type_prefs jsonb DEFAULT '{}', updated_at timestamptz);
 GRANT SELECT,INSERT,UPDATE ON public.notification_preferences TO service_role;
 CREATE TABLE public.user_notification_preferences(user_id uuid PRIMARY KEY,club_updates boolean);
 CREATE TABLE public.profiles(id uuid PRIMARY KEY,app_settings jsonb DEFAULT '{}');
@@ -125,7 +129,8 @@ test('PostgreSQL merges independent switches, isolates recipients and claims con
         // Exercise the installed function pins against the original definitions,
         // then use unchanged delivery receipts to test the new triggers.
         for (const file of ['20261220224001_join_delivery_preferences', '20261220224002_join_delivery_options',
-            '20261220224003_join_delivery_gate','20261220224600_join_summary_members','20261220224601_join_alert_eligibility']) {
+            '20261220224003_join_delivery_gate','20261220224600_join_summary_members','20261220224601_join_alert_eligibility',
+            '20261221014001_join_device_controls','20261221014002_join_device_attempts','20261221014003_join_device_delivery']) {
             await a.query(readFileSync(new URL('../supabase/migrations/' + file + '.sql', import.meta.url), 'utf8'));
         }
         const option = (key, value, scope='global', id='') => b.query(
@@ -135,7 +140,12 @@ test('PostgreSQL merges independent switches, isolates recipients and claims con
         await assert.rejects(option('favorite', true, 'clubs', club), /unknown club/);
         await a.query("INSERT INTO club_members VALUES ($1,$2,'active')", [viewer,club]);
         await a.query("INSERT INTO push_subscriptions VALUES ($1,$2,'fixture-phone',true)", [id,viewer]);
+        await assert.rejects(option('singleDevice',true), /active primary/);
         await option('primaryDevice', id);
+        await assert.rejects(option('failover',true), /single device/);
+        await option('singleDevice',true);
+        await option('privatePreview',true);
+        await option('failover',true);
         await option('volume', 58);
         await option('favorite', true, 'clubs', club);
         await option('feed', false, 'events', 'inviter');
@@ -183,6 +193,46 @@ test('PostgreSQL merges independent switches, isolates recipients and claims con
         await a.query('UPDATE club_join_email_receipts SET next_attempt=now(),slot=now() WHERE summary_count IS NOT NULL');
         assert.equal((await b.query('SELECT * FROM claim_join_delivery_mail()')).rows[0].summary_count,1);
         assert.deepEqual(await claim(b),[]);
+
+        // Two dispatchers and a browser race for one visible alert.
+        await a.query("INSERT INTO push_subscriptions VALUES ($1,$2,'fixture-tablet',true)" ,[club,viewer]);
+        const key = notices[1];
+        const stamp = (await a.query("INSERT INTO push_outbox VALUES($1,$1,$2,'member_joined') RETURNING claimed_at", [key,viewer])).rows[0].claimed_at;
+        const candidates = [id,club].map((id,i)=>({id,revision:1,token_hash:String(i).repeat(64),open_hash:String(i+2).repeat(64)}));
+        const reserve = async (conn,backup=false) => (await conn.query(
+            "SELECT reserve_join_push($1,$2,$3,'immediate',$4,$5) AS result", [key,viewer,stamp,JSON.stringify(candidates),backup])).rows[0].result;
+        const fg = async () => (await b.query("SELECT reserve_join_foreground($1,$2,'fixture-phone') ok",[viewer,key])).rows[0].ok;
+        const race = await Promise.all([reserve(a),reserve(b)]);
+        assert.deepEqual(race.find(x=>x.ids).ids,[id]);
+        assert.equal(race.find(x=>x.ids).privacy,true);
+        assert.equal(race.find(x=>x.reason).reason,'join_attempt_exists');
+        assert.equal(await fg(),false);
+        assert.equal((await reserve(b,true)).reason,'join_backup_ineligible');
+        const finish = async (outcome) => (await b.query('SELECT finish_join_push($1,$2) ok',
+            [key,JSON.stringify([{id,outcome}])])).rows[0].ok;
+        assert.equal(await finish('expired'),true);
+        assert.equal(await finish('accepted'),false);
+        assert.deepEqual((await reserve(b,true)).ids,[club]);
+        assert.equal((await reserve(b,true)).reason,'join_backup_ineligible');
+        const proof = async (token,stage) => (await b.query('SELECT record_join_device($1,$2,$3) value',[key,token,stage])).rows[0].value;
+        // Any send or receipt increments the revision, but only material
+        // credential changes may invalidate an already issued proof.
+        await a.query('UPDATE push_subscriptions SET rotation_revision=rotation_revision+1');
+        assert.equal((await proof('wrong','present')).ok,false);
+        assert.equal((await proof(candidates[1].token_hash,'present')).stage,'present');
+        assert.equal((await proof(candidates[1].token_hash,'present')).stage,'suppressed');
+        assert.equal((await proof(candidates[1].token_hash,'opened')).ok,false);
+        assert.equal((await proof(candidates[1].open_hash,'opened')).result,'recorded');
+        assert.equal((await proof(candidates[1].open_hash,'opened')).result,'duplicate');
+        await a.query('UPDATE notifications SET read=true WHERE id=$1',[key]);
+        assert.equal((await proof(candidates[0].token_hash,'present')).stage,'suppressed');
+        await option('primaryDevice','all');
+        const options = (await a.query("SELECT preferences->'club_join' opts FROM notification_preferences WHERE user_id=$1",[viewer])).rows[0].opts;
+        assert.equal(options.failover,undefined);
+        assert.equal(options.singleDevice,undefined);
+        assert.equal(options.privatePreview,true);
+        await a.query('SET ROLE authenticated');
+        await assert.rejects(reserve(a), /permission denied/);
     } finally {
         await Promise.all(clients.map(c => c.end()));
         if (started) run('pg_ctl', ['-D', data, '-m', 'immediate', 'stop']);
