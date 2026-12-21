@@ -51,6 +51,8 @@ function financialAlertIdFromEvent(event) {
         validUuid(String(event?.event_key || '').split(':')[0]);
 }
 
+const IN_BATCH_SIZE = 100;
+
 // Read current authority for retained owner alert originals, never rewrite their
 // historical message or confuse a read receipt with an incident resolution.
 export async function enrichOperationalResolution(supabase, rows, userId) {
@@ -59,10 +61,14 @@ export async function enrichOperationalResolution(supabase, rows, userId) {
         row.data?.source === 'owner-real-alert' && Number.isSafeInteger(row.data.inbox_id) && row.data.inbox_id > 0);
     if (!originals.length) return rows;
     const ids = [...new Set(originals.map(row => row.data.inbox_id))];
-    let events;
-    try { events = checked(await supabase.from('operational_alert_events')
-        .select('id,source,status,event_key,alertname,payload,last_received_at,investigation_status,investigation')
-        .in('id', ids).limit(ids.length));
+    const events = [];
+    try {
+        for (let start = 0; start < ids.length; start += IN_BATCH_SIZE) {
+            const batch = ids.slice(start, start + IN_BATCH_SIZE);
+            events.push(...checked(await supabase.from('operational_alert_events')
+                .select('id,source,status,event_key,alertname,payload,last_received_at,investigation_status,investigation')
+                .in('id', batch).limit(batch.length)));
+        }
     } catch (error) {
         console.warn('[Notifications] Operational Status Lookup Unavailable', error?.code || 'read_failed');
         return rows.map(row => originals.includes(row) ? { ...row, operationalResolution: { status: 'unknown' } } : row);
@@ -72,7 +78,7 @@ export async function enrichOperationalResolution(supabase, rows, userId) {
         row.data.alert === event.alertname));
 
     // Batch authoritative `public.financial_alerts` reads (e.g. `fn_ca_hand_gap_watch` /
-    // `Unintended Delay Between Hands`) in one bounded query (`limit <= rows.length`).
+    // `Unintended Delay Between Hands`) in 100-id chunks so URL length stays bounded.
     const financialEvents = matchedEvents.filter(e =>
         e.source === 'financial-alerts-backfill' || e.source === 'financial-alerts-updates');
     const financialIds = [...new Set(financialEvents.map(financialAlertIdFromEvent).filter(Boolean))];
@@ -80,8 +86,12 @@ export async function enrichOperationalResolution(supabase, rows, userId) {
     let financialFailed = false;
     if (financialIds.length > 0) {
         try {
-            const faRows = checked(await supabase.from('financial_alerts')
-                .select('id,resolved,resolved_at').in('id', financialIds).limit(financialIds.length));
+            const faRows = [];
+            for (let start = 0; start < financialIds.length; start += IN_BATCH_SIZE) {
+                const batch = financialIds.slice(start, start + IN_BATCH_SIZE);
+                faRows.push(...checked(await supabase.from('financial_alerts')
+                    .select('id,resolved,resolved_at').in('id', batch).limit(batch.length)));
+            }
             financialById = new Map(faRows.map(fa => [String(fa.id).toLowerCase(), fa]));
         } catch (error) {
             financialFailed = true;
