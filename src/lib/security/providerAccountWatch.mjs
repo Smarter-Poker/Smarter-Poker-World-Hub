@@ -16,9 +16,7 @@
 //           integrations, the team's and the account's audit events, and every
 //           (principal, app/client) seen acting (a new one is a new device or
 //           application signing in).
-//   Supabase: the management API needs a personal access token
-//           (SUPABASE_ACCESS_TOKEN) that this deployment does not hold, so that
-//           endpoint is recorded as a gap; the database's own login and
+//   Supabase: management API coverage is not implemented here; the database's own login and
 //           privilege surface is read through fn_provider_account_database_roles.
 //
 // Every endpoint's answer is recorded in the run's coverage. An endpoint the
@@ -47,7 +45,7 @@ export const EVENT_LOOKBACK_MS = 3 * 24 * 3600 * 1000;
 // What a 403/404 means, and where the missing permission is granted.
 export const NEEDS = {
   'github:ruleset': 'fine-grained PAT repository permission "Metadata: read" (already held)',
-  'github:branch-protection': 'fine-grained PAT repository permission "Administration: read" on each repository (github.com/settings/personal-access-tokens, the GH_PAT token; value held in Vercel hub-vanguard env GH_PAT)',
+  'github:branch-protection': 'Check whether classic protection is configured. A 404 can indicate rulesets only. For denied reads check repository permission "Administration: read" on GH_PAT',
   'github:deploy-key': 'fine-grained PAT repository permission "Administration: read" (same place)',
   'github:webhook': 'fine-grained PAT repository permission "Webhooks: read" (same place)',
   'github:collaborator': 'fine-grained PAT repository permission "Administration: read" (same place)',
@@ -56,7 +54,7 @@ export const NEEDS = {
   'github:audit-log': 'GitHub Enterprise Cloud plan for Smarter-Software-PIQ plus organization permission "Administration: read"; the account security log has no REST API at all',
   'github:ssh-key': 'fine-grained PAT account permission "Git SSH keys: read" (same place)',
   'github:gpg-key': 'fine-grained PAT account permission "GPG keys: read" (same place)',
-  'supabase:management': 'a Supabase personal access token (supabase.com/dashboard/account/tokens) as SUPABASE_ACCESS_TOKEN in Vercel hub-vanguard env; organisation audit logs are not in the public management API',
+  'supabase:management': 'Management API coverage is not implemented. Setting SUPABASE_ACCESS_TOKEN alone cannot enable it',
 };
 
 // Vercel audit event types that are always worth a look. Everything else is
@@ -217,6 +215,22 @@ function viaKey(e) {
   return `${e.principalId || e.userId || 'unknown'}|${via}`;
 }
 
+// A truncated listing cannot prove removal. The v6 token cursor may be
+// a string or a number. Both it and v3 members use null on the last page.
+function completePage(rows, pagination, key) {
+  return Array.isArray(rows) && pagination?.count === rows.length &&
+    pagination.next === null && (pagination.hasNext === undefined || pagination.hasNext === false) &&
+    rows.every(row => typeof row?.[key] === 'string' && row[key].length > 0);
+}
+
+function validEvents(body) {
+  return Array.isArray(body?.events) && body.events.every(event =>
+    typeof event?.id === 'string' && event.id.length > 0 &&
+    Number.isFinite(event.createdAt) && Number.isFinite(new Date(event.createdAt).valueOf()) &&
+    (event.via == null || (Array.isArray(event.via) && event.via.every(v => v && typeof v === 'object')))
+  );
+}
+
 export async function collectVercel({ token, teamId, fetchImpl, coverage, now = Date.now() }) {
   const items = [];
   const events = [];
@@ -229,18 +243,27 @@ export async function collectVercel({ token, teamId, fetchImpl, coverage, now = 
   const api = (p) => `https://api.vercel.com${p}`;
   const team = encodeURIComponent(teamId || DEFAULT_VERCEL_TEAM);
 
-  const tokens = await read('vercel:user-tokens', api('/v5/user/tokens?limit=100'), h);
-  if (tokens && Array.isArray(tokens.tokens)) {
+  const tokens = await read('vercel:user-tokens', api('/v6/user/tokens?status=active'), h);
+  if (completePage(tokens?.tokens, tokens?.pagination, 'id') &&
+    tokens.tokens.every(t => typeof t.name === 'string' && typeof t.type === 'string' &&
+      (t.scopes == null || (Array.isArray(t.scopes) && t.scopes.every(s =>
+        s?.type === 'user' || (s?.type === 'team' && typeof s.teamId === 'string')))))) {
     for (const t of tokens.tokens) {
-      const d = { name: t.name, type: t.type, origin: t.origin, scopes: t.scopes, expiresAt: t.expiresAt ?? null, createdAt: t.createdAt };
+      // Only stable grants belong in the fingerprint, never last use,
+      // token fragments or the nested step-up authentication metadata.
+      const scopes = t.scopes?.map(({ type, teamId, origin, createdAt, expiresAt }) =>
+        ({ type, teamId, origin, createdAt, expiresAt }));
+      const d = { name: t.name, type: t.type, origin: t.origin, scopes, expiresAt: t.expiresAt ?? null, createdAt: t.createdAt };
       items.push({ provider: 'vercel', kind: 'token', key: String(t.id), fingerprint: await fingerprintOf(d), detail: d,
         summary: `New Vercel token "${t.name}"` });
     }
     coverage.complete.push('vercel:token');
   } else gap(coverage, 'vercel:token');
 
-  const members = await read('vercel:team-members', api(`/v2/teams/${team}/members?limit=100`), h);
-  if (members && Array.isArray(members.members) && !members.pagination?.hasNext) {
+  const members = await read('vercel:team-members', api(`/v3/teams/${team}/members?limit=100`), h);
+  if (completePage(members?.members, members?.pagination, 'uid') && members.pagination.hasNext === false &&
+    members.members.every(m => typeof m.username === 'string' && typeof m.role === 'string' &&
+      typeof m.confirmed === 'boolean')) {
     for (const m of members.members) {
       const d = { username: m.username, role: m.role, teamRoles: m.teamRoles ?? null, confirmed: m.confirmed, mfaEnabled: m.mfaEnabled ?? null };
       items.push({ provider: 'vercel', kind: 'member', key: String(m.uid), fingerprint: await fingerprintOf(d), detail: d,
@@ -251,7 +274,7 @@ export async function collectVercel({ token, teamId, fetchImpl, coverage, now = 
   } else gap(coverage, 'vercel:member');
 
   const integ = await read('vercel:integrations', api(`/v1/integrations/configurations?view=account&teamId=${team}`), h);
-  if (Array.isArray(integ)) {
+  if (Array.isArray(integ) && integ.every(c => typeof c?.id === 'string' && c.id.length > 0)) {
     for (const c of integ) {
       const d = { slug: c.slug, scopes: c.scopes ?? null, projects: c.projects ?? null, projectSelection: c.projectSelection ?? null };
       items.push({ provider: 'vercel', kind: 'integration', key: String(c.id), fingerprint: await fingerprintOf(d), detail: d,
@@ -264,10 +287,13 @@ export async function collectVercel({ token, teamId, fetchImpl, coverage, now = 
   const since = new Date(now - EVENT_LOOKBACK_MS).toISOString();
   const teamEvents = await read('vercel:team-events', api(`/v3/events?teamId=${team}&limit=100&withPayload=true&since=${encodeURIComponent(since)}`), h);
   const userEvents = await read('vercel:user-events', api(`/v3/events?limit=100&withPayload=true&since=${encodeURIComponent(since)}`), h);
-  const all = [...(teamEvents?.events || []), ...(userEvents?.events || [])];
+  // One shared watermark must never advance on one good stream or a
+  // malformed response from the other.
+  const haveEvents = validEvents(teamEvents) && validEvents(userEvents);
+  const all = haveEvents ? [...teamEvents.events, ...userEvents.events] : [];
   const clients = new Map();
   for (const e of all) {
-    const id = String(e.id || `${e.type}:${e.createdAt}:${e.principalId || e.userId || ''}`);
+    const id = e.id;
     events.push({
       provider: 'vercel', id, type: e.type, at: new Date(e.createdAt).toISOString(), sensitive: isSensitiveVercelEvent(e.type),
       summary: `Vercel: ${String(e.text || e.type).slice(0, 300)}`,
@@ -280,7 +306,7 @@ export async function collectVercel({ token, teamId, fetchImpl, coverage, now = 
     items.push({ provider: 'vercel', kind: 'access-client', key: k, fingerprint: 'seen', detail: d, severity: 'warning',
       summary: `New app or device acting on Vercel: ${d.principal || 'unknown'} via ${d.via.join(', ') || 'dashboard'}` });
   }
-  if (teamEvents && userEvents) {
+  if (haveEvents) {
     coverage.events_complete.push('vercel');
     coverage.complete.push('vercel:access-client');
     coverage.accumulate.push('vercel:access-client');
@@ -379,7 +405,9 @@ export function buildCoverageGapAlerts({ coverage, env = {}, now = Date.now() } 
         gaps: providerGaps,
         next_step: status === 401
           ? `Rotate or repair the expired/revoked ${provider} token in Vercel hub-vanguard env and re-run /api/internal/provider-account-watch?trigger=on-demand.`
-          : `Grant the missing read-only scopes listed in gaps for the ${provider} credential so provider-account-watch has full visibility.`,
+          : provider === 'vercel'
+            ? 'Check the existing VERCEL_TOKEN identity, expiry and team access in hub-vanguard production settings. Recheck the listed endpoints with the provider probe.'
+            : `Grant the missing read-only scopes listed in gaps for the ${provider} credential so provider-account-watch has full visibility.`,
       }),
     });
   }
@@ -390,7 +418,7 @@ export function buildCoverageGapAlerts({ coverage, env = {}, now = Date.now() } 
  * Build deduplicated Production Alerts when any manual Vercel API token is
  * within TOKEN_EXPIRY_WARNING_DAYS (14 days) of expiry so credentials are
  * rotated before they turn into HTTP 401/403 blind spots. Never includes any
- * token secret (Vercel's /v5/user/tokens API never returns values).
+ * token secret (Vercel's /v6/user/tokens API never returns values).
  */
 export function buildExpiringTokenAlerts({ items = [], now = Date.now(), warningDays = TOKEN_EXPIRY_WARNING_DAYS } = {}) {
   const cutoffMs = now + warningDays * 86_400_000;
@@ -476,9 +504,7 @@ export async function runProviderAccountWatch({ env = process.env, fetchImpl = g
     coverage.endpoints['supabase:database-roles'] = String(err.message).slice(0, 120);
     coverage.gaps['supabase:database-role'] = 'fn_provider_account_database_roles is not readable (migration 20261212000543 installed?)';
   }
-  if (String(env.SUPABASE_ACCESS_TOKEN || '').trim()) {
-    coverage.gaps['supabase:management'] = 'SUPABASE_ACCESS_TOKEN is set but this version does not read the management API yet';
-  } else gap(coverage, 'supabase:management');
+  gap(coverage, 'supabase:management');
 
   const items = [...githubItems, ...vercel.items, ...(Array.isArray(roleItems) ? roleItems : [])].slice(0, 2000);
   const events = vercel.events.slice(0, 1000);

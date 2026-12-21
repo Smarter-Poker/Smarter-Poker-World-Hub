@@ -9,6 +9,7 @@
 // are marked, that no token ever reaches the snapshot or the response, that
 // the route is CRON_SECRET-only, and that Open Claw schedules it daily.
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
@@ -48,8 +49,8 @@ function fakeFetch({ githubAll = false, vercel = true, observe } = {}) {
     }
     if (u.startsWith('https://api.vercel.com')) {
       if (!vercel) return json(403, { error: { code: 'forbidden' } });
-      if (u.includes('/v5/user/tokens')) return json(200, { tokens: [{ id: 'tok1', name: 'SMARTERCLAUDE TOKEN', type: 'token', origin: 'manual', scopes: [{ type: 'team' }], createdAt: 1 }] });
-      if (u.includes('/members')) return json(200, { members: [{ uid: 'u1', username: 'admin', role: 'OWNER', confirmed: true, mfaEnabled: false }], pagination: { hasNext: false } });
+      if (u === 'https://api.vercel.com/v6/user/tokens?status=active') return json(200, { pagination: {count: 1, next: null, prev: null}, tokens: [{ id: 'tok1', name: 'SMARTERCLAUDE TOKEN', type: 'token', origin: 'manual', scopes: [{ type: 'team', teamId: 'tt', lastAuthenticatedAt: 99 }, { type: 'user', sudo: { email: 'private@example.invalid' } }], createdAt: 1 }] });
+      if (u === `https://api.vercel.com/v3/teams/${pw.DEFAULT_VERCEL_TEAM}/members?limit=100`) return json(200, { members: [{ uid: 'u1', username: 'admin', role: 'OWNER', confirmed: true, mfaEnabled: false }], pagination: { count: 1, hasNext: false, next: null, prev: null } });
       if (u.includes('/integrations/configurations')) return json(200, [{ id: 'icfg1', slug: 'upstash' }]);
       if (u.includes('/v3/events')) {
         return json(200, { events: [
@@ -226,4 +227,78 @@ test('buildExpiringTokenAlerts warns 14 days before a manual Vercel token expire
   assert.equal(alerts[0].severity, 'warning');
   assert.equal(alerts[0].payload.token_id, 'tok_soon');
   assert.equal(alerts[0].payload.days_remaining, 7);
+});
+
+test('Vercel snapshots retain access scope without private step-up or transient activity data', async () => {
+  let sent;
+  await pw.runProviderAccountWatch({ env: ENV, fetchImpl: fakeFetch({ observe: b => { sent = b; } }) });
+  const token = sent.p_items.find(item => item.provider === 'vercel' && item.kind === 'token');
+  assert.deepEqual(token.detail.scopes, [{ type: 'team', teamId: 'tt' }, { type: 'user' }]);
+  assert.doesNotMatch(JSON.stringify(sent), /private@example|lastAuthenticatedAt/);
+});
+
+test('a partial token or member page and malformed events never advance a baseline or watermark', async () => {
+  for (const next of [0, 'another-page']) {
+    let sent;
+    const base = fakeFetch({ observe: b => { sent = b; } });
+    const fetchImpl = async (url, init) => {
+      if (url.includes('api.vercel.com')) {
+        if (url.includes('/user/tokens')) return json(200, { tokens: [], pagination: { count: 0, next } });
+        if (url.includes('/members')) return json(200, { members: [], pagination: { count: 0, next, hasNext: false } });
+        if (url.includes('/v3/events?teamId=')) return json(200, { events: [{ id: 'broken', createdAt: 'invalid' }] });
+      }
+      return base(url, init);
+    };
+    const { coverage } = await pw.runProviderAccountWatch({ env: ENV, fetchImpl });
+    assert.ok(!coverage.complete.includes('vercel:member'));
+    assert.ok(!coverage.complete.includes('vercel:token'));
+    assert.ok(!coverage.complete.includes('vercel:access-client'));
+    assert.ok(!coverage.alert_on_removal.includes('vercel:member'));
+    assert.ok(!coverage.events_complete.includes('vercel'));
+    assert.deepEqual(sent.p_events, []);
+    assert.ok(coverage.complete.includes('vercel:integration'));
+  }
+});
+
+test('five forbidden Vercel endpoints remain one actionable alert with the real status', async () => {
+  const { coverage } = await pw.runProviderAccountWatch({ env: ENV, fetchImpl: fakeFetch({ vercel: false }) });
+  const alerts = pw.buildCoverageGapAlerts({ coverage, env: ENV }).filter(a => a.payload.provider === 'vercel');
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].payload.http_status, 403);
+  assert.equal(alerts[0].payload.endpoint_count, 5);
+  assert.match(alerts[0].payload.next_step, /VERCEL_TOKEN/);
+  assert.match(coverage.gaps['supabase:management'], /not implemented/i);
+});
+
+test('malformed successful inventories do not erase baselines or block independent reads', async () => {
+  const base = fakeFetch();
+  const pagination = { count: 1, hasNext: false, next: null, prev: null };
+  const fetchImpl = async (url, init) => {
+    if (url.includes('api.vercel.com')) {
+      if (url.includes('/user/tokens')) return json(200, { tokens: [{ id: 't', name: 'token', type: 'token', scopes: [null] }], pagination });
+      if (url.includes('/members')) return json(200, { members: [{ uid: 'u' }], pagination });
+      if (url.includes('/integrations/')) return json(200, [null]);
+    }
+    return base(url, init);
+  };
+  const { coverage } = await pw.runProviderAccountWatch({ env: ENV, fetchImpl });
+  assert.deepEqual(coverage.complete.filter(k => k.startsWith('vercel:')), ['vercel:access-client']);
+  assert.ok(coverage.complete.includes('supabase:database-role'));
+});
+
+test('the actual probe requires a persisted run and complete Vercel reads even when the route returns 200', () => {
+  const workflow = readFileSync(join(ROOT, '.github/workflows/provider-account-watch-verify.yml'), 'utf8');
+  const script = workflow.match(/node -e '([\s\S]*?)' "\$body_file"/)[1];
+  const endpoints = Object.fromEntries(['user-tokens', 'team-members', 'integrations', 'team-events', 'user-events'].map(k => ['vercel:' + k, 200]));
+  const complete = ['vercel:member', 'vercel:token', 'vercel:access-client', 'vercel:integration'];
+  const probe = (overrides = {}) => spawnSync(process.execPath, ['-e', script.replace('process.argv[1]', '0')], {
+    env: {}, input: JSON.stringify({ ok: true, run_id: 1, endpoints, complete, ...overrides }),
+  }).status;
+  assert.equal(probe(), 0);
+  assert.equal(probe({ run_id: null }), 1);
+  assert.equal(probe({ complete: complete.slice(1) }), 1);
+  assert.equal(probe({ endpoints: { 'github:rulesets': 200 } }), 1);
+  for (const status of [403, 404, 'error: TimeoutError']) {
+    assert.equal(probe({ endpoints: { ...endpoints, 'vercel:user-events': status } }), 1);
+  }
 });
