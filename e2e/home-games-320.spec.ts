@@ -386,11 +386,11 @@ test('host actions: switching games retires a slow RSVP read', async ({ browser,
     await buttons.first().click();
     await started;
     await buttons.click();
-    await expect(page.locator('.hg-rsvps')).toContainText(BEN.name);
+    await expect(page.getByRole('region', { name: 'Event RSVPs' })).toContainText(BEN.name);
   } finally { release(); }
   await expect.poll(() => answered).toBe(true);
-  await expect(page.locator('.hg-rsvps')).not.toContainText(ANA.name);
-  await expect(page.locator('.hg-rsvps')).toContainText(BEN.name);
+  await expect(page.getByRole('region', { name: 'Event RSVPs' })).not.toContainText(ANA.name);
+  await expect(page.getByRole('region', { name: 'Event RSVPs' })).toContainText(BEN.name);
 });
 
 test('host actions: roster values, message and remove fit without a horizontal scroller', async ({ browser, baseURL }) => {

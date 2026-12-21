@@ -1,3 +1,4 @@
+import layout from '../../../../../src/components/home-games/HomeGameManagement.module.css';
 import HomeAnnouncement from '../../../../../src/components/home-games/HomeAnnouncement';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/router';
@@ -207,7 +208,7 @@ export default function HomeGameRosterPage() {
         </header>
 
         <main className="max-w-6xl mx-auto px-4 py-6">
-          <div className="cmd-panel hg-roster">
+          <div className={`cmd-panel ${layout.roster}`}>
             <table role="table" aria-label="Group Roster" className="w-full text-left border-collapse">
               <thead role="rowgroup">
                 <tr role="row" className="border-b border-[#445E77] text-sm text-[#9FB3C8]">

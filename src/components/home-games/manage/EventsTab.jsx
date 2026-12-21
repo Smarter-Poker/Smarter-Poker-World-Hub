@@ -1,3 +1,4 @@
+import layout from '../HomeGameManagement.module.css';
 import { useEffect, useState } from 'react';
 import { Calendar, Clock, DollarSign, Trash2, Users } from 'lucide-react';
 import { toast } from '../../../stores/toastStore';
@@ -136,7 +137,7 @@ export default function EventsTab({
         return (
           <div
             key={event.id}
-            className="cmd-panel hg-event p-4"
+            className={`cmd-panel p-4 ${layout.event}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -233,7 +234,7 @@ export default function EventsTab({
                     Could Not Load RSVPs
                     <button type="button" className="cmd-btn" onClick={() => refresh(value => value + 1)}>Try Again</button>
                   </div>
-                ) : <div className="hg-rsvps"><RSVPManager
+                ) : <div className={layout.rsvps} role="region" aria-label="Event RSVPs"><RSVPManager
                   rsvps={eventRsvps}
                   event={event}
                   isHost={isGroupStaff}

@@ -1147,36 +1147,6 @@ body.world-poker-near-me [data-pnm-home-games='true'] .cmd-home-games-tabs > but
   font-size: 12px !important;
 }
 
-/* The host has eight destinations. Use whole rows and allow a long
-   name, counter, or larger system type to grow the entire row. */
-.hg-host-nav > div {
-  margin: 12px auto 0;
-  padding-inline: 12px;
-  max-width: 56rem;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-}
-@media (min-width: 600px) {
-  .hg-host-nav > div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-body.world-poker-near-me [data-pnm-home-games='true'] .hg-host-nav button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 46px;
-  padding: 6px 8px;
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 1.2;
-  text-align: center;
-  color: #e1edfd;
-}
-.hg-host-nav button > svg { flex: none; color: #87d6ff; }
-.hg-host-nav button > span { min-width: 0; overflow-wrap: anywhere; }
-.hg-host-nav button:focus-visible { outline: 2px solid #91ddff; outline-offset: 1px; }
-
 body.world-poker-near-me [data-pnm-home-games='true'] :is(.cmd-btn, .cmd-input) {
   min-height: 44px !important;
   border-width: 1px !important;

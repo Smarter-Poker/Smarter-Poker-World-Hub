@@ -7,6 +7,7 @@
  * (tabChunk / dialogChunk), so a host on a weak signal fetches only the tab
  * they open. State that must survive a tab switch is held here and passed in.
  */
+import layout from '../../../../../src/components/home-games/HomeGameManagement.module.css';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { ArrowLeft, Users, Calendar, Plus, Settings, Loader2, Wallet, Heart, MessageSquare, Trophy } from 'lucide-react';
@@ -378,7 +379,7 @@ export default function ManageHomeGamePage() {
         </header>
 
         {/* Tabs */}
-        <nav className="hg-host-nav" aria-label="Manage Group Sections">
+        <nav className={`hg-host-nav ${layout.nav}`} aria-label="Manage Group Sections">
             <div>
               {[
                 { id: 'night', label: 'Game Night Mode', icon: Calendar },
