@@ -11,6 +11,7 @@ import Link from 'next/link';
 export default function CommanderRoiCalculator() {
   const [tables, setTables] = useState(14);
   const [tvScreens, setTvScreens] = useState(4);
+  const [proposalCopied, setProposalCopied] = useState(false);
 
   // Conservative industry reference estimates for legacy proprietary deployments
   const legacyServerHardware = 6500;
@@ -30,6 +31,29 @@ export default function CommanderRoiCalculator() {
 
   const adjustScreens = (delta) => {
     setTvScreens((prev) => Math.max(1, Math.min(20, prev + delta)));
+  };
+
+  const handleCopyProposal = () => {
+    const proposal = [
+      'CLUB COMMANDER 1-PAGE EXECUTIVE SWITCH PROPOSAL',
+      'Prepared Via Smarter.Poker (https://smarter.poker/club-commander)',
+      '',
+      `Room Profile: ${tables} Active Poker Tables | ${tvScreens} Floor TV Displays`,
+      `Legacy Year-1 Server & TV Box Hardware CapEx Eliminated: $${estimatedHardwareSaved.toLocaleString()}`,
+      `Estimated Legacy Year-1 Total Spend: $${legacyYear1Total.toLocaleString()}`,
+      'Club Commander Hardware Cost: $0 (Runs On Existing Tablets & Smart TVs)',
+      '',
+      '15-Minute Zero-Downtime Switch Timeline:',
+      '1. Claim Your Verified Room Profile On Smarter.Poker.',
+      '2. Open Live Waitlists & Tournament Clocks On Existing Floor Tablets.',
+      '3. Point Lobby Smart TVs To Your Synced Cloud Display URL.',
+      '4. Embed Free Zero-Cookie Schedule Widgets On Your Room Website.',
+    ].join('\n');
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(proposal).catch(() => {});
+    }
+    setProposalCopied(true);
+    setTimeout(() => setProposalCopied(false), 2500);
   };
 
   return (
@@ -249,6 +273,25 @@ export default function CommanderRoiCalculator() {
         >
           View Full Pricing &amp; Comparison
         </Link>
+        <button
+          type="button"
+          onClick={handleCopyProposal}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            minHeight: 44,
+            padding: '10px 18px',
+            background: '#06101f',
+            color: proposalCopied ? '#34d399' : '#f8fafc',
+            border: '1px solid rgba(52, 211, 153, 0.5)',
+            fontWeight: 800,
+            fontSize: 14,
+            borderRadius: 0,
+            cursor: 'pointer',
+          }}
+        >
+          {proposalCopied ? 'Copied 1-Page Executive Proposal' : 'Copy 1-Page Executive Proposal'}
+        </button>
       </div>
     </section>
   );

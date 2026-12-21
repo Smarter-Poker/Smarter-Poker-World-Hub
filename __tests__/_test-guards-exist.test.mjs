@@ -1847,6 +1847,7 @@ import './world-hub-phase55-commander-b2b-and-sitemap-fortress.law.test.mjs';
 import './world-hub-phase56-mcp-venue-funnel-and-blind-sheets.law.test.mjs';
 import './world-hub-phase57-commander-benchmark-payouts-intl.law.test.mjs';
 import './world-hub-phase58-commander-cities-and-canary.law.test.mjs';
+import './world-hub-phase59-commander-growth-engine.law.test.mjs';
 // 2026-12-17: the field guides live on smarter.poker/guides; every guide
 // routes, every internal link resolves, the copy matches its source digest.
 // Imported here so CHECK 8 runs it on every pull request.
