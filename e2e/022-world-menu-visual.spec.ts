@@ -16,12 +16,17 @@ async function openMenu(page: Page, world: WorldMenuVisualCase) {
   await expect(trigger).toHaveCount(1);
   await expect(trigger).toHaveAttribute('data-menu-symbol', 'hamburger');
   const drawer = page.locator(`[data-world-command-menu="${world.id}"]:visible`);
-  await expect.poll(async () => {
-    if (await drawer.count()) return true;
+  // Click once and give the drawer time to open before clicking again. The
+  // drawer loads its code on first open; the old loop clicked on every poll,
+  // so on a slow runner the second click landed while the drawer was still
+  // opening and closed it, and the case timed out (2026-12-21, Poker News, on
+  // three unrelated pull requests). A trigger click toggles, so it is only
+  // repeated after a full wait in which the drawer did not appear.
+  for (let attempt = 1; attempt <= 3 && !(await drawer.count()); attempt += 1) {
     const currentTrigger = page.locator('[data-world-menu-trigger]:visible').first();
     if (await currentTrigger.count()) await currentTrigger.click();
-    return false;
-  }, { timeout: 10_000 }).toBe(true);
+    await drawer.first().waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {});
+  }
   await expect(drawer).toHaveCount(1);
   await expect(drawer).toBeVisible();
   await expect(drawer).toHaveAttribute('data-world-menu-scheme', world.scheme);
