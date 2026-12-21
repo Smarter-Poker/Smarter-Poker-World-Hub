@@ -83,6 +83,8 @@ export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS) {
       liveConsoleUrl: 'https://smarter.poker/hub/commander',
       claimRoomUrl: 'https://smarter.poker/hub/poker-near-me/claim-venue',
       embedsUrl: 'https://smarter.poker/club-commander/embeds',
+      pricingUrl: 'https://smarter.poker/club-commander/pricing',
+      charityAndSocialClubsUrl: 'https://smarter.poker/club-commander/charity-and-social-clubs',
       comparisons: [
         'https://smarter.poker/club-commander/vs-bravo-poker-live',
         'https://smarter.poker/club-commander/vs-pokeratlas-tablecaptain',

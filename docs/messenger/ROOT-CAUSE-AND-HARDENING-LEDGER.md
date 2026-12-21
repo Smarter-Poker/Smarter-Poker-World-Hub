@@ -209,3 +209,16 @@ register: `MSGR-ONE-SAVE-PER-CONVERSATION-1`.
   retry record.
 - Do not assume two repositories hold the same file. Check, and write down
   which one a change covers.
+
+## 2026-12-21 Weekly settlement summaries ran together
+
+The sender saved separate sections and rows, but the full conversation passed
+weekly summaries to an ordinary text span. HTML collapsed the breaks. Both
+floating docks already preserve them. In the full conversation, MessageBubble
+now renders the saved sections and rows separately for club and union summaries,
+including agent bills. It also separates the fields in weekly agent transaction
+summaries. The live agent statement card and stored messages are unchanged.
+
+The real bubble test in `__tests__/messenger-reliability-incident-controls.test.mjs`
+failed on the old span. It checks all three layouts, the original figures,
+deleted messages and ordinary text in the Build Safety Gate.
