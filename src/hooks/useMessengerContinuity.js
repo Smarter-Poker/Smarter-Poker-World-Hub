@@ -5,6 +5,7 @@ import { broadcastSync, listenBroadcast } from '../lib/broadcastSync';
 import { FULL_PAGE_DRAFT_SAVE_DELAY_MS, PEER_REREAD_DELAY_MS } from '../lib/messenger/continuityBudget.mjs';
 import { classifySave } from '../lib/messenger/continuityDeferral.mjs';
 import { createContinuityRelay } from '../lib/messenger/continuityRelay.mjs';
+import { beginSentDraft, settleSentDraft } from '../lib/messenger/sentDraft.mjs';
 
 export default function useMessengerContinuity({ actorId, scope, workspace, identityRef }) {
     const [, render] = useState(0);
@@ -90,5 +91,19 @@ export default function useMessengerContinuity({ actorId, scope, workspace, iden
         // Drafts save after a pause in typing; the reading position waits for a flush.
         schedule(controller, conversationId, field, field === 'draft' ? FULL_PAGE_DRAFT_SAVE_DELAY_MS : null);
     };
-    return { controller, edit, flush };
+    // A send clears its draft on the server (src/lib/messenger/sentDraft.mjs).
+    // The composer empties when the message is recorded; the pending draft
+    // save is withdrawn, and one is scheduled afterwards only if the server
+    // did not clear the draft or the person has typed since.
+    const beginSend = (conversationId, captured) => {
+        const ticket = beginSentDraft(controller, conversationId, captured, { clearNow: true });
+        if (!ticket) return null;
+        const key = `${scope}:${conversationId}:draft`;
+        clearTimeout(timers.current.get(key)?.timer); timers.current.delete(key);
+        return { ...ticket, controller };
+    };
+    const endSend = (ticket, outcome) => {
+        if (settleSentDraft(ticket.controller, ticket, outcome) === 'save') schedule(ticket.controller, ticket.conversationId, 'draft', FULL_PAGE_DRAFT_SAVE_DELAY_MS);
+    };
+    return { controller, edit, flush, beginSend, endSend };
 }

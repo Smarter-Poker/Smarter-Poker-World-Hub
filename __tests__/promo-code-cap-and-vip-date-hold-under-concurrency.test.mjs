@@ -206,7 +206,12 @@ async function loadRoute(path, db) {
     const dependencies = {
         serverAuth: { getServerUserWithFallback: async req => ({ user: { id: req.headers['x-test-user'] }, error: null }) },
         supabaseServerClient: { createClient: () => db },
-        apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {} } },
+        // 2026-12-20: the redeem routes also count attempts per account in the
+        // database (sensitive-guessing-is-durably-counted.law.test.mjs proves
+        // that cap). This suite is about the claim under concurrency, so the
+        // counter always allows here.
+        apiRateLimit: { applyRateLimit: () => true, applyDurableRateLimit: async () => true, LIMITS: { write: {} } },
+        promoGuessLimits: { ...(await import('../src/lib/promo/promoGuessLimits.mjs')) },
         apiErrorHandler: { reportApiError() {} },
     };
     try {

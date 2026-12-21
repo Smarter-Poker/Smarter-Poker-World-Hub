@@ -1,7 +1,12 @@
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
-import { SIGNUP_ALIAS_HINT, SIGNUP_ALIAS_PATTERN, signupAliasAvailable } from '../../../src/lib/signupAlias.mjs';
+import {
+    SIGNUP_ALIAS_HINT,
+    SIGNUP_ALIAS_PATTERN,
+    findAvailableAliasSuggestions,
+    signupAliasAvailable,
+} from '../../../src/lib/signupAlias.mjs';
 
 export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
@@ -18,7 +23,9 @@ export default async function handler(req, res) {
             accountId = user.id;
         }
         const available = await signupAliasAvailable(db, alias, accountId);
-        return res.status(200).json({ available });
+        if (available) return res.status(200).json({ available: true });
+        const suggestions = await findAvailableAliasSuggestions(db, alias, { max: 3 });
+        return res.status(200).json({ available: false, suggestions });
     } catch {
         return res.status(503).json({ error: 'Availability Could Not Be Checked.' });
     }
