@@ -80,13 +80,42 @@ export async function fingerprintOf(value) {
   return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Vercel CLI distinguishes rejected credentials and SAML from an ordinary
+// forbidden response. Only these fixed classifications may leave this reader.
+// Never persist provider messages, team IDs, redirect URLs or token fragments.
+async function vercelDenial(response) {
+  let body;
+  try {
+    body = await response.json();
+  } catch {
+    // HTML errors and interrupted bodies must not mask a known HTTP status.
+    return 'unknown';
+  }
+  const error = body?.error ?? body?.err;
+  if (error?.invalidToken === true) return 'invalid_token';
+  if (error?.missingToken === true) return 'missing_token';
+  if (error?.saml === true) return 'saml_required';
+  if (error?.code === 'not_authorized_for_scope') return 'not_authorized_for_scope';
+  if (error?.reason === 'scope_not_accessible') return 'scope_not_accessible';
+  if (error?.reason === 'permission_denied') return 'permission_denied';
+  if (error?.code === 'forbidden') return 'forbidden';
+  if (error?.code === 'unauthorized') return 'unauthorized';
+  return 'unknown';
+}
+
 /** A JSON reader that records every endpoint's status in coverage and never throws. */
-export function makeReader({ fetchImpl = globalThis.fetch, coverage, timeoutMs = 10_000 }) {
+export function makeReader({ fetchImpl = globalThis.fetch, coverage, timeoutMs = 10_000, signal }) {
   return async function read(label, url, headers) {
     try {
-      const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+      const res = await fetchImpl(url, { headers, signal: signal ?? AbortSignal.timeout(timeoutMs) });
       coverage.endpoints[label] = res.status;
-      if (!res.ok) return null;
+      if (!res.ok) {
+        if (label.startsWith('vercel:') && (res.status === 401 || res.status === 403)) {
+          coverage.denials ??= {};
+          coverage.denials[label] = await vercelDenial(res);
+        }
+        return null;
+      }
       return await res.json();
     } catch (err) {
       coverage.endpoints[label] = `error: ${String(err?.name || 'fetch failed')}`;
@@ -215,18 +244,85 @@ function viaKey(e) {
   return `${e.principalId || e.userId || 'unknown'}|${via}`;
 }
 
-// A truncated listing cannot prove removal. The v6 token cursor may be
-// a string or a number. Both it and v3 members use null on the last page.
-function completePage(rows, pagination, key) {
-  return Array.isArray(rows) && pagination?.count === rows.length &&
-    pagination.next === null && (pagination.hasNext === undefined || pagination.hasNext === false) &&
-    rows.every(row => typeof row?.[key] === 'string' && row[key].length > 0);
+// RPC limits are hard boundaries. A partial inventory must not be compared
+// against a complete baseline, and a partial event feed must not move the cursor.
+const MAX_ITEMS = 2000;
+const MAX_EVENTS = 1000;
+const PAGE_SIZE = 100;
+
+// Vercel's tokens CLI passes the opaque next cursor as "until" without a
+// team. Members use numeric cursors or just totalCount and an empty pagination.
+async function collectInventory(read, label, url, field, key) {
+  const rows = new Map();
+  const cursors = new Set();
+  const request = new URL(url);
+  request.searchParams.set('limit', String(PAGE_SIZE));
+  let total;
+  for (let page = 0; page < MAX_ITEMS / PAGE_SIZE; page++) {
+    const body = await read(label, request.href);
+    const batch = body?.[field];
+    const meta = body?.pagination ?? (field === 'members' && Number.isSafeInteger(body?.totalCount) ? {} : null);
+    if (!Array.isArray(batch) || batch.length > PAGE_SIZE || !meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
+    if (meta.count !== undefined && meta.count !== batch.length) return null;
+    if (field === 'members' && body.totalCount !== undefined) {
+      if (!Number.isSafeInteger(body.totalCount) || body.totalCount < 0 ||
+        (total !== undefined && total !== body.totalCount)) return null;
+      total = body.totalCount;
+    }
+    if (total === undefined && meta.count === undefined) return null;
+    for (const row of batch) {
+      const id = row?.[key];
+      if (typeof id !== 'string' || !id || rows.has(id)) return null;
+      rows.set(id, row);
+    }
+    if (meta.next == null) {
+      if (meta.hasNext !== undefined && meta.hasNext !== false) return null;
+      if (total === undefined ? meta.next !== null : rows.size !== total) return null;
+      return [...rows.values()];
+    }
+    if (!batch.length || (total !== undefined && rows.size >= total) ||
+      (meta.hasNext !== undefined && meta.hasNext !== true)) return null;
+    const cursor = meta.next;
+    if (!(Number.isSafeInteger(cursor) && cursor > 0) &&
+      !(field === 'tokens' && typeof cursor === 'string' && cursor.length > 0)) return null;
+    if (cursors.has(String(cursor))) return null;
+    cursors.add(String(cursor));
+    request.searchParams.set('until', String(cursor));
+  }
+  return null;
+}
+
+// /v3/events returns newest first, with no pagination metadata. Overlap the
+// oldest millisecond so a tied timestamp split across pages cannot be skipped.
+async function collectEventFeed(read, label, url, since) {
+  const request = new URL(url);
+  request.searchParams.set('limit', String(PAGE_SIZE));
+  request.searchParams.set('withPayload', 'true');
+  request.searchParams.set('since', new Date(since).toISOString());
+  const events = new Map();
+  let oldest = Infinity;
+  for (let page = 0; page < MAX_EVENTS / PAGE_SIZE + 2; page++) {
+    const body = await read(label, request.href);
+    if (!validEvents(body) || body.events.length > PAGE_SIZE) return null;
+    let previous = Infinity;
+    for (const event of body.events) {
+      if (event.createdAt < since || event.createdAt > previous) return null;
+      previous = event.createdAt;
+      events.set(event.id, event);
+    }
+    if (events.size > MAX_EVENTS) return null;
+    if (body.events.length < PAGE_SIZE) return events;
+    if (previous >= oldest) return null;
+    oldest = previous;
+    request.searchParams.set('until', new Date(oldest + 1).toISOString());
+  }
+  return null;
 }
 
 function validEvents(body) {
   return Array.isArray(body?.events) && body.events.every(event =>
     typeof event?.id === 'string' && event.id.length > 0 &&
-    Number.isFinite(event.createdAt) && Number.isFinite(new Date(event.createdAt).valueOf()) &&
+    Number.isSafeInteger(event.createdAt) && Number.isFinite(new Date(event.createdAt + 1).valueOf()) &&
     (event.via == null || (Array.isArray(event.via) && event.via.every(v => v && typeof v === 'object')))
   );
 }
@@ -238,17 +334,26 @@ export async function collectVercel({ token, teamId, fetchImpl, coverage, now = 
     coverage.gaps['vercel:token'] = 'VERCEL_TOKEN is not set in this deployment';
     return { items, events };
   }
-  const read = makeReader({ fetchImpl, coverage });
+  // Parallel independent feeds share one request budget across all pages.
+  const request = makeReader({ fetchImpl, coverage, signal: AbortSignal.timeout(10_000) });
   const h = { Authorization: `Bearer ${token}` };
+  const read = (label, url) => request(label, url, h);
   const api = (p) => `https://api.vercel.com${p}`;
   const team = encodeURIComponent(teamId || DEFAULT_VERCEL_TEAM);
+  const since = now - EVENT_LOOKBACK_MS;
+  const [tokens, members, integ, teamEvents, userEvents] = await Promise.all([
+    collectInventory(read, 'vercel:user-tokens', api('/v6/user/tokens?status=active'), 'tokens', 'id'),
+    collectInventory(read, 'vercel:team-members', api('/v3/teams/' + team + '/members'), 'members', 'uid'),
+    read('vercel:integrations', api('/v1/integrations/configurations?view=account&teamId=' + team)),
+    collectEventFeed(read, 'vercel:team-events', api('/v3/events?teamId=' + team), since),
+    collectEventFeed(read, 'vercel:user-events', api('/v3/events'), since),
+  ]);
 
-  const tokens = await read('vercel:user-tokens', api('/v6/user/tokens?status=active'), h);
-  if (completePage(tokens?.tokens, tokens?.pagination, 'id') &&
-    tokens.tokens.every(t => typeof t.name === 'string' && typeof t.type === 'string' &&
+  if (tokens &&
+    tokens.every(t => typeof t.name === 'string' && typeof t.type === 'string' &&
       (t.scopes == null || (Array.isArray(t.scopes) && t.scopes.every(s =>
         s?.type === 'user' || (s?.type === 'team' && typeof s.teamId === 'string')))))) {
-    for (const t of tokens.tokens) {
+    for (const t of tokens) {
       // Only stable grants belong in the fingerprint, never last use,
       // token fragments or the nested step-up authentication metadata.
       const scopes = t.scopes?.map(({ type, teamId, origin, createdAt, expiresAt }) =>
@@ -260,11 +365,10 @@ export async function collectVercel({ token, teamId, fetchImpl, coverage, now = 
     coverage.complete.push('vercel:token');
   } else gap(coverage, 'vercel:token');
 
-  const members = await read('vercel:team-members', api(`/v3/teams/${team}/members?limit=100`), h);
-  if (completePage(members?.members, members?.pagination, 'uid') && members.pagination.hasNext === false &&
-    members.members.every(m => typeof m.username === 'string' && typeof m.role === 'string' &&
+  if (members &&
+    members.every(m => typeof m.username === 'string' && typeof m.role === 'string' &&
       typeof m.confirmed === 'boolean')) {
-    for (const m of members.members) {
+    for (const m of members) {
       const d = { username: m.username, role: m.role, teamRoles: m.teamRoles ?? null, confirmed: m.confirmed, mfaEnabled: m.mfaEnabled ?? null };
       items.push({ provider: 'vercel', kind: 'member', key: String(m.uid), fingerprint: await fingerprintOf(d), detail: d,
         summary: `Vercel team member ${m.username}: ${m.role}${m.confirmed === false ? ' (pending)' : ''}` });
@@ -273,7 +377,6 @@ export async function collectVercel({ token, teamId, fetchImpl, coverage, now = 
     coverage.alert_on_removal.push('vercel:member');
   } else gap(coverage, 'vercel:member');
 
-  const integ = await read('vercel:integrations', api(`/v1/integrations/configurations?view=account&teamId=${team}`), h);
   if (Array.isArray(integ) && integ.every(c => typeof c?.id === 'string' && c.id.length > 0)) {
     for (const c of integ) {
       const d = { slug: c.slug, scopes: c.scopes ?? null, projects: c.projects ?? null, projectSelection: c.projectSelection ?? null };
@@ -284,13 +387,9 @@ export async function collectVercel({ token, teamId, fetchImpl, coverage, now = 
     coverage.alert_on_removal.push('vercel:integration');
   } else gap(coverage, 'vercel:integration');
 
-  const since = new Date(now - EVENT_LOOKBACK_MS).toISOString();
-  const teamEvents = await read('vercel:team-events', api(`/v3/events?teamId=${team}&limit=100&withPayload=true&since=${encodeURIComponent(since)}`), h);
-  const userEvents = await read('vercel:user-events', api(`/v3/events?limit=100&withPayload=true&since=${encodeURIComponent(since)}`), h);
-  // One shared watermark must never advance on one good stream or a
-  // malformed response from the other.
-  const haveEvents = validEvents(teamEvents) && validEvents(userEvents);
-  const all = haveEvents ? [...teamEvents.events, ...userEvents.events] : [];
+  const combined = teamEvents && userEvents ? new Map([...teamEvents, ...userEvents]) : null;
+  const haveEvents = combined && combined.size <= MAX_EVENTS;
+  const all = haveEvents ? combined.values() : [];
   const clients = new Map();
   for (const e of all) {
     const id = e.id;
@@ -310,7 +409,11 @@ export async function collectVercel({ token, teamId, fetchImpl, coverage, now = 
     coverage.events_complete.push('vercel');
     coverage.complete.push('vercel:access-client');
     coverage.accumulate.push('vercel:access-client');
-  } else gap(coverage, 'vercel:events');
+  } else if (combined) {
+    coverage.gaps['vercel:events'] = 'Combined event feeds exceed the observation limit. Watermark unchanged.';
+  } else {
+    coverage.gaps['vercel:events'] = 'Team and user event feeds must both be complete. Watermark unchanged.';
+  }
   coverage.gaps['vercel:sign-in-location'] = 'Vercel audit events carry no IP address, country or ASN, so a sign-in from a new country/ASN cannot be told from this API; a new principal/app/client acting is watched instead';
   return { items, events };
 }
@@ -382,6 +485,11 @@ export function buildCoverageGapAlerts({ coverage, env = {}, now = Date.now() } 
         .filter(([k]) => k.startsWith(`${provider}:`))
         .sort(([a], [b]) => a.localeCompare(b))
     );
+    // Diagnostic evidence can change between reads of the same incident.
+    // Keep it out of the event key and separate by provider and HTTP status.
+    const denials = Object.fromEntries(sortedEndpoints
+      .filter(label => coverage.denials?.[label])
+      .map(label => [label, coverage.denials[label]]));
     const eventKey = alertEventKey({
       source: COVERAGE_GAP_ALERT_SOURCE,
       alertname: COVERAGE_GAP_ALERT_NAME,
@@ -404,10 +512,11 @@ export function buildCoverageGapAlerts({ coverage, env = {}, now = Date.now() } 
         // The resolver must verify every failed endpoint before recovery.
         endpoints: sortedEndpoints,
         gaps: providerGaps,
-        next_step: status === 401
-          ? `Rotate or repair the expired/revoked ${provider} token in Vercel hub-vanguard env and re-run /api/internal/provider-account-watch?trigger=on-demand.`
-          : provider === 'vercel'
-            ? 'Check the existing VERCEL_TOKEN identity, expiry and team access in hub-vanguard production settings. Recheck the listed endpoints with the provider probe.'
+        ...(Object.keys(denials).length ? { denials } : {}),
+        next_step: provider === 'vercel'
+          ? 'Check the denial codes in the latest run and verify the existing VERCEL_TOKEN identity, expiry, team access and SSO requirements in hub-vanguard production. Recheck with the provider probe.'
+          : status === 401
+            ? `Rotate or repair the expired/revoked ${provider} token in Vercel hub-vanguard env and re-run /api/internal/provider-account-watch?trigger=on-demand.`
             : `Grant the missing read-only scopes listed in gaps for the ${provider} credential so provider-account-watch has full visibility.`,
       }),
     });
@@ -507,8 +616,9 @@ export async function runProviderAccountWatch({ env = process.env, fetchImpl = g
   }
   gap(coverage, 'supabase:management');
 
-  const items = [...githubItems, ...vercel.items, ...(Array.isArray(roleItems) ? roleItems : [])].slice(0, 2000);
-  const events = vercel.events.slice(0, 1000);
+  const items = [...githubItems, ...vercel.items, ...(Array.isArray(roleItems) ? roleItems : [])];
+  if (items.length > MAX_ITEMS) throw new Error('Provider inventory exceeds observation limit. No partial baseline recorded.');
+  const events = vercel.events;
   const result = await supabaseRpc(supabase, 'fn_provider_account_observe', {
     p_trigger: trigger, p_items: items, p_events: events, p_coverage: coverage,
   });

@@ -8,6 +8,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 const { sanitizeClubName } = require('../../../src/lib/club-arena/sanitize');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { invalidateMessengerClubMetadataCache } from '../../../src/lib/messenger/clubMetadataCache.mjs';
 const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
 
 let _supabase = null;
@@ -82,9 +83,11 @@ export default async function handler(req, res) {
               // Rollback club creation
               const { error: err_clubs_bwjq8 } = await getSupabase().from('clubs').delete().eq('id', club.id);
               if (err_clubs_bwjq8) console.warn('[Supabase] Silent mutation failed in clubs:', err_clubs_bwjq8.message);
+              invalidateMessengerClubMetadataCache(club?.id);
               throw memErr;
           }
 
+          invalidateMessengerClubMetadataCache(club?.id);
           return res.status(200).json({ success: true, club });
       } catch (err) {
           console.warn('[create-club]', err);

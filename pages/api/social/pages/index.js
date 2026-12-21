@@ -20,6 +20,7 @@ import {
     isSyntheticTestClub,
     resolveCanonicalClubSlug,
 } from '../../../../src/lib/social/clubLiveSnapshot.mjs';
+import { invalidateMessengerClubMetadataCache } from '../../../../src/lib/messenger/clubMetadataCache.mjs';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -716,6 +717,7 @@ export default async function handler(req, res) {
           }
 
           if (!data) return res.status(500).json({ success: false, error: 'Failed to create page' });
+          invalidateMessengerClubMetadataCache([data.id, data.linked_entity_id]);
 
           // Auto-follow as owner
           // MEDIUM FIX: Add error check after auto-follow insert
@@ -838,6 +840,7 @@ export default async function handler(req, res) {
               console.warn('[SocialPages] Update error:', error);
               return res.status(500).json({ success: false, error: 'Failed to update page' });
           }
+          invalidateMessengerClubMetadataCache([id, data?.id, data?.linked_entity_id]);
 
           // Auto-post for profile changes (non-blocking, fire-and-forget)
           const baseUrl = process.env.NEXT_PUBLIC_BASE_URL
@@ -973,6 +976,7 @@ export default async function handler(req, res) {
               console.warn('[SocialPages] Delete error:', error);
               return res.status(500).json({ success: false, error: 'Failed to delete page' });
           }
+          invalidateMessengerClubMetadataCache([id, existing?.linked_entity_id]);
           return res.status(200).json({ success: true });
 
       } else {
