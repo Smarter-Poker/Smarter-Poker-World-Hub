@@ -198,3 +198,9 @@ test('install guides teach the correct browser, confirmation and installed produ
   assert.equal(await guide('hub-android'), false);
   assert.equal(opened.length, 2);
 });
+
+test('a club link does not identify a player as a member of the example club', () => {
+  const host = read('public/first-table/host.js');
+  assert.match(host, /You’re Already In Your Club\. We’ll Use Kings Club As An Example/);
+  assert.doesNotMatch(host, /Already Inside Kings Club/i);
+});

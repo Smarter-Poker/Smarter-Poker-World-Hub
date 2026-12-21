@@ -15,8 +15,8 @@
       8495,
     ],
     arrived: [
-      'I’m Geeves, Your Personal Assistant. You’re Already Inside Kings Club. Let’s Find A Cash Game, Then Register For A Tournament.',
-      7258,
+      'I’m Geeves, Your Personal Assistant. You’re Already In Your Club. We’ll Use Kings Club As An Example To Join A Cash Game And Register For A Tournament.',
+      8538,
     ],
     kings: ['Find Your Club And Tap Its Card. We’ll Use Kings Club.', 3588],
     firstLobby: ['This Is Your Game Lobby. To Come Back Here, Tap Game Lobby At The Bottom.', 4399],
