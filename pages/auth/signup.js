@@ -408,6 +408,10 @@ export async function getServerSideProps({ req, res, query }) {
   const initialPrefill = takePrefillCookie(req, res);
   const initialGeo = extractServerGeo(req);
   try {
+    const { ensureDeviceIdCookie } = await import('../../src/lib/acquisition/deviceIdCookie.mjs');
+    ensureDeviceIdCookie(req, res);
+  } catch { /* non-blocking device cookie */ }
+  try {
     const binding = await import('../../src/lib/signupReferralBinding');
     const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
     const requestedOffer = inferKingsClubAdOfferFromCampaign({
@@ -613,6 +617,13 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             invite_code: clubReferral.code,
             club_name: clubDisplayName,
           });
+          if (clubReferral.adOffer) {
+            trackMetaActivation('OfferViewed', {
+              offer_type: clubReferral.adOffer,
+              invite_code: clubReferral.code,
+              club_name: clubDisplayName,
+            });
+          }
         }
         if (typeof capture === 'function') capture('invite_signup_viewed', baseProps);
       } catch { /* analytics never blocks signup */ }

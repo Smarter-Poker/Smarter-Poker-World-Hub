@@ -562,3 +562,143 @@ test('SUITE HARDENING: 6-digit email code crypto, in-page verification, CAPI Off
   assert.match(readRepo('pages/admin/signup-health.js'), /ad-offer-health-controls/);
   assert.match(readRepo('pages/admin/signup-health.js'), /ad-offer-roi-table/);
 });
+
+test('V2 SUITE: Google 1-step OAuth, signed sp_did device cookie, iOS QuickType OTP, zero-cost VoIP, bounce SMS, ActivatedPlayer CAPI, Admin Mapper, Digest & Health', async () => {
+  const {
+    ensureDeviceIdCookie,
+    readDeviceIdFromRequest,
+    verifySignedDeviceToken,
+    isVerifiedGoogleOAuthUser,
+  } = await import('../src/lib/acquisition/deviceIdCookie.mjs');
+  const { sendEmailVerification } = await import('../src/lib/email/sendEmailVerification.mjs');
+  const { META_ACTIVATION_EVENTS } = await import('../src/lib/meta/conversionsApi.mjs');
+
+  // 1. Signed sp_did cookie mint, verify, and tamper rejection
+  const headers = {};
+  const mockRes = {
+    setHeader(k, v) { headers[k.toLowerCase()] = v; },
+    getHeader(k) { return headers[k.toLowerCase()]; },
+  };
+  const mintedId = ensureDeviceIdCookie({ headers: {} }, mockRes, { secret: 'v2-test-secret', secure: true });
+  assert.match(mintedId, /^[0-9a-f-]{36}$/);
+  const cookieHeader = headers['set-cookie'][0].split(';')[0];
+  assert.match(headers['set-cookie'][0], /HttpOnly/);
+  assert.equal(readDeviceIdFromRequest({ headers: { cookie: cookieHeader } }, { secret: 'v2-test-secret' }), mintedId);
+  assert.equal(verifySignedDeviceToken(`${mintedId}.000000000000000000000000`, { secret: 'v2-test-secret' }), null);
+
+  // 2. isVerifiedGoogleOAuthUser accepts ONLY verified non-disposable Google OAuth accounts
+  assert.equal(isVerifiedGoogleOAuthUser({
+    email: 'pokerpro@gmail.com',
+    app_metadata: { provider: 'google' },
+    email_confirmed_at: '2026-12-21T00:00:00Z',
+    identities: [{ provider: 'google', identity_data: { email_verified: true } }],
+  }), true);
+  assert.equal(isVerifiedGoogleOAuthUser({
+    email: 'fbuser@gmail.com',
+    app_metadata: { provider: 'facebook' },
+    email_confirmed_at: '2026-12-21T00:00:00Z',
+    identities: [{ provider: 'facebook', identity_data: { email_verified: true } }],
+  }), false);
+  assert.equal(isVerifiedGoogleOAuthUser({
+    email: 'emailuser@gmail.com',
+    app_metadata: { provider: 'email' },
+    email_confirmed_at: '2026-12-21T00:00:00Z',
+  }), false);
+  assert.equal(isVerifiedGoogleOAuthUser({
+    email: 'burner@mailinator.com',
+    app_metadata: { provider: 'google' },
+    email_confirmed_at: '2026-12-21T00:00:00Z',
+  }), false);
+
+  // 3. iOS QuickType OTP AutoFill first line
+  const capturedEmails = [];
+  await sendEmailVerification({
+    userId: '22222222-2222-4222-8222-222222222222',
+    email: 'ios@gmail.com',
+    adOffer: 'ticket35',
+    emailCode: '654321',
+    secret: 'v2-email-secret',
+    send: async (m) => { capturedEmails.push(m); return { ok: true }; },
+  });
+  assert.equal(capturedEmails.length, 1);
+  assert.ok(capturedEmails[0].text.startsWith('Your Smarter.Poker code is: 654321'));
+
+  // 4. ActivatedPlayer is registered in META_ACTIVATION_EVENTS
+  assert.equal(META_ACTIVATION_EVENTS.has('ActivatedPlayer'), true);
+
+  // 5. Celebration push + 2-step ticket35 instructions
+  const pushed = [];
+  const emailMsg = buildAutoPayoutConfirmationEmail({ offerType: 'ticket35', username: 'Grinder' });
+  assert.match(emailMsg.text, /Tap Redeem in KINGS CLUB Cashier/);
+  assert.match(emailMsg.text, /Nightly 35K/);
+
+  const pushDb = {
+    from(table) {
+      const chain = {
+        select() { return chain; },
+        eq() { return chain; },
+        in() { return chain; },
+        gte() { return chain; },
+        order() { return chain; },
+        limit() { return chain; },
+        upsert: async () => ({ error: null }),
+        update() { return chain; },
+        async maybeSingle() {
+          if (table === 'club_invite_promo_offers') return { data: { offer_type: 'chips25', invite_code: 'ZG9YGMZ', status: 'pending' }, error: null };
+          if (table === 'profiles') return { data: { username: 'Grinder', phone: '+15551234567' }, error: null };
+          return { data: null, error: null };
+        },
+        then(resolve) { return resolve({ data: [], error: null }); },
+      };
+      return chain;
+    },
+    async rpc(name) {
+      if (name === 'fn_claim_kings_club_ad_offer') {
+        return { data: { success: true, status: 'auto_issued', offer_type: 'chips25', amount: 25 }, error: null };
+      }
+      return { data: null, error: null };
+    },
+  };
+  await attemptKingsClubAdOfferAutoPayout(pushDb, {
+    userId: '33333333-3333-4333-8333-333333333333',
+    explicitOffer: 'chips25',
+    email: 'grinder@gmail.com',
+    sendEmail: async () => ({ ok: true }),
+    sendCapi: async () => ({ sent: true }),
+    notifyPlayer: async (_sb, payload) => { pushed.push(payload); },
+  });
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0].type, 'kings_club_ad_offer_unlocked');
+
+  // 6. v2 SQL migration lineage SHA-256 parity
+  const v2SqlRel = 'supabase/migrations/20261221121922_kings_club_ad_offer_v2_seed_and_backfill.sql';
+  const v2Sql = readRepo(v2SqlRel);
+  assert.match(v2Sql, /activated_capi_sent_at/);
+  assert.match(v2Sql, /120249378908160539/);
+  const installedHistory = JSON.parse(readRepo('supabase/history/installed-after-baseline.json'));
+  const v2Entry = (installedHistory.files || []).find((f) => f.path === v2SqlRel);
+  assert.ok(v2Entry, `${v2SqlRel} must be recorded in supabase/history/installed-after-baseline.json`);
+  const actualHash = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, v2SqlRel))).digest('hex');
+  assert.equal(v2Entry.sha256, actualHash);
+
+  // 7. V2 route & UI wiring checks
+  assert.match(readRepo('pages/i/[code].js'), /ensureDeviceIdCookie/);
+  assert.match(readRepo('pages/auth/signup.js'), /ensureDeviceIdCookie/);
+  assert.match(readRepo('pages/auth/signup.js'), /OfferViewed/);
+  assert.match(readRepo('pages/hub/verify-phone.js'), /OfferPendingEmail/);
+  assert.match(readRepo('pages/hub/verify-phone.js'), /Share KINGS CLUB With A Poker Friend/);
+  assert.match(readRepo('pages/api/sms/send-otp.js'), /checkSmsDestination/);
+  assert.match(readRepo('pages/api/sms/verify-otp.js'), /isVerifiedGoogleOAuthUser/);
+  assert.match(readRepo('pages/api/sms/verify-otp.js'), /readDeviceIdFromRequest/);
+  assert.match(readRepo('pages/api/profile/signup-details.js'), /isVerifiedGoogleOAuthUser/);
+  assert.match(readRepo('pages/api/email/verify.js'), /readDeviceIdFromRequest/);
+  assert.match(readRepo('pages/api/club-arena/join-club.js'), /readDeviceIdFromRequest/);
+  assert.match(readRepo('pages/api/internal/lead-prefill-link.js'), /club_invite_ad_offer_map/);
+  assert.match(readRepo('pages/api/admin/host-ticket-action.js'), /upsert_ad_offer_map/);
+  assert.match(readRepo('pages/api/admin/auth-health-data.js'), /adOfferMap/);
+  assert.match(readRepo('pages/admin/signup-health.js'), /ad-offer-id-mapper/);
+  assert.match(readRepo('pages/api/health/signup.js'), /adOfferAutoPayout/);
+  assert.match(readRepo('src/lib/dailyDigest/assemble.mjs'), /kings_club_ad_offers/);
+  assert.match(readRepo('src/lib/dailyDigest/render.mjs'), /KINGS CLUB Ad Offers/);
+  assert.match(readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx'), /Pick Poker Alias/);
+});

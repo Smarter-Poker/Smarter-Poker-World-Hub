@@ -37,6 +37,10 @@ import {
     attemptKingsClubAdOfferAutoPayout,
     lookupNextKingsClub35Tournament,
 } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
+import { readDeviceIdFromRequest } from '../../../src/lib/acquisition/deviceIdCookie.mjs';
+import { lookupAndMatchLeadId } from '../../../src/lib/meta/capiReceipts.mjs';
+
+const PLACEHOLDER_ALIAS_RE = /^Player[0-9a-f]{8,}$/i;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -136,16 +140,23 @@ export default async function handler(req, res) {
                 ? await lookupNextKingsClub35Tournament(supabase)
                 : null;
 
+            const holdReason = resolvedOffer?.hold_reason || null;
+            const currentUsername = typeof profile.username === 'string' ? profile.username.trim() : '';
+            const needsAlias = holdReason === 'waiting_alias' || !currentUsername || PLACEHOLDER_ALIAS_RE.test(currentUsername);
+            const needsClubJoin = holdReason === 'waiting_club_join';
+
             return res.status(200).json({
                 ok: true,
                 emailMasked: maskEmailAddress(currentEmail),
                 emailVerified: profile.email_verified === true,
                 phoneVerified: profile.phone_verified === true,
+                needsAlias,
+                needsClubJoin,
                 offer: resolvedOffer ? {
                     offerType: resolvedOffer.offer_type,
                     status: resolvedOffer.status,
                     amount: Number(resolvedOffer.amount || 0),
-                    holdReason: resolvedOffer.hold_reason || null,
+                    holdReason,
                     ticketId: resolvedOffer.ticket_id || null,
                     expiresAt: resolvedOffer.expires_at || null,
                     emailBounceReason: resolvedOffer.email_bounce_reason || null,
@@ -227,6 +238,14 @@ export default async function handler(req, res) {
                 return res.status(400).json({ ok: false, error: 'Disposable Email Addresses Cannot Unlock Free Club Offers.' });
             }
 
+            // If the user fixed an email typo, re-match against Meta Lead Ads intake
+            // so leads whose original Meta form email differed can bind their offer.
+            if (emailChanged) {
+                try {
+                    await lookupAndMatchLeadId(supabase, { email: targetEmail, userId });
+                } catch { /* non-blocking lead re-match */ }
+            }
+
             // Ensure offer row exists if this account belongs to a Kings Club ad offer
             let { data: offerRow } = await supabase
                 .from('club_invite_promo_offers')
@@ -235,7 +254,11 @@ export default async function handler(req, res) {
                 .maybeSingle();
 
             if (!offerRow) {
-                const seeded = await seedKingsClubAdOffer(supabase, { userId, email: targetEmail });
+                const seeded = await seedKingsClubAdOffer(supabase, {
+                    userId,
+                    email: targetEmail,
+                    clientIp: extractClientIp(req),
+                });
                 if (seeded?.seeded) {
                     offerRow = { offer_type: seeded.offerType, status: 'pending', email_code_sent_at: null };
                 }
@@ -399,6 +422,7 @@ export default async function handler(req, res) {
             userId,
             explicitOffer: offerRow.offer_type,
             email: currentEmail,
+            deviceId: readDeviceIdFromRequest(req),
             clientIp: extractClientIp(req),
         });
 

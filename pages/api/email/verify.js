@@ -86,7 +86,10 @@ export default async function handler(req, res) {
         let grantedTicket = false;
         let ticketRedirectPath = DONE_WITH_TICKET;
         try {
-            const { attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+            const [{ attemptKingsClubAdOfferAutoPayout }, { readDeviceIdFromRequest }] = await Promise.all([
+                import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs'),
+                import('../../../src/lib/acquisition/deviceIdCookie.mjs'),
+            ]);
             const fwd = req.headers?.['x-forwarded-for'];
             const clientIp = typeof fwd === 'string' && fwd.trim()
                 ? fwd.split(',')[0].trim()
@@ -94,6 +97,7 @@ export default async function handler(req, res) {
             const adOfferRes = await attemptKingsClubAdOfferAutoPayout(supabase, {
                 userId: check.userId,
                 email,
+                deviceId: readDeviceIdFromRequest(req),
                 clientIp,
             });
             if (adOfferRes?.success && (adOfferRes?.status === 'auto_issued' || adOfferRes?.status === 'already_issued')) {

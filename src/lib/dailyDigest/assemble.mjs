@@ -1296,6 +1296,41 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest && !digest.academy_scorecard) {
         digest.academy_scorecard = await loadAcademyScorecard(sb, day);
     }
+    if (digest && !digest.kings_club_ad_offers) {
+        try {
+            const dayStart = `${day}T00:00:00.000Z`;
+            const dayEnd = `${day}T23:59:59.999Z`;
+            const [{ data: offerRows }, { data: unionWallet }] = await Promise.all([
+                sb
+                    .from('club_invite_promo_offers')
+                    .select('offer_type, status, claimed_at, created_at')
+                    .gte('created_at', new Date(Date.parse(dayStart) - 7 * 24 * 60 * 60 * 1000).toISOString())
+                    .limit(500),
+                sb
+                    .from('union_wallets')
+                    .select('promo_wallet')
+                    .eq('union_id', 'fade0000-0000-0000-0000-000000000001')
+                    .maybeSingle(),
+            ]);
+            const rows = Array.isArray(offerRows) ? offerRows : [];
+            const paidToday = rows.filter((r) => r.status === 'auto_issued' && r.claimed_at && r.claimed_at >= dayStart && r.claimed_at <= dayEnd);
+            const paidChips25 = paidToday.filter((r) => r.offer_type === 'chips25').length;
+            const paidTicket35 = paidToday.filter((r) => r.offer_type === 'ticket35').length;
+            const pendingTotal = rows.filter((r) => r.status === 'pending').length;
+            const manualReview = rows.filter((r) => r.status === 'manual_review').length;
+            if (paidToday.length > 0 || manualReview > 0) {
+                digest.kings_club_ad_offers = {
+                    day,
+                    paid_total: paidToday.length,
+                    paid_chips25: paidChips25,
+                    paid_ticket35: paidTicket35,
+                    pending_total: pendingTotal,
+                    manual_review: manualReview,
+                    promo_wallet: unionWallet?.promo_wallet != null ? Math.floor(Number(unionWallet.promo_wallet)) : null,
+                };
+            }
+        } catch { /* non-blocking digest summary */ }
+    }
     const costs = withCosts ? await providerSpend(day).catch(() => null) : null;
     return { digest, costs };
 }

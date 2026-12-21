@@ -368,7 +368,7 @@ async function handler(req, res) {
             const safeAdOfferSuiteQuery = async () => {
                 try {
                     const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-                    const [offersQ, settingsQ, unionQ] = await Promise.all([
+                    const [offersQ, settingsQ, unionQ, mapQ] = await Promise.all([
                         safePromise(
                             adm
                                 .from('club_invite_promo_offers')
@@ -399,14 +399,23 @@ async function handler(req, res) {
                                 .maybeSingle(),
                             { data: null },
                         ),
+                        safePromise(
+                            adm
+                                .from('club_invite_ad_offer_map')
+                                .select('ad_or_campaign_id, offer_type, label, updated_at')
+                                .order('updated_at', { ascending: false })
+                                .limit(50),
+                            { data: [] },
+                        ),
                     ]);
                     return {
                         offers: Array.isArray(offersQ?.data) ? offersQ.data : [],
                         settings: Array.isArray(settingsQ?.data) ? settingsQ.data : [],
                         promoWalletBalance: unionQ?.data?.promo_wallet != null ? Number(unionQ.data.promo_wallet) : null,
+                        adOfferMap: Array.isArray(mapQ?.data) ? mapQ.data : [],
                     };
                 } catch {
-                    return { offers: [], settings: [], promoWalletBalance: null };
+                    return { offers: [], settings: [], promoWalletBalance: null, adOfferMap: [] };
                 }
             };
 
@@ -592,6 +601,7 @@ async function handler(req, res) {
                 manualReview,
                 autoIssuedTotal,
                 expiredTotal,
+                adOfferMap: Array.isArray(adOfferSuite?.adOfferMap) ? adOfferSuite.adOfferMap : [],
             };
             const adOfferRoi = [...roiMap.values()]
                 .sort((a, b) => b.autoPaid - a.autoPaid || b.signups - a.signups)

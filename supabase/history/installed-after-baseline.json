@@ -2515,6 +2515,12 @@
       "sha256": "e3b8cf781e973780b56bb1e1d9ea2b4fb8ebc0f049d733c48017e364dd6018d9",
       "installedVersion": "20261221033424",
       "installedName": "notification_receipt_privacy"
+    },
+    {
+      "path": "supabase/migrations/20261221121922_kings_club_ad_offer_v2_seed_and_backfill.sql",
+      "sha256": "2d633e4dd0db107fd4c5877f7e9b37ebc1f4e5b2adf0f861392da7ca08a17335",
+      "installedVersion": "20261221121922",
+      "installedName": "kings_club_ad_offer_v2_seed_and_backfill"
     }
   ]
 }

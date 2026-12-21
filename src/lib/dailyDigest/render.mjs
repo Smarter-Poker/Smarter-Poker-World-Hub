@@ -705,6 +705,13 @@ export function dailyUpdateRows(digest, opts = {}) {
         bbjRakeRow(digest, 'day'),
         ['Rakeback Paid', fmtNum(get(m, 'money.rakeback_paid')), ''],
         ...promoChipsRows(digest, opts),
+        ...(digest?.kings_club_ad_offers && (digest.kings_club_ad_offers.paid_total > 0 || digest.kings_club_ad_offers.manual_review > 0)
+            ? [[
+                'KINGS CLUB Ad Offers',
+                `${fmtInt(digest.kings_club_ad_offers.paid_total)} Auto-Paid (${fmtInt(digest.kings_club_ad_offers.paid_chips25)} Chips, ${fmtInt(digest.kings_club_ad_offers.paid_ticket35)} Tickets)`,
+                `Pending ${fmtInt(digest.kings_club_ad_offers.pending_total)}, manual review ${fmtInt(digest.kings_club_ad_offers.manual_review)}${digest.kings_club_ad_offers.promo_wallet != null ? `, promo wallet ${fmtInt(digest.kings_club_ad_offers.promo_wallet)} chips` : ''}`,
+            ]]
+            : []),
         ['Hands Dealt', fmtInt(get(m, 'play.hands')), `Cash ${fmtInt(get(m, 'play.hands_cash'))}, tournament ${fmtInt(get(m, 'play.hands_tournament'))}`],
         ...(digest?.daily_results ? dailyResultsRows(digest) : [horse, ...dailyResultsRows(digest)]),
         ['Diamonds Given Out / Taken In', `${fmtInt(get(m, 'diamonds.given_out'))} / ${fmtInt(get(m, 'diamonds.taken_in'))}`, ''],
