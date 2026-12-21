@@ -49,13 +49,14 @@ function fakeFetch({ githubAll = false, vercel = true, observe } = {}) {
     }
     if (u.startsWith('https://api.vercel.com')) {
       if (!vercel) return json(403, { error: { code: 'forbidden' } });
-      if (u === 'https://api.vercel.com/v6/user/tokens?status=active') return json(200, { pagination: {count: 1, next: null, prev: null}, tokens: [{ id: 'tok1', name: 'SMARTERCLAUDE TOKEN', type: 'token', origin: 'manual', scopes: [{ type: 'team', teamId: 'tt', lastAuthenticatedAt: 99 }, { type: 'user', sudo: { email: 'private@example.invalid' } }], createdAt: 1 }] });
+      if (u === 'https://api.vercel.com/v6/user/tokens?status=active&limit=100') return json(200, { pagination: {count: 1, next: null, prev: null}, tokens: [{ id: 'tok1', name: 'SMARTERCLAUDE TOKEN', type: 'token', origin: 'manual', scopes: [{ type: 'team', teamId: 'tt', lastAuthenticatedAt: 99 }, { type: 'user', sudo: { email: 'private@example.invalid' } }], createdAt: 1 }] });
       if (u === `https://api.vercel.com/v3/teams/${pw.DEFAULT_VERCEL_TEAM}/members?limit=100`) return json(200, { members: [{ uid: 'u1', username: 'admin', role: 'OWNER', confirmed: true, mfaEnabled: false }], pagination: { count: 1, hasNext: false, next: null, prev: null } });
       if (u.includes('/integrations/configurations')) return json(200, [{ id: 'icfg1', slug: 'upstash' }]);
       if (u.includes('/v3/events')) {
+        const start = Date.parse(new URL(u).searchParams.get('since'));
         return json(200, { events: [
-          { id: 'e1', type: 'user-token-created', createdAt: 1797000000000, principalId: 'p1', principal: { username: 'admin' }, via: [{ name: 'Vercel CLI', clientId: 'cl_1' }], text: 'You created a token' },
-          { id: 'e2', type: 'deployment', createdAt: 1797000001000, principalId: 'p1', principal: { username: 'admin' }, via: [] },
+          { id: 'e1', type: 'user-token-created', createdAt: start + 2000, principalId: 'p1', principal: { username: 'admin' }, via: [{ name: 'Vercel CLI', clientId: 'cl_1' }], text: 'You created a token' },
+          { id: 'e2', type: 'deployment', createdAt: start + 1000, principalId: 'p1', principal: { username: 'admin' }, via: [] },
         ] });
       }
       return json(404, {});
@@ -309,4 +310,202 @@ test('coverage recovery retains every endpoint even when more than thirty fail',
   const [alert] = pw.buildCoverageGapAlerts({ coverage, env: ENV });
   assert.equal(alert.payload.endpoint_count, labels.length);
   assert.deepEqual(alert.payload.endpoints, labels);
+});
+
+test('Vercel 403 reasons reach the run and alert without credentials or changing the incident key', async () => {
+  const now = 1797000100000;
+  let snapshot;
+  let recorded;
+  let reads = 0;
+  const base = fakeFetch({ observe: body => { snapshot = body; } });
+  const fetchImpl = async (url, init) => {
+    if (url.startsWith('https://api.vercel.com/')) {
+      reads++;
+      const error = { message: VC, token: VC, teamId: 'do-not-retain', code: 'forbidden' };
+      if (url.includes('/user/tokens')) return json(403, { error: { ...error, invalidToken: true } });
+      if (url.includes('/members')) return json(403, { err: { ...error, saml: true } });
+      if (url.includes('/integrations/')) return json(403, { error: { ...error, code: 'not_authorized_for_scope' } });
+      if (url.includes('teamId=')) return json(403, { error: { ...error, missingToken: true } });
+      return json(403, { error });
+    }
+    if (url.endsWith('/fn_record_operational_alerts')) {
+      recorded = JSON.parse(init.body).p_events;
+      return json(200, recorded.map((_, i) => i + 1));
+    }
+    return base(url, init);
+  };
+  const result = await pw.runProviderAccountWatch({ env: ENV, fetchImpl, now });
+  const denials = {
+    'vercel:user-tokens': 'invalid_token',
+    'vercel:team-members': 'saml_required',
+    'vercel:integrations': 'not_authorized_for_scope',
+    'vercel:team-events': 'missing_token',
+    'vercel:user-events': 'forbidden',
+  };
+  assert.equal(reads, 5);
+  assert.deepEqual(snapshot.p_coverage.denials, denials);
+  assert.deepEqual(result.coverage.denials, denials);
+  const alerts = recorded.filter(a => a.payload.provider === 'vercel');
+  assert.equal(alerts.length, 1);
+  assert.deepEqual(alerts[0].payload.denials, denials);
+  const endpoints = Object.fromEntries(Object.keys(denials).map(label => [label, 403]));
+  const [legacy] = pw.buildCoverageGapAlerts({ coverage: { endpoints }, env: ENV, now });
+  assert.equal(alerts[0].event_key, legacy.event_key);
+  assert.deepEqual(alerts[0].payload.endpoints, Object.keys(denials).sort());
+  assert.ok(!recorded.find(a => a.payload.provider === 'github').payload.denials);
+  assert.ok(!JSON.stringify({ snapshot, recorded, result }).includes(VC));
+  assert.doesNotMatch(JSON.stringify({ snapshot, recorded, result }), /do-not-retain/);
+});
+
+test('unknown, malformed or interrupted denial bodies keep numeric statuses and never supply free text', async () => {
+  for (const [response, expected] of [
+    [json(403, { error: { invalidToken: 'true', saml: 1, missingToken: false, code: VC, reason: VC } }), 'unknown'],
+    [new Response('<html>unavailable</html>', { status: 403 }), 'unknown'],
+    [{ status: 401, ok: false, json: async () => { throw new Error(VC); } }, 'unknown'],
+    [json(401, { error: { code: 'unauthorized', message: VC } }), 'unauthorized'],
+    [json(403, { error: { code: 'forbidden', reason: 'scope_not_accessible' } }), 'scope_not_accessible'],
+  ]) {
+    const coverage = { endpoints: {} };
+    const read = pw.makeReader({ coverage, fetchImpl: async () => response });
+    assert.equal(await read('vercel:user-events', 'https://example.invalid', {}), null);
+    assert.deepEqual(coverage.endpoints, { 'vercel:user-events': response.status });
+    assert.deepEqual(coverage.denials, { 'vercel:user-events': expected });
+    assert.ok(!JSON.stringify(coverage).includes(VC));
+  }
+});
+
+test('mixed 401 and 403 responses retain only the matching diagnosis in each group', () => {
+  const coverage = {
+    endpoints: { 'vercel:user-tokens': 401, 'vercel:team-members': 403 },
+    denials: { 'vercel:user-tokens': 'unauthorized', 'vercel:team-members': 'saml_required' },
+  };
+  const alerts = pw.buildCoverageGapAlerts({ coverage, env: ENV });
+  assert.equal(alerts.length, 2);
+  const unauthorized = alerts.find(a => a.payload.http_status === 401);
+  assert.deepEqual(unauthorized.payload.denials, { 'vercel:user-tokens': 'unauthorized' });
+  assert.doesNotMatch(unauthorized.payload.next_step, /expired|revoked/);
+  assert.deepEqual(alerts.find(a => a.payload.http_status === 403).payload.denials, { 'vercel:team-members': 'saml_required' });
+});
+
+test('members with only totalCount and an empty pagination object require an exact complete inventory', async () => {
+  for (const totalCount of [2, 3, 1, undefined]) {
+    const base = fakeFetch();
+    const members = [true, false].map((confirmed, i) => ({ uid: 'u' + i, username: 'member' + i, role: 'MEMBER', confirmed }));
+    const fetchImpl = (url, init) => url.includes('api.vercel.com/v3/teams/')
+      ? json(200, { totalCount, members, pagination: {} }) : base(url, init);
+    const { coverage } = await pw.runProviderAccountWatch({ env: ENV, fetchImpl });
+    assert.equal(coverage.complete.includes('vercel:member'), totalCount === 2);
+    assert.equal(coverage.alert_on_removal.includes('vercel:member'), totalCount === 2);
+  }
+});
+
+test('Vercel inventories follow encoded opaque token cursors and numeric member cursors without losing scope', async () => {
+  let sent;
+  const base = fakeFetch({ observe: body => { sent = body; } });
+  const cursor = 'cursor+/=?&teamId=injected';
+  const seen = [];
+  const fetchImpl = (url, init) => {
+    const u = new URL(url);
+    if (u.host === 'api.vercel.com' && (u.pathname.endsWith('/tokens') || u.pathname.endsWith('/members'))) {
+      const next = u.searchParams.get('until');
+      seen.push([u.pathname, next]);
+      if (u.pathname.endsWith('/tokens')) {
+        assert.equal(u.searchParams.get('status'), 'active');
+        assert.equal(u.searchParams.get('limit'), '100');
+        assert.equal(u.searchParams.has('teamId'), false);
+        const tokens = [{ id: next ? 'second' : 'first', name: 'fixture', type: 'token' }];
+        return json(200, { tokens, pagination: { count: 1, next: next ? null : cursor } });
+      }
+      const members = [{ uid: next ? 'pending' : 'confirmed', username: 'member', role: 'MEMBER', confirmed: !next }];
+      return json(200, { members, totalCount: 2, pagination: { count: 1, hasNext: !next, next: next ? null : 101 } });
+    }
+    return base(url, init);
+  };
+  await pw.runProviderAccountWatch({ env: ENV, fetchImpl });
+  assert.equal(seen.length, 4);
+  assert.deepEqual(seen.map(entry => entry[1]).filter(Boolean).sort(), ['101', cursor]);
+  assert.deepEqual(sent.p_items.filter(r => r.provider === 'vercel' && r.kind === 'token').map(r => r.key), ['first', 'second']);
+  assert.deepEqual(sent.p_items.filter(r => r.provider === 'vercel' && r.kind === 'member').map(r => r.key), ['confirmed', 'pending']);
+  assert.ok(!JSON.stringify(sent).includes(cursor));
+});
+
+test('a repeated inventory cursor or denied continuation leaves the whole kind unobserved', async () => {
+  for (const denied of [false, true]) {
+    let pages = 0;
+    let sent;
+    const base = fakeFetch({ observe: body => { sent = body; } });
+    const fetchImpl = (url, init) => {
+      if (!url.includes('/v6/user/tokens')) return base(url, init);
+      if (++pages > 1 && denied) return json(403, { error: { invalidToken: true } });
+      return json(200, { tokens: [{ id: 'key' + pages, name: 'fixture', type: 'token' }], pagination: { count: 1, next: 'loop' } });
+    };
+    const { coverage } = await pw.runProviderAccountWatch({ env: ENV, fetchImpl });
+    assert.equal(pages, 2);
+    assert.ok(!coverage.complete.includes('vercel:token'));
+    assert.ok(!sent.p_items.some(row => row.kind === 'token'));
+    assert.equal(coverage.endpoints['vercel:user-tokens'], denied ? 403 : 200);
+    if (denied) assert.equal(coverage.denials['vercel:user-tokens'], 'invalid_token');
+  }
+});
+
+test('full descending event pages overlap the boundary, include older sensitive events, and deduplicate both feeds', async () => {
+  const now = 1797000100000;
+  const rows = Array.from({ length: 103 }, (_, i) => ({
+    id: 'event-' + i, createdAt: now - 2 * Math.floor((i + 1) / 2),
+    type: i === 102 ? 'user-token-created' : 'deployment', via: null,
+  }));
+  let sent;
+  const base = fakeFetch({ observe: body => { sent = body; } });
+  const queries = [];
+  const fetchImpl = (url, init) => {
+    if (!url.includes('/v3/events')) return base(url, init);
+    const params = new URL(url).searchParams;
+    const until = params.get('until');
+    queries.push({ since: params.get('since'), until });
+    const events = rows.filter(e => !until || e.createdAt < Date.parse(until)).slice(0, 100);
+    return json(200, { events });
+  };
+  const { coverage } = await pw.runProviderAccountWatch({ env: ENV, now, fetchImpl });
+  assert.equal(queries.length, 4);
+  assert.ok(queries.every(q => q.since === new Date(now - pw.EVENT_LOOKBACK_MS).toISOString()));
+  assert.equal(queries.filter(q => q.until === new Date(rows[99].createdAt + 1).toISOString()).length, 2);
+  assert.ok(coverage.events_complete.includes('vercel'));
+  assert.equal(sent.p_events.length, 103);
+  assert.equal(sent.p_events.find(e => e.id === 'event-102').sensitive, true);
+});
+
+test('a stuck full event page never advances the shared watermark', async () => {
+  const now = 1797000100000;
+  const events = Array.from({ length: 100 }, (_, i) => ({ id: String(i), createdAt: now - i }));
+  let sent;
+  const base = fakeFetch({ observe: body => { sent = body; } });
+  const fetchImpl = (url, init) => url.includes('/v3/events?teamId=') ? json(200, { events }) : base(url, init);
+  const { coverage } = await pw.runProviderAccountWatch({ env: ENV, now, fetchImpl });
+  assert.ok(!coverage.events_complete.includes('vercel'));
+  assert.ok(!coverage.complete.includes('vercel:access-client'));
+  assert.deepEqual(sent.p_events, []);
+});
+
+test('the combined observation bounds cannot silently trim a complete event feed or inventory', async () => {
+  const now = 1797000100000;
+  let sent;
+  const base = fakeFetch({ observe: body => { sent = body; } });
+  const fetchImpl = (url, init) => {
+    if (!url.includes('/v3/events')) return base(url, init);
+    const params = new URL(url).searchParams;
+    const until = params.get('until');
+    const events = Array.from({ length: 501 }, (_, i) => ({
+      id: (params.has('teamId') ? 'team' : 'user') + i, createdAt: now - i,
+    })).filter(e => !until || e.createdAt < Date.parse(until)).slice(0, 100);
+    return json(200, { events });
+  };
+  const { coverage } = await pw.runProviderAccountWatch({ env: ENV, now, fetchImpl });
+  assert.deepEqual(sent.p_events, []);
+  assert.deepEqual(coverage.events_complete, []);
+  assert.match(coverage.gaps['vercel:events'], /observation limit/);
+  sent = null;
+  const overflow = (url, init) => url.endsWith('/fn_provider_account_database_roles')
+    ? json(200, Array.from({ length: 2000 }, (_, i) => ({ key: String(i) }))) : base(url, init);
+  await assert.rejects(pw.runProviderAccountWatch({ env: ENV, now, fetchImpl: overflow }), /inventory exceeds/);
+  assert.equal(sent, null);
 });
