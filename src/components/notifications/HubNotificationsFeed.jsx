@@ -88,6 +88,8 @@ import JoinHistoryControls, { JoinTools, useJoinPreferences } from './JoinHistor
 import { groupNotificationsByDate, groupNotificationsByClub, isClubAdmission, joinActions, matchesJoinFilter, shouldDismissSwipe, shouldReadSwipe, joinHistoryScope, burstRows, memberCount, priorityKeys } from '../../lib/notificationFeedGroups.mjs';
 import { notificationMessageText } from '../../lib/notificationMessageText.mjs';
 import { formatNotificationDisplayText } from '../../lib/notifications/operationalCopy.mjs';
+import { ACTIVE_OPERATIONAL_ALERT_REFRESH_MS, unresolvedOwnerOperationalAlertIds } from '../../lib/notifications/operationalResolution.mjs';
+import { isOwnerId } from '../../lib/notifications/ownerOperationalClassifier.mjs';
 import JoinNoticeActions from './JoinNoticeActions';
 
 const C = {
@@ -812,6 +814,11 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             if (insert) incomingJoins.add(id);
             invalidateFeedReads(accountId);
         };
+        const refreshOpenOperationalAlerts = () => {
+            if (!current() || hidden()) return;
+            const pendingAlertIds = unresolvedOwnerOperationalAlertIds(notificationsRef.current, accountId);
+            for (const id of pendingAlertIds) queueJoin(id, false);
+        };
         const unsubscribe = subscribeToNotifications((event, payload, recipient) => {
             if (recipient !== accountId || !current()) return;
             if (event === 'RECONNECT') return catchUp();
@@ -921,10 +928,14 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
         });
         window.addEventListener('sp:join-details', onJoinDetails);
         document.addEventListener('visibilitychange', catchUp);
+        window.addEventListener('focus', refreshOpenOperationalAlerts);
         window.addEventListener('online', catchUp);
         window.addEventListener('offline', catchUp);
         const onShow = e => { if (e.persisted) catchUp(); };
         window.addEventListener('pageshow', onShow);
+        const operationalAlertPoll = isOwnerId(accountId)
+            ? setInterval(refreshOpenOperationalAlerts, ACTIVE_OPERATIONAL_ALERT_REFRESH_MS)
+            : null;
 
         return () => {
             closed = true;
@@ -932,8 +943,10 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             unsubscribe();
             joinRefresh.close();
             cleanupNotifBc();
+            if (operationalAlertPoll) clearInterval(operationalAlertPoll);
             window.removeEventListener('sp:join-details', onJoinDetails);
             document.removeEventListener('visibilitychange', catchUp);
+            window.removeEventListener('focus', refreshOpenOperationalAlerts);
             window.removeEventListener('online', catchUp);
             window.removeEventListener('offline', catchUp);
             window.removeEventListener('pageshow', onShow);
