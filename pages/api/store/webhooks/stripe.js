@@ -28,7 +28,16 @@ import { sendTransactionalEmail } from '../../../../src/lib/email/transactionalE
 import { compensatedIntro, releaseRefundedIntro } from '../../../../src/lib/store/vipIntroRefund.mjs';
 import { VIP_INTRO_OFFER } from '../../../../src/lib/store/vipIntroOffer.mjs';
 import { vipDiscountedAdmissionDecision, VIP_DISCOUNTED_ADMISSION_DENIALS } from '../../../../src/lib/store/vipDiscountedAdmission.mjs';
-import { applyVipPromoAward, recordVipPromoReversal, vipMembershipPaymentMatches, vipSwitchPaymentMatches, vipPaymentModeMatches, withVipInvoiceCharge } from '../../../../src/lib/store/vipPromoAwards.mjs';
+import {
+    applyVipPromoAward,
+    isVipInvoiceAlreadySettled,
+    recordVipPromoReversal,
+    resolvePaidVipWebhookAlerts,
+    vipMembershipPaymentMatches,
+    vipSwitchPaymentMatches,
+    vipPaymentModeMatches,
+    withVipInvoiceCharge,
+} from '../../../../src/lib/store/vipPromoAwards.mjs';
 import { sendMetaPurchase } from '../../../../src/lib/meta/conversionsApi.mjs';
 import {
     claimMetaConversionReceipt,
@@ -449,6 +458,10 @@ async function alertPaidVipFailure(event, stage, verifiedPayment = null) {
         || object.currency !== 'usd' || !Number.isSafeInteger(cents) || cents <= 0) return;
     const id = invoice ? object.id : object.invoice?.id ?? object.invoice;
     const invoiceId = typeof id === 'string' && /^in_[A-Za-z0-9]+$/.test(id) ? id : null;
+    if (invoiceId && await isVipInvoiceAlreadySettled(getSupabase(), invoiceId)) {
+        await resolvePaidVipWebhookAlerts({ invoiceId, eventId: event.id });
+        return;
+    }
     const source = 'worldhub.stripe-webhook';
     const alertname = 'StripeVipPaymentUnconfirmed';
     try {
@@ -841,6 +854,36 @@ function stripeObjectId(value) {
     if (typeof value === 'string') return value.trim() || null;
     if (value && typeof value.id === 'string') return value.id.trim() || null;
     return null;
+}
+
+function isRetryableVipSubscriptionRpcError(error) {
+    if (!error) return false;
+    const code = String(error?.code || '').trim().toUpperCase();
+    if (['40P01', '40001', '55P03', '53300'].includes(code)) return true;
+    const text = `${error?.message || ''} ${error?.details || ''} ${error?.hint || ''}`;
+    return /\b(deadlock detected|could not serialize access|canceling statement due to lock timeout|lock timeout|lock_not_available|too many connections)\b/i.test(text);
+}
+
+async function vipSubscriptionRpc(rpcName, rpcArgs) {
+    const delays = [40, 100];
+    const waitFn = typeof setTimeout === 'function' ? setTimeout : null;
+    for (let attempt = 0; ; attempt++) {
+        let result;
+        try {
+            result = await getSupabase().rpc(rpcName, rpcArgs);
+        } catch (thrown) {
+            if (attempt < delays.length && isRetryableVipSubscriptionRpcError(thrown)) {
+                await (waitFn ? new Promise((resolve) => waitFn(resolve, delays[attempt])) : Promise.resolve());
+                continue;
+            }
+            throw thrown;
+        }
+        if (result?.error && attempt < delays.length && isRetryableVipSubscriptionRpcError(result.error)) {
+            await (waitFn ? new Promise((resolve) => waitFn(resolve, delays[attempt])) : Promise.resolve());
+            continue;
+        }
+        return result || { data: null, error: null };
+    }
 }
 
 function metadataText(metadata, key) {
@@ -1496,7 +1539,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     ]);
     const hasAdmittingClaim = existingClaim?.state === 'admitting';
     const storedClaimSessionMatches = !existingClaim?.session_id
-        || existingClaim.session_id === checkoutSession?.id;
+        || (Boolean(sessionId) && existingClaim.session_id === sessionId);
     const claimMatchesExactAdmission = hasAdmittingClaim
         && existingClaim.request_id === requestId
         && existingClaim.intent_hash === intentHash
@@ -1650,7 +1693,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
 
     // All provider and database reads above finish before this first VIP write.
     // The admission RPC locks the profile and installs/retains the Diamond fence.
-    const { data: admission, error: admissionError } = await getSupabase().rpc(
+    const { data: admission, error: admissionError } = await vipSubscriptionRpc(
         'admit_vip_subscription_checkout',
         {
             p_user_id: userId,
@@ -1685,7 +1728,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     // One database transaction now owns both the exact ledger mutation and the
     // profile projection. Passing every current Stripe field clears stale values
     // left if admission recycled a terminal one-row-per-user record then crashed.
-    const { data: projection, error: projectionError } = await getSupabase().rpc(
+    const { data: projection, error: projectionError } = await vipSubscriptionRpc(
         'apply_vip_subscription_projection',
         {
             p_user_id: userId,
@@ -1746,7 +1789,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     const finalizeRequired = admission.state === 'admitted'
         || (admission.state === 'replay' && admission.finalize_required === true);
     if (finalizeRequired) {
-        const { data: finalized, error: finalizeError } = await getSupabase().rpc(
+        const { data: finalized, error: finalizeError } = await vipSubscriptionRpc(
             'finalize_vip_subscription_admission',
             {
                 p_user_id: userId,
@@ -1799,7 +1842,12 @@ async function handleInvoicePaymentSucceeded(eventInvoice) {
 // Never acknowledge a failed settlement as a successfully handled event.
 async function settleProjectedVipRewards(outcome, invoice) {
     const promo = await applyVipPromoAward(getSupabase(), outcome, invoice);
-    if (promo.kind) console.info(`[stripe-webhook] VIP ${promo.kind} promo for ${outcome.userId}: ${promo.status}`);
+    if (promo.kind) {
+        console.info(`[stripe-webhook] VIP ${promo.kind} promo for ${outcome.userId}: ${promo.status}`);
+        if (typeof resolvePaidVipWebhookAlerts === 'function') {
+            await resolvePaidVipWebhookAlerts({ invoiceId: stripeObjectId(invoice) });
+        }
+    }
     await sendVipLifecycleNotice(outcome, () => buildVipIntroConfirmationNotice({
         subscription: outcome.subscription,
         invoice,

@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import './vip-money-integrity-deadlock-and-alert-hardening.law.test.mjs';
 import './kings-club-ad-offer-autopayout.law.test.mjs';
 import './email-verify-code-route.test.mjs';
 // 2026-12-20: Trivia play, answers, the review list and bracket reloads match their limits.
