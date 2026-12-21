@@ -2569,6 +2569,18 @@
       "installedVersion": "20261221151226",
       "path": "supabase/migrations/20261221151226_vip_settlement_lock_order_and_alert_resolution.sql",
       "sha256": "ce265b88eed12268c199e536cfd579b88de03ab0834c4b5b88a6b8399b0e246a"
+    },
+    {
+      "path": "supabase/migrations/20261221151157_hub_tutorial_storage.sql",
+      "sha256": "3b08c1112fe0c6893b0e6bf425a9ab63b7a2b6f7bf0c4e6881dc03ee6f94c8dc",
+      "installedVersion": "20261221151157",
+      "installedName": "hub_tutorial_storage"
+    },
+    {
+      "path": "supabase/migrations/20261221151209_claim_hub_tutorial.sql",
+      "sha256": "c153f1bf4c70747cff68f161120f46a6f09c0c162c180e373f08fbd1e3831d1e",
+      "installedVersion": "20261221151209",
+      "installedName": "claim_hub_tutorial"
     }
   ]
 }

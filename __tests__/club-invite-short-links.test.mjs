@@ -217,10 +217,10 @@ test('the hub forwards a pending invite once per browser session', () => {
     // Spent only on a real answer, and any value (Club Arena's too) counts.
     assert.ok(c.indexOf('await lookupPendingJoinPath(token)') < c.indexOf('sessionStorage.setItem(PENDING_INVITE_FORWARDED_KEY'));
     assert.match(c, /if \(path === undefined \|\| cancelled\) return;/);
-    assert.match(c, /if \(sessionStorage\.getItem\(PENDING_INVITE_FORWARDED_KEY\)\) return undefined;/);
+    assert.match(c, /if \(sessionStorage\.getItem\(PENDING_INVITE_FORWARDED_KEY\)\) \{\s*onSettled\?\.\(true\);\s*return undefined;/);
     assert.match(c, /window\.location\.assign\(path\)/);
     const hub = read('pages/hub/index.js');
-    assert.match(hub, /<PendingInviteForward enabled=\{phonePromptEligible !== null && !redirectingToWelcome\} \/>/);
+    assert.match(hub, /<PendingInviteForward enabled=\{phonePromptEligible !== null && !redirectingToWelcome\} onSettled=\{setInviteSettled\} \/>/);
 });
 
 test('a redirect target with a control character, space or backslash is refused', () => {

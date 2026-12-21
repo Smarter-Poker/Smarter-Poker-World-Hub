@@ -13,11 +13,14 @@ import { lookupPendingJoinPath } from '../../lib/clubInvite';
 
 export const PENDING_INVITE_FORWARDED_KEY = 'sp-pending-invite-forwarded';
 
-export default function PendingInviteForward({ enabled = true }) {
+export default function PendingInviteForward({ enabled = true, onSettled }) {
     useEffect(() => {
         if (!enabled) return undefined;
         try {
-            if (sessionStorage.getItem(PENDING_INVITE_FORWARDED_KEY)) return undefined;
+            if (sessionStorage.getItem(PENDING_INVITE_FORWARDED_KEY)) {
+                onSettled?.(true);
+                return undefined;
+            }
         } catch (_e) {
             return undefined; // no session storage: never risk a forward on every visit
         }
@@ -33,9 +36,10 @@ export default function PendingInviteForward({ enabled = true }) {
                 if (path === undefined || cancelled) return; // could not ask: try next visit
                 sessionStorage.setItem(PENDING_INVITE_FORWARDED_KEY, '1');
                 if (path) window.location.assign(path);
+                else onSettled?.(true);
             } catch (_e) { /* never block the hub on this */ }
         })();
         return () => { cancelled = true; };
-    }, [enabled]);
+    }, [enabled, onSettled]);
     return null;
 }

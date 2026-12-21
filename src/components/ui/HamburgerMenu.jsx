@@ -48,6 +48,8 @@ export const NOTIFICATIONS_MENU_ROW = Object.freeze({
   icon: MenuIcons.bell,
 });
 import { openPageOverlay } from '../../stores/pageOverlayStore';
+import { guideForPage, watchGuide } from '../../tutorials/pageGuideRoutes.mjs';
+import { watchWorldTour } from '../../tutorials/useWorldTour';
 import { getTutorialForPath, requestPageTutorial } from '../../tutorials';
 import { usePush } from '../../contexts/PushContext';
 import * as pushClient from '../../lib/push-client';
@@ -66,6 +68,7 @@ import {
 import WorldCommandMenuBoundary from './WorldCommandMenuBoundary';
 import { releaseMediaStreamOnLogout } from '../../lib/mediaStreamSingleton';
 import { isAcademyRoute } from '../../lib/academy/academyHeaderSettings.mjs';
+import InstallTutorialRow from './InstallTutorialRow';
 import VipSignupMenuRow from './VipSignupMenuRow';
 
 const InviteFriendsModal = dynamic(() => import('./InviteFriendsModal'), { ssr: false });
@@ -1252,6 +1255,15 @@ function HamburgerMenuContent({
     }
     // Page tutorials (Dan 2026-09-03) are hidden by default, here: one row
     // above Log Out on every route that has a tour in src/tutorials.
+    if (router?.pathname === '/hub' && router.query?.section === 'training') {
+      links.unshift({
+        id: 'commander-tutorial',
+        label: 'Club Commander Tutorial',
+        action: true,
+        onClick: () => { onClose?.(); watchGuide('club-commander'); },
+        icon: MenuIcons.help,
+      });
+    }
     const pageTutorial = getTutorialForPath(router?.asPath || router?.pathname || '');
     if (pageTutorial && !links.some((i) => matchesId(i, 'page-tutorial'))) {
       links.unshift({
@@ -1319,6 +1331,13 @@ function HamburgerMenuContent({
   }, [shortcuts, ownedPages]);
 
   const searching = !!(searchResults && query.trim());
+  const pageGuide = guideForPage(router?.pathname);
+  const watchLabel = isHubHome
+    ? (router.query?.section === 'training' ? 'Training' : router.query?.section === 'media' ? 'Social' : 'World Hub')
+    : pageGuide?.title;
+  const showInstall = !searching || 'install the web app iphone android watch tutorial geeves home screen safari chrome'.includes(query.trim().toLowerCase());
+  const showWatch = watchLabel && (!searching ||
+    ('watch tutorial replay tour geeves ' + watchLabel).toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
     <>
@@ -1521,9 +1540,37 @@ function HamburgerMenuContent({
           </div>
         )}
 
+        {showWatch && (
+          <button
+            type="button"
+            aria-label={'Watch Tutorial · ' + watchLabel + ' With Geeves'}
+            onClick={() => { onClose?.(); if (pageGuide) watchGuide(pageGuide.id); else watchWorldTour(); }}
+            style={{
+              display: 'flex', width: 'calc(100% - 24px)', alignItems: 'center', flexShrink: 0,
+              margin: '6px 12px 10px', padding: '8px 14px', minHeight: 64, boxSizing: 'border-box',
+              textAlign: 'left', font: 'inherit', cursor: 'pointer', gap: 14,
+              color: '#fff', border: '2px solid #96daff', borderRadius: 10,
+              background: 'linear-gradient(155deg,#094fa3,#031836 80%)',
+              boxShadow: 'inset 0 0 16px #126ec8,0 0 10px #0663cb99',
+            }}
+          >
+            <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
+              <circle cx="16" cy="16" r="15" fill="none" stroke="#96daff" strokeWidth="1.5" />
+              <path d="M12 9L24 16L12 23Z" fill="white" />
+            </svg>
+            <span style={{ flex: 1, fontSize: 18, fontWeight: 750 }}>
+              Watch Tutorial
+              <small style={{ display: 'block', color: '#bde5ff', fontSize: 13, marginTop: 3 }}>
+                {watchLabel} · With Geeves
+              </small>
+            </span>
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>
+        )}
+        {showInstall && <InstallTutorialRow onClose={onClose} />}
         {searching ? (
           <div style={{ flex: 1 }}>
-            {searchResults.length === 0 ? (
+            {searchResults.length === 0 && !showWatch && !showInstall ? (
               <div style={{ padding: '24px 16px', textAlign: 'center', color: colors.textSec, fontSize: 14, lineHeight: 1.45 }}>
                 <div style={{ fontSize: 16, fontWeight: 700, color: colors.text, marginBottom: 6 }}>
                   No Matches

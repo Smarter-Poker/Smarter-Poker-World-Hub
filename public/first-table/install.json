@@ -1,0 +1,386 @@
+{
+  "hub-iphone": {
+    "title": "iPhone Web App",
+    "steps": [
+      {
+        "key": "install-play-1",
+        "img": "install-play",
+        "rect": [
+          42,
+          189,
+          306,
+          461
+        ],
+        "label": "More Room For The Table",
+        "words": "Poker Plays Better As A Web App. You Get More Room For The Table, And One Tap From Your Home Screen Brings You Back To Poker.",
+        "ms": 6831
+      },
+      {
+        "key": "install-safari-1",
+        "img": "install-hub-iphone-safari",
+        "rect": [
+          14,
+          719,
+          362,
+          45
+        ],
+        "label": "Open In Safari",
+        "words": "On Your iPhone, Open Smarter.Poker In Safari. If A Message Opened It Inside Facebook, Open The Link In Safari First.",
+        "ms": 7983
+      },
+      {
+        "key": "install-share-1",
+        "img": "install-hub-iphone-safari",
+        "rect": [
+          162,
+          769,
+          46,
+          44
+        ],
+        "label": "Tap Share",
+        "words": "Tap Share. Look For A Square With An Arrow Pointing Up. If It’s Hidden, Open The Page Menu And Choose Share.",
+        "ms": 6042
+      },
+      {
+        "key": "install-homescreen-1",
+        "img": "install-hub-iphone-homescreen",
+        "rect": [
+          15,
+          594,
+          360,
+          54
+        ],
+        "label": "Tap Add To Home Screen",
+        "words": "Scroll Through The Share Sheet And Tap Add To Home Screen. If It’s Missing, Look Under Edit Actions.",
+        "ms": 5956
+      },
+      {
+        "key": "install-switch-1",
+        "img": "install-hub-iphone-switch",
+        "rect": [
+          298,
+          282,
+          69,
+          46
+        ],
+        "label": "Turn On Open As Web App",
+        "words": "If You See Open As Web App, Make Sure The Switch Is On. Green Means You’re Ready.",
+        "ms": 4890
+      },
+      {
+        "key": "install-add-1",
+        "img": "install-hub-iphone-add",
+        "rect": [
+          315,
+          116,
+          64,
+          47
+        ],
+        "label": "Tap Add",
+        "words": "Tap Add In The Top Right. Now Go Back To Your Home Screen.",
+        "ms": 3652
+      },
+      {
+        "key": "install-hub-1",
+        "img": "install-hub-iphone-hub",
+        "rect": [
+          137,
+          318,
+          116,
+          115
+        ],
+        "label": "Tap Smarter.Poker",
+        "words": "Tap The Smarter Poker Crest To Open The World Hub. Choose Poker Arena To Get Back To Your Club Without The Browser Bar.",
+        "ms": 6980
+      }
+    ]
+  },
+  "hub-android": {
+    "title": "Android Web App",
+    "steps": [
+      {
+        "key": "install-play-1",
+        "img": "install-play",
+        "rect": [
+          42,
+          189,
+          306,
+          461
+        ],
+        "label": "More Room For The Table",
+        "words": "Poker Plays Better As A Web App. You Get More Room For The Table, And One Tap From Your Home Screen Brings You Back To Poker.",
+        "ms": 6831
+      },
+      {
+        "key": "install-chrome-1",
+        "img": "install-hub-android-chrome",
+        "rect": [
+          44,
+          52,
+          260,
+          43
+        ],
+        "label": "Open In Chrome",
+        "words": "On Android, Open Smarter.Poker In Chrome. If You’re Inside Facebook, Open The Link In Chrome First.",
+        "ms": 6468
+      },
+      {
+        "key": "install-more-1",
+        "img": "install-hub-android-chrome",
+        "rect": [
+          340,
+          51,
+          49,
+          45
+        ],
+        "label": "Tap The Three Dots",
+        "words": "Find The Three Dots Beside The Address Bar. Tap Once To Open Chrome’s Menu.",
+        "ms": 4783
+      },
+      {
+        "key": "install-install-1",
+        "img": "install-hub-android-install",
+        "rect": [
+          79,
+          630,
+          306,
+          48
+        ],
+        "label": "Tap Install And Create Shortcut",
+        "words": "Choose Install And Create Shortcut. In Some Versions Of Chrome, Look For Add To Home Screen Or Install App.",
+        "ms": 6703
+      },
+      {
+        "key": "install-choice-1",
+        "img": "install-hub-android-choice",
+        "rect": [
+          57,
+          313,
+          272,
+          72
+        ],
+        "label": "Choose Install",
+        "words": "Choose Install For The Full Web App Experience. A Shortcut Alone May Still Open In A Browser Tab.",
+        "ms": 6191
+      },
+      {
+        "key": "install-confirm-1",
+        "img": "install-hub-android-confirm",
+        "rect": [
+          259,
+          454,
+          87,
+          47
+        ],
+        "label": "Tap Install",
+        "words": "Check The App Name, Then Tap Install If Chrome Asks You To Confirm. Give Your Phone A Moment To Add The Icon.",
+        "ms": 6255
+      },
+      {
+        "key": "install-hub-1",
+        "img": "install-hub-android-hub",
+        "rect": [
+          137,
+          318,
+          116,
+          115
+        ],
+        "label": "Tap Smarter.Poker",
+        "words": "Tap The Smarter Poker Crest To Open The World Hub. Choose Poker Arena To Get Back To Your Club Without The Browser Bar.",
+        "ms": 6980
+      }
+    ]
+  },
+  "arena-iphone": {
+    "title": "iPhone Web App",
+    "steps": [
+      {
+        "key": "install-play-1",
+        "img": "install-play",
+        "rect": [
+          42,
+          189,
+          306,
+          461
+        ],
+        "label": "More Room For The Table",
+        "words": "Poker Plays Better As A Web App. You Get More Room For The Table, And One Tap From Your Home Screen Brings You Back To Poker.",
+        "ms": 6831
+      },
+      {
+        "key": "install-safari-1",
+        "img": "install-arena-iphone-safari",
+        "rect": [
+          14,
+          719,
+          362,
+          45
+        ],
+        "label": "Open In Safari",
+        "words": "On Your iPhone, Open Smarter.Poker In Safari. If A Message Opened It Inside Facebook, Open The Link In Safari First.",
+        "ms": 7983
+      },
+      {
+        "key": "install-share-1",
+        "img": "install-arena-iphone-safari",
+        "rect": [
+          162,
+          769,
+          46,
+          44
+        ],
+        "label": "Tap Share",
+        "words": "Tap Share. Look For A Square With An Arrow Pointing Up. If It’s Hidden, Open The Page Menu And Choose Share.",
+        "ms": 6042
+      },
+      {
+        "key": "install-homescreen-1",
+        "img": "install-arena-iphone-homescreen",
+        "rect": [
+          15,
+          594,
+          360,
+          54
+        ],
+        "label": "Tap Add To Home Screen",
+        "words": "Scroll Through The Share Sheet And Tap Add To Home Screen. If It’s Missing, Look Under Edit Actions.",
+        "ms": 5956
+      },
+      {
+        "key": "install-switch-1",
+        "img": "install-arena-iphone-switch",
+        "rect": [
+          298,
+          282,
+          69,
+          46
+        ],
+        "label": "Turn On Open As Web App",
+        "words": "If You See Open As Web App, Make Sure The Switch Is On. Green Means You’re Ready.",
+        "ms": 4890
+      },
+      {
+        "key": "install-add-1",
+        "img": "install-arena-iphone-add",
+        "rect": [
+          315,
+          116,
+          64,
+          47
+        ],
+        "label": "Tap Add",
+        "words": "Tap Add In The Top Right. Now Go Back To Your Home Screen.",
+        "ms": 3652
+      },
+      {
+        "key": "install-arena-1",
+        "img": "install-arena-iphone-arena",
+        "rect": [
+          137,
+          318,
+          116,
+          115
+        ],
+        "label": "Tap Poker Arena",
+        "words": "From The Club, The Icon Is Called Poker Arena. Tap It To Open The Arena Without The Browser Bar. Then Pick Your Club.",
+        "ms": 7215
+      }
+    ]
+  },
+  "arena-android": {
+    "title": "Android Web App",
+    "steps": [
+      {
+        "key": "install-play-1",
+        "img": "install-play",
+        "rect": [
+          42,
+          189,
+          306,
+          461
+        ],
+        "label": "More Room For The Table",
+        "words": "Poker Plays Better As A Web App. You Get More Room For The Table, And One Tap From Your Home Screen Brings You Back To Poker.",
+        "ms": 6831
+      },
+      {
+        "key": "install-chrome-1",
+        "img": "install-arena-android-chrome",
+        "rect": [
+          44,
+          52,
+          260,
+          43
+        ],
+        "label": "Open In Chrome",
+        "words": "On Android, Open Smarter.Poker In Chrome. If You’re Inside Facebook, Open The Link In Chrome First.",
+        "ms": 6468
+      },
+      {
+        "key": "install-more-1",
+        "img": "install-arena-android-chrome",
+        "rect": [
+          340,
+          51,
+          49,
+          45
+        ],
+        "label": "Tap The Three Dots",
+        "words": "Find The Three Dots Beside The Address Bar. Tap Once To Open Chrome’s Menu.",
+        "ms": 4783
+      },
+      {
+        "key": "install-install-1",
+        "img": "install-arena-android-install",
+        "rect": [
+          79,
+          630,
+          306,
+          48
+        ],
+        "label": "Tap Install And Create Shortcut",
+        "words": "Choose Install And Create Shortcut. In Some Versions Of Chrome, Look For Add To Home Screen Or Install App.",
+        "ms": 6703
+      },
+      {
+        "key": "install-choice-1",
+        "img": "install-arena-android-choice",
+        "rect": [
+          57,
+          313,
+          272,
+          72
+        ],
+        "label": "Choose Install",
+        "words": "Choose Install For The Full Web App Experience. A Shortcut Alone May Still Open In A Browser Tab.",
+        "ms": 6191
+      },
+      {
+        "key": "install-confirm-1",
+        "img": "install-arena-android-confirm",
+        "rect": [
+          259,
+          454,
+          87,
+          47
+        ],
+        "label": "Tap Install",
+        "words": "Check The App Name, Then Tap Install If Chrome Asks You To Confirm. Give Your Phone A Moment To Add The Icon.",
+        "ms": 6255
+      },
+      {
+        "key": "install-arena-1",
+        "img": "install-arena-android-arena",
+        "rect": [
+          137,
+          318,
+          116,
+          115
+        ],
+        "label": "Tap Poker Arena",
+        "words": "From The Club, The Icon Is Called Poker Arena. Tap It To Open The Arena Without The Browser Bar. Then Pick Your Club.",
+        "ms": 7215
+      }
+    ]
+  }
+}

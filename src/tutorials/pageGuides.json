@@ -1,0 +1,1556 @@
+{
+  "training": {
+    "title": "Training Games",
+    "path": "/hub/training",
+    "steps": [
+      {
+        "key": "training-1",
+        "img": "38ce1db48b31ba59",
+        "rect": [
+          71,
+          233,
+          86,
+          48
+        ],
+        "label": "Tap All Games",
+        "words": "Want A Short Drill Before Your Next Session? Tap All Games At The Top To Browse The Full Training Library.",
+        "ms": 6148,
+        "scroll": 0
+      },
+      {
+        "key": "training-2",
+        "img": "9e9789fd905f7b81",
+        "rect": [
+          136,
+          431,
+          118,
+          46
+        ],
+        "label": "Tap Cash Games",
+        "words": "Let’s Find A Beginner Cash Game Drill. Tap Cash Games Below The Search Box To Narrow The Library To That Format.",
+        "ms": 6511,
+        "scroll": 0
+      },
+      {
+        "key": "training-3",
+        "img": "dfd4c52a7535ad3f",
+        "rect": [
+          291,
+          365,
+          89,
+          54
+        ],
+        "label": "Tap Filters",
+        "words": "Cash Games Is Now Blue. Tap Filters Beside Search To Choose A Poker Variant And Set The Difficulty Of Your Drill.",
+        "ms": 6959,
+        "scroll": 0
+      },
+      {
+        "key": "training-4",
+        "img": "35e7dce7627e6265",
+        "rect": [
+          200,
+          475,
+          163,
+          48
+        ],
+        "label": "Tap Hold’em",
+        "words": "Under Poker Variant, Tap Hold’em. Watch The Number On The Blue Button At The Bottom Change As You Refine Your Search.",
+        "ms": 6916,
+        "scroll": 0
+      },
+      {
+        "key": "training-5",
+        "img": "674f82c459ff35b2",
+        "rect": [
+          200,
+          697,
+          163,
+          48
+        ],
+        "label": "Tap Level One Or Two",
+        "words": "Look Under Difficulty Level. Tap The Beginner Option On The Right To See Games At Levels One And Two For Hold’em.",
+        "ms": 6425,
+        "scroll": 0
+      },
+      {
+        "key": "training-6",
+        "img": "19989c300394c326",
+        "rect": [
+          200,
+          763,
+          160,
+          48
+        ],
+        "label": "Tap Show Four Games",
+        "words": "Our Example Has Four Matches. Tap The Blue Show Button, Then Swipe Up Past The Filters To See The First Game.",
+        "ms": 6532,
+        "scroll": 0
+      },
+      {
+        "key": "training-7",
+        "img": "067772b25563b4c9",
+        "rect": [
+          23,
+          619,
+          344,
+          50
+        ],
+        "label": "Tap Play",
+        "words": "Preflop Math Is A Level Two Drill On Opening Raises, Hand Combinations And Blind Defense. Tap Play And Sign In If Prompted.",
+        "ms": 8367,
+        "scroll": 0
+      }
+    ]
+  },
+  "personal-assistant": {
+    "title": "Personal Assistant",
+    "path": "/hub/personal-assistant",
+    "steps": [
+      {
+        "key": "personal-assistant-1",
+        "img": "48a49653087d8b9a",
+        "rect": [
+          207,
+          134,
+          173,
+          44
+        ],
+        "label": "Tap Review Settings",
+        "words": "Personal Assistant Helps You Study Completed Hands After A Session. Tap Review Settings To Choose Which Decisions You Want To Review.",
+        "ms": 7876,
+        "scroll": 0
+      },
+      {
+        "key": "personal-assistant-2",
+        "img": "b0b311609a4f30cd",
+        "rect": [
+          24,
+          768,
+          342,
+          44
+        ],
+        "label": "Tap Analysis Settings",
+        "words": "Find Analysis Settings At The Bottom Of The Sheet. Tap The Arrow To Reveal Your Format, Sorting Options And Practice Session Length.",
+        "ms": 7492,
+        "scroll": 0
+      },
+      {
+        "key": "personal-assistant-3",
+        "img": "c8649a576e32d6c7",
+        "rect": [
+          110,
+          507,
+          101,
+          44
+        ],
+        "label": "Tap Cash NLH",
+        "words": "Keep Cash Hands Separate From Tournament Hands. Under Format, Tap Cash NLH To Focus Your Review On No Limit Hold’em Cash Games.",
+        "ms": 8665,
+        "scroll": 0
+      },
+      {
+        "key": "personal-assistant-4",
+        "img": "75c3417dd9cd631a",
+        "rect": [
+          137,
+          592,
+          94,
+          44
+        ],
+        "label": "Tap Recent",
+        "words": "The Blue Button Shows Your Selected Format. Now Tap Recent Under Sort By To Bring Your Latest Decisions To The Top.",
+        "ms": 6937,
+        "scroll": 0
+      },
+      {
+        "key": "personal-assistant-5",
+        "img": "5d18623b2efb895f",
+        "rect": [
+          198,
+          677,
+          154,
+          44
+        ],
+        "label": "Tap Persistent",
+        "words": "Under Status, Tap Persistent To Look For Patterns That Keep Coming Back. Choose All Again Whenever You Want A Broader Review.",
+        "ms": 7044,
+        "scroll": 0
+      },
+      {
+        "key": "personal-assistant-6",
+        "img": "4180e2b9fb08eaf3",
+        "rect": [
+          325,
+          94,
+          44,
+          44
+        ],
+        "label": "Tap Close",
+        "words": "Check The Custom Settings Count. These Filters Apply On This Device. Tap The Upper Right Close Button To Return To Leak Finder.",
+        "ms": 7385,
+        "scroll": 0
+      },
+      {
+        "key": "personal-assistant-7",
+        "img": "31175694533c3c89",
+        "rect": [
+          8,
+          287,
+          121,
+          44
+        ],
+        "label": "Tap Today / Plan",
+        "words": "The Filters Button Shows Your Three Choices. Sign In For Your Own Completed Hands. Tap Today And Plan To Find Your Coaching Plan.",
+        "ms": 7727,
+        "scroll": 0
+      },
+      {
+        "key": "personal-assistant-8",
+        "img": "a6a0133e50a5e7d2",
+        "rect": [
+          261,
+          287,
+          121,
+          44
+        ],
+        "label": "Tap Progress",
+        "words": "The Plan Brings Your Goals And Reviews Together. Tap Progress For Reports, Or Use The Coach Button Below To Return To Personal Assistant.",
+        "ms": 7919,
+        "scroll": 0
+      }
+    ]
+  },
+  "poker-tools": {
+    "title": "Odds Calculator",
+    "path": "/hub/poker-tools",
+    "steps": [
+      {
+        "key": "poker-tools-1",
+        "img": "6dc095d0a30b1319",
+        "rect": [
+          29,
+          545,
+          44,
+          62
+        ],
+        "label": "Tap A Card Under Hero",
+        "words": "Let’s Compare Two Starting Hands. Keep No Limit Hold’em Selected, Then Tap The First Empty Card Under Hero To Enter Your Hand.",
+        "ms": 7876,
+        "scroll": 0
+      },
+      {
+        "key": "poker-tools-2",
+        "img": "d1cbdbf43d552a6e",
+        "rect": [
+          36,
+          348,
+          58,
+          81
+        ],
+        "label": "Tap The Ace Of Spades",
+        "words": "The Suit Buttons Run Across The Top Of The Picker. With Spades Selected, Tap The Ace In The First Row.",
+        "ms": 6127,
+        "scroll": 0
+      },
+      {
+        "key": "poker-tools-3",
+        "img": "57850c643a6f245f",
+        "rect": [
+          101,
+          348,
+          58,
+          81
+        ],
+        "label": "Tap The King Of Spades",
+        "words": "The Ace Is Dimmed Because It’s Already In Use. Tap The King Beside It To Complete Your Two Card Hand.",
+        "ms": 5956,
+        "scroll": 0
+      },
+      {
+        "key": "poker-tools-4",
+        "img": "ef0fbac84e9b7840",
+        "rect": [
+          166,
+          348,
+          58,
+          81
+        ],
+        "label": "Tap The Queen Of Spades",
+        "words": "Look At The Picker Title. It Now Says Pick For Villain One, Your Opponent. Tap The Queen Of Spades To Begin Their Hand.",
+        "ms": 6703,
+        "scroll": 0
+      },
+      {
+        "key": "poker-tools-5",
+        "img": "ab1bccf53bb0b18e",
+        "rect": [
+          231,
+          348,
+          58,
+          81
+        ],
+        "label": "Tap The Jack Of Spades",
+        "words": "The First Three Cards Are Now Unavailable. Tap The Jack Of Spades To Give Your Opponent A Queen And A Jack.",
+        "ms": 6319,
+        "scroll": 0
+      },
+      {
+        "key": "poker-tools-6",
+        "img": "1914b392b043451b",
+        "rect": [
+          267,
+          230,
+          87,
+          44
+        ],
+        "label": "Tap Done",
+        "words": "The Picker Has Moved To The Board. Leave The Community Cards Empty For A Preflop Comparison, Then Tap Done At The Top Right.",
+        "ms": 7236,
+        "scroll": 0
+      },
+      {
+        "key": "poker-tools-7",
+        "img": "6d6e3f6eab05db66",
+        "rect": [
+          16,
+          726,
+          176,
+          44
+        ],
+        "label": "Tap New Hand",
+        "words": "Read The Estimated Equity Above Each Hand. The Percentages Can Vary Between Runs. Tap New Hand To Clear Both Hands And Try Another Matchup.",
+        "ms": 8729,
+        "scroll": 0
+      }
+    ]
+  },
+  "poker-academy": {
+    "title": "Poker Academy",
+    "path": "/hub/poker-academy",
+    "steps": [
+      {
+        "key": "poker-academy-1",
+        "img": "610c8e82a96783fa",
+        "rect": [
+          23,
+          558,
+          344,
+          44
+        ],
+        "label": "Tap Start My First Lesson",
+        "words": "Welcome To Poker Academy. Tap Start My First Lesson To Meet The Cards. When You Return, Look For Continue Learning In This Same Spot.",
+        "ms": 8004,
+        "scroll": 0
+      },
+      {
+        "key": "poker-academy-2",
+        "img": "71e5a345fc805ed4",
+        "rect": [
+          15,
+          2,
+          164,
+          48
+        ],
+        "label": "Tap Poker Academy",
+        "words": "Use Listen To Hear The Lesson And Next To Move Through Its Pages. Tap Poker Academy At The Top Left To Return.",
+        "ms": 6937,
+        "scroll": 0
+      },
+      {
+        "key": "poker-academy-3",
+        "img": "1845b6fb0bb2d903",
+        "rect": [
+          219,
+          298,
+          77,
+          48
+        ],
+        "label": "Tap Practice",
+        "words": "Your Lesson Is Ready To Resume. For A Guided Hand, Tap Practice At The Top, Then Swipe Up To See The Dealing Controls.",
+        "ms": 7108,
+        "scroll": 0
+      },
+      {
+        "key": "poker-academy-4",
+        "img": "35f2e8d421b7c3bc",
+        "rect": [
+          32,
+          556,
+          137,
+          44
+        ],
+        "label": "Tap Deal The Flop",
+        "words": "You Hold The Ace Of Hearts And Queen Of Diamonds. Tap Deal The Flop To Reveal The First Three Cards Both Players Share.",
+        "ms": 6788,
+        "scroll": 0
+      },
+      {
+        "key": "poker-academy-5",
+        "img": "90076d36f3bdd5f1",
+        "rect": [
+          32,
+          556,
+          139,
+          44
+        ],
+        "label": "Tap Deal The Turn",
+        "words": "See The Queen Of Spades? It Pairs With The Queen In Your Hand. Tap Deal The Turn To Reveal The Fourth Shared Card.",
+        "ms": 6532,
+        "scroll": 0
+      },
+      {
+        "key": "poker-academy-6",
+        "img": "72fabf182ca3150b",
+        "rect": [
+          32,
+          528,
+          143,
+          44
+        ],
+        "label": "Tap Deal The River",
+        "words": "The Turn Brings A Two. Your Pair Of Queens Is Still Intact. Tap Deal The River To See The Last Shared Card.",
+        "ms": 6361,
+        "scroll": 0
+      },
+      {
+        "key": "poker-academy-7",
+        "img": "e980f860212937d8",
+        "rect": [
+          32,
+          556,
+          165,
+          44
+        ],
+        "label": "Tap Show Both Hands",
+        "words": "Five Community Cards Are On The Table. Both Players Check. Tap Show Both Hands To See What Your Opponent Was Holding.",
+        "ms": 6980,
+        "scroll": 0
+      },
+      {
+        "key": "poker-academy-8",
+        "img": "d55b28dc122b9ead",
+        "rect": [
+          32,
+          746,
+          121,
+          44
+        ],
+        "label": "Tap Deal Again",
+        "words": "Your Opponent Has King High. Your Pair Of Queens Wins This Example. Tap Deal Again To Walk Through The Hand Once More.",
+        "ms": 6831,
+        "scroll": 0
+      }
+    ]
+  },
+  "preflop-charts": {
+    "title": "Preflop Charts",
+    "path": "/hub/preflop-charts",
+    "steps": [
+      {
+        "key": "preflop-charts-1",
+        "img": "805b4623c77e7c16",
+        "rect": [
+          12,
+          328,
+          366,
+          160
+        ],
+        "label": "Tap Range",
+        "words": "Open Range From The Range Lab. You’ll Learn To Mark Starting Hands In A Chart And Correct A Selection Before You Submit.",
+        "ms": 7151,
+        "scroll": 0
+      },
+      {
+        "key": "preflop-charts-2",
+        "img": "4b57ef086e2ee624",
+        "rect": [
+          142,
+          351,
+          106,
+          44
+        ],
+        "label": "Tap Call",
+        "words": "Read The Position And Stack Size At The Top. For This Editing Exercise, Tap Call To Make It Your Active Tool.",
+        "ms": 6553,
+        "scroll": 0
+      },
+      {
+        "key": "preflop-charts-3",
+        "img": "ddf2e22978d915e1",
+        "rect": [
+          218,
+          474,
+          64,
+          44
+        ],
+        "label": "Tap Pairs",
+        "words": "To See How Group Selection Works, Tap Pairs. It Applies Your Active Tool To All Thirteen Pocket Pairs In A Single Step.",
+        "ms": 7087,
+        "scroll": 0
+      },
+      {
+        "key": "preflop-charts-4",
+        "img": "fcea7c925f83d56a",
+        "rect": [
+          15,
+          590,
+          358,
+          115
+        ],
+        "label": "Swipe Up To The Chart",
+        "words": "The Green Counter Shows Thirteen Hands Marked. Swipe Up To See The Chart. Pocket Pairs Run Diagonally From Aces Down To Twos.",
+        "ms": 7791,
+        "scroll": 0
+      },
+      {
+        "key": "preflop-charts-5",
+        "img": "d12892daa763da2b",
+        "rect": [
+          22,
+          198,
+          50,
+          44
+        ],
+        "label": "Tap Undo",
+        "words": "Notice The Green Diagonal. Tap Undo Above The Chart To Reverse The Whole Group Selection And Watch All Thirteen Marks Disappear.",
+        "ms": 7876,
+        "scroll": 0
+      },
+      {
+        "key": "preflop-charts-6",
+        "img": "8ec206ddceddb127",
+        "rect": [
+          76,
+          198,
+          49,
+          44
+        ],
+        "label": "Tap Redo",
+        "words": "The Counter Reads Zero. Tap Redo Beside Undo To Restore The Previous Selection Without Marking Each Pair One At A Time.",
+        "ms": 7556,
+        "scroll": 0
+      },
+      {
+        "key": "preflop-charts-7",
+        "img": "d12892daa763da2b",
+        "rect": [
+          56,
+          394,
+          22,
+          22
+        ],
+        "label": "Tap The Two Aces",
+        "words": "You Can Also Edit A Single Hand. Tap The Green Square Marked With Two Aces At The Top Left Of The Grid.",
+        "ms": 6169,
+        "scroll": 0
+      },
+      {
+        "key": "preflop-charts-8",
+        "img": "637357974d380df4",
+        "rect": [
+          22,
+          198,
+          50,
+          44
+        ],
+        "label": "Tap Undo",
+        "words": "The Counter Now Shows Twelve Marked Hands. Tap Undo To Restore Just That Square. Review Your Choices Before Submitting An Actual Answer.",
+        "ms": 8047,
+        "scroll": 0
+      }
+    ]
+  },
+  "bankroll-manager": {
+    "title": "Bankroll Manager",
+    "path": "/hub/bankroll-manager",
+    "steps": [
+      {
+        "key": "bankroll-manager-1",
+        "img": "299f1bf405a88b79",
+        "rect": [
+          301,
+          138,
+          60,
+          44
+        ],
+        "label": "Tap Add +",
+        "words": "Open Add Plus In The Top Right Of Bankroll Manager. On Your First Visit, You’ll Set A Starting Balance Before Logging A Poker Session.",
+        "ms": 7897,
+        "scroll": 0
+      },
+      {
+        "key": "bankroll-manager-2",
+        "img": "029308d768133247",
+        "rect": [
+          36,
+          606,
+          65,
+          44
+        ],
+        "label": "Try The $500 Example",
+        "words": "Your Starting Bankroll Is What You’ve Set Aside For Poker. Type Your Own Amount, Or Try The Five Hundred Dollar Example Here.",
+        "ms": 7407,
+        "scroll": 0
+      },
+      {
+        "key": "bankroll-manager-3",
+        "img": "f65a15d6a5f2a980",
+        "rect": [
+          29,
+          790,
+          332,
+          54
+        ],
+        "label": "Find Start Tracking",
+        "words": "Check The Amount Before You Choose Start Tracking. This Sets The Starting Point For Your Records. It Doesn’t Transfer Money Or Buy Chips.",
+        "ms": 7599,
+        "scroll": 0
+      },
+      {
+        "key": "bankroll-manager-4",
+        "img": "299f1bf405a88b79",
+        "rect": [
+          198,
+          226,
+          181,
+          44
+        ],
+        "label": "Tap Adjust Bankroll",
+        "words": "Back On Your Dashboard, Use Adjust Bankroll To Record Money You’ve Added Or Taken Out Separately From Your Game Results.",
+        "ms": 6916,
+        "scroll": 0
+      },
+      {
+        "key": "bankroll-manager-5",
+        "img": "a26f96488fec2e1d",
+        "rect": [
+          40,
+          320,
+          151,
+          44
+        ],
+        "label": "Select Deposit",
+        "words": "Deposit Records Money Going In. Withdraw Records Money Coming Out. Let’s Choose Deposit To Record An Addition Without Counting It As A Win.",
+        "ms": 8473,
+        "scroll": 0
+      },
+      {
+        "key": "bankroll-manager-6",
+        "img": "a26f96488fec2e1d",
+        "rect": [
+          87,
+          411,
+          250,
+          52
+        ],
+        "label": "Enter The Example Amount",
+        "words": "Tap Amount And Enter The Figure For This Adjustment Only. For Example, Type Fifty If You Added Fifty Dollars. You Can Leave A Note Below.",
+        "ms": 7940,
+        "scroll": 0
+      },
+      {
+        "key": "bankroll-manager-7",
+        "img": "d413787b9ce16400",
+        "rect": [
+          199,
+          570,
+          151,
+          44
+        ],
+        "label": "Check Add To Bankroll",
+        "words": "Review The Sign And Amount. In The App, Add To Bankroll Saves This Entry. For An Actual Game Result, Use The Log Button Below Your Dashboard.",
+        "ms": 8345,
+        "scroll": 0
+      },
+      {
+        "key": "bankroll-manager-8",
+        "img": "299f1bf405a88b79",
+        "rect": [
+          65,
+          783,
+          65,
+          61
+        ],
+        "label": "Find Log A Session",
+        "words": "Here’s Log, The Second Button Along The Bottom. Use It After A Session So Your Wins And Losses Appear Separately From Bankroll Adjustments.",
+        "ms": 8068,
+        "scroll": 0
+      }
+    ]
+  },
+  "toke-tracker": {
+    "title": "Toke Tracker",
+    "path": "/hub/toke-tracker",
+    "steps": [
+      {
+        "key": "toke-tracker-1",
+        "img": "c5bfb88081dfde4c",
+        "rect": [
+          8,
+          256,
+          181,
+          48
+        ],
+        "label": "Tap Shift Tracker",
+        "words": "Toke Tracker Helps Dealers Record Shifts And Tips. Start With Shift Tracker Just Under The Banner, Or Use Shift In The Bottom Row.",
+        "ms": 7577,
+        "scroll": 0
+      },
+      {
+        "key": "toke-tracker-2",
+        "img": "dc0526d00e9e8234",
+        "rect": [
+          89,
+          234,
+          68,
+          44
+        ],
+        "label": "Tap Add +",
+        "words": "Completed Events Appear Here. To Set Up A New Shift, Tap Add Plus In The Shift Tracker Banner Above The Tabs.",
+        "ms": 6511,
+        "scroll": 0
+      },
+      {
+        "key": "toke-tracker-3",
+        "img": "0440b0da2c7bdedf",
+        "rect": [
+          140,
+          390,
+          111,
+          63
+        ],
+        "label": "Choose Club",
+        "words": "First, Choose The Kind Of Venue. Use Casino Or Card Room For A Poker Room, Club For A Club, Or Home Game For A Private Game.",
+        "ms": 7385,
+        "scroll": 0
+      },
+      {
+        "key": "toke-tracker-4",
+        "img": "66155ab668fd6008",
+        "rect": [
+          23,
+          461,
+          344,
+          46
+        ],
+        "label": "Find Search Venues",
+        "words": "Use Search Venues To Find Where You’re Dealing. Pick The Right Location From The Matches, Then Check The Start Date Just Underneath.",
+        "ms": 7471,
+        "scroll": 0
+      },
+      {
+        "key": "toke-tracker-5",
+        "img": "66155ab668fd6008",
+        "rect": [
+          23,
+          544,
+          344,
+          48
+        ],
+        "label": "Check The Start Date",
+        "words": "Check That This Is The Day Your Shift Began, Especially For A Late Shift Crossing Midnight. Swipe Up For The Remaining Fields.",
+        "ms": 7065,
+        "scroll": 0
+      },
+      {
+        "key": "toke-tracker-6",
+        "img": "98b0003388a376e8",
+        "rect": [
+          23,
+          288,
+          344,
+          46
+        ],
+        "label": "Find Hourly Pay Rate",
+        "words": "Enter Your Hourly Pay Rate Here. Use Notes For Details You’ll Want To Remember Later, Like The Room Or Event You Worked.",
+        "ms": 6980,
+        "scroll": 0
+      },
+      {
+        "key": "toke-tracker-7",
+        "img": "98b0003388a376e8",
+        "rect": [
+          213,
+          448,
+          154,
+          44
+        ],
+        "label": "Tap Cancel For Practice",
+        "words": "In The App, Start Event Begins The Record. We’ll Choose Cancel In This Example And Return To The Tracker Without Starting A Shift.",
+        "ms": 7556,
+        "scroll": 0
+      },
+      {
+        "key": "toke-tracker-8",
+        "img": "dc0526d00e9e8234",
+        "rect": [
+          102,
+          310,
+          91,
+          44
+        ],
+        "label": "Find Analytics",
+        "words": "As You Complete Shifts, Find Them Under Completed Events. Use Analytics To Review Your Results, Or Set Goal To Track A Monthly Target.",
+        "ms": 8004,
+        "scroll": 0
+      }
+    ]
+  },
+  "club-commander": {
+    "title": "Club Commander",
+    "path": "https://commander.smarter.poker/commander",
+    "steps": [
+      {
+        "key": "club-commander-1",
+        "img": "c02752c5dc6abdb6",
+        "rect": [
+          18,
+          547,
+          354,
+          48
+        ],
+        "label": "Open Interactive Walkthrough",
+        "words": "Club Commander Is For Running A Poker Room. If You’re Already Signed In, You May Go Straight To Your Dashboard. Here’s The Public Walkthrough.",
+        "ms": 7343,
+        "scroll": 0
+      },
+      {
+        "key": "club-commander-2",
+        "img": "ac0b0a4b44a07b86",
+        "rect": [
+          41,
+          218,
+          122,
+          44
+        ],
+        "label": "Find Waitlist Desk",
+        "words": "Waitlist Desk Is Where Room Staff Manage The Line For Seats. Players Can Join From Their Phone, A Kiosk, Or The Front Desk.",
+        "ms": 7577,
+        "scroll": 0
+      },
+      {
+        "key": "club-commander-3",
+        "img": "ac0b0a4b44a07b86",
+        "rect": [
+          171,
+          218,
+          113,
+          44
+        ],
+        "label": "Tap Floor Map",
+        "words": "When A Seat Opens, Staff Need To Know Which Table Is Ready. Tap Floor Map To See The Tools For Tables, Player Moves, And Dealer Rotations.",
+        "ms": 8175,
+        "scroll": 0
+      },
+      {
+        "key": "club-commander-4",
+        "img": "a1ef80caa86eb1f0",
+        "rect": [
+          291,
+          218,
+          58,
+          44
+        ],
+        "label": "Tap Tournament Clock",
+        "words": "Move Across This Row To Tournament Clock. That’s Where The Tournament Director Manages Levels, Scheduled Breaks, Late Registration, And Payouts.",
+        "ms": 8367,
+        "scroll": 0
+      },
+      {
+        "key": "club-commander-5",
+        "img": "c6d9cbdce624506a",
+        "rect": [
+          321,
+          117,
+          36,
+          36
+        ],
+        "label": "Close The Walkthrough",
+        "words": "The Clock Can Also Drive The Displays Around Your Room. Close This Walkthrough With The Cross In The Upper Right To Find The Operating Guides.",
+        "ms": 8025,
+        "scroll": 0
+      },
+      {
+        "key": "club-commander-6",
+        "img": "c02752c5dc6abdb6",
+        "rect": [
+          229,
+          112,
+          48,
+          40
+        ],
+        "label": "Tap Docs",
+        "words": "Choose Docs Near The Top Of The Commander Home Page. There’s A Separate Guide For Staff, So Your Team Can Learn Its Own Controls.",
+        "ms": 7257,
+        "scroll": 0
+      },
+      {
+        "key": "club-commander-7",
+        "img": "8ebee5b53ff5c536",
+        "rect": [
+          24,
+          475,
+          342,
+          279
+        ],
+        "label": "Open Staff Training Guide",
+        "words": "Tap Staff Training Guide For Waitlists, Seating And Floor Operations. If You Know What You’re After, Enter A Keyword In Search All Guides.",
+        "ms": 7940,
+        "scroll": 0
+      },
+      {
+        "key": "club-commander-8",
+        "img": "330b2f29532de3e7",
+        "rect": [
+          198,
+          207,
+          64,
+          40
+        ],
+        "label": "Find Your Role",
+        "words": "Choose Your Role At The Top, Then Select A Topic Under Contents. Use Print Shift Cheat Sheet For A Quick Reference At The Desk.",
+        "ms": 7108,
+        "scroll": 0
+      }
+    ]
+  },
+  "poker-near-me": {
+    "title": "Poker Near Me",
+    "path": "/hub/poker-near-me/lobby",
+    "steps": [
+      {
+        "key": "poker-near-me-1",
+        "img": "eaa1952bd88fb1e5",
+        "rect": [
+          61,
+          307,
+          260,
+          44
+        ],
+        "label": "Tap Search",
+        "words": "Looking For Poker In Another City? Tap The Search Bar Beneath Poker Near Me. You Can Search By City Without Sharing Your Current Location.",
+        "ms": 8111,
+        "scroll": 0
+      },
+      {
+        "key": "poker-near-me-2",
+        "img": "40cd63f466a6ad8d",
+        "rect": [
+          12,
+          351,
+          367,
+          51
+        ],
+        "label": "Tap Las Vegas",
+        "words": "Enter A Room, City, Or Tour Name Here. For This Example, Choose Las Vegas From The Quick Filters To Bring Up Matching Rooms.",
+        "ms": 7300,
+        "scroll": 0
+      },
+      {
+        "key": "poker-near-me-3",
+        "img": "0e2dcb44f4f163ee",
+        "rect": [
+          326,
+          146,
+          44,
+          44
+        ],
+        "label": "Expand The Map",
+        "words": "The Map Shows Matching Rooms. Tap The Square In The Upper Right Of Matching Poker Rooms To Give The Map Your Whole Screen.",
+        "ms": 6895,
+        "scroll": 0
+      },
+      {
+        "key": "poker-near-me-4",
+        "img": "c240b2bd2489fcb4",
+        "rect": [
+          10,
+          67,
+          44,
+          44
+        ],
+        "label": "Tap Plus To Zoom",
+        "words": "Tap Plus To Separate Rooms That Are Close Together. Use Minus To Zoom Back Out, Or Drag The Map To Explore Another Area.",
+        "ms": 7428,
+        "scroll": 0
+      },
+      {
+        "key": "poker-near-me-5",
+        "img": "681d2855321fc285",
+        "rect": [
+          13,
+          688,
+          364,
+          100
+        ],
+        "label": "Check Map Coverage",
+        "words": "Map Coverage Shows How Many Matching Rooms Are In View. After Zooming In, Some Locations May Be Outside The Frame, But Still In Your Results.",
+        "ms": 8281,
+        "scroll": 0
+      },
+      {
+        "key": "poker-near-me-6",
+        "img": "681d2855321fc285",
+        "rect": [
+          336,
+          67,
+          44,
+          44
+        ],
+        "label": "Tap The Navigation Arrow",
+        "words": "Use The Navigation Arrow At The Top Right To Choose Which Map App Should Open When You Want Directions To A Room.",
+        "ms": 6532,
+        "scroll": 0
+      },
+      {
+        "key": "poker-near-me-7",
+        "img": "918901ad1ff7f883",
+        "rect": [
+          160,
+          157,
+          190,
+          44
+        ],
+        "label": "Find Auto-Detect",
+        "words": "Leave Auto Detect On, Or Choose Your Preferred App. Close The Map With The Cross In The Top Right To Return To Search.",
+        "ms": 6788,
+        "scroll": 0
+      }
+    ]
+  },
+  "social-media": {
+    "title": "Social Media",
+    "path": "/hub/social-media",
+    "steps": [
+      {
+        "key": "social-media-1",
+        "img": "a987450a076c8643",
+        "rect": [
+          199,
+          213,
+          179,
+          44
+        ],
+        "label": "Tap Hands",
+        "words": "Looking For A Hand To Discuss? Tap Hands At The Top Of Social Media To Narrow The Feed To Poker Hands.",
+        "ms": 6297,
+        "scroll": 0
+      },
+      {
+        "key": "social-media-2",
+        "img": "d29e2d8636cc498c",
+        "rect": [
+          12,
+          213,
+          179,
+          44
+        ],
+        "label": "Tap All",
+        "words": "On A Hand Post, Comment Opens The Discussion. Sign In To Add Your Thoughts. Tap All To Bring Back The Rest Of Your Feed.",
+        "ms": 7257,
+        "scroll": 0
+      },
+      {
+        "key": "social-media-3",
+        "img": "a987450a076c8643",
+        "rect": [
+          325,
+          783,
+          65,
+          61
+        ],
+        "label": "Tap Pages",
+        "words": "Friends And Chat Are Side By Side Along The Bottom. To Find A Club Instead, Tap Pages On The Far Right.",
+        "ms": 6553,
+        "scroll": 0
+      },
+      {
+        "key": "social-media-4",
+        "img": "38e2433ed65c24fb",
+        "rect": [
+          16,
+          224,
+          358,
+          46
+        ],
+        "label": "Search For Kings",
+        "words": "Discover Lists Venues, Groups And Communities. Tap Search Pages And Type Kings To Find A Club By Name Without Scrolling Through The Directory.",
+        "ms": 8559,
+        "scroll": 0
+      },
+      {
+        "key": "social-media-5",
+        "img": "1d2b7784c40f011e",
+        "rect": [
+          198,
+          710,
+          161,
+          44
+        ],
+        "label": "Tap View Page",
+        "words": "Check The Club Name And Logo On The Result. Tap View Page To Visit Kings Club Without Following It Or Joining A Game.",
+        "ms": 7108,
+        "scroll": 0
+      },
+      {
+        "key": "social-media-6",
+        "img": "1ced84d07f0eb923",
+        "rect": [
+          104,
+          645,
+          72,
+          49
+        ],
+        "label": "Tap About",
+        "words": "You Land On Posts, Where The Club Shares Updates. Tap About Beside Posts To See How The Club Describes Itself.",
+        "ms": 6724,
+        "scroll": 0
+      },
+      {
+        "key": "social-media-7",
+        "img": "91cb3076762c9d93",
+        "rect": [
+          16,
+          455,
+          88,
+          49
+        ],
+        "label": "Tap Posts",
+        "words": "About Shows The Club Description And The Date The Page Was Created. Tap Posts To Return To The Club’s Updates.",
+        "ms": 6767,
+        "scroll": 190
+      }
+    ]
+  },
+  "news": {
+    "title": "Poker News",
+    "path": "/hub/news",
+    "steps": [
+      {
+        "key": "news-1",
+        "img": "1685d1ca72442ba0",
+        "rect": [
+          241,
+          261,
+          87,
+          44
+        ],
+        "label": "Tap Results",
+        "words": "Want To Know Who Won A Tournament? Tap Results In The Topic Row Below News To See Stories About Tournament Finishes.",
+        "ms": 6767,
+        "scroll": 0
+      },
+      {
+        "key": "news-2",
+        "img": "c161d714e936df47",
+        "rect": [
+          336,
+          381,
+          44,
+          44
+        ],
+        "label": "Tap List View",
+        "words": "Results Is Highlighted In Blue. Tap The List Icon At The Far Right Of The Search Bar To Switch To A More Compact Layout.",
+        "ms": 6959,
+        "scroll": 0
+      },
+      {
+        "key": "news-3",
+        "img": "25faada882830422",
+        "rect": [
+          10,
+          381,
+          268,
+          44
+        ],
+        "label": "Search For WPT",
+        "words": "Looking For World Poker Tour Coverage? Tap Search Articles And Type WPT. Matching Headlines Appear Below The Search Box As You Type.",
+        "ms": 8580,
+        "scroll": 0
+      },
+      {
+        "key": "news-4",
+        "img": "6895b749f4d853c1",
+        "rect": [
+          233,
+          381,
+          44,
+          44
+        ],
+        "label": "Tap Clear Search",
+        "words": "Each Suggestion Shows Its Publisher And Headline. Tap The X Inside The Search Box To Clear The Letters And Keep Results Selected.",
+        "ms": 8047,
+        "scroll": 0
+      },
+      {
+        "key": "news-5",
+        "img": "e03c090c016fecea",
+        "rect": [
+          267,
+          446,
+          105,
+          44
+        ],
+        "label": "Tap Most Read",
+        "words": "Latest Puts New Stories First. Tap Most Read Beside It To See Which Tournament Stories Have Drawn The Most Readers.",
+        "ms": 6916,
+        "scroll": 0
+      },
+      {
+        "key": "news-6",
+        "img": "1a2cd068d0882f6e",
+        "rect": [
+          10,
+          322,
+          159,
+          44
+        ],
+        "label": "Tap PokerNews",
+        "words": "The Row Above Search Lists Publishers. Tap PokerNews To Narrow The List To That Source While Keeping Your Topic And Sort Order.",
+        "ms": 7385,
+        "scroll": 0
+      },
+      {
+        "key": "news-7",
+        "img": "f54b523e88c4fa62",
+        "rect": [
+          11,
+          511,
+          368,
+          207
+        ],
+        "label": "Tap The First Story",
+        "words": "Tap The First Photo To Open The Story. When You Come Back, Tap PokerNews Again To Include The Other Publishers.",
+        "ms": 6617,
+        "scroll": 0
+      }
+    ]
+  },
+  "video-library": {
+    "title": "Video Library",
+    "path": "/hub/video-library",
+    "steps": [
+      {
+        "key": "video-library-1",
+        "img": "0c75a2b8e0875bef",
+        "rect": [
+          134,
+          243,
+          133,
+          44
+        ],
+        "label": "Tap Cash Games",
+        "words": "Want To Watch A Cash Game Hand? Tap Cash Games Under The Search Box To Narrow The Library By Game Type.",
+        "ms": 6169,
+        "scroll": 0
+      },
+      {
+        "key": "video-library-2",
+        "img": "72236f16c9bd2806",
+        "rect": [
+          137,
+          392,
+          117,
+          156
+        ],
+        "label": "Tap Hustler Casino Live",
+        "words": "Each Round Logo Represents A Channel. Tap Hustler Casino Live To See Cash Games From That Channel, Or Choose All To Include Every Channel.",
+        "ms": 8281,
+        "scroll": 0
+      },
+      {
+        "key": "video-library-3",
+        "img": "e157341a2ccc5ae1",
+        "rect": [
+          15,
+          195,
+          251,
+          44
+        ],
+        "label": "Search For Bluff",
+        "words": "With Your Channel Selected, Tap The Search Box Above Cash Games And Type Bluff To Find Hands That Mention A Bluff.",
+        "ms": 6532,
+        "scroll": 0
+      },
+      {
+        "key": "video-library-4",
+        "img": "9b0bf6486e84b0e4",
+        "rect": [
+          291,
+          195,
+          84,
+          44
+        ],
+        "label": "Tap Search",
+        "words": "Suggestions Appear As You Type. Tap Search On The Right To See The Full List Of Matches Instead Of Picking Just One Suggestion.",
+        "ms": 7428,
+        "scroll": 0
+      },
+      {
+        "key": "video-library-5",
+        "img": "a717db3af30b433e",
+        "rect": [
+          99,
+          124,
+          192,
+          44
+        ],
+        "label": "Tap Show All Channels",
+        "words": "Scroll Below The Channel Logos. Your Search And Filters Appear Above The Videos. Tap Show All Channels To See More Choices.",
+        "ms": 7300,
+        "scroll": 750
+      },
+      {
+        "key": "video-library-6",
+        "img": "e1919a6815693186",
+        "rect": [
+          99,
+          725,
+          192,
+          44
+        ],
+        "label": "Tap Show Fewer Channels",
+        "words": "Scroll Through The Extra Channels To Find A Favorite Player. Tap Show Fewer Channels To Fold The List Back Up And Keep Your Filters.",
+        "ms": 7492,
+        "scroll": 1072
+      },
+      {
+        "key": "video-library-7",
+        "img": "d6ee746a041fc5f8",
+        "rect": [
+          334,
+          310,
+          44,
+          44
+        ],
+        "label": "Tap The Three Dots",
+        "words": "Scroll Down To The Matching Videos. Tap A Thumbnail To Play It, Or Tap The Three Dots Beside The Title To See Other Options.",
+        "ms": 7407,
+        "scroll": 1420
+      },
+      {
+        "key": "video-library-8",
+        "img": "43fc37ba1c248fcf",
+        "rect": [
+          0,
+          616,
+          390,
+          44
+        ],
+        "label": "Tap Save To Watch Later",
+        "words": "Want To Watch This Hand Another Day? When Signed In, Tap Save To Watch Later. Find It Under Later At The Bottom Of The Library.",
+        "ms": 7300,
+        "scroll": 0
+      }
+    ]
+  },
+  "trivia": {
+    "title": "Poker Trivia",
+    "path": "/hub/trivia",
+    "steps": [
+      {
+        "key": "trivia-1",
+        "img": "46c1261d8494a337",
+        "rect": [
+          245,
+          600,
+          128,
+          42
+        ],
+        "label": "Search For Time",
+        "words": "Play Daily Trivia Starts The Daily Challenge. For A Different Game, Tap The Search Box Beside Study My Misses And Type Time.",
+        "ms": 7492,
+        "scroll": 0
+      },
+      {
+        "key": "trivia-2",
+        "img": "59a849972c8a3984",
+        "rect": [
+          257,
+          312,
+          125,
+          44
+        ],
+        "label": "Tap Show All Games",
+        "words": "Scroll Down To Find Time Attack. Check The Entry Shown On The Card Before Playing. Tap Show All Games To Clear Your Search.",
+        "ms": 7407,
+        "scroll": 485
+      },
+      {
+        "key": "trivia-3",
+        "img": "d83767457ff4df6c",
+        "rect": [
+          8,
+          172,
+          105,
+          72
+        ],
+        "label": "Tap Leaderboards",
+        "words": "The Full Game List Is Back. Tap Leaderboards Above Choose Your Game To Compare Scores Without Starting A Round Or Entering A Match.",
+        "ms": 7599,
+        "scroll": 485
+      },
+      {
+        "key": "trivia-4",
+        "img": "e2bc3ae55b55362c",
+        "rect": [
+          260,
+          711,
+          76,
+          44
+        ],
+        "label": "Tap 7 Days",
+        "words": "Solo Scores Is Selected. Tap Seven Days Under Ranking Period To Compare Recent Results Across A Week Instead Of All Time.",
+        "ms": 8025,
+        "scroll": 0
+      },
+      {
+        "key": "trivia-5",
+        "img": "3fb08742da54e7db",
+        "rect": [
+          225,
+          689,
+          113,
+          44
+        ],
+        "label": "Tap Time Attack",
+        "words": "Scroll Down To Comparable Game Mode. Tap Time Attack Here To See Scores For The Timed Game You Found In The Lobby.",
+        "ms": 7300,
+        "scroll": 311
+      },
+      {
+        "key": "trivia-6",
+        "img": "aa65c5a551696539",
+        "rect": [
+          198,
+          469,
+          87,
+          44
+        ],
+        "label": "Tap All Time",
+        "words": "Time Attack Is Highlighted. Tap All Time To Widen The Ranking Period While Keeping That Same Game Selected For Comparison.",
+        "ms": 7535,
+        "scroll": 292
+      },
+      {
+        "key": "trivia-7",
+        "img": "148dd0712f3110cd",
+        "rect": [
+          54,
+          711,
+          122,
+          44
+        ],
+        "label": "Tap Today’s Daily",
+        "words": "Check The Game And Period Under Trivia Leaderboard. To Switch Back To Today’s Daily Challenge Rankings, Tap Today’s Daily Under Ranking Period.",
+        "ms": 8281,
+        "scroll": 0
+      }
+    ]
+  },
+  "marketplace": {
+    "title": "Marketplace",
+    "path": "/hub/marketplace",
+    "steps": [
+      {
+        "key": "marketplace-1",
+        "img": "c224ca2aeac71351",
+        "rect": [
+          10,
+          260,
+          181,
+          44
+        ],
+        "label": "Tap Merch",
+        "words": "Marketplace Opens At The Diamond Store. For Physical Items Like Clothing And Table Gear, Tap Merch In The Second Row.",
+        "ms": 7343,
+        "scroll": 0
+      },
+      {
+        "key": "marketplace-2",
+        "img": "a5695af513d4e28e",
+        "rect": [
+          54,
+          546,
+          282,
+          44
+        ],
+        "label": "Search For Hoodie",
+        "words": "In The Merch Store, Tap Search Marketplace Gear And Type Hoodie. The Product Count Below The Category Buttons Changes As You Type.",
+        "ms": 7620,
+        "scroll": 0
+      },
+      {
+        "key": "marketplace-3",
+        "img": "20a5561012f22b25",
+        "rect": [
+          135,
+          515,
+          102,
+          44
+        ],
+        "label": "Tap Black / M",
+        "words": "Scroll Down To The Matching Hoodie. Under Size And Option, Tap Black In Medium. The Blue Highlight Shows Which Size You Selected.",
+        "ms": 7513,
+        "scroll": 754
+      },
+      {
+        "key": "marketplace-4",
+        "img": "2397af49cd7ddaf0",
+        "rect": [
+          30,
+          681,
+          330,
+          44
+        ],
+        "label": "Tap View Details",
+        "words": "Check The Highlighted Size And Quantity Below It. Tap View Details To Inspect The Hoodie Without Adding It To Your Cart.",
+        "ms": 6937,
+        "scroll": 0
+      },
+      {
+        "key": "marketplace-5",
+        "img": "02919591f213e6ba",
+        "rect": [
+          110,
+          610,
+          68,
+          68
+        ],
+        "label": "Tap The Second Image",
+        "words": "The Product Page Shows A Large Photo With Two Small Images Along The Bottom. Tap The Second Image To See The Printed Design.",
+        "ms": 7705,
+        "scroll": 0
+      },
+      {
+        "key": "marketplace-6",
+        "img": "50c760e25ca4b93a",
+        "rect": [
+          240,
+          407,
+          124,
+          45
+        ],
+        "label": "Tap Inspect",
+        "words": "The Design Now Fills The Photo Area. Tap Inspect In The Upper Right Of That Image To Look More Closely At The Artwork.",
+        "ms": 7321,
+        "scroll": 0
+      },
+      {
+        "key": "marketplace-7",
+        "img": "5457dd4448c32387",
+        "rect": [
+          246,
+          18,
+          126,
+          45
+        ],
+        "label": "Tap Close",
+        "words": "Tap Close In The Top Right To Return To The Product Page. You Can Check The Available Sizes Again Below The Images.",
+        "ms": 7151,
+        "scroll": 0
+      }
+    ]
+  }
+}

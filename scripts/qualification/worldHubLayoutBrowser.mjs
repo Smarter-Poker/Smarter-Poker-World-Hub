@@ -80,7 +80,7 @@ export default router;
 const fixtureModules = {
   router: routerSource,
   avatar: `const guest = { user: null, initializing: false, avatar: null, showWelcomeModal: false, dismissWelcomeModal() {} }; export const useAvatar = () => guest;`,
-  auth: `export const getAuthUser = () => null; export const getAccessToken = () => null;`,
+  auth: `export const getAuthUserId = () => null; export const getAuthUser = () => null; export const getAccessToken = () => null;`,
   supabase: `export const supabase = {};`,
   commander: `export const openClubCommander = () => { window.__commanderLaunched = true; };`,
   cinematic: `export const useCinematicIntro = () => ({ showIntro: false, introComplete: true, CinematicIntroComponent: null });`,
@@ -267,8 +267,8 @@ try {
       });
     }}],
   });
-  const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/bundle.css"></head><body><div id="__next"></div><script src="/bundle.js"></script></body></html>';
-  const mime = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/bundle.css"></head><body><div id="__next"></div><script src="/bundle.js"></script></body></html>';
+  const mime = { '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
   server = createServer(async (req, res) => {
     try {
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
@@ -284,6 +284,114 @@ try {
   const origin = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--enable-unsafe-swiftshader'] });
   const results = [];
+  // Exercise the same host script and event used by Watch Tutorial. No wager,
+  // signup or admission RPC. Assert the control stays fixed across scenes.
+  for (const width of [390, 1440]) {
+    activeCase = 'watch-tutorial-' + width;
+    const context = await browser.newContext({
+      viewport: { width, height: width === 390 ? 844 : 900 }, hasTouch: width === 390,
+      reducedMotion: 'reduce', serviceWorkers: 'block',
+    });
+    const page = await context.newPage();
+    lastPage = page;
+    const attempted = [];
+    await context.route('**/*', route => {
+      const request = route.request();
+      if (request.method() !== 'GET') attempted.push(request.method());
+      return new URL(request.url()).origin === origin && request.method() === 'GET'
+        ? route.continue() : route.abort();
+    });
+    await page.goto(origin + '/hub');
+    const card = page.locator('[data-hub-section="home"]');
+    await card.waitFor();
+    await page.evaluate(() => window.dispatchEvent(new Event('sp:watch-world-tutorial')));
+    const tour = page.getByRole('dialog', { name: 'Poker Arena Tutorial' });
+    const skip = tour.getByRole('button', { name: 'Skip Tour' });
+    await skip.waitFor({ timeout: 10000 });
+    const anchor = await skip.boundingBox();
+    assert.ok(anchor.y > page.viewportSize().height - 65);
+    async function step(name, label) {
+      await page.locator('dialog[data-scene="' + name + '"]').waitFor({ timeout: 5000 });
+      assert.deepEqual(await skip.boundingBox(), anchor);
+      await tour.locator('section img').first().evaluate(el => el.decode());
+      const button = tour.getByRole('button', { name: label, exact: true });
+      if (width === 390) await button.tap();
+      else await button.click();
+    }
+    await step('welcome', 'Next Step');
+    await step('arenaGuide', 'Tap Poker Arena');
+    await step('kings', 'Tap Your Club');
+    await step('firstLobby', 'Tap Game Lobby');
+    await step('chooseCash', 'Tap Cash Games');
+    await step('classic', 'Next Step');
+    await step('lightning', 'Next Step');
+    await step('pickCash', 'Tap NLH Classic · 1/2');
+    if (width === 390) {
+      await step('joinCash', 'View Game To Watch');
+      await step('openSeat', 'Tap The Plus To Sit');
+    } else await step('joinCash', 'Tap Join Game');
+    await tour.locator('input[type=range]').fill('250');
+    await step('buyDemo', 'Buy Chips');
+    assert.equal(await tour.locator('#stack').textContent(), '250');
+    await step('cashResult', 'Next Step');
+    await step('toMtt', 'Tap Tournaments');
+    await step('chooseMtt', 'Open Daily Main Event');
+    await step('registerDemo', 'Tap Register');
+    await step('verifyDemo', 'Tap Confirm');
+    await step('registeredDemo', 'Skip Tour');
+    await page.getByRole('button', { name: /Replay/ }).click();
+    await step('welcome', 'Skip Tour');
+    await page.locator('[data-first-table]').waitFor({ state: 'detached', timeout: 5000 });
+    assert.ok(await card.isVisible());
+    // A route change while permission is resolving must release the
+    // pending owner without allowing a stale response to reopen its dialog.
+    const race = await page.evaluate(async () => {
+      const controller = new AbortController();
+      let signalStart;
+      const started = new Promise(resolve => { signalStart = resolve; });
+      let allow;
+      const first = window.SmarterFirstTable.open({ signal: controller.signal, claim: () => {
+        signalStart();
+        return new Promise(resolve => { allow = resolve; });
+      } });
+      await started;
+      controller.abort();
+      const second = await window.SmarterFirstTable.open({ club: true });
+      allow(true);
+      return [await first, second];
+    });
+    assert.deepEqual(race, [false, true]);
+    await step('welcome', 'Next Step');
+    await step('arrived', 'Skip Tour');
+    // Exactly one input per target. Every step must open its successor,
+    // including the swipe lesson where a single tap is also supported.
+    const guides = JSON.parse(await readFile(join(root, 'src/tutorials/pageGuides.json'), 'utf8'));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    for (const [id, lesson] of Object.entries(guides)) {
+      activeCase = 'one-tap-' + id + '-' + width;
+      assert.equal(await page.evaluate(lesson => window.SmarterFirstTable.open({ lesson }), lesson), true);
+      const dialog = page.getByRole('dialog', { name: lesson.title + ' Tutorial', exact: true });
+      for (const [i, action] of lesson.steps.entries()) {
+        const button = dialog.getByRole('button', { name: action.label, exact: true });
+        await button.waitFor({ timeout: 3000 });
+        assert.equal(await dialog.getAttribute('data-scene'), '../lessons/' + action.key);
+        if (i === 0 && id === 'training') {
+          const ring = dialog.locator('#hand span');
+          await ring.waitFor({ timeout: 5000 });
+          assert.deepEqual(await ring.evaluate(el => el.getAnimations().map(a => a.effect.getTiming().iterations)), [1]);
+        }
+        if (width === 390) await button.tap();
+        else await button.click();
+      }
+      await page.locator('#again').waitFor({ timeout: 1500 });
+    }
+    activeCase = 'watch-tutorial-' + width;
+    assert.equal(page.url(), origin + '/hub');
+    assert.deepEqual(attempted, []);
+    results.push({ case: activeCase, status: 'passed' });
+    await context.close();
+  }
+
   const defaults = ['personal-assistant', 'news', 'poker-near-me', 'video-library'];
   const initial = ['hub-media-portal', 'poker-arena', 'hub-training-portal'];
   const viewports = [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1440, height: 900 }, { width: 844, height: 390 }];
@@ -474,6 +582,16 @@ try {
           const options = group.getByRole('navigation', { name: 'World Hub destinations' }).getByRole('button');
           assert.deepEqual(await options.allTextContents(), expectedLabels);
         }
+        assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), defaults, 'a group visit does not enter the original recent row');
+        activeCase = casePrefix + '-reload-' + section;
+        await page.reload();
+        await group.waitFor();
+        activeCase = casePrefix + '-open-' + ids[0];
+        await openCard(ids[0]);
+        await page.waitForURL(url => url.pathname === '/hub/' + ids[0]);
+        await page.goBack();
+        await group.waitFor();
+        assert.equal(await recent.locator('[data-world-id]').first().getAttribute('data-world-id'), ids[0]);
         if (section === 'training') {
           activeCase = casePrefix + '-training-neighbors';
           const renderedWindow = async center => {
@@ -493,20 +611,16 @@ try {
           // Click the visible part of the first right neighbor outside the center card.
           const assistant = opening[3];
           const x = (Math.max(opening[2].right, assistant.left) + Math.min(viewport.width, assistant.right)) / 2;
-          await page.mouse.click(x, (assistant.top + assistant.bottom) / 2);
+          const y = (assistant.top + assistant.bottom) / 2;
+          if (viewport.width === 390) await page.touchscreen.tap(x, y);
+          else await page.mouse.click(x, y);
+          await page.waitForURL(url => url.pathname === '/hub/personal-assistant');
+          await page.goBack();
+          await group.waitFor();
           const afterMove = await renderedWindow('personal-assistant');
           assert.deepEqual(afterMove.map(card => card.id), ['poker-near-me', 'training', 'personal-assistant', 'poker-tools', 'bankroll-manager']);
+          results.push({ case: activeCase, scenario: 'one tap opens a side card and one Back centres that card', status: 'passed' });
         }
-        assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), defaults, 'a group visit does not enter the original recent row');
-        activeCase = casePrefix + '-reload-' + section;
-        await page.reload();
-        await group.waitFor();
-        activeCase = casePrefix + '-open-' + ids[0];
-        await openCard(ids[0]);
-        await page.waitForURL(url => url.pathname === '/hub/' + ids[0]);
-        await page.goBack();
-        await group.waitFor();
-        assert.equal(await recent.locator('[data-world-id]').first().getAttribute('data-world-id'), ids[0]);
         if (section === 'media') {
           activeCase = casePrefix + '-return-trivia';
           const waitForTrivia = () => page.waitForFunction(mode =>
