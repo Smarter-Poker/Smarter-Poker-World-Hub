@@ -36,6 +36,75 @@ export function extractClientIp(req) {
   return String(raw).split(',')[0].trim();
 }
 
+function safeDecodeHeader(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    return decodeURIComponent(trimmed).trim();
+  } catch {
+    return trimmed;
+  }
+}
+
+/**
+ * Enrich Meta CAPI user_data fields (EMQ lift) without ever leaking raw PII back
+ * to the caller: falls back from explicit request body -> authenticated caller
+ * metadata -> `profiles` row (`phone`, `city`, `state`, `country`, `full_name`)
+ * -> Vercel edge geo headers (`x-vercel-ip-city`, `x-vercel-ip-country-region`,
+ * `x-vercel-ip-country`). Always fail-open on profile lookup errors.
+ */
+export async function enrichCapiUserData(req, supabase, caller = {}, body = {}) {
+  const pick = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
+  let firstName = pick(body.firstName) || pick(caller.firstName);
+  let lastName = pick(body.lastName) || pick(caller.lastName);
+  let phone = pick(body.phone);
+  let city = pick(body.city);
+  let state = pick(body.state);
+  let country = pick(body.country);
+
+  const needsProfile = Boolean(
+    supabase
+    && typeof supabase.from === 'function'
+    && caller?.userId
+    && (!firstName || !lastName || !phone || !city || !state || !country)
+  );
+  if (needsProfile) {
+    try {
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('full_name, phone, city, state, country')
+        .eq('id', caller.userId)
+        .maybeSingle();
+      if (prof && typeof prof === 'object') {
+        const split = splitFullName(prof.full_name || '');
+        if (!firstName && split.firstName) firstName = split.firstName;
+        if (!lastName && split.lastName) lastName = split.lastName;
+        if (!phone && pick(prof.phone)) phone = pick(prof.phone);
+        if (!city && pick(prof.city)) city = pick(prof.city);
+        if (!state && pick(prof.state)) state = pick(prof.state);
+        if (!country && pick(prof.country)) country = pick(prof.country);
+      }
+    } catch {
+      /* fail-open: never block CAPI emission if profile enrichment fails */
+    }
+  }
+
+  const headers = req?.headers || {};
+  if (!city) city = safeDecodeHeader(headers['x-vercel-ip-city']);
+  if (!state) state = safeDecodeHeader(headers['x-vercel-ip-country-region']);
+  if (!country) country = safeDecodeHeader(headers['x-vercel-ip-country']);
+
+  return {
+    firstName: firstName || undefined,
+    lastName: lastName || undefined,
+    phone: phone || undefined,
+    city: city || undefined,
+    state: state || undefined,
+    country: country || undefined,
+  };
+}
+
 export function readMetaCookiesFromRequest(req) {
   const header = req?.headers?.cookie || '';
   const fbp = readCookieFromHeader(header, '_fbp');

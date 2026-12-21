@@ -2593,7 +2593,11 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                       <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
                         onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'facebook'); handleOAuthSignIn('facebook'); }}>
                         <span className="bridge-provider-mark" aria-hidden="true" />
-                        {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+                        {oauthLoading === 'facebook'
+                          ? 'Connecting To Facebook…'
+                          : iabInfo?.googleBlocked
+                            ? `Continue With Facebook (Fastest In ${iabInfo.appName || 'App'})`
+                            : 'Continue With Facebook'}
                       </button>
                       <button
                         type="button"
@@ -2602,13 +2606,22 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                         onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}
                       >
                         <span className="bridge-provider-mark" aria-hidden="true" />
-                        {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                        {oauthLoading === 'google'
+                          ? 'Connecting To Google…'
+                          : iabInfo?.googleBlocked
+                            ? 'Google Sign-In (Requires Safari / Chrome)'
+                            : 'Continue With Google'}
                       </button>
                       {iabInfo?.googleBlocked && (
                         <p className="signup-iab-google-note" data-testid="signup-iab-google-demoted">
-                          Google Sign-In Requires Safari Or Chrome. Use Facebook Above, Email Below, Or{' '}
-                          <button type="button" className="bridge-link" onClick={handleCopySignupLink}>
-                            {linkCopied ? 'Link Copied' : 'Copy Link'}
+                          Google Sign-In Blocks {iabInfo.appName || 'In-App'} Browsers. Use Facebook Above, Email Below, Or{' '}
+                          <button
+                            type="button"
+                            className="bridge-link"
+                            data-testid="signup-iab-google-copy-fallback"
+                            onClick={handleCopySignupLink}
+                          >
+                            {linkCopied ? 'Link Copied For Safari / Chrome' : 'Copy Link For Safari Or Chrome'}
                           </button>
                         </p>
                       )}
