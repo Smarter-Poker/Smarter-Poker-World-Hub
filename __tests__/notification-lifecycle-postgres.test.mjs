@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { mkdtempSync } from 'node:fs';
 import { postgresEnv } from './helpers/postgres-scratch.mjs';
 const migration = name => readFileSync(new URL('../supabase/migrations/'+name+'.sql',import.meta.url),'utf8');
-const files = ['20261221032300_notification_event_receipts','20261221032259_notification_attention_slots','20261221032301_notification_attention','20261221032302_inbox_delivery_check'].map(migration);
+const files = ['20261221032300_notification_event_receipts','20261221032259_notification_attention_slots','20261221032301_notification_attention','20261221032302_inbox_delivery_check','20261221032305_notification_receipt_privacy'].map(migration);
 test('Immutable event receipts, owner separation, atomic optional pacing and self-only inbox checks', async () => {
     const bin = [process.env.PHASE6_POSTGRES_BIN, process.env.PG17_BINDIR, '/usr/lib/postgresql/17/bin', '/opt/homebrew/opt/postgresql@17/bin']
         .find(candidate => candidate && existsSync(join(candidate, 'initdb')));
@@ -117,6 +117,21 @@ END; $function$;
         assert.notEqual(await check(randomUUID()),rows[0]);
         assert.notEqual(await check(op,other),rows[0]);
         assert.equal(await value("SELECT count(*)::int FROM notifications WHERE type='system' AND read=false AND data->>'_push'='none'"),2);
+        // Isolated negative control: a later broad grant and permissive policy
+        // still cannot expose a different user's event, slot or diagnostic.
+        for (const table of ['notification_event_receipts','notification_attention_slots','inbox_delivery_checks']) {
+            const client=await pool.connect();
+            try {
+                await client.query('BEGIN');
+                await client.query('GRANT SELECT ON '+table+' TO authenticated');
+                await client.query('CREATE POLICY accidental_exposure ON '+table+' FOR SELECT TO authenticated USING (true)');
+                await client.query('SET LOCAL ROLE authenticated');
+                assert.equal((await client.query('SELECT * FROM '+table)).rowCount,0);
+            } finally {
+                await client.query('ROLLBACK');
+                client.release();
+            }
+        }
         for(const sql of [...files].reverse()) await q(rollback(sql));
     } finally {
         if (pool) {

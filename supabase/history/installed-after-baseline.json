@@ -2437,6 +2437,78 @@
       "sha256": "adca8668a367c5eba41a023b39a7ee3e5220ba17a268505361042f6e72435019",
       "installedVersion": "20261221020808",
       "installedName": "club_join_report"
+    },
+    {
+      "path": "supabase/migrations/20261221031959_join_preference_history.sql",
+      "sha256": "2da716dffe8ac01d54940137b4a79adae1813bd06283a2ab685c0e90e14ad92a",
+      "installedVersion": "20261221033234",
+      "installedName": "join_preference_history"
+    },
+    {
+      "path": "supabase/migrations/20261221032000_join_device_choices.sql",
+      "sha256": "9806071281f1bc276159f4b68aa20134e60bfedd98cc22212f6c5b890f50c5eb",
+      "installedVersion": "20261221033238",
+      "installedName": "join_device_choices"
+    },
+    {
+      "path": "supabase/migrations/20261221032001_join_device_routing.sql",
+      "sha256": "20c51e9cb2327951b53e4e143e032d8c19e4d07c309c7128b1ca6dd54f7bb1d2",
+      "installedVersion": "20261221033242",
+      "installedName": "join_device_routing"
+    },
+    {
+      "path": "supabase/migrations/20261221032100_notification_center.sql",
+      "sha256": "1fccca667804a527d25555dce26a2b9656f170969033d29a2af906d38e65e896",
+      "installedVersion": "20261221033246",
+      "installedName": "notification_center"
+    },
+    {
+      "path": "supabase/migrations/20261221032200_join_report_evidence.sql",
+      "sha256": "8b68308ee2534321bccb9e55c01b33b0d01e26580426ab989f284e466dc51da8",
+      "installedVersion": "20261221033250",
+      "installedName": "join_report_evidence"
+    },
+    {
+      "path": "supabase/migrations/20261221032201_join_follow_up_evidence.sql",
+      "sha256": "0fe297d948dcc9418c3e3122819b3e6adf62a9eb2987dfe64ad7db03b92c72bc",
+      "installedVersion": "20261221033254",
+      "installedName": "join_follow_up_evidence"
+    },
+    {
+      "path": "supabase/migrations/20261221032259_notification_attention_slots.sql",
+      "sha256": "9f54822debca12a2a4dfd2d5223581d46296792a5c3f91599e9d7cceafb2895c",
+      "installedVersion": "20261221033257",
+      "installedName": "notification_attention_slots"
+    },
+    {
+      "path": "supabase/migrations/20261221032300_notification_event_receipts.sql",
+      "sha256": "6e37fd40322fb438e59ecf50878a46efc5d9535397c391da7f24e5b49a85801b",
+      "installedVersion": "20261221033301",
+      "installedName": "notification_event_receipts"
+    },
+    {
+      "path": "supabase/migrations/20261221032301_notification_attention.sql",
+      "sha256": "d0f6cd7e7039ab41e1c9c7edd9bc66efcd39b68f2652abdbf2bd09555b0d2288",
+      "installedVersion": "20261221033305",
+      "installedName": "notification_attention"
+    },
+    {
+      "path": "supabase/migrations/20261221032302_inbox_delivery_check.sql",
+      "sha256": "46d00701f3adc62757b7e398dea7e42e3307e007d69afb6a06e2da6c82718507",
+      "installedVersion": "20261221033309",
+      "installedName": "inbox_delivery_check"
+    },
+    {
+      "path": "supabase/migrations/20261221032303_join_membership_lock.sql",
+      "sha256": "6f9d46453a79024657913bb5c053a0f1bbd8d618569f59894b3d2e109d276d76",
+      "installedVersion": "20261221033313",
+      "installedName": "join_membership_lock"
+    },
+    {
+      "path": "supabase/migrations/20261221032304_join_member_lookup.sql",
+      "sha256": "28337ca161ceefa0e80d40cc757901565112b81c0e2888ade74fc992da2e516e",
+      "installedVersion": "20261221033317",
+      "installedName": "join_member_lookup"
     }
   ]
 }
