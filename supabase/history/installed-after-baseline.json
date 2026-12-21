@@ -2557,6 +2557,18 @@
       "sha256": "b2fe10f2a2ea68d84d9b63437aa9ffd34365ca1e42e83e637b916a8415d10844",
       "installedVersion": "20261221142316",
       "installedName": "reserve_official_donkeyfish_alias"
+    },
+    {
+      "path": "supabase/migrations/20261221160901_meta_lead_ad_name_sync_rpcs.sql",
+      "sha256": "a9d393aa2c17147b6647793266d6734bb1ba57e3a9ad1629a8a3e0982d74c532",
+      "installedVersion": "20261221160901",
+      "installedName": "meta_lead_ad_name_sync_rpcs"
+    },
+    {
+      "path": "supabase/migrations/20261221160937_meta_lead_intake_ad_name_backfill_and_sync_rpc.sql",
+      "sha256": "5d8321d66683504f951aba389fdadfcdcd126c515501b21da14e65420c80ab0a",
+      "installedVersion": "20261221160937",
+      "installedName": "meta_lead_intake_ad_name_backfill_and_sync_rpc"
     }
   ]
 }

@@ -49,7 +49,7 @@ export default async function handler(req, res) {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const rawCode = typeof body.inviteCode === 'string' ? body.inviteCode.trim().toUpperCase() : DEFAULT_INVITE_CODE;
   const inviteCode = INVITE_CODE_RE.test(rawCode) ? rawCode : DEFAULT_INVITE_CODE;
-  const adName = typeof body.adName === 'string' && body.adName.trim() ? body.adName.trim().slice(0, 160) : null;
+  let adName = typeof body.adName === 'string' && body.adName.trim() ? body.adName.trim().slice(0, 160) : null;
   const formName = typeof body.formName === 'string' && body.formName.trim() ? body.formName.trim().slice(0, 160) : null;
   const adIdTop = typeof body.adId === 'string' && body.adId.trim() ? body.adId.trim().slice(0, 64) : null;
   const formIdTop = typeof body.formId === 'string' && body.formId.trim() ? body.formId.trim().slice(0, 64) : null;
@@ -59,16 +59,21 @@ export default async function handler(req, res) {
     formName: formName || '',
     utmCampaign: typeof body.utmCampaign === 'string' ? body.utmCampaign : '',
   });
-  if (!offerType && (adIdTop || formIdTop)) {
+  if ((!offerType || !adName) && (adIdTop || formIdTop)) {
     try {
       const lookupKeys = [adIdTop, formIdTop].filter(Boolean);
       const { data: mapped } = await supabase
         .from('club_invite_ad_offer_map')
-        .select('offer_type')
+        .select('offer_type, label')
         .in('ad_or_campaign_id', lookupKeys.slice(0, 4))
         .limit(1);
-      if (Array.isArray(mapped) && mapped[0]?.offer_type) {
-        offerType = inferKingsClubAdOfferFromCampaign({ offer: mapped[0].offer_type }) || null;
+      if (Array.isArray(mapped) && mapped[0]) {
+        if (!offerType && mapped[0].offer_type) {
+          offerType = inferKingsClubAdOfferFromCampaign({ offer: mapped[0].offer_type }) || null;
+        }
+        if (!adName && typeof mapped[0].label === 'string' && mapped[0].label.trim()) {
+          adName = mapped[0].label.trim().slice(0, 160);
+        }
       }
     } catch { /* non-blocking map fallback */ }
   }

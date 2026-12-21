@@ -744,6 +744,35 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     }
   };
 
+  // Inside Facebook/Instagram/Messenger in-app browsers, Google OAuth is
+  // hard-blocked with 403 disallowed_useragent. Route visitors directly to
+  // Phone Autofill (when available) or the Email/Password form right below.
+  const handleFocusEmailOrPhoneSignup = ({ skipBeacon = false } = {}) => {
+    if (!skipBeacon && typeof sendInviteFunnelBeacon === 'function') {
+      sendInviteFunnelBeacon('oauth_tap', 'email');
+    }
+    if (typeof document === 'undefined') return;
+    const preferredIds = [];
+    if (clubReferral && !prefillApplied) preferredIds.push('signup-route-b-phone');
+    if (prefillApplied && formData.firstName && formData.email) preferredIds.push('signup-password');
+    preferredIds.push('signup-first-name', 'signup-email');
+    for (const targetId of preferredIds) {
+      const el = document.getElementById(targetId);
+      if (el && typeof el.focus === 'function') {
+        try {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch {
+          /* scrollIntoView optional */
+        }
+        el.focus();
+        return;
+      }
+    }
+    if (firstFieldRef?.current && typeof firstFieldRef.current.focus === 'function') {
+      firstFieldRef.current.focus();
+    }
+  };
+
   useEffect(() => {
     if (!router.isReady) return;
     const rawEmail = Array.isArray(router.query?.email) ? router.query.email[0] : router.query?.email;
@@ -1271,6 +1300,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       if (typeof sendInviteFunnelBeacon === 'function') sendInviteFunnelBeacon('oauth_blocked_iab', 'google');
       setError(googleBlockedInAppMessage(iabInfo));
       setErrorDetail('');
+      handleFocusEmailOrPhoneSignup({ skipBeacon: true });
       return;
     }
     /* ── www -> apex, and the PKCE code_verifier scope ─────────────────────
@@ -2533,8 +2563,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                 <div className="club-invite-iab-banner" data-testid="signup-iab-escape-banner" role="status">
                   <span>
                     {iabInfo.isAndroid
-                      ? `Opening Inside ${iabInfo.appName || 'This App'}? Open In Chrome For The Best Experience And 1-Tap Google Sign-In.`
-                      : `Opening Inside ${iabInfo.appName || 'This App'}? Tap The Menu (⋯) And Choose "Open In External Browser" (Safari) For The Best Experience And 1-Tap Google Sign-In.`}
+                      ? `Inside ${iabInfo.appName || 'This App'}? Sign Up Right Here With Facebook, Email, Or Phone Below. Prefer Google? Open In Chrome.`
+                      : `Inside ${iabInfo.appName || 'This App'}? Sign Up Right Here With Facebook, Email, Or Phone Below. Prefer Google? Tap (⋯) And Choose "Open In External Browser" (Safari).`}
                   </span>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                     {androidChromeHref && (
@@ -2599,40 +2629,62 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                             ? `Continue With Facebook (Fastest In ${iabInfo.appName || 'App'})`
                             : 'Continue With Facebook'}
                       </button>
-                      <button
-                        type="button"
-                        className={`bridge-provider bridge-google${iabInfo?.googleBlocked ? ' is-iab-demoted' : ''}`}
-                        disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
-                        onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}
-                      >
-                        <span className="bridge-provider-mark" aria-hidden="true" />
-                        {oauthLoading === 'google'
-                          ? 'Connecting To Google…'
-                          : iabInfo?.googleBlocked
-                            ? 'Google Sign-In (Requires Safari / Chrome)'
-                            : 'Continue With Google'}
-                      </button>
-                      {iabInfo?.googleBlocked && (
-                        <p className="signup-iab-google-note" data-testid="signup-iab-google-demoted">
-                          Google Sign-In Blocks {iabInfo.appName || 'In-App'} Browsers. Use Facebook Above, Email Below, Or{' '}
+                      {!iabInfo?.googleBlocked ? (
+                        <button
+                          type="button"
+                          className="bridge-provider bridge-google"
+                          disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                          onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}
+                        >
+                          <span className="bridge-provider-mark" aria-hidden="true" />
+                          {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                        </button>
+                      ) : (
+                        <>
                           <button
                             type="button"
-                            className="bridge-link"
-                            data-testid="signup-iab-google-copy-fallback"
-                            onClick={handleCopySignupLink}
+                            className="bridge-provider bridge-email-fast"
+                            data-testid="signup-iab-email-phone-cta"
+                            disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                            onClick={() => handleFocusEmailOrPhoneSignup()}
                           >
-                            {linkCopied ? 'Link Copied For Safari / Chrome' : 'Copy Link For Safari Or Chrome'}
+                            {clubReferral && !prefillApplied
+                              ? 'Continue With Phone Or Email (Fastest Here)'
+                              : 'Continue With Email (Works Right Here)'}
                           </button>
-                        </p>
+                          <p className="signup-iab-google-note" data-testid="signup-iab-google-demoted">
+                            Google Sign-In (Requires Safari / Chrome) Is Disabled Inside {iabInfo.appName || 'In-App'} Browsers. Use Facebook Or Email/Phone Above, Or{' '}
+                            <button
+                              type="button"
+                              className="bridge-link"
+                              data-testid="signup-iab-google-copy-fallback"
+                              onClick={handleCopySignupLink}
+                            >
+                              {linkCopied ? 'Link Copied For Safari / Chrome' : 'Copy Link For Safari Or Chrome'}
+                            </button>
+                          </p>
+                        </>
                       )}
                     </>
                   ) : (
                     <>
-                      <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
-                        onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}>
-                        <span className="bridge-provider-mark" aria-hidden="true" />
-                        {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-                      </button>
+                      {!iabInfo?.googleBlocked ? (
+                        <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                          onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}>
+                          <span className="bridge-provider-mark" aria-hidden="true" />
+                          {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="bridge-provider bridge-email-fast"
+                          data-testid="signup-iab-email-phone-cta"
+                          disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                          onClick={() => handleFocusEmailOrPhoneSignup()}
+                        >
+                          Continue With Email (Works Right Here)
+                        </button>
+                      )}
                       <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
                         onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'facebook'); handleOAuthSignIn('facebook'); }}>
                         <span className="bridge-provider-mark" aria-hidden="true" />
@@ -2892,6 +2944,14 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               border: 1px solid rgba(0, 212, 255, 0.36); cursor: pointer;
             }
             .signup-alias-pill:hover { background: rgba(0, 212, 255, 0.24); }
+            .bridge-email-fast {
+              background: linear-gradient(180deg, rgba(16, 48, 78, 0.96), rgba(9, 28, 48, 0.96));
+              border: 1px solid rgba(56, 189, 248, 0.55);
+              color: #e6f6ff;
+            }
+            .bridge-email-fast:hover {
+              border-color: rgba(125, 211, 252, 0.85);
+            }
             .bridge-google.is-iab-demoted { opacity: 0.65; }
             .signup-iab-google-note {
               margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4;

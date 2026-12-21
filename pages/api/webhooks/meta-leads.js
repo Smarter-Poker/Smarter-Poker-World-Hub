@@ -105,10 +105,10 @@ export default async function handler(req, res) {
 
   for (const evt of events) {
     let fieldData = evt.fieldData;
-    let adName = typeof evt.adName === 'string' ? evt.adName.trim().slice(0, 160) : null;
-    if (!fieldData && graphToken) {
+    let adName = typeof evt.adName === 'string' && evt.adName.trim() ? evt.adName.trim().slice(0, 160) : null;
+    if ((!fieldData || !adName) && graphToken) {
       const details = await fetchLeadDetailsFromGraph(evt.leadgenId, graphToken);
-      if (details && Array.isArray(details.field_data)) {
+      if (!fieldData && details && Array.isArray(details.field_data)) {
         fieldData = details.field_data;
       }
       if (!adName && typeof details?.ad_name === 'string' && details.ad_name.trim()) {
@@ -119,7 +119,25 @@ export default async function handler(req, res) {
     const emailSha256 = hashEmailForCrm(email);
     const phoneSha256 = hashPhoneForLeadMatch(phone);
     if (!emailSha256 && !phoneSha256) continue;
-    const offerType = inferKingsClubAdOfferFromCampaign({ adName: adName || '' });
+    let offerType = inferKingsClubAdOfferFromCampaign({ adName: adName || '' });
+    if ((!offerType || !adName) && supabase && (evt.adId || evt.formId)) {
+      try {
+        const keys = [evt.adId, evt.formId].filter(Boolean);
+        const { data: mapped } = await supabase
+          .from('club_invite_ad_offer_map')
+          .select('offer_type, label')
+          .in('ad_or_campaign_id', keys.slice(0, 4))
+          .limit(1);
+        if (Array.isArray(mapped) && mapped[0]) {
+          if (!offerType && mapped[0].offer_type) {
+            offerType = inferKingsClubAdOfferFromCampaign({ offer: mapped[0].offer_type }) || null;
+          }
+          if (!adName && typeof mapped[0].label === 'string' && mapped[0].label.trim()) {
+            adName = mapped[0].label.trim().slice(0, 160);
+          }
+        }
+      } catch { /* non-blocking ad_offer_map fallback */ }
+    }
     const prefillToken = sealPrefillToken({
       firstName,
       lastName,
@@ -138,7 +156,7 @@ export default async function handler(req, res) {
     if (supabase) {
       const { data: existing } = await supabase
         .from('meta_lead_ads_intake')
-        .select('leadgen_id, welcome_email_sent_at, matched_user_id, followup_24h_email_id, followup_72h_email_id, phone_sha256, encrypted_prefill')
+        .select('leadgen_id, welcome_email_sent_at, matched_user_id, followup_24h_email_id, followup_72h_email_id, phone_sha256, encrypted_prefill, ad_id, form_id, ad_name, offer_type')
         .eq('leadgen_id', evt.leadgenId)
         .maybeSingle();
 
@@ -150,8 +168,10 @@ export default async function handler(req, res) {
         const backfillPatch = {};
         if (phoneSha256 && !existing.phone_sha256) backfillPatch.phone_sha256 = phoneSha256;
         if (prefillToken && !existing.encrypted_prefill) backfillPatch.encrypted_prefill = prefillToken;
-        if (adName) backfillPatch.ad_name = adName;
-        if (offerType) backfillPatch.offer_type = offerType;
+        if (evt.adId && !existing.ad_id) backfillPatch.ad_id = evt.adId;
+        if (evt.formId && !existing.form_id) backfillPatch.form_id = evt.formId;
+        if (adName && !existing.ad_name) backfillPatch.ad_name = adName;
+        if (offerType && !existing.offer_type) backfillPatch.offer_type = offerType;
         if (Object.keys(backfillPatch).length > 0) {
           await supabase.from('meta_lead_ads_intake').update(backfillPatch).eq('leadgen_id', evt.leadgenId);
         }
