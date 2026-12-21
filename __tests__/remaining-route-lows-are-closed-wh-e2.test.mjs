@@ -30,6 +30,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fakeDb, fakeRes, loadRoute, routeSource } from './helpers/route-harness.mjs';
+import * as pacedRouteBudget from '../src/lib/requestPace/pacedRouteBudget.mjs';
 
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -506,8 +507,11 @@ for (const [routePath, query] of PUBLIC_READS) {
     const imports = await stubbedImports(routePath, {
       apiRateLimit: {
         applyRateLimit: (_req, res) => { res.status(429).json({ success: false, error: 'Too many requests' }); return false; },
+        verifiedAccountId: () => null, // the public club floor read asks who is calling (signed-out room, 2026-12-21)
         LIMITS: { read: {} },
       },
+      // The real pace module: countedCaller only picks which cap counts this caller (2026-12-21).
+      pacedRouteBudget,
     }, touched);
     const route = await loadRoute(routePath, {
       imports,

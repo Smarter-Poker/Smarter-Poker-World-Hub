@@ -22,8 +22,8 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isPublicCanonicalVenue } from '../../../src/lib/poker-near-me/venueIntegrity';
 import allVenuesData from '../../../data/poker-venue-directory-snapshot.json';
 const directorySnapshotData = allVenuesData;
-import { applyRateLimit } from '../../../src/lib/apiRateLimit';
-import { VENUE_SEARCH } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
+import { applyRateLimit, verifiedAccountId } from '../../../src/lib/apiRateLimit';
+import { VENUE_SEARCH, countedCaller } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 // Home-group coordinate privacy. See src/lib/home-games/geoPrivacy.js —
 // a home group's lat/lng is a person's home address and must never be
 // emitted raw from this (public, unauthenticated) endpoint.
@@ -550,7 +550,9 @@ export default async function handler(req, res) {
       res.setHeader('Vercel-CDN-Cache-Control', ccVal);
     }
 
-    if (!applyRateLimit(req, res, VENUE_SEARCH.limit)) return;
+    // Signed-out searchers in one room share an address: counted at the room cap (sharedAddressRoom.mjs).
+    const caller = countedCaller(req, VENUE_SEARCH, verifiedAccountId(req));
+    if (!applyRateLimit(caller.request, res, caller.limit)) return;
 
       if (req.method !== 'GET' && req.method !== 'HEAD') {
           res.setHeader('Allow', 'GET, HEAD');

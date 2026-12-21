@@ -108,6 +108,11 @@ export function installSigningKeys(jwks, crypto = nodeCrypto()) {
     return accepted;
 }
 export function resetSigningKeysForTest() { signingKeys.clear(); signingKeysAskedAt = 0; verifiedCache.clear(); }
+// Test seam: forget every in-memory count. Test files share one process in CI
+// (_test-guards-exist imports them all), so two laws that used the same account
+// on the same route shared one count: the load law's player 99 started a run
+// already over its cap (2026-12-21). A law that counts calls resets first.
+export function resetRateLimitCountsForTest() { store.clear(); }
 
 function signingKey(crypto, kid, now) {
     if (typeof kid !== 'string' || !kid) return null;

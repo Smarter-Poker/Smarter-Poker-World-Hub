@@ -1707,6 +1707,8 @@ import './invite-signup-branding.test.mjs';
 import './share-and-invite-sends-are-paced.law.test.mjs';
 // 2026-12-21: the messenger browser harnesses find the page's suffixed conversation channel.
 import './messenger-harness-matches-the-page-channel.law.test.mjs';
+// 2026-12-21: public routes fit a room of signed-out people on one network; signed-in players are counted by account.
+import './public-routes-fit-a-shared-room.law.test.mjs';
 // 2026-12-21: telemetry past its cap is sampled, not refused, and never sets off the refusal alert.
 import './telemetry-is-sampled-not-refused.law.test.mjs';
 // 2026-12-21: Training does not prefetch the 66.7 KB Leak Finder page on load.
@@ -1847,6 +1849,7 @@ import './world-hub-phase55-commander-b2b-and-sitemap-fortress.law.test.mjs';
 import './world-hub-phase56-mcp-venue-funnel-and-blind-sheets.law.test.mjs';
 import './world-hub-phase57-commander-benchmark-payouts-intl.law.test.mjs';
 import './world-hub-phase58-commander-cities-and-canary.law.test.mjs';
+import './world-hub-phase59-commander-growth-engine.law.test.mjs';
 // 2026-12-17: the field guides live on smarter.poker/guides; every guide
 // routes, every internal link resolves, the copy matches its source digest.
 // Imported here so CHECK 8 runs it on every pull request.
@@ -1879,3 +1882,5 @@ import './kings-club-conversion-overhaul-hardening.law.test.mjs';
 import './wave4-ad-funnel-rpc-admin-hardening.law.test.mjs';
 // 2026-12-21: Authoritative resolution for all 10 fn_ca_owner_page_kind operational alert sources + operational snake_case and digit/plural copy hardening.
 import './operational-alert-resolution-and-copy.law.test.mjs';
+// 2026-12-21 (Wave 3 CPU): Single-pass page-0 video catalog pagination, WeakMap channel registry coalescer, zero-catalog watch-page channel resolution, and bounded L1 public catalog cache.
+import './video-library-single-pass-and-channel-registry-cache.law.test.mjs';

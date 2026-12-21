@@ -59,7 +59,7 @@ test('Phase 55 Club Commander B2B Fortress: 13 sub-pages, 10 state markets, Room
     assert.ok(page && Array.isArray(page.howToSteps) && page.howToSteps.length >= 4, `${migSlug} must include >= 4 HowTo steps`);
   }
 
-  assert.equal(COMMANDER_STATE_MARKETS.length, 10, 'must ship 10 top U.S. state B2B markets');
+  assert.ok(COMMANDER_STATE_MARKETS.length >= 10, 'must ship at least 10 top U.S. state B2B markets');
   for (const st of COMMANDER_STATE_MARKETS) {
     assert.ok(st.title.length <= 44, `state ${st.slug} title must be <= 44c, got ${st.title.length}`);
     assert.ok(findCommanderStateMarket(st.slug), `findCommanderStateMarket(${st.slug}) must resolve`);

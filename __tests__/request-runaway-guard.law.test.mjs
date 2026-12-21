@@ -42,7 +42,10 @@ function budgetedCaps() {
             caps.push({ name, perMinute: Math.ceil(value.max * (60_000 / value.windowMs)) });
             return;
         }
-        for (const [key, inner] of Object.entries(value)) walk(`${name}.${key}`, inner, depth + 1);
+        // A room cap (sharedAddressRoom.mjs, 2026-12-21) is what a whole room of
+        // signed-out pages on one address share; no single page is built to reach
+        // it, and this guard counts one page. Each page's own cap is still walked.
+        for (const [key, inner] of Object.entries(value)) if (key !== 'roomLimit') walk(`${name}.${key}`, inner, depth + 1);
     };
     for (const [moduleName, exported] of Object.entries(BUDGET_MODULES)) {
         for (const [key, value] of Object.entries(exported)) walk(`${moduleName}.${key}`, value, 0);
