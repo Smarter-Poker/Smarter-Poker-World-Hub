@@ -301,6 +301,18 @@ export default async function handler(req, res) {
                         { user_id: profile.id, marketing_enabled: false, updated_at: nowIso },
                         { onConflict: 'user_id' }
                     );
+                try {
+                    const bounceDetail = String(
+                        event?.data?.bounce?.message
+                        || event?.data?.bounce?.type
+                        || (type === 'email.complained' ? 'spam_complaint' : 'email_bounced')
+                    ).trim().slice(0, 180);
+                    await sb
+                        .from('club_invite_promo_offers')
+                        .update({ email_bounce_reason: bounceDetail, updated_at: nowIso })
+                        .eq('user_id', profile.id)
+                        .in('status', ['pending', 'manual_review']);
+                } catch { /* non-blocking offer bounce stamp */ }
             }
         }
     } catch (err) {

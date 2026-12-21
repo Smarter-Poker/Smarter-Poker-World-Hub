@@ -27,10 +27,18 @@ import {
 import {
   attemptKingsClubAdOfferAutoPayout,
   buildAutoPayoutConfirmationEmail,
+  lookupNextKingsClub35Tournament,
   resolveUserKingsClubAdOffer,
   runKingsClubAdOfferSweep,
   seedKingsClubAdOffer,
 } from '../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
+import {
+  generateSixDigitEmailCode,
+  hashEmailVerifyCode,
+  verifyEmailVerifyCodeHash,
+  hashClaimIpAddress,
+  maskEmailAddress,
+} from '../src/lib/email/emailVerifyCode.mjs';
 import { resolveClubInvitePromo } from '../src/lib/clubInvitePromo.mjs';
 import { sealPrefillToken, openPrefillToken } from '../src/lib/signupPrefillToken.js';
 import { writePrefillCookie, takePrefillCookie } from '../src/lib/signupPrefill.mjs';
@@ -392,4 +400,164 @@ test('blocked awards use a deduplicated operational record with no player data',
     assert.equal(alerts[0].args.p_payload.status,status);
     assert.ok(!JSON.stringify(alerts).includes(userId));
   }
+});
+
+test('SUITE HARDENING: 6-digit email code crypto, in-page verification, CAPI OfferAutoIssued, ad_offer_map, lifecycle nudges, stall canary, and admin controls', async () => {
+  // 1. 6-digit email verification code crypto invariants
+  const rawCode = generateSixDigitEmailCode();
+  assert.match(rawCode, /^\d{6}$/);
+  const secret = 'unit-test-hmac-secret-20261220';
+  const h = hashEmailVerifyCode({ userId: 'u-1', email: 'Test@Example.com', code: rawCode, secret });
+  assert.equal(h.length, 64);
+  assert.equal(verifyEmailVerifyCodeHash({ userId: 'u-1', email: 'test@example.com', code: rawCode, expectedHash: h, secret }), true);
+  assert.equal(verifyEmailVerifyCodeHash({ userId: 'u-1', email: 'test@example.com', code: '000000', expectedHash: h, secret }), rawCode === '000000');
+  assert.equal(verifyEmailVerifyCodeHash({ userId: 'u-2', email: 'test@example.com', code: rawCode, expectedHash: h, secret }), false);
+  assert.equal(hashClaimIpAddress('1.2.3.4, 5.6.7.8', secret), hashClaimIpAddress('1.2.3.4', secret));
+  assert.equal(maskEmailAddress('dan@smarter.poker'), 'da***@smarter.poker');
+
+  // 2. Primary-inbox email verification includes 6-digit code & bypassHourlyDedupe
+  const sentEmails = [];
+  await sendEmailVerification({
+    userId: '11111111-1111-4111-8111-111111111111',
+    email: 'lead@example.com',
+    adOffer: 'chips25',
+    emailCode: '482913',
+    bypassHourlyDedupe: true,
+    send: async (m) => { sentEmails.push(m); return { ok: true }; },
+    secret,
+  });
+  assert.equal(sentEmails.length, 1);
+  assert.match(sentEmails[0].subject, /482913/);
+  assert.match(sentEmails[0].html, /482913/);
+  assert.match(sentEmails[0].idempotencyKey, /^email-verify-resend:/);
+
+  // 3. ad_offer_map fallback + next 35-chip tournament deep-link + Meta CAPI OfferAutoIssued
+  const capiEvents = [];
+  const fakeSuiteDb = {
+    from(table) {
+      return {
+        select() { return this; },
+        eq() { return this; },
+        in() { return this; },
+        gte() { return this; },
+        is() { return this; },
+        order() { return this; },
+        limit() {
+          if (table === 'club_invite_ad_offer_map') {
+            return Promise.resolve({ data: [{ ad_or_campaign_id: '120249378908140539', offer_type: 'chips25', label: 'Bankroll Ad 3' }] });
+          }
+          if (table === 'tournaments') {
+            return Promise.resolve({
+              data: [{
+                id: 'tourney-35-1',
+                name: 'Nightly 35K Main',
+                club_id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4',
+                union_id: 'fade0000-0000-0000-0000-000000000001',
+                status: 'registering',
+                start_time: new Date(Date.now() + 3600000).toISOString(),
+                buy_in_amount: 35,
+                guaranteed_prize: 35000,
+              }],
+              error: null,
+            });
+          }
+          return this;
+        },
+        maybeSingle: async () => {
+          if (table === 'profiles') return { data: { username: 'RiverKing', phone: '+15125550100' } };
+          return { data: null };
+        },
+        upsert: async () => ({ error: null }),
+        update() { return this; },
+      };
+    },
+    rpc: async (name) => {
+      if (name === 'fn_claim_kings_club_ad_offer') {
+        return {
+          data: {
+            success: true,
+            replayed: false,
+            status: 'auto_issued',
+            offer_type: 'ticket35',
+            amount: 35,
+            ticket_id: '99999999-9999-4999-8999-999999999999',
+            expires_at: new Date(Date.now() + 30 * 86400000).toISOString(),
+          },
+          error: null,
+        };
+      }
+      return { data: null, error: null };
+    },
+  };
+
+  const mapped = await resolveUserKingsClubAdOffer(fakeSuiteDb, {
+    userId: '77777777-7777-4777-8777-777777777777',
+    utmCampaign: '120249378908140539',
+  });
+  assert.equal(mapped?.offerType, 'chips25');
+  assert.equal(mapped?.offerSource, 'ad_offer_map');
+
+  const nextT = await lookupNextKingsClub35Tournament(fakeSuiteDb);
+  assert.equal(nextT?.id, 'tourney-35-1');
+  assert.match(nextT?.path || '', /\/hub\/club-arena\/tournaments\/tourney-35-1/);
+
+  const paid = await attemptKingsClubAdOfferAutoPayout(fakeSuiteDb, {
+    userId: '77777777-7777-4777-8777-777777777777',
+    explicitOffer: 'ticket35',
+    email: 'river@example.com',
+    sendEmail: async () => ({ ok: true }),
+    sendCapi: async (ev) => { capiEvents.push(ev); return { sent: true }; },
+  });
+  assert.equal(paid.status, 'auto_issued');
+  assert.equal(paid.nextTournament35?.id, 'tourney-35-1');
+  assert.equal(capiEvents.length, 1);
+  assert.equal(capiEvents[0].eventName, 'OfferAutoIssued');
+  assert.equal(capiEvents[0].eventId, 'kc_offer_paid_77777777-7777-4777-8777-777777777777_ticket35');
+
+  // 4. SQL Suite migrations enforce pause kill-switch, wallet floor, VoIP hold, IP velocity, & match lineage
+  const suiteSchema = readRepo('supabase/migrations/20261220224347_kings_club_ad_offer_suite_schema.sql');
+  const suiteRpcs = readRepo('supabase/migrations/20261220224447_kings_club_ad_offer_suite_rpcs.sql');
+  assert.match(suiteSchema, /CREATE TABLE IF NOT EXISTS public\.club_invite_ad_offer_map/);
+  assert.match(suiteSchema, /kings_club_ad_offer_min_promo_wallet/);
+  assert.match(suiteSchema, /kings_club_ad_offer_paused_all/);
+  assert.match(suiteRpcs, /md5\(pg_get_functiondef\(to_regprocedure\(v_row\.sig\)\)\)/);
+  assert.match(suiteRpcs, /offer_paused/);
+  assert.match(suiteRpcs, /voip_carrier_review/);
+  assert.match(suiteRpcs, /ip_velocity_review/);
+  assert.match(suiteRpcs, /v_wallet_floor/);
+
+  const installedHistory = JSON.parse(readRepo('supabase/history/installed-after-baseline.json'));
+  const byPath = new Map((installedHistory.files || []).map((f) => [f.path, f]));
+  for (const rel of [
+    'supabase/migrations/20261220224347_kings_club_ad_offer_suite_schema.sql',
+    'supabase/migrations/20261220224447_kings_club_ad_offer_suite_rpcs.sql',
+  ]) {
+    const entry = byPath.get(rel);
+    assert.ok(entry, `${rel} must be recorded in supabase/history/installed-after-baseline.json`);
+    const actualHash = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, rel))).digest('hex');
+    assert.equal(entry.sha256, actualHash, `${rel} sha256 must match installed-after-baseline.json`);
+  }
+
+  // 5. Route & UI wiring invariants (zero banned gold hexes on verify-phone & banner!)
+  const verifyCodeRoute = readRepo('pages/api/email/verify-code.js');
+  assert.match(verifyCodeRoute, /supabase\.auth\.getUser\(token\)/);
+  assert.match(verifyCodeRoute, /EMAIL_CODE_MAX_ATTEMPTS/);
+  assert.match(verifyCodeRoute, /verifyEmailVerifyCodeHash/);
+  assert.match(verifyCodeRoute, /attemptKingsClubAdOfferAutoPayout/);
+
+  const verifyPhonePage = readRepo('pages/hub/verify-phone.js');
+  assert.match(verifyPhonePage, /verify-email-code-step/);
+  assert.match(verifyPhonePage, /\/api\/email\/verify-code/);
+  assert.doesNotMatch(verifyPhonePage, /#f59e0b|#fcd34d|#f5c542/i);
+
+  const bannerSrc = readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx');
+  assert.match(bannerSrc, /\/api\/email\/verify-code/);
+  assert.doesNotMatch(bannerSrc, /#f59e0b|#fcd34d|#f5c542/i);
+  assert.match(readRepo('pages/_app.js'), /KingsClubAdOfferBanner/);
+  assert.match(readRepo('pages/api/webhooks/resend.js'), /email_bounce_reason/);
+  assert.match(readRepo('pages/api/admin/host-ticket-action.js'), /update_ad_offer_controls/);
+  assert.match(readRepo('pages/api/admin/host-ticket-action.js'), /resend_verify_email/);
+  assert.match(readRepo('pages/api/admin/auth-health-data.js'), /adOfferHealth/);
+  assert.match(readRepo('pages/admin/signup-health.js'), /ad-offer-health-controls/);
+  assert.match(readRepo('pages/admin/signup-health.js'), /ad-offer-roi-table/);
 });

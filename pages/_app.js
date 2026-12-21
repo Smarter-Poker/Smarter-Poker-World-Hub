@@ -184,6 +184,7 @@ const SmarterEngagedConversionPrompt = dynamic(
   { ssr: false, loading: () => null }
 );
 const KingsClubOfferBanner = dynamic(() => import('../src/components/seo/KingsClubOfferBanner'), { ssr: false });
+const KingsClubAdOfferBanner = dynamic(() => import('../src/components/acquisition/KingsClubAdOfferBanner'), { ssr: false });
 const SmarterMobileStickyCta = dynamic(() => import('../src/components/seo/SmarterMobileStickyCta'), { ssr: false });
 const SmarterStarterChecklistBanner = dynamic(() => import('../src/components/seo/SmarterStarterChecklistBanner'), { ssr: false });
 import { forMembers } from '../src/components/ui/MembersOnDemand';
@@ -1404,6 +1405,7 @@ export default function App({ Component, pageProps }) {
                                   <SmarterEngagedConversionPrompt />
                                   <SmarterUnlockedWelcomeBanner />
                                   <KingsClubOfferBanner />
+                                  {automaticPlayerWrites && <KingsClubAdOfferBanner />}
                                   <SmarterMobileStickyCta />
                                   <SmarterStarterChecklistBanner />
                                 </HubErrorBoundary>
