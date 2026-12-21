@@ -61,7 +61,7 @@ function safeRatePct(numerator, denominator) {
   if (!Number.isFinite(denominator) || denominator <= 0) return null;
   if (!Number.isFinite(numerator) || numerator < 0) return null;
   const pct = Math.round((numerator / denominator) * 1000) / 10;
-  return Number.isFinite(pct) ? pct : null;
+  return Number.isFinite(pct) ? Math.min(100, pct) : null;
 }
 
 function cloneSummary(summary, extra = null) {

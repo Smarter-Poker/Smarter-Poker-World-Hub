@@ -351,9 +351,12 @@ async function checkPokerAlias(alias, account, signal) {
   const response = await fetch('/api/profile/signup-alias', { method: 'POST', headers,
     body: JSON.stringify({ pokerAlias: alias }), signal: signal || AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error('Alias Lookup Unavailable');
-  const { available } = await response.json();
-  if (typeof available !== 'boolean') throw new Error('Alias Lookup Unavailable');
-  return available;
+  const payload = await response.json();
+  if (typeof payload?.available !== 'boolean') throw new Error('Alias Lookup Unavailable');
+  const suggestions = Array.isArray(payload.suggestions)
+    ? payload.suggestions.filter((s) => typeof s === 'string' && SIGNUP_ALIAS_PATTERN.test(s))
+    : [];
+  return { available: payload.available, suggestions };
 }
 
 function extractServerGeo(req) {
@@ -1111,15 +1114,28 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   // Bind each lookup result to its exact input and account, including on retries.
   useEffect(function checkAliasAfterEdit() {
     if (formStep !== 2 || !SIGNUP_ALIAS_PATTERN.test(pokerAlias) || (socialStep && !socialUserId)) return;
+    if (aliasResult?.alias === pokerAlias && aliasResult.account === socialUserId && aliasResult.status === 'available') return;
     const controller = new AbortController();
     let active = true;
     const timer = setTimeout(async () => {
       const deadline = setTimeout(() => controller.abort(), 8000);
       try {
-        const available = await checkPokerAlias(pokerAlias, socialUserId, controller.signal);
-        if (active) setAliasResult({ alias: pokerAlias, account: socialUserId, status: available ? 'available' : 'taken' });
+        const { available, suggestions } = await checkPokerAlias(pokerAlias, socialUserId, controller.signal);
+        if (!active) return;
+        if (!available && !aliasEditedRef.current && suggestions.length > 0) {
+          const picked = suggestions[0];
+          setFormData((prev) => (prev.pokerAlias === pokerAlias ? { ...prev, pokerAlias: picked } : prev));
+          setAliasResult({ alias: picked, account: socialUserId, status: 'available', suggestions: suggestions.slice(1) });
+          return;
+        }
+        setAliasResult({
+          alias: pokerAlias,
+          account: socialUserId,
+          status: available ? 'available' : 'taken',
+          suggestions,
+        });
       } catch {
-        if (active) setAliasResult({ alias: pokerAlias, account: socialUserId, status: 'error' });
+        if (active) setAliasResult({ alias: pokerAlias, account: socialUserId, status: 'error', suggestions: [] });
       } finally { clearTimeout(deadline); }
     }, 350);
     return () => { active = false; clearTimeout(timer); controller.abort(); };
@@ -2146,13 +2162,20 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                 onClick={() => { setAliasResult(null); setAliasAttempt((attempt) => attempt + 1); }}>Try Again</button></> : SIGNUP_ALIAS_HINT}
         </small>
         {(() => {
-          const suggestions = typeof buildPokerAliasSuggestions === 'function'
+          const verifiedSet = new Set(
+            aliasStatus === 'taken' && Array.isArray(aliasResult?.suggestions) ? aliasResult.suggestions : [],
+          );
+          const clientPicks = typeof buildPokerAliasSuggestions === 'function'
             ? buildPokerAliasSuggestions({
                 firstName: formData.firstName,
                 lastName: formData.lastName,
                 takenAlias: aliasStatus === 'taken' ? pokerAlias : '',
               })
             : [];
+          const suggestions = [...verifiedSet];
+          for (const alt of clientPicks) {
+            if (!verifiedSet.has(alt) && suggestions.length < 4) suggestions.push(alt);
+          }
           if (!suggestions.length || (aliasStatus === 'available' && pokerAlias)) return null;
           return (
             <div className="signup-alias-suggestions" data-testid="signup-alias-suggestions">
@@ -2165,7 +2188,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                   data-testid={`signup-alias-pill-${alt}`}
                   onClick={() => {
                     aliasEditedRef.current = true;
-                    setAliasResult(null);
+                    setAliasResult(verifiedSet.has(alt) ? { alias: alt, account: socialUserId, status: 'available', suggestions: [] } : null);
                     setError('');
                     setFormData((prev) => ({ ...prev, pokerAlias: alt }));
                   }}

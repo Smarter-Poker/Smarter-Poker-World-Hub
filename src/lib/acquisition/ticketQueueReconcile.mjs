@@ -94,7 +94,7 @@ export async function reconcileTicketQueueStatuses(supabase, { limit = 100, back
 
   const { data: rows, error } = await supabase
     .from('club_invite_ticket_queue')
-    .select('id, user_id, club_id, club_joined, phone_verified, first_hand_played')
+    .select('id, user_id, club_id, invite_code, auth_method, utm_source, utm_campaign, utm_content, club_joined, phone_verified, first_hand_played')
     .or('club_joined.eq.false,phone_verified.eq.false,first_hand_played.eq.false')
     .order('created_at', { ascending: false })
     .limit(Math.max(1, Math.min(limit, 250)));
@@ -186,10 +186,34 @@ export async function reconcileTicketQueueStatuses(supabase, { limit = 100, back
       .eq('id', row.id);
     if (!updErr) {
       out.updated += 1;
-      if (patch.club_joined) out.clubJoinedSynced += 1;
+      if (patch.club_joined) {
+        out.clubJoinedSynced += 1;
+        try {
+          await supabase.from('club_invite_funnel_events').insert({
+            invite_code: row.invite_code || 'ZG9YGMZ',
+            step: 'club_joined',
+            provider: row.auth_method || null,
+            utm_source: row.utm_source || null,
+            utm_campaign: row.utm_campaign || null,
+            utm_content: row.utm_content || null,
+            session_hash: `reconcile_club_${row.user_id}`,
+          });
+        } catch { /* non-blocking funnel telemetry */ }
+      }
       if (patch.phone_verified) out.phoneVerifiedSynced += 1;
       if (patch.first_hand_played) {
         out.firstHandSynced += 1;
+        try {
+          await supabase.from('club_invite_funnel_events').insert({
+            invite_code: row.invite_code || 'ZG9YGMZ',
+            step: 'first_hand',
+            provider: row.auth_method || null,
+            utm_source: row.utm_source || null,
+            utm_campaign: row.utm_campaign || null,
+            utm_content: row.utm_content || null,
+            session_hash: `reconcile_hand_${row.user_id}`,
+          });
+        } catch { /* non-blocking funnel telemetry */ }
         // Close the Meta ad-optimization loop: fire a deduplicated server-side
         // FirstHandPlayed CAPI event once per player so Meta optimizes for active players.
         try {
@@ -247,32 +271,47 @@ export async function evaluateSilentFunnelHealth(
   let oauthTaps = 0;
   let oauthBlockedIab = 0;
   let oauthErrors = 0;
+  let chipOffersPending7d = 0;
+  let chipOffersClaimed7d = 0;
+  let clientAuthErrors24h = 0;
 
   if (supabase && typeof supabase.from === 'function') {
-    const [capiRes, leadsRes, funnelRes] = await Promise.all([
-      supabase
+    const safeQuery = (fn) => {
+      try {
+        return Promise.resolve(fn()).catch(() => ({ data: [] }));
+      } catch {
+        return Promise.resolve({ data: [] });
+      }
+    };
+    const [capiRes, leadsRes, funnelRes, offersRes, crashRes] = await Promise.all([
+      safeQuery(() => supabase
         .from('meta_conversion_receipts')
         .select('event_name, meta_sent')
         .gte('created_at', cutoff24h)
-        .limit(500)
-        .then((r) => r)
-        .catch(() => ({ data: [] })),
-      supabase
+        .limit(500)),
+      safeQuery(() => supabase
         .from('meta_lead_ads_intake')
         .select('leadgen_id, matched_user_id, followup_24h_email_id, created_at')
         .gte('created_at', cutoff7d)
         .lte('created_at', cutoff24h)
         .is('matched_user_id', null)
-        .limit(500)
-        .then((r) => r)
-        .catch(() => ({ data: [] })),
-      supabase
+        .limit(500)),
+      safeQuery(() => supabase
         .from('club_invite_funnel_events')
         .select('step, provider')
         .gte('created_at', cutoff24h)
-        .limit(1000)
-        .then((r) => r)
-        .catch(() => ({ data: [] })),
+        .limit(1000)),
+      safeQuery(() => supabase
+        .from('club_invite_chip_offers')
+        .select('status')
+        .gte('created_at', cutoff7d)
+        .limit(500)),
+      safeQuery(() => supabase
+        .from('client_crash_log')
+        .select('section')
+        .eq('boundary', 'auth')
+        .gte('created_at', cutoff24h)
+        .limit(200)),
     ]);
 
     for (const r of capiRes?.data || []) {
@@ -288,6 +327,11 @@ export async function evaluateSilentFunnelHealth(
       else if (f?.step === 'oauth_blocked_iab') oauthBlockedIab += 1;
       else if (f?.step === 'oauth_error') oauthErrors += 1;
     }
+    for (const o of offersRes?.data || []) {
+      if (o?.status === 'pending') chipOffersPending7d += 1;
+      else if (o?.status === 'claimed') chipOffersClaimed7d += 1;
+    }
+    clientAuthErrors24h = Array.isArray(crashRes?.data) ? crashRes.data.length : 0;
   }
 
   if (!capiTokenConfigured) {
@@ -317,6 +361,22 @@ export async function evaluateSilentFunnelHealth(
       code: 'oauth_error_spike',
       severity: 'warning',
       message: `${oauthErrors} OAuth signup errors recorded on invite links in the last ${windowHours}h.`,
+    });
+  }
+
+  if (chipOffersPending7d >= 10 && chipOffersClaimed7d === 0) {
+    issues.push({
+      code: 'chip_offers_zero_claims',
+      severity: 'warning',
+      message: `${chipOffersPending7d} pending Kings Club chip offers in the last 7d with 0 claimed.`,
+    });
+  }
+
+  if (clientAuthErrors24h >= 5) {
+    issues.push({
+      code: 'client_auth_errors_spike',
+      severity: 'warning',
+      message: `${clientAuthErrors24h} client-side signup/auth errors logged in the last ${windowHours}h.`,
     });
   }
 
@@ -400,6 +460,13 @@ export async function evaluateSilentFunnelHealth(
         realSignups6h,
         realSignups7d,
         providerDrop,
+      },
+      chipOffers: {
+        pending7d: chipOffersPending7d,
+        claimed7d: chipOffersClaimed7d,
+      },
+      clientAuthErrors: {
+        total24h: clientAuthErrors24h,
       },
     },
   };

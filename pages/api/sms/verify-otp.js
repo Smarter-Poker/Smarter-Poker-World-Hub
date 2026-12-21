@@ -698,6 +698,15 @@ export default async function handler(req, res) {
                       }
                   }
 
+                  // ── Claim any pending club_invite_chip_offers once phone is verified ──
+                  // Players who joined Kings Club before verifying their phone shouldn't
+                  // wait for the scheduled sweep to receive their pending promo chips.
+                  if (!isDisposable) {
+                      try {
+                          await supabase.rpc('fn_claim_club_invite_chip_offers', { p_user_id: authedUserId });
+                      } catch { /* non-blocking: fn_claim_club_invite_chip_offers is idempotent */ }
+                  }
+
                   // ── The 25 signup chips of a paid $1 VIP signup ──────────────
                   // Only for a player whose $1 first month is already paid and
                   // who was waiting on a verified phone. Everyone else is
