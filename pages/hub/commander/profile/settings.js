@@ -3,7 +3,7 @@
  * Notification preferences, privacy, display settings
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
-import { useState, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -15,56 +15,63 @@ import CommanderPageShell, { commanderPageLayout } from '../../../../src/compone
 
 function ToggleSetting({ label, description, value, onChange }) {
   return (
-    <div className="flex items-center justify-between py-3">
+    <div className="flex items-center justify-between gap-3 py-3">
       <div>
         <p className="font-medium text-white text-sm">{label}</p>
         {description && <p className="text-xs text-[#9FB3C8] mt-0.5">{description}</p>}
       </div>
       <button
+        role="switch"
+        aria-checked={Boolean(value)}
+        aria-label={label}
         onClick={() => onChange(!value)}
-        className={`w-11 h-6 rounded-full transition-colors relative ${
-          value ? 'bg-[#22D3EE]' : 'bg-[#445E77]'
-        }`}
+        className="w-11 h-11 shrink-0 grid place-items-center"
       >
-        <div
-          className={`w-5 h-5 rounded-full bg-white absolute top-0.5 transition-transform ${
-            value ? 'translate-x-[22px]' : 'translate-x-0.5'
-          }`}
-        />
+        <span className={`block w-11 h-6 rounded-full transition-colors relative ${value ? 'bg-[#22D3EE]' : 'bg-[#445E77]'}`}>
+          <span className={`w-5 h-5 rounded-full bg-white absolute left-0 top-0.5 transition-transform ${value ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
+        </span>
       </button>
     </div>
   );
 }
 
 export default function ProfileSettingsPage() {
+  const { checking, user } = useRequireAuth('/hub/commander/profile/settings');
+  useTrainingBus('profile-settings');
+  return checking || !user?.id ? <Loader2 aria-label="Loading Settings" /> : <Settings key={user.id} playerId={user.id} />;
+}
+
+function Settings({ playerId }) {
   const router = useRouter();
+  const [failure, setFailure] = useState(false);
+  const busy = useRef(false);
+  const [changes, setChanges] = useState({});
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [settings, setSettings] = useState({
+  const defaults = {
     notifications_waitlist: true, notifications_promotions: true,
     notifications_tournaments: true, notifications_push: true,
     notifications_sms: false, privacy_show_stats: true,
     privacy_show_activity: true, privacy_show_venues: false,
     display_compact_mode: false
-  });
+  };
 
-  const { checking: authChecking } = useRequireAuth('/hub/commander/profile/settings');
-  useTrainingBus('profile-settings');
-
-  const { data: swrData, isLoading: loading } = useSWR(authChecking ? null : 'commander:profile:settings', async () => {
+  const { data, error, isLoading: loading, mutate } = useSWR(playerId ? ['commander:profile:settings', playerId] : null, async () => {
     const token = getAccessToken();
-    if (!token) return null;
-    return fetch('/api/commander/profile', { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.json());
+    if (!token) throw new Error('Sign In Required');
+    const res = await fetch('/api/commander/profile', { headers: { Authorization: `Bearer ${token}` } });
+    const body = await res.json();
+    const profile = body?.data?.profile;
+    if (!res.ok || body?.success !== true || !profile || profile.id !== playerId) throw new Error('Profile Unavailable');
+    return profile.settings || {};
   });
+  const settings = { ...defaults, ...data, ...changes };
 
-  useEffect(() => {
-    if (swrData?.success && swrData.data?.profile?.settings) {
-      setSettings(prev => ({ ...prev, ...swrData.data.profile.settings }));
-    }
-  }, [swrData]);
-
-  async function handleSave(signal) {
+  async function handleSave() {
+    if (busy.current || !data || error) return;
+    busy.current = true;
+    setFailure(false);
+    setSuccess(false);
     setSaving(true);
     try {
       const token = getAccessToken();
@@ -78,20 +85,24 @@ export default function ProfileSettingsPage() {
       });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const data = await res.json();
-      if (data.success) {
-        busEmit.dataMutated('profile');
-        setSuccess(true);
-        setTimeout(() => setSuccess(false), 2000);
-      }
-    } catch (err) {
-      console.warn('Save settings failed:', err);
+      if (data?.success !== true || data.error || data.data?.updated !== true) throw new Error('Save Unconfirmed');
+      await mutate(settings, { revalidate: false });
+      setChanges({});
+      setSuccess(true);
+      busEmit.dataMutated('profile');
+    } catch {
+      setFailure(true);
     } finally {
+      busy.current = false;
       setSaving(false);
     }
   }
 
   const updateSetting = (key, value) => {
-    setSettings(prev => ({ ...prev, [key]: value }));
+    if (busy.current) return;
+    setSuccess(false);
+    setFailure(false);
+    setChanges(prev => ({ ...prev, [key]: value }));
   };
 
   if (loading) {
@@ -124,6 +135,12 @@ export default function ProfileSettingsPage() {
         </header>
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          {error || !data ? (
+            <section className="cmd-panel p-4">
+              <p role="alert">Settings Unavailable</p>
+              <button className="cmd-btn min-h-11" onClick={() => mutate()}>Try Again</button>
+            </section>
+          ) : <fieldset className="min-w-0 space-y-6" disabled={saving}>
           {/* Notifications */}
           <section className="cmd-panel p-4">
             <div className="flex items-center gap-2 mb-3">
@@ -208,6 +225,7 @@ export default function ProfileSettingsPage() {
             </div>
           </section>
 
+          {failure && <p role="alert">Save Unconfirmed. Your Edits Are Still Here.</p>}
           {success && (
             <div className="p-3 rounded-lg bg-[#10B981]/10 border border-[#10B981]/30 text-[#10B981] text-sm text-center">
               Settings Saved
@@ -222,6 +240,7 @@ export default function ProfileSettingsPage() {
             <Save size={18} />
             {saving ? 'Saving...' : 'Save Settings'}
           </button>
+          </fieldset>}
         </main>
       </div>
     </>

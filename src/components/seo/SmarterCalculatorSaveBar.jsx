@@ -204,6 +204,7 @@ export default function SmarterCalculatorSaveBar({
   unlockKey = '',
 }) {
   const [isSignedIn, setIsSignedIn] = useState(false);
+  const [manualSpot, setManualSpot] = useState('');
   const [copiedSpot, setCopiedSpot] = useState(false);
   const [engagementCount, setEngagementCount] = useState(0);
   const [milestoneDismissed, setMilestoneDismissed] = useState(false);
@@ -331,21 +332,21 @@ export default function SmarterCalculatorSaveBar({
       redirectPath,
       currentUrl: activePath,
     });
+    setCopiedSpot(false);
+    setManualSpot('');
     try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-        setCopiedSpot(true);
-        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-        copyTimerRef.current = setTimeout(() => setCopiedSpot(false), 2400);
-      }
-      trackSeoFunnelEvent('seo_calculator_share_click', {
-        tool_slug: toolSlug,
-        unlock_key: resolvedUnlockKey,
-        redirect_path: redirectPath,
-      });
-    } catch (_) {
-      /* ignore clipboard refusal */
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedSpot(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedSpot(false), 2400);
+    } catch {
+      setManualSpot(shareUrl);
     }
+    trackSeoFunnelEvent('seo_calculator_share_click', {
+      tool_slug: toolSlug,
+      unlock_key: resolvedUnlockKey,
+      redirect_path: redirectPath,
+    });
   };
 
   return (
@@ -380,6 +381,12 @@ export default function SmarterCalculatorSaveBar({
         >
           {copiedSpot ? 'Spot Link Copied' : 'Share Spot'}
         </button>
+        {manualSpot && (
+          <label role="status" className="min-w-0 w-full">
+            Copy Spot Link Manually
+            <input className="sd-field w-full" readOnly value={manualSpot} onFocus={(e) => e.target.select()} />
+          </label>
+        )}
         <a
           href={resolveCalcAcademyCourseHref(toolSlug)}
           className={styles.ctaSecondary}
