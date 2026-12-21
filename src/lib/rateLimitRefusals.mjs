@@ -25,6 +25,7 @@
 // No node: imports. src/lib/apiRateLimit.js is in the browser build graph.
 
 import { alertOnRefusals } from './rateLimitRefusalAlert.mjs';
+import { isProductionRuntime } from './isProductionRuntime.mjs';
 
 export const MIN_FLUSH_GAP_MS = 15_000;
 export const BURST_WAIT_MS = 3_000;
@@ -50,7 +51,7 @@ function environment(deps) {
     // Only the production site records. CI builds and preview deployments hold the
     // same database key, and their browser tests were being counted as real
     // refusals (110 on /api/trivia/rum-beacon on 2026-12-21, all from test runs).
-    const live = env.VERCEL_ENV === 'production';
+    const live = isProductionRuntime(env);
     return { url: env.NEXT_PUBLIC_SUPABASE_URL || FALLBACK_URL, key: live ? (env.SUPABASE_SERVICE_ROLE_KEY || '') : '' };
 }
 

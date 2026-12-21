@@ -24,6 +24,7 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 import { applyRateLimit, LIMITS } from '../src/lib/apiRateLimit.js';
 import * as reelsContract from '../src/lib/reelsDeliveryContract.mjs';
+import * as productionRuntime from '../src/lib/isProductionRuntime.mjs';
 import { createReelsPlaybackMeasurement, recordReelsDeliveryMetric } from '../src/lib/reelsDeliveryMetrics.js';
 import * as uploadBudget from '../src/lib/social/uploadUrlBudget.mjs';
 import * as tableBudget from '../src/lib/poker-engine/tableRequestBudget.mjs';
@@ -89,8 +90,10 @@ function metricsRoute() {
             supabaseServerClient: { createClient: () => ({ from: () => ({ insert: async row => { rows.push(row); return { error: null }; } }) }) },
             apiRateLimit: { applyRateLimit, LIMITS },
             reelsDeliveryContract: reelsContract,
+            isProductionRuntime: productionRuntime,
         },
-        globals: { process: { env: { SUPABASE_URL: 'https://fixture.invalid', SUPABASE_SERVICE_ROLE_KEY: 'local-fixture' } } },
+        // Only the production site stores a delivery report (isProductionRuntime).
+        globals: { process: { env: { SUPABASE_URL: 'https://fixture.invalid', SUPABASE_SERVICE_ROLE_KEY: 'local-fixture', VERCEL_ENV: 'production' } } },
     });
     return { handler: route.default, rows };
 }

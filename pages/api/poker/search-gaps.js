@@ -14,6 +14,7 @@ import { createClient } from '@supabase/supabase-js';
 import { applyRateLimit, LIMITS, durableCallerKey, durableRateLimitAllows } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { normalizeSearchGap } from '../../../src/lib/poker-near-me/discoverySearch.mjs';
+import { isProductionRuntime } from '../../../src/lib/isProductionRuntime.mjs';
 
 export const config = { api: { bodyParser: { sizeLimit: '4kb' } } };
 
@@ -40,6 +41,10 @@ export default async function handler(req, res) {
   if (!applyRateLimit(req, res, LIMITS.write)) return;
   const record = normalizeSearchGap(req.body);
   if (!record) return res.status(400).json({ success: false, error: 'A search query or filter is required' });
+  // Only the production site keeps search demand (same table and counter as
+  // /api/poker/search-telemetry). A CI build or a preview answers as it does
+  // for a search that was not written.
+  if (!isProductionRuntime(process.env)) return res.status(202).json({ success: true, recorded: false });
   const sb = serviceClient();
   if (!sb) return res.status(503).json({ success: false, error: 'Search demand recording unavailable' });
   // This write takes signed-out callers. The in-memory limiter above is per
