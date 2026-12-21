@@ -1,4 +1,5 @@
 import React from 'react';
+import Head from 'next/head';
 import { CLUB_COMMANDER_LISTINGS } from '../../src/lib/seo/listingProfiles.mjs';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -63,6 +64,16 @@ export default function ClubCommanderSeoHubPage() {
       operatingSystem: 'Web, iOS, Android, Smart TV',
       url: COMMANDER_SITE_URL,
       description: COMMANDER_HUB.description,
+      featureList: [
+        'Cloud Cash Game Waitlists & Remote Mobile Check-In',
+        'Multi-Screen Smart TV Tournament Clocks & Floor Displays',
+        'Automated Hourly Comps, High Hands & Jackpot Tracking',
+        'Free Zero-Cookie Poker Room Website Waitlist & Schedule Embeds',
+      ],
+      speakable: {
+        '@type': 'SpeakableSpecification',
+        cssSelector: ['h1', '#commander-features', '#commander-faq'],
+      },
       provider: {
         '@type': 'Organization',
         name: 'Smarter.Poker',
@@ -104,9 +115,15 @@ export default function ClubCommanderSeoHubPage() {
         description={COMMANDER_HUB.description}
         canonical="/club-commander"
         markdownUrl={`${COMMANDER_SITE_URL}.md`}
-        ogImage="/api/og/tool-card?tool=venues&title=Club+Commander+Poker+Room+Software"
+        ogImage="/api/og/club-commander?title=Club+Commander+Poker+Room+Software&category=B2B+Poker+Room+OS"
         jsonLd={jsonLd}
       />
+      <Head>
+        <link rel="alternate" hrefLang="en" href="https://smarter.poker/club-commander" />
+        <link rel="alternate" hrefLang="es" href="https://smarter.poker/es/club-commander" />
+        <link rel="alternate" hrefLang="pt" href="https://smarter.poker/pt/club-commander" />
+        <link rel="alternate" hrefLang="x-default" href="https://smarter.poker/club-commander" />
+      </Head>
       <UniversalHeader />
 
       <main id="main-content" style={{ maxWidth: 1080, margin: '0 auto', padding: '28px 18px 64px' }}>
@@ -178,6 +195,23 @@ export default function ClubCommanderSeoHubPage() {
               }}
             >
               Get Free Website Embeds
+            </Link>
+            <Link
+              href="/club-commander/room-audit"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#34d399',
+                border: '1px solid rgba(52, 211, 153, 0.45)',
+                fontWeight: 800,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Free Room Audit Score
             </Link>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
@@ -266,6 +300,45 @@ export default function ClubCommanderSeoHubPage() {
           embedUrl="https://smarter.poker/embed/daily-tournaments?state=NV"
           iframeTitle="Club Commander Live Poker Room Schedule | Smarter.Poker"
         />
+
+        <section aria-labelledby="commander-states" style={{ marginBottom: 28 }}>
+          <h2 id="commander-states" style={{ fontSize: 20, color: '#f8fafc', marginBottom: 12 }}>
+            Club Commander Software By Major U.S. Poker State
+          </h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {[
+              { slug: 'texas', label: 'Texas Clubs (TX)' },
+              { slug: 'florida', label: 'Florida Cardrooms (FL)' },
+              { slug: 'california', label: 'California Cardrooms (CA)' },
+              { slug: 'nevada', label: 'Nevada & Las Vegas (NV)' },
+              { slug: 'michigan', label: 'Michigan Charity (MI)' },
+              { slug: 'illinois', label: 'Illinois Charity (IL)' },
+              { slug: 'pennsylvania', label: 'Pennsylvania (PA)' },
+              { slug: 'new-jersey', label: 'New Jersey (NJ)' },
+              { slug: 'ohio', label: 'Ohio Clubs (OH)' },
+              { slug: 'oklahoma', label: 'Oklahoma Casinos (OK)' },
+            ].map((st) => (
+              <Link
+                key={st.slug}
+                href={`/club-commander/states/${st.slug}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: 44,
+                  padding: '8px 14px',
+                  background: '#0a1a2b',
+                  border: '1px solid rgba(148,184,224,0.28)',
+                  color: '#38bdf8',
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                {st.label}
+              </Link>
+            ))}
+          </div>
+        </section>
 
         <section aria-labelledby="commander-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 22 }}>
           <h2 id="commander-faq" style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>

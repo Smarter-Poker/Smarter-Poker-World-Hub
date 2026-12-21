@@ -596,6 +596,18 @@ export default function StateDailyTournamentsPage({
           ))}
         </section>
 
+        <section aria-label="Popular Tournament Filters" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
+          <h2 style={{ fontSize: 19, color: '#f8fafc', marginTop: 0 }}>Browse National Daily Tournament Filters</h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <Link href="/daily-tournaments/tonight" style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '6px 12px', color: '#38bdf8', textDecoration: 'none', fontSize: 13 }}>Tournaments Tonight</Link>
+            <Link href="/daily-tournaments/under-100" style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '6px 12px', color: '#38bdf8', textDecoration: 'none', fontSize: 13 }}>Under $100 Buy-Ins</Link>
+            <Link href="/daily-tournaments/plo" style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '6px 12px', color: '#38bdf8', textDecoration: 'none', fontSize: 13 }}>Daily PLO Events</Link>
+            <Link href="/daily-tournaments/guaranteed" style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '6px 12px', color: '#38bdf8', textDecoration: 'none', fontSize: 13 }}>Guaranteed Prize Pools</Link>
+            <Link href="/daily-tournaments/seniors" style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '6px 12px', color: '#38bdf8', textDecoration: 'none', fontSize: 13 }}>Senior Events (50+)</Link>
+            <Link href="/club-commander" style={{ background: '#071321', border: '1px solid rgba(52,211,153,0.4)', padding: '6px 12px', color: '#34d399', textDecoration: 'none', fontSize: 13 }}>Run Your Room With Club Commander</Link>
+          </div>
+        </section>
+
         <section aria-label="Other States" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 style={{ fontSize: 19, color: '#f8fafc', marginTop: 0 }}>More U.S. Daily Poker Tournament States</h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
