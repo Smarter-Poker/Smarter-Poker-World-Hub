@@ -87,6 +87,7 @@ import JoinWelcomeToolbar from './JoinWelcomeToolbar';
 import JoinHistoryControls, { JoinTools, useJoinPreferences } from './JoinHistoryControls';
 import { groupNotificationsByDate, groupNotificationsByClub, isClubAdmission, joinActions, matchesJoinFilter, shouldDismissSwipe, shouldReadSwipe, joinHistoryScope, burstRows, memberCount, priorityKeys } from '../../lib/notificationFeedGroups.mjs';
 import { notificationMessageText } from '../../lib/notificationMessageText.mjs';
+import { formatNotificationDisplayText } from '../../lib/notifications/operationalCopy.mjs';
 import JoinNoticeActions from './JoinNoticeActions';
 
 const C = {
@@ -860,8 +861,19 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             if (!isVisibleNotification(n, accountId)) return reconcile(n.id, null);
             if (event === 'INSERT') {
                 if (existing) return;
-                const row = { ...n, read: nowRead, _source: 'social', actor_name: n.title || 'New Notification', actor_avatar_url: null };
+                const isOwnerAlert = n.type === 'system' && n.data?.source === 'owner-real-alert';
+                const formattedTitle = formatNotificationDisplayText(n.title || 'New Notification', n.type, n.data);
+                const row = {
+                    ...n,
+                    title: formattedTitle,
+                    read: nowRead,
+                    _source: 'social',
+                    actor_name: formattedTitle,
+                    actor_avatar_url: null,
+                    ...(isOwnerAlert ? { operationalResolution: { status: 'open' } } : {}),
+                };
                 reconcile(n.id, { ...row, link: resolveNotificationRoute(row) }, true);
+                if (isOwnerAlert) queueJoin(n.id, false);
             } else {
                 reconcile(n.id, { read: nowRead, is_read: nowRead, data: n.data });
             }
