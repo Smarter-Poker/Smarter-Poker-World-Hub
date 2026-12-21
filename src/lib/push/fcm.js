@@ -190,6 +190,13 @@ export async function sendFcm(subscription, payload = {}, opts = {}) {
     } catch (e) {
         return { ok: false, expired: false, error: e?.message || 'fcm_auth_failed' };
     }
+    // OAuth refresh time consumes the same minute as provider delivery.
+    // Never let a late authentication turn into a fresh native banner.
+    if (opts.joinDeadline != null) {
+        const ttl = Math.min(opts.ttl, Math.floor((opts.joinDeadline - Date.now()) / 1000));
+        if (!Number.isFinite(ttl) || ttl < 1) return { ok: false, deadlinePassed: true };
+        opts = { ...opts, ttl };
+    }
     try {
         const res = await fetchImpl(`https://fcm.googleapis.com/v1/projects/${account.projectId}/messages:send`, {
             method: 'POST',

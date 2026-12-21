@@ -93,11 +93,18 @@ async function dispatch({ count = 1, channels = {}, mute = false, fail = false, 
             created_at: new Date(i*1000).toISOString(),
         })),
     };
+    let bannerClaimed = false;
     const db = {
         rpc: async (name,args) => {
             if (name === 'reserve_join_push') {
                 assert.equal(args.p_route,fast?'immediate':'scheduled');
-                return {data:{ids:args.p_candidates.map(c=>c.id),primary:channels.primaryDevice}};
+                // The actual transactional burst and device decisions run in
+                // club-join-channels-postgres.test.mjs.
+                if (bannerClaimed) return {data:{reason:'join_burst'}};
+                bannerClaimed=true;
+                const single=channels.singleDevice??!Object.hasOwn(channels,'primaryDevice');
+                const ids=args.p_candidates.map(c=>c.id);
+                return {data:{single,ids:single?ids.slice(0,1):ids,primary:channels.primaryDevice}};
             }
             if (name === 'finish_join_push') return {data:true};
             if (name === 'club_join_alert_eligible') return access === null ? { error: 'unknown' } : { data: access ?
@@ -143,7 +150,9 @@ async function dispatch({ count = 1, channels = {}, mute = false, fail = false, 
 test('real dispatcher honors independent feed, phone, sound, dismissal, retry and burst decisions', async () => {
     const batch = await dispatch({ count: 5, channels: { feed: false, sound: false } });
     assert.equal(batch.res.code, 200);
-    assert.equal(batch.res.body.digested, 4);
+    assert.equal(batch.res.body.digested, 0);
+    assert.equal(batch.rows.filter(row=>row.failure_reason==='join_burst' && row.status==='skipped').length,4);
+    assert.equal(batch.rows.filter(row=>row.status==='sent').length,1);
     assert.equal(batch.sent.length, 1);
     assert.equal(batch.sent[0].silent, true);
     assert.equal(batch.sent[0].url, '/hub/club-arena/');
@@ -163,7 +172,7 @@ test('real dispatcher honors independent feed, phone, sound, dismissal, retry an
 test('fast and scheduled sends enforce membership, cross-device reads, quiet favorites and expiry', async () => {
     for (const fast of [false,true]) {
         for (const options of [
-            { read: true }, { age: 301000 }, { access: false }, { notice: { join_was_dismissed: true } },
+            { read: true }, { age: 301000 }, { age: 180000 }, { age: 60000 }, { access: false }, { notice: { join_was_dismissed: true } },
             { notice: { recovered: true } }, { channels: { favoritesOnly: true } },
             { notice: { club_id: 'club' }, channels: { clubs: { club: { push: false } } } },
             { notice: { recipient_role: 'agent' }, channels: { events: { agent: { push: false } } } },
@@ -173,10 +182,10 @@ test('fast and scheduled sends enforce membership, cross-device reads, quiet fav
             assert.equal(result.sent.length, 0, JSON.stringify(options));
             assert.equal(result.rows[0].status, 'skipped');
         }
-        const delayed = await dispatch({ fast, age: 180000 });
+        const delayed = await dispatch({ fast, age: 45000 });
         assert.equal(delayed.sent.length,1);
-        assert.ok(delayed.sent[0].ttl > 0 && delayed.sent[0].ttl <= 120);
-        assert.equal(delayed.sent[0].data.expiresAt, Date.parse(delayed.rows[0].created_at) + 300000);
+        assert.ok(delayed.sent[0].ttl > 0 && delayed.sent[0].ttl <= 15);
+        assert.equal(delayed.sent[0].data.expiresAt, Date.parse(delayed.rows[0].created_at) + 60000);
         const unknown = await dispatch({ fast, access: null });
         assert.equal(unknown.rows[0].status,'pending');
         assert.equal(unknown.sent.length,0);
@@ -241,7 +250,7 @@ test('two real worker scopes share a display receipt, suppress retries, and leav
 });
 
 test('single-device delivery requires a durable decision, uses one backup only for expiry and preserves unknown outcomes',async()=>{
-    const row = {id:id(1),recipient_user_id:recipient,claimed_at:'now',joinDeadline:Date.now()+300000};
+    const row = {id:id(1),recipient_user_id:recipient,claimed_at:'now',created_at:new Date().toISOString(),joinDeadline:Date.now()+60000};
     const devices = [1,2,3].map(i=>({id:id(i),rotation_revision:'1',endpoint:'e'+i,
         device_id:i===2?'tablet':'phone',created_at:new Date(i*1000).toISOString()}));
     for (const failure of ['none','expired','timeout','rejected','throw','ack','claim','expired-ack']) {
@@ -315,5 +324,53 @@ test('new workers verify before display, suppress seen or uncertain joins and re
         await Promise.all(waits);
         assert.deepEqual(calls.at(-1),{id:id(1),stage:'opened',token:click});
         assert.equal(calls.filter(c=>c.stage==='displayed').length,1);
+    }
+});
+
+test('join transport fails closed on late, ambiguous and cross-account decisions', async () => {
+    const row = {id:id(7),recipient_user_id:recipient,claimed_at:'now',created_at:new Date().toISOString(),
+        joinDeadline:Date.now()+300000};
+    const devices = [1,2,3,4].map(i => ({ id:id(i), user_id:i===3?id(9):recipient, endpoint:'sub'+i,
+        is_active:i!==4, created_at:new Date(i*1000).toISOString() }));
+    for (const mode of ['missing','multiple','stale','allowed']) {
+        const sends = [];
+        const db = {rpc:async(name,args)=>{
+            if (name === 'finish_join_push') return {data:true};
+            assert.deepEqual(args.p_candidates.map(c=>c.id),[id(2),id(1)]);
+            return {data:{ids:mode==='allowed'?[id(1)]:[id(1),id(2)],single:mode==='multiple'?true:undefined}};
+        }};
+        const result=await sendJoinAlerts(db, { ...row, ...(mode==='stale'?{ created_at:new Date(Date.now()-61000).toISOString() }:{}) },
+            devices,raw,'immediate',async (_,msg,opts)=>{ sends.push({msg,opts}); return {ok:true}; });
+        assert.equal(result.status,mode==='stale'?'skipped':mode==='allowed'?'sent':'failed');
+        assert.equal(sends.length,mode==='allowed'?1:0);
+        if(sends.length){
+            assert.equal(sends[0].opts.joinDeadline,Date.parse(row.created_at)+60000);
+            assert.equal(sends[0].msg.data.expiresAt,sends[0].opts.joinDeadline);
+            assert.ok(sends[0].opts.ttl>0&&sends[0].opts.ttl<=60);
+        }
+    }
+});
+
+test('both worker scopes cancel a display that expired or was read while waiting for a server decision', async () => {
+    for (const path of ['public/push/sw.js','worker/index.js']) {
+        for (const reason of ['read','timeout']) {
+            const listeners={}, displayed=[], now=Date.now();
+            let tick=now, seen=[];
+            const self={
+                location:{origin:'https://smarter.poker'},navigator:{},
+                caches:{open:async()=>({match:async()=>new Response(JSON.stringify(seen))})},
+                registration:{getNotifications:async()=>[],showNotification:async t=>displayed.push(t),
+                    pushManager:{getSubscription:async()=>null}},
+                addEventListener:(name,fn)=>{listeners[name]=fn;},clients:{matchAll:async()=>[]},
+            };
+            vm.runInNewContext(read(path),{self,URL,Response,console,Date:class extends Date{static now(){return tick;}},fetch:async()=>{
+                if (reason==='read') seen=[{id:id(1),at:now}];
+                else tick=now+3000;
+                return {ok:true,json:async()=>({result:'recorded',stage:'present',click:'b'.repeat(64)})};
+            }});
+            const data={...raw.data,expiresAt:now+1000,checkDisplay:true,receipt:{id:id(1),token:'a'.repeat(64)}};
+            await new Promise(resolve=>listeners.push({data:{json:()=>buildWebPushPayload({...raw,data})},waitUntil:resolve}));
+            assert.equal(displayed.length,0,path+' '+reason);
+        }
     }
 });

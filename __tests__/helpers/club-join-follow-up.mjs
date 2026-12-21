@@ -11,6 +11,8 @@ export async function verifyJoinFollowUp({ q, value, migration, host, admin, mem
         ADD COLUMN phone_verified boolean, ADD COLUMN onboarding_complete boolean;`);
     await q(ledger);
     await q(functions);
+    const receipts=migration('20261221032201_join_follow_up_evidence');
+    await q(receipts);
     await q("UPDATE profiles SET use_avatar_as_profile_pic=true,arena_avatar_url='/live-avatar.png',phone_verified=true WHERE id=$1", [member]);
     const cards = async (viewer,ids,details) => (await q('SELECT * FROM club_join_follow_up_context($1,$2,$3)',[viewer,ids,details])).rows.map(row=>Object.values(row)[0]);
     const card = async (viewer=host,notice=newId,details=true) => (await cards(viewer,[notice],details))[0];
@@ -33,6 +35,14 @@ export async function verifyJoinFollowUp({ q, value, migration, host, admin, mem
     assert.equal(first.avatar_url,'/live-avatar.png');
     assert.ok(first.history.length && first.history[0].closed_at);
     assert.equal(first.follow_up.revision,0);
+    assert.equal(first.follow_up.updatedAt,null);
+    const {sender_id,conversation_id}=(await q('SELECT sender_id,conversation_id FROM messenger_send_requests WHERE request_id IN ($1,$2)',[newId,adminJoin])).rows[0];
+    for (const [viewer,notice] of [[host,newId],[admin,adminJoin]]) {
+        assert.equal((await card(viewer,notice,false)).welcome_thread,viewer===sender_id?conversation_id:null);
+    }
+    await q('UPDATE social_conversations SET is_group=true WHERE id=$1',[conversation_id]);
+    assert.equal((await card(sender_id,sender_id===host?newId:adminJoin)).welcome_thread,null);
+    await q('UPDATE social_conversations SET is_group=false WHERE id=$1',[conversation_id]);
     assert.deepEqual(new Set(first.staff.map(s=>s.id)),new Set([admin,host]));
     assert.equal(await save(agent,agentNotice,agent),'forbidden');
     assert.equal(await save(host,adminJoin,host),'forbidden');
@@ -49,6 +59,7 @@ export async function verifyJoinFollowUp({ q, value, migration, host, admin, mem
     assert.equal(await race[winner](),'saved','lost acknowledgement cannot duplicate an edit');
     assert.equal(await audit(),1);
     const next=await card();
+    assert.ok(next.follow_up.updatedAt);
     assert.equal(next.follow_up.assigneeId,[host,admin][winner]);
     assert.equal(next.events[0].note,'Followed Up');
     const preview=await card(admin,adminJoin,false);
@@ -66,6 +77,7 @@ export async function verifyJoinFollowUp({ q, value, migration, host, admin, mem
     assert.equal((await card()).follow_up.status,'closed');
     assert.equal(await audit(),3);
     assert.deepEqual(await counts(),before);
+    await q(rollback(receipts));
     await q(rollback(functions));
     await q(rollback(ledger));
 }

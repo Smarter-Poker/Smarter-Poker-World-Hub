@@ -171,6 +171,7 @@ const CASES = [
   ['pages/api/hendonmob/sync.js', { method: 'GET' }, ['profiles']],
   ['pages/api/training/drill-pack.js', { method: 'POST', body: { gameId: 'cash-002' } }, ['profiles']],
   ['pages/api/training/academy/assessment.js', { method: 'GET', query: { type: 'warmup', targetId: 'mistake-vault' } }, ['academy_enrollments', 'academy_review_queue', 'academy_lesson_progress']],
+  ['pages/api/notifications/center.js', { method: 'POST', body: { command: 'mark', revision: 0 } }, ['personal_notifications']],
   ['pages/api/notifications/mark-read.js', { method: 'POST', body: {} }, ['notifications', 'personal_notifications']],
   ['pages/api/notifications/mark-seen.js', { method: 'POST', body: {} }, ['notifications']],
   ['pages/api/notifications/delete.js', { method: 'POST', body: { id: SESSION } }, ['rpc:dismiss_personal_notifications']],

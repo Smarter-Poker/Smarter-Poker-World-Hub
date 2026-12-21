@@ -12,7 +12,7 @@ import { useRef, useState } from 'react';
 import { getAccessToken } from '../../lib/authUtils';
 import JoinFollowUp from './JoinFollowUp';
 import toast from '../../stores/toastStore';
-import { joinNoticeStatus, joinDecisionToast } from '../../lib/notifications/joinNoticeView.mjs';
+import { joinNoticeStatus, joinDecisionToast, memberActions } from '../../lib/notifications/joinNoticeView.mjs';
 
 const pill = (primary) => ({
     padding: '9px 14px', maxWidth: '100%', textAlign: 'center', borderRadius: 20, border: 'none', minWidth: 90, minHeight: 40, boxSizing: 'border-box',
@@ -29,6 +29,9 @@ export default function JoinNoticeActions({ notice, playerName, onState, textCol
     const member = notice.state === 'active' && !notice.stale;
     const ticket = member && notice.ticket;
     const milestones = member && notice.onboarding;
+    const actions = member && memberActions(notice);
+    const assignedElsewhere = notice.followUp?.status === 'handling' && notice.followUp.assigneeId !== viewerId;
+    const staffClosed = notice.followUp?.status === 'closed';
     const step = value => value === true ? 'Complete' : value === false ? 'Pending' : 'Unknown';
     const name = playerName || 'This Player';
     const club = notice.clubName || 'This Club';
@@ -85,6 +88,11 @@ export default function JoinNoticeActions({ notice, playerName, onState, textCol
                 {notice.confirmedAt && <div>Confirmed · {new Date(notice.confirmedAt).toLocaleString()}</div>}
             </details>}
             {member && notice.detailsUnavailable && <div role="status">Join Details Unavailable</div>}
+            {member && notice.followUp && actions.length > 0 && (
+                <div style={{fontSize:13,fontWeight:600,lineHeight:1.5,overflowWrap:'anywhere'}}>
+                    {actions.join(' · ')}
+                </div>
+            )}
             {member && (ticket || notice.welcomed || notice.bonusStatus || notice.benefitsUnavailable || milestones) && (
                 <div role="status" style={{ fontSize: 13, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
                     {ticket && <div>{ticket.label} · <strong>{ticket.status}</strong></div>}
@@ -109,7 +117,7 @@ export default function JoinNoticeActions({ notice, playerName, onState, textCol
                             <div>Account Setup · {step(notice.setupComplete)}</div>
                             <div>Phone Verification · {step(notice.phoneVerified)}</div>
                             <div>First Login · {step(milestones.firstLogin)}</div>
-                            <div>First Game · {step(milestones.firstGame)}</div>
+                            <div>First Game · {step(milestones.firstGame)} (First Club Hand)</div>
                             <div>First Tournament · {step(milestones.firstTournament)}</div>
                         </details>
                     )}
@@ -120,7 +128,7 @@ export default function JoinNoticeActions({ notice, playerName, onState, textCol
             )}
             {member && notice.followUp && viewerId && notificationId &&
                 <JoinFollowUp key={viewerId + ':' + notificationId} summary={notice.followUp}
-                    notificationId={notificationId} viewerId={viewerId} />}
+                    notificationId={notificationId} viewerId={viewerId} actions={actions} />}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
                 {reviewable && (
                     <>
@@ -144,9 +152,20 @@ export default function JoinNoticeActions({ notice, playerName, onState, textCol
                         View Club
                     </a>
                 )}
+                {member && notice.welcomed && notice.welcomeConversation && (
+                    <a style={{...pill(false),textDecoration:'none'}} href={notice.welcomeConversation} onClick={stop}>
+                        View Welcome In Messenger
+                    </a>
+                )}
                 {member && notice.canWelcome && notice.welcomeLink && !notice.welcomed && (
                     <a style={{ ...pill(!reviewable), textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                        href={notice.welcomeLink} onClick={stop}>
+                        href={notice.welcomeLink} onClick={event => {
+                            stop(event);
+                            if ((assignedElsewhere || staffClosed) && !window.confirm(
+                                (staffClosed ? 'Staff Closed This Follow-Up.' : 'Another Staff Member Is Handling This Player.')
+                                + ' Open A Welcome Draft Anyway?'
+                            )) event.preventDefault();
+                        }}>
                         Send Welcome Message
                     </a>
                 )}
