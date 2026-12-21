@@ -44,6 +44,7 @@
  * upstream rate-limit and auth signals instead of a bare status code (§7.7).
  */
 import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';
+import { RELAY_CLIENT_HEADER, signRelayClient } from '../../../../../src/lib/commander/relayClientAddress.mjs';
 
 const ALLOWED_METHODS = ['GET', 'POST'];
 
@@ -82,6 +83,13 @@ export default async function handler(req, res) {
     // (2) Authorization only - the cookie jar is deliberately NOT forwarded.
     if (req.headers.authorization) headers.Authorization = req.headers.authorization;
     if (req.headers['x-staff-session']) headers['x-staff-session'] = req.headers['x-staff-session'];
+    // (6) Commander counts wrong codes per caller in Postgres. Every relayed
+    // request reaches it from this site's address, so the caller's own
+    // address (set by Vercel, not by the browser) goes with it, signed
+    // (src/lib/commander/relayClientAddress.mjs). HG-RELAY-CLIENT-ADDRESS-1
+    const realIp = typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'].trim() : '';
+    const signedCaller = realIp ? signRelayClient({ address: realIp, code }) : null;
+    if (signedCaller) headers[RELAY_CLIENT_HEADER] = signedCaller;
     // (3) Preserve the client's idempotency key.
     if (req.headers['x-idempotency-key']) {
       headers['X-Idempotency-Key'] = req.headers['x-idempotency-key'];
