@@ -55,6 +55,7 @@ export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, o
         <div className={styles.findLine}>
           <h2 id="training-find-title">Find A Game</h2>
           <Link className={styles.leaks} data-personal-assistant-leaks="true"
+            prefetch={false}
             href="/hub/personal-assistant/leaks?source=training-home">
             <img src="/images/jarvis-avatar.webp" alt="" width="34" height="34" />
             Fix My Leaks
