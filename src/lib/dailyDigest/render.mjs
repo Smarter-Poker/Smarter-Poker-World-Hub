@@ -1162,7 +1162,16 @@ export function limiterRefusalRows(digest) {
     const rows = [['Refused Requests', fmtInt(l.total),
         `Across ${fmtInt(l.route_count)} route${l.route_count === 1 ? '' : 's'}; a floor, not an exact count`, false]];
     for (const r of l.routes || []) {
-        rows.push([r.route, fmtInt(r.refusals), '', r.refusals >= LIMITER_REFUSALS_RED_AT]);
+        const from = r.from ? `Mostly from ${r.from.page} (${fmtInt(r.from.refusals)}); ${r.from.signed_in_share}% signed in` : '';
+        rows.push([r.route, fmtInt(r.refusals), from, r.refusals >= LIMITER_REFUSALS_RED_AT]);
+    }
+    // Four times a year: every route refused in the last 90 days, for a cap review.
+    if (l.review && !l.review.error && (l.review.routes || []).length) {
+        rows.push(['Quarterly Cap Review', fmtInt(l.review.route_count),
+            `Routes refused since ${l.review.since}. Refused on many days means the cap or the page needs a look`, false]);
+        for (const r of l.review.routes) {
+            rows.push([`Review: ${r.route}`, fmtInt(r.refusals), `${fmtInt(r.days)} day${r.days === 1 ? '' : 's'}; cap ${r.caps.join(', ')}`, r.days >= 10]);
+        }
     }
     return rows;
 }

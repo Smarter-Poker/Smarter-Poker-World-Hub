@@ -2517,6 +2517,12 @@
       "installedName": "notification_receipt_privacy"
     },
     {
+      "path": "supabase/migrations/20261221121025_api_rate_limit_refusal_sources.sql",
+      "sha256": "74aea1815fc0bdf912d5576595d9fd3e7869730237fcc9be98e562c8454b62b5",
+      "installedVersion": "20261221121025",
+      "installedName": "api_rate_limit_refusal_sources"
+    },
+    {
       "path": "supabase/migrations/20261221121922_kings_club_ad_offer_v2_seed_and_backfill.sql",
       "sha256": "2d633e4dd0db107fd4c5877f7e9b37ebc1f4e5b2adf0f861392da7ca08a17335",
       "installedVersion": "20261221121922",
