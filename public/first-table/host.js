@@ -75,12 +75,10 @@ nav .turn{font-size:26px;line-height:1}
 button.spot,.mark{position:absolute;border-radius:8px}
 .spot::before{content:'';position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:max(100%,44px);height:max(100%,44px)}
 .lit{outline:2px solid #b2eaff;outline-offset:-2px;background:#359fff12;box-shadow:0 0 0 2px #0060eb,0 0 14px 1px #0182ff,inset 0 0 12px #2d9aff88}
-.lit::after{content:'';position:absolute;inset:0;border:2px solid #bdeaff;border-radius:inherit;animation:ping 1.65s ease-out infinite;pointer-events:none}
-@keyframes ping{to{inset:-9px;opacity:0}}
 #hand{position:absolute;left:0;top:0;width:50px;pointer-events:none;filter:drop-shadow(1px 2px 5px #000a) drop-shadow(0 0 5px #0f6ed3)}
 #hand svg{display:block;transform:translate(-40%,-9%) rotate(-17deg);transform-origin:40% 9%}
 #hand.flip svg{transform:translate(-40%,-9%) rotate(142deg)}
-#hand span{position:absolute;border-radius:50%;width:38px;height:38px;background:#329dff61;border:2px solid #dcfbff;transform:translate(-50%,-50%);animation:touch 1.4s ease-out infinite}
+#hand span{position:absolute;border-radius:50%;width:38px;height:38px;background:#329dff61;border:2px solid #dcfbff;transform:translate(-50%,-50%);animation:touch 1.4s ease-out 1 both}
 @keyframes touch{0%,29%{opacity:0}35%{opacity:1;box-shadow:0 0 0 5px #2d91ff,0 0 35px #0788ff}100%{width:64px;height:64px;opacity:0}}
 aside{position:absolute;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:354px;text-align:center;text-wrap:balance;line-height:1.28;padding:10px 14px;border-radius:22px;background:linear-gradient(#065dc5,#002c6a 65%,#001635);border:1px solid #8ad7ff;color:white;text-shadow:0 2px 4px #03172d;box-shadow:0 3px 12px #000a,0 0 17px #167dee77;pointer-events:none}
 aside.words{background:#010d20f5;border-radius:12px;font-size:16px}
@@ -360,13 +358,17 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       hand.style.top = y + 'px';
       hand.classList.toggle('flip', y > 765);
     }
+    // Slider input can re-request the same hint many times. Show the
+    // outline every time, but demonstrate each control only once per scene.
+    const demonstrated = new WeakSet();
     function cue(el, text, y, at, point) {
       schedule(at, () => {
         if (!el.isConnected) return;
         clearCue();
         el.classList.add('lit');
         announce(text, y);
-        if (quiet || !el.matches('button')) return;
+        if (quiet || !el.matches('button') || demonstrated.has(el) || sounded.has(el)) return;
+        demonstrated.add(el);
         const id = act;
         const [x, cy] = point || [
           el.offsetLeft + el.offsetWidth * (el.offsetWidth > 100 ? 0.73 : 0.5),
@@ -383,12 +385,19 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
           { duration: 780, easing: 'ease-out' }
         );
         schedule(clock + 525, () => {
-          if (id === act) chime();
+          if (id === act) soundTap(el);
         });
         schedule(clock + 2550, () => {
           if (id === act) hand.hidden = true;
         });
       });
+    }
+    // A demonstrated tap and a player's tap on the same button share one cue.
+    const sounded = new WeakSet();
+    function soundTap(el) {
+      if (sounded.has(el)) return;
+      sounded.add(el);
+      chime();
     }
     function target(rect, name, fn) {
       const [x, y, w, h] = rect;
@@ -398,7 +407,7 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
       if (fn)
         el.onclick = () => {
-          chime();
+          soundTap(el);
           fn();
         };
       scene.append(el);
@@ -530,7 +539,13 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       }
       for (const [key, label, x] of formatTabs) {
         const btn = target([x, name === 'sat' ? 317 : 351, 87, 44], label, () => formats(key, true));
-        if (key === name) cue(btn, label, name === 'sat' ? 440 : 479, clock + 180);
+        if (key === name) {
+          // A manual selection is already the tap. Do not tap the same tab again.
+          if (manual) {
+            btn.classList.add('lit');
+            announce(label, name === 'sat' ? 440 : 479);
+          } else cue(btn, label, name === 'sat' ? 440 : 479, clock + 180);
+        }
       }
     }
     function run() {
@@ -577,7 +592,7 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
           };
           button.onpointerup = (e) => {
             if (start - e.clientY > 28) {
-              chime();
+              soundTap(button);
               advance();
             }
           };

@@ -135,7 +135,7 @@ export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange,
                             // this button uses transform for its actual hit position.
                             className={`${styles.card} sp-no-press`}
                             style={{ '--offset': offset, '--depth': portalLayout ? 0 : depth, '--scale': portalLayout ? 1 : 1 - depth * 0.18, zIndex: 10 - depth }}
-                            onClick={() => (portalLayout || isActive) ? onOrbSelect?.(orb.id) : showCard(index)}
+                            onClick={() => onOrbSelect?.(orb.id)}
                         >
                             {orb.imageUrl ? (
                                 <img src={orb.imageUrl} alt="" draggable={false} width={1024} height={1536} />

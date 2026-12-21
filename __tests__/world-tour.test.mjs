@@ -137,3 +137,16 @@ test('each Hub destination has an individually playable guide with complete full
     }
   }
 });
+
+test('one tap cue per target, including both portal decks and all detailed lessons', () => {
+  const lesson = read('public/first-table/host.js');
+  const decks = read('public/first-worlds/host.js');
+  assert.match(lesson, /animation:touch [^;}]+ 1 both}/);
+  assert.match(read('src/styles/tutorial.css'), /animation: spTutorialPulse [^;]+ 1 both;/);
+  assert.doesNotMatch(lesson, /animation:(?:touch|ping)[^;}]*infinite/);
+  for (const key of ['point', 'press']) {
+    const cues = [...decks.matchAll(new RegExp('animation:' + key + ' ([^;}]+)', 'g'))];
+    assert.ok(cues.length > 0);
+    for (const cue of cues) assert.match(cue[1], / 1 both$/);
+  }
+});
