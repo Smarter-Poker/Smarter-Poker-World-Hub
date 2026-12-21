@@ -111,6 +111,67 @@ answer to a committed send is lost, the retry is a replay and the draft is
 cleared the old way; that save can meet the already-cleared draft and end the
 same way.
 
+## 2026-12-21: one save request per conversation on leaving
+
+**What happened before.** Leaving a conversation (switching to another on the
+full page, closing or minimising a dock chat, hiding the tab, closing the
+page) sent the draft and the reading position as two requests to
+`/api/messenger/continuity` whenever both were waiting. On the full page the
+reading position is recorded on every switch, so typing and switching was two
+saves almost every time. Nothing was shown to the person; it was two sign-in
+checks, two access checks and two function calls for one action. The full
+page's saves were also plain requests, which a browser may drop when the page
+closes.
+
+**How it got in.** The continuity controller saves one field at a time on
+purpose (each field has its own revision and conflict), and both surfaces
+called it once per waiting field. Nothing sat between the controller and the
+network to see two saves leaving in the same turn. `keepalive` was never set
+because the saves were written for timers, and the flush on leaving was added
+later on top of the same transport.
+
+**Fix.**
+
+- `src/lib/messenger/continuitySaveBatch.mjs` sits between the controller and
+  the network in both surfaces. A draft save and a position save for the same
+  conversation asked for in the same turn travel as one request
+  (`{ action: 'write', conversationId, writes: [...] }`); each gets back its
+  own answer. The controller is unchanged, so revisions, conflicts,
+  `adoptClearedDraft` and `expectedDraftRevision` behave exactly as before.
+  A save that is alone is sent in the old body, unchanged.
+- `messengerContinuityServer.mjs` `writeMessengerContinuityCombined`: one
+  access check, then each field through the same validation and the same
+  compare-and-set as a one-field save, each with its own status. Only a draft
+  and a position, once each. A one-field body never reaches it.
+- The route charges the save cap once per field, so the cap still counts
+  saves. No cap changed.
+- The full page's saves are `keepalive` requests.
+- A server that answers 400 to a combined body (a rollback under an open tab)
+  is sent one-field saves for the rest of that page's life.
+
+| Sequence | Requests before | After |
+|---|---|---|
+| Type, pause, send | 1 save | 1 save |
+| Type and send inside the pause | 0 | 0 |
+| Type, switch conversation (full page) | 2 saves + 1 read | 1 save + 1 read |
+| Scroll, switch conversation | 1 save + 1 read | 1 save + 1 read |
+| Close the tab mid-draft | 1 save | 1 save |
+| Close the tab mid-draft after scrolling | 2 saves | 1 save |
+| Dock: type, scroll, close or minimise the chat | 2 saves | 1 save |
+
+**Known limits.** The dock's request is built in `MessengerChat.jsx` and is
+not yet `keepalive`. A combined save refused with 429 is sent again as two
+one-field saves, because each field waits on its own timer. Club Arena's dock
+copy is unchanged and still sends one-field saves.
+
+**Guard.** `__tests__/messenger-one-save-per-conversation.law.test.mjs`: the
+real hook, dock owner, controller, batcher, route and server writer over a
+compare-and-set fake database. It pins the request list of every sequence
+above, the two cross-device conflict cases inside one combined request, the
+send after a combined save, the quiet 429, the old-server fallback, the
+unchanged one-field answers and the per-field cap charge. Audit marker to
+register: `MSGR-ONE-SAVE-PER-CONVERSATION-1`.
+
 ## Guards
 
 - `__tests__/messenger-autosave-is-never-throttled.law.test.mjs`, in the

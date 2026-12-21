@@ -5,6 +5,7 @@ import { broadcastSync, listenBroadcast } from '../lib/broadcastSync';
 import { FULL_PAGE_DRAFT_SAVE_DELAY_MS, PEER_REREAD_DELAY_MS } from '../lib/messenger/continuityBudget.mjs';
 import { classifySave } from '../lib/messenger/continuityDeferral.mjs';
 import { createContinuityRelay } from '../lib/messenger/continuityRelay.mjs';
+import { createSaveBatcher } from '../lib/messenger/continuitySaveBatch.mjs';
 import { beginSentDraft, settleSentDraft } from '../lib/messenger/sentDraft.mjs';
 
 export default function useMessengerContinuity({ actorId, scope, workspace, identityRef }) {
@@ -19,17 +20,25 @@ export default function useMessengerContinuity({ actorId, scope, workspace, iden
         // announcements, so a save is never answered by this page's re-read.
         next.relay = createContinuityRelay({ actorId, workspace, broadcast: broadcastSync, listen: listenBroadcast, rereadDelayMs: PEER_REREAD_DELAY_MS });
         next.deferrals = new Map();
+        // A draft and a reading position leaving together travel as one
+        // request (continuitySaveBatch.mjs). `keepalive` lets a save started
+        // while the page is closing finish after it has gone.
+        const send = createSaveBatcher(async body => {
+            const reply = await authedFetch('/api/messenger/continuity', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
+                body: JSON.stringify(body), ...(body.action === 'write' ? { keepalive: true } : {}),
+            });
+            let answer = null;
+            try { answer = await reply.json(); } catch { answer = { success: false, error: 'Change Could Not Be Saved' }; }
+            return { ok: reply.ok, status: reply.status, body: answer };
+        });
         next.controller = createContinuityController({ actorId, workspace, storage,
             isCurrent: () => owner.current === next && identityRef.current === actorId,
             changed: () => { if (next.mounted) render(value => value + 1); },
             committed: (conversationId, receipt) => next.relay.publish(conversationId, receipt),
             request: async body => {
-                const response = await authedFetch('/api/messenger/continuity', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
-                    body: JSON.stringify(body),
-                });
-                let data = null;
-                try { data = await response.json(); } catch { data = { success: false, error: 'Change Could Not Be Saved' }; }
+                const response = await send(body);
+                const data = response.body;
                 // A refused automatic save is retried here after the server's
                 // wait and never shown (continuityDeferral.mjs).
                 const verdict = classifySave(next.deferrals, body, response.status, data);

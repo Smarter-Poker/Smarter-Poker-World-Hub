@@ -2,6 +2,7 @@ import { createContinuityController, continuityWorkspaceKey } from './messengerC
 import { DOCK_DRAFT_SAVE_DELAY_MS, PEER_REREAD_DELAY_MS } from '../../../lib/messenger/continuityBudget.mjs';
 import { classifySave, isDeferredSave } from '../../../lib/messenger/continuityDeferral.mjs';
 import { createContinuityRelay } from '../../../lib/messenger/continuityRelay.mjs';
+import { createSaveBatcher } from '../../../lib/messenger/continuitySaveBatch.mjs';
 import { beginSentDraft, settleSentDraft } from '../../../lib/messenger/sentDraft.mjs';
 
 // The strip above a dock composer. Quiet: a draft or reading position that
@@ -55,6 +56,9 @@ export function createDockContinuityOwner({ getIdentity, notify, setTimer = (fn,
             if (!controllers.has(key)) {
                 const epoch = generation;
                 const { broadcast = () => {}, listen = () => () => {}, request, ...rest } = options;
+                // A draft and a reading position leaving together travel as
+                // one request (continuitySaveBatch.mjs).
+                const send = createSaveBatcher(request);
                 const surface = { pending: new Map(), deferrals: new Map(),
                     relay: createContinuityRelay({ actorId, workspace, broadcast, listen, rereadDelayMs: PEER_REREAD_DELAY_MS, setTimer, clearTimer }) };
                 const controller = createContinuityController({ ...rest, actorId, workspace,
@@ -62,7 +66,7 @@ export function createDockContinuityOwner({ getIdentity, notify, setTimer = (fn,
                     changed: notify,
                     committed: (conversationId, receipt) => surface.relay.publish(conversationId, receipt),
                     request: async body => {
-                        const result = await request(body);
+                        const result = await send(body);
                         const verdict = classifySave(surface.deferrals, body, result.status, result.body);
                         if (!verdict.deferred) return result;
                         if (generation === epoch) schedule(controller, body.conversationId, body.field, verdict.seconds * 1000);
