@@ -1822,6 +1822,7 @@ import './world-hub-phase50-bing-sitescan-zero-issues.law.test.mjs';
 // Imported so CHECK 8 runs it on every pull request.
 import './help-links-to-the-guide-for-your-screen.law.test.mjs';
 import './world-hub-phase51-53-commander-seo-and-polish.law.test.mjs';
+import './world-hub-phase54-commander-funnel-and-roi.law.test.mjs';
 // 2026-12-17: the field guides live on smarter.poker/guides; every guide
 // routes, every internal link resolves, the copy matches its source digest.
 // Imported here so CHECK 8 runs it on every pull request.
