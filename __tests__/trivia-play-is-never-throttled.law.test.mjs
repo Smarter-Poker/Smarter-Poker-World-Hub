@@ -77,7 +77,7 @@ function srsServer({ refuseFirst = 0, retryAfter = null } = {}) {
         }
         // The route's own limiter line, with the route's own cap and scope.
         const res = fakeRes();
-        if (!applyRateLimit(req, res, { ...LIMITS.write, scope: 'trivia-study-srs' })) {
+        if (!applyRateLimit(req, res, { ...budget.STUDY_SRS_POST_LIMIT, scope: 'trivia-study-srs' })) {
             call.status = 429;
             return { ok: false, status: 429, headers: { get: name => res.getHeader(name) ?? null } };
         }
@@ -123,7 +123,7 @@ test('two fast games of wrong answers in one minute all arrive and none is refus
     assert.equal(server.calls.filter(c => c.status === 429).length, 0, 'no call was refused');
     assert.deepEqual(server.delivered().sort(), [...sent].sort(), 'every wrong answer reached the route exactly once');
     assert.ok(server.calls.length <= budget.SRS_MISS_POSTS_PER_WINDOW, `${server.calls.length} calls, ceiling ${budget.SRS_MISS_POSTS_PER_WINDOW}`);
-    assert.ok(budget.SRS_MISS_POSTS_PER_WINDOW < LIMITS.write.max, 'the batch ceiling leaves room under the write cap for bookmarks and reviews');
+    assert.ok(budget.SRS_MISS_POSTS_PER_WINDOW < budget.STUDY_SRS_POST_LIMIT.max, 'the route cap holds the batch ceiling plus the Study page\'s reviews and bookmarks');
 });
 
 test('a refused review-list call keeps its questions and offers them again after the wait the server names', async (t) => {
@@ -164,7 +164,7 @@ test('only the batching queue sends wrong answers, and the route takes the batch
     assert.match(source, /window\.addEventListener\('pagehide', leave\)/);
     const routeBatch = Number(read('pages/api/trivia/study-srs.js').match(/const MAX_SEED_MISSES = (\d+);/)?.[1]);
     assert.equal(budget.SRS_MISS_BATCH_MAX, routeBatch, 'the queue sends at most what the route takes in one call');
-    assert.match(read('pages/api/trivia/study-srs.js'), /req\.method === 'POST' \? LIMITS\.write : LIMITS\.read/);
+    assert.match(read('pages/api/trivia/study-srs.js'), /req\.method === 'POST' \? STUDY_SRS_POST_LIMIT : LIMITS\.read/);
     for (const file of ['src/components/trivia/TimeAttackGame.jsx', 'src/components/trivia/TriviaGame.jsx',
         'src/components/trivia/StrategyTrivia.jsx', 'pages/hub/trivia/survival-game.js', 'pages/hub/trivia/mixed.js',
         'pages/hub/trivia/endless.js']) {

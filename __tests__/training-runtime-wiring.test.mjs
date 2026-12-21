@@ -1161,9 +1161,15 @@ test('campaign resume consumes game and progress bodies before aborting deadline
 
 test('batch preload retries transient upstream failures before single-question fallback', () => {
   const trainer = fs.readFileSync(path.join(ROOT, 'src/hooks/useGTOTrainer.js'), 'utf8');
-  assert.match(trainer, /for \(let attempt = 0; attempt < 3; attempt \+= 1\)/);
-  assert.match(trainer, /response\.status === 429 \|\| response\.status >= 500/);
-  assert.match(trainer, /if \(response\.ok \|\| !retryable \|\| attempt === 2\) break/);
+  // TRAINING-REQUEST-CAPS-2: the hand-written loop also re-sent a refusal (429) 250 ms and
+  // 500 ms later, inside the refused minute. The retries now live in the paced sender:
+  // a server error keeps its two short tries, a refusal waits for Retry-After. Behaviour
+  // is proven in gto-trainer-retries-and-study-saves.law.test.mjs.
+  assert.match(trainer, /response = await sendQuestionPreload\(\(\) => \{/);
+  const transport = fs.readFileSync(path.join(ROOT, 'src/lib/training/questionDeliveryTransport.mjs'), 'utf8');
+  assert.match(transport, /sendAnswerRecording\(send, \{ gate: questionPreloadGate/);
+  const sender = fs.readFileSync(path.join(ROOT, 'src/lib/training/answerRecordingTransport.mjs'), 'utf8');
+  assert.match(sender, /response\.status >= 500 && errorRetries < SERVER_ERROR_RETRY_DELAYS_MS\.length/);
   assert.match(trainer, /return fetchSingleQuestion\(effectiveLevel, questionNumber\)/);
 });
 

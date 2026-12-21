@@ -78,6 +78,10 @@ async function main() {
         await context.routeWebSocket('**/*', socket=>socket.close());
         const page = await context.newPage();
         const row = page.locator('[data-notif-id="'+id+'"]');
+        const verifyBell = expected => page.waitForFunction(count=>{
+            const bell=document.querySelector('.approved-global-header__notifications');
+            return !!bell && bell.textContent.trim()===(count>99?'99+':count>0?String(count):'');
+        },expected);
         let attempted=false;
         await context.route('**/*',async route=>{
             const request=route.request();
@@ -89,6 +93,11 @@ async function main() {
                 }).catch(()=>false);
                 if(allowRead(request.method(),request.url(),request.postDataJSON(),id,visible)) {
                     attempted=true;
+                    // Hold only this write until the pre-read badge has painted.
+                    report.phase='unread-badge';
+                    const painted = await verifyBell(report.before).then(()=>true,()=>false);
+                    if (!painted) return route.abort();
+                    report.phase='visible-read';
                     return route.continue();
                 }
             }
@@ -100,17 +109,20 @@ async function main() {
         ]);
         assert.ok(attempted && response.ok() && (await response.json()).success===true);
         await verify(true);
+        report.phase='read-badge';
+        await verifyBell(report.before-1);
         report.phase='reload';
-        await page.reload({waitUntil:'domcontentloaded'});
+        const reloadedStats = page.waitForResponse(r=>r.request().method()==='GET' &&
+            r.url()===APP_ORIGIN+'/api/user/get-header-stats');
+        const [,stats] = await Promise.all([page.reload({waitUntil:'domcontentloaded'}),reloadedStats]);
         await row.waitFor({state:'visible'});
         await page.waitForFunction(id=>document.querySelector('[data-notif-id="'+id+'"]')?.classList.contains('unread-notification-row')===false,id);
         await verify(true);
         report.after = await count();
         assert.equal(report.after,report.before-1);
-        await page.waitForFunction(count=>{
-            const bell=document.querySelector('.approved-global-header__notifications');
-            return !!bell && bell.textContent.trim()===(count>99?'99+':count>0?String(count):'');
-        },report.after);
+        assert.ok(stats.ok() && (await stats.json()).notificationCount === report.after);
+        report.phase='reloaded-badge';
+        await verifyBell(report.after);
         await health();
         report.phase='passed';
     } finally {

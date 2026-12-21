@@ -28,7 +28,40 @@ test('UniversalHeader updates liveNotificationCount on EventType.NOTIFICATIONS_R
     const src = read('src/components/ui/UniversalHeader.js');
     assert.match(src, /eventBus\.on\(EventType\.NOTIFICATIONS_READ,[\s\S]*?allRead === true[\s\S]*?setLiveNotificationCount\(0\)/);
     assert.match(src, /eventBus\.on\(EventType\.NOTIFICATIONS_READ,[\s\S]*?setLiveNotificationCount\(\(prev\)/);
-    assert.match(src, /setNotificationCount\(result\.notificationCount\);\s*\n\s*setLiveNotificationCount\(result\.notificationCount\);/);
+    assert.doesNotMatch(src, /setLiveNotificationCount\(result\.notificationCount\)/, 'a late profile response must never overwrite newer reads');
+    const provider = read('src/hooks/useUnreadCount.jsx');
+    assert.match(provider, /requestId !== refreshSequence\.current\) return;[\s\S]*?setNotificationCount\(result\.notificationCount\)/);
+});
+
+test('the real header fetch wrapper cannot resurrect a read badge after invalidation', async () => {
+    const header = read('src/components/ui/UniversalHeader.js');
+    const wrapper = header.slice(header.indexOf('const HEADER_SINGLEFLIGHT_PATHS'), header.indexOf('\ninstallHeaderFetchSingleflight();'));
+    const source = read('src/lib/headerStats.js').replace('export default getHeaderStats;', '').replaceAll('export function ', 'function ');
+    const storage = { getItem: () => JSON.stringify({user:{id:'member'}}) };
+    const pending = [];
+    const win = { location:{origin:'https://fixture.invalid'}, fetch: () => new Promise(resolve => pending.push(n => resolve(Response.json({success:true,notificationCount:n})))) };
+    const stats = new Function('window','localStorage', wrapper + '\ninstallHeaderFetchSingleflight(); const fetch = window.fetch;\n' + source + '\nreturn { getHeaderStats, invalidateHeaderStats };')(win, storage);
+    const get = (force = false) => stats.getHeaderStats({userId:'member',force});
+    const before = get();
+    assert.equal(get(), before);
+    pending[0](1);
+    assert.equal((await before).notificationCount,1);
+    stats.invalidateHeaderStats();
+    const after = get(true);
+    assert.equal(pending.length, 2, 'the no-store read must reach the server after a mutation');
+    pending[1](0);
+    assert.equal((await after).notificationCount,0);
+    stats.invalidateHeaderStats();
+    const delayed = get();
+    stats.invalidateHeaderStats();
+    const final = get(true);
+    assert.equal(pending.length,4);
+    pending[3](0);
+    await final;
+    pending[2](1);
+    await delayed;
+    assert.equal((await get()).notificationCount,0);
+
 });
 
 test('HubNotificationsFeed mark-all button calls markAllAsRead and clears liveNotificationCount', () => {
@@ -345,7 +378,8 @@ test('mega-hardening: API validation, atomicity, cache safety, and zero double-p
 
 test('mega-hardening: UI badge sync, Escape isolation, Social Media visibility, and Settings upsert', () => {
     const header = read('src/components/ui/UniversalHeader.js');
-    assert.match(header, /hasAuthoritativeNotifCountRef/);
+    assert.match(header, /const safeNotificationCount = isMounted \? liveNotificationCount : 0;/);
+    assert.doesNotMatch(header, /getItem\('sp-notif-count'\)/, 'a cached number must never override a real zero after reload');
     assert.match(header, /event\?\.payload\?\.liveCountApplied === true/);
     assert.match(header, /msg\.tabId === BROADCAST_TAB_ID/);
 

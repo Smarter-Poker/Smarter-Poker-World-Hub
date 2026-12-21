@@ -140,7 +140,8 @@ test('minimize/restore reuses one continuity owner so late receipts retain the n
  const owner=createDockContinuityOwner({getIdentity:()=>actor,notify:()=>notices++});
  const options={storage,request:()=>new Promise(resolve=>{finish=resolve;})};
  const first=owner.get(actor,{workspace:'social'},options);first.edit(id(10),'draft',{text:'First Draft',replyToId:null});
- const writing=first.write(id(10),'draft');await Promise.resolve();
+ // Two turns: a save waits one turn for the conversation's other field (continuitySaveBatch.mjs, 2026-12-21).
+ const writing=first.write(id(10),'draft');await Promise.resolve();await Promise.resolve();
  const restored=owner.get(actor,{workspace:'social'},options);assert.equal(restored,first);
  restored.edit(id(10),'draft',{text:'Newer Restored Draft',replyToId:null});
  finish({ok:true,status:200,body:{success:true,revision:1}});await writing;
