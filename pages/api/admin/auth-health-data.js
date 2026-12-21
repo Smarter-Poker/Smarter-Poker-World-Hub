@@ -402,8 +402,8 @@ async function handler(req, res) {
                         safePromise(
                             adm
                                 .from('club_invite_ad_offer_map')
-                                .select('ad_or_campaign_id, offer_type, label, updated_at')
-                                .order('updated_at', { ascending: false })
+                                .select('ad_or_campaign_id, offer_type, label, created_at')
+                                .order('created_at', { ascending: false })
                                 .limit(50),
                             { data: [] },
                         ),

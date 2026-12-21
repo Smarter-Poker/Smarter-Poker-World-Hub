@@ -314,12 +314,10 @@ async function handler(req, res) {
             if (!mappedOffer) {
                 return res.status(400).json({ error: 'Select Either 25 Free Chips (chips25) Or 35 Free Ticket (ticket35).' });
             }
-            const nowIsoMap = new Date().toISOString();
             const entry = {
                 ad_or_campaign_id: adOrCampaignId,
                 offer_type: mappedOffer,
                 label: label || `Mapped ${mappedOffer} (${adOrCampaignId})`,
-                updated_at: nowIsoMap,
             };
             const { error: mapErr } = await adm
                 .from('club_invite_ad_offer_map')
