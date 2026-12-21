@@ -39,6 +39,10 @@ computed from the pacing, and a test drives the real page code against the real 
 - `__tests__/share-and-invite-sends-are-paced.law.test.mjs` switched a fake clock on for the whole process at import
   time. It is now on only while its own tests run.
 
+- The refusal record itself counted test traffic: CI builds and preview deployments hold the database key, so their
+  browser tests appeared as 110 refusals on `/api/trivia/rum-beacon`. `src/lib/rateLimitRefusals.mjs` now records only
+  when `VERCEL_ENV` is `production`, pinned in the same law test.
+
 ## Rules that follow
 
 1. A route that a page calls on a timer or per keystroke gets its cap from a budget file the page also reads. A literal
