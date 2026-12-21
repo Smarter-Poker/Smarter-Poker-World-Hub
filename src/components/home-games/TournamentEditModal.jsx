@@ -187,12 +187,12 @@ export default function TournamentEditModal({
       aria-labelledby="tournament-editor-title"
       data-pnm-home-games="true"
       tabIndex={-1}
-      className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-[1000] flex items-center justify-center p-3 sm:p-4"
       style={{ background: 'rgba(0,0,0,0.6)' }}
       onClick={(e) => { if (e.target === e.currentTarget && !submitting) onClose && onClose(); }}
     >
       <div
-        className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl border max-h-[92vh] overflow-y-auto"
+        className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl border max-h-[92dvh] overflow-y-auto"
         style={{ background: '#0D192E', borderColor: '#4A5E78' }}
       >
         <div className="sticky top-0 flex items-center justify-between px-4 py-3 border-b"

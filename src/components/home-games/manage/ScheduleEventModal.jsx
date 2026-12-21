@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Calendar, Loader2, X } from 'lucide-react';
-import { toast } from 'react-hot-toast';
+import { toast } from '../../../stores/toastStore';
 import useAccessibleDialog from '../../../hooks/useAccessibleDialog';
 import { getAccessToken } from '../../../lib/authUtils';
 import { planner } from '../../../lib/home-games/plannerRpc';
@@ -94,21 +94,21 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
         })
       });
 
-      // Server saw and answered (2xx/4xx) → rotate the token so the next
+      const data = await res.json();
+      const created = res.ok && !data.error && data.success !== false && data.event?.id;
+      // A confirmed create or refusal rotates the token so the next
       // attempt is a fresh logical operation. Keep it on 5xx/network so
       // the retry stays deduplicated.
-      if (res.ok || (res.status >= 400 && res.status < 500)) {
+      if (created || (res.status >= 400 && res.status < 500)) {
         idemKeyRef.current = makeIdemKey();
       }
 
-      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
-      const data = await res.json();
-      if (data.success || data.event) {
+      if (created) {
         onSubmit?.(data.event);
         onClose();
-      } else if (data.error) {
+      } else {
         // B13: surface PAST_SCHEDULED_DATE from the DB trigger
-        const errMsg = data.error?.message || data.error || '';
+        const errMsg = data.error?.message || (typeof data.error === 'string' ? data.error : '');
         if (errMsg.includes('PAST_SCHEDULED_DATE') || errMsg.includes('past')) {
           toast.error('Cannot Schedule A Game In The Past - Please Choose A Future Date');
         } else {
@@ -185,7 +185,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
           <label className="block">Game Name<input className="w-full cmd-input" maxLength={100} value={eventData.title} onChange={e=>setEventData({...eventData,title:e.target.value})}/></label>
           <label className="block">Game Type<input className="w-full cmd-input" list="night-formats" maxLength={40} value={eventData.game_type} onChange={e=>setEventData({...eventData,game_type:e.target.value})}/></label>
           <datalist id="night-formats">{['nlhe','plo','plo5','plo6','mixed','Dealer’s Choice','HORSE','Big O','Pineapple','Crazy Pineapple','Short Deck'].map(t=><option key={t} value={t}/>)}</datalist>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
             <div>
               <label htmlFor="schedule-home-game-date" className="block text-sm font-medium text-white mb-2">Date</label>
               <input
@@ -228,6 +228,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
                 <button
                   key={num}
                   type="button"
+                  aria-pressed={eventData.max_players === num}
                   onClick={() => setEventData(prev => ({ ...prev, max_players: num }))}
                   className={`flex-1 h-10 rounded-lg border font-medium transition-colors ${
                     eventData.max_players === num

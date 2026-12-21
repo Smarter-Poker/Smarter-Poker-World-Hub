@@ -213,7 +213,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-10 pb-24">
           {/* Breadcrumbs */}
-          <nav aria-label="Breadcrumb" className="text-xs text-[#64748B] mb-6 flex items-center gap-2 flex-wrap">
+          <nav aria-label="Breadcrumb" className="text-xs text-[#AFC6DF] mb-6 flex items-center gap-2 flex-wrap">
             <Link href="/" className="hover:text-white transition-colors">Home</Link>
             <span>/</span>
             <Link href="/hub/home-games" className="hover:text-white transition-colors">Home Games</Link>
@@ -224,7 +224,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
           {/* Hero */}
           <header className="mb-10">
             <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">
-              Poker Home Games <span className="text-[#C4B5FD]">By State</span>
+              Poker Home Games <span className="text-[#86DAFF]">By State</span>
             </h1>
             <p className="text-lg text-[#94A3B8] mt-4 max-w-2xl">
               {directoryUnavailable ? (
@@ -275,10 +275,10 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
                       className="block p-4 rounded-xl bg-[#132240] hover:bg-[#1E293B] border border-[#1E293B] hover:border-[#334155] transition-all group"
                     >
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="font-semibold text-white group-hover:text-[#C4B5FD] transition-colors truncate">
+                        <span className="font-semibold text-white group-hover:text-[#86DAFF] transition-colors truncate">
                           {s.name}
                         </span>
-                        <span className="text-xs uppercase tracking-wider text-[#64748B]">{s.code}</span>
+                        <span className="text-xs uppercase tracking-wider text-[#AFC6DF]">{s.code}</span>
                       </div>
                       <div className="text-xs text-[#94A3B8] mt-1">
                         {s.count} {s.count === 1 ? 'Game' : 'Games'}
@@ -298,7 +298,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
                 <>
                   <h2 className="text-white font-semibold">Directory Data Could Not Be Verified</h2>
                   <p className="text-[#94A3B8] mt-2">No Listings Have Been Removed. Please Retry In A Moment.</p>
-                  <Link href="/hub/home-games/in" className="inline-flex mt-4 text-[#C4B5FD] underline hover:text-white">
+                  <Link href="/hub/home-games/in" className="inline-flex mt-4 text-[#86DAFF] underline hover:text-white">
                     Retry Directory
                   </Link>
                 </>
@@ -308,7 +308,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
                   <Link
                     href="https://commander.smarter.poker/commander/register?tier=home_game"
                     onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game')}
-                    className="text-[#C4B5FD] underline hover:text-white"
+                    className="text-[#86DAFF] underline hover:text-white"
                   >
                     Be The First To Host One
                   </Link>
@@ -332,7 +332,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
               <Link
                 href="https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
                 onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
-                className="text-[#C4B5FD] underline hover:text-white"
+                className="text-[#86DAFF] underline hover:text-white"
               >100% Free</Link>.
               Public Pages Are Discoverable On Google, Indexed On Smarter.Poker, And Shareable Via QR Code.
             </p>

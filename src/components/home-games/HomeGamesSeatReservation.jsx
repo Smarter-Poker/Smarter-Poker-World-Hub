@@ -19,7 +19,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2, Plus, RefreshCw } from 'lucide-react';
-import toast from 'react-hot-toast';
+import toast from '../../stores/toastStore';
 import SeatGridTable from './SeatGridTable';
 import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import { getAccessToken } from '../../lib/authUtils';
@@ -231,7 +231,7 @@ export default function HomeGamesSeatReservation({
       // This stub was reachable in production because pages/hub/home-games/[slug].js
       // hardcoded isHost={false}. Kept as a guard for callers that genuinely
       // do not supply a picker, but it is no longer the host's only outcome.
-      toast('Seating From The Roster Is Available On The Host Dashboard.');
+      toast.info('Seating From The Roster Is Available On The Host Dashboard.');
       return;
     }
     // Look up the target table from our own state so the picker modal receives

@@ -69,12 +69,14 @@
 .ticket + .row button { font-size:14px }
 .timer { display:block; font-size:12px; text-align:right }
 .nights {
+  font: 500 16px/1.45 var(--font-inter,Inter),system-ui,sans-serif;
   background:linear-gradient(#102a4b,#06162d); color:#e1f1ff; min-height:100dvh;
   padding:calc(var(--sp-header-height,100px) + 20px) max(12px,calc((100% - 860px)/2)) calc(110px + env(safe-area-inset-bottom,0px));
   overflow-wrap:anywhere;
 }
 .nights > header,.nights > article,.nights > section > article,.nights > section > h2 {
-  padding:14px; margin-block:14px; border-radius:16px; border:1px solid #6989ac;
+  padding:14px; margin-block:14px; border:4px solid transparent;
+  border-image:url('/images/smarterdesign/chrome-row.webp') 13 / 5px stretch;
   background:linear-gradient(155deg,#16385f,#071a35); box-shadow:inset 0 1px #fff4,0 6px 16px #0002
 }
 .nights > header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px }
@@ -84,11 +86,13 @@
 .nights > section > article > div > :global(.cmd-btn) {
   display:inline-flex; align-items:center; justify-content:center; min-height:44px; cursor:pointer;
   background:linear-gradient(#224972,#0b2240); border:1px solid #83a4c5; color:white;
-  padding:8px 12px; border-radius:10px; font-size:14px; font-weight:600;
+  padding:8px 12px; font-size:14px; font-weight:600;
+  border-image:url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
 }
 .roomSelect { display:block; width:100%; background-color:#102943; margin-bottom:12px }
 .nights > nav button[aria-pressed=true],.nights > section > article > div > :global(.cmd-btn-primary) {
-  background:linear-gradient(#1360c1,#103986); border-color:#cfedff;
+  background:linear-gradient(#1360c1,#103986);
+  border-image:url('/images/smarterdesign/chrome-active-v2.webp') 11 / 5px stretch;
 }
 
 .nights [data-schedule-actions] { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px }

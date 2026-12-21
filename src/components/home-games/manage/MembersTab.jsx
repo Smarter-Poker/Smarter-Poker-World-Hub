@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Check, MessageSquare, UserMinus, Users, X } from 'lucide-react';
-import { toast } from 'react-hot-toast';
+import { toast } from '../../../stores/toastStore';
 import { busEmit } from '../../../engine/EventBus';
 import { getAccessToken } from '../../../lib/authUtils';
 import HomeCommunity from '../HomeCommunity';
@@ -10,11 +11,12 @@ import { startDirectMessage } from './requests';
 
 function MemberRow({ member, isHost, onApprove, onRemove, onMessage, flagGroupId }) {
   const isPending = member.status === 'pending';
+  const [approving, setApproving] = useState(false);
   const memberName = member.profiles?.display_name || 'Member';
 
   return (
-    <div className="flex items-center gap-3 p-4 border-b border-[#445E77] last:border-b-0">
-      <div className="w-10 h-10 rounded-full bg-[#22D3EE]/10 flex items-center justify-center overflow-hidden">
+    <div className="hg-member flex flex-wrap items-center gap-2 p-3 border-b border-[#445E77] last:border-b-0">
+      <div className="w-10 h-10 shrink-0 rounded-full bg-[#22D3EE]/10 flex items-center justify-center overflow-hidden">
         {/* 2026-07-25 audit fix: avatar_url lives on the nested profiles row. */}
         {member.profiles?.avatar_url ? (
           <img src={member.profiles.avatar_url} alt="" width={40} height={40} loading="lazy" decoding="async" className="w-10 h-10 rounded-full object-cover" style={{borderRadius:'50%'}} />
@@ -23,7 +25,7 @@ function MemberRow({ member, isHost, onApprove, onRemove, onMessage, flagGroupId
         )}
       </div>
 
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* 2026-07-25 audit fix: members API returns nested profiles:user_id
             (display_name, avatar_url) and joined_at - flat fields were undefined. */}
         <p className="font-medium text-white">{member.profiles?.display_name || 'Member'}</p>
@@ -40,12 +42,13 @@ function MemberRow({ member, isHost, onApprove, onRemove, onMessage, flagGroupId
         </span>
       )}
 
+      <div className="hg-member-actions flex flex-wrap gap-2">
       {onMessage && (
         <button
           type="button"
           onClick={() => onMessage(member.user_id)}
           aria-label={`Message ${memberName}`}
-          className="p-2 mr-2 bg-[#132240] rounded-lg text-[#22D3EE] hover:bg-[#1E3A5F] transition-colors"
+          className="p-2 bg-[#132240] rounded-lg text-[#22D3EE] hover:bg-[#1E3A5F] transition-colors"
           title="Message Player"
         >
           <MessageSquare className="w-4 h-4" />
@@ -56,7 +59,12 @@ function MemberRow({ member, isHost, onApprove, onRemove, onMessage, flagGroupId
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => onApprove?.(member)}
+            disabled={approving}
+            aria-busy={approving}
+            onClick={async () => {
+              setApproving(true);
+              try { await onApprove(member); } finally { setApproving(false); }
+            }}
             aria-label={`Approve ${memberName}`}
             className="p-2 bg-[#0C55C0] text-white rounded-lg hover:bg-[#1981EC] transition-colors"
           >
@@ -65,6 +73,7 @@ function MemberRow({ member, isHost, onApprove, onRemove, onMessage, flagGroupId
           <button
             type="button"
             onClick={() => onRemove?.(member)}
+            disabled={approving}
             aria-label={`Decline ${memberName}`}
             className="p-2 bg-[#EF4444] text-white rounded-lg hover:bg-[#DC2626] transition-colors"
           >
@@ -83,6 +92,7 @@ function MemberRow({ member, isHost, onApprove, onRemove, onMessage, flagGroupId
           <UserMinus className="w-4 h-4" />
         </button>
       )}
+      </div>
     </div>
   );
 }
@@ -106,13 +116,13 @@ export default function MembersTab({
         },
         body: JSON.stringify({ member_id: member.id, action: 'approve' })
       });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error || data.success === false || data.member?.id !== member.id || data.member.status !== 'approved') {
         const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Approve Member (${res.status})`;
         throw new Error(msg);
       }
       busEmit.dataMutated('home-games');
-      fetchData();
+      await fetchData();
     } catch (error) {
       console.warn('Approve failed:', error);
       toast.error(error.message || 'Approve Failed');
@@ -138,8 +148,8 @@ export default function MembersTab({
         },
         body: JSON.stringify({ member_id: member.id })
       });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success !== true || data.error) {
         const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Remove Member (${res.status})`;
         throw new Error(msg);
       }

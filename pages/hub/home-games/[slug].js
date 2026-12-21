@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import Head from 'next/head';
@@ -1683,8 +1684,9 @@ export default function PublicHomeGamePage({ data, serverError }) {
 
         <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} worldKey="hub" />
 
+        {/* Keep all three dialogs outside the isolated page and above the fixed navigation. */}
         {/* ── Vouchers Modal ──────────────────────────────────────────── */}
-        {vouchersModalOpen && (
+        {vouchersModalOpen && createPortal(
           <div
             className="hgs-seat-backdrop"
             role="dialog"
@@ -1737,11 +1739,11 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 {vouchBusy ? '…' : (hasVouched ? '✓ You Vouched - Remove' : '+ Add Your Vouch')}
               </button>
             </div>
-          </div>
+          </div>, document.body
         )}
 
         {/* ── Share Modal ──────────────────────────────────────────────── */}
-        {shareModalOpen && (
+        {shareModalOpen && createPortal(
           <div
             className="hgs-seat-backdrop"
             role="dialog"
@@ -1805,11 +1807,11 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 </button>
               </div>
             </div>
-          </div>
+          </div>, document.body
         )}
 
         {/* ── Request-Seat Modal ───────────────────────────────────────── */}
-        {seatEvent && (
+        {seatEvent && createPortal(
           <div
             className="hgs-seat-backdrop"
             role="dialog"
@@ -1941,7 +1943,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 </div>
               )}
             </div>
-          </div>
+          </div>, document.body
         )}
 
         </main>
@@ -2002,10 +2004,10 @@ const pageStyles = `
 @media (max-width: 480px){.hgs-game-card{flex-wrap:wrap}.hgs-game-body{flex:1 1 120px}.hgs-game-rsvp{flex:1 0 100%;min-height:44px}}
 .hgs-game-rsvp:hover{background:rgba(14,165,233,.28);color:#fff}
 .hgs-game-rsvp:active{transform:scale(.97)}
-.hgs-seat-backdrop{position:fixed;inset:0;background:rgba(5,8,15,.78);backdrop-filter:blur(6px);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;padding-top:max(env(safe-area-inset-top,0px),20px);padding-bottom:max(env(safe-area-inset-bottom,0px),20px);box-sizing:border-box;animation:hgs-seat-fade .15s ease-out}
+.hgs-seat-backdrop{position:fixed;inset:0;background:rgba(5,8,15,.78);backdrop-filter:blur(6px);z-index:12000;display:flex;align-items:center;justify-content:center;padding:20px;padding-top:max(env(safe-area-inset-top,0px),20px);padding-bottom:max(env(safe-area-inset-bottom,0px),20px);box-sizing:border-box;animation:hgs-seat-fade .15s ease-out}
 @keyframes hgs-seat-fade{from{opacity:0}to{opacity:1}}
 .hgs-seat-modal{background:linear-gradient(180deg,#152036 0%,#0d1626 100%);border:1px solid rgba(148,163,184,.16);border-radius:16px;padding:24px;max-width:480px;width:100%;color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:hgs-seat-rise .18s ease-out}
-.hgs-seat-modal-wide{max-width:720px;max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px);overflow-y:auto;padding:20px}
+.hgs-seat-modal-wide{max-width:720px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding:clamp(14px,4vw,20px)}
 .hgs-seat-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
 .hgs-seat-close{background:transparent;border:none;color:#94a3b8;font-size:28px;line-height:1;cursor:pointer;padding:0 4px;margin:-4px -4px 0 0;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .hgs-seat-close:hover{color:#fff}
@@ -2066,7 +2068,7 @@ const pageStyles = `
 .hgs-vouch-btn:disabled{opacity:.5;cursor:not-allowed}
 .hgs-vouch-btn-on{background:rgba(34,211,238,.22);color:#fff;border-color:#22d3ee;box-shadow:0 0 12px rgba(34,211,238,.2)}
 /* ── Vouchers Modal ── */
-.hgs-vouchers-modal{background:linear-gradient(180deg,#152036 0%,#0d1626 100%);border:1px solid rgba(148,163,184,.16);border-radius:16px;padding:24px;max-width:440px;width:100%;color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:hgs-seat-rise .18s ease-out;max-height:85vh;overflow-y:auto}
+.hgs-vouchers-modal{background:linear-gradient(180deg,#152036 0%,#0d1626 100%);border:1px solid rgba(148,163,184,.16);border-radius:16px;padding:24px;max-width:440px;width:100%;color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:hgs-seat-rise .18s ease-out;max-height:min(85dvh,100%);overflow-y:auto;overscroll-behavior:contain}
 .hgs-vouchers-list{display:flex;flex-direction:column;gap:10px;max-height:340px;overflow-y:auto}
 .hgs-voucher-row{display:flex;align-items:center;gap:12px;padding:10px 12px;background:rgba(255,255,255,.04);border-radius:10px;border:1px solid rgba(148,163,184,.08)}
 .hgs-voucher-avatar{width:40px;height:40px;border-radius:50%;background:#1e293b;border:2px solid rgba(34,211,238,.3);overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#22d3ee}

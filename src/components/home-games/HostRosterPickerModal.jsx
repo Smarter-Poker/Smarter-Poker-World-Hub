@@ -24,7 +24,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { X, UserPlus, Search, Loader2, Check, Phone } from 'lucide-react';
-import toast from 'react-hot-toast';
+import toast from '../../stores/toastStore';
 import { getAccessToken } from '../../lib/authUtils';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 import useAccessibleDialog from '../../hooks/useAccessibleDialog';

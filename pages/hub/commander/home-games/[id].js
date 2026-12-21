@@ -12,7 +12,7 @@ import TournamentList from '../../../../src/components/home-games/TournamentList
 import PlayerRating from '../../../../src/components/commander/home-games/PlayerRating';
 import { supabase } from '../../../../src/lib/supabase';
 import { ensureAuthReady, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
-import { toast } from 'react-hot-toast';
+import { toast } from '../../../../src/stores/toastStore';
 import { safeCopyToClipboard } from '../../../../src/lib/clipboard';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
@@ -502,10 +502,9 @@ export default function HomeGameDetailPage() {
         if (actualResponse === 'waitlist' && status === 'yes') {
           // B14: game is full - player was auto-waitlisted
           const waitlistPos = data.rsvp?.waitlist_position || '';
-          toast(waitlistPos
+          toast.info(waitlistPos
             ? `You're #${waitlistPos} On The Waitlist - The Game Is Full`
-            : "You're On The Waitlist - The Game Is Full",
-            { icon: '⏳' }
+            : "You're On The Waitlist - The Game Is Full"
           );
         }
         fetchGroup();
@@ -712,7 +711,7 @@ export default function HomeGameDetailPage() {
             <span>Back</span>
           </button>
         </div>
-        <header className="cmd-header-bar sticky top-0 z-40">
+        <header className="cmd-header-bar hg-group-header sticky top-0 z-40">
           <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div>

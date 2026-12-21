@@ -247,13 +247,13 @@ function GameCard({ game }) {
               <span className="px-2 py-0.5 rounded bg-[#1E293B] text-xs text-white font-medium">{String(game.default_game_type).toUpperCase()}</span>
             )}
             {stakes && (
-              <span className="px-2 py-0.5 rounded bg-[#1E293B] text-xs text-[#C4B5FD]">{stakes}</span>
+              <span className="px-2 py-0.5 rounded bg-[#1E293B] text-xs text-[#86DAFF]">{stakes}</span>
             )}
             {freq && (
               <span className="px-2 py-0.5 rounded bg-[#1E293B] text-xs text-[#94A3B8]">{freq}</span>
             )}
           </div>
-          <div className="text-xs text-[#64748B] pt-1">
+          <div className="text-xs text-[#AFC6DF] pt-1">
             {game.member_count > 0 && <>{game.member_count} {game.member_count === 1 ? 'Member' : 'Members'}</>}
             {game.member_count > 0 && game.follower_count > 0 && <> • </>}
             {game.follower_count > 0 && <>{game.follower_count} {game.follower_count === 1 ? 'Follower' : 'Followers'}</>}
@@ -439,7 +439,7 @@ export default function HomeGamesByCity({
         data-pnm-secondary-foundation="interaction-v1"
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-10 pb-24">
-          <nav aria-label="Breadcrumb" className="text-xs text-[#64748B] mb-6 flex items-center gap-2 flex-wrap">
+          <nav aria-label="Breadcrumb" className="text-xs text-[#AFC6DF] mb-6 flex items-center gap-2 flex-wrap">
             <Link href="/" className="hover:text-white transition-colors">Home</Link>
             <span>/</span>
             <Link href="/hub/home-games" className="hover:text-white transition-colors">Home Games</Link>
@@ -453,7 +453,7 @@ export default function HomeGamesByCity({
 
           <header className="mb-8">
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
-              Poker Home Games In <span className="text-[#C4B5FD]">{cityTitle}, {stateCode}</span>
+              Poker Home Games In <span className="text-[#86DAFF]">{cityTitle}, {stateCode}</span>
             </h1>
             <p className="text-base text-[#94A3B8] mt-3 max-w-2xl">
               {directoryUnavailable ? (
@@ -488,13 +488,13 @@ export default function HomeGamesByCity({
               </Link>
               <Link
                 href="/tools/blind-structure-calculator"
-                className="inline-flex items-center px-4 py-2.5 rounded-lg border border-[#334155] hover:border-[#C4B5FD] text-[#C4B5FD] font-medium text-sm transition-colors"
+                className="inline-flex items-center px-4 py-2.5 rounded-lg border border-[#334155] hover:border-[#86DAFF] text-[#86DAFF] font-medium text-sm transition-colors"
               >
                 Blind Structure Calculator
               </Link>
               <Link
                 href="/tools/side-pot-calculator"
-                className="inline-flex items-center px-4 py-2.5 rounded-lg border border-[#334155] hover:border-[#C4B5FD] text-[#C4B5FD] font-medium text-sm transition-colors"
+                className="inline-flex items-center px-4 py-2.5 rounded-lg border border-[#334155] hover:border-[#86DAFF] text-[#86DAFF] font-medium text-sm transition-colors"
               >
                 Side Pot Calculator
               </Link>
@@ -506,7 +506,7 @@ export default function HomeGamesByCity({
               <div className="p-8 rounded-xl border border-dashed border-[#334155] bg-[#132240]/40 text-center">
                 <h2 className="text-white font-semibold">Directory Data Could Not Be Verified</h2>
                 <p className="text-[#94A3B8] mt-2">No Listings Have Been Removed. Please Retry In A Moment.</p>
-                <Link href={canonical.replace('https://smarter.poker', '')} className="inline-flex mt-4 text-[#C4B5FD] underline hover:text-white">
+                <Link href={canonical.replace('https://smarter.poker', '')} className="inline-flex mt-4 text-[#86DAFF] underline hover:text-white">
                   Retry {cityTitle}
                 </Link>
               </div>

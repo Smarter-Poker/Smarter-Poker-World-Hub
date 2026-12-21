@@ -83,6 +83,8 @@ test('the public page', async ({ browser, baseURL }) => {
       const dialog = page.getByRole('dialog');
       await buttons(dialog, ['Request a Seat', 'Close'], 'the seat request');
       await noSidewaysScroll(page, 'the seat request');
+      await dialog.getByRole('button', { name: called('Close') }).click();
+      await expect(dialog).toHaveCount(0);
     }
     await context!.close();
   }
@@ -154,6 +156,7 @@ test('the host manage page', async ({ browser, baseURL }) => {
       await expect(main.getByText(day, { exact: true })).toBeVisible();
       await expect(main.getByText('7:00 PM', { exact: true })).toBeVisible();
     }
+    if (name === 'Game Planner') await expect(main.getByText('House Rules And Welcome')).toBeVisible();
     if (name === 'Tournaments') await buttons(page, ['Add Tournament', 'Schedule A Tournament'], 'the manage page');
   }
   await page.getByRole('button', { name: called('Schedule Game') }).first().click();
@@ -229,4 +232,266 @@ test('the host guide', async ({ browser, baseURL }) => {
   await expect(page.getByRole('heading', { name: called('Common Questions') })).toBeVisible();
   await noSidewaysScroll(page, 'the host guide');
   for (const name of ['Host A Game', 'Find Home Games By State']) await usable(page.getByRole('main').getByRole('link', { name: called(name) }), `the host guide: ${name}`);
+});
+
+// Exercise all nine host calls through their actual lazy tabs. Keep the writes
+// in the private room, including both destructive confirmations and Messenger.
+const managePath = `/hub/commander/home-games/${GROUP_ID}/manage`;
+const hostApi = '/api/commander/home-games';
+const groupApi = `${hostApi}/groups/${GROUP_ID}`;
+const memberId = '88888888-8888-4888-8888-888888888888';
+const otherGame = '77777777-7777-4777-8777-777777777777';
+
+async function hostPhone(browser: import('@playwright/test').Browser, baseURL: string) {
+  context = await browser.newContext({ viewport: { width: WIDTH, height: 720 }, serviceWorkers: 'block', reducedMotion: 'reduce', timezoneId: 'America/Chicago' });
+  return room.attach(context, HOST, baseURL);
+}
+
+test('host actions: settings save, member approval, removal, message and group deletion', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const writes: unknown[] = [];
+  let status = 'pending';
+  const member = () => ({ id: memberId, user_id: ANA.id, profiles: { display_name: ANA.name }, role: 'member', status, joined_at: room.date });
+  await page.route(`**${groupApi}**`, async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.slice(groupApi.length);
+    const method = request.method();
+    if (method === 'GET') {
+      if (path !== '/members') return route.fallback();
+      return route.fulfill({ json: { members: status === 'removed' ? [] : [member()] } });
+    }
+    writes.push([method, path, request.postDataJSON()]);
+    if (method === 'PUT' && path === '/members') {
+      status = 'approved';
+      return route.fulfill({ json: { member: member() } });
+    }
+    if (method === 'DELETE' && path === '/members') status = 'removed';
+    if (path === '/dm-player') {
+      // A rejection must leave the host on the same screen even with a URL.
+      return route.fulfill({ status: 403, json: { success: true, dm_url: '/hub/messenger?conversation=blocked', error: 'Message Refused' } });
+    }
+    if (method === 'PATCH') return route.fulfill({ json: { success: true, group: { id: GROUP_ID, name: 'Friday Club' } } });
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(managePath + '?tab=members');
+  const button = (name: string) => page.getByRole('button', { name: called(name) });
+  await usable(button('Approve ' + ANA.name), 'approve the pending player');
+  await button('Approve ' + ANA.name).click();
+  await expect(button('Remove ' + ANA.name)).toBeVisible();
+  await button('Message ' + ANA.name).click();
+  await expect(page.getByText('Message Refused').first()).toBeVisible();
+  await button('Remove ' + ANA.name).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: called('Remove Member') }).click();
+  await expect(button('Message ' + ANA.name)).toHaveCount(0);
+  await button('Settings').click();
+  const name = page.getByLabel('Group Name', { exact: true });
+  await name.fill('Friday Club ');
+  await name.blur();
+  await expect(name).toHaveValue('Friday Club');
+  await noSidewaysScroll(page, 'host settings');
+  await button('Delete Group').click();
+  expect(writes).toHaveLength(4);
+  await dialog.getByRole('button', { name: called('Delete Group') }).click();
+  await expect(page).toHaveURL(/\/hub\/commander\/home-games$/);
+  expect(writes).toEqual([
+    ['PUT', '/members', { member_id: memberId, action: 'approve' }],
+    ['POST', '/dm-player', { target_user_id: ANA.id }],
+    ['DELETE', '/members', { member_id: memberId }],
+    ['PATCH', '', { name: 'Friday Club ' }],
+    ['DELETE', '', null],
+  ]);
+});
+
+test('host actions: schedule a game, retry an unreadable RSVP list, approve and delete', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const game = { id: GAME_ID, group_id: GROUP_ID, title: 'Sunday Cash', scheduled_date: room.date, start_time: '19:00', max_players: 9, format: 'cash' };
+  let exists = false;
+  let reads = 0;
+  let reply = 'pending';
+  const writes: unknown[] = [];
+  await page.route(`**${hostApi}/**`, async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.slice(hostApi.length);
+    const method = request.method();
+    if (method !== 'GET') writes.push([method, path, request.postDataJSON()]);
+    if (method === 'POST' && path === '/events') {
+      exists = true;
+      return route.fulfill({ status: 201, json: { event: game } });
+    }
+    if (method === 'DELETE' && path === '/events/' + GAME_ID) {
+      exists = false;
+      return route.fulfill({ json: { success: true } });
+    }
+    if (path === '/events') return route.fulfill({ json: { events: exists ? [game] : [] } });
+    if (path === '/rsvps/' + memberId && method === 'PATCH') {
+      reply = request.postDataJSON().status;
+      return route.fulfill({ json: { success: true } });
+    }
+    if (path === '/events/' + GAME_ID + '/rsvp') {
+      if (++reads === 1) return route.fulfill({ json: { error: 'Unavailable' } });
+      return route.fulfill({ json: { rsvps: [{ id: memberId, user_id: ANA.id, player_name: ANA.name, status: reply }] } });
+    }
+    return route.fallback();
+  });
+  await page.goto(managePath + '?tab=constructor');
+  await expect(page.getByText('No Games Scheduled')).toBeVisible();
+  await page.getByRole('button', { name: called('Schedule A Game') }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Game Name').fill(game.title);
+  await dialog.getByLabel('Date', { exact: true }).fill(room.date);
+  await usable(dialog.getByLabel(/^Time /), 'room time');
+  await dialog.getByRole('button', { name: called('Schedule Game') }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: called('Manage RSVPs') }).click();
+  await expect(page.getByText('Could Not Load RSVPs')).toBeVisible();
+  await page.getByRole('alert').getByText('Try Again').click();
+  await usable(page.getByTitle('Approve', { exact: true }), 'host approval');
+  await noSidewaysScroll(page, 'populated RSVP manager');
+  await page.getByTitle('Approve', { exact: true }).click();
+  await expect(page.getByTitle('Remove', { exact: true })).toBeVisible();
+  expect(reads).toBe(3);
+  await page.getByRole('button', { name: /^Delete Game Scheduled For/i }).click();
+  expect(writes).toHaveLength(2);
+  await dialog.getByRole('button', { name: called('Delete Game') }).click();
+  await expect(page.getByText('No Games Scheduled')).toBeVisible();
+  expect(writes).toEqual([
+    ['POST', '/events', expect.objectContaining({ group_id: GROUP_ID, title: game.title, scheduled_date: room.date, start_time: '19:00' })],
+    ['PATCH', '/rsvps/' + memberId, { status: 'yes' }],
+    ['DELETE', '/events/' + GAME_ID, null],
+  ]);
+});
+
+test('host actions: switching games retires a slow RSVP read', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const events = [GAME_ID, otherGame].map((id, index) => ({
+    id, group_id: GROUP_ID, title: 'Game ' + index, scheduled_date: room.date, start_time: index ? '21:00' : '19:00', max_players: 9, format: 'cash',
+  }));
+  await page.route(`**${hostApi}/events?**`, route => route.fulfill({ json: { events } }));
+  let release!: () => void;
+  const firstRead = new Promise<void>(resolve => { release = resolve; });
+  let answered = false;
+  await page.route(`**${hostApi}/events/*/rsvp`, async route => {
+    const first = route.request().url().includes(GAME_ID);
+    if (first) await firstRead;
+    const player = first ? ANA : BEN;
+    await route.fulfill({ json: { rsvps: [{ id: player.id, player_name: player.name, status: 'pending' }] } });
+    if (first) answered = true;
+  });
+  await page.goto(managePath);
+  const buttons = page.getByRole('button', { name: called('Manage RSVPs') });
+  await expect(buttons).toHaveCount(2);
+  const started = page.waitForRequest(`**/events/${GAME_ID}/rsvp`);
+  try {
+    await buttons.first().click();
+    await started;
+    await buttons.click();
+    await expect(page.getByRole('region', { name: 'Event RSVPs' })).toContainText(BEN.name);
+  } finally { release(); }
+  await expect.poll(() => answered).toBe(true);
+  await expect(page.getByRole('region', { name: 'Event RSVPs' })).not.toContainText(ANA.name);
+  await expect(page.getByRole('region', { name: 'Event RSVPs' })).toContainText(BEN.name);
+});
+
+test('host actions: roster values, message and remove fit without a horizontal scroller', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const display = 'LongestPlayerAliasOnTheSmallestPhone';
+  await page.route(`**${groupApi}/roster`, route => route.fulfill({ json: { success: true, roster: [
+    { member_id: memberId, display_name: display, role: 'member', user_id: ANA.id, can_remove: true, status: 'approved', notifications_enabled: false },
+  ] } }));
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}/roster`);
+  const table = page.getByRole('table', { name: 'Group Roster' });
+  await expect(table).toContainText(display);
+  await expect(table).toContainText('OFF');
+  await noSidewaysScroll(page, 'the roster');
+  await buttons(table, ['Message ' + display, 'Remove ' + display], 'the roster');
+  for (const width of [WIDTH, 390, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 760 });
+    const clipped = await table.evaluate(el => [el.parentElement!, el, ...el.querySelectorAll('td, th, button')].some(node =>
+      node.scrollWidth > node.clientWidth + 1 || node.getBoundingClientRect().right > innerWidth + 1));
+    expect(clipped, 'roster at ' + width).toBe(false);
+  }
+});
+
+test('host actions: unavailable group data never unlocks management', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  await page.route(`**${groupApi}`, route => route.fulfill({ status: 403, json: { success: false } }));
+  await page.goto(managePath + '?tab=events&action=schedule');
+  await expect(page.getByText('Could Not Verify Group Access')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Manage Group Sections' })).toHaveCount(0);
+  await page.unroute(`**${groupApi}`);
+  await page.getByRole('button', { name: called('Try Again') }).click();
+  await expect(page.getByRole('dialog').getByLabel('Date', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: called('Tournaments') }).click();
+  await page.getByRole('button', { name: called('Add Tournament') }).click();
+  const editor = page.getByRole('dialog');
+  await usable(editor.getByRole('button', { name: called('Close Tournament Editor') }), 'tournament editor close');
+  await noSidewaysScroll(page, 'tournament editor');
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+});
+
+test('host actions: an approved message opens the returned conversation without sending', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const target = '/hub/messenger?conversation=' + memberId;
+  const calls: unknown[] = [];
+  await page.route(`**${groupApi}/dm-player`, route => {
+    calls.push(route.request().postDataJSON());
+    return route.fulfill({ json: { success: true, dm_url: target } });
+  });
+  await page.goto(managePath + '?tab=members');
+  await page.getByRole('button', { name: called('Message ' + ANA.name) }).click();
+  await expect(page).toHaveURL(new URL(target, baseURL).href);
+  expect(calls).toEqual([{ target_user_id: ANA.id }]);
+});
+
+test('home games navigation: find a game, open the code dialog and return from group sharing', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games');
+  const tabs = page.locator('.cmd-home-games-tabs');
+  for (const name of ['Discover', 'Calendar', 'My Games']) {
+    const button = tabs.getByRole('button', { name: called(name) });
+    await usable(button, name);
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(tabs.locator('[aria-pressed=true]')).toHaveCount(1);
+    await noSidewaysScroll(page, name);
+  }
+  const join = page.getByRole('button', { name: called('Join By Code') }).first();
+  await join.click();
+  const dialog = page.getByRole('dialog');
+  const code = dialog.getByLabel('Invite Or Club Code');
+  await code.fill('fixture1');
+  await expect(code).toHaveValue('FIXTURE1');
+  await noSidewaysScroll(page, 'join by code');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}`);
+  const share = page.getByRole('button', { name: 'Share Home Game' });
+  await usable(share, 'share this game');
+  await share.click();
+  await expect(dialog).toContainText('FIXTURE1');
+  await buttons(dialog, ['Copy Club Code', 'Close Share Dialog'], 'share');
+  await noSidewaysScroll(page, 'group sharing');
+  await dialog.getByRole('button', { name: 'Close Share Dialog' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Manage Home Game' }).click();
+  await expect(page.getByRole('navigation', { name: 'Manage Group Sections' })).toBeVisible();
+});
+
+test('home games navigation: all public host dashboard sections fit at phone width', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, HOST, `/hub/home-games/${PUBLIC_SLUG}/dashboard`);
+  const tabs = page.getByRole('tablist', { name: 'Host Dashboard Sections' }).getByRole('tab');
+  await expect(tabs).toHaveCount(4);
+  for (const tab of await tabs.all()) {
+    const name = await tab.innerText();
+    await usable(tab, 'host dashboard ' + name);
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tabpanel')).not.toBeEmpty();
+    if (name === 'Members') await expect(page.getByRole('tabpanel')).toContainText(ANA.name);
+    await noSidewaysScroll(page, 'host dashboard ' + name);
+  }
 });
