@@ -184,11 +184,11 @@ describe('Lead Pipeline Hardening: Admin Leads CRM & Cloud Watchdog', () => {
     // 3. Source invariants for fail-closed claim/unclaim, eligibility checks, and always-match CAPI routes
     const webhookSrc = readFileSync('pages/api/webhooks/meta-leads.js', 'utf8');
     assert.match(webhookSrc, /fn_service_lead_welcome_unclaim/);
-    assert.match(webhookSrc, /fn_service_lead_eligibility_check/);
+    assert.match(webhookSrc, /fn_service_lead_followup_eligible/);
     assert.match(webhookSrc, /inviteCode:\s*targetCode/);
 
     const prefillSrc = readFileSync('pages/api/internal/lead-prefill-link.js', 'utf8');
-    assert.match(prefillSrc, /fn_service_lead_eligibility_check/);
+    assert.match(prefillSrc, /fn_service_lead_followup_eligible/);
     assert.match(prefillSrc, /\[0-9\]\{5,32\}/);
 
     const regSrc = readFileSync('pages/api/meta/complete-registration.js', 'utf8');

@@ -177,14 +177,14 @@ export default async function handler(req, res) {
       && !targetLeadRow.matched_user_id
     );
     if (followupEligible && typeof supabase.rpc === 'function') {
-      const { data: elig, error: eligErr } = await supabase.rpc('fn_service_lead_eligibility_check', {
+      const { data: elig, error: eligErr } = await supabase.rpc('fn_service_lead_followup_eligible', {
         p_lead_id: targetLeadRow.leadgen_id,
         p_email: cleanEmail,
       });
       if (eligErr || !elig || elig.eligible !== true) {
         followupEligible = false;
         if (eligErr) {
-          console.warn('[lead-prefill-link] fn_service_lead_eligibility_check failed (fail-closed):', eligErr.message);
+          console.warn('[lead-prefill-link] fn_service_lead_followup_eligible failed (fail-closed):', eligErr.message);
         }
       }
     }

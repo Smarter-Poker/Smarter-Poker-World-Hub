@@ -259,18 +259,18 @@ export default async function handler(req, res) {
 
     // Schedule Day 1 (+24h) and Day 3 (+72h) auto-chase via Resend scheduled_at
     // strictly for eligible unmatched leads (verified against unsubscribes, bounces,
-    // existing accounts, and replies via fn_service_lead_eligibility_check; fail-closed).
+    // existing accounts, and replies via fn_service_lead_followup_eligible; fail-closed).
     if (email && !alreadyMatched) {
       let followupEligible = !ineligibleForFollowups;
       if (followupEligible && supabase && typeof supabase.rpc === 'function') {
-        const { data: elig, error: eligErr } = await supabase.rpc('fn_service_lead_eligibility_check', {
+        const { data: elig, error: eligErr } = await supabase.rpc('fn_service_lead_followup_eligible', {
           p_lead_id: evt.leadgenId,
           p_email: email,
         });
         if (eligErr || !elig || elig.eligible !== true) {
           followupEligible = false;
           if (eligErr) {
-            console.warn('[meta-leads] fn_service_lead_eligibility_check failed (fail-closed):', eligErr.message);
+            console.warn('[meta-leads] fn_service_lead_followup_eligible failed (fail-closed):', eligErr.message);
           }
         }
       }
