@@ -90,9 +90,10 @@ export async function getServerSideProps({ res }) {
     let liveBoard = null;
     const previewIssue = null;
 
+    let sb = null;
     try {
         const { createClient } = await import('../../../src/lib/supabaseServerClient.js');
-        const sb = createClient();
+        sb = createClient();
 
         const { data: publishedRows } = await sb
             .from('magazine_issues')
@@ -108,16 +109,19 @@ export async function getServerSideProps({ res }) {
         if (Array.isArray(publishedRows) && publishedRows.length > 0) {
             issues = publishedRows.map(summarizeIssueRow);
         }
+    } catch (err) {
+        console.warn('[magazine/index] SSR fallback:', err?.message || err);
+    }
 
-        // The Live Edition strip: this week and next week, from the vault.
+    // The Live Edition strip: this week and next week, from the vault. Loaded on
+    // its own so a failed issue read never hides it (and the reverse).
+    if (sb) {
         try {
             const { loadWeekBoard } = await import('../../../src/lib/magazine/magazineWeekBoard.mjs');
             liveBoard = JSON.parse(JSON.stringify(await loadWeekBoard(sb, { now: new Date() })));
         } catch (boardErr) {
             console.warn('[magazine/index] live board skipped:', boardErr?.message || boardErr);
         }
-    } catch (err) {
-        console.warn('[magazine/index] SSR fallback:', err?.message || err);
     }
 
     const fallbackPeriod = currentIssuePeriod();
