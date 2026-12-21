@@ -230,6 +230,57 @@ export default function ClubCommanderSeoHubPage() {
             >
               Printable Blind Sheets
             </Link>
+            <Link
+              href="/club-commander/payout-structures"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Payout Sheets
+            </Link>
+            <Link
+              href="/club-commander/2027-cardroom-benchmark"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#38bdf8',
+                border: '1px solid rgba(56,189,248,0.45)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              2027 Benchmark Report
+            </Link>
+            <Link
+              href="/club-commander/international"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              International Rooms
+            </Link>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
             {COMMANDER_HUB.highlights.map((h) => (

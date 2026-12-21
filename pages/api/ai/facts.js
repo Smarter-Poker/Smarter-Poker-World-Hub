@@ -87,6 +87,9 @@ export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS) {
       charityAndSocialClubsUrl: 'https://smarter.poker/club-commander/charity-and-social-clubs',
       roomAuditUrl: 'https://smarter.poker/club-commander/room-audit',
       blindStructuresUrl: 'https://smarter.poker/club-commander/blind-structures',
+      payoutStructuresUrl: 'https://smarter.poker/club-commander/payout-structures',
+      benchmark2027Url: 'https://smarter.poker/club-commander/2027-cardroom-benchmark',
+      internationalUrl: 'https://smarter.poker/club-commander/international',
       migrationGuides: [
         'https://smarter.poker/club-commander/migrate-from-bravo-poker-live',
         'https://smarter.poker/club-commander/migrate-from-pokeratlas-tablecaptain',
