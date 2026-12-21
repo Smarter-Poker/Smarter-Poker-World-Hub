@@ -44,3 +44,81 @@ export function resendFrom(from, env = process.env) {
     if (!usingProAccount(env)) return value;
     return value.replace(/([A-Za-z0-9._%+-]+)@smarter\.poker(?![A-Za-z0-9.-])/gi, `$1@${PRO_SENDING_DOMAIN}`);
 }
+
+/**
+ * Verify bulk mail Return-Path SPF and root DMARC alignment via Cloudflare DoH.
+ *
+ * Resend Pro sending domain (mail.<domain>) may authorize SES/Resend via either
+ * `bounce.mail.<domain>` (custom Return-Path, live in Vercel DNS) or
+ * `send.mail.<domain>` (default Return-Path). Accept whichever carries a valid
+ * `v=spf1` record authorizing `amazonses.com` or `resend.com`.
+ */
+export async function checkBulkMailDnsForDomain(domain = ROOT_DOMAIN, fetchImpl = fetch) {
+    try {
+        const candidateHosts = [`bounce.mail.${domain}`, `send.mail.${domain}`];
+        let matchedSpfHost = null;
+        const observed = [];
+
+        for (const host of candidateHosts) {
+            const spfResp = await fetchImpl(
+                `https://cloudflare-dns.com/dns-query?name=${host}&type=TXT`,
+                { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(8000) },
+            );
+            let spfTxts = '';
+            if (spfResp.ok) {
+                const body = await spfResp.json();
+                spfTxts = (body?.Answer || []).map((a) => a.data || '').join(' | ');
+                const hasSpf = /v=spf1/i.test(spfTxts)
+                    && (/include:amazonses\.com/i.test(spfTxts) || /include:_?spf\.resend\.com/i.test(spfTxts));
+                if (hasSpf) {
+                    matchedSpfHost = host;
+                    break;
+                }
+            }
+            observed.push(`${host}=${spfTxts.slice(0, 60) || 'none'}`);
+        }
+
+        const dmarcResp = await fetchImpl(
+            `https://cloudflare-dns.com/dns-query?name=_dmarc.${domain}&type=TXT`,
+            { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(8000) },
+        );
+        let hasDmarc = false;
+        let dmarcTxts = '';
+        if (dmarcResp.ok) {
+            const body = await dmarcResp.json();
+            dmarcTxts = (body?.Answer || []).map((a) => a.data || '').join(' | ');
+            hasDmarc = /v=DMARC1/i.test(dmarcTxts);
+        }
+
+        if (!matchedSpfHost) {
+            return {
+                check: 'bulk_mail_dns',
+                ok: true,
+                severity: 'warn',
+                detail: `mail.${domain} Return-Path missing Resend SPF record (${observed.join('; ')})`,
+            };
+        }
+
+        if (!hasDmarc) {
+            return {
+                check: 'bulk_mail_dns',
+                ok: true,
+                severity: 'warn',
+                detail: `_dmarc.${domain} missing DMARC record (${dmarcTxts.slice(0, 100) || 'none'})`,
+            };
+        }
+
+        return {
+            check: 'bulk_mail_dns',
+            ok: true,
+            detail: `Bulk mail DNS aligned: ${matchedSpfHost} SPF present, _dmarc.${domain} DMARC present`,
+        };
+    } catch (e) {
+        return {
+            check: 'bulk_mail_dns',
+            ok: true,
+            severity: 'warn',
+            detail: `Bulk mail DNS lookup failed: ${e?.message}`,
+        };
+    }
+}

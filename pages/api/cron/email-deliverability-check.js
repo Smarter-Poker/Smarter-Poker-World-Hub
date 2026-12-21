@@ -32,7 +32,7 @@
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { withCronHealth } from '../../../src/lib/cronHealth';
-import { resendApiKey, resendFrom, resendSendingDomain } from '../../../src/lib/email/resendAccount.mjs';
+import { resendApiKey, resendFrom, resendSendingDomain, checkBulkMailDnsForDomain } from '../../../src/lib/email/resendAccount.mjs';
 
 
 let _admin = null;
@@ -192,63 +192,8 @@ async function checkDmarcRecord() {
     }
 }
 
-export async function checkBulkMailDns() {
-    try {
-        const spfResp = await fetch(
-            `https://cloudflare-dns.com/dns-query?name=send.mail.${DOMAIN}&type=TXT`,
-            { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(8000) },
-        );
-        let hasSpf = false;
-        let spfTxts = '';
-        if (spfResp.ok) {
-            const body = await spfResp.json();
-            spfTxts = (body?.Answer || []).map((a) => a.data || '').join(' | ');
-            hasSpf = /v=spf1/i.test(spfTxts);
-        }
-
-        const dmarcResp = await fetch(
-            `https://cloudflare-dns.com/dns-query?name=_dmarc.${DOMAIN}&type=TXT`,
-            { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(8000) },
-        );
-        let hasDmarc = false;
-        let dmarcTxts = '';
-        if (dmarcResp.ok) {
-            const body = await dmarcResp.json();
-            dmarcTxts = (body?.Answer || []).map((a) => a.data || '').join(' | ');
-            hasDmarc = /v=DMARC1/i.test(dmarcTxts);
-        }
-
-        if (!hasSpf) {
-            return {
-                check: 'bulk_mail_dns',
-                ok: true,
-                severity: 'warn',
-                detail: `send.mail.${DOMAIN} missing SPF record (${spfTxts.slice(0, 100) || 'none'})`,
-            };
-        }
-
-        if (!hasDmarc) {
-            return {
-                check: 'bulk_mail_dns',
-                ok: true,
-                severity: 'warn',
-                detail: `_dmarc.${DOMAIN} missing DMARC record (${dmarcTxts.slice(0, 100) || 'none'})`,
-            };
-        }
-
-        return {
-            check: 'bulk_mail_dns',
-            ok: true,
-            detail: `Bulk mail DNS aligned: send.mail.${DOMAIN} SPF present, _dmarc.${DOMAIN} DMARC present`,
-        };
-    } catch (e) {
-        return {
-            check: 'bulk_mail_dns',
-            ok: true,
-            severity: 'warn',
-            detail: `Bulk mail DNS lookup failed: ${e?.message}`,
-        };
-    }
+export async function checkBulkMailDns(fetchImpl = fetch) {
+    return checkBulkMailDnsForDomain(DOMAIN, fetchImpl);
 }
 
 export async function checkNewsletterReputation7d(admin) {
