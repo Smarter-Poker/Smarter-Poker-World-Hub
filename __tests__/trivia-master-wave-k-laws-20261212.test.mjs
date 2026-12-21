@@ -41,7 +41,7 @@ function loadBoundedQueryRoute(route, db) {
     crypto, isValidTriviaUuid, ELIGIBLE_SERVING_SOURCE,
     TRIVIA_STUDY_CATEGORIES, getTrainingSpotForCategory, ...spacedRepetition,
     process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://trivia-boundary.test' } },
-    applyRateLimit: () => true, LIMITS: { read: {}, write: {} },
+    applyRateLimit: () => true, LIMITS: { read: {}, write: {} }, STUDY_SRS_POST_LIMIT: {},
     reportApiError: () => {}, createClient: () => db,
     serviceRoleKeyOrNull: () => 'local-test-placeholder', SERVICE_ROLE_KEY_MISSING: 'missing',
     getServerUserWithFallback: async () => ({ user: { id: '10000000-0000-4000-8000-000000000001' } }),
