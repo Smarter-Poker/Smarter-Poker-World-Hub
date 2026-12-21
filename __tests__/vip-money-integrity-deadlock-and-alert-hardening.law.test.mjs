@@ -1227,6 +1227,7 @@ test('class hardening law: VIP settlement/award functions enforce canonical prof
   const recentFiles = readdirSync(MIGRATIONS_DIR)
     .filter((f) => /^\d{14}_.*\.sql$/.test(f) && f >= '20261201000000')
     .sort();
+  assert.ok(recentFiles.length >= 10, `Expected recent migrations from 20261201 onward, found ${recentFiles.length}`);
 
   const latestBody = new Map();
   const fnRegex =
