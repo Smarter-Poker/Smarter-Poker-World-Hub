@@ -197,6 +197,30 @@ export function sanitizeAttributionUnlockKey(rawKey) {
   return SAFE_UNLOCK_KEY_RE.test(cleaned) ? cleaned : null;
 }
 
+const ATTRIBUTION_SOURCE_ALIASES = Object.freeze({
+  fb: 'facebook',
+  fb_ig: 'facebook',
+  'fb-ig': 'facebook',
+  meta_fb: 'facebook',
+  ig: 'instagram',
+  insta: 'instagram',
+  yt: 'youtube',
+  twitter: 'x',
+});
+
+/**
+ * Canonicalize common paid/social UTM source shorthand (`fb` -> `facebook`,
+ * `ig` -> `instagram`, etc.) so `/api/health/signup` and `/admin/signup-health`
+ * never split one platform into duplicate rows. Leaves `button: ...` untouched.
+ */
+export function canonicalizeAttributionSource(raw) {
+  if (typeof raw !== 'string') return '';
+  const name = raw.trim().toLowerCase();
+  if (!name) return '';
+  if (name.startsWith('button: ')) return name;
+  return ATTRIBUTION_SOURCE_ALIASES[name] || name;
+}
+
 export function sanitizeAttributionExperimentVariant(rawVariant) {
   if (typeof rawVariant !== 'string') return null;
   const cleaned = rawVariant.trim().toLowerCase();
@@ -391,7 +415,7 @@ export function summarizeSignupAttribution(users, options = {}) {
 
     // The site or campaign they came from, then the sign-up button they used.
     for (const label of [meta.acquisition_utm_source || meta.utm_source, meta.seo_source && `button: ${meta.seo_source}`]) {
-      const name = typeof label === 'string' ? label.trim().toLowerCase() : '';
+      const name = canonicalizeAttributionSource(label);
       const tag = name.replace(/^button: /, '');
       if (!sanitizeAttributionUnlockKey(tag)) continue;
       sourceCounts.set(name, (sourceCounts.get(name) || 0) + 1);
