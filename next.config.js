@@ -4866,6 +4866,22 @@ const nextConfig = {
           destination: '/club-commander/international?format=md',
         },
         {
+          source: '/club-commander/demo.md',
+          destination: '/club-commander/demo?format=md',
+        },
+        {
+          source: '/club-commander/templates.md',
+          destination: '/club-commander/templates?format=md',
+        },
+        {
+          source: '/club-commander/badges.md',
+          destination: '/club-commander/badges?format=md',
+        },
+        {
+          source: '/club-commander/compare.md',
+          destination: '/club-commander/compare?format=md',
+        },
+        {
           source: '/club-commander/states/:state.md',
           destination: '/club-commander/states/:state?format=md',
         },

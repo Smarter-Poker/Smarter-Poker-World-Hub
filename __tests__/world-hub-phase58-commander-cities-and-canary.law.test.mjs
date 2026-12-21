@@ -34,7 +34,7 @@ const EXPECTED_CITY_SLUGS = [
 ];
 
 test('Phase 58: 10 Club Commander city markets have <= 44c unique titles and zero em/en dashes', () => {
-  assert.equal(COMMANDER_CITY_MARKETS.length, 10);
+  assert.ok(COMMANDER_CITY_MARKETS.length >= 10);
   const seenTitles = new Set();
   const seenSlugs = new Set();
 

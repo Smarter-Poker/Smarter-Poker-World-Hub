@@ -165,6 +165,54 @@ export const COMMANDER_STATE_MARKETS = [
       'Automatic Publishing To Smarter.Poker Oklahoma Venue And Daily Tournament Pages.',
     ],
   },
+  {
+    slug: 'arizona',
+    code: 'AZ',
+    name: 'Arizona',
+    title: 'Arizona Poker Room Software',
+    heading: 'Arizona & Phoenix Casino Poker Room Management Software',
+    description:
+      'Cloud Waitlists, Synced Tournament Clocks, And Smart TV Displays For Arizona Tribal Casino Poker Rooms Across Phoenix, Scottsdale, And Tucson.',
+    marketFocus: 'Phoenix, Scottsdale & Tucson Casino Poker Floors',
+    highlights: [
+      'Built For High-Volume Arizona Casino Poker Rooms And Seasonal Desert Festivals.',
+      'Real-Time Mobile Waitlists, Seat Alerts, And Multi-Screen Smart TV Floor Clocks.',
+      'Zero Proprietary Display Boxes Required Across Large Casino Floors.',
+      'Automatic Publishing To Smarter.Poker Arizona Venue And Daily Tournament Pages.',
+    ],
+  },
+  {
+    slug: 'washington',
+    code: 'WA',
+    name: 'Washington',
+    title: 'Washington Cardroom Software',
+    heading: 'Washington State Cardroom Waitlist & Clock Software',
+    description:
+      'Cloud Poker Room Management Software For Washington Cardrooms And Tribal Casinos Across Seattle, Tacoma, Spokane, And Vancouver.',
+    marketFocus: 'Pacific Northwest Cardrooms & Spread-Limit Cash Floors',
+    highlights: [
+      'Manage Spread-Limit Cash Waitlists, Must-Move Tables, And Nightly Tournament Clocks.',
+      'Deploy On Existing Floor Tablets And Smart TVs With Zero Server CapEx.',
+      'Publish Live Schedules Directly To Smarter.Poker Washington State Directories.',
+      'Free Zero-Cookie Website Embeds For Cardroom Schedules And Waitlists.',
+    ],
+  },
+  {
+    slug: 'oregon',
+    code: 'OR',
+    name: 'Oregon',
+    title: 'Oregon Poker Club Software',
+    heading: 'Oregon & Portland Social Poker Club Management Software',
+    description:
+      'Cloud Waitlists, Member Check-In, Tournament Clocks, And Smart TV Floor Boards Built For Portland And Oregon Social Poker Clubs.',
+    marketFocus: 'Portland & Oregon Social Poker Clubs & Daily Deepstacks',
+    highlights: [
+      'Purpose-Built For Oregon Social Poker Clubs Running Daily Tournaments And Cash Action.',
+      'Instant Tablet Waitlists, Synced Browser Clocks, And Lobby Smart TV Displays.',
+      'Direct Discovery Across Smarter.Poker Oregon And Pacific Northwest Directories.',
+      'Free Zero-Cookie Live Schedule Widgets For Club Websites.',
+    ],
+  },
 ];
 
 export function findCommanderStateMarket(slug) {

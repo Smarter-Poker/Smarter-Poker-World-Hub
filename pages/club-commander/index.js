@@ -281,6 +281,74 @@ export default function ClubCommanderSeoHubPage() {
             >
               International Rooms
             </Link>
+            <Link
+              href="/club-commander/demo"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#00d4ff',
+                border: '1px solid rgba(0,212,255,0.45)',
+                fontWeight: 800,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Live Interactive Demo
+            </Link>
+            <Link
+              href="/club-commander/compare"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#34d399',
+                border: '1px solid rgba(52,211,153,0.45)',
+                fontWeight: 800,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Software Comparison Matrix
+            </Link>
+            <Link
+              href="/club-commander/templates"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Operator Templates
+            </Link>
+            <Link
+              href="/club-commander/badges"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Verified Room Badges
+            </Link>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
             {COMMANDER_HUB.highlights.map((h) => (
@@ -385,6 +453,9 @@ export default function ClubCommanderSeoHubPage() {
               { slug: 'new-jersey', label: 'New Jersey (NJ)' },
               { slug: 'ohio', label: 'Ohio Clubs (OH)' },
               { slug: 'oklahoma', label: 'Oklahoma Casinos (OK)' },
+              { slug: 'arizona', label: 'Arizona Casinos (AZ)' },
+              { slug: 'washington', label: 'Washington Cardrooms (WA)' },
+              { slug: 'oregon', label: 'Oregon Clubs (OR)' },
             ].map((st) => (
               <Link
                 key={st.slug}
@@ -424,6 +495,21 @@ export default function ClubCommanderSeoHubPage() {
               { slug: 'san-antonio', label: 'San Antonio (TX)' },
               { slug: 'detroit', label: 'Detroit (MI)' },
               { slug: 'atlantic-city', label: 'Atlantic City (NJ)' },
+              { slug: 'phoenix', label: 'Phoenix (AZ)' },
+              { slug: 'san-diego', label: 'San Diego (CA)' },
+              { slug: 'bay-area', label: 'Bay Area (CA)' },
+              { slug: 'orlando', label: 'Orlando (FL)' },
+              { slug: 'jacksonville', label: 'Jacksonville (FL)' },
+              { slug: 'chicago', label: 'Chicago (IL)' },
+              { slug: 'philadelphia', label: 'Philadelphia (PA)' },
+              { slug: 'pittsburgh', label: 'Pittsburgh (PA)' },
+              { slug: 'columbus', label: 'Columbus (OH)' },
+              { slug: 'cleveland', label: 'Cleveland (OH)' },
+              { slug: 'cincinnati', label: 'Cincinnati (OH)' },
+              { slug: 'oklahoma-city', label: 'Oklahoma City (OK)' },
+              { slug: 'tulsa', label: 'Tulsa (OK)' },
+              { slug: 'seattle', label: 'Seattle (WA)' },
+              { slug: 'portland', label: 'Portland (OR)' },
             ].map((ct) => (
               <Link
                 key={ct.slug}

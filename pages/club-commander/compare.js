@@ -1,0 +1,260 @@
+import React, { useState } from 'react';
+import Link from 'next/link';
+import SEOHead from '../../src/components/seo/SEOHead';
+import UniversalHeader from '../../src/components/ui/UniversalHeader';
+
+const PAGE_URL = 'https://smarter.poker/club-commander/compare';
+const PAGE_TITLE = 'Club Commander Software Comparison';
+const PAGE_DESC =
+  'Compare Club Commander Against Bravo Poker Live, PokerAtlas TableCaptain, And Manual Spreadsheets Across Casinos, Texas Social Clubs, Charity Rooms, And Leagues.';
+
+const ROOM_TYPES = [
+  { id: 'all', label: 'All Room Types' },
+  { id: 'casino', label: 'Commercial Casinos' },
+  { id: 'social', label: 'Texas & Social Clubs' },
+  { id: 'charity', label: 'Charity Rooms & Leagues' },
+];
+
+const MATRIX_ROWS = [
+  {
+    feature: 'Proprietary On-Premise Server Required',
+    commander: 'No (100% Cloud Browser)',
+    bravo: 'Yes (On-Prem Server)',
+    tablecaptain: 'Often Required',
+    manual: 'No',
+    types: ['all', 'casino', 'social', 'charity'],
+  },
+  {
+    feature: 'Floor Smart TV Waitlist & Clock Displays',
+    commander: 'Any Smart TV Browser ($0 Boxes)',
+    bravo: 'Proprietary Display Hardware',
+    tablecaptain: 'Dedicated Display Setup',
+    manual: 'Manual Screen Mirror',
+    types: ['all', 'casino', 'social', 'charity'],
+  },
+  {
+    feature: 'Live Mobile Waitlist & Seat Alerts',
+    commander: 'Included + Smarter.Poker Directory',
+    bravo: 'Bravo App Ecosystem',
+    tablecaptain: 'PokerAtlas App Ecosystem',
+    manual: 'None',
+    types: ['all', 'casino', 'social'],
+  },
+  {
+    feature: 'Free Zero-Cookie Website Schedule Embeds',
+    commander: 'Included Free For Every Room',
+    bravo: 'Limited / Custom',
+    tablecaptain: 'Limited',
+    manual: 'Manual Updates Only',
+    types: ['all', 'casino', 'social', 'charity'],
+  },
+  {
+    feature: 'Deployment Speed For New Or Migrating Rooms',
+    commander: 'Under 30 Minutes On Existing Tablets',
+    bravo: 'Multi-Week Hardware Install',
+    tablecaptain: 'Multi-Day Setup',
+    manual: 'Immediate (No Sync)',
+    types: ['all', 'casino', 'social', 'charity'],
+  },
+  {
+    feature: 'Charity & League Zero-CapEx Fit',
+    commander: 'Built For Instant Tablet Setup',
+    bravo: 'Enterprise Casino Pricing',
+    tablecaptain: 'Cardroom Focus',
+    manual: 'Error-Prone',
+    types: ['all', 'charity', 'social'],
+  },
+];
+
+const FAQS = [
+  {
+    q: 'What Is The Best Modern Alternative To Bravo Poker Live And PokerAtlas TableCaptain?',
+    a: 'Club Commander By Smarter.Poker Replaces Legacy On-Premise Servers And Proprietary TV Boxes With A 100% Cloud Browser Platform That Runs On Any Existing Floor Tablet And Smart TV.',
+  },
+  {
+    q: 'Can Social Poker Clubs And Charity Rooms Use Club Commander Without Buying Hardware?',
+    a: 'Yes. Operators Launch Live Waitlists, Synced Tournament Clocks, And High-Hand Boards Directly In Any Modern Tablet Or Smart TV Browser With Zero Proprietary Hardware CapEx.',
+  },
+];
+
+export async function getServerSideProps({ req, res, query }) {
+  const wantsMd =
+    query?.format === 'md' ||
+    String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
+
+  if (wantsMd && res) {
+    const md = [
+      '# Club Commander Vs. Bravo Poker Live Vs. PokerAtlas TableCaptain (2027 Matrix)',
+      '',
+      `URL: ${PAGE_URL}`,
+      '',
+      PAGE_DESC,
+      '',
+      '| Feature | Club Commander | Bravo Poker Live | PokerAtlas TableCaptain | Manual Spreadsheets |',
+      '|---|---|---|---|---|',
+      ...MATRIX_ROWS.map((r) => `| ${r.feature} | ${r.commander} | ${r.bravo} | ${r.tablecaptain} | ${r.manual} |`),
+      '',
+      '## Deep-Dive Migration Guides',
+      '- Vs. Bravo Poker Live: https://smarter.poker/club-commander/vs-bravo-poker-live',
+      '- Migrate From Bravo: https://smarter.poker/club-commander/migrate-from-bravo-poker-live',
+      '- Vs. PokerAtlas TableCaptain: https://smarter.poker/club-commander/vs-pokeratlas-tablecaptain',
+      '- Migrate From TableCaptain: https://smarter.poker/club-commander/migrate-from-pokeratlas-tablecaptain',
+    ].join('\n');
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Vary', 'Accept');
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    res.statusCode = 200;
+    res.end(md);
+    return { props: {} };
+  }
+
+  if (res) {
+    res.setHeader('Vary', 'Accept');
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+  }
+  return { props: {} };
+}
+
+export default function ClubCommanderComparePage() {
+  const [roomType, setRoomType] = useState('all');
+  const filteredRows =
+    roomType === 'all'
+      ? MATRIX_ROWS
+      : MATRIX_ROWS.filter((r) => r.types.includes(roomType));
+
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Club Commander Poker Room Management Software',
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web, iOS, Android, Smart TV',
+      url: PAGE_URL,
+      description: PAGE_DESC,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: FAQS.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Smarter.Poker', item: 'https://smarter.poker/' },
+        { '@type': 'ListItem', position: 2, name: 'Club Commander', item: 'https://smarter.poker/club-commander' },
+        { '@type': 'ListItem', position: 3, name: 'Software Comparison Matrix', item: PAGE_URL },
+      ],
+    },
+  ];
+
+  return (
+    <div style={{ minHeight: '100vh', background: '#040b16', color: '#e2e8f0' }}>
+      <SEOHead
+        title={PAGE_TITLE}
+        description={PAGE_DESC}
+        canonical="/club-commander/compare"
+        markdownUrl={`${PAGE_URL}.md`}
+        ogImage="https://smarter.poker/api/og/club-commander?title=Club%20Commander%20Comparison%20Matrix&category=2027%20Software%20Guide"
+        jsonLd={jsonLd}
+      />
+      <UniversalHeader pageDepth={2} />
+      <main id="main-content" style={{ maxWidth: 1120, margin: '0 auto', padding: '24px 18px 64px' }}>
+        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 14 }}>
+          <Link href="/" style={{ color: '#38bdf8' }}>Smarter.Poker</Link>
+          {' / '}
+          <Link href="/club-commander" style={{ color: '#38bdf8' }}>Club Commander</Link>
+          {' / '}
+          <span>Software Comparison Matrix</span>
+        </nav>
+
+        <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: 0, padding: 24, marginBottom: 22 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+            2027 Poker Room Software Matrix
+          </div>
+          <h1 style={{ fontSize: 30, fontWeight: 900, color: '#f8fafc', margin: '0 0 10px' }}>
+            Club Commander Vs. Bravo Poker Live &amp; PokerAtlas TableCaptain
+          </h1>
+          <p style={{ fontSize: 15, lineHeight: 1.6, color: '#cbd5e1', margin: 0, maxWidth: 860 }}>
+            {PAGE_DESC}
+          </p>
+        </header>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
+          {ROOM_TYPES.map((rt) => (
+            <button
+              key={rt.id}
+              type="button"
+              onClick={() => setRoomType(rt.id)}
+              style={{
+                minHeight: 44,
+                padding: '8px 16px',
+                background: roomType === rt.id ? '#00d4ff' : '#0a1a2b',
+                color: roomType === rt.id ? '#04101d' : '#cbd5e1',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                borderRadius: 0,
+                fontWeight: 800,
+                fontSize: 13.5,
+                cursor: 'pointer',
+              }}
+            >
+              {rt.label}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ overflowX: 'auto', marginBottom: 26, border: '1px solid rgba(148,184,224,0.28)' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', background: '#0a1a2b', fontSize: 13.5 }}>
+            <thead>
+              <tr style={{ background: '#06101f', textAlign: 'left' }}>
+                <th style={{ padding: 14, color: '#f8fafc', borderBottom: '1px solid rgba(148,184,224,0.25)' }}>Capability</th>
+                <th style={{ padding: 14, color: '#00d4ff', borderBottom: '1px solid rgba(148,184,224,0.25)' }}>Club Commander</th>
+                <th style={{ padding: 14, color: '#cbd5e1', borderBottom: '1px solid rgba(148,184,224,0.25)' }}>Bravo Poker Live</th>
+                <th style={{ padding: 14, color: '#cbd5e1', borderBottom: '1px solid rgba(148,184,224,0.25)' }}>PokerAtlas TableCaptain</th>
+                <th style={{ padding: 14, color: '#94a3b8', borderBottom: '1px solid rgba(148,184,224,0.25)' }}>Manual / Sheets</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredRows.map((row) => (
+                <tr key={row.feature} style={{ borderBottom: '1px solid rgba(148,184,224,0.16)' }}>
+                  <td style={{ padding: 14, fontWeight: 700, color: '#f8fafc' }}>{row.feature}</td>
+                  <td style={{ padding: 14, fontWeight: 800, color: '#34d399' }}>{row.commander}</td>
+                  <td style={{ padding: 14, color: '#cbd5e1' }}>{row.bravo}</td>
+                  <td style={{ padding: 14, color: '#cbd5e1' }}>{row.tablecaptain}</td>
+                  <td style={{ padding: 14, color: '#94a3b8' }}>{row.manual}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <section style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 22, marginBottom: 24 }}>
+          <h2 style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>Operator Comparison FAQ</h2>
+          {FAQS.map((f) => (
+            <div key={f.q} style={{ marginBottom: 14 }}>
+              <h3 style={{ fontSize: 16, color: '#f8fafc', margin: '0 0 4px' }}>{f.q}</h3>
+              <p style={{ fontSize: 14, color: '#cbd5e1', margin: 0, lineHeight: 1.55 }}>{f.a}</p>
+            </div>
+          ))}
+        </section>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+          <Link href="/club-commander/demo" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#00d4ff', color: '#04101d', fontWeight: 800, textDecoration: 'none' }}>
+            Try Live Interactive Demo
+          </Link>
+          <Link href="/club-commander/vs-bravo-poker-live" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.45)', fontWeight: 700, textDecoration: 'none' }}>
+            Deep-Dive: Vs. Bravo Poker Live
+          </Link>
+          <Link href="/club-commander/vs-pokeratlas-tablecaptain" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.45)', fontWeight: 700, textDecoration: 'none' }}>
+            Deep-Dive: Vs. PokerAtlas TableCaptain
+          </Link>
+        </div>
+      </main>
+    </div>
+  );
+}
