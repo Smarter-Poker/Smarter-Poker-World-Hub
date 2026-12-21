@@ -265,6 +265,9 @@ test('3. [QuickSpotDrill] 4-color combo card parser & pill fallback, GPU timer &
       CalendarDays: () => null,
     },
     '../../lib/authUtils': { authedFetch: async () => ({ ok: true, json: async () => ({}) }) },
+    // The drill's paced sender and refusal wording: the real modules (plain functions, no network).
+    '../../lib/sandbox/quickDrillTransport.mjs': await import(pathToFileURL(path.join(ROOT, 'src/lib/sandbox/quickDrillTransport.mjs')).href),
+    '../../lib/refusedRequest.mjs': await import(pathToFileURL(path.join(ROOT, 'src/lib/refusedRequest.mjs')).href),
     '../../lib/personal-assistant/lockedDrillResult': { lockedDrillResult: () => ({}) },
     '../../lib/personal-assistant/persistenceContract': { readPersistenceResponse: async () => ({}) },
     '../../lib/sandbox/leakReview': { gradeReview: () => ({}), migrateRecord: (r) => r, SCHEMA_VERSION: 3 },

@@ -810,9 +810,12 @@ test('4. telemetry + admin/academy-analytics support placement_start, placement_
     ],
   });
 
+  // Only the production site stores funnel rows (isProductionRuntime), so this
+  // handler is told it is the production site.
   const telemetryHandler = createAcademyTelemetryHandler({
     supabase: db,
     rateLimitFn: () => true,
+    env: { VERCEL_ENV: 'production' },
   });
 
   // Client queue -> telemetry endpoint round-trip for placement_* and all 5 pack_* IDs

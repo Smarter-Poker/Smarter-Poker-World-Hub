@@ -9,6 +9,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { applyRateLimit, LIMITS, durableCallerKey, durableRateLimitAllows } from '../../../src/lib/apiRateLimit';
 import { normalizeSearchGap } from '../../../src/lib/poker-near-me/discoverySearch.mjs';
+import { isProductionRuntime } from '../../../src/lib/isProductionRuntime.mjs';
 
 let serviceSb = null;
 function getServiceClient() {
@@ -117,7 +118,10 @@ export default async function handler(req, res) {
       city: typeof body.city === 'string' ? body.city.slice(0, 64) : '',
       state: stateCode || '',
     });
-    const sb = gapRecord ? getServiceClient() : null;
+    // Only the production site keeps search demand. CI builds and preview
+    // deployments hold the same database key; without this their browser
+    // tests add rows and use up the durable counter. The answer stays 204.
+    const sb = gapRecord && isProductionRuntime(process.env) ? getServiceClient() : null;
     // Shares the durable per-address cap of /api/poker/search-gaps (same
     // key), since both write the same table. Over the cap, or with the
     // counter unreachable, the row is not written; the answer stays 204.

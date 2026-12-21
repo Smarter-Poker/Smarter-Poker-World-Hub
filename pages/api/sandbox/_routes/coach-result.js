@@ -5,7 +5,8 @@
  */
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
-import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../../src/lib/apiRateLimit';
+import { QUICK_DRILL_RESULT_LIMIT } from '../../../../src/lib/sandbox/quickDrillBudget.mjs';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { checkSandboxAccess, isFeatureAccessible } from '../../../../src/lib/personal-assistant/contextAuthority';
 import { ephemeralResult, persistedResult, persistenceFailure } from '../../../../src/lib/personal-assistant/persistenceContract';
@@ -100,8 +101,10 @@ export default async function handler(req, res) {
       }
 
       // Unbounded writes feed the leaderboard/session-stats aggregations —
-      // limit before doing any work.
-      if (!applyRateLimit(req, res, LIMITS.write)) return;
+      // limit before doing any work. The cap is the most the drill is built
+      // to send (quickDrillBudget.mjs), not the generic write cap, which a
+      // spot every two seconds passes.
+      if (!applyRateLimit(req, res, QUICK_DRILL_RESULT_LIMIT)) return;
 
       try {
           const supabase = getSupabase();
