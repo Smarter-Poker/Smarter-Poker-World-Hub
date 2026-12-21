@@ -13,16 +13,27 @@ const line = {display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8};
 const field = {width:'100%', boxSizing:'border-box', padding:10, borderRadius:8, border:'1px solid #8898ac',
     background:'#fff', color:'#131d2c', fontSize:16};
 
-const templateKey = (actor, kind) => 'sp:join-template:' + actor + ':' + kind;
-function readTemplate(actor, kind) {
+const templateKey = (actor, kind, scope) => 'sp:join-template:' + actor + ':' + kind + (scope ? ':' + scope : '');
+function templateScopes(people) {
+    const scopes = [{id:'', name:'All Clubs'}];
+    const first = people[0];
+    if (first && people.every(p=>p.clubId===first.clubId)) {
+        scopes.push({id:first.clubId, name:first.club});
+        if (first.campaign && people.every(p=>p.campaign===first.campaign)) {
+            scopes.push({id:first.clubId+':'+first.campaign, name:first.club+' / '+first.campaign});
+        }
+    }
+    return scopes;
+}
+function readTemplate(actor, kind, scope) {
     try {
-        return window.localStorage.getItem(templateKey(actor, kind)) || WELCOME_TEMPLATES[kind];
+        return window.localStorage.getItem(templateKey(actor, kind, scope)) || WELCOME_TEMPLATES[kind];
     } catch {
         return WELCOME_TEMPLATES[kind];
     }
 }
 
-export default function JoinWelcomeToolbar({ notifications, onSent, textColor }) {
+export default function JoinWelcomeToolbar({ notifications, onSent, textColor, subset = false }) {
     const locked = useRef(false);
     const mounted = useRef(true);
     useEffect(() => {
@@ -37,16 +48,26 @@ export default function JoinWelcomeToolbar({ notifications, onSent, textColor })
     const eligible = welcomeRecipients(notifications, actor);
     const selected = draft?.people.filter(p => !draft.omit.includes(p.id)) || [];
     const preview = welcomePreview(selected, draft?.template);
+    const changed = selected.some(person=>!eligible.some(member=>member.id===person.id &&
+        member.recipientId===person.recipientId && member.clubId===person.clubId &&
+        member.campaign===person.campaign && member.player===person.player));
 
     const open = () => {
-        setDraft({actor, kind:'Welcome', template:readTemplate(actor, 'Welcome'),
-            people:eligible.slice(0, WELCOME_LIMIT), omit:[]});
+        const people = eligible.slice(0, WELCOME_LIMIT);
+        const scopes = templateScopes(people);
+        let scope = '';
+        try {
+            scope = [...scopes].reverse().find(s =>
+                window.localStorage.getItem(templateKey(actor,'Welcome',s.id)))?.id || '';
+        } catch { /* The default template works without device storage. */ }
+        setDraft({actor, kind:'Welcome', template:readTemplate(actor,'Welcome',scope),
+            people, scopes, scope, omit:[]});
         setFeedback('');
         setResults([]);
     };
     const save = reset => {
         try {
-            const key = templateKey(draft.actor, draft.kind);
+            const key = templateKey(draft.actor, draft.kind, draft.scope);
             if (reset) {
                 window.localStorage.removeItem(key);
                 setDraft({...draft, template:WELCOME_TEMPLATES[draft.kind]});
@@ -59,7 +80,7 @@ export default function JoinWelcomeToolbar({ notifications, onSent, textColor })
         }
     };
     const confirm = async () => {
-        if (locked.current || !validPreview(preview)) return;
+        if (locked.current || changed || !validPreview(preview)) return;
         locked.current = true;
         setBusy(true);
         setFeedback('');
@@ -84,17 +105,27 @@ export default function JoinWelcomeToolbar({ notifications, onSent, textColor })
         <section aria-label="Club Welcomes" style={{color:textColor, maxWidth:680, margin:'0 auto',
             boxSizing:'border-box', padding:'10px 12px', fontSize:14, overflowWrap:'anywhere'}}>
             {!draft && eligible.length > 0 && <div style={line}>
-                <button type="button" style={choice(true)} onClick={open}>Welcome All ({eligible.length})</button>
+                <button type="button" style={choice(true)} onClick={open}>{subset ? 'Welcome Selected' : 'Welcome All'} ({eligible.length})</button>
                 <span>Review Before Sending</span>
             </div>}
             {draft && <div style={{display:'grid', gap:10, gridTemplateColumns:'minmax(0, 1fr)'}}>
                 <strong>Review Club Welcomes</strong>
+                {changed && !busy && <span role="status">Selection Changed. Cancel And Review Again Before Sending.</span>}
                 <span>One Private Message Per Selected Player From Your Account.
                     {eligible.length > WELCOME_LIMIT && ' Review The First 30 Matching Players In This Batch.'}</span>
+                {draft.scopes.length>1 && <label>Template For
+                    <select style={field} disabled={busy} value={draft.scope} onChange={event=>{
+                        const scope=event.target.value;
+                        setDraft({...draft,scope,template:readTemplate(draft.actor,draft.kind,scope)});
+                        setFeedback('');
+                    }}>
+                        {draft.scopes.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                </label>}
                 <label>Template
                     <select style={field} disabled={busy} value={draft.kind} onChange={event => {
                         const kind = event.target.value;
-                        setDraft({...draft, kind, template:readTemplate(draft.actor, kind)});
+                        setDraft({...draft, kind, template:readTemplate(draft.actor, kind, draft.scope)});
                         setFeedback('');
                     }}>
                         {Object.keys(WELCOME_TEMPLATES).map(name => <option key={name}>{name}</option>)}
@@ -127,7 +158,7 @@ export default function JoinWelcomeToolbar({ notifications, onSent, textColor })
                     })}
                 </div>
                 <div style={line}>
-                    <button type="button" disabled={busy || !validPreview(preview)} style={choice(true)} onClick={confirm}>
+                    <button type="button" disabled={busy || changed || !validPreview(preview)} style={choice(true)} onClick={confirm}>
                         {busy ? 'Sending...' : 'Confirm And Send (' + preview.length + ')'}
                     </button>
                     <button type="button" disabled={busy} style={choice()} onClick={() => {setDraft(null); setFeedback('');}}>Cancel</button>

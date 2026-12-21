@@ -66,7 +66,7 @@ async function readClubJoinContext(db, viewerId, notices) {
         row.user_id === viewerId && uuidOrNull(row.id)).map(([row]) => row.id);
     if (!ids.length) return new Map();
     try {
-        const {data, error} = await db.rpc('club_join_card_context', {p_viewer:viewerId, p_notices:ids});
+        const {data, error} = await db.rpc('club_join_follow_up_context', {p_viewer:viewerId, p_notices:ids, p_details:false});
         if (error || !Array.isArray(data)) throw error || new Error('Invalid Receipt Result');
         return new Map(data.map(row => [row.notification_id, row]));
     } catch (error) {
@@ -75,7 +75,9 @@ async function readClubJoinContext(db, viewerId, notices) {
     }
 }
 
-function adminDetails(record) {
+function adminDetails(record, benefits) {
+    const history = Array.isArray(record.history) ? record.history : [];
+    const ticket = benefits?.ticket;
     const onboarding = {
         firstLogin: record.first_login ?? null,
         firstGame: record.first_game ?? null,
@@ -84,7 +86,16 @@ function adminDetails(record) {
     return {
         onboarding,
         // Tournament entry is optional. A cash player may never enter one.
-        needsOnboarding: onboarding.firstLogin === false || onboarding.firstGame === false,
+        needsOnboarding: onboarding.firstLogin === false || onboarding.firstGame === false || record.onboarding_complete === false,
+        setupComplete: record.onboarding_complete ?? null,
+        phoneVerified: record.phone_verified ?? null,
+        welcomedBy: record.welcomed_by || null,
+        history,
+        returning: history.length > 0 ? true : record.confirmed_at ? false : null,
+        campaign: ticket?.campaign || null,
+        acquisition: ticket?.paid ? 'Ad' : ticket || benefits?.acceptedInvite ? 'Invite'
+            : record.referrer_name ? 'Referral' : 'No Recorded Referral',
+        followUp: record.follow_up || null,
         agentName: record.agent_name || null,
         referrerName: record.referrer_name || null,
     };
@@ -180,8 +191,12 @@ export async function enrichClubJoinNotices(supabase, rows, viewerId) {
                 clubName: name,
                 state,
                 ...(active ? { canWelcome, detailsUnavailable: context === null } : {}),
-                ...(record ? { playerNumber: record.player_number || null } : {}),
-                ...(manage ? adminDetails(record) : {}),
+                ...(!notice.requested ? { stale: !active || (!record && context !== null) } : {}),
+                ...(record ? {
+                    playerNumber: record.player_number || null, welcomedAt: record.welcomed_at || null,
+                    confirmedAt: record.confirmed_at || null, recipientRole: record.recipient_role,
+                } : {}),
+                ...(manage ? adminDetails(record, benefits?.get(n)) : {}),
                 ...benefits?.get(n),
                 ...(welcomed ? { welcomed } : {}),
                 canReview: reviewer.has(notice.clubId),

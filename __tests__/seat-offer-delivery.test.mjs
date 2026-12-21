@@ -131,7 +131,7 @@ test('the sweep runs at both moments the worker is provably alive, never on a ti
         'the sweep must not depend on a timer surviving service-worker eviction'
     );
     // Push arrival, and notification click.
-    assert.match(SW, /sweepExpiredNotifications\(\)\s*\n\s*\.then\(\(\) => join \? showClubJoinOnce\(title, options\) : self\.registration\.showNotification/);
+    assert.match(SW, /sweepExpiredNotifications\(\)\s*\n\s*\.then\(\(\) => join \? showClubJoinOnce\(title, options, checkDisplay, deliveryReceipt\)\.catch\(\(\) => false\) : self\.registration\.showNotification/);
     assert.match(SW, /event\.waitUntil\(sweepExpiredNotifications\(\)\)/);
 });
 

@@ -15,10 +15,21 @@ export function notificationMessageText(notification) {
   const text = String(message);
   // The feed already prints the current player name in bold. A receipt
   // also has the alias at join time, which can now be a different name.
-  if ((notification.type === 'club_invite_joined' || notification.type === 'member_joined') && notification.actor_name &&
-      notification.actor_name !== notification.title && notification.data?.referee_id &&
-      notification.data?.club_id) {
-    return text.replace(/^.+? (?=Joined (?!On )|Requested To Join )/i, '');
+  if ((notification.type === 'club_invite_joined' || notification.type === 'member_joined') &&
+      notification.actor_name && notification.data?.club_id) {
+    const name = String(notification.actor_name);
+    // Legacy membership rows sometimes have only actor_id and the title
+    // can be the alias itself. Match the complete literal prefix first.
+    if (text.slice(0, name.length + 1).toLowerCase() === name.toLowerCase() + ' ' &&
+        /^(Joined (?!On )|Requested To Join )/i.test(text.slice(name.length + 1))) {
+      return text.slice(name.length + 1);
+    }
+    // An unresolved profile may leave “New Member Joined” as the bold
+    // heading. Keep the historical name unless we have an actual player.
+    if (name !== notification.title && (notification.data.referee_id ||
+        (notification.actor_id && notification.actor_username === name))) {
+      return text.replace(/^.+? (?=Joined (?!On )|Requested To Join )/i, '');
+    }
   }
   if (notification?.type !== 'financial_digest') return text;
   return text.replace(BARE_FIGURE, (_m, lead, sign, whole, cents = '') => {

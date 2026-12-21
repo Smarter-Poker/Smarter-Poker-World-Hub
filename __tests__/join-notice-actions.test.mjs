@@ -240,3 +240,17 @@ test('incomplete signup or failed membership and attribution reads never announc
     }
     assert.deepEqual(delivered, []);
 });
+
+test('legacy Kings and Midway titles do not repeat the alias or hide a name behind a generic title', async () => {
+    const { notificationMessageText } = await import('../src/lib/notificationMessageText.mjs');
+    const row = joined('active',{type:'member_joined', data:{club_id:CLUB}, actor_name:'Postdeploy741E9543Ad',
+        title:'Postdeploy741E9543Ad', message:'Postdeploy741E9543Ad Joined Midway Union.'});
+    assert.equal(notificationMessageText(row),'Joined Midway Union.');
+    assert.equal(notificationMessageText({...row,title:'New Member Joined', actor_name:'New Member Joined'}),row.message);
+    assert.equal(notificationMessageText({...row,title:'New Member Joined', actor_name:'NewAlias', actor_username:'NewAlias'}),'Joined Midway Union.');
+    assert.equal(notificationMessageText({...row,title:'Joe1962',actor_name:'Joe1962',type:'club_invite_joined',
+        message:'Joe1962 Joined KINGS CLUB From Your Invite.'}), 'Joined KINGS CLUB From Your Invite.');
+    assert.equal(notificationMessageText({...row,actor_name:'A Joined B',message:'A Joined B Joined Midway Union.'}),'Joined Midway Union.');
+    assert.equal(notificationMessageText({...row,actor_name:'Alias',message:'Alias Joined On Monday.'}), 'Alias Joined On Monday.');
+    assert.equal(notificationMessageText({...row,type:'home_group_friend_joined'}),row.message);
+});

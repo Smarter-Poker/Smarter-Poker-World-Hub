@@ -349,7 +349,7 @@ export function UnreadProvider({ children }) {
                             publish('INSERT', payload);
                             if (payload.new?.data?.join_delivery === true && payload.new.user_id === userId) {
                                 void import('../lib/notifications/joinSound.mjs')
-                                    .then(({ playJoinSound }) => playJoinSound(payload.new, () => identityRef.current))
+                                    .then(({ playJoinSound }) => playJoinSound(payload.new, () => identityRef.current, window, Date.now(), getAccessToken))
                                     .catch(error => console.warn('[UnreadProvider] Join sound unavailable:', error?.name));
                             }
                             // A received message is the moment an alert is most

@@ -1,3 +1,4 @@
+import { verifyJoinFollowUp } from './helpers/club-join-follow-up.mjs';
 import { verifyJoinOperations } from './helpers/club-join-operations.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,7 +34,7 @@ test('each confirmed club admission has one receipt per recipient across callbac
     const closedConnections = [];
     try {
         assert.match(run('postgres', ['--version']), /\b17\./);
-        run('initdb', ['-D', data, '-U', 'postgres', '-A', 'trust', '--no-locale', '--encoding=UTF8']);
+        run('initdb', ['--no-sync', '-D', data, '-U', 'postgres', '-A', 'trust', '--no-locale', '--encoding=UTF8']);
         run('pg_ctl', ['-D', data, '-l', join(dir, 'server.log'), '-o', `-c listen_addresses=127.0.0.1 -c unix_socket_directories='' -p ${port}`, '-w', 'start']);
         started = true;
         pool = new pg.Pool({ host: '127.0.0.1', port, user: 'postgres', database: 'postgres', max: 8 });
@@ -230,6 +231,7 @@ test('each confirmed club admission has one receipt per recipient across callbac
         assert.equal(await value("SELECT count(*)::int FROM notifications WHERE id IN ($1,$2) AND data ? 'welcome_sent_at'",[newId,adminJoin]),2);
         assert.equal(await value("SELECT count(*)::int FROM messenger_send_requests WHERE request_id IN ($1,$2)",[newId,adminJoin]),1);
         await send(randomUUID(),admin,adminRoom); // Unrelated Messenger sends remain independent.
+        await verifyJoinFollowUp({ q, value, migration, host, admin, member, newId, adminJoin, agent, agentNotice, id });
         await verifyJoinOperations({ q, value, migration, club, host, admin, member, freshProbe, newId });
         await q(welcome.slice(welcome.indexOf('-- BEGIN;')).replace(/^-- ?/gm,''));
         await q(isolation.slice(isolation.indexOf('-- BEGIN;')).replace(/^-- ?/gm,''));

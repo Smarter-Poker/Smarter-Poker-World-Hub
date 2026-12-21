@@ -142,7 +142,16 @@ export default async function handler(req, res) {
             }
             ids = [...new Set(raw)];
         }
-        const { history = '', search = '' } = req.query;
+        const { history = '', search = '', clubId, since, until, tracked } = req.query;
+        const validId = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+        const validTime = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
+            Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+        const savedIds = typeof tracked === 'string' ? tracked.split(',') : [];
+        if ((clubId !== undefined && (!history || !validId(clubId))) ||
+            (tracked !== undefined && (history !== 'joins' || !savedIds.length || savedIds.length > 30 || !savedIds.every(validId))) ||
+            ((since !== undefined || until !== undefined) && (!history || !validTime(since) || !validTime(until) || since >= until))) {
+            return res.status(400).json({ success: false, error: 'Invalid Join History Scope' });
+        }
         if (!['', 'joins', 'dismissed'].includes(history) || typeof search !== 'string' ||
             search.length > 80 || (!history && search) || /[\x00-\x1f*]/.test(search)) {
             return res.status(400).json({ success: false, error: 'Invalid Join History Search' });
@@ -176,11 +185,15 @@ export default async function handler(req, res) {
             // Search the original player/club text before pagination. Never splice
             // untrusted text into a PostgREST .or() expression.
             personal.or('type.eq.member_joined,and(type.eq.club_invite_joined,or(data->>join_delivery.eq.true,data->>membership_status.in.(active,approved)))');
+            if (clubId) personal.eq('data->>club_id', clubId.toLowerCase());
+            if (since) personal.gte('created_at', since).lt('created_at', until);
+            // Intersect targeted refreshes with tracked receipts before querying.
+            if (savedIds.length) ids = ids ? ids.filter(id=>savedIds.includes(id)) : savedIds;
             if (search.trim()) personal.ilike('message', '%' + search.trim().replace(/[\\%_]/g, '\\$&') + '%');
         }
         const [socialResult, followsResult] = await Promise.all([
             // in-list: bounded by 30 validated notification UUIDs
-            afterCursor(ids ? personal.in('id', ids) : personal, 'social', cursor)
+            ids?.length === 0 ? { data: [] } : afterCursor(ids ? personal.in('id', ids) : personal, 'social', cursor)
                 .order('created_at', { ascending: false })
                 .order('id', { ascending: false })
                 .limit(limit + 1),
@@ -470,6 +483,7 @@ export default async function handler(req, res) {
         const payload = {
             success: true,
             notifications: enriched,
+            serverTime: Date.now(),
             totalUnread,
             nextCursor,
         };

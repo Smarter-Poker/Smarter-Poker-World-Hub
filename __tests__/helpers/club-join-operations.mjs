@@ -1,3 +1,4 @@
+import { verifyBoundaries } from './club-join-boundaries.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
@@ -62,12 +63,48 @@ export async function verifyJoinOperations({ q, value, migration, club, host, ad
     assert.equal(ops.campaigns.find(r=>r.source==='source').joins,1);
     assert.equal(ops.campaigns.find(r=>r.source==='other').joins,0);
     assert.equal(ops.tickets,1);
+    const rollbackBoundaries = await verifyBoundaries({q,value,migration,club,host,admin,freshProbe});
+    const routing=migration('20261221014002_join_device_attempts');
+    const explorer=migration('20261221015103_club_join_report');
+    await q(routing);
+    await q(`ALTER TABLE push_outbox ADD COLUMN failure_reason text;
+      CREATE TABLE ca_session_bindings(user_id uuid, bound_at timestamptz);
+      CREATE INDEX bindings_lookup ON ca_session_bindings(user_id);
+      CREATE INDEX players_lookup ON tournament_players(user_id);`);
+    await q(explorer);
+    await q("INSERT INTO public.club_join_push_attempts(notification_id,subscription_id,recipient_user_id,route,transport,rotation_revision,registration_hash,is_backup,single_device,outcome) VALUES($1,$2,$3,'immediate','webpush',1,sha256('fixture'::bytea),false,true,'accepted')",[newId,admin,host]);
+    await q("UPDATE club_invite_attributions SET joined_at=now()-interval '1 hour' WHERE code='MATCH'");
+    const tournament=randomUUID();
+    await q("INSERT INTO tournaments VALUES ($1,$2,'completed',now())",[tournament,club]);
+    await q("INSERT INTO tournament_players VALUES ($1,$2,'eliminated')",[broken,tournament]);
+    const browse=(search='',at=null,cursor=null)=>value("SELECT club_join_report((now() AT TIME ZONE 'UTC')::date-45,(now() AT TIME ZONE 'UTC')::date+1,'25450',$1,$2,$3)",[search,at,cursor]);
+    const detailReport=await browse(member);
+    assert.equal(detailReport.players,1);
+    const current=detailReport.rows.find(e=>e.closed_at==null);
+    const displayed=current.deliveries.find(d=>d.notification_id===newId).devices[0];
+    assert.equal(displayed.route,'immediate');
+    assert.equal(displayed.outcome,'accepted');
+    assert.ok(displayed.displayed_at && !JSON.stringify(displayed).includes(admin));
+    const campaign=(await browse()).campaigns.find(c=>c.source==='source');
+    assert.equal(campaign.tournament,1);
+    assert.equal(campaign.joined,1);
+    await assert.rejects(q("SELECT club_join_report('2024-01-01','2025-01-01','','',null,null)"),{code:'22023'});
+    await q("UPDATE club_join_admissions SET confirmed_at=now()-interval '32 days' WHERE member_user_id=$1",[broken]);
+    await q("INSERT INTO ca_session_bindings SELECT $1,now()-interval '32 days'+day*interval '1 day'+interval '10 minutes' FROM unnest(ARRAY[0,1,7,30]) day",[broken]);
+    const sessions=(await browse(broken)).sessions;
+    assert.deepEqual(sessions,{first:1,second:1,d1:1,d7:1,d30:1,n1:1,n7:1,n30:1});
     await q('ANALYZE club_members');
-    for (const size of [100,500,1000]) {
+    for (const size of [100,500,1000,5000,10000]) {
         const ids = Array.from({ length:size },()=>randomUUID());
         await q('INSERT INTO profiles(id) SELECT unnest($1::uuid[])',[ids]);
         const start = performance.now();
-        await q('INSERT INTO club_members(club_id,user_id,invited_by) SELECT $1,unnest($2::uuid[]),$3',[club,ids,host]);
+        // Eight independent transactions contend for the same recipient. The
+        // small release cases also verify bulk ingestion in one transaction.
+        const lanes = size >= 5000 ? 8 : 1;
+        await Promise.all(Array.from({length:lanes},(_,i)=>q(
+            'INSERT INTO club_members(club_id,user_id,invited_by) SELECT $1,unnest($2::uuid[]),$3',
+            [club,ids.slice(i*size/lanes,(i+1)*size/lanes),host])));
+        await q('ANALYZE club_join_deliveries; ANALYZE club_join_admissions; ANALYZE club_members; ANALYZE notifications; ANALYZE push_outbox');
         const stats=(await q(`SELECT count(*)::int AS rows,count(distinct d.member_user_id)::int AS players
             FROM club_join_deliveries d JOIN notifications n ON n.id=d.notification_id
             JOIN push_outbox o ON o.id=n.id AND o.recipient_user_id=n.user_id
@@ -77,5 +114,15 @@ export async function verifyJoinOperations({ q, value, migration, club, host, ad
         assert.equal((await report()).timeline.length,40);
         console.log('Confirmed joins',size,'insert + verify ms',Math.round(end-start),'report ms',Math.round(performance.now()-end));
     }
+    const started=performance.now();
+    const page=await browse();
+    assert.equal(page.rows.length,100);
+    assert.ok(page.hasMore);
+    const last=page.rows.at(-1);
+    const next=await browse('',last.confirmed_at,last.admission_id);
+    assert.equal(new Set([...page.rows,...next.rows].map(r=>r.admission_id)).size,200);
+    console.log('Two pages, full cohort and retention ms',Math.round(performance.now()-started));
+    for (const source of [explorer,routing]) await q(source.slice(source.indexOf('-- BEGIN;')).replace(/^-- ?/gm,''));
+    await rollbackBoundaries();
     for (const sql of release.reverse()) await q(sql.slice(sql.indexOf('-- BEGIN;')).replace(/^-- ?/gm,''));
 }

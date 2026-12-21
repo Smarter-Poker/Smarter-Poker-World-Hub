@@ -164,6 +164,13 @@ test('the mounted toolbar requires review and explicit confirmation, permits des
     assert.equal(field().props.value,'Hi {player}');
     act(()=>view.root.findAllByType('input')[1].props.onChange());
     assert.equal(io.starts.length,0);
+    const update=notifications=>act(()=>view.update(React.createElement(exports.default,
+        {notifications,onSent:ids=>refresh.push(ids)})));
+    update([rows[1]]);
+    assert.equal(button('Confirm And Send (1)').props.disabled,true);
+    await act(async()=>button('Confirm And Send (1)').props.onClick());
+    assert.equal(io.starts.length,0);
+    update(rows);
     const confirm=button('Confirm And Send (1)').props.onClick;
     await act(async()=>{await Promise.all([confirm(),confirm()]);});
     assert.deepEqual(io.starts,[{otherUserId:id(101),welcomeNotice:id(1)}]);
@@ -187,4 +194,18 @@ test('a single-card draft validates the receipt before opening a personal DM, or
     assert.deepEqual(calls,[{otherUserId:id(101),welcomeNotice:id(1)},
         {otherUserId:id(102),contextEntityId:id(555),contextEntityType:'club'}]);
     assert.match(page,/await handleStartConversation\(data, '', welcomeNotice\)/);
+});
+
+test('recheck campaign, stale and dismissed receipts before sending scoped welcomes',async()=>{
+    const item=join(4);
+    item.joinNotice.campaign='December';
+    const before=preview([item]);
+    assert.equal(before[0].campaign,'December');
+    for(const changed of [{...item, data:{join_dismissed:true}}, {...item,data:{join_closed:true}},
+        {...item,joinNotice:{...item.joinNotice,campaign:'January'}},
+        {...item,joinNotice:{...item.joinNotice,stale:true}}]){
+        const io=transport([changed]);
+        await sendWelcomePreview(before,io);
+        assert.equal(io.starts.length,0);
+    }
 });

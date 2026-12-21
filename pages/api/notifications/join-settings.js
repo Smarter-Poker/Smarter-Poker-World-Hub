@@ -17,7 +17,7 @@ function validChange({ scope, key, value, id }) {
         if (key === 'primaryDevice') return value === 'all' || uuid(value);
         if (key === 'mutedUntil') return [0, 15, 60, 240, 1440, 10080].includes(value);
         return (key === 'reset' && value === true) ||
-            (['favoritesOnly', 'daily'].includes(key) && typeof value === 'boolean');
+            (['favoritesOnly', 'daily', 'privatePreview', 'singleDevice', 'failover'].includes(key) && typeof value === 'boolean');
     }
     if (typeof value !== 'boolean') return false;
     if (scope === 'events') return types.includes(id) && flags.includes(key);
@@ -78,17 +78,24 @@ async function settings(db, userId) {
 
 export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
-    if (!['GET','PATCH','DELETE'].includes(req.method)) {
-        res.setHeader('Allow', 'GET, PATCH, DELETE');
+    if (!['GET','POST','PATCH','DELETE'].includes(req.method)) {
+        res.setHeader('Allow', 'GET, POST, PATCH, DELETE');
         return res.status(405).json({ error: 'Method not allowed' });
     }
-    if (!applyRateLimit(req, res, { max: 60, windowMs: 60_000, scope: 'join-settings' })) return;
+    if (!applyRateLimit(req, res, { max: 60, windowMs: 60_000, scope: req.method === 'POST' ? 'join-foreground' : 'join-settings' })) return;
     try {
         const db = createClient();
         const { user } = await getServerUserWithFallback(req, db);
         if (!user?.id) return res.status(401).json({ error: 'Not authenticated' });
         if (req.method === 'GET') return res.status(200).json(await settings(db, user.id));
         const body = req.body || {};
+        if (req.method === 'POST') {
+            if (!uuid(body.id)) return res.status(400).json({ error: 'Invalid join' });
+            const claimed = await read(db.rpc('reserve_join_foreground', {
+                p_user: user.id, p_id: body.id, p_device: typeof body.device === 'string' ? body.device.slice(0,64) : null,
+            }));
+            return res.status(200).json({ claimed: claimed === true });
+        }
         if (req.method === 'DELETE' && uuid(body.id)) {
             const device = await read(db.from('push_subscriptions').select('endpoint')
                 .eq('user_id', user.id).eq('id', body.id).eq('is_active', true).maybeSingle());

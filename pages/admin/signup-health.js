@@ -22,6 +22,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
+import JoinExplorer from '../../src/components/admin/JoinExplorer';
 import GrowthScorecard from '../../src/components/admin/GrowthScorecard';
 import { loadGrowthScorecard } from '../../src/lib/acquisition/growthScorecard.mjs';
 import { loadRecentSignupAttribution, loadRealHumanSignupActivity } from '../../src/lib/acquisition/attributionSummary.mjs';
@@ -928,6 +929,7 @@ export default function SignupHealthDashboard(props) {
                         ))}
                     </div>
                 ) : <p role="status">{slowLoading ? 'Checking Delivery...' : 'Delivery Data Unavailable'}</p>}
+                <JoinExplorer getToken={resolveFreshAccessToken} />
                 {state.joinDelivery && <JoinOperations report={state.joinDelivery.operations}
                     refresh={() => loadDashboard({ isRefresh: true })} />}
             </section>

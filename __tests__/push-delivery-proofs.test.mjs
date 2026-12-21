@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import * as gate from '../src/lib/push/push-gate.js';
 import * as turnedOff from '../src/lib/notifications/turnedOff.mjs';
+import * as joinDevices from '../src/lib/push/joinDeviceDelivery.mjs';
 import * as deviceReceipt from '../src/lib/push/device-receipt.js';
 import * as pushDigest from '../src/lib/push/push-digest.mjs';
 import * as pushActions from '../src/lib/push/push-actions.mjs';
@@ -182,6 +183,7 @@ function dispatchFixture({ quiet }) {
         // 2026-12-17: a notification stored turned off is never pushed (the real check).
         '../../../src/lib/notifications/turnedOff.mjs': turnedOff,
         '../../../src/lib/push/device-receipt': deviceReceipt,
+        '../../../src/lib/push/joinDeviceDelivery.mjs': joinDevices,
         '../../../src/lib/push/receipt-gap.mjs': { notePushAccepted: async () => false },
         '../../../src/lib/push/sms-backup.mjs': { dispatchNoticeSmsBackups: async () => ({ candidates: 0 }) },
         '../../../src/lib/push/push-digest.mjs': pushDigest,

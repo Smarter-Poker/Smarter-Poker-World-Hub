@@ -273,7 +273,7 @@ function sweepExpiredNotifications() {
 // Both registration scopes share this origin. Remember only successfully
 // displayed outbox IDs in a bounded ledger so retries and duplicate scopes
 // cannot sound again, including after the first banner was dismissed.
-async function showClubJoinOnce(title, options) {
+async function showClubJoinOnce(title, options, checkDisplay, receipt) {
     const show = async () => {
         let ledger;
         let recent = [];
@@ -287,11 +287,30 @@ async function showClubJoinOnce(title, options) {
         // No stale banner and no false display receipt on a suppressed push.
         if (recent.some(r => r.id === options.data.outboxId) ||
             (options.data.expiresAt && options.data.expiresAt <= Date.now())) return false;
+        // A click gets a separate, one-purpose proof. The delivery token
+        // never enters banner metadata. Unknown and duplicate checks fail closed.
+        if (checkDisplay) {
+            try {
+                const res = await sendDeliveryReceipt(receipt, 'present');
+                const proof = res?.ok && await res.json();
+                if (proof?.stage !== 'present' || proof.result !== 'recorded' || !/^[a-f0-9]{64}$/.test(proof.click)) return false;
+                options.data.joinClick = proof.click;
+            } catch { return false; }
+        }
         const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => []);
         const foreground = options.data.url !== '/hub/club-arena/' && windows.some(c => c.visibilityState === 'visible' && c.url?.startsWith(self.location.origin + '/hub'));
-        if (foreground || recent.some(r => Date.now() - r.at < 3000)) options.silent = true;
+        if ((!checkDisplay && foreground) || recent.some(r => Date.now() - r.at < 3000)) options.silent = true;
         if (options.silent) delete options.vibrate;
-        await self.registration.showNotification(title, options);
+        try {
+            await self.registration.showNotification(title, options);
+        } catch (err) {
+            if (err?.name !== 'TypeError') return false;
+            // Retry only a definite options rejection while holding the lock.
+            await self.registration.showNotification(title, {
+                body: options.body, data: options.data, tag: options.tag, renotify: false,
+                ...(options.silent ? { silent: true } : {}),
+            });
+        }
         if (ledger) {
             recent.push({ id: options.data.outboxId, at: Date.now() });
             try { await ledger.put(key, new Response(JSON.stringify(recent.slice(-256)))); }
@@ -333,11 +352,13 @@ self.addEventListener('push', (event) => {
         details = {};
     }
 
-    const join = !accounting && details.confirmedJoin === true &&
+    const join = !accounting && (details.confirmedJoin === true || (details.privateJoin === true && details.privatePreview === true)) &&
         ['club_invite_joined', 'member_joined'].includes(details.event) && /^[0-9a-f-]{36}$/i.test(details.outboxId);
+    const checkDisplay = join && details.checkDisplay === true;
     if (join) {
         data = {
-            title: 'New Club Activity', body: 'Open Smarter Poker To View Club Joins',
+            title: details.privatePreview === true ? 'Smarter Poker' : 'New Club Activity',
+            body: details.privatePreview === true ? 'New Notification' : 'Open Smarter Poker To View Club Joins',
             url: data.url === '/hub/club-arena/' ? '/hub/club-arena/' : '/hub/notifications',
             tag: 'club-join:' + details.outboxId,
             renotify: false, silent: data.silent === true,
@@ -379,7 +400,7 @@ self.addEventListener('push', (event) => {
 
     event.waitUntil(
         sweepExpiredNotifications()
-            .then(() => join ? showClubJoinOnce(title, options) : self.registration.showNotification(title, options))
+            .then(() => join ? showClubJoinOnce(title, options, checkDisplay, deliveryReceipt).catch(() => false) : self.registration.showNotification(title, options))
             .catch(() => {
                 // An older OS may reject an option it does not understand
                 // (actions, renotify, timestamp). Degrade rather than show nothing,
@@ -485,6 +506,10 @@ function sendReceipt() {
 // ---------------------------------------------------------------------------
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
+    const opened = event.notification.data;
+    if (opened?.joinClick && /^[a-f0-9]{64}$/.test(opened.joinClick)) {
+        event.waitUntil(sendDeliveryReceipt({ id: opened.outboxId, token: opened.joinClick }, 'opened'));
+    }
     event.waitUntil(sweepExpiredNotifications());
 
     // Opening a notification means the user has seen it -- clear the app badge.
