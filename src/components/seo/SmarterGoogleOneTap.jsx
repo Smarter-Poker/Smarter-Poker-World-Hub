@@ -188,11 +188,6 @@ export default function SmarterGoogleOneTap({
         const user = data.user || data.session.user;
         const accessToken = data.session.access_token;
 
-        // Fire-and-forget new-device login security notice (matches /auth/callback).
-        import('../../lib/security/reportSignInDevice')
-          .then((m) => (typeof m?.reportSignInDevice === 'function' ? m.reportSignInDevice(accessToken) : null))
-          .catch(() => null);
-
         // Best-effort profile provisioning + attribution persistence for fresh accounts.
         const dismissedPhone = Boolean(user?.user_metadata?.phone_prompt_dismissed_at);
         let ensureSucceeded = false;
@@ -232,27 +227,6 @@ export default function SmarterGoogleOneTap({
           /* non-blocking */
         }
 
-        let isFresh = false;
-        try {
-          const crMod = await import('../../lib/meta/completeRegistration');
-          isFresh = typeof crMod?.isFreshSignup === 'function' ? Boolean(crMod.isFreshSignup(user)) : false;
-          if (isFresh && typeof crMod?.reportSignupConversion === 'function') {
-            crMod.reportSignupConversion({
-              userId: user.id,
-              email: user.email,
-              authMethod: 'google_one_tap',
-              accessToken,
-            }).catch(() => null);
-          }
-        } catch (_) {
-          /* non-blocking */
-        }
-
-        // If ensure-profile failed transiently, only send brand-new signups to phone verification.
-        if (!ensureSucceeded && isFresh && !dismissedPhone) {
-          needsPhoneVerify = true;
-        }
-
         try {
           const ftMeta = firstTouchMetadata(window, Date.now());
           const existingMeta = user?.user_metadata || {};
@@ -267,85 +241,33 @@ export default function SmarterGoogleOneTap({
           /* non-blocking */
         }
 
-        // Redeem pending promo/referral codes and claim any pending club invite (matches /auth/callback).
-        let inviteJoinPath = null;
-        let pendingInviteCode = null;
+        // Lazy-load post-auth parity (device alert, CAPI, promo codes, club invite & Step-2 handoff)
+        // ONLY after an actual tap so initial page bundles stay under mobile JS budgets.
+        let targetUrl = null;
         try {
-          const [codesMod, inviteMod] = await Promise.all([
-            import('../../lib/pendingSignupCodes.mjs').catch(() => null),
-            import('../../lib/clubInvite').catch(() => null),
-          ]);
-          const pendingInvite = typeof inviteMod?.readPendingInvite === 'function'
-            ? inviteMod.readPendingInvite()
-            : null;
-          pendingInviteCode = pendingInvite?.code || null;
-
-          const redeemPromise = accessToken && typeof codesMod?.redeemPendingSignupCodes === 'function'
-            ? codesMod.redeemPendingSignupCodes({
-                accessToken,
-                userId: user.id,
-                skipReferral: Boolean(isFresh && pendingInviteCode),
-              }).catch(() => null)
-            : Promise.resolve(null);
-
-          // If a brand-new player signed up via Google One Tap with a pending club invite,
-          // enroll them in Step 2 (Poker Alias + Avatar) so they auto-join with their chosen handle.
-          if (isFresh && pendingInviteCode && typeof fetch === 'function') {
-            const nextAfterStep2 = needsPhoneVerify
-              ? buildGoogleOneTapRedirectUrl(returnPath)
-              : buildGoogleOneTapNextPath(returnPath);
-            try {
-              await fetch('/api/profile/signup-details', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${accessToken}`,
-                },
-                body: JSON.stringify({
-                  action: 'begin',
-                  accountId: user.id,
-                  next: nextAfterStep2,
-                  referralExpected: pendingInviteCode,
-                }),
-              });
-            } catch (_) {
-              /* non-blocking: Step 2 retries begin idempotently */
-            }
-            await redeemPromise;
-            const step2Params = new URLSearchParams({
-              profile: 'social',
-              next: nextAfterStep2,
-              signup_referral: pendingInviteCode,
+          const postAuth = await import('../../lib/seo/googleOneTapPostAuth');
+          if (typeof postAuth?.runGoogleOneTapPostAuth === 'function') {
+            const outcome = await postAuth.runGoogleOneTapPostAuth({
+              user,
+              accessToken,
+              returnPath,
+              ensureSucceeded,
+              needsPhoneVerify,
+              dismissedPhone,
+              buildRedirectUrl: buildGoogleOneTapRedirectUrl,
+              buildNextPath: buildGoogleOneTapNextPath,
             });
-            const step2Url = `/auth/signup?${step2Params.toString()}`;
-            if (typeof window.location?.replace === 'function') {
-              window.location.replace(step2Url);
-            } else if (typeof window.location?.assign === 'function') {
-              window.location.assign(step2Url);
-            }
-            return;
+            if (outcome?.targetUrl) targetUrl = outcome.targetUrl;
           }
-
-          if (pendingInvite && accessToken && typeof inviteMod?.claimInvite === 'function') {
-            const claimed = await inviteMod.claimInvite(accessToken, pendingInvite).catch(() => null);
-            if (claimed?.success) {
-              if (typeof inviteMod.safeClubArenaPath === 'function') {
-                inviteJoinPath = inviteMod.safeClubArenaPath(claimed.join_path);
-              }
-              if (typeof inviteMod.clearPendingInvite === 'function') {
-                inviteMod.clearPendingInvite();
-              }
-            }
-          }
-          await redeemPromise;
         } catch (_) {
-          /* non-blocking */
+          /* non-blocking fallback below */
         }
 
-        const resolvedReturn = inviteJoinPath || returnPath;
-        const targetUrl = needsPhoneVerify
-          ? buildGoogleOneTapRedirectUrl(resolvedReturn)
-          : buildGoogleOneTapNextPath(resolvedReturn);
+        if (!targetUrl) {
+          targetUrl = needsPhoneVerify
+            ? buildGoogleOneTapRedirectUrl(returnPath)
+            : buildGoogleOneTapNextPath(returnPath);
+        }
 
         if (typeof window.location?.replace === 'function') {
           window.location.replace(targetUrl);

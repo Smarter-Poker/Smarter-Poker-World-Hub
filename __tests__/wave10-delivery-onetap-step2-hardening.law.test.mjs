@@ -348,19 +348,22 @@ test('WAVE 10 LAW 3: step2Recovery recovers organic/Google/player-referred OAuth
 // ── LAW 4: Google One Tap auth-page mount, fast delay & full callback parity ─
 test('WAVE 10 LAW 4: GuestConversionBar mounts One Tap on /auth/signup & /auth/login (not Step 2) and SmarterGoogleOneTap extracts return paths & wires invite/device parity', () => {
   const oneTapSrc = read('src/components/seo/SmarterGoogleOneTap.jsx');
+  const postAuthSrc = read('src/lib/seo/googleOneTapPostAuth.js');
   const guestBarSrc = read('src/components/seo/GuestConversionBar.jsx');
 
   // #SMARTERDESIGN hygiene: zero em/en dashes
   assert.doesNotMatch(oneTapSrc, /[\u2013\u2014]/, 'SmarterGoogleOneTap.jsx must not contain em/en dashes');
+  assert.doesNotMatch(postAuthSrc, /[\u2013\u2014]/, 'googleOneTapPostAuth.js must not contain em/en dashes');
   assert.doesNotMatch(guestBarSrc, /[\u2013\u2014]/, 'GuestConversionBar.jsx must not contain em/en dashes');
 
-  // Auth-callback parity hooks present inside SmarterGoogleOneTap
+  // Auth-callback parity hooks live in lazy googleOneTapPostAuth.js so initial bundles stay lean
   assert.match(oneTapSrc, /GOOGLE_ONE_TAP_AUTH_DELAY_MS\s*=\s*400/);
-  assert.match(oneTapSrc, /reportSignInDevice/);
-  assert.match(oneTapSrc, /redeemPendingSignupCodes/);
-  assert.match(oneTapSrc, /claimInvite/);
   assert.match(oneTapSrc, /phone_prompt_dismissed_at/);
-  assert.match(oneTapSrc, /\/api\/profile\/signup-details/);
+  assert.match(oneTapSrc, /import\('\.\.\/\.\.\/lib\/seo\/googleOneTapPostAuth'\)/);
+  assert.match(postAuthSrc, /reportSignInDevice/);
+  assert.match(postAuthSrc, /redeemPendingSignupCodes/);
+  assert.match(postAuthSrc, /claimInvite/);
+  assert.match(postAuthSrc, /\/api\/profile\/signup-details/);
 
   // Load pure helpers from GuestConversionBar
   const guestMod = compileCjs('src/components/seo/GuestConversionBar.jsx', (name) => {
