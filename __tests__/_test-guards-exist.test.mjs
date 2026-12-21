@@ -1874,3 +1874,5 @@ import './kings-club-conversion-overhaul-hardening.law.test.mjs';
 import './wave4-ad-funnel-rpc-admin-hardening.law.test.mjs';
 // 2026-12-21: Authoritative resolution for all 10 fn_ca_owner_page_kind operational alert sources + operational snake_case and digit/plural copy hardening.
 import './operational-alert-resolution-and-copy.law.test.mjs';
+// 2026-12-21 (Wave 3 CPU): Single-pass page-0 video catalog pagination, WeakMap channel registry coalescer, zero-catalog watch-page channel resolution, and bounded L1 public catalog cache.
+import './video-library-single-pass-and-channel-registry-cache.law.test.mjs';

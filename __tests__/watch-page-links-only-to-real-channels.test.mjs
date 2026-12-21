@@ -9,7 +9,8 @@ test('watch page never links a raw video.source (legacy key) as a channel URL', 
 });
 
 test('watch page links the channel only through the canonical resolved channelHref', () => {
-  assert.match(src, /loadVideoLibraryChannels\(\{ channelId: video\.source/);
+  assert.match(src, /resolveVideoLibraryChannel\(video\.source\)/);
+  assert.doesNotMatch(src, /loadVideoLibraryChannels/);
   assert.match(src, /channelHref = resolved\?\.channel\?\.path \|\| null/);
   assert.equal((src.match(/\{channelHref \?/g) || []).length, 2);
 });
