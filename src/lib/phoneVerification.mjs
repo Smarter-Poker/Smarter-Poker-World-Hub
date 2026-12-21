@@ -474,7 +474,7 @@ export async function sendTwilioVerification({
         id: body?.sid || null,
         status: body?.status || 'pending',
         channel: body?.channel || mapChannelToTwilioVerify(channel),
-        carrierType: body?.lookup?.carrier?.type || null,
+        ...(body?.lookup?.carrier?.type ? { carrierType: body.lookup.carrier.type } : {}),
     };
 }
 
