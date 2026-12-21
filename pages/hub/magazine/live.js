@@ -286,7 +286,7 @@ function SeriesRow({ s }) {
 export default function MagazineLiveEditionPage({ board = null, latestIssue = null }) {
     const pageTitle = 'The Live Edition: This Week And Next Week In Poker | Smarter.Poker Magazine';
     const pageDesc =
-        'The Smarter.Poker Magazine issue in progress, updated every day: this week\u2019s poker news, results and new Smarter.Poker features, plus the live series running next week.';
+        'The Smarter.Poker Magazine Issue In Progress, Updated Every Day: This Week\u2019s Poker News, Results And New Smarter.Poker Features, Plus The Live Series Running Next Week.';
     const canonicalUrl = `${MAGAZINE_SITE_URL}/hub/magazine/live`;
     const tw = board?.thisWeek || { news: [], results: [], features: [], videos: [], rangeLabel: '' };
     const nw = board?.nextWeek || { series: [], rangeLabel: '' };
@@ -380,8 +380,8 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
                         </h1>
                         <p style={{ margin: 0, color: C.soft, fontSize: '15.5px', lineHeight: 1.6, maxWidth: '820px' }}>
                             {issueLabel
-                                ? `The ${issueLabel} issue as it is being made. Every story, result and new Smarter.Poker feature lands here first, and the finished issue prints on ${printsOn}.`
-                                : 'The month\u2019s issue as it is being made. Every story, result and new Smarter.Poker feature lands here first.'}
+                                ? `The ${issueLabel} Issue As It Is Being Made. Every Story, Result And New Smarter.Poker Feature Lands Here First, And The Finished Issue Prints On ${printsOn}.`
+                                : 'The Month\u2019s Issue As It Is Being Made. Every Story, Result And New Smarter.Poker Feature Lands Here First.'}
                         </p>
                         {updated ? (
                             <p style={{ margin: '10px 0 0 0', color: C.teal, fontSize: '13px', fontWeight: 700 }}>Last Updated {updated} Central</p>
@@ -390,13 +390,13 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
 
                     {!board ? (
                         <section style={{ ...PANEL, padding: '24px 26px' }}>
-                            <Empty>The Live Edition is refreshing. Please check back in a few minutes.</Empty>
+                            <Empty>The Live Edition Is Refreshing. Please Check Back In A Few Minutes.</Empty>
                         </section>
                     ) : (
                         <>
                             <section aria-label="This Week" style={{ marginBottom: '40px' }}>
                                 <SectionHeading kicker="The Rail" title="This Week" range={tw.rangeLabel} />
-                                {lead ? <LeadStory story={lead} /> : <Empty>The week&rsquo;s first stories are on their way.</Empty>}
+                                {lead ? <LeadStory story={lead} /> : <Empty>The Week&rsquo;s First Stories Are On Their Way.</Empty>}
                                 {moreNews.length ? (
                                     <div
                                         style={{
@@ -420,7 +420,7 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
                                         ))}
                                     </div>
                                 ) : (
-                                    <Empty>New features land here the day they ship.</Empty>
+                                    <Empty>New Features Land Here The Day They Ship.</Empty>
                                 )}
 
                                 {tw.results?.length ? (
@@ -471,7 +471,7 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
                                         ))}
                                     </ul>
                                 ) : (
-                                    <Empty>No live series start in the next seven days.</Empty>
+                                    <Empty>No Live Series Start In The Next Seven Days.</Empty>
                                 )}
                                 <Link
                                     href="/hub/events-calendar"
