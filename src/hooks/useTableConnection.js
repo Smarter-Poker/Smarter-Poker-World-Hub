@@ -68,7 +68,9 @@ async function apiGet(endpoint, params = {}, token) {
 /** What the person who typed a chat line is told when it was not sent. */
 export function chatRefusalMessage(reply) {
   const seconds = Number(reply?.retryAfter);
-  if (reply?.error === 'Too many requests') {
+  // `refused` is set once the shared rewrite has replaced the limiter's text
+  // (src/lib/refusedRequest.mjs); the text itself is the answer before it loads.
+  if (reply?.refused === true || reply?.error === 'Too many requests') {
     return seconds > 0
       ? `Chat Not Sent - Too Many Messages. Try Again In ${Math.ceil(seconds)} Seconds`
       : 'Chat Not Sent - Too Many Messages. Try Again Shortly';
