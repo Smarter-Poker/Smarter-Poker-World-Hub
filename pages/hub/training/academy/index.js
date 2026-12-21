@@ -23,6 +23,7 @@ import FirstTablePath from '../../../../src/components/training/academy/FirstTab
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useWorldTour } from '../../../../src/tutorials/useWorldTour';
 import { useRouter } from 'next/router';
 import {
   ArrowRight,
@@ -700,6 +701,7 @@ function AcademyForReader({
   }
 
   const [authUser, setAuthUser] = useState(null);
+  useWorldTour('poker', authUser?.id, router.isReady && router.query.welcome === 'signup');
   const [progress, setProgress] = useState(null);
   const [confirmedFirstTable, setConfirmedFirstTable] = useState(null);
   const [certificate, setCertificate] = useState(null);

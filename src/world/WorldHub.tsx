@@ -7,6 +7,7 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { Suspense, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { useWorldTour } from '../tutorials/useWorldTour';
 import { useRouter } from 'next/router';
 import { Canvas } from '@react-three/fiber';
 import { Float } from '@react-three/drei';
@@ -266,7 +267,7 @@ function ProfileOrbInline({ onClick, size = 48, avatarUrl }: ProfileOrbInlinePro
 // ─────────────────────────────────────────────────────────────────────────────
 // 🌍 POKERBROS WORLD HUB — MAIN EXPORT
 // ─────────────────────────────────────────────────────────────────────────────
-export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomizer?: () => void } = {}) {
+export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }: { tutorialReady?: boolean; onOpenCardCustomizer?: () => void } = {}) {
     // Get store actions for navigation
     const selectOrb = useWorldStore((state) => state.selectOrb);
     const exitOrb = useWorldStore((state) => state.exitOrb);
@@ -567,6 +568,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
     // Save a stable ID instead of a position. A late preference load can
     // remove the card or shift its index while the deck is already mounted.
     const accountId = avatarUser?.id ?? null;
+    useWorldTour(section || 'poker', accountId, router.isReady && tutorialReady && introComplete && router.query?.guide !== 'club-commander');
     const entry = useMemo(() => ({
         id: hubReturnCard(section, accountId),
     }), [section, accountId, homeReset]);

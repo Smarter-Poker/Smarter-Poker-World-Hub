@@ -471,6 +471,7 @@ test('Finder opens only populated categories, preserving catalog, warmup and Lea
   assert.equal(handlers.onWarmup.mock.callCount(), 1);
   const leaks = root.findAllByType('a').find(link => link.props['data-personal-assistant-leaks']);
   assert.equal(leaks.props.href, '/hub/personal-assistant/leaks?source=training-home');
+  assert.equal(leaks.props.prefetch, false, 'Opening the Training lobby must not fetch the separate Leak Finder bundle');
   assert.ok(leaks.props.children.includes('Fix My Leaks'));
 });
 

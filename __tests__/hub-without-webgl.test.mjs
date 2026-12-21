@@ -110,8 +110,7 @@ test('keyboard and arrow controls wrap, keep focus on the active card, and activ
     assert.equal(currentCard(tree).props['data-hub-card'], 'club-arena');
     const side = cardButtons(tree).find(node => node.props['data-hub-card'] === 'bankroll-manager');
     act(() => side.props.onClick());
-    assert.equal(currentCard(tree).props['data-hub-card'], 'bankroll-manager');
-    assert.equal(selected.length, 1, 'a side-card click centers it before navigation');
+    assert.deepEqual(selected, ['social-media', 'bankroll-manager'], 'one side-card tap opens the exact destination once');
 });
 
 test('touch swipes rotate without opening a world, and a canceled swipe leaves the next tap usable', t => {

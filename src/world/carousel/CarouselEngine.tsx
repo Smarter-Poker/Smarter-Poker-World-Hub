@@ -201,18 +201,10 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
         }
     });
 
-    const handleOrbClick = useCallback((id: string, offset: number) => {
-        // Only trigger click if we weren't dragging significantly
-        const dragDistance = Math.abs(startX.current - lastX.current);
-        if (dragDistance < 10 && (portalLayout || Math.abs(offset) < 0.3)) {
-            console.log('🃏 Card Selected:', id);
-            onOrbSelect?.(id);
-        } else if (dragDistance < 10) {
-            // Click on non-center card: snap to it
-            const newTarget = Math.round(scrollPosition + offset);
-            setTargetPosition(newTarget);
-        }
-    }, [onOrbSelect, portalLayout, scrollPosition]);
+    const handleOrbClick = useCallback((id: string) => {
+        // Swipes browse. One tap opens the visible card, including either neighbor.
+        if (Math.abs(startX.current - lastX.current) < 10) onOrbSelect?.(id);
+    }, [onOrbSelect]);
 
     // Calculate visible cards (5 total)
     const visibleOrbs = useMemo(() => {
@@ -288,7 +280,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
                         rotation={[0, (1 - introProgress) * Math.PI * 2, 0]}
                         onClick={(e) => {
                             e.stopPropagation();
-                            handleOrbClick(config.id, offset);
+                            handleOrbClick(config.id);
                         }}
                         onPointerEnter={() => {
                             gl.domElement.style.cursor = 'pointer';

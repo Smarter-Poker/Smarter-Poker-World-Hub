@@ -27,6 +27,7 @@ import {
 
 export const GOOGLE_GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 export const GOOGLE_ONE_TAP_DELAY_MS = 2500;
+export const GOOGLE_ONE_TAP_AUTH_DELAY_MS = 400;
 export const ONE_TAP_DISMISSED_KEY = 'sp_google_one_tap_dismissed_v1';
 
 function sanitizeReturnPath(rawPath) {
@@ -35,6 +36,25 @@ function sanitizeReturnPath(rawPath) {
     return '/hub';
   }
   return value;
+}
+
+export function extractGoogleOneTapReturnPath(rawPath, rawSearch = '') {
+  const value = String(rawPath || '').trim();
+  const queryText = value.includes('?')
+    ? value.slice(value.indexOf('?') + 1)
+    : String(rawSearch || '').replace(/^\?/, '');
+  const basePath = value.split(/[?#]/, 1)[0].trim();
+  if (basePath === '/auth' || basePath.startsWith('/auth/')) {
+    try {
+      const params = new URLSearchParams(queryText);
+      const candidate = params.get('redirect') || params.get('next') || '';
+      if (candidate) return sanitizeReturnPath(candidate);
+    } catch (_) {
+      /* ignore malformed query strings */
+    }
+    return '/hub';
+  }
+  return sanitizeReturnPath(value || '/hub');
 }
 
 export function buildGoogleOneTapNextPath(currentPath = '/hub') {
@@ -84,10 +104,17 @@ function isOneTapDismissedSession() {
   }
 }
 
-export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = false } = {}) {
+export default function SmarterGoogleOneTap({
+  currentPath = '/',
+  signedIn = false,
+  delayMs = GOOGLE_ONE_TAP_DELAY_MS,
+} = {}) {
   const initializedRef = useRef(false);
   const pathRef = useRef(currentPath);
   pathRef.current = currentPath;
+  const effectiveDelayMs = Number.isFinite(Number(delayMs)) && Number(delayMs) >= 0
+    ? Number(delayMs)
+    : GOOGLE_ONE_TAP_DELAY_MS;
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return undefined;
@@ -107,7 +134,10 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
       const credential = response?.credential;
       if (!credential || cancelled) return;
 
-      const returnPath = sanitizeReturnPath(pathRef.current || window.location?.pathname || '/hub');
+      const returnPath = extractGoogleOneTapReturnPath(
+        pathRef.current || window.location?.pathname || '/hub',
+        window.location?.search || '',
+      );
       const experimentVariant = getSeoOfferExperiment();
       const aiWelcome = getAiWelcomeContext();
 
@@ -159,7 +189,9 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
         const accessToken = data.session.access_token;
 
         // Best-effort profile provisioning + attribution persistence for fresh accounts.
-        let needsPhoneVerify = true;
+        const dismissedPhone = Boolean(user?.user_metadata?.phone_prompt_dismissed_at);
+        let ensureSucceeded = false;
+        let needsPhoneVerify = false;
         try {
           if (user && accessToken && typeof fetch === 'function') {
             const meta = user.user_metadata || {};
@@ -184,26 +216,16 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
               }),
             });
             if (resp && resp.ok) {
+              ensureSucceeded = true;
               const ensured = await resp.json().catch(() => null);
-              if (ensured && ensured.welcomePackage?.withheldReason !== 'phone_not_verified') {
-                needsPhoneVerify = false;
+              if (ensured && ensured.welcomePackage?.withheldReason === 'phone_not_verified' && !dismissedPhone) {
+                needsPhoneVerify = true;
               }
             }
           }
         } catch (_) {
           /* non-blocking */
         }
-
-        import('../../lib/meta/completeRegistration')
-          .then((m) => (m.isFreshSignup(user)
-            ? m.reportSignupConversion({
-                userId: user.id,
-                email: user.email,
-                authMethod: 'google_one_tap',
-                accessToken,
-              })
-            : null))
-          .catch(() => null);
 
         try {
           const ftMeta = firstTouchMetadata(window, Date.now());
@@ -219,9 +241,34 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
           /* non-blocking */
         }
 
-        const targetUrl = needsPhoneVerify
-          ? buildGoogleOneTapRedirectUrl(returnPath)
-          : buildGoogleOneTapNextPath(returnPath);
+        // Lazy-load post-auth parity (device alert, CAPI, promo codes, club invite & Step-2 handoff)
+        // ONLY after an actual tap so initial page bundles stay under mobile JS budgets.
+        let targetUrl = null;
+        try {
+          const postAuth = await import('../../lib/seo/googleOneTapPostAuth');
+          if (typeof postAuth?.runGoogleOneTapPostAuth === 'function') {
+            const outcome = await postAuth.runGoogleOneTapPostAuth({
+              user,
+              accessToken,
+              authMethod: 'google_one_tap',
+              returnPath,
+              ensureSucceeded,
+              needsPhoneVerify,
+              dismissedPhone,
+              buildRedirectUrl: buildGoogleOneTapRedirectUrl,
+              buildNextPath: buildGoogleOneTapNextPath,
+            });
+            if (outcome?.targetUrl) targetUrl = outcome.targetUrl;
+          }
+        } catch (_) {
+          /* non-blocking fallback below */
+        }
+
+        if (!targetUrl) {
+          targetUrl = needsPhoneVerify
+            ? buildGoogleOneTapRedirectUrl(returnPath)
+            : buildGoogleOneTapNextPath(returnPath);
+        }
 
         if (typeof window.location?.replace === 'function') {
           window.location.replace(targetUrl);
@@ -285,7 +332,7 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
       script.setAttribute('data-sp-google-gsi', '1');
       script.addEventListener('load', initializeAndPrompt, { once: true });
       (document.head || document.body)?.appendChild(script);
-    }, GOOGLE_ONE_TAP_DELAY_MS);
+    }, effectiveDelayMs);
 
     return () => {
       cancelled = true;
@@ -296,7 +343,7 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
         /* ignore */
       }
     };
-  }, [signedIn]);
+  }, [signedIn, effectiveDelayMs]);
 
   return null;
 }

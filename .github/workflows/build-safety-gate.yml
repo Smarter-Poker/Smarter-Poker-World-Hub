@@ -702,7 +702,7 @@ jobs:
             run: node scripts/ci/test-grounded-hand-publication.mjs
 
           - name: Signup Player Number And Downstream PostgreSQL Regression
-            run: node --test __tests__/signup-player-number-postgres.test.mjs
+            run: node --test __tests__/signup-player-number-postgres.test.mjs __tests__/hub-tutorial-postgres.test.mjs
 
           - name: VIP Gift Friendship Payment And Redemption PostgreSQL 17
             env:
@@ -1825,6 +1825,8 @@ jobs:
             __tests__/hub-commander-smarterdesign.law.test.mjs \
             __tests__/gdpr-financial-refusal.test.mjs \
             tests/spin-activation-route.test.mjs \
+            __tests__/hub-tutorial-api.test.mjs \
+            __tests__/world-tour.test.mjs \
             __tests__/signup-hardening.test.mjs \
             __tests__/signup-location-reaches-the-profile.test.mjs \
             __tests__/a-signup-code-is-never-dropped.law.test.mjs \
