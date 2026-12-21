@@ -6,7 +6,8 @@
  */
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
-import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../../src/lib/apiRateLimit';
+import { QUICK_DRILL_ANSWER_LIMIT } from '../../../../src/lib/sandbox/quickDrillBudget.mjs';
 import { checkSandboxAccess, isFeatureAccessible } from '../../../../src/lib/personal-assistant/contextAuthority';
 import { openDrillBatch, gradeDrillAnswer } from '../../../../src/lib/personal-assistant/drillTelemetry';
 
@@ -36,7 +37,8 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
-  if (!applyRateLimit(req, res, LIMITS.write || { max: 30, windowMs: 60_000 })) return;
+  // The cap is the most the drill is built to send (quickDrillBudget.mjs).
+  if (!applyRateLimit(req, res, QUICK_DRILL_ANSWER_LIMIT)) return;
   if (Number(req.headers['content-length'] || 0) > 12_000) {
     return res.status(413).json({ success: false, error: 'Request too large' });
   }

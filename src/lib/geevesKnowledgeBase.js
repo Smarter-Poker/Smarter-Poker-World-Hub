@@ -13,6 +13,7 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { KNOWLEDGE_ENTRIES } from './geevesKB/geevesKnowledgeEntries';
+import { lookupHubDirections } from './geevesKB/navigation';
 import { buildSynonymIndex } from './geevesKB/synonyms';
 import { checkContentGuard, sanitizeAnswer } from './geevesKB/contentGuard';
 
@@ -228,6 +229,10 @@ export function lookupKnowledgeBase(question, currentPage, roleBoosts = []) {
     // ── SECURITY & BRAND GUARD (runs first — before any KB or Grok call) ──
     const guardResult = checkContentGuard(question);
     if (guardResult) return guardResult;
+
+    // Specific player navigation beats ambiguous role and page keywords.
+    const directions = lookupHubDirections(question, currentPage);
+    if (directions) return { ...directions, answer: sanitizeAnswer(directions.answer) };
 
     // Pre-compute synonym groups for the question (done once, reused per entry)
     const questionSynonymGroups = getSynonymGroups(question);

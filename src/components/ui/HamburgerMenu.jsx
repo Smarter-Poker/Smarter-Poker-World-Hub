@@ -18,6 +18,9 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { getOwnerOnlyHiddenCardIds } from '../../config/ownerOnlyHubCards';
+import { openClubCommander } from '../../lib/commander/openClubCommander';
+import { hubFavorite, mergeHubMenuResults, openHubAction } from '../../lib/hub/search.mjs';
 import { rememberHelpOrigin } from '../../lib/guides/helpContext.mjs';
 import { X, Search, ChevronRight, ChevronDown, Star, Clock, WifiOff, Pencil, Menu } from 'lucide-react';
 import { useActiveIdentity } from '../../contexts/ActiveIdentityContext';
@@ -25,6 +28,7 @@ import { useAvatar } from '../../contexts/AvatarContext';
 import { getAuthUser, clearAuth } from '../../lib/authUtils';
 import { T } from '../sandbox/paTokens';
 import { homeGamePageUrl } from '../../lib/home-games/urls';
+import { applyWorldMenuDeck, getMenuConfigForPath, MenuIcons } from '../../config/hamburgerMenus';
 import { getWorldMenuStyleVariables, resolveWorldMenu } from '../../config/worldMenuNavigation';
 
 /**
@@ -44,7 +48,6 @@ export const NOTIFICATIONS_MENU_ROW = Object.freeze({
   icon: MenuIcons.bell,
 });
 import { openPageOverlay } from '../../stores/pageOverlayStore';
-import { applyWorldMenuDeck, getMenuConfigForPath, MenuIcons } from '../../config/hamburgerMenus';
 import { getTutorialForPath, requestPageTutorial } from '../../tutorials';
 import { usePush } from '../../contexts/PushContext';
 import * as pushClient from '../../lib/push-client';
@@ -754,6 +757,7 @@ function HamburgerMenuContent({
     setRecents(next);
   }, []);
 
+  const isHubHome = router?.pathname === '/hub';
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return null;
@@ -773,13 +777,15 @@ function HamburgerMenuContent({
       if (!ACTIONABLE.has(item?.type)) return;
       if (`${labelOf(item)} ${item?.description || ''}`.toLowerCase().includes(q)) out.push({ item, index });
     });
-    return out;
-  }, [query, menuItems]);
+    if (!isHubHome) return out;
+    return mergeHubMenuResults(q, out, getOwnerOnlyHiddenCardIds(activeUser?.id),
+      action => openHubAction(action, { openClubCommander, openPageOverlay }));
+  }, [query, menuItems, isHubHome, activeUser?.id]);
 
   const favItems = useMemo(
     () => favs.filter((href) => !isAccountSettingsHref(href))
-      .map((href) => linkables.find((l) => l.href === href)).filter(Boolean),
-    [favs, linkables],
+      .map((href) => linkables.find((l) => l.href === href) || (isHubHome && hubFavorite(href))).filter(Boolean),
+    [favs, linkables, isHubHome],
   );
 
   const recentItems = useMemo(

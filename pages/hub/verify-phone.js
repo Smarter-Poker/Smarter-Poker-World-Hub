@@ -328,6 +328,55 @@ export default function VerifyPhonePage() {
     const [cooldown, setCooldown] = useState(0);
     const [result, setResult] = useState(null);
     const codeRef = useRef(null);
+    const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
+    const [pwaDismissed, setPwaDismissed] = useState(false);
+    const [isStandalonePwa, setIsStandalonePwa] = useState(true);
+    const [isIosSafari, setIsIosSafari] = useState(false);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        try {
+            const standalone = Boolean(
+                window.matchMedia?.('(display-mode: standalone)')?.matches
+                || window.navigator?.standalone === true,
+            );
+            setIsStandalonePwa(standalone);
+            const ua = window.navigator?.userAgent || '';
+            setIsIosSafari(/iPhone|iPad|iPod/i.test(ua) && /Safari/i.test(ua) && !/CriOS|FxiOS|FBAN|FBAV|Instagram/i.test(ua));
+            if (window.localStorage?.getItem('sp_pwa_prompt_dismissed_v1') === '1') {
+                setPwaDismissed(true);
+            }
+        } catch {
+            /* ignore storage / matchMedia errors */
+        }
+        if (typeof window.addEventListener !== 'function') return undefined;
+        const onBeforeInstall = (ev) => {
+            try { ev.preventDefault(); } catch { /* noop */ }
+            setDeferredInstallPrompt(ev);
+        };
+        window.addEventListener('beforeinstallprompt', onBeforeInstall);
+        return () => {
+            if (typeof window.removeEventListener === 'function') {
+                window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+            }
+        };
+    }, []);
+
+    const handlePwaInstall = useCallback(async () => {
+        if (!deferredInstallPrompt || typeof deferredInstallPrompt.prompt !== 'function') return;
+        try {
+            await deferredInstallPrompt.prompt();
+            setDeferredInstallPrompt(null);
+            setPwaDismissed(true);
+        } catch {
+            /* user dismissed native install dialog */
+        }
+    }, [deferredInstallPrompt]);
+
+    const dismissPwaPrompt = useCallback(() => {
+        setPwaDismissed(true);
+        try { window.localStorage?.setItem('sp_pwa_prompt_dismissed_v1', '1'); } catch { /* noop */ }
+    }, []);
 
     // Discover configured OTP channels (SMS + Voice Call are always on; WhatsApp activates automatically when configured).
     // When signed in, also checks whether this player has a reserved Kings Club ad offer (25 Chips / 35 Ticket)
@@ -1318,6 +1367,10 @@ export default function VerifyPhonePage() {
                 onChangeChoice={changePick}
                 checkoutHref={VIP_MONTHLY_PURCHASE_PATH}
                 showVipUpgradeNudge={choice === 'phone' && (introState === 'intro' || introState === 'verify')}
+                canInstallPwa={!isStandalonePwa && !pwaDismissed && Boolean(deferredInstallPrompt)}
+                isIosSafari={!isStandalonePwa && !pwaDismissed && isIosSafari}
+                onInstallPwa={handlePwaInstall}
+                onDismissPwa={dismissPwaPrompt}
             />
             )}
         </>

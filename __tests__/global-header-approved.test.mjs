@@ -105,8 +105,8 @@ test('World Hub retains every approved action, live state and canonical menu own
   assert.match(header, /: 'Open Menu'/);
 
   for (const label of [
-    'Go Back', 'Go To The Hub', 'My Profile', 'Diamond Wallet',
-    'VIP Membership Active', 'Messages', 'Notifications',
+    'Go Back', 'Go To The Hub', 'Diamond Wallet',
+    'VIP Membership Active',
   ]) {
     assert.match(surface, new RegExp(`aria-label="${label}"`));
   }
@@ -118,8 +118,8 @@ test('World Hub keeps the opaque fixed slot, clearance and real profile selectio
   assert.doesNotMatch(header, /\{renderHeader\(/);
   assert.match(header, /approved-global-header__clearance" aria-hidden="true"/);
   assert.match(header, /ref=\{publishHeaderHeight\}/);
-  assert.equal(approvedHeaderSurfaceHeight, 'clamp(58px, 10.2vw, 168px)');
-  assert.match(approvedHeaderCss, /\.approved-global-header,\s*\.approved-global-header__clearance\s*\{\s*--approved-header-surface-height: clamp\(58px, 10\.2vw, 168px\);/);
+  assert.equal(approvedHeaderSurfaceHeight, 'clamp(68px, 8.4vw, 112px)');
+  assert.match(approvedHeaderCss, /\.approved-global-header,\s*\.approved-global-header__clearance\s*\{\s*--approved-header-surface-height: clamp\(68px, 8\.4vw, 112px\);/);
   assert.match(surface, /<style dangerouslySetInnerHTML=\{\{ __html: approvedHeaderCss \}\} \/>/);
   assert.doesNotMatch(header, /--approved-header-surface-height\s*:/);
   assert.doesNotMatch(header, /^import .*from '\.\/approvedHeaderSkin';$/m);
@@ -130,6 +130,16 @@ test('World Hub keeps the opaque fixed slot, clearance and real profile selectio
   assert.match(portraitResolver, /return profilePhotoUrl \|\| null/);
   assert.match(headerStatsApi, /arena_avatar_url, use_avatar_as_profile_pic/);
   assert.match(headerStatsApi, /use_avatar_as_profile_pic: profile\.use_avatar_as_profile_pic === true/);
+});
+
+test('below-header content uses the same first-paint reserve until the live measurement arrives', () => {
+  assert.ok(approvedHeaderCss.includes(`--sp-hub-header-reserve: calc(var(--approved-header-safe-top, 0px) + ${approvedHeaderSurfaceHeight});`));
+  assert.equal(header.match(/:root,\s*\.approved-global-header,\s*\.approved-global-header__clearance\s*\{\s*--approved-header-safe-top:/g)?.length, 3);
+  for (const file of ['src/world/WorldHubLayout.module.css', 'src/components/seo/GuestConversionBar.jsx', 'src/components/trivia/SeatTicketCountdownPill.jsx']) {
+    const source = readFileSync(join(root, file), 'utf8');
+    assert.match(source, /var\(\s*--sp-header-height,\s*var\(--sp-hub-header-reserve, 68px\)/, file);
+    assert.doesNotMatch(source, /clamp\(58px, 10\.2vw, 168px\)|100vw \* 168 \/ 1648/, file);
+  }
 });
 
 test('Commander consumes the same surface, live portrait, entitlement and existing actions', () => {
@@ -153,7 +163,7 @@ test('Commander consumes the same surface, live portrait, entitlement and existi
 });
 
 test('one native row preserves circular portraits independently of touch targets at every width', () => {
-  assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*--sp-header-surface-height: clamp\(58px, 10\.2vw, 168px\)/);
+  assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*--sp-header-surface-height: clamp\(68px, 8\.4vw, 112px\)/);
   assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*display: grid;[^}]*height: var\(--sp-header-surface-height\)/);
   assert.match(approvedHeaderCss, /\.sp-header-frame \.sp-header-avatar-slot\s*\{[^}]*height: auto;[^}]*aspect-ratio: 1;[^}]*border: 1px solid #c6cbd0;[^}]*border-radius: 50%;/);
   // The photo is the circle's width and square (2026-12-01): height: 100% of
@@ -213,7 +223,7 @@ const ApprovedHeaderSurface = presenterModule.exports.default;
 const textContent = (node) => typeof node === 'string' ? node : node.children.map(textContent).join('');
 
 for (const prefix of ['approved-global-header', 'cmd-approved-header']) {
-  test(`${prefix}: real presenter handles every action and updates five controls to four without captions`, async () => {
+  test(`${prefix}: real presenter retains its approved labels and every action when the membership changes`, async () => {
     const previousActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     let view;
@@ -246,11 +256,17 @@ for (const prefix of ['approved-global-header', 'cmd-approved-header']) {
       }
       const group = () => view.root.findByProps({ className: 'sp-header-actions' });
       const labels = () => group().findAllByType('button').map((button) => button.props['aria-label']);
-      assert.deepEqual(labels(), ['My Profile', 'Diamond Wallet', 'VIP Membership Active', 'Messages', 'Notifications']);
+      const hub = prefix === 'approved-global-header';
+      assert.equal(view.root.findByProps({ className: 'sp-header-frame' }).props['data-header-theme'], hub ? 'cobalt' : 'chrome');
+      const messaging = hub ? ['Inbox Messages', 'Alerts And Notifications'] : ['Messages', 'Notifications'];
+      assert.deepEqual(labels(), [hub ? 'My Profile (Me)' : 'My Profile', 'Diamond Wallet', 'VIP Membership Active', ...messaging]);
       assert.equal(view.root.findByProps({ className: 'sp-header-frame' }).props['data-membership'], 'vip');
       const buttons = view.root.findAllByType('button');
       assert.equal(buttons.length, 8);
-      assert.deepEqual(buttons.map(textContent), ['', '', '', '', '', '', '3', '99+'], 'badges are the only visible button text');
+      assert.deepEqual(buttons.map(textContent), hub
+        ? ['Menu', '', '', 'ProfileMe', 'Wallet', 'VIP', '3Inbox', '99+Alerts']
+        : ['', '', '', '', '', '', '3', '99+']);
+      assert.equal(view.root.findAllByProps({ className: 'sp-header-short-name' }).length, hub ? 1 : 0);
       for (const button of buttons) {
         assert.equal(button.props.type, 'button');
         assert.ok(button.props.className.includes(`${prefix}__button`));
@@ -273,7 +289,7 @@ for (const prefix of ['approved-global-header', 'cmd-approved-header']) {
           ...props, isVip: false, avatarSrc: '/test-member-two.png', unreadCount: 0, notificationCount: 0,
         }));
       });
-      assert.deepEqual(labels(), ['My Profile', 'Diamond Wallet', 'Messages', 'Notifications']);
+      assert.deepEqual(labels(), ['My Profile', 'Diamond Wallet', ...messaging]);
       assert.equal(group().children.length, 4, 'no empty VIP placeholder remains');
       assert.equal(view.root.findByProps({ className: 'sp-header-frame' }).props['data-membership'], 'standard');
       assert.equal(view.root.findAllByType('button').length, 7);
@@ -281,7 +297,10 @@ for (const prefix of ['approved-global-header', 'cmd-approved-header']) {
       assert.equal(view.root.findAllByProps({ className: `${prefix}__badge sp-header-badge` }).length, 0);
       assert.equal(view.root.findByType('img'), portrait, 'membership changes do not remount the live portrait');
       assert.equal(portrait.props.src, '/test-member-two.png');
-      assert.ok(view.root.findAllByType('button').every((button) => textContent(button) === ''));
+      assert.deepEqual(view.root.findAllByType('button').map(textContent), hub
+        ? ['Menu', '', '', 'Profile', 'Wallet', 'Inbox', 'Alerts']
+        : ['', '', '', '', '', '', '']);
+      assert.equal(view.root.findAllByProps({ className: 'sp-header-short-name' }).length, 0);
 
       await act(async () => { view.update(React.createElement(ApprovedHeaderSurface, { ...props, avatarSrc: null })); });
       assert.equal(view.root.findByType('img').props.src, '/default-avatar.png');
@@ -345,7 +364,9 @@ test('all 331 Hub page modules own the shared header or inherit the app-root fal
   assert.match(appRoot, /hubPageNeedsHeader && <UniversalHeader/);
 });
 
-test('both leather image formats use the black footer-style rim', () => {
+test('both leather image formats take the cobalt Hub rim without changing Commander', () => {
+  assert.match(approvedHeaderCss, /\.sp-header-frame\[data-header-theme='cobalt'\]\s*\{\s*--sp-header-rim: linear-gradient\(168deg, #257eff, #062570 17%, #398aff 39%, #002060 68%, #1864d8 89%, #489dff\)/);
+  assert.match(approvedHeaderCss, /\.sp-header-frame\[data-header-theme='chrome'\]\s*\{\s*--sp-header-surface-height: clamp\(58px, 10\.2vw, 168px\);/);
   assert.match(approvedHeaderCss, /--sp-header-rim: linear-gradient\(180deg, #292929, #131313 18%, #090909 82%, #3b3b3a\)/);
   assert.equal(approvedHeaderCss.split('var(--sp-header-rim)').length - 1, 2);
 });

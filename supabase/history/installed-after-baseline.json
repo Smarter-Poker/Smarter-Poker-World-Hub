@@ -2545,6 +2545,12 @@
       "sha256": "e8b846a00a3e402ed81af6997755cf5b8fa37bc6520abf12e7e6c7a3512976e5",
       "installedVersion": "20261221123546",
       "installedName": "home_game_alert_room_clock"
+    },
+    {
+      "path": "supabase/migrations/20261221130917_wave9_lead_pipeline_offer_inference_pinned.sql",
+      "sha256": "7200b6228deb1f83167329900305f3e8252a57349570bd97cff061e413079c30",
+      "installedVersion": "20261221130917",
+      "installedName": "wave9_lead_pipeline_offer_inference_pinned"
     }
   ]
 }

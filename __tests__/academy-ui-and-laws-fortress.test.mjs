@@ -20,6 +20,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { searchHubOverlay } from '../src/lib/hub/search.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -427,7 +428,8 @@ test('Next-wave World Hub Poker Academy card, VideoObject SEO, Spanish captions,
   const registry = readRel('src/orbs/manifest/registry.ts');
   assert.match(registry, /PINNED_ORB_IDS[\s\S]*'poker-academy'/);
   assert.match(readRel('src/world/components/CardCustomizerPanel.tsx'), /'poker-academy'/);
-  assert.match(readRel('src/world/components/GlobalSearch.tsx'), /'poker-academy'/);
+  assert.match(readRel('src/world/components/GlobalSearch.tsx'), /searchHubOverlay\(query,/);
+  assert.equal(searchHubOverlay('Poker Academy')[0].route, '/hub/poker-academy');
   assert.match(readRel('src/world/PremiumHub.tsx'), /\/hub\/poker-academy/);
   assert.match(readRel('pages/hub/index.js'), /Poker Academy/);
 

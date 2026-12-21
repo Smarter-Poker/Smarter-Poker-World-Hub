@@ -11,6 +11,8 @@
  * its URL was missing or unreadable.
  */
 
+import { isProductionRuntime } from './isProductionRuntime.mjs';
+
 const LOCAL_HOST_RE = /^(localhost|.+\.localhost|.+\.local|.+\.test|0\.0\.0\.0|127(\.\d{1,3}){3}|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|\[::1\])$/i;
 
 export function isLocalPageUrl(url) {
@@ -23,7 +25,7 @@ export function isLocalPageUrl(url) {
 
 /** Null when the report is production's; otherwise the reason it is not stored. */
 export function nonProductionCrashReason({ url, env = process.env } = {}) {
-  if (env.VERCEL_ENV !== 'production') return 'non-production-server';
+  if (!isProductionRuntime(env)) return 'non-production-server';
   if (isLocalPageUrl(url)) return 'local-page';
   return null;
 }

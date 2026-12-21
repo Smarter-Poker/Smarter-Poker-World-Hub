@@ -37,6 +37,8 @@ export function detectInAppBrowser(userAgent) {
       isFacebookIAB: false,
       isMessengerIAB: false,
       isInstagramIAB: false,
+      isAndroid: false,
+      isIOS: false,
       googleBlocked: false,
       appName: null,
     };
@@ -48,6 +50,8 @@ export function detectInAppBrowser(userAgent) {
   const isMetaIAB = isMessengerIAB || isInstagramIAB || isFacebookIAB;
   const isOtherWebView = OTHER_BLOCKED_WEBVIEW_RE.test(ua) || ANDROID_WV_RE.test(ua);
   const isInAppBrowser = isMetaIAB || isOtherWebView;
+  const isAndroid = /Android/i.test(ua);
+  const isIOS = !isAndroid && /iPhone|iPad|iPod/i.test(ua);
 
   let appName = null;
   if (isMessengerIAB) appName = 'Messenger';
@@ -66,6 +70,8 @@ export function detectInAppBrowser(userAgent) {
     isFacebookIAB,
     isMessengerIAB,
     isInstagramIAB,
+    isAndroid,
+    isIOS,
     googleBlocked: isInAppBrowser,
     appName,
   };

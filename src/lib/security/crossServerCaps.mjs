@@ -3,8 +3,8 @@
  * session token cannot start a caller at zero (2026-12-21).
  *
  * The in-memory limiter (src/lib/apiRateLimit.js) keeps its counters inside
- * one server instance. On these three routes going past the cap costs money
- * or mails a stranger, and each is called a few times per person, so one
+ * one server instance. On these routes going past the cap costs money
+ * or sends mail, and each is called a few times per person, so one
  * database round trip per request is the right price:
  *
  *   POST /api/email/verify-code  (action resend)   signed in
@@ -20,6 +20,11 @@
  *   POST /api/social/geocode-locations              signed in
  *     Up to ten address lookups per request, each falling through to the
  *     billed Google Geocoding API when the free one has no answer.
+ *
+ *   POST /api/live-help/report-bug                  signed out allowed
+ *     Files a support ticket and mails the fixed support inbox on every call.
+ *     Past the cap a caller could fill that inbox, and spend the mail
+ *     account's sending allowance, by reaching new server instances.
  *
  * Each helper returns { key, max, windowSeconds } for applyDurableRateLimit /
  * countDurable. A null key means "cannot be counted"; both callers refuse it.
@@ -73,5 +78,28 @@ export function pageGeocodeLimit(userId) {
         key: userId ? `page-geocode:${userId}` : null,
         max: PAGE_GEOCODE_REQUESTS_PER_WINDOW,
         windowSeconds: PAGE_GEOCODE_WINDOW_SECONDS,
+    };
+}
+
+/**
+ * A person reports a bug when they hit one: a few in a bad session. Ten an
+ * hour per account is past anything an honest person files by hand. A
+ * signed-out report is counted by address, and an address can be a whole card
+ * room on one connection, so that allowance is sized for a room.
+ */
+export const BUG_REPORTS_PER_ACCOUNT_PER_WINDOW = 10;
+export const BUG_REPORTS_PER_ADDRESS_PER_WINDOW = 20;
+export const BUG_REPORT_WINDOW_SECONDS = 3600;
+
+/**
+ * `userId` is the id verified from the session, never a body value; without
+ * one the caller is named by `callerKey` (durableCallerKey).
+ */
+export function bugReportLimit({ userId = null, callerKey = null } = {}) {
+    const who = userId ? `u:${userId}` : callerKey;
+    return {
+        key: who ? `bug-report:${who}` : null,
+        max: userId ? BUG_REPORTS_PER_ACCOUNT_PER_WINDOW : BUG_REPORTS_PER_ADDRESS_PER_WINDOW,
+        windowSeconds: BUG_REPORT_WINDOW_SECONDS,
     };
 }

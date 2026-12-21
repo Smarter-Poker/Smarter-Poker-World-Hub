@@ -59,6 +59,7 @@ import {
   googleBlockedInAppMessage,
   shouldPromoteFacebookAuth,
 } from '../../src/lib/auth/inAppBrowser.mjs';
+import { buildEscapeSignupUrl, buildAndroidChromeIntentUrl } from '../../src/lib/signupEscapeUrl.mjs';
 import { firstTouchMetadata } from '../../src/lib/acquisition/firstTouch.mjs';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
@@ -626,15 +627,29 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
     isFacebookIAB: false,
     isMessengerIAB: false,
     isInstagramIAB: false,
+    isAndroid: false,
+    isIOS: false,
     googleBlocked: false,
     appName: null,
   });
   const [promoteFacebook, setPromoteFacebook] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
 
+  const resolveEscapeLoginUrl = () => {
+    if (typeof window === 'undefined') return '';
+    const rawInv = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
+    const rawOffer = Array.isArray(router.query?.offer) ? router.query.offer[0] : router.query?.offer;
+    return typeof buildEscapeSignupUrl === 'function'
+      ? buildEscapeSignupUrl(window.location.href, {
+          inviteCode: loginClubReferral?.code || (typeof rawInv === 'string' ? rawInv : '') || '',
+          offer: typeof rawOffer === 'string' ? rawOffer : '',
+        })
+      : window.location.href;
+  };
+
   const handleCopyLoginLink = async () => {
     if (typeof window === 'undefined') return;
-    const href = window.location.href;
+    const href = resolveEscapeLoginUrl();
     let copied = false;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -892,6 +907,46 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
                 {`Sign In To Save Your ${triviaHandoff.score}/${triviaHandoff.total} Poker Quiz Score And Claim Today's Daily Challenge`}
               </div>
             ) : null}
+            {iabInfo?.isMetaIAB && (() => {
+              const escapeUrl = resolveEscapeLoginUrl();
+              const androidChromeHref = iabInfo.isAndroid && typeof buildAndroidChromeIntentUrl === 'function'
+                ? buildAndroidChromeIntentUrl(escapeUrl)
+                : '';
+              return (
+                <div
+                  className="bridge-feedback"
+                  data-testid="login-iab-escape-banner"
+                  role="status"
+                  style={{ marginBottom: 14, display: 'grid', gap: 6 }}
+                >
+                  <span>
+                    {iabInfo.isAndroid
+                      ? `Opening Inside ${iabInfo.appName || 'This App'}? Open In Chrome For The Best Experience And 1-Tap Google Sign-In.`
+                      : `Opening Inside ${iabInfo.appName || 'This App'}? Tap The Menu (⋯) And Choose "Open In External Browser" (Safari) For The Best Experience And 1-Tap Google Sign-In.`}
+                  </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                    {androidChromeHref && (
+                      <a
+                        href={androidChromeHref}
+                        className="bridge-link"
+                        data-testid="login-iab-open-chrome-btn"
+                        style={{ fontWeight: 700 }}
+                      >
+                        Open In Chrome
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className="bridge-link"
+                      data-testid="login-iab-copy-link-btn"
+                      onClick={handleCopyLoginLink}
+                    >
+                      {linkCopied ? 'Link Copied' : 'Copy Sign-In Link'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
             <form onSubmit={mode === 'login' ? handleLogin : handleSignup} autoComplete="on">
               {(error || message) && (
                 <div className="bridge-feedback" role={error ? 'alert' : 'status'}>

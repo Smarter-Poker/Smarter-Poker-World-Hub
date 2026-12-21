@@ -270,6 +270,23 @@ export async function notifyOwnerOfIndependentSignup(
       return { alerted: false, reason: 'attribution_unavailable' };
     }
   }
+  // Paid Facebook Lead Ad players who jumped to an external browser without
+  // carrying ?invite= are still matched in meta_lead_ads_intake (and already
+  // texted to the owner by Lead Watcher); never mislabel them as "Independent".
+  if (!ownerInvited && typeof supabase.from === 'function') {
+    try {
+      const { data: metaLeads, error } = await supabase
+        .from('meta_lead_ads_intake')
+        .select('leadgen_id')
+        .eq('matched_user_id', resolvedUser.id)
+        .limit(1);
+      if (!error && Array.isArray(metaLeads) && metaLeads.some((m) => String(m?.leadgen_id || '').trim().length > 0)) {
+        ownerInvited = true;
+      }
+    } catch {
+      /* fail-open when mock/env does not expose meta_lead_ads_intake */
+    }
+  }
 
   const eligible = includeAllOrganicSignups
     ? isOwnerSignupAlertEligible(resolvedUser, { profile, ownerInvited })
