@@ -2517,6 +2517,12 @@
       "installedName": "notification_receipt_privacy"
     },
     {
+      "path": "supabase/migrations/20261221121025_api_rate_limit_refusal_sources.sql",
+      "sha256": "74aea1815fc0bdf912d5576595d9fd3e7869730237fcc9be98e562c8454b62b5",
+      "installedVersion": "20261221121025",
+      "installedName": "api_rate_limit_refusal_sources"
+    },
+    {
       "path": "supabase/migrations/20261221122017_home_game_confirmation_epoch.sql",
       "sha256": "f37bbb69bd635930a902b338a3f625e4b8205ad4581dde94ddf2f110630392d0",
       "installedVersion": "20261221122017",
