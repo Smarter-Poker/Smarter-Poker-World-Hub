@@ -392,8 +392,65 @@ export async function loadLimiterRefusals(sb, day) {
             byRoute.set(r.route, entry);
         }
         const routes = [...byRoute.values()].sort((a, b) => b.refusals - a.refusals || a.route.localeCompare(b.route));
-        return { day, total: routes.reduce((sum, r) => sum + r.refusals, 0), route_count: routes.length, routes: routes.slice(0, 5) };
+        const top = routes.slice(0, 5);
+        await attachRefusalSources(sb, day, top);
+        const review = isCapReviewDay(day) ? await loadCapReview(sb, day) : null;
+        return { day, total: routes.reduce((sum, r) => sum + r.refusals, 0), route_count: routes.length, routes: top, ...(review ? { review } : {}) };
     } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+// Which page sent most of a route's refusals, and how many came from signed-in
+// callers (api_rate_limit_refusal_sources, 2026-12-21). Best effort: a route
+// with no detail simply shows none.
+async function attachRefusalSources(sb, day, routes) {
+    try {
+        if (!routes.length) return;
+        const { data, error } = await sb.from('api_rate_limit_refusal_sources').select('route, page, caller, refusals')
+            .eq('day', day).in('route', routes.map(r => r.route)).order('refusals', { ascending: false }).limit(500);
+        if (error) return;
+        for (const route of routes) {
+            const rows = (data || []).filter(r => r.route === route.route);
+            if (!rows.length) continue;
+            const byPage = new Map();
+            let signedIn = 0; let all = 0;
+            for (const r of rows) {
+                const n = Number(r.refusals) || 0;
+                all += n; if (r.caller === 'in') signedIn += n;
+                byPage.set(r.page, (byPage.get(r.page) || 0) + n);
+            }
+            const [page, n] = [...byPage.entries()].sort((a, b) => b[1] - a[1])[0];
+            route.from = { page, refusals: n, signed_in_share: all > 0 ? Math.round((signedIn / all) * 100) : 0 };
+        }
+    } catch { /* detail is optional */ }
+}
+
+// Cap review, four times a year, inside the digest that already runs: on the
+// first day of January, April, July and October the digest lists every route
+// refused in the last 90 days. It is the standing prompt to look at caps with
+// real numbers; no scheduler of its own (owner rule: agents add no schedulers).
+export function isCapReviewDay(day) {
+    return /^\d{4}-(01|04|07|10)-01$/.test(String(day));
+}
+
+export async function loadCapReview(sb, day) {
+    try {
+        const since = new Date(Date.parse(`${day}T00:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10);
+        const { data, error } = await sb.from('api_rate_limit_refusals').select('day, route, cap, refusals')
+            .gte('day', since).lte('day', day).order('refusals', { ascending: false }).limit(5000);
+        if (error) return { since, error: error.message };
+        const byRoute = new Map();
+        for (const r of data || []) {
+            const n = Number(r.refusals) || 0;
+            if (n <= 0 || typeof r.route !== 'string') continue;
+            const entry = byRoute.get(r.route) || { route: r.route, refusals: 0, days: new Set(), caps: [] };
+            entry.refusals += n; entry.days.add(r.day);
+            if (typeof r.cap === 'string' && !entry.caps.includes(r.cap)) entry.caps.push(r.cap);
+            byRoute.set(r.route, entry);
+        }
+        const routes = [...byRoute.values()].map(r => ({ route: r.route, refusals: r.refusals, days: r.days.size, caps: r.caps.slice(0, 3) }))
+            .sort((a, b) => b.days - a.days || b.refusals - a.refusals).slice(0, 15);
+        return { since, route_count: byRoute.size, routes };
+    } catch (err) { return { since: null, error: String(err?.message || err) }; }
 }
 
 export function limiterRefusalsTitle(l) {
