@@ -370,3 +370,10 @@ test('both leather image formats take the cobalt Hub rim without changing Comman
   assert.match(approvedHeaderCss, /--sp-header-rim: linear-gradient\(180deg, #292929, #131313 18%, #090909 82%, #3b3b3a\)/);
   assert.equal(approvedHeaderCss.split('var(--sp-header-rim)').length - 1, 2);
 });
+
+test('mobile cobalt header hides the center wordmark and raises Back and Hub even with right icons', () => {
+  const mobileCobalt = approvedHeaderCss.slice(approvedHeaderCss.lastIndexOf('@media (max-width: 599px)'));
+  assert.match(mobileCobalt, /\[data-header-theme='cobalt'\] \.sp-header-brand\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(mobileCobalt, /\[data-header-theme='cobalt'\] \.sp-header-button\s*\{\s*padding-bottom:\s*15px;\s*\}/);
+  assert.doesNotMatch(mobileCobalt, /\[data-header-theme='cobalt'\] \.approved-global-header__menu,\s*\[data-header-theme='cobalt'\] \.sp-header-actions \.sp-header-button/);
+});
