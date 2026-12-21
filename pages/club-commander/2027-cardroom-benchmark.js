@@ -131,7 +131,7 @@ export default function CardroomBenchmark2027Page() {
         description={PAGE_DESC}
         canonical="/club-commander/2027-cardroom-benchmark"
         markdownUrl={`${PAGE_URL}.md`}
-        ogImage="https://smarter.poker/api/og/club-commander?title=2027+Cardroom+Operations+Benchmark&category=Industry+Research+Report"
+        ogImage="https://smarter.poker/api/og/club-commander?title=2027%20Cardroom%20Operations%20Benchmark&category=Industry%20Research%20Report"
         jsonLd={jsonLd}
       />
       <UniversalHeader pageDepth={2} />
