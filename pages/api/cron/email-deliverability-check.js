@@ -193,7 +193,10 @@ async function checkDmarcRecord() {
 }
 
 export async function checkBulkMailDns(fetchImpl = fetch) {
-    return checkBulkMailDnsForDomain(DOMAIN, fetchImpl);
+    return checkBulkMailDnsForDomain(DOMAIN, fetchImpl, [
+        `bounce.mail.${DOMAIN}`,
+        `send.mail.${DOMAIN}`,
+    ]);
 }
 
 export async function checkNewsletterReputation7d(admin) {

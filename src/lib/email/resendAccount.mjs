@@ -53,9 +53,12 @@ export function resendFrom(from, env = process.env) {
  * `send.mail.<domain>` (default Return-Path). Accept whichever carries a valid
  * `v=spf1` record authorizing `amazonses.com` or `resend.com`.
  */
-export async function checkBulkMailDnsForDomain(domain = ROOT_DOMAIN, fetchImpl = fetch) {
+export async function checkBulkMailDnsForDomain(
+    domain = ROOT_DOMAIN,
+    fetchImpl = fetch,
+    candidateHosts = [`bounce.mail.${domain}`, `send.mail.${domain}`],
+) {
     try {
-        const candidateHosts = [`bounce.mail.${domain}`, `send.mail.${domain}`];
         let matchedSpfHost = null;
         const observed = [];
 
