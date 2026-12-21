@@ -10,13 +10,6 @@ BEGIN
   AND proname IN ('set_notification_attention','reserve_optional_push'))
  THEN RAISE EXCEPTION 'Unexpected notification attention schema'; END IF;
 END $pre$;
-CREATE TABLE public.notification_attention_slots (
- user_id uuid NOT NULL, topic text NOT NULL, outbox_id uuid NOT NULL, reserved_at timestamptz NOT NULL,
- PRIMARY KEY(user_id,topic)
-);
-ALTER TABLE public.notification_attention_slots ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.notification_attention_slots FROM PUBLIC, anon, authenticated, service_role;
-
 CREATE FUNCTION public.set_notification_attention(p_user uuid,p_settings jsonb,p_previous jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE current_ jsonb;

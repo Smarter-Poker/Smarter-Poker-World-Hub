@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { mkdtempSync } from 'node:fs';
 import { postgresEnv } from './helpers/postgres-scratch.mjs';
 const migration = name => readFileSync(new URL('../supabase/migrations/'+name+'.sql',import.meta.url),'utf8');
-const files = ['20261221032300_notification_event_receipts','20261221032301_notification_attention','20261221032302_inbox_delivery_check'].map(migration);
+const files = ['20261221032300_notification_event_receipts','20261221032259_notification_attention_slots','20261221032301_notification_attention','20261221032302_inbox_delivery_check'].map(migration);
 test('Immutable event receipts, owner separation, atomic optional pacing and self-only inbox checks', async () => {
     const bin = [process.env.PHASE6_POSTGRES_BIN, process.env.PG17_BINDIR, '/usr/lib/postgresql/17/bin', '/opt/homebrew/opt/postgresql@17/bin']
         .find(candidate => candidate && existsSync(join(candidate, 'initdb')));

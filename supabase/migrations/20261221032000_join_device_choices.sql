@@ -9,18 +9,6 @@ DO $pre$ BEGIN
  IF md5(pg_get_functiondef('public.set_join_delivery_option(uuid,text,text,text,jsonb)'::regprocedure))
     IS DISTINCT FROM 'ae664e12044f34d2ecae5c052fd76023' THEN RAISE EXCEPTION 'pre-flight failed: set_join_delivery_option changed'; END IF;
 END $pre$;
-CREATE TABLE public.club_join_preference_events (
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL,
- scope text NOT NULL CHECK(scope IN ('global','device','players','clubs','events')),
- setting text NOT NULL CHECK(length(setting) BETWEEN 1 AND 32),
- changed_at timestamptz NOT NULL DEFAULT clock_timestamp()
-);
-CREATE INDEX club_join_preferences_recent ON public.club_join_preference_events(user_id,changed_at DESC);
-ALTER TABLE public.club_join_preference_events ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.club_join_preference_events FROM PUBLIC,anon,authenticated,service_role;
-GRANT SELECT,INSERT ON TABLE public.club_join_preference_events TO service_role;
-CREATE POLICY join_setting_writer ON public.club_join_preference_events FOR INSERT TO service_role WITH CHECK(true);
-CREATE POLICY join_setting_reader ON public.club_join_preference_events FOR SELECT TO service_role USING(true);
 CREATE OR REPLACE FUNCTION public.set_join_delivery_option(p_user_id uuid, p_scope text, p_id text, p_key text, p_value jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -115,7 +103,7 @@ BEGIN
  IF result_ IS DISTINCT FROM options_ THEN RAISE EXCEPTION 'preference save unconfirmed'; END IF;
  IF before_ IS DISTINCT FROM result_ THEN
    INSERT INTO public.club_join_preference_events(user_id,scope,setting)
-     VALUES(p_user_id,p_scope,p_key);
+     VALUES(p_user_id,CASE WHEN p_scope='clubs' THEN 'club' ELSE p_scope END,p_key);
  END IF;
  RETURN result_;
 END $function$
@@ -126,11 +114,6 @@ BEGIN
  IF has_function_privilege('anon',fn,'EXECUTE') OR has_function_privilege('authenticated',fn,'EXECUTE')
     OR NOT has_function_privilege('service_role',fn,'EXECUTE')
     OR md5(pg_get_functiondef(fn))='ae664e12044f34d2ecae5c052fd76023' THEN RAISE EXCEPTION 'post-apply failed: set_join_delivery_option'; END IF;
- IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.club_join_preference_events'::regclass)
-   OR has_table_privilege('anon','public.club_join_preference_events','SELECT,INSERT')
-   OR has_table_privilege('authenticated','public.club_join_preference_events','SELECT,INSERT')
-   OR has_table_privilege('service_role','public.club_join_preference_events','UPDATE,DELETE')
-   THEN RAISE EXCEPTION 'unsafe preference history permissions'; END IF;
 END $post$;
 COMMIT;
 -- ROLLBACK after withdrawing dependent clients, keep consumed receipts.
@@ -209,5 +192,4 @@ COMMIT;
 --  RETURN result_;
 -- END $function$
 -- ;
--- ALTER TABLE public.club_join_preference_events RENAME TO retired_club_join_preference_events;
 -- COMMIT;

@@ -131,7 +131,7 @@ test('PostgreSQL merges independent switches, isolates recipients and claims con
         for (const file of ['20261220224001_join_delivery_preferences', '20261220224002_join_delivery_options',
             '20261220224003_join_delivery_gate','20261220224600_join_summary_members','20261220224601_join_alert_eligibility',
             '20261221014001_join_device_controls','20261221014002_join_device_attempts','20261221014003_join_device_delivery',
-            '20261221032000_join_device_choices','20261221032001_join_device_routing']) {
+            '20261221031959_join_preference_history','20261221032000_join_device_choices','20261221032001_join_device_routing']) {
             await a.query(readFileSync(new URL('../supabase/migrations/' + file + '.sql', import.meta.url), 'utf8'));
         }
         const option = (key, value, scope='global', id='') => b.query(
@@ -343,7 +343,7 @@ test('PostgreSQL merges independent switches, isolates recipients and claims con
         const pins = (await a.query("SELECT proname,md5(pg_get_functiondef(oid)) digest FROM pg_proc WHERE proname IN ('record_join_device','reserve_join_push','set_join_delivery_option','join_device_quality','join_device_status','join_phone_enabled') ORDER BY proname")).rows;
         assert.equal(pins.length,6);
         console.info('Device migration definitions',JSON.stringify(pins));
-        for (const file of ['20261221032001_join_device_routing','20261221032000_join_device_choices']) {
+        for (const file of ['20261221032001_join_device_routing','20261221032000_join_device_choices','20261221031959_join_preference_history']) {
             const sql=readFileSync(new URL('../supabase/migrations/' + file + '.sql', import.meta.url), 'utf8');
             const rollback=sql.slice(sql.indexOf('-- BEGIN;')).replace(/^-- /gm,'');
             await a.query(rollback);

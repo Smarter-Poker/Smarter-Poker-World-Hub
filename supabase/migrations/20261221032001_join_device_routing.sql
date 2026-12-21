@@ -87,7 +87,7 @@ RETURNS jsonb LANGUAGE sql STABLE SET search_path = pg_catalog AS $fn$
  SELECT jsonb_build_object(
    'quality',coalesce((SELECT jsonb_agg(q) FROM public.join_device_quality(p_user) q),'[]'::jsonb),
    'changes',coalesce((SELECT jsonb_agg(e ORDER BY e.changed_at DESC) FROM (
-      SELECT scope,setting,changed_at FROM public.club_join_preference_events
+      SELECT CASE WHEN scope='club' THEN 'clubs' ELSE scope END AS scope,setting,changed_at FROM public.club_join_preference_events
       WHERE user_id=p_user ORDER BY changed_at DESC LIMIT 8
    ) e),'[]'::jsonb))
 $fn$;
