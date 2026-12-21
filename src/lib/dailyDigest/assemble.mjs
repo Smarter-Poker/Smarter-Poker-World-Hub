@@ -405,8 +405,10 @@ export async function loadLimiterRefusals(sb, day) {
 async function attachRefusalSources(sb, day, routes) {
     try {
         if (!routes.length) return;
+        const names = routes.slice(0, 5).map(r => r.route);
+        // in-list: bounded to the five routes the digest shows
         const { data, error } = await sb.from('api_rate_limit_refusal_sources').select('route, page, caller, refusals')
-            .eq('day', day).in('route', routes.map(r => r.route)).order('refusals', { ascending: false }).limit(500);
+            .eq('day', day).in('route', names).order('refusals', { ascending: false }).limit(500);
         if (error) return;
         for (const route of routes) {
             const rows = (data || []).filter(r => r.route === route.route);
