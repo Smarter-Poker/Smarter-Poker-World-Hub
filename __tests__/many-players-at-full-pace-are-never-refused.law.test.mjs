@@ -44,7 +44,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import {
-    rateLimit, LIMITS, applyDurableRateLimit, installSigningKeys, resetSigningKeysForTest, verifiedAccountId,
+    rateLimit, LIMITS, applyDurableRateLimit, installSigningKeys, resetSigningKeysForTest, resetRateLimitCountsForTest, verifiedAccountId,
 } from '../src/lib/apiRateLimit.js';
 import { countedCaller } from '../src/lib/requestPace/sharedAddressRoom.mjs';
 import * as continuity from '../src/lib/messenger/continuityBudget.mjs';
@@ -316,7 +316,9 @@ function withSimulatedClock(run) {
     const realNow = Date.now;
     const clock = { at: SIM_START };
     Date.now = () => clock.at;
-    try { return run(clock); } finally { Date.now = realNow; resetSigningKeysForTest(); }
+    // Every count starts empty and is left empty: other laws in this process use the same routes and accounts.
+    resetRateLimitCountsForTest();
+    try { return run(clock); } finally { Date.now = realNow; resetSigningKeysForTest(); resetRateLimitCountsForTest(); }
 }
 
 /** Drive `people` (request objects) through one surface; returns how many calls were refused. */

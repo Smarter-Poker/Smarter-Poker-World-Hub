@@ -1707,6 +1707,8 @@ import './invite-signup-branding.test.mjs';
 import './share-and-invite-sends-are-paced.law.test.mjs';
 // 2026-12-21: public routes fit a room of signed-out people on one network; signed-in players are counted by account.
 import './public-routes-fit-a-shared-room.law.test.mjs';
+// 2026-12-21: telemetry past its cap is sampled, not refused, and never sets off the refusal alert.
+import './telemetry-is-sampled-not-refused.law.test.mjs';
 // 2026-12-21: Training does not prefetch the 66.7 KB Leak Finder page on load.
 import './training-does-not-prefetch-the-leak-finder.law.test.mjs';
 import './many-players-at-full-pace-are-never-refused.law.test.mjs';
@@ -1844,6 +1846,7 @@ import './world-hub-phase54-commander-funnel-and-roi.law.test.mjs';
 import './world-hub-phase55-commander-b2b-and-sitemap-fortress.law.test.mjs';
 import './world-hub-phase56-mcp-venue-funnel-and-blind-sheets.law.test.mjs';
 import './world-hub-phase57-commander-benchmark-payouts-intl.law.test.mjs';
+import './world-hub-phase58-commander-cities-and-canary.law.test.mjs';
 // 2026-12-17: the field guides live on smarter.poker/guides; every guide
 // routes, every internal link resolves, the copy matches its source digest.
 // Imported here so CHECK 8 runs it on every pull request.

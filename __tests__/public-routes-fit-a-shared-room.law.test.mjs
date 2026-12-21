@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
-import { rateLimit, verifiedAccountId, installSigningKeys, resetSigningKeysForTest } from '../src/lib/apiRateLimit.js';
+import { rateLimit, verifiedAccountId, installSigningKeys, resetSigningKeysForTest, resetRateLimitCountsForTest } from '../src/lib/apiRateLimit.js';
 import { VENUE_SEARCH, CLUB_FLOOR_REFRESH, SIGNED_OUT_ROOM_PEOPLE, countedCaller } from '../src/lib/requestPace/pacedRouteBudget.mjs';
 import { REELS_TELEMETRY_CAPS, REELS_TELEMETRY_LIMIT, REELS_TELEMETRY_ROOM_PEOPLE } from '../src/lib/reelsDeliveryContract.mjs';
 import { mostCallsInWindow } from '../src/lib/requestPace/windowCeiling.mjs';
@@ -40,7 +40,9 @@ function withClock(run) {
     const realNow = Date.now;
     const clock = { at: START };
     Date.now = () => clock.at;
-    try { return run(clock); } finally { Date.now = realNow; resetSigningKeysForTest(); }
+    // Counts start and end empty: other laws in this process use the same routes and accounts.
+    resetRateLimitCountsForTest();
+    try { return run(clock); } finally { Date.now = realNow; resetSigningKeysForTest(); resetRateLimitCountsForTest(); }
 }
 
 let windowCount = 0;
