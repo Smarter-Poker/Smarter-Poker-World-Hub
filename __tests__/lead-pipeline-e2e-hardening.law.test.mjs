@@ -19,9 +19,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { openPrefillToken, sealPrefillToken } from '../src/lib/signupPrefillToken.js';
-import { buildLeadRecoveryEmail, parseLeadFieldData } from '../src/lib/meta/leadAdsWebhook.mjs';
+import { buildLeadRecoveryEmail, extractLeadgenEvents, parseLeadFieldData } from '../src/lib/meta/leadAdsWebhook.mjs';
 import { runMetaOAuthCanary } from '../src/lib/meta/oauthCanary.mjs';
 import { summarizeLeadsForAdmin } from '../src/lib/meta/leadAdminSummary.mjs';
+import { lookupAndMatchLeadId } from '../src/lib/meta/capiReceipts.mjs';
 
 describe('Lead Pipeline Hardening: Prefill Links & Cross-System Dedupe', () => {
   test('encrypted ?p= prefill token round-trips cleanly with zero raw PII in URL', () => {
@@ -157,5 +158,143 @@ describe('Lead Pipeline Hardening: Admin Leads CRM & Cloud Watchdog', () => {
     const canaryRoute = readFileSync('pages/api/cron/meta-oauth-canary.js', 'utf8');
     assert.match(canaryRoute, /fn_service_lead_pipeline_health/);
     assert.match(canaryRoute, /mac_lead_watcher_silent_/);
+    assert.match(canaryRoute, /OPS_ALERT_EMAIL/);
+    assert.match(canaryRoute, /lead_pipeline_health_rpc_error/);
+  });
+
+  test('2026-12-21 forensic audit hardening: fail-closed welcome unclaim, eligibility check, multi-row cancel, CSV injection neutralization, and root-relative canary assets', async () => {
+    // 1. sealPrefillToken + openPrefillToken round-trip optional leadgenId cleanly
+    const secret = 'test-signing-secret-for-lead-pipeline-hardening-2026';
+    const tok = sealPrefillToken(
+      { fullName: 'Sam Player', email: 'sam@example.com', phone: '+13125550111', leadgenId: '1557456432920734', adId: '12024', formId: '10496' },
+      { secret }
+    );
+    const opened = openPrefillToken(tok, { secret });
+    assert.equal(opened.leadgenId, '1557456432920734');
+    assert.equal(opened.adId, '12024');
+    assert.equal(opened.formId, '10496');
+
+    // 2. extractLeadgenEvents preserves adName when present in webhook payload
+    const evts = extractLeadgenEvents({
+      entry: [{ changes: [{ field: 'leadgen', value: { leadgen_id: '1557456432920734', ad_id: '999', ad_name: 'Kings Club 25 Free Chips' } }] }],
+    });
+    assert.equal(evts.length, 1);
+    assert.equal(evts[0].adName, 'Kings Club 25 Free Chips');
+
+    // 3. Source invariants for fail-closed claim/unclaim, eligibility checks, and always-match CAPI routes
+    const webhookSrc = readFileSync('pages/api/webhooks/meta-leads.js', 'utf8');
+    assert.match(webhookSrc, /fn_service_lead_welcome_unclaim/);
+    assert.match(webhookSrc, /fn_service_lead_eligibility_check/);
+    assert.match(webhookSrc, /inviteCode:\s*targetCode/);
+
+    const prefillSrc = readFileSync('pages/api/internal/lead-prefill-link.js', 'utf8');
+    assert.match(prefillSrc, /fn_service_lead_eligibility_check/);
+    assert.match(prefillSrc, /\[0-9\]\{5,32\}/);
+
+    const regSrc = readFileSync('pages/api/meta/complete-registration.js', 'utf8');
+    const trackSrc = readFileSync('pages/api/meta/track-event.js', 'utf8');
+    assert.doesNotMatch(regSrc, /if\s*\(\s*!leadId\s*&&\s*supabase/);
+    assert.doesNotMatch(trackSrc, /if\s*\(\s*!leadId\s*&&\s*supabase/);
+
+    const adminPageSrc = readFileSync('pages/admin/leads.js', 'utf8');
+    assert.match(adminPageSrc, /\^\[\=\+\\\-@\\t\\r\]/);
+    assert.match(adminPageSrc, /'No Email'/);
+    assert.match(adminPageSrc, /24h Sched/);
+
+    // 4. lookupAndMatchLeadId cancels ALL matching rows for repeat submitters and does NOT stamp
+    //    followups_cancelled_at on partial cancel failure
+    const updatedPatches = [];
+    const syncedLeadIds = [];
+    const mockRows = [
+      { leadgen_id: '100001', matched_user_id: null, followup_24h_email_id: 're_a1', followup_72h_email_id: 're_a2', followups_cancelled_at: null },
+      { leadgen_id: '100002', matched_user_id: null, followup_24h_email_id: 're_b1', followup_72h_email_id: 're_b2', followups_cancelled_at: null },
+    ];
+    const mockSb = {
+      from() {
+        return {
+          select() {
+            return {
+              eq(col) {
+                return {
+                  order() {
+                    return {
+                      limit: async () => ({ data: col === 'email_sha256' ? mockRows : [], error: null }),
+                    };
+                  },
+                  limit: async () => ({ data: [], error: null }),
+                };
+              },
+            };
+          },
+          update(patch) {
+            return {
+              eq(_col, id) {
+                updatedPatches.push({ id, patch });
+                return { select: async () => ({ data: [{ leadgen_id: id }], error: null }) };
+              },
+            };
+          },
+        };
+      },
+      async rpc(fn, args) {
+        if (fn === 'fn_sync_lead_contact_match') syncedLeadIds.push(args.p_leadgen_id);
+        return { data: null, error: null };
+      },
+    };
+    const prevKey = process.env.RESEND_API_KEY;
+    process.env.RESEND_API_KEY = 're_test_key_hardening';
+    try {
+      const cancelCalls = [];
+      const fakeCancelFetch = async (url) => {
+        cancelCalls.push(String(url));
+        // Fail re_b2 to verify partial failure does NOT stamp followups_cancelled_at on 100002
+        return { ok: !String(url).includes('re_b2') };
+      };
+      const primary = await lookupAndMatchLeadId(mockSb, {
+        email: 'repeat@example.com',
+        userId: 'user-123',
+        fetchImpl: fakeCancelFetch,
+      });
+      assert.equal(primary, '100001');
+      assert.equal(cancelCalls.length, 4, 'must attempt cancellation across ALL matched rows');
+      assert.deepEqual(syncedLeadIds, ['100001', '100002']);
+      const p1 = updatedPatches.find((x) => x.id === '100001')?.patch;
+      const p2 = updatedPatches.find((x) => x.id === '100002')?.patch;
+      assert.ok(p1?.followups_cancelled_at, 'full cancel stamps followups_cancelled_at');
+      assert.equal(p2?.followups_cancelled_at, undefined, 'partial cancel must NOT lock out retry');
+    } finally {
+      if (prevKey === undefined) delete process.env.RESEND_API_KEY;
+      else process.env.RESEND_API_KEY = prevKey;
+    }
+
+    // 5. runMetaOAuthCanary probes root-relative clubLogoUrl by resolving against siteOrigin
+    const headUrls = [];
+    const relFetch = async (url, opts) => {
+      const s = String(url);
+      if (opts?.method === 'HEAD') {
+        headUrls.push(s);
+        return { status: 200, ok: true };
+      }
+      if (s.includes('/auth/v1/authorize')) {
+        return { status: 302, headers: new Map([['location', 'https://www.facebook.com/dialog/oauth?client_id=838993589254717&scope=email,public_profile']]) };
+      }
+      if (s.includes('facebook.com/dialog/oauth')) {
+        return { status: 200, ok: true, headers: new Map([['facebook-api-version', 'v25.0']]), text: async () => '<html>Continue</html>' };
+      }
+      if (s.includes('/api/auth/signup-referral')) {
+        return { status: 200, ok: true, json: async () => ({ referral: { kind: 'club', clubName: 'Kings Club', inviterName: 'Dan', clubNumber: '25450', clubLogoUrl: '/hub/club-arena/images/kings-club-logo.png' } }) };
+      }
+      if (s.includes('/auth/signup')) {
+        return { status: 200, ok: true, text: async () => '<html>Kings Club Dan</html>' };
+      }
+      if (s.includes('/i/ZG9YGMZ')) {
+        return { status: 200, ok: true, text: async () => '<meta property="og:title" content="Kings Club"><meta property="og:image" content="https://smarter.poker/og.png">' };
+      }
+      return { status: 200, ok: true, text: async () => '<meta property="fb:app_id" content="838993589254717"><meta name="facebook-domain-verification" content="4biffukm6rd9wm7ogpjnepwrimua7c">' };
+    };
+    const relReport = await runMetaOAuthCanary({ fetchImpl: relFetch, probeInviteCode: 'ZG9YGMZ' });
+    assert.equal(relReport.ok, true);
+    assert.equal(relReport.checks.club_logoStatus, 200);
+    assert.ok(headUrls.includes('https://smarter.poker/hub/club-arena/images/kings-club-logo.png'));
   });
 });

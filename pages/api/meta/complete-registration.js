@@ -42,8 +42,15 @@ export default async function handler(req, res) {
     (typeof body.leadId === 'string' && body.leadId.trim()) ||
     (attr && attr.leadId) ||
     '';
-  if (!leadId && supabase && caller.email) {
-    leadId = await lookupAndMatchLeadId(supabase, { email: caller.email, userId: caller.userId });
+  const bodyPhone = typeof body.phone === 'string' ? body.phone.trim() : '';
+  if (supabase && (caller.email || bodyPhone || leadId)) {
+    const matchedLeadId = await lookupAndMatchLeadId(supabase, {
+      email: caller.email,
+      phone: bodyPhone,
+      leadId,
+      userId: caller.userId,
+    });
+    if (matchedLeadId) leadId = matchedLeadId;
   }
 
   const resolvedEventId =
