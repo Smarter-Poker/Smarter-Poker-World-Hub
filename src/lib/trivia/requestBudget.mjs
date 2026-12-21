@@ -31,6 +31,41 @@ export const SRS_MISS_RETRY_DELAY_MS = 30_000;
 // One send per flush delay, plus the one made when the page is left.
 export const SRS_MISS_POSTS_PER_WINDOW = Math.ceil(TRIVIA_BUDGET_WINDOW_MS / SRS_MISS_FLUSH_DELAY_MS) + 1;
 
+// ── 1b. Study page graded cards (the same POST /api/trivia/study-srs) ──────
+// TRIVIA-REQUEST-BUDGET-2 (2026-12-21). Every graded card on the Study page
+// (a Drill answer, Got It) is one `review` call, and the route counted them
+// against the generic 30-writes-a-minute cap together with the miss batches
+// above. A drill answered every two seconds reaches 30 on its own, the page
+// ignored the refusal, and the account's copy fell behind the device's.
+// Graded cards now leave through one queue (studyReviewSender.mjs): one at a
+// time, starts at least STUDY_REVIEW_MIN_INTERVAL_MS apart, and a refusal
+// waits for the server's Retry-After. Whatever is still waiting when the page
+// is hidden or closed leaves in one `merge_local` call.
+export const STUDY_REVIEW_MIN_INTERVAL_MS = 1_500;
+// How many times one graded card is sent before the queue lets it go (the
+// device still holds it and the next visit's merge carries it up).
+export const STUDY_REVIEW_MAX_SENDS = 3;
+// The leave call carries the whole queue, so the queue is one merge batch
+// (MAX_MERGE_LOCAL in the route; the law test holds the numbers equal).
+export const STUDY_REVIEW_QUEUE_MAX = 100;
+// Starts that far apart: the most that fit in any one window.
+export const STUDY_REVIEW_TIMED_POSTS_PER_WINDOW = Math.floor(TRIVIA_BUDGET_WINDOW_MS / STUDY_REVIEW_MIN_INTERVAL_MS) + 1;
+// Leave calls: each needs a newly graded card first.
+export const STUDY_REVIEW_LEAVE_POST_ALLOWANCE = 5;
+// Calls a person causes directly on the same counter: Bookmark, Reset A
+// Mastered Card, and the merge made when the Study page opens (one call per
+// 100 cards on the device).
+export const STUDY_DIRECT_POST_ALLOWANCE = 20;
+
+// The cap for every POST to /api/trivia/study-srs: the three senders above.
+export const STUDY_SRS_POST_LIMIT = Object.freeze({
+    max: SRS_MISS_POSTS_PER_WINDOW
+        + STUDY_REVIEW_TIMED_POSTS_PER_WINDOW
+        + STUDY_REVIEW_LEAVE_POST_ALLOWANCE
+        + STUDY_DIRECT_POST_ALLOWANCE,
+    windowMs: TRIVIA_BUDGET_WINDOW_MS,
+});
+
 // ── 2. Solo graded answers (POST /api/trivia/session-answer) ───────────────
 // Time Attack is the fastest solo mode: after a verdict the next question is
 // shown TIME_ATTACK_REVEAL_MS later and accepts a tap TIME_ATTACK_TAP_GUARD_MS
