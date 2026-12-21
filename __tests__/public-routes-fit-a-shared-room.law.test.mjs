@@ -73,7 +73,7 @@ function signedInToken() {
 }
 
 test('each public route states its room and its room cap is one person times the room', () => {
-    assert.equal(SIGNED_OUT_ROOM_PEOPLE, 20);
+    assert.equal(SIGNED_OUT_ROOM_PEOPLE, 10);
     // reelsDeliveryContract.mjs imports nothing, so it writes the room out: it must be the same room.
     assert.equal(REELS_TELEMETRY_ROOM_PEOPLE, SIGNED_OUT_ROOM_PEOPLE);
     for (const route of ROUTES) {

@@ -19,13 +19,16 @@
 // so pages and routes can both load it.
 
 /**
- * How many signed-out people behind one address a public route is sized for.
- * The same number the newsletter allowance uses for "a room"
- * (src/lib/security/crossServerCaps.mjs, NEWSLETTER_SIGNUPS_PER_WINDOW): a
- * card room's floor or a home game on one connection. One number for every
- * signed-out route, so "a room" means the same thing everywhere.
+ * How many signed-out people behind one address a public route is sized for:
+ * a home-game table and a few more on one connection, each at the page's
+ * designed worst-case pace (ordinary use is far below it). One number for every
+ * signed-out route, so "a room" means the same thing everywhere. It is 10, not
+ * the newsletter's 20 (crossServerCaps.mjs, a once-a-person signup): these are
+ * repeated public reads, and every extra person in the room is also that much
+ * more a scraper on one address may pull (decided 2026-12-21; signed-in
+ * players are always counted by account, never by this room).
  */
-export const SIGNED_OUT_ROOM_PEOPLE = 20;
+export const SIGNED_OUT_ROOM_PEOPLE = 10;
 
 /** A cap for a room: one person's cap times the number of people. */
 export function sharedRoomLimit(personLimit, people = SIGNED_OUT_ROOM_PEOPLE) {

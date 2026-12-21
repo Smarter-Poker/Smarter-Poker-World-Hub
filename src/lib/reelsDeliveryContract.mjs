@@ -44,7 +44,7 @@ export const REELS_TELEMETRY_LIMIT = Object.freeze({
 // written out here because this file must import nothing (tests load it as a
 // lone data: module); __tests__/public-routes-fit-a-shared-room.law.test.mjs
 // fails if the two numbers ever differ.
-export const REELS_TELEMETRY_ROOM_PEOPLE = 20;
+export const REELS_TELEMETRY_ROOM_PEOPLE = 10;
 export const REELS_TELEMETRY_CAPS = Object.freeze({
   limit: REELS_TELEMETRY_LIMIT,
   room: REELS_TELEMETRY_ROOM_PEOPLE,
