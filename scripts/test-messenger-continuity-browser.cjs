@@ -7,6 +7,7 @@ const path = require('node:path');
 const { chromium, expect } = require('@playwright/test');
 // The full-page composer saves a draft this long after typing pauses (node 22 loads the .mjs).
 const { FULL_PAGE_DRAFT_SAVE_DELAY_MS } = require('../src/lib/messenger/continuityBudget.mjs');
+const { isConversationTopic } = require('./lib/messengerChannelTopic.cjs');
 
 const base = new URL(process.env.MESSENGER_BROWSER_BASE_URL || 'http://localhost:3112');
 assert.ok(base.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(base.hostname) && !base.username && !base.password, 'A coordinated local HTTP app is required');
@@ -198,7 +199,7 @@ async function fixture(options = {}) {
     insert(conv = conversations[0]) {
       const all = histories.get(conv.id), row = { ...all.at(-1), id: id(9000 + all.length), content: 'Local Continuity Fixture Incoming', created_at: new Date().toISOString() };
       all.push(row);
-      const targets = sockets.filter(socket => socket.topic === `realtime:conversation:${conv.id}`);
+      const targets = sockets.filter(socket => isConversationTopic(socket.topic, conv.id));
       assert.ok(targets.length, 'Actual conversation channel must join before incoming fixture');
       for (const socket of targets) socket.send('postgres_changes', { ids: socket.filters.filter(filter => filter.event === 'INSERT').map(filter => filter.id), data: { schema: 'public', table: 'social_messages', type: 'INSERT', commit_timestamp: row.created_at, record: row, old_record: {}, columns: [], errors: null } });
       return row;
