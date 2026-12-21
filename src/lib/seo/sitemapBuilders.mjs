@@ -366,6 +366,7 @@ export const STATIC_PAGES = [
   { path: '/club-commander/dealer-management-software', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/home-game-and-league-software', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/room-audit', priority: '0.9', changefreq: 'weekly' },
+  { path: '/club-commander/blind-structures', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/states/texas', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/states/florida', priority: '0.85', changefreq: 'weekly' },
   { path: '/club-commander/states/california', priority: '0.85', changefreq: 'weekly' },
