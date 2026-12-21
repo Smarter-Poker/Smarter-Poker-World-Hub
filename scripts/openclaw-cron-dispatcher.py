@@ -143,7 +143,9 @@ JOB_TIMEOUTS = {
     '/api/news/magazine-vault':        300,
     '/api/cron/image-health-sweep':    300,   # 240s internal budget over news and magazine pictures and links
     '/api/news/magazine':              300,
-    '/api/news/magazine?action=monthly_draft':   300,   # drafts only; an issue goes public only after the quality gate and an admin
+    '/api/news/magazine?action=monthly_draft':   300,   # manual: drafts only
+    '/api/news/magazine?action=monthly_release': 300,   # the 1st: publishes online only when the quality gate passes; never emails
+    '/api/news/magazine?action=daily_refresh':   300,   # feature wire + live edition rebuild
     # SCRIPT_JOBS (2026-09-04). These are subprocesses, and for a subprocess
     # the timeout IS a kill - subprocess.run() sends SIGKILL and the day's
     # ingestion stops wherever it was. The scraper walks 23 YouTube channels
@@ -1117,7 +1119,15 @@ ALL_CRONS = [
 
     # ══ Monthly Smarter.Poker Magazine — continuous vault harvester & 1st-of-month publisher ══
     ('/api/news/magazine-vault',                  dict(hour='*/6', minute=45)),
-    ('/api/news/magazine?action=monthly_draft',   dict(day=1, hour=15, minute=0)),
+    # Daily (Dan, 2026-12-21: "UPDATED DAILY ... 100% AUTOMATICALLY CREATED"):
+    # pulls the new Smarter.Poker features shipped since the last run into the
+    # month's vault and rebuilds the live edition (This Week / Next Week).
+    # 11:20 UTC is 5:20 AM Central, 23:20 UTC is 5:20 PM Central.
+    ('/api/news/magazine?action=daily_refresh',   dict(hour=11, minute=20)),
+    ('/api/news/magazine?action=daily_refresh',   dict(hour=23, minute=20)),
+    # The 1st at 9 AM Central: builds last month's issue and releases it online
+    # by itself when it passes the quality gate. Never emails subscribers.
+    ('/api/news/magazine?action=monthly_release', dict(day=1, hour=15, minute=0)),
 
     # ══ WEB PUSH (VAPID) — PepNationLab parity clone, added 2026-08-19 ═══════
     # push-dispatch drains push_outbox rows that inline delivery missed (crash

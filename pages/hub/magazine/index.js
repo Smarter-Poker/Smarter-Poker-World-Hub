@@ -2,6 +2,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import NewsletterCaptureBar from '../../../src/components/news/NewsletterCaptureBar.js';
+import MagazineLiveEditionStrip from '../../../src/components/magazine/MagazineLiveEditionStrip.js';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import {
     FALLBACK_MAGAZINE_IMAGE,
@@ -86,6 +87,7 @@ export async function getServerSideProps({ res }) {
     res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
 
     let issues = [];
+    let liveBoard = null;
     const previewIssue = null;
 
     try {
@@ -106,6 +108,14 @@ export async function getServerSideProps({ res }) {
         if (Array.isArray(publishedRows) && publishedRows.length > 0) {
             issues = publishedRows.map(summarizeIssueRow);
         }
+
+        // The Live Edition strip: this week and next week, from the vault.
+        try {
+            const { loadWeekBoard } = await import('../../../src/lib/magazine/magazineWeekBoard.mjs');
+            liveBoard = JSON.parse(JSON.stringify(await loadWeekBoard(sb, { now: new Date() })));
+        } catch (boardErr) {
+            console.warn('[magazine/index] live board skipped:', boardErr?.message || boardErr);
+        }
     } catch (err) {
         console.warn('[magazine/index] SSR fallback:', err?.message || err);
     }
@@ -116,6 +126,7 @@ export async function getServerSideProps({ res }) {
         props: {
             issues,
             previewIssue,
+            liveBoard,
             fallbackPeriod,
             fallbackPeriodLabel: formatPeriodLabel(fallbackPeriod),
         },
@@ -130,6 +141,7 @@ const DEPARTMENT_FILTERS = [
 export default function SmarterPokerMagazineNewsstandPage({
     issues = [],
     previewIssue = null,
+    liveBoard = null,
     fallbackPeriod = '2026-11',
     fallbackPeriodLabel = 'November 2026',
 }) {
@@ -673,6 +685,8 @@ export default function SmarterPokerMagazineNewsstandPage({
                             </div>
                         </div>
                     </section>
+
+                    <MagazineLiveEditionStrip board={liveBoard} />
 
                     <div style={{ marginBottom: '28px' }}>
                         <NewsletterCaptureBar variant="inline" alwaysVisible pathname="/hub/magazine" source="capture:magazine" />

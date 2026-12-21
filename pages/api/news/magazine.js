@@ -5,9 +5,15 @@
  *   - `?list=1`                          -> Published issues list (`status = 'published'`)
  *   - `?issue=latest|<slug>|<number>`    -> Single published issue + normalized 48-page manifest
  *   - Admin/Cron with `?includeReview=1` -> Includes `accumulating`/`review` issues + `vaultSummary`
- *   - Cron `GET ?action=monthly_draft`   -> 1st-of-month OpenClaw autopilot: harvest + compile the month
- *                                           just ended into a private `review` draft, run the quality gate
- *                                           and bell the admins. It never publishes (MAG LAW 38).
+ *   - `?board=1`                         -> The Live Edition's This Week / Next Week board (public)
+ *   - Cron `GET ?action=daily_refresh`   -> Twice a day: banks newly shipped Smarter.Poker features
+ *                                           (featureWire) and rebuilds the month in progress as a
+ *                                           private `accumulating` draft. Never publishes.
+ *   - Cron `GET ?action=monthly_release` -> The 1st at 9 AM Central: harvest + compile the month just
+ *                                           ended, then publish it online only if the quality gate
+ *                                           passes; never emails (MAG LAW 38, amended 2026-12-21).
+ *   - `GET ?action=monthly_draft`        -> Manual: harvest + compile into a private `review` draft and
+ *                                           bell the admins. It never publishes.
  *
  * Admin / Cron POST:
  *   - `action: 'harvest'`                -> Harvests current/target `issuePeriod` vault
@@ -50,6 +56,9 @@ import {
 } from '../../../src/lib/magazine/magazineCompiler.mjs';
 import { renderMonthlyMagazineCoverEmail } from '../../../src/lib/magazine/magazineEmailRenderer.mjs';
 import { auditMagazineManifest } from '../../../src/lib/magazine/magazineQualityGate.mjs';
+import { runFeatureWire } from '../../../src/lib/magazine/featureWire.mjs';
+import { loadWeekBoard } from '../../../src/lib/magazine/magazineWeekBoard.mjs';
+import { RELEASE_NOTES } from '../../../src/lib/magazine/releaseNotesRegistry.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
@@ -559,6 +568,68 @@ async function draftMonthlyIssue(sb, { issuePeriod, siteUrl }) {
     return { ...compiled, qualityGate, notifiedAdmins };
 }
 
+/**
+ * The 1st-of-month release (Dan, 2026-12-21: "ON THE 1ST OF EVERY MONTH, IS
+ * PRINT READY TO BE RELEASED ONLINE"). Harvests and compiles the month just
+ * ended, then publishes it online by itself when, and only when, the quality
+ * gate passes. A draft that fails stays private and the admins are belled with
+ * its fix count. The scheduler can never override the gate, never emails
+ * subscribers (the cover email stays an administrator's press) and never
+ * regenerates an issue an editor finished by hand.
+ */
+/**
+ * The daily refresh. Step 1 banks new release notes (featureWire). Step 2
+ * rebuilds the current month as an `accumulating` draft, so the admins'
+ * preview of the issue in progress is never more than half a day old. A month
+ * already in review, published or finished by hand is left alone.
+ */
+export async function runDailyMagazineRefresh(sb, { siteUrl, now = new Date() } = {}, deps = {}) {
+    const wire = deps.runFeatureWire || runFeatureWire;
+    const compile = deps.compileMonthlyMagazineIssue || compileMonthlyMagazineIssue;
+    const featureWire = await wire(sb, { now, registry: RELEASE_NOTES, siteUrl });
+    const period = currentIssuePeriod();
+    let liveDraft = { issuePeriod: period, rebuilt: false, reason: '' };
+    try {
+        const { data } = await sb.from('magazine_issues').select('id, status').eq('issue_period', period).limit(1);
+        const existing = Array.isArray(data) ? data[0] : null;
+        if (existing && existing.status !== 'accumulating') {
+            liveDraft.reason = `left alone: ${existing.status}`;
+        } else {
+            const compiled = await compile(sb, { issuePeriod: period, siteUrl, status: 'accumulating' });
+            liveDraft = {
+                issuePeriod: period,
+                rebuilt: !compiled.editorialLocked,
+                status: compiled.issue?.status || null,
+                qualityGatePassed: Boolean(compiled.qualityGate?.passed),
+                reason: compiled.editorialLocked ? 'left alone: finished by hand' : '',
+            };
+        }
+    } catch (err) {
+        liveDraft.reason = `rebuild failed: ${String(err?.message || err).slice(0, 160)}`;
+    }
+    return { featureWire, liveDraft };
+}
+
+export async function releaseMonthlyIssue(sb, { issuePeriod, siteUrl }, deps = {}) {
+    const draft = deps.draftMonthlyIssue || draftMonthlyIssue;
+    const publish = deps.publishCompiledIssue || publishCompiledIssue;
+    const drafted = await draft(sb, { issuePeriod, siteUrl });
+    const alreadyPublished = drafted.issue?.status === 'published';
+    const passed = Boolean(drafted.qualityGate?.passed);
+    if (alreadyPublished || drafted.editorialLocked || drafted.blockedByQualityGate || !passed) {
+        return { ...drafted, published: alreadyPublished, released: false };
+    }
+    try {
+        const out = await publish(sb, { issuePeriod, sendEmail: false, siteUrl, createdBy: null, overrideQualityGate: false });
+        return { ...drafted, issue: out.issue || drafted.issue, published: out.issue?.status === 'published', released: true };
+    } catch (err) {
+        if (err instanceof MagazineQualityGateError) {
+            return { ...drafted, qualityGate: err.report || drafted.qualityGate, published: false, released: false };
+        }
+        throw err;
+    }
+}
+
 async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUrl, createdBy = null, overrideQualityGate = false }) {
     let existingRows = [];
     try {
@@ -760,6 +831,13 @@ export default async function handler(req, res) {
                 'Cache-Control',
                 wantsReview ? 'private, no-store' : 'public, s-maxage=120, stale-while-revalidate=300'
             );
+
+            // The Live Edition's This Week / Next Week board, rebuilt from the vault on every read.
+            if (!wantsReview && ['1', 'true', 'yes'].includes(safeQ(req.query?.board).toLowerCase())) {
+                res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=900');
+                const board = await loadWeekBoard(sb, { now: new Date() });
+                return res.status(200).json({ success: true, board });
+            }
 
             const wantsList = ['1', 'true', 'yes'].includes(safeQ(req.query?.list).toLowerCase());
             const targetIssue = safeQ(req.query?.issue).trim();
@@ -1014,6 +1092,39 @@ export default async function handler(req, res) {
                 emailCampaignId: published.issue?.email_campaign_id || null,
                 htmlPreview: published.htmlPreview,
                 qualityGate: published.manifest?.meta?.qualityGate || null,
+            });
+        }
+
+        // The daily refresh (twice a day): banks the Smarter.Poker features
+        // shipped since the last look, then rebuilds this month's in-progress
+        // issue as a private `accumulating` draft. It never publishes.
+        if (action === 'daily_refresh') {
+            if (auth.kind !== 'cron' && auth.kind !== 'admin') {
+                return res.status(403).json({ success: false, error: 'Scheduler Or Administrator Only' });
+            }
+            const refreshed = await runDailyMagazineRefresh(sb, { siteUrl });
+            return res.status(200).json({ success: true, action: 'daily_refresh', ...refreshed, published: false });
+        }
+
+        // The scheduled 1st-of-month release: publishes online only when the
+        // quality gate passes, never emails (MAG LAW 38, amended 2026-12-21).
+        if (action === 'monthly_release') {
+            if (auth.kind !== 'cron' && auth.kind !== 'admin') {
+                return res.status(403).json({ success: false, error: 'Scheduler Or Administrator Only' });
+            }
+            const period = rawPeriod || previousIssuePeriod();
+            const released = await releaseMonthlyIssue(sb, { issuePeriod: period, siteUrl });
+            return res.status(200).json({
+                success: true,
+                action: 'monthly_release',
+                issuePeriod: period,
+                status: released.issue?.status || null,
+                editorialLocked: Boolean(released.editorialLocked),
+                blockedByQualityGate: Boolean(released.blockedByQualityGate),
+                qualityGate: released.qualityGate,
+                notifiedAdmins: released.notifiedAdmins,
+                published: Boolean(released.published),
+                released: Boolean(released.released),
             });
         }
 

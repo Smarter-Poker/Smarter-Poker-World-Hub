@@ -1,0 +1,237 @@
+/**
+ * Magazine autopilot laws (Dan, 2026-12-21: "THIS NEEDS TO BE A 100%
+ * AUTOMATICALLY CREATED AND UPDATED MAGAZINE, THAT CAN BE VIEWED AND READ AT
+ * ANY TIME, AND ON THE 1ST OF EVERY MONTH, IS 'PRINT READY'").
+ *
+ *   AUTO 1  The feature wire banks only notes that pass every release-note rule.
+ *   AUTO 2  Banked notes reach the New On pages without printing a feature twice.
+ *   AUTO 3  The Live Edition board is two rolling weeks in Central time.
+ *   AUTO 4  The daily refresh rebuilds only an in-progress month and never publishes.
+ *   AUTO 5  The press PDF has bleed, crop marks and the TrimBox and BleedBox a printer reads.
+ *   AUTO 6  The Live Edition page and the newsstand strip read the board server-side.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
+
+const NOW = new Date('2026-12-21T13:00:00Z'); // 7 AM Central, Monday
+
+const goodNote = {
+    title: 'Send Kings Club Chips From A Messenger Chat',
+    summary:
+        'Members of Kings Club can now send chips to a friend straight from a direct Messenger conversation, with the balance shown before the transfer so nothing is sent by mistake.',
+    writeup:
+        'Sending chips to a friend used to mean leaving the conversation and finding the right player in the club. Now a Send Chips button sits in every direct Messenger conversation with a Kings Club member. Tap it, choose an amount and the balance you are sending from appears before you confirm, so a typo never moves the wrong amount. The chips arrive in the other player\u2019s club balance at once and both of you see a receipt in the chat. It is the fastest way to stake a friend into a tournament or settle up after a home game.',
+    area: 'Club Arena',
+    path: '/hub/messenger',
+    prs: [{ repo: 'smarter-poker-world-hub', number: 4397 }],
+};
+
+function allowedMap(...prs) {
+    return new Map(prs.map((p) => [`${p.repo}#${p.number}`, p]));
+}
+
+test('AUTO 1: the feature wire keeps player-facing pull requests and banks only notes that pass every rule', async () => {
+    const W = await import('../src/lib/magazine/featureWire.mjs');
+    const prs = [
+        { repo: 'smarter-poker-world-hub', number: 1, title: 'feat(messenger): send chips from a chat', mergedAt: '2026-12-20T10:00:00Z', author: 'smarter-poker-autopilot[bot]' },
+        { repo: 'smarter-poker-world-hub', number: 2, title: 'fix(trivia): beacon cap', mergedAt: '2026-12-20T10:00:00Z', author: 'Smarter-Poker' },
+        { repo: 'smarter-poker-world-hub', number: 3, title: 'chore(rate-limits): register markers', mergedAt: '2026-12-20T10:00:00Z', author: 'Smarter-Poker' },
+        { repo: 'smarter-poker-world-hub', number: 4, title: 'Bump next from 16.5.0 to 16.5.1', mergedAt: '2026-12-20T10:00:00Z', author: 'dependabot[bot]' },
+        { repo: 'smarter-poker-world-hub', number: 5, title: 'feat(ops): record refusals in the digest', mergedAt: '2026-12-20T10:00:00Z', author: 'Smarter-Poker' },
+        { repo: 'smarter-poker-world-hub', number: 6, title: 'News: the reader shows every story', mergedAt: '2026-12-20T10:00:00Z', author: 'Smarter-Poker' },
+    ];
+    const kept = W.prefilterPullRequests(prs).map((p) => p.number);
+    assert.deepEqual(kept, [1, 6], 'features stay, even from the autopilot account; fixes, chores, bumps and ops work go');
+
+    const pr = { repo: 'smarter-poker-world-hub', number: 4397, mergedAt: '2026-12-20T22:10:00Z' };
+    const allowed = allowedMap(pr);
+    const clean = W.validateReleaseNote(goodNote, allowed);
+    assert.ok(clean, 'a note that follows every rule is kept');
+    assert.equal(clean.id, 'rn-smarter-poker-world-hub-4397');
+    assert.equal(clean.shippedOn, '2026-12-20');
+
+    const bad = (patch) => W.validateReleaseNote({ ...goodNote, ...patch }, allowed);
+    assert.equal(bad({ title: 'Send Kings Club Chips \u2014 From Messenger' }), null, 'no em dashes');
+    assert.equal(bad({ summary: `${goodNote.summary} Worth $5.` }), null, 'no currency signs');
+    assert.equal(bad({ writeup: `${goodNote.writeup} See https://example.com` }), null, 'no outside links');
+    assert.equal(bad({ prs: [{ repo: 'smarter-poker-world-hub', number: 9999 }] }), null, 'never a pull request the run did not read');
+    assert.equal(bad({ area: 'Casino' }), null, 'the area comes from the fixed list');
+    assert.equal(bad({ path: 'https://smarter.poker/hub' }), null, 'the path is an in-app route');
+    assert.equal(bad({ summary: 'Too short to say anything.' }), null, 'a summary runs 20 to 40 words');
+    assert.equal(bad({ title: 'x'.repeat(70) }), null, 'titles stay under 60 characters');
+
+    const row = W.releaseNoteVaultRow(clean, 'https://smarter.poker');
+    assert.equal(row.section, 'platform_highlight');
+    assert.equal(row.source_type, 'release_note');
+    assert.equal(row.issue_period, '2026-12');
+    assert.equal(row.canonical_url, 'https://smarter.poker/hub/messenger');
+    assert.deepEqual(row.metadata_json.prs, [{ repo: 'smarter-poker-world-hub', number: 4397 }]);
+
+    // A writer answer wrapped in prose still parses; garbage yields nothing.
+    assert.equal(W.parseWriterJson('Here you go {"notes":[{"title":"A"}]} thanks').length, 1);
+    assert.deepEqual(W.parseWriterJson('no json here'), []);
+
+    // End to end with a fake GitHub, writer and vault: banks one note, sends nothing else anywhere.
+    const calls = [];
+    const fetchImpl = async (url, opts = {}) => {
+        calls.push(String(url));
+        if (String(url).startsWith('https://api.github.com/')) {
+            return {
+                ok: true,
+                json: async () => ({
+                    items: [
+                        { number: 4397, title: 'Send Kings Club chips from a direct Messenger conversation', body: '', user: { login: 'Smarter-Poker' }, labels: [], pull_request: { merged_at: '2026-12-20T22:10:00Z' } },
+                        { number: 4398, title: 'fix(trivia): beacon', body: '', user: { login: 'Smarter-Poker' }, labels: [], pull_request: { merged_at: '2026-12-20T22:10:00Z' } },
+                    ],
+                }),
+            };
+        }
+        if (String(url) === 'https://api.anthropic.com/v1/messages') {
+            const sent = JSON.parse(opts.body);
+            assert.match(sent.messages[0].content, /"number":4397/);
+            assert.doesNotMatch(sent.messages[0].content, /"number":4398/, 'a fix never reaches the writer');
+            return { ok: true, json: async () => ({ content: [{ type: 'text', text: JSON.stringify({ notes: [goodNote, { ...goodNote, title: 'Dup \u2014 Note' }] }) }] }) };
+        }
+        throw new Error(`unexpected fetch ${url}`);
+    };
+    const sb = { from: () => ({ select: () => ({ eq: () => ({ in: () => ({ limit: async () => ({ data: [] }) }) }) }) }) };
+    let banked = [];
+    const summary = await W.runFeatureWire(sb, {
+        now: NOW,
+        repos: [W.FEATURE_WIRE_REPOS[0]],
+        token: 't',
+        apiKey: 'k',
+        fetchImpl,
+        upsert: async (_sb, rows) => {
+            banked = rows;
+            return { upsertedCount: rows.length };
+        },
+    });
+    assert.equal(summary.since, '2026-12-19');
+    assert.equal(summary.banked, 1);
+    assert.equal(summary.dropped, 1, 'the dashed note is dropped, never repaired');
+    assert.equal(banked[0].source_id, 'rn-smarter-poker-world-hub-4397');
+    assert.ok(calls.every((u) => u.startsWith('https://api.github.com/') || u === 'https://api.anthropic.com/v1/messages'));
+});
+
+test('AUTO 2: banked notes join the registry on the New On pages and a feature never prints twice', async () => {
+    const W = await import('../src/lib/magazine/featureWire.mjs');
+    const registry = [{ id: 'reg', shippedOn: '2026-12-10', area: 'Training', title: 'Registry Entry', summary: 's', path: '/hub/training', prs: [{ repo: 'smarter-poker-world-hub', number: 10 }] }];
+    const vault = [
+        { source_type: 'release_note', source_id: 'rn-a', headline: 'Banked Entry', deck: 'd', body_text: 'w', metadata_json: { shippedOn: '2026-12-20', area: 'Club Arena', path: '/hub/messenger', prs: [{ repo: 'smarter-poker-world-hub', number: 11 }] } },
+        { source_type: 'release_note', source_id: 'rn-b', headline: 'Already In Registry', deck: 'd', body_text: 'w', metadata_json: { shippedOn: '2026-12-10', area: 'Training', path: '/hub/training', prs: [{ repo: 'smarter-poker-world-hub', number: 10 }] } },
+        { source_type: 'release_note', source_id: 'rn-c', headline: 'Excluded', is_excluded: true, metadata_json: { shippedOn: '2026-12-20', prs: [{ repo: 'x', number: 1 }] } },
+    ];
+    const merged = W.mergeReleaseNotes(registry, W.releaseNotesFromVault(vault));
+    assert.deepEqual(merged.map((n) => n.id), ['reg', 'rn-a']);
+
+    const compiler = read('src/lib/magazine/magazineCompiler.mjs');
+    assert.match(compiler, /notes: mergeReleaseNotes\(RELEASE_NOTES, releaseNotesFromVault\(activeItems\)\)/);
+    assert.match(compiler, /item\.source_type !== RELEASE_NOTE_SOURCE_TYPE/, 'banked notes stay off the platform highlight pages');
+});
+
+test('AUTO 3: the Live Edition board is the past seven days and the next seven, in Central time', async () => {
+    const B = await import('../src/lib/magazine/magazineWeekBoard.mjs');
+    assert.equal(B.centralDay(new Date('2026-12-21T05:30:00Z')), '2026-12-20', 'before 6 AM UTC it is still yesterday in Chicago');
+    assert.deepEqual(B.weekBoardPeriods(NOW), ['2026-12', '2027-01']);
+    const rows = [
+        { id: 'n1', section: 'news_brief', headline: 'WPT World Championship Final', deck: 'A long deck. With two sentences.', editorial_score: 90, captured_at: '2026-12-20T12:00:00Z', metadata_json: { publishedAt: '2026-12-20T10:00:00Z', byline: 'PokerNews' }, canonical_url: 'https://www.pokernews.com/x', vaulted_image_url: 'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/magazine-assets/x.jpg' },
+        { id: 'n2', section: 'news_brief', headline: 'WPT World Championship Final', editorial_score: 80, captured_at: '2026-12-20T12:00:00Z', metadata_json: { publishedAt: '2026-12-20T10:00:00Z' } },
+        { id: 'n3', section: 'news_brief', headline: 'Old News', editorial_score: 99, captured_at: '2026-12-01T12:00:00Z', metadata_json: { publishedAt: '2026-12-01T10:00:00Z' } },
+        { id: 'n4', section: 'news_brief', headline: 'Excluded', is_excluded: true, editorial_score: 99, captured_at: '2026-12-20T12:00:00Z', metadata_json: {} },
+        { id: 's1', section: 'series_calendar', headline: 'Holiday Classic', metadata_json: { startDate: '2026-12-26', endDate: '2027-01-01', venueName: 'Three Rivers', city: 'Kennewick', state: 'WA' } },
+        { id: 's2', section: 'series_calendar', headline: 'Already Over', metadata_json: { startDate: '2026-12-01', endDate: '2026-12-10' } },
+        { id: 's3', section: 'series_calendar', headline: 'Too Far Out', metadata_json: { startDate: '2027-01-15' } },
+        { id: 'r1', section: 'tournament_result', headline: 'Sunday 200 Deep Stack', deck: '152,800 Chips awarded.', captured_at: '2026-12-21T06:45:00Z', metadata_json: { startTime: '2026-12-20T19:00:00Z' } },
+    ];
+    const notes = [
+        { id: 'new', shippedOn: '2026-12-20', area: 'Club Arena', title: 'New This Week', summary: 's', path: '/hub/messenger', prs: [{}] },
+        { id: 'older', shippedOn: '2026-12-08', area: 'Training', title: 'Earlier This Month', summary: 's', path: '/hub/training', prs: [{}] },
+    ];
+    const board = B.buildWeekBoard({ vaultItems: rows, releaseNotes: notes, now: NOW });
+    assert.equal(board.thisWeek.rangeLabel, 'Dec 15 To Dec 21');
+    assert.equal(board.nextWeek.rangeLabel, 'Dec 22 To Dec 28');
+    assert.equal(board.issue.nextIssueDateLabel, 'January 1');
+    assert.deepEqual(board.thisWeek.news.map((n) => n.id), ['n1'], 'one copy of a story, nothing older than a week, nothing excluded');
+    assert.deepEqual(board.thisWeek.results.map((r) => r.id), ['r1']);
+    assert.deepEqual(board.thisWeek.features.map((f) => f.id), ['new']);
+    assert.equal(board.thisWeek.featuresFallback, false);
+    assert.deepEqual(board.nextWeek.series.map((s) => s.id), ['s1']);
+    assert.equal(board.nextWeek.series[0].dateLabel, 'Dec 26 To Jan 1');
+
+    const quiet = B.buildWeekBoard({ vaultItems: [], releaseNotes: [notes[1]], now: NOW });
+    assert.equal(quiet.thisWeek.featuresFallback, true, 'a quiet week shows the month\u2019s latest features instead of nothing');
+    assert.deepEqual(quiet.thisWeek.features.map((f) => f.id), ['older']);
+});
+
+test('AUTO 4: the daily refresh rebuilds only an in-progress month, as a private draft, and never publishes', async () => {
+    const api = read('pages/api/news/magazine.js');
+    const block = api.slice(api.indexOf("if (action === 'daily_refresh')"));
+    assert.match(block.slice(0, 600), /auth\.kind !== 'cron' && auth\.kind !== 'admin'/);
+    assert.match(block.slice(0, 600), /published: false/);
+
+    const { runDailyMagazineRefresh } = await import('../pages/api/news/magazine.js');
+    const sbWith = (rows) => ({ from: () => ({ select: () => ({ eq: () => ({ limit: async () => ({ data: rows }) }) }) }) });
+    const compiled = [];
+    const deps = {
+        runFeatureWire: async () => ({ banked: 2 }),
+        compileMonthlyMagazineIssue: async (_sb, opts) => {
+            compiled.push(opts);
+            return { issue: { status: opts.status }, qualityGate: { passed: true } };
+        },
+    };
+    const fresh = await runDailyMagazineRefresh(sbWith([]), { siteUrl: 'https://smarter.poker' }, deps);
+    assert.equal(fresh.liveDraft.rebuilt, true);
+    assert.equal(compiled[0].status, 'accumulating', 'the in-progress month stays a private draft');
+    for (const status of ['review', 'published']) {
+        const left = await runDailyMagazineRefresh(sbWith([{ id: 'x', status }]), { siteUrl: 'https://smarter.poker' }, deps);
+        assert.equal(left.liveDraft.rebuilt, false, `a month in ${status} is left alone`);
+    }
+    assert.equal(compiled.length, 1);
+    assert.doesNotMatch(
+        api.slice(api.indexOf('export async function runDailyMagazineRefresh('), api.indexOf('export async function releaseMonthlyIssue(')),
+        /publishCompiledIssue|sendEmail/
+    );
+});
+
+test('AUTO 5: the press PDF puts every page on a sheet with bleed, crop marks, TrimBox and BleedBox', async () => {
+    const { buildMagazineIssuePdfBuffer, extendBoxToBleed, PRESS_OFFSET_IN } = await import('../src/lib/magazine/magazinePdfBuilder.mjs');
+    assert.deepEqual(extendBoxToBleed(0, 0, 8.375, 10.875), [-0.125, -0.125, 8.625, 11.125], 'a full-page fill runs into the bleed on every side');
+    assert.deepEqual(extendBoxToBleed(1, 1, 2, 2), [1, 1, 2, 2], 'an inside box is untouched');
+    assert.equal(PRESS_OFFSET_IN, 0.375);
+
+    const manifest = { issuePeriod: '2026-12', issueNumber: 2, slug: '2026-12', title: 'Test', coverHeadline: 'Test Cover', pages: [] };
+    const reader = (await buildMagazineIssuePdfBuffer(manifest, { embedImages: false })).toString('latin1');
+    const press = (await buildMagazineIssuePdfBuffer(manifest, { embedImages: false, press: true })).toString('latin1');
+    assert.match(reader, /\/MediaBox \[0 0 603\.?0* 783\.?0*\]/, 'the reader PDF stays at trim size');
+    assert.doesNotMatch(reader, /\/TrimBox/);
+    const pages = (press.match(/\/Type \/Page\b/g) || []).length;
+    const trims = (press.match(/\/TrimBox \[27\.?0* 27\.?0* 630\.?0* 810\.?0*\]/g) || []).length;
+    const bleeds = (press.match(/\/BleedBox \[18\.?0* 18\.?0* 639\.?0* 819\.?0*\]/g) || []).length;
+    assert.ok(pages >= 4);
+    assert.equal(trims, pages, 'every page names its trim');
+    assert.equal(bleeds, pages, 'every page names its bleed');
+    assert.match(press, /\/MediaBox \[0 0 657\.?0* 837\.?0*\]/, 'the sheet is trim plus bleed plus slug on every side');
+
+    const route = read('pages/api/news/magazine-pdf.js');
+    assert.match(route, /press: wantsPress/);
+    assert.match(route, /if \(isPublishedIssue && !wantsPress\)/, 'the press file never replaces the cached reader PDF');
+});
+
+test('AUTO 6: the Live Edition page and the newsstand strip read the board on the server, published issues only', () => {
+    const live = read('pages/hub/magazine/live.js');
+    assert.match(live, /loadWeekBoard\(sb/);
+    assert.match(live, /\.eq\('status', 'published'\)/, 'the page links only to a published issue');
+    assert.doesNotMatch(live, /#(?:f5c518|ffd700|facc15|eab308|fbbf24|f59e0b|ffc107|d4af37)/i, 'no yellow or gold');
+    const strip = read('src/components/magazine/MagazineLiveEditionStrip.js');
+    assert.doesNotMatch(strip, /#(?:f5c518|ffd700|facc15|eab308|fbbf24|f59e0b|ffc107|d4af37)/i);
+    const index = read('pages/hub/magazine/index.js');
+    assert.match(index, /<MagazineLiveEditionStrip board=\{liveBoard\} \/>/);
+    assert.match(index, /\.eq\('status', 'published'\)/);
+});
