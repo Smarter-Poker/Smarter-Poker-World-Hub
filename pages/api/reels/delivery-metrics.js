@@ -1,5 +1,6 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { REELS_TELEMETRY_LIMIT } from '../../../src/lib/reelsDeliveryContract.mjs';
 
 const SURFACES = new Set(['standalone', 'social', 'library']);
 const MODES = new Set(['for-you', 'following', 'latest', 'learning', 'shorts']);
@@ -28,7 +29,9 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
-  if (!applyRateLimit(req, res, LIMITS.write)) return;
+  // The cap is the most one page is built to send (reelsDeliveryContract.mjs),
+  // not the generic write cap, which is below normal swiping.
+  if (!applyRateLimit(req, res, REELS_TELEMETRY_LIMIT)) return;
   if (Number(req.headers['content-length'] || 0) > 4_000) {
     return res.status(413).json({ success: false, error: 'Request body too large' });
   }

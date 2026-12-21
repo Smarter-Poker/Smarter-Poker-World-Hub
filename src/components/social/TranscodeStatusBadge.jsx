@@ -4,16 +4,19 @@
  * Renders a small "Processing Video..." indicator on video post cards.
  *
  * Usage:
- *   <TranscodeStatusBadge postId={post.id} mediaType={post.media_type} />
+ *   <TranscodeStatusBadge postId={post.id} mediaType={post.media_type} viewerIsAuthor={isOwnPost} />
  *   Renders nothing if not a video or transcoding is not active.
  */
 
 import React from 'react';
 import { useTranscodeStatus } from '../../hooks/useTranscodeStatus';
+import { shouldWatchTranscode } from '../../lib/video/transcodePolling.mjs';
 
-export default function TranscodeStatusBadge({ postId, mediaType }) {
-    const isVideoPost = mediaType === 'video';
-    const { isProcessing, status, progress } = useTranscodeStatus(postId, isVideoPost);
+export default function TranscodeStatusBadge({ postId, mediaType, viewerIsAuthor }) {
+    // Only the author can read a post's processing status, so a card whose
+    // viewer is known to be someone else never asks the server.
+    const watch = shouldWatchTranscode({ postId, isVideo: mediaType === 'video', viewerIsAuthor });
+    const { isProcessing, status, progress } = useTranscodeStatus(postId, watch);
 
     if (!isProcessing) return null;
 

@@ -12,6 +12,7 @@
 
 import { getController } from '../../../../src/lib/poker-engine/GameController';
 const { applyRateLimit } = require('../../../../src/lib/poker-engine/RateLimiter');
+import { connectLimitKey } from '../../../../src/lib/poker-engine/tableRequestBudget.mjs';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 const { applyCors } = require('../../../../src/lib/cors');
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
@@ -23,8 +24,9 @@ export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'POST, GET, OPTIONS', headers: 'Content-Type, x-user-id, Authorization' })) return;
 try {
 
-    // Rate limit
-    if (!applyRateLimit(req, res, 'poker/engine/connect')) return;
+    // Rate limit. Chat is typed by a person and the heartbeat is sent by a
+    // timer, so each has its own counter: neither can use up the other's.
+    if (!applyRateLimit(req, res, connectLimitKey(req.method, req.body?.type))) return;
 
     try {
       const controller = await getController();

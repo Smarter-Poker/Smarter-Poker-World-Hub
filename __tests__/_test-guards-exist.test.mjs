@@ -9,6 +9,8 @@ import './commander-leagues-phase6.test.mjs';
 import './commander-leagues-phase7.test.mjs';
 import './commander-leagues-hardening.law.test.mjs';
 import './vercel-build-tests-isolated-from-prod-env.law.test.mjs';
+// 2026-12-20: reels telemetry, uploads, table chat and the video status poll match their limits.
+import './social-reels-table-request-caps.law.test.mjs';
 import './reels-seo.test.mjs';
 import './messenger-reactions-shape.test.mjs';
 import './messenger-friends-hardening.test.mjs';

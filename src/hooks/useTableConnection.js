@@ -20,8 +20,9 @@ import { getDeviceFingerprint, getGPSLocation } from '../lib/anti-cheat/deviceFi
 // was silence: mystery-bounty reveals, incoming emojis and pongs never
 // reached the rest of the table's components.
 import { busEmit, eventBus } from '../engine/EventBus';
-
-const HEARTBEAT_MS = 10000;
+// The server's caps for the heartbeat, chat and state routes are computed
+// from this interval; it lives in one module so they cannot drift apart.
+import { TABLE_HEARTBEAT_MS as HEARTBEAT_MS } from '../lib/poker-engine/tableRequestBudget.mjs';
 const API_BASE = '/api/poker/engine';
 
 // Generate UUID with fallback for older browsers
@@ -62,6 +63,17 @@ async function apiGet(endpoint, params = {}, token) {
     console.warn(`[API] GET ${endpoint} failed:`, err);
     return null;
   }
+}
+
+/** What the person who typed a chat line is told when it was not sent. */
+export function chatRefusalMessage(reply) {
+  const seconds = Number(reply?.retryAfter);
+  if (reply?.error === 'Too many requests') {
+    return seconds > 0
+      ? `Chat Not Sent - Too Many Messages. Try Again In ${Math.ceil(seconds)} Seconds`
+      : 'Chat Not Sent - Too Many Messages. Try Again Shortly';
+  }
+  return reply?.error ? `Chat Not Sent - ${reply.error}` : 'Chat Not Sent';
 }
 
 // ─── Hook ────────────────────────────────────────────────────
@@ -167,8 +179,17 @@ export function useTableConnection({ supabase, tableId, userId }) {
   const addChips = useCallback((amount) =>
     _post('seat', { tableId, playerId: userId, action: 'add_chips', amount }), [tableId, userId]);
 
-  const sendChat = useCallback((message) =>
-    _post('connect', { tableId, playerId: userId, type: 'chat', message }), [tableId, userId]);
+  // A chat line the server did not accept (chat turned off at the table, or
+  // too many lines in a minute) is shown to the person who typed it, the same
+  // way a refused action is. It used to vanish without a word.
+  const sendChat = useCallback(async (message) => {
+    const r = await _post('connect', { tableId, playerId: userId, type: 'chat', message });
+    if (!r?.success) {
+      setError(chatRefusalMessage(r));
+      setTimeout(() => setError(null), 4000);
+    }
+    return r;
+  }, [tableId, userId]);
 
   const joinWaitlist = useCallback((opts = {}) =>
     _post('seat', { tableId, playerId: userId, action: 'join_waitlist', ...opts }), [tableId, userId]);
