@@ -401,7 +401,8 @@ export function buildCoverageGapAlerts({ coverage, env = {}, now = Date.now() } 
         provider,
         http_status: status,
         endpoint_count: sortedEndpoints.length,
-        endpoints: sortedEndpoints.slice(0, 30),
+        // The resolver must verify every failed endpoint before recovery.
+        endpoints: sortedEndpoints,
         gaps: providerGaps,
         next_step: status === 401
           ? `Rotate or repair the expired/revoked ${provider} token in Vercel hub-vanguard env and re-run /api/internal/provider-account-watch?trigger=on-demand.`

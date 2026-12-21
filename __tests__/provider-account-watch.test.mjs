@@ -302,3 +302,11 @@ test('the actual probe requires a persisted run and complete Vercel reads even w
     assert.equal(probe({ endpoints: { ...endpoints, 'vercel:user-events': status } }), 1);
   }
 });
+
+test('coverage recovery retains every endpoint even when more than thirty fail', () => {
+  const labels = Array.from({ length: 35 }, (_, i) => 'github:owner/repo:ruleset:' + i).sort();
+  const coverage = { endpoints: Object.fromEntries(labels.map(label => [label, 403])) };
+  const [alert] = pw.buildCoverageGapAlerts({ coverage, env: ENV });
+  assert.equal(alert.payload.endpoint_count, labels.length);
+  assert.deepEqual(alert.payload.endpoints, labels);
+});
