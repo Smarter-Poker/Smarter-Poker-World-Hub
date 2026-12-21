@@ -304,6 +304,7 @@ export default function ProfilePage() {
         // Username uniqueness check (debounced)
         if (field === 'username') {
             if (usernameCheckRef.current) clearTimeout(usernameCheckRef.current);
+            usernameCheckRef.current = null;
             const trimmed = (value || '').trim();
             if (!trimmed || trimmed.length < 3) {
                 setUsernameStatus('idle');
@@ -315,23 +316,30 @@ export default function ProfilePage() {
                 return;
             }
             setUsernameStatus('checking');
-            usernameCheckRef.current = setTimeout(async () => {
+            // The poker alias may differ from the public username. Use the
+            // signup reservation authority and ignore replies to older edits.
+            const check = setTimeout(async () => {
                 try {
-                    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-                    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-                    // Use ilike for case-insensitive duplicate check (KingFish conflicts with kingfish)
                     const res = await fetch(
-                        `${supabaseUrl}/rest/v1/profiles?username=ilike.${encodeURIComponent(trimmed)}&select=id`,
-                        { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${getProfileJwt()}` } }
+                        `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/check_username_available`,
+                        {
+                            method: 'POST',
+                            headers: {
+                                'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+                                'Authorization': `Bearer ${getProfileJwt()}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ p_username: trimmed }),
+                        }
                     );
-                    const data = res.ok ? await res.json() : [];
-                    // If the only result is the current user, it's available
-                    const takenByOther = data.filter(d => d.id !== user?.id);
-                    setUsernameStatus(takenByOther.length > 0 ? 'taken' : 'available');
+                    const available = res.ok ? await res.json() : null;
+                    if (usernameCheckRef.current !== check) return;
+                    setUsernameStatus(typeof available !== 'boolean' ? 'idle' : available ? 'available' : 'taken');
                 } catch {
-                    setUsernameStatus('idle');
+                    if (usernameCheckRef.current === check) setUsernameStatus('idle');
                 }
             }, 500);
+            usernameCheckRef.current = check;
         }
     };
 
