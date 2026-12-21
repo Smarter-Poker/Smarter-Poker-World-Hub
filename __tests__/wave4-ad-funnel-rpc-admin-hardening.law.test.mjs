@@ -1014,10 +1014,9 @@ test('Wave 9 Law 16: chip-offer SMS transient retry & no_phone recovery, attribu
   assert.equal(attrSummary.sources.some((s) => s.source === 'fb' || s.source === 'ig'), false);
 
   // 3. Retired probes filtered from all admin heartbeat views & sms_errors exposed
-  assert.ok(RETIRED_PROBE_NAMES.includes('sentry-signup-bridge'));
   assert.ok(RETIRED_PROBE_NAMES.includes('video-library-stale'));
   const filtered = filterActiveProbeHeartbeats([
-    { probe_name: 'sentry-signup-bridge', status: 'failed' },
+    { probe_name: 'legacy-signup-bridge', status: 'failed' },
     { probe_name: 'video-library-stale', status: 'partial' },
     { probe_name: 'recovery-probe', status: 'ok' },
     { probe_name: 'email-deliverability', status: 'ok' },

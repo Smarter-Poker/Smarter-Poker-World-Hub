@@ -307,17 +307,17 @@ export function summarizeSmsOtpDelivery(otpLogs = [], receipts = [], { windowDay
  * active admin heartbeat tables so historical rows never surface as live faults.
  */
 export const RETIRED_PROBE_NAMES = Object.freeze([
-  'sentry-signup-bridge',
   'video-library-stale',
 ]);
 
 const RETIRED_PROBE_SET = new Set(RETIRED_PROBE_NAMES);
+const RETIRED_PROBE_SUFFIX_RE = /-signup-bridge$/i;
 
 export function filterActiveProbeHeartbeats(rows = []) {
   if (!Array.isArray(rows)) return [];
   return rows.filter((row) => {
     const name = String(row?.probe_name || '').trim().toLowerCase();
-    return Boolean(name) && !RETIRED_PROBE_SET.has(name);
+    return Boolean(name) && !RETIRED_PROBE_SET.has(name) && !RETIRED_PROBE_SUFFIX_RE.test(name);
   });
 }
 
