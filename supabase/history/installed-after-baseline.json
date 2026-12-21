@@ -2593,6 +2593,12 @@
       "installedVersion": "20261221160937",
       "installedName": "meta_lead_intake_ad_name_backfill_and_sync_rpc",
       "sha256": "5d8321d66683504f951aba389fdadfcdcd126c515501b21da14e65420c80ab0a"
+    },
+    {
+      "path": "supabase/migrations/20261221194202_refusal_record_keeps_long_route_names.sql",
+      "installedVersion": "20261221194202",
+      "installedName": "refusal_record_keeps_long_route_names",
+      "sha256": "2a55919e7e416431af954002e7ba95feed84ccd14466fd03799dce2a0eed9626"
     }
   ]
 }
