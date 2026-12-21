@@ -4850,6 +4850,10 @@ const nextConfig = {
           destination: '/club-commander/room-audit?format=md',
         },
         {
+          source: '/club-commander/blind-structures.md',
+          destination: '/club-commander/blind-structures?format=md',
+        },
+        {
           source: '/club-commander/states/:state.md',
           destination: '/club-commander/states/:state?format=md',
         },

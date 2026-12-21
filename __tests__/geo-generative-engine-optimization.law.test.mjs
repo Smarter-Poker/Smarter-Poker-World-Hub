@@ -274,7 +274,7 @@ test('GEO LAW 6: Machine-Readable GEO Endpoints (rag-chunks, geo-directory.geojs
 
 test('GEO LAW 7: Multi-Spot Batch Solver, Natural-Language Question Solver, 70 MCP Tools & 44 Streamer/Discord Commands', async () => {
   const { MCP_TOOLS, MCP_PROMPTS, MCP_RESOURCE_TEMPLATES, executeMcpTool } = await import('../src/lib/mcp/mcpServer.mjs');
-  assert.equal(MCP_TOOLS.length, 73);
+  assert.equal(MCP_TOOLS.length, 74);
   assert.equal(MCP_PROMPTS.length, 14);
   assert.equal(MCP_RESOURCE_TEMPLATES.length, 24);
 

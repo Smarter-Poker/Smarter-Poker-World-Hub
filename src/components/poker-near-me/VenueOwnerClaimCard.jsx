@@ -179,6 +179,42 @@ export default function VenueOwnerClaimCard({ venue }) {
           >
             Already Have Commander? Claim Listing
           </Link>
+          <Link
+            href="/club-commander/room-audit"
+            style={{
+              minHeight: '44px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '10px 16px',
+              borderRadius: '8px',
+              border: '1px solid rgba(52, 211, 153, 0.45)',
+              background: 'rgba(16, 185, 129, 0.14)',
+              color: '#34d399',
+              fontSize: '13px',
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+          >
+            Free Room Audit Score
+          </Link>
+          <Link
+            href="/club-commander"
+            style={{
+              minHeight: '44px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '10px 16px',
+              borderRadius: '8px',
+              border: '1px solid rgba(56, 189, 248, 0.35)',
+              background: 'transparent',
+              color: '#38bdf8',
+              fontSize: '13px',
+              fontWeight: 600,
+              textDecoration: 'none',
+            }}
+          >
+            Explore Club Commander
+          </Link>
         </div>
       </div>
 

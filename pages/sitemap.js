@@ -59,6 +59,7 @@ const CORE_HUB_LINKS = [
   { href: '/club-commander/vs-pokeratlas-tablecaptain', label: 'Club Commander Vs. PokerAtlas TableCaptain' },
   { href: '/club-commander/embeds', label: 'Club Commander Free Poker Room Website Embeds' },
   { href: '/club-commander/room-audit', label: 'Club Commander Free Poker Room Discoverability Audit' },
+  { href: '/club-commander/blind-structures', label: 'Free Printable Poker Tournament Blind Structure Sheets' },
   { href: '/club-commander/migrate-from-bravo-poker-live', label: 'Migrate From Bravo Poker Live To Club Commander' },
   { href: '/club-commander/migrate-from-pokeratlas-tablecaptain', label: 'Migrate From PokerAtlas TableCaptain To Club Commander' },
   { href: '/club-commander/dealer-management-software', label: 'Club Commander Dealer Shift & Rotation Software' },
