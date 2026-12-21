@@ -6,6 +6,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
+import { enrichOperationalResolution } from '../../../src/lib/notifications/operationalResolution.mjs';
 import { loadTurnedOffKeys, withTurnedOffFilters } from '../../../src/lib/notifications/turnedOff.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
@@ -82,10 +83,14 @@ export default async function handler(req, res) {
               return res.status(503).json({ success: false, error: 'Notifications Unavailable' });
           }
 
-          const normalized = (data || []).map((n) => ({
-              ...n,
-              read: n.read === true || n.is_read === true,
-          }));
+          const normalized = await enrichOperationalResolution(
+              supabase,
+              (data || []).map((n) => ({
+                  ...n,
+                  read: n.read === true || n.is_read === true,
+              })),
+              userId
+          );
 
           return res.status(200).json({
               success: true,
