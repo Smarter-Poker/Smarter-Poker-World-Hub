@@ -9,7 +9,7 @@ function loadHost(world) {
   if (!loading.has(key)) {
     const request = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = poker ? '/first-table/host.js' : '/first-worlds/host.js';
+      script.src = poker ? '/first-table/host.js?v=2' : '/first-worlds/host.js';
       script.async = true;
       const fail = () => {
         script.remove();
@@ -65,4 +65,15 @@ export async function startWorldTour({ world, accountId, currentUser, token, sig
     return result.admitted;
   };
   return host.open({ world, signal, claim: manual ? undefined : claim });
+}
+
+// Page guides run only on request. Load the catalog with the player, then
+// stream just the selected guide's media. Never consume a first-visit receipt.
+export async function openPageGuide(id, signal) {
+  if (signal.aborted) return false;
+  const catalog = (await import('./pageGuides.json')).default;
+  if (signal.aborted || typeof id !== 'string' || !Object.hasOwn(catalog, id)) return false;
+  const host = await loadHost('poker');
+  if (signal.aborted) return false;
+  return host.open({ lesson: catalog[id], signal });
 }

@@ -119,7 +119,7 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
     ['sat', 'Satellites', 282, 317],
   ];
   let active;
-  async function open({ club = false, claim, signal, onClose } = {}) {
+  async function open({ lesson, club = false, claim, signal, onClose } = {}) {
     if (active?.replay && !claim) active.dispose();
     if (active || signal?.aborted || !window.HTMLDialogElement?.prototype.showModal || !document.body)
       return false;
@@ -138,14 +138,14 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
         if (signal?.aborted || document.hidden || !(await claim())) return false;
       }
       if (signal?.aborted) return false;
-      show(owner, club, signal, onClose);
+      show(owner, club, signal, onClose, lesson);
       return true;
     } finally {
       signal?.removeEventListener('abort', releasePending);
       releasePending();
     }
   }
-  function show(owner, club, signal, onClose) {
+  function show(owner, club, signal, onClose, lesson) {
     const parent = document.createElement('div');
     const root = parent.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>${style}</style>
@@ -173,27 +173,30 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
     const prev = get('nav button:first-child'),
       next = get('nav button:last-child');
     const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const steps = [
-      'welcome',
-      ...(club ? ['arrived', 'direct'] : ['arenaGuide', 'kings', 'firstLobby']),
-      'chooseCash',
-      'classic',
-      'lightning',
-      'pickCash',
-      'joinCash',
-      'buyDemo',
-      'cashResult',
-      'toMtt',
-      'chooseMtt',
-      'registerDemo',
-      'verifyDemo',
-      'registeredDemo',
-      'formats',
-      'diamondNav',
-      'freeWheel',
-      'yourClub',
-      'watch',
-    ];
+    if (lesson) dialog.setAttribute('aria-label', lesson.title + ' Tutorial');
+    const steps = lesson
+      ? lesson.steps.map((step) => '../lessons/' + step.key)
+      : [
+          'welcome',
+          ...(club ? ['arrived', 'direct'] : ['arenaGuide', 'kings', 'firstLobby']),
+          'chooseCash',
+          'classic',
+          'lightning',
+          'pickCash',
+          'joinCash',
+          'buyDemo',
+          'cashResult',
+          'toMtt',
+          'chooseMtt',
+          'registerDemo',
+          'verifyDemo',
+          'registeredDemo',
+          'formats',
+          'diamondNav',
+          'freeWheel',
+          'yourClub',
+          'watch',
+        ];
     const player = new Audio(),
       upcoming = new Audio();
     let fx,
@@ -297,7 +300,7 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
     function captions() {
       const showText = muted || denied || quiet;
       caption.className = showText ? 'words' : '';
-      caption.textContent = showText ? voiceLines[line][0] : notice;
+      caption.textContent = showText ? lesson?.steps[index].words || voiceLines[line][0] : notice;
       caption.hidden = !caption.textContent;
       caption.style.top = (showText ? Math.min(753, Math.max(94, noticeY || 635)) : noticeY) + 'px';
       sound.textContent = denied ? 'Play Voice' : muted ? 'Sound Off' : 'Sound On';
@@ -533,6 +536,62 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
     function run() {
       const tap = (rect, text, y, at = 1050, fn = advance, position) =>
         cue(target(rect, text, fn), text, y, at, position);
+      if (lesson) {
+        const step = lesson.steps[index];
+        const [x, y, width, height] = step.rect;
+        const following = lesson.steps[index + 1];
+        const before = lesson.steps[index - 1];
+        const slide = (step.scroll || 0) - (before?.scroll || 0);
+        const swipe = step.label.startsWith('Swipe');
+        picture('../lessons/' + step.img);
+        const img = scene.querySelector('img');
+        const drawing = !quiet && before && (slide > 0 || /swipe up/i.test(before.words));
+        if (drawing) {
+          const old = photo('../lessons/' + before.img);
+          scene.prepend(old);
+          img.animate(
+            [
+              { transform: 'translateY(28%)', opacity: 0 },
+              { transform: 'none', opacity: 1 },
+            ],
+            { duration: 680, easing: 'ease-out' }
+          );
+          old.animate(
+            [
+              { transform: 'none', opacity: 1 },
+              { transform: 'translateY(-28%)', opacity: 0 },
+            ],
+            { duration: 680, easing: 'ease-out' }
+          );
+          schedule(695, () => old.remove());
+        }
+        const center = y + height / 2;
+        const note = center > 395 ? Math.max(120, y - 105) : Math.min(718, y + height + 120);
+        const button = target(step.rect, step.label, advance);
+        cue(button, step.label, note, drawing ? 1100 : 620, [Math.min(364, x + width * 0.54), center]);
+        if (swipe) {
+          let start;
+          button.onpointerdown = (e) => {
+            start = e.clientY;
+            button.setPointerCapture(e.pointerId);
+          };
+          button.onpointerup = (e) => {
+            if (start - e.clientY > 28) {
+              chime();
+              advance();
+            }
+          };
+          if (!quiet)
+            schedule(1500, () => {
+              hand.animate([{ transform: 'none' }, { transform: 'translateY(-200px)', opacity: 0 }], {
+                duration: 1020,
+                fill: 'forwards',
+              });
+            });
+        }
+        if (following && swipe) photo('../lessons/' + following.img);
+        return;
+      }
       switch (line) {
         case 'welcome': {
           picture('arrival');
@@ -724,7 +783,9 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       released = changed = dragging = false;
       if (line === 'joinCash') offered = true;
       clock = 0;
-      duration = voiceLines[line][1] + (line === 'welcome' ? 0 : line === 'watch' ? 2200 : 1250);
+      duration =
+        (lesson?.steps[index].ms || voiceLines[line][1]) +
+        (line === 'welcome' ? 0 : line === 'watch' ? 2200 : 1250);
       prev.disabled = index === 0;
       notice = '';
       noticeY = 0;
@@ -737,21 +798,23 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       if (following) {
         upcoming.preload = 'auto';
         upcoming.src = file(following + '.mp3');
-        const image = {
-          arenaGuide: 'hub',
-          arrived: 'board',
-          kings: 'home',
-          firstLobby: 'board',
-          classic: 'cash-top',
-          joinCash: 'panel',
-          buyDemo: 'amount',
-          cashResult: 'seated',
-          chooseMtt: 'mtt-top',
-          registerDemo: 'event',
-          verifyDemo: 'enter',
-          registeredDemo: 'result',
-          freeWheel: 'wheel',
-        }[following];
+        const image = lesson
+          ? '../lessons/' + lesson.steps[n + 1].img
+          : {
+              arenaGuide: 'hub',
+              arrived: 'board',
+              kings: 'home',
+              firstLobby: 'board',
+              classic: 'cash-top',
+              joinCash: 'panel',
+              buyDemo: 'amount',
+              cashResult: 'seated',
+              chooseMtt: 'mtt-top',
+              registerDemo: 'event',
+              verifyDemo: 'enter',
+              registeredDemo: 'result',
+              freeWheel: 'wheel',
+            }[following];
         if (image) photo(image);
       }
       started = last = performance.now();

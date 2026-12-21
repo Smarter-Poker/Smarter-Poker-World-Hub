@@ -91,3 +91,49 @@ test('a failed load, missing session, stale identity or inconclusive claim never
   assert.equal(cache.size, 0);
   assert.deepEqual(calls, []);
 });
+
+test('each Hub destination has an individually playable guide with complete full-phone media', async () => {
+  const { guideForPage } = await import('../src/tutorials/pageGuideRoutes.mjs');
+  const guides = JSON.parse(read('src/tutorials/pageGuides.json'));
+  const keys = [
+    'bankroll-manager',
+    'club-commander',
+    'marketplace',
+    'news',
+    'personal-assistant',
+    'poker-academy',
+    'poker-near-me',
+    'poker-tools',
+    'preflop-charts',
+    'social-media',
+    'toke-tracker',
+    'training',
+    'trivia',
+    'video-library',
+  ];
+  assert.deepEqual(Object.keys(guides).sort(), keys);
+  assert.equal(guideForPage('/hub/diamond-store').id, 'marketplace');
+  assert.equal(guideForPage('/hub/training/academy').id, 'poker-academy');
+  assert.equal(guideForPage('/hub/training/academy/lesson'), null);
+  const used = new Set();
+  for (const [id, guide] of Object.entries(guides)) {
+    if (id !== 'club-commander') assert.deepEqual(guideForPage(guide.path), { id, title: guide.title });
+    assert.ok(guide.steps.length >= 5);
+    for (const {
+      key,
+      img,
+      ms,
+      rect: [x, y, w, h],
+      label,
+      words,
+    } of guide.steps) {
+      assert.ok(key.startsWith(id + '-') && !used.has(key));
+      used.add(key);
+      assert.ok(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= 390 && y + h <= 844, key);
+      assert.ok(label && words && ms > 1000);
+      const image = readFileSync(new URL('../public/lessons/' + img + '.webp', import.meta.url));
+      assert.equal(image.toString('ascii', 8, 12), 'WEBP');
+      assert.ok(readFileSync(new URL('../public/lessons/' + key + '.mp3', import.meta.url)).length > 2048);
+    }
+  }
+});

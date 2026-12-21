@@ -48,6 +48,7 @@ export const NOTIFICATIONS_MENU_ROW = Object.freeze({
   icon: MenuIcons.bell,
 });
 import { openPageOverlay } from '../../stores/pageOverlayStore';
+import { guideForPage, watchGuide } from '../../tutorials/pageGuideRoutes.mjs';
 import { watchWorldTour } from '../../tutorials/useWorldTour';
 import { getTutorialForPath, requestPageTutorial } from '../../tutorials';
 import { usePush } from '../../contexts/PushContext';
@@ -1253,6 +1254,15 @@ function HamburgerMenuContent({
     }
     // Page tutorials (Dan 2026-09-03) are hidden by default, here: one row
     // above Log Out on every route that has a tour in src/tutorials.
+    if (router?.pathname === '/hub' && router.query?.section === 'training') {
+      links.unshift({
+        id: 'commander-tutorial',
+        label: 'Club Commander Tutorial',
+        action: true,
+        onClick: () => { onClose?.(); watchGuide('club-commander'); },
+        icon: MenuIcons.help,
+      });
+    }
     const pageTutorial = getTutorialForPath(router?.asPath || router?.pathname || '');
     if (pageTutorial && !links.some((i) => matchesId(i, 'page-tutorial'))) {
       links.unshift({
@@ -1320,9 +1330,10 @@ function HamburgerMenuContent({
   }, [shortcuts, ownedPages]);
 
   const searching = !!(searchResults && query.trim());
+  const pageGuide = guideForPage(router?.pathname);
   const watchLabel = isHubHome
     ? (router.query?.section === 'training' ? 'Training' : router.query?.section === 'media' ? 'Social' : 'World Hub')
-    : ['/hub/training/academy', '/hub/training'].includes(router?.pathname) ? 'Poker Arena' : null;
+    : pageGuide?.title;
   const showWatch = watchLabel && (!searching ||
     ('watch tutorial replay tour geeves ' + watchLabel).toLowerCase().includes(query.trim().toLowerCase()));
 
@@ -1531,7 +1542,7 @@ function HamburgerMenuContent({
           <button
             type="button"
             aria-label={'Watch Tutorial · ' + watchLabel + ' With Geeves'}
-            onClick={() => { onClose?.(); watchWorldTour(); }}
+            onClick={() => { onClose?.(); if (pageGuide) watchGuide(pageGuide.id); else watchWorldTour(); }}
             style={{
               display: 'flex', width: 'calc(100% - 24px)', alignItems: 'center', flexShrink: 0,
               margin: '6px 12px 10px', padding: '8px 14px', minHeight: 64, boxSizing: 'border-box',
