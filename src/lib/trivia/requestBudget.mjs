@@ -131,6 +131,18 @@ export const NIGHTLY_BRACKET_AUTOMATIC_CEILING = NIGHTLY_LIVE_RELOADS_PER_WINDOW
 // tab, changing round or page, Find Me (one read per page of a full field).
 export const NIGHTLY_BRACKET_DIRECT_READ_ALLOWANCE = 30;
 
+// ── 5. Speed beacons (POST /api/trivia/rum-beacon) ─────────────────────────
+// The collector stops at RUM_BEACON_TAB_MAX_PER_WINDOW beacons a tab in any
+// window, and the route accepts that many from RUM_BEACON_SHARED_ADDRESS_TABS
+// tabs behind one network address. The numbers live in a file with no
+// imports, because every Trivia page loads the collector.
+export {
+    RUM_BEACON_WINDOW_MS,
+    RUM_BEACON_TAB_MAX_PER_WINDOW,
+    RUM_BEACON_SHARED_ADDRESS_TABS,
+    RUM_BEACON_LIMIT,
+} from './rumBeaconBudget.mjs';
+
 /**
  * One gate for every automatic reload of a live page. `claim()` answers
  * whether a reload may start now and, when it may, records that it did.

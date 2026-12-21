@@ -14,7 +14,8 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireAuth } from '../../../src/lib/auth-middleware';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, applyDurableRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { pageGeocodeLimit } from '../../../src/lib/security/crossServerCaps.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -159,6 +160,14 @@ export default async function handler(req, res) {
           if (pageOwner && pageOwner !== user.id) {
               return res.status(403).json({ success: false, error: 'Not authorized to modify this page' });
           }
+
+          // [2026-12-21] Counted in the database, per verified account, before
+          // any lookup leaves the server. Each request can make ten lookups
+          // and each one falls through to the billed Google Geocoding API
+          // when the free one has no answer; the in-memory limiter above
+          // starts at zero on every new server instance. A counter that
+          // cannot be read refuses.
+          if (!(await applyDurableRateLimit(getSupabase(), res, pageGeocodeLimit(user.id)))) return;
 
           const metadata = page.metadata || {};
           const existing = metadata.geocoded_locations || {};
