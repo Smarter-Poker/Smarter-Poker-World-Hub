@@ -24,7 +24,7 @@ test('operator filters use UTC days, preserve microseconds, and never query on u
             supabaseServerClient:{createClient:()=>db},
             growthScorecard:{loadGrowthScorecard:null},venueInquiryReceipts:{loadVenueInquiryReceipts:null},
             ticketQueueReconcile:{evaluateSilentFunnelHealth:null},adCreativeRoi:{buildAdIdRoiLeaderboard:null},
-            metaLeadPipelineSummary:{summarizeMetaLeadPipeline:null,summarizeClientAuthErrors:null,summarizeSmsOtpDelivery:null},
+            metaLeadPipelineSummary:{summarizeMetaLeadPipeline:null,summarizeClientAuthErrors:null,summarizeSmsOtpDelivery:null,summarizeFunnelByBrowser:null},
             attributionSummary:{loadRecentSignupAttribution:null,loadRealHumanSignupActivity:null},seoFunnelRollup:{loadSeoFunnelRollup:null},
         },
     });
@@ -35,6 +35,7 @@ test('operator filters use UTC days, preserve microseconds, and never query on u
         const res=fakeRes();
         await handler({method:'GET',query:{...query,...extra},headers:{},adminSecondFactor:admin?{userId:player}:null},res);
         assert.match(res.headers['cache-control'],/no-store/);
+        if(res.statusCode===200) assert.ok(Number.isFinite(res.body.reportMs));
         return res.statusCode;
     };
     assert.equal(await send({},false),401);
@@ -95,4 +96,57 @@ test('no competing staff join producers in application routes or newer migration
         for(const statement of sql.split(';')) if(/insert\s+into\s+(?:public\.)?(?:notifications|push_outbox)\b/i.test(statement))
           assert.doesNotMatch(statement,/'(?:member_joined|club_invite_joined)'/i,file);
     }
+});
+
+test('stage percentiles use independent samples, expose unknown rows and reject reversed clocks',async()=>{
+    const {joinTiming}=await import('../src/lib/notifications/joinReport.mjs');
+    const at=ms=>new Date(1700000000000+ms).toISOString();
+    const delivery={queued_at:at(1),sent_at:at(501),opened_at:at(900),devices:[
+        {started_at:at(10),finished_at:at(500),outcome:'accepted',received_at:at(600),displayed_at:at(620),opened_at:at(800)},
+        {started_at:at(12),finished_at:at(500),outcome:'rejected'},
+    ]};
+    const rows=Array.from({length:20},(_,i)=>({confirmed_at:at(-i),deliveries:[delivery]}));
+    rows.push({confirmed_at:at(1000),deliveries:[{queued_at:at(2)}]}, {confirmed_at:at(1),deliveries:[{}]});
+    const {stages}=joinTiming({rows});
+    assert.deepEqual(stages.queue,{count:20,unknown:2,p50:10,p95:19,p99:20,max:20});
+    assert.equal(stages.provider.p95,490);
+    assert.equal(stages.receive.p95,100);
+    assert.equal(stages.display.p95,638);
+    assert.equal(stages.deviceOpen.p50,180);
+    assert.equal(stages.read.p50,null);
+    assert.equal(stages.read.unknown,22);
+    assert.equal(stages.post.p95,500);
+    assert.equal(stages.receiptToDisplay.p95,20);
+    delivery.devices[0].received_at=at(620);
+    assert.equal(joinTiming({rows}).stages.receiptToDisplay.p95,null,'one callback cannot establish a duration');
+    assert.equal(joinTiming({rows:[]}).stages.display.max,null);
+});
+
+test('receipt gaps, repeats and late acknowledgements are separate evidence, never proof of duplicate displays',async()=>{
+    const {joinTiming,registrationEvidence}=await import('../src/lib/notifications/joinReport.mjs');
+    const at=ms=>new Date(1700000000000+ms).toISOString();
+    const accepted={registration:'one',transport:'webpush',outcome:'accepted',receipt_expected:true,finished_at:at(15)};
+    const displayed={...accepted,received_at:at(7000),displayed_at:at(7000),ack_count:2};
+    const delivery={notification_id:'n',read_at:at(6000),devices:[displayed,
+        {...displayed,registration:'two',ack_count:1,displayed_at:at(1000),received_at:at(1000)},
+        {...accepted,registration:'three'},{...accepted,registration:'four',transport:'fcm'},
+        {...accepted,registration:'five',receipt_expected:false},{...accepted,registration:'six',suppressed_reason:'read'}]};
+    const report={rows:[{confirmed_at:at(0),deliveries:[delivery]}],observedAt:at(300016)};
+    const {counts}=joinTiming(report);
+    assert.equal(counts.multiDisplay,1);
+    assert.equal(counts.afterRead,1);
+    assert.equal(counts.repeatedAck,1);
+    assert.equal(counts.missing,1);
+    assert.equal(counts.noProof,2);
+    assert.equal(counts.suppressed,1);
+    assert.equal(counts.slow,1);
+    assert.equal(counts.stale,0);
+    assert.equal(registrationEvidence(displayed,delivery,report.observedAt,at(-53000)).stale,false);
+    assert.equal(registrationEvidence(displayed,delivery,report.observedAt,at(-53001)).stale,true);
+    assert.equal(registrationEvidence(accepted,delivery,at(300015)).missing,false);
+    assert.equal(registrationEvidence(accepted,delivery,null).missing,false);
+    assert.equal(registrationEvidence({...accepted,finished_at:null},delivery,at(500000)).missing,false);
+    assert.equal(registrationEvidence({...accepted,received_at:at(2000)},delivery,at(500000)).missing,false);
+    const csv=joinReportCsv(report);
+    assert.ok(csv.includes('Acknowledgements') && csv.includes('Read') && csv.includes(at(6000)));
 });

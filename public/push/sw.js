@@ -181,10 +181,22 @@ async function showClubJoinOnce(title, options, checkDisplay, receipt) {
         const foreground = options.data.url !== '/hub/club-arena/' && windows.some(c => c.visibilityState === 'visible' && c.url?.startsWith(self.location.origin + '/hub'));
         if ((!checkDisplay && foreground) || recent.some(r => Date.now() - r.at < 3000)) options.silent = true;
         if (options.silent) delete options.vibrate;
+        // The visibility check and the permission round trip can both
+        // outlive this alert. Without Web Locks, a read in a different
+        // window can also reach the shared ledger while we await permission.
+        if (ledger && !self.navigator?.locks?.request) {
+            try {
+                const latest = await ledger.match(key);
+                if (latest) recent = (await latest.json()).filter(r => Date.now() - r.at < 86400000);
+                if (recent.some(r => r.id === options.data.outboxId)) return false;
+            } catch { return false; }
+        }
+        const expired = () => options.data.expiresAt && options.data.expiresAt <= Date.now();
+        if (expired()) return false;
         try {
             await self.registration.showNotification(title, options);
         } catch (err) {
-            if (err?.name !== 'TypeError') return false;
+            if (err?.name !== 'TypeError' || expired()) return false;
             // Retry only a definite options rejection while holding the lock.
             await self.registration.showNotification(title, {
                 body: options.body, data: options.data, tag: options.tag, renotify: false,
