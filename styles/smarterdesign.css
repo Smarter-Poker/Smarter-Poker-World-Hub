@@ -1,25 +1,9 @@
 /* #SMARTERDESIGN. These nine-slice rims are the original Club Arena console
    assets. Only their edges are painted; type and figures remain live DOM. */
 
-/* RAJDHANI-FALLBACK-METRICS-1 (2026-12-21). Stand-in faces shown until the
-   Rajdhani web font arrives (it is not preloaded; pages/_app.js lists these
-   two families after it in --font-rajdhani).
-
-   Root cause of the load shift on /hub/trivia/study (0.0245) and
-   /hub/trivia/mixed (0.0146): the automatic stand-in was one face, Arial at
-   91.07%, measured for the regular weight. Headings are bold, and bold Arial
-   is about 18% wider than bold Rajdhani, so "Study Your Misses" took two lines
-   in its 198px column and one line once the web font arrived, moving the page
-   up 29px. Where Arial is not installed (Android, Linux) there was no stand-in
-   at all.
-
-   Each face is a local font scaled so a line of it is as long as the same
-   line of Rajdhani: regular Arial keeps the automatic 91.07%; the bold and
-   Roboto figures are measured over the 107 Trivia console titles
-   (Rajdhani width / local font width). Ascent and descent are Rajdhani's own
-   (93% and 34.6% of the em) divided by the scale. Nothing here changes a page
-   once Rajdhani has loaded.
-   __tests__/rajdhani-fallback-keeps-heading-lines.law.test.mjs holds it. */
+/* RAJDHANI-FALLBACK-METRICS-1: local stand-ins sized to Rajdhani per weight, so bold
+   headings keep their lines while the web font loads. Measurements and cause:
+   docs/rate-limits/ROOT-CAUSE-AND-HARDENING-LEDGER.md (Study page heading). */
 @font-face {
   font-family: 'Rajdhani Fallback Arial';
   font-weight: 100 599;

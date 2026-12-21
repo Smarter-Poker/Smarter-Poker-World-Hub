@@ -15,11 +15,5 @@
 //
 // This file imports nothing, so any page can load it.
 
-export function mostCallsInWindow(gapMs, windowMs = 60_000) {
-    const gap = Number(gapMs);
-    const span = Number(windowMs);
-    if (!Number.isFinite(gap) || gap <= 0 || !Number.isFinite(span) || span <= 0) {
-        throw new Error('mostCallsInWindow needs a positive gap and window');
-    }
-    return Math.floor(span / gap) + 1;
-}
+// Every caller passes a positive constant from a budget file; the law drives each one.
+export const mostCallsInWindow = (gapMs, windowMs = 60_000) => Math.floor(windowMs / gapMs) + 1;
