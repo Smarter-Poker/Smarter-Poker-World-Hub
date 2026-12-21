@@ -115,13 +115,15 @@ export function opsAlertOrFilter(turnedOffKeys) {
  * filter, the stored turned_off filter and, when an ops switch is off, the
  * ops filter. Each `.or()` is a separate PostgREST parameter, ANDed together.
  */
-export function withTurnedOffFilters(query, baseOrFilter, turnedOffKeys, extraHiddenTypes = []) {
+export function withTurnedOffFilters(query, baseOrFilter, turnedOffKeys, extraHiddenTypes = [], dismissedOnly = false) {
     let q = query
         .or(visibleTypeOrFilter(baseOrFilter, turnedOffKeys, extraHiddenTypes))
         .or(NOT_TURNED_OFF_OR_FILTER)
         .or(NOT_TICKET_SIGNUP_OR_FILTER)
         .or('data->>in_app_disabled.is.null,data->>in_app_disabled.neq.true')
-        .or('data->>join_dismissed.is.null,data->>join_dismissed.neq.true');
+        .or('data->>join_fixture.is.null,data->>join_fixture.neq.true');
+    q = dismissedOnly ? q.eq('data->>join_dismissed', 'true')
+        : q.or('data->>join_dismissed.is.null,data->>join_dismissed.neq.true');
     const ops = opsAlertOrFilter(turnedOffKeys);
     if (ops) q = q.or(ops);
     return q;
@@ -157,16 +159,23 @@ export async function loadNotificationPushFacts(supabase, ids) {
         const chunk = unique.slice(i, i + 100);
         const { data, error } = await supabase
             .from('notifications')
-            .select('id, type, data')
+            .select('id, user_id, type, read, is_read, data')
             // in-list: bounded to 100 ids per request
             .in('id', chunk)
             .limit(chunk.length);
         if (error) throw new Error(`Notification Push Facts Unavailable: ${error.message || error}`);
         for (const row of data || []) {
             out.set(row.id, {
-                turnedOff: isStoredTurnedOff(row) || String(row.data?.join_dismissed) === 'true',
+                turnedOff: isStoredTurnedOff(row) || String(row.data?.join_dismissed) === 'true' || row.data?.join_was_dismissed === true,
                 prefKey: notificationRowPrefKey(row.type, row.data),
-                ...(row.data?.join_delivery === true ? { confirmedJoin: true, soundOff: row.data.join_sound_off === true } : {}),
+                ...(row.data?.join_delivery === true ? {
+                    confirmedJoin: true, userId: row.user_id, soundOff: row.data.join_sound_off === true,
+                    playerId: row.data.referee_id, role: row.data.recipient_role, clubId: row.data.club_id,
+                    feedOff: row.data.in_app_disabled === true,
+                    recovered: row.data.recovered === true, pushOff: row.data.join_push_off === true,
+                    // Feed suppression pre-reads a row by design; it is not a display receipt.
+                    seen: !row.data.in_app_disabled && (row.read === true || row.is_read === true),
+                } : {}),
             });
         }
     }

@@ -7,8 +7,8 @@
     "supabase/migrations": "Unambiguous CREATE TABLE / ALTER TABLE definitions in World Hub supabase/migrations/"
   },
   "tableCount": 610,
-  "liveVerifiedTableCount": 104,
-  "migrationDefinedTableCount": 506,
+  "liveVerifiedTableCount": 105,
+  "migrationDefinedTableCount": 505,
   "tables": {
     "abuse_logs": {
       "source": "supabase/migrations",
@@ -5794,7 +5794,7 @@
       ]
     },
     "push_subscriptions": {
-      "source": "supabase/migrations",
+      "source": "live-supabase-gen-types",
       "columns": [
         "auth",
         "created_at",
@@ -5808,6 +5808,9 @@
         "last_receipt_at",
         "last_used_at",
         "p256dh",
+        "platform",
+        "rotation_revision",
+        "transport",
         "updated_at",
         "user_agent",
         "user_id"

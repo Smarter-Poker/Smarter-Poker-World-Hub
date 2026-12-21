@@ -160,6 +160,27 @@ export default async function handler(req, res) {
 
         const supabase = getSupabase();
 
+        // Opening a DM may accept a pending request. Verify the welcome
+        // against the signed-in viewer before that side effect. The send
+        // transaction checks the actual DM participants and role again.
+        const welcomeNotice = req.body?.welcomeNotice;
+        if (welcomeNotice !== undefined) {
+            if (!isUuid(welcomeNotice) || req.body.contextEntityId) {
+                return res.status(400).json({ success: false, error: 'Invalid Welcome' });
+            }
+            const { data, error } = await supabase.rpc('club_join_card_context', {
+                p_viewer: user.id, p_notices: [welcomeNotice],
+            });
+            if (error) return res.status(503).json({ success: false, error: 'Welcome Check Unavailable' });
+            const receipt = data?.[0];
+            if (receipt?.notification_id !== welcomeNotice || receipt.player_id !== otherUserId) {
+                return res.status(403).json({ success: false, error: 'Welcome Unavailable' });
+            }
+            if (receipt.welcomed !== false) {
+                return res.status(409).json({ success: false, code: 'already_welcomed', error: 'Already Welcomed' });
+            }
+        }
+
         // Blocking is enforced here, not only in the client's local state.
         // [2026-12-10] A block list that cannot be read refuses the request
         // (503, try again). It used to count as "not blocked", so a database

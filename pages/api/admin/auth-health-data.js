@@ -188,15 +188,18 @@ async function handler(req, res) {
                         ? safePromise(loadSeoFunnelRollup({ windowDays: 7, timeoutMs: 5500, bypassCache: forceRefresh }), { available: false, reason: 'fetch_error', window_days: 7, events: {}, stages: null, rates: null })
                         : Promise.resolve(null),
                     safePromise(Promise.resolve().then(async () => {
-                        const { data, error } = await adm.rpc('fn_join_delivery_health');
-                        return error ? null : data;
+                        const [{ data, error }, operations] = await Promise.all([
+                            adm.rpc('fn_join_delivery_health'),
+                            safePromise(Promise.resolve().then(() => adm.rpc('club_join_operations')), null),
+                        ]);
+                        return error || !data ? null : { ...data, operations: operations?.data || null };
                     }), null),
                 ]);
                 const cachedAt = new Date().toISOString();
                 const payload = { growth, attribution, seoFunnel, joinDelivery };
                 // Never poison the 2-minute cache with failed/degraded blocks.
                 const cacheable = Boolean(
-                    joinDelivery && growth &&
+                    joinDelivery?.operations && growth &&
                     (!attribution || attribution.available !== false) &&
                     (!seoFunnel || seoFunnel.available !== false || seoFunnel.reason === 'unconfigured')
                 );

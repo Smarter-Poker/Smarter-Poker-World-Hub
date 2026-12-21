@@ -535,3 +535,14 @@ test('the draft clear sits after the message commit and every earlier check keep
     assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
     assert.match(route, /const draftCleared = !rpcResult\.replayed && Number\.isSafeInteger\(expectedDraftRevision\) && expectedDraftRevision >= 0\n/);
 });
+
+test('a welcome committed by another sender returns a conflict without another dispatch', async () => {
+    const f = fixture({ rpcError: { code: '23505', message: 'Club Member Already Welcomed' } });
+    const result = await f.run({ expectedDraftRevision: 4 });
+    assert.equal(result.status, 409);
+    assert.equal(result.payload.code, 'already_welcomed');
+    assert.equal(f.deliveries.length, 0);
+    assert.equal(f.presence.length, 0);
+    assert.equal(draftWrites(f).length, 0);
+    assert.deepEqual([f.draft.text, f.draft.revision], ['Fixture Draft', 4]);
+});

@@ -162,3 +162,51 @@ test('an observed read can be shared but a failed save is never replayed', async
     assert.notEqual(keys[0], keys[2]);
     assert.deepEqual(writes, ['saved','failure']);
 });
+
+test('foreground audio honors primary device and volume and never plays older recovered or restored arrivals', async () => {
+    const now = Date.now(), store = new Map([['smarter-poker-push-device-id', 'my-browser']]), volumes = [];
+    const browser = { navigator: { onLine: true }, location: { pathname: '/hub' }, document: { visibilityState: 'visible', hasFocus: () => true },
+        localStorage: { getItem: key => store.get(key), setItem: (key, value) => store.set(key, value) },
+        Audio: class { play() { volumes.push(this.volume); } } };
+    const play = data => playJoinSound({ id: 'event', user_id: 'me', type: 'member_joined', created_at: new Date(now).toISOString(),
+        data: { join_delivery: true, ...data } }, () => 'me', browser, now);
+    for (const params of [{ join_volume: 0 }, { join_primary_device: 'other' }, { join_closed: true }, { recovered: true },
+        { event_at: new Date(now - 61000).toISOString() }, { join_was_dismissed: true }]) assert.equal(await play(params), false);
+    browser.navigator.onLine = false;
+    assert.equal(await play({}), false);
+    browser.navigator.onLine = true;
+    assert.equal(await play({ join_primary_device: 'my-browser', join_volume: 72 }), true);
+    assert.deepEqual(volumes, [0.72]);
+});
+
+test('a fresh restore can supersede an in-flight tombstone without changing the original chronological position', () => {
+    const changes = new Map();
+    rememberFeedChange(changes, 'old', null);
+    rememberFeedChange(changes, 'old', { id: 'old', read: true, created_at: '2026-12-01' }, true);
+    const merged = mergeFeedPage([], [{ id: 'new', created_at: '2026-12-04' }, { id: 'old', read: false }], false, changes);
+    assert.deepEqual(merged.map(r => r.id), ['new', 'old']);
+    assert.equal(merged[1].read, true);
+});
+
+test('a reconnect supersedes partial detail reads and a dismissal cancels a late insert', async () => {
+    const pending = [], applied = [];
+    const load = createJoinRefresh({
+        batchMs: 0, apply: id => applied.push(id), failed: error => assert.fail(error),
+        request: ids => new Promise(resolve => pending.push(() => resolve({ success: true, notifications: ids.map(id => ({ id })) }))),
+    });
+    const settle = () => new Promise(resolve => setTimeout(resolve, 10));
+    load.queue('stale');
+    await settle();
+    load.reset();
+    load.queue('dismissed');
+    load.queue('fresh');
+    await settle();
+    assert.equal(pending.length, 2);
+    load.cancel('dismissed');
+    pending[1]();
+    await settle();
+    pending[0]();
+    await settle();
+    assert.deepEqual(applied, ['fresh']);
+    load.close();
+});

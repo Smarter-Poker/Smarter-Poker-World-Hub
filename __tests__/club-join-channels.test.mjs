@@ -15,12 +15,12 @@ const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const recipient = id(50);
 
 // Execute actual routes with only their external dependencies substituted.
-function handler(path, dependencies) {
+function handler(path, dependencies, entry = 'handler') {
     const source = read(path).replace(/^import[^\n]+;\s*$/gm, '')
         .replace(/^export default withCronHealth[^\n]+;\s*$/gm, '')
         .replace(/^export default /gm, '').replace(/^export /gm, '');
     delete dependencies.default;
-    return new Function(...Object.keys(dependencies), source + '\nreturn handler;')(...Object.values(dependencies));
+    return new Function(...Object.keys(dependencies), source + '\nreturn ' + entry + ';')(...Object.values(dependencies));
 }
 const response = () => ({ setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; } });
 
@@ -57,7 +57,7 @@ test('authenticated preferences default to email off and require a matching data
 test('email retries use the immutable receipt key, never echo private fields or report an unconfirmed send', async () => {
     const mail = [], outcomes = [];
     const db = { rpc: async (name, args) => {
-        if (name === 'claim_club_join_email') return { data: [
+        if (name === 'claim_join_delivery_mail') return { data: [
             { notification_id: id(1), address: 'a@example.test', claim: id(4), body: 'PRIVATE' },
         ] };
         assert.equal(name, 'finish_club_join_email');
@@ -76,21 +76,29 @@ test('email retries use the immutable receipt key, never echo private fields or 
     assert.doesNotMatch(JSON.stringify(mail), /PRIVATE/);
 });
 
-async function dispatch({ count = 1, channels = {}, mute = false, fail = false, dismissed = false } = {}) {
+async function dispatch({ count = 1, channels = {}, mute = false, fail = false, dismissed = false, fast = false, devices, notice = {}, read = false, age = 0, access = true } = {}) {
     const rows = Array.from({ length: count }, (_, i) => ({
         id: id(i), event: i % 2 ? 'member_joined' : 'club_invite_joined', related_entity_id: id(i),
         recipient_user_id: recipient, title: 'PRIVATE', body: 'PRIVATE', status: 'processing', claimed_at: 'now',
-        created_at: new Date(Date.now() - i * 1000).toISOString(), attempts: 1,
+        created_at: new Date(Date.now() - age - i * 1000).toISOString(), attempts: 1,
     }));
     const tables = {
         push_outbox: rows, push_dispatch_runs: [{ id: 'run' }],
-        notifications: rows.map(r => ({ id: r.id, type: r.event,
-            data: { join_delivery: true, join_dismissed: dismissed, in_app_disabled: channels.feed === false } })),
+        notifications: rows.map(r => ({ id: r.id, type: r.event, user_id: recipient, read,
+            data: { join_delivery: true, join_dismissed: dismissed, in_app_disabled: channels.feed === false, ...notice } })),
         notification_preferences: [{ user_id: recipient, mute_all: mute, preferences: { club_join: channels } }],
-        user_notification_preferences: [], push_subscriptions: [{ id: id(40), user_id: recipient, is_active: true }],
+        user_notification_preferences: [], push_subscriptions: (devices || ['first']).map((device,i) => ({
+            id: id(40+i), user_id: recipient, is_active: true, device_id: device, endpoint: 'sub-' + i,
+            created_at: new Date(i*1000).toISOString(),
+        })),
     };
     const db = {
-        rpc: async name => ({ data: name === 'claim_push_outbox_batch' ? rows : { ok: true } }),
+        rpc: async name => {
+            if (name === 'club_join_alert_eligible') return access === null ? { error: 'unknown' } : { data: access ?
+                rows.map(row => ({ notification_id: row.id, recipient_user_id: recipient, push_allowed: true })) : [] };
+            if (fast) throw new Error('non-join RPC on immediate path');
+            return { data: name === 'claim_push_outbox_batch' ? rows : { ok: true } };
+        },
         from(name) {
             let list = tables[name];
             let patch;
@@ -118,10 +126,11 @@ async function dispatch({ count = 1, channels = {}, mute = false, fail = false, 
         routeOperationalPushRows: async () => ({ remaining: rows, routed: 0, pending: 0 }),
         isAccountingPush: () => false, isTournamentReminder: () => false, mayDeliverNotification: () => true,
         SUBSCRIPTION_COLUMNS: 'id', isReceiptEvent: () => false, withDeviceReceipt: p => p,
-        notePushAccepted: async () => false, sendPush: async (_, p) => { sent.push(p); return { ok: true }; },
-    });
+        notePushAccepted: async () => false, sendPush: async (_, p, options) => { sent.push({ ...p, ttl: options?.ttl }); return { ok: true }; },
+    }, fast ? 'dispatchClaimedJoins' : 'handler');
     const res = response();
-    await route({}, res);
+    if (fast) res.body = await route(db, rows);
+    else await route({}, res);
     return { sent, rows, res };
 }
 
@@ -143,6 +152,35 @@ test('real dispatcher honors independent feed, phone, sound, dismissal, retry an
     assert.equal(refused.rows[0].status, 'pending');
     assert.equal(refused.sent.length, 0);
     assert.equal((await dispatch()).sent.length, 1);
+});
+
+test('fast and scheduled sends enforce membership, cross-device reads, quiet favorites and expiry', async () => {
+    for (const fast of [false,true]) {
+        for (const options of [
+            { read: true }, { age: 301000 }, { access: false }, { notice: { join_was_dismissed: true } },
+            { notice: { recovered: true } }, { channels: { favoritesOnly: true } },
+            { notice: { club_id: 'club' }, channels: { clubs: { club: { push: false } } } },
+            { notice: { recipient_role: 'agent' }, channels: { events: { agent: { push: false } } } },
+            { channels: { mutedUntil: Date.now() + 60000 } },
+        ]) {
+            const result = await dispatch({ fast, ...options });
+            assert.equal(result.sent.length, 0, JSON.stringify(options));
+            assert.equal(result.rows[0].status, 'skipped');
+        }
+        const delayed = await dispatch({ fast, age: 180000 });
+        assert.equal(delayed.sent.length,1);
+        assert.ok(delayed.sent[0].ttl > 0 && delayed.sent[0].ttl <= 120);
+        assert.equal(delayed.sent[0].data.expiresAt, Date.parse(delayed.rows[0].created_at) + 300000);
+        const unknown = await dispatch({ fast, access: null });
+        assert.equal(unknown.rows[0].status,'pending');
+        assert.equal(unknown.sent.length,0);
+        const result = await dispatch({ fast, read: true, notice: { referee_id: 'player' },
+            devices: ['phone','tablet','phone'], channels: { feed: false, primaryDevice: 'phone',
+                favoritesOnly: true, players: { player: true }, mutedUntil: Date.now() - 1 } });
+        assert.equal(result.res.body.ok, true);
+        assert.deepEqual(result.sent.map(p => p.silent), [false,true]);
+        assert.ok(result.sent[0].data.expiresAt > Date.now());
+    }
 });
 
 const raw = { title: 'PRIVATE', body: 'PRIVATE', image: '/PRIVATE', tag: 'PRIVATE', url: '/PRIVATE', silent: true,
@@ -190,4 +228,8 @@ test('two real worker scopes share a display receipt, suppress retries, and leav
     assert.equal(displayed.length, 2);
     assert.equal(displayed[1].options.vibrate, undefined);
     assert.notEqual(displayed[0].options.tag, displayed[1].options.tag);
+    for (const scope of [first, second]) {
+        await scope({ ...raw, data: { ...raw.data, outboxId: id(3), expiresAt: Date.now() - 1 } });
+    }
+    assert.equal(displayed.length, 2, 'expired offline delivery is never shown');
 });

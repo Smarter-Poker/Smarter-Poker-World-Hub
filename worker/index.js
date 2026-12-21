@@ -283,7 +283,10 @@ async function showClubJoinOnce(title, options) {
             const state = await ledger.match(key);
             if (state) recent = (await state.json()).filter(r => Date.now() - r.at < 86400000);
         } catch { ledger = null; }
-        if (recent.some(r => r.id === options.data.outboxId)) return;
+        // A confirmed viewport read shares this ledger with both workers.
+        // No stale banner and no false display receipt on a suppressed push.
+        if (recent.some(r => r.id === options.data.outboxId) ||
+            (options.data.expiresAt && options.data.expiresAt <= Date.now())) return false;
         const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => []);
         const foreground = options.data.url !== '/hub/club-arena/' && windows.some(c => c.visibilityState === 'visible' && c.url?.startsWith(self.location.origin + '/hub'));
         if (foreground || recent.some(r => Date.now() - r.at < 3000)) options.silent = true;
@@ -339,7 +342,7 @@ self.addEventListener('push', (event) => {
             tag: 'club-join:' + details.outboxId,
             renotify: false, silent: data.silent === true,
         };
-        details = { event: details.event, outboxId: details.outboxId };
+        details = { event: details.event, outboxId: details.outboxId, expiresAt: details.expiresAt };
     }
     const title = toTitleCase(data.title || 'Smarter Poker');
     const url = data.url || '/hub';
@@ -386,7 +389,8 @@ self.addEventListener('push', (event) => {
                     ...(join && options.silent ? { silent: true } : {}),
                 });
             })
-            .then(() => {
+            .then(shown => {
+                if (join && shown === false) return;
                 displayed = true;
                 // App-icon badge (installed PWA). Best-effort: unsupported on
                 // several platforms, and a badge failure must never swallow the

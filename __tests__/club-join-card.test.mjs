@@ -9,7 +9,7 @@ const joined = { id: id(4), type:'club_invite_joined', actor_id: player, user_id
     data: {club_id: club, referee_id: player, inviter_id: viewer, membership_status:'active'} };
 const queue = {id:ticket, user_id:player, club_id:club, inviter_id:viewer, invite_code:'ABC', ticket_status:'pending',
     utm_source:'Referral', utm_campaign:'Friday Night', risk_level:'private' };
-function db({ admin=true, fail='', tickets=[queue] }={}) {
+function db({ admin=true, fail='', tickets=[queue], context={} }={}) {
     const calls = [];
     const tables = {
         profiles:[{id:viewer, is_admin:admin}], clubs:[{id:club,name:'KINGS CLUB'}],
@@ -18,7 +18,18 @@ function db({ admin=true, fail='', tickets=[queue] }={}) {
         club_invite_attributions:[{user_id:player,club_id:club,inviter_id:viewer,code:'ABC',status:'joined'}],
         club_invite_chip_offers:[{user_id:player,club_id:club,status:'claimed'}],
     };
-    return { calls, from(table) {
+    return { calls, async rpc(name, args) {
+        calls.push(name);
+        assert.equal(name,'club_join_card_context');
+        assert.equal(args.p_viewer,viewer);
+        if (fail===name) return {error:{code:'unavailable'}};
+        return {data:context === null ? [] : args.p_notices.map(notification_id => ({
+            notification_id, club_id:club, player_id:player, player_number:'10017',
+            player_name:'NewAlias',avatar_url:'/updated.png',can_manage:true,welcomed:false,
+            agent_name:'My Agent',referrer_name:'Host',first_login:true,first_game:false,first_tournament:false,
+            ...context,
+        }))};
+    }, from(table) {
         calls.push(table);
         let rows = tables[table] || [];
         const read = () => fail===table ? {error:{code:'unavailable'}} : {data:rows};
@@ -47,6 +58,16 @@ test('one active card, one specific ticket, one welcome identity and no risk dat
     const f = db({tickets:[{...queue,id:id(7),invite_code:'OTHER'}, queue]});
     const [row] = await enrichClubJoinNotices(f,Array.from({length:30},(_,n)=>({...joined, id:id(4+n)})),viewer);
     assert.equal(f.calls.filter(t=>t==='club_invite_ticket_queue').length,1);
+    assert.equal(f.calls.filter(t=>t==='club_join_card_context').length,1);
+    assert.equal(row.actor_name,'NewAlias');
+    assert.equal(row.actor_avatar_url,'/updated.png');
+    assert.equal(row.joinNotice.playerNumber,'10017');
+    assert.equal(row.joinNotice.ticket.campaign,'Friday Night');
+    assert.equal(row.joinNotice.referrerName,'Host');
+    assert.equal(row.joinNotice.agentName,'My Agent');
+    assert.equal(row.joinNotice.canWelcome,true);
+    assert.equal(row.joinNotice.needsOnboarding,true);
+    assert.deepEqual(row.joinNotice.onboarding,{firstLogin:true,firstGame:false,firstTournament:false});
     assert.equal(row.joinNotice.ticket.url,'/admin/signup-health?ticket='+ticket+'#kings-club-tickets');
     assert.equal(row.joinNotice.ticket.status,'Pending');
     assert.equal(row.joinNotice.ticket.source,'Referral / Friday Night');
@@ -55,6 +76,22 @@ test('one active card, one specific ticket, one welcome identity and no risk dat
     const link = new URL(row.joinNotice.welcomeLink,'https://smarter.poker');
     assert.equal(link.searchParams.get('welcomeNotice'),joined.id);
     assert.equal(link.searchParams.get('recipientId'),player);
+});
+test('lost access or a missing receipt cannot expose staff fields or authorize messaging', async()=>{
+    for (const config of [{context:null},{fail:'club_join_card_context'},{context:{player_id:id(55)}},
+        {context:{club_id:id(55)}},{context:{notification_id:id(55)}}]) {
+        const fixture=db(config);
+        const card=await one(fixture);
+        assert.equal(card.state,'active');
+        assert.equal(card.canWelcome,false);
+        assert.equal(card.welcomeLink,null);
+        assert.ok(!card.onboarding && !card.referrerName && !card.agentName && !card.ticket);
+        assert.ok(!fixture.calls.includes('club_invite_ticket_queue'));
+    }
+    const regular=await one(db({context:{can_manage:false}}));
+    assert.ok(regular.canWelcome && !regular.agentName && !regular.referrerName && !regular.ticket && !regular.onboarding);
+    const player=await one(db({context:{first_game:true,welcomed:true}}));
+    assert.ok(!player.needsOnboarding && player.welcomed && !player.welcomeLink);
 });
 test('only a current platform admin gets acquisition fields. Club reviewer alone is insufficient', async () => {
     for (const opts of [{admin:false},{fail:'profiles'}]) {
@@ -120,6 +157,11 @@ test('the current join renders the exact player, ticket and welcome links. Compl
     const active = await one(db());
     const html = render(active);
     assert.ok(html.includes('/members/'+player));
+    assert.ok(html.includes('href="/hub/club-arena/clubs/'+club+'"'));
+    for (const label of ['Player ID · 10017','Source · Referral','Campaign · Friday Night','Assigned Agent · My Agent',
+        'Referred By · Host','Onboarding Help Needed','First Login · Complete','First Game · Pending','First Tournament · Pending']) {
+        assert.ok(html.includes(label),label);
+    }
     assert.ok(html.includes('welcomeNotice='+joined.id));
     assert.ok(html.includes('?ticket='+ticket+'#kings-club-tickets'));
     assert.ok(html.includes('Tournament Ticket') && html.includes('Pending'));
@@ -189,11 +231,12 @@ test('Messenger verifies the selected recipient and active admission before acce
     for(const bad of [null,{...active,user_id:id(12)},{...active,id:id(11)},
         {...active,joinNotice:{...active.joinNotice,playerId:id(22)}},
         {...active,joinNotice:{...active.joinNotice,welcomed:true}},
+        {...active,joinNotice:{...active.joinNotice,canWelcome:false}},
         {...active,joinNotice:{...active.joinNotice,state:'none'}}]){
         row=bad;
         await send('Hi',{consumeDraft:true});
     }
-    assert.equal(toasts.length,6);
+    assert.equal(toasts.length,7);
     assert.deepEqual(requests,[]);
     row=active;
     await Promise.all([send('Edited welcome',{consumeDraft:true}),send('Edited welcome',{consumeDraft:true})]);

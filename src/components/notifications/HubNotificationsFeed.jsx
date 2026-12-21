@@ -45,7 +45,7 @@
  */
 
 import {
-    createJoinRefresh, invalidateFeedReads, mergeFeedPage, rememberFeedChange, requestFeedPage, saveObservedReads,
+    createJoinRefresh, invalidateFeedReads, mergeFeedPage, orderFeedRows, rememberFeedChange, requestFeedPage, saveObservedReads,
 } from '../../lib/notifications/feedSync.mjs';
 import { useUnreadCount } from '../../hooks/useUnreadCount';
 import { liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
@@ -79,7 +79,11 @@ import { getMenuConfig } from '../../config/hamburgerMenus';
 import { getAccessToken } from '../../lib/authUtils';
 import { homeGameUrl } from '../../lib/home-games/urls';
 import { resolveNotificationRoute } from '../../lib/notificationRoute';
-import { groupNotificationsByDate } from '../../lib/notificationFeedGroups.mjs';
+import { markJoinSeenInWorker } from '../../lib/notifications/joinSeen.mjs';
+import { createRefreshGate } from '../../lib/messenger/refreshGate.mjs';
+import JoinWelcomeToolbar from './JoinWelcomeToolbar';
+import JoinHistoryControls from './JoinHistoryControls';
+import { groupNotificationsByDate, groupNotificationsByClub, isClubAdmission, joinActions, matchesJoinFilter, shouldDismissSwipe } from '../../lib/notificationFeedGroups.mjs';
 import { notificationMessageText } from '../../lib/notificationMessageText.mjs';
 import JoinNoticeActions from './JoinNoticeActions';
 
@@ -122,6 +126,18 @@ export default function HubNotificationsFeed(props) {
     return <AccountFeed key={notificationUserId || 'guest'} {...props} accountId={notificationUserId} />;
 }
 
+function JoinDetails({ compact, children }) {
+    if (!compact) return children;
+    return (
+        <details>
+            <summary style={{ fontWeight: 600, fontSize: 14, cursor: 'pointer', color: '#144f90', padding: '8px 0' }}>
+                Details And Actions
+            </summary>
+            {children}
+        </details>
+    );
+}
+
 function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     const router = useRouter();
     const instanceId = useId();
@@ -137,6 +153,32 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     const notificationsRef = useRef([]);
     const feedRequestSequence = useRef(0);
     const paginationRef = useRef({ cursor: null, loading: false });
+    const [view, setView] = useState({ filter: 'all', query: '' });
+    const history = view.filter === 'all' ? '' : view.filter === 'dismissed' ? 'dismissed' : 'joins';
+    const dismissed = history === 'dismissed';
+    const scope = history ? '&history=' + history + '&search=' + encodeURIComponent(view.query) : '';
+    const seenInWorker = useRef(new Set());
+    const [undoJoin, setUndoJoin] = useState(null);
+    const undoButton = useRef(null);
+    const [restoring, setRestoring] = useState(null);
+    const [offline, setOffline] = useState(false);
+    const [layout, setLayout] = useState({ compact: false, grouped: false });
+    const layoutKey = 'sp:notification-layout:' + accountId;
+    useEffect(() => {
+        try {
+            const saved = JSON.parse(localStorage.getItem(layoutKey));
+            if (saved) setLayout({ compact: saved.compact === true, grouped: saved.grouped === true });
+        } catch (_) { /* optional preference */ }
+    }, [layoutKey]);
+    const toggleLayout = key => {
+        const next = { ...layout, [key]: !layout[key] };
+        setLayout(next);
+        try { localStorage.setItem(layoutKey, JSON.stringify(next)); } catch (_) { /* optional preference */ }
+    };
+    const [changingView, setChangingView] = useState(false);
+    const updateView = (filter, query) => {
+        setView({ filter, query });
+    };
     const [nextCursor, setNextCursor] = useState(null);
     const [loadingMore, setLoadingMore] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -243,6 +285,14 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
 
     // Auto-dismiss Undo bar after 8s so it does not linger across a session
     useEffect(() => {
+        if (!undoJoin) return;
+        // A removed row must not strand keyboard users on document.body.
+        if (document.activeElement === document.body) undoButton.current?.focus({ preventScroll: true });
+        const timer = setTimeout(() => setUndoJoin(null), 12000);
+        return () => clearTimeout(timer);
+    }, [undoJoin]);
+
+    useEffect(() => {
         if (!undoMute) return;
         const timer = setTimeout(() => setUndoMute(null), 8000);
         return () => clearTimeout(timer);
@@ -270,7 +320,8 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     const startLongPress = useCallback((notif, e) => {
         clearLongPressTimer();
         const touch = e.touches?.[0];
-        if (!touch) return;
+        touchStartRef.current = {};
+        if (notif.data?.join_dismissed || !touch || e.touches.length !== 1 || e.target.closest('button,a,input,textarea,select,summary')) return;
         touchStartRef.current = { x: touch.clientX, y: touch.clientY, id: notif.id };
         longPressTimerRef.current = setTimeout(() => {
             longPressTimerRef.current = null;
@@ -361,7 +412,9 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
         }
         const cursor = append ? paginationRef.current.cursor : null;
         if (append && (!cursor || paginationRef.current.loading)) return;
-        paginationRef.current.loading = append;
+        if (!append) paginationRef.current.resetDetails?.();
+        const { scope = '', dismissed = false } = paginationRef.current;
+        paginationRef.current.loading = true;
         setLoadingMore(append);
         setUser(au);
         const requestSequence = ++feedRequestSequence.current;
@@ -371,23 +424,32 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
 
         try {
             const token = await getAccessToken();
-            if (!token) {
-                if (current()) setLoading(false);
-                return;
-            }
+            if (!token) throw Object.assign(new Error('Session Ended'), { status: 401 });
 
             // ── Single unified API call: social + poker + actor profiles server-side ──
             if (!current()) return;
-            const url = '/api/notifications/feed?limit=60&bust=1' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
-            const feedData = await requestFeedPage(au.id, token, url, fetch);
-            if (!feedData.success) {
+            const url = '/api/notifications/feed?limit=60&bust=1' + scope;
+            const readPage = key => requestFeedPage(au.id, token, url + (key ? '&cursor=' + encodeURIComponent(key) : ''), fetch);
+            let feedData = await readPage(cursor);
+            if (!current()) return;
+            if (!feedData.success || !Array.isArray(feedData.notifications)) {
                 if (append && current()) toast.error('More Notifications Could Not Be Loaded. Please Try Again.');
                 if (!append && current() && typeof setLoadError === 'function') setLoadError('Could Not Load Notifications. Please Try Again.');
                 if (current()) setLoading(false);
                 return;
             }
 
-            const page = (feedData.notifications || []).filter(n => isVisibleNotification(n, au.id))
+            // Revalidate the loaded window on reconnect, without replaying an unbounded history.
+            // Only publish one complete snapshot with a cursor from the same read.
+            const rows = [...feedData.notifications];
+            const windowSize = append ? 1 : Math.min(3, Math.ceil(notificationsRef.current.length / 60));
+            for (let i = 1; i < windowSize && feedData.nextCursor; i++) {
+                feedData = await readPage(feedData.nextCursor);
+                if (!current()) return;
+                if (!feedData.success || !Array.isArray(feedData.notifications)) throw new Error('Incomplete Feed');
+                rows.push(...feedData.notifications);
+            }
+            const page = rows.filter(n => (!n.user_id || n.user_id === au.id) && isVisibleNotification(n, au.id, dismissed))
                 .map(n => ({ ...n, read: n.read === true || n.is_read === true }));
             const enriched = mergeFeedPage(notificationsRef.current, page, append, changes);
             const totalUnread = feedData.totalUnread ?? enriched.filter(n => !n.read).length;
@@ -403,7 +465,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 // ── Cache with timestamp for 5-min TTL on next load ──
                 try {
                     const now = Date.now();
-                    localStorage.setItem('sp-notif-cache', notificationCache(enriched, au.id, now));
+                    if (!scope) localStorage.setItem('sp-notif-cache', notificationCache(enriched, au.id, now));
                 } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
             }
 
@@ -413,6 +475,16 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
 
         } catch (err) {
             if (err?.name !== 'AbortError') {
+                if (current() && (err?.status === 401 || err?.status === 403)) {
+                    paginationRef.current.resetDetails?.();
+                    notificationsRef.current = [];
+                    setNotifications([]);
+                    setNextCursor(null);
+                    paginationRef.current.cursor = null;
+                    setLoadError('Sign In Again To See Notifications.');
+                    setLoading(false);
+                    return;
+                }
                 console.warn('[Notifications] fetch failed:', err);
                 if (append && current()) toast.error('More Notifications Could Not Be Loaded. Please Try Again.');
                 if (!append && current() && typeof setLoadError === 'function') setLoadError('Could Not Load Notifications. Please Try Again.');
@@ -423,6 +495,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             if (current()) {
                 paginationRef.current.loading = false;
                 setLoadingMore(false);
+                if (typeof setChangingView === 'function') setChangingView(false);
             }
         }
     }, [accountId]);
@@ -436,7 +509,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
         const found = current.some(n => n.id === id);
         if (!found && !insert) return;
         const next = !patch ? current.filter(n => n.id !== id)
-            : !found ? [patch, ...current]
+            : !found ? orderFeedRows([patch, ...current])
             : current.map(n => n.id === id ? { ...n, ...patch } : n);
         notificationsRef.current = next;
         setNotifications(next);
@@ -447,7 +520,9 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
 
     const handleDelete = useCallback(async (notifId, e) => {
         if (e) { e.stopPropagation(); e.preventDefault(); }
-        if (!notifId || busyNotifIdsRef.current.has(notifId)) return;
+        if (!notifId || busyNotifIdsRef.current.has(notifId) || getAuthUser()?.id !== accountId) return;
+        if (navigator.onLine === false) return toast.error('Reconnect To Dismiss A Notification.');
+        const original = notificationsRef.current.find(n => n.id === notifId);
         busyNotifIdsRef.current.add(notifId);
         const actor = getAuthUser()?.id || user?.id;
         // [Audit#5] Synthetic poker-prefixed rows live in shared page_notifications and
@@ -468,7 +543,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 notificationsRef.current = next;
                 setNotifications(next);
                 try {
-                    if (actor) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
+                    if (actor && !paginationRef.current.scope) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
                 } catch (_) { /* storage unavailable */ }
                 if (wasUnread && typeof setLiveNotificationCount === 'function') {
                     setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - 1));
@@ -493,21 +568,29 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
         try {
             // [Audit#1] getAccessToken() is async — await and refuse null tokens
             const token = await getAccessToken();
-            if (!token) throw new Error('Missing auth token');
+            if (!token || getAuthUser()?.id !== actor) throw new Error('Missing auth token');
             const resp = await fetch('/api/notifications/delete', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ id: notifId }),
+                signal: globalThis.AbortSignal?.timeout?.(15000),
             });
             const data = await resp.json().catch(() => null);
             const deleteRefused = !resp.ok || data?.success !== true || data.deleted !== 1;
             if (deleteRefused) throw new Error('Dismissal Not Confirmed');
             invalidateFeedReads(actor);
             broadcastSync('smarter_poker_notif_sync', {
-                action: 'delete', id: notifId, tabId: BROADCAST_TAB_ID, instanceId, userId: actor, persisted: true,
+                action: 'delete', id: notifId, join: isClubAdmission(original), tabId: BROADCAST_TAB_ID, instanceId, userId: actor, persisted: true,
             });
             if (!mounted.current || getAuthUser()?.id !== actor) return;
-            reconcile(notifId, null);
+            if (isClubAdmission(original)) {
+                setUndoJoin({ id: notifId, revision: original.data?.join_restore_revision || '' });
+                if (paginationRef.current.dismissed) fetchNotifications();
+            }
+            if (!paginationRef.current.dismissed) {
+                reconcile(notifId, null);
+                if (isClubAdmission(original)) window.dispatchEvent(new CustomEvent('sp:join-details', { detail: { id: notifId, dismissed: true } }));
+            }
             setDeletingIds(prev => { const next = new Set(prev); next.delete(notifId); return next; });
             const fresh = await refreshNotifications({ force: true, invalidate: true });
             if (fresh && getAuthUser()?.id === actor) {
@@ -525,7 +608,38 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
         } finally {
             busyNotifIdsRef.current.delete(notifId);
         }
-    }, [fetchNotifications, publishCount, refreshNotifications, setLiveNotificationCount, user?.id, instanceId, reconcile]);
+    }, [fetchNotifications, publishCount, refreshNotifications, setLiveNotificationCount, user?.id, accountId, instanceId, reconcile]);
+
+    const restoreJoin = async ({ id, revision }) => {
+        if (restoring || busyNotifIdsRef.current.has(id) || offline || getAuthUser()?.id !== accountId) return;
+        busyNotifIdsRef.current.add(id);
+        setRestoring(id);
+        try {
+            const token = await getAccessToken();
+            if (!token || getAuthUser()?.id !== accountId) throw new Error('Session Ended');
+            const response = await fetch('/api/notifications/delete', {
+                method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'restore', id, revision }),
+                signal: globalThis.AbortSignal?.timeout?.(15000),
+            });
+            const data = await response.json();
+            if (!response.ok || data?.success !== true || data.restored !== 1) throw new Error('Restore Not Confirmed');
+            invalidateFeedReads(accountId);
+            broadcastSync('smarter_poker_notif_sync', { action: 'restore', id, userId: accountId, instanceId, tabId: BROADCAST_TAB_ID });
+            if (!mounted.current || getAuthUser()?.id !== accountId) return;
+            window.dispatchEvent(new CustomEvent('sp:join-details', { detail: { id, restore: true } }));
+            toast.success('Join Restored As Read');
+        } catch (error) {
+            if (!mounted.current || getAuthUser()?.id !== accountId) return;
+            toast.error('Restore Not Confirmed. Check Dismissed Joins.');
+            invalidateFeedReads(accountId);
+            fetchNotifications();
+        } finally {
+            busyNotifIdsRef.current.delete(id);
+            setRestoring(null);
+            setUndoJoin(prev => prev?.id === id ? null : prev);
+        }
+    };
 
     // 🛡️ INSTANT UI: Hydrate from localStorage AFTER mount (prevents SSR mismatch)
     // [Audit#20] Added 5-minute TTL — discard stale cache to prevent old data flashing
@@ -546,7 +660,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     // Sync ref to state
     useEffect(() => {
         notificationsRef.current = notifications;
-        if (!paginationRef.current.dirty || accountId !== getAuthUser()?.id) return;
+        if (paginationRef.current.scope || !paginationRef.current.dirty || accountId !== getAuthUser()?.id) return;
         paginationRef.current.dirty = false;
         try { localStorage.setItem('sp-notif-cache', notificationCache(notifications, accountId)); } catch (_) { /* storage unavailable */ }
     }, [notifications, accountId]);
@@ -574,47 +688,91 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
         if (!accountId) { setLoading(false); return; }
         const controller = new AbortController();
         const { signal } = controller;
+        if ((paginationRef.current.scope || '') !== scope) {
+            setChangingView(true);
+            paginationRef.current = { scope, dismissed, cursor: null, loading: false };
+            notificationsRef.current = [];
+            setNextCursor(null);
+            setNotifications([]);
+            setLoadError(null);
+            setActionSheetNotif(null);
+        }
+        setOffline(navigator.onLine === false);
         fetchNotifications(signal);
         return () => controller.abort();
-    }, [accountId, fetchNotifications]);
+    }, [accountId, fetchNotifications, scope, dismissed]);
 
     // One authenticated channel per signed-in app. Reads and dismissals
     // patch only the affected rows. Privileged details always come from the
     // caller-scoped API, never raw socket data.
     useEffect(() => {
         if (!user?.id || user.id !== accountId) return;
-        const current = () => mounted.current && getAuthUser()?.id === accountId;
+        let closed = false;
+        const current = () => !closed && mounted.current && getAuthUser()?.id === accountId;
+        const hidden = () => document.visibilityState !== 'visible' || navigator.onLine === false;
         const incomingJoins = new Set();
         const joinRefresh = createJoinRefresh({
-            request(ids) {
-                const token = getAccessToken();
-                if (!token || !current()) throw new Error('Account Changed');
-                return requestFeedPage(accountId, token, '/api/notifications/feed?ids=' + ids.join(','));
+            async request(ids) {
+                const token = await getAccessToken();
+                if (!token || !current()) throw Object.assign(new Error('Account Changed'), { status: 401 });
+                return requestFeedPage(accountId, token, '/api/notifications/feed?ids=' + ids.join(',') + scope);
             },
             apply(id, row) {
                 const existing = notificationsRef.current.find(n => n.id === id);
                 const insert = incomingJoins.delete(id);
                 if ((!existing && !insert) || !current()) return;
-                if (!row || !isVisibleNotification(row, accountId)) return reconcile(id, null);
+                if (!row || row.user_id !== accountId || !isVisibleNotification(row, accountId, dismissed)) return reconcile(id, null);
                 const read = existing?.read === true || row.read === true || row.is_read === true;
                 reconcile(id, { ...row, read, is_read: read }, insert && !existing);
+                if (!dismissed) setUndoJoin(prev => prev?.id === id ? null : prev);
             },
-            failed(error) {
-                console.warn('[Notifications] Join detail unavailable:', error?.message);
-                if (current()) setLoadError('Could Not Update Join Details. Please Try Again.');
+            failed(error, ids) {
+                ids.forEach(id => incomingJoins.delete(id));
+                if (!current()) return;
+                if (error.status === 401 || error.status === 403) {
+                    feedRequestSequence.current++;
+                    paginationRef.current.resetDetails?.();
+                    paginationRef.current.loading = false;
+                    paginationRef.current.cursor = null;
+                    setChangingView(false);
+                    setLoadingMore(false);
+                    setLoading(false);
+                    notificationsRef.current = [];
+                    setNotifications([]);
+                    setNextCursor(null);
+                }
+                setLoadError('Could Not Update Join Details. Please Try Again.');
             },
         });
+        const pagination = paginationRef.current;
+        pagination.resetDetails = () => {
+            incomingJoins.clear();
+            joinRefresh.reset();
+        };
+        const gate = createRefreshGate(async () => {
+            if (!current()) return;
+            invalidateFeedReads(accountId);
+            await fetchNotifications();
+        }, { isHidden: hidden });
         const catchUp = () => {
-            if (document.visibilityState === 'visible' && current()) fetchNotifications();
+            if (!current()) return;
+            setOffline(navigator.onLine === false);
+            if (hidden()) return;
+            failedReadIds.current.clear();
+            gate.wake(true);
+        };
+        const queueJoin = (id, insert = false) => {
+            if (!current() || hidden()) return;
+            if (insert) incomingJoins.add(id);
+            invalidateFeedReads(accountId);
+            joinRefresh.queue(id);
         };
         const unsubscribe = subscribeToNotifications((event, payload, recipient) => {
             if (recipient !== accountId || !current()) return;
-            if (event === 'RECONNECT') {
-                invalidateFeedReads(accountId);
-                return catchUp();
-            }
+            if (event === 'RECONNECT') return catchUp();
             if (event === 'DELETE') {
                 if (payload.old?.id) {
+                    joinRefresh.cancel(payload.old.id);
                     incomingJoins.delete(payload.old.id);
                     reconcile(payload.old.id, null);
                 }
@@ -622,41 +780,51 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             }
             const n = payload.new;
             if (!n?.id || n.user_id !== accountId) return;
-            if (!isVisibleNotification(n, accountId)) {
-                incomingJoins.delete(n.id);
-                return reconcile(n.id, null);
-            }
             const existing = notificationsRef.current.find(row => row.id === n.id);
             const nowRead = payload.new.read === true || payload.new.is_read === true;
             const join = n.data?.join_delivery || ['club_invite_joined', 'member_joined', 'join_request'].includes(n.type);
-            if (event === 'INSERT') {
-                if (existing || incomingJoins.has(n.id)) return;
-                if (join) {
-                    // No generic or provisional player card before enrichment.
-                    incomingJoins.add(n.id);
-                    invalidateFeedReads(accountId);
-                    return joinRefresh.queue(n.id);
+            if (join) {
+                if (!existing && event === 'UPDATE' && !incomingJoins.has(n.id) &&
+                    !n.data?.join_was_dismissed && !n.data?.join_dismissed && !n.data?.join_detail_version) return;
+                // Socket and BroadcastChannel can arrive in either order. Never use raw
+                // detail fields to overwrite a newer action, dismissal or restoration.
+                const before = existing?.data;
+                if (event === 'INSERT' && (existing || incomingJoins.has(n.id))) return;
+                if (!existing || incomingJoins.has(n.id) || !isVisibleNotification(n, accountId, dismissed) ||
+                    before?.join_detail_version !== n.data?.join_detail_version ||
+                    before?.join_restore_revision !== n.data?.join_restore_revision ||
+                    before?.join_closed !== n.data?.join_closed || before?.welcome_sent_at !== n.data?.welcome_sent_at || (existing.read && !nowRead)) {
+                    return queueJoin(n.id, event === 'INSERT' || !!n.data?.join_dismissed || !!n.data?.join_was_dismissed);
                 }
+                if (nowRead && !existing.read) reconcile(n.id, { read: true, is_read: true });
+                return;
+            }
+            if (scope) return;
+            if (!isVisibleNotification(n, accountId)) return reconcile(n.id, null);
+            if (event === 'INSERT') {
+                if (existing) return;
                 const row = { ...n, read: nowRead, _source: 'social', actor_name: n.title || 'New Notification', actor_avatar_url: null };
                 reconcile(n.id, { ...row, link: resolveNotificationRoute(row) }, true);
             } else {
                 reconcile(n.id, { read: nowRead, is_read: nowRead, data: n.data });
             }
-            if (join && (incomingJoins.has(n.id) || existing?.data?.join_detail_version !== n.data?.join_detail_version
-                || existing?.data?.join_closed !== n.data?.join_closed)) {
-                joinRefresh.queue(n.id);
-            }
         });
         const onJoinDetails = event => {
             const id = event.detail?.id;
-            if (id && current() && notificationsRef.current.some(n => n.id === id)) {
-                invalidateFeedReads(accountId);
-                joinRefresh.queue(id);
+            if (id && event.detail.dismissed) {
+                joinRefresh.cancel(id);
+                incomingJoins.delete(id);
+                return;
             }
+            if (id && (event.detail.restore || notificationsRef.current.some(n => n.id === id))) queueJoin(id, !!event.detail.restore);
         };
         const cleanupNotifBc = listenBroadcast('smarter_poker_notif_sync', (msg) => {
             if ((msg?.tabId === BROADCAST_TAB_ID && msg?.instanceId === instanceId) || !mounted.current) return;
             if (msg?.userId && msg.userId !== user.id) return;
+            if (msg?.userId === user.id && msg.id && (msg.action === 'restore' || (msg.action === 'delete' && msg.join))) {
+                queueJoin(msg.id, true);
+                return;
+            }
             if (msg?.action === 'delete' && msg?.id) {
                 if (msg.persisted && msg.userId === user.id) {
                     incomingJoins.delete(msg.id);
@@ -680,16 +848,23 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
         window.addEventListener('sp:join-details', onJoinDetails);
         document.addEventListener('visibilitychange', catchUp);
         window.addEventListener('online', catchUp);
+        window.addEventListener('offline', catchUp);
+        const onShow = e => { if (e.persisted) catchUp(); };
+        window.addEventListener('pageshow', onShow);
 
         return () => {
+            closed = true;
+            delete pagination.resetDetails;
             unsubscribe();
             joinRefresh.close();
             cleanupNotifBc();
             window.removeEventListener('sp:join-details', onJoinDetails);
             document.removeEventListener('visibilitychange', catchUp);
             window.removeEventListener('online', catchUp);
+            window.removeEventListener('offline', catchUp);
+            window.removeEventListener('pageshow', onShow);
         };
-    }, [user?.id, instanceId, fetchNotifications, accountId, subscribeToNotifications, reconcile]);
+    }, [user?.id, instanceId, fetchNotifications, accountId, subscribeToNotifications, reconcile, scope, dismissed]);
 
     const markAsRead = async (input, { automatic = false } = {}) => {
         const actor = getAuthUser()?.id;
@@ -702,7 +877,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
         ids.forEach(id => { processingReadIds.current.add(id); failedReadIds.current.delete(id); });
         try {
             const token = await getAccessToken();
-            if (!token) throw new Error('Read Status Could Not Be Saved');
+            if (!token || getAuthUser()?.id !== actor) throw new Error('Read Status Could Not Be Saved');
             let savedIds, failure;
             try {
                 savedIds = automatic
@@ -716,14 +891,16 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             invalidateFeedReads(actor);
             for (const id of savedIds) rememberFeedChange(paginationRef.current.changes, id, { read: true, is_read: true });
             const readIds = new Set(savedIds);
+            // The socket can acknowledge these rows before the HTTP response.
+            const changed = notificationsRef.current.filter(n => readIds.has(n.id) && !n.read).length;
             const next = notificationsRef.current.map(n => readIds.has(n.id) ? { ...n, read: true, is_read: true } : n);
             notificationsRef.current = next;
             setNotifications(next);
-            try { localStorage.setItem('sp-notif-cache', notificationCache(next, actor)); } catch (_) { /* storage unavailable */ }
+            try { if (!paginationRef.current.scope) localStorage.setItem('sp-notif-cache', notificationCache(next, actor)); } catch (_) { /* storage unavailable */ }
             if (typeof setLiveNotificationCount === 'function') {
-                setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - savedIds.length));
+                setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - changed));
             }
-            eventBus.emit(EventType.NOTIFICATIONS_READ, { count: savedIds.length, liveCountApplied: typeof setLiveNotificationCount === 'function' }, 'NotificationsPage');
+            eventBus.emit(EventType.NOTIFICATIONS_READ, { count: changed, liveCountApplied: typeof setLiveNotificationCount === 'function' }, 'NotificationsPage');
             busEmit.dataMutated('notifications');
             broadcastSync('smarter_poker_notif_sync', { action: 'mark_read', ids: savedIds, tabId: BROADCAST_TAB_ID, instanceId, userId: actor });
             const fresh = await refreshNotifications({ force: true, invalidate: true });
@@ -749,13 +926,22 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     // Observe this feed only: a popup and route may be mounted at the same time.
     const observerRef = useRef(null);
     useEffect(() => {
-        if (loading || !user?.id || notifications.length === 0) return;
+        if (loading || !user?.id || notifications.length === 0 || offline || dismissed) return;
         const observer = new IntersectionObserver(entries => {
             // Two visible windows can observe the same arrival. Only the
             // foreground window acknowledges it. Refocus rechecks visibility.
             if (window.self === window.top && !document.hasFocus()) return;
             const visible = entries.filter(entry => entry.isIntersecting && entry.intersectionRatio >= 0.5);
-            if (!visible.length) return;
+            if (!visible.length || document.visibilityState !== 'visible') return;
+            for (const entry of visible) {
+                const { notifId, joinDelivery } = entry.target.dataset;
+                const seen = seenInWorker.current;
+                if (joinDelivery === 'true' && !seen.has(notifId)) {
+                    seen.add(notifId);
+                    if (seen.size > 256) seen.delete(seen.values().next().value);
+                    void markJoinSeenInWorker(notifId);
+                }
+            }
             markAsRead(visible.map(entry => entry.target.getAttribute('data-notif-id')), { automatic: true }).then(saved => {
                 if (saved) visible.forEach(entry => observer.unobserve(entry.target));
             });
@@ -764,6 +950,10 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
         const observe = () => {
             observer.disconnect();
             feedRoot.current?.querySelectorAll('.unread-notification-row').forEach(el => observer.observe(el));
+            // Another tab may have saved a read while a browser push was still in transit.
+            feedRoot.current?.querySelectorAll('[data-join-delivery=true]:not(.unread-notification-row)').forEach(el => {
+                if (!seenInWorker.current.has(el.dataset.notifId)) observer.observe(el);
+            });
         };
         observe();
         window.addEventListener('focus', observe);
@@ -771,14 +961,14 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             window.removeEventListener('focus', observe);
             observer.disconnect();
         };
-    }, [notifications, loading, user?.id]);
+    }, [notifications, loading, user?.id, view, layout, offline, dismissed]);
 
     const markAllAsRead = async () => {
         const actor = getAuthUser()?.id;
         if (!actor || actor !== user?.id || document.visibilityState === 'hidden') return false;
         try {
             const token = await getAccessToken();
-            if (!token) throw new Error('Read Status Could Not Be Saved');
+            if (!token || getAuthUser()?.id !== actor) throw new Error('Read Status Could Not Be Saved');
             const before = new Set(notificationsRef.current.map(n => n.id));
             await persistMarkAllNotificationsRead(token);
             invalidateFeedReads(actor);
@@ -790,7 +980,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             notificationsRef.current = next;
             setNotifications(next);
             try {
-                localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
+                if (!paginationRef.current.scope) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
                 localStorage.setItem('sp-notif-count', '0');
             } catch (_) { /* storage unavailable */ }
             if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(0);
@@ -965,9 +1155,42 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     const unreadCount = shownNotifications.filter(n => !n.read).length;
     // Sections are presentation-only. Keep every source row intact so the
     // existing per-notification read/delete/routing rules remain unchanged.
-    const visibleNotificationGroups = groupNotificationsByDate(
-        shownNotifications.filter(n => isVisibleNotification(n, user?.id) && user?.id === getAuthUser()?.id)
-    );
+    const activeAccount = accountId && user?.id === accountId && accountId === getAuthUser()?.id;
+    const visibleFilteredRows = !activeAccount || (paginationRef.current.scope || '') !== scope ? [] :
+        shownNotifications.filter(n => isVisibleNotification(n, accountId, dismissed) && matchesJoinFilter(n, view.filter));
+    const visibleNotificationGroups = layout.grouped ? groupNotificationsByClub(visibleFilteredRows)
+        : groupNotificationsByDate(visibleFilteredRows);
+    const onJoinSent = ids => {
+        if (!mounted.current || getAuthUser()?.id !== accountId) return;
+        for (const id of ids) window.dispatchEvent(new CustomEvent('sp:join-details', { detail: { id } }));
+    };
+    const moveFocus = event => {
+        if (event.target !== event.currentTarget || event.altKey || event.metaKey || event.ctrlKey) return;
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+        const rows = Array.from(feedRoot.current.querySelectorAll('[data-notif-id] > [tabindex]'));
+        const index = rows.indexOf(event.currentTarget);
+        const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: rows.length - 1 }[event.key];
+        event.preventDefault();
+        rows[next]?.focus();
+    };
+    const recordOpen = async id => {
+        if (!activeAccount || dismissed || offline) return;
+        try {
+            const token = await getAccessToken();
+            if (!token || getAuthUser()?.id !== accountId) return;
+            const res = await fetch('/api/notifications/mark-read', {
+                method: 'POST', keepalive: true,
+                headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ notificationId: id, opened: true }),
+            });
+            if (!res.ok || !(await res.json())?.success) throw new Error('Join Open Not Confirmed');
+            if (!mounted.current || getAuthUser()?.id !== accountId) return;
+            reconcile(id, { read: true, is_read: true });
+            refreshNotifications({ force: true, invalidate: true });
+        } catch (error) {
+            console.warn('[Notifications] Could Not Save Join Open:', error.message);
+        }
+    };
 
     if (loading) {
         return (
@@ -975,7 +1198,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 {/* Not when embedded: a popup must not retitle the tab or
                     rewrite the canonical URL of the page it is covering. */}
                 {!isInIframe && <SEOHead title="Notifications" description="Loading notifications..." canonical="/hub/notifications" noindex={true} />}
-                <div style={{ minHeight: '100vh', width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box', background: C.bg, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif' }}>
+                <div className="notifications-loading" aria-label="Loading Notifications" role="status" style={{ minHeight: '100vh', width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box', background: C.bg, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif' }}>
                     {!isInIframe && <UniversalHeader pageDepth={1} onMenuClick={() => setMenuOpen(true)} />}
                     <div style={{ maxWidth: 680, margin: '0 auto', padding: 16 }}>
                         {[1,2,3,4,5].map(i => (
@@ -989,6 +1212,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                         ))}
                     </div>
                     <style>{`
+                        @media (prefers-reduced-motion: reduce) { .notifications-loading * { animation: none !important; } }
                         @keyframes shimmer { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
                     `}</style>
                 </div>
@@ -1012,8 +1236,14 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                     padding-bottom: 70px;
                     width: 100%;
                     max-width: 100vw;
-                    overflow-x: hidden;
+                    /* A scroll container here traps the sticky Undo control. */
+                    overflow-x: clip;
                     box-sizing: border-box;
+                }
+                .notifications-page :focus-visible { outline: 3px solid #1451a8; outline-offset: -3px; }
+                .notifications-page [data-notif-id] { scroll-margin-block: 80px; }
+                @media (prefers-reduced-motion: reduce) {
+                    .notifications-page *, .notifications-list * { transition: none !important; animation: none !important; }
                 }
                 @media (max-width: 768px) {
                     .notifications-list {
@@ -1022,6 +1252,8 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                     }
                     .notif-header-bar {
                         padding: 10px 12px !important;
+                        flex-wrap: wrap;
+                        gap: 6px;
                     }
                 }
             `}</style>
@@ -1078,6 +1310,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                         {Math.max(unreadCount, liveNotificationCount || 0) > 0 && (
                             <button
                                 type="button"
+                                disabled={offline || changingView || loadingMore}
                                 onClick={async () => {
                                     const saved = await markAllAsRead();
                                     if (saved) toast.success('All Notifications Marked As Read');
@@ -1093,6 +1326,37 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                     </div>
                 </header>
 
+                {activeAccount && (
+                    <JoinHistoryControls filter={view.filter} query={view.query}
+                        compact={layout.compact} grouped={layout.grouped}
+                        update={updateView} toggle={toggleLayout} count={visibleFilteredRows.length}
+                        more={!!nextCursor} pending={changingView || loadingMore} />
+                )}
+                {offline && (
+                    <p role="status" style={{ maxWidth: 680, margin: '8px auto', padding: '0 12px', color: '#26425d' }}>
+                        Offline. Join Actions Resume When You Reconnect.
+                    </p>
+                )}
+                {activeAccount && undoJoin && (
+                    <div role="status" style={{ maxWidth: 680, margin: '4px auto', padding: '6px 14px', display: 'flex', alignItems: 'center', gap: 10, boxSizing: 'border-box', position: 'sticky',
+                        // The overlay scrolls below its own header. The standalone header includes the device inset.
+                        top: isInIframe ? 0 : 'max(var(--sp-header-height, 0px), env(safe-area-inset-top, 0px))',
+                        zIndex: 4, background: '#18395b', color: '#fff' }}>
+                        <span style={{ flex: 1 }}>Join Dismissed</span>
+                        <button ref={undoButton} type="button" disabled={offline || !!restoring} onClick={() => restoreJoin(undoJoin)}
+                            style={{ color: '#fff', background: 'transparent', border: '1px solid #fff', borderRadius: 8, padding: '8px 16px', cursor: 'pointer' }}>
+                            {restoring === undoJoin.id ? 'Restoring...' : 'Undo'}
+                        </button>
+                        <button type="button" aria-label="Close Undo" onClick={() => setUndoJoin(null)}
+                            style={{ padding: 8, cursor: 'pointer', background: 'transparent', border: 0, color: '#fff' }}><X size={18} /></button>
+                    </div>
+                )}
+                {activeAccount && !dismissed && !offline && !loadError && (
+                    <div style={{ maxWidth: 680, margin: '0 auto' }}>
+                        <JoinWelcomeToolbar key={accountId + ':' + scope + ':' + view.filter}
+                            notifications={visibleFilteredRows} textColor={C.text} onSent={onJoinSent} />
+                    </div>
+                )}
                 {undoMute && (
                     <div
                         role="status"
@@ -1153,6 +1417,9 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 <div
                     className="notifications-list"
                     style={{ maxWidth: 680, margin: '0 auto' }}
+                    aria-label="Notifications"
+                    role="region"
+                    aria-busy={changingView || loadingMore}
                 >
                     {loadError && (
                         <div
@@ -1191,7 +1458,12 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                             </button>
                         </div>
                     )}
-                    {notifications.length === 0 ? (
+                    {changingView ? <p role="status" style={{ textAlign: 'center', padding: 12 }}>Loading Notifications...</p>
+                    : history && !visibleFilteredRows.length && !loadError ? (
+                        <p style={{ color: C.textSec, padding: 20, textAlign: 'center' }}>
+                            {nextCursor ? 'No Matches On These Pages. Load More To Check Earlier Joins.' : 'No Matching Joins'}
+                        </p>
+                    ) : notifications.length === 0 ? (
                         <div style={{ padding: 40, textAlign: 'center' }}>
                             <div style={{ fontSize: 48, display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
                                 <Bell size={48} color={C.textSec} />
@@ -1228,9 +1500,9 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                         </div>
                     ) : (
                         visibleNotificationGroups.map(group => (
-                            <section key={group.label} aria-label={group.label}>
+                            <section key={group.key || group.label} aria-label={group.label}>
                                 <h2 style={{ margin: 0, padding: '14px 16px 8px', color: C.textSec, fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', background: C.bg }}>
-                                    {group.label}
+                                    {group.label}{layout.grouped && ' (' + group.notifications.length + ')'}
                                 </h2>
                                 {group.notifications.map(n => {
                             // Comprehensive notification icon map — category-based + message parsing
@@ -1334,7 +1606,9 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                     return;
                                 }
                                 // [Audit#18] Mark as read on click-through
-                                if (!n.read) markAsRead(n.id);
+                                if (dismissed) return;
+                                if (isClubAdmission(n)) void recordOpen(n.id);
+                                else if (!n.read) markAsRead(n.id);
 
                                 const navigate = (path) => {
                                     if (!path) return;
@@ -1439,7 +1713,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                             // the routing switch below it, so rows advertised
                             // themselves as clickable and then did nothing.
                             // Now it asks exactly the same question handleClick does.
-                            const isClickable = !!(
+                            const isClickable = !dismissed && !!(
                                 resolveNotificationRoute(n) ||
                                 (n.type && (n.type.startsWith('live') || n.type.startsWith('home_') || n.type === 'member_joined'))
                             );
@@ -1451,36 +1725,55 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                     key={n.id}
                                     className={!n.read ? "unread-notification-row" : ""}
                                     data-notif-id={n.id}
+                                    data-join-delivery={n.data?.join_delivery === true || undefined}
+                                    role="article"
+                                    aria-busy={isDeleting}
+                                    aria-label={(n.read ? '' : 'Unread. ') + (n.actor_name || n.title || 'Notification')}
+                                    onClickCapture={e => {
+                                        if (isClubAdmission(n) && e.target.closest('a[href]')) void recordOpen(n.id);
+                                    }}
                                     style={{
                                         position: 'relative', overflow: 'hidden',
                                         borderBottom: `1px solid ${C.border}`,
-                                        opacity: isDeleting ? 0 : 1,
-                                        // [Audit#10] 800px to fit friend_request rows with Accept+Decline buttons
-                                        maxHeight: isDeleting ? 0 : 800,
-                                        transition: 'opacity 0.3s ease, max-height 0.3s ease',
+                                        opacity: isDeleting ? 0.55 : 1,
+                                        pointerEvents: isDeleting ? 'none' : 'auto',
+                                        transition: 'opacity 0.2s ease',
                                     }}
                                 >
                                     {/* Main notification row */}
                                     <div
-                                        role={isClickable ? 'button' : undefined}
-                                        tabIndex={isClickable ? 0 : undefined}
-                                        onClick={handleClick}
-                                        onKeyDown={isClickable ? (e) => {
-                                            if (e.key === 'Enter' || e.key === ' ') {
+                                        tabIndex={0}
+                                        role="group"
+                                        aria-label={isClickable ? 'Open Notification' : 'Notification Actions'}
+                                        aria-keyshortcuts={isClickable ? 'Enter Space ArrowUp ArrowDown Home End' : 'ArrowUp ArrowDown Home End'}
+                                        onClick={e => {
+                                            if (isClickable && !e.target.closest('a,button,input,textarea,select,summary,details')) handleClick();
+                                        }}
+                                        onKeyDown={e => {
+                                            if (e.target !== e.currentTarget) return;
+                                            moveFocus(e);
+                                            if (isClickable && (e.key === 'Enter' || e.key === ' ')) {
                                                 e.preventDefault();
                                                 handleClick();
                                             }
-                                        } : undefined}
+                                        }}
                                         onTouchStart={(e) => startLongPress(n, e)}
+                                        onTouchEndCapture={e => {
+                                            if (!dismissed && !actionSheetNotif && !e.touches.length && isClubAdmission(n) &&
+                                                shouldDismissSwipe(touchStartRef.current, e.changedTouches[0], n.id)) {
+                                                clearLongPressTimer();
+                                                handleDelete(n.id);
+                                            }
+                                        }}
                                         onTouchMove={moveLongPress}
                                         onTouchEnd={clearLongPressTimer}
                                         onTouchCancel={clearLongPressTimer}
                                         onContextMenu={(e) => {
                                             e.preventDefault();
-                                            openActionSheet(n);
+                                            if (!dismissed) openActionSheet(n);
                                         }}
                                         style={{
-                                            padding: 16, display: 'flex', gap: 12, alignItems: 'flex-start',
+                                            padding: layout.compact ? '8px 12px' : 16, display: 'flex', gap: layout.compact ? 8 : 12, alignItems: 'flex-start',
                                             background: n.read ? C.card : 'rgba(24, 119, 242, 0.08)',
                                             cursor: isClickable ? 'pointer' : 'default',
                                             position: 'relative', zIndex: 2,
@@ -1490,7 +1783,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                         }}
                                     >
                                         {/* Avatar with Lucide action badge */}
-                                        <div style={{ position: 'relative', flexShrink: 0 }}>
+                                        <div style={{ position: 'relative', flexShrink: 0, display: layout.compact ? 'none' : 'block' }}>
                                             <img
                                                 src={n.actor_avatar_url || '/default-avatar.png'}
                                                 alt={n.actor_name || 'User'}
@@ -1512,7 +1805,15 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                                 {' '}{notificationMessageText(n)}
                                             </div>
                                             <div style={{ fontSize: 12, color: n.read ? C.textSec : C.blue, marginTop: 4, fontWeight: n.read ? 400 : 600, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                                <span>{timeAgo(n.created_at)}</span>
+                                                <time dateTime={n.created_at} title={new Date(n.created_at).toLocaleString()}>{timeAgo(n.created_at)}</time>
+                                                {isClubAdmission(n) && !dismissed && (
+                                                    <span style={{ color: '#144f90', fontWeight: 600 }}>
+                                                        {joinActions(n).attention ? 'Action Needed' :
+                                                            n.joinNotice?.state === 'unknown' || n.joinNotice?.detailsUnavailable || n.joinNotice?.benefitsUnavailable
+                                                                ? 'Status Unavailable' : 'Routine'}
+                                                        {n.data?.join_favorite && ' · Favorite'}
+                                                    </span>
+                                                )}
                                             </div>
 
                                             {n.operationalResolution && n.operationalResolution.status !== 'resolved' && (
@@ -1543,13 +1844,17 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
 
                                             {/* Join notices: Approve / Deny while pending, current state after (clubJoinNotice.mjs). */}
                                             {n.joinNotice && (
-                                                <JoinNoticeActions
-                                                    notice={n.joinNotice}
-                                                    textColor={C.text}
-                                                    playerName={n.actor_name}
-                                                    onState={(state) => setNotifications(prev => prev.map(row =>
-                                                        row.id === n.id ? { ...row, joinNotice: { ...row.joinNotice, state } } : row))}
-                                                />
+                                                !dismissed && !offline && !loadError && (
+                                                    <JoinDetails compact={layout.compact && isClubAdmission(n)}>
+                                                        <JoinNoticeActions
+                                                            notice={n.joinNotice}
+                                                            textColor={C.text}
+                                                            playerName={n.actor_name}
+                                                            onState={(state) => setNotifications(prev => prev.map(row =>
+                                                                row.id === n.id ? { ...row, joinNotice: { ...row.joinNotice, state } } : row))}
+                                                        />
+                                                    </JoinDetails>
+                                                )
                                             )}
 
                                             {/* Accept/Decline buttons for friend requests */}
@@ -1596,7 +1901,13 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                             )}
                                         </div>
                                         {/* Unread dot + options + delete button */}
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, marginTop: 4 }}>
+                                        {dismissed ? (
+                                            <button type="button" disabled={!!restoring || offline}
+                                                onClick={() => restoreJoin({ id: n.id, revision: n.data?.join_restore_revision || '' })}
+                                                style={{ color: '#144f90', border: '1px solid #bccddd', background: '#fff', borderRadius: 8, padding: '9px', cursor: 'pointer' }}>
+                                                {restoring === n.id ? 'Restoring...' : 'Restore'}
+                                            </button>
+                                        ) : <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, marginTop: 4 }}>
                                             {!n.read && (
                                                 <div style={{ width: 12, height: 12, borderRadius: '50%', background: C.blue }} />
                                             )}
@@ -1620,7 +1931,8 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                             </button>
                                             <button
                                                 type="button"
-                                                aria-label="Delete Notification"
+                                                aria-label={isClubAdmission(n) ? 'Dismiss Join' : 'Delete Notification'}
+                                                disabled={isDeleting || offline}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     handleDelete(n.id, e);
@@ -1632,11 +1944,11 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                                 }}
                                                 onMouseEnter={(e) => e.currentTarget.style.opacity = '1'}
                                                 onMouseLeave={(e) => e.currentTarget.style.opacity = '0.4'}
-                                                title="Delete Notification"
+                                                title={isClubAdmission(n) ? 'Dismiss Join' : 'Delete Notification'}
                                             >
                                                 <X size={16} color={C.textSec} />
                                             </button>
-                                        </div>
+                                        </div>}
                                     </div>
                                 </div>
                             );
@@ -1648,7 +1960,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
 
                 {nextCursor && (
                     <div style={{ maxWidth: 680, margin: '16px auto', textAlign: 'center' }}>
-                        <button type="button" disabled={loadingMore}
+                        <button type="button" disabled={loadingMore || offline}
                             onClick={() => fetchNotifications(undefined, { append: true })}
                             style={{ padding: '12px 24px', borderRadius: 12, border: `1px solid ${C.border}`, background: C.card, color: C.blue, cursor: loadingMore ? 'wait' : 'pointer' }}>
                             {loadingMore ? 'Loading Notifications...' : 'Load More Notifications'}

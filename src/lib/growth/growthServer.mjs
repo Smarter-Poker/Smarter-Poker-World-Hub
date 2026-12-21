@@ -37,7 +37,7 @@ export function userScopedClient(accessToken) {
  * own session when they are not in one yet. A refusal leaves the grant
  * pending instead of inventing a balance.
  */
-export async function ensurePromotionalClub(accessToken, userId) {
+export async function ensurePromotionalClub(accessToken, userId, service) {
     const client = userScopedClient(accessToken);
     if (!client || !userId) return { joined: false };
     try {
@@ -46,6 +46,12 @@ export async function ensurePromotionalClub(accessToken, userId) {
             p_request_id: deterministicUuid(`growth-join-kings:${userId}`),
         });
         if (error) return { joined: false, error: error.message };
+
+        if (service && data?.success === true && data.status !== 'pending') {
+            await import('../push/fastClubJoin.mjs')
+                .then(({ afterJoin }) => afterJoin(service, userId))
+                .catch(() => console.warn('[JoinPush] Dispatch deferred'));
+        }
         return { joined: data?.success === true };
     } catch (err) {
         return { joined: false, error: err?.message || 'join_failed' };
@@ -57,7 +63,7 @@ function unavailable(error) {
 }
 
 export async function grantRedditWelcome(supabase, userId, accessToken) {
-    await ensurePromotionalClub(accessToken, userId);
+    await ensurePromotionalClub(accessToken, userId, supabase);
     const { data, error } = await supabase.rpc('fn_growth_grant_reddit_welcome', { p_user: userId });
     if (error) {
         if (storageMissing(error)) return unavailable(error);
@@ -69,7 +75,7 @@ export async function grantRedditWelcome(supabase, userId, accessToken) {
 export async function bindArenaInvite(supabase, { userId, code, metadata, accessToken }) {
     const normalized = normalizeArenaInviteCode(code) || normalizeArenaInviteCode(metadata?.arena_invite_code);
     if (!normalized) return { ok: true, status: 200, result: { ok: false, reason: 'no_code' } };
-    await ensurePromotionalClub(accessToken, userId);
+    await ensurePromotionalClub(accessToken, userId, supabase);
     const { data, error } = await supabase.rpc('fn_growth_bind_arena_invite', {
         p_referee: userId,
         p_code: normalized,
@@ -82,7 +88,7 @@ export async function bindArenaInvite(supabase, { userId, code, metadata, access
 }
 
 export async function settleArenaReferrals(supabase, userId, accessToken) {
-    await ensurePromotionalClub(accessToken, userId);
+    await ensurePromotionalClub(accessToken, userId, supabase);
     const { data, error } = await supabase.rpc('fn_growth_settle_referrer_pending', { p_user: userId });
     if (error) {
         if (storageMissing(error)) return unavailable(error);

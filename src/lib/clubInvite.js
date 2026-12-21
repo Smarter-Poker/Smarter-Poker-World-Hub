@@ -207,7 +207,16 @@ async function rpc(name, body, accessToken) {
         const text = await res.text().catch(() => '');
         throw new Error(`${name} ${res.status}: ${text.slice(0, 200)}`);
     }
-    return res.json();
+    const result = await res.json();
+    if (name === 'fn_join_club_atomic' && accessToken && result?.success === true &&
+        result.status !== 'pending' && typeof window !== 'undefined' && window.location) {
+        // Request dispatch only after commit. No identity or push payload travels
+        // from the browser. Navigation must not depend on push availability.
+        void fetch('/api/notifications/dispatch-join', {
+            method: 'POST', headers: { Authorization: 'Bearer ' + accessToken }, keepalive: true,
+        }).catch(() => console.warn('[JoinPush] Dispatch deferred'));
+    }
+    return result;
 }
 
 /**

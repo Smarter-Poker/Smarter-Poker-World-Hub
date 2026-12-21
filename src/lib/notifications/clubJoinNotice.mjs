@@ -59,6 +59,37 @@ export function membershipState(row) {
     return 'other';
 }
 
+// Only the service client can resolve a receipt. A missing/inaccessible
+// receipt leaves navigation available but confers no messaging or staff rights.
+async function readClubJoinContext(db, viewerId, notices) {
+    const ids = [...notices].filter(([row, notice]) => !notice.requested && !row.data?.join_closed &&
+        row.user_id === viewerId && uuidOrNull(row.id)).map(([row]) => row.id);
+    if (!ids.length) return new Map();
+    try {
+        const {data, error} = await db.rpc('club_join_card_context', {p_viewer:viewerId, p_notices:ids});
+        if (error || !Array.isArray(data)) throw error || new Error('Invalid Receipt Result');
+        return new Map(data.map(row => [row.notification_id, row]));
+    } catch (error) {
+        console.warn('[Notifications] Join Information Unavailable', error?.code || 'read_failed');
+        return null;
+    }
+}
+
+function adminDetails(record) {
+    const onboarding = {
+        firstLogin: record.first_login ?? null,
+        firstGame: record.first_game ?? null,
+        firstTournament: record.first_tournament ?? null,
+    };
+    return {
+        onboarding,
+        // Tournament entry is optional. A cash player may never enter one.
+        needsOnboarding: onboarding.firstLogin === false || onboarding.firstGame === false,
+        agentName: record.agent_name || null,
+        referrerName: record.referrer_name || null,
+    };
+}
+
 /**
  * Attach `joinNotice` to every join notice in `rows`. Batched reads
  * (the players' memberships and the viewer's own roles). A read failure leaves
@@ -77,8 +108,9 @@ export async function enrichClubJoinNotices(supabase, rows, viewerId) {
     let viewer;
     let clubs = [];
     let benefitsAllowed = false;
+    let context;
     try {
-        const [m, v, c, staff] = await Promise.all([
+        const [m, v, c, staff, receipts] = await Promise.all([
             supabase.from('club_members').select('club_id,user_id,status,is_active,departed_at,membership_lifecycle_status')
                 // in-list: bounded by one feed page (at most 100 notices)
                 .in('club_id', clubIds)
@@ -90,8 +122,10 @@ export async function enrichClubJoinNotices(supabase, rows, viewerId) {
             // in-list: bounded by one feed page (at most 100 notices)
             supabase.from('clubs').select('id,name').in('id', clubIds).limit(clubIds.length),
             clubIds.includes(KINGS_CLUB_UUID) && canReadJoinBenefits(supabase, viewerId),
+            readClubJoinContext(supabase, viewerId, notices),
         ]);
         benefitsAllowed = staff;
+        context = receipts;
         if (m.error) throw m.error;
         if (v.error) throw v.error;
         members = m.data || [];
@@ -111,8 +145,14 @@ export async function enrichClubJoinNotices(supabase, rows, viewerId) {
         .map((r) => String(r.club_id).toLowerCase()));
     const stateOf = (n, notice) => n.data?.join_closed === true
         ? 'none' : membershipState(memberOf.get(`${notice.clubId}|${notice.playerId}`));
+    const recordFor = (n, notice) => {
+        const record = context?.get(n.id);
+        return record && n.user_id === viewerId && record.club_id === notice.clubId &&
+            record.player_id === notice.playerId ? record : null;
+    };
     const benefits = benefitsAllowed ? await readJoinBenefits(supabase, [...notices].filter(([n, notice]) =>
-        notice.clubId === KINGS_CLUB_UUID && !notice.requested && stateOf(n, notice) === 'active')) : null;
+        notice.clubId === KINGS_CLUB_UUID && !notice.requested && stateOf(n, notice) === 'active' &&
+        recordFor(n, notice)?.can_manage === true)) : null;
     return rows.map((n) => {
         const notice = notices.get(n);
         if (!notice) return n;
@@ -121,10 +161,17 @@ export async function enrichClubJoinNotices(supabase, rows, viewerId) {
         // Closed applications and old admissions must not offer a second send
         // when this member is admitted (or returns) under a different notice.
         const active = !notice.requested && state === 'active';
-        const welcomed = active && Boolean(n.data?.welcome_sent_at);
+        const record = active && recordFor(n, notice);
+        const welcomed = active && Boolean(record?.welcomed || n.data?.welcome_sent_at);
         const noticeId = uuidOrNull(n.id);
+        const canWelcome = Boolean(noticeId && record?.welcomed === false && !welcomed);
+        const manage = record?.can_manage === true;
         return {
             ...n,
+            ...(record ? {
+                actor_name: record.player_name || n.actor_name,
+                actor_avatar_url: record.avatar_url || null,
+            } : {}),
             ...(!notice.requested && !n.link && !n.action_url ? {
                 link: `/hub/club-arena/clubs/${notice.clubId}/members/${notice.playerId}`,
             } : {}),
@@ -132,10 +179,13 @@ export async function enrichClubJoinNotices(supabase, rows, viewerId) {
                 ...notice,
                 clubName: name,
                 state,
+                ...(active ? { canWelcome, detailsUnavailable: context === null } : {}),
+                ...(record ? { playerNumber: record.player_number || null } : {}),
+                ...(manage ? adminDetails(record) : {}),
                 ...benefits?.get(n),
                 ...(welcomed ? { welcomed } : {}),
                 canReview: reviewer.has(notice.clubId),
-                welcomeLink: active && !welcomed && noticeId
+                welcomeLink: canWelcome
                     ? welcomeMessageLink({ playerId: notice.playerId, clubName: name, noticeId }) : null,
             },
         };

@@ -1,3 +1,4 @@
+import { recordJoinInteraction } from '../../../src/lib/notifications/recordJoinInteraction.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -31,7 +32,10 @@ export default async function handler(req, res) {
 
 
     try {
-      const { notificationId, ids } = req.body || {};
+      const { notificationId, ids, opened } = req.body || {};
+      if (opened !== undefined && (opened !== true || ids !== undefined || !notificationId)) {
+        return res.status(400).json({ success: false, error: 'Expected One Opened Notification' });
+      }
 
       const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       let updatedCount = 0;
@@ -70,6 +74,7 @@ export default async function handler(req, res) {
         if (updatedCount === 0) {
           return res.status(404).json({ success: false, updated: 0, error: 'Notification could not be marked read' });
         }
+        if (opened === true) await recordJoinInteraction(getSupabase(), user.id, singleRows, 'opened');
       } else {
         // AUDIT-FIX: capture { data, error } on mark-all update and verify 0 visible unread remain.
         // Scope mark-all to feed-visible types so hidden messenger/chat rows are not altered.

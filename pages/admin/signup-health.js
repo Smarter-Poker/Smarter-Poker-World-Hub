@@ -15,7 +15,7 @@
  * instead of having to ssh into Supabase and write SQL. Replaces the
  * "I have to query the DB to see what's going on" workflow.
  *
- * No write actions — read-only. Refresh by reloading the page.
+ * Authenticated operators can act on tickets and failed join receipts.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -928,6 +928,8 @@ export default function SignupHealthDashboard(props) {
                         ))}
                     </div>
                 ) : <p role="status">{slowLoading ? 'Checking Delivery...' : 'Delivery Data Unavailable'}</p>}
+                {state.joinDelivery && <JoinOperations report={state.joinDelivery.operations}
+                    refresh={() => loadDashboard({ isRefresh: true })} />}
             </section>
             <RecentOperatorActionsCard actions={state.recentOperatorActions || []} nowMs={nowMs} />
 
@@ -3507,6 +3509,84 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
             </div>
         </section>
     );
+}
+
+function JoinOperations({ report, refresh }) {
+    const lock = useRef(false);
+    const [busy, setBusy] = useState(false);
+    const [message, setMessage] = useState('');
+    if (!report) return <p role="status">Delivery Details Unavailable</p>;
+    const retry = async (row) => {
+        if (lock.current || !window.confirm('Retry This Failed Notice For The Original Recipient?')) return;
+        lock.current = true;
+        setBusy(true);
+        setMessage('Checking The Original Delivery...');
+        try {
+            const token = await resolveFreshAccessToken(false);
+            if (!token) throw new Error('Session Ended');
+            const response = await fetch('/api/admin/host-ticket-action', {
+                method: 'POST', credentials: 'include',
+                headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'retry_join_notice', id: row.id, attempt: row.attempts }),
+            });
+            const result = await response.json();
+            if (response.ok && result.outcome === 'queued') setMessage('Original Notice Queued.');
+            else if (result.outcome === 'ineligible') setMessage('Access Or Membership Changed. No Retry.');
+            else if (result.outcome === 'stale') setMessage('Delivery Changed. No Retry.');
+            else throw new Error('Unconfirmed');
+        } catch {
+            setMessage('Retry Could Not Be Confirmed. Check The Updated Delivery Before Trying Again.');
+        } finally {
+            await refresh();
+            lock.current = false;
+            setBusy(false);
+        }
+    };
+    const elapsed = (ms) => ms == null ? 'No Sample' : (ms / 1000).toFixed(1) + 's';
+    const labels = { inviter: 'Inviter', agent: 'Agent', super_agent: 'Super Agent', admin: 'Club Admin' };
+    return <div style={{ overflowWrap: 'anywhere' }}>
+        <h3 style={S.attrSubhead}>Onboarding</h3>
+        <div style={S.grid}>
+            <Stat label="Active Joins With Play" value={report.played + ' / ' + report.active} hint="Active Members With At Least One Club Hand" />
+            <Stat label="Welcomed" value={report.welcomed} />
+            <Stat label="Average Welcome Time" value={report.welcomeSeconds == null ? '-' : Math.round(report.welcomeSeconds / 60) + ' min'} />
+            <Stat label="Pending Tickets" value={report.tickets} hint="Matched Invite Signups" />
+            <Stat label="Unclaimed Bonuses" value={report.bonuses} hint="Active Joins" />
+        </div>
+        <h3 style={S.attrSubhead}>Push Delivery By Device Type</h3>
+        {!report.channels.length && <p style={S.p}>No Device Receipts Yet</p>}
+        {report.channels.map(c => <p key={c.platform + '/' + c.transport} style={S.infoBox}>
+            <strong>{c.platform} · {c.transport}</strong><br />
+            {c.issued} Issued · {c.received} Received · {c.displayed} Displayed · {c.under_three_seconds} Under 3s<br />
+            Join To Display · Median {elapsed(c.median_ms)} · 95th Percentile {elapsed(c.p95_ms)}
+        </p>)}
+        <details style={{ marginTop: 16 }}>
+            <summary style={{ cursor: 'pointer' }}>Invite Sources And Campaigns</summary>
+            {!report.campaigns.length && <p>No Recent Invite Signups</p>}
+            {report.campaigns.map(c => <p key={c.source + '/' + c.campaign} style={S.infoBox}>
+                <strong>{[c.source,c.campaign].filter(Boolean).join(' / ')}</strong><br />
+                {c.signups} Signups · {c.joins} Joined ({Math.round(c.joins * 100 / c.signups)}%) · {c.games} Played
+            </p>)}
+        </details>
+        <h3 style={S.attrSubhead}>Latest Deliveries · Failures First</h3>
+        <p role="status" aria-live="polite">{message}</p>
+        {!report.timeline.length && <p>No Recent Deliveries</p>}
+        {report.timeline.map(row => <details key={row.id} style={{ borderTop: '1px solid #355370', padding: '12px 0' }}>
+            <summary style={{ cursor: 'pointer' }}>
+                <strong>{row.player || 'Player'} · {row.club}</strong> · {row.recipient || 'Recipient'} ({labels[row.recipient_role]}) · {row.suppression === 'rapid_rejoin' ? 'Rapid Rejoin Muted' : row.state}
+            </summary>
+            <p>Push {row.push || 'Unconfirmed'} · Email {row.email || 'No Separate Receipt'}</p>
+            {Object.entries({
+                Joined: row.confirmed_at, Queued: row.queued_at, Sent: row.sent_at, Received: row.received_at,
+                Displayed: row.displayed_at, Opened: row.opened_at, Welcomed: row.welcome_sent_at,
+                Dismissed: row.dismissed_at, Left: row.closed_at,
+            }).filter(([,time]) => time).map(([label,time]) =>
+                <div key={label}>{label} · <time dateTime={time}>{new Date(time).toLocaleString()}</time></div>)}
+            {row.dismissed && !row.dismissed_at && <p>Dismissed</p>}
+            {row.state === 'failed' && !row.closed_at && <button type="button" style={{ ...S.inlineRefreshBtn, minHeight: 44 }}
+                disabled={busy} onClick={() => retry(row)}>Retry Failed Notice</button>}
+        </details>)}
+    </div>;
 }
 
 function Stat({ label, value, alert, hint }) {

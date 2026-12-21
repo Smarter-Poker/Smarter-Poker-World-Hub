@@ -257,6 +257,9 @@ export default async function handler(req, res) {
           });
 
           if (error) {
+              if (error.code === '23505' && error.message === 'Club Member Already Welcomed') {
+                  return res.status(409).json({ success: false, error: error.message, code: 'already_welcomed' });
+              }
               if (error.code === '23505' && error.message === 'Message Request Conflicts With Previous Send') {
                   return res.status(409).json({ success: false, error: error.message });
               }

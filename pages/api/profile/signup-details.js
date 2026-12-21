@@ -36,12 +36,18 @@ async function applySocialReferral(db, accountId, token, referral) {
             const clubId = claimed?.club?.id || null;
             if (clubNum != null || clubId) {
                 try {
-                    await autoJoinInvitedClub(token, {
+                    const joined = await autoJoinInvitedClub(token, {
                         clubId,
                         clubNumber: clubNum,
                         referralCode: referral.playerNumber || null,
                         userId: accountId,
                     });
+                    if (joined?.success === true && joined.status !== 'pending') {
+                        await import('../../../src/lib/push/fastClubJoin.mjs')
+                            .then(({ afterJoin }) => afterJoin(db, accountId, clubId))
+                            .catch(() => console.warn('[JoinPush] Dispatch deferred'));
+                    }
+
                 } catch {
                     /* non-blocking: club join page retries idempotently */
                 }

@@ -65,9 +65,11 @@ export const NOT_TICKET_SIGNUP_OR_FILTER = [
     'type.is.null', 'type.neq.club_invite_joined', ...TICKET_FIELDS.map(key => `data->>${key}.is.null`),
 ].join(',');
 
-export function isVisibleNotification(row, userId) {
+export function isVisibleNotification(row, userId, dismissedOnly = false) {
     // Independent of push preferences. Keep the stored receipt for audit and deduplication.
-    if (String(row?.data?.in_app_disabled) === 'true' || String(row?.data?.join_dismissed) === 'true') return false;
+    if (String(row?.data?.in_app_disabled) === 'true' || String(row?.data?.join_fixture) === 'true') return false;
+    if ((String(row?.data?.join_dismissed) === 'true') !== dismissedOnly) return false;
+    if (dismissedOnly && !['club_invite_joined', 'member_joined'].includes(row.type)) return false;
     if (row?.type === 'club_invite_joined' && TICKET_FIELDS.every(key => row.data?.[key] != null)) return false;
     const ledgerHidden = row?.data?._push === 'ledger_only' && row?.type !== 'diamond_spin_settlement';
     return !!row && !isStoredTurnedOff(row) && mayDeliverNotification(userId, row) && !isPushOnlyNotification(row) && !isChatMessageNotification(row) && row.type !== 'accounting_invoice_detail' && !ledgerHidden && !isOwnerOperationalRow(userId, row);

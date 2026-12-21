@@ -60,6 +60,12 @@ export async function deliverPushNow(supabase, userId, payload, opts = {}) {
             return result;
         }
         subs = data || [];
+        if ((payload?.data?.event || payload?.event) === 'self_test') {
+            // Match locally so endpoint capabilities never enter query logs.
+            const endpoint = opts.testEndpoint;
+            const device = endpoint && subs.find(row => row.endpoint === endpoint);
+            subs = device ? [device] : [];
+        }
     } catch (e) {
         result.errors.push({ endpoint: null, error: e?.message || 'subscription lookup failed' });
         return result;
