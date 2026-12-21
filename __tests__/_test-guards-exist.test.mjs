@@ -1702,6 +1702,7 @@ import './world-hub-perf-and-crash-hardening.law.test.mjs';
 import './invite-signup-branding.test.mjs';
 // 2026-12-20: per-recipient messenger sends are paced, never duplicated, and reported honestly.
 import './share-and-invite-sends-are-paced.law.test.mjs';
+import './chip-offer-read-and-cashout-bulk-cancel-are-paced.law.test.mjs';
 import './money-and-mail-caps-are-counted-across-servers.law.test.mjs';
 import './invite-signup-hardening.law.test.mjs';
 // 2026-12-19 (Route A): a personal signup link prefills the lead's name, email and phone.
