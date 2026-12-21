@@ -396,7 +396,7 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
                         <>
                             <section aria-label="This Week" style={{ marginBottom: '40px' }}>
                                 <SectionHeading kicker="The Rail" title="This Week" range={tw.rangeLabel} />
-                                {lead ? <LeadStory story={lead} /> : <Empty>The Week&rsquo;s First Stories Are On Their Way.</Empty>}
+                                {lead ? <LeadStory story={lead} /> : <Empty>The First Stories Of The Week Are On Their Way.</Empty>}
                                 {moreNews.length ? (
                                     <div
                                         style={{
