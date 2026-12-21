@@ -25,6 +25,7 @@ async function post(env) {
     const route = await loadRoute(ROUTE, {
         imports: {
             apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: { max: 30, windowMs: 60_000 } } },
+            requestBudget: { RUM_BEACON_LIMIT: { max: 240, windowMs: 60_000 } },
             supabaseServerClient: {
                 createClient: () => ({
                     from: table => ({ insert: async row => { inserts.push({ table, row }); return { error: null }; } }),
