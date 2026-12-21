@@ -25,6 +25,12 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
+import { sendEmailVerification } from '../../../src/lib/email/sendEmailVerification.mjs';
+import {
+    EMAIL_CODE_TTL_MS,
+    generateSixDigitEmailCode,
+    hashEmailVerifyCode,
+} from '../../../src/lib/email/emailVerifyCode.mjs';
 import { sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
 import { reconcileTicketQueueStatuses, flushPendingMetaCapiReceipts, evaluateSilentFunnelHealth } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
@@ -40,6 +46,8 @@ const ALLOWED_ACTIONS = new Set([
     'reconcile_queue',
     'generate_prefill_link',
     'approve_and_payout',
+    'resend_verify_email',
+    'update_ad_offer_controls',
 ]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -215,6 +223,68 @@ async function handler(req, res) {
             return res.status(400).json({ error: 'Invalid ticket queue action payload.' });
         }
 
+        if (action === 'update_ad_offer_controls') {
+            const updates = [];
+            if (body.dailyCap !== undefined) {
+                const cap = Math.floor(Number(body.dailyCap));
+                if (!Number.isFinite(cap) || cap < 0 || cap > 500) {
+                    return res.status(400).json({ error: 'Daily Cap Must Be Between 0 And 500.' });
+                }
+                updates.push({
+                    key: 'kings_club_ad_offer_daily_cap',
+                    value: cap,
+                    note: 'Max automatic Kings Club ad-offer payouts per Central calendar day',
+                });
+            }
+            if (body.minPromoWallet !== undefined) {
+                const floor = Math.floor(Number(body.minPromoWallet));
+                if (!Number.isFinite(floor) || floor < 0 || floor > 1000000) {
+                    return res.status(400).json({ error: 'Promo Wallet Floor Must Be Between 0 And 1,000,000.' });
+                }
+                updates.push({
+                    key: 'kings_club_ad_offer_min_promo_wallet',
+                    value: floor,
+                    note: 'Minimum Midway Union promo_wallet balance reserved for regular club/VIP ops',
+                });
+            }
+            if (typeof body.pausedAll === 'boolean') {
+                updates.push({
+                    key: 'kings_club_ad_offer_paused_all',
+                    value: body.pausedAll ? 1 : 0,
+                    note: '1 = pause all Kings Club ad-offer auto-payouts into manual_review',
+                });
+            }
+            if (typeof body.pausedChips25 === 'boolean') {
+                updates.push({
+                    key: 'kings_club_ad_offer_paused_chips25',
+                    value: body.pausedChips25 ? 1 : 0,
+                    note: '1 = pause 25-chip Bankroll Builder ad auto-payouts into manual_review',
+                });
+            }
+            if (typeof body.pausedTicket35 === 'boolean') {
+                updates.push({
+                    key: 'kings_club_ad_offer_paused_ticket35',
+                    value: body.pausedTicket35 ? 1 : 0,
+                    note: '1 = pause 35-chip tournament ticket ad auto-payouts into manual_review',
+                });
+            }
+            if (updates.length === 0) {
+                return res.status(400).json({ error: 'Provide At Least One Control Setting To Update.' });
+            }
+            const { error: upsertErr } = await adm
+                .from('sp_digest_settings')
+                .upsert(updates, { onConflict: 'key' });
+            if (upsertErr) {
+                return res.status(500).json({ error: upsertErr.message || 'Could Not Save Control Settings.' });
+            }
+            await logTicketOperatorAudit(adm, {
+                actorId,
+                action,
+                details: Object.fromEntries(updates.map((u) => [u.key, u.value])),
+            });
+            return res.status(200).json({ ok: true, updated: updates });
+        }
+
         if (action === 'reconcile_queue') {
             const [reconcile, capiFlush] = await Promise.all([
                 reconcileTicketQueueStatuses(adm),
@@ -311,6 +381,57 @@ async function handler(req, res) {
         }
 
         const nowIso = new Date().toISOString();
+
+        if (action === 'resend_verify_email') {
+            if (row.ticket_status === 'duplicate' || row.ticket_status === 'declined') {
+                return res.status(409).json({ error: `Cannot Send Verification Email For A ${row.ticket_status} Entry.` });
+            }
+            const { data: authLookup } = await adm.auth.admin.getUserById(row.user_id).catch(() => ({ data: null }));
+            const playerEmail = typeof authLookup?.user?.email === 'string' ? authLookup.user.email.trim() : '';
+            if (!playerEmail) {
+                return res.status(422).json({ error: 'Player Has No Email Address On File.' });
+            }
+            const freshCode = generateSixDigitEmailCode();
+            const codeHash = hashEmailVerifyCode({ userId: row.user_id, email: playerEmail, code: freshCode });
+            const expiresIso = new Date(Date.now() + EMAIL_CODE_TTL_MS).toISOString();
+            const { data: existingOffer } = await adm
+                .from('club_invite_promo_offers')
+                .select('offer_type')
+                .eq('user_id', row.user_id)
+                .maybeSingle();
+            if (existingOffer && codeHash) {
+                await adm
+                    .from('club_invite_promo_offers')
+                    .update({
+                        email_code_hash: codeHash,
+                        email_code_expires_at: expiresIso,
+                        email_code_attempts: 0,
+                        email_code_sent_at: nowIso,
+                        updated_at: nowIso,
+                    })
+                    .eq('user_id', row.user_id);
+            }
+            const sent = await sendEmailVerification({
+                userId: row.user_id,
+                email: playerEmail,
+                adOffer: existingOffer?.offer_type || row.offer_type || null,
+                emailCode: existingOffer ? freshCode : null,
+                bypassHourlyDedupe: true,
+            });
+            if (!sent?.ok) {
+                return res.status(502).json({ error: 'Verification Email Delivery Failed.' });
+            }
+            await logTicketOperatorAudit(adm, {
+                actorId,
+                action,
+                targetId: id,
+                details: {
+                    username: row.username || row.display_name || null,
+                    offerType: existingOffer?.offer_type || row.offer_type || null,
+                },
+            });
+            return res.status(200).json({ ok: true, sent: true });
+        }
 
         if (action === 'approve_and_payout') {
             const requestedOffer = normalizeKingsClubAdOffer(body.offerType || row.offer_type);
