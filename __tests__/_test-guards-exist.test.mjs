@@ -3,6 +3,7 @@ import './kings-club-ad-offer-autopayout.law.test.mjs';
 // 2026-12-20: Trivia play, answers, the review list and bracket reloads match their limits.
 import './trivia-play-is-never-throttled.law.test.mjs';
 import './refused-requests-explain-and-retry.law.test.mjs';
+import './refused-requests-read-plainly-everywhere.law.test.mjs';
 import './commander-league-display.test.mjs';
 import './commander-league-player-hardening.test.mjs';
 import './commander-leagues-ecosystem.test.mjs';
