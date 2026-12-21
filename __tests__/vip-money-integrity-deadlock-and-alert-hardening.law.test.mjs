@@ -1287,15 +1287,21 @@ test('class hardening law: VIP settlement/award functions enforce canonical prof
     );
   }
 
-  // Class Guard C: Stripe webhook handler must match stored Checkout Session claims against
-  // resolved sessionId (checkoutSession.id || subscription.metadata.checkout_session_id) and
-  // suppress false StripeVipPaymentUnconfirmed alerts when a sibling worker already settled the invoice.
+  // Class Guard C: Stripe webhook handler must wrap VIP admission/projection/finalizer RPCs in
+  // bounded transient concurrency retry (vipSubscriptionRpc) and suppress false
+  // StripeVipPaymentUnconfirmed alerts when a sibling worker already settled the invoice.
   const stripeWebhookSrc = readFileSync(join(ROOT, 'pages/api/store/webhooks/stripe.js'), 'utf8');
-  assert.match(
-    stripeWebhookSrc,
-    /existingClaim\.session_id\s*===\s*sessionId/,
-    'stripe.js must compare existingClaim.session_id against resolved sessionId, not checkoutSession?.id alone'
-  );
+  for (const rpcName of [
+    'admit_vip_subscription_checkout',
+    'apply_vip_subscription_projection',
+    'finalize_vip_subscription_admission',
+  ]) {
+    assert.match(
+      stripeWebhookSrc,
+      new RegExp(`vipSubscriptionRpc\\(\\(\\)\\s*=>\\s*getSupabase\\(\\)\\.rpc\\(\\s*'${rpcName}'`),
+      `stripe.js must wrap ${rpcName} in vipSubscriptionRpc transient retry`
+    );
+  }
   assert.match(
     stripeWebhookSrc,
     /isVipInvoiceAlreadySettled\(getSupabase\(\),\s*invoiceId\)/,

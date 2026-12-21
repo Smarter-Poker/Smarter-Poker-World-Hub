@@ -458,8 +458,11 @@ async function alertPaidVipFailure(event, stage, verifiedPayment = null) {
         || object.currency !== 'usd' || !Number.isSafeInteger(cents) || cents <= 0) return;
     const id = invoice ? object.id : object.invoice?.id ?? object.invoice;
     const invoiceId = typeof id === 'string' && /^in_[A-Za-z0-9]+$/.test(id) ? id : null;
-    if (invoiceId && await isVipInvoiceAlreadySettled(getSupabase(), invoiceId)) {
-        await resolvePaidVipWebhookAlerts({ invoiceId, eventId: event.id });
+    if (invoiceId && typeof isVipInvoiceAlreadySettled === 'function'
+        && await isVipInvoiceAlreadySettled(getSupabase(), invoiceId)) {
+        if (typeof resolvePaidVipWebhookAlerts === 'function') {
+            await resolvePaidVipWebhookAlerts({ invoiceId, eventId: event.id });
+        }
         return;
     }
     const source = 'worldhub.stripe-webhook';
@@ -864,13 +867,13 @@ function isRetryableVipSubscriptionRpcError(error) {
     return /\b(deadlock detected|could not serialize access|canceling statement due to lock timeout|lock timeout|lock_not_available|too many connections)\b/i.test(text);
 }
 
-async function vipSubscriptionRpc(rpcName, rpcArgs) {
+async function vipSubscriptionRpc(call) {
     const delays = [40, 100];
     const waitFn = typeof setTimeout === 'function' ? setTimeout : null;
     for (let attempt = 0; ; attempt++) {
         let result;
         try {
-            result = await getSupabase().rpc(rpcName, rpcArgs);
+            result = await call();
         } catch (thrown) {
             if (attempt < delays.length && isRetryableVipSubscriptionRpcError(thrown)) {
                 await (waitFn ? new Promise((resolve) => waitFn(resolve, delays[attempt])) : Promise.resolve());
@@ -1539,7 +1542,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     ]);
     const hasAdmittingClaim = existingClaim?.state === 'admitting';
     const storedClaimSessionMatches = !existingClaim?.session_id
-        || (Boolean(sessionId) && existingClaim.session_id === sessionId);
+        || existingClaim.session_id === checkoutSession?.id;
     const claimMatchesExactAdmission = hasAdmittingClaim
         && existingClaim.request_id === requestId
         && existingClaim.intent_hash === intentHash
@@ -1693,15 +1696,17 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
 
     // All provider and database reads above finish before this first VIP write.
     // The admission RPC locks the profile and installs/retains the Diamond fence.
-    const { data: admission, error: admissionError } = await vipSubscriptionRpc(
-        'admit_vip_subscription_checkout',
-        {
-            p_user_id: userId,
-            p_stripe_subscription_id: subscriptionId,
-            p_request_id: requestId,
-            p_intent_hash: intentHash,
-            p_session_id: sessionId,
-        }
+    const { data: admission, error: admissionError } = await vipSubscriptionRpc(() =>
+        getSupabase().rpc(
+            'admit_vip_subscription_checkout',
+            {
+                p_user_id: userId,
+                p_stripe_subscription_id: subscriptionId,
+                p_request_id: requestId,
+                p_intent_hash: intentHash,
+                p_session_id: sessionId,
+            }
+        )
     );
     if (admissionError) throw admissionError;
 
@@ -1728,22 +1733,24 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     // One database transaction now owns both the exact ledger mutation and the
     // profile projection. Passing every current Stripe field clears stale values
     // left if admission recycled a terminal one-row-per-user record then crashed.
-    const { data: projection, error: projectionError } = await vipSubscriptionRpc(
-        'apply_vip_subscription_projection',
-        {
-            p_user_id: userId,
-            p_stripe_subscription_id: subscriptionId,
-            p_stripe_customer_id: customerId,
-            p_request_id: requestId,
-            p_intent_hash: intentHash,
-            p_tier: tier,
-            p_status: status,
-            p_price_usd: priceUsd,
-            p_current_period_start: currentPeriodStart,
-            p_current_period_end: currentPeriodEnd,
-            p_cancel_at_period_end: subscription.cancel_at_period_end,
-            p_canceled_at: canceledAt,
-        }
+    const { data: projection, error: projectionError } = await vipSubscriptionRpc(() =>
+        getSupabase().rpc(
+            'apply_vip_subscription_projection',
+            {
+                p_user_id: userId,
+                p_stripe_subscription_id: subscriptionId,
+                p_stripe_customer_id: customerId,
+                p_request_id: requestId,
+                p_intent_hash: intentHash,
+                p_tier: tier,
+                p_status: status,
+                p_price_usd: priceUsd,
+                p_current_period_start: currentPeriodStart,
+                p_current_period_end: currentPeriodEnd,
+                p_cancel_at_period_end: subscription.cancel_at_period_end,
+                p_canceled_at: canceledAt,
+            }
+        )
     );
     if (projectionError) throw projectionError;
     if (projection?.success !== true) {
@@ -1789,14 +1796,16 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     const finalizeRequired = admission.state === 'admitted'
         || (admission.state === 'replay' && admission.finalize_required === true);
     if (finalizeRequired) {
-        const { data: finalized, error: finalizeError } = await vipSubscriptionRpc(
-            'finalize_vip_subscription_admission',
-            {
-                p_user_id: userId,
-                p_stripe_subscription_id: subscriptionId,
-                p_request_id: requestId,
-                p_intent_hash: intentHash,
-            }
+        const { data: finalized, error: finalizeError } = await vipSubscriptionRpc(() =>
+            getSupabase().rpc(
+                'finalize_vip_subscription_admission',
+                {
+                    p_user_id: userId,
+                    p_stripe_subscription_id: subscriptionId,
+                    p_request_id: requestId,
+                    p_intent_hash: intentHash,
+                }
+            )
         );
         if (finalizeError
             || finalized?.success !== true
