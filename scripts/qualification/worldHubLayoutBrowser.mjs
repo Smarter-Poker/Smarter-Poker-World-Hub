@@ -9,6 +9,7 @@
  *   node scripts/qualification/worldHubLayoutBrowser.mjs
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { readFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -209,18 +210,29 @@ async function checkLandingFrames(page, renderer) {
     { name: 'bottom', x: 15, y: height - 6, width: width - 30, height: 6 },
     { name: 'interior', x: width / 4, y: height / 4, width: width / 2, height: height / 2 },
   ];
+  // Only Media borrows the Arena bevel. Training's approved Geeves poster
+  // includes its own blue rim. Compare all four edges to the original artwork.
+  const poster = await readFile(join(root, 'public/cards/hub-training-portal.webp'));
+  const digest = createHash('sha256').update(poster).digest('hex');
+  assert.equal(digest, '4a95a6dd5064711218c4f4c937f552e0cc8d5e60078c26b88727ec99aea0d994');
+  const url = cards[2].src + '?v=' + digest.slice(0, 12);
+  assert.ok(await page.evaluate(path => performance.getEntriesByName(new URL(path, location.href).href).length, url),
+    'Training fetches the approved version, bypassing stale cached posters');
+  const training = await sharp(poster).resize(width, height).blur(2).removeAlpha().raw().toBuffer();
   const arena = images[1];
   for (const index of [0, 2]) {
     for (const region of regions) {
+      const nativeFrame = index === 2 && region.name !== 'interior';
+      const reference = nativeFrame ? training : arena;
       let sum = 0;
       for (let y = region.y; y < region.y + region.height; y++) {
         for (let x = region.x; x < region.x + region.width; x++) {
           const offset = (y * width + x) * 3;
-          for (let c = 0; c < 3; c++) sum += Math.abs(images[index][offset + c] - arena[offset + c]);
+          for (let c = 0; c < 3; c++) sum += Math.abs(images[index][offset + c] - reference[offset + c]);
         }
       }
       const difference = sum / (region.width * region.height * 3);
-      const message = cards[index].src + ' ' + region.name + ' difference from Arena: ' + difference;
+      const message = cards[index].src + ' ' + region.name + ' difference from ' + (nativeFrame ? 'Training' : 'Arena') + ': ' + difference;
       if (region.name === 'interior') assert.ok(difference > 12, message);
       else assert.ok(difference < 20, message);
     }
@@ -495,6 +507,43 @@ try {
         await page.goBack();
         await group.waitFor();
         assert.equal(await recent.locator('[data-world-id]').first().getAttribute('data-world-id'), ids[0]);
+        if (section === 'media') {
+          activeCase = casePrefix + '-return-trivia';
+          const waitForTrivia = () => page.waitForFunction(mode =>
+            window.__hubLandingCards(mode).some(card => card.src === '/cards/trivia.webp' && Math.abs(card.cx - innerWidth / 2) < 3),
+          renderer);
+          if (renderer === 'webgl') {
+            await group.getByRole('navigation', { name: 'World Hub destinations' }).getByRole('button', { name: 'Trivia', exact: true }).focus();
+            await page.keyboard.press('Enter');
+          } else {
+            await group.locator('[data-hub-card="social-media"][data-active="true"]').focus();
+            await page.keyboard.press('ArrowLeft');
+            await page.keyboard.press('ArrowLeft');
+            await waitForTrivia();
+            await openCard('trivia');
+          }
+          await page.waitForURL(url => url.pathname === '/hub/trivia');
+          await header.getByRole('button', { name: 'Go Back', exact: true }).click();
+          await group.waitFor();
+          await waitForTrivia();
+          await page.goForward();
+          await page.waitForURL(url => url.pathname === '/hub/trivia');
+          await page.goBack();
+          await group.waitFor();
+          await waitForTrivia();
+          results.push({ case: activeCase, scenario: 'header Back and browser Forward/Back each restore the Trivia card in one step', status: 'passed' });
+          if (renderer === 'fallback') {
+            activeCase = casePrefix + '-return-swiped-card';
+            const marketplace = group.locator('[data-hub-card="marketplace"][data-active="true"]');
+            await group.getByRole('button', { name: 'Next world', exact: true }).click();
+            await marketplace.waitFor();
+            await header.getByRole('button', { name: 'Go To The Hub', exact: true }).click();
+            await page.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
+            await page.goBack();
+            await marketplace.waitFor();
+            results.push({ case: activeCase, scenario: 'Hub opens Arena and one Back restores the deck even without opening a destination', status: 'passed' });
+          }
+        }
         await header.getByRole('button', { name: 'Go Back', exact: true }).click();
         await page.locator('[data-hub-section="home"]').waitFor();
         await page.evaluate(() => localStorage.removeItem('hub-vanguard-recent-worlds:v1:guest'));
@@ -525,6 +574,14 @@ try {
         await freshPage.waitForURL(url => url.pathname === '/hub' && !url.searchParams.has('section'));
         await freshPage.locator('[data-hub-section="home"]').waitFor();
         await freshPage.close();
+      }
+      if (renderer === 'fallback') {
+        activeCase = casePrefix + '-same-page-hub';
+        await stage.getByRole('button', { name: 'Next world', exact: true }).click();
+        await stage.locator('[data-hub-card="hub-training-portal"][data-active="true"]').waitFor();
+        await header.getByRole('button', { name: 'Go To The Hub', exact: true }).click();
+        await stage.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
+        results.push({ case: activeCase, scenario: 'Hub recentres Arena even on the Hub landing page', status: 'passed' });
       }
       activeCase = casePrefix + '-direct-arena';
       await openCard('club-arena', 'poker-arena');

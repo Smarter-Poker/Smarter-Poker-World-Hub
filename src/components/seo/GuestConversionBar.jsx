@@ -299,10 +299,10 @@ export default function GuestConversionBar() {
         }
 
         .sd-guest-bar--below-header {
-          top: var(--sp-header-height, calc(100vw * 168 / 1648));
+          top: var(--sp-header-height, var(--sp-hub-header-reserve, 68px));
           margin-top: var(
             --sp-header-height,
-            calc(env(safe-area-inset-top, 0px) + clamp(58px, 10.2vw, 168px))
+            var(--sp-hub-header-reserve, 68px)
           );
           padding-top: 0;
         }

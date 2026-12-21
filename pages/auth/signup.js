@@ -43,7 +43,7 @@ import { resolveClubInvitePromo } from '../../src/lib/clubInvitePromo.mjs';
 import { inferKingsClubAdOfferFromCampaign, normalizeKingsClubAdOffer } from '../../src/lib/acquisition/kingsClubAdOffers.mjs';
 import { SIGNUP_AVATAR_OPTIONS, sanitizeSignupAvatarUrl } from '../../src/lib/signupAvatars.mjs';
 import { buildPokerAliasSuggestions } from '../../src/lib/pokerAliasSuggestions.mjs';
-import { buildEscapeSignupUrl } from '../../src/lib/signupEscapeUrl.mjs';
+import { buildEscapeSignupUrl, buildAndroidChromeIntentUrl } from '../../src/lib/signupEscapeUrl.mjs';
 import {
   FACEBOOK_OAUTH_SCOPES,
   detectInAppBrowser,
@@ -694,18 +694,53 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     }
   };
 
+  const resolveEscapeSignupUrl = () => {
+    if (typeof window === 'undefined') return '';
+    const offerParam = matchedRouteBOffer
+      || (Array.isArray(router.query?.offer) ? router.query.offer[0] : router.query?.offer)
+      || '';
+    return typeof buildEscapeSignupUrl === 'function'
+      ? buildEscapeSignupUrl(window.location.href, {
+          inviteCode: clubReferral?.code || '',
+          offer: typeof offerParam === 'string' ? offerParam : '',
+        })
+      : window.location.href;
+  };
+
   const handleCopySignupLink = async () => {
+    if (typeof window === 'undefined') return;
+    const escapeUrl = resolveEscapeSignupUrl();
+    let copied = false;
     try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText && typeof window !== 'undefined') {
-        const escapeUrl = typeof buildEscapeSignupUrl === 'function'
-          ? buildEscapeSignupUrl(window.location.href, { inviteCode: clubReferral?.code || '' })
-          : window.location.href;
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(escapeUrl);
-        setLinkCopied(true);
-        setTimeout(() => setLinkCopied(false), 3500);
+        copied = true;
       }
     } catch {
-      /* clipboard permission denied inside webview */
+      copied = false;
+    }
+    if (!copied && typeof document !== 'undefined' && document.body) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = escapeUrl;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      if (typeof sendInviteFunnelBeacon === 'function') {
+        sendInviteFunnelBeacon('iab_copy_link_tap', iabInfo?.appName || 'iab');
+      }
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 3500);
     }
   };
 
@@ -1193,6 +1228,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     isFacebookIAB: false,
     isMessengerIAB: false,
     isInstagramIAB: false,
+    isAndroid: false,
+    isIOS: false,
     googleBlocked: false,
     appName: null,
   });
@@ -2486,34 +2523,59 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               <strong>{campaignCopy.eyebrow}:</strong> {campaignCopy.detail}
             </p>
           )}
-          {formStep === 1 && iabInfo?.isMetaIAB && (
-            <>
-              <div className="club-invite-iab-banner" data-testid="signup-iab-escape-banner" role="status">
-                <span>
-                  Opening Inside {iabInfo.appName || 'This App'}? Tap The Menu (⋯) And Choose Open In Safari Or Chrome For 1-Tap Google Sign-In.
-                </span>
-                <button
-                  type="button"
-                  className="bridge-link"
-                  data-testid="signup-iab-copy-link-btn"
-                  onClick={handleCopySignupLink}
-                >
-                  {linkCopied ? 'Link Copied' : 'Copy Signup Link'}
-                </button>
-              </div>
-              <p className="bridge-foot" data-testid="signup-iab-returning-shortcut" style={{ marginTop: 0, marginBottom: 10 }}>
-                Already Have An Account?{' '}
-                <button
-                  type="button"
-                  className="bridge-link"
-                  disabled={Boolean(oauthLoading) || loading}
-                  onClick={() => handleOAuthSignIn('facebook')}
-                >
-                  Sign In With Facebook In One Tap
-                </button>
-              </p>
-            </>
-          )}
+          {formStep === 1 && iabInfo?.isMetaIAB && (() => {
+            const escapeUrl = resolveEscapeSignupUrl();
+            const androidChromeHref = iabInfo.isAndroid && typeof buildAndroidChromeIntentUrl === 'function'
+              ? buildAndroidChromeIntentUrl(escapeUrl)
+              : '';
+            return (
+              <>
+                <div className="club-invite-iab-banner" data-testid="signup-iab-escape-banner" role="status">
+                  <span>
+                    {iabInfo.isAndroid
+                      ? `Opening Inside ${iabInfo.appName || 'This App'}? Open In Chrome For The Best Experience And 1-Tap Google Sign-In.`
+                      : `Opening Inside ${iabInfo.appName || 'This App'}? Tap The Menu (⋯) And Choose "Open In External Browser" (Safari) For The Best Experience And 1-Tap Google Sign-In.`}
+                  </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                    {androidChromeHref && (
+                      <a
+                        href={androidChromeHref}
+                        className="bridge-link"
+                        data-testid="signup-iab-open-chrome-btn"
+                        style={{ fontWeight: 700 }}
+                        onClick={() => {
+                          if (typeof sendInviteFunnelBeacon === 'function') {
+                            sendInviteFunnelBeacon('iab_open_chrome_tap', iabInfo.appName || 'android_iab');
+                          }
+                        }}
+                      >
+                        Open In Chrome
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className="bridge-link"
+                      data-testid="signup-iab-copy-link-btn"
+                      onClick={handleCopySignupLink}
+                    >
+                      {linkCopied ? 'Link Copied' : 'Copy Signup Link'}
+                    </button>
+                  </div>
+                </div>
+                <p className="bridge-foot" data-testid="signup-iab-returning-shortcut" style={{ marginTop: 0, marginBottom: 10 }}>
+                  Already Have An Account?{' '}
+                  <button
+                    type="button"
+                    className="bridge-link"
+                    disabled={Boolean(oauthLoading) || loading}
+                    onClick={() => handleOAuthSignIn('facebook')}
+                  >
+                    Sign In With Facebook In One Tap
+                  </button>
+                </p>
+              </>
+            );
+          })()}
           {router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
           {infoNotice && <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-info-notice">{infoNotice}</p>}
           {prefillApplied && formStep === 1 && (
@@ -2531,7 +2593,11 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                       <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
                         onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'facebook'); handleOAuthSignIn('facebook'); }}>
                         <span className="bridge-provider-mark" aria-hidden="true" />
-                        {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+                        {oauthLoading === 'facebook'
+                          ? 'Connecting To Facebook…'
+                          : iabInfo?.googleBlocked
+                            ? `Continue With Facebook (Fastest In ${iabInfo.appName || 'App'})`
+                            : 'Continue With Facebook'}
                       </button>
                       <button
                         type="button"
@@ -2540,13 +2606,22 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                         onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}
                       >
                         <span className="bridge-provider-mark" aria-hidden="true" />
-                        {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                        {oauthLoading === 'google'
+                          ? 'Connecting To Google…'
+                          : iabInfo?.googleBlocked
+                            ? 'Google Sign-In (Requires Safari / Chrome)'
+                            : 'Continue With Google'}
                       </button>
                       {iabInfo?.googleBlocked && (
                         <p className="signup-iab-google-note" data-testid="signup-iab-google-demoted">
-                          Google Sign-In Requires Safari Or Chrome. Use Facebook Above, Email Below, Or{' '}
-                          <button type="button" className="bridge-link" onClick={handleCopySignupLink}>
-                            {linkCopied ? 'Link Copied' : 'Copy Link'}
+                          Google Sign-In Blocks {iabInfo.appName || 'In-App'} Browsers. Use Facebook Above, Email Below, Or{' '}
+                          <button
+                            type="button"
+                            className="bridge-link"
+                            data-testid="signup-iab-google-copy-fallback"
+                            onClick={handleCopySignupLink}
+                          >
+                            {linkCopied ? 'Link Copied For Safari / Chrome' : 'Copy Link For Safari Or Chrome'}
                           </button>
                         </p>
                       )}

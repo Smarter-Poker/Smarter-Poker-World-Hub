@@ -25,6 +25,8 @@ import { authedFetch } from '../../lib/authUtils';
 import { lockedDrillResult } from '../../lib/personal-assistant/lockedDrillResult';
 import { readPersistenceResponse } from '../../lib/personal-assistant/persistenceContract';
 import { gradeReview, migrateRecord, SCHEMA_VERSION as REVIEW_SCHEMA_VERSION } from '../../lib/sandbox/leakReview';
+import { quickDrillAnswerLane, quickDrillResultLane, sendDrillWrite } from '../../lib/sandbox/quickDrillTransport.mjs';
+import { describeRefusal, refusalMessage } from '../../lib/refusedRequest.mjs';
 import { PA_ANALYSIS_DEFAULTS, resolveDrillTiming } from '../../lib/personal-assistant/assistantDefaults.mjs';
 import { T, F, S, R, btn, pill, numeric, SUITS, SUIT_COLORS } from './paTokens';
 import {
@@ -616,6 +618,8 @@ export default function QuickSpotDrill({
     const [practiceDisclosure, setPracticeDisclosure] = useState(null);
     const [answerError, setAnswerError] = useState(null);
     const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false);
+    // Shown while a refused answer waits to be sent again; never an error.
+    const [answerWaitNotice, setAnswerWaitNotice] = useState(null);
     const [timerRestartNonce, setTimerRestartNonce] = useState(0);
 
     const deadlineRef = useRef(spotDuration * 1000);
@@ -658,6 +662,7 @@ export default function QuickSpotDrill({
         const myRunId = ++runIdRef.current;
         try { answerAbortRef.current?.abort(); } catch (e) { /* noop */ }
         setIsSubmittingAnswer(false);
+        setAnswerWaitNotice(null);
         setLevelChange(null);
         setLoading(true);
         setLoadError(null);
@@ -776,11 +781,14 @@ export default function QuickSpotDrill({
         };
         let persisted = false;
         try {
-            const response = await authedFetch('/api/sandbox/coach-result', {
+            // Paced to the route's cap; a refused result waits for the time the
+            // server names and is sent once more (quickDrillTransport.mjs).
+            const response = await sendDrillWrite(() => authedFetch('/api/sandbox/coach-result', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
-            });
+                refusalRetry: false, // the drill transport owns the wait
+            }), { lane: quickDrillResultLane });
             const result = await readPersistenceResponse(response);
             persisted = result.success && result.persisted;
             if (!persisted && result.reason !== 'guest') {
@@ -952,23 +960,46 @@ export default function QuickSpotDrill({
         try { answerAbortRef.current?.abort(); } catch (e) { /* noop */ }
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         answerAbortRef.current = ctrl;
-        const deadline = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
         setIsSubmittingAnswer(true);
+        const body = JSON.stringify({
+            leakId: reviewLeakId,
+            drillToken,
+            questionId: String(question.id),
+            selectedAnswer: timedOut ? null : String(pick),
+            timedOut: timedOut === true,
+        });
         try {
-            const response = await authedFetch('/api/assistant/leaks/drill-answer', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    leakId: reviewLeakId,
-                    drillToken,
-                    questionId: String(question.id),
-                    selectedAnswer: timedOut ? null : String(pick),
-                    timedOut: timedOut === true,
-                }),
-                ...(ctrl ? { signal: ctrl.signal } : {}),
+            // Paced to the route's cap. A refused answer is not lost: it waits
+            // for the time the server names, says so, and is sent once more
+            // with the same body (the ledger makes a repeat harmless). The
+            // 15 second limit is on each request, not on that wait.
+            const response = await sendDrillWrite(async () => {
+                const deadline = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+                try {
+                    return await authedFetch('/api/assistant/leaks/drill-answer', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body,
+                        refusalRetry: false, // the drill transport owns the wait
+                        ...(ctrl ? { signal: ctrl.signal } : {}),
+                    });
+                } finally {
+                    if (deadline) clearTimeout(deadline);
+                }
+            }, {
+                lane: quickDrillAnswerLane,
+                shouldContinue: () => myRunId === runIdRef.current,
+                onWait: (waitMs) => {
+                    if (myRunId !== runIdRef.current) return;
+                    const notice = refusalMessage(waitMs, { retrying: true });
+                    setAnswerWaitNotice(notice);
+                    setAnnouncement(notice);
+                },
             });
             const json = await response.json().catch(() => null);
             if (myRunId !== runIdRef.current) return null;
+            // Still refused after the wait: say when to try again, never the server's raw text.
+            if (response.status === 429) throw new Error(describeRefusal(response, json).message);
             if (!response.ok || !json?.success || !json?.result) throw new Error(json?.error || 'Answer could not be verified');
             const result = json.result;
             const updated = {
@@ -984,8 +1015,10 @@ export default function QuickSpotDrill({
             questionsRef.current = questionsRef.current.map((item, index) => index === targetIdx ? updated : item);
             return updated;
         } finally {
-            if (deadline) clearTimeout(deadline);
-            if (myRunId === runIdRef.current) setIsSubmittingAnswer(false);
+            if (myRunId === runIdRef.current) {
+                setIsSubmittingAnswer(false);
+                setAnswerWaitNotice(null);
+            }
         }
     }, [drillToken, reviewLeakId]);
 
@@ -1626,6 +1659,16 @@ export default function QuickSpotDrill({
                             {formatDrillScenarioText(q?.scenario_text, Boolean(resolveDrillVisualCards(q?.hero_hand, q?.scenario_text)))}
                         </p>
                     </div>
+
+                    {answerWaitNotice && !answerError && (
+                        <div role="status" data-testid="drill-answer-wait-notice" style={{
+                            fontSize: F.caption, color: T.textMuted, lineHeight: 1.45,
+                            border: `1px solid ${T.border}`,
+                            borderRadius: R.sm, padding: S.sm,
+                        }}>
+                            {answerWaitNotice}
+                        </div>
+                    )}
 
                     {answerError && (
                         <div role="alert" style={{

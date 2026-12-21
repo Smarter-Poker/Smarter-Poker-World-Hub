@@ -17,6 +17,7 @@ import {
 } from '../../../src/lib/meta/conversionsApi.mjs';
 import {
   claimMetaConversionReceipt,
+  enrichCapiUserData,
   extractClientIp,
   getMetaServiceSupabase,
   lookupAndMatchLeadId,
@@ -83,17 +84,18 @@ export default async function handler(req, res) {
   }
 
   const effectiveEventId = claim.existingEventId || resolvedEventId;
+  const enriched = await enrichCapiUserData(req, supabase, caller, body);
   const result = await sendMetaActivationEvent({
     eventName,
     eventId: effectiveEventId,
     userId: caller.userId,
     email: caller.email,
-    firstName: (typeof body.firstName === 'string' && body.firstName.trim()) || caller.firstName || undefined,
-    lastName: (typeof body.lastName === 'string' && body.lastName.trim()) || caller.lastName || undefined,
-    phone: typeof body.phone === 'string' && body.phone.trim() ? body.phone.trim() : undefined,
-    city: typeof body.city === 'string' && body.city.trim() ? body.city.trim() : undefined,
-    state: typeof body.state === 'string' && body.state.trim() ? body.state.trim() : undefined,
-    country: typeof body.country === 'string' && body.country.trim() ? body.country.trim() : undefined,
+    firstName: enriched.firstName,
+    lastName: enriched.lastName,
+    phone: enriched.phone,
+    city: enriched.city,
+    state: enriched.state,
+    country: enriched.country,
     fbclid,
     fbclidTs: attr?.ts || undefined,
     leadId: leadId || undefined,

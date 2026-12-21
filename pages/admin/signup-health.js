@@ -35,6 +35,7 @@ import {
     summarizeSmsOtpDelivery,
     summarizeFunnelByBrowser,
     buildCampaignFunnelCsv,
+    filterActiveProbeHeartbeats,
 } from '../../src/lib/acquisition/metaLeadPipelineSummary.mjs';
 import {
     computeVariantSignificance,
@@ -203,7 +204,7 @@ export async function getServerSideProps({ req, res }) {
             ? Promise.resolve().then(() => loadSeoFunnelRollup({ windowDays: 7, timeoutMs: 6500 }))
             : Promise.resolve({ available: false, reason: 'unconfigured', window_days: 7, events: {}, stages: null, rates: null }))
             .catch(() => ({ available: false, reason: 'fetch_error', window_days: 7, events: {}, stages: null, rates: null })),
-        adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at').limit(500).then((r) => r, () => ({ data: [] })),
+        adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at, sms_error').limit(500).then((r) => r, () => ({ data: [] })),
         Promise.resolve(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, offer_type, auto_payout_status, auto_payout_ticket_id, auto_payout_expires_at, created_at').order('created_at', { ascending: false }).limit(50)).catch(() => ({ data: [] })),
         safeFunnelQuery(),
         safeOperatorAuditQuery(),
@@ -243,6 +244,7 @@ export async function getServerSideProps({ req, res }) {
         emails_sent: offerRows.filter((r) => Boolean(r.email_sent_at)).length,
         email_errors: offerRows.filter((r) => Boolean(r.email_error)).length,
         sms_sent: offerRows.filter((r) => Boolean(r.sms_sent_at)).length,
+        sms_errors: offerRows.filter((r) => Boolean(r.sms_error) && r.sms_error !== 'no_phone').length,
     };
     const kingsClubTickets = Array.isArray(ticketsRes?.data) ? ticketsRes.data : [];
     const [ssrFunnelHealth, ssrAdIdLeaderboard] = await Promise.all([
@@ -296,7 +298,9 @@ export async function getServerSideProps({ req, res }) {
     return {
         props: {
             health: mergedHealth,
-            heartbeats: heartbeatsRes.data || [],
+            heartbeats: typeof filterActiveProbeHeartbeats === 'function'
+                ? filterActiveProbeHeartbeats(heartbeatsRes.data || [])
+                : (heartbeatsRes.data || []),
             errors: errorsRes.data || [],
             error: healthRes.error?.message || null,
             generatedAt: new Date().toISOString(),

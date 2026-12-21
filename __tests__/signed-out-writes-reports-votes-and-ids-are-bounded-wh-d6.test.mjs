@@ -35,7 +35,8 @@ import * as leaderboardQualification from '../src/lib/training/leaderboardQualif
 const PLAYER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const OTHER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const REVIEW = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-const ENV = { SUPABASE_SERVICE_ROLE_KEY: 'unit-test', NEXT_PUBLIC_SUPABASE_URL: 'https://fixture.invalid', CRON_SECRET: 'unit-test-cron-secret-0123456789' };
+// VERCEL_ENV: the search and training event routes store only on the production site (isProductionRuntime).
+const ENV = { SUPABASE_SERVICE_ROLE_KEY: 'unit-test', NEXT_PUBLIC_SUPABASE_URL: 'https://fixture.invalid', CRON_SECRET: 'unit-test-cron-secret-0123456789', VERCEL_ENV: 'production' };
 
 /** A stand-in that projects selected columns and applies filters and writes. */
 function database(tables, rpc = {}) {

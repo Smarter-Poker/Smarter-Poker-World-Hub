@@ -20,6 +20,7 @@ import { createClient } from '@supabase/supabase-js';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
 import { authorizedAlert } from '../../src/lib/operationalAlerts.mjs';
 import { adminFetch, copyTextWithFallback } from '../../src/lib/admin/adminClientFetch';
+import { filterActiveProbeHeartbeats } from '../../src/lib/acquisition/metaLeadPipelineSummary.mjs';
 
 /**
  * [2026-07-25] REACHABILITY FIX. The old getServerSideProps demanded an
@@ -55,7 +56,9 @@ export async function getServerSideProps({ req }) {
     return {
         props: {
             health: healthRes.data || null,
-            heartbeats: heartbeatsRes.data || [],
+            heartbeats: typeof filterActiveProbeHeartbeats === 'function'
+                ? filterActiveProbeHeartbeats(heartbeatsRes.data || [])
+                : (heartbeatsRes.data || []),
             error: healthRes.error?.message || null,
             generatedAt: new Date().toISOString(),
         },

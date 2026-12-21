@@ -9,6 +9,7 @@ import { useRef, useState, useCallback, useMemo, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Group } from 'three';
 import { POKER_IQ_ORBS, OrbConfig } from '../../orbs/manifest/registry';
+import { openingCardIndex } from '../hubReturnPosition.mjs';
 import { getPortalFrameUrl } from '../portalFrame.js';
 import { ArenaPortalFrame, OrbCore } from './OrbCore';
 
@@ -19,6 +20,7 @@ import { ArenaPortalFrame, OrbCore } from './OrbCore';
 interface CarouselEngineProps {
     onOrbSelect?: (id: string) => void;
     initialIndex?: number;
+    returnCardId?: string | null;
     onIndexChange?: (index: number) => void;
     isIntroComplete?: boolean;
     orbs?: OrbConfig[];
@@ -26,13 +28,12 @@ interface CarouselEngineProps {
     portalLayout?: boolean;
 }
 
-export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, isIntroComplete = true, orbs, isMobile = false, portalLayout = false }: CarouselEngineProps) {
+export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, onIndexChange, isIntroComplete = true, orbs, isMobile = false, portalLayout = false }: CarouselEngineProps) {
     const allOrbs = orbs || POKER_IQ_ORBS;
     const TOTAL_ORBS = allOrbs.length;
-    const frameUrl = getPortalFrameUrl(allOrbs, portalLayout);
     const groupRef = useRef<Group>(null);
-    const [scrollPosition, setScrollPosition] = useState(initialIndex);
-    const [targetPosition, setTargetPosition] = useState(initialIndex);
+    const [scrollPosition, setScrollPosition] = useState(() => openingCardIndex(allOrbs, returnCardId, portalLayout, initialIndex));
+    const [targetPosition, setTargetPosition] = useState(scrollPosition);
     const isDragging = useRef(false);
     const startX = useRef(0);
     const lastX = useRef(0);
@@ -256,6 +257,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, i
         <group ref={groupRef} position={[0, verticalOffset, 0]}>
             {visibleOrbs.map(({ config, offset }) => {
                 const absOffset = Math.abs(offset);
+                const frameUrl = getPortalFrameUrl(allOrbs, portalLayout, config.id);
 
                 // SINGLE SMOOTH FORMULA - Consistent spacing throughout rotation
                 // No jumps, no overlap, completely fluid
@@ -302,7 +304,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, i
                             imageUrl={config.imageUrl}
                             scale={config.scale}
                         />
-                        {frameUrl && config.id !== 'club-arena' && <ArenaPortalFrame imageUrl={frameUrl} />}
+                        {frameUrl && <ArenaPortalFrame imageUrl={frameUrl} />}
                     </group>
                 );
             })}

@@ -9,8 +9,10 @@
 
 const PRESERVED_PARAMS = [
   'invite',
+  'offer',
   'ref',
   'pt',
+  'fbclid',
   'utm_source',
   'utm_medium',
   'utm_campaign',
@@ -25,8 +27,9 @@ const PII_PARAMS = new Set([
   'email', 'phone', 'tel', 'mobile',
 ]);
 
-export function buildEscapeSignupUrl(currentHref, { inviteCode = '', origin = 'https://smarter.poker' } = {}) {
+export function buildEscapeSignupUrl(currentHref, { inviteCode = '', offer = '', origin = 'https://smarter.poker' } = {}) {
   const cleanCode = typeof inviteCode === 'string' ? inviteCode.trim().toUpperCase() : '';
+  const cleanOffer = typeof offer === 'string' ? offer.trim().slice(0, 64) : '';
   let parsed = null;
   try {
     parsed = new URL(String(currentHref || ''), origin);
@@ -44,10 +47,13 @@ export function buildEscapeSignupUrl(currentHref, { inviteCode = '', origin = 'h
       }
     }
   }
+  if (cleanOffer && !params.has('offer')) {
+    params.set('offer', cleanOffer);
+  }
 
   if (cleanCode && /^[A-HJ-NP-Z2-9]{7}$/.test(cleanCode)) {
     // Prefer the canonical short /i/<CODE> link so iOS/Android Safari opens
-    // with the exact branded Kings Club invite + preserved UTM attribution.
+    // with the exact branded Kings Club invite + preserved UTM/offer attribution.
     params.delete('invite');
     const qs = params.toString();
     const baseOrigin = parsed?.origin || origin;
@@ -59,4 +65,23 @@ export function buildEscapeSignupUrl(currentHref, { inviteCode = '', origin = 'h
     return `${parsed.origin}${parsed.pathname}${qs ? `?${qs}` : ''}`;
   }
   return `${origin}/auth/signup`;
+}
+
+/**
+ * Convert an https:// URL into an Android Chrome intent:// URI so players
+ * inside Facebook/Instagram/Messenger on Android can break out into Chrome
+ * in one tap while preserving invite, offer, and UTM parameters.
+ * Fails closed (returns '') for non-https or malformed URLs.
+ */
+export function buildAndroidChromeIntentUrl(pageUrl) {
+  let u;
+  try {
+    u = new URL(String(pageUrl || ''));
+  } catch {
+    return '';
+  }
+  if (u.protocol !== 'https:') return '';
+  const fallback = encodeURIComponent(u.toString());
+  const path = `${u.host}${u.pathname}${u.search}`;
+  return `intent://${path}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${fallback};end`;
 }

@@ -20,6 +20,7 @@ import {
 import { writePrefillCookie } from '../../../src/lib/signupPrefill.mjs';
 import { openPrefillToken } from '../../../src/lib/signupPrefillToken.js';
 import { upgradeSignupReferralOffer } from '../../../src/lib/signupReferralBinding';
+import { isProductionRuntime } from '../../../src/lib/isProductionRuntime.mjs';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -59,7 +60,9 @@ export default async function handler(req, res) {
   });
 
   const code = normalizeInviteCode(body.inviteCode);
-  if (code && isInviteCode(code)) {
+  // The funnel event is kept by the production site only; the lookup above
+  // and the answer below are the same everywhere.
+  if (code && isInviteCode(code) && isProductionRuntime(process.env)) {
     try {
       await supabase.from('club_invite_funnel_events').insert({
         invite_code: code,
