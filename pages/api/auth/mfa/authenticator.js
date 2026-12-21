@@ -43,7 +43,10 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { resolveMfaSigningSecret } from '../../../../src/lib/adminMfaProof.js';
 import { signMfaProofToken } from '../../../../src/lib/mfaGate';
 import { raiseMfaProofEpoch, proofEpochOf } from '../../../../src/lib/mfaProofEpoch';
-import { sendAccountSecurityNotice, isAuthenticatorOnlyFactor, AUTHENTICATOR_FACTOR_SECRET } from '../../../../src/lib/mfaSmsCode';
+import {
+    sendAccountSecurityNotice, isAuthenticatorOnlyFactor, AUTHENTICATOR_FACTOR_SECRET,
+    consumeBackupCode, sendBackupCodeRefusal, looksLikeBackupCode, hashBackupCode,
+} from '../../../../src/lib/mfaSmsCode';
 import {
     bearerTokenOf,
     deleteAuthenticatorFactors,
@@ -68,14 +71,6 @@ const MFA_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
 const TRUSTED_DEVICE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const COOKIE_FLAGS = 'Path=/; HttpOnly; Secure; SameSite=Lax';
 const BACKUP_CODE_COUNT = 10;
-
-function looksLikeBackupCode(code) {
-    return /^[0-9a-fA-F]{8}$/.test(String(code || '').trim());
-}
-
-function hashBackupCode(code) {
-    return crypto.createHash('sha256').update(String(code).trim().toUpperCase()).digest('hex');
-}
 
 function newBackupCodes() {
     const plain = Array.from({ length: BACKUP_CODE_COUNT }, () => crypto.randomBytes(4).toString('hex').toUpperCase());
@@ -172,16 +167,15 @@ export default async function handler(req, res) {
             if (!looksLikeBackupCode(backupCode)) {
                 return res.status(400).json({ error: 'Backup Codes Are 8 Characters.' });
             }
-            const { data: rpcResult, error: rpcError } = await db.rpc('fn_consume_mfa_backup_code', {
-                p_user_id: user.id,
-                p_hashed_code: hashBackupCode(backupCode),
-            });
-            if (rpcError) {
-                console.warn('[mfa/authenticator] consume RPC error:', rpcError.message);
+            // Counted per account, then consumed, by the one shared door
+            // (src/lib/mfaSmsCode.js consumeBackupCode, 2026-12-20).
+            const backup = await consumeBackupCode(db, user.id, backupCode);
+            if (sendBackupCodeRefusal(res, backup, { titleCase: true })) return;
+            if (!backup.ok && backup.reason === 'error') {
+                console.warn('[mfa/authenticator] consume RPC error:', backup.error?.message);
                 return res.status(503).json({ error: 'Backup Code Could Not Be Checked. Try Again' });
             }
-            const r = Array.isArray(rpcResult) ? rpcResult[0] : rpcResult;
-            if (!r?.consumed) {
+            if (!backup.ok) {
                 await record2faFailureAndAlert({ db, userId: user.id, method: 'backup_code', route: '/api/auth/mfa/authenticator' });
                 return res.status(400).json({ error: 'Invalid Or Already Used Backup Code' });
             }

@@ -43,6 +43,28 @@ export async function writeMessengerContinuity(db, userId, body) {
     return result.success ? result : { ...result, error: 'Changed On Another Device' };
 }
 
+// Clears the sender's draft once their message is committed, so the client
+// does not have to follow every send with a separate save (2026-12-20).
+// It goes through the same writer and the same revision check as any other
+// draft save: a draft changed on another device is left alone. The message is
+// already sent when this runs, so it never throws and never waits longer than
+// `timeoutMs`; any other outcome is null and the client clears the draft
+// itself, as it always did. Resolves to the draft's new revision or null.
+export async function clearDraftAfterSend(db, userId, conversationId, expectedRevision, { timeoutMs = 2000 } = {}) {
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) return null;
+    let timer;
+    const clearing = (async () => {
+        try {
+            const result = await writeMessengerContinuity(db, userId, { conversationId, field: 'draft', expectedRevision,
+                value: { text: '', replyToId: null } });
+            return result.success === true ? result.revision : null;
+        } catch { return null; }
+    })();
+    try {
+        return await Promise.race([clearing, new Promise(resolve => { timer = setTimeout(() => resolve(null), timeoutMs); })]);
+    } finally { clearTimeout(timer); }
+}
+
 export async function readMessengerContinuity(db, userId, body) {
     if (!object(body) || (body.conversationId !== undefined && !uuid(body.conversationId)) ||
         (body.workspace !== undefined && !object(body.workspace))) fail(400, 'Invalid Messenger State');

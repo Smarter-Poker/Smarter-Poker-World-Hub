@@ -23,12 +23,11 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
-import crypto from 'crypto';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { checkSmsCode, resolveFactorPhone, sendAccountSecurityNotice } from '../../../../src/lib/mfaSmsCode';
+import { checkSmsCode, resolveFactorPhone, sendAccountSecurityNotice, consumeBackupCode, sendBackupCodeRefusal, looksLikeBackupCode } from '../../../../src/lib/mfaSmsCode';
 import { raiseMfaProofEpoch } from '../../../../src/lib/mfaProofEpoch';
 import { listAuthenticatorFactors } from '../../../../src/lib/authenticatorFactor';
 
@@ -40,10 +39,6 @@ function getSupabase() {
         _supabase = createClient(url, key);
     }
     return _supabase;
-}
-
-function looksLikeBackupCode(code) {
-    return /^[0-9a-fA-F]{8}$/.test(String(code || '').trim());
 }
 
 export default async function handler(req, res) {
@@ -115,22 +110,17 @@ export default async function handler(req, res) {
     let factorPhone = '';
 
     if (useBackup) {
-        // Consume atomically — the RPC holds SELECT ... FOR UPDATE, closing
-        // the TOCTOU race where two concurrent disables reuse one code.
-        const hashed = crypto.createHash('sha256')
-            .update(String(code).trim().toUpperCase())
-            .digest('hex');
-        const { data: rpcResult, error: rpcError } = await supabase
-            .rpc('fn_consume_mfa_backup_code', {
-                p_user_id: user.id,
-                p_hashed_code: hashed,
-            });
-        if (rpcError) {
-            console.warn('[mfa/disable] consume RPC error:', rpcError.message);
+        // Counted per account, then consumed atomically (the RPC holds
+        // SELECT ... FOR UPDATE, closing the race where two concurrent
+        // disables reuse one code), by the one shared door
+        // (src/lib/mfaSmsCode.js consumeBackupCode, 2026-12-20).
+        const backup = await consumeBackupCode(supabase, user.id, code);
+        if (sendBackupCodeRefusal(res, backup)) return;
+        if (!backup.ok && backup.reason === 'error') {
+            console.warn('[mfa/disable] consume RPC error:', backup.error?.message);
             return res.status(500).json({ error: 'Failed to verify backup code' });
         }
-        const row = Array.isArray(rpcResult) ? rpcResult[0] : rpcResult;
-        if (!row?.consumed) {
+        if (!backup.ok) {
             return res.status(400).json({ error: 'Invalid or already-used backup code' });
         }
     } else {

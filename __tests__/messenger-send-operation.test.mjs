@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createMessengerSendOperation as create, saveMessengerSendOperation as save,
     restoreMessengerSendOperations as restore, performMessengerSend as perform,
     messengerOperationMessage as row, acknowledgeMessengerSend as acknowledge,
-    reconcileMessengerMessage as reconcile, mergeMessengerPendingMessages as merge } from '../src/lib/messengerSendOperation.mjs';
+    reconcileMessengerMessage as reconcile, mergeMessengerPendingMessages as merge,
+    takeClearedDraftRevision as takeCleared } from '../src/lib/messengerSendOperation.mjs';
 
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const actor = uuid(1), conversation = uuid(2);
@@ -83,4 +84,39 @@ test('a server-rejected long reply retains its original text for recovery',async
     const [restored]=restore(disk,actor);
     assert.equal(JSON.parse(restored.body).content,content);
     assert.equal(restored.status,'failed');
+});
+
+// A SEND CLEARS ITS DRAFT (2026-12-20). The draft's revision travels with one
+// attempt and is never part of the stored operation, so a stored operation
+// written before this change and one written after it are the same record.
+test('the draft revision goes with the attempt only and the stored record keeps its old shape',async()=>{
+    const op=operation(),disk=storage(),bodies=[];
+    const answer=extra=>({ok:true,json:async()=>({success:true,msgId:uuid(6),requestId:op.requestId,content:'Original Reply',replayed:false,...extra})});
+    const sent=perform(op,{storage:disk,currentActor:()=>actor,changed:()=>{},draftRevision:4,send:async body=>{bodies.push(body);return answer({draftRevision:5});}});
+    const stored=JSON.parse(disk.getItem(disk.key(0)));
+    assert.deepEqual(Object.keys(stored),['actorId','requestId','conversationId','createdAt','profile','body']);
+    assert.deepEqual(Object.keys(JSON.parse(stored.body)),['requestId','conversationId','content','message_type','media_metadata']);
+    assert.equal(stored.body,op.body);
+    await sent;
+    assert.deepEqual(JSON.parse(bodies[0]),{...JSON.parse(op.body),expectedDraftRevision:4});
+    assert.equal(takeCleared(op),5);assert.equal(takeCleared(op),null,'read once');
+});
+test('a stored operation retried later carries no draft revision and its body is sent as it was stored',async()=>{
+    // An old record (written by the code before this change) and a new one are identical.
+    const op=operation(),disk=storage(),bodies=[];
+    const deps={storage:disk,currentActor:()=>actor,changed:()=>{},draftRevision:2,send:async body=>{bodies.push(body);throw Error('response lost');}};
+    assert.equal(await perform(op,deps),null);
+    const [recovered]=restore(disk,actor);
+    await perform(recovered,{storage:disk,currentActor:()=>actor,changed:()=>{},send:async body=>{bodies.push(body);
+        return {ok:true,json:async()=>({success:true,msgId:uuid(6),requestId:op.requestId,replayed:true,draftRevision:9})};}});
+    assert.equal(bodies[1],op.body,'the retry is the stored payload, byte for byte');
+    assert.equal(takeCleared(recovered),null,'a replayed send never reports a cleared draft');
+});
+test('only a whole, non-negative draft revision is sent or reported',async()=>{
+    for(const draftRevision of [undefined,null,-1,1.5,'3',{}]){
+        const op=operation({requestId:uuid(30)}),bodies=[];
+        await perform(op,{storage:storage(),currentActor:()=>actor,changed:()=>{},draftRevision,send:async body=>{bodies.push(body);
+            return {ok:true,json:async()=>({success:true,msgId:uuid(6),requestId:op.requestId,draftRevision})};}});
+        assert.equal(bodies[0],op.body);assert.equal(takeCleared(op),null);
+    }
 });
