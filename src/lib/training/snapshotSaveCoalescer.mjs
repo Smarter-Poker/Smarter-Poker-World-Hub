@@ -17,6 +17,7 @@
 // later, so the final state is not lost.
 
 import { retryAfterMs } from '../retryAfter.mjs';
+import { mostCallsInWindow } from '../requestPace/windowCeiling.mjs';
 
 export const FLASHCARD_SAVE_WINDOW_MS = 60_000;
 // Send this long after the last graded card ...
@@ -26,8 +27,10 @@ export const FLASHCARD_SAVE_MAX_WAIT_MS = 4_000;
 // ... and never start two timed saves closer together than this.
 export const FLASHCARD_SAVE_MIN_INTERVAL_MS = 4_000;
 
-// The most timed saves one open Flashcards page can send in a window.
-export const FLASHCARD_TIMED_SAVE_CEILING = Math.ceil(FLASHCARD_SAVE_WINDOW_MS / FLASHCARD_SAVE_MIN_INTERVAL_MS);
+// The most timed saves one open Flashcards page can send in a window. A limiter
+// window is closed at both ends, so saves exactly MIN_INTERVAL apart fit
+// window / interval + 1 times (16, not 15): windowCeiling.mjs.
+export const FLASHCARD_TIMED_SAVE_CEILING = mostCallsInWindow(FLASHCARD_SAVE_MIN_INTERVAL_MS, FLASHCARD_SAVE_WINDOW_MS);
 // Saves sent at once because the person left the page or hid the tab. Each
 // needs a newly graded card first, so a handful a minute is generous.
 export const FLASHCARD_LEAVE_SAVE_ALLOWANCE = 5;

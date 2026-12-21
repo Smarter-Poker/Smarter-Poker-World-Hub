@@ -19,6 +19,12 @@
 //   (d) one player at three times the designed pace IS refused (for a cap
 //       sized for a stated room, the room at three times the pace).
 //
+// A route signed-out people use at a designed pace states a room
+// (src/lib/requestPace/sharedAddressRoom.mjs) and applies its cap through
+// countedCaller(): a proven account is counted by account at one person's
+// cap, anyone else by address at (one person's cap) x (room). Its row names
+// that room cap as `signedOut.cap`, and (c) and (d) drive both sides.
+//
 // Every pace is built from the budget files' own exports. Two shapes only:
 //   every(gapMs)        a timer or a pacing gap: calls exactly gapMs apart. A
 //                       limiter window is closed at both ends and starts on a
@@ -40,6 +46,7 @@ import { fileURLToPath } from 'node:url';
 import {
     rateLimit, LIMITS, applyDurableRateLimit, installSigningKeys, resetSigningKeysForTest, verifiedAccountId,
 } from '../src/lib/apiRateLimit.js';
+import { countedCaller } from '../src/lib/requestPace/sharedAddressRoom.mjs';
 import * as continuity from '../src/lib/messenger/continuityBudget.mjs';
 import * as sends from '../src/lib/messenger/sendBudget.mjs';
 import * as trivia from '../src/lib/trivia/requestBudget.mjs';
@@ -90,6 +97,17 @@ function designedPerWindow(streams, windowMs) {
 // ── the limiter under test ──────────────────────────────────────────────────
 const fakeRes = { setHeader() {}, status() { return this; }, json() {} };
 const api = opts => req => rateLimit(req, opts).ok;
+// A route with a stated room: the caller is counted exactly as the route counts it.
+const roomApi = caps => (req) => {
+    const caller = countedCaller(req, caps, verifiedAccountId(req));
+    return rateLimit(caller.request, caller.limit).ok;
+};
+// The row of a route sized for a room of signed-out people. `stated` names the
+// export that states the room; `cap` is the cap those people share.
+const room = (caps, stated) => ({
+    uses: 'countedCaller', check: roomApi(caps),
+    signedOut: { people: caps.room, stated, cap: caps.roomLimit },
+});
 const poker = key => req => pokerLimiter.applyRateLimit(req, fakeRes, key);
 const pokerCap = key => ({ max: pokerLimiter.ENDPOINT_LIMITS[key], windowMs: table.TABLE_REQUEST_WINDOW_MS });
 
@@ -100,7 +118,8 @@ const pokerCap = key => ({ max: pokerLimiter.ENDPOINT_LIMITS[key], windowMs: tab
 //           (navigator.sendBeacon), so every caller is counted by address.
 // signedOut: signed-out people use the route. `people` is how many behind one
 //           address the budget file says it supports; `stated` names the
-//           export, or is null when the file states no number (a finding).
+//           export, or is null when the file states no number (a finding);
+//           `cap` is the room cap when the route counts a room separately.
 const pacedRow = (budget, route, url, extra = {}) => ({
     id: `paced:${budget.name}`, module: 'requestPace/pacedRouteBudget.mjs', route, url,
     uses: `.limit`, cap: budget.limit, check: api(budget.limit),
@@ -246,23 +265,26 @@ const SURFACES = [
     {
         id: 'reels telemetry', module: 'reelsDeliveryContract.mjs',
         route: 'pages/api/reels/delivery-metrics.js', uses: 'REELS_TELEMETRY_LIMIT', url: '/api/reels/delivery-metrics',
-        cap: reels.REELS_TELEMETRY_LIMIT, check: api(reels.REELS_TELEMETRY_LIMIT),
+        cap: reels.REELS_TELEMETRY_LIMIT,
         // the page stops itself at this many reports per page load
         streams: [upTo(reels.REELS_MOBILE_BUDGETS.maxTelemetryEventsPerSession, reels.REELS_TELEMETRY_WINDOW_MS)],
-        signedOut: { people: 1, stated: null },
+        ...room(reels.REELS_TELEMETRY_CAPS, 'REELS_TELEMETRY_ROOM_PEOPLE'),
     },
     pacedRow(paced.GIF_SEARCH, 'pages/api/messenger/gif-search.js', '/api/messenger/gif-search'),
-    pacedRow(paced.VENUE_SEARCH, 'pages/api/poker/venues.js', '/api/poker/venues', { signedOut: { people: 1, stated: null } }),
+    pacedRow(paced.VENUE_SEARCH, 'pages/api/poker/venues.js', '/api/poker/venues', room(paced.VENUE_SEARCH, 'VENUE_SEARCH.room')),
     pacedRow(paced.USERNAME_CHECK, 'pages/api/profile/check-username.js', '/api/profile/check-username'),
     pacedRow(paced.SIGNUP_ALIAS_CHECK, 'pages/api/profile/signup-alias.js', '/api/profile/signup-alias'),
     pacedRow(paced.PAGE_SLUG_CHECK, 'pages/api/social/pages/check-slug.js', '/api/social/pages/check-slug'),
     pacedRow(paced.VENUE_INTEGRITY_QUEUE, 'pages/api/admin/venue-integrity.js', '/api/admin/venue-integrity'),
     pacedRow(paced.NOTICE_BOARD_REFRESH, 'pages/api/messenger/notice-board.js', '/api/messenger/notice-board'),
-    pacedRow(paced.CLUB_FLOOR_REFRESH, 'pages/api/public/venue/[id].js', '/api/public/venue/123', { signedOut: { people: 1, stated: null } }),
+    pacedRow(paced.CLUB_FLOOR_REFRESH, 'pages/api/public/venue/[id].js', '/api/public/venue/123', room(paced.CLUB_FLOOR_REFRESH, 'CLUB_FLOOR_REFRESH.room')),
     pacedRow(paced.HEADER_STATS_REFRESH, 'pages/api/user/get-header-stats.js', '/api/user/get-header-stats'),
     pacedRow(paced.TOURNAMENT_ALERTS_SAVE, 'pages/api/poker/tournament-alerts.js', '/api/poker/tournament-alerts'),
     pacedRow(paced.TRAINING_PREFERENCES_SAVE, 'pages/api/training/preferences.js', '/api/training/preferences'),
     pacedRow(paced.TOOL_RECORDS_SAVE, 'pages/api/training/tool-records.js', '/api/training/tool-records'),
+    // Left at one person on purpose (2026-12-21): this cap guards against code
+    // guessing and every check is counted before the code is looked up, so a
+    // bigger room would be more guesses. See the database-counted test below.
     pacedRow(paced.PROMO_CODE_CHECK, 'pages/api/promo/validate-promo-code.js', '/api/promo/validate-promo-code', { signedOut: { people: 1, stated: null } }),
 ];
 
@@ -362,10 +384,14 @@ test('(c) signed-out people behind one address: as many as the budget file suppo
         const signedOut = SURFACES.filter(surface => surface.signedOut);
         assert.ok(signedOut.length >= 5, 'the signed-out routes must stay in this test');
         for (const surface of signedOut) {
-            const perPerson = designedPerWindow(surface.streams, surface.cap.windowMs);
-            const supported = Math.floor(surface.cap.max / perPerson);
-            const { people, stated } = surface.signedOut;
-            if (stated) {
+            const { people, stated, cap: roomCap } = surface.signedOut;
+            const shared = roomCap || surface.cap;
+            const perPerson = designedPerWindow(surface.streams, shared.windowMs);
+            const supported = Math.floor(shared.max / perPerson);
+            if (roomCap) {
+                // The room cap is computed from the room: exactly that many people fit.
+                assert.equal(supported, people, `${surface.id}: the room cap supports ${supported} signed-out people, the budget file says ${people} (${stated})`);
+            } else if (stated) {
                 assert.ok(supported >= people, `${surface.id}: the budget file says ${people} people (${stated}); the cap supports ${supported}`);
             } else {
                 // FINDING (2026-12-21): the budget file states no number of people behind one
@@ -378,6 +404,13 @@ test('(c) signed-out people behind one address: as many as the budget file suppo
             assert.equal(fits.refused, 0, `${surface.id}: ${fits.refused} of ${fits.sent} calls refused with ${supported} signed-out people on one address`);
             const over = drive(surface, room(supported + 1), clock);
             assert.ok(over.refused > 0, `${surface.id}: ${supported + 1} signed-out people on one address must pass the cap`);
+            if (roomCap) {
+                // A token that proves no account does not buy a counter of its own:
+                // one more person than the room, each sending a made-up token, is refused.
+                const madeUp = Array.from({ length: supported + 1 }, (_, n) => requestFor(surface, `Bearer ${'m'.repeat(40)}${String(n).padStart(8, '0')}`, '192.0.2.45'));
+                const forged = drive(surface, madeUp, clock);
+                assert.ok(forged.refused > 0, `${surface.id}: made-up tokens let ${supported + 1} people on one address pass the room cap`);
+            }
         }
     });
 });
@@ -390,10 +423,18 @@ test(`(d) one player at ${OVER_PACE}x the designed pace is refused on every rout
             // A cap sized for a stated number of people on one address (the speed
             // beacon: its sender stops each tab itself) is a cap on that room, so
             // it is the room that is driven over pace.
-            const callers = surface.signedOut?.stated ? surface.signedOut.people : 1;
+            const roomCap = surface.signedOut?.cap;
+            const callers = surface.signedOut?.stated && !roomCap ? surface.signedOut.people : 1;
             const people = Array.from({ length: callers }, () => requestFor(surface, player, '198.51.100.9'));
             const { refused } = drive(surface, people, clock, OVER_PACE);
             assert.ok(refused > 0, `${surface.id}: ${OVER_PACE}x the designed pace was never refused`);
+            if (roomCap) {
+                // A route with a room cap: a signed-in person keeps one person's cap
+                // (above), and the signed-out room at three times the pace is refused.
+                const roomOfStrangers = Array.from({ length: surface.signedOut.people }, () => requestFor(surface, null, '198.51.100.10'));
+                const overRoom = drive(surface, roomOfStrangers, clock, OVER_PACE);
+                assert.ok(overRoom.refused > 0, `${surface.id}: the signed-out room at ${OVER_PACE}x the designed pace was never refused`);
+            }
         }
     });
 });
@@ -444,8 +485,15 @@ test('database-counted caps: signed-in people are counted by account, and signed
     }
     assert.equal(await applyDurableRateLimit(newsletter, quietRes(), limit), false, 'newsletter: one more than the room allowance is refused');
 
-    // FINDING (2026-12-21): the promo check file says "one person needs a few"
-    // and states no number of people. The cap itself is pinned here.
+    // FINDING (2026-12-21), deliberately NOT given a room: the promo check file
+    // says "one person needs a few" and states no number of people. Every check
+    // is counted BEFORE the code is looked up, hit or miss, because a check
+    // that finds a real code must also be refused once an address is over its
+    // guessing allowance. Letting a room's checks of one real code skip the
+    // allowance needs the database to answer "would this be over?" without
+    // counting it (or to count distinct codes per address); the only durable
+    // counter today, check_rate_limit_strict, always counts. Raising the cap
+    // instead would be more guesses per address. The cap itself is pinned here.
     const promoCheck = durableCounter();
     const check = promo.promoCheckLimit('a:one-room');
     for (let i = 1; i <= promo.PROMO_CHECKS_PER_WINDOW; i++) assert.equal(await applyDurableRateLimit(promoCheck, quietRes(), check), true);

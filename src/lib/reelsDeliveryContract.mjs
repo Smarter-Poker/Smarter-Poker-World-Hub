@@ -36,6 +36,20 @@ export const REELS_TELEMETRY_LIMIT = Object.freeze({
   windowMs: REELS_TELEMETRY_WINDOW_MS,
   scope: ':reels-telemetry',
 });
+// Signed-out viewers share an address in a room (sharedAddressRoom.mjs): a
+// caller that is not a proven account is counted by address at this cap, a
+// proven account at REELS_TELEMETRY_LIMIT. The route applies it through
+// countedCaller(req, REELS_TELEMETRY_CAPS, verifiedAccountId(req)).
+// The room is SIGNED_OUT_ROOM_PEOPLE (requestPace/sharedAddressRoom.mjs). It is
+// written out here because this file must import nothing (tests load it as a
+// lone data: module); __tests__/public-routes-fit-a-shared-room.law.test.mjs
+// fails if the two numbers ever differ.
+export const REELS_TELEMETRY_ROOM_PEOPLE = 20;
+export const REELS_TELEMETRY_CAPS = Object.freeze({
+  limit: REELS_TELEMETRY_LIMIT,
+  room: REELS_TELEMETRY_ROOM_PEOPLE,
+  roomLimit: Object.freeze({ ...REELS_TELEMETRY_LIMIT, max: REELS_TELEMETRY_LIMIT.max * REELS_TELEMETRY_ROOM_PEOPLE }),
+});
 
 const MODE_IDS = new Set(REELS_FEED_MODES.map((mode) => mode.id));
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
