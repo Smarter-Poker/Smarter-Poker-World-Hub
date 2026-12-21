@@ -207,11 +207,11 @@ test('a route that wrote its own reason keeps it; only the limiter generic text 
 
 test('describeRefusal: a response or an error becomes { refused, waitMs, message }', () => {
     const fromResponse = describeRefusal(refusal(20), { error: 'Too many requests', retryAfter: 20 });
-    assert.deepEqual(fromResponse, { refused: true, waitMs: 20_000, message: 'Slow Down A Moment. Try Again In 20 Seconds.' });
+    assert.deepEqual(fromResponse, { refused: true, waitMs: 20_000, statedMs: 20_000, message: 'Slow Down A Moment. Try Again In 20 Seconds.' });
 
     const error = Object.assign(new Error('HTTP 429'), { status: 429, retryAfter: 1 });
     const fromError = describeRefusal(error, null, { retrying: true });
-    assert.deepEqual(fromError, { refused: true, waitMs: 1_000, message: 'Slow Down A Moment. Retrying In 1 Second.' });
+    assert.deepEqual(fromError, { refused: true, waitMs: 1_000, statedMs: 1_000, message: 'Slow Down A Moment. Retrying In 1 Second.' });
 
     assert.deepEqual(describeRefusal(served()), { refused: false, waitMs: 0, message: '' });
     assert.deepEqual(describeRefusal(new Error('offline')), { refused: false, waitMs: 0, message: '' });
@@ -275,11 +275,10 @@ test('a long wait is worded in minutes or hours, never as 61 seconds', () => {
 });
 
 test('a read refused for an hour is not sent again after a minute; the page gets the real wait at once', async () => {
-    const h = harness([refusal(3600)]);
+    const h = harness([() => refusal(3600)]);
     const notices = [];
-    const response = await fetchWithRefusalRetry('/api/geocode/lookup', { method: 'GET' }, {
-        fetchImpl: h.sender, now: h.clock.now, sleep: h.clock.sleep, onWaiting: (n) => notices.push(n),
-    });
+    const authed = createRefusalAwareFetch(h.sender, { ...h.clock, notify: (n) => notices.push(n) });
+    const response = await authed('/api/geocode/lookup', { method: 'GET' });
     assert.equal(h.calls.length, 1, 'sent once');
     assert.equal(notices.length, 0, 'no "retrying" notice');
     assert.equal(response.status, 429);
