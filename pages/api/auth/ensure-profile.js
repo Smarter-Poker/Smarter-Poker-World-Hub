@@ -518,7 +518,7 @@ export default async function handler(req, res) {
               const fallbackReserved = new Set([
                   'admin','administrator','root','support','help','staff','owner',
                   'moderator','official','smarter','smarterpoker','jarvis','geeves',
-                  'kingfish','bekavac','danbekavac','system','bot','api','www',
+                  'kingfish','donkeyfish','bekavac','danbekavac','system','bot','api','www',
                   'null','undefined','anonymous',
               ]);
               if (typeof finalUsername === 'string' && fallbackReserved.has(finalUsername.toLowerCase())) {

@@ -9,6 +9,7 @@
  *   node scripts/qualification/worldHubLayoutBrowser.mjs
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { readFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -209,18 +210,29 @@ async function checkLandingFrames(page, renderer) {
     { name: 'bottom', x: 15, y: height - 6, width: width - 30, height: 6 },
     { name: 'interior', x: width / 4, y: height / 4, width: width / 2, height: height / 2 },
   ];
+  // Only Media borrows the Arena bevel. Training's approved Geeves poster
+  // includes its own blue rim. Compare all four edges to the original artwork.
+  const poster = await readFile(join(root, 'public/cards/hub-training-portal.webp'));
+  const digest = createHash('sha256').update(poster).digest('hex');
+  assert.equal(digest, '4a95a6dd5064711218c4f4c937f552e0cc8d5e60078c26b88727ec99aea0d994');
+  const url = cards[2].src + '?v=' + digest.slice(0, 12);
+  assert.ok(await page.evaluate(path => performance.getEntriesByName(new URL(path, location.href).href).length, url),
+    'Training fetches the approved version, bypassing stale cached posters');
+  const training = await sharp(poster).resize(width, height).blur(2).removeAlpha().raw().toBuffer();
   const arena = images[1];
   for (const index of [0, 2]) {
     for (const region of regions) {
+      const nativeFrame = index === 2 && region.name !== 'interior';
+      const reference = nativeFrame ? training : arena;
       let sum = 0;
       for (let y = region.y; y < region.y + region.height; y++) {
         for (let x = region.x; x < region.x + region.width; x++) {
           const offset = (y * width + x) * 3;
-          for (let c = 0; c < 3; c++) sum += Math.abs(images[index][offset + c] - arena[offset + c]);
+          for (let c = 0; c < 3; c++) sum += Math.abs(images[index][offset + c] - reference[offset + c]);
         }
       }
       const difference = sum / (region.width * region.height * 3);
-      const message = cards[index].src + ' ' + region.name + ' difference from Arena: ' + difference;
+      const message = cards[index].src + ' ' + region.name + ' difference from ' + (nativeFrame ? 'Training' : 'Arena') + ': ' + difference;
       if (region.name === 'interior') assert.ok(difference > 12, message);
       else assert.ok(difference < 20, message);
     }

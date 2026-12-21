@@ -1705,6 +1705,8 @@ import './invite-signup-branding.test.mjs';
 import './share-and-invite-sends-are-paced.law.test.mjs';
 import './many-players-at-full-pace-are-never-refused.law.test.mjs';
 import './rajdhani-fallback-keeps-heading-lines.law.test.mjs';
+// 2026-12-21: a draft another tab is typing is shown, never kept as this page's own draft (the stray "y").
+import './messenger-tab-mirror-is-not-a-draft.law.test.mjs';
 import './test-runs-do-not-write-telemetry.law.test.mjs';
 import './quick-spot-drill-is-never-throttled.law.test.mjs';
 import './bug-reports-are-counted-across-servers.law.test.mjs';

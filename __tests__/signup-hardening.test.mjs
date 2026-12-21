@@ -649,3 +649,23 @@ test('social Profile Details only persists an authenticated caller’s validated
     assert.equal(await post({}), 200);
     assert.equal(writes.length, priorWrites, 'completed retries do not rewrite a profile');
 });
+
+test('profile edits respect poker aliases that differ from the public username', async () => {
+    const db = {
+        rpc: async (name, { p_username }) => {
+            assert.equal(p_username, 'DonkeyFish');
+            // A pure username lookup would find no collision.
+            assert.ok(['is_reserved_username', 'check_username_available'].includes(name));
+            return { data: true, error: null };
+        },
+    };
+    assert.equal(await signupAlias.signupAliasAvailable(db, 'DonkeyFish'), false);
+    const editor = read('pages/hub/profile-edit.js');
+    assert.match(editor, /\/rpc\/check_username_available/);
+    assert.doesNotMatch(editor, /profiles\?username=ilike/);
+    assert.match(editor, /usernameCheckRef\.current !== check/);
+    const save = read('src/components/profile-edit/profileHandlers.js');
+    assert.match(save, /handleChanged \? \{ username: handle, alias: handle \}/);
+    assert.match(save, /handleChanged \? \{ poker_alias: handle \}/);
+    assert.match(read('pages/api/auth/ensure-profile.js'), /fallbackReserved = new Set\(\[[^\]]*'donkeyfish'/);
+});
