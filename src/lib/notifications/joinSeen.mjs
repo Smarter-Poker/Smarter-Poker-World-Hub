@@ -27,3 +27,17 @@ export async function markJoinSeenInWorker(id, browser = window) {
         else await remember();
     } catch { /* These device APIs are optional. Keep the server read. */ }
 }
+
+// A read or device handoff must also withdraw banners already displayed
+// outside the page. Other notifications on this origin are left intact.
+export async function closeJoinBanners(ids, browser = window) {
+    const wanted = ids ? new Set(ids.map(id=>'club-join:'+id)) : null;
+    try {
+        const registrations = await browser.navigator.serviceWorker?.getRegistrations();
+        await Promise.allSettled((registrations || []).map(async registration=>{
+            for (const notice of await registration.getNotifications()) {
+                if (/^club-join:[0-9a-f-]{36}$/i.test(notice.tag) && (!wanted || wanted.has(notice.tag))) notice.close();
+            }
+        }));
+    } catch { /* Browsers may deny access to lock-screen notifications. */ }
+}

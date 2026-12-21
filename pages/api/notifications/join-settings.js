@@ -12,9 +12,11 @@ const types = ['inviter', 'admin', 'agent', 'super_agent'];
 const flags = ['feed', 'push', 'email', 'sound'];
 
 function validChange({ scope, key, value, id }) {
+    if (scope === 'device') return key === 'name' && uuid(id) && typeof value === 'string' &&
+        value.length <= 40 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(value);
     if (scope === 'global') {
         if (key === 'volume') return Number.isInteger(value) && value >= 0 && value <= 100;
-        if (key === 'primaryDevice') return value === 'all' || uuid(value);
+        if (key === 'primaryDevice') return value === 'auto' || value === 'all' || uuid(value);
         if (key === 'mutedUntil') return [0, 15, 60, 240, 1440, 10080].includes(value);
         return (key === 'reset' && value === true) ||
             (['favoritesOnly', 'daily', 'privatePreview', 'singleDevice', 'failover'].includes(key) && typeof value === 'boolean');
@@ -31,7 +33,8 @@ async function read(query) {
     return data;
 }
 
-function presentDevices(rows, displays) {
+function presentDevices(rows, displays, quality) {
+    const samples = new Map(quality.map(row => [row.subscription_id, row]));
     const lastDisplay = new Map(displays.map(row => [row.subscription_id, row.last_displayed]));
     const candidates = new Map();
     // A shared browser signature is a hint. Never disable another real phone
@@ -46,12 +49,15 @@ function presentDevices(rows, displays) {
         platform: row.platform, transport: row.transport, active: row.is_active,
         enrolled: row.created_at, accepted: row.last_used_at, received: row.last_receipt_at,
         displayed: lastDisplay.get(row.id) || null,
+        outcome: samples.get(row.id)?.outcome ?? null,
+        attempted: samples.get(row.id)?.last_attempt ?? null,
+        elapsed: samples.get(row.id)?.display_ms ?? null,
         duplicate: Boolean(row.is_active && candidates.get(signature(row)) > 1),
     }));
 }
 
 async function settings(db, userId) {
-    const [prefs, devices, displays, memberships, recent] = await Promise.all([
+    const [prefs, devices, displays, memberships, recent, status] = await Promise.all([
         read(db.from('notification_preferences').select('preferences').eq('user_id', userId).maybeSingle()),
         read(db.from('push_subscriptions')
             .select('id,device_id,device_label,platform,transport,user_agent,is_active,created_at,last_used_at,last_receipt_at')
@@ -60,6 +66,7 @@ async function settings(db, userId) {
         read(db.from('club_members').select('club_id').eq('user_id', userId).in('status', ['active','approved']).limit(100)),
         read(db.from('club_join_deliveries').select('member_user_id').eq('recipient_user_id', userId)
             .eq('state', 'queued').order('created_at', { ascending: false }).limit(100)),
+        read(db.rpc('join_device_status', { p_user: userId })),
     ]);
     const options = prefs?.preferences?.club_join || {};
     const clubIds = memberships.map(row => row.club_id);
@@ -72,8 +79,8 @@ async function settings(db, userId) {
         read(selectInBatches(clubIds, batch => db.from('clubs').select('id,name').in('id', batch))),
         read(selectInBatches(ids, batch => db.from('profiles').select('id,username,display_name').in('id', batch))),
     ]);
-    return { options, clubs, players: players.map(p => ({ id: p.id, name: p.display_name || p.username || 'Member' })),
-        devices: presentDevices(devices, displays) };
+    return { userId, options, clubs, changes: status.changes, players: players.map(p => ({ id: p.id, name: p.display_name || p.username || 'Member' })),
+        devices: presentDevices(devices, displays, status.quality) };
 }
 
 export default async function handler(req, res) {
@@ -89,6 +96,9 @@ export default async function handler(req, res) {
         if (!user?.id) return res.status(401).json({ error: 'Not authenticated' });
         if (req.method === 'GET') return res.status(200).json(await settings(db, user.id));
         const body = req.body || {};
+        if (body.accountId !== undefined && body.accountId !== user.id) {
+            return res.status(409).json({ error: 'Account changed. Reload settings.' });
+        }
         if (req.method === 'POST') {
             if (!uuid(body.id)) return res.status(400).json({ error: 'Invalid join' });
             const claimed = await read(db.rpc('reserve_join_foreground', {
@@ -113,7 +123,7 @@ export default async function handler(req, res) {
             p_key: body.key, p_value: body.value,
         }));
         if (!options) throw new Error('Missing save result');
-        return res.status(200).json({ ok: true, options });
+        return res.status(200).json({ ok: true, userId: user.id, options });
     } catch {
         return res.status(503).json({ error: 'Could not confirm notification settings' });
     }

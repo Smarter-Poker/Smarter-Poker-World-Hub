@@ -57,17 +57,59 @@ function enforceTitleCase(str) {
             // Already an acronym / deliberately capitalised. Leave it alone.
             const letters = word.replace(/[^A-Za-z]/g, '');
             if (letters.length >= 2 && letters === letters.toUpperCase()) return word;
-            // Capitalise each alphabetic run: handles hyphens, slashes, dots.
-            // A run directly after an apostrophe is a possessive or a
-            // contraction, not a new word -- capitalising it gives "Week'S"
-            // and "Don'T", which is worse than the problem being solved.
-            return word.toLowerCase().replace(/[A-Za-z]+/g, (run, offset, full) => {
+            // Capitalise each alphanumeric/alphabetic run: handles hyphens, slashes, dots.
+            //   1. A run containing a digit (`p95`, `v2`, `a224b68ae`) is a name/identifier,
+            //      not an English word — leave it untouched (matches worker/index.js).
+            //   2. A run directly after an apostrophe (`week's`, `don't`) or an inline
+            //      parenthetical plural suffix (`subscription(s)`) is not a new word.
+            return word.toLowerCase().replace(/[A-Za-z0-9]+/g, (run, offset, full) => {
+                if (/[0-9]/.test(run)) return run;
                 const prev = offset > 0 ? full[offset - 1] : '';
                 if (prev === "'" || prev === '\u2019') return run;
+                if (prev === '(' && offset >= 2 && /[A-Za-z0-9]/.test(full[offset - 2])) return run;
                 return run.charAt(0).toUpperCase() + run.slice(1);
             });
         })
         .join(' ');
+}
+
+const OPERATIONAL_COPY_TYPES = new Set([
+    'system', 'club_security', 'page_completion_nudge', 'weekly_wire_published',
+    'monthly_magazine_published', 'engine_break_failed', 'engine_break_recovered',
+    'estate_digest', 'admin_test', 'self_test', 'diagnostic', 'financial_digest',
+    'weekly_payout_report', 'weekly_horse_promo_report', 'weekly_settlement_summary',
+    'financial_incident', 'financial_incident_resolved', 'financial_attestation',
+    'guarantee_bank_short', 'guarantee_bank_recovered',
+]);
+
+function formatOperationalFeedText(text, type, data) {
+    if (typeof text !== 'string' || !text || !text.includes('_')) return text ?? '';
+    const t = typeof type === 'string' ? type.trim().toLowerCase() : '';
+    const src = typeof data?.source === 'string' ? data.source.trim() : '';
+    const isOperational = OPERATIONAL_COPY_TYPES.has(t) ||
+        src === 'owner-real-alert' ||
+        src === 'owner-route-reader-silence' ||
+        (typeof data?.alert === 'string' && data.alert.trim().length > 0) ||
+        (typeof data?.alertname === 'string' && data.alertname.trim().length > 0);
+    if (!isOperational) return text;
+    return text.replace(/[^\s()[\]{}<>"',;:!?]+/g, (word) => {
+        if (word.includes('/') || word.includes('://') || word.startsWith('@')) return word;
+        const trailingDotsMatch = /\.+$/.exec(word);
+        const trailingDots = trailingDotsMatch ? trailingDotsMatch[0] : '';
+        const core = trailingDots ? word.slice(0, -trailingDots.length) : word;
+        if (!/^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+$/.test(core)) return word;
+        let parts = core.split('_').filter(Boolean);
+        if (parts.length < 2) return word;
+        if (parts[0]?.toLowerCase() === 'fn' && parts.length >= 3) {
+            const second = parts[1]?.toLowerCase();
+            parts = (second === 'ca' || second === 'sp') && parts.length >= 4 ? parts.slice(2) : parts.slice(1);
+        }
+        const seg = (s) => (s && s === s.toLowerCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+        if (parts[0]?.toLowerCase() === 'all' && parts[1]?.toLowerCase() === 'in') {
+            return ['All-In', ...parts.slice(2).map(seg)].join(' ') + trailingDots;
+        }
+        return parts.map(seg).join(' ') + trailingDots;
+    });
 }
 
 // ── Server-side in-memory TTL cache (retired — always fresh) ─────────────────
@@ -142,7 +184,7 @@ export default async function handler(req, res) {
             }
             ids = [...new Set(raw)];
         }
-        const { history = '', search = '', clubId, since, until, tracked } = req.query;
+        const { history = '', search = '', clubId, since, until, tracked, inbox = '' } = req.query;
         const validId = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
         const validTime = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
             Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
@@ -152,8 +194,9 @@ export default async function handler(req, res) {
             ((since !== undefined || until !== undefined) && (!history || !validTime(since) || !validTime(until) || since >= until))) {
             return res.status(400).json({ success: false, error: 'Invalid Join History Scope' });
         }
-        if (!['', 'joins', 'dismissed'].includes(history) || typeof search !== 'string' ||
-            search.length > 80 || (!history && search) || /[\x00-\x1f*]/.test(search)) {
+        if (!['','all','personal','unread','pages','older'].includes(inbox) || (inbox && history) ||
+            !['', 'joins', 'dismissed'].includes(history) || typeof search !== 'string' ||
+            search.length > 80 || (!history && !inbox && search) || /[\x00-\x1f*]/.test(search)) {
             return res.status(400).json({ success: false, error: 'Invalid Join History Search' });
         }
         const requestedLimit = Number.parseInt(req.query.limit || '50', 10);
@@ -180,6 +223,12 @@ export default async function handler(req, res) {
             .from('personal_notifications')
             .select('id, type, title, message, data, read, is_read, created_at, user_id, actor_id, action_url, link')
             .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys, [], history === 'dismissed');
+        // PostgREST uses a quoted literal for punctuation in a logical
+        // expression. Escape LIKE wildcards first, then the literal itself.
+        const term = search.trim().replace(/[\\%_]/g, '\\$&').replace(/["\\]/g, '\\$&');
+        const messageSearch = 'title.ilike."%'+term+'%",message.ilike."%'+term+'%"';
+        if (inbox && term) personal.or(messageSearch);
+        if (inbox==='unread') personal.not('read','is',true).not('is_read','is',true);
         if (history) {
             // Match the durable receipt predicate of dismiss_personal_notifications.
             // Search the original player/club text before pagination. Never splice
@@ -193,12 +242,12 @@ export default async function handler(req, res) {
         }
         const [socialResult, followsResult] = await Promise.all([
             // in-list: bounded by 30 validated notification UUIDs
-            ids?.length === 0 ? { data: [] } : afterCursor(ids ? personal.in('id', ids) : personal, 'social', cursor)
+            inbox==='pages' || ids?.length === 0 ? { data: [] } : afterCursor(ids ? personal.in('id', ids) : personal, 'social', cursor)
                 .order('created_at', { ascending: false })
                 .order('id', { ascending: false })
                 .limit(limit + 1),
 
-            ids || history ? { data: [] } : supabase
+            ids || history || inbox==='personal' ? { data: [] } : supabase
                 .from('page_followers')
                 .select('page_type, page_id')
                 .eq('user_id', userId)
@@ -229,10 +278,12 @@ export default async function handler(req, res) {
                 .map(f => `and(page_type.eq.${f.page_type},page_id.eq.${f.page_id})`)
                 .join(',');
 
-            const { data: pageNotifRows, error: pageError } = await afterCursor(supabase
+            const followed = supabase
                 .from('page_notifications')
                 .select('*')
-                .or(orConditions), 'poker', cursor)
+                .or(orConditions);
+            if (term) followed.or(messageSearch);
+            const { data: pageNotifRows, error: pageError } = await afterCursor(followed, 'poker', cursor)
                 .order('created_at', { ascending: false })
                 .order('id', { ascending: false })
                 .limit(limit + 1);
@@ -425,7 +476,9 @@ export default async function handler(req, res) {
             // A poker alias is case-sensitive. Do not substitute an old signup
             // display name or title-case a player's chosen spelling.
             const isJoin = (n.type === 'club_invite_joined' || n.type === 'member_joined') && n.data?.club_id;
-            const displayName = isJoin && profile?.username ? profile.username : enforceTitleCase(displayNameRaw);
+            const displayName = isJoin && profile?.username
+                ? profile.username
+                : enforceTitleCase(formatOperationalFeedText(displayNameRaw, n.type, n.data));
 
             // BUG-28 FIX: Rewrite home_group message with real group name
             // BUG-36 FIX: Handle groups with null name (dev/test groups) and deleted groups.
@@ -446,12 +499,12 @@ export default async function handler(req, res) {
                     message = 'Your friend joined a Home Game - check it out';
                 }
             }
-            message = enforceTitleCase(message);
+            message = enforceTitleCase(formatOperationalFeedText(message, n.type, n.data));
 
             const row = {
                 ...n,
                 read: n.read === true || n.is_read === true,
-                title: typeof n.title === 'string' ? n.title : '',
+                title: typeof n.title === 'string' ? formatOperationalFeedText(n.title, n.type, n.data) : '',
                 message,
                 actor_avatar_url: profile?.avatar_url || null,
                 actor_name: displayName,
@@ -482,7 +535,7 @@ export default async function handler(req, res) {
 
         const payload = {
             success: true,
-            notifications: enriched,
+            notifications: inbox==='unread' ? enriched.filter(n=>!n.read && !n.is_read) : enriched,
             serverTime: Date.now(),
             totalUnread,
             nextCursor,

@@ -12,6 +12,7 @@
  *   showTypePrefs? render the per-category list (default true)
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import AttentionSettings from './AttentionSettings';
 import JoinDeliverySettings from './JoinDeliverySettings';
 import Switch from '../ui/Switch';
 import {
@@ -20,7 +21,7 @@ import {
     hasLocalSubscription, isIos, isIosStandalonePwa,
     thisDeviceServerEnrolled, isOptedOut,
 } from '../../lib/push-client';
-import { getAccessToken } from '../../lib/authUtils';
+import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
 import { groupedPushTypes } from '../../lib/push/push-prefs';
 import { useToastStore } from '../../stores/toastStore';
 import { supabase } from '../../lib/supabase';
@@ -34,7 +35,23 @@ const STUCK_GUARD_MS = 120_000;
 // now. It was one of 120 hand-rolled toggles in World Hub, each its own size
 // and colour; the call sites below are unchanged because the props match.
 
-export default function PushNotificationToggle({
+export default function PushNotificationToggle(props) {
+    const [account,setAccount] = useState(null);
+    useEffect(() => {
+        const refresh = () => setAccount(getAuthUserId());
+        refresh();
+        window.addEventListener('storage',refresh);
+        const listener = supabase.auth.onAuthStateChange((_event,session) => setAccount(session?.user?.id || null));
+        return () => {
+            window.removeEventListener('storage',refresh);
+            listener.data.subscription.unsubscribe();
+        };
+    },[]);
+    return account ? <DevicePreferences {...props} key={account} account={account} /> : null;
+}
+
+function DevicePreferences({
+    account,
     title = 'Device Notifications',
     description = 'Get alerts on this device even when Smarter Poker is closed.',
     showTypePrefs = true,
@@ -104,6 +121,7 @@ export default function PushNotificationToggle({
      */
     const authFetch = useCallback((url, options = {}) => {
         const token = getAccessToken();
+        if (getAuthUserId() !== account) return Promise.reject(new Error('Account changed'));
         return fetch(url, {
             ...options,
             headers: {
@@ -112,7 +130,7 @@ export default function PushNotificationToggle({
                 ...(options.headers || {}),
             },
         });
-    }, []);
+    }, [account]);
 
     // ---- per-type preferences ---------------------------------------------
     const loadPrefs = useCallback(async () => {
@@ -235,13 +253,8 @@ export default function PushNotificationToggle({
         }); // optimistic
 
         try {
-            const token = getAccessToken();
-            const res = await fetch('/api/notifications/push-types', {
+            const res = await authFetch('/api/notifications/push-types', {
                 method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
                 body: JSON.stringify({ key, enabled }),
             });
             if (!res.ok) throw new Error('save failed');
@@ -264,13 +277,8 @@ export default function PushNotificationToggle({
         const previous = muteAll;
         setMuteAll(next);
         try {
-            const token = getAccessToken();
-            const res = await fetch('/api/notifications/push-types', {
+            const res = await authFetch('/api/notifications/push-types', {
                 method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
                 body: JSON.stringify({ mute_all: next }),
             });
             if (!res.ok) throw new Error('save failed');
@@ -440,6 +448,8 @@ export default function PushNotificationToggle({
                     {joinChannels && <JoinDeliverySettings authFetch={authFetch} version={deviceVersion}
                         masters={joinChannels} timeZone={quietHours.tz} onReset={loadPrefs}
                         onRemoved={() => setSubscribed(false)} />}
+
+                    <AttentionSettings authFetch={authFetch} />
 
                     {/* Quiet hours: a poker product pushes around the clock.
                         Without this, a seat alert at 4am is a reason to turn

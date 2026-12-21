@@ -125,11 +125,26 @@ test('the route does not fall back to the generic caps', () => {
 });
 
 // ── Cause 3: a surface never re-reads in answer to its own save ─────────────
-const settle = () => new Promise(resolve => setTimeout(resolve, 60));
+// Waits until everything already broadcast has been delivered: a marker is
+// sent on the same channel and the wait ends when it arrives (delivery is in
+// order), with a floor of 60 ms for timers. A fixed 60 ms alone failed this
+// file about one run in three on a busy machine (2026-12-21).
+const SETTLE_ACTOR = '__settle__';
+const settle = () => new Promise(resolve => {
+    const token = `${Date.now()}-${Math.random()}`;
+    const started = Date.now();
+    const done = () => setTimeout(resolve, Math.max(0, 60 - (Date.now() - started)));
+    const giveUp = setTimeout(() => { stop(); resolve(); }, 5_000);
+    const stop = listenBroadcast(CONTINUITY_SYNC_CHANNEL, event => {
+        if (event?.actorId !== SETTLE_ACTOR || event.token !== token) return;
+        clearTimeout(giveUp); stop(); done();
+    });
+    broadcastSync(CONTINUITY_SYNC_CHANNEL, { actorId: SETTLE_ACTOR, token });
+});
 
 test('a page hears its own continuity announcement unless the relay stamps it (the defect, reproduced)', async () => {
     const heard = [];
-    const stop = listenBroadcast(CONTINUITY_SYNC_CHANNEL, event => heard.push(event));
+    const stop = listenBroadcast(CONTINUITY_SYNC_CHANNEL, event => { if (event?.actorId !== SETTLE_ACTOR) heard.push(event); });
     broadcastSync(CONTINUITY_SYNC_CHANNEL, { actorId: 'a', conversationId: 'c', receipt: { field: 'draft', revision: 1 } });
     await settle(); stop();
     assert.equal(heard.length, 1, 'BroadcastChannel delivers to other channel objects in the same page');

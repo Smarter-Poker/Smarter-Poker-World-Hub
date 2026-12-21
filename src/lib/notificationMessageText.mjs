@@ -7,12 +7,14 @@
  * separators and its own number of decimal places, so nothing is rounded and
  * nothing changes but the grouping. Only digest notifications get number formatting.
  */
+import { formatNotificationDisplayText } from './notifications/operationalCopy.mjs';
+
 const BARE_FIGURE = /(^|[\s(|:])(-?)(\d{5,})(\.\d+)?(?=$|[\s)|,;])/gu;
 
 export function notificationMessageText(notification) {
   const message = notification?.message;
   if (message == null) return '';
-  const text = String(message);
+  const text = formatNotificationDisplayText(String(message), notification?.type, notification?.data);
   // The feed already prints the current player name in bold. A receipt
   // also has the alias at join time, which can now be a different name.
   if ((notification.type === 'club_invite_joined' || notification.type === 'member_joined') &&

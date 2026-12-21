@@ -10,6 +10,7 @@ import { openPageOverlay } from '../../stores/pageOverlayStore';
 import { broadcastSync, listenBroadcast, BROADCAST_TAB_ID } from '../../lib/broadcastSync';
 import { persistMarkAllNotificationsRead, persistNotificationReads } from '../../lib/notificationReads.mjs';
 import { resolveNotificationRoute } from '../../lib/notificationRoute';
+import { formatNotificationDisplayText } from '../../lib/notifications/operationalCopy.mjs';
 import {
   LONG_PRESS_MS,
   LONG_PRESS_MOVE_PX,
@@ -489,15 +490,18 @@ export default function NotificationBell({ userId }) {
                   </span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ color: FB.text, fontSize: 13, fontWeight: isRead ? 400 : 600, lineHeight: 1.4 }}>
-                      {n.title || n.message || 'Notification'}
+                      {formatNotificationDisplayText(n.title || n.message || 'Notification', n.type, n.data)}
                     </div>
                     {n.message && n.title && (
                       <div style={{ color: FB.dim, fontSize: 11, marginTop: 2, lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {n.message}
+                        {formatNotificationDisplayText(n.message, n.type, n.data)}
                       </div>
                     )}
                     <div style={{ color: FB.dim, fontSize: 10, marginTop: 3, display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span>{timeAgo(n.created_at)}</span>
+                      {n.operationalResolution && n.operationalResolution.status !== 'resolved' && (
+                        <span>· {n.operationalResolution.status === 'open' ? 'Open' : 'Status Unavailable'}</span>
+                      )}
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
