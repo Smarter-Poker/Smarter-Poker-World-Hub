@@ -7,6 +7,12 @@
  * 100% SSR-safe: all window/localStorage accesses are guarded.
  */
 
+import {
+    SRS_MISS_BATCH_MAX,
+    SRS_MISS_FLUSH_DELAY_MS,
+    SRS_MISS_RETRY_DELAY_MS,
+} from './requestBudget.mjs';
+
 export const SPACED_REPETITION_MS_PER_DAY = 24 * 60 * 60 * 1000;
 export const SPACED_REPETITION_MIN_BOX = 1;
 export const SPACED_REPETITION_MAX_BOX = 5;
@@ -382,9 +388,146 @@ export function countDueSpacedLeaks(accountId, nowMs = Date.now(), storage = nul
     return dueCount;
 }
 
+// ── Wrong answers leave in batches (TRIVIA-REQUEST-BUDGET-1) ───────────────
+// A wrong answer used to send its own `seed_misses` call. A 30-second Time
+// Attack game can miss more questions than the route accepts calls in a
+// minute, the refused calls were not repeated, and those questions never
+// reached the account's review list. Misses now wait in one queue per account
+// and leave together: SRS_MISS_FLUSH_DELAY_MS after the first one, and at once
+// when the page is left. A send the server refuses or that fails on the
+// network keeps its ids and offers them again after the wait the server names.
+const SRS_MISS_QUEUE_MAX = SRS_MISS_BATCH_MAX * 5;
+const missQueues = new Map();
+let missLeaveListenerBound = false;
+
+function bindMissLeaveListener() {
+    if (missLeaveListenerBound || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    missLeaveListenerBound = true;
+    const leave = () => flushSpacedRepetitionMisses({ leaving: true });
+    window.addEventListener('pagehide', leave);
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') leave();
+        });
+    }
+}
+
+function armMissQueue(queue, delayMs) {
+    if (queue.timer !== null) return;
+    queue.timer = setTimeout(() => {
+        queue.timer = null;
+        sendMissBatch(queue, false);
+    }, delayMs);
+    // A waiting batch must not hold a Node process (tests, server render) open.
+    if (queue.timer && typeof queue.timer.unref === 'function') queue.timer.unref();
+}
+
+function takeMissBatch(queue) {
+    // The route counts one miss per id per call, so a question missed twice
+    // while waiting goes out in two calls and both misses are counted.
+    const batch = [];
+    const seen = new Set();
+    while (queue.ids.length > 0 && batch.length < SRS_MISS_BATCH_MAX && !seen.has(queue.ids[0])) {
+        const id = queue.ids.shift();
+        seen.add(id);
+        batch.push(id);
+    }
+    return batch;
+}
+
+function retryAfterMs(response) {
+    let seconds = NaN;
+    try {
+        seconds = Number(response?.headers?.get?.('Retry-After'));
+    } catch {
+        seconds = NaN;
+    }
+    return Number.isFinite(seconds) && seconds > 0
+        ? Math.max(SRS_MISS_RETRY_DELAY_MS, Math.ceil(seconds) * 1000)
+        : SRS_MISS_RETRY_DELAY_MS;
+}
+
+function sendMissBatch(queue, leaving) {
+    // Only a page that is being left may send while a send is under way:
+    // the ids queued since then would otherwise be lost with the page.
+    if ((queue.sending > 0 && !leaving) || queue.ids.length === 0) return;
+    const batch = takeMissBatch(queue);
+    if (batch.length === 0) return;
+    queue.sending += 1;
+    const settle = (keepBatch, delayMs) => {
+        queue.sending -= 1;
+        if (keepBatch) queue.ids.unshift(...batch);
+        if (queue.ids.length > 0 && queue.sending === 0) armMissQueue(queue, delayMs);
+    };
+    let request;
+    try {
+        request = queue.doFetch('/api/trivia/study-srs', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: queue.headers,
+            body: JSON.stringify({ action: 'seed_misses', questionIds: batch }),
+            // Lets the send finish after the page that made it is gone.
+            ...(leaving ? { keepalive: true } : {}),
+        });
+    } catch {
+        settle(true, SRS_MISS_RETRY_DELAY_MS);
+        return;
+    }
+    Promise.resolve(request).then((response) => {
+        if (response && response.ok) { settle(false, SRS_MISS_FLUSH_DELAY_MS); return; }
+        const status = Number(response?.status) || 0;
+        // Refused for now (429) or a server fault: the same ids go again later.
+        // Any other refusal (a bad id, signed out) would be refused again; the
+        // device's own list still holds those misses and the Study page merge
+        // carries them to the account.
+        if (status === 429 || status >= 500 || status === 0) settle(true, retryAfterMs(response));
+        else settle(false, SRS_MISS_FLUSH_DELAY_MS);
+    }, () => settle(true, SRS_MISS_RETRY_DELAY_MS));
+}
+
+function queueSpacedRepetitionMiss(accountKey, qid, headers, doFetch) {
+    let queue = missQueues.get(accountKey);
+    if (!queue) {
+        queue = { ids: [], headers, doFetch, timer: null, sending: 0 };
+        missQueues.set(accountKey, queue);
+    }
+    // The newest sign-in token and fetch are the ones the batch leaves with.
+    queue.headers = headers;
+    queue.doFetch = doFetch;
+    queue.ids.push(qid);
+    if (queue.ids.length > SRS_MISS_QUEUE_MAX) queue.ids.splice(0, queue.ids.length - SRS_MISS_QUEUE_MAX);
+    bindMissLeaveListener();
+    if (queue.sending === 0) armMissQueue(queue, SRS_MISS_FLUSH_DELAY_MS);
+}
+
+/**
+ * Send every waiting wrong answer now. Called with `{ leaving: true }` when
+ * the page is hidden or closed; safe to call at any time.
+ */
+export function flushSpacedRepetitionMisses({ leaving = false } = {}) {
+    for (const queue of missQueues.values()) {
+        if (queue.ids.length === 0 || (queue.sending > 0 && !leaving)) continue;
+        if (queue.timer !== null) {
+            clearTimeout(queue.timer);
+            queue.timer = null;
+        }
+        sendMissBatch(queue, leaving);
+        // A page that is going away sends everything it holds, not one batch.
+        while (leaving && queue.ids.length > 0) sendMissBatch(queue, true);
+    }
+}
+
+/** How many wrong answers are waiting to be sent (all accounts). */
+export function pendingSpacedRepetitionMissCount() {
+    let total = 0;
+    for (const queue of missQueues.values()) total += queue.ids.length;
+    return total;
+}
+
 /**
  * Seed a wrong answer into Box 1 (due immediately) in localStorage AND
- * fire-and-forget sync it to `POST /api/trivia/study-srs` (`seed_misses`).
+ * queue it for the account's review list (`POST /api/trivia/study-srs`,
+ * `seed_misses`, sent in batches).
  */
 export function recordWrongAnswerIntoSpacedRepetition(
     accountId,
@@ -431,17 +574,9 @@ export function recordWrongAnswerIntoSpacedRepetition(
             headers.Authorization = authToken.startsWith('Bearer ') ? authToken : `Bearer ${authToken.trim()}`;
         }
         try {
-            const req = doFetch('/api/trivia/study-srs', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers,
-                body: JSON.stringify({ action: 'seed_misses', questionIds: [qid] }),
-            });
-            if (req && typeof req.catch === 'function') {
-                req.catch(() => {});
-            }
+            queueSpacedRepetitionMiss(String(accountId), qid, headers, doFetch);
         } catch {
-            // Fire-and-forget sync must never interrupt gameplay.
+            // The review-list sync must never interrupt gameplay.
         }
     }
 
