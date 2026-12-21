@@ -297,7 +297,12 @@ export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '' } = {})
 
     // Every refusal is counted for the Daily Operations Digest (route with ids
     // removed, cap, count; see rateLimitRefusals.mjs). Allowed requests cost nothing.
-    if (!rep.ok) noteRefusal(req.url, `${max}/${windowMs}${rep.max === max ? '' : ':address'}`);
+    if (!rep.ok) {
+        // Which page sent it and whether the caller was signed in go to the
+        // refusal-source record (ids are removed from both before they are kept).
+        const bearer = typeof req.headers?.authorization === 'string' && req.headers.authorization.startsWith('Bearer ');
+        noteRefusal(req.url, `${max}/${windowMs}${rep.max === max ? '' : ':address'}`, {}, { page: req.headers?.referer, signedIn: Boolean(account) || bearer });
+    }
 
     return {
         ok: rep.ok,

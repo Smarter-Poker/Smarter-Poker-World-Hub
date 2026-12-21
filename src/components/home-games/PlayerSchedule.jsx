@@ -20,8 +20,9 @@ export default function PlayerSchedule({events,groups,userId,dashboard=false,foc
       <a href="/hub/my-poker-nights" className="cmd-btn">My Poker Nights</a></>}
     {items.map(e=>{
       const group=groups.find(g=>g.id===e.group_id);
-      const url=group?.club_code ? '/home-game/'+encodeURIComponent(group.club_code)+'?lineupEvent='+encodeURIComponent(e.id)+'#lineup' :
+      const room=group?.club_code ? '/home-game/'+encodeURIComponent(group.club_code) :
         '/hub/commander/home-games/'+encodeURIComponent(e.group_id);
+      const url=room+'?lineupEvent='+encodeURIComponent(e.id)+'#lineup';
       const file=calendarFile(e);
       const links=calendarLinks(e);
       return <article id={dashboard?'night-'+e.id:undefined} key={e.id} className="py-3 border-b border-white/10">

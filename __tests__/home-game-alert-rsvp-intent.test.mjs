@@ -1,16 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readAlertRsvpIntent, decideAlertRsvp, withoutAlertRsvpParams } from '../src/lib/home-games/alertRsvpIntent.mjs';
+import { readAlertRsvpIntent } from '../src/lib/home-games/alertRsvpIntent.mjs';
 
-const now = new Date(2026, 11, 17, 12, 0, 0);
-const events = [
-  { id: 'e1', scheduled_date: '2026-12-20', status: 'scheduled' },
-  { id: 'e2', scheduled_date: '2026-12-10', status: 'scheduled' },
-  { id: 'e3', scheduled_date: '2026-12-21', status: 'cancelled' },
-  { id: 'e4', scheduled_date: '2026-12-17', status: 'confirmed' },
-];
-const intent = (eventId, action = 'seat') => ({ eventId, action });
+import { homeGamePushActions } from '../src/lib/push/push-actions.mjs';
 
 test('reads the alert link parameters', () => {
   assert.deepEqual(readAlertRsvpIntent('?lineupEvent=e1&rsvpAction=SEAT'), { eventId: 'e1', action: 'seat' });
@@ -19,35 +12,29 @@ test('reads the alert link parameters', () => {
   assert.equal(readAlertRsvpIntent(''), null);
 });
 
-test('an approved member opens the dialog for an upcoming game', () => {
-  const d = decideAlertRsvp({ intent: intent('e1'), events, isHost: false, membershipStatus: 'approved', now });
-  assert.equal(d.open, true);
-  assert.equal(d.event.id, 'e1');
-  assert.equal(decideAlertRsvp({ intent: intent('e4', ''), events, isHost: false, membershipStatus: 'approved', now }).open, true);
-});
-
-test('hosts, non-members, past, cancelled, unknown and acknowledgement links never open it', () => {
-  const base = { events, now };
-  assert.equal(decideAlertRsvp({ ...base, intent: intent('e1'), isHost: true, membershipStatus: 'approved' }).reason, 'host');
-  for (const status of ['pending', 'banned', undefined]) {
-    assert.equal(decideAlertRsvp({ ...base, intent: intent('e1'), isHost: false, membershipStatus: status }).reason, 'not_member');
+test('fallback and social notification actions survive the trip to the same event board', () => {
+  const eventId = '12345678-1234-4123-8123-123456789012';
+  for (const path of ['/hub/commander/home-games/12345678-1234-4123-8123-123456789013','/hub/home-games/our-game']) {
+    const url = path+'?lineupEvent='+eventId+'#lineup';
+    for (const homeIntent of ['new','available','reconfirm','promoted','confirmed','cancelled','changed']) {
+      const {actionUrls} = homeGamePushActions({event:'home_game_reminder',homeIntent,url});
+      for (const [key,href] of Object.entries(actionUrls)) {
+        const link = new URL(href,'https://smarter.poker');
+        assert.equal(link.pathname,path);
+        assert.equal(link.hash,'#lineup');
+        const action = ['details','view'].includes(key) ? '' : key;
+        assert.deepEqual(readAlertRsvpIntent(link.search),{eventId,action});
+      }
+    }
   }
-  assert.equal(decideAlertRsvp({ ...base, intent: intent('e2'), isHost: false, membershipStatus: 'approved' }).reason, 'past');
-  assert.equal(decideAlertRsvp({ ...base, intent: intent('e3'), isHost: false, membershipStatus: 'approved' }).reason, 'cancelled');
-  assert.equal(decideAlertRsvp({ ...base, intent: intent('zz'), isHost: false, membershipStatus: 'approved' }).reason, 'unknown_event');
-  assert.equal(decideAlertRsvp({ ...base, intent: intent('e1', 'ack'), isHost: false, membershipStatus: 'approved' }).reason, 'acknowledgement');
 });
 
-test('the parameters are removed and everything else is kept', () => {
-  assert.equal(withoutAlertRsvpParams('/hub/commander/home-games/g1?lineupEvent=e1&rsvpAction=seat&tab=x#lineup'), '/hub/commander/home-games/g1?tab=x#lineup');
-  assert.equal(withoutAlertRsvpParams('/hub/commander/home-games/g1?lineupEvent=e1'), '/hub/commander/home-games/g1');
-});
-
-test('the group page wires the helper before its early returns and replaces the URL without a reload', () => {
+test('the fallback does not consume or replace the intended action with a generic RSVP', () => {
   const src = readFileSync(new URL('../pages/hub/commander/home-games/[id].js', import.meta.url), 'utf8');
-  const effect = src.indexOf('decideAlertRsvp(');
-  assert.ok(effect > 0, 'the page calls decideAlertRsvp');
-  assert.ok(effect < src.indexOf('if (loading) {'), 'the effect sits before the early returns');
-  assert.match(src, /window\.history\.replaceState\([^)]*withoutAlertRsvpParams/);
-  assert.match(src, /setSelectedRsvpEvent\(decision\.event\)/);
+  assert.match(src,/group.id === id && currentUserId && typeof router.query.lineupEvent/);
+  assert.match(src,/<HomeGameLineup groupId=\{group.id\} userId=\{currentUserId\}/);
+  assert.doesNotMatch(src,/withoutAlertRsvpParams|decideAlertRsvp|setSelectedRsvpEvent\(decision/);
+  const board = readFileSync(new URL('../src/components/home-games/HomeGameLineup.jsx', import.meta.url), 'utf8');
+  assert.match(board,/readAlertRsvpIntent\(window.location.search\)/);
+  assert.match(board,/intent==='ack' && wanted && board\?\.canReserve && !readOnly/);
 });

@@ -247,7 +247,7 @@ test('the guard is wired once, as the first line of the app fetch patch', () => 
     // (phase2-world-hub-css-media-and-query-hardening law), so it is not a static import.
     assert.doesNotMatch(app, /^import[^\n]*requestRunawayGuard/m);
     assert.match(app, /import\('\.\.\/src\/lib\/requestRunawayGuard\.mjs'\)\s*\.then\(\(guard\) => \{ stopRunawayRequest = guard\.stopRunawayRequest; \}\)/);
-    assert.match(app, /window\.fetch = function patchedFetch\(input, init\) \{\n\s*const runaway = stopRunawayRequest \? stopRunawayRequest\(input, init\) : null; if \(runaway\) return runaway;/);
+    assert.match(app, /window\.fetch = function patchedFetch\(input, init\) \{\n\s*const runaway = stopRunawayRequest \? stopRunawayRequest\(input, init\) : null; if \(runaway\) return plainRefusals \? plainRefusals\(input, runaway, window\.location\.origin\) : runaway;/);
     const guardSource = fs.readFileSync(path.join(ROOT, 'src/lib/requestRunawayGuard.mjs'), 'utf8');
     assert.doesNotMatch(guardSource, /setInterval|addEventListener|^import /m, 'pure: no timers, listeners or imports');
 });

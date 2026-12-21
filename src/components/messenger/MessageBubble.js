@@ -17,7 +17,7 @@ import { useMessageAttachmentSrc } from '../../lib/messenger/useMessageAttachmen
 import { parseMessageMedia, isMediaMessage, isVisualMediaKind, extractMediaDimensions, mediaThumbnailUrl, videoPreviewUrl } from '../../lib/messenger/messageMedia.mjs';
 import { isLiveInvite, liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
 import { isCallReceipt, parseCallReceipt } from '../../lib/messenger/callReceipt.mjs';
-import { reliabilityIncidentControls, reliabilityMessageParts } from '../../lib/messenger/reliabilityIncident.mjs';
+import { RELIABILITY_PLATFORM_SENDER_ID, reliabilityIncidentControls, reliabilityMessageParts } from '../../lib/messenger/reliabilityIncident.mjs';
 import { REACTION_EMOJIS, groupMessageReactions, hasUserReacted, normalizeMessageReactions, toggleMessageReaction } from '../../lib/messengerReactions.mjs';
 
 const URL_REGEX = /(https?:\/\/[^\s<]+)/g;
@@ -348,6 +348,27 @@ function MediaAttachmentView({ media, dimensions = null, isOwn, theme: C = defau
     );
 }
 MediaAttachmentView.displayName = 'MediaAttachmentView';
+
+// The sender separates sections with blank lines and entries with single
+// breaks. Agent transaction rows also separate each person's figures with pipes.
+function WeeklySummary({ content, agent }) {
+    return <article data-weekly-summary="" style={{ display: 'grid', gap: 16, lineHeight: 1.5,
+        overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', fontVariantNumeric: 'tabular-nums' }}>
+        {content.split(/(?:\r?\n){2,}/).map((block, index) => {
+            const lines = block.split(/\r?\n/);
+            return <section key={index} style={{ display: 'grid', gap: 5 }}>
+                {lines.map((line, row) => {
+                    const [label, ...figures] = agent ? line.split(' | ') : [line];
+                    const heading = figures.length > 0 || (row === 0 && (index === 0 || lines.length > 1));
+                    return <React.Fragment key={row}>
+                        {heading ? <strong>{label}</strong> : <div>{label}</div>}
+                        {figures.map((figure, i) => <div key={i} style={{ paddingInlineStart: 12 }}>{figure}</div>)}
+                    </React.Fragment>;
+                })}
+            </section>;
+        })}
+    </article>;
+}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 💬 MESSAGE CONTENT (MARKDOWN/HTML DETECTOR)
@@ -1332,6 +1353,12 @@ export function MessageBubble({
                                     {isOwn ? 'You unsent a message' : 'This message was unsent'}
                                 </span>
                             );
+                        }
+
+                        const agentSummary = meta?.kind === 'weekly_agent_transaction_summary';
+                        if (agentSummary || (meta?.kind === 'weekly_settlement_summary' && message.message_type === 'system'
+                            && message.sender_id === RELIABILITY_PLATFORM_SENDER_ID)) {
+                            return <WeeklySummary key="weekly-summary" content={content} agent={agentSummary} />;
                         }
 
                         // Photos, videos, GIFs and voice notes — current and

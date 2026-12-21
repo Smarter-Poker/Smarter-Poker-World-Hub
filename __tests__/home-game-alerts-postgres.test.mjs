@@ -525,6 +525,51 @@ async function scenario(clock) {
       'b6084e8b619474acbd947a1bc18c44e0','the post-image the migration declares as its live proof');
     const takeRequest=crypto.randomUUID();
     query(`UPDATE commander_home_members SET status='approved' WHERE user_id='${pending}'`);
+    // Real old-generation notice pending when the new producer goes live.
+    const moved=crypto.randomUUID();
+    opt(pending,['confirmed']);
+    controls(pending,'player',{muted:[],frequency:'all',zone:'UTC'});
+    query(`INSERT INTO commander_home_games(id,group_id,host_id,status,scheduled_date,start_time,timezone)
+      VALUES ('${moved}','${group}','${owner}','scheduled',current_date+2,'20:00','UTC');
+      INSERT INTO hg_decisions(game_id,confirmed_at) VALUES('${moved}',now());`);
+    const notices=`SELECT id FROM notifications WHERE data->>'purpose'='confirmed' AND data->>'game_id'='${moved}'`;
+    const ready=()=>Object.keys(JSON.parse(query(`SET ROLE service_role; SELECT hg_alert_dispatch(ARRAY(${notices}))`)));
+    const legacyNotice=query(notices);
+    assert.ok(legacyNotice);
+    query(`UPDATE commander_home_games SET status='scheduled' WHERE id='${g}'`);
+    apply(join(root,'supabase/migrations/20261221122017_home_game_confirmation_epoch.sql'));
+    apply(join(root,'supabase/migrations/20261221123546_home_game_alert_room_clock.sql'));
+    assert.deepEqual(ready(),[legacyNotice],'a still-current legacy confirmation survives the upgrade');
+    // This fixture has no hg_lifecycle, so reproduce its reset directly.
+    for(let i=1;i<=2;i++){
+      query(`UPDATE hg_decisions SET confirmed_at=NULL WHERE game_id='${moved}'`);
+      assert.deepEqual(ready(),[],'rescheduling invalidates pending confirmation');
+      query(`UPDATE hg_decisions SET confirmed_at=now() WHERE game_id='${moved}';
+             UPDATE hg_decisions SET confirmed_at=coalesce(confirmed_at,now()) WHERE game_id='${moved}'`);
+      assert.equal(+query(`SELECT count(*) FROM (${notices}) n`),i+1,'one confirmation per transition, none for retry');
+      const current=query(`${notices} AND data->>'confirmation_epoch'=(SELECT extract(epoch FROM confirmed_at)::text FROM hg_decisions WHERE game_id='${moved}')`);
+      assert.ok(current);
+      assert.deepEqual(ready(),[current],'only the latest confirmation can dispatch');
+    }
+    // Same local time, changed instant. Keep the legacy receipt and
+    // suppress a superseded reminder even if both windows overlap.
+    opt(owner,['deadline']);
+    query(`UPDATE hg_decisions SET confirmed_at=NULL WHERE game_id='${g}'; SELECT smarter_private.hg_match_due();`);
+    assert.equal(total('deadline'),1,'no duplicate after migration');
+    for (const [zone,expected] of [['Etc/GMT+1',2],['Etc/GMT+2',3],['Etc/GMT+2',3]]) {
+      query(`UPDATE commander_home_games SET timezone='${zone}' WHERE id='${g}'; SELECT smarter_private.hg_match_due();`);
+      assert.equal(total('deadline'),expected,'one reminder per start time');
+    }
+    const latestDeadline=query(`SELECT id FROM notifications WHERE data->>'purpose'='deadline' AND data->>'game_id'='${g}' AND data ? 'decision_epoch' ORDER BY created_at DESC LIMIT 1`);
+    assert.ok(latestDeadline);
+    const dispatch=query(`SET ROLE service_role; SELECT hg_alert_dispatch(ARRAY(
+       SELECT id FROM notifications WHERE data->>'purpose'='deadline' AND data->>'game_id'='${g}' AND data ? 'decision_epoch'))`);
+    assert.deepEqual(Object.keys(JSON.parse(dispatch)),[latestDeadline],'only the current tagged deadline is eligible');
+    query(`UPDATE commander_home_groups SET timezone='Pacific/Kiritimati' WHERE id='${group}';
+      UPDATE commander_home_games SET timezone=NULL WHERE id='${g}'`);
+    assert.equal(query(`SELECT smarter_private.hg_match_eligible('${g}','${owner}','deadline')`),'f','room date applies when event zone is absent');
+    query(`UPDATE commander_home_groups SET timezone='UTC' WHERE id='${group}'`);
+    assert.equal(query(`SELECT smarter_private.hg_match_eligible('${g}','${owner}','deadline')`),'t','same wall time in the new room zone is eligible');
     const takeSend=()=>caller(owner,`SELECT hg_target_announcement('${group}','${second}','unanswered',null,'Seats Open',true,'${takeRequest}')`);
     const takesBefore=Number(query("SELECT count(*) FROM trust_takes WHERE kind='announcement'"));
     const sentOnce=takeSend();

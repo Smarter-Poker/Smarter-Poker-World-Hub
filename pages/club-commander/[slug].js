@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
+import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
 import {
   COMMANDER_PAGES,
   COMMANDER_SITE_URL,
@@ -208,6 +209,8 @@ export default function ClubCommanderDetailPage({ slug }) {
             ))}
           </ul>
         </section>
+
+        {page.slug === 'pricing' ? <CommanderRoiCalculator /> : null}
 
         <SmarterScheduleEmbedBox
           label="Embed Live Club Commander Floor & Tournament Schedules Free"

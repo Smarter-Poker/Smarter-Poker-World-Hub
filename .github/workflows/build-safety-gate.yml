@@ -319,6 +319,7 @@ jobs:
           __tests__/home-game-operations-page.test.mjs
           __tests__/home-game-desk-phase.test.mjs
           __tests__/home-game-tonight-card.test.mjs
+          __tests__/home-game-schedule-refresh.test.mjs
           __tests__/home-game-preferred-seat.test.mjs
           __tests__/home-game-amenity-filters.test.mjs
           __tests__/home-game-open-seats-nearby.test.mjs

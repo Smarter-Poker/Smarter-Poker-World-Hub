@@ -3,6 +3,7 @@ import { QUEUEABLE, applyLocally, createOfflineQueue, isRefusal, lineupSender } 
 import { t } from '../../lib/home-games/i18n.mjs';
 import { supabase } from '../../lib/supabase';
 import Router from 'next/router';
+import { readAlertRsvpIntent } from '../../lib/home-games/alertRsvpIntent.mjs';
 import {calendarFile} from '../../lib/home-games/playerSchedule.mjs';
 import { PlayerTicket, HostCommand, policies } from './GameNightControls';
 import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
@@ -15,34 +16,8 @@ import { preferredSeatChoices } from '../../lib/home-games/preferredSeat.mjs';
 import styles from './HomeGameLineup.module.css';
 import HomePokerTable from './HomePokerTable';
 
-// One broadcast channel per room, even when an event is open in a dialog
-// over the social page. Closing that dialog must leave the page subscribed.
-const rooms = new Map();
-export function listenToLineup(groupId, invalidate, setConnected=()=>{}) {
-  let room = rooms.get(groupId);
-  if (!room) {
-    room = {listeners:new Map(),connected:false};
-    rooms.set(groupId,room);
-    room.channel = supabase.channel('hg-board-' + groupId)
-      .on('broadcast',{event:'changed'},() => room.listeners.forEach((_,fn) => fn()))
-      .subscribe(status => {
-        room.connected = status === 'SUBSCRIBED';
-        room.listeners.forEach((set,fn) => {
-          set(room.connected);
-          if (room.connected) fn();
-        });
-      });
-  }
-  room.listeners.set(invalidate,setConnected);
-  setConnected(room.connected);
-  return () => {
-    room.listeners.delete(invalidate);
-    if (!room.listeners.size) {
-      rooms.delete(groupId);
-      supabase.removeChannel(room.channel);
-    }
-  };
-}
+import { listenToLineup, lineupConnected } from './listenToLineup';
+export { listenToLineup };
 
 export default function HomeGameLineup({ groupId, userId, eventId, arrival=false, embedded = false, readOnly = false, pickerOptions, area = '' }) {
   return groupId && userId ? <Lineup key={groupId + userId + (eventId || "")} area={area} pickerOptions={pickerOptions} eventId={eventId} arrival={arrival} embedded={embedded} readOnly={readOnly} groupId={groupId} userId={userId} /> : null;
@@ -149,7 +124,7 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
     }
     function reconnect() {
       if (!active) return;
-      setConnected(!!rooms.get(groupId)?.connected);
+      setConnected(lineupConnected(groupId));
       refresh();
     }
     function visibility() {
@@ -163,10 +138,9 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
     }
     function selectLink() {
       if (embedded || eventId) return;
-      const query = new URLSearchParams(window.location.search);
-      const id = query.get('lineupEvent');
-      setSelected(id || '');
-      setIntent(id ? query.get('rsvpAction') || '' : '');
+      const link = readAlertRsvpIntent(window.location.search);
+      setSelected(link?.eventId || '');
+      setIntent(link?.action || '');
     }
     selectLink();
     Router.events.on('routeChangeComplete', selectLink);
@@ -191,8 +165,8 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
   const wanted = eventId || selected;
   const game = wanted ? events.find(g => g.id === wanted) : events[0];
   useEffect(() => {
-    if (game && !embedded && window.location.hash === '#lineup') document.getElementById('lineup')?.scrollIntoView();
-  }, [game?.id, embedded, intent]);
+    if ((game || (board && wanted)) && !embedded && window.location.hash === '#lineup') document.getElementById('lineup')?.scrollIntoView();
+  }, [game?.id, Boolean(board), wanted, embedded, intent]);
   useEffect(() => {
     if (!board || readOnly) return;
     const table=game?.tables.find(t=>t.seats.some(s=>s.mine));

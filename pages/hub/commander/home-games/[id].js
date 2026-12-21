@@ -11,7 +11,7 @@ import RsvpForm from '../../../../src/components/commander/home-games/RsvpForm';
 import TournamentList from '../../../../src/components/home-games/TournamentList';
 import PlayerRating from '../../../../src/components/commander/home-games/PlayerRating';
 import { supabase } from '../../../../src/lib/supabase';
-import { getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
+import { ensureAuthReady, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import { toast } from '../../../../src/stores/toastStore';
 import { safeCopyToClipboard } from '../../../../src/lib/clipboard';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
@@ -23,7 +23,12 @@ import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import CasinoActionDialog from '../../../../src/components/poker-near-me/CasinoActionDialog';
 import { gameClock, gameIsPast } from '../../../../src/lib/home-games/playerSchedule.mjs';
-import { readAlertRsvpIntent, decideAlertRsvp, withoutAlertRsvpParams } from '../../../../src/lib/home-games/alertRsvpIntent.mjs';
+import dynamic from 'next/dynamic';
+
+const HomeGameLineup = dynamic(() => import('../../../../src/components/home-games/HomeGameLineup'), {
+  ssr: false,
+  loading: () => <p role="status">Loading Game Lineup…</p>,
+});
 
 // Phase 41/bug-hunt-zero: idempotency-token generator. Used on every
 // state-changing POST in this page so a timeout-then-retry doesn't
@@ -220,22 +225,6 @@ export default function HomeGameDetailPage() {
     onClose: () => setShowShareModal(false),
   });
 
-  // Get current user ID from token on mount
-  useEffect(() => {
-    (async () => {
-    const token = getAccessToken();
-
-    if (token) {
-      try {
-        const payload = JSON.parse(atob(token.split('.')[1]));
-        setCurrentUserId(payload.sub);
-      } catch (e) {
-        console.warn('Failed to decode token:', e);
-      }
-    }
-    })();
-  }, []);
-
   // Fetch group data
   const fetchGroup = useCallback(async () => {
       const controller = new AbortController();
@@ -243,6 +232,8 @@ export default function HomeGameDetailPage() {
     if (!id) return;
 
     try {
+      const user = await ensureAuthReady(supabase);
+      setCurrentUserId(user?.id ?? null);
       const token = getAccessToken();
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
@@ -297,18 +288,9 @@ export default function HomeGameDetailPage() {
         console.warn('[home-games/[id]] tournaments fetch threw:', trnErr);
       }
       if (membersData.success || membersData.members) {
-        setMembers(membersData.members || membersData.data?.members || []);
-        // Check if current user is a member (using decoded token ID)
-        const token = getAccessToken();
-        let userId = null;
-        if (token) {
-          try {
-            const payload = JSON.parse(atob(token.split('.')[1]));
-            userId = payload.sub;
-          } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
-        }
-        const membership = (membersData.members || []).find(m => m.user_id === userId);
-        setUserMembership(membership);
+        const roster = membersData.members || membersData.data?.members || [];
+        setMembers(roster);
+        setUserMembership(user?.id ? roster.find(m => m.user_id === user.id) : null);
       }
 
       // Posts/announcements
@@ -412,29 +394,6 @@ export default function HomeGameDetailPage() {
     // Keyed on the game id set, not the array identity - see gameIdsKey above.
     // Without this the five review fetches re-ran on every single RSVP.
   }, [gameIdsKey]);
-
-  // An alert for a group without a social page links here with
-  // ?lineupEvent=<event>&rsvpAction=<action>. This page has no lineup board,
-  // so the link used to land on a page that asked nothing. Once the group,
-  // its games and the viewer's membership are known, open the RSVP dialog
-  // for an approved member (never the host, a past or a cancelled game), then
-  // drop the parameters without a reload so a refresh does not reopen it.
-  const alertIntentHandled = useRef(false);
-  useEffect(() => {
-    if (alertIntentHandled.current || loading || !group || typeof window === 'undefined') return;
-    const intent = readAlertRsvpIntent(window.location.search);
-    if (!intent) return;
-    if (currentUserId == null && getAccessToken()) return; // identity still decoding
-    alertIntentHandled.current = true;
-    const decision = decideAlertRsvp({
-      intent,
-      events,
-      isHost: Boolean(currentUserId) && group.owner_id === currentUserId,
-      membershipStatus: userMembership?.status,
-    });
-    if (decision.open) setSelectedRsvpEvent(decision.event);
-    window.history.replaceState(window.history.state, '', withoutAlertRsvpParams(window.location.pathname + window.location.search + window.location.hash));
-  }, [loading, group, events, userMembership, currentUserId]);
 
   // Join group
   async function handleJoin() {
@@ -861,6 +820,12 @@ export default function HomeGameDetailPage() {
               <div className="mt-2"><ReportHomeGame groupId={group.id || id} target="host" /></div>
             )}
           </div>
+
+          {/* The lineup reads the event and action together, including receipts for
+              cancelled games missing from the upcoming list. Never auto-submit. */}
+          {group.id === id && currentUserId && typeof router.query.lineupEvent === 'string' && router.query.lineupEvent && (
+            <HomeGameLineup groupId={group.id} userId={currentUserId} area={[group.city, group.state].filter(Boolean).join(', ')} />
+          )}
 
           {/* Tournaments (host mode = Edit + Cancel buttons).
               Edit navigates to the manage page; Cancel calls cancel_home_game
