@@ -43,6 +43,8 @@ import {
     FLASHCARD_SAVE_MIN_INTERVAL_MS, FLASHCARD_SAVE_PAUSE_MS, FLASHCARD_SAVE_WINDOW_MS,
     FLASHCARD_TIMED_SAVE_CEILING, classifySnapshotSaveResponse, createSnapshotSaveCoalescer,
 } from '../src/lib/training/snapshotSaveCoalescer.mjs';
+// 2026-12-21: ceilings use the shared closed-window count (window / gap + 1), not Math.ceil.
+import { mostCallsInWindow } from '../src/lib/requestPace/windowCeiling.mjs';
 
 const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 let sessions = 0;
@@ -97,7 +99,7 @@ test('a refusal is waited out for exactly what the server said, from the header 
 // 1. Leak Finder audit progress
 // ════════════════════════════════════════════════════════════════════════════
 test('the audit caps are computed from the poll interval, and progress asks no longer share the start allowance', () => {
-    assert.equal(LEAK_AUDIT_POLL_CEILING, Math.ceil(LEAK_AUDIT_WINDOW_MS / LEAK_AUDIT_POLL_INTERVAL_MS) * LEAK_AUDIT_OPEN_VIEWS);
+    assert.equal(LEAK_AUDIT_POLL_CEILING, mostCallsInWindow(LEAK_AUDIT_POLL_INTERVAL_MS, LEAK_AUDIT_WINDOW_MS) * LEAK_AUDIT_OPEN_VIEWS);
     assert.equal(LEAK_AUDIT_LIMITS.read.max, LEAK_AUDIT_POLL_CEILING + LEAK_AUDIT_DIRECT_READ_ALLOWANCE);
     assert.equal(LEAK_AUDIT_LIMITS.write.max, LEAK_AUDIT_START_ALLOWANCE);
     assert.equal(LEAK_AUDIT_LIMITS.read.windowMs, LEAK_AUDIT_WINDOW_MS);
@@ -192,10 +194,10 @@ test('the Leak Finder hook polls on the shared interval and hands refusals to th
 // 2 + 3. Recording Training answers
 // ════════════════════════════════════════════════════════════════════════════
 test('the answer caps are computed from the Arena\'s pace and table count', () => {
-    assert.equal(ANSWERS_PER_TABLE_CEILING, Math.ceil(ANSWER_WINDOW_MS / (SPEED_GRIND_ADVANCE_DELAY_MS + FASTEST_DECISION_MS)));
-    assert.equal(ANSWERS_PER_PERSON_CEILING, Math.ceil(ANSWER_WINDOW_MS / FASTEST_DECISION_MS));
+    assert.equal(ANSWERS_PER_TABLE_CEILING, mostCallsInWindow(SPEED_GRIND_ADVANCE_DELAY_MS + FASTEST_DECISION_MS, ANSWER_WINDOW_MS));
+    assert.equal(ANSWERS_PER_PERSON_CEILING, mostCallsInWindow(FASTEST_DECISION_MS, ANSWER_WINDOW_MS));
     assert.equal(LIVE_ANSWER_CEILING, Math.min(ANSWERS_PER_TABLE_CEILING * MAX_SIMULTANEOUS_TABLES, ANSWERS_PER_PERSON_CEILING));
-    assert.equal(OUTBOX_FLUSH_CEILING, RECORD_OUTBOX_MAX_ENTRIES + Math.ceil(ANSWER_WINDOW_MS / OUTBOX_RETRY_BACKOFF_MS) * OUTBOX_MAX_FAILURES_PER_RUN);
+    assert.equal(OUTBOX_FLUSH_CEILING, RECORD_OUTBOX_MAX_ENTRIES + mostCallsInWindow(OUTBOX_RETRY_BACKOFF_MS, ANSWER_WINDOW_MS) * OUTBOX_MAX_FAILURES_PER_RUN);
     assert.equal(ANSWER_RECORDING_LIMIT.max, LIVE_ANSWER_CEILING + OUTBOX_FLUSH_CEILING);
     assert.equal(NEXT_STREET_LIMIT.max, LIVE_ANSWER_CEILING);
     assert.equal(ANSWER_RECORDING_LIMIT.windowMs, ANSWER_WINDOW_MS);
@@ -366,7 +368,7 @@ test('a whole minute of answers against a failing server cannot push re-sends pa
         await flushAnswerOutbox(failing, 'user-1', { pacer, storage });
         clock.t += SPEED_GRIND_ADVANCE_DELAY_MS;
     }
-    const failedBudget = Math.ceil(ANSWER_WINDOW_MS / OUTBOX_RETRY_BACKOFF_MS) * OUTBOX_MAX_FAILURES_PER_RUN;
+    const failedBudget = mostCallsInWindow(OUTBOX_RETRY_BACKOFF_MS, ANSWER_WINDOW_MS) * OUTBOX_MAX_FAILURES_PER_RUN;
     assert.ok(calls <= failedBudget, `${calls} failed re-sends in a minute; the budget is ${failedBudget}`);
     assert.ok(calls >= OUTBOX_MAX_FAILURES_PER_RUN, 'it does keep trying');
     assert.equal(loadTrainingOutbox('user-1', null, storage).length, RECORD_OUTBOX_MAX_ENTRIES, 'unsent answers stay queued');

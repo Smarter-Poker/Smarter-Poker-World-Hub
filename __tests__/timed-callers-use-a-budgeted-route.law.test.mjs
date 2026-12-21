@@ -36,6 +36,8 @@ import { rateLimit } from '../src/lib/apiRateLimit.js';
 import {
     MAX_OPEN_TABLES, TABLE_ENDPOINT_LIMITS, TABLE_REQUEST_WINDOW_MS, TOURNAMENT_DIRECT_CALLS_PER_WINDOW, TOURNAMENT_STATE_POLL_MS,
 } from '../src/lib/poker-engine/tableRequestBudget.mjs';
+// 2026-12-21: ceilings use the shared closed-window count (window / gap + 1), not Math.ceil.
+import { mostCallsInWindow } from '../src/lib/requestPace/windowCeiling.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const READ = 120; // LIMITS.read
@@ -293,7 +295,7 @@ test('a paced page waits its own delay when the route has been quiet, and no cap
 });
 
 test('the tournament poll of every open table fits its cap, and the cap is computed', () => {
-    const polls = MAX_OPEN_TABLES * Math.ceil(TABLE_REQUEST_WINDOW_MS / TOURNAMENT_STATE_POLL_MS);
+    const polls = MAX_OPEN_TABLES * mostCallsInWindow(TOURNAMENT_STATE_POLL_MS, TABLE_REQUEST_WINDOW_MS);
     assert.equal(TABLE_ENDPOINT_LIMITS['poker/engine/tournament'], polls + TOURNAMENT_DIRECT_CALLS_PER_WINDOW);
     assert.ok(polls > 30, 'four tables poll more than the 30 a minute the route used to allow');
     const request = { url: '/api/poker/engine/tournament', headers: { 'x-real-ip': '10.8.0.2', authorization: `Bearer ${'u'.repeat(72)}` } };

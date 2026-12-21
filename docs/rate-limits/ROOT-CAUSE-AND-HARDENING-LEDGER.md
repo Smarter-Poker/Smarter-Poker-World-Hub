@@ -43,6 +43,8 @@ computed from the pacing, and a test drives the real page code against the real 
 | Mail and billed lookups | A stranger could be mailed, or Google lookups billed, past the cap by reaching a new server | `email/verify-code`, `news/subscribe` and `social/geocode-locations` had only the in-memory limiter | Counted in Postgres, by account or by address (`src/lib/security/crossServerCaps.mjs`) | `money-and-mail-caps-are-counted-across-servers.law.test.mjs` |
 | Same-hour visibility | A day could pass before the digest showed a refusal spike; an unreadable guess counter was only a console line | Refusals reached the owner once a day | `src/lib/rateLimitRefusalAlert.mjs` emails within the hour (one per route per hour, claimed in the database); an unreadable counter is recorded as `unavailable:...` | `limiter-refusals-are-recorded-and-reported.law.test.mjs`, marker `RATELIMIT-REFUSAL-ALERT-1` |
 | Commander staff PIN (Commander repository) | The per-address burst cap on PIN guesses could be dodged with a made-up header | `verify-pin.js` and 15 other routes read the leftmost `X-Forwarded-For` | One shared `src/lib/trustedClientAddress.js` | `tests/unit/staffPinGuessesAreCountedByRealAddress.law.test.js` |
+| Ceilings one call short (messenger saves and re-reads, Trivia review list and solo answers, Training answers and next street, Leak Finder progress, table presence, state reads and tournament poll) | A page running every timer and allowance at full pace was refused 1 to 8 calls in a minute | Seven budget files computed "calls per window" as `Math.ceil(window / gap)`. A limiter window starts on a request and is closed at both ends, so calls exactly one gap apart fit `window / gap + 1` times; every delay in use divides 60 s exactly, so each ceiling was one short per timer | `src/lib/requestPace/windowCeiling.mjs` (`mostCallsInWindow`) is the one formula; caps moved 280 to 282, 400 to 402, 79 to 80, 119 to 120, 154 to 158, 120 to 121, 80 to 82, 64 to 68, 600 to 608, 60 to 64 | `many-players-at-full-pace-are-never-refused.law.test.mjs`, marker `LOAD-MODEL-MANY-PLAYERS-1` |
+| Every cap (the proof) | Each cap was proven with one simulated player; the shared-address flaw was found by hand | No test drove a room of players | The law drives the real limiter with 200 signed-in players on one address and on their own addresses for five simulated minutes at each route's designed worst case, the stated number of signed-out people on one address, and 3x pace; a budget file, paced route or budgeted route without a row fails it | same test |
 
 ## Found on the way, not part of the report
 
@@ -62,8 +64,8 @@ computed from the pacing, and a test drives the real page code against the real 
   buttons about 400px. The buttons now arrive with the intro (measured 0.1019 before, 0.0008 after).
 
 - `/hub/trivia/settings` moved its button off screen when the settings arrived (0.0348 to 0.0008), the same shape as
-  Endless. `/hub/trivia/study` is at 0.0245 and is NOT fixed: its heading re-wraps when the web font arrives, which is
-  a site-wide font decision.
+  Endless. `/hub/trivia/study` was at 0.0245 because its heading re-wraps when the web font arrives (fixed
+  the same day, see the Rajdhani note below).
 - The first version of the account-counting rule checked HS256 only. Production signs sign-in tokens with ES256, so
   the rule did nothing live until the ES256 check followed an hour later. A rule about production tokens is checked
   against what production publishes before it is called done.
@@ -76,6 +78,16 @@ computed from the pacing, and a test drives the real page code against the real 
   `security.txt` is renewed.
 - Test runs wrote Trivia speed samples to production; the route now stores only when `VERCEL_ENV` is `production`.
   Still open: store funnel events, invite funnel events and search telemetry are written by test browsers too.
+- Signed-out people behind one address share ONE person's allowance on four routes, and no budget file says how
+  many people it supports: venue search (`VENUE_SEARCH`, 120), the public club floor (`CLUB_FLOOR_REFRESH`, 120), the
+  promo code check at sign-up (`PROMO_CODE_CHECK`, 30) and reels telemetry (`REELS_TELEMETRY_LIMIT`, 120). Two
+  signed-out people in one room at the designed worst case pass each cap. The load-model law records the number (1)
+  so it cannot change unnoticed. NOT fixed: the right size for a room is a product decision, and for the promo check a
+  larger number is more guesses. The speed beacon is the one signed-out route that states its number (20 tabs).
+- `/hub/trivia/study` (0.0245) and `/hub/trivia/mixed` (0.0146) are fixed: the stand-in faces for the Rajdhani heading
+  font are declared per weight and per installed font in `styles/smarterdesign.css`
+  (`rajdhani-fallback-keeps-heading-lines.law.test.mjs`, marker `RAJDHANI-FALLBACK-METRICS-1`). The automatic stand-in
+  matched the regular weight only, and only where Arial is installed. The font is still not preloaded.
 
 ## Rules that follow
 
@@ -90,3 +102,6 @@ computed from the pacing, and a test drives the real page code against the real 
 7. A signed-in person is counted by account. Do not add a per-address cap in front of a route that signed-in people in
    one room use together.
 8. A refused write is never re-sent by shared code. Only the caller can say a write is safe to repeat.
+9. "Calls per window" for a gap is `mostCallsInWindow(gap, window)`, never `Math.ceil(window / gap)`.
+10. A cap is proven with a room of players at the designed worst case, on one address and on separate addresses. A new
+   budget file gets a row in `many-players-at-full-pace-are-never-refused.law.test.mjs`.
