@@ -44,6 +44,10 @@ export function sealPrefillToken(input = {}, { ttlSeconds = DEFAULT_PREFILL_TOKE
   const cleanOffer = normalizeKingsClubAdOffer(input.offer ?? input.offerType ?? input.adOffer);
   const cleanAdId = typeof input.adId === 'string' && input.adId.trim() ? input.adId.trim().slice(0, 64) : '';
   const cleanFormId = typeof input.formId === 'string' && input.formId.trim() ? input.formId.trim().slice(0, 64) : '';
+  const rawLeadId = input.leadgenId ?? input.leadId;
+  const cleanLeadId = (typeof rawLeadId === 'string' || typeof rawLeadId === 'number') && /^[0-9]{5,32}$/.test(String(rawLeadId).trim())
+    ? String(rawLeadId).trim()
+    : '';
   if (!clean.firstName && !clean.lastName && !clean.email && !clean.phone && !cleanOffer) return null;
   const payload = {
     v: TOKEN_VERSION,
@@ -55,6 +59,7 @@ export function sealPrefillToken(input = {}, { ttlSeconds = DEFAULT_PREFILL_TOKE
     ...(cleanOffer ? { o: cleanOffer } : {}),
     ...(cleanAdId ? { aid: cleanAdId } : {}),
     ...(cleanFormId ? { fid: cleanFormId } : {}),
+    ...(cleanLeadId ? { lid: cleanLeadId } : {}),
   };
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
@@ -91,12 +96,14 @@ export function openPrefillToken(rawToken, { now = Date.now(), secret } = {}) {
     const offer = normalizeKingsClubAdOffer(parsed.o);
     const adId = typeof parsed.aid === 'string' && parsed.aid.trim() ? parsed.aid.trim().slice(0, 64) : '';
     const formId = typeof parsed.fid === 'string' && parsed.fid.trim() ? parsed.fid.trim().slice(0, 64) : '';
+    const leadgenId = typeof parsed.lid === 'string' && /^[0-9]{5,32}$/.test(parsed.lid.trim()) ? parsed.lid.trim() : '';
     if (!clean.firstName && !clean.lastName && !clean.email && !clean.phone && !offer) return null;
     return {
       ...clean,
       ...(offer ? { offer } : {}),
       ...(adId ? { adId } : {}),
       ...(formId ? { formId } : {}),
+      ...(leadgenId ? { leadgenId } : {}),
     };
   } catch {
     return null;

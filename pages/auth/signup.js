@@ -38,7 +38,7 @@ import SignupWelcome from '../../src/components/auth/SignupWelcome';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { trackMetaOnce, trackMetaActivation } from '../../src/lib/meta/pixel';
-import { hasPrefillParams, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
+import { hasPrefillParams, readPrefillPhone, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 import { resolveClubInvitePromo } from '../../src/lib/clubInvitePromo.mjs';
 import { inferKingsClubAdOfferFromCampaign, normalizeKingsClubAdOffer } from '../../src/lib/acquisition/kingsClubAdOffers.mjs';
 import { SIGNUP_AVATAR_OPTIONS, sanitizeSignupAvatarUrl } from '../../src/lib/signupAvatars.mjs';
@@ -423,7 +423,7 @@ export async function getServerSideProps({ req, res, query }) {
     if (!referral && typeof rawInvite === 'string' && rawInvite.trim()) {
       referral = await binding.bindSignupReferral(req, res, rawInvite.trim(), 'club');
     }
-    if (referral?.kind === 'club' && requestedOffer && !referral.adOffer && typeof binding.upgradeSignupReferralOffer === 'function') {
+    if (referral?.kind === 'club' && (requestedOffer || initialPrefill?.adId || initialPrefill?.formId) && typeof binding.upgradeSignupReferralOffer === 'function') {
       referral = binding.upgradeSignupReferralOffer(req, res, {
         adOffer: requestedOffer,
         adId: initialPrefill?.adId || null,
@@ -957,6 +957,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             city: formData.city || undefined,
             state: formData.outsideUs ? undefined : (formData.state || undefined),
             country: formData.outsideUs ? (formData.country || undefined) : 'US',
+            phone: initialPrefill?.phone || (typeof readPrefillPhone === 'function' ? readPrefillPhone() : '') || undefined,
+            leadId: initialPrefill?.leadgenId || undefined,
             authMethod: 'oauth',
             accessToken: token,
             posthog: false,
@@ -1702,6 +1704,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               city: formData.city || undefined,
               state: formData.outsideUs ? undefined : (formData.state || undefined),
               country: formData.outsideUs ? (formData.country || undefined) : 'US',
+              phone: initialPrefill?.phone || (typeof readPrefillPhone === 'function' ? readPrefillPhone() : '') || undefined,
+              leadId: initialPrefill?.leadgenId || undefined,
               authMethod: 'email',
               accessToken: authData?.session?.access_token,
               posthog: false,
@@ -1761,6 +1765,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               city: formData.city || undefined,
               state: formData.outsideUs ? undefined : (formData.state || undefined),
               country: formData.outsideUs ? (formData.country || undefined) : 'US',
+              phone: initialPrefill?.phone || (typeof readPrefillPhone === 'function' ? readPrefillPhone() : '') || undefined,
+              leadId: initialPrefill?.leadgenId || undefined,
               authMethod: 'email',
               accessToken: session?.access_token,
               posthog: false,
@@ -1870,6 +1876,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           city: formData.city || undefined,
           state: formData.outsideUs ? undefined : (formData.state || undefined),
           country: formData.outsideUs ? (formData.country || undefined) : 'US',
+          phone: initialPrefill?.phone || (typeof readPrefillPhone === 'function' ? readPrefillPhone() : '') || undefined,
+          leadId: initialPrefill?.leadgenId || undefined,
           authMethod: 'email',
           accessToken: verifyData?.session?.access_token,
           posthog: false,

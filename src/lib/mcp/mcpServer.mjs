@@ -2679,6 +2679,34 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: 'get_club_commander_info',
+    description: 'Returns authoritative Smarter.Poker Club Commander B2B poker room management software facts, pricing/hardware ROI estimate (vs legacy on-premise servers like Bravo Poker Live and PokerAtlas TableCaptain), 13 feature/comparison/migration URLs, 10 U.S. state market pages, free room audit, printable blind structure sheets, and zero-cookie website embed builder.',
+    annotations: {
+      title: 'Get Club Commander Poker Room Software Info & Hardware ROI',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topic: {
+          type: 'string',
+          description: 'Optional focus topic: "overview", "pricing", "bravo", "pokeratlas", "embeds", "audit", "blind-structures", or a U.S. state slug (e.g. "texas", "florida", "nevada").',
+        },
+        tables: {
+          type: 'number',
+          description: 'Optional poker table count (2-60) for first-year legacy hardware vs cloud ROI comparison.',
+        },
+        tv_screens: {
+          type: 'number',
+          description: 'Optional floor TV display count (1-20) for first-year legacy TV box CapEx comparison.',
+        },
+      },
+    },
+  },
 ];
 
 export const MCP_PROMPTS = [
@@ -8595,6 +8623,52 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           ],
         };
       }
+    }
+
+    case 'get_club_commander_info': {
+      const tables = Math.max(2, Math.min(60, Number(args.tables) || 14));
+      const tvScreens = Math.max(1, Math.min(20, Number(args.tv_screens) || 4));
+      const legacyHardwareCapEx = 6500 + tvScreens * 650;
+      const legacyAnnualSub = tables * 45 * 12;
+      const topic = String(args.topic || 'overview').trim().toLowerCase();
+      const payload = {
+        product: 'Club Commander By Smarter.Poker',
+        category: 'Cloud B2B Poker Room Management Software',
+        topic,
+        hubUrl: `${base}/club-commander`,
+        markdownUrl: `${base}/club-commander.md`,
+        liveConsoleUrl: `${base}/hub/commander`,
+        claimVenueUrl: `${base}/hub/poker-near-me/claim-venue`,
+        roomAuditUrl: `${base}/club-commander/room-audit`,
+        embedsUrl: `${base}/club-commander/embeds`,
+        blindStructuresUrl: `${base}/club-commander/blind-structures`,
+        pricingUrl: `${base}/club-commander/pricing`,
+        comparisons: {
+          vsBravoPokerLive: `${base}/club-commander/vs-bravo-poker-live`,
+          vsPokerAtlasTableCaptain: `${base}/club-commander/vs-pokeratlas-tablecaptain`,
+          migrateFromBravo: `${base}/club-commander/migrate-from-bravo-poker-live`,
+          migrateFromTableCaptain: `${base}/club-commander/migrate-from-pokeratlas-tablecaptain`,
+        },
+        localizedHubs: {
+          es: `${base}/es/club-commander`,
+          pt: `${base}/pt/club-commander`,
+        },
+        stateMarkets: ['texas', 'florida', 'california', 'nevada', 'michigan', 'illinois', 'pennsylvania', 'new-jersey', 'ohio', 'oklahoma'].map(
+          (st) => `${base}/club-commander/states/${st}`,
+        ),
+        hardwareRoiEstimate: {
+          tables,
+          tvScreens,
+          legacyServerAndTvBoxCapExUsd: legacyHardwareCapEx,
+          estimatedLegacyYear1TotalUsd: legacyHardwareCapEx + legacyAnnualSub,
+          clubCommanderHardwareCapExUsd: 0,
+          estimatedHardwareSavedUsd: legacyHardwareCapEx,
+          deploymentModel: '100% Cloud Browser, Standard Tablets & Smart TVs (Zero Proprietary Servers)',
+        },
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
     }
 
     default:

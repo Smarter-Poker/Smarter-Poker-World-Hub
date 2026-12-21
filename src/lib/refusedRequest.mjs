@@ -54,8 +54,21 @@ function wholeSeconds(waitMs) {
 /** The sentence a person reads. Title Case, no em dash, never the server's text. */
 export function refusalMessage(waitMs, { retrying = false } = {}) {
     const seconds = wholeSeconds(waitMs);
-    const unit = seconds === 1 ? 'Second' : 'Seconds';
-    return `Slow Down A Moment. ${retrying ? 'Retrying' : 'Try Again'} In ${seconds} ${unit}.`;
+    // An hourly or daily cap names its real wait, never a made-up 61 seconds.
+    const [count, unit] = seconds > 5400 ? [Math.ceil(seconds / 3600), 'Hour'] : seconds > 90 ? [Math.ceil(seconds / 60), 'Minute'] : [seconds, 'Second'];
+    return `Slow Down A Moment. ${retrying ? 'Retrying' : 'Try Again'} In ${seconds > 90 ? 'About ' : ''}${count} ${unit}${count === 1 ? '' : 's'}.`;
+}
+
+/** The longest wait this module will sit out by itself before sending again. */
+export const REFUSAL_LONGEST_AUTOMATIC_WAIT_MS = 61_000;
+
+/** The wait the server actually named (up to a day), for wording. Never used to schedule a retry. */
+export function statedRefusalWaitMs(subject, payload = null) {
+    if (Number.isFinite(Number(subject?.retryAfterMs)) && Number(subject.retryAfterMs) > 0) {
+        return Math.min(86_400_000, Math.max(1_000, Math.ceil(Number(subject.retryAfterMs))));
+    }
+    const body = payload ?? (Number.isFinite(Number(subject?.retryAfter)) ? { retryAfter: subject.retryAfter } : null);
+    return retryAfterMs(subject, body, { maxMs: 86_400_000 });
 }
 
 /**
@@ -69,14 +82,12 @@ export function refusalMessage(waitMs, { retrying = false } = {}) {
 export function describeRefusal(subject, payload = null, { retrying = false } = {}) {
     const status = Number(subject?.status ?? subject?.statusCode ?? payload?.status);
     if (status !== 429) return { refused: false, waitMs: 0, message: '' };
-    let waitMs;
-    if (Number.isFinite(Number(subject?.retryAfterMs)) && Number(subject.retryAfterMs) > 0) {
-        waitMs = Math.min(61_000, Math.max(1_000, Math.ceil(Number(subject.retryAfterMs))));
-    } else {
-        const body = payload ?? (Number.isFinite(Number(subject?.retryAfter)) ? { retryAfter: subject.retryAfter } : null);
-        waitMs = retryAfterMs(subject, body);
-    }
-    return { refused: true, waitMs, message: refusalMessage(waitMs, { retrying }) };
+    const statedMs = statedRefusalWaitMs(subject, payload);
+    // The wait used for scheduling is the stated one, bounded to what this module sits out.
+    const waitMs = Math.min(REFUSAL_LONGEST_AUTOMATIC_WAIT_MS, statedMs);
+    // A wait longer than this module sits out is never worded as "Retrying": nothing will retry it.
+    const long = statedMs > REFUSAL_LONGEST_AUTOMATIC_WAIT_MS;
+    return { refused: true, waitMs, statedMs, message: refusalMessage(statedMs, { retrying: retrying && !long }) };
 }
 
 function requestMethod(input, init) {
@@ -197,7 +208,7 @@ export async function readRefusalPlainly(response) {
         if (text.length > GENERIC_REFUSAL_MAX_BYTES) return response;
         const payload = JSON.parse(text);
         if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return response;
-        return plainRefusal(response, payload, retryAfterMs(response, payload));
+        return plainRefusal(response, payload, statedRefusalWaitMs(response, payload));
     } catch (_) {
         return response;
     }
@@ -254,7 +265,10 @@ export async function fetchWithRefusalRetry(fetchImpl, input, init = {}, {
         if (response?.status !== 429) return response;
 
         const payload = await readJson(response);
-        const waitMs = retryAfterMs(response, payload);
+        const statedMs = statedRefusalWaitMs(response, payload);
+        const waitMs = Math.min(REFUSAL_LONGEST_AUTOMATIC_WAIT_MS, statedMs);
+        // An hourly or daily cap: waiting a minute and sending again would only be refused again.
+        if (statedMs > REFUSAL_LONGEST_AUTOMATIC_WAIT_MS) return plainRefusal(response, payload, statedMs);
         if (!replaySafe || waits >= limit) return plainRefusal(response, payload, waitMs);
 
         ownGate.close(waitMs);

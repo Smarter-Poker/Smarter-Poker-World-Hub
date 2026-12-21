@@ -77,7 +77,7 @@ async function handler(req, res) {
       if (!LEAD_ID_RE.test(leadId)) {
         return res.status(400).json({ error: 'Invalid lead_id' });
       }
-      const status = body.admin_status === undefined ? null : String(body.admin_status || '').trim();
+      const status = body.admin_status == null ? null : String(body.admin_status).trim();
       if (status !== null && !VALID_STATUSES.has(status)) {
         return res.status(400).json({ error: 'Invalid admin_status' });
       }
@@ -102,9 +102,11 @@ async function handler(req, res) {
       return res.status(500).json({ error: error.message || 'Failed to load leads' });
     }
     const leads = Array.isArray(data?.leads) ? data.leads : [];
+    const totalCount = Number.isFinite(Number(data?.total_count)) ? Number(data.total_count) : leads.length;
     const { summary, byAd } = summarizeLeadsForAdmin(leads);
     return res.status(200).json({
       leads,
+      totalCount,
       watcher: data?.watcher || null,
       summary,
       byAd,

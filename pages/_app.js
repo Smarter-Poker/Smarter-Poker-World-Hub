@@ -111,7 +111,12 @@ const rajdhani = Rajdhani({
   variable: '--font-rajdhani',
   display: 'swap',
   preload: false,
-  adjustFontFallback: true,
+  // The stand-in faces are declared by hand in styles/smarterdesign.css
+  // (RAJDHANI-FALLBACK-METRICS-1): the automatic one matches only the regular
+  // weight and only where Arial is installed, so bold headings re-wrapped
+  // when the web font arrived.
+  adjustFontFallback: false,
+  fallback: ['Rajdhani Fallback Arial', 'Rajdhani Fallback Roboto'],
 });
 
 const robotoCondensed = Roboto_Condensed({
