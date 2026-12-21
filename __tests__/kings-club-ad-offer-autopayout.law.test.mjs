@@ -768,4 +768,10 @@ test('POST-DEPLOY HARDENING: cron bulk-email array adapter, zero-cost carrier fa
   assert.match(payoutSrc, /checkSmsDestination/);
   assert.match(payoutSrc, /Auto-Reconciled From Midway Union Promo Wallet/);
   assert.match(readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx'), /data\.autoUnlocked/);
+
+  // 6. _app.js gates KingsClubAdOfferBanner with forMembers() so signed-out mobile routes never pay its JS chunk
+  assert.match(
+    readRepo('pages/_app.js'),
+    /const KingsClubAdOfferBanner = forMembers\(\(\) => import\('\.\.\/src\/components\/acquisition\/KingsClubAdOfferBanner'\)\)/,
+  );
 });
