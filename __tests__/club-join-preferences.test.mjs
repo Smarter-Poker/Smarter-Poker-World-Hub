@@ -47,6 +47,10 @@ function fixture() {
         async rpc(name, args) {
             calls.push({name,args});
             if (name === 'join_device_receipts') return { data:[{subscription_id:id(2),last_displayed:'2026-12-20'}] };
+            if (name === 'join_device_status') return { data:{
+                quality:[{ subscription_id:id(2), outcome:'displayed', display_ms:266000, last_attempt:'2026-12-20' }],
+                changes:[{scope:'device',setting:'name',changed_at:'2026-12-20'}],
+            } };
             if (name === 'set_join_delivery_option') return {data:{[args.p_key]:args.p_value}};
             if (name === 'fn_change_push_subscription_ownership') return {data:{
                 success:true, schema_version:1, user_id:args.p_user_id, enabled:false,
@@ -80,6 +84,12 @@ test('settings scope clubs, players and devices to the session and never expose 
     const result=await request('GET');
     assert.equal(result.code,200);
     const {devices,clubs,players}=result.body;
+    assert.equal(result.body.userId, viewer);
+    assert.equal(devices[0].elapsed,266000);
+    assert.equal(devices[0].outcome,'displayed');
+    assert.equal(devices[1].elapsed,null);
+    assert.equal(calls.find(c=>c.name==='join_device_status').args.p_user, viewer);
+    assert.equal(result.body.changes[0].setting,'name');
     assert.equal(devices.length,2);
     assert.equal(devices[0].displayed,'2026-12-20');
     assert.ok(devices.every(d=>d.duplicate));
@@ -92,14 +102,20 @@ test('settings scope clubs, players and devices to the session and never expose 
 test('validated preference saves and explicit retirement cannot target a different account',async()=>{
     const {request,calls}=fixture();
     for(const body of [
+        {scope:'device',key:'name',id:id(2),value:'x'.repeat(41)}, {scope:'device',key:'name',id:id(2),value:'a\n'},
+        {scope:'device',key:'name',id:id(2),value:'a\u202e'}, {scope:'device',key:'name',id:'fake',value:'Phone'},
         {scope:'global',key:'privatePreview',value:'true'}, {scope:'global',key:'failover',value:1},
         {scope:'global',key:'singleDevice',value:1}, {scope:'global',key:'volume',value:101}, {scope:'global',key:'mutedUntil',value:-1},
         {scope:'global',key:'email',value:true}, {scope:'events',id:'__proto__',key:'feed',value:false},
         {scope:'clubs',id:id(6),key:'email',value:'false'}, {scope:'players',id:'corrupt',key:'favorite',value:true},
     ]) assert.equal((await request('PATCH',body)).code,400);
     assert.equal((await request('DELETE',{id:id(4)})).code,404);
+    assert.equal((await request('PATCH',{accountId:id(9),scope:'global',key:'reset',value:true})).code,409);
+    assert.equal((await request('DELETE',{accountId:id(9),id:id(2)})).code,409);
     assert.equal(calls.length,0);
     for (const body of [
+        {scope:'device',key:'name',id:id(2),value:'Home Phone'},
+        {scope:'global',key:'primaryDevice',value:'all'}, {scope:'global',key:'primaryDevice',value:'auto'},
         {scope:'global',key:'volume',value:50}, {scope:'events',id:'inviter',key:'push',value:false},
         {scope:'clubs',id:id(6),key:'favorite',value:true}, {scope:'players',id:id(8),key:'favorite',value:true},
         {scope:'global',key:'singleDevice',value:true}, {scope:'global',key:'failover',value:false},
@@ -224,4 +240,25 @@ test('join display and click permissions use distinct hashes, private response s
     assert.deepEqual(calls.map(([name,args])=>[name,args.p_token_sha256]),[
         ['record_join_device',hashReceiptToken(token)],['record_join_device',hashReceiptToken(click)],
     ]);
+});
+
+test('foreground tones are account-local and only use the verified cue', async () => {
+    const {readJoinTone,saveJoinTone,joinAudio,playJoinSound}=await import('../src/lib/notifications/joinSound.mjs');
+    const items=new Map(),played=[];
+    const browser={
+        document:{visibilityState:'visible',hasFocus:()=>true},navigator:{onLine:true},location:{pathname:'/hub'},
+        localStorage:{getItem:k=>items.get(k),setItem:(k,v)=>items.set(k,v)},
+        Audio:class {constructor(url){this.url=url;}play(){played.push([this.url,this.volume,this.playbackRate]);}},
+        fetch:async()=>({ok:true,json:async()=>({claimed:true})}),
+    };
+    assert.equal(readJoinTone(viewer,browser).id,'classic');
+    assert.equal(saveJoinTone(viewer,'https://example.invalid/',browser),false);
+    assert.equal(saveJoinTone(viewer,'low',browser),true);
+    assert.equal(joinAudio(viewer,35,browser).playbackRate,0.8);
+    assert.equal(readJoinTone(id(9),browser).id,'classic');
+    assert.equal(saveJoinTone(viewer,'bright',browser),true);
+    const now=Date.now(), row={id:id(10),user_id:viewer,type:'member_joined',data:{join_delivery:true},created_at:new Date(now).toISOString()};
+    assert.equal(await playJoinSound(row,()=>viewer,browser,now,()=> 'fixture'),true);
+    assert.deepEqual(played,[['/audio/club-join.wav',0.35,1.25]]);
+    assert.equal(saveJoinTone(viewer,'classic',{localStorage:{setItem(){throw new Error('blocked');}}}),false);
 });

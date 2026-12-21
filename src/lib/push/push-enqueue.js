@@ -19,7 +19,7 @@
 
 import { mayDeliverNotification, isRoutedToProductionAlerts } from '../notifications/deliveryPolicy.mjs';
 import { deliverPushNow } from './push-deliver';
-import { loadGateContext, gateDecision, needsDailyCount, countSentToday } from './push-gate';
+import { loadGateContext, gateDecision, needsDailyCount, countSentToday, reserveOptionalPush } from './push-gate';
 import { isPushConfigured } from './web-push';
 import { isOwnerOperationalPush, enqueueOperationalPush } from './operational-push-routing.mjs';
 
@@ -41,8 +41,9 @@ async function checkGate(supabase, userId, event) {
         }
         return gateDecision(entry, event, opts);
     } catch (e) {
-        // A gate failure must never silence a user.
-        console.warn('[push-enqueue] gate threw, defaulting to allow:', e?.message || e);
+        const fallback = gateDecision({ unavailable:true }, event);
+        if (!fallback.allowed) return fallback;
+        console.warn('[push-enqueue] gate unavailable:', e?.message || e);
         return { allowed: true, reason: 'gate_error_default_allow' };
     }
 }
@@ -114,8 +115,10 @@ export async function enqueuePush(supabase, args = {}) {
     }
 
     // -- 1. GATE -------------------------------------------------------------
+    let topic;
     if (args.force !== true) {
         const gate = await checkGate(supabase, userId, event);
+        topic = gate.topic;
         if (!gate.allowed) {
             out.skipped = true;
             out.reason = gate.reason;
@@ -164,17 +167,24 @@ export async function enqueuePush(supabase, args = {}) {
                 status: 'processing',
                 claimed_at: new Date().toISOString(),
             })
-            .select('id')
+            .select('id,status,failure_reason')
             .maybeSingle();
         if (error) {
             out.reason = `outbox_insert_failed:${error.message}`;
         } else {
+            if (data?.id && data.status !== 'processing') {
+                return { ...out, skipped:true, outboxId:data.id, reason:data.failure_reason || 'outbox_not_claimed' };
+            }
             outboxId = data?.id || null;
             out.outboxId = outboxId;
         }
     } catch (e) {
         out.reason = `outbox_insert_threw:${e?.message || e}`;
     }
+
+    // On a lost acknowledgement the row might already be queued. Only the
+    // database-confirmed owner may contact a provider.
+    if (!outboxId) return { ...out, skipped:true, reason:out.reason || 'outbox_unconfirmed' };
 
     // Not configured -- hand the row back to the queue so the dispatch cron
     // drains the backlog the moment VAPID env vars land. It was claimed as
@@ -191,6 +201,18 @@ export async function enqueuePush(supabase, args = {}) {
             } catch { /* the stale sweep is the backstop */ }
         }
         return out;
+    }
+
+    if (topic) {
+        const reason = (await reserveOptionalPush(supabase,[{ id:outboxId, topic }])).get(outboxId);
+        if (reason) {
+            try {
+                const { error } = await supabase.from('push_outbox').update({ status:'skipped',failure_reason:reason })
+                    .eq('id',outboxId).eq('status','processing');
+                if (error) throw error;
+            } catch { return { ...out, reason:'suppression_unconfirmed' }; }
+            return { ...out, skipped:true, reason };
+        }
     }
 
     // -- 3. DELIVER ----------------------------------------------------------

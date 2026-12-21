@@ -9,9 +9,10 @@ const control = {
     borderRadius:8, padding:8, fontSize:16, minHeight:42, width:'100%', boxSizing:'border-box',
 };
 const button = { ...control, width:'auto', cursor:'pointer', fontSize:14, fontWeight:600 };
+const escalationPrefix = 'Escalated · ';
 const endpoint = '/api/notifications/join-follow-up';
 
-export default function JoinFollowUp({ summary, notificationId, viewerId }) {
+export default function JoinFollowUp({ summary, notificationId, viewerId, actions = [] }) {
     const [editor, setEditor] = useState(null);
     const [draft, setDraft] = useState(null);
     const [feedback, setFeedback] = useState('');
@@ -66,7 +67,8 @@ export default function JoinFollowUp({ summary, notificationId, viewerId }) {
             if (save) {
                 headers['Content-Type'] = 'application/json';
                 operation.current ||= { notificationId, revision:editor.followUp.revision,
-                    operationId:crypto.randomUUID(), ...draft };
+                    operationId:crypto.randomUUID(), status:draft.status, assigneeId:draft.assigneeId,
+                    note:(draft.escalate ? escalationPrefix : '') + draft.note.trim() };
             }
             const response = await fetch(save ? endpoint : endpoint + '?notificationId=' + notificationId, {
                 method:save ? 'POST':'GET', cache:'no-store', headers, signal:controller.signal,
@@ -111,47 +113,67 @@ export default function JoinFollowUp({ summary, notificationId, viewerId }) {
             }
         }
     }
-    const changed = editor && (draft.note.trim() || draft.status !== editor.followUp.status ||
+    const changed = editor && draft && (draft.note.trim() || draft.status !== editor.followUp.status ||
         draft.assigneeId !== editor.followUp.assigneeId);
+    const canEscalate = editor?.staff.some(person => person.id !== viewerId);
+    const invalidEscalation = draft?.escalate && (!draft.note.trim() || draft.assigneeId === viewerId ||
+        !draft.assigneeId || draft.note.trim().length + escalationPrefix.length > 500);
     const stale = editor && (blocked || summary.revision > editor.followUp.revision);
-    const invalidStaff = draft?.assigneeId && !editor.staff.some(person => person.id === draft.assigneeId);
+    const invalidStaff = editor && draft?.assigneeId && !editor.staff.some(person => person.id === draft.assigneeId);
     return (
         <details ref={details} style={{ marginTop:6, fontSize:14, overflowWrap:'anywhere' }}
             onToggle={event => event.currentTarget.open ? update(false) : clear()}>
             <summary style={{ cursor:'pointer', fontWeight:600, padding:'8px 0' }}>
-                Staff Follow-Up · {label[summary.status]}{summary.assigneeName && ' · ' + summary.assigneeName}
+                Staff Follow-Up · {summary.revision === 0 && !actions.length ? 'No Open Actions' : label[summary.status]}{summary.assigneeName && ' · ' + summary.assigneeName}
             </summary>
             <div role="status">{busy ? 'Working...' : feedback || (stale ? 'Updated By Another Staff Member' : '')}</div>
-            {editor && <>
+            {editor && draft && <>
                 <fieldset disabled={busy || stale} style={{ border:0, padding:0, margin:0, minWidth:0, display:'grid', gap:8 }}>
                     <legend>Private To Club Staff</legend>
+                    {editor.followUp.updatedAt && <div>Last Updated · {new Date(editor.followUp.updatedAt).toLocaleString()}</div>}
+                    {editor.followUp.status === 'handling' && editor.followUp.assigneeId !== viewerId && (
+                        <div role="status">Already Assigned To {editor.followUp.assigneeName || 'Another Staff Member'}</div>
+                    )}
+                    {canEscalate && <label>
+                        <input type="checkbox" checked={!!draft.escalate} onChange={event=>{
+                            const escalate=event.target.checked;
+                            setDraft({...draft,escalate,status:escalate?'handling':editor.followUp.status,
+                                assigneeId:escalate?null:editor.followUp.assigneeId});
+                        }} /> Escalate To Another Staff Member
+                    </label>}
+                    {draft.escalate && <div>Choose A Staff Member And Add A Reason. This Updates The Shared Case Without Sending A Message.</div>}
                     <label>Assigned To
                         <select style={control} value={draft.assigneeId || ''} onChange={e => {
                             const assigneeId = e.target.value || null;
-                            setDraft({ ...draft, assigneeId, status:assigneeId ? 'handling':'open' });
+                            setDraft({ ...draft, assigneeId, status:assigneeId || draft.escalate ? 'handling':'open' });
                         }}>
-                            <option value="">Unassigned</option>
+                            <option value="">{draft.escalate ? 'Choose Staff' : 'Unassigned'}</option>
                             {invalidStaff && <option value={draft.assigneeId} disabled>Staff Access Changed</option>}
-                            {editor.staff.map(person => <option key={person.id} value={person.id}>
+                            {editor.staff.filter(person => !draft.escalate || person.id !== viewerId).map(person => <option key={person.id} value={person.id}>
                                 {person.name || 'Staff'} · {person.playerNumber || person.id.slice(0,8)}{viewerId === person.id ? ' (You)' : ''}
                             </option>)}
                         </select>
                     </label>
                     <label>Follow-Up Status
-                        <select style={control} value={draft.status} onChange={e => setDraft({ ...draft, status:e.target.value,
+                        <select style={control} disabled={!!draft.escalate} value={draft.status} onChange={e => setDraft({ ...draft, status:e.target.value,
                             assigneeId:e.target.value === 'open' ? null : draft.assigneeId })}>
                             <option value="open">Open</option>
                             <option value="handling" disabled={!draft.assigneeId}>In Progress</option>
                             <option value="closed">Closed</option>
                         </select>
                     </label>
-                    <label>Add A Private Note
-                        <textarea rows={3} maxLength={500} autoComplete="off" style={control}
+                    {draft.status === 'closed' && actions.length>0 && <div>
+                        Closing This Case Does Not Issue Rewards Or Send A Welcome.
+                    </div>}
+                    <label>{draft.escalate ? 'Reason For Escalation' : 'Add A Private Note'}
+                        <textarea rows={3} maxLength={draft.escalate ? 500-escalationPrefix.length : 500} autoComplete="off" style={control}
                             value={draft.note} onChange={e => setDraft({ ...draft, note:e.target.value })} />
                     </label>
-                    <button type="button" disabled={!changed || invalidStaff}
+                    {draft.escalate && draft.note.trim().length + escalationPrefix.length > 500 &&
+                        <div role="alert">Shorten The Reason To {500-escalationPrefix.length} Characters</div>}
+                    <button type="button" disabled={!changed || !!invalidStaff || !!invalidEscalation}
                         style={{ ...button, color:'#fff', background:'#145DC2', opacity:changed ? 1 : .7 }}
-                        onClick={() => update(true)}>Save Follow-Up</button>
+                        onClick={() => update(true)}>{draft.escalate ? 'Save Escalation' : 'Save Follow-Up'}</button>
                 </fieldset>
                 {editor.events.length > 0 && <div>
                     <strong>Recent Staff History</strong>

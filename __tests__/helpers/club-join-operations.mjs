@@ -64,6 +64,11 @@ export async function verifyJoinOperations({ q, value, migration, club, host, ad
     assert.equal(ops.campaigns.find(r=>r.source==='other').joins,0);
     assert.equal(ops.tickets,1);
     const rollbackBoundaries = await verifyBoundaries({q,value,migration,club,host,admin,freshProbe});
+    const locking=migration('20261221032303_join_membership_lock');
+    await q(locking);
+    assert.equal(await value("SELECT position('pg_advisory_xact_lock' in pg_get_functiondef('fn_club_invite_emit_joined(uuid,uuid)'::regprocedure))"),0);
+    const lookup=migration('20261221032304_join_member_lookup');
+    await q(lookup);
     const routing=migration('20261221014002_join_device_attempts');
     const explorer=migration('20261221015103_club_join_report');
     await q(routing);
@@ -72,6 +77,12 @@ export async function verifyJoinOperations({ q, value, migration, club, host, ad
       CREATE INDEX bindings_lookup ON ca_session_bindings(user_id);
       CREATE INDEX players_lookup ON tournament_players(user_id);`);
     await q(explorer);
+    const evidence = migration('20261221032200_join_report_evidence');
+    await q(`ALTER TABLE notifications ADD COLUMN read_at timestamptz;
+      ALTER TABLE smarter_private.push_device_receipts ADD COLUMN ack_count int DEFAULT 0;
+      UPDATE smarter_private.push_device_receipts SET ack_count=2;`);
+    await q('UPDATE notifications SET read_at=now() WHERE id=$1',[newId]);
+    await q(evidence);
     await q("INSERT INTO public.club_join_push_attempts(notification_id,subscription_id,recipient_user_id,route,transport,rotation_revision,registration_hash,is_backup,single_device,outcome) VALUES($1,$2,$3,'immediate','webpush',1,sha256('fixture'::bytea),false,true,'accepted')",[newId,admin,host]);
     await q("UPDATE club_invite_attributions SET joined_at=now()-interval '1 hour' WHERE code='MATCH'");
     const tournament=randomUUID();
@@ -82,9 +93,30 @@ export async function verifyJoinOperations({ q, value, migration, club, host, ad
     assert.equal(detailReport.players,1);
     const current=detailReport.rows.find(e=>e.closed_at==null);
     const displayed=current.deliveries.find(d=>d.notification_id===newId).devices[0];
+    assert.ok(current.deliveries.find(d=>d.notification_id===newId).read_at);
+    assert.ok(detailReport.observedAt);
+    assert.equal(displayed.ack_count,2);
+    assert.equal(displayed.receipt_expected,true);
     assert.equal(displayed.route,'immediate');
     assert.equal(displayed.outcome,'accepted');
     assert.ok(displayed.displayed_at && !JSON.stringify(displayed).includes(admin));
+    // A native device or an unminted receipt cannot corroborate a worker miss.
+    const web=randomUUID(),native=randomUUID(),noToken=randomUUID();
+    for (const sub of [web,native,noToken]) {
+        await q(`INSERT INTO club_join_push_attempts(notification_id,subscription_id,recipient_user_id,route,transport,
+          rotation_revision,registration_hash,is_backup,single_device,outcome,started_at,finished_at)
+          SELECT d.notification_id,$1,d.recipient_user_id,'scheduled',$2,1,sha256('fixture'::bytea),false,false,
+          'accepted',now()-interval '8 minutes',now()-interval '7 minutes'
+          FROM club_join_deliveries d JOIN club_join_admissions a USING(club_id,member_user_id,admission_id)
+          WHERE d.recipient_user_id=$3 AND d.notification_id<>$4 AND a.reason<>'certification'
+            AND d.club_id=$5 AND a.confirmed_at>now()-interval '44 days' LIMIT 2`,[sub,sub===native?'fcm':'webpush',host,newId,club]);
+        if (sub!==noToken) await q(`INSERT INTO smarter_private.push_device_receipts(push_outbox_id,subscription_id,recipient_user_id)
+          SELECT notification_id,subscription_id,recipient_user_id FROM club_join_push_attempts WHERE subscription_id=$1`,[sub]);
+    }
+    const gaps=(await browse()).missing;
+    assert.deepEqual(gaps,[{registration:await value('SELECT left(md5($1::text),10)',[web]),missing:2}]);
+    await q('UPDATE smarter_private.push_device_receipts SET received_at=now() WHERE subscription_id=$1',[web]);
+    assert.deepEqual((await browse()).missing,[]);
     const campaign=(await browse()).campaigns.find(c=>c.source==='source');
     assert.equal(campaign.tournament,1);
     assert.equal(campaign.joined,1);
@@ -94,7 +126,8 @@ export async function verifyJoinOperations({ q, value, migration, club, host, ad
     const sessions=(await browse(broken)).sessions;
     assert.deepEqual(sessions,{first:1,second:1,d1:1,d7:1,d30:1,n1:1,n7:1,n30:1});
     await q('ANALYZE club_members');
-    for (const size of [100,500,1000,5000,10000]) {
+    const sizes = process.env.JOIN_SCALE_PROOF === '1' ? [25000,50000,100000] : [100,500,1000,5000,10000];
+    for (const size of sizes) {
         const ids = Array.from({ length:size },()=>randomUUID());
         await q('INSERT INTO profiles(id) SELECT unnest($1::uuid[])',[ids]);
         const start = performance.now();
@@ -122,7 +155,7 @@ export async function verifyJoinOperations({ q, value, migration, club, host, ad
     const next=await browse('',last.confirmed_at,last.admission_id);
     assert.equal(new Set([...page.rows,...next.rows].map(r=>r.admission_id)).size,200);
     console.log('Two pages, full cohort and retention ms',Math.round(performance.now()-started));
-    for (const source of [explorer,routing]) await q(source.slice(source.indexOf('-- BEGIN;')).replace(/^-- ?/gm,''));
+    for (const source of [evidence,explorer,routing,lookup,locking]) await q(source.slice(source.indexOf('-- BEGIN;')).replace(/^-- ?/gm,''));
     await rollbackBoundaries();
     for (const sql of release.reverse()) await q(sql.slice(sql.indexOf('-- BEGIN;')).replace(/^-- ?/gm,''));
 }

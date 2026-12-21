@@ -146,12 +146,13 @@ async function handler(req, res) {
                     || !Number.isFinite(Date.parse(before)) || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(cursor)))) {
                 return res.status(400).json({ error: 'Invalid Report Filters' });
             }
+            const startedAt = Date.now();
             const { data, error } = await adm.rpc('club_join_report', {
                 p_from: from, p_until: new Date(Date.parse(through) + 86400000).toISOString().slice(0, 10),
                 p_club: club.trim(), p_search: player.trim(), p_before: before || null, p_cursor: cursor || null,
             });
             if (error || !Array.isArray(data?.rows)) return res.status(503).json({ error: 'Join Report Unavailable' });
-            return res.status(200).json(data);
+            return res.status(200).json({ ...data, reportMs: Math.max(0, Date.now() - startedAt) });
         }
         const view = req.query.view === 'signup' ? 'signup' : 'auth';
 
