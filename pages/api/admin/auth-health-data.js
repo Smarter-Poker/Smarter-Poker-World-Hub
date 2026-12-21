@@ -35,6 +35,7 @@ import { loadGrowthScorecard } from '../../../src/lib/acquisition/growthScorecar
 import { loadVenueInquiryReceipts } from '../../../src/lib/acquisition/venueInquiryReceipts.mjs';
 import { evaluateSilentFunnelHealth } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
 import { buildAdIdRoiLeaderboard } from '../../../src/lib/meta/adCreativeRoi.mjs';
+import { summarizeMetaLeadPipeline, summarizeClientAuthErrors } from '../../../src/lib/acquisition/metaLeadPipelineSummary.mjs';
 import { loadRecentSignupAttribution, loadRealHumanSignupActivity } from '../../../src/lib/acquisition/attributionSummary.mjs';
 import { loadSeoFunnelRollup } from '../../../src/lib/acquisition/seoFunnelRollup.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -263,6 +264,34 @@ async function handler(req, res) {
                     return Promise.resolve({ data: [] });
                 }
             };
+            const cutoff7dIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+            const safeMetaLeadsQuery = () => {
+                try {
+                    const q = adm
+                        .from('meta_lead_ads_intake')
+                        .select('created_at, welcome_email_sent_at, followup_24h_email_id, followup_72h_email_id, matched_user_id, followups_cancelled_at, encrypted_prefill, offer_type')
+                        .gte('created_at', cutoff7dIso)
+                        .order('created_at', { ascending: false })
+                        .limit(500);
+                    return safePromise(q, { data: [] });
+                } catch {
+                    return Promise.resolve({ data: [] });
+                }
+            };
+            const safeClientAuthErrorsQuery = () => {
+                try {
+                    const q = adm
+                        .from('client_crash_log')
+                        .select('section, user_agent, created_at')
+                        .eq('boundary', 'auth')
+                        .gte('created_at', cutoff7dIso)
+                        .order('created_at', { ascending: false })
+                        .limit(500);
+                    return safePromise(q, { data: [] });
+                } catch {
+                    return Promise.resolve({ data: [] });
+                }
+            };
 
             // A deep link is an exact lookup under the normal admin gate.
             // A missing or malformed key must never fall back to a different player.
@@ -283,8 +312,10 @@ async function handler(req, res) {
                 safeFunnelQuery(),
                 realActivityPromise,
                 safeOperatorAuditQuery(),
+                safeMetaLeadsQuery(),
+                safeClientAuthErrorsQuery(),
             ];
-            const [healthRes, heartbeatsRes, errorsRes, offersRes, ticketsRes, funnelRes, realActivity, auditRes] = await Promise.all(corePromises);
+            const [healthRes, heartbeatsRes, errorsRes, offersRes, ticketsRes, funnelRes, realActivity, auditRes, metaLeadsRes, clientAuthErrRes] = await Promise.all(corePromises);
             const slowBlock = section === 'all' ? await loadSlowBlock(realActivity) : null;
 
             const useCanonicalCounts = Boolean(
@@ -411,6 +442,12 @@ async function handler(req, res) {
                 kingsClubTickets: ticketRows,
                 selectedTicket: selectedTicket || null,
                 kingsClubAdFunnel,
+                metaLeadPipeline: typeof summarizeMetaLeadPipeline === 'function'
+                    ? summarizeMetaLeadPipeline(Array.isArray(metaLeadsRes?.data) ? metaLeadsRes.data : [])
+                    : null,
+                clientAuthErrors: typeof summarizeClientAuthErrors === 'function'
+                    ? summarizeClientAuthErrors(Array.isArray(clientAuthErrRes?.data) ? clientAuthErrRes.data : [])
+                    : null,
             };
             if (slowBlock) {
                 basePayload.growth = slowBlock.growth;

@@ -29,6 +29,11 @@ import { loadSeoFunnelRollup } from '../../src/lib/acquisition/seoFunnelRollup.m
 import { evaluateSilentFunnelHealth } from '../../src/lib/acquisition/ticketQueueReconcile.mjs';
 import { buildAdIdRoiLeaderboard } from '../../src/lib/meta/adCreativeRoi.mjs';
 import {
+    summarizeMetaLeadPipeline,
+    summarizeClientAuthErrors,
+    buildCampaignFunnelCsv,
+} from '../../src/lib/acquisition/metaLeadPipelineSummary.mjs';
+import {
     computeVariantSignificance,
     evaluateAuthProviderReadiness,
 } from '../../src/lib/acquisition/abSignificance.mjs';
@@ -117,10 +122,38 @@ export async function getServerSideProps({ req, res }) {
             return Promise.resolve({ data: [] });
         }
     };
+    const ssrCutoff7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const safeMetaLeadsQuery = () => {
+        try {
+            const q = adm
+                .from('meta_lead_ads_intake')
+                .select('created_at, welcome_email_sent_at, followup_24h_email_id, followup_72h_email_id, matched_user_id, followups_cancelled_at, encrypted_prefill, offer_type')
+                .gte('created_at', ssrCutoff7d)
+                .order('created_at', { ascending: false })
+                .limit(500);
+            return Promise.resolve(q).catch(() => ({ data: [] }));
+        } catch {
+            return Promise.resolve({ data: [] });
+        }
+    };
+    const safeClientAuthErrorsQuery = () => {
+        try {
+            const q = adm
+                .from('client_crash_log')
+                .select('section, user_agent, created_at')
+                .eq('boundary', 'auth')
+                .gte('created_at', ssrCutoff7d)
+                .order('created_at', { ascending: false })
+                .limit(500);
+            return Promise.resolve(q).catch(() => ({ data: [] }));
+        } catch {
+            return Promise.resolve({ data: [] });
+        }
+    };
     const realActivityPromise = typeof loadRealHumanSignupActivity === 'function'
         ? Promise.resolve().then(() => loadRealHumanSignupActivity(adm, { windowDays: 7, maxPages: 10, timeoutMs: 4500, includeRecent: true })).catch(() => null)
         : Promise.resolve(null);
-    const [healthRes, heartbeatsRes, errorsRes, realActivity, seoFunnel, offersRes, ticketsRes, funnelRes, auditRes] = await Promise.all([
+    const [healthRes, heartbeatsRes, errorsRes, realActivity, seoFunnel, offersRes, ticketsRes, funnelRes, auditRes, metaLeadsRes, clientAuthErrRes] = await Promise.all([
         adm.from('signup_health_view').select('*').maybeSingle(),
         adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20),
         adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50),
@@ -133,6 +166,8 @@ export async function getServerSideProps({ req, res }) {
         Promise.resolve(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, offer_type, auto_payout_status, auto_payout_ticket_id, auto_payout_expires_at, created_at').order('created_at', { ascending: false }).limit(50)).catch(() => ({ data: [] })),
         safeFunnelQuery(),
         safeOperatorAuditQuery(),
+        safeMetaLeadsQuery(),
+        safeClientAuthErrorsQuery(),
     ]);
     const useCanonicalCounts = Boolean(realActivity?.available === true && realActivity?.truncated === false && realActivity?.realCounts);
     const realNewAccounts = useCanonicalCounts && Number.isSafeInteger(realActivity.realCounts.new_users_7d)
@@ -225,6 +260,12 @@ export async function getServerSideProps({ req, res }) {
             recentSignups,
             providerCompletionMatrix: Array.isArray(realActivity?.providerCompletionMatrix) ? realActivity.providerCompletionMatrix : [],
             recentOperatorActions: Array.isArray(auditRes?.data) ? auditRes.data : [],
+            metaLeadPipeline: typeof summarizeMetaLeadPipeline === 'function'
+                ? summarizeMetaLeadPipeline(Array.isArray(metaLeadsRes?.data) ? metaLeadsRes.data : [])
+                : null,
+            clientAuthErrors: typeof summarizeClientAuthErrors === 'function'
+                ? summarizeClientAuthErrors(Array.isArray(clientAuthErrRes?.data) ? clientAuthErrRes.data : [])
+                : null,
             signupTrend,
             growth,
             attribution,
@@ -402,6 +443,8 @@ export default function SignupHealthDashboard(props) {
         recentSignups: Array.isArray(props.recentSignups) ? props.recentSignups : [],
         providerCompletionMatrix: Array.isArray(props.providerCompletionMatrix) ? props.providerCompletionMatrix : [],
         recentOperatorActions: Array.isArray(props.recentOperatorActions) ? props.recentOperatorActions : [],
+        metaLeadPipeline: props.metaLeadPipeline || null,
+        clientAuthErrors: props.clientAuthErrors || null,
         signupTrend: props.signupTrend || null,
         growth: props.growth || null,
         kingsClubInvites: props.kingsClubInvites || null,
@@ -499,6 +542,8 @@ export default function SignupHealthDashboard(props) {
                 recentSignups: Array.isArray(json.recentSignups) ? json.recentSignups : [],
                 providerCompletionMatrix: Array.isArray(json.providerCompletionMatrix) ? json.providerCompletionMatrix : [],
                 recentOperatorActions: Array.isArray(json.recentOperatorActions) ? json.recentOperatorActions : [],
+                metaLeadPipeline: json.metaLeadPipeline || prev.metaLeadPipeline || null,
+                clientAuthErrors: json.clientAuthErrors || prev.clientAuthErrors || null,
                 signupTrend: json.signupTrend !== undefined ? json.signupTrend : prev.signupTrend,
                 growth: json.growth || prev.growth || null,
                 kingsClubInvites: json.kingsClubInvites || null,
@@ -869,7 +914,11 @@ export default function SignupHealthDashboard(props) {
 
             <PersonalInviteLinkBuilderCard />
 
-            <KingsClubAdFunnelCard funnel={state.kingsClubAdFunnel} />
+            <KingsClubAdFunnelCard
+                funnel={state.kingsClubAdFunnel}
+                metaLeadPipeline={state.metaLeadPipeline}
+                clientAuthErrors={state.clientAuthErrors}
+            />
 
             <AttributionScorecard
                 attribution={state.attribution}
@@ -2842,8 +2891,8 @@ function PersonalInviteLinkBuilderCard() {
     );
 }
 
-function KingsClubAdFunnelCard({ funnel }) {
-    const totals = funnel?.totals || { click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0 };
+function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors }) {
+    const totals = funnel?.totals || { click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0, first_hand: 0 };
     const diagnostics = funnel?.diagnostics || {};
     const health = funnel?.health || null;
     const adIdLeaderboard = Array.isArray(funnel?.adIdLeaderboard) ? funnel.adIdLeaderboard : [];
@@ -2856,7 +2905,22 @@ function KingsClubAdFunnelCard({ funnel }) {
         { key: 'step2_reached', label: 'Step 2 Reached', count: Number(totals.step2_reached || 0), accent: '#86daff' },
         { key: 'signup_completed', label: 'Accounts Finished', count: Number(totals.signup_completed || 0), accent: '#65e8aa' },
         { key: 'club_joined', label: 'Kings Club Joined', count: Number(totals.club_joined || 0), accent: '#65e8aa' },
+        { key: 'first_hand', label: 'First Hand Played', count: Number(totals.first_hand || 0), accent: '#a7f3d0' },
     ];
+
+    function handleExportCsv() {
+        if (typeof window === 'undefined' || typeof document === 'undefined') return;
+        const csv = buildCampaignFunnelCsv(campaigns, adIdLeaderboard);
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'kings-club-funnel-7d.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
 
     return (
         <section
@@ -2872,10 +2936,20 @@ function KingsClubAdFunnelCard({ funnel }) {
                         Kings Club Ad-Creative Funnel (7-Day Zero-PII Telemetry)
                     </h2>
                     <p style={{ ...S.p, color: '#bdd0e2' }}>
-                        Judge Every Ad Creative And Auth Provider On Finished Accounts And Club Joins, Not Raw Clicks.
+                        Judge Every Ad Creative And Auth Provider On Finished Accounts, Club Joins, And First Hands, Not Raw Clicks.
                     </p>
                 </div>
-                <span style={S.attrBadge}>Rolling {Number(funnel?.windowDays || 7)} Days</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                        type="button"
+                        data-testid="export-funnel-csv-btn"
+                        onClick={handleExportCsv}
+                        style={{ ...S.actionBtn, fontSize: 12, padding: '6px 10px' }}
+                    >
+                        Export Funnel CSV
+                    </button>
+                    <span style={S.attrBadge}>Rolling {Number(funnel?.windowDays || 7)} Days</span>
+                </div>
             </div>
 
             {health && (
@@ -2954,6 +3028,7 @@ function KingsClubAdFunnelCard({ funnel }) {
                                         <th style={S.th}>Step 2</th>
                                         <th style={S.th}>Finished</th>
                                         <th style={S.th}>Joined</th>
+                                        <th style={S.th}>First Hand</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -2967,6 +3042,7 @@ function KingsClubAdFunnelCard({ funnel }) {
                                             <td style={S.td}>{row.step2_reached}</td>
                                             <td style={S.td}>{row.signup_completed}</td>
                                             <td style={S.td}>{row.club_joined}</td>
+                                            <td style={S.td}>{Number(row.first_hand || 0)}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -3045,6 +3121,48 @@ function KingsClubAdFunnelCard({ funnel }) {
                     </div>
                 </div>
             )}
+
+            <div className={consoleStyles.responsiveGrid} style={{ ...S.attrTablesGrid, marginTop: 18 }}>
+                <div data-testid="meta-lead-pipeline-card" style={{ border: '1px solid #223b56', padding: 14, background: '#071423' }}>
+                    <h3 style={{ ...S.attrSubhead, marginTop: 0 }}>Meta Lead Ads Pipeline (7d)</h3>
+                    {metaLeadPipeline && Number(metaLeadPipeline.total || 0) > 0 ? (
+                        <div style={{ display: 'grid', gap: 6, fontSize: 13, color: '#dbeafe' }}>
+                            <div>Total Leads: <strong>{metaLeadPipeline.total}</strong> · Matched Signups: <strong>{metaLeadPipeline.matchedSignups}</strong> ({metaLeadPipeline.matchRatePct ?? 0}%)</div>
+                            <div>Welcome Emails Sent: <strong>{metaLeadPipeline.welcomeSent}</strong> ({metaLeadPipeline.welcomeRatePct ?? 0}%) · Prefill Sealed: <strong>{metaLeadPipeline.withPrefill}</strong></div>
+                            <div>24h / 71h Follow-Ups Scheduled: <strong>{metaLeadPipeline.followup24hScheduled}</strong> / <strong>{metaLeadPipeline.followup72hScheduled}</strong> ({metaLeadPipeline.followupScheduleRatePct ?? 0}%)</div>
+                            <div>Unmatched &gt;24h: <strong style={{ color: metaLeadPipeline.unmatchedOver24h > 0 ? '#fca5a5' : '#65e8aa' }}>{metaLeadPipeline.unmatchedOver24h}</strong> · Auto-Cancelled On Signup: <strong>{metaLeadPipeline.followupsCancelled}</strong></div>
+                            {Array.isArray(metaLeadPipeline.byOffer) && metaLeadPipeline.byOffer.length > 0 && (
+                                <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                                    Offers: {metaLeadPipeline.byOffer.map((o) => `${o.offerType} (${o.count})`).join(' · ')}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <p style={{ ...S.p, color: '#aabcc4', margin: 0 }}>No Meta Lead Ads Intake Rows In Last 7 Days.</p>
+                    )}
+                </div>
+
+                <div data-testid="client-auth-errors-card" style={{ border: '1px solid #223b56', padding: 14, background: '#071423' }}>
+                    <h3 style={{ ...S.attrSubhead, marginTop: 0 }}>Client-Side Auth &amp; OAuth Errors (7d)</h3>
+                    {clientAuthErrors && Number(clientAuthErrors.total7d || 0) > 0 ? (
+                        <div style={{ display: 'grid', gap: 6, fontSize: 13, color: '#dbeafe' }}>
+                            <div>Last 24h: <strong style={{ color: clientAuthErrors.total24h >= 5 ? '#fca5a5' : '#65e8aa' }}>{clientAuthErrors.total24h}</strong> · Last 7d: <strong>{clientAuthErrors.total7d}</strong></div>
+                            {Array.isArray(clientAuthErrors.byFlow) && clientAuthErrors.byFlow.length > 0 && (
+                                <div style={{ fontSize: 12, color: '#cbd5e1' }}>
+                                    Top Flows: {clientAuthErrors.byFlow.slice(0, 5).map((f) => `${f.flow} (${f.count})`).join(' · ')}
+                                </div>
+                            )}
+                            {Array.isArray(clientAuthErrors.byBrowser) && clientAuthErrors.byBrowser.length > 0 && (
+                                <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                                    Browsers: {clientAuthErrors.byBrowser.map((b) => `${b.browser} (${b.count})`).join(' · ')}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <p style={{ ...S.p, color: '#65e8aa', margin: 0 }}>Zero Client-Side Auth Errors Logged In Last 7 Days.</p>
+                    )}
+                </div>
+            </div>
         </section>
     );
 }
