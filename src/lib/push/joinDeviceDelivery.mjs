@@ -4,9 +4,15 @@ import { randomBytes } from 'node:crypto';
 import { hashReceiptToken, withDeviceReceipt } from './device-receipt.js';
 
 export async function sendJoinAlerts(db, row, subscriptions, payload, route, send) {
+    const deadline = Math.min(row.joinDeadline, Date.parse(row.created_at) + 60_000);
+    const remaining = () => Math.floor((deadline - Date.now()) / 1000);
+    if (!Number.isFinite(deadline) || remaining() < 1) {
+        return { attempts: [], status: 'skipped', reason: 'join_expired' };
+    }
     const seen = new Set();
     const candidates = new Map();
     for (const sub of [...subscriptions].sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at))) {
+        if (sub.is_active === false || (sub.user_id && sub.user_id !== row.recipient_user_id)) continue;
         const keys = [sub.endpoint, sub.device_id].filter(Boolean);
         if (keys.some(k => seen.has(k))) continue;
         keys.forEach(k => seen.add(k));
@@ -22,12 +28,13 @@ export async function sendJoinAlerts(db, row, subscriptions, payload, route, sen
     };
     const attempts = [];
     async function submit(backup) {
+        if (remaining() < 1) return 'join_expired';
         const { data, error } = await db.rpc('reserve_join_push', { ...request, p_backup: backup });
         if (error || !data) throw new Error('join_reservation_unknown');
         if (data.reason) return data.reason;
         if (!Array.isArray(data.ids) || !data.ids.length ||
             new Set(data.ids).size !== data.ids.length || !data.ids.every(id => candidates.has(id)) ||
-            (data.single && data.ids.length !== 1) || (backup && !data.backup)) throw new Error('invalid_join_reservation');
+            (data.single !== false && data.ids.length !== 1) || (backup && (!data.backup || data.ids.length !== 1))) throw new Error('invalid_join_reservation');
         const results = await Promise.all(data.ids.map(async id => {
             const { sub, token } = candidates.get(id);
             const privatePreview = data.privacy === true;
@@ -35,16 +42,16 @@ export async function sendJoinAlerts(db, row, subscriptions, payload, route, sen
                 ...payload,
                 ...(privatePreview ? { title: 'Smarter Poker', body: 'New Notification' } : {}),
                 silent: payload.silent || Boolean(!data.backup && data.primary && sub.device_id !== data.primary),
-                data: { ...payload.data, privatePreview, checkDisplay: Boolean(token) },
+                data: { ...payload.data, expiresAt: deadline, privatePreview, checkDisplay: Boolean(token) },
             };
             let result;
-            const ttl = Math.floor((row.joinDeadline - Date.now()) / 1000);
+            const ttl = remaining();
             try {
-                result = ttl < 1 ? { ok: false, statusCode: 408 } :
-                    await send(sub, withDeviceReceipt(message, row.id, token), { ttl });
+                result = ttl < 1 ? { ok: false, deadlinePassed: true } :
+                    await send(sub, withDeviceReceipt(message, row.id, token), { ttl, joinDeadline: deadline });
             } catch { result = { ok: false }; }
             const outcome = result.ok ? 'accepted' : result.expired === true ? 'expired' :
-                result.statusCode >= 400 && result.statusCode < 500 && result.statusCode !== 408 ? 'rejected' : 'unknown';
+                result.deadlinePassed || (result.statusCode >= 400 && result.statusCode < 500 && result.statusCode !== 408) ? 'rejected' : 'unknown';
             return { sub, result, outcome };
         }));
         attempts.push(...results);
@@ -63,6 +70,9 @@ export async function sendJoinAlerts(db, row, subscriptions, payload, route, sen
     // stays unknown if the provider or the durable write lost its response.
     const accepted = attempts.some(a => a.result.ok);
     if (accepted) return { attempts, status: 'sent', reason: null };
+    if (attempts.length && attempts.every(a => a.result.deadlinePassed)) {
+        return { attempts, status: 'skipped', reason: 'join_expired' };
+    }
     const unknown = attempts.some(a => a.outcome === 'unknown') ||
         ['join_attempt_exists','join_unconfirmed','join_claim_changed'].includes(reason);
     return { attempts, status: unknown || attempts.length ? 'failed' : 'skipped',

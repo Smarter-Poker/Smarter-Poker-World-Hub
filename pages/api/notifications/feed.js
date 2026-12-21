@@ -142,7 +142,7 @@ export default async function handler(req, res) {
             }
             ids = [...new Set(raw)];
         }
-        const { history = '', search = '', clubId, since, until, tracked } = req.query;
+        const { history = '', search = '', clubId, since, until, tracked, inbox = '' } = req.query;
         const validId = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
         const validTime = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
             Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
@@ -152,8 +152,9 @@ export default async function handler(req, res) {
             ((since !== undefined || until !== undefined) && (!history || !validTime(since) || !validTime(until) || since >= until))) {
             return res.status(400).json({ success: false, error: 'Invalid Join History Scope' });
         }
-        if (!['', 'joins', 'dismissed'].includes(history) || typeof search !== 'string' ||
-            search.length > 80 || (!history && search) || /[\x00-\x1f*]/.test(search)) {
+        if (!['','all','personal','unread','pages','older'].includes(inbox) || (inbox && history) ||
+            !['', 'joins', 'dismissed'].includes(history) || typeof search !== 'string' ||
+            search.length > 80 || (!history && !inbox && search) || /[\x00-\x1f*]/.test(search)) {
             return res.status(400).json({ success: false, error: 'Invalid Join History Search' });
         }
         const requestedLimit = Number.parseInt(req.query.limit || '50', 10);
@@ -180,6 +181,12 @@ export default async function handler(req, res) {
             .from('personal_notifications')
             .select('id, type, title, message, data, read, is_read, created_at, user_id, actor_id, action_url, link')
             .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys, [], history === 'dismissed');
+        // PostgREST uses a quoted literal for punctuation in a logical
+        // expression. Escape LIKE wildcards first, then the literal itself.
+        const term = search.trim().replace(/[\\%_]/g, '\\$&').replace(/["\\]/g, '\\$&');
+        const messageSearch = 'title.ilike."%'+term+'%",message.ilike."%'+term+'%"';
+        if (inbox && term) personal.or(messageSearch);
+        if (inbox==='unread') personal.not('read','is',true).not('is_read','is',true);
         if (history) {
             // Match the durable receipt predicate of dismiss_personal_notifications.
             // Search the original player/club text before pagination. Never splice
@@ -193,12 +200,12 @@ export default async function handler(req, res) {
         }
         const [socialResult, followsResult] = await Promise.all([
             // in-list: bounded by 30 validated notification UUIDs
-            ids?.length === 0 ? { data: [] } : afterCursor(ids ? personal.in('id', ids) : personal, 'social', cursor)
+            inbox==='pages' || ids?.length === 0 ? { data: [] } : afterCursor(ids ? personal.in('id', ids) : personal, 'social', cursor)
                 .order('created_at', { ascending: false })
                 .order('id', { ascending: false })
                 .limit(limit + 1),
 
-            ids || history ? { data: [] } : supabase
+            ids || history || inbox==='personal' ? { data: [] } : supabase
                 .from('page_followers')
                 .select('page_type, page_id')
                 .eq('user_id', userId)
@@ -229,10 +236,12 @@ export default async function handler(req, res) {
                 .map(f => `and(page_type.eq.${f.page_type},page_id.eq.${f.page_id})`)
                 .join(',');
 
-            const { data: pageNotifRows, error: pageError } = await afterCursor(supabase
+            const followed = supabase
                 .from('page_notifications')
                 .select('*')
-                .or(orConditions), 'poker', cursor)
+                .or(orConditions);
+            if (term) followed.or(messageSearch);
+            const { data: pageNotifRows, error: pageError } = await afterCursor(followed, 'poker', cursor)
                 .order('created_at', { ascending: false })
                 .order('id', { ascending: false })
                 .limit(limit + 1);
@@ -482,7 +491,7 @@ export default async function handler(req, res) {
 
         const payload = {
             success: true,
-            notifications: enriched,
+            notifications: inbox==='unread' ? enriched.filter(n=>!n.read && !n.is_read) : enriched,
             serverTime: Date.now(),
             totalUnread,
             nextCursor,
