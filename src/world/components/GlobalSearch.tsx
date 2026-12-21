@@ -2,27 +2,25 @@
    GLOBAL SEARCH — Quick access search overlay
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { POKER_IQ_ORBS, COMMANDER_ORB, TOKE_TRACKER_ORB } from '../../orbs/manifest/registry';
 import { getOwnerOnlyHiddenCardIds } from '../../config/ownerOnlyHubCards';
 import { getAuthUser } from '../../lib/authUtils';
 import { TRAINING_LIBRARY } from '../../data/TRAINING_LIBRARY';
 
+import { openClubCommander } from '../../lib/commander/openClubCommander';
+import { rememberHelpOrigin } from '../../lib/guides/helpContext.mjs';
+import { openHubAction, searchHubOverlay } from '../../lib/hub/search.mjs';
+import { openPageOverlay } from '../../stores/pageOverlayStore';
+
 interface SearchResultItem {
     id: string;
     label: string;
     subtitle: string;
-    route: string;
+    route: string | null;
+    action?: string;
     hardNav?: boolean;
-}
-
-function resolveOrbRoute(orbId: string): { route: string; hardNav?: boolean } {
-    if (orbId === 'club-arena') return { route: '/hub/club-arena', hardNav: true };
-    if (orbId === 'poker-near-me') return { route: '/hub/poker-near-me/lobby' };
-    if (orbId === 'toke-tracker') return { route: '/hub/toke-tracker' };
-    if (orbId === 'poker-academy') return { route: '/hub/poker-academy' };
-    return { route: `/hub/${orbId}` };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -106,11 +104,25 @@ interface SearchOverlayProps {
 export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
     const router = useRouter();
     const [query, setQuery] = useState('');
-    const [results, setResults] = useState<SearchResultItem[]>([]);
+    // Derive matches in the same render as the input. Enter must never use
+    // the previous query's first row, including after closing and reopening.
+    const results: SearchResultItem[] = useMemo(() => isOpen && query.trim()
+        ? searchHubOverlay(query, getOwnerOnlyHiddenCardIds(getAuthUser()?.id),
+            [TOKE_TRACKER_ORB, COMMANDER_ORB, ...POKER_IQ_ORBS], TRAINING_LIBRARY)
+        : [], [isOpen, query]);
+    const selecting = useRef(false);
     const inputRef = useRef<HTMLInputElement>(null);
 
     const navigateToResult = (item: SearchResultItem) => {
+        if (selecting.current || !results.includes(item)) return;
+        selecting.current = true;
         onClose();
+        if (item.action) {
+            openHubAction(item.action, { openClubCommander, openPageOverlay });
+            return;
+        }
+        if (!item.route) return;
+        rememberHelpOrigin(item.route);
         if (item.hardNav && typeof window !== 'undefined') {
             window.location.href = item.route;
             return;
@@ -120,93 +132,23 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
 
     // Focus input when opened
     useEffect(() => {
-        if (isOpen && inputRef.current) {
-            inputRef.current.focus();
+        if (!isOpen) {
+            setQuery('');
+            return;
         }
+        selecting.current = false;
+        inputRef.current?.focus();
     }, [isOpen]);
 
-    // Keyboard shortcut (Ctrl+K / Cmd+K)
+    // WorldHub owns Ctrl/Cmd+K. The overlay only handles dismissal.
     useEffect(() => {
+        if (!isOpen) return;
         const handleKeyDown = (e: KeyboardEvent) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-                e.preventDefault();
-                if (!isOpen) {
-                    // Parent should handle opening
-                }
-            }
-            if (e.key === 'Escape' && isOpen) {
-                onClose();
-            }
+            if (e.key === 'Escape') onClose();
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [isOpen, onClose]);
-
-    // Real search across visible World Hub cards and Training Games library
-    useEffect(() => {
-        const q = query.trim().toLowerCase();
-        if (!q) {
-            setResults([]);
-            return;
-        }
-
-        const mockResults = [
-            { id: 'hub-social-media', label: 'Social Media', subtitle: 'World Hub', route: '/hub/social-media' },
-            { id: 'hub-club-arena', label: 'Poker Arena', subtitle: 'World Hub', route: '/hub/club-arena', hardNav: true },
-            { id: 'hub-training', label: 'GTO Training', subtitle: 'World Hub', route: '/hub/training' },
-            { id: 'hub-poker-academy', label: 'Poker Academy', subtitle: 'World Hub', route: '/hub/poker-academy' },
-            { id: 'hub-news', label: 'News & Strategy', subtitle: 'World Hub', route: '/hub/news' },
-            { id: 'hub-poker-near-me', label: 'Poker Near Me', subtitle: 'World Hub', route: '/hub/poker-near-me/lobby' },
-        ].filter((item) => item.label.toLowerCase().includes(q));
-
-        const ownerOnlyHidden = new Set(getOwnerOnlyHiddenCardIds(getAuthUser()?.id));
-        const rawOrbs = [TOKE_TRACKER_ORB, COMMANDER_ORB, ...POKER_IQ_ORBS];
-        const allOrbs = rawOrbs.filter(
-            (orb) => orb && !ownerOnlyHidden.has(orb.id)
-        );
-
-        const hubMatches: SearchResultItem[] = allOrbs
-            .filter(
-                (orb) =>
-                    orb.label.toLowerCase().includes(q) ||
-                    orb.id.toLowerCase().includes(q) ||
-                    (orb.description || '').toLowerCase().includes(q)
-            )
-            .map((orb) => {
-                const { route, hardNav } = resolveOrbRoute(orb.id);
-                return {
-                    id: `hub-${orb.id}`,
-                    label: orb.label,
-                    subtitle: 'World Hub',
-                    route,
-                    hardNav,
-                };
-            });
-
-        const fallbackHubMatches = mockResults.filter(
-            (item) => !hubMatches.some((existing) => existing.route === item.route)
-        );
-
-        const trainingMatches: SearchResultItem[] = Array.isArray(TRAINING_LIBRARY)
-            ? TRAINING_LIBRARY.filter(
-                  (game: any) =>
-                      game &&
-                      ((game.name || '').toLowerCase().includes(q) ||
-                          (game.category || '').toLowerCase().includes(q) ||
-                          (game.id || '').toLowerCase().includes(q) ||
-                          (game.description || '').toLowerCase().includes(q))
-              )
-                  .slice(0, 8)
-                  .map((game: any) => ({
-                      id: `train-${game.id}`,
-                      label: game.name,
-                      subtitle: `Training • ${game.category || 'GTO'}`,
-                      route: `/hub/training?autoLaunch=${encodeURIComponent(game.id)}`,
-                  }))
-            : [];
-
-        setResults([...hubMatches, ...fallbackHubMatches, ...trainingMatches]);
-    }, [query]);
 
     if (!isOpen) return null;
 

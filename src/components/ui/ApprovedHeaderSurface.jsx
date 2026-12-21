@@ -2,9 +2,9 @@ import React from 'react';
 import { approvedHeaderAssets, approvedHeaderCss } from './approvedHeaderSkin';
 
 /**
- * Owner-approved November 29 header presentation. Callers own identity,
- * entitlements and navigation. Artwork never contains a member's portrait or
- * a caption below an action. One native frame avoids stretching its corners.
+ * The World Hub uses the approved cobalt frame with live labels. Commander
+ * retains its chrome presentation. Both use the same artwork and controls.
+ * Callers own identity, entitlements, badge counts and navigation.
  */
 export default function ApprovedHeaderSurface({
   prefix = 'approved-global-header',
@@ -21,6 +21,8 @@ export default function ApprovedHeaderSurface({
   unreadCount = 0,
   notificationCount = 0,
 }) {
+  const isHub = prefix === 'approved-global-header';
+  const caption = (label) => isHub ? <span className="sp-header-caption" aria-hidden="true">{label}</span> : null;
   const buttonClass = (name) => `${prefix}__button ${prefix}__${name} sp-header-button`;
   const badge = (count) => count > 0 ? (
     <span className={`${prefix}__badge sp-header-badge`} aria-live="polite" aria-atomic="true">
@@ -33,10 +35,11 @@ export default function ApprovedHeaderSurface({
         <link key={name} rel="preload" as="image" href={asset.avif} type="image/avif" fetchpriority="high" />
       ))}
       <style dangerouslySetInnerHTML={{ __html: approvedHeaderCss }} />
-      <div className="sp-header-frame" data-membership={isVip ? 'vip' : 'standard'}>
+      <div className="sp-header-frame" data-header-theme={isHub ? 'cobalt' : 'chrome'} data-membership={isVip ? 'vip' : 'standard'}>
         <div className="sp-header-left">
           <button type="button" data-compact="true" className={buttonClass('menu')} {...menuProps} onClick={menuProps?.onClick}>
             <span className="sp-header-nav-art sp-header-nav-art--menu" aria-hidden="true" />
+            {caption('Menu')}
           </button>
           <button type="button" data-compact="true" className={buttonClass('back')} onClick={onBack} aria-label="Go Back">
             <span className="sp-header-nav-art sp-header-nav-art--back" aria-hidden="true" />
@@ -49,7 +52,7 @@ export default function ApprovedHeaderSurface({
           <span className="sp-header-brand-art" aria-hidden="true" />
         </div>
         <div className="sp-header-actions">
-          <button type="button" data-compact="true" className={buttonClass('profile')} onClick={onProfile} aria-label="My Profile">
+          <button type="button" data-compact="true" className={buttonClass('profile')} onClick={onProfile} aria-label={isHub && isVip ? 'My Profile (Me)' : 'My Profile'}>
             <span className={`${prefix}__avatar-slot sp-header-avatar-slot`} aria-hidden="true">
               <img
                 src={avatarSrc || '/default-avatar.png'}
@@ -65,22 +68,28 @@ export default function ApprovedHeaderSurface({
                 }}
               />
             </span>
+            {caption('Profile')}
+            {isHub && isVip && <span className="sp-header-short-name" aria-hidden="true">Me</span>}
           </button>
           <button type="button" data-compact="true" className={buttonClass('wallet')} onClick={onWallet} aria-label="Diamond Wallet">
             <span className="sp-header-icon sp-header-icon--wallet" aria-hidden="true" />
+            {caption('Wallet')}
           </button>
           {isVip && (
             <button type="button" data-compact="true" className={`${buttonClass('vip')} ${prefix}__vip--active`} onClick={onVip} aria-label="VIP Membership Active" data-vip-active="true">
               <span className="sp-header-icon sp-header-icon--vip" aria-hidden="true" />
+              {caption('VIP')}
             </button>
           )}
-          <button type="button" data-compact="true" className={buttonClass('messenger')} onClick={onMessages} aria-label="Messages">
+          <button type="button" data-compact="true" className={buttonClass('messenger')} onClick={onMessages} aria-label={isHub ? 'Inbox Messages' : 'Messages'}>
             <span className="sp-header-icon sp-header-icon--messages" aria-hidden="true" />
             {badge(unreadCount)}
+            {caption('Inbox')}
           </button>
-          <button type="button" data-compact="true" className={buttonClass('notifications')} onClick={onNotifications} aria-label="Notifications">
+          <button type="button" data-compact="true" className={buttonClass('notifications')} onClick={onNotifications} aria-label={isHub ? 'Alerts And Notifications' : 'Notifications'}>
             <span className="sp-header-icon sp-header-icon--alerts" aria-hidden="true" />
             {badge(notificationCount)}
+            {caption('Alerts')}
           </button>
         </div>
       </div>
