@@ -207,6 +207,14 @@ export function applyRateLimit(req, res, opts = {}) {
     return true;
 }
 
+// A durable counter that could not be read refuses the request (it fails safe).
+// That refusal is recorded under "unavailable:<what was being counted>" so it
+// shows in the digest and is emailed within the hour: until 2026-12-21 it was
+// only a console line. The key's last part (account or address) is dropped.
+function noteUnreadableCounter(key) {
+    noteRefusal(`unavailable:${String(key).split(':').slice(0, -1).join(':') || 'key'}`, 'counter-unreadable');
+}
+
 /** Durable companion for expensive authenticated routes. */
 export async function applyDurableRateLimit(supabase, res, {
     key, max = 30, windowSeconds = 60,
@@ -222,6 +230,7 @@ export async function applyDurableRateLimit(supabase, res, {
     });
     if (error) {
         console.warn('[RateLimit] Durable authority failed closed:', error.message);
+        noteUnreadableCounter(key);
         res.status(503).json({ success: false, error: 'Request protection is temporarily unavailable' });
         return false;
     }
@@ -274,11 +283,13 @@ export async function durableRateLimitAllows(supabase, { key, max = 30, windowSe
         });
         if (error) {
             console.warn('[RateLimit] Durable authority failed closed:', error.message);
+            noteUnreadableCounter(key);
             return false;
         }
         return data === true;
     } catch (err) {
         console.warn('[RateLimit] Durable authority failed closed:', err?.message || err);
+        noteUnreadableCounter(key);
         return false;
     }
 }
