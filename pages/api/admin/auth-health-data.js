@@ -35,7 +35,11 @@ import { loadGrowthScorecard } from '../../../src/lib/acquisition/growthScorecar
 import { loadVenueInquiryReceipts } from '../../../src/lib/acquisition/venueInquiryReceipts.mjs';
 import { evaluateSilentFunnelHealth } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
 import { buildAdIdRoiLeaderboard } from '../../../src/lib/meta/adCreativeRoi.mjs';
-import { summarizeMetaLeadPipeline, summarizeClientAuthErrors } from '../../../src/lib/acquisition/metaLeadPipelineSummary.mjs';
+import {
+    summarizeMetaLeadPipeline,
+    summarizeClientAuthErrors,
+    summarizeSmsOtpDelivery,
+} from '../../../src/lib/acquisition/metaLeadPipelineSummary.mjs';
 import { loadRecentSignupAttribution, loadRealHumanSignupActivity } from '../../../src/lib/acquisition/attributionSummary.mjs';
 import { loadSeoFunnelRollup } from '../../../src/lib/acquisition/seoFunnelRollup.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -256,26 +260,64 @@ async function handler(req, res) {
                     const q = adm
                         .from('admin_audit_log')
                         .select('id, admin_user_id, actor_role, action, target_id, details, created_at')
-                        .eq('target_type', 'club_invite_ticket_queue')
+                        .in('target_type', ['club_invite_ticket_queue', 'step2_recovery', 'meta_lead_recovery'])
                         .order('created_at', { ascending: false })
-                        .limit(20);
+                        .limit(25);
                     return safePromise(q, { data: [] });
                 } catch {
                     return Promise.resolve({ data: [] });
                 }
             };
             const cutoff7dIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-            const safeMetaLeadsQuery = () => {
+            const safeMetaLeadsQuery = async () => {
                 try {
+                    if (typeof adm.rpc === 'function') {
+                        const rpcRes = await safePromise(adm.rpc('fn_lead_pipeline_7d_summary', { p_window_days: 7 }), null);
+                        if (rpcRes && !rpcRes.error && rpcRes.data && typeof rpcRes.data === 'object' && Number.isFinite(Number(rpcRes.data.total))) {
+                            return { rpcSummary: rpcRes.data, data: [] };
+                        }
+                    }
                     const q = adm
                         .from('meta_lead_ads_intake')
                         .select('created_at, welcome_email_sent_at, followup_24h_email_id, followup_72h_email_id, matched_user_id, followups_cancelled_at, encrypted_prefill, offer_type')
                         .gte('created_at', cutoff7dIso)
                         .order('created_at', { ascending: false })
                         .limit(500);
+                    return await safePromise(q, { data: [] });
+                } catch {
+                    return { data: [] };
+                }
+            };
+            const safeSmsOtpLogsQuery = () => {
+                try {
+                    const q = adm
+                        .from('sms_otp_send_log')
+                        .select('outcome, provider_error_code')
+                        .gte('created_at', cutoff7dIso)
+                        .limit(1000);
                     return safePromise(q, { data: [] });
                 } catch {
                     return Promise.resolve({ data: [] });
+                }
+            };
+            const safeSmsReceiptsQuery = () => {
+                try {
+                    const q = adm
+                        .from('sms_delivery_receipts')
+                        .select('status, error_code')
+                        .gte('created_at', cutoff7dIso)
+                        .limit(1000);
+                    return safePromise(q, { data: [] });
+                } catch {
+                    return Promise.resolve({ data: [] });
+                }
+            };
+            const safeRetentionSummaryQuery = () => {
+                try {
+                    if (typeof adm.rpc !== 'function') return Promise.resolve({ data: null });
+                    return safePromise(adm.rpc('fn_real_human_retention_summary', { p_window_days: 30 }), { data: null });
+                } catch {
+                    return Promise.resolve({ data: null });
                 }
             };
             const safeClientAuthErrorsQuery = () => {
@@ -314,8 +356,11 @@ async function handler(req, res) {
                 safeOperatorAuditQuery(),
                 safeMetaLeadsQuery(),
                 safeClientAuthErrorsQuery(),
+                safeSmsOtpLogsQuery(),
+                safeSmsReceiptsQuery(),
+                safeRetentionSummaryQuery(),
             ];
-            const [healthRes, heartbeatsRes, errorsRes, offersRes, ticketsRes, funnelRes, realActivity, auditRes, metaLeadsRes, clientAuthErrRes] = await Promise.all(corePromises);
+            const [healthRes, heartbeatsRes, errorsRes, offersRes, ticketsRes, funnelRes, realActivity, auditRes, metaLeadsRes, clientAuthErrRes, smsLogsRes, smsReceiptsRes, retentionRes] = await Promise.all(corePromises);
             const slowBlock = section === 'all' ? await loadSlowBlock(realActivity) : null;
 
             const useCanonicalCounts = Boolean(
@@ -442,12 +487,20 @@ async function handler(req, res) {
                 kingsClubTickets: ticketRows,
                 selectedTicket: selectedTicket || null,
                 kingsClubAdFunnel,
-                metaLeadPipeline: typeof summarizeMetaLeadPipeline === 'function'
-                    ? summarizeMetaLeadPipeline(Array.isArray(metaLeadsRes?.data) ? metaLeadsRes.data : [])
-                    : null,
+                metaLeadPipeline: metaLeadsRes?.rpcSummary
+                    || (typeof summarizeMetaLeadPipeline === 'function'
+                        ? summarizeMetaLeadPipeline(Array.isArray(metaLeadsRes?.data) ? metaLeadsRes.data : [])
+                        : null),
                 clientAuthErrors: typeof summarizeClientAuthErrors === 'function'
                     ? summarizeClientAuthErrors(Array.isArray(clientAuthErrRes?.data) ? clientAuthErrRes.data : [])
                     : null,
+                smsOtpDelivery: typeof summarizeSmsOtpDelivery === 'function'
+                    ? summarizeSmsOtpDelivery(
+                        Array.isArray(smsLogsRes?.data) ? smsLogsRes.data : [],
+                        Array.isArray(smsReceiptsRes?.data) ? smsReceiptsRes.data : [],
+                    )
+                    : null,
+                retentionSummary: retentionRes?.data && typeof retentionRes.data === 'object' ? retentionRes.data : null,
             };
             if (slowBlock) {
                 basePayload.growth = slowBlock.growth;

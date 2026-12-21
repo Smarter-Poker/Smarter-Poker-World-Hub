@@ -548,10 +548,17 @@ export default function AuthCallback() {
                         const ftMeta = firstTouchMetadata(window, nowMs) || {};
                         const rawUnlock = Array.isArray(router.query.unlock) ? router.query.unlock[0] : router.query.unlock;
                         const rawSrc = Array.isArray(router.query.src) ? router.query.src[0] : router.query.src;
+                        let fallbackExpVariant = null;
+                        if (!existingMeta.experiment_variant && !ftMeta.experiment_variant) {
+                            try {
+                                const expMod = await import('../../src/lib/seo/seoExperiment');
+                                fallbackExpVariant = expMod?.getSeoOfferExperiment?.()?.variant || null;
+                            } catch { /* non-blocking */ }
+                        }
                         const candidates = {
                             unlock_key: cleanTag(rawUnlock) || ftMeta.unlock_key || null,
                             seo_source: cleanTag(rawSrc) || ftMeta.seo_source || null,
-                            experiment_variant: ftMeta.experiment_variant || null,
+                            experiment_variant: ftMeta.experiment_variant || fallbackExpVariant || null,
                             acquisition_ai_engine: ftMeta.acquisition_ai_engine || null,
                             acquisition_landing_path: ftMeta.acquisition_landing_path || null,
                         };
@@ -740,6 +747,9 @@ export default function AuthCallback() {
                             nextPath = cookieNext;
                         }
                     } catch (_cookieErr) { /* best-effort cookie fallback */ }
+                }
+                if (!nextPath && user?.user_metadata?.club_join_path && isSafeRelativePath(user.user_metadata.club_join_path)) {
+                    nextPath = user.user_metadata.club_join_path;
                 }
 
                 const inviteDest = inviteJoinPath;

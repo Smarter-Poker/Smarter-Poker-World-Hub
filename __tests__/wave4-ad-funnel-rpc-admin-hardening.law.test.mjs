@@ -38,6 +38,7 @@ import {
   classifyAuthErrorBrowser,
   summarizeMetaLeadPipeline,
   summarizeClientAuthErrors,
+  summarizeSmsOtpDelivery,
   buildCampaignFunnelCsv,
 } from '../src/lib/acquisition/metaLeadPipelineSummary.mjs';
 
@@ -773,4 +774,113 @@ test('Wave 6 Law 11: funnel first_hand/club_joined sync, chip-offer/client-error
   assert.match(signupHealthUi, /export-funnel-csv-btn/);
   assert.match(signupHealthUi, /meta-lead-pipeline-card/);
   assert.match(signupHealthUi, /client-auth-errors-card/);
+});
+
+test('Wave 7 Law 12: Lead Watcher match sync, ground-truth follow-up RPC, 1-tap chip claim, and /i fallback rescue', async () => {
+  // 1. Migration pins NEW functions explicitly and locks execute to service_role
+  const mig = read('supabase/migrations/20261221002046_wave7_lead_pipeline_match_sync_and_retention_rpcs.sql');
+  assert.match(mig, /fn_sync_lead_contact_match\(text, uuid\)/);
+  assert.match(mig, /fn_lead_pipeline_7d_summary\(integer\)/);
+  assert.match(mig, /fn_real_human_retention_summary\(integer\)/);
+  assert.match(mig, /REVOKE ALL ON FUNCTION public\.fn_sync_lead_contact_match/);
+  assert.match(mig, /REVOKE ALL ON FUNCTION public\.fn_lead_pipeline_7d_summary/);
+  assert.match(mig, /REVOKE ALL ON FUNCTION public\.fn_real_human_retention_summary/);
+
+  // 2. capiReceipts mirrors matched_user_id into smarter_private.lead_contacts
+  const capiSrc = read('src/lib/meta/capiReceipts.mjs');
+  assert.match(capiSrc, /fn_sync_lead_contact_match/);
+
+  // 3. lead-prefill-link accepts leadgenId / leadgen_id / leadId (string or number)
+  const prefillSrc = read('pages/api/internal/lead-prefill-link.js');
+  assert.match(prefillSrc, /body\.leadgenId \?\? body\.leadgen_id \?\? body\.leadId/);
+
+  // 4. evaluateSilentFunnelHealth prefers fn_lead_pipeline_7d_summary so Watcher follow-ups prevent false stall alerts
+  const mockWatcherDb = {
+    from() {
+      return {
+        select() { return this; },
+        eq() { return this; },
+        gte() { return this; },
+        lte() { return this; },
+        is() { return this; },
+        limit() { return Promise.resolve({ data: [] }); },
+      };
+    },
+    async rpc(fn) {
+      if (fn === 'fn_lead_pipeline_7d_summary') {
+        return {
+          data: { total: 75, unmatchedOver24h: 22, unmatchedMissing24hFollowup: 0, watcherFollowup24hSent: 22 },
+          error: null,
+        };
+      }
+      return { data: { counts: { new_users_7d: 0 }, users: [] }, error: null };
+    },
+  };
+  const health = await evaluateSilentFunnelHealth(mockWatcherDb, { env: { META_CAPI_TOKEN: 'tok' } });
+  assert.equal(health.metrics.leadFollowups.unmatchedOlder24h, 22);
+  assert.equal(health.metrics.leadFollowups.missing24hFollowup, 0);
+  assert.ok(!health.issues.some((i) => i.code === 'meta_lead_followups_stalled'));
+
+  // 5. Invalid /i/[code] offers direct signup rescue CTA; KingsClubOfferBanner offers 1-tap join+claim
+  assert.match(read('pages/i/[code].js'), /invite-fallback-signup/);
+  const bannerSrc = read('src/components/seo/KingsClubOfferBanner.jsx');
+  assert.match(bannerSrc, /kings-club-banner-one-tap-claim/);
+  assert.match(bannerSrc, /\/api\/club-arena\/join-club/);
+  assert.match(read('pages/api/club-arena/my-pending-chip-offer.js'), /clubCode:\s*25450/);
+});
+
+test('Wave 7 Law 13: SMS OTP delivery summary, 30d provider retention, cross-device deep-link, A/B enrollment, and calm health warn', () => {
+  // 1. summarizeSmsOtpDelivery produces zero-PII carrier delivery stats
+  const sms = summarizeSmsOtpDelivery(
+    [
+      { outcome: 'sent', provider_error_code: null },
+      { outcome: 'sent', provider_error_code: null },
+      { outcome: 'rate_limited', provider_error_code: null },
+      { outcome: 'failed', provider_error_code: '30007' },
+    ],
+    [
+      { status: 'delivered', error_code: null },
+      { status: 'delivered', error_code: null },
+      { status: 'undelivered', error_code: '30007' },
+    ],
+  );
+  assert.equal(sms.sent, 2);
+  assert.equal(sms.rateLimited, 1);
+  assert.equal(sms.providerErrors, 1);
+  assert.equal(sms.delivered, 2);
+  assert.equal(sms.failed, 1);
+  assert.equal(sms.deliveryPct, 67);
+  assert.deepEqual(sms.topErrorCodes[0], { code: '30007', count: 2 });
+
+  // 2. Cross-device club_join_path fallback + A/B experiment enrollment on signup + callback
+  const signupSrc = read('pages/auth/signup.js');
+  const callbackSrc = read('pages/auth/callback.js');
+  assert.match(signupSrc, /getSeoOfferExperiment/);
+  assert.match(signupSrc, /recheck && recheck\.available === false/, '500 collision retry must unwrap { available } object');
+  assert.match(callbackSrc, /user\?\.user_metadata\?\.club_join_path/);
+  assert.match(callbackSrc, /getSeoOfferExperiment/);
+
+  // 3. /api/health/signup calibrates 1h silence warning by daytime Central hours / baseline
+  assert.match(read('pages/api/health/signup.js'), /isDaytimeCentral/);
+
+  // 4. SSR + API parity for smsOtpDelivery, retentionSummary, fn_lead_pipeline_7d_summary, and unified audit log
+  const authApi = read('pages/api/admin/auth-health-data.js');
+  const healthUi = read('pages/admin/signup-health.js');
+  for (const sym of [
+    'fn_lead_pipeline_7d_summary',
+    'fn_real_human_retention_summary',
+    'smsOtpDelivery',
+    'retentionSummary',
+    'step2_recovery',
+  ]) {
+    assert.match(authApi, new RegExp(sym), `auth-health-data.js missing ${sym}`);
+    assert.match(healthUi, new RegExp(sym), `signup-health.js missing ${sym}`);
+  }
+  assert.match(healthUi, /sms-otp-delivery-card/);
+  assert.match(healthUi, /provider-retention-card/);
+
+  // 5. Post-deploy live smoke script exists and is read-only
+  const smoke = read('scripts/ops/verify-signup-funnel-live.mjs');
+  assert.match(smoke, /\/api\/health\/signup/);
+  assert.match(smoke, /\/api\/profile\/signup-alias/);
 });

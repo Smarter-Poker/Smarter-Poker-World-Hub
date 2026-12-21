@@ -84,6 +84,16 @@ export async function lookupAndMatchLeadId(supabase, { email, phone = '', userId
           .eq('leadgen_id', data.leadgen_id)
           .select('leadgen_id');
       }
+      if (userId && typeof supabase.rpc === 'function') {
+        try {
+          await supabase.rpc('fn_sync_lead_contact_match', {
+            p_leadgen_id: data.leadgen_id,
+            p_user_id: userId,
+          });
+        } catch {
+          /* non-blocking mirror to smarter_private.lead_contacts */
+        }
+      }
     }
     return data.leadgen_id;
   } catch {
