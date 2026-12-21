@@ -79,6 +79,7 @@ export default function HubPage() {
     const [menuOpen, setMenuOpen] = useState(false);
     const [user, setUser] = useState(null);
     const [cardCustomizerOpen, setCardCustomizerOpen] = useState(false);
+    const [inviteSettled, setInviteSettled] = useState(false);
     // null = unknown yet, true/false once the profile row has been read.
     const [phonePromptEligible, setPhonePromptEligible] = useState(null);
     const [pendingVipChipsNudge, setPendingVipChipsNudge] = useState(false);
@@ -292,7 +293,7 @@ export default function HubPage() {
                 />
                 {/* A pending club invite continues to its join page, once a
                     session, but never on top of the welcome-screen redirect. */}
-                <PendingInviteForward enabled={phonePromptEligible !== null && !redirectingToWelcome} />
+                <PendingInviteForward enabled={phonePromptEligible !== null && !redirectingToWelcome} onSettled={setInviteSettled} />
             </HubErrorBoundary>
 
             {/* NO FLOATING TOP-BAND BARS ON THE HUB HOME (Dan, 2026-12-15):
@@ -304,7 +305,7 @@ export default function HubPage() {
 
             {/* WorldHub 3D carousel — isolated so a bad orb/import NEVER crashes the page */}
             <HubErrorBoundary name="World Hub">
-                <WorldHub onOpenCardCustomizer={() => setCardCustomizerOpen(true)} />
+                <WorldHub tutorialReady={inviteSettled && !redirectingToWelcome} onOpenCardCustomizer={() => setCardCustomizerOpen(true)} />
             </HubErrorBoundary>
         </>
     );

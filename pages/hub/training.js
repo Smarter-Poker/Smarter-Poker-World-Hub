@@ -27,6 +27,7 @@ import { isFixedFlopGame } from '../../src/lib/training/pioV31GameIds.mjs';
 
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { useWorldTour } from '../../src/tutorials/useWorldTour';
 import { useRouter } from 'next/router';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -216,6 +217,7 @@ export default function TrainingPage() {
   const { getGameProgress } = useTrainingProgress();
 
   const { user: authUser, initializing } = useAvatar();
+  useWorldTour('poker', authUser?.id, router.isReady && !initializing && router.query.tutorial !== '1');
   const { favoriteIds, favoritesLoading, favoritesError, retryFavorites, toggleFavorite } =
     useTrainingFavorites(authUser, initializing);
   const favoritesUnavailable = favoritesLoading || Boolean(favoritesError);

@@ -1,0 +1,68 @@
+// Shared by the Hub, the signup landings and the Club Arena client.
+// The server owns first visits. This local marker only avoids extra requests.
+const loading = new Map();
+
+function loadHost(world) {
+  const poker = world === 'poker';
+  const key = poker ? 'SmarterFirstTable' : 'SmarterWorldTours';
+  if (window[key]?.open) return Promise.resolve(window[key]);
+  if (!loading.has(key)) {
+    const request = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = poker ? '/first-table/host.js' : '/first-worlds/host.js';
+      script.async = true;
+      const fail = () => {
+        script.remove();
+        reject(new Error('Tutorial Unavailable'));
+      };
+      const timer = window.setTimeout(fail, 10000);
+      script.addEventListener('load', () => window.clearTimeout(timer), { once: true });
+      script.addEventListener('error', () => window.clearTimeout(timer), { once: true });
+      script.onerror = fail;
+      script.onload = () => (window[key]?.open ? resolve(window[key]) : fail());
+      document.head.appendChild(script);
+    });
+    loading.set(
+      key,
+      request.finally(() => loading.delete(key))
+    );
+  }
+  return loading.get(key);
+}
+
+export async function startWorldTour({ world, accountId, currentUser, token, signal, manual = false }) {
+  if (!['poker', 'training', 'media'].includes(world)) return false;
+  const current = () => !signal.aborted && (manual || (accountId && currentUser() === accountId));
+  if (!current()) return false;
+  const key = 'sp:tour:v1:' + world + ':' + accountId;
+  if (!manual) {
+    try {
+      if (localStorage.getItem(key) === '1') return false;
+    } catch {
+      /* Storage is optional. */
+    }
+  }
+  const host = await loadHost(world);
+  if (!current()) return false;
+  const claim = async () => {
+    const bearer = token();
+    if (!bearer || !current()) return false;
+    const response = await fetch('/api/hub/claim-tutorial', {
+      method: 'POST',
+      redirect: 'error',
+      signal,
+      headers: { Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ world }),
+    });
+    if (response.status !== 200) return false;
+    const result = await response.json();
+    if (!current() || typeof result?.admitted !== 'boolean') return false;
+    try {
+      localStorage.setItem(key, '1');
+    } catch {
+      /* Database receipts still deduplicate. */
+    }
+    return result.admitted;
+  };
+  return host.open({ world, signal, claim: manual ? undefined : claim });
+}
