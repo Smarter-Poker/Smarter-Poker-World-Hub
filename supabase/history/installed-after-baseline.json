@@ -2551,6 +2551,12 @@
       "sha256": "7200b6228deb1f83167329900305f3e8252a57349570bd97cff061e413079c30",
       "installedVersion": "20261221130917",
       "installedName": "wave9_lead_pipeline_offer_inference_pinned"
+    },
+    {
+      "path": "supabase/migrations/20261221142316_reserve_official_donkeyfish_alias.sql",
+      "sha256": "b2fe10f2a2ea68d84d9b63437aa9ffd34365ca1e42e83e637b916a8415d10844",
+      "installedVersion": "20261221142316",
+      "installedName": "reserve_official_donkeyfish_alias"
     }
   ]
 }
