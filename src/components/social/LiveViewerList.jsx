@@ -9,8 +9,10 @@
  *   - "Recent chats" section: the broadcaster's 10 most recent messenger
  *     contacts who are NOT currently watching, so they can be invited.
  */
-import { useState, useEffect, useMemo } from 'react';
-import { encodeLiveInvite } from '../../lib/messenger/liveInvite.mjs';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { sendLiveInvite } from '../../lib/messenger/sendLiveInvite.mjs';
+import { notSentText } from '../../lib/messenger/pacedSend.mjs';
+import toast from '../../stores/toastStore';
 import { supabase } from '../../lib/supabase';
 import { getAccessToken } from '../../lib/authUtils';
 
@@ -21,6 +23,8 @@ export function LiveViewerList({ streamId, viewerCount, isOpen, onClose, current
     const [search, setSearch] = useState('');
     const [invitingIds, setInvitingIds] = useState(new Set());
     const [invitedIds, setInvitedIds] = useState(new Set());
+    const busyRef = useRef(new Set());
+    const unsentRef = useRef(new Map());
     // BUG-FIX-DEEP-AUDIT-R5 VL-4: track per-avatar failure so a broken
     // avatar URL falls back to the default rather than showing a broken-
     // image icon.
@@ -192,50 +196,36 @@ export function LiveViewerList({ streamId, viewerCount, isOpen, onClose, current
     // The previous version did a direct supabase insert into a phantom
     // 'messenger_messages' table — wrong name, no conversation_id FK,
     // no participant validation, errors silently swallowed.
+    //
+    // MSGR-PACED-SEND-1: the send goes through the paced sender, and a failed
+    // invite is said out loud. It used to be logged only, so the button went
+    // back to "Invite" and the broadcaster saw nothing.
     const sendStreamInvite = async (recipientId) => {
         if (!recipientId || !currentUser?.id || !inviteCode || !streamId) return;
-        if (invitedIds.has(recipientId) || invitingIds.has(recipientId)) return;
-        setInvitingIds(prev => new Set([...prev, recipientId]));
+        if (invitedIds.has(recipientId) || busyRef.current.has(recipientId)) return;
+        busyRef.current.add(recipientId);
+        setInvitingIds(new Set(busyRef.current));
         try {
-            const token = getAccessToken();
-            if (!token) throw new Error('Not authenticated');
-
-            const convResp = await fetch('/api/messenger/start-conversation', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({ otherUserId: recipientId }),
+            const result = await sendLiveInvite({
+                recipientId,
+                streamId,
+                inviteCode,
+                earlier: unsentRef.current.get(recipientId) || null,
+                getToken: getAccessToken,
             });
-            const convData = await convResp.json().catch(() => ({}));
-            if (!convResp.ok || !convData?.conversationId) {
-                throw new Error(convData?.error || 'Could not open conversation');
+            if (result.sent) {
+                unsentRef.current.delete(recipientId);
+                setInvitedIds(prev => new Set([...prev, recipientId]));
+            } else {
+                if (result.unsent) unsentRef.current.set(recipientId, result.unsent);
+                toast.error(result.problem);
             }
-            const convId = convData.conversationId;
-
-            const invite = { roomId: streamId, inviteCode: inviteCode };
-            const msgResp = await fetch('/api/messenger/send-message', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({
-                    conversationId: convId,
-                    content: encodeLiveInvite(invite),
-                    message_type: 'text',
-                }),
-            });
-            if (!msgResp.ok) {
-                const msgData = await msgResp.json().catch(() => ({}));
-                throw new Error(msgData?.error || 'Send failed');
-            }
-            setInvitedIds(prev => new Set([...prev, recipientId]));
         } catch (err) {
             console.warn('[LiveViewerList] sendStreamInvite failed:', err?.message || err);
+            toast.error(notSentText('failed', 'Invite'));
         } finally {
-            setInvitingIds(prev => { const n = new Set(prev); n.delete(recipientId); return n; });
+            busyRef.current.delete(recipientId);
+            setInvitingIds(new Set(busyRef.current));
         }
     };
 

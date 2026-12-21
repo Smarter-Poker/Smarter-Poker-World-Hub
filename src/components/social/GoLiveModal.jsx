@@ -5,7 +5,8 @@
  */
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { encodeLiveInvite } from '../../lib/messenger/liveInvite.mjs';
+import { sendLiveInvite } from '../../lib/messenger/sendLiveInvite.mjs';
+import { notSentText } from '../../lib/messenger/pacedSend.mjs';
 import { liveStreamService } from '../../services/LiveStreamService';
 import { EndStreamModal } from './EndStreamModal';
 import { LiveAnalyticsCard } from './LiveAnalyticsCard';
@@ -256,7 +257,15 @@ function CohostPickerModal({ isOpen, onClose, currentUser, onPick }) {
 function GuestInviteModal({ isOpen, onClose, streamId, inviteCode, currentUser }) {
   const [friends, setFriends] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [sendingId, setSendingId] = useState(null);
+  const [sendingIds, setSendingIds] = useState(new Set());
+  const [invitedIds, setInvitedIds] = useState(new Set());
+  const busyRef = useRef(new Set());
+  const unsentRef = useRef(new Map());
+  // A new stream or invite code is a new invite: nobody has been sent it yet.
+  useEffect(() => {
+    setInvitedIds(new Set());
+    unsentRef.current = new Map();
+  }, [streamId, inviteCode]);
   // Bug24: search-first UX — don't dump the full friends list on open
   const [guestSearch, setGuestSearch] = useState('');
 
@@ -285,53 +294,36 @@ function GuestInviteModal({ isOpen, onClose, streamId, inviteCode, currentUser }
     };
   }, [isOpen]);
 
+  // MSGR-PACED-SEND-1: an invite goes through the paced sender. A friend who
+  // is being invited or was invited cannot be tapped again, and one whose
+  // invite was not sent keeps that invite's requestId for the retry.
   const sendInvite = async (friendId) => {
-    setSendingId(friendId);
+    if (busyRef.current.has(friendId) || invitedIds.has(friendId)) return;
+    busyRef.current.add(friendId);
+    setSendingIds(new Set(busyRef.current));
     try {
       const { getAccessToken } = await import('../../lib/authUtils');
-      const token = getAccessToken();
-
-      // FIX (LIVE-INVITE-1): the previous implementation called a Supabase
-      // RPC `fn_get_or_create_conversation` that does NOT exist in
-      // production. Every invite tap silently failed at this line. The
-      // real production messenger uses /api/messenger/start-conversation
-      // which writes to the social_conversations + social_conversation_participants
-      // tables (NOT the legacy `conversations` table the RPC would have
-      // touched). Switching to the canonical endpoint.
-      const convResp = await fetch('/api/messenger/start-conversation', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ otherUserId: friendId }),
+      const result = await sendLiveInvite({
+        recipientId: friendId,
+        streamId,
+        inviteCode,
+        earlier: unsentRef.current.get(friendId) || null,
+        getToken: getAccessToken,
       });
-      const convData = await convResp.json().catch(() => ({}));
-      if (!convResp.ok || !convData?.conversationId) {
-        throw new Error(convData?.error || 'Could not open conversation');
+      if (result.sent) {
+        unsentRef.current.delete(friendId);
+        setInvitedIds((prev) => new Set([...prev, friendId]));
+        toast.success('Invite sent!');
+      } else {
+        if (result.unsent) unsentRef.current.set(friendId, result.unsent);
+        toast.error(result.problem);
       }
-      const convId = convData.conversationId;
-
-      const invite = { roomId: streamId, inviteCode: inviteCode };
-      const res = await fetch('/api/messenger/send-message', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          conversationId: convId,
-          content: encodeLiveInvite(invite),
-          message_type: 'text',
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data?.error || 'Send failed');
-      }
-      toast.success('Invite sent!');
     } catch (err) {
       console.warn('[GuestInviteModal] sendInvite error:', err?.message || err);
-      toast.error(err?.message || 'Failed to send invite');
+      toast.error(notSentText('failed', 'Invite'));
     }
-    setSendingId(null);
+    busyRef.current.delete(friendId);
+    setSendingIds(new Set(busyRef.current));
   };
 
   if (!isOpen) return null;
@@ -432,19 +424,19 @@ function GuestInviteModal({ isOpen, onClose, streamId, inviteCode, currentUser }
                       </div>
                       <button
                         onClick={() => sendInvite(f.id)}
-                        disabled={sendingId === f.id}
+                        disabled={sendingIds.has(f.id) || invitedIds.has(f.id)}
                         style={{
-                          background: sendingId === f.id ? '#444' : '#1877F2',
+                          background: sendingIds.has(f.id) || invitedIds.has(f.id) ? '#444' : '#1877F2',
                           color: '#fff',
                           border: 'none',
                           padding: '6px 14px',
                           borderRadius: 6,
                           fontWeight: 600,
-                          cursor: sendingId === f.id ? 'default' : 'pointer',
+                          cursor: sendingIds.has(f.id) || invitedIds.has(f.id) ? 'default' : 'pointer',
                           fontSize: 13,
                         }}
                       >
-                        {sendingId === f.id ? 'Sending...' : 'Invite'}
+                        {invitedIds.has(f.id) ? 'Invited' : sendingIds.has(f.id) ? 'Sending...' : 'Invite'}
                       </button>
                     </div>
                   ));
@@ -1576,30 +1568,14 @@ export function GoLiveModal({
           setCohostInviteSent(true);
           try {
             const { getAccessToken } = await import('../../lib/authUtils');
-            const token = getAccessToken();
-            const convResp = await fetch('/api/messenger/start-conversation', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-              body: JSON.stringify({ otherUserId: pendingCohost.id }),
+            // MSGR-PACED-SEND-1: same paced sender as the Invite Guest list.
+            const result = await sendLiveInvite({
+              recipientId: pendingCohost.id,
+              streamId: newId,
+              inviteCode: newInviteCode,
+              getToken: getAccessToken,
             });
-            const convData = await convResp.json().catch(() => ({}));
-            if (!convResp.ok || !convData?.conversationId) {
-              throw new Error(convData?.error || 'Could not open conversation');
-            }
-            const invite = { roomId: newId, inviteCode: newInviteCode };
-            const sendResp = await fetch('/api/messenger/send-message', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-              body: JSON.stringify({
-                conversationId: convData.conversationId,
-                content: encodeLiveInvite(invite),
-                message_type: 'text',
-              }),
-            });
-            if (!sendResp.ok) {
-              const data = await sendResp.json().catch(() => ({}));
-              throw new Error(data?.error || 'Send failed');
-            }
+            if (!result.sent) throw new Error(result.problem);
             toast.success(
               `Co-host invite sent to ${pendingCohost.display_name || pendingCohost.username}`
             );
@@ -1608,9 +1584,7 @@ export function GoLiveModal({
               '[GoLiveModal] cohost auto-invite failed:',
               cohostErr?.message || cohostErr
             );
-            toast.error(
-              `Couldn't invite co-host: ${cohostErr?.message || 'unknown'} - use the Invite Guest button to retry`
-            );
+            toast.error("Couldn't Invite Co-Host. Use The Invite Guest Button To Retry.");
           }
         }
       }
