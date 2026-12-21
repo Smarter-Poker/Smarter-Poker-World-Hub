@@ -1,3 +1,4 @@
+import { inboxFilters, matchesInbox } from './notifications/center.mjs';
 /**
  * Keep feed grouping presentation-only. Rows stay intact so their individual
  * read, delete, authorization, and routing behavior remains authoritative.
@@ -55,7 +56,7 @@ export function joinActions(row) {
 }
 
 export function matchesJoinFilter(row, filter, prefs = {}, now = Date.now()) {
-  if (filter === 'all') return true;
+  if (Object.hasOwn(inboxFilters,filter)) return matchesInbox(row,filter,prefs,now);
   if (!isClubAdmission(row)) return false;
   if (filter === 'today') {
     const { start, end } = joinDay(now);
@@ -105,7 +106,8 @@ export function joinDay(now) {
 }
 
 export function joinHistoryScope(view, now, prefs = {}) {
-  if (view.filter === 'all') return '';
+  if (view.filter === 'all' && !view.query) return '';
+  if (Object.hasOwn(inboxFilters,view.filter)) return '&'+new URLSearchParams({inbox:view.filter,search:view.query||''});
   const params = new URLSearchParams({ history: view.filter === 'dismissed' ? 'dismissed' : 'joins', search: view.query });
   if (view.filter === 'today') {
     const { start, end } = joinDay(now);

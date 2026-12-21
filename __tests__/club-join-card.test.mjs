@@ -270,3 +270,55 @@ test('feed includes staff summary only and marks actual usable tickets for the e
     const regular=await one(db({context:{...details,can_manage:false}}));
     assert.ok(!regular.phoneVerified && !regular.welcomedBy && !regular.followUp && !regular.history && !regular.ticket);
 });
+
+test('only the welcome sender gets a direct, validated conversation link and no read data', async()=>{
+    const receipt={welcomed:true,welcome_thread:id(81),read_at:'private',welcomed_at:'2026-12-21T00:00:00Z'};
+    const sent=await one(db({context:receipt}));
+    assert.equal(sent.welcomeConversation,'/hub/messenger?conversation='+id(81));
+    assert.equal(sent.canWelcome,false);
+    assert.doesNotMatch(JSON.stringify(sent),/private/);
+    for (const context of [{...receipt,welcome_thread:'bad?id'}, {...receipt,welcome_thread:null}, {...receipt,welcomed:false}]) {
+        assert.ok(!(await one(db({context}))).welcomeConversation);
+    }
+});
+
+test('unresolved actions follow current authorizations, first hand, staff resolution and reopening', async()=>{
+    const unresolved=noticeView.hasUnresolvedActions;
+    const terminal={welcomed:true,first_game:true,onboarding_complete:true,follow_up:{revision:0,status:'open'}};
+    const card=await one(db({context:terminal,tickets:[]}));
+    assert.equal(unresolved(card),false);
+    assert.equal(unresolved({...card,followUp:{revision:2,status:'open'}}),true);
+    assert.equal(unresolved({...card,followUp:{revision:3,status:'handling',assigneeId:viewer}}),true);
+    assert.equal(unresolved({...card,followUp:{revision:4,status:'closed'}}),false);
+    assert.equal(unresolved({...card,needsOnboarding:true}),true);
+    assert.equal(unresolved({...card,bonusStatus:'Pending'}),true);
+    assert.equal(unresolved({...card,ticket:{status:'Review Needed'}}),true);
+    assert.equal(unresolved({...card,ticket:{status:'Expired'}}),false);
+    assert.equal(unresolved({...card,needsOnboarding:true,stale:true}),false);
+    assert.equal(unresolved({...card,needsOnboarding:true,state:'none'}),false);
+    assert.equal(unresolved({requested:true,state:'pending',canReview:true}),true);
+    assert.equal(unresolved({requested:true,state:'pending',canReview:false}),false);
+    const played=await one(db({context:{...terminal,first_game:false},tickets:[{...queue,first_hand_played:true}]}));
+    assert.equal(played.firstHand,true);
+    assert.equal(played.needsOnboarding,false);
+    const noMatch=await one(db({context:{...terminal,first_game:null},tickets:[{...queue,first_hand_played:true,invite_code:'OTHER'}]}));
+    assert.equal(noMatch.firstHand,null);
+});
+
+test('current ticket outcomes use the linked holder and club while payout decisions stay in the queue',async()=>{
+    const item={...queue,offer_type:'ticket35',ticket_status:'issued',auto_payout_ticket_id:id(98)};
+    const issued={id:id(98),holder_id:player,club_id:club};
+    for (const [evidence,status] of [
+        [{status:'redeemed'},'Redeemed'],[{cancelled_at:'2026-12-17T12:00:00Z'},'Cancelled'],
+        [{status:'expired'},'Expired'],[{holder_id:id(91),status:'redeemed'},'Issued'],
+    ]) {
+        const card=await one(db({tickets:[item],issued:[{...issued,...evidence}]}));
+        assert.equal(card.ticket.status,status);
+        assert.equal(card.ticket.unused,false);
+        assert.equal(card.ticket.url,'/admin/signup-health?ticket='+ticket+'#kings-club-tickets');
+    }
+    for (const auto_payout_status of ['paused','insufficient_promo_balance']) {
+        const card=await one(db({tickets:[{...queue,auto_payout_status}]}));
+        assert.equal(card.ticket.status,'Review Needed');
+    }
+});

@@ -11,19 +11,17 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 test('persistMarkAllNotificationsRead marks both social and poker/page inboxes read', async () => {
     const calls = [];
     const fakeFetch = async (url, init) => {
-        calls.push({ url, method: init.method, body: JSON.parse(init.body), auth: init.headers.Authorization });
-        return { ok: true, json: async () => ({ success: true }) };
+        calls.push({ url, method:init.method, body:init.body && JSON.parse(init.body), auth:init.headers.Authorization });
+        return { ok:true, status:200, json:async()=>({revision:init.method==='GET'?2:3,conflict:false}) };
     };
-    const ok = await persistMarkAllNotificationsRead('tok-123', fakeFetch);
-    assert.equal(ok, true);
-    assert.equal(calls.length, 2);
-    assert.deepEqual(
-        calls.map((c) => [c.url, c.method, c.body]).sort(),
-        [
-            ['/api/notifications/mark-read', 'POST', {}],
-            ['/api/poker/notifications', 'PUT', { mark_all: true }],
-        ],
-    );
+    assert.equal(await persistMarkAllNotificationsRead('tok-123', fakeFetch), true);
+    assert.deepEqual(calls,[
+        {url:'/api/notifications/center',method:'GET',body:undefined,auth:'Bearer tok-123'},
+        {url:'/api/notifications/center',method:'POST',body:{command:'mark',revision:2},auth:'Bearer tok-123'},
+    ]);
+    // The real transaction and rollback of both inboxes run under PG17.
+    await assert.rejects(persistMarkAllNotificationsRead('tok-123', async (url,init)=>init.method==='GET'
+        ? fakeFetch(url,init) : {ok:false,status:409,json:async()=>({revision:3,conflict:true})}),/Inbox Changed/);
 });
 
 test('UniversalHeader updates liveNotificationCount on EventType.NOTIFICATIONS_READ and getHeaderStats', () => {
@@ -35,7 +33,8 @@ test('UniversalHeader updates liveNotificationCount on EventType.NOTIFICATIONS_R
 
 test('HubNotificationsFeed mark-all button calls markAllAsRead and clears liveNotificationCount', () => {
     const src = read('src/components/notifications/HubNotificationsFeed.jsx');
-    assert.match(src, /persistMarkAllNotificationsRead/);
+    assert.match(src, /await center\.mutate\('mark'\)/);
+    assert.match(read('src/components/notifications/JoinHistoryControls.jsx'),/await persistMarkAllNotificationsRead\(token,fetch,revision.current\)/);
     assert.match(src, /const markAllAsRead = async/);
     assert.match(src, /setLiveNotificationCount\(0\)/);
     assert.match(src, /Math\.max\(unreadCount, liveNotificationCount \|\| 0\) > 0/);

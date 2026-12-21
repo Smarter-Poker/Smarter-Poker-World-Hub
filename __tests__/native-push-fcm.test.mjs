@@ -89,8 +89,17 @@ test('sendFcm: a 404 from Firebase retires the token, a 200 accepts, the token i
         return { ok: true, status: 200, json: async () => ({ name: 'projects/x/messages/1' }) };
     };
     try {
-        const good = await sendFcm({ endpoint: 'live-' + 'x'.repeat(40) }, { title: 'Hi' }, { fetch: fetchImpl });
+        const expired = await sendFcm({ endpoint: 'live-' + 'x'.repeat(40) }, { title: 'Hi' },
+            { fetch: fetchImpl, ttl: 60, joinDeadline: Date.now()-1000 });
+        assert.equal(expired.deadlinePassed,true);
+        assert.equal(calls.length,1,'a late OAuth exchange must not produce a banner');
+        const deadline = Date.now()+15000;
+        const good = await sendFcm({ endpoint: 'live-' + 'x'.repeat(40) }, { title: 'Hi' },
+            { fetch: fetchImpl, ttl: 60, joinDeadline: deadline });
         assert.equal(good.ok, true);
+        const banner=JSON.parse(calls[1].init.body).message;
+        assert.ok(Number.parseInt(banner.android.ttl,10)<=15);
+        assert.ok(Number(banner.apns.headers['apns-expiration'])<=Math.floor(deadline/1000));
         const dead = await sendFcm({ endpoint: 'dead-' + 'x'.repeat(40) }, { title: 'Hi' }, { fetch: fetchImpl });
         assert.equal(dead.ok, false);
         assert.equal(dead.expired, true);

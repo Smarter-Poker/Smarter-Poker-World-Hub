@@ -75,7 +75,7 @@ async function apiFixture(file = 'pages/api/notifications/feed.js') {
     const context = vm.createContext({ process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'fixture-not-a-credential' } }, console: { warn() {} } });
     const module = new vm.SourceTextModule(file.endsWith('/feed.js') ? feedSource : readFileSync(file, 'utf8'), { context });
     const { FEED_VISIBLE_TYPE_OR_FILTER } = await import('../src/lib/notificationVisibility.mjs');
-    const exports = { createClient: () => db, callerSupabase: () => db, getServerUserWithFallback: async () => ({ user: { id: 'fixture' } }), reportApiError() {}, enrichOperationalResolution: async (_db, rows) => rows,
+    const exports = { ...(await import('../src/lib/notifications/center.mjs')), createClient: () => db, callerSupabase: () => db, getServerUserWithFallback: async () => ({ user: state.guest ? null : { id: 'fixture' } }), reportApiError() {}, enrichOperationalResolution: async (_db, rows) => rows,
     // The real join-notice enricher: with no join notice in the rows it reads nothing.
     enrichClubJoinNotices: (await import('../src/lib/notifications/clubJoinNotice.mjs')).enrichClubJoinNotices, resolveNotificationRoute: () => '/fixture',
         invalidateFeedCache() {}, invalidateUnreadCache() {},
@@ -407,4 +407,50 @@ test('club, day and pinned receipt constraints apply before paging and cannot ex
         {since:'2026-02-31T00:00:00.000Z'},{until:scope.since},{since:undefined},{history:''}]) {
         assert.equal((await f.request({...scope,...invalid})).statusCode,400);
     }
+});
+
+test('all inbox search validates the category, quotes punctuation and scopes both sources before pagination',async()=>{
+    const f=await apiFixture();
+    f.state.social=[1,2,3].map(i=>({id:uuid(i),user_id:i===1?'other':'fixture',type:'system',read:i===2,created_at:stamp(i)}));
+    for (const query of [{inbox:'other'},{inbox:'all',history:'joins'},{inbox:['all']},{inbox:'pages',clubId:uuid(1)}])
+        assert.equal((await f.request(query)).statusCode,400);
+    const literal='x"),user_id.neq.fixture\\%_';
+    const result=await f.request({inbox:'all',search:literal});
+    assert.equal(result.statusCode,200);
+    for (const table of ['personal_notifications','page_notifications']) {
+        const call=f.state.calls.find(q=>q.table===table);
+        const pattern='"%x\\"),user\\\\_id.neq.fixture\\\\\\\\\\\\%\\\\_%"';
+        assert.ok(call.ors.includes('title.ilike.'+pattern+',message.ilike.'+pattern),table);
+    }
+    const unread=await f.request({inbox:'unread'});
+    assert.deepEqual(Array.from(unread.body.notifications,row=>row.id),[uuid(3)]);
+    assert.equal((await f.request({inbox:'pages'})).body.notifications.length,0);
+});
+
+test('mark-all derives its UUID list from the current caller and refuses stale, malformed and unauthenticated writes',async()=>{
+    const f=await apiFixture('pages/api/notifications/center.js');
+    f.state.social=Array.from({length:506},(_,i)=>({id:uuid(i+1),user_id:i===1?'other':'fixture',
+        read:i===2,is_read:i===3,data:{join_dismissed:i===4}}));
+    const mark={command:'mark',revision:2,userId:'other',ids:['foreign']};
+    f.state.guest=true;
+    assert.equal((await f.request({},'POST',mark)).statusCode,401);
+    f.state.guest=false;
+    for (const body of [{...mark,revision:'2'},{...mark,revision:-1},{...mark,command:'save',settings:{staff:'x'}},{...mark,command:'raw'}])
+        assert.equal((await f.request({},'POST',body)).statusCode,400);
+    assert.equal(f.state.rpcs.length,0);
+    f.state.receipts={revision:3,conflict:false};
+    assert.equal((await f.request({},'POST',mark)).statusCode,200);
+    const {name,args}=f.state.rpcs[0];
+    assert.equal(name,'notification_center_change');
+    assert.equal(args.p_user,'fixture');
+    assert.equal(args.p_command,'mark');
+    assert.equal(args.p_revision,2);
+    assert.equal(args.p_payload.length,502);
+    assert.equal(new Set(args.p_payload).size,502);
+    assert.ok([2,3,4,5].every(i=>!args.p_payload.includes(uuid(i))));
+    f.state.receipts={revision:4,conflict:true};
+    assert.equal((await f.request({},'POST',{command:'undo',revision:3})).statusCode,409);
+    f.state.failedTable='personal_notifications';
+    assert.equal((await f.request({},'POST',mark)).statusCode,503);
+    assert.equal(f.state.rpcs.length,2);
 });

@@ -25,7 +25,7 @@ CREATE FUNCTION smarter_private.club_invite_join_upline_recipients(uuid,uuid,uui
 CREATE TABLE public.push_subscriptions(id uuid,user_id uuid,device_id text,is_active boolean,
   transport text DEFAULT 'webpush',rotation_revision bigint DEFAULT 1,last_receipt_at timestamptz,created_at timestamptz DEFAULT now(),endpoint text,p256dh text,auth text);
 CREATE TABLE smarter_private.push_device_receipts(subscription_id uuid,recipient_user_id uuid,displayed_at timestamptz,
-  push_outbox_id uuid,token_sha256 text,event text,received_at timestamptz,UNIQUE(push_outbox_id,subscription_id));
+  push_outbox_id uuid,token_sha256 text,event text,received_at timestamptz,minted_at timestamptz DEFAULT now(),UNIQUE(push_outbox_id,subscription_id));
 CREATE TABLE public.push_outbox(id uuid,related_entity_id uuid,recipient_user_id uuid,event text,created_at timestamptz DEFAULT now(),
   claimed_at timestamptz DEFAULT date_trunc('second',now()),status text DEFAULT 'processing');
 GRANT SELECT ON public.club_members,public.push_subscriptions TO service_role;
@@ -130,7 +130,8 @@ test('PostgreSQL merges independent switches, isolates recipients and claims con
         // then use unchanged delivery receipts to test the new triggers.
         for (const file of ['20261220224001_join_delivery_preferences', '20261220224002_join_delivery_options',
             '20261220224003_join_delivery_gate','20261220224600_join_summary_members','20261220224601_join_alert_eligibility',
-            '20261221014001_join_device_controls','20261221014002_join_device_attempts','20261221014003_join_device_delivery']) {
+            '20261221014001_join_device_controls','20261221014002_join_device_attempts','20261221014003_join_device_delivery',
+            '20261221032000_join_device_choices','20261221032001_join_device_routing']) {
             await a.query(readFileSync(new URL('../supabase/migrations/' + file + '.sql', import.meta.url), 'utf8'));
         }
         const option = (key, value, scope='global', id='') => b.query(
@@ -142,6 +143,21 @@ test('PostgreSQL merges independent switches, isolates recipients and claims con
         await a.query("INSERT INTO push_subscriptions VALUES ($1,$2,'fixture-phone',true)", [id,viewer]);
         await assert.rejects(option('singleDevice',true), /active primary/);
         await option('primaryDevice', id);
+        await option('singleDevice',false);
+        const deviceStatus = async (user=viewer) => (await b.query(
+            'SELECT join_device_status($1) result',[user])).rows[0].result;
+        await assert.rejects(option('name','Unknown','device',club),/unknown enrollment/);
+        await assert.rejects(option('name','x'.repeat(41),'device',id),/invalid device name/);
+        const renamed = (await option('name','Home Phone','device',id)).rows[0].set_join_delivery_option;
+        assert.equal(renamed.deviceNames[id],'Home Phone');
+        const changed = await deviceStatus();
+        assert.equal(changed.changes[0].setting,'name');
+        assert.doesNotMatch(JSON.stringify(changed),/Home Phone|fixture-phone/);
+        await option('name','Home Phone','device',id);
+        assert.deepEqual(await deviceStatus(),changed,'retried idempotent edits do not alter history');
+        assert.deepEqual(await deviceStatus(other),{quality:[],changes:[]});
+        const cleared = (await option('name','','device',id)).rows[0].set_join_delivery_option;
+        assert.equal(cleared.deviceNames[id],undefined);
         await assert.rejects(option('failover',true), /single device/);
         await option('singleDevice',true);
         await option('privatePreview',true);
@@ -202,6 +218,90 @@ test('PostgreSQL merges independent switches, isolates recipients and claims con
         const reserve = async (conn,backup=false) => (await conn.query(
             "SELECT reserve_join_push($1,$2,$3,'immediate',$4,$5) AS result", [key,viewer,stamp,JSON.stringify(candidates),backup])).rows[0].result;
         const fg = async () => (await b.query("SELECT reserve_join_foreground($1,$2,'fixture-phone') ok",[viewer,key])).rows[0].ok;
+        // Isolated transactions restore the initial preference set for the
+        // two-dispatcher race below. No production credentials or listeners.
+        const stage = async (index=0) => (await a.query('SELECT record_join_device($1,$2,$3) value',
+            [key,candidates[index].token_hash,'present'])).rows[0].value.stage;
+        const scenario = async check => {
+            await a.query('BEGIN');
+            try {
+                await a.query("UPDATE notification_preferences SET preferences='{}' WHERE user_id=$1",[viewer]);
+                await a.query("UPDATE push_subscriptions SET last_receipt_at=now() WHERE id=$1",[id]);
+                await check();
+            } finally { await a.query('ROLLBACK'); }
+        };
+        await scenario(async () => {
+            const decision = await reserve(a);
+            assert.deepEqual(decision.ids,[id], 'a new account alerts only one confirmed device');
+            assert.equal(decision.single,true);
+            assert.equal(decision.failover,false);
+            assert.equal(await stage(),'present');
+            assert.equal(await stage(),'suppressed');
+        });
+        await scenario(async () => {
+            await a.query("UPDATE push_outbox SET created_at=now()-interval '60 seconds'");
+            assert.equal((await reserve(a)).reason,'join_expired');
+        });
+        await scenario(async () => {
+            await reserve(a);
+            await a.query("UPDATE push_outbox SET created_at=now()-interval '61 seconds'");
+            assert.equal(await stage(),'suppressed');
+        });
+        await scenario(async () => {
+            await reserve(a);
+            await a.query("SELECT set_join_delivery_option($1,'global','','privatePreview','true')",[viewer]);
+            assert.equal(await stage(),'suppressed','a more private choice cancels a pending display');
+        });
+        await scenario(async () => {
+            // A delayed phone posted the newest receipt, but the other device
+            // reported display promptly on the same old pre-upgrade join.
+            await a.query("UPDATE push_subscriptions SET created_at=now()-interval '1 day'");
+            await a.query(`INSERT INTO smarter_private.push_device_receipts
+                (subscription_id,recipient_user_id,push_outbox_id,event,minted_at,displayed_at)
+                VALUES ($1,$3,$4,'member_joined',now()-interval '5 minutes',now()-interval '34 seconds'),
+                       ($2,$3,$4,'member_joined',now()-interval '5 minutes',now()-interval '299 seconds')`,
+                [id,club,viewer,notices[0]]);
+            const samples = (await a.query('SELECT * FROM join_device_quality($1) ORDER BY priority',[viewer])).rows;
+            assert.deepEqual(samples.map(q=>[q.subscription_id,Number(q.display_ms)]),[[club,1000],[id,266000]]);
+            assert.deepEqual((await reserve(a)).ids,[club]);
+        });
+        await scenario(async () => {
+            await a.query("UPDATE push_subscriptions SET is_active=false WHERE id=$1",[id]);
+            await a.query('UPDATE notification_preferences SET preferences=$1 WHERE user_id=$2',
+                [{club_join:{primaryDevice:'fixture-phone',singleDevice:true}},viewer]);
+            assert.equal((await reserve(a)).reason,'join_primary_unavailable');
+        });
+        const phoneOptOuts = [
+            "INSERT INTO user_notification_preferences SELECT user_id,false FROM notification_preferences",
+            "UPDATE notification_preferences SET push_type_prefs=jsonb_build_object('club_announcement',false)",
+            "UPDATE notification_preferences SET push_type_prefs=jsonb_build_object('phone:club_announcement',false)",
+            "UPDATE notification_preferences SET quiet_hours_tz='UTC',quiet_hours_start=extract(hour from now()),quiet_hours_end=(extract(hour from now())::int+1)%24",
+        ];
+        for (const sql of phoneOptOuts) await scenario(async () => {
+            await a.query(sql);
+            assert.equal((await reserve(a)).reason,'join_preferences_disabled',sql);
+        });
+        for (const sql of [
+            ...phoneOptOuts,
+            "UPDATE push_subscriptions SET is_active=false",
+            "UPDATE push_subscriptions SET user_id=gen_random_uuid()",
+            "UPDATE push_subscriptions SET p256dh='rotated'",
+            "UPDATE notification_preferences SET mute_all=true",
+            "UPDATE notifications SET is_read=true",
+            "UPDATE club_join_push_attempts SET outcome='expired'",
+            "UPDATE club_join_push_attempts SET outcome='rejected'",
+            "UPDATE notification_preferences SET preferences=jsonb_build_object('club_join',jsonb_build_object('singleDevice',true,'primaryDevice','fixture-tablet'))",
+        ]) await scenario(async () => {
+            await reserve(a);
+            await a.query(sql);
+            assert.equal(await stage(),'suppressed',sql);
+        });
+        for (const opts of [{primaryDevice:null}, {singleDevice:false}, {primaryDevice:'fixture-tablet'}]) {
+            await scenario(async () => {
+                await a.query('UPDATE notification_preferences SET preferences=$1 WHERE user_id=$2',[{club_join:opts},viewer]);
+                assert.deepEqual((await reserve(a)).ids.sort(),[id,club].sort(),'legacy multi-device choices survive');
+            });
+        }
         const race = await Promise.all([reserve(a),reserve(b)]);
         assert.deepEqual(race.find(x=>x.ids).ids,[id]);
         assert.equal(race.find(x=>x.ids).privacy,true);
@@ -231,8 +331,28 @@ test('PostgreSQL merges independent switches, isolates recipients and claims con
         assert.equal(options.failover,undefined);
         assert.equal(options.singleDevice,undefined);
         assert.equal(options.privatePreview,true);
+        const automatic = (await option('primaryDevice','auto')).rows[0].set_join_delivery_option;
+        assert.equal(Object.hasOwn(automatic,'primaryDevice'),false);
+        assert.equal((await deviceStatus()).changes.length,8);
         await a.query('SET ROLE authenticated');
         await assert.rejects(reserve(a), /permission denied/);
+        await assert.rejects(a.query('SELECT join_device_status($1)',[viewer]),/permission denied/);
+        await assert.rejects(a.query('SELECT * FROM club_join_preference_events'),/permission denied/);
+        await assert.rejects(a.query('SELECT join_device_quality($1)',[viewer]),/permission denied/);
+        await a.query('RESET ROLE');
+        const pins = (await a.query("SELECT proname,md5(pg_get_functiondef(oid)) digest FROM pg_proc WHERE proname IN ('record_join_device','reserve_join_push','set_join_delivery_option','join_device_quality','join_device_status','join_phone_enabled') ORDER BY proname")).rows;
+        assert.equal(pins.length,6);
+        console.info('Device migration definitions',JSON.stringify(pins));
+        for (const file of ['20261221032001_join_device_routing','20261221032000_join_device_choices']) {
+            const sql=readFileSync(new URL('../supabase/migrations/' + file + '.sql', import.meta.url), 'utf8');
+            const rollback=sql.slice(sql.indexOf('-- BEGIN;')).replace(/^-- /gm,'');
+            await a.query(rollback);
+        }
+        assert.equal((await a.query("SELECT to_regprocedure('public.join_device_quality(uuid)') retired")).rows[0].retired,null);
+        assert.equal((await a.query('SELECT count(*)::int n FROM club_join_push_attempts')).rows[0].n,2);
+        assert.ok((await a.query('SELECT count(*)::int n FROM retired_club_join_preference_events')).rows[0].n>0);
+        const oldPins = (await a.query("SELECT md5(pg_get_functiondef(oid)) digest FROM pg_proc WHERE proname IN ('record_join_device','reserve_join_push','set_join_delivery_option') ORDER BY proname")).rows;
+        assert.deepEqual(oldPins.map(row=>row.digest),['abc4d638c5a439eaabbb63b03a4e56be','a0e617fa909d10ffb4ef921949f5d3d1','ae664e12044f34d2ecae5c052fd76023']);
     } finally {
         await Promise.all(clients.map(c => c.end()));
         if (started) run('pg_ctl', ['-D', data, '-m', 'immediate', 'stop']);

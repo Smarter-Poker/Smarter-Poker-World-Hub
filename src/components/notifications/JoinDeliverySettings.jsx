@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Switch from '../ui/Switch';
+import { joinAudio, joinTones, readJoinTone, saveJoinTone } from '../../lib/notifications/joinSound.mjs';
 
 const route = '/api/notifications/join-settings';
 const button = 'rounded-lg border border-slate-500 px-3 py-2 text-sm text-slate-100 hover:bg-blue-950 disabled:opacity-50';
@@ -11,6 +12,19 @@ const events = [['inviter','My Invitations'], ['admin','Club Administration'], [
 const channels = [['feed','In-App'], ['push','Push'], ['sound','Sound'], ['email','Email']];
 const pauses = [[15,'15 Minutes'], [60,'1 Hour'], [240,'4 Hours'], [1440,'1 Day'], [10080,'1 Week']];
 const timestamp = value => value ? new Date(value).toLocaleString() : 'None Recorded';
+
+const results = {
+    displayed: 'Display Confirmed', accepted: 'Provider Accepted, Display Unknown',
+    suppressed: 'Banner Suppressed', expired: 'Enrollment Expired',
+    rejected: 'Provider Declined', unknown: 'Delivery Unconfirmed',
+};
+const settingLabels = {
+    primaryDevice: 'Device Selection', singleDevice: 'Single Device', failover: 'Backup Device',
+    privatePreview: 'Lock Screen Privacy', favoritesOnly: 'Favorites Only', daily: 'Daily Summary',
+    mutedUntil: 'Pause', favorite: 'Favorite', name: 'Device Name', volume: 'Volume',
+    feed: 'In-App', sound: 'Sound', push: 'Push', email: 'Email', reset: 'Defaults',
+};
+const scopeLabels = { global: 'All Joins', clubs: 'Club', players: 'Player', events: 'Event', device: 'Device' };
 
 function Choice({ label, checked, onChange, disabled }) {
     return <div className="flex items-center justify-between gap-3 py-2 text-sm">
@@ -32,6 +46,9 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
     const [expired, setExpired] = useState(null);
     const [preview, setPreview] = useState(false);
     const [confirm, setConfirm] = useState(null);
+    const [editing, setEditing] = useState(null);
+    const [tone, setTone] = useState('classic');
+    const generation = useRef(0);
     const lock = useRef(false);
     const audio = useRef(null);
     useEffect(() => {
@@ -41,6 +58,11 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
     }, []);
     useEffect(() => {
         let alive = true;
+        setConfirm(null);
+        setEditing(null);
+        setPreview(false);
+        setSaving(false);
+        lock.current = false;
         setError('');
         setState(null);
         (async () => {
@@ -50,6 +72,7 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
                 const data = await res.json();
                 if (!alive) return;
                 setVolume(data.options.volume ?? 35);
+                setTone(readJoinTone(data.userId).id);
                 setState(data);
                 setClub(data.clubs[0]?.id || '');
                 setPlayer(data.players[0]?.id || '');
@@ -57,7 +80,7 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
                 if (alive) setError('Could Not Load Your Delivery Settings.');
             }
         })();
-        return () => { alive = false; };
+        return () => { alive = false; generation.current++; };
     }, [authFetch, retry, version]);
 
     const options = state?.options || {};
@@ -70,6 +93,7 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
 
     async function save(key, value, scope = 'global', id) {
         if (lock.current) return;
+        const request = generation.current;
         lock.current = true;
         setSaving(true);
         setError('');
@@ -77,35 +101,78 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
         try {
             const remove = key === 'remove';
             const res = await authFetch(route, { method: remove ? 'DELETE' : 'PATCH',
-                body: JSON.stringify(remove ? { id } : { scope, key, value, id }) });
+                body: JSON.stringify({ accountId: state.userId, ...(remove ? { id } : { scope, key, value, id }) }) });
             if (!res.ok) throw new Error('Save failed');
             const data = await res.json();
-            if (!data.ok) throw new Error('Save unconfirmed');
+            if (request !== generation.current) return;
+            if (!data.ok || (data.userId && data.userId !== state.userId)) throw new Error('Save unconfirmed');
             if (remove) {
                 const device = state.devices.find(row => row.id === id);
                 if (localId && device.deviceId === localId) onRemoved();
                 setRetry(n => n + 1);
             } else {
-                setState(prev => prev && ({ ...prev, options: data.options }));
+                setEditing(null);
+                setState(prev => prev && ({ ...prev, options: data.options, historyChanged: true }));
                 setVolume(data.options.volume ?? 35);
-                if (key === 'reset') onReset();
+                if (key === 'reset') {
+                    if (tone !== 'classic') changeTone('classic');
+                    onReset();
+                }
             }
         } catch {
+            if (request !== generation.current) return;
             setError('Change Unconfirmed. Reload Your Settings To Check Before Trying Again.');
             setVolume(options.volume ?? 35);
         } finally {
-            lock.current = false;
-            setSaving(false);
+            if (request === generation.current) {
+                lock.current = false;
+                setSaving(false);
+            }
         }
+    }
+    async function refreshDetails() {
+        if (lock.current) return;
+        const request = generation.current;
+        lock.current = true;
+        setSaving(true);
+        setError('');
+        setConfirm(null);
+        try {
+            const res = await authFetch(route);
+            if (!res.ok) throw new Error('Refresh failed');
+            const data = await res.json();
+            if (request !== generation.current) return;
+            if (!data.userId || data.userId !== state.userId) {
+                setState(null);
+                throw new Error('Account changed');
+            }
+            setEditing(null);
+            setVolume(data.options.volume ?? 35);
+            setState(data);
+        } catch {
+            if (request === generation.current) setError('Could Not Refresh Your Settings.');
+        } finally {
+            if (request === generation.current) {
+                lock.current = false;
+                setSaving(false);
+            }
+        }
+    }
+    function changeTone(id) {
+        if (!saveJoinTone(state.userId, id)) {
+            setError('Could Not Save This Sound On Your Device.');
+            return;
+        }
+        setTone(id);
+        setError('');
     }
     async function previewSound() {
         setPreview(true);
         audio.current?.pause();
         if (!volume) return;
         try {
-            const sound = new Audio('/audio/club-join.wav');
+            const sound = joinAudio(state.userId, volume);
             audio.current = sound;
-            sound.volume = volume / 100;
             await sound.play();
         } catch { setError('Sound Playback Unavailable. Check Your Browser Settings.'); }
     }
@@ -113,7 +180,12 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
         <button type="button" className="underline" onClick={() => setRetry(n => n + 1)}>Reload</button>
     </div> : <span role="status" className={hint}>{saving ? 'Saving...' : ''}</span>;
     if (!state) return error ? status : <p role="status" className={hint}>Loading Delivery Settings...</p>;
-    const active = state.devices.filter(d => d.active && d.deviceId);
+    const devices = state.devices.map(d => {
+        const name = options.deviceNames?.[d.id];
+        return { ...d, label: typeof name === 'string' && name.trim() ? name : d.label };
+    });
+    const active = devices.filter(d => d.active && /^[a-zA-Z0-9-]{8,64}$/.test(d.deviceId || ''));
+    const automatic = !Object.hasOwn(options, 'primaryDevice') && options.singleDevice !== false;
     const primary = active.find(d => d.deviceId === options.primaryDevice);
     const muted = until > Date.now() && until !== expired;
     const overrides = (scope, id) => channels.map(([key, label]) => (
@@ -172,6 +244,11 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
         </details>
         <details className={panel}>
             <summary className={summary}>Sound And Preview</summary>
+            <label className="mt-3 block">In-App Sound On This Device
+                <select className={select} value={tone} disabled={saving} onChange={e => changeTone(e.target.value)}>
+                    {joinTones.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+                </select>
+            </label>
             <label className="mt-3 block">In-App Volume ({volume}%)
                 <input type="range" min="0" max="100" step="5" className="my-3 block w-full" value={volume}
                     disabled={saving} onChange={e => setVolume(Number(e.target.value))} />
@@ -193,40 +270,70 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
         </details>
         <details className={panel}>
             <summary className={summary}>Your Devices ({state.devices.length})</summary>
-            <label className="mt-3 block">Play Join Sounds On
-                <select className={select} value={primary?.id || (options.primaryDevice ? 'offline' : 'all')}
+            <label className="mt-3 block">Join Alert Device
+                <select className={select} value={primary?.id || (options.primaryDevice ? 'offline' : automatic ? 'auto' : 'all')}
                     disabled={saving} onChange={e => save('primaryDevice',e.target.value)}>
+                    <option value="auto">Automatic · One Device</option>
                     <option value="all">All Enabled Devices</option>
-                    {!primary && options.primaryDevice && <option value="offline" disabled>Removed Device (Silent)</option>}
+                    {!primary && options.primaryDevice && <option value="offline" disabled>Removed Device</option>}
                     {active.map(d => <option key={d.id} value={d.id}>{d.label} · {d.id.slice(-6)}{localId === d.deviceId ? ' (This Device)' : ''}</option>)}
                 </select>
             </label>
-            <Choice label="Send Banners Only To The Selected Device" checked={options.singleDevice === true}
-                disabled={saving || (!primary && !options.singleDevice)} onChange={v => save('singleDevice',v)} />
-            {!options.primaryDevice && <p className={hint}>Choose A Device Above To Limit Join Banners.</p>}
+            {options.primaryDevice && <Choice label="Send Banners Only To The Selected Device" checked={options.singleDevice === true}
+                disabled={saving || (!primary && !options.singleDevice)} onChange={v => save('singleDevice',v)} />}
+            {automatic && <p className={hint}>One Device Receives The Banner. Devices That Recently Confirmed A Fast Display Take Priority.</p>}
+            {!automatic && !options.primaryDevice && <p className={hint}>Each Enabled Device Can Show A Banner And Play A Sound.</p>}
             {options.primaryDevice && !options.singleDevice && <p className={hint}>Other Devices Still Receive Silent Banners Where Supported.</p>}
             {options.singleDevice && <>
                 <Choice label="Allow One Backup Device" checked={options.failover === true}
                     disabled={saving || (!primary && !options.failover)} onChange={v => save('failover',v)} />
                 <p className={hint}>{options.failover
-                    ? 'If The Device Is Removed Or Its Registration Expires, Use The Most Recently Confirmed Other Device. Never Retry An Unconfirmed Send.'
+                    ? 'If The Device Is Removed Or Its Registration Expires, Try One Other Device. Unconfirmed Sends Are Never Retried.'
                     : 'A Removed Or Expired Device Pauses Banners Until You Choose Another.'}</p>
             </>}
             <p className={hint}>A Foreground Alert Takes Priority Over Push. Browser And Installed App Registrations May Look Alike. Remove Only Devices You Recognize.</p>
+            <p className={hint}>Join Banners Expire One Minute After The Alert Was Created.</p>
+            <button className={button + ' mt-2'} type="button" disabled={saving}
+                onClick={refreshDetails}>Refresh Device Details</button>
             {!state.devices.length && <p className={hint}>No Devices Enrolled.</p>}
-            {state.devices.map(d => <div key={d.id} className="mt-2 break-words rounded-lg bg-slate-800 p-3">
+            {devices.map(d => <div key={d.id} className="mt-2 break-words rounded-lg bg-slate-800 p-3">
                 <strong>{d.label} · {d.id.slice(-6)}</strong>{d.deviceId && d.deviceId === localId && ' (This Device)'}
                 <p className={hint}>{d.active ? 'Active' : 'Off'} · {d.platform || d.transport} · Added {timestamp(d.enrolled)}</p>
                 {d.duplicate && <p className={hint}>Possible Duplicate Registration</p>}
+                {d.outcome && <p className={hint}>Last Join Alert · {results[d.outcome] || 'Unconfirmed'}
+                    {Number.isFinite(d.elapsed) && ' · ' + (d.elapsed / 1000).toFixed(1) + 's'} · {timestamp(d.attempted)}</p>}
+                {d.active && d.elapsed >= 60000 && <p className={hint}>Delayed Display. Check Battery Saver, Focus And Your Network.</p>}
+                {d.active && !d.received && d.transport === 'webpush' && <p className={hint}>No Receipt Yet. Use Send Test Notification On This Device.</p>}
                 <p className={hint}>Last Display Confirmed · {timestamp(d.displayed)}</p>
                 <p className={hint}>Last Receipt · {timestamp(d.received)}</p>
                 <p className={hint}>Last Provider Acceptance · {timestamp(d.accepted)}</p>
-                {d.active && <div className="mt-2 flex flex-wrap gap-2">
+                {d.active && editing?.id === d.id && <div className="mt-2">
+                    <label>Device Name
+                        <input className={select} maxLength={40} disabled={saving} value={editing.name}
+                            onChange={e => setEditing({ id: d.id, name: e.target.value })} />
+                    </label>
+                    <p className={hint}>Leave Blank To Restore The Original Name.</p>
+                    <button className={button} type="button" disabled={saving}
+                        onClick={() => save('name', editing.name.trim(), 'device', d.id)}>Save Name</button>
+                    <button className={button} type="button" disabled={saving} onClick={() => setEditing(null)}>Cancel</button>
+                </div>}
+                {d.active && editing?.id !== d.id && <div className="mt-2 flex flex-wrap gap-2">
+                    <button className={button} type="button" disabled={saving}
+                        onClick={() => { setConfirm(null); setEditing({ id: d.id, name: d.label }); }}>Rename</button>
                     <button className={button} type="button" disabled={saving} onClick={() => confirm === d.id ?
                         save('remove',true,'device',d.id) : setConfirm(d.id)}>{confirm === d.id ? 'Confirm Removal' : 'Remove'}</button>
                     {confirm === d.id && <button className={button} type="button" onClick={() => setConfirm(null)}>Cancel</button>}
                 </div>}
             </div>)}
+        </details>
+        <details className={panel}>
+            <summary className={summary}>Recent Delivery Settings Changes</summary>
+            {state.historyChanged ? <p className={hint}>Saved. Refresh To See Your Latest Changes.</p> :
+                state.changes?.length ? <ul>{state.changes.map((entry,i) => (
+                    <li key={i} className={hint}>{scopeLabels[entry.scope]} · {settingLabels[entry.setting]} · {timestamp(entry.changed_at)}</li>
+                ))}</ul> : <p className={hint}>No Recent Changes Recorded.</p>}
+            <button type="button" className={button + ' mt-2'} disabled={saving}
+                onClick={refreshDetails}>Refresh History</button>
         </details>
         <button type="button" className={button} disabled={saving}
             onClick={() => confirm === 'reset' ? save('reset', true) : setConfirm('reset')}>
