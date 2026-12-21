@@ -558,6 +558,7 @@ test('SUITE HARDENING: 6-digit email code crypto, in-page verification, CAPI Off
   assert.match(readRepo('pages/api/admin/host-ticket-action.js'), /update_ad_offer_controls/);
   assert.match(readRepo('pages/api/admin/host-ticket-action.js'), /resend_verify_email/);
   assert.match(readRepo('pages/api/admin/auth-health-data.js'), /adOfferHealth/);
+  assert.match(readRepo('pages/api/admin/auth-health-data.js'), /\.from\('union_wallets'\)\s*\.select\('promo_wallet'\)/);
   assert.match(readRepo('pages/admin/signup-health.js'), /ad-offer-health-controls/);
   assert.match(readRepo('pages/admin/signup-health.js'), /ad-offer-roi-table/);
 });

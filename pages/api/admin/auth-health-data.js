@@ -328,9 +328,9 @@ async function handler(req, res) {
                         ),
                         safePromise(
                             adm
-                                .from('unions')
+                                .from('union_wallets')
                                 .select('promo_wallet')
-                                .eq('id', 'fade0000-0000-0000-0000-000000000001')
+                                .eq('union_id', 'fade0000-0000-0000-0000-000000000001')
                                 .maybeSingle(),
                             { data: null },
                         ),
