@@ -80,13 +80,42 @@ export async function fingerprintOf(value) {
   return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Vercel CLI distinguishes rejected credentials and SAML from an ordinary
+// forbidden response. Only these fixed classifications may leave this reader.
+// Never persist provider messages, team IDs, redirect URLs or token fragments.
+async function vercelDenial(response) {
+  let body;
+  try {
+    body = await response.json();
+  } catch {
+    // HTML errors and interrupted bodies must not mask a known HTTP status.
+    return 'unknown';
+  }
+  const error = body?.error ?? body?.err;
+  if (error?.invalidToken === true) return 'invalid_token';
+  if (error?.missingToken === true) return 'missing_token';
+  if (error?.saml === true) return 'saml_required';
+  if (error?.code === 'not_authorized_for_scope') return 'not_authorized_for_scope';
+  if (error?.reason === 'scope_not_accessible') return 'scope_not_accessible';
+  if (error?.reason === 'permission_denied') return 'permission_denied';
+  if (error?.code === 'forbidden') return 'forbidden';
+  if (error?.code === 'unauthorized') return 'unauthorized';
+  return 'unknown';
+}
+
 /** A JSON reader that records every endpoint's status in coverage and never throws. */
 export function makeReader({ fetchImpl = globalThis.fetch, coverage, timeoutMs = 10_000 }) {
   return async function read(label, url, headers) {
     try {
       const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
       coverage.endpoints[label] = res.status;
-      if (!res.ok) return null;
+      if (!res.ok) {
+        if (label.startsWith('vercel:') && (res.status === 401 || res.status === 403)) {
+          coverage.denials ??= {};
+          coverage.denials[label] = await vercelDenial(res);
+        }
+        return null;
+      }
       return await res.json();
     } catch (err) {
       coverage.endpoints[label] = `error: ${String(err?.name || 'fetch failed')}`;
@@ -382,6 +411,11 @@ export function buildCoverageGapAlerts({ coverage, env = {}, now = Date.now() } 
         .filter(([k]) => k.startsWith(`${provider}:`))
         .sort(([a], [b]) => a.localeCompare(b))
     );
+    // Diagnostic evidence can change between reads of the same incident.
+    // Keep it out of the event key and separate by provider and HTTP status.
+    const denials = Object.fromEntries(sortedEndpoints
+      .filter(label => coverage.denials?.[label])
+      .map(label => [label, coverage.denials[label]]));
     const eventKey = alertEventKey({
       source: COVERAGE_GAP_ALERT_SOURCE,
       alertname: COVERAGE_GAP_ALERT_NAME,
@@ -404,10 +438,11 @@ export function buildCoverageGapAlerts({ coverage, env = {}, now = Date.now() } 
         // The resolver must verify every failed endpoint before recovery.
         endpoints: sortedEndpoints,
         gaps: providerGaps,
-        next_step: status === 401
-          ? `Rotate or repair the expired/revoked ${provider} token in Vercel hub-vanguard env and re-run /api/internal/provider-account-watch?trigger=on-demand.`
-          : provider === 'vercel'
-            ? 'Check the existing VERCEL_TOKEN identity, expiry and team access in hub-vanguard production settings. Recheck the listed endpoints with the provider probe.'
+        ...(Object.keys(denials).length ? { denials } : {}),
+        next_step: provider === 'vercel'
+          ? 'Check the denial codes in the latest run and verify the existing VERCEL_TOKEN identity, expiry, team access and SSO requirements in hub-vanguard production. Recheck with the provider probe.'
+          : status === 401
+            ? `Rotate or repair the expired/revoked ${provider} token in Vercel hub-vanguard env and re-run /api/internal/provider-account-watch?trigger=on-demand.`
             : `Grant the missing read-only scopes listed in gaps for the ${provider} credential so provider-account-watch has full visibility.`,
       }),
     });

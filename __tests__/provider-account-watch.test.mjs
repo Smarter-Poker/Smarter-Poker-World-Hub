@@ -310,3 +310,78 @@ test('coverage recovery retains every endpoint even when more than thirty fail',
   assert.equal(alert.payload.endpoint_count, labels.length);
   assert.deepEqual(alert.payload.endpoints, labels);
 });
+
+test('Vercel 403 reasons reach the run and alert without credentials or changing the incident key', async () => {
+  const now = 1797000100000;
+  let snapshot;
+  let recorded;
+  let reads = 0;
+  const base = fakeFetch({ observe: body => { snapshot = body; } });
+  const fetchImpl = async (url, init) => {
+    if (url.startsWith('https://api.vercel.com/')) {
+      reads++;
+      const error = { message: VC, token: VC, teamId: 'do-not-retain', code: 'forbidden' };
+      if (url.includes('/user/tokens')) return json(403, { error: { ...error, invalidToken: true } });
+      if (url.includes('/members')) return json(403, { err: { ...error, saml: true } });
+      if (url.includes('/integrations/')) return json(403, { error: { ...error, code: 'not_authorized_for_scope' } });
+      if (url.includes('teamId=')) return json(403, { error: { ...error, missingToken: true } });
+      return json(403, { error });
+    }
+    if (url.endsWith('/fn_record_operational_alerts')) {
+      recorded = JSON.parse(init.body).p_events;
+      return json(200, recorded.map((_, i) => i + 1));
+    }
+    return base(url, init);
+  };
+  const result = await pw.runProviderAccountWatch({ env: ENV, fetchImpl, now });
+  const denials = {
+    'vercel:user-tokens': 'invalid_token',
+    'vercel:team-members': 'saml_required',
+    'vercel:integrations': 'not_authorized_for_scope',
+    'vercel:team-events': 'missing_token',
+    'vercel:user-events': 'forbidden',
+  };
+  assert.equal(reads, 5);
+  assert.deepEqual(snapshot.p_coverage.denials, denials);
+  assert.deepEqual(result.coverage.denials, denials);
+  const alerts = recorded.filter(a => a.payload.provider === 'vercel');
+  assert.equal(alerts.length, 1);
+  assert.deepEqual(alerts[0].payload.denials, denials);
+  const endpoints = Object.fromEntries(Object.keys(denials).map(label => [label, 403]));
+  const [legacy] = pw.buildCoverageGapAlerts({ coverage: { endpoints }, env: ENV, now });
+  assert.equal(alerts[0].event_key, legacy.event_key);
+  assert.deepEqual(alerts[0].payload.endpoints, Object.keys(denials).sort());
+  assert.ok(!recorded.find(a => a.payload.provider === 'github').payload.denials);
+  assert.ok(!JSON.stringify({ snapshot, recorded, result }).includes(VC));
+  assert.doesNotMatch(JSON.stringify({ snapshot, recorded, result }), /do-not-retain/);
+});
+
+test('unknown, malformed or interrupted denial bodies keep numeric statuses and never supply free text', async () => {
+  for (const [response, expected] of [
+    [json(403, { error: { invalidToken: 'true', saml: 1, missingToken: false, code: VC, reason: VC } }), 'unknown'],
+    [new Response('<html>unavailable</html>', { status: 403 }), 'unknown'],
+    [{ status: 401, ok: false, json: async () => { throw new Error(VC); } }, 'unknown'],
+    [json(401, { error: { code: 'unauthorized', message: VC } }), 'unauthorized'],
+    [json(403, { error: { code: 'forbidden', reason: 'scope_not_accessible' } }), 'scope_not_accessible'],
+  ]) {
+    const coverage = { endpoints: {} };
+    const read = pw.makeReader({ coverage, fetchImpl: async () => response });
+    assert.equal(await read('vercel:user-events', 'https://example.invalid', {}), null);
+    assert.deepEqual(coverage.endpoints, { 'vercel:user-events': response.status });
+    assert.deepEqual(coverage.denials, { 'vercel:user-events': expected });
+    assert.ok(!JSON.stringify(coverage).includes(VC));
+  }
+});
+
+test('mixed 401 and 403 responses retain only the matching diagnosis in each group', () => {
+  const coverage = {
+    endpoints: { 'vercel:user-tokens': 401, 'vercel:team-members': 403 },
+    denials: { 'vercel:user-tokens': 'unauthorized', 'vercel:team-members': 'saml_required' },
+  };
+  const alerts = pw.buildCoverageGapAlerts({ coverage, env: ENV });
+  assert.equal(alerts.length, 2);
+  const unauthorized = alerts.find(a => a.payload.http_status === 401);
+  assert.deepEqual(unauthorized.payload.denials, { 'vercel:user-tokens': 'unauthorized' });
+  assert.doesNotMatch(unauthorized.payload.next_step, /expired|revoked/);
+  assert.deepEqual(alerts.find(a => a.payload.http_status === 403).payload.denials, { 'vercel:team-members': 'saml_required' });
+});
