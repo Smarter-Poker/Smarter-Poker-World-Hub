@@ -31,10 +31,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { enrichOperationalResolution, OWNER_PAGE_ALERT_SOURCES } from '../src/lib/notifications/operationalResolution.mjs';
+import {
+    ACTIVE_OPERATIONAL_ALERT_REFRESH_MS,
+    enrichOperationalResolution,
+    HANDLED_OPERATIONAL_ALERT_SOURCES,
+    OWNER_PAGE_ALERT_SOURCES,
+    unresolvedOwnerOperationalAlertIds,
+} from '../src/lib/notifications/operationalResolution.mjs';
+import { createJoinRefresh } from '../src/lib/notifications/feedSync.mjs';
 import { formatNotificationDisplayText } from '../src/lib/notifications/operationalCopy.mjs';
 import { OWNER_OPERATIONAL_ID } from '../src/lib/notifications/ownerOperationalClassifier.mjs';
 import { notificationMessageText } from '../src/lib/notificationMessageText.mjs';
+import { resolveNotificationRoute } from '../src/lib/notificationRoute.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FEED_SRC = readFileSync(join(ROOT, 'pages/api/notifications/feed.js'), 'utf8');
@@ -365,4 +373,189 @@ test('WH-RC2: operational snake_case tokens humanise cleanly and digit/plural to
     assert.match(LIST_SRC, /enrichOperationalResolution/, 'pages/api/notifications/list.js must enrich operational resolution');
     assert.match(BELL_SRC, /formatNotificationDisplayText/, 'NotificationBell.js must format operational display text');
     assert.match(HUB_FEED_SRC, /formatNotificationDisplayText/, 'HubNotificationsFeed.jsx Realtime INSERT must format operational display text');
+});
+
+test('WH-RC3 (Item 12): fail-closed fn_ca_owner_page_kind SQL snapshot parity with OWNER_PAGE_ALERT_SOURCES and explicit resolvers', async () => {
+    const sqlSnapshot = readFileSync(join(ROOT, '__tests__/fixtures/fn-ca-owner-page-kind.snapshot.sql'), 'utf8');
+    const sqlSources = [...new Set([...sqlSnapshot.matchAll(/p_source\s*=\s*'([^']+)'/g)].map(m => m[1]))].sort();
+    assert.ok(sqlSources.length >= 10, `expected >= 10 sources in SQL snapshot, found ${sqlSources.length}`);
+    assert.deepEqual(
+        [...OWNER_PAGE_ALERT_SOURCES].sort(),
+        sqlSources,
+        'OWNER_PAGE_ALERT_SOURCES drifted from public.fn_ca_owner_page_kind SQL snapshot'
+    );
+    assert.deepEqual(
+        [...HANDLED_OPERATIONAL_ALERT_SOURCES].sort(),
+        sqlSources,
+        'Every fn_ca_owner_page_kind p_source must have an explicit resolver in OPERATIONAL_ALERT_SOURCE_RESOLVERS'
+    );
+
+    // Fail-closed: an unregistered future source never fabricates 'open' or 'resolved'.
+    const { db } = makeResolutionDb({
+        operational_alert_events: [
+            { id: 999, source: 'unregistered-future-watch', alertname: 'FutureAlert', status: 'firing', payload: {} },
+        ],
+    });
+    const rows = [{
+        id: uuid(999),
+        user_id: OWNER_OPERATIONAL_ID,
+        type: 'system',
+        title: 'Future Alert',
+        actor_name: 'Future Alert',
+        message: 'Future body',
+        read: false,
+        data: { source: 'owner-real-alert', inbox_id: 999, alert: 'FutureAlert' },
+    }];
+    const enriched = await enrichOperationalResolution(db, rows, OWNER_OPERATIONAL_ID);
+    assert.deepEqual(enriched[0].operationalResolution, { status: 'unknown' });
+});
+
+test('WH-RC4 (Item 10): open owner operational alerts transition live from Open to (Resolved) via targeted ?ids= refresh and stop polling once resolved', async () => {
+    assert.equal(ACTIVE_OPERATIONAL_ALERT_REFRESH_MS, 15_000);
+    assert.match(HUB_FEED_SRC, /refreshOpenOperationalAlerts/, 'HubNotificationsFeed.jsx must revalidate open operational alerts');
+    assert.match(HUB_FEED_SRC, /ACTIVE_OPERATIONAL_ALERT_REFRESH_MS/, 'HubNotificationsFeed.jsx must use bounded operational refresh interval');
+    assert.match(HUB_FEED_SRC, /window\.addEventListener\('focus',\s*refreshOpenOperationalAlerts\)/, 'HubNotificationsFeed.jsx must revalidate on window focus');
+
+    const alertNotifId = '8872bb9d-7986-4151-a8e8-614843ea790a';
+    const resolvedNotifId = '046968b9-8e37-4891-9e1e-5dce094f3bdd';
+    const socialNotifId = uuid(55);
+
+    const feedRows = [
+        {
+            id: alertNotifId,
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            title: 'Unintended Delay Between Hands',
+            actor_name: 'Unintended Delay Between Hands',
+            message: 'Tournament All-In Showdown Hands Have Been Delayed For 15 Minutes.',
+            read: true,
+            is_read: true,
+            data: { kind: 'hand_delay', alert: 'fn_ca_hand_gap_watch', source: 'owner-real-alert', inbox_id: 461201 },
+            operationalResolution: { status: 'open' },
+        },
+        {
+            id: resolvedNotifId,
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            title: 'Unintended Delay Between Hands (Resolved)',
+            actor_name: 'Unintended Delay Between Hands (Resolved)',
+            message: 'Earlier resolved alert.',
+            read: true,
+            is_read: true,
+            data: { kind: 'hand_delay', alert: 'fn_ca_hand_gap_watch', source: 'owner-real-alert', inbox_id: 459910 },
+            operationalResolution: { status: 'resolved', resolvedAt: '2026-12-20T03:36:01.858761+00:00' },
+        },
+        {
+            id: socialNotifId,
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'member_joined',
+            title: 'Jose446',
+            actor_name: 'Jose446',
+            message: 'Joined KINGS CLUB From Your Invite.',
+            read: false,
+            data: { club_id: uuid(7) },
+        },
+    ];
+
+    // Non-owner accounts never select operational alerts for polling.
+    assert.deepEqual(unresolvedOwnerOperationalAlertIds(feedRows, uuid(1234)), []);
+    // Owner account selects ONLY the unresolved owner-real-alert row (`alertNotifId`).
+    assert.deepEqual(unresolvedOwnerOperationalAlertIds(feedRows, OWNER_OPERATIONAL_ID), [alertNotifId]);
+
+    // Simulate the actual HubNotificationsFeed refreshOpenOperationalAlerts -> createJoinRefresh -> reconcile loop.
+    const notificationsRef = { current: feedRows.map(r => ({ ...r })) };
+    const requestedIdBatches = [];
+    const resolvedIso = '2026-12-21T03:05:00.000Z';
+
+    const joinRefresh = createJoinRefresh({
+        batchMs: 1,
+        overflow: () => {},
+        async request(ids) {
+            requestedIdBatches.push([...ids]);
+            return {
+                success: true,
+                notifications: ids.map(id => ({
+                    ...notificationsRef.current.find(r => r.id === id),
+                    title: 'Unintended Delay Between Hands (Resolved)',
+                    actor_name: 'Unintended Delay Between Hands (Resolved)',
+                    operationalResolution: { status: 'resolved', resolvedAt: resolvedIso },
+                })),
+            };
+        },
+        apply(id, row) {
+            notificationsRef.current = notificationsRef.current.map(n =>
+                n.id === id ? { ...n, ...row, read: n.read || row.read, is_read: n.is_read || row.is_read } : n
+            );
+        },
+        failed() {
+            assert.fail('joinRefresh should not fail');
+        },
+    });
+
+    const startIdx = HUB_FEED_SRC.indexOf('const refreshOpenOperationalAlerts =');
+    const endIdx = HUB_FEED_SRC.indexOf('const unsubscribe = subscribeToNotifications', startIdx);
+    assert.ok(startIdx > -1 && endIdx > startIdx, 'refreshOpenOperationalAlerts definition must be present in HubNotificationsFeed.jsx');
+    const refreshOpenOperationalAlerts = new Function(
+        'current',
+        'hidden',
+        'unresolvedOwnerOperationalAlertIds',
+        'notificationsRef',
+        'accountId',
+        'queueJoin',
+        `${HUB_FEED_SRC.slice(startIdx, endIdx)}\nreturn refreshOpenOperationalAlerts;`
+    )(
+        () => true,
+        () => false,
+        unresolvedOwnerOperationalAlertIds,
+        notificationsRef,
+        OWNER_OPERATIONAL_ID,
+        (id) => { joinRefresh.queue(id); }
+    );
+
+    refreshOpenOperationalAlerts();
+    await new Promise(r => setTimeout(r, 20));
+
+    assert.deepEqual(requestedIdBatches, [[alertNotifId]], 'must request only the single open operational alert ID');
+    const updatedAlert = notificationsRef.current.find(n => n.id === alertNotifId);
+    assert.equal(updatedAlert.title, 'Unintended Delay Between Hands (Resolved)');
+    assert.equal(updatedAlert.actor_name, 'Unintended Delay Between Hands (Resolved)');
+    assert.deepEqual(updatedAlert.operationalResolution, { status: 'resolved', resolvedAt: resolvedIso });
+    assert.equal(updatedAlert.read, true, 'read receipt must remain intact across live resolution update');
+
+    // Once resolved, subsequent ticks queue 0 network requests.
+    refreshOpenOperationalAlerts();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(requestedIdBatches.length, 1, 'must stop requesting once all displayed alerts are resolved');
+    joinRefresh.close();
+});
+
+test('WH-RC5 (Item 9/10): attributed owner-real-alert rows refine generic /hub/club-arena link to offending tournament or table', () => {
+    const tournamentId = '11111111-2222-4333-8444-555555555555';
+    const tableId = '66666666-7777-4888-8999-aaaaaaaaaaaa';
+
+    assert.equal(
+        resolveNotificationRoute({
+            type: 'system',
+            action_url: '/hub/club-arena',
+            data: { source: 'owner-real-alert', kind: 'hand_delay', tournament_id: tournamentId, table_id: tableId },
+        }),
+        `/hub/club-arena/tournaments/${tournamentId}`
+    );
+    assert.equal(
+        resolveNotificationRoute({
+            type: 'system',
+            link: '/hub/club-arena',
+            data: { source: 'owner-real-alert', kind: 'hand_delay', table_id: tableId },
+        }),
+        `/hub/club-arena/table/${tableId}`
+    );
+    assert.equal(
+        resolveNotificationRoute({
+            type: 'system',
+            action_url: '/hub/club-arena/financial-incidents',
+            data: { source: 'owner-real-alert', kind: 'money', table_id: tableId },
+        }),
+        '/hub/club-arena/financial-incidents',
+        'explicit financial-incidents link must never be overridden'
+    );
 });

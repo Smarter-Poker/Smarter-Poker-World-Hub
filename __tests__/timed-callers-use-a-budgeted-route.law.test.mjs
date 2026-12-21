@@ -94,7 +94,6 @@ const ALLOWED = {
 
     // ── one request per item ──
     'pages/api/admin/trivia-pool-curate.js': { cap: WRITE, worst: 3, how: 'one POST per difficulty tier (easy, medium, hard) per click' },
-    'pages/api/club-arena/approve-cashout.js': { cap: 20, worst: 20, dataBound: true, how: 'operator bulk cancel sends one POST per selected cashout, one after another. More than 20 selected in a minute passes the cap. Not changed here: pages/api/club-arena is the Club Arena lane and this moves money; see the report' },
     'pages/api/link-preview/batch.js': { cap: READ, worst: 5, how: '20 links per POST; a feed page of 100 links is 5' },
     'pages/api/live/end-stream.js': { cap: WRITE, worst: 2, how: 'one POST per stream the person owns that is still live' },
     'pages/api/messenger/get-conversations.js': { cap: READ, worst: 12, how: 'the dock re-reads each open chat window once on restore; the dock holds a handful of windows' },

@@ -172,6 +172,43 @@ send after a combined save, the quiet 429, the old-server fallback, the
 unchanged one-field answers and the per-field cap charge. Audit marker to
 register: `MSGR-ONE-SAVE-PER-CONVERSATION-1`.
 
+## 2026-12-21: coalesced, bounded L1 cache for club and social-page metadata
+
+**What happened before.** `PokerIQ-Production` `pg_stat_statements` recorded
+593,001 PostgREST calls to `SELECT id, name, avatar_url ... FROM public.clubs WHERE id = ANY($1)`
+and 593,001 PostgREST calls to
+`SELECT id, name, avatar_url, linked_entity_id, linked_entity_type FROM public.social_pages WHERE linked_entity_id = ANY($1)`,
+driven by `getMessengerClubs(db, userId)` in `src/lib/messengerWorkspace.mjs` on
+every `/api/messenger/get-conversations`, `/api/user/get-header-stats`,
+`authorizeMessengerConversation` (send, read, mark-read, mark-all-read,
+attachment-url, search) and `/api/messenger/continuity` call.
+
+**How it got in.** `getMessengerClubs` was introduced in `d3c98e05b16d` (#1786)
+with uncached per-call `byIds` reads of `clubs` and `social_pages` alongside
+`club_members`. Later optimizations (#3706 and #4358) trimmed trailing keyset
+pages and deduplicated reads within a single `getMessengerWorkspace` call, and
+their tests asserted `stats.tables.clubs === 1` per single request, so
+cross-request and multi-user fan-out across identical club metadata went
+unmeasured.
+
+**Fix.**
+
+- `club_members` (and `agents`) membership and role checks stay 100% live and
+  uncached on every call so added or revoked memberships apply immediately.
+- `src/lib/messenger/clubMetadataCache.mjs` (re-exported by
+  `src/lib/messengerWorkspace.mjs`) holds a bounded L1 cache (`TTL = 30_000 ms`,
+  `MAX_ENTRIES = 2048` oldest-first eviction), negative caching for page-less
+  clubs, defensive shallow cloning, error non-caching, and per-ID single-flight
+  in-flight Promise coalescing across concurrent callers.
+- `invalidateMessengerClubMetadataCache` evicts by `club.id` or
+  `social_pages.id` immediately and is wired into `pages/api/club-arena/save-settings.js`,
+  `delete-club.js`, `create-club.js`, `club-branding.js`, and
+  `pages/api/social/pages/index.js` (`POST`, `PUT`, `DELETE`).
+
+**Guard.** `__tests__/messenger-club-page-metadata-cache.law.test.mjs`, wired
+into `messenger-request-volume.test.mjs` (Build Safety Gate), `prebuild`, and
+`test:messenger-media`.
+
 ## Guards
 
 - `__tests__/messenger-autosave-is-never-throttled.law.test.mjs`, in the

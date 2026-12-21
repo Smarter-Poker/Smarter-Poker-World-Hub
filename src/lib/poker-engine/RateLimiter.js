@@ -13,6 +13,8 @@ const { rateLimit, applyRateLimit: _applyRateLimit } = require('../apiRateLimit'
 // The table client calls connect, chat and state on its own timers and after
 // every action; those caps are computed from that pacing, not typed in here.
 const { TABLE_ENDPOINT_LIMITS } = require('./tableRequestBudget.mjs');
+// The operator's bulk cancel paces itself from this same number.
+const { CASHOUT_DECISION_LIMIT } = require('../club-arena/cashoutDecisionBudget.mjs');
 
 // Endpoint-specific limits (preserved from original + expanded)
 const ENDPOINT_LIMITS = {
@@ -47,7 +49,7 @@ const ENDPOINT_LIMITS = {
   'club-arena/leave-club': 10,
   'club-arena/buyin': 30,
   'club-arena/distribute-promo': 20,
-  'club-arena/approve-cashout': 20,
+  'club-arena/approve-cashout': CASHOUT_DECISION_LIMIT.max,
   'club-arena/request-cashout': 10,
   'club-arena/marketplace-items': 30,
   'club-arena/marketplace-purchase': 10,

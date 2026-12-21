@@ -11,6 +11,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '@supabase/supabase-js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { invalidateMessengerClubMetadataCache } from '../../../src/lib/messenger/clubMetadataCache.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -132,6 +133,7 @@ export default async function handler(req, res) {
                   .eq('id', clubId);
 
               if (error) throw error;
+              invalidateMessengerClubMetadataCache(clubId);
               return res.status(200).json({ success: true, theme: newSettings.branding });
           }
 
