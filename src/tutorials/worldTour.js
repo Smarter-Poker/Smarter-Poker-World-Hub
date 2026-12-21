@@ -71,7 +71,19 @@ export async function startWorldTour({ world, accountId, currentUser, token, sig
 // stream just the selected guide's media. Never consume a first-visit receipt.
 export async function openPageGuide(id, signal) {
   if (signal.aborted) return false;
-  const catalog = (await import('./pageGuides.json')).default;
+  // Hub and Arena share the same static installation lessons. Only fetch them
+  // on request. A player may be watching on a different device from the phone.
+  let catalog;
+  if (id === 'hub-iphone' || id === 'hub-android') {
+    const response = await window.fetch('/first-table/install.json?v=1', { signal, redirect: 'error' });
+    if (!response.ok) throw new Error('Tutorial Unavailable');
+    catalog = await response.json();
+    if (!Array.isArray(catalog?.[id]?.steps) || !catalog[id].steps.length) {
+      throw new Error('Tutorial Unavailable');
+    }
+  } else {
+    catalog = (await import('./pageGuides.json')).default;
+  }
   if (signal.aborted || typeof id !== 'string' || !Object.hasOwn(catalog, id)) return false;
   const host = await loadHost('poker');
   if (signal.aborted) return false;

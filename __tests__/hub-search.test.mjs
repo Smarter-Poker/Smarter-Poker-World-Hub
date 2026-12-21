@@ -150,6 +150,12 @@ test('the real Hub drawer links to Arena, opens the wallet and retains non-Hub m
     '../../tutorials': { getTutorialForPath: () => null },
     './WorldCommandMenuBoundary': ({ children }) => children,
     './VipSignupMenuRow': () => null,
+    '../../tutorials/useWorldTour': load('tutorials/useWorldTour.js', {
+      '../lib/authUtils': {}, '../stores/toastStore': {}, './worldTour': {},
+    }),
+    './InstallTutorialRow': load('components/ui/InstallTutorialRow.jsx', {
+      './InstallTutorialRow.module.css': {},
+    }),
   }).default;
   const props = { ...menus.getMenuConfig('hub-home', null), isOpen: true, onClose() {} };
   const view = () => React.createElement(Menu, props);
@@ -158,6 +164,20 @@ test('the real Hub drawer links to Arena, opens the wallet and retains non-Hub m
     act(() => tree.root.findByType('input').props.onChange({ target: { value } }));
     return tree.root.findAll(node => typeof node.type === 'string' && node.props.className === 'sp-menu-row');
   };
+  const played = [];
+  browser.addEventListener('sp:watch-page-guide', e => played.push(e.detail));
+  browser.addEventListener('sp:watch-world-tutorial', () => played.push('world'));
+  const trigger = label => {
+    const buttons = tree.root.findAll(node => node.type === 'button' && node.props['aria-label']?.startsWith(label));
+    assert.equal(buttons.length, 1);
+    act(() => buttons[0].props.onClick());
+  };
+  trigger('Watch Tutorial');
+  search('iphone');
+  trigger('Watch iPhone Web App Tutorial');
+  search('android');
+  trigger('Watch Android Web App Tutorial');
+  assert.deepEqual(played, ['world', 'hub-iphone', 'hub-android']);
   assert.equal(search('cashier')[0].type, 'a');
   assert.equal(search('join a club')[0].props.href, '/hub/club-arena/clubs-list?join=true');
   assert.deepEqual(search('settings').map(r => r.props.href), ['/hub/settings?section=account']);

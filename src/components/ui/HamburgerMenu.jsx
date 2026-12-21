@@ -68,6 +68,7 @@ import {
 import WorldCommandMenuBoundary from './WorldCommandMenuBoundary';
 import { releaseMediaStreamOnLogout } from '../../lib/mediaStreamSingleton';
 import { isAcademyRoute } from '../../lib/academy/academyHeaderSettings.mjs';
+import InstallTutorialRow from './InstallTutorialRow';
 import VipSignupMenuRow from './VipSignupMenuRow';
 
 const InviteFriendsModal = dynamic(() => import('./InviteFriendsModal'), { ssr: false });
@@ -1334,6 +1335,7 @@ function HamburgerMenuContent({
   const watchLabel = isHubHome
     ? (router.query?.section === 'training' ? 'Training' : router.query?.section === 'media' ? 'Social' : 'World Hub')
     : pageGuide?.title;
+  const showInstall = !searching || 'install the web app iphone android watch tutorial geeves home screen safari chrome'.includes(query.trim().toLowerCase());
   const showWatch = watchLabel && (!searching ||
     ('watch tutorial replay tour geeves ' + watchLabel).toLowerCase().includes(query.trim().toLowerCase()));
 
@@ -1565,9 +1567,10 @@ function HamburgerMenuContent({
             <ChevronRight size={20} aria-hidden="true" />
           </button>
         )}
+        {showInstall && <InstallTutorialRow onClose={onClose} />}
         {searching ? (
           <div style={{ flex: 1 }}>
-            {searchResults.length === 0 && !showWatch ? (
+            {searchResults.length === 0 && !showWatch && !showInstall ? (
               <div style={{ padding: '24px 16px', textAlign: 'center', color: colors.textSec, fontSize: 14, lineHeight: 1.45 }}>
                 <div style={{ fontSize: 16, fontWeight: 700, color: colors.text, marginBottom: 6 }}>
                   No Matches

@@ -50,6 +50,7 @@ async function fixture() {
   });
   await mod.evaluate();
   return {
+    guide: (id) => mod.namespace.openPageGuide(id, controller.signal),
     run: (options) => mod.namespace.startWorldTour({ ...setup, ...options }),
     cache,
     calls,
@@ -149,4 +150,51 @@ test('one tap cue per target, including both portal decks and all detailed lesso
     assert.ok(cues.length > 0);
     for (const cue of cues) assert.match(cue[1], / 1 both$/);
   }
+});
+
+test('install guides teach the correct browser, confirmation and installed product without a claim', async () => {
+  const catalog = JSON.parse(read('public/first-table/install.json'));
+  assert.deepEqual(Object.keys(catalog).sort(), ['arena-android', 'arena-iphone', 'hub-android', 'hub-iphone']);
+  for (const [id, { title, steps }] of Object.entries(catalog)) {
+    const ios = id.endsWith('iphone');
+    const app = id.startsWith('hub') ? 'Smarter.Poker' : 'Poker Arena';
+    assert.equal(title, (ios ? 'iPhone' : 'Android') + ' Web App');
+    assert.deepEqual(steps.map(step => step.label), [
+      'More Room For The Table',
+      ...(ios
+        ? ['Open In Safari', 'Tap Share', 'Tap Add To Home Screen', 'Turn On Open As Web App', 'Tap Add']
+        : ['Open In Chrome', 'Tap The Three Dots', 'Tap Install And Create Shortcut', 'Choose Install', 'Tap Install']),
+      'Tap ' + app,
+    ]);
+    for (const { key, img, ms, rect: [x, y, w, h], words } of steps) {
+      assert.match(key, /^install-[a-z-]+-1$/);
+      assert.match(img, /^install-[a-z-]+$/);
+      assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 390 && y + h <= 844);
+      assert.ok(ms > 1000 && words);
+      assert.equal(readFileSync(new URL('../public/lessons/' + img + '.webp', import.meta.url)).toString('ascii', 8, 12), 'WEBP');
+      assert.ok(readFileSync(new URL('../public/lessons/' + key + '.mp3', import.meta.url)).length > 2048);
+    }
+  }
+  const { guide, window, controller, calls } = await fixture();
+  const opened = [];
+  window.SmarterFirstTable = { open: async ({ lesson }) => opened.push(lesson.title) };
+  window.fetch = async (url, opts) => {
+    assert.equal(url, '/first-table/install.json?v=1');
+    assert.equal(opts.signal, controller.signal);
+    return { ok: true, json: async () => catalog };
+  };
+  await guide('hub-iphone');
+  await guide('hub-android');
+  assert.deepEqual(opened, ['iPhone Web App', 'Android Web App']);
+  assert.deepEqual(calls, []);
+  window.fetch = async () => ({ ok: false });
+  await assert.rejects(guide('hub-iphone'), /Unavailable/);
+  window.fetch = async () => ({ ok: true, json: async () => ({}) });
+  await assert.rejects(guide('hub-android'), /Unavailable/);
+  window.fetch = async () => {
+    controller.abort();
+    return { ok: true, json: async () => catalog };
+  };
+  assert.equal(await guide('hub-android'), false);
+  assert.equal(opened.length, 2);
 });
