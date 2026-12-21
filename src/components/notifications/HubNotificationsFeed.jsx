@@ -49,7 +49,7 @@ import {
 } from '../../lib/notifications/feedSync.mjs';
 import { useUnreadCount } from '../../hooks/useUnreadCount';
 import { liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
-import { persistNotificationReads, persistMarkAllNotificationsRead } from '../../lib/notificationReads.mjs';
+import { persistNotificationReads } from '../../lib/notificationReads.mjs';
 import {
     LONG_PRESS_MS,
     LONG_PRESS_MOVE_PX,
@@ -79,12 +79,15 @@ import { getMenuConfig } from '../../config/hamburgerMenus';
 import { getAccessToken } from '../../lib/authUtils';
 import { homeGameUrl } from '../../lib/home-games/urls';
 import { resolveNotificationRoute } from '../../lib/notificationRoute';
-import { markJoinSeenInWorker } from '../../lib/notifications/joinSeen.mjs';
+import { hasUnresolvedActions } from '../../lib/notifications/joinNoticeView.mjs';
+import { inboxFilters, safeDestination, validView } from '../../lib/notifications/center.mjs';
+import { markJoinSeenInWorker, closeJoinBanners } from '../../lib/notifications/joinSeen.mjs';
 import { createRefreshGate } from '../../lib/messenger/refreshGate.mjs';
 import JoinWelcomeToolbar from './JoinWelcomeToolbar';
 import JoinHistoryControls, { JoinTools, useJoinPreferences } from './JoinHistoryControls';
 import { groupNotificationsByDate, groupNotificationsByClub, isClubAdmission, joinActions, matchesJoinFilter, shouldDismissSwipe, shouldReadSwipe, joinHistoryScope, burstRows, memberCount, priorityKeys } from '../../lib/notificationFeedGroups.mjs';
 import { notificationMessageText } from '../../lib/notificationMessageText.mjs';
+import { formatNotificationDisplayText } from '../../lib/notifications/operationalCopy.mjs';
 import JoinNoticeActions from './JoinNoticeActions';
 
 const C = {
@@ -152,15 +155,28 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     const [notifications, setNotifications] = useState([]);
     const notificationsRef = useRef([]);
     const feedRequestSequence = useRef(0);
-    const paginationRef = useRef({ cursor: null, loading: false });
-    const [view, setView] = useState({ filter: 'all', query: '', clubId: '' });
+    const returnKey = 'sp:notification-return:'+accountId+':'+embedded;
+    const [returnTo] = useState(()=>{
+        try {
+            const v = JSON.parse(sessionStorage.getItem(returnKey));
+            if (validView(v?.view) && v.path===window.location.pathname && Date.now()-v.at<1800000 &&
+                Array.isArray(v.windows) && v.windows.length<=100 && v.windows.every(k=>typeof k==='string' && k.length<=512) &&
+                typeof v.id==='string' && Number.isFinite(v.top)) return v;
+        } catch { /* Storage may be disabled. */ }
+        return null;
+    });
+    const restored = useRef(!returnTo);
+    const paginationRef = useRef({cursor:null,loading:false,windows:returnTo?.windows||[],pages:returnTo?3:1});
+    const undoReads = useRef(new Set());
+    const navigationLock = useRef(false);
+    const [view, setView] = useState(returnTo?.view || { filter: 'all', query: '', clubId: '' });
     const center = useJoinPreferences(accountId);
     const { prefs, clock } = center;
-    const [expanded, setExpanded] = useState([]);
+    const [expanded, setExpanded] = useState(Array.isArray(returnTo?.expanded) ? returnTo.expanded : []);
     const [selection, setSelection] = useState(null);
     const [applying, setApplying] = useState(false);
     const selectionLock = useRef(false);
-    const history = view.filter === 'all' ? '' : view.filter === 'dismissed' ? 'dismissed' : 'joins';
+    const history = Object.hasOwn(inboxFilters,view.filter) ? '' : view.filter === 'dismissed' ? 'dismissed' : 'joins';
     const dismissed = history === 'dismissed';
     const scope = joinHistoryScope(view, clock, prefs);
     const seenInWorker = useRef(new Set());
@@ -168,24 +184,14 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     const undoButton = useRef(null);
     const [restoring, setRestoring] = useState(null);
     const [offline, setOffline] = useState(false);
-    const [layout, setLayout] = useState({ compact: false, grouped: false });
-    const layoutKey = 'sp:notification-layout:' + accountId;
-    useEffect(() => {
-        try {
-            const saved = JSON.parse(localStorage.getItem(layoutKey));
-            if (saved) setLayout({ compact: saved.compact === true, grouped: saved.grouped === true });
-        } catch (_) { /* optional preference */ }
-    }, [layoutKey]);
-    const toggleLayout = key => {
-        const next = { ...layout, [key]: !layout[key] };
-        setLayout(next);
-        try { localStorage.setItem(layoutKey, JSON.stringify(next)); } catch (_) { /* optional preference */ }
-    };
+    const layout = prefs;
+    const toggleLayout = key => center.save({[key]:!layout[key]});
     const [changingView, setChangingView] = useState(false);
     const updateView = (filter, query, clubId = '') => {
         if (selectionLock.current) return;
         setSelection(null);
         setExpanded([]);
+        restored.current = true;
         setView({ filter, query, clubId });
     };
     const [nextCursor, setNextCursor] = useState(null);
@@ -309,7 +315,20 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
 
     useEffect(() => {
         if (!actionSheetNotif && !showMutedManager) return;
+        const dialog = feedRoot.current?.querySelector('[role="dialog"]');
+        const previous = document.activeElement;
+        const buttons = () => Array.from(dialog?.querySelectorAll('button:not(:disabled)') || []);
+        buttons()[0]?.focus();
         const onKeyDown = (e) => {
+            if (e.key==='Tab') {
+                const controls=buttons();
+                if (!controls.length) return;
+                const first=controls[0],last=controls.at(-1);
+                if (!dialog?.contains(document.activeElement) || document.activeElement===(e.shiftKey?first:last)) {
+                    e.preventDefault();
+                    (e.shiftKey?last:first).focus();
+                }
+            }
             if (e.key === 'Escape') {
                 e.preventDefault();
                 e.stopImmediatePropagation();
@@ -318,7 +337,10 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             }
         };
         window.addEventListener('keydown', onKeyDown, true);
-        return () => window.removeEventListener('keydown', onKeyDown, true);
+        return () => {
+            window.removeEventListener('keydown',onKeyDown,true);
+            if (previous?.isConnected) previous.focus({preventScroll:true});
+        };
     }, [actionSheetNotif, showMutedManager]);
 
     const openActionSheet = useCallback((notif) => {
@@ -419,7 +441,10 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             if (mounted.current) setLoading(false);
             return;
         }
-        const cursor = append ? paginationRef.current.cursor : null;
+        const pagination = paginationRef.current;
+        const windows = pagination.windows || [];
+        const rollover = append && pagination.pages>=3;
+        const cursor = append ? pagination.cursor : windows.at(-1);
         if (append && (!cursor || paginationRef.current.loading)) return;
         if (!append) paginationRef.current.resetDetails?.();
         const { scope = '', dismissed = false } = paginationRef.current;
@@ -451,7 +476,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             // Revalidate the loaded window on reconnect, without replaying an unbounded history.
             // Only publish one complete snapshot with a cursor from the same read.
             const rows = [...feedData.notifications];
-            const windowSize = append ? 1 : Math.min(3, Math.ceil(notificationsRef.current.length / 60));
+            const windowSize = append ? 1 : Math.min(3, pagination.pages || 1);
             for (let i = 1; i < windowSize && feedData.nextCursor; i++) {
                 feedData = await readPage(feedData.nextCursor);
                 if (!current()) return;
@@ -460,12 +485,18 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             }
             const page = rows.filter(n => (!n.user_id || n.user_id === au.id) && isVisibleNotification(n, au.id, dismissed))
                 .map(n => ({ ...n, read: n.read === true || n.is_read === true }));
-            const enriched = mergeFeedPage(notificationsRef.current, page, append, changes);
+            const enriched = mergeFeedPage(notificationsRef.current, page, append && !rollover, changes);
             const totalUnread = feedData.totalUnread ?? enriched.filter(n => !n.read).length;
 
             if (current()) {
                 if (typeof setLoadError === 'function') setLoadError(null);
                 if (Number.isFinite(feedData.serverTime)) center.syncTime(feedData.serverTime);
+                if (rollover) pagination.windows=[...windows.slice(-99),cursor];
+                pagination.pages=append && !rollover ? (pagination.pages||1)+1 : windowSize;
+                if (rollover || pagination.focusFirst) {
+                    pagination.focusFirst=false;
+                    requestAnimationFrame(()=>feedRoot.current?.querySelector('[data-notif-id] > [tabindex]')?.focus());
+                }
                 notificationsRef.current = enriched;
                 setNotifications(enriched);
                 paginationRef.current.cursor = feedData.nextCursor || null;
@@ -475,7 +506,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 // ── Cache with timestamp for 5-min TTL on next load ──
                 try {
                     const now = Date.now();
-                    if (!scope) localStorage.setItem('sp-notif-cache', notificationCache(enriched, au.id, now));
+                    if (!scope && !pagination.windows?.length) localStorage.setItem('sp-notif-cache', notificationCache(enriched, au.id, now));
                 } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
             }
 
@@ -553,7 +584,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 notificationsRef.current = next;
                 setNotifications(next);
                 try {
-                    if (actor && !paginationRef.current.scope) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
+                    if (actor && !paginationRef.current.scope && !paginationRef.current.windows?.length) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
                 } catch (_) { /* storage unavailable */ }
                 if (wasUnread && typeof setLiveNotificationCount === 'function') {
                     setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - 1));
@@ -657,7 +688,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     useEffect(() => {
         try {
             const cached = localStorage.getItem('sp-notif-cache');
-            if (cached) {
+            if (cached && !returnTo) {
                 const parsed = readNotificationCache(cached, getAuthUser()?.id);
                 if (parsed?.length) {
                     setNotifications(parsed);
@@ -671,7 +702,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     // Sync ref to state
     useEffect(() => {
         notificationsRef.current = notifications;
-        if (paginationRef.current.scope || !paginationRef.current.dirty || accountId !== getAuthUser()?.id) return;
+        if (paginationRef.current.scope || paginationRef.current.windows?.length || !paginationRef.current.dirty || accountId !== getAuthUser()?.id) return;
         paginationRef.current.dirty = false;
         try { localStorage.setItem('sp-notif-cache', notificationCache(notifications, accountId)); } catch (_) { /* storage unavailable */ }
     }, [notifications, accountId]);
@@ -701,7 +732,8 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
         const { signal } = controller;
         if ((paginationRef.current.scope || '') !== scope) {
             setChangingView(true);
-            paginationRef.current = { scope, dismissed, cursor: null, loading: false };
+            paginationRef.current = { scope, dismissed, cursor: null, loading: false,
+                windows:restored.current?[]:returnTo.windows,pages:restored.current?1:3 };
             notificationsRef.current = [];
             setNextCursor(null);
             setNotifications([]);
@@ -734,7 +766,8 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 const insert = incomingJoins.delete(id);
                 if ((!existing && !insert) || !current()) return;
                 if (!row || row.user_id !== accountId || !isVisibleNotification(row, accountId, dismissed)) return reconcile(id, null);
-                const read = existing?.read === true || row.read === true || row.is_read === true;
+                const read = (existing?.read === true && !undoReads.current.has(id)) ||
+                    row.read === true || row.is_read === true;
                 reconcile(id, { ...row, read, is_read: read }, insert && !existing);
                 if (!dismissed) setUndoJoin(prev => prev?.id === id ? null : prev);
             },
@@ -793,7 +826,17 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             const n = payload.new;
             if (!n?.id || n.user_id !== accountId) return;
             const existing = notificationsRef.current.find(row => row.id === n.id);
+            if (!existing && (paginationRef.current.windows?.length || notificationsRef.current.length>=180)) {
+                if (!paginationRef.current.windows?.length) gate.request(true);
+                return;
+            }
             const nowRead = payload.new.read === true || payload.new.is_read === true;
+            // The other device may have just undone mark-all. Do not
+            // immediately acknowledge those same rows in the foreground.
+            if (event==='UPDATE' && existing?.read && !nowRead) {
+                undoReads.current.add(n.id);
+                if (undoReads.current.size>10000) undoReads.current.delete(undoReads.current.values().next().value);
+            }
             const join = n.data?.join_delivery || ['club_invite_joined', 'member_joined', 'join_request'].includes(n.type);
             if (join) {
                 if (!existing && event === 'UPDATE' && !incomingJoins.has(n.id) &&
@@ -811,12 +854,26 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 if (nowRead && !existing.read) reconcile(n.id, { read: true, is_read: true });
                 return;
             }
-            if (scope) return;
+            if (scope) {
+                if (!history) gate.request(true);
+                return;
+            }
             if (!isVisibleNotification(n, accountId)) return reconcile(n.id, null);
             if (event === 'INSERT') {
                 if (existing) return;
-                const row = { ...n, read: nowRead, _source: 'social', actor_name: n.title || 'New Notification', actor_avatar_url: null };
+                const isOwnerAlert = n.type === 'system' && n.data?.source === 'owner-real-alert';
+                const formattedTitle = formatNotificationDisplayText(n.title || 'New Notification', n.type, n.data);
+                const row = {
+                    ...n,
+                    title: formattedTitle,
+                    read: nowRead,
+                    _source: 'social',
+                    actor_name: formattedTitle,
+                    actor_avatar_url: null,
+                    ...(isOwnerAlert ? { operationalResolution: { status: 'open' } } : {}),
+                };
                 reconcile(n.id, { ...row, link: resolveNotificationRoute(row) }, true);
+                if (isOwnerAlert) queueJoin(n.id, false);
             } else {
                 reconcile(n.id, { read: nowRead, is_read: nowRead, data: n.data });
             }
@@ -849,6 +906,11 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                     reconcile(id, { read: true, is_read: true });
                     if (incomingJoins.has(id)) joinRefresh.queue(id);
                 }
+                return;
+            }
+            if (msg?.action==='undo_all_read' && msg.userId===user.id && Array.isArray(msg.ids)) {
+                undoReads.current = new Set(msg.ids);
+                catchUp();
                 return;
             }
             const action = typeof msg === 'string' ? msg : msg?.action;
@@ -908,7 +970,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             const next = notificationsRef.current.map(n => readIds.has(n.id) ? { ...n, read: true, is_read: true } : n);
             notificationsRef.current = next;
             setNotifications(next);
-            try { if (!paginationRef.current.scope) localStorage.setItem('sp-notif-cache', notificationCache(next, actor)); } catch (_) { /* storage unavailable */ }
+            try { if (!paginationRef.current.scope && !paginationRef.current.windows?.length) localStorage.setItem('sp-notif-cache', notificationCache(next, actor)); } catch (_) { /* storage unavailable */ }
             if (typeof setLiveNotificationCount === 'function') {
                 setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - changed));
             }
@@ -938,7 +1000,8 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     // Observe this feed only: a popup and route may be mounted at the same time.
     const observerRef = useRef(null);
     useEffect(() => {
-        if (loading || !user?.id || notifications.length === 0 || offline || dismissed) return;
+        if (loading || !user?.id || notifications.length === 0 || offline || dismissed ||
+            view.filter==='unread' || center.busy || !center.ready || loadError || actionSheetNotif || showMutedManager) return;
         const observer = new IntersectionObserver(entries => {
             // Two visible windows can observe the same arrival. Only the
             // foreground window acknowledges it. Refocus rechecks visibility.
@@ -954,7 +1017,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                     void markJoinSeenInWorker(notifId);
                 }
             }
-            markAsRead(visible.map(entry => entry.target.getAttribute('data-notif-id')), { automatic: true }).then(saved => {
+            markAsRead(visible.map(entry => entry.target.getAttribute('data-notif-id')).filter(id=>!undoReads.current.has(id)), { automatic: true }).then(saved => {
                 if (saved) visible.forEach(entry => observer.unobserve(entry.target));
             });
         }, { threshold: 0.5 });
@@ -973,16 +1036,36 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             window.removeEventListener('focus', observe);
             observer.disconnect();
         };
-    }, [notifications, loading, user?.id, view, layout, offline, dismissed, expanded, prefs, clock, mutedTypeKeys]);
+    }, [notifications, loading, user?.id, view, layout, offline, dismissed, expanded, prefs, clock, mutedTypeKeys, center.busy, center.ready, loadError, actionSheetNotif, showMutedManager]);
+
+    const undoAll = async () => {
+        const receipt = await center.mutate('undo');
+        if (!receipt || !mounted.current || getAuthUser()?.id!==accountId) return;
+        undoReads.current = new Set(receipt.changed);
+        invalidateFeedReads(accountId);
+        broadcastSync('smarter_poker_notif_sync',{action:'undo_all_read',ids:receipt.changed,
+            userId:accountId,tabId:BROADCAST_TAB_ID,instanceId});
+        await fetchNotifications();
+        const fresh=await refreshNotifications({force:true,invalidate:true}).catch(()=>{
+            toast.error('Unread Count Unavailable. Refresh Notifications.');
+            return null;
+        });
+        if (fresh && mounted.current && getAuthUser()?.id===accountId) {
+            setLiveNotificationCount(fresh.notificationCount);
+            publishCount(fresh.notificationCount);
+        }
+        toast.success(receipt.affected+' Notifications Restored To Unread');
+    };
 
     const markAllAsRead = async () => {
         const actor = getAuthUser()?.id;
         if (!actor || actor !== user?.id || document.visibilityState === 'hidden') return false;
         try {
-            const token = await getAccessToken();
-            if (!token || getAuthUser()?.id !== actor) throw new Error('Read Status Could Not Be Saved');
             const before = new Set(notificationsRef.current.map(n => n.id));
-            await persistMarkAllNotificationsRead(token);
+            const receipt = await center.mutate('mark');
+            if (!receipt) return false;
+            undoReads.current.clear();
+            void closeJoinBanners([...before]);
             invalidateFeedReads(actor);
             if (!mounted.current || getAuthUser()?.id !== actor) return false;
             feedRequestSequence.current++;
@@ -992,7 +1075,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             notificationsRef.current = next;
             setNotifications(next);
             try {
-                if (!paginationRef.current.scope) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
+                if (!paginationRef.current.scope && !paginationRef.current.windows?.length) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
                 localStorage.setItem('sp-notif-count', '0');
             } catch (_) { /* storage unavailable */ }
             if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(0);
@@ -1169,7 +1252,8 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     // existing per-notification read/delete/routing rules remain unchanged.
     const activeAccount = accountId && user?.id === accountId && accountId === getAuthUser()?.id;
     const visibleFilteredRows = !activeAccount || (paginationRef.current.scope || '') !== scope ? [] :
-        shownNotifications.filter(n => isVisibleNotification(n, accountId, dismissed) && matchesJoinFilter(n, view.filter, prefs, clock));
+        shownNotifications.filter(n => isVisibleNotification(n, accountId, dismissed) && (view.filter==='unresolved' ?
+            hasUnresolvedActions(n.joinNotice) : matchesJoinFilter(n, view.filter, prefs, clock)));
     const selectedRows = selection ? visibleFilteredRows.filter(n=>selection.includes(n.id) && isClubAdmission(n)) : [];
     const rank = n => prefs.pins.includes(n.id) ? 0 :
         priorityKeys(n).some(p=>prefs.priority.includes(p.key)) ? 1 : 2;
@@ -1229,6 +1313,36 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     const onJoinSent = ids => {
         if (!mounted.current || getAuthUser()?.id !== accountId) return;
         for (const id of ids) window.dispatchEvent(new CustomEvent('sp:join-details', { detail: { id } }));
+    };
+    // Store only a keyset location and view choices. On return we load the
+    // current authorized rows again and restore focus without caching a card.
+    const rememberLocation = id => {
+        const row = Array.from(feedRoot.current?.querySelectorAll('[data-notif-id]')||[]).find(el=>el.dataset.notifId===id);
+        if (!row) return;
+        try {
+            sessionStorage.setItem(returnKey,JSON.stringify({id,view,expanded,at:Date.now(),top:row.getBoundingClientRect().top,
+                path:window.location.pathname,windows:paginationRef.current.windows||[]}));
+        } catch { /* The destination still works without tab storage. */ }
+    };
+    useEffect(()=>{
+        if (restored.current || !activeAccount || loading || changingView || !center.ready || loadError) return;
+        const el=Array.from(feedRoot.current?.querySelectorAll('[data-notif-id]')||[]).find(row=>row.dataset.notifId===returnTo.id);
+        restored.current=true;
+        try { sessionStorage.removeItem(returnKey); } catch { /* Optional. */ }
+        if (!el) return;
+        el.firstElementChild?.focus({preventScroll:true});
+        let parent=el.parentElement;
+        while (parent && !/auto|scroll/.test(getComputedStyle(parent).overflowY)) parent=parent.parentElement;
+        (parent || window).scrollBy(0,el.getBoundingClientRect().top-returnTo.top);
+    },[activeAccount,loading,changingView,center.ready,notifications,loadError]);
+    const goBack = latest => {
+        const p=paginationRef.current;
+        if (p.loading) return;
+        p.windows=latest?[]:p.windows.slice(0,-1);
+        p.pages=latest?1:3;
+        p.focusFirst=true;
+        setChangingView(true);
+        fetchNotifications();
     };
     const moveFocus = event => {
         if (event.target !== event.currentTarget || event.altKey || event.metaKey || event.ctrlKey) return;
@@ -1335,7 +1449,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                     menuItems={menuConfig.menuItems}
                     bottomLinks={menuConfig.bottomLinks}
                 />}
-                <header className="notif-header-bar" style={{ background: C.card, padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${C.border}` }}>
+                <header className="notif-header-bar" style={{ flexWrap:'wrap',gap:8,background: C.card, padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${C.border}` }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: C.text }}>Notifications</h1>
                         {Math.max(unreadCount, liveNotificationCount || 0) > 0 && (
@@ -1376,7 +1490,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                         {Math.max(unreadCount, liveNotificationCount || 0) > 0 && (
                             <button
                                 type="button"
-                                disabled={offline || changingView || loadingMore}
+                                disabled={offline || changingView || loadingMore || !center.ready || center.busy || !!loadError}
                                 onClick={async () => {
                                     const saved = await markAllAsRead();
                                     if (saved) toast.success('All Notifications Marked As Read');
@@ -1392,6 +1506,14 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                     </div>
                 </header>
 
+                {activeAccount && center.undo>0 && (
+                    <div role="status" style={{maxWidth:680,margin:'0 auto',background:'#173455',color:'#fff',padding:'8px 12px',
+                        boxSizing:'border-box',fontSize:14,display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
+                        <span>{center.undo} Marked Read · Undo Within 10 Minutes</span>
+                        <button type="button" style={{fontWeight:600,color:'#173455',background:'#fff',border:0,borderRadius:6,padding:10,cursor:'pointer'}}
+                            disabled={offline || center.busy || !center.ready} onClick={undoAll}>Undo Mark All</button>
+                    </div>
+                )}
                 {activeAccount && (
                     <JoinHistoryControls filter={view.filter} query={view.query}
                         compact={layout.compact} grouped={layout.grouped}
@@ -1483,6 +1605,11 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                     </div>
                 )}
 
+                {paginationRef.current.windows?.length>0 &&
+                    <div style={{display:'flex',gap:16,justifyContent:'center',padding:12}}>
+                        <button type="button" disabled={offline || changingView || loadingMore} onClick={()=>goBack(false)}>Previous Notifications</button>
+                        <button type="button" disabled={offline || changingView || loadingMore} onClick={()=>goBack(true)}>Latest Notifications</button>
+                    </div>}
                 {/* Notifications List */}
                 <div
                     className="notifications-list"
@@ -1532,6 +1659,10 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                     : history && !visibleFilteredRows.length && !loadError ? (
                         <p style={{ color: C.textSec, padding: 20, textAlign: 'center' }}>
                             {nextCursor ? 'No Matches On These Pages. Load More To Check Earlier Joins.' : 'No Matching Joins'}
+                        </p>
+                    ) : !visibleFilteredRows.length && (scope || prefs.historyDays) && !loadError ? (
+                        <p role="status" style={{color:C.textSec,padding:20,textAlign:'center'}}>
+                            {nextCursor?'No Matches On This Page. Load More To Check Earlier Notifications.':'No Matching Notifications'}
                         </p>
                     ) : notifications.length === 0 ? (
                         <div style={{ padding: 40, textAlign: 'center' }}>
@@ -1682,36 +1813,42 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                             const { icon: ActionIcon, bg: iconBg } = getNotifIcon();
 
                             // Navigate to page detail or user profile
-                            const handleClick = () => {
+                            const handleClick = async () => {
                                 if (suppressNextClickRef.current) {
                                     suppressNextClickRef.current = false;
                                     return;
                                 }
                                 // [Audit#18] Mark as read on click-through
                                 if (dismissed) return;
-                                if (isClubAdmission(n)) void recordOpen(n.id);
-                                else if (!n.read) markAsRead(n.id);
+                                let targetRow=n;
+                                if (isClubAdmission(n)) {
+                                    if (navigationLock.current) return;
+                                    if (offline || loadError) return toast.error('Refresh Notifications To Verify Member Access.');
+                                    navigationLock.current=true;
+                                    try {
+                                        const token=await getAccessToken();
+                                        if (!token || getAuthUser()?.id!==accountId) return;
+                                        const response=await requestFeedPage(accountId,token,'/api/notifications/feed?ids='+encodeURIComponent(n.id));
+                                        if (!mounted.current || getAuthUser()?.id!==accountId) return;
+                                        const fresh=response.notifications?.find(row=>row.id===n.id);
+                                        if (!fresh || !isClubAdmission(fresh) || (n.joinNotice && !fresh.joinNotice) || fresh.joinNotice?.stale || fresh.joinNotice?.detailsUnavailable ||
+                                            fresh.joinNotice?.state==='unknown') {
+                                            reconcile(n.id,fresh||null);
+                                            return toast.error('This Member Is No Longer Available.');
+                                        }
+                                        targetRow=fresh;
+                                        void recordOpen(n.id);
+                                    } catch { return toast.error('Could Not Verify Access. Try Again.'); }
+                                    finally { navigationLock.current=false; }
+                                } else if (!n.read) markAsRead(n.id);
 
                                 const navigate = (path) => {
                                     if (!path) return;
                                     
-                                    // Handle absolute URLs correctly instead of passing them to router.push
-                                    let localPath = path;
-                                    if (path.startsWith('http://') || path.startsWith('https://')) {
-                                        try {
-                                            const urlObj = new URL(path);
-                                            // Only use pathname+search+hash if it's our domain, else redirect fully
-                                            if (urlObj.hostname === window.location.hostname || urlObj.hostname === 'smarter.poker') {
-                                                localPath = urlObj.pathname + urlObj.search + urlObj.hash;
-                                            } else {
-                                                window.open(path, '_blank');
-                                                return;
-                                            }
-                                        } catch(e) {
-                                            console.warn('Invalid URL:', path);
-                                        }
-                                    }
-
+                                    const urlObj=safeDestination(path,window.location.origin);
+                                    if (!urlObj || getAuthUser()?.id!==accountId) return toast.error('Destination Unavailable.');
+                                    const localPath = urlObj.pathname + urlObj.search + urlObj.hash;
+                                    rememberLocation(n.id);
                                     try {
                                         if (window.self !== window.top) {
                                             // Club Arena embeds this page (?embed=ca) and can
@@ -1748,7 +1885,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                 // to unpack a '[LIVE_INVITE]' prefixed querystring out of
                                 // data.content. Everything below them is generic routing
                                 // and belongs to the shared resolver.
-                                if (!n.link && !n.action_url) {
+                                if (!targetRow.link && !targetRow.action_url) {
                                     if (t === 'live' || t === 'live_started' || t === 'live_now') {
                                         const sid = d.stream_id || d.streamId;
                                         if (sid) { navigate(`/hub/social-media?stream=${sid}`); return; }
@@ -1763,7 +1900,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                 // ── Home games keep their slug-aware URL builder ───────
                                 // homeGameUrl() resolves a group UUID through the Phase 41
                                 // venue route; a raw /hub/home-games/<uuid> 404s.
-                                if (!n.link && !n.action_url
+                                if (!targetRow.link && !targetRow.action_url
                                     && (t.startsWith('home_group') || t.startsWith('home_game') || t === 'member_joined')) {
                                     if (d.group_id) { navigate(homeGameUrl({ id: d.group_id })); return; }
                                     navigate('/hub/home-games'); return;
@@ -1774,7 +1911,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                 // answer in n.link. Running it again here costs nothing
                                 // and covers rows that arrived by realtime INSERT without
                                 // passing through the API. See src/lib/notificationRoute.js.
-                                const target = resolveNotificationRoute(n);
+                                const target = resolveNotificationRoute(targetRow);
                                 if (target) { navigate(target); return; }
 
                                 // Genuinely nowhere to go. The row is rendered
@@ -1796,7 +1933,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                             // themselves as clickable and then did nothing.
                             // Now it asks exactly the same question handleClick does.
                             const isClickable = !dismissed && !!(
-                                resolveNotificationRoute(n) ||
+                                safeDestination(resolveNotificationRoute(n),window.location.origin) ||
                                 (n.type && (n.type.startsWith('live') || n.type.startsWith('home_') || n.type === 'member_joined'))
                             );
 
@@ -1812,7 +1949,16 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                     aria-busy={isDeleting}
                                     aria-label={(n.read ? '' : 'Unread. ') + (n.actor_name || n.title || 'Notification')}
                                     onClickCapture={e => {
-                                        if (isClubAdmission(n) && e.target.closest('a[href]')) void recordOpen(n.id);
+                                        const anchor=e.target.closest('a[href]');
+                                        if (anchor) {
+                                            if (!safeDestination(anchor.getAttribute('href'),window.location.origin) || !activeAccount || offline || loadError) {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                return toast.error('Destination Unavailable. Refresh Notifications.');
+                                            }
+                                            rememberLocation(n.id);
+                                            if (isClubAdmission(n)) void recordOpen(n.id);
+                                        }
                                     }}
                                     style={{
                                         position: 'relative', overflow: 'hidden',
@@ -1833,6 +1979,11 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                         }}
                                         onKeyDown={e => {
                                             if (e.target !== e.currentTarget) return;
+                                            if ((e.key==='ContextMenu' || (e.shiftKey && e.key==='F10')) && !dismissed) {
+                                                e.preventDefault();
+                                                openActionSheet(n);
+                                                return;
+                                            }
                                             moveFocus(e);
                                             if (isClickable && (e.key === 'Enter' || e.key === ' ')) {
                                                 e.preventDefault();
@@ -1841,12 +1992,15 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                         }}
                                         onTouchStart={(e) => startLongPress(n, e)}
                                         onTouchEndCapture={e => {
-                                            if (!dismissed && !offline && !actionSheetNotif && !e.touches.length && isClubAdmission(n)) {
+                                            if (!dismissed && !offline && !loadError && !actionSheetNotif && !e.touches.length) {
                                                 const end = e.changedTouches[0];
                                                 if (shouldDismissSwipe(touchStartRef.current, end, n.id)) {
+                                                    if (e.cancelable) e.preventDefault();
                                                     clearLongPressTimer();
-                                                    handleDelete(n.id);
+                                                    if (isClubAdmission(n)) handleDelete(n.id);
+                                                    else openActionSheet(n);
                                                 } else if (shouldReadSwipe(touchStartRef.current, end, n.id)) {
+                                                    if (e.cancelable) e.preventDefault();
                                                     clearLongPressTimer();
                                                     markAsRead(n.id);
                                                 }
@@ -1873,7 +2027,11 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                         <div style={{ position: 'relative', flexShrink: 0, display: layout.compact ? 'none' : 'block' }}>
                                             <img
                                                 src={n.actor_avatar_url || '/default-avatar.png'}
-                                                alt={n.actor_name || 'User'}
+                                                alt=""
+                                                onError={event=>{
+                                                    const image=event.currentTarget;
+                                                    if (image.getAttribute('src')!=='/default-avatar.png') image.src='/default-avatar.png';
+                                                }}
                                                 style={{
                                                     width: 56, height: 56, borderRadius: '50%',
                                                     objectFit: 'cover', border: '2px solid #ddd'
@@ -1895,7 +2053,11 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                             </label>}
                                             <div style={{ fontSize: 15, color: C.text, lineHeight: 1.4 }}>
                                                 <span style={{ fontWeight: 700 }}>{n.actor_name || n.title}</span>
-                                                {' '}{notificationMessageText(n)}
+                                                {center.ready && prefs.previews ? <> {' '}{notificationMessageText(n)}</> :
+                                                    <details onClick={e=>e.stopPropagation()}>
+                                                        <summary style={{cursor:'pointer',padding:'6px 0',color:'#144f90'}}>Preview Message</summary>
+                                                        {notificationMessageText(n)}
+                                                    </details>}
                                             </div>
                                             <div style={{ fontSize: 12, color: n.read ? C.textSec : C.blue, marginTop: 4, fontWeight: n.read ? 400 : 600, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                                 <time dateTime={n.created_at} title={new Date(n.created_at).toLocaleString()}>{timeAgo(n.created_at, center.now())}</time>
@@ -1935,11 +2097,14 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                                 </div>
                                             )}
 
+                                            {view.filter==='unread' && <button type="button" disabled={offline || !!loadError}
+                                                style={{background:'#fff',padding:8,color:'#144f90',border:'1px solid #b3c8de',borderRadius:8,marginTop:6}}
+                                                onClick={()=>markAsRead(n.id)}>Mark Read</button>}
                                             {isClubAdmission(n) && !dismissed && <JoinTools item={n} center={center} />}
                                             {/* Join notices: Approve / Deny while pending, current state after (clubJoinNotice.mjs). */}
                                             {n.joinNotice && (
                                                 !dismissed && !offline && !loadError && (
-                                                    <JoinDetails compact={layout.compact && isClubAdmission(n)}>
+                                                    <JoinDetails compact={!center.ready || !prefs.previews || (layout.compact && isClubAdmission(n))}>
                                                         <JoinNoticeActions
                                                             notice={n.joinNotice} viewerId={accountId} notificationId={n.id}
                                                             textColor={C.text}

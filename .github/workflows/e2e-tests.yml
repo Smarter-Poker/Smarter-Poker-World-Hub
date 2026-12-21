@@ -41,7 +41,7 @@ on:
       suite:
         description: Verification suite to run
         type: choice
-        options: [full, horses-phase9-postgrest, messenger-live, messenger-send-live, messenger-continuity-live, messenger-draft-autosave-live, messenger-deletion-live, reels-live, video-operations-live, social-card-live, social-feed-normal-live, reels-reconciliation-audit, reels-reconciliation-apply, home-games-phase3-live, pnm-contributions-phase4-live, pnm-player-planning-phase5-live, pnm-launch-phase6-live, reels-qa-setup, reels-enhancements-live, messenger-calls-live, messenger-calls-webkit, messenger-calls-device, messenger-calls-ring, messenger-calls-notify, messenger-calls-upgrade, messenger-calls-clubarena, bankroll-live, bankroll-write-live, training-pushfold-live]
+        options: [full, horses-phase9-postgrest, messenger-live, messenger-send-live, messenger-continuity-live, messenger-draft-autosave-live, messenger-deletion-live, reels-live, video-operations-live, social-card-live, social-feed-normal-live, reels-reconciliation-audit, reels-reconciliation-apply, home-games-phase3-live, pnm-contributions-phase4-live, pnm-player-planning-phase5-live, pnm-launch-phase6-live, reels-qa-setup, reels-enhancements-live, messenger-calls-live, messenger-calls-webkit, messenger-calls-device, messenger-calls-ring, messenger-calls-notify, messenger-calls-upgrade, messenger-calls-clubarena, bankroll-live, bankroll-write-live, training-pushfold-live, notification-read-live]
         default: full
       training_scroll_webkit:
         description: Limit training-pushfold-live to the iPhone scrolling regression
@@ -680,7 +680,7 @@ jobs:
 
   messenger-live:
     name: Published Messenger Test Account Verification
-    if: ${{ inputs.suite == 'messenger-live' || inputs.suite == 'messenger-send-live' || inputs.suite == 'messenger-continuity-live' || inputs.suite == 'messenger-draft-autosave-live' || inputs.suite == 'messenger-deletion-live' }}
+    if: ${{ inputs.suite == 'notification-read-live' || inputs.suite == 'messenger-live' || inputs.suite == 'messenger-send-live' || inputs.suite == 'messenger-continuity-live' || inputs.suite == 'messenger-draft-autosave-live' || inputs.suite == 'messenger-deletion-live' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 12
     permissions:
@@ -712,6 +712,15 @@ jobs:
       - name: Verify published Messenger with designated test account
         if: ${{ inputs.suite == 'messenger-live' }}
         run: node scripts/ci/messenger-live-check.mjs
+        env:
+          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          MESSENGER_EXPECTED_SHA: ${{ inputs.expected_sha }}
+      - name: Verify published inbox read and badge with designated test account
+        if: ${{ inputs.suite == 'notification-read-live' }}
+        run: node scripts/ci/notification-read-live.mjs
         env:
           TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}

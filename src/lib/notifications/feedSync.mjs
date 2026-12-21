@@ -28,7 +28,16 @@ export function requestFeedPage(userId, token, url, request = fetch) {
 // Stable sort keeps source/UUID tie ordering from the API and puts a restored
 // join back near its original time, even when inserted by a realtime update.
 export function orderFeedRows(rows) {
-    return rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    // PostgreSQL can return microseconds. Millisecond sorting can move a
+    // tie across the next cursor, especially when a socket insert arrives.
+    const stamp = row => Date.parse(row.created_at) * 1000 +
+        Number((String(row.created_at).match(/\.(\d+)/)?.[1] || '').padEnd(6, '0').slice(3,6));
+    return rows.sort((a,b)=>{
+        const time = stamp(b)-stamp(a);
+        if (time || !Number.isFinite(time)) return time || 0;
+        if (a._source !== b._source) return a._source==='social' ? -1 : 1;
+        return String(b.id).localeCompare(String(a.id));
+    });
 }
 
 export function mergeFeedPage(previous, page, append, changes) {
