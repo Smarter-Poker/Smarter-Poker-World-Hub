@@ -159,6 +159,27 @@ function routeMountsApprovedHeader(path) {
   return STATIC_HEADER_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 }
 
+export function shouldMountGoogleOneTapOnHiddenRoute(rawPath, queryObj) {
+  if (isEmbedRequest(rawPath, queryObj)) return { mount: false, authFast: false };
+  const path = normalizePath(rawPath);
+  if (
+    path === '/' ||
+    path === '/hub/poker-academy' ||
+    path === '/hub/training/academy' ||
+    path.startsWith('/hub/training/academy/')
+  ) {
+    return { mount: true, authFast: false };
+  }
+  if (path === '/auth/signup' || path === '/auth/login') {
+    const profileParam = String(queryObj?.profile || '').trim().toLowerCase();
+    if (profileParam === 'social' || /[?&]profile=social(?:&|$)/i.test(String(rawPath || ''))) {
+      return { mount: false, authFast: false };
+    }
+    return { mount: true, authFast: true };
+  }
+  return { mount: false, authFast: false };
+}
+
 export default function GuestConversionBar() {
   const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
@@ -192,14 +213,17 @@ export default function GuestConversionBar() {
   }, [currentPath]);
 
   if (routeHidden || signedIn || dismissed) {
-    if (
-      !signedIn &&
-      (currentPath === '/' ||
-        currentPath === '/hub/poker-academy' ||
-        currentPath === '/hub/training/academy' ||
-        currentPath.startsWith('/hub/training/academy/'))
-    ) {
-      return <SmarterGoogleOneTap currentPath={currentPath} signedIn={signedIn} />;
+    if (!signedIn) {
+      const oneTapPlan = shouldMountGoogleOneTapOnHiddenRoute(rawPath, router?.query);
+      if (oneTapPlan.mount) {
+        return (
+          <SmarterGoogleOneTap
+            currentPath={oneTapPlan.authFast ? rawPath : currentPath}
+            signedIn={signedIn}
+            delayMs={oneTapPlan.authFast ? 400 : undefined}
+          />
+        );
+      }
     }
     return null;
   }

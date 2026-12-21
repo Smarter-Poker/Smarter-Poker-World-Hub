@@ -979,9 +979,13 @@ export default function VerifyPhonePage() {
                                 : 'Reserved In KINGS CLUB: 25 Free Bankroll Builder Chips'}
                         </span>
                         <span>
-                            {pendingAdOffer.offerType === 'ticket35'
-                                ? ' · Verify Your Phone Below & Tap The 1-Click Email Link To Auto-Drop Your 35 Free Ticket'
-                                : ' · Verify Your Phone Below & Tap The 1-Click Email Link To Auto-Drop Your 25 Free Chips'}
+                            {profileEmailVerified
+                                ? (pendingAdOffer.offerType === 'ticket35'
+                                    ? ' · 1 Quick Step: Verify Your Phone Below To Auto-Drop Your 35 Free Ticket Immediately'
+                                    : ' · 1 Quick Step: Verify Your Phone Below To Auto-Drop Your 25 Free Chips Immediately')
+                                : (pendingAdOffer.offerType === 'ticket35'
+                                    ? ' · Verify Your Phone Below & Enter Your 6-Digit Email Code To Auto-Drop Your 35 Free Ticket'
+                                    : ' · Verify Your Phone Below & Enter Your 6-Digit Email Code To Auto-Drop Your 25 Free Chips')}
                         </span>
                     </div>
                 </div>

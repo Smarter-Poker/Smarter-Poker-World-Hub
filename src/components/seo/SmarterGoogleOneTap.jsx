@@ -27,6 +27,7 @@ import {
 
 export const GOOGLE_GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 export const GOOGLE_ONE_TAP_DELAY_MS = 2500;
+export const GOOGLE_ONE_TAP_AUTH_DELAY_MS = 400;
 export const ONE_TAP_DISMISSED_KEY = 'sp_google_one_tap_dismissed_v1';
 
 function sanitizeReturnPath(rawPath) {
@@ -35,6 +36,25 @@ function sanitizeReturnPath(rawPath) {
     return '/hub';
   }
   return value;
+}
+
+export function extractGoogleOneTapReturnPath(rawPath, rawSearch = '') {
+  const value = String(rawPath || '').trim();
+  const queryText = value.includes('?')
+    ? value.slice(value.indexOf('?') + 1)
+    : String(rawSearch || '').replace(/^\?/, '');
+  const basePath = value.split(/[?#]/, 1)[0].trim();
+  if (basePath === '/auth' || basePath.startsWith('/auth/')) {
+    try {
+      const params = new URLSearchParams(queryText);
+      const candidate = params.get('redirect') || params.get('next') || '';
+      if (candidate) return sanitizeReturnPath(candidate);
+    } catch (_) {
+      /* ignore malformed query strings */
+    }
+    return '/hub';
+  }
+  return sanitizeReturnPath(value || '/hub');
 }
 
 export function buildGoogleOneTapNextPath(currentPath = '/hub') {
@@ -84,10 +104,17 @@ function isOneTapDismissedSession() {
   }
 }
 
-export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = false } = {}) {
+export default function SmarterGoogleOneTap({
+  currentPath = '/',
+  signedIn = false,
+  delayMs = GOOGLE_ONE_TAP_DELAY_MS,
+} = {}) {
   const initializedRef = useRef(false);
   const pathRef = useRef(currentPath);
   pathRef.current = currentPath;
+  const effectiveDelayMs = Number.isFinite(Number(delayMs)) && Number(delayMs) >= 0
+    ? Number(delayMs)
+    : GOOGLE_ONE_TAP_DELAY_MS;
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return undefined;
@@ -107,7 +134,10 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
       const credential = response?.credential;
       if (!credential || cancelled) return;
 
-      const returnPath = sanitizeReturnPath(pathRef.current || window.location?.pathname || '/hub');
+      const returnPath = extractGoogleOneTapReturnPath(
+        pathRef.current || window.location?.pathname || '/hub',
+        window.location?.search || '',
+      );
       const experimentVariant = getSeoOfferExperiment();
       const aiWelcome = getAiWelcomeContext();
 
@@ -158,8 +188,15 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
         const user = data.user || data.session.user;
         const accessToken = data.session.access_token;
 
+        // Fire-and-forget new-device login security notice (matches /auth/callback).
+        import('../../lib/security/reportSignInDevice')
+          .then((m) => (typeof m?.reportSignInDevice === 'function' ? m.reportSignInDevice(accessToken) : null))
+          .catch(() => null);
+
         // Best-effort profile provisioning + attribution persistence for fresh accounts.
-        let needsPhoneVerify = true;
+        const dismissedPhone = Boolean(user?.user_metadata?.phone_prompt_dismissed_at);
+        let ensureSucceeded = false;
+        let needsPhoneVerify = false;
         try {
           if (user && accessToken && typeof fetch === 'function') {
             const meta = user.user_metadata || {};
@@ -184,9 +221,10 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
               }),
             });
             if (resp && resp.ok) {
+              ensureSucceeded = true;
               const ensured = await resp.json().catch(() => null);
-              if (ensured && ensured.welcomePackage?.withheldReason !== 'phone_not_verified') {
-                needsPhoneVerify = false;
+              if (ensured && ensured.welcomePackage?.withheldReason === 'phone_not_verified' && !dismissedPhone) {
+                needsPhoneVerify = true;
               }
             }
           }
@@ -194,16 +232,26 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
           /* non-blocking */
         }
 
-        import('../../lib/meta/completeRegistration')
-          .then((m) => (m.isFreshSignup(user)
-            ? m.reportSignupConversion({
-                userId: user.id,
-                email: user.email,
-                authMethod: 'google_one_tap',
-                accessToken,
-              })
-            : null))
-          .catch(() => null);
+        let isFresh = false;
+        try {
+          const crMod = await import('../../lib/meta/completeRegistration');
+          isFresh = typeof crMod?.isFreshSignup === 'function' ? Boolean(crMod.isFreshSignup(user)) : false;
+          if (isFresh && typeof crMod?.reportSignupConversion === 'function') {
+            crMod.reportSignupConversion({
+              userId: user.id,
+              email: user.email,
+              authMethod: 'google_one_tap',
+              accessToken,
+            }).catch(() => null);
+          }
+        } catch (_) {
+          /* non-blocking */
+        }
+
+        // If ensure-profile failed transiently, only send brand-new signups to phone verification.
+        if (!ensureSucceeded && isFresh && !dismissedPhone) {
+          needsPhoneVerify = true;
+        }
 
         try {
           const ftMeta = firstTouchMetadata(window, Date.now());
@@ -219,9 +267,85 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
           /* non-blocking */
         }
 
+        // Redeem pending promo/referral codes and claim any pending club invite (matches /auth/callback).
+        let inviteJoinPath = null;
+        let pendingInviteCode = null;
+        try {
+          const [codesMod, inviteMod] = await Promise.all([
+            import('../../lib/pendingSignupCodes.mjs').catch(() => null),
+            import('../../lib/clubInvite').catch(() => null),
+          ]);
+          const pendingInvite = typeof inviteMod?.readPendingInvite === 'function'
+            ? inviteMod.readPendingInvite()
+            : null;
+          pendingInviteCode = pendingInvite?.code || null;
+
+          const redeemPromise = accessToken && typeof codesMod?.redeemPendingSignupCodes === 'function'
+            ? codesMod.redeemPendingSignupCodes({
+                accessToken,
+                userId: user.id,
+                skipReferral: Boolean(isFresh && pendingInviteCode),
+              }).catch(() => null)
+            : Promise.resolve(null);
+
+          // If a brand-new player signed up via Google One Tap with a pending club invite,
+          // enroll them in Step 2 (Poker Alias + Avatar) so they auto-join with their chosen handle.
+          if (isFresh && pendingInviteCode && typeof fetch === 'function') {
+            const nextAfterStep2 = needsPhoneVerify
+              ? buildGoogleOneTapRedirectUrl(returnPath)
+              : buildGoogleOneTapNextPath(returnPath);
+            try {
+              await fetch('/api/profile/signup-details', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify({
+                  action: 'begin',
+                  accountId: user.id,
+                  next: nextAfterStep2,
+                  referralExpected: pendingInviteCode,
+                }),
+              });
+            } catch (_) {
+              /* non-blocking: Step 2 retries begin idempotently */
+            }
+            await redeemPromise;
+            const step2Params = new URLSearchParams({
+              profile: 'social',
+              next: nextAfterStep2,
+              signup_referral: pendingInviteCode,
+            });
+            const step2Url = `/auth/signup?${step2Params.toString()}`;
+            if (typeof window.location?.replace === 'function') {
+              window.location.replace(step2Url);
+            } else if (typeof window.location?.assign === 'function') {
+              window.location.assign(step2Url);
+            }
+            return;
+          }
+
+          if (pendingInvite && accessToken && typeof inviteMod?.claimInvite === 'function') {
+            const claimed = await inviteMod.claimInvite(accessToken, pendingInvite).catch(() => null);
+            if (claimed?.success) {
+              if (typeof inviteMod.safeClubArenaPath === 'function') {
+                inviteJoinPath = inviteMod.safeClubArenaPath(claimed.join_path);
+              }
+              if (typeof inviteMod.clearPendingInvite === 'function') {
+                inviteMod.clearPendingInvite();
+              }
+            }
+          }
+          await redeemPromise;
+        } catch (_) {
+          /* non-blocking */
+        }
+
+        const resolvedReturn = inviteJoinPath || returnPath;
         const targetUrl = needsPhoneVerify
-          ? buildGoogleOneTapRedirectUrl(returnPath)
-          : buildGoogleOneTapNextPath(returnPath);
+          ? buildGoogleOneTapRedirectUrl(resolvedReturn)
+          : buildGoogleOneTapNextPath(resolvedReturn);
 
         if (typeof window.location?.replace === 'function') {
           window.location.replace(targetUrl);
@@ -285,7 +409,7 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
       script.setAttribute('data-sp-google-gsi', '1');
       script.addEventListener('load', initializeAndPrompt, { once: true });
       (document.head || document.body)?.appendChild(script);
-    }, GOOGLE_ONE_TAP_DELAY_MS);
+    }, effectiveDelayMs);
 
     return () => {
       cancelled = true;
@@ -296,7 +420,7 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
         /* ignore */
       }
     };
-  }, [signedIn]);
+  }, [signedIn, effectiveDelayMs]);
 
   return null;
 }
