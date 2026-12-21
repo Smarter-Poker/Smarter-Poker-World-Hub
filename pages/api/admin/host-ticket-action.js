@@ -49,6 +49,8 @@ const ALLOWED_ACTIONS = new Set([
     'approve_and_payout',
     'resend_verify_email',
     'update_ad_offer_controls',
+    'upsert_ad_offer_map',
+    'delete_ad_offer_map',
 ]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -296,6 +298,104 @@ async function handler(req, res) {
                 details: Object.fromEntries(updates.map((u) => [u.key, u.value])),
             });
             return res.status(200).json({ ok: true, updated: updates });
+        }
+
+        if (action === 'upsert_ad_offer_map') {
+            const adOrCampaignId = typeof body.adOrCampaignId === 'string'
+                ? body.adOrCampaignId.trim().slice(0, 120)
+                : '';
+            const mappedOffer = normalizeKingsClubAdOffer(body.offerType);
+            const label = typeof body.label === 'string' ? body.label.trim().slice(0, 140) : '';
+            const shouldBackfill = body.backfill !== false;
+
+            if (!adOrCampaignId || !/^[A-Za-z0-9._:-]{3,120}$/.test(adOrCampaignId)) {
+                return res.status(400).json({ error: 'Enter A Valid Meta Ad ID Or Campaign ID (3 To 120 Characters).' });
+            }
+            if (!mappedOffer) {
+                return res.status(400).json({ error: 'Select Either 25 Free Chips (chips25) Or 35 Free Ticket (ticket35).' });
+            }
+            const entry = {
+                ad_or_campaign_id: adOrCampaignId,
+                offer_type: mappedOffer,
+                label: label || `Mapped ${mappedOffer} (${adOrCampaignId})`,
+            };
+            const { error: mapErr } = await adm
+                .from('club_invite_ad_offer_map')
+                .upsert(entry, { onConflict: 'ad_or_campaign_id' });
+            if (mapErr) {
+                return res.status(500).json({ error: mapErr.message || 'Could Not Save Ad ID Offer Mapping.' });
+            }
+
+            let backfilledLeads = 0;
+            let autoPaidCount = 0;
+            if (shouldBackfill) {
+                try {
+                    const since14d = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+                    const { data: untaggedLeads } = await adm
+                        .from('meta_lead_ads_intake')
+                        .select('leadgen_id, matched_user_id')
+                        .eq('ad_id', adOrCampaignId)
+                        .is('offer_type', null)
+                        .gte('created_at', since14d)
+                        .limit(50);
+                    if (Array.isArray(untaggedLeads) && untaggedLeads.length > 0) {
+                        const leadIds = untaggedLeads.map((r) => r.leadgen_id).filter(Boolean);
+                        if (leadIds.length > 0) {
+                            const { error: bfErr } = await adm
+                                .from('meta_lead_ads_intake')
+                                .update({ offer_type: mappedOffer })
+                                .in('leadgen_id', leadIds.slice(0, 50));
+                            if (!bfErr) backfilledLeads = leadIds.length;
+                        }
+                        const matchedUids = [...new Set(untaggedLeads.map((r) => r.matched_user_id).filter(Boolean))].slice(0, 30);
+                        const { seedKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+                        for (const uid of matchedUids) {
+                            await seedKingsClubAdOffer(adm, {
+                                userId: uid,
+                                offerType: mappedOffer,
+                                adId: adOrCampaignId,
+                                offerSource: 'ad_offer_map_backfill',
+                            });
+                            const payRes = await attemptKingsClubAdOfferAutoPayout(adm, {
+                                userId: uid,
+                                explicitOffer: mappedOffer,
+                            });
+                            if (payRes?.success && payRes?.status === 'auto_issued' && !payRes?.replayed) {
+                                autoPaidCount += 1;
+                            }
+                        }
+                    }
+                } catch { /* non-blocking backfill */ }
+            }
+
+            await logTicketOperatorAudit(adm, {
+                actorId,
+                action,
+                details: { adOrCampaignId, offerType: mappedOffer, label: entry.label, backfilledLeads, autoPaidCount },
+            });
+            return res.status(200).json({ ok: true, entry, backfilledLeads, autoPaidCount });
+        }
+
+        if (action === 'delete_ad_offer_map') {
+            const adOrCampaignId = typeof body.adOrCampaignId === 'string'
+                ? body.adOrCampaignId.trim().slice(0, 120)
+                : '';
+            if (!adOrCampaignId) {
+                return res.status(400).json({ error: 'Missing Meta Ad ID Or Campaign ID.' });
+            }
+            const { error: delErr } = await adm
+                .from('club_invite_ad_offer_map')
+                .delete()
+                .eq('ad_or_campaign_id', adOrCampaignId);
+            if (delErr) {
+                return res.status(500).json({ error: delErr.message || 'Could Not Remove Ad ID Mapping.' });
+            }
+            await logTicketOperatorAudit(adm, {
+                actorId,
+                action,
+                details: { adOrCampaignId },
+            });
+            return res.status(200).json({ ok: true, removed: adOrCampaignId });
         }
 
         if (action === 'reconcile_queue') {

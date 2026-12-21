@@ -25,7 +25,7 @@ import {
     TWILIO_VERIFY_MARKER,
     recentCodeSend,
 } from '../../../src/lib/phoneVerification.mjs';
-import { guardSmsSend } from '../../../src/lib/smsSendGuard.mjs';
+import { guardSmsSend, checkSmsDestination } from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
 import { FRONT_DOOR_MESSAGES } from '../../../src/lib/security/frontDoor.mjs';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -261,6 +261,20 @@ export default async function handler(req, res) {
               creds: twilio,
           });
           await logSendAttempt(supabase, 'sent', null, verification?.id);
+          try {
+              const detectedLineType = verification?.carrierType
+                  || (typeof checkSmsDestination === 'function' ? checkSmsDestination(cleanPhone)?.type : null);
+              if (detectedLineType) {
+                  await supabase
+                      .from('club_invite_promo_offers')
+                      .update({
+                          carrier_type: String(detectedLineType).trim().toLowerCase().slice(0, 40),
+                          updated_at: new Date().toISOString(),
+                      })
+                      .eq('user_id', authedUserId)
+                      .in('status', ['pending', 'manual_review']);
+              }
+          } catch { /* non-blocking line-type stamp */ }
           return res.status(200).json({
               success: true,
               channel,

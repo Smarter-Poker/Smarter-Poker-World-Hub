@@ -1,0 +1,75 @@
+/* The host has eight destinations. Use whole rows and allow a long
+   name, counter, or larger system type to grow the entire row. */
+.nav > div {
+  margin: 12px auto 0;
+  padding-inline: 12px;
+  max-width: 56rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+@media (min-width: 600px) {
+  .nav > div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+body:global(.world-poker-near-me) [data-pnm-home-games='true'] .nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 6px 8px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  color: #e1edfd;
+}
+.nav button > svg { flex: none; color: #87d6ff; }
+.nav button > span { min-width: 0; overflow-wrap: anywhere; }
+.nav button:focus-visible { outline: 2px solid #91ddff; outline-offset: 1px; }
+
+.roster table { table-layout: fixed; font-variant-numeric: tabular-nums; }
+.roster th:first-child { width: 25%; }
+.roster :is(th,td) { padding: 12px; }
+.roster button { flex: none; }
+@media (max-width: 900px) {
+  .roster table, .roster tbody { display: block; }
+  .roster thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .roster tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 12px;
+    padding: 16px;
+    border-bottom: 1px solid #3c5773;
+  }
+  .roster td { padding: 0; text-align: start; }
+  .roster td:is(:first-child,:last-child) { grid-column: 1 / -1; }
+  .roster td:not(:first-child,:last-child)::before {
+    content: attr(data-label);
+    display: block;
+    color: #abc9e6;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+  .roster td:last-child > div { flex-wrap: wrap; }
+}
+
+body [data-pnm-home-games='true'] .event > div:first-child { gap: 12px; }
+body [data-pnm-home-games='true'] .event > div:first-child > div:last-child { flex-wrap: wrap; }
+body [data-pnm-home-games='true'] .event > div:first-child p { font-size: 18px; font-weight: 750; }
+@media (max-width: 560px) {
+  .event > div:first-child > div:last-child { width: 100%; }
+  .event > div:first-child :global(.cmd-btn) { flex: 1; }
+}
+
+/* The shared RSVP manager lives inside the narrower event panel here. */
+.rsvps { container-type: inline-size; }
+.rsvps :global(.grid) { gap: 6px; }
+.rsvps button { min-width: 44px; min-height: 44px; }
+.rsvps :global(.cmd-panel):global(.ring-1) { outline: 2px solid #71dcff; }
+.rsvps :global(.flex) { min-width: 0; flex-wrap: wrap; row-gap: 8px; }
+.rsvps button[title] { display: inline-grid; place-items: center; }
+@container (max-width: 440px) {
+  .rsvps :global(.grid-cols-5) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .rsvps :global(.grid-cols-5) > :last-child { grid-column: 1/-1; }
+}

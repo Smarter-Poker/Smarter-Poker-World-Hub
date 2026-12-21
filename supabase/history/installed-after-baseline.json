@@ -2523,6 +2523,12 @@
       "installedName": "api_rate_limit_refusal_sources"
     },
     {
+      "path": "supabase/migrations/20261221121922_kings_club_ad_offer_v2_seed_and_backfill.sql",
+      "sha256": "2d633e4dd0db107fd4c5877f7e9b37ebc1f4e5b2adf0f861392da7ca08a17335",
+      "installedVersion": "20261221121922",
+      "installedName": "kings_club_ad_offer_v2_seed_and_backfill"
+    },
+    {
       "path": "supabase/migrations/20261221122017_home_game_confirmation_epoch.sql",
       "sha256": "f37bbb69bd635930a902b338a3f625e4b8205ad4581dde94ddf2f110630392d0",
       "installedVersion": "20261221122017",

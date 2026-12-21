@@ -495,6 +495,43 @@ try {
         await page.goBack();
         await group.waitFor();
         assert.equal(await recent.locator('[data-world-id]').first().getAttribute('data-world-id'), ids[0]);
+        if (section === 'media') {
+          activeCase = casePrefix + '-return-trivia';
+          const waitForTrivia = () => page.waitForFunction(mode =>
+            window.__hubLandingCards(mode).some(card => card.src === '/cards/trivia.webp' && Math.abs(card.cx - innerWidth / 2) < 3),
+          renderer);
+          if (renderer === 'webgl') {
+            await group.getByRole('navigation', { name: 'World Hub destinations' }).getByRole('button', { name: 'Trivia', exact: true }).focus();
+            await page.keyboard.press('Enter');
+          } else {
+            await group.locator('[data-hub-card="social-media"][data-active="true"]').focus();
+            await page.keyboard.press('ArrowLeft');
+            await page.keyboard.press('ArrowLeft');
+            await waitForTrivia();
+            await openCard('trivia');
+          }
+          await page.waitForURL(url => url.pathname === '/hub/trivia');
+          await header.getByRole('button', { name: 'Go Back', exact: true }).click();
+          await group.waitFor();
+          await waitForTrivia();
+          await page.goForward();
+          await page.waitForURL(url => url.pathname === '/hub/trivia');
+          await page.goBack();
+          await group.waitFor();
+          await waitForTrivia();
+          results.push({ case: activeCase, scenario: 'header Back and browser Forward/Back each restore the Trivia card in one step', status: 'passed' });
+          if (renderer === 'fallback') {
+            activeCase = casePrefix + '-return-swiped-card';
+            const marketplace = group.locator('[data-hub-card="marketplace"][data-active="true"]');
+            await group.getByRole('button', { name: 'Next world', exact: true }).click();
+            await marketplace.waitFor();
+            await header.getByRole('button', { name: 'Go To The Hub', exact: true }).click();
+            await page.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
+            await page.goBack();
+            await marketplace.waitFor();
+            results.push({ case: activeCase, scenario: 'Hub opens Arena and one Back restores the deck even without opening a destination', status: 'passed' });
+          }
+        }
         await header.getByRole('button', { name: 'Go Back', exact: true }).click();
         await page.locator('[data-hub-section="home"]').waitFor();
         await page.evaluate(() => localStorage.removeItem('hub-vanguard-recent-worlds:v1:guest'));
@@ -525,6 +562,14 @@ try {
         await freshPage.waitForURL(url => url.pathname === '/hub' && !url.searchParams.has('section'));
         await freshPage.locator('[data-hub-section="home"]').waitFor();
         await freshPage.close();
+      }
+      if (renderer === 'fallback') {
+        activeCase = casePrefix + '-same-page-hub';
+        await stage.getByRole('button', { name: 'Next world', exact: true }).click();
+        await stage.locator('[data-hub-card="hub-training-portal"][data-active="true"]').waitFor();
+        await header.getByRole('button', { name: 'Go To The Hub', exact: true }).click();
+        await stage.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
+        results.push({ case: activeCase, scenario: 'Hub recentres Arena even on the Hub landing page', status: 'passed' });
       }
       activeCase = casePrefix + '-direct-arena';
       await openCard('club-arena', 'poker-arena');

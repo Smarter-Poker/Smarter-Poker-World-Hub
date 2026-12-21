@@ -757,6 +757,36 @@ export default function VerifyPhonePage() {
         || pendingAdOffer?.offerType
         || null;
 
+    // Retargeting custom pixel event for leads who verified phone but paused before email code
+    const pendingEmailPixelFiredRef = useRef(false);
+    useEffect(() => {
+        if (!waitingEmailForAdOffer || !activeAdOfferType || pendingEmailPixelFiredRef.current) return;
+        pendingEmailPixelFiredRef.current = true;
+        try {
+            if (typeof window !== 'undefined' && typeof window.fbq === 'function') {
+                window.fbq('trackCustom', 'OfferPendingEmail', { offer_type: activeAdOfferType });
+            }
+        } catch { /* non-blocking pixel event */ }
+    }, [waitingEmailForAdOffer, activeAdOfferType]);
+
+    const [buddyShareStatus, setBuddyShareStatus] = useState('');
+    const handleShareKingsClub = useCallback(async () => {
+        const shareUrl = 'https://smarter.poker/i/ZG9YGMZ';
+        const shareText = 'Join me in KINGS CLUB on Smarter.Poker! Sign up and play nightly poker tournaments.';
+        try {
+            if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                await navigator.share({ title: 'Join KINGS CLUB On Smarter.Poker', text: shareText, url: shareUrl });
+                setBuddyShareStatus('Shared!');
+                return;
+            }
+            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(shareUrl);
+                setBuddyShareStatus('Invite Link Copied!');
+                return;
+            }
+        } catch { /* user cancelled share */ }
+    }, []);
+
     const submitEmailCode = useCallback(async (e) => {
         if (e && typeof e.preventDefault === 'function') e.preventDefault();
         if (emailCodeBusy) return;
@@ -1193,6 +1223,12 @@ export default function VerifyPhonePage() {
                                 ? `Next 35-Chip Tournament: ${emailOfferUnlocked.nextTournament35.name}${emailOfferUnlocked.nextTournament35.startLabel ? ` (${emailOfferUnlocked.nextTournament35.startLabel})` : ''}.`
                                 : doneLead}
                         </p>
+                        {activeAdOfferType === 'ticket35' && (
+                            <ol style={{ margin: '0 0 18px', padding: '12px 14px 12px 30px', background: '#081220', border: '1px solid #1e3a5f', borderRadius: 10, textAlign: 'left', fontSize: 13, color: '#dbeafe', lineHeight: 1.6 }}>
+                                <li>Tap Redeem In KINGS CLUB Cashier Tickets.</li>
+                                <li>Register For The Nightly 35K Tournament.</li>
+                            </ol>
+                        )}
                         <a
                             href={emailOfferUnlocked.playUrl || nextPath || '/hub/club-arena/'}
                             style={{
@@ -1210,6 +1246,25 @@ export default function VerifyPhonePage() {
                         >
                             {emailOfferUnlocked.nextTournament35?.name ? 'Register For Next 35 Tournament' : 'Enter KINGS CLUB Now'}
                         </a>
+                        <button
+                            type="button"
+                            onClick={handleShareKingsClub}
+                            style={{
+                                width: '100%',
+                                marginTop: 10,
+                                padding: '11px 16px',
+                                borderRadius: 10,
+                                border: '1px solid #38bdf8',
+                                background: 'transparent',
+                                color: '#7dd3fc',
+                                fontWeight: 700,
+                                fontSize: 13,
+                                cursor: 'pointer',
+                                boxSizing: 'border-box',
+                            }}
+                        >
+                            {buddyShareStatus || 'Share KINGS CLUB With A Poker Friend'}
+                        </button>
                     </div>
                 </div>
             ) : stage === 'choose' && !checking && !alreadyVerified ? (

@@ -104,4 +104,32 @@ export const COMMANDER_HUB_CARDS = [
     summary:
       'Run Texas Social Poker Clubs, Charity Poker Rooms, And Member Cardrooms With Cloud Waitlists, Time-Collection Tracking, Tournament Clocks, And Smart TV Displays.',
   },
+  {
+    slug: 'migrate-from-bravo-poker-live',
+    category: 'Comparison',
+    cardHeading: 'Migrate From Bravo Poker Live To Club Commander',
+    summary:
+      'Step-By-Step Zero-Downtime Migration Playbook To Move Your Casino Or Cardroom From Bravo Poker Live On-Premise Servers To Cloud Club Commander.',
+  },
+  {
+    slug: 'migrate-from-pokeratlas-tablecaptain',
+    category: 'Comparison',
+    cardHeading: 'Migrate From PokerAtlas TableCaptain To Cloud',
+    summary:
+      'Zero-Downtime Transition Guide For Poker Rooms Switching From PokerAtlas TableCaptain To Club Commander Cloud Waitlists, TV Clocks, And Free Website Embeds.',
+  },
+  {
+    slug: 'dealer-management-software',
+    category: 'Feature',
+    cardHeading: 'Poker Dealer Rotation & Floor Shift Software',
+    summary:
+      'Automate Poker Dealer Push Rotations, Table Open And Close Logs, Floor Break Schedules, And Shift Handovers From Any Floor Tablet.',
+  },
+  {
+    slug: 'home-game-and-league-software',
+    category: 'Feature',
+    cardHeading: 'Free Poker League & Home Game Waitlist Software',
+    summary:
+      'Run Private Poker Leagues, Bar Poker Series, And Home Games Free With Synced Blind Clocks, Seat Reservations, Standings, And Mobile Alerts.',
+  },
 ];

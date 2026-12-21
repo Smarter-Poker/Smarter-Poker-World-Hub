@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import './kings-club-ad-offer-autopayout.law.test.mjs';
+import './email-verify-code-route.test.mjs';
 // 2026-12-20: Trivia play, answers, the review list and bracket reloads match their limits.
 import './trivia-play-is-never-throttled.law.test.mjs';
 import './refused-requests-explain-and-retry.law.test.mjs';
@@ -1830,6 +1831,7 @@ import './world-hub-phase50-bing-sitescan-zero-issues.law.test.mjs';
 import './help-links-to-the-guide-for-your-screen.law.test.mjs';
 import './world-hub-phase51-53-commander-seo-and-polish.law.test.mjs';
 import './world-hub-phase54-commander-funnel-and-roi.law.test.mjs';
+import './world-hub-phase55-commander-b2b-and-sitemap-fortress.law.test.mjs';
 // 2026-12-17: the field guides live on smarter.poker/guides; every guide
 // routes, every internal link resolves, the copy matches its source digest.
 // Imported here so CHECK 8 runs it on every pull request.

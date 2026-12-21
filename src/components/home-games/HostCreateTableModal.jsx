@@ -16,7 +16,7 @@
  */
 import { useCallback, useState } from 'react';
 import { X, Plus, Loader2 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import toast from '../../stores/toastStore';
 import { getAccessToken } from '../../lib/authUtils';
 import useAccessibleDialog from '../../hooks/useAccessibleDialog';
 

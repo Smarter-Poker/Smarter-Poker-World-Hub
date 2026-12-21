@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AlertCircle, Megaphone, Users } from 'lucide-react';
-import { toast } from 'react-hot-toast';
+import { toast } from '../../../stores/toastStore';
 import { busEmit } from '../../../engine/EventBus';
 import { getAccessToken } from '../../../lib/authUtils';
 import { safeCopyToClipboard } from '../../../lib/clipboard';
@@ -65,23 +65,21 @@ export default function SettingsTab({
         body: JSON.stringify(newSettings)
       });
 
-      // bug-hunt-zero/B-MGR-8: was silently failing. Now we (a) surface
-      // server errors to the user via toast, and (b) prefer the
-      // server-canonical group from data.group rather than blindly
-      // merging the client's newSettings - server may clamp/normalize
-      // values (e.g. trim a name, coerce booleans). If only data.success
-      // came back, fall back to the optimistic merge since we have no
-      // other source of truth.
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) {
+      const data = await res.json();
+      if (!res.ok || data.error || !data.success || data.group?.id !== id) {
         const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Update Settings (${res.status})`;
         throw new Error(msg);
       }
-      if (data.group) {
-        setGroup(data.group);
-      } else if (data.success) {
-        setGroup(prev => ({ ...prev, ...newSettings }));
-      }
+      // Blur saves one field. A delayed response must not overwrite a draft
+      // in a different input, or newer typing in the same one.
+      setGroup(prev => {
+        if (prev?.id !== id) return prev;
+        const next = { ...prev };
+        for (const key of Object.keys(newSettings)) {
+          if (prev[key] === group[key] && Object.hasOwn(data.group, key)) next[key] = data.group[key];
+        }
+        return next;
+      });
       toast.success('Settings Updated');
     } catch (error) {
       console.warn('Update settings failed:', error);
@@ -97,7 +95,7 @@ export default function SettingsTab({
       {isGroupOwner && <TransferGroup groupId={id} members={members} ownerId={group?.owner_id} onDone={() => fetchData()} />}
       <button type="button" className="cmd-btn" onClick={()=>setActiveTab('planner')}>Private Invitations, Arrival And House Rules</button>
       {/* Roster + Announce Quick Actions */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button
           onClick={() => router.push(`/hub/commander/home-games/${id}/roster`)}
           className="cmd-panel p-4 flex flex-col items-center gap-2 hover:bg-[#1A2E4A] transition-colors text-center"
@@ -122,8 +120,8 @@ export default function SettingsTab({
 
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-white mb-2">Group Name</label>
-            <input
+            <label htmlFor="hg-setting-name" className="block text-sm font-medium text-white mb-2">Group Name</label>
+            <input id="hg-setting-name"
               type="text"
               value={group?.name || ''}
               onChange={(e) => setGroup(prev => ({ ...prev, name: e.target.value }))}
@@ -133,8 +131,8 @@ export default function SettingsTab({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-white mb-2">Description</label>
-            <textarea
+            <label htmlFor="hg-setting-description" className="block text-sm font-medium text-white mb-2">Description</label>
+            <textarea id="hg-setting-description"
               value={group?.description || ''}
               onChange={(e) => setGroup(prev => ({ ...prev, description: e.target.value }))}
               onBlur={(e) => handleUpdateSettings({ description: e.target.value })}
@@ -143,10 +141,10 @@ export default function SettingsTab({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-white mb-2">Default Stakes</label>
-              <input
+              <label htmlFor="hg-setting-stakes" className="block text-sm font-medium text-white mb-2">Default Stakes</label>
+              <input id="hg-setting-stakes"
                 type="text"
                 value={group?.stakes || ''}
                 onChange={(e) => setGroup(prev => ({ ...prev, stakes: e.target.value }))}
@@ -156,8 +154,8 @@ export default function SettingsTab({
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-white mb-2">Max Players</label>
-              <select
+              <label htmlFor="hg-setting-capacity" className="block text-sm font-medium text-white mb-2">Max Players</label>
+              <select id="hg-setting-capacity"
                 value={group?.max_players || 9}
                 onChange={(e) => handleUpdateSettings({ max_players: parseInt(e.target.value) })}
                 className="w-full h-10 px-3 cmd-input"
@@ -180,8 +178,8 @@ export default function SettingsTab({
 
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-white mb-2">Phone Number</label>
-            <input
+            <label htmlFor="hg-setting-phone" className="block text-sm font-medium text-white mb-2">Phone Number</label>
+            <input id="hg-setting-phone"
               type="tel"
               value={group?.contact_phone || ''}
               onChange={(e) => setGroup(prev => ({ ...prev, contact_phone: e.target.value }))}
@@ -194,8 +192,8 @@ export default function SettingsTab({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-white mb-2">Website / Social Link</label>
-            <input
+            <label htmlFor="hg-setting-website" className="block text-sm font-medium text-white mb-2">Website / Social Link</label>
+            <input id="hg-setting-website"
               type="url"
               value={group?.website_url || ''}
               onChange={(e) => setGroup(prev => ({ ...prev, website_url: e.target.value }))}
@@ -229,8 +227,8 @@ export default function SettingsTab({
           </label>
 
           <div>
-            <label className="block text-sm font-medium text-white mb-2">Visibility</label>
-            <select
+            <label htmlFor="hg-setting-visibility" className="block text-sm font-medium text-white mb-2">Visibility</label>
+            <select id="hg-setting-visibility"
               value={group?.visibility || 'private'}
               onChange={(e) => handleUpdateSettings({ visibility: e.target.value })}
               className="w-full h-10 px-3 cmd-input"

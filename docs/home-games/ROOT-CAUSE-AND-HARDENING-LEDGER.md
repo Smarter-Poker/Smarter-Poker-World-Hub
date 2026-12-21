@@ -113,6 +113,15 @@ Method for every fix: reproduce it, fix the cause rather than the symptom, verif
 | Toasts, dialogs and spoken labels said "Start table" and "Lock it up". | `check-title-case` reads text between tags, and attributes only on the Marketplace; words inside expressions were left to their authors. | Every Home Games page, component, shared message and API answer is capitalized, and the repository check now reads Home Games attributes. | The same law follows strings through ternaries, templates, dialog settings, toasts and errors; CHECK 20 covers the attributes. |
 | The discovery contract tests failed on the round three branch. | `readVerifiedHosts` was added to both public routes and the tests' database double had no `rpc`. | The double answers `hg_hosts_verified`. | `poker-near-me-console-home-games.test.mjs`. |
 
+## Host Management (2026-12-21)
+
+| Gap | Cause | Source Fix | Regression Coverage |
+| --- | --- | --- | --- |
+| Nine Commander contract failures after the host tabs moved. | Hub treated every tab as the old page. Commander checked physical files. | Both contracts name the callers that actually send each request. Check declarations in both directions, including the two RSVP PATCH bodies. | `home-games-hub-contract.test.mjs` and Commander `homeGamesHubContract.test.js`. |
+| Refused operations could appear to do nothing. An unreadable RSVP list could appear empty or replace a different game. | Notifications went to an unmounted renderer. Reads shared state across events. Missing group or identity data fell through the staff check. | Use the mounted Hub toast store, check the handler's result for each write, retire obsolete reads, show a retry and require confirmed access. | `home-games-320.spec.ts` exercises the nine operations with isolated writes, a rejected message, late replies, a malformed list and denied access. |
+| Host actions collided with headings. Roster and date fields needed sideways scrolling. | Six fixed columns served eight tabs. The table required 800 pixels and the schedule form forced two columns on every phone. | Wrap controls by available width. Retain column names on stacked roster rows and use full-width phone inputs. | The narrow phone suite opens the host tabs and editors and measures populated roster cells up to desktop width. |
+| Fixed navigation covered the public seat dialog’s Close button. | The page created an isolated stacking context below the global header. | Mount the seat, sharing and vouch dialogs on the document body and keep their scrolling inside the safe area. | The public page test checks the Close button at its touch point and dismisses the dialog in both browser engines. |
+
 ## Club Commander
 
 Recorded in the Commander repository, `docs/changelog/2026-12-17-home-host-scope.md` and `2026-12-17-home-host-shortcuts.md`, pinned by `tests/unit/homeHostScope.law.test.js`: commercial pages in the host's command palette and Settings, unbounded group edits, and a Start Game control that stayed disabled after a failure.

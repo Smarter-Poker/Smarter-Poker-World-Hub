@@ -39,9 +39,18 @@ test('retired or cached unknown world URLs return 404 while valid worlds and ali
 test('the last traces of the standalone Diamond Arena stay removed', async () => {
   assert.ok(!read('next.config.js').includes('diamond.smarter.poker'), 'the retired iframe origin is not an image host');
   const search = read('src/world/components/GlobalSearch.tsx');
-  const mock = search.slice(search.indexOf('const mockResults = ['), search.indexOf('].filter('));
-  assert.match(mock, /'Poker Arena'/);
-  assert.doesNotMatch(mock, /Diamond Arena/, 'Diamond Arena is a selection inside Poker Arena, not its own search result');
+  assert.match(search, /searchHubOverlay\(query,/);
+  const { searchHubOverlay } = await import('../src/lib/hub/search.mjs');
+  for (const query of ['Poker Arena', 'Diamond Arena']) {
+    const [first, ...others] = searchHubOverlay(query);
+    assert.equal(first.label, 'Poker Arena');
+    assert.equal(first.route, '/hub/club-arena');
+    assert.equal(first.hardNav, true);
+    for (const result of others) {
+      assert.doesNotMatch(result.label, /Diamond Arena/i);
+      assert.doesNotMatch(result.route || '', /diamond-arena/);
+    }
+  }
   const { DIAMOND_ENTRIES } = await import('../src/lib/geevesKB/trainingAndDiamonds.js');
   const entry = DIAMOND_ENTRIES.find(item => item.id === 'ds-3');
   assert.ok(entry, 'ds-3 keeps its id');

@@ -61,9 +61,9 @@ const HOST_ROLES = ['host', 'owner', 'admin', 'co_host'];
 
 const C = {
   bg: '#050810', card: 'rgba(15,23,42,.65)', border: 'rgba(148,163,184,.12)',
-  text: '#e2e8f0', textSec: '#94a3b8', textMuted: '#475569',
-  teal: '#0d9488', tealDim: 'rgba(13,148,136,.15)', tealBorder: 'rgba(13,148,136,.35)',
-  cyan: '#06b6d4', red: '#ef4444',
+  text: '#e2e8f0', textSec: '#c1d4ea', textMuted: '#a5bbd5',
+  teal: '#8bdcff', tealDim: 'rgba(35,124,233,.16)', tealBorder: 'rgba(94,179,253,.5)',
+  cyan: '#85dbff', red: '#ff969e',
 };
 
 async function apiFetch(path, token, opts = {}) {
@@ -240,15 +240,15 @@ function MembersTab({ group, token }) {
       {members.map(m => (
         <div key={m.user_id || m.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: `1px solid ${C.border}` }}>
           <img
-            src={resolveAvatarDisplay(safeImageUrl(m.avatar_url), m.display_name || m.username || 'Player')}
+            src={resolveAvatarDisplay(safeImageUrl(m.avatar_url || m.profiles?.avatar_url), m.display_name || m.profiles?.display_name || m.username || 'Player')}
             alt=""
             loading="lazy"
             onError={handleAvatarImageError}
             style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover' }}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 14, color: C.text }}>{m.display_name || m.username}</div>
-            <div style={{ fontSize: 12, color: C.textSec }}>@{m.username}</div>
+            <div style={{ fontWeight: 600, fontSize: 14, color: C.text }}>{m.display_name || m.profiles?.display_name || m.username || m.profiles?.username || 'Member'}</div>
+            {(m.username || m.profiles?.username) && <div style={{ fontSize: 12, color: C.textSec }}>@{m.username || m.profiles.username}</div>}
           </div>
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', padding: '2px 8px', borderRadius: 2, background: HOST_ROLES.includes(m.role) ? C.tealDim : 'rgba(255,255,255,.04)', border: `1px solid ${HOST_ROLES.includes(m.role) ? C.tealBorder : C.border}`, color: HOST_ROLES.includes(m.role) ? C.teal : C.textSec }}>
             {m.role}
