@@ -888,7 +888,7 @@ test('Wave 7 Law 13: SMS OTP delivery summary, 30d provider retention, cross-dev
   assert.match(smoke, /\/api\/profile\/signup-alias/);
 });
 
-test('Wave 8 Law 14: Resend lead bounce suppression, verify-otp chip feedback, browser funnel breakdown, and recovery-probe self-heal', () => {
+test('Wave 8 Law 14: Resend lead bounce suppression, verify-otp chip feedback, browser funnel breakdown, and recovery-probe MAU safety', () => {
   // 1. Browser session hash encoding/decoding emits zero raw UA PII and aggregates cleanly
   const fbHash = encodeFunnelBrowserSessionHash('Mozilla/5.0 FBAN/FBIOS;FBAV/440', 'abc123');
   const igHash = encodeFunnelBrowserSessionHash('Mozilla/5.0 Instagram 301.0', null);
@@ -929,8 +929,7 @@ test('Wave 8 Law 14: Resend lead bounce suppression, verify-otp chip feedback, b
   assert.match(verifyOtpSrc, /claimedInviteChips/);
   assert.match(verifyOtpSrc, /Number\(claimRes\.claimed_count \|\| 0\) > 0/);
 
-  // 5. recovery-probe self-heals missing synthetic @probe.smarter.poker account only
+  // 5. recovery-probe remains strictly read-only on auth.users (MAU-safety law)
   const recSrc = read('pages/api/cron/recovery-probe.js');
-  assert.match(recSrc, /endsWith\('@probe\.smarter\.poker'\)/);
-  assert.match(recSrc, /admin\.auth\.admin\.createUser/);
+  assert.doesNotMatch(recSrc, /admin\.auth\.admin\.(createUser|deleteUser)\s*\(/);
 });
