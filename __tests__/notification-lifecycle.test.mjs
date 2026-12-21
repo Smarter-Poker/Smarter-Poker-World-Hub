@@ -103,7 +103,7 @@ test('live proof admits only the exact visible self-test receipt and pins readba
     assert.ok(!allowRead('POST',url.replace('smarter.poker','invalid.example'),body,id,true));
     assert.ok(!allowRead('POST',url,body,user,true));
     const live=read('scripts/ci/notification-read-live.mjs');
-    assert.match(live,/await verify\(false\)[\s\S]+await page\.reload[\s\S]+await verify\(true\)/);
+    assert.match(live,/await verify\(false\)[\s\S]+await verifyBell\(report\.before\)[\s\S]+await verifyBell\(report\.before-1\)[\s\S]+await Promise\.all\(\[page\.reload[\s\S]+await verify\(true\)[\s\S]+await verifyBell\(report\.after\)/);
     assert.match(live,/report\.before-1/);
     assert.match(read('.github/workflows/e2e-tests.yml'),/inputs.suite == 'notification-read-live' \}\}\s+run: node scripts\/ci\/notification-read-live.mjs/);
     const dispatcher=read('pages/api/cron/push-dispatch.js');

@@ -8,6 +8,7 @@ import { FULL_PAGE_DRAFT_SAVE_DELAY_MS, PEER_REREAD_DELAY_MS } from '../src/lib/
 import { classifySave, isDeferredSave, SAVE_DEFERRED } from '../src/lib/messenger/continuityDeferral.mjs';
 import { createContinuityRelay } from '../src/lib/messenger/continuityRelay.mjs';
 import { beginSentDraft, settleSentDraft } from '../src/lib/messenger/sentDraft.mjs';
+import { createSaveBatcher } from '../src/lib/messenger/continuitySaveBatch.mjs';
 
 const id = number => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 const actor = id(1), conversation = id(2), other = id(3), message = id(4);
@@ -197,19 +198,27 @@ test('a draft saves after a pause, the reading position waits for leaving; pageh
     const timers = new Map(), listeners = new Map(), effects = [], disk = storage(), calls = [];
     let timerId = 0;
     const fakeWindow = { localStorage: disk, addEventListener: (name, handler) => listeners.set(name, handler), removeEventListener: name => listeners.delete(name) };
-    const factory = new Function('useEffect', 'useRef', 'useState', 'createContinuityController', 'CONTINUITY_PREFIX', 'isMessageId', 'broadcastSync', 'listenBroadcast', 'authedFetch', 'getAccessToken', 'window', 'document', 'setTimeout', 'clearTimeout', 'createContinuityRelay', 'FULL_PAGE_DRAFT_SAVE_DELAY_MS', 'PEER_REREAD_DELAY_MS', 'classifySave', 'beginSentDraft', 'settleSentDraft', source + '\nreturn useMessengerContinuity;');
+    const factory = new Function('useEffect', 'useRef', 'useState', 'createContinuityController', 'CONTINUITY_PREFIX', 'isMessageId', 'broadcastSync', 'listenBroadcast', 'authedFetch', 'getAccessToken', 'window', 'document', 'setTimeout', 'clearTimeout', 'createContinuityRelay', 'FULL_PAGE_DRAFT_SAVE_DELAY_MS', 'PEER_REREAD_DELAY_MS', 'classifySave', 'beginSentDraft', 'settleSentDraft', 'createSaveBatcher', source + '\nreturn useMessengerContinuity;');
     const useHook = factory(callback => effects.push(callback), value => ({ current: value }), () => [0, () => {}], createContinuityController, CONTINUITY_PREFIX,
         input => /^[\da-f-]{36}$/i.test(input), () => {}, () => () => {}, async (_, options) => {
-            const body = JSON.parse(options.body); calls.push(body); return { ok: true, status: 200, json: async () => body.action === 'read' ? { success: true, states: {}, pins: [], saved: [] } : { success: true, revision: body.expectedRevision + 1 } };
+            const body = JSON.parse(options.body); calls.push(body); return { ok: true, status: 200, json: async () => body.action === 'read' ? { success: true, states: {}, pins: [], saved: [] }
+                : body.writes ? { success: true, results: body.writes.map(write => ({ field: write.field, status: 200, body: { success: true, revision: write.expectedRevision + 1 } })) }
+                    : { success: true, revision: body.expectedRevision + 1 } };
         }, () => 'local-fixture', fakeWindow, { visibilityState: 'visible' }, callback => { timers.set(++timerId, callback); return timerId; }, key => timers.delete(key),
-        createContinuityRelay, FULL_PAGE_DRAFT_SAVE_DELAY_MS, PEER_REREAD_DELAY_MS, classifySave, beginSentDraft, settleSentDraft);
+        createContinuityRelay, FULL_PAGE_DRAFT_SAVE_DELAY_MS, PEER_REREAD_DELAY_MS, classifySave, beginSentDraft, settleSentDraft, createSaveBatcher);
     const hook = useHook({ actorId: actor, scope: 'one', workspace: { workspace: 'social' }, identityRef: { current: actor } });
     const cleanup = effects[0]();
     hook.edit(conversation, 'draft', { text: 'Typing', replyToId: null }); hook.edit(conversation, 'position', { messageId: message, offset: -4 });
     // Only the draft has a timer: the position is saved when the person leaves.
     assert.equal(timers.size, 1); assert.equal(calls.filter(call => call.action === 'write').length, 0);
     listeners.get('pagehide')({ type: 'pagehide' }); await tick();
-    assert.deepEqual(new Set(calls.filter(call => call.action === 'write').map(call => call.field)), new Set(['draft', 'position']));
+    // 2026-12-21: both saves leave in one request (continuitySaveBatch.mjs);
+    // each is still saved against its own revision.
+    const writes = calls.filter(call => call.action === 'write');
+    assert.equal(writes.length, 1);
+    assert.deepEqual(new Set(writes[0].writes.map(write => write.field)), new Set(['draft', 'position']));
+    assert.equal(hook.controller.state(conversation).draft.dirty, false); assert.equal(hook.controller.state(conversation).position.dirty, false);
+    assert.equal(hook.controller.errors.size, 0);
     assert.equal(timers.size, 0); cleanup();
 });
 
@@ -422,13 +431,13 @@ test('the full-page messenger sends with the draft revision, empties the compose
     const timers = new Map(), listeners = new Map(), effects = [], disk = storage(), calls = [];
     let timerId = 0;
     const fakeWindow = { localStorage: disk, addEventListener: (name, handler) => listeners.set(name, handler), removeEventListener: name => listeners.delete(name) };
-    const factory = new Function('useEffect', 'useRef', 'useState', 'createContinuityController', 'CONTINUITY_PREFIX', 'isMessageId', 'broadcastSync', 'listenBroadcast', 'authedFetch', 'getAccessToken', 'window', 'document', 'setTimeout', 'clearTimeout', 'createContinuityRelay', 'FULL_PAGE_DRAFT_SAVE_DELAY_MS', 'PEER_REREAD_DELAY_MS', 'classifySave', 'beginSentDraft', 'settleSentDraft', source + '\nreturn useMessengerContinuity;');
+    const factory = new Function('useEffect', 'useRef', 'useState', 'createContinuityController', 'CONTINUITY_PREFIX', 'isMessageId', 'broadcastSync', 'listenBroadcast', 'authedFetch', 'getAccessToken', 'window', 'document', 'setTimeout', 'clearTimeout', 'createContinuityRelay', 'FULL_PAGE_DRAFT_SAVE_DELAY_MS', 'PEER_REREAD_DELAY_MS', 'classifySave', 'beginSentDraft', 'settleSentDraft', 'createSaveBatcher', source + '\nreturn useMessengerContinuity;');
     const announced = [];
     const useHook = factory(callback => effects.push(callback), value => ({ current: value }), () => [0, () => {}], createContinuityController, CONTINUITY_PREFIX,
         input => /^[\da-f-]{36}$/i.test(input), (_, event) => announced.push(event), () => () => {}, async (_, options) => {
             const body = JSON.parse(options.body); calls.push(body); return { ok: true, status: 200, json: async () => body.action === 'read' ? { success: true, states: {}, pins: [], saved: [] } : { success: true, revision: body.expectedRevision + 1 } };
         }, () => 'local-fixture', fakeWindow, { visibilityState: 'visible' }, (callback, ms) => { timers.set(++timerId, { callback, ms }); return timerId; }, key => timers.delete(key),
-        createContinuityRelay, FULL_PAGE_DRAFT_SAVE_DELAY_MS, PEER_REREAD_DELAY_MS, classifySave, beginSentDraft, settleSentDraft);
+        createContinuityRelay, FULL_PAGE_DRAFT_SAVE_DELAY_MS, PEER_REREAD_DELAY_MS, classifySave, beginSentDraft, settleSentDraft, createSaveBatcher);
     const hook = useHook({ actorId: actor, scope: 'one', workspace: { workspace: 'social' }, identityRef: { current: actor } });
     const writes = () => calls.filter(call => call.action === 'write');
     const fire = async () => { for (const [key, timer] of [...timers]) { timers.delete(key); timer.callback(); } await tick(); await tick(); };

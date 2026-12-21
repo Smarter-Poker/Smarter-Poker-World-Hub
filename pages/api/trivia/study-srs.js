@@ -13,6 +13,7 @@
  */
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { STUDY_SRS_POST_LIMIT } from '../../../src/lib/trivia/requestBudget.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -175,7 +176,10 @@ export default async function handler(req, res) {
         return res.status(405).json({ ok: false, success: false, error: 'method_not_allowed' });
     }
 
-    const limitConfig = req.method === 'POST' ? LIMITS.write : LIMITS.read;
+    // TRIVIA-REQUEST-BUDGET-2: the write cap is computed from what the Study page and
+    // the game pages are built to send (src/lib/trivia/requestBudget.mjs), not the
+    // generic 30 a minute that a two-second drill pace reaches on its own.
+    const limitConfig = req.method === 'POST' ? STUDY_SRS_POST_LIMIT : LIMITS.read;
     if (!applyRateLimit(req, res, { ...limitConfig, scope: 'trivia-study-srs' })) {
         return undefined;
     }

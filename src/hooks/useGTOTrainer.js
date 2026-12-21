@@ -50,6 +50,7 @@ import {
 
 import { RECORD_OUTBOX_MAX_ENTRIES } from '../lib/training/answerRecordingBudget.mjs';
 import { flushAnswerOutbox, sendAnswerRecording } from '../lib/training/answerRecordingTransport.mjs';
+import { sendQuestionPreload, sendQuestionReissue } from '../lib/training/questionDeliveryTransport.mjs';
 
 const trainingFetch = createBoundedTrainingFetch(authedFetch);
 
@@ -1068,33 +1069,31 @@ export default function useGTOTrainer(
     };
     if (attemptId) reissueBody.attemptId = attemptId;
     const immutableBody = JSON.stringify(reissueBody);
-    let lastError = null;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const response = await trainingFetch('/api/training/reissue-questions', {
+    // TRAINING-REQUEST-CAPS-2: a refusal (429) waits for the time the server names before
+    // the same body is sent again, once; a server error keeps the 250 ms / 500 ms tries.
+    const response = await sendQuestionReissue(() => {
+      if (!isTrainingLeaseActive(requestLease)) {
+        throw new Error('The Training session changed while questions were being reissued.');
+      }
+      return trainingFetch('/api/training/reissue-questions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: immutableBody,
       });
-      if (!isTrainingLeaseActive(requestLease)) {
-        throw new Error('The Training session changed while questions were being reissued.');
-      }
-      let payload = null;
-      try { payload = await response.json(); } catch (_) { /* handled below */ }
-      if (!isTrainingLeaseActive(requestLease)) {
-        throw new Error('The Training session changed while questions were being reissued.');
-      }
-      if (response.ok && Array.isArray(payload?.questions) && payload.questions.length > 0) {
-        assertSignedTrainingDelivery(payload, sessionIdOverride);
-        return payload.questions;
-      }
-      lastError = trainingApiResponseError(payload, response, `Question reissue failed (${response.status})`);
-      const retryable = response.status === 429 || response.status >= 500;
-      if (!retryable || attempt === 2) break;
-      await new Promise((resolve) => setTimeout(resolve, 250 * (2 ** attempt)));
-      if (!isTrainingLeaseActive(requestLease)) {
-        throw new Error('The Training session changed while questions were being reissued.');
-      }
+    });
+    if (!isTrainingLeaseActive(requestLease)) {
+      throw new Error('The Training session changed while questions were being reissued.');
     }
+    let payload = null;
+    try { payload = await response.json(); } catch (_) { /* handled below */ }
+    if (!isTrainingLeaseActive(requestLease)) {
+      throw new Error('The Training session changed while questions were being reissued.');
+    }
+    if (response.ok && Array.isArray(payload?.questions) && payload.questions.length > 0) {
+      assertSignedTrainingDelivery(payload, sessionIdOverride);
+      return payload.questions;
+    }
+    const lastError = trainingApiResponseError(payload, response, `Question reissue failed (${response.status})`);
     throw lastError || new Error('Question reissue failed.');
   }, [captureTrainingLease, gameId, isTrainingLeaseActive, selectedLevel, trainerConfig, trainingSessionId]);
 
@@ -1474,14 +1473,19 @@ export default function useGTOTrainer(
         // hand at a time and cannot preserve the batch's bounded completion
         // target. Retry only transient responses; auth/contract failures still
         // fail closed immediately and use the existing recovery path below.
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-          response = await trainingFetch(apiUrl);
-          if (!isTrainingLeaseActive(requestLease)) return;
-          const retryable = response.status === 429 || response.status >= 500;
-          if (response.ok || !retryable || attempt === 2) break;
-          await new Promise((resolve) => setTimeout(resolve, 250 * (2 ** attempt)));
-          if (!isTrainingLeaseActive(requestLease)) return;
+        // TRAINING-REQUEST-CAPS-2: a refusal (429) is not transient inside its window. It
+        // waits for the time the server names, once, and is then sent again.
+        const leaseEnded = new Error('The Training session changed while questions were loading.');
+        try {
+          response = await sendQuestionPreload(() => {
+            if (!isTrainingLeaseActive(requestLease)) throw leaseEnded;
+            return trainingFetch(apiUrl);
+          });
+        } catch (preloadError) {
+          if (preloadError === leaseEnded) return;
+          throw preloadError;
         }
+        if (!isTrainingLeaseActive(requestLease)) return;
 
         // Safe JSON parsing to prevent Unexpected Token '<' HTML crash
         const textResponse = await response.text();
