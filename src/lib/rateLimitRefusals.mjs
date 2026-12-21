@@ -45,7 +45,11 @@ export function refusalRoute(raw) {
 
 function environment(deps) {
     const env = deps.env || globalThis.process?.env || {};
-    return { url: env.NEXT_PUBLIC_SUPABASE_URL || FALLBACK_URL, key: env.SUPABASE_SERVICE_ROLE_KEY || '' };
+    // Only the production site records. CI builds and preview deployments hold the
+    // same database key, and their browser tests were being counted as real
+    // refusals (110 on /api/trivia/rum-beacon on 2026-12-21, all from test runs).
+    const live = env.VERCEL_ENV === 'production';
+    return { url: env.NEXT_PUBLIC_SUPABASE_URL || FALLBACK_URL, key: live ? (env.SUPABASE_SERVICE_ROLE_KEY || '') : '' };
 }
 
 // Vercel's own hook for "finish this after the response"; absent elsewhere.

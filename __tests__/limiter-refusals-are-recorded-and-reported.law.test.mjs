@@ -15,7 +15,7 @@ import { LIMITER_REFUSALS_ATTENTION_AT, addLimiterRefusalAttention, loadLimiterR
 import { limiterRefusalRows, buildHtml, buildText } from '../src/lib/dailyDigest/render.mjs';
 
 const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const KEY = { NEXT_PUBLIC_SUPABASE_URL: 'https://db.example.test', SUPABASE_SERVICE_ROLE_KEY: 'law-fixture-key' };
+const KEY = { NEXT_PUBLIC_SUPABASE_URL: 'https://db.example.test', SUPABASE_SERVICE_ROLE_KEY: 'law-fixture-key', VERCEL_ENV: 'production' };
 
 // A fake clock and network: sleeps are collected and released by the test.
 function harness({ ok = true } = {}) {
@@ -95,8 +95,8 @@ test('memory and batch size are bounded, and nothing is kept without a service k
 
 test('the limiter counts every refusal and nothing else', () => {
     resetRefusalsForTest();
-    const saved = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY, fetch: globalThis.fetch };
-    process.env.NEXT_PUBLIC_SUPABASE_URL = KEY.NEXT_PUBLIC_SUPABASE_URL; process.env.SUPABASE_SERVICE_ROLE_KEY = KEY.SUPABASE_SERVICE_ROLE_KEY;
+    const saved = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY, where: process.env.VERCEL_ENV, fetch: globalThis.fetch };
+    process.env.NEXT_PUBLIC_SUPABASE_URL = KEY.NEXT_PUBLIC_SUPABASE_URL; process.env.SUPABASE_SERVICE_ROLE_KEY = KEY.SUPABASE_SERVICE_ROLE_KEY; process.env.VERCEL_ENV = 'production';
     globalThis.fetch = async () => ({ ok: true, status: 200 });
     try {
         const req = { url: '/api/law/refusal-count?secret=1', headers: { authorization: `Bearer ${'h'.repeat(40)}.refusal-law-session-0000000001`, 'x-real-ip': '198.51.100.201' } };
@@ -107,6 +107,7 @@ test('the limiter counts every refusal and nothing else', () => {
     } finally {
         if (saved.url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = saved.url;
         if (saved.key === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = saved.key;
+        if (saved.where === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = saved.where;
         globalThis.fetch = saved.fetch; resetRefusalsForTest();
     }
     const limiter = read('src/lib/apiRateLimit.js');
@@ -169,4 +170,17 @@ test('the digest is wired end to end and the table is closed to everyone but the
     assert.match(sql, /security definer\nset search_path = pg_catalog, public/);
     assert.match(sql, /revoke all on function public\.fn_record_rate_limit_refusals\(jsonb\) from public, anon, authenticated, service_role;\ngrant execute on function public\.fn_record_rate_limit_refusals\(jsonb\) to service_role;/);
     assert.doesNotMatch(sql, /^\s+(user_id|actor_id|ip|ip_address|token)\s/m, 'no column identifies a caller');
+});
+
+test('a test build or a preview deployment never records, even with the database key', async () => {
+    for (const where of [undefined, 'preview', 'development']) {
+        resetRefusalsForTest();
+        const h = harness();
+        const env = { ...KEY, VERCEL_ENV: where };
+        noteRefusal('/api/trivia/rum-beacon', '30/60000', { ...h.deps, env });
+        await h.release();
+        assert.equal(await flushRefusals({ ...h.deps, env }), 0, `VERCEL_ENV=${where} sends nothing`);
+        assert.equal(h.sent.length, 0, `VERCEL_ENV=${where} reached the database`);
+    }
+    resetRefusalsForTest();
 });

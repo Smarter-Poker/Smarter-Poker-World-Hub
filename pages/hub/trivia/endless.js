@@ -1554,6 +1554,15 @@ export default function EndlessModePage() {
             ? { label: 'Back To Lobby', onClick: () => router.push('/hub/trivia') }
             : null;
 
+    // While the opening state is still loading, the glass holds one short line.
+    // Drawing the plates under it and then swapping in the full intro moved them
+    // about 400px down the screen (a 0.10 layout shift, measured 2026-12-21, which
+    // failed the mobile CLS budget on unrelated pull requests whenever the swap
+    // landed inside the measured window). The plates now arrive with the intro.
+    const openingStillLoading = gameState === 'ready' && isLoading && !showOutOfDiamonds;
+    const consolePrimaryAction = openingStillLoading ? null : primaryAction;
+    const consoleSecondaryAction = openingStillLoading ? null : secondaryAction;
+
     const sessionShell = useTriviaSessionShell({
         userId,
         enabled: gameState === 'playing' && Boolean(currentQuestion),
@@ -1648,8 +1657,8 @@ export default function EndlessModePage() {
                                     </TriviaHelpButton>
                                 )}
                                 aria-labelledby="endless-trivia-title"
-                                primaryAction={primaryAction}
-                                secondaryAction={secondaryAction}
+                                primaryAction={consolePrimaryAction}
+                                secondaryAction={consoleSecondaryAction}
                             >
                                 {showOutOfDiamonds && (
                                     <section

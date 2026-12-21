@@ -592,7 +592,10 @@ async function scenario(clock) {
     assert.equal(mail[0].address,'p1@player.test');
     assert.equal(mail[0].subject,'Tuesday Club: Schedule Changed');
     assert.match(mail[0].body,new RegExp(`https://smarter\\.poker/hub/commander/home-games/${g2}\\?lineupEvent=${night2}#lineup`));
-    assert.doesNotMatch(JSON.stringify(mail),/Secret|4321|Gate|Bring Snacks/i,'no address, gate code or host text in an email');
+    // Random ids are removed first: a v4 UUID contains "-4321-" about once in a few
+    // hundred runs, which failed this line with nothing leaked (2026-12-21).
+    const mailText=JSON.stringify(mail).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,'<id>');
+    assert.doesNotMatch(mailText,/Secret|4321|Gate|Bring Snacks/i,'no address, gate code or host text in an email');
     assert.deepEqual(claim(),[],'one email per notification while it is being sent');
     const finish=(id,c,provider)=>query(`SET ROLE service_role; SELECT hg_finish_alert_email('${id}','${c}',${provider?`'${provider}'`:'null'},'resend_500')`);
     assert.equal(finish(change,crypto.randomUUID(),'re_x'),'f','a stale claim cannot finish');
