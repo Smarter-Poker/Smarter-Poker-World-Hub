@@ -16,6 +16,8 @@
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { countDurable } from '../../../src/lib/security/frontDoorGate.mjs';
+import { emailCodeSendLimit } from '../../../src/lib/security/crossServerCaps.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isDisposableEmail } from '../../../src/lib/antiAbuse';
 import { sendEmailVerification } from '../../../src/lib/email/sendEmailVerification.mjs';
@@ -164,6 +166,27 @@ export default async function handler(req, res) {
         }
 
         if (action === 'resend') {
+            // [2026-12-21] Counted in the database, per verified account, before
+            // the address is rewritten or anything is sent. The in-memory
+            // limiter above starts at zero on every new server instance, the
+            // 60 second cooldown below is skipped whenever `newEmail` changes
+            // the address (and does not exist for an account with no offer
+            // row), and every send makes a new code with five fresh guesses.
+            // A counter that cannot be read refuses.
+            const sendLimit = emailCodeSendLimit(userId);
+            const counted = await countDurable(supabase, sendLimit.key, sendLimit);
+            if (counted === 'error') {
+                return res.status(503).json({ ok: false, error: 'Unable To Send A Code Right Now. Please Try Again.' });
+            }
+            if (counted !== 'ok') {
+                res.setHeader('Retry-After', String(sendLimit.windowSeconds));
+                return res.status(429).json({
+                    ok: false,
+                    error: 'Too Many Email Codes Requested. Please Try Again Later.',
+                    retryAfter: sendLimit.windowSeconds,
+                });
+            }
+
             let targetEmail = currentEmail;
             let emailChanged = false;
             const rawNewEmail = typeof body.newEmail === 'string' ? body.newEmail.trim().toLowerCase() : '';
