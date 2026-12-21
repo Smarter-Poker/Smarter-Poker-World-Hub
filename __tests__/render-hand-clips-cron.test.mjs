@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
+import { test as nodeTest } from 'node:test';
 import { createHandler } from '../pages/api/cron/render-hand-clips.js';
 import {
   CLIP_PAGE_URL,
@@ -187,8 +187,19 @@ function makeRes() {
 const authedReq = () => ({ headers: { authorization: 'Bearer test-cron-secret' } });
 
 let tmpRoot;
-test.before(() => { tmpRoot = mkdtempSync(join(tmpdir(), 'p9-render-')); });
-test.after(() => { rmSync(tmpRoot, { recursive: true, force: true }); });
+// Each test gets its own work directory and removes it. Root-level before()
+// and after() hooks here would attach to the shared root when this file is
+// imported into one process with others.
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    tmpRoot = mkdtempSync(join(tmpdir(), 'p9-render-'));
+    try {
+      await fn(t);
+    } finally {
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+}
 
 const finishCalls = (supa) => supa.calls.rpc.filter((c) => c.name === 'fn_hand_clip_finish');
 const publishCalls = (supa) => supa.calls.rpc.filter((c) => c.name === 'fn_p9_publish_hand_clip');

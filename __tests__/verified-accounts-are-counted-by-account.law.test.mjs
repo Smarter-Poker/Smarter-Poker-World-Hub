@@ -116,3 +116,85 @@ test('a proven account does not spend the allowance of signed-out callers on the
     for (let i = 0; i < 10; i++) assert.equal(rateLimit(request('/api/law/mixed', null, '198.51.100.90'), cap).ok, true, 'signed-out caller keeps its own cap');
     assert.equal(rateLimit(request('/api/law/mixed', null, '198.51.100.90'), cap).ok, false);
 }));
+
+// ── ES256: what production actually issues (2026-12-21) ─────────────────────
+// The first version of this rule checked HS256 only. The project signs access
+// tokens with ES256, so in production nothing was ever proven and the rule did
+// nothing. Found by reading the project's published key set after the merge.
+import { installSigningKeys, resetSigningKeysForTest } from '../src/lib/apiRateLimit.js';
+
+function es256Pair(kid) {
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const jwk = { ...publicKey.export({ format: 'jwk' }), kid, alg: 'ES256', use: 'sig' };
+    const sign = claims => {
+        const head = b64({ alg: 'ES256', typ: 'JWT', kid });
+        const body = b64(claims);
+        const sig = crypto.sign('sha256', Buffer.from(`${head}.${body}`), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+        return `${head}.${body}.${sig}`;
+    };
+    return { jwk, sign, privateJwk: { ...privateKey.export({ format: 'jwk' }), kid } };
+}
+const claimsFor = n => ({ sub: account(n), role: 'authenticated', exp: Math.floor(NOW / 1000) + 3600 });
+
+test('an ES256 token signed by a published key is proof; any other signer is not', () => {
+    resetSigningKeysForTest();
+    const real = es256Pair('kid-real');
+    const stranger = es256Pair('kid-real'); // same key id, different key
+    assert.equal(installSigningKeys({ keys: [real.jwk] }), 1);
+    assert.equal(verifiedAccountId(request('/api/x', real.sign(claimsFor(900)), '203.0.113.9')), account(900));
+    assert.equal(verifiedAccountId(request('/api/x', stranger.sign(claimsFor(901)), '203.0.113.9')), null, 'signed by a key that is not published');
+    assert.equal(verifiedAccountId(request('/api/x', real.sign({ ...claimsFor(902), exp: Math.floor(NOW / 1000) - 1 }), '203.0.113.9')), null, 'expired');
+    assert.equal(verifiedAccountId(request('/api/x', real.sign({ role: 'anon', exp: Math.floor(NOW / 1000) + 3600 }), '203.0.113.9')), null, 'no account');
+    const [h, , s] = real.sign(claimsFor(903)).split('.');
+    assert.equal(verifiedAccountId(request('/api/x', `${h}.${b64(claimsFor(904))}.${s}`, '203.0.113.9')), null, 'payload swapped');
+    resetSigningKeysForTest();
+});
+
+test('a key set carrying private material, or a malformed key, is not installed', () => {
+    resetSigningKeysForTest();
+    const pair = es256Pair('kid-private');
+    assert.equal(installSigningKeys({ keys: [pair.privateJwk, { kty: 'RSA', kid: 'r' }, { kty: 'EC', crv: 'P-256', kid: 'bad', x: 'no', y: 'no' }, null] }), 0);
+    assert.equal(installSigningKeys(null), 0);
+    resetSigningKeysForTest();
+});
+
+test('an unknown key is asked for in the background, at most once a minute, and the request never waits', async () => {
+    resetSigningKeysForTest();
+    const pair = es256Pair('kid-late');
+    const savedFetch = globalThis.fetch;
+    const savedUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://law-fixture.supabase.co';
+    const asked = [];
+    let release;
+    globalThis.fetch = url => { asked.push(String(url)); return new Promise(resolve => { release = () => resolve({ ok: true, json: async () => ({ keys: [pair.jwk] }) }); }); };
+    try {
+        const bearer = pair.sign(claimsFor(950));
+        const t0 = NOW;
+        assert.equal(verifiedAccountId(request('/api/x', bearer, '203.0.113.9'), t0), null, 'not proven yet, and not refused');
+        assert.equal(verifiedAccountId(request('/api/x', bearer, '203.0.113.9'), t0 + 5_000), null);
+        assert.deepEqual(asked, ['https://law-fixture.supabase.co/auth/v1/.well-known/jwks.json'], 'asked once, not per request');
+        release();
+        await new Promise(resolve => setImmediate(resolve));
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(verifiedAccountId(request('/api/x', bearer, '203.0.113.9'), t0 + 6_000), account(950), 'proven once the published keys arrived');
+        assert.equal(asked.length, 1);
+    } finally {
+        globalThis.fetch = savedFetch;
+        if (savedUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = savedUrl;
+        resetSigningKeysForTest();
+    }
+});
+
+test('forty ES256 players in one room each play a full Nightly round and nobody is refused', () => {
+    resetSigningKeysForTest();
+    const pair = es256Pair('kid-room');
+    installSigningKeys({ keys: [pair.jwk] });
+    const cap = trivia.NIGHTLY_PLAY_LIMIT;
+    const tokens = Array.from({ length: 40 }, (_, i) => pair.sign(claimsFor(1000 + i)));
+    let refused = 0;
+    for (let call = 0; call < 33; call++) for (const bearer of tokens) {
+        if (!rateLimit(request('/api/law/room-nightly-es256', bearer, '198.51.100.41'), cap).ok) refused += 1;
+    }
+    assert.equal(refused, 0);
+    resetSigningKeysForTest();
+});

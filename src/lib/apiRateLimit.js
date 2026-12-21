@@ -62,8 +62,9 @@ function getTokenIdentifier(req) {
 // 14th player in one room was refused on Nightly Trivia and the 7th on Time
 // Attack while each was inside their own cap.
 //
-// A Supabase access token is signed (HS256) with SUPABASE_JWT_SECRET. Checking
-// that signature is one local HMAC: no network, no database. A token that
+// A Supabase access token is signed: ES256 with the project's published keys
+// (what production issues), or HS256 with SUPABASE_JWT_SECRET. Checking that
+// signature is local arithmetic: no database, and no network on the request. A token that
 // verifies, has not expired and names an account is proof of WHO is calling,
 // so that caller is counted by account alone, at the route's cap. Everything
 // else (no token, a made-up token, an expired one, the anon key, a different
@@ -78,6 +79,53 @@ function fromBase64Url(text) {
     return Buffer.from(String(text).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
 }
 
+// Public signing keys, from the project's published key set
+// (<project>/auth/v1/.well-known/jwks.json). They are public by design. The
+// set is fetched in the background the first time a token names a key this
+// instance does not hold, at most once a minute; a request never waits for
+// it. Until the keys arrive a token is simply not proven, which is the old
+// behaviour (counted by token and address), never a refusal.
+const signingKeys = new Map(); // kid -> KeyObject
+let signingKeysAskedAt = 0;
+const SIGNING_KEYS_RETRY_MS = 60_000;
+
+function signingKeysUrl() {
+    const base = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
+    return /^https:\/\/[a-z0-9.-]+$/i.test(base) ? `${base}/auth/v1/.well-known/jwks.json` : null;
+}
+
+/** Test seam and loader: install a published key set. Returns how many keys were accepted. */
+export function installSigningKeys(jwks, crypto = nodeCrypto()) {
+    let accepted = 0;
+    if (!crypto || !Array.isArray(jwks?.keys)) return accepted;
+    for (const jwk of jwks.keys.slice(0, 8)) {
+        try {
+            if (jwk?.kty !== 'EC' || jwk.crv !== 'P-256' || typeof jwk.kid !== 'string' || jwk.d) continue;
+            signingKeys.set(jwk.kid, crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y }, format: 'jwk' }));
+            accepted += 1;
+        } catch { /* a key that does not parse is not a key */ }
+    }
+    return accepted;
+}
+export function resetSigningKeysForTest() { signingKeys.clear(); signingKeysAskedAt = 0; verifiedCache.clear(); }
+
+function signingKey(crypto, kid, now) {
+    if (typeof kid !== 'string' || !kid) return null;
+    const held = signingKeys.get(kid);
+    if (held) return held;
+    const url = signingKeysUrl();
+    if (url && typeof fetch === 'function' && now - signingKeysAskedAt >= SIGNING_KEYS_RETRY_MS) {
+        signingKeysAskedAt = now;
+        try {
+            Promise.resolve(fetch(url, { signal: AbortSignal.timeout(4000) }))
+                .then(res => (res && res.ok ? res.json() : null))
+                .then(jwks => { if (jwks) installSigningKeys(jwks, crypto); })
+                .catch(() => { /* asked again after SIGNING_KEYS_RETRY_MS */ });
+        } catch { /* never let key loading touch the request */ }
+    }
+    return null;
+}
+
 /** The account a request's Bearer token proves, or null. Never throws. */
 export function verifiedAccountId(req, now = Date.now()) {
     try {
@@ -87,16 +135,28 @@ export function verifiedAccountId(req, now = Date.now()) {
         if (token.length < 60 || token.length > 4096) return null;
         const cached = verifiedCache.get(token);
         if (cached) return cached.exp * 1000 > now ? cached.account : null;
-        const secret = process.env.SUPABASE_JWT_SECRET || '';
         const crypto = nodeCrypto();
-        if (!crypto || secret.length < 16) return null;
+        if (!crypto) return null;
         const parts = token.split('.');
         if (parts.length !== 3) return null;
         const header = JSON.parse(fromBase64Url(parts[0]).toString('utf8'));
-        if (header?.alg !== 'HS256') return null;
-        const expected = crypto.createHmac('sha256', secret).update(`${parts[0]}.${parts[1]}`).digest();
+        const signed = `${parts[0]}.${parts[1]}`;
         const provided = fromBase64Url(parts[2]);
-        if (provided.length !== expected.length || !crypto.timingSafeEqual(provided, expected)) return null;
+        if (header?.alg === 'ES256') {
+            // This project signs access tokens with ES256 (found 2026-12-21: the
+            // HS256 check alone proved nobody in production). The public keys are
+            // read from the project's own published key set, see signingKey().
+            const key = signingKey(crypto, header.kid, now);
+            if (!key || provided.length !== 64) return null;
+            if (!crypto.verify('sha256', Buffer.from(signed), { key, dsaEncoding: 'ieee-p1363' }, provided)) return null;
+        } else if (header?.alg === 'HS256') {
+            const secret = process.env.SUPABASE_JWT_SECRET || '';
+            if (secret.length < 16) return null;
+            const expected = crypto.createHmac('sha256', secret).update(signed).digest();
+            if (provided.length !== expected.length || !crypto.timingSafeEqual(provided, expected)) return null;
+        } else {
+            return null;
+        }
         const claims = JSON.parse(fromBase64Url(parts[1]).toString('utf8'));
         const exp = Number(claims?.exp);
         if (!Number.isFinite(exp) || exp * 1000 <= now) return null;

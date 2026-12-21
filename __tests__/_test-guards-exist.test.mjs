@@ -1743,6 +1743,9 @@ import './decoy-credentials.test.mjs';
 import './request-runaway-guard.law.test.mjs';
 import './timed-callers-use-a-budgeted-route.law.test.mjs';
 import './sensitive-guessing-is-durably-counted.law.test.mjs';
+import './test-runs-do-not-write-rum-samples.law.test.mjs';
+import './tests-do-not-depend-on-the-date.law.test.mjs';
+import './tests-do-not-leak-process-state.law.test.mjs';
 import './verified-accounts-are-counted-by-account.law.test.mjs';
 // Provider account watch (security swarm item 2): read-only snapshot, recorded gaps, CRON_SECRET-only route.
 import './provider-account-watch.test.mjs';
