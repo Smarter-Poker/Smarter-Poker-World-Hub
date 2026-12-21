@@ -117,6 +117,14 @@ export async function resolveVideoLibraryChannel(channelId, { db } = {}) {
     return { channel, channels };
 }
 
+function applyChannelCatalogFilters(baseQuery, channel) {
+    // in-list: bounded to one channel UUID plus its alias keys and VIDEO_LIBRARY_ALLOWED_TYPES
+    return baseQuery
+        .in('source_id', [channel.id, ...channel.aliases])
+        // in-list: bounded by VIDEO_LIBRARY_ALLOWED_TYPES
+        .in('type', VIDEO_LIBRARY_ALLOWED_TYPES);
+}
+
 export async function loadVideoLibraryChannels({ channelId = null, offset = 0, limit = 30, db } = {}) {
     const key = String(channelId || '').trim();
     if (key && !CHANNEL_ID_RE.test(key) && !CHANNEL_KEY_RE.test(key)) return { channel: null, channels: [], data: [], pagination: { total: 0, hasMore: false } };
@@ -125,13 +133,10 @@ export async function loadVideoLibraryChannels({ channelId = null, offset = 0, l
     if (!key || !channel) return { channels, channel, data: [], pagination: { limit, offset, total: 0, nextOffset: offset, hasMore: false } };
     const safeLimit = Math.max(1, Math.min(60, Number.parseInt(limit, 10) || 30));
     const safeOffset = Math.max(0, Math.min(100000, Number.parseInt(offset, 10) || 0));
-    // in-list: bounded to one channel UUID plus its alias keys
-    const sourceKeys = [channel.id, ...channel.aliases];
     const baseSelect = safeOffset === 0
         ? client.from('video_library_public_catalog').select(VIDEO_ROW_FIELDS)
         : client.from('video_library_public_catalog').select(VIDEO_ROW_FIELDS, { count: 'exact' });
-    const result = await baseSelect
-        .in('source_id', sourceKeys).in('type', VIDEO_LIBRARY_ALLOWED_TYPES)
+    const result = await applyChannelCatalogFilters(baseSelect, channel)
         .order('published_at', { ascending: false, nullsFirst: false }).order('youtube_video_id')
         .range(safeOffset, safeOffset + safeLimit - 1);
     if (result.error) throw result.error;
@@ -141,9 +146,10 @@ export async function loadVideoLibraryChannels({ channelId = null, offset = 0, l
         if (rows.length < safeLimit) {
             exactCount = rows.length;
         } else if (!Number.isFinite(exactCount)) {
-            const countQuery = client.from('video_library_public_catalog')
-                .select('youtube_video_id', { count: 'exact', head: true })
-                .in('source_id', sourceKeys).in('type', VIDEO_LIBRARY_ALLOWED_TYPES);
+            const countQuery = applyChannelCatalogFilters(
+                client.from('video_library_public_catalog').select('youtube_video_id', { count: 'exact', head: true }),
+                channel,
+            );
             const countResult = typeof countQuery?.then === 'function'
                 ? await countQuery
                 : (typeof countQuery?.range === 'function' ? await countQuery.range(0, 0) : null);
