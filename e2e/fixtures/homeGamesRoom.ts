@@ -299,10 +299,12 @@ export class HomeGamesRoom {
     const link: Link = { context, person, offline: false, dead: false, sockets: new Set(), board: 0 };
     this.links.set(context, link);
     await context.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => this.socket(link, ws));
-    if (person) await context.addInitScript(({ session }) => {
+    if (person) await context.addInitScript(({ session, origin }) => {
+      // A map, share iframe or blocked navigation has no fixture session.
+      if (location.origin !== origin || window.top !== window) return;
       localStorage.setItem('smarter-poker-auth', JSON.stringify(session));
       localStorage.setItem(`sp_firstrun_notif_v2_${session.user.id}`, String(Date.now()));
-    }, { session: sessionOf(person) });
+    }, { session: sessionOf(person), origin: new URL(baseURL).origin });
     await context.route('**/*', (route) => this.answer(link, route, new URL(baseURL).origin));
     return context.newPage();
   }

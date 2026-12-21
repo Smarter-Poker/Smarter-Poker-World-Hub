@@ -21,12 +21,59 @@
  * invoice. Both awards are idempotent on the Stripe ids, so a replayed event
  * pays nothing twice.
  */
+import { alertEventKey, openFiringAlertIds, recordOperationalAlerts } from '../operationalAlerts.mjs';
 import stripeRuntimeMode from './stripeRuntimeMode.js';
 import { isVipComebackSubscription, VIP_COMEBACK_OFFER } from './vipComebackOffer.mjs';
 import { VIP_MONTHLY_VERSION } from './vipSignupPromo.mjs';
 import { isVipIntroSubscription, VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 
+export const VIP_WEBHOOK_ALERT_SOURCE = 'worldhub.stripe-webhook';
+export const VIP_WEBHOOK_UNCONFIRMED_ALERT = 'StripeVipPaymentUnconfirmed';
+
 const RENEWING_TIERS = new Set(['monthly', 'yearly']);
+const TRANSIENT_VIP_SQLSTATES = new Set(['40P01', '40001', '55P03', '53300']);
+const TRANSIENT_VIP_MESSAGE_RE = /\b(deadlock detected|could not serialize access|canceling statement due to lock timeout|lock timeout|lock_not_available|promo_cashier_lane_busy|too many connections)\b/i;
+const DEFAULT_VIP_RPC_RETRY_DELAYS_MS = Object.freeze([40, 100]);
+
+function sleepMs(ms) {
+  return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
+}
+
+export function isTransientVipRpcError(error) {
+  if (!error) return false;
+  const code = String(error?.code || '').trim().toUpperCase();
+  if (TRANSIENT_VIP_SQLSTATES.has(code)) return true;
+  const text = `${error?.message || ''} ${error?.details || ''} ${error?.hint || ''}`;
+  return TRANSIENT_VIP_MESSAGE_RE.test(text);
+}
+
+export async function vipRpcWithRetry(
+  supabase,
+  rpcName,
+  rpcArgs,
+  { retryDelaysMs = DEFAULT_VIP_RPC_RETRY_DELAYS_MS, log = console.warn } = {}
+) {
+  const delays = Array.isArray(retryDelaysMs) ? retryDelaysMs : [];
+  for (let attempt = 0; ; attempt++) {
+    let result;
+    try {
+      result = await supabase.rpc(rpcName, rpcArgs);
+    } catch (thrown) {
+      if (attempt < delays.length && isTransientVipRpcError(thrown)) {
+        log(`[vip-promo] transient ${rpcName} contention on attempt ${attempt + 1}; retrying`);
+        await sleepMs(delays[attempt]);
+        continue;
+      }
+      throw thrown;
+    }
+    if (result?.error && attempt < delays.length && isTransientVipRpcError(result.error)) {
+      log(`[vip-promo] transient ${rpcName} contention (${result.error.code || 'lock'}) on attempt ${attempt + 1}; retrying`);
+      await sleepMs(delays[attempt]);
+      continue;
+    }
+    return result || { data: null, error: null };
+  }
+}
 
 function objectId(value) {
   if (typeof value === 'string') return value;
@@ -230,7 +277,7 @@ export function isSettledVipAward(kind, data) {
     'chip_dumping_disqualified'].includes(data.chips_status);
 }
 
-export async function applyVipPromoAward(supabase, outcome, invoice, log = console.warn) {
+export async function applyVipPromoAward(supabase, outcome, invoice, log = console.warn, options = {}) {
   const award = vipPromoAwardFor(outcome, invoice);
   if (!award) {
     const expected = outcome?.projected && outcome.status === 'active' && invoice?.paid === true
@@ -244,7 +291,10 @@ export async function applyVipPromoAward(supabase, outcome, invoice, log = conso
     }
     return { kind: null, status: 'not_earned' };
   }
-  const { data, error } = await supabase.rpc(award.rpc, award.args);
+  const { data, error } = await vipRpcWithRetry(supabase, award.rpc, award.args, {
+    retryDelaysMs: options.retryDelaysMs,
+    log,
+  });
   if (error) throw new Error(`[vip-promo] ${award.rpc} failed: ${error.message || error.code || 'unknown error'}`);
   const status = data?.status || 'unknown';
   if (status === 'payment_reversed' || status === 'already_qualified') {
@@ -257,6 +307,117 @@ export async function applyVipPromoAward(supabase, outcome, invoice, log = conso
   }
   if (data.success !== true) log(`[vip-promo] ${award.kind} award for ${award.args.p_stripe_invoice_id}: ${status}`);
   return { kind: award.kind, status, result: data };
+}
+
+export async function isVipInvoiceAlreadySettled(supabase, invoiceId) {
+  if (!invoiceId || !/^in_[A-Za-z0-9]+$/.test(invoiceId) || typeof supabase?.from !== 'function') {
+    return false;
+  }
+  try {
+    const termRes = await supabase
+      .from('vip_paid_invoice_terms')
+      .select('stripe_invoice_id, kind, charge_id, payment_intent_id')
+      .eq('stripe_invoice_id', invoiceId)
+      .maybeSingle();
+    const term = termRes?.data;
+    if (termRes?.error || !term?.charge_id || !term?.payment_intent_id) return false;
+    if (term.kind === 'signup') {
+      const awardRes = await supabase
+        .from('vip_signup_promo_awards')
+        .select('diamonds_status, chips_status, reversed_at')
+        .eq('stripe_invoice_id', invoiceId)
+        .maybeSingle();
+      const award = awardRes?.data;
+      if (awardRes?.error || !award || award.reversed_at != null || award.diamonds_status !== 'granted') {
+        return false;
+      }
+      return ['granted', 'phone_not_verified', 'waiting_for_club_join', 'review_denied', 'chip_dumping_disqualified']
+        .includes(award.chips_status);
+    }
+    if (term.kind === 'renewal') {
+      const awardRes = await supabase
+        .from('vip_renewal_promo_awards')
+        .select('status, diamonds, reversed_at')
+        .eq('stripe_invoice_id', invoiceId)
+        .maybeSingle();
+      const award = awardRes?.data;
+      if (awardRes?.error || !award || award.reversed_at != null || award.diamonds !== 500) {
+        return false;
+      }
+      return ['awarded', 'already_awarded', 'no_union_club', 'chip_dumping_disqualified'].includes(award.status);
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export async function resolvePaidVipWebhookAlerts({
+  invoiceId = null,
+  eventId = null,
+  findOpen = openFiringAlertIds,
+  record = recordOperationalAlerts,
+  nowMs = Date.now(),
+  log = console.warn,
+} = {}) {
+  const validInvoice = typeof invoiceId === 'string' && /^in_[A-Za-z0-9]+$/.test(invoiceId) ? invoiceId : null;
+  const validEvent = typeof eventId === 'string' && /^evt_[A-Za-z0-9_]+$/.test(eventId) ? eventId : null;
+  if (!validInvoice && !validEvent) return [];
+
+  const usingDefaultInbox = findOpen === openFiringAlertIds && record === recordOperationalAlerts;
+  if (usingDefaultInbox) {
+    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '').trim();
+    const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (!url || !key) return [];
+  }
+
+  try {
+    const ids = new Set();
+    if (validInvoice) {
+      const byInvoice = await findOpen({
+        source: VIP_WEBHOOK_ALERT_SOURCE,
+        alertname: VIP_WEBHOOK_UNCONFIRMED_ALERT,
+        field: 'invoice_id',
+        value: validInvoice,
+      });
+      for (const id of byInvoice) ids.add(id);
+    }
+    if (validEvent) {
+      const byEvent = await findOpen({
+        source: VIP_WEBHOOK_ALERT_SOURCE,
+        alertname: VIP_WEBHOOK_UNCONFIRMED_ALERT,
+        field: 'event_id',
+        value: validEvent,
+      });
+      for (const id of byEvent) ids.add(id);
+    }
+    const openIds = [...ids].sort((a, b) => a - b);
+    if (!openIds.length) return [];
+
+    const firingKey = alertEventKey({
+      source: VIP_WEBHOOK_ALERT_SOURCE,
+      alertname: VIP_WEBHOOK_UNCONFIRMED_ALERT,
+      payment: validInvoice || validEvent,
+    });
+    return await record([{
+      source: VIP_WEBHOOK_ALERT_SOURCE,
+      alertname: VIP_WEBHOOK_UNCONFIRMED_ALERT,
+      severity: 'info',
+      status: 'resolved',
+      event_key: `${firingKey}:resolved`,
+      payload: {
+        ...(validInvoice ? { invoice_id: validInvoice } : {}),
+        ...(validEvent ? { resolved_by_event_id: validEvent } : {}),
+        resolves: firingKey,
+        resolves_event_ids: openIds,
+        resolved_at: new Date(nowMs).toISOString(),
+        summary: `VIP payment ${validInvoice || validEvent} membership and reward receipts verified settled.`,
+      },
+    }]);
+  } catch (err) {
+    log('[vip-promo] failed to record VIP operational alert resolution:', err?.message || err);
+    return [];
+  }
 }
 
 // Explicit authenticated receipt recovery. Never admit a new subscription
