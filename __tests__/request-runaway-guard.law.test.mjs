@@ -206,6 +206,12 @@ test('the report goes once to the existing crash log, in a shape that route keep
 });
 
 test('on the server it does nothing; in a browser the one wired call stops a loop', async () => {
+    // Another test file in the same process may have left a window behind
+    // (all test files are imported together by _test-guards-exist). This test
+    // sets its own starting point and puts back whatever was there.
+    const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window');
+    const earlierWindow = globalThis.window;
+    delete globalThis.window;
     assert.equal(typeof globalThis.window, 'undefined', 'this test starts without a window');
     for (let i = 0; i < 2000; i += 1) assert.equal(stopRunawayRequest('/api/anything', { method: 'GET' }), null);
 
@@ -230,6 +236,7 @@ test('on the server it does nothing; in a browser the one wired call stops a loo
         assert.equal(stopRunawayRequest(new URL('https://cdn.example.com/x.js')), null);
     } finally {
         delete globalThis.window;
+        if (hadWindow) globalThis.window = earlierWindow;
     }
 });
 
