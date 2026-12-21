@@ -15,7 +15,7 @@
  * This file drives the real sender (src/lib/messenger/pacedSend.mjs) against a
  * fake server that runs the REAL limiter with the REAL cap, on a fake clock.
  */
-import { test, mock } from 'node:test';
+import { test as nodeTest, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +26,21 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = rel => fs.readFileSync(ROOT + rel, 'utf8');
 const load = rel => import(new URL('../' + rel, import.meta.url).href);
 
-mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 });
+// The fake clock is on only while one of this file's tests runs. It was once
+// switched on for the whole process at import time; this file is also imported
+// by _test-guards-exist.test.mjs, where that broke the next test to use fake timers.
+let clock = 1_800_000_000_000;
+function test(name, fn) {
+    return nodeTest(name, async t => {
+        mock.timers.enable({ apis: ['Date'], now: clock });
+        try {
+            await fn(t);
+        } finally {
+            clock = Date.now() + 200_000;
+            mock.timers.reset();
+        }
+    });
+}
 // Virtual time: sleepers wake in the order of their wake times, each only once
 // everything already runnable has run, so overlapping senders see one clock.
 const sleepers = [];
