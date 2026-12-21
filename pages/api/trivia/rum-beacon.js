@@ -19,6 +19,10 @@ const ENDPOINT_RE = /^\/[a-z0-9/_.-]{1,120}$/i;
 
 let cachedServiceClient = null;
 function getServiceClient() {
+    // Only the production site keeps samples. CI builds and preview deployments
+    // hold the same database key, and a row carries nothing that tells a test
+    // run from a player, so their browser tests were being stored as real ones.
+    if (process.env.VERCEL_ENV !== 'production') return null;
     const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
     const key = serviceRoleKeyOrNull('api/trivia/rum-beacon');
     if (!url || !key) return null;
