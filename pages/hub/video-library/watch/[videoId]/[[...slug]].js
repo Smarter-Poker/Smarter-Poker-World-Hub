@@ -202,8 +202,8 @@ export async function getServerSideProps({ req, query, params, res }) {
         let channelHref = null;
         if (CHANNEL_KEY_RE.test(String(video.source || ''))) {
             try {
-                const { loadVideoLibraryChannels } = await import('../../../../../src/lib/server/videoLibraryChannels');
-                const resolved = await loadVideoLibraryChannels({ channelId: video.source, limit: 1 });
+                const { resolveVideoLibraryChannel } = await import('../../../../../src/lib/server/videoLibraryChannels');
+                const resolved = await resolveVideoLibraryChannel(video.source);
                 channelHref = resolved?.channel?.path || null;
             } catch (error) {
                 channelHref = null;
