@@ -332,18 +332,20 @@ export default function PersonalAssistantPage() {
     || null;
   const hasDebriefPending = !isSignedOut
     && (((unreviewedHandsCount ?? 0) > 0) || ((activeLeakCount ?? 0) > 0));
+  const defaultFocus = 'Your Saved Hands. Your Next Improvement.';
   const dynamicFocusSubtitle = topFocusTitle
     ? `Focus: ${topFocusTitle}`
     : !isSignedOut && (unreviewedHandsCount ?? 0) > 0
       ? `Next Best Action: Debrief ${unreviewedHandsCount.toLocaleString()} Unreviewed ${unreviewedHandsCount === 1 ? 'Hand' : 'Hands'}`
       : !isSignedOut && (activeLeakCount ?? 0) > 0
         ? `Next Best Action: Fix ${activeLeakCount.toLocaleString()} Active ${activeLeakCount === 1 ? 'Leak' : 'Leaks'}`
-        : 'Your Saved Hands. Your Next Improvement.';
+        : defaultFocus;
 
+  const checkingHands = 'Checking Your Saved Hands…';
   const readyToReviewText = isSignedOut
     ? 'Sign In To Access Your Saved Hands'
     : savedHandsLoading
-      ? 'Checking Your Saved Hands…'
+      ? checkingHands
       : savedHandsCount === null
         ? 'Open Your Saved Hands Queue'
         : savedHandsCount === 0
@@ -362,7 +364,6 @@ export default function PersonalAssistantPage() {
 
   const skeleton = (
     <div className={styles.skel} aria-hidden="true">
-      <div className={`${styles.skelBlock} ${styles.skelCard}`} />
       <div className={`${styles.skelBlock} ${styles.skelCard}`} />
       <div className={`${styles.skelBlock} ${styles.skelCard}`} />
     </div>
@@ -455,9 +456,8 @@ export default function PersonalAssistantPage() {
                 </div>
               </section>
 
-              {!mounted ? skeleton : (
-                <>
-                  {dataSyncError && (
+              {/* Paint the primary illustration before loading personalized details. */}
+                  {mounted && dataSyncError && (
                     <div className={styles.syncAlert} role="alert">
                       <span className={styles.syncAlertIcon} aria-hidden="true">
                         <AlertTriangle size={18} />
@@ -505,11 +505,11 @@ export default function PersonalAssistantPage() {
                         </div>
                         <h2 id="card-review-title" className={styles.featureTitle}>Review My Play</h2>
                         <p className={styles.featureFocus}>
-                          {dynamicFocusSubtitle}
+                          {mounted ? dynamicFocusSubtitle : defaultFocus}
                         </p>
                         <p className={styles.featureMeta} aria-live="polite">
                           <ApprovedIllustration kind="target" className={styles.statusIcon} />
-                          <span>{readyToReviewText}</span>
+                          <span>{mounted ? readyToReviewText : checkingHands}</span>
                         </p>
                         <div className={styles.featureActions}>
                           <Link
@@ -527,6 +527,7 @@ export default function PersonalAssistantPage() {
                       </div>
                     </section>
 
+                    {!mounted ? skeleton : (<>
                     {/* 2. Virtual Sandbox (Second Major Illustrated Selection: A♥ 4♠ 5♠) */}
                     <section
                       className={`${styles.featureCard} ${styles.featureCardSandbox}`}
@@ -616,10 +617,11 @@ export default function PersonalAssistantPage() {
                         </div>
                       </div>
                     </section>
+                    </>)}
                   </div>
 
                   {/* Dedicated Matching Metallic Chrome Post-Session Debrief Action (Never Crowding Review My Play) */}
-                  {hasDebriefPending && (
+                  {mounted && hasDebriefPending && (
                     <div className={styles.debriefStrip}>
                       <Link
                         href="/hub/personal-assistant/review"
@@ -640,7 +642,7 @@ export default function PersonalAssistantPage() {
                   )}
 
                   {/* Quick Access Utility Strip: Log A Hand & My Coaching Plan (All Inside Personal Assistant) */}
-                  <section className={styles.utilityBar} aria-label="Quick Assistant Tools" data-tutorial="loop">
+                  {mounted && <section className={styles.utilityBar} aria-label="Quick Assistant Tools" data-tutorial="loop">
                     <button
                       type="button"
                       className={styles.utilityCard}
@@ -676,10 +678,7 @@ export default function PersonalAssistantPage() {
                         </span>
                       </span>
                     </Link>
-                  </section>
-
-                </>
-              )}
+                  </section>}
 
               {/* Server-Rendered Educational Methodology & FAQ Guide */}
               <section

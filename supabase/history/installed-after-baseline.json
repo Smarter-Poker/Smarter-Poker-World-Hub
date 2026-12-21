@@ -2527,6 +2527,24 @@
       "sha256": "2d633e4dd0db107fd4c5877f7e9b37ebc1f4e5b2adf0f861392da7ca08a17335",
       "installedVersion": "20261221121922",
       "installedName": "kings_club_ad_offer_v2_seed_and_backfill"
+    },
+    {
+      "path": "supabase/migrations/20261221122017_home_game_confirmation_epoch.sql",
+      "sha256": "f37bbb69bd635930a902b338a3f625e4b8205ad4581dde94ddf2f110630392d0",
+      "installedVersion": "20261221122017",
+      "installedName": "home_game_confirmation_epoch"
+    },
+    {
+      "path": "supabase/migrations/20261221122022_home_game_health_window.sql",
+      "sha256": "1d104cb50581e662bb0fbc571c2eaefe3966d4e8a810ea0f7d40745212ef4f44",
+      "installedVersion": "20261221122022",
+      "installedName": "home_game_health_window"
+    },
+    {
+      "path": "supabase/migrations/20261221123546_home_game_alert_room_clock.sql",
+      "sha256": "e8b846a00a3e402ed81af6997755cf5b8fa37bc6520abf12e7e6c7a3512976e5",
+      "installedVersion": "20261221123546",
+      "installedName": "home_game_alert_room_clock"
     }
   ]
 }

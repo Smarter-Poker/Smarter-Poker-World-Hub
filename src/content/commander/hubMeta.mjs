@@ -90,4 +90,18 @@ export const COMMANDER_HUB_CARDS = [
     summary:
       'Add Always-Updated Live Poker Waitlists, Active Cash Tables, And Daily Tournament Schedules To Any Casino, Cardroom, Or Club Website Using Free Zero-Cookie Club Commander Embeds.',
   },
+  {
+    slug: 'pricing',
+    category: 'Comparison',
+    cardHeading: 'Poker Room Software Pricing & Hardware Savings',
+    summary:
+      'Compare Club Commander Cloud Poker Room Pricing Against Legacy On-Premise Casino Systems With Zero Proprietary Server Hardware, Free Venue Listing Claims, And Free Website Embeds.',
+  },
+  {
+    slug: 'charity-and-social-clubs',
+    category: 'Feature',
+    cardHeading: 'Charity Rooms & Social Poker Club Software',
+    summary:
+      'Run Texas Social Poker Clubs, Charity Poker Rooms, And Member Cardrooms With Cloud Waitlists, Time-Collection Tracking, Tournament Clocks, And Smart TV Displays.',
+  },
 ];

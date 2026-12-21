@@ -146,6 +146,7 @@ test('planner limits access by event, approval, role, time and attendance on Pos
     apply(join(root,'supabase/migrations/20261217021201_home_game_desk_api.sql'));
     // 2026-12-17: the shareable recap card (preimage-checked replacement).
     apply(join(root,'supabase/migrations/20261217183533_home_game_recap_card.sql'));
+    apply(join(root,'supabase/migrations/20261221122022_home_game_health_window.sql'));
     assert.throws(()=>apply(deskFile),/drift/);
     const desk=(user,action='read',data={},id=group)=>JSON.parse(caller(user,`SELECT hg_game_desk('${group}','${id}','${action}','${JSON.stringify(data)}')`));
     assert.throws(()=>desk(pending),/MEMBERS_ONLY/);
@@ -166,6 +167,19 @@ test('planner limits access by event, approval, role, time and attendance on Pos
     assert.ok(desk(pending).confirmed);
     assert.equal(desk(pending).card,null,'no recap card before the game is completed and its recap published');
     assert.equal(desk(pending).metrics,null);
+    // Opposite sides of the date line exercise the host calendar independently
+    // of the database time zone. Roll back fixtures after each read.
+    for(const zone of ['Pacific/Kiritimati','Pacific/Pago_Pago']){
+      const counts=JSON.parse(query(`BEGIN;
+        UPDATE commander_home_groups SET timezone='${zone}' WHERE id='${group}';
+        INSERT INTO commander_home_games(id,group_id,status,scheduled_date,title)
+          SELECT gen_random_uuid(),'${group}',state,(now() AT TIME ZONE '${zone}')::date+delta,'Boundary'
+          FROM (VALUES (-90,'cancelled'),(-89,'completed'),(0,'completed'),(1,'cancelled')) AS v(delta,state);
+        SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub='${owner}';
+        SELECT hg_game_desk('${group}','${group}')->'metrics'; ROLLBACK;`));
+      assert.equal(counts.completed,2,zone+' includes today and 89 days ago');
+      assert.equal(counts.cancelled,0,zone+' excludes tomorrow and 90 days ago');
+    }
     assert.equal(desk(pending).counts,null);
     desk(pending,'help',{category:'Push Alerts'});
     desk(pending,'help',{category:'Push Alerts'});

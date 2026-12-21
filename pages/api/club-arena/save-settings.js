@@ -8,6 +8,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { sanitizeNote, sanitizeClubName, sanitizeTheme, safeErrorResponse } = require('../../../src/lib/club-arena/sanitize');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { invalidateMessengerClubMetadataCache } from '../../../src/lib/messenger/clubMetadataCache.mjs';
 const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
 
 let _supabase = null;
@@ -88,6 +89,7 @@ export default async function handler(req, res) {
               .eq('id', clubId);
 
           if (updateErr) throw updateErr;
+          invalidateMessengerClubMetadataCache(clubId);
 
           return res.status(200).json({ success: true });
       } catch (err) {
