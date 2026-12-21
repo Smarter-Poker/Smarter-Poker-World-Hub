@@ -1647,9 +1647,11 @@ export default function UniversalHeader({
                     }
                 }
 
-                /* November 29 approved leather/chrome presentation. The live
+                /* The approved Hub header also publishes its safe top for the
+                   first-paint reserve before measurement. The live
                    surface owns its grid; the outer header owns safe areas and
                    keeps the single GlobalHeaderSlot and measured-height contract. */
+                :root,
                 .approved-global-header,
                 .approved-global-header__clearance {
                     --approved-header-safe-top: env(safe-area-inset-top, 0px);
@@ -1672,6 +1674,7 @@ export default function UniversalHeader({
                     flex: 0 0 auto;
                 }
                 @media (display-mode: standalone), (display-mode: fullscreen) {
+                    :root,
                     .approved-global-header,
                     .approved-global-header__clearance {
                         --approved-header-safe-top: max(env(safe-area-inset-top, 0px), 24px);
@@ -1693,6 +1696,7 @@ export default function UniversalHeader({
                    Guarded by __tests__/mobile-header-never-faded.law.test.mjs. */
                 @supports (-webkit-touch-callout: none) {
                     @media (display-mode: standalone) {
+                        :root,
                         .approved-global-header,
                         .approved-global-header__clearance {
                             --approved-header-safe-top: calc(max(env(safe-area-inset-top, 0px), 24px) + min(32px, env(safe-area-inset-top, 0px) * 1000));

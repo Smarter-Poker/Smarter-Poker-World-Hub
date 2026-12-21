@@ -151,7 +151,7 @@ test('the wordmark track is centred: both side tracks of the header frame are id
   // shared minimum keeps every action button at its touch-target width, so a
   // narrow screen gives up wordmark width, never targets or the centre line.
   const skin = read('src/components/ui/approvedHeaderSkin.js');
-  const tracks = [...skin.matchAll(/grid-template-columns:\s*(minmax\(calc\(var\(--sp-header-action-count\) \* (\d+)px \+ \d+px\), 100fr\)) minmax\(0, \d+fr\) (minmax\([^;]+\));/g)];
+  const tracks = [...skin.matchAll(/grid-template-columns:\s*(minmax\(calc\(var\(--sp-header-action-count\) \* (\d+)px \+ (?:\d+px|var\(--sp-header-phone-room, 6px\))\), 100fr\)) minmax\(0, var\(--sp-header-brand-track, \d+fr\)\) (minmax\([^;]+\));/g)];
   assert.equal(tracks.length, 2, 'the base rule and the phone rule each declare the three tracks');
   for (const [, left, , right] of tracks) assert.equal(left, right, 'left and right tracks must be identical');
   assert.deepEqual(tracks.map((track) => track[2]), ['44', '24'], 'desktop keeps 44px targets, phones 24px');

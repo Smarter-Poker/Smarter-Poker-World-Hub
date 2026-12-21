@@ -364,12 +364,12 @@ for (const route of ROUTES) {
 
 // The approved presentation is shared by two live header owners. Exercise its
 // actual React markup in both membership states without a synthetic login.
-test('approved header has readable caption-free controls in one row at phone and desktop widths', async ({ page, baseURL }) => {
+test('approved header keeps labels, badges and artwork inside one row at phone and desktop widths', async ({ page, baseURL }) => {
   // Two membership states at every phone size and on both sides of the
   // compact-target and former stacking breakpoints, with a capture for each.
   test.setTimeout(90_000);
   const noop = () => undefined;
-  for (const width of [320, 360, 375, 390, 430, 498, 599, 600, 768, 840, 841, 896, 1280, 1440]) {
+  for (const width of [320, 360, 375, 390, 430, 498, 599, 600, 768, 810, 840, 841, 896, 1280, 1440, 1920, 2560]) {
     await page.setViewportSize({ width, height: 500 });
     for (const isVip of [false, true]) {
       const markup = renderToStaticMarkup(React.createElement(ApprovedHeaderSurface, {
@@ -377,12 +377,15 @@ test('approved header has readable caption-free controls in one row at phone and
         onBack: noop, onHub: noop, onProfile: noop, onWallet: noop,
         onVip: noop, onMessages: noop, onNotifications: noop,
         avatarSrc: '/images/global-header/header-default-avatar-192.62d36efb33.png',
-        isVip, unreadCount: 0, notificationCount: 0,
+        isVip, unreadCount: 100, notificationCount: 100,
       }));
       await page.setContent(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><base href="${baseURL || process.env.NEXT_PUBLIC_BASE_URL || 'http://127.0.0.1:3000'}"><style>body{margin:0;background:#000}</style></head><body>${markup}</body></html>`, { waitUntil: 'networkidle' });
       const actions = page.locator('.sp-header-actions');
       await expect(actions.locator('button')).toHaveCount(isVip ? 5 : 4);
-      await expect(actions).toHaveText('');
+      const names = isVip ? [width < 600 ? 'Me' : 'Profile', 'Wallet', 'VIP'] : ['Profile', 'Wallet'];
+      await expect(page.locator('.sp-header-caption:visible, .sp-header-short-name:visible'))
+        .toHaveText(['Menu', ...names, 'Inbox', 'Alerts']);
+      await expect(actions.locator('.sp-header-badge')).toHaveText(['99+', '99+']);
       const geometry = await page.locator('.sp-header-frame').evaluate((frame) => {
         const bounds = (element: Element) => {
           const rect = element.getBoundingClientRect();
@@ -397,16 +400,23 @@ test('approved header has readable caption-free controls in one row at phone and
         const photo = avatar.getBoundingClientRect();
         const buttons = Array.from(frame.querySelectorAll('button')).map((button) => {
           const art = button.querySelector('.sp-header-nav-art, .sp-header-avatar-slot, .sp-header-icon')!;
-          return { ...bounds(button), name: button.getAttribute('aria-label'), art: bounds(art) };
+          const text = Array.from(button.querySelectorAll('.sp-header-caption, .sp-header-short-name, .sp-header-badge'))
+            .map(node => ({ ...bounds(node), badge: node.classList.contains('sp-header-badge'), text: node.textContent }))
+            .filter(box => box.width > 0);
+          return { ...bounds(button), name: button.getAttribute('aria-label'), art: bounds(art), text };
         });
         return {
-          ...rect, brand, avatarBorder: getComputedStyle(avatar).borderTopWidth,
+          ...rect, brand, wordmark: bounds(frame.querySelector('.sp-header-brand-art')!), avatarBorder: getComputedStyle(avatar).borderTopWidth,
           photoWidth: photo.width, photoHeight: photo.height, buttons,
           overflow: document.documentElement.scrollWidth - window.innerWidth,
         };
       });
       const state = `${width}px ${isVip ? 'VIP' : 'standard'}`;
       expect(geometry.width).toBe(width);
+      expect(Math.abs(geometry.height - Math.min(112, Math.max(68, width * 0.084)))).toBeLessThan(1);
+      expect(Math.abs((geometry.brand.left + geometry.brand.right) / 2 - width / 2)).toBeLessThan(1);
+      expect(geometry.wordmark.top, state).toBeGreaterThanOrEqual(geometry.brand.top - 0.5);
+      expect(geometry.wordmark.bottom, state).toBeLessThanOrEqual(geometry.brand.bottom + 0.5);
       expect(geometry.overflow, `${state} header causes sideways scrolling`).toBe(0);
       expect(geometry.avatarBorder).toBe('1px');
       expect(Math.abs(geometry.photoWidth - geometry.photoHeight)).toBeLessThan(0.5);
@@ -420,6 +430,17 @@ test('approved header has readable caption-free controls in one row at phone and
         expect(button.top, `${state} ${button.name} top edge`).toBeGreaterThanOrEqual(geometry.top);
         expect(button.bottom, `${state} ${button.name} bottom edge`).toBeLessThanOrEqual(geometry.bottom);
         expect(Math.abs(button.centerY - geometry.brand.centerY), `${state} ${button.name} moved to a second row`).toBeLessThan(1);
+        for (const text of button.text) {
+          const key = state + ' ' + button.name + ' ' + text.text;
+          expect(text.left, key + ' left edge').toBeGreaterThanOrEqual(button.left - 0.5);
+          expect(text.right, key + ' right edge').toBeLessThanOrEqual(button.right + 0.5);
+          expect(text.top, key + ' top edge').toBeGreaterThanOrEqual(button.top - 0.5);
+          expect(text.bottom, key + ' bottom edge').toBeLessThanOrEqual(button.bottom + 0.5);
+          if (!text.badge) {
+            expect(button.name).toContain(text.text);
+            expect(text.top, key + ' overlaps artwork').toBeGreaterThanOrEqual(button.art.bottom - 0.5);
+          }
+        }
         expect(button.art.width, `${state} ${button.name} artwork disappeared`).toBeGreaterThan(0);
         expect(button.art.height, `${state} ${button.name} artwork disappeared`).toBeGreaterThan(0);
         expect(button.art.left, `${state} ${button.name} artwork escapes its target`).toBeGreaterThanOrEqual(button.left - 0.5);
