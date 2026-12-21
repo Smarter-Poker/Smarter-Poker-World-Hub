@@ -24,7 +24,7 @@ test('operator filters use UTC days, preserve microseconds, and never query on u
             supabaseServerClient:{createClient:()=>db},
             growthScorecard:{loadGrowthScorecard:null},venueInquiryReceipts:{loadVenueInquiryReceipts:null},
             ticketQueueReconcile:{evaluateSilentFunnelHealth:null},adCreativeRoi:{buildAdIdRoiLeaderboard:null},
-            metaLeadPipelineSummary:{summarizeMetaLeadPipeline:null,summarizeClientAuthErrors:null,summarizeSmsOtpDelivery:null},
+            metaLeadPipelineSummary:{summarizeMetaLeadPipeline:null,summarizeClientAuthErrors:null,summarizeSmsOtpDelivery:null,summarizeFunnelByBrowser:null},
             attributionSummary:{loadRecentSignupAttribution:null,loadRealHumanSignupActivity:null},seoFunnelRollup:{loadSeoFunnelRollup:null},
         },
     });
