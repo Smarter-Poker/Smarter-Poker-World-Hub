@@ -23,8 +23,8 @@
       "via": "src/lib/push/pushHealthOperationalAlerts.mjs posts :resolved twin when push health recovers"
     },
     "worldhub.stripe-webhook": {
-      "kind": "point-in-time",
-      "via": "Stripe webhook delivery/signature anomaly; reviewed per incident in operational_alert_events"
+      "kind": "twin-event",
+      "via": "src/lib/store/vipPromoAwards.mjs resolvePaidVipWebhookAlerts and smarter_private.vip_resolve_paid_invoice_alert post :resolved twin when the paid VIP invoice settles"
     },
     "worldhub.trivia-questions": {
       "kind": "twin-event",

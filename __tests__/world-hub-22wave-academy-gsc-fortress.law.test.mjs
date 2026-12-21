@@ -369,7 +369,7 @@ test('Waves 3 & 4 (Items 13-22): Link Mesh, Homepage/404, 52 Calculators, AI End
   // Item 16: /api/ai/poker-academy + mcp.json (preserving toolsCount === 70) + openapi.json + llms.txt
   assert.ok(fs.existsSync(path.join(REPO, 'pages/api/ai/poker-academy.js')));
   const mcpJson = JSON.parse(readRepoFile('public/.well-known/mcp.json'));
-  assert.equal(mcpJson.tools.length, 73);
+  assert.equal(mcpJson.tools.length, 74);
   assert.equal(mcpJson.endpoints.pokerAcademy, 'https://smarter.poker/api/ai/poker-academy');
   const openApiJson = JSON.parse(readRepoFile('public/api/openapi.json'));
   assert.ok(openApiJson.paths['/api/ai/poker-academy']);

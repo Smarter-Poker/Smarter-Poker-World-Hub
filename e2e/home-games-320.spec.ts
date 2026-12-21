@@ -148,6 +148,8 @@ test('the host manage page', async ({ browser, baseURL }) => {
     await usable(tab, `the manage page tab ${name}`);
     await tab.click();
     await expect(main).not.toHaveText('');
+    // Do not measure the loading placeholder in place of a lazy tab.
+    await expect(main.getByRole('status').filter({ hasText: /^Loading/ })).toHaveCount(0, { timeout: 15000 });
     await noSidewaysScroll(page, `the manage page, ${name}`);
     if (name === 'Upcoming Games') {
       await buttons(page, ['Manage RSVPs'], 'the manage page');
@@ -478,6 +480,7 @@ test('home games navigation: find a game, open the code dialog and return from g
   await dialog.getByRole('button', { name: 'Close Share Dialog' }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button', { name: 'Manage Home Game' }).click();
+  await page.waitForURL(`**/hub/commander/home-games/${GROUP_ID}/manage`);
   await expect(page.getByRole('navigation', { name: 'Manage Group Sections' })).toBeVisible();
 });
 
@@ -493,5 +496,255 @@ test('home games navigation: all public host dashboard sections fit at phone wid
     await expect(page.getByRole('tabpanel')).not.toBeEmpty();
     if (name === 'Members') await expect(page.getByRole('tabpanel')).toContainText(ANA.name);
     await noSidewaysScroll(page, 'host dashboard ' + name);
+  }
+});
+test('host actions: retry the roster, refuse bad messages and confirm membership removal from a fresh read', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  let reads = 0, messages = 0, deletes = 0;
+  await page.route(`**${groupApi}/roster`, route => route.fulfill({ json: ++reads === 1 ? { success: false } : { success: true, roster: [
+    { user_id: HOST.id, display_name: HOST.name, role: 'owner' },
+    ...(deletes < 2 ? [{ member_id: memberId, display_name: ANA.name, role: 'member', user_id: ANA.id, can_remove: true }] : []),
+  ] } }));
+  await page.route(`**${groupApi}/dm-player`, route => {
+    expect(route.request().postDataJSON().target_user_id).toBe(ANA.id);
+    messages++;
+    return route.fulfill({ json: { success: true, dm_url: '/wrong-destination' } });
+  });
+  await page.route(`**${groupApi}/members`, route => {
+    expect(route.request().method()).toBe('DELETE');
+    expect(route.request().postDataJSON().member_id).toBe(memberId);
+    return route.fulfill({ json: { success: ++deletes === 2 } });
+  });
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}/roster`);
+  await expect(page.getByRole('alert').filter({ hasText: 'Could Not Load Roster' })).toBeVisible();
+  const button = (name: string) => page.getByRole('button', { name: called(name) });
+  await button('Try Again').click();
+  const message = button('Message ' + ANA.name);
+  await expect(message).toBeVisible();
+  await expect(button('Message ' + HOST.name)).toHaveCount(0);
+  await message.evaluate((el: HTMLButtonElement) => { el.click(); el.click(); });
+  await expect.poll(() => messages).toBe(1);
+  await expect(message).toBeEnabled();
+  await expect(page).toHaveURL(/\/roster$/);
+  for (let i = 0; i < 2; i++) {
+    await button('Remove ' + ANA.name).click();
+    await page.getByRole('dialog').getByRole('button', { name: called('Remove Player') }).click();
+    await expect.poll(() => reads).toBe(i + 3);
+    await expect(page.getByRole('table')).toBeVisible();
+  }
+  await expect(message).toHaveCount(0);
+  expect(messages).toBe(1);
+  expect(deletes).toBe(2);
+});
+
+test('player controls: redeem only the selected venue and exact amount, even on double tap', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const posts: any[] = [];
+  let reads = 0;
+  await page.route('**/api/commander/comps/balances', route => route.fulfill({ json: ++reads === 1 ? { success: false } : { success: true, data: {
+    balance: 50, balances: [{ venue_id: 123, current_balance: 30, poker_venues: { name: 'North' } }, { venue_id: 124, current_balance: 20, poker_venues: { name: 'South' } }],
+  } } }));
+  await page.route('**/api/commander/comps/rates', route => route.abort());
+  await page.route('**/api/commander/comps/redeem', route => {
+    posts.push(route.request().postDataJSON());
+    if (posts.length === 1) return route.fulfill({ status: 403, json: { success: false, error: 'Balance Frozen' } });
+    if (posts.length === 2) return route.fulfill({ json: { success: true } });
+    return route.abort();
+  });
+  await page.goto('/hub/commander/rewards');
+  await page.getByRole('button', { name: called('Try Again') }).click();
+  const food = page.getByRole('button', { name: /food/i });
+  await food.click();
+  const amount = page.getByLabel('Redemption Amount');
+  const redeem = page.getByRole('button', { name: /^redeem$/i });
+  await page.getByLabel('Reward Venue').selectOption('124');
+  for (const invalid of ['25', '1.009', '0']) {
+    await amount.fill(invalid);
+    await expect(redeem).toBeDisabled();
+  }
+  await amount.fill('19.99');
+  await noSidewaysScroll(page, 'redemption');
+  await usable(page.getByRole('button', { name: called('Cancel') }), 'cancel redemption');
+  await redeem.click();
+  await expect(page.getByText('Balance Frozen')).toBeVisible();
+  await redeem.evaluate((el: HTMLButtonElement) => { el.click(); el.click(); });
+  await expect(page.getByText(/Redeemed \$19.99/)).toBeVisible();
+  expect(posts).toHaveLength(2);
+  expect(posts[1]).toMatchObject({ venue_id: 124, player_id: HOST.id, amount: 19.99, redemption_type: 'food' });
+  await food.click();
+  await page.getByLabel('Reward Venue').selectOption('123');
+  await amount.fill('10');
+  await redeem.click();
+  await expect(page.getByText(/Redemption Unconfirmed/)).toBeVisible();
+  await expect(redeem).toHaveCount(0);
+  expect(posts).toHaveLength(3);
+});
+
+test('player controls: switch real leaderboard results at phone width and use named settings switches', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  await page.route('**/api/commander/leaderboards/active*', route => route.fulfill({ json: { success: true, data: { leaderboards: [
+    { id: 1, name: 'Weekly Hours', period_type: 'weekly', leaderboard_type: 'hours_played', status: 'active', entries: [{ id: 1, rank: 1, score: 32, hours_played: 32, profiles: { display_name: 'NorthPlayer' } }] },
+    { id: 2, name: 'Monthly Points', period_type: 'monthly', leaderboard_type: 'tournament_points', status: 'active', entries: [{ id: 2, rank: 1, score: 96, points_earned: 96, profiles: { display_name: 'SouthPlayer' } }] },
+  ] } } }));
+  await page.goto('/hub/commander/leaderboard/3706');
+  await expect(page.getByText('NorthPlayer').first()).toBeVisible();
+  await page.getByRole('button', { name: /Monthly Points/i }).click();
+  await expect(page.getByText('SouthPlayer').first()).toBeVisible();
+  await expect(page.getByText('NorthPlayer')).toHaveCount(0);
+  await noSidewaysScroll(page, 'board controls');
+  await page.getByRole('combobox', { name: called('Period') }).selectOption('weekly');
+  await expect(page.getByText('NorthPlayer').first()).toBeVisible();
+  let saves = 0;
+  await page.route('**/api/commander/profile', route => {
+    if (route.request().method() === 'PATCH') {
+      expect(route.request().postDataJSON().settings).toMatchObject({ notifications_waitlist: false, existing: 'kept' });
+      return route.fulfill({ json: { success: ++saves === 2, data: { updated: saves === 2 } } });
+    }
+    return route.fulfill({ json: { success: true, data: { profile: { id: HOST.id, settings: { existing: 'kept', notifications_waitlist: true } } } } });
+  });
+  await page.goto('/hub/commander/profile/settings');
+  const toggle = page.getByRole('switch', { name: called('Waitlist Updates') });
+  await usable(toggle, 'Waitlist Updates');
+  const checked = await toggle.getAttribute('aria-checked');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', String(checked !== 'true'));
+  const save = page.getByRole('button', { name: called('Save Settings') });
+  await save.click();
+  await expect(page.getByText(/Save Unconfirmed/)).toBeVisible();
+  await save.click();
+  await expect(page.getByText('Settings Saved')).toBeVisible();
+});
+
+test('player controls: hand share fallback and analysis respond without demo navigation', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { (window as any).copied = text; } } });
+  });
+  await page.route('**/api/commander/hands/42', route => route.fulfill({ json: { success: true, data: { hand: { hand_number: 42, profit: -12, pot_size: 55, board: ['Ah', 'Ks', 'Qd', '2c', '4s'], created_at: room.date } } } }));
+  let count = 0;
+  await page.route('**/api/commander/hands/42/analyze', route => ++count === 1
+    ? route.fulfill({ status: 503, json: { success: false } })
+    : route.fulfill({ json: { success: true, data: { analysis: 'Check the river' } } }));
+  const path = '/hub/commander/hand-history/42';
+  await page.goto(path + '?private=1');
+  await page.getByRole('button', { name: called('Share Hand') }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).copied)).toBe(new URL(path, baseURL).href);
+  const analysis = page.getByRole('button', { name: /Analyze With GodMode/i });
+  await expect(page.getByText('-$12', { exact: true })).toBeVisible();
+  await analysis.click();
+  await expect(page.getByText(/Analysis Unavailable/)).toBeVisible();
+  await analysis.click();
+  await expect(page.getByText('Check the river')).toBeVisible();
+  await noSidewaysScroll(page, 'hand actions');
+});
+
+test('player controls: upcoming and live tabs match real tournament states', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const tournaments = ['scheduled', 'registration', 'paused', 'running', 'final_table'].map((status, i) => ({
+    id: 'event-' + i, name: 'Game ' + i, status, scheduled_start: room.date, guaranteed_pool: 100, poker_venues: { name: 'North' },
+  }));
+  let registered = false;
+  await page.route('**/api/commander/tournaments?*', route => route.fulfill({ json: { success: true, data: { tournaments } } }));
+  await page.route('**/api/commander/tournaments/my', route => route.fulfill({ json: { success: true, data: {
+    registrations: registered ? [{ tournament_id: 'event-1', status: 'registered' }] : [],
+  } } }));
+  await page.route('**/api/commander/tournaments/event-1/entries', route => {
+    registered = true;
+    return route.fulfill({ json: { success: true, data: { entry: { status: 'registered' } } } });
+  });
+  await page.goto('/hub/commander/tournaments');
+  const button = (name: string) => page.getByRole('button', { name: called(name) });
+  await button('Live Now').click();
+  await expect(button('View Live')).toHaveCount(3);
+  await noSidewaysScroll(page, 'live events');
+  await button('Upcoming').click();
+  await expect(page.getByText('Game 0')).toBeVisible();
+  await expect(button('View Live')).toHaveCount(0);
+  await button('Register Now').click();
+  await expect(page.getByText(/Successfully Registered For Game 1/i)).toBeVisible();
+  await button('My Tournaments').click();
+  await expect(page.getByRole('heading', { name: called('Game 1') })).toBeVisible();
+  await expect(page.getByText('Game 0')).toHaveCount(0);
+});
+
+test('host actions: a seat request reflects the server waitlist and can be withdrawn', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const replies: string[] = [];
+  await page.route(`**/events/${GAME_ID}/rsvp`, async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const { response } = route.request().postDataJSON();
+    replies.push(response);
+    return route.fulfill({ json: { rsvp: { response: response === 'yes' ? 'waitlist' : 'no' } } });
+  });
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}`);
+  const join = page.getByRole('button', { name: called("I'm In") }).first();
+  await join.click();
+  await expect(page.getByText('Waitlisted', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: called('Cancel') }).first().click();
+  await expect(join).toBeVisible();
+  expect(replies).toEqual(['yes', 'no']);
+});
+
+for (const tool of ['home-game-director', 'home-game-kit']) {
+  test(`home game tools: ${tool} reports clipboard and storage results accurately`, async ({ browser, baseURL }) => {
+    const page = await open(browser, baseURL!, null, '/tools/' + tool);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+        writeText: async () => { throw new Error('Access denied'); },
+      } });
+      document.execCommand = () => false;
+      const save = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'sp_saved_spots_v1') throw new Error('Storage full');
+        return save.call(this, key, value);
+      };
+    });
+    const link = page.getByRole('button', { name: called('Copy Shareable Scenario Link') });
+    const manual = page.locator('label[role=status] textarea[readonly]');
+    await link.first().click();
+    await expect(manual.first()).toHaveValue(new RegExp('/tools/' + tool));
+    await page.getByRole('button', { name: /Copy Reddit . Discord Markdown/i }).click();
+    await expect(manual.first()).toHaveValue(/Interactive Solver Link:/);
+    if (tool === 'home-game-kit') {
+      await link.last().click();
+      await expect(manual.last()).toHaveValue(/home-game-kit[?].*preset=/);
+    }
+    await page.getByTestId('calculator-share-cta-' + tool).click();
+    await expect(page.locator('label[role=status] input[readonly]')).toHaveValue(/utm_campaign=calc_spot/);
+    await page.getByRole('button', { name: called('Pin Spot To Favorites') }).click();
+    await expect(page.getByText(/Could not update saved spots/i)).toBeVisible();
+    await expect(page.getByText(/Pinned To Favorites!/i)).toHaveCount(0);
+    await page.evaluate(() => {
+      (navigator.clipboard as any).writeText = async (text: string) => { (window as any).copied = text; };
+    });
+    await link.first().click();
+    await expect(page.getByRole('button', { name: /Copied Scenario Link!/i })).toBeVisible();
+    expect(await page.evaluate(() => (window as any).copied)).toContain('/tools/' + tool);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(WIDTH);
+  });
+}
+
+test('nearby home games: navigation and location labels stay inside the chrome', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, null, '/hub/home-games/near-me');
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 820 });
+    for (const control of [
+      page.locator('a[href="/hub/home-games/in"]').filter({ hasText: /^Home Games$/i }).first(),
+      page.getByRole('link', { name: called('Host A Game') }).first(),
+      page.getByRole('button', { name: called('Use My Location') }),
+    ]) {
+      await expect(control).toBeVisible();
+      const fits = await control.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth &&
+          el.scrollWidth <= el.clientWidth + 1 && [...el.children].every(child => {
+            const box = child.getBoundingClientRect();
+            return box.left >= rect.left && box.right <= rect.right;
+          });
+      });
+      expect(fits, await control.innerText() + ' at ' + width).toBe(true);
+    }
   }
 });

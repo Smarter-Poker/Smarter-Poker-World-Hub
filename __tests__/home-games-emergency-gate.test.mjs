@@ -294,7 +294,7 @@ test('World roster removal requires a normalized server-authorized membership id
   assert.match(source, /row\?\.can_remove === true[\s\S]*Boolean\(memberId\)/);
   assert.match(source, /!\['follower', 'owner', 'host'\]\.includes\(relationship\)/);
   assert.match(source, /!\['owner', 'host'\]\.includes\(role\)/);
-  assert.match(source, /\{p\.can_remove && p\.member_id && \(/);
+  assert.match(source, /\{p\.can_remove && p\.member_id && p\.user_id !== viewerId && \(/);
   assert.match(source, /requestRemove\(p\.member_id, p\.display_name\)/);
   assert.match(source, /await handleRemove\(removeTarget\.id\)/);
   assert.doesNotMatch(source, /handleRemove\(p\.member_id \|\| p\.id\)/);

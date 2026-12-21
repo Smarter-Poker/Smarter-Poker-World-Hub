@@ -119,7 +119,20 @@ export default async function handler(req, res) {
     const emailSha256 = hashEmailForCrm(email);
     const phoneSha256 = hashPhoneForLeadMatch(phone);
     if (!emailSha256 && !phoneSha256) continue;
-    const offerType = inferKingsClubAdOfferFromCampaign({ adName: adName || '' });
+    let offerType = inferKingsClubAdOfferFromCampaign({ adName: adName || '' });
+    if (!offerType && supabase && (evt.adId || evt.formId)) {
+      try {
+        const keys = [evt.adId, evt.formId].filter(Boolean);
+        const { data: mapped } = await supabase
+          .from('club_invite_ad_offer_map')
+          .select('offer_type')
+          .in('ad_or_campaign_id', keys.slice(0, 4))
+          .limit(1);
+        if (Array.isArray(mapped) && mapped[0]?.offer_type) {
+          offerType = inferKingsClubAdOfferFromCampaign({ offer: mapped[0].offer_type }) || null;
+        }
+      } catch { /* non-blocking ad_offer_map fallback */ }
+    }
     const prefillToken = sealPrefillToken({
       firstName,
       lastName,

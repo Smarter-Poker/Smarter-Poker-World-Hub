@@ -213,6 +213,23 @@ export default function ClubCommanderSeoHubPage() {
             >
               Free Room Audit Score
             </Link>
+            <Link
+              href="/club-commander/blind-structures"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Printable Blind Sheets
+            </Link>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
             {COMMANDER_HUB.highlights.map((h) => (
