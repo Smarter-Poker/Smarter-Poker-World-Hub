@@ -240,8 +240,13 @@ async function handler(req, res) {
         // Rides this existing hourly schedule (zero net-new crons). Isolated try/catch.
         let kingsClubAdOffers = null;
         try {
+            // sendBulkEmail delegates to dailyDigest/delivery.mjs which requires `to` to be an array.
+            const sendAdOfferBulkEmail = (opts = {}) => sendBulkEmail({
+                ...opts,
+                to: Array.isArray(opts.to) ? opts.to : (opts.to ? [opts.to] : []),
+            });
             kingsClubAdOffers = await runKingsClubAdOfferSweep(sb, {
-                sendEmail: sendBulkEmail,
+                sendEmail: sendAdOfferBulkEmail,
                 sendSms,
                 log: (m) => console.log(m),
             });
