@@ -408,6 +408,45 @@ export default function ClubCommanderSeoHubPage() {
           </div>
         </section>
 
+        <section aria-labelledby="commander-cities" style={{ marginBottom: 28 }}>
+          <h2 id="commander-cities" style={{ fontSize: 20, color: '#f8fafc', marginBottom: 12 }}>
+            Club Commander Software By Major U.S. Poker City
+          </h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {[
+              { slug: 'las-vegas', label: 'Las Vegas (NV)' },
+              { slug: 'austin', label: 'Austin (TX)' },
+              { slug: 'houston', label: 'Houston (TX)' },
+              { slug: 'los-angeles', label: 'Los Angeles (CA)' },
+              { slug: 'miami', label: 'Miami (FL)' },
+              { slug: 'tampa', label: 'Tampa (FL)' },
+              { slug: 'dallas', label: 'Dallas (TX)' },
+              { slug: 'san-antonio', label: 'San Antonio (TX)' },
+              { slug: 'detroit', label: 'Detroit (MI)' },
+              { slug: 'atlantic-city', label: 'Atlantic City (NJ)' },
+            ].map((ct) => (
+              <Link
+                key={ct.slug}
+                href={`/club-commander/cities/${ct.slug}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: 44,
+                  padding: '8px 14px',
+                  background: '#0a1a2b',
+                  border: '1px solid rgba(148,184,224,0.28)',
+                  color: '#38bdf8',
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                {ct.label}
+              </Link>
+            ))}
+          </div>
+        </section>
+
         <section aria-labelledby="commander-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 22 }}>
           <h2 id="commander-faq" style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>
             Club Commander Frequently Asked Questions
