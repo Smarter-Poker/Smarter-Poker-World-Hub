@@ -54,7 +54,7 @@ import { dockAccount, dockAccountLabel } from '../../src/components/messenger/do
 import { organizeConversations } from '../../src/lib/messengerOrganization.mjs';
 import { createMessengerSendOperation, restoreMessengerSendOperations, messengerOperationMessage,
     mergeMessengerPendingMessages, reconcileMessengerMessage, acknowledgeMessengerSend,
-    performMessengerSend, saveMessengerSendOperation } from '../../src/lib/messengerSendOperation.mjs';
+    performMessengerSend, saveMessengerSendOperation, takeClearedDraftRevision } from '../../src/lib/messengerSendOperation.mjs';
 import { dockFailureText } from '../../src/components/messenger/dock/dockState.mjs';
 
 
@@ -479,7 +479,7 @@ function MessengerPage() {
     // overwritten to Offline by every channel sync that did not include them,
     // so a person active anywhere else on Smarter.Poker read Offline here.
     const isActiveOtherOnline = !!activeConversation?.isJarvis || (!!activeOtherId && mergedOnlineUsers.has(activeOtherId));
-    const { controller: continuity, edit: editContinuity, flush: flushContinuity } = useMessengerContinuity({
+    const { controller: continuity, edit: editContinuity, flush: flushContinuity, beginSend: beginDraftSend, endSend: endDraftSend } = useMessengerContinuity({
         actorId: user?.id, scope: workspaceKey, identityRef: authIdentityRef,
         workspace: { workspace: workspaceSelection.clubId ? 'club' : 'social', clubId: workspaceSelection.clubId, folder: workspaceSelection.folder },
     });
@@ -2120,8 +2120,14 @@ function MessengerPage() {
         }
     };
 
-    const runSendOperation = async (operation) => {
-        if (!operation || authIdentityRef.current !== operation.actorId) return null;
+    // `draftTicket` is set when this send also clears the draft it was written
+    // from (useMessengerContinuity beginSend): the draft's revision goes with
+    // the send and the server's answer is taken without a separate save.
+    const runSendOperation = async (operation, draftTicket = null) => {
+        if (!operation || authIdentityRef.current !== operation.actorId) {
+            if (draftTicket) endDraftSend(draftTicket, { sent: false });
+            return null;
+        }
         const scope = workspaceRef.current;
         const generation = authGenerationRef.current;
         const current = () => authGenerationRef.current === generation && authIdentityRef.current === operation.actorId
@@ -2139,7 +2145,7 @@ function MessengerPage() {
         try {
             const receipt = await performMessengerSend(operation, {
                 storage: localStorage, currentActor: () => authGenerationRef.current === generation ? authIdentityRef.current : null,
-                changed,
+                changed, draftRevision: draftTicket?.revision,
                 send: body => {
                     if (authGenerationRef.current !== generation || authIdentityRef.current !== operation.actorId) throw new Error('Account Changed');
                     return authedFetch('/api/messenger/send-message', {
@@ -2149,6 +2155,7 @@ function MessengerPage() {
                     });
                 },
             });
+            if (draftTicket) endDraftSend(draftTicket, { sent: Boolean(receipt), clearedRevision: takeClearedDraftRevision(operation) });
             if (current()) {
                 if (receipt) {
                     loadConversationsRef.current?.(operation.actorId, { invalidate: true });
@@ -2158,6 +2165,7 @@ function MessengerPage() {
             }
             return receipt;
         } catch (error) {
+            if (draftTicket) endDraftSend(draftTicket, { sent: false });
             operation.status = 'failed';
             changed(operation);
             if (current()) setToast({ type: 'error', message: 'Message Could Not Be Saved For Retry. Please Check Browser Storage.' });
@@ -2183,8 +2191,9 @@ function MessengerPage() {
         try { saveMessengerSendOperation(localStorage, operation); }
         catch { setToast({ type: 'error', message: 'Message Could Not Be Saved For Retry. Your Draft Was Kept.' }); return null; }
         sendOperationsRef.current.set(operation.requestId, operation);
-        options.onRecorded?.();
-        return runSendOperation(operation);
+        // onRecorded may hand back a draft ticket (handleSendMessage).
+        const draftTicket = options.onRecorded?.() || null;
+        return runSendOperation(operation, draftTicket);
     };
     sendOperationRef.current = queueMessengerSend;
 
@@ -2351,12 +2360,20 @@ function MessengerPage() {
                     selectedWelcome.current = null;
                     setConsumedWelcome(requestId);
                 }
-                if (controls.consumeDraft) continuity.clearDraftIfUnchanged(conversationId, draftOwner);
+                // The composer empties now. The draft on the account is cleared
+                // by the send itself; only when that is not possible (no ticket)
+                // is it cleared the old way, with a save of its own.
+                let draftTicket = null;
+                if (controls.consumeDraft) {
+                    draftTicket = beginDraftSend(conversationId, draftOwner);
+                    if (!draftTicket) continuity.clearDraftIfUnchanged(conversationId, draftOwner);
+                }
                 else if (draftOwner.replyToId) editContinuity(conversationId, 'draft', { text: draftOwner.text, replyToId: null });
                 setReplyToMessage(null);
                 controls.onRecorded?.();
                 if (historyWindowRef.current.hasNewer) void loadMessages(conversationId, { latest: true });
                 stickToBottomRef.current = true;
+                return draftTicket;
             } });
         } finally {
             if (sendLockRef.current === sendOwner) sendLockRef.current = null;

@@ -16,7 +16,9 @@ const OUTBOX = '77777777-7777-4777-8777-777777777777';
 // Execute the maintained route with only its external I/O replaced. Database
 // atomicity and concurrent duplicate writes have separate PostgreSQL coverage.
 function fixture(options = {}) {
-    const calls = [], deliveries = [], access = [], presence = [];
+    const calls = [], deliveries = [], access = [], presence = [], draftAccess = [];
+    // The sender's draft for this conversation, as the database holds it.
+    const draft = { text: 'Fixture Draft', replyToId: null, revision: 4, ...options.draft };
     let sendCount = 0;
     const db = {
         from(table) {
@@ -48,6 +50,19 @@ function fixture(options = {}) {
         },
         async rpc(name, args) {
             calls.push({ name, args });
+            // The same compare-and-set the real function does: a write is
+            // accepted only against the revision it expects.
+            if (name === 'fn_messenger_continuity_write') {
+                if (options.draftClear === 'throw') throw new Error('Fixture Draft Transport Failure');
+                if (options.draftClear === 'error') return { data: null, error: { code: '08006', message: 'Fixture Draft Unavailable' } };
+                if (options.draftClear === 'hang') return new Promise(() => {});
+                if (options.draftClear === 'malformed') return { data: { success: true } };
+                if (args.p_field !== 'draft' || args.p_expected_revision !== draft.revision) {
+                    return { data: { success: false, field: args.p_field, revision: draft.revision, value: { text: draft.text, replyToId: draft.replyToId } } };
+                }
+                Object.assign(draft, args.p_value, { revision: draft.revision + 1 });
+                return { data: { success: true, field: 'draft', revision: draft.revision, value: args.p_value } };
+            }
             if (options.rpcThrow) throw new Error('Fixture Transport Failure');
             if (options.rpcError) return { data: null, error: options.rpcError };
             if (options.receipt !== undefined) return { data: options.receipt };
@@ -56,7 +71,17 @@ function fixture(options = {}) {
                 push_outbox_ids: args.p_content.startsWith('[CALL_RECEIPT]') ? [] : [OUTBOX] } };
         },
     };
+    // The real draft writer, with only its workspace lookup replaced.
+    const continuityServer = { exports: {} };
+    new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync('src/lib/messengerContinuityServer.mjs', 'utf8'), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText)(() => ({ getMessengerWorkspace: async (_db, userId, request) => {
+        draftAccess.push({ userId, request });
+        if (options.draftClear === 'denied') throw Object.assign(new Error('Workspace Unavailable'), { status: 403 });
+        return { conversation: { id: request.conversationId } };
+    } }), continuityServer, continuityServer.exports);
     const mocks = {
+        clearDraftAfterSend: continuityServer.exports.clearDraftAfterSend,
         randomUUID: () => REQUEST,
         createClient: () => db,
         getServerUserWithFallback: async () => ({ user: options.unauthenticated ? null : { id: USER } }),
@@ -91,7 +116,7 @@ function fixture(options = {}) {
     const module = { exports: {} };
     new Function('require', 'module', 'exports', 'process', 'console', code)(
         () => mocks, module, module.exports, { env: { SUPABASE_SERVICE_ROLE_KEY: 'local-fixture' } }, { warn() {} });
-    return { calls, deliveries, access, presence, db, async run(body = {}, request = {}) {
+    return { calls, deliveries, access, presence, db, draft, draftAccess, async run(body = {}, request = {}) {
         let status = 200, payload;
         await module.exports.default({ method: 'POST', headers: { authorization: 'Bearer local-fixture' },
             body: { conversationId: CONVERSATION, requestId: REQUEST, content: 'Fixture Message', ...body }, ...request }, {
@@ -418,11 +443,106 @@ test('unavailable or incomplete request enrichment cannot silently break committ
     }
 });
 
+// A SEND CLEARS ITS DRAFT (2026-12-20). Every sent message used to be followed
+// by a second request that emptied the draft. The send does it now, after the
+// message is committed, through the same writer and revision check as any
+// other draft save.
+const SENT = { success: true, msgId: MESSAGE, content: 'Fixture Message', requestId: REQUEST, replayed: false };
+const draftWrites = f => f.calls.filter(call => call.name === 'fn_messenger_continuity_write');
+
+test('a send carrying the draft\'s current revision clears that draft and returns its new revision', async () => {
+    const f = fixture();
+    const result = await f.run({ expectedDraftRevision: 4 });
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.payload, { ...SENT, draftRevision: 5 }, 'every existing field is unchanged; one is added');
+    assert.deepEqual([f.draft.text, f.draft.replyToId, f.draft.revision], ['', null, 5]);
+    assert.deepEqual(draftWrites(f).map(call => call.args), [{ p_user_id: USER, p_conversation_id: CONVERSATION, p_field: 'draft',
+        p_expected_revision: 4, p_value: { text: '', replyToId: null } }], 'the sender\'s own draft, in this conversation, at the revision sent');
+    assert.deepEqual(f.draftAccess, [{ userId: USER, request: { workspace: 'resolve', conversationId: CONVERSATION } }], 'the writer repeats its own access check');
+    const names = f.calls.filter(call => call.name).map(call => call.name);
+    assert.deepEqual(names, ['fn_send_message_once', 'fn_messenger_continuity_write'], 'only after the message is committed');
+    assert.equal(f.deliveries.length, 1); assert.equal(f.presence.length, 1);
+    // The message itself is what it always was.
+    assert.deepEqual(f.calls.find(call => call.name === 'fn_send_message_once').args, {
+        p_conversation_id: CONVERSATION, p_sender_id: USER, p_request_id: REQUEST, p_content: 'Fixture Message',
+        p_message_type: 'text', p_metadata: {}, p_notification_preview: 'Fixture Message' });
+});
+
+test('a replayed send clears nothing, even when it carries a revision that would match', async () => {
+    const f = fixture();
+    await f.run({ expectedDraftRevision: 4 });
+    Object.assign(f.draft, { text: 'A Newer Draft', revision: 6 });
+    const retry = await f.run({ expectedDraftRevision: 6 });
+    assert.deepEqual(retry.payload, { ...SENT, replayed: true });
+    assert.equal(draftWrites(f).length, 1, 'only the first, committed send touched the draft');
+    assert.deepEqual([f.draft.text, f.draft.revision], ['A Newer Draft', 6]);
+});
+
+test('a draft changed on another device is left alone and the send still succeeds', async () => {
+    const f = fixture({ draft: { text: 'Changed On Another Device', revision: 7 } });
+    const result = await f.run({ expectedDraftRevision: 4 });
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.payload, SENT, 'no revision is returned, so the client clears the draft itself');
+    assert.deepEqual([f.draft.text, f.draft.revision], ['Changed On Another Device', 7]);
+    assert.equal(f.deliveries.length, 1);
+});
+
+for (const draftClear of ['throw', 'error', 'denied', 'malformed', 'hang']) {
+    test(`a draft clear that ends in "${draftClear}" never fails or holds up the sent message`, async () => {
+        const f = fixture({ draftClear });
+        const started = Date.now();
+        const result = await f.run({ expectedDraftRevision: 4 });
+        assert.equal(result.status, 200);
+        assert.deepEqual(result.payload, SENT);
+        assert.ok(Date.now() - started < 4000, 'the answer waits a bounded time at most');
+        assert.equal(f.calls.filter(call => call.name === 'fn_send_message_once').length, 1);
+        assert.equal(f.deliveries.length, 1, 'push delivery is unaffected');
+        assert.deepEqual([f.draft.text, f.draft.revision], ['Fixture Draft', 4]);
+    });
+}
+
+test('absent or malformed draft information is harmless: the send is exactly what it was', async () => {
+    for (const expectedDraftRevision of [undefined, null, '4', -1, 4.5, Number.MAX_SAFE_INTEGER + 1, {}, [4], true]) {
+        const f = fixture();
+        const result = await f.run(expectedDraftRevision === undefined ? {} : { expectedDraftRevision });
+        assert.equal(result.status, 200, String(expectedDraftRevision));
+        assert.deepEqual(result.payload, SENT);
+        assert.equal(draftWrites(f).length, 0);
+        assert.equal(f.draftAccess.length, 0);
+    }
+});
+
+test('a send that is refused or fails never reaches the draft', async () => {
+    for (const options of [{ unauthenticated: true }, { participant: 'missing' }, { blocked: true }, { limited: true }, { workspaceStatus: 403 },
+        { rpcError: { code: '42501' } }, { rpcThrow: true }, { receipt: { success: false } }]) {
+        const f = fixture(options);
+        const result = await f.run({ expectedDraftRevision: 4 });
+        assert.notEqual(result.payload?.success, true, JSON.stringify(options));
+        assert.equal(draftWrites(f).length, 0, JSON.stringify(options));
+        assert.deepEqual([f.draft.text, f.draft.revision], ['Fixture Draft', 4]);
+    }
+});
+
+test('the draft clear sits after the message commit and every earlier check keeps its place', () => {
+    const route = fs.readFileSync('pages/api/messenger/send-message.js', 'utf8');
+    const order = ["applyRateLimit(req, res, LIMITS.write)", "if (!token) return res.status(401)", "getServerUserWithFallback(req, getSupabase())",
+        ".from('social_conversation_participants')", "authorizeMessengerConversation(getSupabase(), userId, conversationId)", ".from('messenger_blocked')",
+        "rpc('fn_send_message_once'", "|| (!rpcResult.notifications_committed && (!rpcResult.replayed || outboxIds.length !== 0))) throw unavailable();",
+        "clearDraftAfterSend(getSupabase(), userId, conversationId, expectedDraftRevision)", "stampSenderPresence(getSupabase(), userId)",
+        "deliverCommittedMessagePushes(getSupabase(), userId, requestId, outboxIds)", "await draftCleared", "return res.json({ success: true, msgId: realMsgId"];
+    const positions = order.map(text => route.indexOf(text));
+    assert.ok(positions.every(position => position >= 0), `missing: ${order.filter((_, index) => positions[index] < 0)}`);
+    assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+    assert.match(route, /const draftCleared = !rpcResult\.replayed && Number\.isSafeInteger\(expectedDraftRevision\) && expectedDraftRevision >= 0\n/);
+});
+
 test('a welcome committed by another sender returns a conflict without another dispatch', async () => {
     const f = fixture({ rpcError: { code: '23505', message: 'Club Member Already Welcomed' } });
-    const result = await f.run();
+    const result = await f.run({ expectedDraftRevision: 4 });
     assert.equal(result.status, 409);
     assert.equal(result.payload.code, 'already_welcomed');
     assert.equal(f.deliveries.length, 0);
     assert.equal(f.presence.length, 0);
+    assert.equal(draftWrites(f).length, 0);
+    assert.deepEqual([f.draft.text, f.draft.revision], ['Fixture Draft', 4]);
 });
