@@ -31,6 +31,7 @@ import { buildAdIdRoiLeaderboard } from '../../src/lib/meta/adCreativeRoi.mjs';
 import {
     summarizeMetaLeadPipeline,
     summarizeClientAuthErrors,
+    summarizeSmsOtpDelivery,
     buildCampaignFunnelCsv,
 } from '../../src/lib/acquisition/metaLeadPipelineSummary.mjs';
 import {
@@ -114,26 +115,64 @@ export async function getServerSideProps({ req, res }) {
             const q = adm
                 .from('admin_audit_log')
                 .select('id, admin_user_id, actor_role, action, target_id, details, created_at')
-                .eq('target_type', 'club_invite_ticket_queue')
+                .in('target_type', ['club_invite_ticket_queue', 'step2_recovery', 'meta_lead_recovery'])
                 .order('created_at', { ascending: false })
-                .limit(20);
+                .limit(25);
             return Promise.resolve(q).catch(() => ({ data: [] }));
         } catch {
             return Promise.resolve({ data: [] });
         }
     };
     const ssrCutoff7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const safeMetaLeadsQuery = () => {
+    const safeMetaLeadsQuery = async () => {
         try {
+            if (typeof adm.rpc === 'function') {
+                const rpcRes = await Promise.resolve(adm.rpc('fn_lead_pipeline_7d_summary', { p_window_days: 7 })).catch(() => null);
+                if (rpcRes && !rpcRes.error && rpcRes.data && typeof rpcRes.data === 'object' && Number.isFinite(Number(rpcRes.data.total))) {
+                    return { rpcSummary: rpcRes.data, data: [] };
+                }
+            }
             const q = adm
                 .from('meta_lead_ads_intake')
                 .select('created_at, welcome_email_sent_at, followup_24h_email_id, followup_72h_email_id, matched_user_id, followups_cancelled_at, encrypted_prefill, offer_type')
                 .gte('created_at', ssrCutoff7d)
                 .order('created_at', { ascending: false })
                 .limit(500);
+            return await Promise.resolve(q).catch(() => ({ data: [] }));
+        } catch {
+            return { data: [] };
+        }
+    };
+    const safeSmsOtpLogsQuery = () => {
+        try {
+            const q = adm
+                .from('sms_otp_send_log')
+                .select('outcome, provider_error_code')
+                .gte('created_at', ssrCutoff7d)
+                .limit(1000);
             return Promise.resolve(q).catch(() => ({ data: [] }));
         } catch {
             return Promise.resolve({ data: [] });
+        }
+    };
+    const safeSmsReceiptsQuery = () => {
+        try {
+            const q = adm
+                .from('sms_delivery_receipts')
+                .select('status, error_code')
+                .gte('created_at', ssrCutoff7d)
+                .limit(1000);
+            return Promise.resolve(q).catch(() => ({ data: [] }));
+        } catch {
+            return Promise.resolve({ data: [] });
+        }
+    };
+    const safeRetentionSummaryQuery = () => {
+        try {
+            if (typeof adm.rpc !== 'function') return Promise.resolve({ data: null });
+            return Promise.resolve(adm.rpc('fn_real_human_retention_summary', { p_window_days: 30 })).catch(() => ({ data: null }));
+        } catch {
+            return Promise.resolve({ data: null });
         }
     };
     const safeClientAuthErrorsQuery = () => {
@@ -153,7 +192,7 @@ export async function getServerSideProps({ req, res }) {
     const realActivityPromise = typeof loadRealHumanSignupActivity === 'function'
         ? Promise.resolve().then(() => loadRealHumanSignupActivity(adm, { windowDays: 7, maxPages: 10, timeoutMs: 4500, includeRecent: true })).catch(() => null)
         : Promise.resolve(null);
-    const [healthRes, heartbeatsRes, errorsRes, realActivity, seoFunnel, offersRes, ticketsRes, funnelRes, auditRes, metaLeadsRes, clientAuthErrRes] = await Promise.all([
+    const [healthRes, heartbeatsRes, errorsRes, realActivity, seoFunnel, offersRes, ticketsRes, funnelRes, auditRes, metaLeadsRes, clientAuthErrRes, smsLogsRes, smsReceiptsRes, retentionRes] = await Promise.all([
         adm.from('signup_health_view').select('*').maybeSingle(),
         adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20),
         adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50),
@@ -168,6 +207,9 @@ export async function getServerSideProps({ req, res }) {
         safeOperatorAuditQuery(),
         safeMetaLeadsQuery(),
         safeClientAuthErrorsQuery(),
+        safeSmsOtpLogsQuery(),
+        safeSmsReceiptsQuery(),
+        safeRetentionSummaryQuery(),
     ]);
     const useCanonicalCounts = Boolean(realActivity?.available === true && realActivity?.truncated === false && realActivity?.realCounts);
     const realNewAccounts = useCanonicalCounts && Number.isSafeInteger(realActivity.realCounts.new_users_7d)
@@ -260,12 +302,20 @@ export async function getServerSideProps({ req, res }) {
             recentSignups,
             providerCompletionMatrix: Array.isArray(realActivity?.providerCompletionMatrix) ? realActivity.providerCompletionMatrix : [],
             recentOperatorActions: Array.isArray(auditRes?.data) ? auditRes.data : [],
-            metaLeadPipeline: typeof summarizeMetaLeadPipeline === 'function'
-                ? summarizeMetaLeadPipeline(Array.isArray(metaLeadsRes?.data) ? metaLeadsRes.data : [])
-                : null,
+            metaLeadPipeline: metaLeadsRes?.rpcSummary
+                || (typeof summarizeMetaLeadPipeline === 'function'
+                    ? summarizeMetaLeadPipeline(Array.isArray(metaLeadsRes?.data) ? metaLeadsRes.data : [])
+                    : null),
             clientAuthErrors: typeof summarizeClientAuthErrors === 'function'
                 ? summarizeClientAuthErrors(Array.isArray(clientAuthErrRes?.data) ? clientAuthErrRes.data : [])
                 : null,
+            smsOtpDelivery: typeof summarizeSmsOtpDelivery === 'function'
+                ? summarizeSmsOtpDelivery(
+                    Array.isArray(smsLogsRes?.data) ? smsLogsRes.data : [],
+                    Array.isArray(smsReceiptsRes?.data) ? smsReceiptsRes.data : [],
+                )
+                : null,
+            retentionSummary: retentionRes?.data && typeof retentionRes.data === 'object' ? retentionRes.data : null,
             signupTrend,
             growth,
             attribution,
@@ -445,6 +495,8 @@ export default function SignupHealthDashboard(props) {
         recentOperatorActions: Array.isArray(props.recentOperatorActions) ? props.recentOperatorActions : [],
         metaLeadPipeline: props.metaLeadPipeline || null,
         clientAuthErrors: props.clientAuthErrors || null,
+        smsOtpDelivery: props.smsOtpDelivery || null,
+        retentionSummary: props.retentionSummary || null,
         signupTrend: props.signupTrend || null,
         growth: props.growth || null,
         kingsClubInvites: props.kingsClubInvites || null,
@@ -544,6 +596,8 @@ export default function SignupHealthDashboard(props) {
                 recentOperatorActions: Array.isArray(json.recentOperatorActions) ? json.recentOperatorActions : [],
                 metaLeadPipeline: json.metaLeadPipeline || prev.metaLeadPipeline || null,
                 clientAuthErrors: json.clientAuthErrors || prev.clientAuthErrors || null,
+                smsOtpDelivery: json.smsOtpDelivery || prev.smsOtpDelivery || null,
+                retentionSummary: json.retentionSummary || prev.retentionSummary || null,
                 signupTrend: json.signupTrend !== undefined ? json.signupTrend : prev.signupTrend,
                 growth: json.growth || prev.growth || null,
                 kingsClubInvites: json.kingsClubInvites || null,
@@ -922,6 +976,8 @@ export default function SignupHealthDashboard(props) {
                 funnel={state.kingsClubAdFunnel}
                 metaLeadPipeline={state.metaLeadPipeline}
                 clientAuthErrors={state.clientAuthErrors}
+                smsOtpDelivery={state.smsOtpDelivery}
+                retentionSummary={state.retentionSummary}
             />
 
             <AttributionScorecard
@@ -3126,7 +3182,7 @@ function PersonalInviteLinkBuilderCard() {
     );
 }
 
-function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors }) {
+function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, smsOtpDelivery, retentionSummary }) {
     const totals = funnel?.totals || { click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0, first_hand: 0 };
     const diagnostics = funnel?.diagnostics || {};
     const health = funnel?.health || null;
@@ -3364,8 +3420,8 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors }) {
                         <div style={{ display: 'grid', gap: 6, fontSize: 13, color: '#dbeafe' }}>
                             <div>Total Leads: <strong>{metaLeadPipeline.total}</strong> · Matched Signups: <strong>{metaLeadPipeline.matchedSignups}</strong> ({metaLeadPipeline.matchRatePct ?? 0}%)</div>
                             <div>Welcome Emails Sent: <strong>{metaLeadPipeline.welcomeSent}</strong> ({metaLeadPipeline.welcomeRatePct ?? 0}%) · Prefill Sealed: <strong>{metaLeadPipeline.withPrefill}</strong></div>
-                            <div>24h / 71h Follow-Ups Scheduled: <strong>{metaLeadPipeline.followup24hScheduled}</strong> / <strong>{metaLeadPipeline.followup72hScheduled}</strong> ({metaLeadPipeline.followupScheduleRatePct ?? 0}%)</div>
-                            <div>Unmatched &gt;24h: <strong style={{ color: metaLeadPipeline.unmatchedOver24h > 0 ? '#fca5a5' : '#65e8aa' }}>{metaLeadPipeline.unmatchedOver24h}</strong> · Auto-Cancelled On Signup: <strong>{metaLeadPipeline.followupsCancelled}</strong></div>
+                            <div>24h / 71h Follow-Ups Covered: <strong>{metaLeadPipeline.followup24hScheduled}</strong> / <strong>{metaLeadPipeline.followup72hScheduled}</strong> ({metaLeadPipeline.followupScheduleRatePct ?? 0}%{Number(metaLeadPipeline.watcherFollowup24hSent || 0) > 0 ? `, ${metaLeadPipeline.watcherFollowup24hSent} Via Watcher` : ''})</div>
+                            <div>Unmatched &gt;24h: <strong style={{ color: Number(metaLeadPipeline.unmatchedMissing24hFollowup ?? metaLeadPipeline.unmatchedOver24h) > 0 ? '#fca5a5' : '#65e8aa' }}>{metaLeadPipeline.unmatchedOver24h}</strong>{metaLeadPipeline.unmatchedMissing24hFollowup !== undefined ? ` (${metaLeadPipeline.unmatchedMissing24hFollowup} Missing 24h)` : ''} · Bounced: <strong>{Number(metaLeadPipeline.bounced || 0)}</strong> · Replied: <strong>{Number(metaLeadPipeline.replied || 0)}</strong></div>
                             {Array.isArray(metaLeadPipeline.byOffer) && metaLeadPipeline.byOffer.length > 0 && (
                                 <div style={{ fontSize: 12, color: '#94a3b8' }}>
                                     Offers: {metaLeadPipeline.byOffer.map((o) => `${o.offerType} (${o.count})`).join(' · ')}
@@ -3395,6 +3451,57 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors }) {
                         </div>
                     ) : (
                         <p style={{ ...S.p, color: '#65e8aa', margin: 0 }}>Zero Client-Side Auth Errors Logged In Last 7 Days.</p>
+                    )}
+                </div>
+            </div>
+
+            <div className={consoleStyles.responsiveGrid} style={{ ...S.attrTablesGrid, marginTop: 14 }}>
+                <div data-testid="sms-otp-delivery-card" style={{ border: '1px solid #223b56', padding: 14, background: '#071423' }}>
+                    <h3 style={{ ...S.attrSubhead, marginTop: 0 }}>SMS OTP Delivery &amp; Carrier Health (7d)</h3>
+                    {smsOtpDelivery && Number(smsOtpDelivery.logsTotal || 0) > 0 ? (
+                        <div style={{ display: 'grid', gap: 6, fontSize: 13, color: '#dbeafe' }}>
+                            <div>Codes Sent: <strong>{smsOtpDelivery.sent}</strong> · Rate-Limited: <strong>{smsOtpDelivery.rateLimited}</strong> · Provider Errors: <strong style={{ color: smsOtpDelivery.providerErrors > 0 ? '#fca5a5' : '#65e8aa' }}>{smsOtpDelivery.providerErrors}</strong></div>
+                            <div>Carrier Receipts: <strong>{smsOtpDelivery.delivered}</strong> Delivered / <strong>{smsOtpDelivery.failed}</strong> Failed ({smsOtpDelivery.deliveryPct ?? '-'}%)</div>
+                            {Array.isArray(smsOtpDelivery.topErrorCodes) && smsOtpDelivery.topErrorCodes.length > 0 && (
+                                <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                                    Top Carrier Codes: {smsOtpDelivery.topErrorCodes.map((e) => `${e.code} (${e.count})`).join(' · ')}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <p style={{ ...S.p, color: '#aabcc4', margin: 0 }}>No SMS OTP Logs Recorded In Last 7 Days.</p>
+                    )}
+                </div>
+
+                <div data-testid="provider-retention-card" style={{ border: '1px solid #223b56', padding: 14, background: '#071423' }}>
+                    <h3 style={{ ...S.attrSubhead, marginTop: 0 }}>Player Return Retention By Provider (30d)</h3>
+                    {Array.isArray(retentionSummary?.providers) && retentionSummary.providers.length > 0 ? (
+                        <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Player Retention By Provider">
+                            <table style={S.table}>
+                                <thead>
+                                    <tr>
+                                        <th style={S.th}>Provider</th>
+                                        <th style={S.th}>30d Signups</th>
+                                        <th style={S.th}>Day 1</th>
+                                        <th style={S.th}>Day 3</th>
+                                        <th style={S.th}>Day 7</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {retentionSummary.providers.map((row) => (
+                                        <tr key={row.provider}>
+                                            <td style={S.td}><code>{row.provider}</code></td>
+                                            <td style={S.td}>{row.signups}</td>
+                                            <td style={S.td}>{row.d1Pct == null ? '-' : `${row.d1Pct}%`}</td>
+                                            <td style={S.td}>{row.d3Pct == null ? '-' : `${row.d3Pct}%`}</td>
+                                            <td style={S.td}>{row.d7Pct == null ? '-' : `${row.d7Pct}%`}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    ) : (
+                        <p style={{ ...S.p, color: '#aabcc4', margin: 0 }}>Retention Cohort Summary Unavailable.</p>
                     )}
                 </div>
             </div>

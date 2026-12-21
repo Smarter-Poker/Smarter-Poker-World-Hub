@@ -115,12 +115,26 @@ export default async function handler(req, res) {
         const errors1h = Number(data?.errors_1h ?? 0);
         const errors24h = Number(data?.errors_24h ?? 0);
 
+        let chicagoHour = 12;
+        try {
+            chicagoHour = Number(
+                new Intl.DateTimeFormat('en-US', {
+                    timeZone: 'America/Chicago',
+                    hour: 'numeric',
+                    hour12: false,
+                }).format(new Date()),
+            );
+        } catch {
+            chicagoHour = 12;
+        }
+        const isDaytimeCentral = chicagoHour >= 9 && chicagoHour < 23;
+
         let status = 'ok';
         const reasons = [];
         if (new24h === 0) {
             status = 'degraded';
             reasons.push('no signups in 24h');
-        } else if (new1h === 0) {
+        } else if (new1h === 0 && (new24h < 5 || isDaytimeCentral)) {
             status = 'warn';
             reasons.push('no signups in 1h');
         }

@@ -91,7 +91,10 @@ export default async function handler(req, res) {
     const lastName = (typeof body.lastName === 'string' && body.lastName.trim()) || nameParts.slice(1).join(' ') || '';
     const phoneSha256 = hashPhoneForLeadMatch(cleanPhone);
     const emailSha256 = hashEmailForCrm(cleanEmail);
-    const rawLeadId = typeof body.leadgenId === 'string' ? body.leadgenId.trim() : '';
+    const rawLeadCandidate = body.leadgenId ?? body.leadgen_id ?? body.leadId;
+    const rawLeadId = (typeof rawLeadCandidate === 'string' || typeof rawLeadCandidate === 'number')
+      ? String(rawLeadCandidate).trim()
+      : '';
     const adId = typeof body.adId === 'string' && body.adId.trim() ? body.adId.trim().slice(0, 64) : null;
     const adgroupId = typeof body.adgroupId === 'string' && body.adgroupId.trim() ? body.adgroupId.trim().slice(0, 64) : null;
     const formId = typeof body.formId === 'string' && body.formId.trim() ? body.formId.trim().slice(0, 64) : null;

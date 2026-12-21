@@ -188,3 +188,57 @@ export function buildCampaignFunnelCsv(campaigns = [], adIdLeaderboard = []) {
 
   return `${lines.join('\n')}\n`;
 }
+
+export function summarizeSmsOtpDelivery(otpLogs = [], receipts = [], { windowDays = 7 } = {}) {
+  const logs = Array.isArray(otpLogs) ? otpLogs : [];
+  const recs = Array.isArray(receipts) ? receipts : [];
+  let sent = 0;
+  let rateLimited = 0;
+  let providerErrors = 0;
+  const errorCounts = new Map();
+
+  for (const row of logs) {
+    if (!row || typeof row !== 'object') continue;
+    const outcome = String(row.outcome || '').trim().toLowerCase();
+    if (outcome === 'sent') sent += 1;
+    else if (outcome === 'rate_limited') rateLimited += 1;
+    if (row.provider_error_code) {
+      providerErrors += 1;
+      const code = String(row.provider_error_code).trim().slice(0, 32);
+      if (code) errorCounts.set(code, (errorCounts.get(code) || 0) + 1);
+    }
+  }
+
+  let delivered = 0;
+  let failed = 0;
+  for (const r of recs) {
+    if (!r || typeof r !== 'object') continue;
+    const st = String(r.status || '').trim().toLowerCase();
+    if (st === 'delivered') delivered += 1;
+    else if (st === 'failed' || st === 'undelivered') failed += 1;
+    if (r.error_code) {
+      const code = String(r.error_code).trim().slice(0, 32);
+      if (code) errorCounts.set(code, (errorCounts.get(code) || 0) + 1);
+    }
+  }
+
+  const resolvedReceipts = delivered + failed;
+  const topErrorCodes = [...errorCounts.entries()]
+    .sort((a, b) => (b[1] !== a[1] ? b[1] - a[1] : a[0].localeCompare(b[0])))
+    .slice(0, 5)
+    .map(([code, count]) => ({ code, count }));
+
+  return {
+    windowDays,
+    logsTotal: logs.length,
+    sent,
+    rateLimited,
+    providerErrors,
+    receiptsTotal: recs.length,
+    delivered,
+    failed,
+    deliveryPct: pct(delivered, resolvedReceipts),
+    topErrorCodes,
+  };
+}
+

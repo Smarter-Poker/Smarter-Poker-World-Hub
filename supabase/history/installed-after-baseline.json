@@ -2271,6 +2271,12 @@
       "installedName": "kings_club_ad_offer_hardening_rpcs"
     },
     {
+      "path": "supabase/migrations/20261221002046_wave7_lead_pipeline_match_sync_and_retention_rpcs.sql",
+      "sha256": "00b510ab27837242ebfb07d7773b4221e13fde7a98aaa465eb6f8ebe18803a19",
+      "installedVersion": "20261221002046",
+      "installedName": "wave7_lead_pipeline_match_sync_and_retention_rpcs"
+    },
+    {
       "path": "supabase/migrations/20261220213033_kings_club_ad_offer_hardening_triggers.sql",
       "sha256": "f5e7ba46380786c265f2ea740bc56e225b1b227a7cc990a8bdc9a24e6eae6f0b",
       "installedVersion": "20261220213033",
