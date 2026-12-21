@@ -254,8 +254,17 @@ test('the refusal counter keeps a refusal on the production site only', () => {
         resetRefusalsForTest();
         return size;
     };
-    assert.equal(counted(PRODUCTION), 1);
-    for (const [name, env] of NOT_PRODUCTION) assert.equal(counted(env), 0, name);
+    // The counter is server-only and returns at once where a `window` exists. Another file in the same
+    // process may have left one behind, so take it away for this test and put it back afterwards.
+    const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window');
+    const savedWindow = globalThis.window;
+    delete globalThis.window;
+    try {
+        assert.equal(counted(PRODUCTION), 1);
+        for (const [name, env] of NOT_PRODUCTION) assert.equal(counted(env), 0, name);
+    } finally {
+        if (hadWindow) globalThis.window = savedWindow;
+    }
 });
 
 test('one function decides, and it says production only for the live site', () => {
