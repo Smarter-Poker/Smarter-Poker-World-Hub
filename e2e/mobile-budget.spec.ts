@@ -290,12 +290,11 @@ for (const route of ROUTES) {
         const rect = el.getBoundingClientRect();
         const frame = el.closest('.sp-header-frame')!;
         const frameRect = frame.getBoundingClientRect();
-        const brandRect = frame.querySelector('.sp-header-brand')!.getBoundingClientRect();
         return {
           name: el.getAttribute('aria-label'), width: rect.width, height: rect.height,
           left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
           centerY: rect.top + rect.height / 2,
-          brandCenterY: brandRect.top + brandRect.height / 2,
+          frameCenterY: frameRect.top + frameRect.height / 2,
           frameTop: frameRect.top, frameBottom: frameRect.bottom,
         };
       });
@@ -337,7 +336,7 @@ for (const route of ROUTES) {
       expect(target.right, `${route} header ${target.name} right edge`).toBeLessThanOrEqual(375);
       expect(target.top, `${route} header ${target.name} top edge`).toBeGreaterThanOrEqual(target.frameTop);
       expect(target.bottom, `${route} header ${target.name} bottom edge`).toBeLessThanOrEqual(target.frameBottom);
-      expect(Math.abs(target.centerY - target.brandCenterY), `${route} header ${target.name} moved to a second row`).toBeLessThan(1);
+      expect(Math.abs(target.centerY - target.frameCenterY), `${route} header ${target.name} moved to a second row`).toBeLessThan(1);
       if (index > 0) {
         expect(metrics.headerTargets[index - 1].right, `${route} adjacent header targets overlap`).toBeLessThanOrEqual(target.left + 0.5);
       }
@@ -420,14 +419,20 @@ test('approved header keeps labels, badges and artwork inside one row at phone a
       const state = `${width}px ${isVip ? 'VIP' : 'standard'}`;
       expect(geometry.width).toBe(width);
       expect(Math.abs(geometry.height - Math.min(112, Math.max(68, width * 0.084)))).toBeLessThan(1);
-      expect(Math.abs((geometry.brand.left + geometry.brand.right) / 2 - width / 2)).toBeLessThan(1);
-      expect(geometry.wordmark.top, state).toBeGreaterThanOrEqual(geometry.brand.top - 0.5);
-      expect(geometry.wordmark.bottom, state).toBeLessThanOrEqual(geometry.brand.bottom + 0.5);
+      if (width < 600) {
+        // Owner (2026-12-21): hide the middle Smarter.Poker wordmark on mobile.
+        expect(geometry.brand.width, `${state} wordmark must be hidden on mobile`).toBe(0);
+        expect(geometry.brand.height, `${state} wordmark must be hidden on mobile`).toBe(0);
+      } else {
+        expect(Math.abs((geometry.brand.left + geometry.brand.right) / 2 - width / 2)).toBeLessThan(1);
+        expect(geometry.wordmark.top, state).toBeGreaterThanOrEqual(geometry.brand.top - 0.5);
+        expect(geometry.wordmark.bottom, state).toBeLessThanOrEqual(geometry.brand.bottom + 0.5);
+        expect(Math.abs(geometry.brand.centerY - geometry.centerY), `${state} wordmark is vertically off-center`).toBeLessThan(1);
+      }
       expect(geometry.overflow, `${state} header causes sideways scrolling`).toBe(0);
       expect(geometry.avatarBorder).toBe('1px');
       expect(Math.abs(geometry.photoWidth - geometry.photoHeight)).toBeLessThan(0.5);
       expect(geometry.buttons).toHaveLength(isVip ? 8 : 7);
-      expect(Math.abs(geometry.brand.centerY - geometry.centerY), `${state} wordmark is vertically off-center`).toBeLessThan(1);
       for (const button of geometry.buttons) {
         expect(button.width, `${state} ${button.name} target width`).toBeGreaterThanOrEqual(width < 600 ? 24 : 44);
         expect(button.height, `${state} ${button.name} target height`).toBeGreaterThanOrEqual(44);
@@ -435,7 +440,7 @@ test('approved header keeps labels, badges and artwork inside one row at phone a
         expect(button.right, `${state} ${button.name} right edge`).toBeLessThanOrEqual(geometry.right);
         expect(button.top, `${state} ${button.name} top edge`).toBeGreaterThanOrEqual(geometry.top);
         expect(button.bottom, `${state} ${button.name} bottom edge`).toBeLessThanOrEqual(geometry.bottom);
-        expect(Math.abs(button.centerY - geometry.brand.centerY), `${state} ${button.name} moved to a second row`).toBeLessThan(1);
+        expect(Math.abs(button.centerY - geometry.centerY), `${state} ${button.name} moved to a second row`).toBeLessThan(1);
         for (const text of button.text) {
           const key = state + ' ' + button.name + ' ' + text.text;
           expect(text.left, key + ' left edge').toBeGreaterThanOrEqual(button.left - 0.5);
@@ -454,9 +459,17 @@ test('approved header keeps labels, badges and artwork inside one row at phone a
         expect(button.art.top, `${state} ${button.name} artwork escapes its target`).toBeGreaterThanOrEqual(button.top - 0.5);
         expect(button.art.bottom, `${state} ${button.name} artwork escapes its target`).toBeLessThanOrEqual(button.bottom + 0.5);
       }
-      // Keep the wordmark between the left controls and the profile too;
-      // checking buttons alone could miss a logo painted underneath them.
-      const orderedRegions = [...geometry.buttons.slice(0, 3), geometry.brand, ...geometry.buttons.slice(3)];
+      if (width < 600) {
+        // Owner (2026-12-21): Back and Hub must sit vertically even with the right-side icons on mobile.
+        const rightIconCenterY = geometry.buttons[3].art.centerY;
+        expect(Math.abs(geometry.buttons[1].art.centerY - rightIconCenterY), `${state} Back button vertically misaligned with right icons`).toBeLessThan(1.5);
+        expect(Math.abs(geometry.buttons[2].art.centerY - rightIconCenterY), `${state} Hub button vertically misaligned with right icons`).toBeLessThan(1.5);
+      }
+      // Keep the wordmark between the left controls and the profile on desktop;
+      // on mobile the wordmark is hidden so check button ordering directly.
+      const orderedRegions = width < 600
+        ? geometry.buttons
+        : [...geometry.buttons.slice(0, 3), geometry.brand, ...geometry.buttons.slice(3)];
       for (let index = 1; index < orderedRegions.length; index += 1) {
         expect(orderedRegions[index - 1].right, `${state} adjacent header controls or wordmark overlap`).toBeLessThanOrEqual(orderedRegions[index].left + 0.5);
       }

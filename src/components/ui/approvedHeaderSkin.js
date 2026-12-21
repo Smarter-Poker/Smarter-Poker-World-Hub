@@ -298,18 +298,19 @@ export const approvedHeaderCss = `
 .sp-header-short-name { display: none; }
 @media (max-width: 599px) {
   .sp-header-frame[data-header-theme='cobalt'] {
-    --sp-header-brand-track: 60fr;
+    --sp-header-brand-track: 8fr;
     --sp-header-phone-room: 26px;
     padding: 2px;
     border-width: 3px;
   }
-  [data-header-theme='cobalt'] .sp-header-brand { padding: 0 3%; }
-  [data-header-theme='cobalt'] .sp-header-brand::before,
-  [data-header-theme='cobalt'] .sp-header-brand::after { display: none; }
-  [data-header-theme='cobalt'] .sp-header-left { grid-template-columns: .7fr 1fr 1fr; gap: 0; }
+  /* Owner (2026-12-21): hide the squeezed Smarter.Poker wordmark on mobile
+     and raise Back/Hub to sit even with Menu and the right-side icons. */
+  [data-header-theme='cobalt'] .sp-header-brand { display: none; }
+  [data-header-theme='cobalt'] .sp-header-left { grid-template-columns: .7fr 1fr 1.075fr; gap: 2px; }
   [data-header-theme='cobalt'] .sp-header-actions { grid-template-columns: minmax(32px, 1fr) minmax(31px, 1.08fr) 1fr 1fr; }
-  [data-header-theme='cobalt'] .approved-global-header__menu,
-  [data-header-theme='cobalt'] .sp-header-actions .sp-header-button { padding-bottom: 15px; }
+  [data-header-theme='cobalt'] .sp-header-button { padding-bottom: 15px; }
+  [data-header-theme='cobalt'] .sp-header-nav-art--back { max-width: min(100%, calc((var(--sp-header-surface-height) - 32px) * 398 / 223)); }
+  [data-header-theme='cobalt'] .sp-header-nav-art--hub { max-width: min(100%, calc((var(--sp-header-surface-height) - 32px) * 428 / 223)); }
   /* The narrowest VIP Inbox is 26px. Linux system-ui made 99+ wider
      than its slot. Use the caption's compact type and keep all digits. */
   [data-header-theme='cobalt'] .sp-header-badge {
@@ -325,7 +326,7 @@ export const approvedHeaderCss = `
     letter-spacing: -.03em;
   }
   .sp-header-frame[data-header-theme='cobalt'][data-membership='vip'] {
-    --sp-header-brand-track: 51fr;
+    --sp-header-brand-track: 8fr;
     --sp-header-phone-room: 18px;
   }
   [data-header-theme='cobalt'][data-membership='vip'] .sp-header-actions {
