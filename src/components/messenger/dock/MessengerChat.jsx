@@ -142,7 +142,8 @@ export default function MessengerChat({ actorId, identity, conversation, service
         return continuityOwner.get(actorId, conversation.dockWorkspace || { workspace: 'social' }, { storage,
             broadcast: services.broadcastSync, listen: services.listenBroadcast,
             request: async body => {
-                const response = await services.request('/api/messenger/continuity', { method: 'POST', body: JSON.stringify(body), actorId, currentActor: () => identity.current });
+                // A save must survive the tab closing (pagehide, tab hidden), as on the full page.
+                const response = await services.request('/api/messenger/continuity', { method: 'POST', body: JSON.stringify(body), actorId, currentActor: () => identity.current, ...(body?.action === 'write' ? { keepalive: true } : {}) });
                 let data = null;
                 try { data = await response.json(); } catch { data = { success: false, error: 'Change Could Not Be Saved' }; }
                 return { ok: response.ok, status: response.status, body: data };

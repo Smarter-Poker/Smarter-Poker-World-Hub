@@ -403,3 +403,9 @@ test('both surfaces send through the batcher and the page still flushes on every
     assert.equal(DOCK_DRAFT_SAVE_DELAY_MS, FULL_PAGE_DRAFT_SAVE_DELAY_MS);
     assert.equal(read('src/lib/messengerContinuity.mjs'), read('src/components/messenger/dock/messengerContinuity.mjs'), 'the two controller copies stay identical');
 });
+
+test('the dock sends its saves so that they survive the tab closing', async () => {
+    const { readFileSync } = await import('node:fs');
+    const chat = readFileSync(new URL('../src/components/messenger/dock/MessengerChat.jsx', import.meta.url), 'utf8');
+    assert.match(chat, /services\.request\('\/api\/messenger\/continuity',[^\n]*body\?\.action === 'write' \? \{ keepalive: true \} : \{\}/);
+});
