@@ -111,7 +111,7 @@ test('the limiter counts every refusal and nothing else', () => {
         globalThis.fetch = saved.fetch; resetRefusalsForTest();
     }
     const limiter = read('src/lib/apiRateLimit.js');
-    assert.match(limiter, /if \(!rep\.ok\) noteRefusal\(req\.url, /);
+    assert.match(limiter, /if \(!rep\.ok\) \{[\s\S]{0,400}noteRefusal\(req\.url, /);
     assert.match(limiter, /noteRefusal\(`durable:\$\{String\(key\)/, 'the durable limiter records its refusals too');
     assert.doesNotMatch(read('src/lib/rateLimitRefusals.mjs'), /from ['"]node:|require\(/, 'this module is in the browser build graph');
 });
@@ -297,4 +297,122 @@ test('the digest asks for attention at ONE unreadable counter, not at fifty', ()
     const calm = { attention: [], needs_attention: [] };
     addLimiterRefusalAttention(calm, { day: '2026-12-21', total: 3, route_count: 1, routes: [{ route: '/api/a', refusals: 3, caps: ['30/60000'] }] });
     assert.doesNotMatch(JSON.stringify(calm), /limiter_refusals_high/);
+});
+
+// ── Where a refusal came from, and route names that survive (2026-12-21) ────
+import { pendingRefusalSources, refusalPage } from '../src/lib/rateLimitRefusals.mjs';
+
+test('a long route NAME is kept; only a long run holding a digit is treated as an id', () => {
+    assert.equal(refusalRoute('/api/club-arena/my-pending-chip-offer'), '/api/club-arena/my-pending-chip-offer');
+    assert.equal(refusalRoute('/api/club-arena/smart-recommendations?club=1'), '/api/club-arena/smart-recommendations');
+    assert.equal(refusalRoute('/api/x/eyJhbGciOiJFUzI1NiIsImtpZCI6IjEyMyJ9'), '/api/x/:id', 'a token-like run still goes');
+    assert.equal(refusalRoute('/api/x/4d1f0c1e-aaaa-bbbb-cccc-000000000001/y'), '/api/x/:id/y');
+    assert.equal(refusalRoute('/api/x/12345'), '/api/x/:id');
+});
+
+test('the page a refusal came from is kept without its query string or ids', () => {
+    assert.equal(refusalPage('https://smarter.poker/hub/messenger?c=4d1f0c1e-aaaa-bbbb-cccc-000000000001'), '/hub/messenger');
+    assert.equal(refusalPage('https://smarter.poker/hub/social-pages/4d1f0c1e-aaaa-bbbb-cccc-000000000001/manage'), '/hub/social-pages/:id/manage');
+    assert.equal(refusalPage(undefined), 'unknown');
+    assert.equal(refusalPage('not a url at all ://'), 'notaurlatall://'.replace(/[^A-Za-z0-9/:._[\]-]/g, ''));
+});
+
+test('each refusal is also recorded by page and signed-in state, sent in the same batch after the totals', async () => {
+    resetRefusalsForTest();
+    const calls = [];
+    const fetch = async (url, options) => { calls.push({ url, body: JSON.parse(options.body) }); return { ok: true, status: 200, json: async () => 1 }; };
+    let release;
+    const deps = { env: KEY, fetch, defer: null, alert: async () => 0, sleep: () => new Promise(resolve => { release = resolve; }) };
+    noteRefusal('/api/messenger/get-conversations', '120/60000', deps, { page: 'https://smarter.poker/hub/club-arena/table/123456', signedIn: true });
+    noteRefusal('/api/messenger/get-conversations', '120/60000', deps, { page: 'https://smarter.poker/hub/club-arena/table/987654', signedIn: true });
+    noteRefusal('/api/messenger/get-conversations', '120/60000', deps, { page: 'https://smarter.poker/hub/messenger', signedIn: false });
+    noteRefusal('/api/x', '30/60000', deps);
+    assert.deepEqual([...pendingRefusalSources()].sort(), [
+        ['/api/messenger/get-conversations 120/60000 /hub/club-arena/table/:id in', 2],
+        ['/api/messenger/get-conversations 120/60000 /hub/messenger out', 1],
+    ]);
+    release();
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls.map(c => c.url.split('/rpc/')[1]), ['fn_record_rate_limit_refusals', 'fn_record_rate_limit_refusal_sources']);
+    assert.deepEqual(calls[0].body.p_rows.find(r => r.route.endsWith('get-conversations')), { route: '/api/messenger/get-conversations', cap: '120/60000', n: 3 }, 'totals are unchanged');
+    assert.deepEqual(calls[1].body.p_rows, [
+        { route: '/api/messenger/get-conversations', cap: '120/60000', page: '/hub/club-arena/table/:id', caller: 'in', n: 2 },
+        { route: '/api/messenger/get-conversations', cap: '120/60000', page: '/hub/messenger', caller: 'out', n: 1 },
+    ]);
+    assert.equal(pendingRefusalSources().size, 0);
+    resetRefusalsForTest();
+});
+
+test('a failed detail send never loses or delays the totals', async () => {
+    resetRefusalsForTest();
+    const calls = [];
+    const fetch = async url => { calls.push(url); if (url.includes('refusal_sources')) throw new Error('down'); return { ok: true, status: 200, json: async () => 1 }; };
+    noteRefusal('/api/a', '30/60000', { env: KEY, fetch, defer: null, alert: async () => 0, sleep: async () => {} }, { page: '/hub', signedIn: true });
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(calls.length, 2);
+    assert.equal(pendingRefusals().size, 0, 'the totals were stored and are not sent twice');
+    resetRefusalsForTest();
+});
+
+// ── Digest: where it came from, and the quarterly cap review (2026-12-21) ───
+import { isCapReviewDay, loadCapReview } from '../src/lib/dailyDigest/assemble.mjs';
+
+function reviewDb(tables) {
+    return { from(name) {
+        const filters = [];
+        const q = {
+            select() { return q; },
+            eq(col, v) { filters.push(r => r[col] === v); return q; },
+            in(col, vs) { filters.push(r => vs.includes(r[col])); return q; },
+            gte(col, v) { filters.push(r => r[col] >= v); return q; },
+            lte(col, v) { filters.push(r => r[col] <= v); return q; },
+            order() { return q; },
+            limit() { return Promise.resolve({ data: (tables[name] || []).filter(r => filters.every(f => f(r))), error: tables[name] ? null : { message: 'missing' } }); },
+        };
+        return q;
+    } };
+}
+
+test('the digest says which page a route was mostly refused from and how much was signed in', async () => {
+    const day = '2026-12-22';
+    const sb = reviewDb({
+        api_rate_limit_refusals: [{ day, route: '/api/club-arena/my-pending-chip-offer', cap: '120/60000', refusals: 119 }],
+        api_rate_limit_refusal_sources: [
+            { day, route: '/api/club-arena/my-pending-chip-offer', page: '/hub/club-arena/table/:id', caller: 'in', refusals: 100 },
+            { day, route: '/api/club-arena/my-pending-chip-offer', page: '/hub/club-arena', caller: 'out', refusals: 19 },
+        ],
+    });
+    const loaded = await loadLimiterRefusals(sb, day);
+    assert.deepEqual(loaded.routes[0].from, { page: '/hub/club-arena/table/:id', refusals: 100, signed_in_share: 84 });
+    assert.equal(loaded.review, undefined, 'no review on an ordinary day');
+    const rows = limiterRefusalRows({ limiter_refusals: loaded });
+    assert.match(rows[1][2], /Mostly from \/hub\/club-arena\/table\/:id \(100\); 84% signed in/);
+    const noDetail = await loadLimiterRefusals(reviewDb({ api_rate_limit_refusals: [{ day, route: '/api/a', cap: '30/60000', refusals: 3 }] }), day);
+    assert.equal(noDetail.routes[0].from, undefined, 'a missing detail table never breaks the totals');
+    assert.equal(noDetail.total, 3);
+});
+
+test('four times a year the digest lists every route refused in the last 90 days', async () => {
+    assert.deepEqual(['2027-01-01', '2027-04-01', '2027-07-01', '2027-10-01', '2027-01-02', '2027-02-01'].map(isCapReviewDay), [true, true, true, true, false, false]);
+    const rows90 = [
+        { day: '2026-12-30', route: '/api/a', cap: '30/60000', refusals: 40 },
+        { day: '2026-12-31', route: '/api/a', cap: '30/60000', refusals: 5 },
+        { day: '2026-11-15', route: '/api/b', cap: '120/60000', refusals: 500 },
+        { day: '2026-09-01', route: '/api/old', cap: '30/60000', refusals: 9 },
+    ];
+    const review = await loadCapReview(reviewDb({ api_rate_limit_refusals: rows90 }), '2027-01-01');
+    assert.equal(review.since, '2026-10-03');
+    assert.deepEqual(review.routes, [
+        { route: '/api/a', refusals: 45, days: 2, caps: ['30/60000'] },
+        { route: '/api/b', refusals: 500, days: 1, caps: ['120/60000'] },
+    ], 'most days first; older than 90 days left out');
+    const loaded = await loadLimiterRefusals(reviewDb({ api_rate_limit_refusals: [...rows90, { day: '2027-01-01', route: '/api/a', cap: '30/60000', refusals: 1 }] }), '2027-01-01');
+    assert.ok(loaded.review);
+    const text = limiterRefusalRows({ limiter_refusals: loaded }).map(r => r.join(' | ')).join('\n');
+    assert.match(text, /Quarterly Cap Review/);
+    assert.match(text, /Review: \/api\/a \| 46 \| 3 days; cap 30\/60000/);
+    assert.doesNotMatch(text, /\u2014/);
 });
