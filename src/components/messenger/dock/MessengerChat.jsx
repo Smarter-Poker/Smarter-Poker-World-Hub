@@ -8,7 +8,7 @@ import { requestCall } from '../../calls/CallProvider';
 import { messengerPreviewText } from '../../../lib/messengerPreview.mjs';
 import { dockFailureText, dockName, dockAccount, dockAccountLabel } from './dockState.mjs';
 import { visibleMessageBoundary, isMessageId, CONTINUITY_PREFIX } from './messengerContinuity.mjs';
-import { createMessengerSendOperation, restoreMessengerSendOperations, performMessengerSend,
+import { createMessengerSendOperation, restoreMessengerSendOperations, performMessengerSend, takeClearedDraftRevision,
     mergeMessengerPendingMessages, reconcileMessengerMessage, messengerOperationMessage, acknowledgeMessengerSend } from './messengerSendOperation.mjs';
 import { persistReadWithRetry, readFailureMessage } from '../../../lib/messengerReadRetry.mjs';
 import { encodeMessageMedia, extractMediaDimensions, extractReplyPrefix, formatReplyQuote, isVisualMediaKind, mediaThumbnailUrl, parseMessageMedia, resolveUploadMedia, videoPreviewUrl } from '../../../lib/messenger/messageMedia.mjs';
@@ -124,7 +124,6 @@ export default function MessengerChat({ actorId, identity, conversation, service
     const typingSent = useRef(0);
     const readThrough = useRef(null);
     const reading = useRef(false);
-    const positionTimer = useRef(null);
     const hasLoaded = useRef(false);
     const ops = useRef(new Map());
     const request = async (path, body) => {
@@ -137,23 +136,25 @@ export default function MessengerChat({ actorId, identity, conversation, service
     const continuity = useMemo(() => {
         let storage = null;
         try { storage = window.localStorage; } catch { /* Controller reports the failure. */ }
+        // The owner announces this controller's saves and ignores its own
+        // announcements, delays and flushes its saves, and quietly resends an
+        // automatic save the server refused (dockContinuityOwner.mjs).
         return continuityOwner.get(actorId, conversation.dockWorkspace || { workspace: 'social' }, { storage,
-            committed: (conversationId, receipt) => services.broadcastSync('smarter_poker_continuity_sync', { actorId, conversationId,
-                workspace: conversation.dockWorkspace || { workspace: 'social' }, receipt: { field: receipt.field, revision: receipt.revision } }),
+            broadcast: services.broadcastSync, listen: services.listenBroadcast,
             request: async body => {
                 const response = await services.request('/api/messenger/continuity', { method: 'POST', body: JSON.stringify(body), actorId, currentActor: () => identity.current });
-                return { ok: response.ok, status: response.status, body: await response.json() };
+                let data = null;
+                try { data = await response.json(); } catch { data = { success: false, error: 'Change Could Not Be Saved' }; }
+                return { ok: response.ok, status: response.status, body: data };
             },
         });
     }, [actorId, id, services, continuityOwner]);
-    const draftTimer = useRef(null);
     const inFlightLoad = useRef(null);
     const loadMutationSeq = useRef(0);
     const draft = continuity.state(id).draft;
     const editDraft = text => {
-        continuity.edit(id, 'draft', { text, replyToId: continuity.state(id).draft.replyToId });
-        clearTimeout(draftTimer.current);
-        draftTimer.current = setTimeout(() => void continuity.write(id, 'draft'), 600);
+        // Saved to the account after a pause in typing (dockContinuityOwner.mjs).
+        continuityOwner.edit(continuity, id, 'draft', { text, replyToId: continuity.state(id).draft.replyToId });
     };
     const load = useCallback(async (before = null, anchor = null) => {
         const isLatestRead = before === null && anchor === null;
@@ -274,25 +275,31 @@ export default function MessengerChat({ actorId, identity, conversation, service
             });
         if (ownsTyping) live.subscribe();
         channel.current = live;
-        const returned = () => { if (document.visibilityState === 'visible') { void load(null, !nearBottom.current ? visibleMessageBoundary(scroll.current)?.first : null); void continuity.read(id); } };
+        // Hiding the tab is leaving: phones often never fire pagehide.
+        const leaving = () => continuityOwner.flush(continuity, id);
+        const returned = () => {
+            if (document.visibilityState === 'hidden') { leaving(); return; }
+            if (document.visibilityState === 'visible') { void load(null, !nearBottom.current ? visibleMessageBoundary(scroll.current)?.first : null); void continuity.read(id); }
+        };
         const stored = event => { if (event.key === `${CONTINUITY_PREFIX}${actorId}:${id}`) continuity.acceptLocal(id); };
-        const stop = services.listenBroadcast('smarter_poker_continuity_sync', event => {
-            if (event?.actorId === actorId && event.conversationId === id) continuity.acceptCommit(id, event.receipt, event.workspace);
-        });
+        const stop = continuityOwner.subscribe(continuity, id);
         document.addEventListener('visibilitychange', returned);
         window.addEventListener('online', returned);
         window.addEventListener('storage', stored);
+        window.addEventListener('pagehide', leaving);
         return () => {
-            clearTimeout(draftTimer.current); clearTimeout(positionTimer.current); void continuity.write(id, 'draft'); void continuity.write(id, 'position');
+            // Closing or minimising the chat saves what is still waiting: the
+            // draft's last words and the reading position.
+            leaving();
             mounted.current = false; ++sequence.current;
             if (uploadAbort.current) { try { uploadAbort.current.abort(); } catch { /* unmounting */ } }
             if (pendingPreviewUrl.current) { URL.revokeObjectURL(pendingPreviewUrl.current); pendingPreviewUrl.current = null; }
             clearTimeout(refreshTimer); clearTimeout(typingTimer.current); stop();
             services.supabase.removeChannel(realtime); if (ownsTyping) services.supabase.removeChannel(live);
             channel.current = null;
-            document.removeEventListener('visibilitychange', returned); window.removeEventListener('online', returned); window.removeEventListener('storage', stored);
+            document.removeEventListener('visibilitychange', returned); window.removeEventListener('online', returned); window.removeEventListener('storage', stored); window.removeEventListener('pagehide', leaving);
         };
-    }, [actorId, id, services, continuity, load]);
+    }, [actorId, id, services, continuity, continuityOwner, load]);
 
     const markVisible = useCallback(async () => {
         if (!engaged || !current() || reading.current || document.visibilityState !== 'visible') return;
@@ -331,19 +338,23 @@ export default function MessengerChat({ actorId, identity, conversation, service
     useEffect(() => { const frame = requestAnimationFrame(() => void markVisible()); return () => cancelAnimationFrame(frame); }, [messages, engaged, markVisible]);
 
     const attempt = async (operation, capturedDraft) => {
+        // The send clears the draft it was written from; the server answers
+        // with the draft's new revision and no separate save follows.
+        const ticket = capturedDraft && !operation.inFlight && !operation.receipt ? continuityOwner.beginSend(continuity, id, capturedDraft) : null;
         try {
-            await performMessengerSend(operation, { storage: window.localStorage, currentActor: () => identity.current,
+            await performMessengerSend(operation, { storage: window.localStorage, currentActor: () => identity.current, draftRevision: ticket?.revision,
                 send: body => services.request('/api/messenger/send-message', { method: 'POST', body, actorId, currentActor: () => identity.current }),
                 changed: changed => {
                     if (!current()) return;
                     setMessages(previous => reconcileMessengerMessage(previous, changed.receipt || messengerOperationMessage(changed)));
                 },
             });
-            if (current() && operation.receipt) {
-                if (capturedDraft) { continuity.clearDraftIfUnchanged(id, capturedDraft); void continuity.write(id, 'draft'); }
-                nearBottom.current = true; void load();
-            }
-        } catch (failure) { if (current()) setError(dockFailureText(failure)); }
+            continuityOwner.endSend(continuity, id, ticket, capturedDraft, { sent: Boolean(operation.receipt), clearedRevision: ticket ? takeClearedDraftRevision(operation) : null });
+            if (current() && operation.receipt) { nearBottom.current = true; void load(); }
+        } catch (failure) {
+            continuityOwner.endSend(continuity, id, ticket, capturedDraft, { sent: false });
+            if (current()) setError(dockFailureText(failure));
+        }
     };
     const send = (content = draft.text, consume = true, metadata = null) => {
         if (!current() || !content.trim() || content.length > 2000) return;
@@ -478,12 +489,13 @@ export default function MessengerChat({ actorId, identity, conversation, service
             {conversation.relationshipTags.map(tag => <p key={tag.clubId}>{tag.label}</p>)}
         </div>}
         {error && <div key="dock-error" className="dock-chat-error" role="alert"><span>{error}</span>{' '}<button type="button" onClick={() => { void load(); void markVisible(); }}>Retry</button></div>}
-        {[...continuity.errors.values()].some(item => !(['draft', 'position'].includes(item.field) && continuity.state(item.conversationId || id)[item.field]?.conflict)) && <div key="dock-sync-error" className="dock-chat-error" role="status"><span>Conversation Sync Needs Attention</span>{' '}<button type="button" onClick={() => { void continuity.read(id); void continuity.write(id, 'draft'); void continuity.write(id, 'position'); }}>Retry</button></div>}
+        {continuityOwner.needsAttention(continuity, id) && <div key="dock-sync-error" className="dock-chat-error" role="status"><span>Conversation Sync Needs Attention</span>{' '}<button type="button" onClick={() => { void continuity.read(id); void continuity.write(id, 'draft'); void continuity.write(id, 'position'); }}>Retry</button></div>}
         <div className="dock-chat-messages" ref={scroll} role="log" aria-label={`Messages With ${name}`} aria-live="polite" onScroll={() => {
             if (scroll.current) nearBottom.current = scroll.current.scrollHeight - scroll.current.clientHeight - scroll.current.scrollTop < 64;
             if (engaged) {
                 const boundary = visibleMessageBoundary(scroll.current);
-                if (boundary) { continuity.edit(id, 'position', { messageId: boundary.first, offset: boundary.offset }); clearTimeout(positionTimer.current); positionTimer.current = setTimeout(() => void continuity.write(id, 'position'), 400); }
+                // Remembered on the device now; saved to the account on leaving.
+                if (boundary) continuityOwner.edit(continuity, id, 'position', { messageId: boundary.first, offset: boundary.offset });
             }
             void markVisible();
         }}>
@@ -508,7 +520,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                             : <Fragment key="dock-text-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<span>{body}</span></Fragment>}
                     </div>
                     {own && <small className="dock-message-status">{message.status === 'sending' ? <span key="status-sending">Sending...</span> : message.status === 'failed' ? <button key="status-failed" type="button" onClick={() => { const operation = ops.current.get(message.request_id); if (operation) void attempt(operation); }}>Not Sent. Retry</button> : message.is_read || message.status === 'read' ? <span key="status-read">Seen</span> : <span key="status-sent">Sent</span>}</small>}
-                    {!message.is_deleted && isMessageId(message.id) && <button type="button" className="dock-reply" aria-label="Reply To Message" onClick={() => { continuity.edit(id, 'draft', { text: draft.text, replyToId: message.id }); composer.current?.focus(); }}><Reply size={14} /></button>}
+                    {!message.is_deleted && isMessageId(message.id) && <button type="button" className="dock-reply" aria-label="Reply To Message" onClick={() => { continuityOwner.edit(continuity, id, 'draft', { text: draft.text, replyToId: message.id }); composer.current?.focus(); }}><Reply size={14} /></button>}
                 </div>;
             })}
             {typing && <div key="dock-typing" className="dock-typing" role="status"><span>{`${name} Is Typing...`}</span></div>}

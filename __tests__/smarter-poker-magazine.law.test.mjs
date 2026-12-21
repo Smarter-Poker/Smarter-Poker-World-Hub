@@ -1700,6 +1700,10 @@ test('MAG LAW 17: competitor online-poker promos/outlets never leak into vault o
                 editorial_score: 85,
             },
         ],
+        // The radar drops a series that ended before the draft date. Pin that date:
+        // read from the wall clock, this fixture's 2026-12-20 end date turned the
+        // law red for every branch at midnight UTC on 2026-12-21.
+        overrides: { nowMs: Date.UTC(2026, 11, 1) },
     });
 
     const fullManifestStr = JSON.stringify(compiledManifest);

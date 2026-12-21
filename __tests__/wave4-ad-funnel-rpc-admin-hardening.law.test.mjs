@@ -28,6 +28,18 @@ import {
   reconcileTicketQueueStatuses,
   evaluateSilentFunnelHealth,
 } from '../src/lib/acquisition/ticketQueueReconcile.mjs';
+import {
+  SIGNUP_ALIAS_PATTERN,
+  buildAliasCandidates,
+  findAvailableAliasSuggestions,
+} from '../src/lib/signupAlias.mjs';
+import { buildSeoFunnelSummary } from '../src/lib/acquisition/seoFunnelRollup.mjs';
+import {
+  classifyAuthErrorBrowser,
+  summarizeMetaLeadPipeline,
+  summarizeClientAuthErrors,
+  buildCampaignFunnelCsv,
+} from '../src/lib/acquisition/metaLeadPipelineSummary.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -521,4 +533,244 @@ test('Wave 5 Law 8: complete-registration merges user_metadata UTMs/offer, signu
     assert.match(src, /71 \* 60 \* 60 \* 1000/, `${rel} must keep Day 3 schedule inside Resend 72h ceiling`);
     assert.match(src, /Day 1 follow-up scheduling failed/, `${rel} must log Day 1 failures`);
   }
+});
+
+test('Wave 6 Law 9: server-verified alias suggestions, zero-stall Step 2, WebOTP, and welcome referral share', async () => {
+  const candidates = buildAliasCandidates('KingFish', 6);
+  assert.ok(candidates.length >= 4);
+  for (const c of candidates) {
+    assert.match(c, SIGNUP_ALIAS_PATTERN);
+    assert.notEqual(c.toLowerCase(), 'kingfish');
+  }
+
+  const taken = new Set(['kingfish', 'kingfish21']);
+  const mockDb = {
+    async rpc(fn, { p_username }) {
+      if (fn === 'is_reserved_username') return { data: false, error: null };
+      if (fn === 'check_username_available') return { data: !taken.has(String(p_username).toLowerCase()), error: null };
+      return { data: false, error: null };
+    },
+  };
+  const verified = await findAvailableAliasSuggestions(mockDb, 'KingFish', { max: 3 });
+  assert.equal(verified.length, 3);
+  assert.ok(!verified.some((v) => taken.has(v.toLowerCase())));
+
+  // Never throws when RPC fails
+  const brokenDb = { async rpc() { throw new Error('rpc down'); } };
+  assert.deepEqual(await findAvailableAliasSuggestions(brokenDb, 'KingFish'), []);
+
+  // Route returns server-verified suggestions when alias is taken
+  const aliasApi = read('pages/api/profile/signup-alias.js');
+  assert.match(aliasApi, /findAvailableAliasSuggestions/);
+  assert.match(aliasApi, /available:\s*false,\s*suggestions/);
+
+  // Signup Step 2 auto-adopts verified suggestion on untouched default collision
+  const signupSrc = read('pages/auth/signup.js');
+  assert.match(signupSrc, /!available && !aliasEditedRef\.current && suggestions\.length > 0/);
+  assert.match(signupSrc, /const verifiedSet = new Set/);
+
+  // Phone verification supports browser WebOTP 1-tap SMS code read
+  const verifyPhoneSrc = read('pages/hub/verify-phone.js');
+  assert.match(verifyPhoneSrc, /OTPCredential/);
+  assert.match(verifyPhoneSrc, /navigator\.credentials/);
+  assert.match(verifyPhoneSrc, /transport:\s*\['sms'\]/);
+
+  // Post-signup welcome card offers 1-tap native share / clipboard referral with telemetry
+  const welcomeSrc = read('src/components/auth/SignupWelcome.jsx');
+  assert.match(welcomeSrc, /signup-welcome-invite-friend/);
+  assert.match(welcomeSrc, /navigator\.share/);
+  assert.match(welcomeSrc, /seo_member_referral_link_copied/);
+});
+
+test('Wave 6 Law 10: KingsClubOfferBanner clearance/session parity, verify-otp chip claim, and seoFunnel 100% cap', () => {
+  const bannerSrc = read('src/components/seo/KingsClubOfferBanner.jsx');
+  assert.match(bannerSrc, /var\(--sp-bottom-nav-height,\s*0px\)/, 'banner must clear mobile BottomNavBar');
+  assert.match(bannerSrc, /if \(!token\) return;/, 'banner must not fire 401 requests for anonymous visitors');
+  assert.match(bannerSrc, /credentials:\s*'include'/, 'banner must send session credentials alongside bearer token');
+  assert.match(bannerSrc, /router\?\.asPath/, 'banner must re-check on navigation');
+  assert.match(bannerSrc, /setOffer\(null\)/, 'banner must clear once offer is claimed');
+
+  const verifyOtpSrc = read('pages/api/sms/verify-otp.js');
+  assert.match(verifyOtpSrc, /fn_claim_club_invite_chip_offers/, 'verify-otp must claim pending club invite chip offers');
+
+  // seoFunnel must never emit impossible >100% conversion rates (live 10/4 = 250% bug)
+  const summary = buildSeoFunnelSummary({
+    seo_local_action_bar_click: 4,
+    seo_quick_signup_opened: 10,
+    seo_quick_signup_oauth_click: 3,
+    seo_quick_signup_email_continue: 2,
+    seo_post_signup_activation_shown: 2,
+  });
+  assert.equal(summary.rates.engagedToSheetPct, 100);
+  assert.equal(summary.rates.sheetToAuthIntentPct, 50);
+  assert.equal(summary.rates.authIntentToActivatedPct, 40);
+});
+
+test('Wave 6 Law 11: funnel first_hand/club_joined sync, chip-offer/client-error alerts, Meta Lead pipeline, and formula-safe CSV', async () => {
+  // 1. reconcileTicketQueueStatuses emits club_joined and first_hand into club_invite_funnel_events
+  const insertedFunnelRows = [];
+  const mockReconcileDb = {
+    from(table) {
+      if (table === 'club_invite_funnel_events') {
+        return {
+          async insert(row) {
+            insertedFunnelRows.push(row);
+            return { error: null };
+          },
+        };
+      }
+      if (table === 'club_invite_ticket_queue') {
+        return {
+          select() {
+            return {
+              or() {
+                return {
+                  order() {
+                    return {
+                      async limit() {
+                        return {
+                          data: [{
+                            id: 'tq-1',
+                            user_id: 'u-w6',
+                            club_id: 'c-kings',
+                            invite_code: 'ZG9YGMZ',
+                            auth_method: 'facebook',
+                            utm_source: 'fb',
+                            utm_campaign: 'kings_summer',
+                            utm_content: 'ad_1',
+                            club_joined: false,
+                            phone_verified: true,
+                            first_hand_played: false,
+                          }],
+                          error: null,
+                        };
+                      },
+                    };
+                  },
+                };
+              },
+              in() { return Promise.resolve({ data: [] }); },
+            };
+          },
+          update() {
+            return { eq: async () => ({ error: null }) };
+          },
+        };
+      }
+      if (table === 'club_members') {
+        return {
+          select() {
+            return { in: async () => ({ data: [{ user_id: 'u-w6', club_id: 'c-kings', hands_played: 3 }] }) };
+          },
+        };
+      }
+      if (table === 'profiles') {
+        return {
+          select() {
+            return { in: async () => ({ data: [{ id: 'u-w6', phone_verified: true, total_hands_played: 3 }] }) };
+          },
+        };
+      }
+      if (table === 'club_invite_attributions') {
+        return {
+          select() {
+            return {
+              gte() {
+                return {
+                  order() {
+                    return { limit: async () => ({ data: [] }) };
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
+      return {
+        select() {
+          return {
+            eq() { return { in: async () => ({ data: [] }) }; },
+            in() { return { limit: async () => ({ data: [] }) }; },
+          };
+        },
+        upsert: async () => ({ error: null }),
+      };
+    },
+  };
+  const rec = await reconcileTicketQueueStatuses(mockReconcileDb, { limit: 10 });
+  assert.equal(rec.clubJoinedSynced, 1);
+  assert.equal(rec.firstHandSynced, 1);
+  assert.deepEqual(
+    insertedFunnelRows.map((r) => r.step).sort(),
+    ['club_joined', 'first_hand'],
+  );
+  assert.equal(insertedFunnelRows[0].utm_campaign, 'kings_summer');
+
+  // 2. evaluateSilentFunnelHealth flags chip_offers_zero_claims and client_auth_errors_spike
+  const pendingOffers = Array.from({ length: 12 }, () => ({ status: 'pending' }));
+  const authCrashes = Array.from({ length: 6 }, () => ({ section: 'signup_oauth_init' }));
+  const mockAlertDb = {
+    from(table) {
+      const chain = (data) => ({
+        select() { return this; },
+        eq() { return this; },
+        gte() { return this; },
+        lte() { return this; },
+        is() { return this; },
+        limit() { return Promise.resolve({ data }); },
+      });
+      if (table === 'club_invite_chip_offers') return chain(pendingOffers);
+      if (table === 'client_crash_log') return chain(authCrashes);
+      return chain([]);
+    },
+    async rpc() {
+      return { data: { counts: { new_users_7d: 0 }, users: [] }, error: null };
+    },
+  };
+  const health = await evaluateSilentFunnelHealth(mockAlertDb, { env: { META_CAPI_TOKEN: 'tok' } });
+  const codes = health.issues.map((i) => i.code);
+  assert.ok(codes.includes('chip_offers_zero_claims'));
+  assert.ok(codes.includes('client_auth_errors_spike'));
+  assert.equal(health.metrics.chipOffers.pending7d, 12);
+  assert.equal(health.metrics.clientAuthErrors.total24h, 6);
+
+  // 3. Pure Meta Lead pipeline, client auth error summary, and formula-safe CSV export
+  const now = Date.parse('2026-12-20T22:00:00Z');
+  const pipeline = summarizeMetaLeadPipeline([
+    { created_at: '2026-12-18T10:00:00Z', welcome_email_sent_at: '2026-12-18T10:00:02Z', followup_24h_email_id: 'e1', followup_72h_email_id: 'e2', matched_user_id: null, encrypted_prefill: 'tok', offer_type: 'chips25' },
+    { created_at: '2026-12-20T20:00:00Z', welcome_email_sent_at: '2026-12-20T20:00:02Z', followup_24h_email_id: null, followup_72h_email_id: null, matched_user_id: 'u1', followups_cancelled_at: '2026-12-20T20:05:00Z', encrypted_prefill: null, offer_type: 'ticket35' },
+  ], { nowMs: now });
+  assert.equal(pipeline.total, 2);
+  assert.equal(pipeline.welcomeRatePct, 100);
+  assert.equal(pipeline.matchRatePct, 50);
+  assert.equal(pipeline.unmatchedOver24h, 1);
+
+  assert.equal(classifyAuthErrorBrowser('Mozilla/5.0 Instagram 300.0'), 'Instagram IAB');
+  assert.equal(classifyAuthErrorBrowser('Mozilla/5.0 FBAN/FBIOS;FBAV/440'), 'Facebook IAB');
+  const errSummary = summarizeClientAuthErrors([
+    { section: 'signup_oauth_init', user_agent: 'Mozilla/5.0 FBAN/FBIOS', created_at: '2026-12-20T21:00:00Z' },
+    { section: 'signup_oauth_init', user_agent: 'Mozilla/5.0 Instagram 300', created_at: '2026-12-18T21:00:00Z' },
+  ], { nowMs: now });
+  assert.equal(errSummary.total7d, 2);
+  assert.equal(errSummary.total24h, 1);
+  assert.equal(errSummary.byFlow[0].flow, 'signup_oauth_init');
+
+  const csv = buildCampaignFunnelCsv(
+    [{ campaign: '=cmd|calc', content: 'ad,1', click: 10, view_step1: 8, oauth_tap: 5, step2_reached: 4, signup_completed: 2, club_joined: 2, first_hand: 1 }],
+    [{ adName: '+evil', offerType: 'chips25', leads: 5, matchedSignups: 2, kingsClubJoined: 2, firstHandPlayed: 1 }],
+  );
+  assert.match(csv, /'=cmd\|calc/, 'CSV must neutralize leading = formula injection');
+  assert.match(csv, /'\+evil/, 'CSV must neutralize leading + formula injection');
+  assert.match(csv, /"ad,1"/, 'CSV must RFC-4180 quote commas');
+
+  // 4. SSR + API parity for metaLeadPipeline, clientAuthErrors, and Export Funnel CSV
+  const authHealthApi = read('pages/api/admin/auth-health-data.js');
+  const signupHealthUi = read('pages/admin/signup-health.js');
+  for (const sym of ['metaLeadPipeline', 'clientAuthErrors', 'summarizeMetaLeadPipeline', 'summarizeClientAuthErrors']) {
+    assert.match(authHealthApi, new RegExp(sym), `auth-health-data.js missing ${sym}`);
+    assert.match(signupHealthUi, new RegExp(sym), `signup-health.js missing ${sym}`);
+  }
+  assert.match(signupHealthUi, /export-funnel-csv-btn/);
+  assert.match(signupHealthUi, /meta-lead-pipeline-card/);
+  assert.match(signupHealthUi, /client-auth-errors-card/);
 });
