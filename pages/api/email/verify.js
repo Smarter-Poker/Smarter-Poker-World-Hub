@@ -69,17 +69,42 @@ export default async function handler(req, res) {
             }
         }
 
+        try {
+            await supabase
+                .from('club_invite_promo_offers')
+                .update({
+                    email_code_hash: null,
+                    email_code_expires_at: null,
+                    email_code_attempts: 0,
+                    email_bounce_reason: null,
+                    updated_at: new Date().toISOString(),
+                })
+                .eq('user_id', check.userId);
+        } catch { /* non-blocking code clear */ }
+
         let granted = false;
         let grantedTicket = false;
+        let ticketRedirectPath = DONE_WITH_TICKET;
         try {
             const { attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+            const fwd = req.headers?.['x-forwarded-for'];
+            const clientIp = typeof fwd === 'string' && fwd.trim()
+                ? fwd.split(',')[0].trim()
+                : String(req.socket?.remoteAddress || '').trim();
             const adOfferRes = await attemptKingsClubAdOfferAutoPayout(supabase, {
                 userId: check.userId,
                 email,
+                clientIp,
             });
             if (adOfferRes?.success && (adOfferRes?.status === 'auto_issued' || adOfferRes?.status === 'already_issued')) {
-                if (adOfferRes.offerType === 'ticket35') grantedTicket = true;
-                else if (adOfferRes.offerType === 'chips25') granted = true;
+                if (adOfferRes.offerType === 'ticket35') {
+                    grantedTicket = true;
+                    if (adOfferRes.nextTournament35?.path) {
+                        ticketRedirectPath = `${adOfferRes.nextTournament35.path}?emailVerified=1&welcome=ticket`;
+                    }
+                } else if (adOfferRes.offerType === 'chips25') {
+                    granted = true;
+                }
             }
         } catch (adOfferThrow) {
             console.warn('[email-verify] Kings Club ad offer auto-payout threw:', adOfferThrow?.message || adOfferThrow);
@@ -93,7 +118,7 @@ export default async function handler(req, res) {
                 console.warn('[email-verify] fn_ca_kingfish_signup_bonus threw:', bonusThrow?.message || bonusThrow);
             }
         }
-        return res.redirect(302, grantedTicket ? DONE_WITH_TICKET : granted ? DONE_WITH_CHIPS : DONE);
+        return res.redirect(302, grantedTicket ? ticketRedirectPath : granted ? DONE_WITH_CHIPS : DONE);
     } catch (err) {
         if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_e) { console.warn('[App] Handled exception:', _e?.message || _e); }

@@ -17,7 +17,10 @@ export const NIGHTLY_ACTIONS = Object.freeze({
     bracket: { methods: ['GET'], auth: 'optional', limit: 'read' },
     match: { methods: ['GET'], auth: 'optional', limit: 'read' },
     'my-run': { methods: ['GET'], auth: 'required', limit: 'read' },
-    play: { methods: ['POST'], auth: 'required', limit: 'write' },
+    // `play` has its own cap, computed from what one round sends
+    // (NIGHTLY_PLAY_LIMIT in requestBudget.mjs): a round is about 33 calls,
+    // which the generic 30-a-minute write cap refused before the last answer.
+    play: { methods: ['POST'], auth: 'required', limit: 'play' },
     results: { methods: ['GET'], auth: 'optional', limit: 'read' },
     receipt: { methods: ['GET'], auth: 'required', limit: 'read' },
     history: { methods: ['GET'], auth: 'required', limit: 'read' },
