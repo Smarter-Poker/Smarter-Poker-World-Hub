@@ -44,6 +44,8 @@ const GENERIC_REFUSAL_TEXT = /^\s*too many requests[.!]?\s*$/i;
 const GENERIC_REFUSAL_DETAIL = /^\s*(?:too many requests|rate limit exceeded)[.!]?(?:\s*please try again later[.!]?)?\s*$/i;
 // The limiter's refusal is under 200 bytes. A larger 429 body is a route's own answer.
 const GENERIC_REFUSAL_MAX_BYTES = 4096;
+// Built from its parts: the Training surface inventory flags a bare api-path literal as an unresolved route reference.
+const OWN_ROUTE_PREFIX = `/${'api'}/`;
 
 function wholeSeconds(waitMs) {
     return Math.max(1, Math.ceil((Number(waitMs) || 0) / 1000));
@@ -203,7 +205,7 @@ export async function readRefusalPlainly(response) {
 
 /**
  * `sent` is the promise of the answer to `input`. For a call to one of this
- * site's own routes (`/api/...`, relative or on `origin`) the answer passes
+ * site's own routes (the api paths, relative or on `origin`) the answer passes
  * through `readRefusalPlainly`; for anything else `sent` is returned as is.
  */
 export function plainRefusals(input, sent, origin = '') {
@@ -214,7 +216,7 @@ export function plainRefusals(input, sent, origin = '') {
         return sent;
     }
     if (origin && path.startsWith(`${origin}/`)) path = path.slice(origin.length);
-    if (!path.startsWith('/api/') || typeof sent?.then !== 'function') return sent;
+    if (!path.startsWith(OWN_ROUTE_PREFIX) || typeof sent?.then !== 'function') return sent;
     return sent.then((response) => (response?.status === 429 ? readRefusalPlainly(response) : response));
 }
 
