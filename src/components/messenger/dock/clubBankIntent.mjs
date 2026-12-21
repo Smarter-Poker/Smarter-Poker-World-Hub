@@ -39,12 +39,16 @@ export function confirmedAgentWalletReceipt(row, amount, kind, destination) {
         Number.isFinite(row.recipient_balance_after) && row.recipient_balance_after >= 0;
 }
 
-export function runAgentWalletOperation({ userId, clubId, targetId, kind, amount, destination }, submit) {
+export function runAgentWalletOperation({ userId, clubId, targetId, kind, amount, destination, claimInto }, submit) {
     if ((kind !== 'club_bank_claim' && !Object.values(sendRoutes).some(entry => entry.kind === kind)) || !Number.isFinite(amount) || amount <= 0 || amount > 1e9 ||
         Math.round(amount * 100) / 100 !== amount) throw new Error('Invalid Club Bank Transfer');
+    // Match Arena. Preserve unresolved old bank claims across upgrades. Tag
+    // new destinations so player -> agent never collides with agent -> bank.
+    const priorReturn = destination === 'promo_wallet' ? 'club_promo_wallet' : 'club_bank';
     const scope = JSON.stringify([
         userId.toLowerCase(), clubId.toLowerCase(), targetId.toLowerCase(),
         kind, 'club_chips', amount.toFixed(2), ...(destination === 'player_wallet' ? [] : [destination]),
+        ...(kind === 'club_bank_claim' && claimInto && claimInto !== priorReturn ? ['claim_into', claimInto] : []),
     ]);
     if (submissions.has(scope)) return submissions.get(scope);
     const request = (async () => {
