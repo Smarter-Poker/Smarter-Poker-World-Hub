@@ -267,6 +267,14 @@ export default function TriviaSettings() {
     });
     const locked = accountBoundaryPending || ['loading', 'saving', 'conflict'].includes(syncStatus);
 
+    // While the account is still loading, the glass holds one short line. Drawing
+    // "Back To Trivia" under it and then swapping in the full settings list pushed
+    // the button from the middle of the screen to below it (layout shift 0.0348 on
+    // a phone, measured 2026-12-21). The button now arrives with the settings.
+    const consoleSecondaryAction = accountBoundaryPending
+        ? null
+        : { label: 'Back To Trivia', onClick: () => router.push('/hub/trivia') };
+
     const persist = async (key, next) => {
         const operationScope = accountOperationScopeRef.current.capture();
         if (operationScope.identity !== (userId || null)) return;
@@ -428,7 +436,7 @@ export default function TriviaSettings() {
                                         <p>Signed-In Changes Autosave To Your Account When Online And Keep A Local Device Copy Offline With Safe Conflict Resolution.</p>
                                     </TriviaHelpButton>
                                 )}
-                                secondaryAction={{ label: 'Back To Trivia', onClick: () => router.push('/hub/trivia') }}
+                                secondaryAction={consoleSecondaryAction}
                             >
                                 <ResponsiveModeArt art={TRIVIA_INTRO_ART.settings} priority />
                                 {accountBoundaryPending ? (

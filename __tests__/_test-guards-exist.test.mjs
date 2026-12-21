@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import './kings-club-ad-offer-autopayout.law.test.mjs';
 // 2026-12-20: Trivia play, answers, the review list and bracket reloads match their limits.
 import './trivia-play-is-never-throttled.law.test.mjs';
+import './refused-requests-explain-and-retry.law.test.mjs';
 import './commander-league-display.test.mjs';
 import './commander-league-player-hardening.test.mjs';
 import './commander-leagues-ecosystem.test.mjs';
@@ -11,6 +12,7 @@ import './commander-leagues-hardening.law.test.mjs';
 import './vercel-build-tests-isolated-from-prod-env.law.test.mjs';
 // 2026-12-20: reels telemetry, uploads, table chat and the video status poll match their limits.
 import './social-reels-table-request-caps.law.test.mjs';
+import './trivia-beacon-cap-and-load-shift.law.test.mjs';
 import './reels-seo.test.mjs';
 import './messenger-reactions-shape.test.mjs';
 import './messenger-friends-hardening.test.mjs';
@@ -1699,6 +1701,7 @@ import './world-hub-perf-and-crash-hardening.law.test.mjs';
 import './invite-signup-branding.test.mjs';
 // 2026-12-20: per-recipient messenger sends are paced, never duplicated, and reported honestly.
 import './share-and-invite-sends-are-paced.law.test.mjs';
+import './money-and-mail-caps-are-counted-across-servers.law.test.mjs';
 import './invite-signup-hardening.law.test.mjs';
 // 2026-12-19 (Route A): a personal signup link prefills the lead's name, email and phone.
 import './a-personal-signup-link-prefills-the-lead.law.test.mjs';
@@ -1741,6 +1744,7 @@ import './sensitive-guessing-is-durably-counted.law.test.mjs';
 import './test-runs-do-not-write-rum-samples.law.test.mjs';
 import './tests-do-not-depend-on-the-date.law.test.mjs';
 import './tests-do-not-leak-process-state.law.test.mjs';
+import './verified-accounts-are-counted-by-account.law.test.mjs';
 // Provider account watch (security swarm item 2): read-only snapshot, recorded gaps, CRON_SECRET-only route.
 import './provider-account-watch.test.mjs';
 import './agents-merge-their-own-work.law.test.mjs';

@@ -53,6 +53,63 @@ function getTokenIdentifier(req) {
     return null;
 }
 
+// ── A verified sign-in is counted by ACCOUNT (RATELIMIT-VERIFIED-ACCOUNT-1, 2026-12-21) ──
+// A Bearer value is caller-supplied, so on its own it cannot be trusted to name
+// a caller: that is why the address is always counted too, with 5x headroom
+// when a token is present. The cost of that rule fell on real players: every
+// signed-in person behind one address (a card room's Wi-Fi, a home game, a
+// phone carrier's shared address) drew on the same address allowance, so the
+// 14th player in one room was refused on Nightly Trivia and the 7th on Time
+// Attack while each was inside their own cap.
+//
+// A Supabase access token is signed (HS256) with SUPABASE_JWT_SECRET. Checking
+// that signature is one local HMAC: no network, no database. A token that
+// verifies, has not expired and names an account is proof of WHO is calling,
+// so that caller is counted by account alone, at the route's cap. Everything
+// else (no token, a made-up token, an expired one, the anon key, a different
+// algorithm) is counted exactly as before: by token tail and by address.
+// Minting a new token does not reset an account's count, and the only way to
+// get another count is another real account.
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const verifiedCache = new Map(); // token -> { account, exp }
+const VERIFIED_CACHE_MAX = 5000;
+
+function fromBase64Url(text) {
+    return Buffer.from(String(text).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+}
+
+/** The account a request's Bearer token proves, or null. Never throws. */
+export function verifiedAccountId(req, now = Date.now()) {
+    try {
+        const auth = req?.headers?.authorization;
+        if (typeof auth !== 'string' || !auth.startsWith('Bearer ')) return null;
+        const token = auth.slice(7).trim();
+        if (token.length < 60 || token.length > 4096) return null;
+        const cached = verifiedCache.get(token);
+        if (cached) return cached.exp * 1000 > now ? cached.account : null;
+        const secret = process.env.SUPABASE_JWT_SECRET || '';
+        const crypto = nodeCrypto();
+        if (!crypto || secret.length < 16) return null;
+        const parts = token.split('.');
+        if (parts.length !== 3) return null;
+        const header = JSON.parse(fromBase64Url(parts[0]).toString('utf8'));
+        if (header?.alg !== 'HS256') return null;
+        const expected = crypto.createHmac('sha256', secret).update(`${parts[0]}.${parts[1]}`).digest();
+        const provided = fromBase64Url(parts[2]);
+        if (provided.length !== expected.length || !crypto.timingSafeEqual(provided, expected)) return null;
+        const claims = JSON.parse(fromBase64Url(parts[1]).toString('utf8'));
+        const exp = Number(claims?.exp);
+        if (!Number.isFinite(exp) || exp * 1000 <= now) return null;
+        if (claims.role !== 'authenticated' || typeof claims.sub !== 'string' || !UUID_SHAPE.test(claims.sub)) return null;
+        if (verifiedCache.size >= VERIFIED_CACHE_MAX) verifiedCache.clear();
+        const account = claims.sub.toLowerCase();
+        verifiedCache.set(token, { account, exp });
+        return account;
+    } catch {
+        return null;
+    }
+}
+
 function bumpBucket(key, now, windowMs) {
     let entry = store.get(key);
     if (!entry || now > entry.reset) {
@@ -155,15 +212,20 @@ export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '' } = {})
     const endpoint = `${(req.url?.split('?')[0] || '') + scope}::${max}/${windowMs}`;
     const now = Date.now();
 
-    const tokenId = getTokenIdentifier(req);
+    const account = verifiedAccountId(req, now);
+    const tokenId = account ? null : getTokenIdentifier(req);
     const ipId = getIpIdentifier(req);
 
     const results = [];
-    if (tokenId) {
+    if (account) {
+        // Proven account: counted by account alone (see verifiedAccountId).
+        const entry = bumpBucket(`acct:${account}::${endpoint}`, now, windowMs);
+        results.push({ max, remaining: Math.max(0, max - entry.count), ok: entry.count <= max, reset: entry.reset });
+    } else if (tokenId) {
         const entry = bumpBucket(`${tokenId}::${endpoint}`, now, windowMs);
         results.push({ max, remaining: Math.max(0, max - entry.count), ok: entry.count <= max, reset: entry.reset });
     }
-    {
+    if (!account) {
         const ipMax = tokenId ? max * IP_HEADROOM : max;
         const entry = bumpBucket(`${ipId}::${endpoint}`, now, windowMs);
         results.push({ max: ipMax, remaining: Math.max(0, ipMax - entry.count), ok: entry.count <= ipMax, reset: entry.reset });

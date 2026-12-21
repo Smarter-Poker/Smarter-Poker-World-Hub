@@ -8,7 +8,8 @@
  * unavailable in local/test envs), and responds 204 No Content.
  */
 
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { RUM_BEACON_LIMIT } from '../../../src/lib/trivia/requestBudget.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey.js';
 
@@ -131,7 +132,10 @@ export default async function handler(req, res) {
             res.setHeader('Allow', 'POST');
             return res.status(405).json({ error: 'method_not_allowed' });
         }
-        if (!applyRateLimit(req, res, { ...LIMITS.write, scope: 'trivia-rum-beacon' })) return;
+        // TRIVIA-RUM-BEACON-BUDGET-1: a beacon has no session token, so this
+        // counts per network address. The cap is the collector's own per-tab
+        // ceiling times the tabs budgeted behind one address.
+        if (!applyRateLimit(req, res, { ...RUM_BEACON_LIMIT, scope: 'trivia-rum-beacon' })) return;
 
         const contentLength = Number(req.headers?.['content-length']);
         if (Number.isFinite(contentLength) && contentLength > MAX_BEACON_BYTES) {

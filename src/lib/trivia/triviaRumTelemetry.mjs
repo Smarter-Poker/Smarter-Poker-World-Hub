@@ -3,9 +3,14 @@
  *
  * Zero third-party SaaS, zero PII, 100% SSR-safe.
  * Captures Core Web Vitals (LCP, INP, CLS) via native PerformanceObserver plus
- * bounded API latency samples, flushing at most one compact beacon per page
- * lifecycle via navigator.sendBeacon('/api/trivia/rum-beacon', ...).
+ * bounded API latency samples. Each collector (one `initTriviaRumTelemetry`
+ * call) flushes at most one compact beacon via
+ * navigator.sendBeacon('/api/trivia/rum-beacon', ...), and one tab sends at
+ * most RUM_BEACON_TAB_MAX_PER_WINDOW beacons in any window
+ * (TRIVIA-RUM-BEACON-BUDGET-1, src/lib/trivia/rumBeaconBudget.mjs).
  */
+
+import { RUM_BEACON_SENT_TIMES_KEY, claimRumBeaconSlot } from './rumBeaconBudget.mjs';
 
 export const RUM_BEACON_ENDPOINT = '/api/trivia/rum-beacon';
 const MAX_API_SAMPLES = 20;
@@ -18,6 +23,40 @@ const CLS_SESSION_WINDOW_MS = 5000;
 const apiTimingBuffer = [];
 let activeRumSurface = null;
 let activeRumInstanceId = 0;
+
+// When this tab sent its beacons. Kept in sessionStorage so a reload does not
+// start a new count; held here when the browser refuses storage.
+let memorySentTimes = [];
+
+function tabStorage(options) {
+    if (options && 'storage' in options) return options.storage || null;
+    try {
+        return typeof window !== 'undefined' ? window.sessionStorage || null : null;
+    } catch {
+        return null;
+    }
+}
+
+function readSentTimes(storage) {
+    if (!storage) return memorySentTimes;
+    try {
+        const parsed = JSON.parse(storage.getItem(RUM_BEACON_SENT_TIMES_KEY) || '[]');
+        // A write the browser refused leaves storage behind the in-memory copy.
+        return Array.isArray(parsed) && parsed.length >= memorySentTimes.length ? parsed : memorySentTimes;
+    } catch {
+        return memorySentTimes;
+    }
+}
+
+function writeSentTimes(storage, sentTimes) {
+    memorySentTimes = sentTimes;
+    if (!storage) return;
+    try {
+        storage.setItem(RUM_BEACON_SENT_TIMES_KEY, JSON.stringify(sentTimes));
+    } catch {
+        // Storage full or refused: the in-memory copy still counts this tab.
+    }
+}
 
 function sanitizeEndpoint(endpoint) {
     const raw = String(endpoint ?? '').trim();
@@ -69,6 +108,7 @@ export function getRecordedTriviaApiTimings() {
 export function resetTriviaApiTimings() {
     apiTimingBuffer.length = 0;
     activeRumSurface = null;
+    memorySentTimes = [];
 }
 
 /**
@@ -188,6 +228,14 @@ export function initTriviaRumTelemetry(surface = 'trivia', options = {}) {
 
         sent = true;
         if (!sendBeaconImpl) return false;
+
+        // The tab's own ceiling: a beacon over it is not sent, so the route's
+        // cap is never reached by the tabs it budgets for.
+        const storage = tabStorage(options);
+        const now = typeof options.now === 'function' ? options.now() : Date.now();
+        const slot = claimRumBeaconSlot(readSentTimes(storage), now);
+        if (!slot.allowed) return false;
+        writeSentTimes(storage, slot.sentTimes);
 
         const payload = {
             surface: cleanSurface,

@@ -5,7 +5,8 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import crypto from 'crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, applyDurableRateLimit, durableCallerKey, LIMITS } from '../../../src/lib/apiRateLimit';
+import { newsletterSignupLimit } from '../../../src/lib/security/crossServerCaps.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { resendFrom } from '../../../src/lib/email/resendAccount.mjs';
 import { sendEmail } from '../../../src/lib/dailyDigest/delivery.mjs';
@@ -680,6 +681,18 @@ export default async function handler(req, res) {
             } catch (_sessionCheckErr) {
                 /* anonymous capture allowed */
             }
+
+            // [2026-12-21] Counted in the database before the list is read or
+            // written. This branch takes signed-out callers, adds whatever
+            // address they type to the list and mails it a welcome message,
+            // and the in-memory limiter above starts at zero on every new
+            // server instance. A member subscribing their own address is
+            // counted by account; everyone else by an HMAC of the network
+            // address. A counter that cannot be read refuses.
+            if (!(await applyDurableRateLimit(getSupabase(), res, newsletterSignupLimit({
+                ownerId: authenticatedOwnerId,
+                callerKey: authenticatedOwnerId ? null : durableCallerKey(req),
+            })))) return;
 
             const safeSource =
                 typeof source === 'string' && /^[a-z0-9:_-]{1,64}$/i.test(source)
