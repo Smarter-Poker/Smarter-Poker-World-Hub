@@ -79,7 +79,13 @@ export async function sendEmail({ to, subject, html, text, idempotencyKey, from 
     const apiKey = trim(keyOverride) || resendApiKey();
     if (!apiKey) return { ok: false, error: 'RESEND_API_KEY not configured' };
     const sender = trim(keyOverride) ? (from || digestFrom()) : resendFrom(from || digestFrom());
-    if (!Array.isArray(to) || !to.length) return { ok: false, error: 'DAILY_DIGEST_TO not configured' };
+    // Accept either a single email string or an array of email strings so callers
+    // passing a single recipient (ad-offer nudges, Step-2 recovery) never fail
+    // silently against Resend's array-only `to` schema.
+    const recipients = Array.isArray(to)
+        ? to.map((v) => trim(v)).filter(Boolean)
+        : (typeof to === 'string' && trim(to) ? [trim(to)] : []);
+    if (!recipients.length) return { ok: false, error: 'DAILY_DIGEST_TO not configured' };
     let lastError = '';
     for (let attempt = 1; attempt <= 3; attempt++) {
         try {
@@ -91,7 +97,7 @@ export async function sendEmail({ to, subject, html, text, idempotencyKey, from 
                     ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
                 },
                 signal: AbortSignal.timeout(10000),
-                body: JSON.stringify({ from: sender, to, subject, html, text, ...(headers ? { headers } : {}) }),
+                body: JSON.stringify({ from: sender, to: recipients, subject, html, text, ...(headers ? { headers } : {}) }),
             });
             const body = await res.json().catch(() => ({}));
             if (res.ok && body?.id) return { ok: true, id: body.id };

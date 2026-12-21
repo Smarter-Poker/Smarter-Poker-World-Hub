@@ -33,14 +33,17 @@ export async function sendTransactionalEmail({
     try {
         const apiKey = resendApiKey(env);
         if (!apiKey) return { ok: false, error: 'email_not_configured' };
-        if (!isDeliverableAddress(to)) return { ok: false, error: 'invalid_recipient' };
+        const normalizedTo = Array.isArray(to)
+            ? (to.length === 1 && typeof to[0] === 'string' ? to[0].trim() : '')
+            : (typeof to === 'string' ? to.trim() : '');
+        if (!isDeliverableAddress(normalizedTo)) return { ok: false, error: 'invalid_recipient' };
         if (!subject || !html || !text) return { ok: false, error: 'incomplete_message' };
         if (typeof idempotencyKey !== 'string' || !idempotencyKey || idempotencyKey.length > 256) {
             return { ok: false, error: 'missing_idempotency_key' };
         }
         const payload = {
             from: resendFrom(from, env),
-            to: [to.trim()],
+            to: [normalizedTo],
             subject,
             html,
             text,
