@@ -287,7 +287,7 @@ export async function resolveUserKingsClubAdOffer(
       if (!leadRow && phoneSha) {
         const { data: byPhone } = await supabase
           .from('meta_lead_ads_intake')
-          .select('id, matched_user_id, offer_type, ad_name, ad_id, form_id')
+          .select('leadgen_id, matched_user_id, offer_type, ad_name, ad_id, form_id')
           .eq('phone_sha256', phoneSha)
           .order('created_at', { ascending: false })
           .limit(1)
@@ -298,7 +298,7 @@ export async function resolveUserKingsClubAdOffer(
       if (!leadRow && emailSha) {
         const { data: byEmail } = await supabase
           .from('meta_lead_ads_intake')
-          .select('id, matched_user_id, offer_type, ad_name, ad_id, form_id')
+          .select('leadgen_id, matched_user_id, offer_type, ad_name, ad_id, form_id')
           .eq('email_sha256', emailSha)
           .order('created_at', { ascending: false })
           .limit(1)
@@ -310,12 +310,12 @@ export async function resolveUserKingsClubAdOffer(
         matchedMetaLead = true;
         // Cross-email / phone match: durably link matched_user_id so attribution and
         // owner alert deduplication recognize this user as a Facebook lead everywhere.
-        if (leadRow.id && !leadRow.matched_user_id) {
+        if (leadRow.leadgen_id && !leadRow.matched_user_id) {
           try {
             await supabase
               .from('meta_lead_ads_intake')
               .update({ matched_user_id: userId, matched_at: new Date().toISOString() })
-              .eq('id', leadRow.id)
+              .eq('leadgen_id', leadRow.leadgen_id)
               .is('matched_user_id', null);
           } catch { /* non-blocking attribution link */ }
         }
