@@ -266,7 +266,7 @@ async function handler(req, res) {
     //    failures, Home Game push failure rate, stuck games). They write
     //    operational_alert_events only; they never text or message the owner.
     //  - saved search alerts (2026-12-22): at most twenty due searches whose
-    //    owner opted in are checked against public discovery, inside an eight
+    //    owner opted in are checked against public discovery, inside a three
     //    second budget. The sweep never rejects; the catch is the second lock.
     // A Home Games failure never blocks unrelated pushes.
     [stats.homeEmails, stats.joinEmails, stats.homeSavedSearches] = await Promise.all([

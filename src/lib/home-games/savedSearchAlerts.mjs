@@ -26,7 +26,7 @@ import { alertBlocker, discoveryParams, savedSearchMatches, freshOpenMatches, ma
 /** At most this many due searches are claimed by one dispatcher run. */
 export const SWEEP_CLAIM_LIMIT = 20;
 /** The sweep stops starting new checks after this long, whatever is left. */
-export const SWEEP_BUDGET_MS = 8000;
+export const SWEEP_BUDGET_MS = 3000;
 /** Discovery pages read for one search. Beyond it the answer is partial, and still true. */
 export const SWEEP_MAX_PAGES = 10;
 /** New matches sent to the database for one search. */

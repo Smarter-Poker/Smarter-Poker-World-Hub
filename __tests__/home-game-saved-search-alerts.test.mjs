@@ -84,7 +84,8 @@ const sweep = (db, state, options) => sweepSavedSearchAlerts(db, { clock: () => 
 
 test('the bounds are the ones the dispatcher is promised', () => {
   assert.equal(SWEEP_CLAIM_LIMIT, 20);
-  assert.ok(SWEEP_BUDGET_MS <= 10000);
+  // The sweep is awaited before the main push batch: three seconds is the most it may add to a minute.
+  assert.equal(SWEEP_BUDGET_MS, 3000);
   assert.ok(SWEEP_MAX_PAGES >= 2 && SWEEP_MAX_PAGES <= 20);
 });
 
