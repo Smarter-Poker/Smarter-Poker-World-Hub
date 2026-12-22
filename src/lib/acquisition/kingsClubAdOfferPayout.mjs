@@ -828,7 +828,10 @@ export async function runKingsClubAdOfferSweep(
     expiryWarn2dSent: 0,
     firstHandNudgesSent: 0,
     queueReconciledCount: 0,
+    firstHandCapiSentCount: 0,
     activatedCapiSentCount: 0,
+    dormantChipsNudgesSent: 0,
+    lowChipReloadNudgesSent: 0,
     stallCanaryAlerted: false,
     lowPromoWalletAlerted: false,
   };
@@ -873,7 +876,7 @@ export async function runKingsClubAdOfferSweep(
         }
       }
 
-      const nudgeMinMs = 45 * 60 * 1000;
+      const nudgeMinMs = 15 * 60 * 1000;
       const nudgeMaxMs = 24 * 60 * 60 * 1000;
 
       for (const row of pendingRows) {
@@ -1059,6 +1062,23 @@ export async function runKingsClubAdOfferSweep(
         const prof = profMap.get(row.user_id);
         if (!prof?.email) continue;
         if (Number(prof.total_hands_played || 0) > 0) {
+          if (typeof sendCapi === 'function') {
+            try {
+              const fhRes = await sendCapi({
+                eventName: 'FirstHandPlayed',
+                eventId: `kc_first_hand_${row.user_id}`,
+                userId: row.user_id,
+                email: prof.email || '',
+                eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
+                customData: {
+                  offer_type: row.offer_type,
+                  hands_played: Number(prof.total_hands_played || 1),
+                  club_id: KINGS_CLUB_UUID,
+                },
+              }).catch(() => ({ sent: false }));
+              if (fhRes?.sent === true) out.firstHandCapiSentCount += 1;
+            } catch { /* non-blocking FirstHandPlayed CAPI */ }
+          }
           await supabase
             .from('club_invite_promo_offers')
             .update({ first_hand_nudge_sent_at: nowIso, updated_at: nowIso })
@@ -1096,6 +1116,116 @@ export async function runKingsClubAdOfferSweep(
     }
   } catch (err) {
     log(`[kings-club-ad-offers] first-hand nudge failed: ${err?.message || err}`);
+  }
+
+  // 4b. 7-Day Dormant chips25 Reactivation Nudge (0 hands played 7-14d after receiving 25 promo chips)
+  try {
+    const cutoff7dDormantIso = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const cutoff14dDormantIso = new Date(nowMs - 14 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: dormantRows } = await supabase
+      .from('club_invite_promo_offers')
+      .select('user_id, offer_source, claimed_at')
+      .eq('status', 'auto_issued')
+      .eq('offer_type', 'chips25')
+      .is('expiry_warn_7d_sent_at', null)
+      .lte('claimed_at', cutoff7dDormantIso)
+      .gte('claimed_at', cutoff14dDormantIso)
+      .limit(20);
+    if (Array.isArray(dormantRows) && dormantRows.length > 0 && typeof sendEmail === 'function') {
+      const uids = [...new Set(dormantRows.map((r) => r.user_id).filter(Boolean))];
+      const { data: profs } = await supabase
+        .from('profiles')
+        .select('id, username, email, total_hands_played')
+        .in('id', uids.slice(0, 20));
+      const profMap = new Map((profs || []).map((p) => [p.id, p]));
+      for (const row of dormantRows) {
+        const prof = profMap.get(row.user_id);
+        if (!prof?.email) continue;
+        if (Number(prof.total_hands_played || 0) > 0) {
+          await supabase
+            .from('club_invite_promo_offers')
+            .update({ expiry_warn_7d_sent_at: nowIso, updated_at: nowIso })
+            .eq('user_id', row.user_id)
+            .is('expiry_warn_7d_sent_at', null);
+          continue;
+        }
+        const alias = cleanShort(prof.username, 40) || 'Player';
+        const chipsLabel = chips25OfferLabel(row.offer_source || null);
+        const url = 'https://smarter.poker/hub/club-arena/?welcome=chips';
+        const eRes = await sendEmail({
+          to: prof.email,
+          subject: 'Your 25 Free KINGS CLUB Chips Are Still Waiting For Your First Hand',
+          text: `Hey ${alias},\n\nYour ${chipsLabel} are still sitting in your KINGS CLUB wallet - jump in and play your first hand tonight:\n${url}\n\nSee you at the tables,\nDan (KingFish) & Smarter.Poker`,
+          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Your 25 Free Chips Are Still Waiting</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${escapeHtml(chipsLabel)}</strong> are still ready in KINGS CLUB. Sit down at any table and play your first hand tonight.</p><p style="margin:0;"><a href="${url}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Play KINGS CLUB Now</a></p></div>`,
+          idempotencyKey: `kc-chips25-dormant-7d:${row.user_id}`,
+        }).catch(() => ({ ok: false }));
+        if (eRes?.ok) {
+          out.dormantChipsNudgesSent += 1;
+          await supabase
+            .from('club_invite_promo_offers')
+            .update({ expiry_warn_7d_sent_at: nowIso, updated_at: nowIso })
+            .eq('user_id', row.user_id)
+            .is('expiry_warn_7d_sent_at', null);
+        }
+      }
+    }
+  } catch (err) {
+    log(`[kings-club-ad-offers] dormant chips25 nudge failed: ${err?.message || err}`);
+  }
+
+  // 4c. First-Deposit Low-Chip Reload Nudge (active chips25 players who played >= 5 hands and dropped < 5 chips)
+  try {
+    const { data: activeChipsRows } = await supabase
+      .from('club_invite_promo_offers')
+      .select('user_id')
+      .eq('status', 'auto_issued')
+      .eq('offer_type', 'chips25')
+      .is('expiry_warn_2d_sent_at', null)
+      .order('claimed_at', { ascending: false })
+      .limit(25);
+    if (Array.isArray(activeChipsRows) && activeChipsRows.length > 0) {
+      const uids = [...new Set(activeChipsRows.map((r) => r.user_id).filter(Boolean))];
+      const [{ data: members }, { data: profs }] = await Promise.all([
+        supabase
+          .from('club_members')
+          .select('user_id, chip_balance')
+          .eq('club_id', KINGS_CLUB_UUID)
+          .in('user_id', uids.slice(0, 25)),
+        supabase
+          .from('profiles')
+          .select('id, total_hands_played')
+          .in('id', uids.slice(0, 25)),
+      ]);
+      const balByUid = new Map((members || []).map((m) => [m.user_id, Number(m.chip_balance)]));
+      const handsByUid = new Map((profs || []).map((p) => [p.id, Number(p.total_hands_played || 0)]));
+      const dispatchNotify = await import('../notify.js')
+        .then((m) => (typeof m?.notify === 'function' ? m.notify : null))
+        .catch(() => null);
+      if (typeof dispatchNotify === 'function') {
+        for (const uid of uids) {
+          const bal = balByUid.get(uid);
+          const hands = handsByUid.get(uid) || 0;
+          if (!Number.isFinite(bal) || bal >= 5 || hands < 5) continue;
+          await dispatchNotify(supabase, {
+            userId: uid,
+            type: 'kings_club_reload_ready',
+            title: 'Ready To Reload In KINGS CLUB?',
+            body: 'Your Promo Stack Is Running Low. Open The KINGS CLUB Cashier Or Message Your Host To Top Up.',
+            url: `/hub/club-arena/clubs/${KINGS_CLUB_UUID}/cashier`,
+            tag: `kc_low_chip_reload:${uid}`,
+            data: { club_id: KINGS_CLUB_UUID, chip_balance: bal, hands_played: hands },
+          }).catch(() => {});
+          out.lowChipReloadNudgesSent += 1;
+          await supabase
+            .from('club_invite_promo_offers')
+            .update({ expiry_warn_2d_sent_at: nowIso, updated_at: nowIso })
+            .eq('user_id', uid)
+            .is('expiry_warn_2d_sent_at', null);
+        }
+      }
+    }
+  } catch (err) {
+    log(`[kings-club-ad-offers] low-chip reload nudge failed: ${err?.message || err}`);
   }
 
   // 5. Zero-drift queue reconciliation (auto_issued & already_claimed -> club_invite_ticket_queue)

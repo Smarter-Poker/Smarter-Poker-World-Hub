@@ -941,4 +941,18 @@ test('LAW: Promo funnel hardening — auth email sync, Welcome Promo copy, alrea
 
   const webhookSrc = readRepo('pages/api/webhooks/meta-leads.js');
   assert.match(webhookSrc, /club_invite_ad_offer_map'\)\.upsert\([\s\S]*?ignoreDuplicates: true/);
+
+  // 4. V2 funnel upgrades: 15-min verify nudge, FirstHandPlayed CAPI, 7d dormant chips25 nudge,
+  //    low-chip reload prompt, verify-phone instant lobby redirect, and /api/health/signup metrics.
+  assert.match(payoutSrc, /const nudgeMinMs = 15 \* 60 \* 1000;/);
+  assert.match(payoutSrc, /eventName: 'FirstHandPlayed'/);
+  assert.match(payoutSrc, /kc-chips25-dormant-7d:/);
+  assert.match(payoutSrc, /type: 'kings_club_reload_ready'/);
+
+  const verifyPhoneSrc = readRepo('pages/hub/verify-phone.js');
+  assert.match(verifyPhoneSrc, /else if \(emailOfferUnlocked\?\.playUrl\) window\.location\.replace\(emailOfferUnlocked\.playUrl\)/);
+
+  const healthSignupSrc = readRepo('pages/api/health/signup.js');
+  assert.match(healthSignupSrc, /pendingPhoneVerify24h/);
+  assert.match(healthSignupSrc, /walletLowWarning/);
 });
