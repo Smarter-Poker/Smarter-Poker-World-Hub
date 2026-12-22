@@ -28,6 +28,7 @@ import { openPageOverlay } from '../../stores/pageOverlayStore';
 import { useHubDisplay } from '../../hooks/useHubDisplay';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import { guideForPage, watchGuide } from '../../tutorials/pageGuideRoutes.mjs';
+import FeatureIcon from './FeatureIcon';
 import HubDisplayPanel from './HubDisplayPanel';
 import HubLookingFor from './HubLookingFor';
 import HubTrouble from './HubTrouble';
@@ -199,7 +200,9 @@ export function SearchOverlay({ isOpen, onClose, panel = null, onExplain, startQ
         return (
             <li key={item.id} className={styles.row}>
                 <button type="button" className={styles.open} data-directory-item={item.id} onClick={() => openItem(item, source)}>
-                    <img {...cardImage(artwork.get(item.card || 'club-arena'), '42px', [48, 96, 128])} alt="" width={42} height={56} loading="lazy" />
+                    {item.id.startsWith('hub-') && !artwork.has(id)
+                        ? <FeatureIcon id={id} />
+                        : <img {...cardImage(artwork.get(item.card || 'club-arena'), '42px', [48, 96, 128])} alt="" width={42} height={56} loading="lazy" />}
                     <span><b>{item.label}</b><small>{about(item)}</small></span>
                 </button>
                 {editing && items.has(id) ? (

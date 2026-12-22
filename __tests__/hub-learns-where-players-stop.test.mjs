@@ -26,6 +26,30 @@ test('only a new player is counted, once, and only when they allow it', () => {
   assert.match(host, /get\('#skip'\)\.onclick = \(\) => finish\(\);/);
 });
 
+test('what the tour really sends is what the server accepts, one time per visit', () => {
+  const code = host.match(/let counted = !firstVisit;\s*(function countEnd\(how\) \{[\s\S]*?\n    \})/)[1];
+  const ends = [...host.matchAll(/countEnd\('(\w+)'\)/g)].map(match => match[1]);
+  assert.deepEqual([...new Set(ends)], ['left']);
+  assert.match(host, /countEnd\(done === true \? 'done' : 'skip'\)/);
+  const run = (how, navigator = {}, firstVisit = true) => {
+    const sent = [];
+    vm.runInNewContext(`let counted = !firstVisit; ${code}; countEnd(how); countEnd(how);`, {
+      firstVisit, how, line: 'chooseCash', Blob: class { constructor(parts) { this.body = parts.join(''); } },
+      navigator: { ...navigator, sendBeacon: (url, blob) => sent.push([url, JSON.parse(blob.body)]) },
+    });
+    return sent;
+  };
+  for (const how of ['left', 'done', 'skip']) {
+    const sent = run(how);
+    assert.equal(sent.length, 1);
+    const [url, { kind, target, source }] = sent[0];
+    assert.equal(url, '/api/hub/navigation');
+    assert.equal(target, 'choose-cash');
+    assert.equal(validCount(kind, target, source), true);
+  }
+  assert.deepEqual([run('done', { doNotTrack: '1' }), run('done', { globalPrivacyControl: true }), run('done', {}, false)], [[], [], []]);
+});
+
 const rows = [
   { kind: 'tour', target: 'watch', source: 'done', total: 40 }, { kind: 'tour', target: 'choose-cash', source: 'skip', total: 9 },
   { kind: 'tour', target: 'choose-cash', source: 'left', total: 3 }, { kind: 'none', target: 'search', source: 'search', total: 7 },
