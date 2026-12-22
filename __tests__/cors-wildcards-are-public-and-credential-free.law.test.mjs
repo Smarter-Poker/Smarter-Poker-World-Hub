@@ -62,6 +62,7 @@ const PUBLIC_WILDCARD_ROUTES = new Set([
   'pages/api/datasets/catalog.js',
   'pages/api/datasets/citation.js',
   'pages/api/datasets/notebook.js',
+  'pages/api/datasets/us-poker-rooms-2027.js',
   'pages/api/feeds/research.js',
   'pages/api/mcp/index.js',
   'pages/api/og/formula-card.js',
