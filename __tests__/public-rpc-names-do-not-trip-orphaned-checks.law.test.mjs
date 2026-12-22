@@ -39,6 +39,7 @@ const SCAN_FROM = '20261201000000';
 const KNOWN_EXEMPT_OR_SCHEDULED = new Set([
   'audit_auth_integrity',
   'commander_floor_sandbox_audit',
+  'fn_ca_promo_run_scheduled_leak_audit',
   'fn_training_cache_run_drift_audit',
   'heal_auth_integrity',
   'hg_ops_watch',

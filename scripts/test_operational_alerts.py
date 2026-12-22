@@ -215,6 +215,43 @@ class RunnerMirror(unittest.TestCase):
         self.assertEqual(sent[1]['p_payload']['resolved_at'], '2026-12-02T23:00:00Z')
         self.assertEqual(sent[1]['p_payload']['target_task_id'], FLEET)
 
+    def test_resolve_scraper_alerts_emits_resolved_twin_only_when_firing_rows_exist(self):
+        calls = []
+        open_rows = [{'id': 77, 'event_key': 'deadbeef'}]
+
+        def fake_opener(req, timeout=15):
+            calls.append({'method': req.get_method(), 'url': req.full_url,
+                          'body': json.loads(req.data.decode()) if req.data else None})
+            payload = json.dumps(open_rows).encode() if req.get_method() == 'GET' else b'88'
+            class Resp:
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+                def read(self): return payload
+            return Resp()
+
+        rid = alerts.resolve_scraper_alerts(
+            'charity-scraper', 'batch-ok', 'Charity scraper healthy',
+            'https://example.supabase.co', 'k' * 40, opener=fake_opener,
+        )
+        self.assertEqual(rid, 88)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0]['method'], 'GET')
+        self.assertEqual(calls[1]['method'], 'POST')
+        self.assertEqual(calls[1]['body']['p_source'], 'charity-scraper')
+        self.assertEqual(calls[1]['body']['p_event_key'], 'deadbeef:resolved')
+        self.assertEqual(calls[1]['body']['p_status'], 'resolved')
+        self.assertEqual(calls[1]['body']['p_payload']['resolves_event_ids'], [77])
+        self.assertEqual(calls[1]['body']['p_payload']['target_task_id'], FLEET)
+
+        open_rows = []
+        calls.clear()
+        none_rid = alerts.resolve_scraper_alerts(
+            'tour-scraper', 'batch-clean', 'Tour scraper healthy',
+            'https://example.supabase.co', 'k' * 40, opener=fake_opener,
+        )
+        self.assertIsNone(none_rid)
+        self.assertEqual(len(calls), 1)
+
 
 if __name__ == '__main__':
     unittest.main()
