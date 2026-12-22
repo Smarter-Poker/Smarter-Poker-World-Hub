@@ -349,6 +349,74 @@ export default function ClubCommanderSeoHubPage() {
             >
               Verified Room Badges
             </Link>
+            <Link
+              href="/club-commander/startup-cost-calculator"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Startup Cost Calculator
+            </Link>
+            <Link
+              href="/club-commander/hardware-guide"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Hardware Guide
+            </Link>
+            <Link
+              href="/club-commander/qr-posters"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Waitlist QR Posters
+            </Link>
+            <Link
+              href="/club-commander/api-docs"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              API &amp; Embed Docs
+            </Link>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
             {COMMANDER_HUB.highlights.map((h) => (

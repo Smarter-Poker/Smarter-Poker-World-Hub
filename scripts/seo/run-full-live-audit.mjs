@@ -26,6 +26,19 @@ const PHASE59_PROBES = [
   { path: '/club-commander/cities/phoenix', type: 'text/html' },
   { path: '/club-commander/cities/chicago', type: 'text/html' },
   { path: '/club-commander/cities/seattle', type: 'text/html' },
+  { path: '/club-commander/startup-cost-calculator', type: 'text/html' },
+  { path: '/club-commander/startup-cost-calculator.md', type: 'text/markdown' },
+  { path: '/club-commander/hardware-guide', type: 'text/html' },
+  { path: '/club-commander/hardware-guide.md', type: 'text/markdown' },
+  { path: '/club-commander/qr-posters', type: 'text/html' },
+  { path: '/club-commander/qr-posters.md', type: 'text/markdown' },
+  { path: '/club-commander/api-docs', type: 'text/html' },
+  { path: '/club-commander/api-docs.md', type: 'text/markdown' },
+  { path: '/club-commander/global/toronto', type: 'text/html' },
+  { path: '/club-commander/global/toronto.md', type: 'text/markdown' },
+  { path: '/club-commander/global/london', type: 'text/html' },
+  { path: '/api/datasets/us-poker-rooms-2027?format=csv', type: 'text/csv' },
+  { path: '/api/datasets/us-poker-rooms-2027?format=json', type: 'application/json' },
 ];
 
 async function main() {

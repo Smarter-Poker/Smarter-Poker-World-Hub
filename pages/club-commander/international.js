@@ -118,13 +118,51 @@ export default function ClubCommanderInternationalPage() {
           </div>
         </header>
 
-        <section style={{ display: 'grid', gap: 14 }}>
+        <section style={{ display: 'grid', gap: 14, marginBottom: 24 }}>
           {REGIONS.map((item) => (
             <div key={item.region} style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', borderRadius: 0, padding: 20 }}>
               <h2 style={{ fontSize: 18, color: '#f8fafc', margin: '0 0 6px' }}>{item.region}</h2>
               <p style={{ fontSize: 14.5, lineHeight: 1.6, color: '#cbd5e1', margin: 0 }}>{item.detail}</p>
             </div>
           ))}
+        </section>
+
+        <section aria-labelledby="intl-cities" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', borderRadius: 0, padding: 22 }}>
+          <h2 id="intl-cities" style={{ fontSize: 20, color: '#f8fafc', margin: '0 0 12px' }}>
+            Club Commander Software By International Poker City
+          </h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {[
+              { slug: 'toronto', label: 'Toronto (CA)' },
+              { slug: 'montreal', label: 'Montreal (CA)' },
+              { slug: 'calgary', label: 'Calgary (CA)' },
+              { slug: 'vancouver', label: 'Vancouver (CA)' },
+              { slug: 'london', label: 'London (UK)' },
+              { slug: 'manchester', label: 'Manchester (UK)' },
+              { slug: 'dublin', label: 'Dublin (IE)' },
+              { slug: 'sydney', label: 'Sydney (AU)' },
+            ].map((c) => (
+              <Link
+                key={c.slug}
+                href={`/club-commander/global/${c.slug}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: 44,
+                  padding: '8px 14px',
+                  background: '#06101f',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  color: '#38bdf8',
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                  borderRadius: 0,
+                }}
+              >
+                {c.label}
+              </Link>
+            ))}
+          </div>
         </section>
       </main>
     </div>

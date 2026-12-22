@@ -4882,6 +4882,26 @@ const nextConfig = {
           destination: '/club-commander/compare?format=md',
         },
         {
+          source: '/club-commander/startup-cost-calculator.md',
+          destination: '/club-commander/startup-cost-calculator?format=md',
+        },
+        {
+          source: '/club-commander/hardware-guide.md',
+          destination: '/club-commander/hardware-guide?format=md',
+        },
+        {
+          source: '/club-commander/qr-posters.md',
+          destination: '/club-commander/qr-posters?format=md',
+        },
+        {
+          source: '/club-commander/api-docs.md',
+          destination: '/club-commander/api-docs?format=md',
+        },
+        {
+          source: '/club-commander/global/:city.md',
+          destination: '/club-commander/global/:city?format=md',
+        },
+        {
           source: '/club-commander/states/:state.md',
           destination: '/club-commander/states/:state?format=md',
         },
