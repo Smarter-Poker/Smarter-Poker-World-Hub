@@ -39,6 +39,10 @@ const ADDITIVE_PATCHES = new Set([
     '20261217224820_trivia_free_entry_one_per_identity.sql',
     // Adds the 1 PM mention to the noon invite in place (ledger 200); checked by its own test below.
     '20261219002418_trivia_noon_invite_names_the_1_pm_event.sql',
+    // Second Chance (installed 2026-12-19, recorded from schema_migrations on
+    // 2026-12-22): pins admit, settle, the instance DTO and the receipt by md5,
+    // then inserts its lines next to an exact-once anchor; nothing is removed.
+    '20261219153428_trivia_second_chance_smart_gated.sql',
 ]);
 
 function latestDefiner(fn) {

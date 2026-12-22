@@ -18,6 +18,7 @@ import Lottie from 'lottie-react';
 import diamondAnimation from '../../../public/diamond-animation.json';
 import useStreamingViewportLock from '../../lib/useStreamingViewportLock';
 import { readOwnProfile } from '../../lib/ownProfile';
+import { sendKeptWrite, keptWriteFailure } from '../../lib/refusedRequest.mjs';
 
 const C = {
   red: '#FA383E',
@@ -886,7 +887,10 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
       // the new error — causing the "error repeats" symptom. Using a fresh
       // token prevents the 401 loop entirely.
       const token = (await getFreshAccessToken()) || getAccessToken();
-      const resp = await fetch('/api/live/comment', {
+      // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: a refusal (429) waits the time the
+      // server named and sends the same comment again; the optimistic line
+      // stays on screen meanwhile and the page-wide notice says "Sending...".
+      const resp = await sendKeptWrite('/api/live/comment', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -895,11 +899,12 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
         credentials: 'same-origin',
         body: JSON.stringify({ stream_id: stream.id, text }),
       });
-      const json = await resp.json();
+      const json = await resp.clone().json().catch(() => ({}));
       if (!resp.ok) {
-        // Remove optimistic comment and show error
+        // Remove optimistic comment, give the typed text back, and show why
         setComments((prev) => prev.filter((c) => c.id !== optimisticId));
-        setCommentError(json.error || 'Comment failed');
+        setCommentInput((current) => current || text);
+        setCommentError(await keptWriteFailure(resp, json.error || 'Comment failed'));
         // BUG FIX (LV-1): track timer ref to prevent setState on unmounted component
         if (commentErrorTimerRef.current) clearTimeout(commentErrorTimerRef.current);
         commentErrorTimerRef.current = setTimeout(() => {
@@ -912,6 +917,7 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
       }
     } catch (err) {
       setComments((prev) => prev.filter((c) => c.id !== optimisticId));
+      setCommentInput((current) => current || text);
       setCommentError('Network error - please retry');
       // BUG FIX (LV-1): same fix for catch branch
       if (commentErrorTimerRef.current) clearTimeout(commentErrorTimerRef.current);

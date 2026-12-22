@@ -9,6 +9,7 @@ import { requireOnlineNow } from '../../hooks/useOnlineStatus';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 import toast from '../../stores/toastStore';
 import { acquireScrollLock } from '../../lib/scrollLock';
+import { sendKeptWrite, keptWriteFailure } from '../../lib/refusedRequest.mjs';
 import PokerNearMeConsole, { PokerNearMeConsoleIcon } from './PokerNearMeConsole';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -241,7 +242,9 @@ export default function VenueReviews({ venueId, venueName, userId, userName, aut
         setSubmitting(true);
         setSubmitError('');
         try {
-            const res = await fetch('/api/poker/reviews', {
+            // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: the review stays in the form until it
+            // is stored; a refusal (429) waits the named time and sends it again.
+            const res = await sendKeptWrite('/api/poker/reviews', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -275,7 +278,7 @@ export default function VenueReviews({ venueId, venueName, userId, userName, aut
                 } catch { /* silent */ }
             } else {
                 // Previously a rejected review (401/403/500) did nothing visible at all.
-                setSubmitError(data?.error || `Could not submit review (${res.status}).`);
+                setSubmitError(await keptWriteFailure(res, data?.error || `Could not submit review (${res.status}).`));
             }
         } catch (err) {
             console.warn('Failed to submit review:', err);
