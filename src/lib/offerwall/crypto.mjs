@@ -130,6 +130,17 @@ export function rapidoreachUid(internalUserId, appId, appKey) {
   return `${internalUserId}-${appId}-${checksum}`;
 }
 
+/** AdMantum: MD5 of uid + offer id + virtual currency + secret, no separators. */
+export function admantumHash({ userId, offerId, amount, secret }) {
+  return md5Hex(`${userId}${offerId}${amount}${secret}`);
+}
+
+export function admantumHashValid({ userId, offerId, amount, secret, hash }) {
+  const received = String(hash || '').trim().toLowerCase();
+  if (!received || !secret) return false;
+  return safeEqual(admantumHash({ userId, offerId, amount, secret }), received);
+}
+
 /** Offerwall.GG: HMAC-SHA256 of userId:transactionId:currencyAmount. */
 export function offerwallGgSignature({ userId, transactionId, currencyAmount, secret }) {
   return hmacHex('sha256', secret, `${userId}:${transactionId}:${currencyAmount}`);

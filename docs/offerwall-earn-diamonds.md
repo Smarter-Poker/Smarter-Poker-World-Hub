@@ -29,6 +29,7 @@ In-app navigation is described in [docs/offerwall-in-app-policy.md](offerwall-in
 | TapResearch | `https://smarter.poker/api/offerwall/tapresearch` |
 | RapidoReach | `https://smarter.poker/api/offerwall/rapidoreach` |
 | RewardTym | `https://smarter.poker/api/offerwall/rewardtym` |
+| AdMantum | `https://smarter.poker/api/offerwall/admantum?offer_id={of_id}&user_id={uid}&amount={virtual_currency}&payout={payout}&transaction_id={transaction_id}&status={status}&hash={hash}` |
 
 Enable reversal callbacks in each dashboard. AdGem must use postbacks v3 (signed POST).
 
@@ -59,12 +60,15 @@ Providers:
 - TapResearch: `TAPRESEARCH_API_TOKEN`, `TAPRESEARCH_SECRET`, `TAPRESEARCH_WALL_URL` (the dashboard hosted link; `{userId}` is replaced, or `uid` is added)
 - RapidoReach: `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, `RAPIDOREACH_SECRET`
 - RewardTym: `REWARDTYM_PARTNER_ID`, `REWARDTYM_WEBHOOK_SECRET`
+- AdMantum: `ADMANTUM_APP_ID`, `ADMANTUM_SECRET_KEY`
 
 TapResearch sends a GET with `api_token`, `cpid`, `tid`, `uid`, `payout_amount`, `payout_currency`, `payout_type`, `revenue`, and a trailing `sig`. `sig` is HMAC-MD5 of the percent-decoded query string before `sig`, keyed with `TAPRESEARCH_SECRET`. Credit uses `cpid`, and `revenue` is publisher USD.
 
 RapidoReach sends a GET with `transactionId`, `endUserId`, `status`, `currencyAmt`, `amt`, `offerHash`, `txnHash`, and `test`. `offerHash` is lowercase MD5 of `transactionId + RAPIDOREACH_APP_KEY`. `txnHash` is lowercase MD5 of `transactionId + RAPIDOREACH_SECRET`. The compare ignores hex case. Those hashes cover only the transaction id, so the callback must also come from `62.171.147.161`, `161.97.78.55`, `173.212.227.149`, `75.119.139.250`, `75.119.139.251`, or `89.250.70.73`. The client IP is Vercel's `x-vercel-forwarded-for` or `x-real-ip`, otherwise the rightmost `x-forwarded-for` hop. Status `C` or `credit` credits, `R` or `reversal` reverses, and `F` or `P` records a screenout. Any other status is recorded and does not credit. `test=1` or a `TEST-` transaction id does not credit and still returns 200 after processing. A duplicate `transactionId` returns 200 without a second credit. The wall is `https://www.rapidoreach.com/ofw/?userId=` plus the URL-encoded UID `internalUserId-appId-checksum`, where the checksum is the lowercase MD5 of `internalUserId-appId-appKey` and is computed on the server. The wall UID uses a hyphen-free user id because RapidoReach splits the UID on hyphens. The callback accepts that hyphen-free id or the full UID and restores the account UUID.
 
 RewardTym sends a POST JSON body, and the same fields are accepted as GET query params: `event_name`, `user_id`, `lt_campaign_id`, `campaign_name`, `lt_milestone_id`, `level_number`, `total_levels`, `level_status`, `is_campaign_completed`, `status`, `reason_code`, `payout_amount`, `currency_name`, `payout_usd`, `publisher_payout_usd`, `conversion_id`, `country`, `device`, `click_id`, `ip`, `timestamp`, and `signature`. `signature` is HMAC-SHA256 hex of the JSON object of every other field, with keys sorted alphabetically and null fields omitted, keyed with `REWARDTYM_WEBHOOK_SECRET`. The hex compare ignores case. Credit only `status=approved`, using `publisher_payout_usd`. `status=reversed` reverses the earlier credit. `conversion_id` is the idempotency key. `pending` and `rejected` are recorded and do not credit. A `payout_amount` that disagrees with `publisher_payout_usd` is flagged `currency_usd_mismatch`. The wall is `https://rewardtym.online/offerwall?partnerid=...&userid=...` and the card stays hidden until both env vars are set.
+
+AdMantum sends a POST. The same fields are accepted from the body or the query: `user_id`, `amount`, `payout`, `transaction_id`, `status`, `offer_id`, and `hash`. `hash` is MD5 of `user_id + offer_id + amount + ADMANTUM_SECRET_KEY` with no separators. The hex compare ignores case. Status `1` credits `payout` at 100 diamonds per dollar, or `amount` when `payout` is missing. Status `0` reverses the earlier credit for that user and offer. The reversal has its own `transaction_id`, and a repeated `transaction_id` does not pay or debit twice. The response body is `OK`. The wall is `https://www.admantum.com/offers?appid=...&uid=...` and the card stays hidden until both env vars are set.
 
 ## Not integrated
 

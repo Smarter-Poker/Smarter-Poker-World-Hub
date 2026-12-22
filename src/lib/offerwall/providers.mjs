@@ -7,6 +7,7 @@
  */
 
 import {
+  admantumHashValid,
   adgemV3Valid,
   ayetCallbackValid,
   bitlabsCallbackValid,
@@ -742,7 +743,59 @@ export const OFFERWALL_PROVIDERS = [
       };
     },
   },
+  {
+    id: 'admantum',
+    name: 'AdMantum',
+    category: 'offers',
+    requiredEnv: ['ADMANTUM_APP_ID', 'ADMANTUM_SECRET_KEY'],
+    frameHosts: ['https://www.admantum.com', 'https://admantum.com'],
+    successBody: 'OK',
+    failureBody: 'NOT OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/admantum?offer_id={of_id}&user_id={uid}&amount={virtual_currency}&payout={payout}&transaction_id={transaction_id}&status={status}&hash={hash}',
+    buildWallUrl({ userId, env }) {
+      return `https://www.admantum.com/offers?appid=${encodeURIComponent(env.ADMANTUM_APP_ID)}&uid=${encodeURIComponent(userId)}`;
+    },
+    parse({ query, body, env }) {
+      const fields = admantumFields(query, body);
+      const userId = String(fields.user_id ?? fields.uid ?? '');
+      const offerId = String(fields.offer_id ?? fields.of_id ?? '');
+      const amount = fields.amount ?? fields.virtual_currency ?? '';
+      const payout = fields.payout;
+      const share = readShare(env, 'admantum');
+      const diamonds = creditFromUsdOrCurrency({ usd: payout, currency: amount, share });
+      const reversal = String(fields.status ?? '') === '0';
+      const credit = String(fields.status ?? '') === '1';
+      return {
+        userId,
+        transactionId: String(fields.transaction_id ?? ''),
+        // A reversal carries a new transaction id. The ledger finds the earlier
+        // credit for this user and offer when that original id is absent.
+        referenceId: String(fields.transaction_id ?? ''),
+        kind: reversal ? 'reversal' : credit ? 'credit' : 'pending',
+        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
+        payoutUsd: num(payout),
+        test: false,
+        fraudFlags: reconcileFlags([], payout, amount, share),
+        verified: admantumHashValid({
+          userId,
+          offerId,
+          amount: String(amount ?? ''),
+          secret: env.ADMANTUM_SECRET_KEY,
+          hash: fields.hash,
+        }),
+      };
+    },
+  },
 ];
+
+function admantumFields(query, body) {
+  const source = body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).length
+    ? body
+    : query;
+  const fields = { ...(source || {}) };
+  delete fields.provider;
+  return fields;
+}
 
 function rewardtymFields(query, body) {
   const source = body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).length

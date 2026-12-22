@@ -11,6 +11,7 @@ import {
   lootablyHash,
   offerwallGgSignature,
   theoremReachHash,
+  admantumHash,
   clientIp,
   rapidoreachOfferHash,
   rapidoreachTxnHash,
@@ -547,6 +548,76 @@ test('RewardTym signs sorted JSON, credits publisher USD, and reverses once', as
   const debitAgain = await ledger.settle({ ...reversal, provider: 'rewardtym', knownUsers, day: '2026-12-22', dailyCap: 5000 });
   assert.equal(first.diamonds, 100);
   assert.equal(retry.duplicate, true);
+  assert.equal(debit.diamonds, -100);
+  assert.equal(debitAgain.duplicate, true);
+  assert.equal(ledger.balances.get(USER), 0);
+});
+
+test('AdMantum verifies the documented MD5 and credits payout before amount', async () => {
+  const secret = 'admantum-fixture-secret';
+  const appId = '53700';
+  const amount = '100';
+  const hash = admantumHash({ userId: USER, offerId: 'of-9', amount, secret });
+  assert.equal(hash, createHash('md5').update(`${USER}of-9${amount}${secret}`).digest('hex'));
+
+  assert.equal(enabledProviders({ ADMANTUM_APP_ID: appId }).some((provider) => provider.id === 'admantum'), false);
+  assert.equal(enabledProviders({ ADMANTUM_SECRET_KEY: secret }).some((provider) => provider.id === 'admantum'), false);
+  assert.equal(enabledProviders({ ADMANTUM_APP_ID: appId, ADMANTUM_SECRET_KEY: secret }).some((provider) => provider.id === 'admantum'), true);
+
+  const provider = getProvider('admantum');
+  assert.equal(provider.successBody, 'OK');
+  assert.equal(
+    provider.buildWallUrl({ userId: USER, env: { ADMANTUM_APP_ID: appId } }),
+    `https://www.admantum.com/offers?appid=${appId}&uid=${USER}`,
+  );
+
+  const env = { ADMANTUM_APP_ID: appId, ADMANTUM_SECRET_KEY: secret };
+  const body = {
+    user_id: USER,
+    amount,
+    payout: '1.00',
+    transaction_id: 'adm-tx-1',
+    status: '1',
+    offer_id: 'of-9',
+    hash: hash.toUpperCase(),
+  };
+  const credit = provider.parse({ body, env });
+  assert.equal(credit.verified, true);
+  assert.equal(credit.kind, 'credit');
+  assert.equal(credit.diamonds, 100);
+  assert.equal(credit.transactionId, 'adm-tx-1');
+
+  const queryCredit = provider.parse({ query: body, env });
+  assert.equal(queryCredit.verified, true);
+  assert.equal(queryCredit.diamonds, 100);
+
+  const fallback = provider.parse({
+    body: { ...body, payout: '', hash: admantumHash({ userId: USER, offerId: 'of-9', amount, secret }) },
+    env,
+  });
+  assert.equal(fallback.verified, true);
+  assert.equal(fallback.diamonds, 100);
+
+  const reversal = provider.parse({
+    body: { ...body, status: '0', transaction_id: 'adm-tx-1-rev', hash },
+    env,
+  });
+  assert.equal(reversal.verified, true);
+  assert.equal(reversal.kind, 'reversal');
+  assert.equal(reversal.transactionId, 'adm-tx-1-rev');
+  assert.equal(reversal.diamonds, -100);
+
+  const bad = provider.parse({ body: { ...body, hash: '0'.repeat(32) }, env });
+  assert.equal(bad.verified, false);
+
+  const ledger = createMemoryLedger();
+  const knownUsers = new Set([USER]);
+  const paid = await ledger.settle({ ...credit, referenceId: 'adm-tx-1', provider: 'admantum', knownUsers, day: '2026-12-22', dailyCap: 5000 });
+  const paidAgain = await ledger.settle({ ...credit, referenceId: 'adm-tx-1', provider: 'admantum', knownUsers, day: '2026-12-22', dailyCap: 5000 });
+  const debit = await ledger.settle({ ...reversal, referenceId: 'adm-tx-1', provider: 'admantum', knownUsers, day: '2026-12-22', dailyCap: 5000 });
+  const debitAgain = await ledger.settle({ ...reversal, referenceId: 'adm-tx-1', provider: 'admantum', knownUsers, day: '2026-12-22', dailyCap: 5000 });
+  assert.equal(paid.diamonds, 100);
+  assert.equal(paidAgain.duplicate, true);
   assert.equal(debit.diamonds, -100);
   assert.equal(debitAgain.duplicate, true);
   assert.equal(ledger.balances.get(USER), 0);

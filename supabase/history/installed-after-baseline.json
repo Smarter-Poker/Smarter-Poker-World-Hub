@@ -2743,6 +2743,12 @@
       "sha256": "5ed33b810dd02b7eb79218597c65793e90cabf424ec9438adf58689e6fdfb2e7",
       "installedVersion": "20261222180335",
       "installedName": "offerwall_ledger_explicit_access"
+    },
+    {
+      "path": "supabase/migrations/20261222204116_offerwall_admantum_reversal_lookup.sql",
+      "sha256": "a4fa3ea61f2773be0e0082ed6e21a6857a0973d6dcf95157914c3a86dcc6a35e",
+      "installedVersion": "20261222204116",
+      "installedName": "offerwall_admantum_reversal_lookup"
     }
   ]
 }
