@@ -335,7 +335,7 @@ test('both public profile APIs distinguish missing groups from dependency failur
     for (const failedTable of ['commander_home_groups', 'social_pages', 'commander_home_games', 'commander_home_rsvps']) {
       const tables = {
         commander_home_groups: [publicGroupFixture], social_pages: [publicPageFixture],
-        commander_home_games: [{ id: 'event-a', group_id: 'group-a', status: 'scheduled' }],
+        commander_home_games: [{ id: 'event-a', group_id: 'group-a', status: 'scheduled', scheduled_date: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10) }],
         commander_home_rsvps: [],
       };
       tables[failedTable] = { error: { message: 'Sensitive Database Detail' } };
@@ -354,7 +354,7 @@ test('both public profiles include every RSVP party when publishing guest-aware 
   ]) {
     const res = await runPublicHomeGameHandler(file, {
       commander_home_groups: [publicGroupFixture], social_pages: [publicPageFixture],
-      commander_home_games: [{ id: 'event-a', group_id: 'group-a', status: 'scheduled' }],
+      commander_home_games: [{ id: 'event-a', group_id: 'group-a', status: 'scheduled', scheduled_date: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10) }],
       commander_home_rsvps: Array.from({ length: 1_005 }, (_, index) => ({
         id: `rsvp-${index}`, game_id: 'event-a', response: 'yes', bringing_guests: 2,
       })),

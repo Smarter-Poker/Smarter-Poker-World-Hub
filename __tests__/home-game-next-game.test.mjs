@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { gameStart, nextGame } from '../src/lib/home-games/playerSchedule.mjs';
+import { gamesAhead, gameStart, nextGame } from '../src/lib/home-games/playerSchedule.mjs';
 import * as schedule from '../src/lib/home-games/playerSchedule.mjs';
 import * as publicSchedule from '../src/lib/home-games/publicScheduleServer.mjs';
 import { discoverHomeGames } from '../src/lib/home-games/discoverServer.mjs';
@@ -201,6 +201,17 @@ test('near me offers the calendar button only for a dated game', () => {
   const page = read('pages/hub/home-games/near-me.js');
   assert.match(page, /\{g\.next_game_date && <a\s*href=\{`\/api\/social\/calendar-ics\?type=home_game&id=\$\{encodeURIComponent\(String\(g\.id\)\)\}`\}/);
   assert.equal(page.match(/calendar-ics/g).length, 1);
+});
+
+test('both public game pages list only games still ahead in the room\'s zone', () => {
+  const now = Date.parse('2027-01-09T04:00:00Z'); // 10 PM Friday in Chicago
+  const at = (id, scheduled_date, start_time) => ({ id, scheduled_date, start_time });
+  assert.deepEqual(gamesAhead([at('last night', '2027-01-07', '19:00'), at('started', '2027-01-08', '19:00'), at('late', '2027-01-08', '23:00'), at('tomorrow', '2027-01-09', '19:00')], CHICAGO, now).map((g) => g.id), ['late', 'tomorrow']);
+  for (const path of ['pages/api/public/home-games/[slug].js', 'pages/api/public/home-game/[code].js']) {
+    const route = read(path);
+    assert.match(route, /gamesAhead\(upcomingGames, group\.timezone\)/, path);
+    assert.doesNotMatch(route, /12 \* 60 \* 60/, path);
+  }
 });
 
 test('the next game is chosen in one place', () => {

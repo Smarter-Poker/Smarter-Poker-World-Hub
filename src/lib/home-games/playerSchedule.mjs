@@ -28,13 +28,19 @@ export function gameStart(event, groupZone) {
 // closed and tonight's game that already started are not next, whatever their
 // status says; a calendar date alone cannot tell. A game whose start cannot be
 // placed on the clock counts only once its date is ahead in every time zone.
+const startOrDay = (event, groupZone) => gameStart(event, groupZone)
+  ?? Date.parse(String(event?.scheduled_date || '').slice(0,10)+'T00:00Z')-14*3600000;
 export function nextGame(events, groupZone, now=Date.now()) {
   let next=null, first=Infinity;
   for (const event of events || []) {
-    const at = gameStart(event, groupZone) ?? Date.parse(String(event?.scheduled_date || '').slice(0,10)+'T00:00Z')-14*3600000;
+    const at = startOrDay(event, groupZone);
     if (at > now && at < first) { next=event; first=at; }
   }
   return next;
+}
+// Every game still ahead, by the same rule, in the order given.
+export function gamesAhead(events, groupZone, now=Date.now()) {
+  return (events || []).filter(event => startOrDay(event, groupZone) > now);
 }
 
 // The date and start time a host set, for showing them back as written: the
