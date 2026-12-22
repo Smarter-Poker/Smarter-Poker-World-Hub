@@ -36,6 +36,8 @@ import { rateLimit } from '../src/lib/apiRateLimit.js';
 import {
     MAX_OPEN_TABLES, TABLE_ENDPOINT_LIMITS, TABLE_REQUEST_WINDOW_MS, TOURNAMENT_DIRECT_CALLS_PER_WINDOW, TOURNAMENT_STATE_POLL_MS,
 } from '../src/lib/poker-engine/tableRequestBudget.mjs';
+// 2026-12-21: ceilings use the shared closed-window count (window / gap + 1), not Math.ceil.
+import { mostCallsInWindow } from '../src/lib/requestPace/windowCeiling.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const READ = 120; // LIMITS.read
@@ -78,8 +80,7 @@ const ALLOWED = {
     'pages/api/training/academy/telemetry.js': { cap: WRITE, worst: 24, how: 'queue drained in batches at least 2.5 s apart (SEND_INTERVAL_MS), and it waits for the time the server names after a refusal' },
     'pages/api/pwa/prompt-status.js': { cap: WRITE, worst: 3, how: 'one record per prompt outcome (later, installed, standalone); the timer only decides when to show the prompt' },
     'pages/api/store/diamond-transactions.js': { cap: READ, worst: 20, how: 'one extra first-page read when a balance change lands during a read; bounded by balance changes, a purchase or gift every 3 s at the very most' },
-    'pages/api/sandbox/[...path].js': { cap: WRITE, worst: 24, how: 'reads: each panel at most once a minute (useThrottledRefresh, 4). write: the 250 ms tick only reads the question clock; one coach-result per answered or timed-out spot, about one every 2.5 s at the fastest (24). Person paced, not timer paced: see the report' },
-    'pages/api/assistant/leaks/drill-answer.js': { cap: WRITE, worst: 24, how: 'same drill as sandbox coach-result: one POST per answered or timed-out spot, about one every 2.5 s at the fastest. Person paced: see the report' },
+    'pages/api/sandbox/[...path].js': { cap: READ, worst: 4, how: 'reads only: each panel (leaderboard, session stats twice, macro analysis) at most once a minute (useThrottledRefresh). The drill write, coach-result, has its own computed cap in src/lib/sandbox/quickDrillBudget.mjs' },
 
     // ── debounces and delayed one-shots ──
     'pages/api/calls/cancel.js': { cap: WRITE, worst: 2, how: 'one cancel when a ring times out (CALL_RING_TIMEOUT_MS); the timer is a ring timeout, not a debounce' },
@@ -92,10 +93,10 @@ const ALLOWED = {
     'pages/api/proxy.js': { cap: READ, worst: 20, how: 'one fallback read 3 s after an article frame fails to load' },
     'pages/api/rewards/eggs/evaluate.js': { cap: WRITE, worst: 15, how: 'sweep at most every 4 s' },
     'pages/api/social/pages/schedule.js': { cap: READ, worst: 100, how: 'club page re-reads at most every 600 ms after a live update' },
+    'pages/api/store/vip/confirm-checkout.js': { cap: WRITE, worst: 2, how: 'one POST on Stripe return plus at most one 5-15 s deferred-freeze retry' },
 
     // ── one request per item ──
     'pages/api/admin/trivia-pool-curate.js': { cap: WRITE, worst: 3, how: 'one POST per difficulty tier (easy, medium, hard) per click' },
-    'pages/api/club-arena/approve-cashout.js': { cap: 20, worst: 20, dataBound: true, how: 'operator bulk cancel sends one POST per selected cashout, one after another. More than 20 selected in a minute passes the cap. Not changed here: pages/api/club-arena is the Club Arena lane and this moves money; see the report' },
     'pages/api/link-preview/batch.js': { cap: READ, worst: 5, how: '20 links per POST; a feed page of 100 links is 5' },
     'pages/api/live/end-stream.js': { cap: WRITE, worst: 2, how: 'one POST per stream the person owns that is still live' },
     'pages/api/messenger/get-conversations.js': { cap: READ, worst: 12, how: 'the dock re-reads each open chat window once on restore; the dock holds a handful of windows' },
@@ -293,7 +294,7 @@ test('a paced page waits its own delay when the route has been quiet, and no cap
 });
 
 test('the tournament poll of every open table fits its cap, and the cap is computed', () => {
-    const polls = MAX_OPEN_TABLES * Math.ceil(TABLE_REQUEST_WINDOW_MS / TOURNAMENT_STATE_POLL_MS);
+    const polls = MAX_OPEN_TABLES * mostCallsInWindow(TOURNAMENT_STATE_POLL_MS, TABLE_REQUEST_WINDOW_MS);
     assert.equal(TABLE_ENDPOINT_LIMITS['poker/engine/tournament'], polls + TOURNAMENT_DIRECT_CALLS_PER_WINDOW);
     assert.ok(polls > 30, 'four tables poll more than the 30 a minute the route used to allow');
     const request = { url: '/api/poker/engine/tournament', headers: { 'x-real-ip': '10.8.0.2', authorization: `Bearer ${'u'.repeat(72)}` } };

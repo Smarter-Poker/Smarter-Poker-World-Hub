@@ -19,11 +19,15 @@ import { supabase } from '../../../../src/lib/supabase';
 import { getAccessToken, ensureAuthReady } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 
-function TournamentCard({ tournament, onRegister, isRegistered, isAlternate }) {
+const isLiveStatus = status => ['running', 'paused', 'break', 'final_table', 'hand_for_hand'].includes(status);
+const registrationOpen = status => ['registering', 'registration'].includes(status);
+
+function TournamentCard({ tournament, onRegister, isRegistered, isAlternate, pending, message }) {
   const router = useRouter();
   const startDate = new Date(tournament.scheduled_start);
-  const isLive = tournament.status === 'running' || tournament.status === 'final_table';
-  const canRegister = tournament.status === 'registering' && !isRegistered;
+  const isLive = isLiveStatus(tournament.status);
+  const guarantee = tournament.guaranteed_prizepool ?? tournament.guaranteed_pool;
+  const canRegister = registrationOpen(tournament.status) && !isRegistered;
   // The list endpoint returns current_entries; total_entries only exists on the
   // venue-scoped ("*") variant, so read both.
   const entryCount = tournament.current_entries ?? tournament.total_entries ?? 0;
@@ -44,26 +48,26 @@ function TournamentCard({ tournament, onRegister, isRegistered, isAlternate }) {
       {/* Status banner */}
       {isLive && (
         <div className="bg-[#10B981]/20 border-b-2 border-[#10B981] text-[#10B981] text-center py-1.5 text-xs font-bold uppercase tracking-wider">
-          LIVE NOW - {tournament.players_remaining ?? 0} Players Remaining
+          LIVE NOW{tournament.players_remaining != null && ` - ${tournament.players_remaining} Players Remaining`}
         </div>
       )}
 
       <div className="p-5">
-        <div className="flex items-start justify-between mb-3">
+        <div className="flex flex-wrap items-start justify-between gap-2 mb-3 break-words">
           <div>
             <h3 className="font-bold text-white text-lg">{tournament.name}</h3>
             <div className="flex items-center gap-1 mt-1 text-sm text-[#9FB3C8]">
               <MapPin size={14} />
-              {tournament.venue_name || 'Poker Room'}
+              {tournament.venue_name || tournament.poker_venues?.name || 'Poker Room'}
             </div>
           </div>
           <span className={`cmd-badge ${
             isLive ? 'cmd-badge-live' :
-            tournament.status === 'registering' ? 'cmd-badge-primary' :
+            registrationOpen(tournament.status) ? 'cmd-badge-primary' :
             tournament.status === 'completed' ? 'cmd-badge-chrome' :
             'cmd-badge-warning'
           }`}>
-            {tournament.status === 'registering' ? 'OPEN' : tournament.status.replace(/_/g, ' ').toUpperCase()}
+            {registrationOpen(tournament.status) ? 'OPEN' : tournament.status.replace(/_/g, ' ').toUpperCase()}
           </span>
         </div>
 
@@ -78,7 +82,7 @@ function TournamentCard({ tournament, onRegister, isRegistered, isAlternate }) {
           </div>
           <div className="flex items-center gap-2 text-[#CBD5E1]">
             <DollarSign size={16} className="text-[#9FB3C8]" />
-            <span>${(tournament.buyin_amount ?? 0).toLocaleString()} + ${(tournament.buyin_fee ?? 0).toLocaleString()}</span>
+            <span>${(tournament.buyin_amount ?? 0).toLocaleString()}{tournament.buyin_fee != null && ` + $${tournament.buyin_fee.toLocaleString()}`}</span>
           </div>
           <div className="flex items-center gap-2 text-[#CBD5E1]">
             <Users size={16} className="text-[#9FB3C8]" />
@@ -91,12 +95,13 @@ function TournamentCard({ tournament, onRegister, isRegistered, isAlternate }) {
         <div className="flex items-center justify-between py-2 mb-4">
           <span className="text-sm text-[#9FB3C8] uppercase tracking-wide font-bold">Prize Pool</span>
           <span className="text-lg font-bold text-[#10B981]">
-            ${(tournament.actual_prizepool || tournament.guaranteed_prizepool || 0).toLocaleString()}
-            {tournament.guaranteed_prizepool && !tournament.actual_prizepool && ' GTD'}
+            ${(tournament.actual_prizepool || guarantee || 0).toLocaleString()}
+            {Boolean(guarantee) && !tournament.actual_prizepool && ' GTD'}
           </span>
         </div>
 
         {/* Actions */}
+        {message && <p role="status" className="py-2 break-words">{message.text}</p>}
         {isRegistered ? (
           isAlternate ? (
             <div className="cmd-badge cmd-badge-warning w-full justify-center py-3">
@@ -111,7 +116,8 @@ function TournamentCard({ tournament, onRegister, isRegistered, isAlternate }) {
           )
         ) : canRegister ? (
           <button
-            onClick={() => onRegister?.(tournament)}
+            disabled={pending}
+            onClick={() => onRegister(tournament)}
             className={`cmd-btn ${isFull ? 'cmd-btn-secondary' : 'cmd-btn-primary'} w-full justify-center`}
           >
             {isFull ? 'JOIN ALTERNATES LIST' : 'REGISTER NOW'}
@@ -141,12 +147,15 @@ export default function PlayerTournamentsHub() {
   // Tournament ids where my entry status is 'alternate' (field was full).
   const [myAlternates, setMyAlternates] = useState([]);
   const [filter, setFilter] = usePersistedState('sp-filters-commander-tournaments', 'all');
+  const [pending, setPending] = useState(false);
+  const registering = React.useRef(false);
+  const [registrationError, setRegistrationError] = useState(false);
   const [message, setMessage] = useState(null); // { type: 'success'|'error', text: '' }
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
 
   // Gate SWR until mounted so swrLocalStorageProvider never hydrates ahead of SSR.
-  const { data: swrData, isLoading, mutate: refreshTournaments } = useSWR(mounted ? '/api/commander/tournaments?status=active' : null, async (url) => {
+  const { data: swrData, error, isLoading, mutate: refreshTournaments } = useSWR(mounted ? '/api/commander/tournaments?status=active' : null, async (url) => {
     const token = getAccessToken();
     // Every branch must expose .json(): the old catch fallback returned
     // { ok: false } with no json, so ONE failed /my request threw a TypeError
@@ -164,10 +173,14 @@ export default function PlayerTournamentsHub() {
     ]);
     // 2026-07-25 audit fix: API returns {success, data:{tournaments}} and
     // {success, data:{registrations}} - old code read top-level keys and always got [].
-    const registrations = myData?.data?.registrations || myData?.registrations || [];
+    if (tourData?.success === false || !Array.isArray(tourData?.data?.tournaments || tourData?.tournaments)) throw new Error('Invalid Tournament List');
+    const registrations = myData?.data?.registrations || myData?.registrations;
+    const unreadable = token && (!myRes.ok || myData?.success === false || !Array.isArray(registrations));
+    setRegistrationError(Boolean(unreadable));
+    if (unreadable) return tourData?.data?.tournaments || tourData?.tournaments;
     // /my returns every entry including cancelled ones; a cancelled entry must
     // not keep a tournament flagged as registered.
-    const liveRegistrations = registrations.filter(r => r.status !== 'cancelled');
+    const liveRegistrations = (registrations || []).filter(r => r.status !== 'cancelled');
     setMyRegistrations(liveRegistrations.map(r => r.tournament_id));
     setMyAlternates(liveRegistrations.filter(r => r.status === 'alternate').map(r => r.tournament_id));
     return tourData?.data?.tournaments || tourData?.tournaments || [];
@@ -177,14 +190,17 @@ export default function PlayerTournamentsHub() {
   const loadTournaments = () => refreshTournaments();
 
   const handleRegister = async (tournament) => {
-    const authUser = await ensureAuthReady(supabase);
-    if (!authUser) {
-      router.push('/auth/login?redirect=/hub/commander/tournaments');
-      return;
-    }
-    const token = getAccessToken();
-
+    if (registering.current || registrationError) return;
+    registering.current = true;
+    setPending(true);
+    setMessage(null);
     try {
+      const authUser = await ensureAuthReady(supabase);
+      if (!authUser) {
+        await router.push('/auth/login?redirect=/hub/commander/tournaments');
+        return;
+      }
+      const token = getAccessToken();
       const res = await fetch(`/api/commander/tournaments/${tournament.id}/entries`, {
         method: 'POST',
         headers: {
@@ -193,12 +209,11 @@ export default function PlayerTournamentsHub() {
         },
         body: JSON.stringify({})
       });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const data = await res.json();
       // The entries API returns {success, data:{entry, is_alternate?,
       // seat_assignment?, message}}; keep the legacy top-level {entry} fallback.
       const entry = data.data?.entry || data.entry || null;
-      if (data.success !== false && entry) {
+      if (res.ok && data.success !== false && !data.error && entry) {
         const isAlternate = Boolean(data.data?.is_alternate || entry.status === 'alternate');
         const seat = data.data?.seat_assignment || null;
         setMyRegistrations(prev => (prev.includes(tournament.id) ? prev : [...prev, tournament.id]));
@@ -215,26 +230,27 @@ export default function PlayerTournamentsHub() {
             ? `Registered For ${tournament.name}. Table ${seat.table_number}, Seat ${seat.seat_number}.`
             : `Successfully Registered For ${tournament.name}`;
         setMessage({
+          id: tournament.id,
           type: isAlternate ? 'info' : 'success',
           text: apiMessage ? `${tournament.name}: ${apiMessage}` : fallback
         });
-        setTimeout(() => setMessage(null), 6000);
         refreshTournaments();
       } else {
         const errText = typeof data.error === 'string' ? data.error : data.error?.message;
-        setMessage({ type: 'error', text: errText || 'Registration Failed' });
-        setTimeout(() => setMessage(null), 4000);
+        setMessage({ id: tournament.id, type: 'error', text: errText || 'Registration Unconfirmed. Check My Tournaments.' });
       }
-    } catch (err) {
-      console.warn('Register error:', err);
-      setMessage({ type: 'error', text: 'Registration Failed' });
-      setTimeout(() => setMessage(null), 4000);
+    } catch {
+      setMessage({ id: tournament.id, type: 'error', text: 'Registration Unconfirmed. Check My Tournaments.' });
+      refreshTournaments();
+    } finally {
+      registering.current = false;
+      setPending(false);
     }
   };
 
   const filteredTournaments = tournaments.filter(t => {
-    if (filter === 'upcoming') return t.status === 'registering';
-    if (filter === 'live') return t.status === 'running';
+    if (filter === 'upcoming') return t.status === 'scheduled' || registrationOpen(t.status);
+    if (filter === 'live') return isLiveStatus(t.status);
     if (filter === 'registered') return myRegistrations.includes(t.id);
     return true;
   });
@@ -260,19 +276,6 @@ export default function PlayerTournamentsHub() {
       />
 
       <div className="cmd-page">
-        {/* Notification Banner */}
-        {message && (
-          <div className={`fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center font-bold tracking-wide ${
-            message.type === 'success'
-              ? 'bg-[#10B981]/20 border-b-2 border-[#10B981] text-[#10B981]'
-              : message.type === 'info'
-                ? 'bg-[#22D3EE]/20 border-b-2 border-[#22D3EE] text-[#22D3EE]'
-                : 'bg-[#EF4444]/20 border-b-2 border-[#EF4444] text-[#EF4444]'
-          }`}>
-            {message.text}
-          </div>
-        )}
-
         {/* Header */}
         <header className="cmd-header-full">
           <div className="max-w-6xl mx-auto px-4 py-6">
@@ -307,6 +310,7 @@ export default function PlayerTournamentsHub() {
                 <button
                   key={f.id}
                   type="button"
+                  aria-pressed={filter === f.id}
                   onClick={() => setFilter(f.id)}
                   className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold uppercase tracking-wide whitespace-nowrap transition-colors border-2 ${
                     filter === f.id
@@ -323,7 +327,10 @@ export default function PlayerTournamentsHub() {
 
         {/* Tournament Grid */}
         <div className="max-w-6xl mx-auto px-4 py-6">
-          {isLoading ? (
+          {registrationError && !error && (
+            <button className="cmd-btn min-h-11 mb-3" onClick={loadTournaments}>Retry My Registrations</button>
+          )}
+          {registrationError && filter === 'registered' && !error ? null : error ? <button className="cmd-btn min-h-11" onClick={loadTournaments}>Retry Tournaments</button> : isLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {[1, 2, 3, 4, 5, 6].map(i => (
                 <div
@@ -351,6 +358,8 @@ export default function PlayerTournamentsHub() {
                 <TournamentCard
                   key={tournament.id}
                   tournament={tournament}
+                  pending={pending || registrationError}
+                  message={message?.id === tournament.id ? message : null}
                   onRegister={handleRegister}
                   isRegistered={myRegistrations.includes(tournament.id)}
                   isAlternate={myAlternates.includes(tournament.id)}

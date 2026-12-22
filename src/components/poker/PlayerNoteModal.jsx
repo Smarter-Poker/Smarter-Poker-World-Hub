@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { eventBus } from '../../engine/EventBus';
+import { sendKeptWrite } from '../../lib/refusedRequest.mjs';
 
 const T = {
   bg: 'rgba(15,15,20,0.95)',
@@ -91,7 +92,7 @@ export default function PlayerNoteModal({ isOpen, onClose, player, initialNote, 
     try {
       // We assume onSave performs the API call or we can do it here directly.
       // Doing it here makes the component self-contained for API logic.
-      const res = await fetch('/api/club-arena/player-notes', {
+      const res = await sendKeptWrite('/api/club-arena/player-notes', { // REFUSED-WRITES-ARE-KEPT-AND-SENT-1
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -65,7 +65,7 @@ function Schedule({userId}) {
   const [focus,open]=useState(null);
   const [tab,choose]=useState('Upcoming');
   const [preferences,select]=useState('');
-  const {events,rooms,invitations,error,refresh}=usePokerNights(userId);
+  const {events,rooms,invitations,error,offline,refresh}=usePokerNights(userId);
   if (error) return <div role="alert">Schedule Unavailable. <button onClick={refresh}>Try Again</button></div>;
   if (!events) return <p role="status">Loading Your Schedule...</p>;
   const pending=rooms.filter(g=>g.pending);
@@ -78,6 +78,7 @@ function Schedule({userId}) {
   const offers=upcoming.filter(e=>e.queue==='offered');
   const groups=events.map(e=>({id:e.group_id,club_code:e.club_code}));
   return <>
+    {offline && <p role="status">Offline. Showing Your Last Schedule, It May Have Changed. Reconnect To Update.</p>}
     {next && <article className={styles.featured}>
       <strong>{next.queue==='offered'?'Your Seat Offer':next.status==='in_progress'?'Playing Now':next.scheduled_date===getLocalDateKey(next.zone)?'You’re Playing Tonight':'Your Next Game'}</strong>
       <h2>{next.title}</h2>

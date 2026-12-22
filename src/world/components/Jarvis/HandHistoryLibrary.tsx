@@ -376,12 +376,15 @@ What did I do right? What could I improve?`;
                 <input
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                     placeholder="Search Hands..."
                     style={{
                         flex: 1, padding: '6px 10px',
                         background: 'rgba(0, 0, 0, 0.3)',
                         border: '1px solid rgba(255, 215, 0, 0.2)',
-                        borderRadius: '6px', color: '#fff', fontSize: '11px'
+                        borderRadius: '6px', color: '#fff', fontSize: '16px'
                     }}
                 />
             </div>

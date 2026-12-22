@@ -57,7 +57,7 @@ async function apiFixture(file = 'pages/api/notifications/feed.js') {
             then(resolve, reject) {
                 if (state.failedTable === table) return Promise.resolve({ data: null, error: { message: 'Fixture Read Refused' } }).then(resolve, reject);
                 let rows = [...({ personal_notifications: state.social, notifications: state.social, page_notifications: state.poker,
-                    notification_reads: state.reads, page_followers: [{ user_id: 'fixture', page_type: 'venue', page_id: 'venue' }], profiles: [{ id: 'fixture', username: 'fixture' }] }[table] || [])];
+                    notification_reads: state.reads, page_followers: [{ user_id: 'fixture', page_type: 'venue', page_id: 'venue' }], profiles: [{ id: 'fixture', username: 'fixture' }, { id: uuid(99), username: 'fixture' }] }[table] || [])];
                 for (const predicate of call.filters) rows = rows.filter(predicate);
                 rows.sort((a, b) => {
                     for (const [key, asc] of call.orders) {
@@ -83,6 +83,7 @@ async function apiFixture(file = 'pages/api/notifications/feed.js') {
         applyRateLimit: () => true, LIMITS: { read: {}, write: {} }, getMessengerUnreadSummary: async () => ({ total: 0, social: 0, clubs: {} }), FEED_VISIBLE_TYPE_OR_FILTER,
         // 2026-12-17: turned-off notification types are left out in SQL (src/lib/notifications/turnedOff.mjs).
         ...(await import('../src/lib/notifications/turnedOff.mjs')),
+        ...(await import('../src/lib/notifications/operationalCopy.mjs')),
         // 2026-12-21: get-header-stats takes its cap from the budget its page also reads.
         ...(await import('../src/lib/requestPace/pacedRouteBudget.mjs')),
         // 2026-12-11 (security wave 2): the server-key resolver, as a configured server.
@@ -236,7 +237,7 @@ function resolutionFixture() {
         operational_alert_events: [
             { id: 1, alertname: 'Money Incident', source: 'owner-operational-notifications', payload: { original_notification: { user_id: owner, data: { incident_id: incidentId } } } },
             { id: 2, source: 'alertmanager', alertname: 'EngineDown', payload: { alert } },
-            { id: 3, source: 'alertmanager', alertname: 'EngineDown', status: 'resolved', payload: { alert: { ...alert, startsAt: '2026-10-20T00:00:00Z', endsAt: '2026-10-20T00:01:00Z' } } },
+            { id: 3, source: 'alertmanager', alertname: 'EngineDown', status: 'resolved', payload: { alert: { ...alert, startsAt: '2026-10-18T00:00:00Z', endsAt: '2026-10-18T00:01:00Z' } } },
             { id: 4, source: 'alertmanager', alertname: 'EngineDown', status: 'resolved', payload: { alert: { ...alert, endsAt: '2026-10-19T13:57:01.364Z' } } },
         ], ca_drift_incidents: [{ id: incidentId, status: 'resolved', resolved_at: '2026-10-19T23:23:00Z' }],
     } };
@@ -246,12 +247,15 @@ function resolutionFixture() {
         if (name === 'record_club_join_interaction' && state.failReceipt) throw new Error('Unavailable');
         return { data: state.receipts, error: null };
     }, from(table) {
-        const call = { table, filters: [], limit: null }; state.calls.push(call);
+        const call = { table, filters: [], orders: [], limit: null }; state.calls.push(call);
         const q = { select() { return q; }, eq(key, value) { const path = key.split(/->>?/); call.filters.push(row => { const cell = path.reduce((v, k) => v?.[k], row); return (key.includes('->>') ? String(cell) : cell) === value; }); return q; },
+            ilike(key, value) { const path = key.split(/->>?/); const pat = new RegExp('^' + value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.') + '$', 'i'); call.filters.push(row => { const cell = path.reduce((v, k) => v?.[k], row); return cell != null && pat.test(String(cell)); }); return q; },
+            gte(key, value) { call.filters.push(row => row[key] >= value); return q; },
+            order(key, opts = {}) { call.orders.push([key, opts.ascending !== false]); return q; },
             in(key, values) { call.filters.push(row => values.includes(row[key])); return q; },
             contains(key, value) { call.filters.push(row => contains(row[key], value)); return q; }, limit(value) { call.limit = value; return q; },
             then(resolve, reject) { return Promise.resolve(state.failed === table ? { error: new Error('Read Refused') } :
-                { data: state.tables[table].filter(row => call.filters.every(filter => filter(row))).slice(0, call.limit) }).then(resolve, reject); } };
+                { data: [...(state.tables[table] || [])].filter(row => call.filters.every(filter => filter(row))).sort((a, b) => { for (const [k, asc] of call.orders) { if (a[k] !== b[k]) return (a[k] < b[k] ? -1 : 1) * (asc ? 1 : -1); } return 0; }).slice(0, call.limit) }).then(resolve, reject); } };
         return q;
     } };
     const rows = [1, 2].map((id) => ({ id: uuid(id), user_id: owner, type: 'system', title: 'Original Alert', actor_name: 'Original Alert', message: 'Original Incident Message', read: false,
@@ -306,7 +310,7 @@ test('refused incident authority preserves original alerts with explicit unavail
 test('a detail refresh is scoped to requested, visible personal rows and never pages the entire feed', async () => {
     const f = await apiFixture();
     f.state.social = [1,2,3].map(i => ({ id: uuid(i), user_id: i === 2 ? 'other' : 'fixture',
-        type: 'club_invite_joined', actor_id: 'fixture', data: {club_id:uuid(8)}, created_at: stamp(i) }));
+        type: 'club_invite_joined', actor_id: uuid(99), data: {club_id:uuid(8)}, created_at: stamp(i) }));
     f.state.poker = [{ id: uuid(4), page_type: 'venue', page_id: 'venue', created_at: stamp(50) }];
     const result = await f.request({ ids: [uuid(1), uuid(2), uuid(1)].join(',') });
     assert.equal(result.statusCode, 200);

@@ -57,8 +57,10 @@ test('a saved fix is reused only while it is valid and under a day old', () => {
 test('the request uses the discovery API parameters with a coarse fix', () => {
     const url = nearbyDiscoverUrl({ lat: 41.723456, lng: -87.754321 });
     assert.equal(url, '/api/public/home-games/discover?lat=41.72&lng=-87.75&radius_miles=50&limit=50');
-    const api = read('pages/api/public/home-games/discover.js');
-    for (const param of ['lat', 'lng', 'radius_miles', 'limit']) assert.match(api, new RegExp('req\\.query\\.' + param + '\\b'));
+    // 2026-12-22: the route hands its query to the shared discovery core.
+    assert.match(read('pages/api/public/home-games/discover.js'), /await discoverHomeGames\(getSupabase, req\.query\)/);
+    const api = read('src/lib/home-games/discoverServer.mjs');
+    for (const param of ['lat', 'lng', 'radius_miles', 'limit']) assert.match(api, new RegExp('params\\.' + param + '\\b'));
     for (const field of ['next_game_seats_left', 'next_game_rsvp_closed', 'distance_miles', 'slug']) assert.match(api, new RegExp('\\b' + field + '\\b'));
 });
 

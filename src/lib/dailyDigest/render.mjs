@@ -171,6 +171,7 @@ const SECTION_DEFS = [
             { label: 'Total Revenue', path: 'sales.revenue_usd', fmt: fmtUsd, series: 'revenue_usd' },
             { label: 'Diamond Packages', path: 'sales.diamond_packages.count', fmt: fmtInt, extra: 'sales.diamond_packages.usd' },
             { label: 'New VIP Subscriptions', path: 'sales.vip_new.count', fmt: fmtInt, extra: 'sales.vip_new.usd' },
+            { label: 'VIP Auto-Renewals', path: 'sales.vip_renewals.count', fmt: fmtInt, extra: 'sales.vip_renewals.usd', naIfMissing: true },
             { label: 'Lifetime VIP', path: 'sales.vip_lifetime.count', fmt: fmtInt, extra: 'sales.vip_lifetime.usd' },
             { label: 'Merch Orders', path: 'sales.merch.count', fmt: fmtInt, extra: 'sales.merch.usd' },
             { label: 'VIP Cancellations', path: 'sales.vip_cancelled', fmt: fmtInt },
@@ -691,6 +692,44 @@ export function promoViolationTitle(p) {
     return `${n} promo payment${n === 1 ? '' : 's'} broke a promo rule: ${names.join('; ')}${list.length > 4 ? '; more in the Daily Update' : ''}`;
 }
 
+function revenueBreakdownSub(sales) {
+    if (!sales || typeof sales !== 'object') return '';
+    const parts = [];
+    const diamondUsd = Number(sales?.diamond_packages?.usd) || 0;
+    const vipNewUsd = Number(sales?.vip_new?.usd) || 0;
+    const vipRenewUsd = Number(sales?.vip_renewals?.usd) || 0;
+    const lifetimeUsd = Number(sales?.vip_lifetime?.usd) || 0;
+    const merchUsd = Number(sales?.merch?.usd) || 0;
+    if (diamondUsd > 0) parts.push(`Diamond packages ${fmtUsd(diamondUsd)}`);
+    if (vipNewUsd > 0) parts.push(`VIP signups ${fmtUsd(vipNewUsd)}`);
+    if (vipRenewUsd > 0) parts.push(`VIP auto-renewals ${fmtUsd(vipRenewUsd)}`);
+    if (lifetimeUsd > 0) parts.push(`Lifetime VIP ${fmtUsd(lifetimeUsd)}`);
+    if (merchUsd > 0) parts.push(`Merch ${fmtUsd(merchUsd)}`);
+    return parts.join(', ');
+}
+
+export function vipSignupsRenewalsRow(m) {
+    const sales = m?.sales || {};
+    const vipNew = sales.vip_new || {};
+    const newCount = Number(vipNew.count) || 0;
+    const newUsd = Number(vipNew.usd) || 0;
+    const promoCount = Number(vipNew.promo_count) || 0;
+    const comebackCount = Number(vipNew.comeback_count) || 0;
+    const promoNotes = [];
+    if (promoCount > 0) promoNotes.push(`${fmtInt(promoCount)} $1 promo`);
+    if (comebackCount > 0) promoNotes.push(`${fmtInt(comebackCount)} $10 comeback`);
+    const signupPart = `${plural(newCount, 'signup')} (${fmtUsd(newUsd)}${promoNotes.length ? `; ${promoNotes.join(', ')}` : ''})`;
+
+    const renewalsObj = sales.vip_renewals;
+    if (!renewalsObj || typeof renewalsObj !== 'object' || num(renewalsObj.count) === null) {
+        return ['VIP Signups / Renewals', `${fmtInt(newCount)} / ${MISSING}`, `${signupPart}, auto-renewals not recorded for this day`];
+    }
+    const renewCount = Number(renewalsObj.count) || 0;
+    const renewUsd = Number(renewalsObj.usd) || 0;
+    const renewPart = `${plural(renewCount, 'auto-renewal')} (${fmtUsd(renewUsd)})`;
+    return ['VIP Signups / Renewals', `${fmtInt(newCount)} / ${fmtInt(renewCount)}`, `${signupPart}, ${renewPart}`];
+}
+
 export function dailyUpdateRows(digest, opts = {}) {
     const m = digest?.metrics || {};
     const cashRake = Number(get(m, 'money.cash_rake')) || 0;
@@ -700,11 +739,19 @@ export function dailyUpdateRows(digest, opts = {}) {
     // Dan 2026-11-13: Real Player Signups is the first line under Needs Your Attention.
     return [
         ['Real Player Signups', fmtInt(get(m, 'growth.signups')), `${fmtInt(get(m, 'growth.active_humans'))} active real players`],
-        ['Revenue', fmtUsd(get(m, 'sales.revenue_usd')), ''],
+        ['Revenue', fmtUsd(get(m, 'sales.revenue_usd')), revenueBreakdownSub(m.sales)],
+        vipSignupsRenewalsRow(m),
         ['Rake (Cash + Tournament)', fmtNum(cashRake + tourneyRake), `Cash ${fmtNum(cashRake)}, tournament and spin ${fmtNum(tourneyRake)}`],
         bbjRakeRow(digest, 'day'),
         ['Rakeback Paid', fmtNum(get(m, 'money.rakeback_paid')), ''],
         ...promoChipsRows(digest, opts),
+        ...(digest?.kings_club_ad_offers && (digest.kings_club_ad_offers.paid_total > 0 || digest.kings_club_ad_offers.manual_review > 0)
+            ? [[
+                'KINGS CLUB Ad Offers',
+                `${fmtInt(digest.kings_club_ad_offers.paid_total)} Auto-Paid (${fmtInt(digest.kings_club_ad_offers.paid_chips25)} Chips, ${fmtInt(digest.kings_club_ad_offers.paid_ticket35)} Tickets)`,
+                `Pending ${fmtInt(digest.kings_club_ad_offers.pending_total)}, manual review ${fmtInt(digest.kings_club_ad_offers.manual_review)}${digest.kings_club_ad_offers.promo_wallet != null ? `, promo wallet ${fmtInt(digest.kings_club_ad_offers.promo_wallet)} chips` : ''}`,
+            ]]
+            : []),
         ['Hands Dealt', fmtInt(get(m, 'play.hands')), `Cash ${fmtInt(get(m, 'play.hands_cash'))}, tournament ${fmtInt(get(m, 'play.hands_tournament'))}`],
         ...(digest?.daily_results ? dailyResultsRows(digest) : [horse, ...dailyResultsRows(digest)]),
         ['Diamonds Given Out / Taken In', `${fmtInt(get(m, 'diamonds.given_out'))} / ${fmtInt(get(m, 'diamonds.taken_in'))}`, ''],
@@ -1147,6 +1194,14 @@ export function tourSourceRows(digest) {
 
 // Requests refused for volume (2026-12-20). Hidden on a day with none.
 const LIMITER_REFUSALS_RED_AT = 50;
+// RATELIMIT-REFUSAL-CLIENT-KIND-1: a refused request that named no page says what kind of client sent it.
+const NO_PAGE_CLIENT = {
+    'no-page:crawler': 'a crawler, not one of our pages',
+    'no-page:script': 'a script or app, not one of our pages',
+    'no-page:browser': 'a browser that named no page',
+    'no-page:unnamed': 'a client that did not name itself',
+    unknown: 'no page named',
+};
 export function limiterRefusalRows(digest) {
     const l = digest && digest.limiter_refusals;
     if (!l) return [];
@@ -1155,7 +1210,16 @@ export function limiterRefusalRows(digest) {
     const rows = [['Refused Requests', fmtInt(l.total),
         `Across ${fmtInt(l.route_count)} route${l.route_count === 1 ? '' : 's'}; a floor, not an exact count`, false]];
     for (const r of l.routes || []) {
-        rows.push([r.route, fmtInt(r.refusals), '', r.refusals >= LIMITER_REFUSALS_RED_AT]);
+        const from = r.from ? `Mostly from ${NO_PAGE_CLIENT[r.from.page] || r.from.page} (${fmtInt(r.from.refusals)}); ${r.from.signed_in_share}% signed in` : '';
+        rows.push([r.route, fmtInt(r.refusals), from, r.refusals >= LIMITER_REFUSALS_RED_AT]);
+    }
+    // Four times a year: every route refused in the last 90 days, for a cap review.
+    if (l.review && !l.review.error && (l.review.routes || []).length) {
+        rows.push(['Quarterly Cap Review', fmtInt(l.review.route_count),
+            `Routes refused since ${l.review.since}. Refused on many days means the cap or the page needs a look`, false]);
+        for (const r of l.review.routes) {
+            rows.push([`Review: ${r.route}`, fmtInt(r.refusals), `${fmtInt(r.days)} day${r.days === 1 ? '' : 's'}; cap ${r.caps.join(', ')}`, r.days >= 10]);
+        }
     }
     return rows;
 }

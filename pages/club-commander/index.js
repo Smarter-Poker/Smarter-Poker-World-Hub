@@ -1,9 +1,11 @@
 import React from 'react';
+import Head from 'next/head';
 import { CLUB_COMMANDER_LISTINGS } from '../../src/lib/seo/listingProfiles.mjs';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
+import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
 import {
   COMMANDER_HUB,
   COMMANDER_HUB_CARDS,
@@ -62,6 +64,16 @@ export default function ClubCommanderSeoHubPage() {
       operatingSystem: 'Web, iOS, Android, Smart TV',
       url: COMMANDER_SITE_URL,
       description: COMMANDER_HUB.description,
+      featureList: [
+        'Cloud Cash Game Waitlists & Remote Mobile Check-In',
+        'Multi-Screen Smart TV Tournament Clocks & Floor Displays',
+        'Automated Hourly Comps, High Hands & Jackpot Tracking',
+        'Free Zero-Cookie Poker Room Website Waitlist & Schedule Embeds',
+      ],
+      speakable: {
+        '@type': 'SpeakableSpecification',
+        cssSelector: ['h1', '#commander-features', '#commander-faq'],
+      },
       provider: {
         '@type': 'Organization',
         name: 'Smarter.Poker',
@@ -103,9 +115,15 @@ export default function ClubCommanderSeoHubPage() {
         description={COMMANDER_HUB.description}
         canonical="/club-commander"
         markdownUrl={`${COMMANDER_SITE_URL}.md`}
-        ogImage="/api/og/tool-card?tool=venues&title=Club+Commander+Poker+Room+Software"
+        ogImage="/api/og/club-commander?title=Club+Commander+Poker+Room+Software&category=B2B+Poker+Room+OS"
         jsonLd={jsonLd}
       />
+      <Head>
+        <link rel="alternate" hrefLang="en" href="https://smarter.poker/club-commander" />
+        <link rel="alternate" hrefLang="es" href="https://smarter.poker/es/club-commander" />
+        <link rel="alternate" hrefLang="pt" href="https://smarter.poker/pt/club-commander" />
+        <link rel="alternate" hrefLang="x-default" href="https://smarter.poker/club-commander" />
+      </Head>
       <UniversalHeader />
 
       <main id="main-content" style={{ maxWidth: 1080, margin: '0 auto', padding: '28px 18px 64px' }}>
@@ -177,6 +195,227 @@ export default function ClubCommanderSeoHubPage() {
               }}
             >
               Get Free Website Embeds
+            </Link>
+            <Link
+              href="/club-commander/room-audit"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#34d399',
+                border: '1px solid rgba(52, 211, 153, 0.45)',
+                fontWeight: 800,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Free Room Audit Score
+            </Link>
+            <Link
+              href="/club-commander/blind-structures"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Printable Blind Sheets
+            </Link>
+            <Link
+              href="/club-commander/payout-structures"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Payout Sheets
+            </Link>
+            <Link
+              href="/club-commander/2027-cardroom-benchmark"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#38bdf8',
+                border: '1px solid rgba(56,189,248,0.45)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              2027 Benchmark Report
+            </Link>
+            <Link
+              href="/club-commander/international"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              International Rooms
+            </Link>
+            <Link
+              href="/club-commander/demo"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#00d4ff',
+                border: '1px solid rgba(0,212,255,0.45)',
+                fontWeight: 800,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Live Interactive Demo
+            </Link>
+            <Link
+              href="/club-commander/compare"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#34d399',
+                border: '1px solid rgba(52,211,153,0.45)',
+                fontWeight: 800,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Software Comparison Matrix
+            </Link>
+            <Link
+              href="/club-commander/templates"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Operator Templates
+            </Link>
+            <Link
+              href="/club-commander/badges"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Verified Room Badges
+            </Link>
+            <Link
+              href="/club-commander/startup-cost-calculator"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Startup Cost Calculator
+            </Link>
+            <Link
+              href="/club-commander/hardware-guide"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Hardware Guide
+            </Link>
+            <Link
+              href="/club-commander/qr-posters"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Waitlist QR Posters
+            </Link>
+            <Link
+              href="/club-commander/api-docs"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              API &amp; Embed Docs
             </Link>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
@@ -257,12 +496,110 @@ export default function ClubCommanderSeoHubPage() {
           </div>
         </section>
 
+        <CommanderRoiCalculator />
+
         <SmarterScheduleEmbedBox
           label="Embed Live Club Commander Waitlists & Tournaments On Your Room Website"
           description="Give Players Real-Time Waitlist Counts, Active Cash Tables, And Daily Tournament Schedules Directly On Your Poker Room Website With One Free Zero-Cookie Iframe."
           embedUrl="https://smarter.poker/embed/daily-tournaments?state=NV"
           iframeTitle="Club Commander Live Poker Room Schedule | Smarter.Poker"
         />
+
+        <section aria-labelledby="commander-states" style={{ marginBottom: 28 }}>
+          <h2 id="commander-states" style={{ fontSize: 20, color: '#f8fafc', marginBottom: 12 }}>
+            Club Commander Software By Major U.S. Poker State
+          </h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {[
+              { slug: 'texas', label: 'Texas Clubs (TX)' },
+              { slug: 'florida', label: 'Florida Cardrooms (FL)' },
+              { slug: 'california', label: 'California Cardrooms (CA)' },
+              { slug: 'nevada', label: 'Nevada & Las Vegas (NV)' },
+              { slug: 'michigan', label: 'Michigan Charity (MI)' },
+              { slug: 'illinois', label: 'Illinois Charity (IL)' },
+              { slug: 'pennsylvania', label: 'Pennsylvania (PA)' },
+              { slug: 'new-jersey', label: 'New Jersey (NJ)' },
+              { slug: 'ohio', label: 'Ohio Clubs (OH)' },
+              { slug: 'oklahoma', label: 'Oklahoma Casinos (OK)' },
+              { slug: 'arizona', label: 'Arizona Casinos (AZ)' },
+              { slug: 'washington', label: 'Washington Cardrooms (WA)' },
+              { slug: 'oregon', label: 'Oregon Clubs (OR)' },
+            ].map((st) => (
+              <Link
+                key={st.slug}
+                href={`/club-commander/states/${st.slug}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: 44,
+                  padding: '8px 14px',
+                  background: '#0a1a2b',
+                  border: '1px solid rgba(148,184,224,0.28)',
+                  color: '#38bdf8',
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                {st.label}
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="commander-cities" style={{ marginBottom: 28 }}>
+          <h2 id="commander-cities" style={{ fontSize: 20, color: '#f8fafc', marginBottom: 12 }}>
+            Club Commander Software By Major U.S. Poker City
+          </h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {[
+              { slug: 'las-vegas', label: 'Las Vegas (NV)' },
+              { slug: 'austin', label: 'Austin (TX)' },
+              { slug: 'houston', label: 'Houston (TX)' },
+              { slug: 'los-angeles', label: 'Los Angeles (CA)' },
+              { slug: 'miami', label: 'Miami (FL)' },
+              { slug: 'tampa', label: 'Tampa (FL)' },
+              { slug: 'dallas', label: 'Dallas (TX)' },
+              { slug: 'san-antonio', label: 'San Antonio (TX)' },
+              { slug: 'detroit', label: 'Detroit (MI)' },
+              { slug: 'atlantic-city', label: 'Atlantic City (NJ)' },
+              { slug: 'phoenix', label: 'Phoenix (AZ)' },
+              { slug: 'san-diego', label: 'San Diego (CA)' },
+              { slug: 'bay-area', label: 'Bay Area (CA)' },
+              { slug: 'orlando', label: 'Orlando (FL)' },
+              { slug: 'jacksonville', label: 'Jacksonville (FL)' },
+              { slug: 'chicago', label: 'Chicago (IL)' },
+              { slug: 'philadelphia', label: 'Philadelphia (PA)' },
+              { slug: 'pittsburgh', label: 'Pittsburgh (PA)' },
+              { slug: 'columbus', label: 'Columbus (OH)' },
+              { slug: 'cleveland', label: 'Cleveland (OH)' },
+              { slug: 'cincinnati', label: 'Cincinnati (OH)' },
+              { slug: 'oklahoma-city', label: 'Oklahoma City (OK)' },
+              { slug: 'tulsa', label: 'Tulsa (OK)' },
+              { slug: 'seattle', label: 'Seattle (WA)' },
+              { slug: 'portland', label: 'Portland (OR)' },
+            ].map((ct) => (
+              <Link
+                key={ct.slug}
+                href={`/club-commander/cities/${ct.slug}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: 44,
+                  padding: '8px 14px',
+                  background: '#0a1a2b',
+                  border: '1px solid rgba(148,184,224,0.28)',
+                  color: '#38bdf8',
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                {ct.label}
+              </Link>
+            ))}
+          </div>
+        </section>
 
         <section aria-labelledby="commander-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 22 }}>
           <h2 id="commander-faq" style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>

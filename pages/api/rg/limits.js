@@ -24,7 +24,7 @@
  */
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from "../../../src/lib/supabaseServerClient";
-import { LIMITS, applyRateLimit, rateLimit } from '../../../src/lib/apiRateLimit';
+import { LIMITS, applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 let _supabase = null;
 function getSupabase() {
@@ -59,19 +59,12 @@ async function authenticate(req, res) {
 }
 
 export default async function handler(req, res) {
-  // [Phase 6.1.15] Rate limit writes — prevents enumeration + drain attacks.
-  if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
-    if (!applyRateLimit(req, res, LIMITS.write)) return;
-  }
-
     try {
-        const rl = rateLimit(req, { max: 30, windowMs: 60_000 });
-        if (!rl.ok) {
-            return res.status(429).json({
-                error: "Too many requests",
-                retryAfter: rl.retryAfter
-            });
-        }
+        // ONE counter per request (2026-12-21). A save used to be counted twice
+        // in the same 30-a-minute counter (LIMITS.write for writes, then a
+        // second rateLimit of the same size for every method), so the 16th
+        // save in a minute was refused. One call now counts every method once.
+        if (!applyRateLimit(req, res, LIMITS.write)) return;
 
         const auth = await authenticate(req, res);
         if (!auth) return;

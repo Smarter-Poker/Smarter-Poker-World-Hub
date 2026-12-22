@@ -2516,6 +2516,40 @@ export default async function handler(req, res) {
           } });
         }
 
+        // Before claiming or opening a new $1 VIP session, require explicit
+        // pre-acceptance confirmation when the player holds an active 25-to-1,000
+        // Bankroll Challenge, since the 500 Diamonds + 25 Chips VIP promo keeps
+        // their challenge active and raises their payout target to 1,500 chips
+        // (Dan, 2026-12-21).
+        if (preparedCheckout.intro && !matchingSession &&
+            req.headers['x-vip-bankroll-challenge-1500'] !== checkoutRequestId) {
+          const { data: activeChallengeRow, error: activeChallengeError } = await getSupabase()
+            .from('ca_bankroll_challenge_entries')
+            .select('status, target_amount')
+            .eq('user_id', user.id)
+            .eq('status', 'active')
+            .maybeSingle();
+          if (activeChallengeError) {
+            return res.status(503).json({
+              success: false,
+              retryable: true,
+              error: {
+                code: 'VIP_ELIGIBILITY_UNAVAILABLE',
+                message: 'VIP Purchase Eligibility Could Not Be Verified. Please Try Again.',
+              },
+            });
+          }
+          if (activeChallengeRow && Number(activeChallengeRow.target_amount) === 1000) {
+            return res.status(409).json({
+              success: false,
+              error: {
+                code: 'BANKROLL_CHALLENGE_VIP_CONFIRMATION_REQUIRED',
+                message: VIP_SIGNUP_PROMO_COPY.bankrollChallengeConfirmRequired,
+              },
+            });
+          }
+        }
+
         /* CARD-TESTING LIMIT. A $1 charge is what stolen-card testers look
            for, so the number of NEW $1 Checkout Sessions one account (and one
            network) may open in a day is bounded by the durable limiter. A

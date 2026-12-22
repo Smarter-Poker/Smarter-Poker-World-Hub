@@ -23,6 +23,8 @@ import { createDockContinuityOwner } from '../src/components/messenger/dock/dock
 import { CONTINUITY_SYNC_CHANNEL, createContinuityRelay } from '../src/lib/messenger/continuityRelay.mjs';
 import { classifySave, deferralSeconds, isDeferredSave, MAX_QUIET_DEFERRALS, SAVE_DEFERRED } from '../src/lib/messenger/continuityDeferral.mjs';
 import { broadcastSync, listenBroadcast } from '../vendor/commander-shared/src/lib/broadcastSync.js';
+// 2026-12-21: ceilings use the shared closed-window count (window / gap + 1), not Math.ceil.
+import { mostCallsInWindow } from '../src/lib/requestPace/windowCeiling.mjs';
 
 const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 let sessions = 0;
@@ -53,7 +55,7 @@ test('every messenger route that applies two caps to one address is covered by t
 
 // ── Cause 2: the save cap is computed from the composer's own save delays ───
 test('the continuity caps are derived from the save delays and cover the most a composer can send', () => {
-    assert.equal(AUTOSAVE_CEILING, Math.ceil(CONTINUITY_WINDOW_MS / DRAFT_SAVE_DELAY_MS) + Math.ceil(CONTINUITY_WINDOW_MS / POSITION_SAVE_DELAY_MS));
+    assert.equal(AUTOSAVE_CEILING, mostCallsInWindow(DRAFT_SAVE_DELAY_MS, CONTINUITY_WINDOW_MS) + mostCallsInWindow(POSITION_SAVE_DELAY_MS, CONTINUITY_WINDOW_MS));
     assert.equal(CONTINUITY_LIMITS.write.max, AUTOSAVE_CEILING + EXPLICIT_SAVE_ALLOWANCE);
     assert.equal(CONTINUITY_LIMITS.read.max, DIRECT_READ_ALLOWANCE + CONTINUITY_LIMITS.write.max);
     assert.equal(CONTINUITY_LIMITS.write.windowMs, CONTINUITY_WINDOW_MS);

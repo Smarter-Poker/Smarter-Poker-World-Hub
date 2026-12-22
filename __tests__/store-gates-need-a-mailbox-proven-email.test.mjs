@@ -44,6 +44,7 @@ async function vipGifts(db, user) {
     });
     const route = await loadModule('pages/api/store/vip-gifts.js', {
         vipGiftStripe: { settleVipGift: async () => ({}) },
+        vipPromoAwards: { resolvePaidStripeCheckoutAlerts: async () => {} },
         stripe: { default: function Stripe() { throw new Error('Stripe must not be reached'); } },
         supabaseServerClient: { createClient: () => db },
         serverAuth: { getServerUserWithFallback: async () => ({ user, error: null }) },

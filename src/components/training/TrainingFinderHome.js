@@ -54,7 +54,9 @@ export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, o
       <section className={styles.finder} aria-labelledby="training-find-title">
         <div className={styles.findLine}>
           <h2 id="training-find-title">Find A Game</h2>
-          <Link className={styles.leaks} data-personal-assistant-leaks="true"
+          {/* prefetch off: the Leak Finder page is 66.7 KB, too much to download on
+              every phone that opens Training without tapping it (mobile budget). */}
+          <Link className={styles.leaks} data-personal-assistant-leaks="true" prefetch={false}
             href="/hub/personal-assistant/leaks?source=training-home">
             <img src="/images/jarvis-avatar.webp" alt="" width="34" height="34" />
             Fix My Leaks
@@ -63,7 +65,7 @@ export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, o
         <label className={styles.search}>
           <Search size={20} aria-hidden="true" />
           <input type="search" aria-label="Search all training games" placeholder={`Search All ${countLabel(games.length, 'Game')}`}
-            value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" />
+            value={query} onChange={event => setQuery(event.target.value)} spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }} autoComplete="off" />
         </label>
         {searching && (
           <p role="status" className={styles.count}>

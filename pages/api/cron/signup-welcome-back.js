@@ -223,6 +223,15 @@ async function handler(req, res) {
             console.error('[funnel-reconcile]', funnelReconcile.error);
         }
 
+        let leadAdNameSync = null;
+        try {
+            const { data: syncData, error: syncErr } = await sb.rpc('fn_sync_meta_lead_intake_ad_names');
+            leadAdNameSync = syncErr ? { error: syncErr.message } : (syncData || { syncedFromContacts: 0 });
+        } catch (e) {
+            leadAdNameSync = { error: String(e?.message || e) };
+            console.error('[meta-lead-ad-name-sync]', leadAdNameSync.error);
+        }
+
         // Kings Club paid ad offer auto-payout sweep (2026-12-20):
         //   1. Expires unused 35-chip promo tickets past 30 days (returns 35 chips to Midway Union promo wallet).
         //   2. Retries pending verified (phone + email) ad offers that waited on club join or freeze.
@@ -231,8 +240,13 @@ async function handler(req, res) {
         // Rides this existing hourly schedule (zero net-new crons). Isolated try/catch.
         let kingsClubAdOffers = null;
         try {
+            // sendBulkEmail delegates to dailyDigest/delivery.mjs which requires `to` to be an array.
+            const sendAdOfferBulkEmail = (opts = {}) => sendBulkEmail({
+                ...opts,
+                to: Array.isArray(opts.to) ? opts.to : (opts.to ? [opts.to] : []),
+            });
             kingsClubAdOffers = await runKingsClubAdOfferSweep(sb, {
-                sendEmail: sendBulkEmail,
+                sendEmail: sendAdOfferBulkEmail,
                 sendSms,
                 log: (m) => console.log(m),
             });
@@ -249,9 +263,9 @@ async function handler(req, res) {
         // the pager does not become a permanent alarm anyone learns to mute.
         if (summary.wallet_empty || summary.failed_new > 0) {
             const why = summary.wallet_empty ? 'Midway Union promo wallet cannot fund the chips' : `${summary.failed_new} player(s) could not be paid`;
-            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, funnelReconcile, kingsClubAdOffers });
+            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
         }
-        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, funnelReconcile, kingsClubAdOffers });
+        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
     } catch (err) {
         reportApiError(err, req);
         console.error('[signup-welcome-back]', err?.message || err);

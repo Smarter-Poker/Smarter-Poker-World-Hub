@@ -203,6 +203,9 @@ export default function USStatePokerDirectoryPage({ byState = LISTED_VENUES_BY_S
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
             placeholder="Filter By State Code Or City (Nevada, Texas, Florida, California, Pennsylvania)..."
             style={styles.searchInput}
           />
@@ -486,7 +489,7 @@ const styles = {
     borderRadius: 0,
     padding: '11px 14px',
     color: '#f8fafc',
-    fontSize: '14px',
+    fontSize: '16px',
     boxSizing: 'border-box',
   },
   tablePlate: {

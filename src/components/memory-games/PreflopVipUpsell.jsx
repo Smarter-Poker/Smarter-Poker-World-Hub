@@ -67,6 +67,9 @@ export default function PreflopVipUpsell({
 
   // Handle VIP upgrade - initiate Stripe checkout for VIP subscription
   const returnOffer = vipIntro.menuOffer?.state === 'comeback';
+  const requiresBankrollChallengeConfirm =
+    vipIntro.eligible === true &&
+    vipIntro.bankrollChallenge?.requiresTargetIncreaseConfirmation === true;
   const handleVipUpgrade = useCallback(async () => {
     if (!userId) {
       router.push('/auth/login?redirect=/hub/preflop-charts');
@@ -75,6 +78,10 @@ export default function PreflopVipUpsell({
     if (!requireOnline()) return;
     if (returnOffer) {
       router.push('/hub/vip-membership');
+      return;
+    }
+    if (requiresBankrollChallengeConfirm) {
+      router.push('/hub/vip-membership/monthly');
       return;
     }
 
@@ -182,6 +189,10 @@ export default function PreflopVipUpsell({
       }
       // The VIP page owns the explicit change-card confirmation and the
       // latest server-priced offer. Never silently opt into another charge.
+      if (!requestController.signal.aborted && error?.code === 'BANKROLL_CHALLENGE_VIP_CONFIRMATION_REQUIRED') {
+        router.push('/hub/vip-membership/monthly');
+        return;
+      }
       if (!requestController.signal.aborted && [
         'VIP_INTRO_CHANGE_PAYMENT', 'VIP_COMEBACK_OFFER_AVAILABLE',
         'VIP_INTRO_OFFER_USED', 'VIP_INTRO_OFFER_AVAILABLE',
@@ -202,7 +213,7 @@ export default function PreflopVipUpsell({
         setVipCheckoutPending(false);
       }
     }
-  }, [router, userId, requireOnline, setGameNotice, vipIntro.eligible, returnOffer]);
+  }, [router, userId, requireOnline, setGameNotice, vipIntro.eligible, returnOffer, requiresBankrollChallengeConfirm]);
 
   return (
     <VipPhoneOfferGate accountId={userId || null} className="preflop-vip-upgrade">
@@ -254,7 +265,7 @@ export default function PreflopVipUpsell({
             <button
               type="button"
               onClick={() => setGameNotice(null)}
-              aria-label="Dismiss checkout message"
+              aria-label="Dismiss Checkout Message"
             >
               Dismiss
             </button>

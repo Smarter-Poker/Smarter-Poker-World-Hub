@@ -188,6 +188,9 @@ export default function PokerNearMeIntentPage({
               type="search"
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (filterText)) { e.preventDefault(); e.stopPropagation(); setFilterText(''); } }}
               placeholder={Array.isArray(rooms) ? 'Filter By Room Or City...' : 'Filter By Room, City, Or Event...'}
               aria-label="Quick Filter"
               style={{

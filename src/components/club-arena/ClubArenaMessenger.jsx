@@ -676,6 +676,7 @@ export const ChatWindow = ({
     const [scheduledTime, setScheduledTime] = useState('');
     const [bookmarksOpen, setBookmarksOpen] = useState(false);
     const [bookmarkSearch, setBookmarkSearch] = useState('');
+    useEffect(() => { if (!bookmarksOpen) setBookmarkSearch(''); }, [bookmarksOpen]);
     const [labelFilter, setLabelFilter] = useState('');
     const [showDisappearMenu, setShowDisappearMenu] = useState(false);
     const [showScheduledQueue, setShowScheduledQueue] = useState(false);
@@ -701,10 +702,12 @@ export const ChatWindow = ({
     const [showGifReactionPicker, setShowGifReactionPicker] = useState(null);
     const [gifReactionResults, setGifReactionResults] = useState([]);
     const [gifReactionSearch, setGifReactionSearch] = useState('');
+    useEffect(() => { if (!showGifReactionPicker) setGifReactionSearch(''); }, [showGifReactionPicker]);
 
     // P9-2: GIF Search State
     const [showGifPanel, setShowGifPanel] = useState(false);
     const [gifSearchTerm, setGifSearchTerm] = useState('');
+    useEffect(() => { if (!showGifPanel) setGifSearchTerm(''); }, [showGifPanel]);
     const [gifResults, setGifResults] = useState([]);
     // P9-3: Translation State
     const [translatedMsgs, setTranslatedMsgs] = useState({});
@@ -1789,7 +1792,7 @@ export const ChatWindow = ({
             {/* P5-1: Message Search Bar */}
             {msgSearch !== '' && (
                 <div style={{ padding: '4px 8px', borderBottom: '1px solid #ddd', background: '#fafafa' }}>
-                    <input type="text" placeholder="Search messages..." value={msgSearch.trim() ? msgSearch : ''} onChange={e => setMsgSearch(e.target.value)} autoFocus style={{ width: '100%', border: '1px solid #ddd', borderRadius: 6, padding: '4px 8px', fontSize: 11, boxSizing: 'border-box' }} />
+                    <input type="text" placeholder="Search messages..." value={msgSearch.trim() ? msgSearch : ''} onChange={e => setMsgSearch(e.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (msgSearch.trim() ? msgSearch : '')) { e.preventDefault(); e.stopPropagation(); setMsgSearch(''); } }} autoFocus style={{ width: '100%', border: '1px solid #ddd', borderRadius: 6, padding: '4px 8px', fontSize: 16, boxSizing: 'border-box' }} />
                 </div>
             )}
 
@@ -1895,7 +1898,7 @@ export const ChatWindow = ({
             {bookmarksOpen && (
                 <div style={{ maxHeight: 150, overflowY: 'auto', background: '#fffdf0', borderBottom: '1px solid #ddd', padding: 8, fontSize: 12 }}>
                     <strong>📌 Saved Messages</strong>
-                    <input type="text" placeholder="Search saved..." value={bookmarkSearch} onChange={e => setBookmarkSearch(e.target.value)} style={{ width: '100%', border: '1px solid #ddd', borderRadius: 6, padding: '4px 8px', fontSize: 11, marginTop: 4, marginBottom: 4, boxSizing: 'border-box' }} />
+                    <input type="text" placeholder="Search saved..." value={bookmarkSearch} onChange={e => setBookmarkSearch(e.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (bookmarkSearch)) { e.preventDefault(); e.stopPropagation(); setBookmarkSearch(''); } }} style={{ width: '100%', border: '1px solid #ddd', borderRadius: 6, padding: '4px 8px', fontSize: 16, marginTop: 4, marginBottom: 4, boxSizing: 'border-box' }} />
                     {prefs.bookmarks.filter(bm => !bookmarkSearch || bm.text?.toLowerCase().includes(bookmarkSearch.toLowerCase())).length === 0 && <p style={{ color: '#999', margin: '4px 0' }}>{bookmarkSearch ? 'No matches' : 'No saved messages yet'}</p>}
                     {prefs.bookmarks.filter(bm => !bookmarkSearch || bm.text?.toLowerCase().includes(bookmarkSearch.toLowerCase())).map((bm, i) => (
                         <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid #eee' }}>
@@ -1998,7 +2001,10 @@ export const ChatWindow = ({
                         placeholder="Search GIF reactions..."
                         value={gifReactionSearch}
                         onChange={e => searchGifReactions(e.target.value)}
-                        style={{ width: '100%', border: '1px solid #ddd', borderRadius: 6, padding: '5px 8px', fontSize: 11, marginBottom: 6, boxSizing: 'border-box' }}
+                        autoComplete="off"
+                        spellCheck={false}
+                        onKeyDown={(e) => { if (e.key === 'Escape' && (gifReactionSearch)) { e.preventDefault(); e.stopPropagation(); searchGifReactions(''); } }}
+                        style={{ width: '100%', border: '1px solid #ddd', borderRadius: 6, padding: '5px 8px', fontSize: 16, marginBottom: 6, boxSizing: 'border-box' }}
                         autoFocus
                     />
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
@@ -2459,7 +2465,7 @@ export const ChatWindow = ({
                 <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(24,25,26,0.97)', zIndex: 50, display: 'flex', flexDirection: 'column', borderRadius: 12 }}>
                     <div style={{ padding: '12px', display: 'flex', alignItems: 'center', gap: 8, borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
                         <span style={{ fontSize: 16 }}>🔍</span>
-                        <input type="text" placeholder="Search messages..." value={searchQuery} onChange={async (e) => { setSearchQuery(e.target.value); if (e.target.value.length >= 2) { const results = await svc.searchMessages(e.target.value); setLocalSearchResults(results || []); } else { setLocalSearchResults([]); } }} autoFocus style={{ flex: 1, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 20, padding: '6px 12px', color: '#e4e6eb', fontSize: 13, outline: 'none' }} />
+                        <input type="text" placeholder="Search messages..." value={searchQuery} onChange={async (e) => { setSearchQuery(e.target.value); if (e.target.value.length >= 2) { const results = await svc.searchMessages(e.target.value); setLocalSearchResults(results || []); } else { setLocalSearchResults([]); } }} autoComplete="off" spellCheck={false} onKeyDown={async (e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); if (''.length >= 2) { const results = await svc.searchMessages(''); setLocalSearchResults(results || []); } else { setLocalSearchResults([]); } } }} autoFocus style={{ flex: 1, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 20, padding: '6px 12px', color: '#e4e6eb', fontSize: 16, outline: 'none' }} />
                         <button onClick={() => { setShowSearchOverlay(false); setSearchQuery(''); setLocalSearchResults([]); }} style={{ background: 'none', border: 'none', color: '#999', cursor: 'pointer', fontSize: 18 }}>✕</button>
                     </div>
                     <div style={{ flex: 1, overflowY: 'auto', padding: 8 }}>
@@ -3434,6 +3440,9 @@ export const ConversationList = ({
                     placeholder="Search Messenger"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                 />
             </div>
 

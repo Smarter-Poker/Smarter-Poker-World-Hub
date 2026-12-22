@@ -14,6 +14,7 @@
 
 import { classifySignupChannel } from './attributionSummary.mjs';
 import { resendApiKey, resendFrom } from '../email/resendAccount.mjs';
+import { isPlaceholderPlayerUsername } from '../signupAvatars.mjs';
 
 export const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 export const OWNER_PLAYER_NUMBER = '1';
@@ -164,15 +165,16 @@ export function buildOwnerAlertSummary(user, profile = null, { inClub = false } 
   };
 }
 
+/**
+ * Read the account as it is saved, not as the caller's sign-in token remembers
+ * it. A token is minted before the sign-in callback saves where the person came
+ * from, so a token copy says "direct" and "/" for a person an ad or a search
+ * brought in (2026-12-22: 18 of 18 Google and Facebook sign-ups were announced
+ * as "Channel: direct | Landing: /"). Falls back to the caller's copy when the
+ * saved account cannot be read.
+ */
 async function hydrateAuthUser(supabase, user) {
   if (!supabase || !user?.id) return user;
-  const userMeta = user.user_metadata && typeof user.user_metadata === 'object' ? user.user_metadata : null;
-  const rawUserMeta = user.raw_user_meta_data && typeof user.raw_user_meta_data === 'object' ? user.raw_user_meta_data : null;
-  const appMeta = user.app_metadata && typeof user.app_metadata === 'object' ? user.app_metadata : null;
-  const rawAppMeta = user.raw_app_meta_data && typeof user.raw_app_meta_data === 'object' ? user.raw_app_meta_data : null;
-  const hasUserMeta = Boolean((userMeta && Object.keys(userMeta).length > 0) || (rawUserMeta && Object.keys(rawUserMeta).length > 0));
-  const hasAppMeta = Boolean((appMeta && Object.keys(appMeta).length > 0) || (rawAppMeta && Object.keys(rawAppMeta).length > 0));
-  if (hasUserMeta && hasAppMeta) return user;
   try {
     const getUserById = supabase?.auth?.admin?.getUserById;
     if (typeof getUserById !== 'function') return user;
@@ -189,6 +191,26 @@ async function hydrateAuthUser(supabase, user) {
   } catch {
     return user;
   }
+}
+
+/**
+ * True while a Google, Facebook or Apple sign-up has not finished Profile
+ * Details: the account still carries the placeholder "Player" + id handle. At
+ * that moment the person has had no chance to pick a name or reach a club, so
+ * announcing them as "Independent ... No Club Joined" is a guess, and most of
+ * them join a club minutes later. The alert waits; the next profile check
+ * after Profile Details are saved sends it with the real name, source and
+ * club. Accounts that never had the placeholder handle are not held.
+ */
+export function isUnfinishedSocialSignup(user, profile = null) {
+  if (!user || typeof user !== 'object') return false;
+  const appMeta = {
+    ...(user.raw_app_meta_data && typeof user.raw_app_meta_data === 'object' ? user.raw_app_meta_data : {}),
+    ...(user.app_metadata && typeof user.app_metadata === 'object' ? user.app_metadata : {}),
+  };
+  if (!OAUTH_PROVIDERS_ALLOWING_EMPTY_EMAIL.has(cleanLower(appMeta.provider || ''))) return false;
+  if (appMeta.signup_profile_details_completed === true) return false;
+  return isPlaceholderPlayerUsername(String(profile?.username || ''));
 }
 
 async function hasExistingOwnerAlertOutboxRow(supabase, alertTag) {
@@ -231,6 +253,9 @@ export async function notifyOwnerOfIndependentSignup(
       resolvedUser.raw_app_meta_data?.signup_profile_details_pending === true) {
     return { alerted: false, reason: 'profile_pending' };
   }
+  if (isUnfinishedSocialSignup(resolvedUser, profile)) {
+    return { alerted: false, reason: 'profile_pending' };
+  }
   const alertTag = `owner-independent-signup-${resolvedUser.id}`;
   if (await hasExistingOwnerAlertOutboxRow(supabase, alertTag)) {
     return { alerted: false, reason: 'already_alerted' };
@@ -268,6 +293,23 @@ export async function notifyOwnerOfIndependentSignup(
       }
     } catch {
       return { alerted: false, reason: 'attribution_unavailable' };
+    }
+  }
+  // Paid Facebook Lead Ad players who jumped to an external browser without
+  // carrying ?invite= are still matched in meta_lead_ads_intake (and already
+  // texted to the owner by Lead Watcher); never mislabel them as "Independent".
+  if (!ownerInvited && typeof supabase.from === 'function') {
+    try {
+      const { data: metaLeads, error } = await supabase
+        .from('meta_lead_ads_intake')
+        .select('leadgen_id')
+        .eq('matched_user_id', resolvedUser.id)
+        .limit(1);
+      if (!error && Array.isArray(metaLeads) && metaLeads.some((m) => String(m?.leadgen_id || '').trim().length > 0)) {
+        ownerInvited = true;
+      }
+    } catch {
+      /* fail-open when mock/env does not expose meta_lead_ads_intake */
     }
   }
 

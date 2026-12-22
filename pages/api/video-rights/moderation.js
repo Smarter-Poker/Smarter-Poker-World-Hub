@@ -2,6 +2,8 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { UUID_RE, bearerToken, boundedText } from '../../../src/lib/videoRightsContract.mjs';
+import { invalidateVideoLibraryCatalogCache } from '../../../src/lib/videoLibraryCatalogCache.mjs';
+import { invalidateVideoLibraryChannelRegistryCache } from '../../../src/lib/server/videoLibraryChannels';
 const { isVideoAdminProfile } = require('../../../lib/videoAdminAuthorization');
 
 let serviceClient;
@@ -48,6 +50,8 @@ export default async function handler(req, res) {
     } else return res.status(400).json({ success: false, error: 'Unsupported moderation action' });
     const result = await db.rpc(fn, args);
     if (result.error) return res.status(409).json({ success: false, error: result.error.message });
+    invalidateVideoLibraryChannelRegistryCache();
+    invalidateVideoLibraryCatalogCache();
     return res.status(200).json({ success: true, receipt: result.data });
   } catch (requestError) {
     console.warn('[video-rights/moderation] failed:', requestError?.message || requestError);

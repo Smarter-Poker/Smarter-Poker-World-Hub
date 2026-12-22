@@ -5,7 +5,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { READ_RECEIPT_LIMIT } from '../../../src/lib/messenger/readReceiptBudget.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizeMessengerConversation } from '../../../src/lib/messengerWorkspace.mjs';
 import { markIssuerSiblingThreads } from '../../../src/lib/messengerIssuerReads.mjs';
@@ -27,7 +28,7 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') {
         return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
-    if (!applyRateLimit(req, res, LIMITS.write)) return;
+    if (!applyRateLimit(req, res, READ_RECEIPT_LIMIT)) return;
 
       // ── Auth: verify JWT identity ──
       const token = req.headers.authorization?.replace('Bearer ', '');

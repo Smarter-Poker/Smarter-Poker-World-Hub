@@ -1434,7 +1434,7 @@ export const HUB_PAGE_SUMMARIES = {
     metrics: [
       { label: 'Blind Clock', value: 'Level Timer With Big Blind Ante' },
       { label: 'Prize Pool', value: 'Buy-Ins, Rebuys And Add-Ons Counted' },
-      { label: 'Payouts', value: 'Automatic Top-3 Or Top-4 Splits' },
+      { label: 'Payouts', value: 'Places Paid Fit The Field Size' },
     ],
     links: [
       { name: 'Home Game Chip Set Calculator', href: '/tools/home-game-kit', text: 'Calculate Optimal 300/500/1000 Chip Denominations And Tubes.' },
@@ -1710,6 +1710,9 @@ function resolveSafeHubRedirectPath(pageKey, pathProp) {
   return `/hub/${key}`;
 }
 
+const isClubArenaHref = (href) =>
+  typeof href === 'string' && (href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(href));
+
 export default function HubPageSummary({ page, path, as = 'h2' }) {
   // Entries whose copy states a room count read it inside this page's read.
   const withPageStats = useWithVenueStats();
@@ -1767,9 +1770,15 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
       <ul className="sd-hub-summary__list">
         {entry.links.map((link) => (
           <li key={link.href} className={`${HUB_SUMMARY_KIT_CLASSES.tile} sd-hub-summary__tile`}>
-            <Link href={link.href} className="sd-hub-summary__link">
-              {link.name}
-            </Link>
+            {isClubArenaHref(link.href) ? (
+              <a href={link.href} className="sd-hub-summary__link">
+                {link.name}
+              </a>
+            ) : (
+              <Link href={link.href} className="sd-hub-summary__link">
+                {link.name}
+              </Link>
+            )}
             <span className="sd-hub-summary__text">{link.text}</span>
           </li>
         ))}

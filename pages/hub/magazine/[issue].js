@@ -2535,6 +2535,9 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                 type="search"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
+                                autoComplete="off"
+                                spellCheck={false}
+                                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                                 placeholder="Search All 48 Pages... (Press /)"
                                 aria-label="Search All 48 Pages"
                                 style={{

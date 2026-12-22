@@ -22,15 +22,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
-import { applyRateLimit, LIMITS } from '../src/lib/apiRateLimit.js';
+import { applyRateLimit, LIMITS, verifiedAccountId } from '../src/lib/apiRateLimit.js';
+import * as pacedRouteBudget from '../src/lib/requestPace/pacedRouteBudget.mjs';
 import * as reelsContract from '../src/lib/reelsDeliveryContract.mjs';
+import * as productionRuntime from '../src/lib/isProductionRuntime.mjs';
 import { createReelsPlaybackMeasurement, recordReelsDeliveryMetric } from '../src/lib/reelsDeliveryMetrics.js';
 import * as uploadBudget from '../src/lib/social/uploadUrlBudget.mjs';
 import * as tableBudget from '../src/lib/poker-engine/tableRequestBudget.mjs';
 import * as transcodePolling from '../src/lib/video/transcodePolling.mjs';
+// 2026-12-21: ceilings use the shared closed-window count (window / gap + 1), not Math.ceil.
+import { mostCallsInWindow } from '../src/lib/requestPace/windowCeiling.mjs';
 
 const {
-    REELS_MOBILE_BUDGETS, REELS_TELEMETRY_EVENTS_PER_REEL, REELS_TELEMETRY_LIMIT,
+    REELS_MOBILE_BUDGETS, REELS_TELEMETRY_EVENTS_PER_REEL, REELS_TELEMETRY_LIMIT, REELS_TELEMETRY_CAPS,
 } = reelsContract;
 const {
     MAX_MEDIA_PER_POST, UPLOAD_URL_CALLS_PER_VIDEO, POST_UPLOAD_CEILING, SINGLE_UPLOAD_ALLOWANCE, UPLOAD_URL_LIMIT,
@@ -87,10 +91,13 @@ function metricsRoute() {
     const route = load('pages/api/reels/delivery-metrics.js', {
         requires: {
             supabaseServerClient: { createClient: () => ({ from: () => ({ insert: async row => { rows.push(row); return { error: null }; } }) }) },
-            apiRateLimit: { applyRateLimit, LIMITS },
+            apiRateLimit: { applyRateLimit, LIMITS, verifiedAccountId },
             reelsDeliveryContract: reelsContract,
+            pacedRouteBudget,
+            isProductionRuntime: productionRuntime,
         },
-        globals: { process: { env: { SUPABASE_URL: 'https://fixture.invalid', SUPABASE_SERVICE_ROLE_KEY: 'local-fixture' } } },
+        // Only the production site stores a delivery report (isProductionRuntime).
+        globals: { process: { env: { SUPABASE_URL: 'https://fixture.invalid', SUPABASE_SERVICE_ROLE_KEY: 'local-fixture', VERCEL_ENV: 'production' } } },
     });
     return { handler: route.default, rows };
 }
@@ -148,16 +155,26 @@ test('reels: the real route accepts every report a page sends while swiping as f
     assert.equal(answers.length, REELS_MOBILE_BUDGETS.maxTelemetryEventsPerSession, 'the page stops itself at its session ceiling');
     assert.deepEqual(answers.filter(code => code !== 202), [], 'no report from a real page is refused');
     assert.equal(rows.length, answers.length);
-    // The cap is still a cap: one more report from that address in the window is refused.
+    // 2026-12-21: a signed-out viewer is counted by address at the room cap
+    // (sharedAddressRoom.mjs), so the rest of the room's pages still fit; the
+    // cap is still a cap: one report past the whole room's allowance is refused.
+    const extra = REELS_TELEMETRY_CAPS.roomLimit.max - REELS_TELEMETRY_LIMIT.max;
+    const body = { surface: 'standalone', feed_mode: 'for-you', viewport_width: 390 };
+    for (let i = 0; i < extra; i++) {
+        const fits = response();
+        await handler({ ...viewer, method: 'POST', body }, fits);
+        assert.equal(fits.statusCode, 202, `report ${i + 1} of the rest of the room was refused`);
+    }
     const over = response();
-    await handler({ ...viewer, method: 'POST', body: { surface: 'standalone', feed_mode: 'for-you', viewport_width: 390 } }, over);
+    await handler({ ...viewer, method: 'POST', body }, over);
     assert.equal(over.statusCode, 429);
     assert.equal(over.body.error, 'Too many requests');
 });
 
 test('reels: the route does not fall back to a generic cap', () => {
     const route = read('pages/api/reels/delivery-metrics.js');
-    assert.match(route, /applyRateLimit\(req, res, REELS_TELEMETRY_LIMIT\)/);
+    assert.match(route, /countedCaller\(req, REELS_TELEMETRY_CAPS, verifiedAccountId\(req\)\)/);
+    assert.match(route, /applyRateLimit\(caller\.request, res, caller\.limit\)/);
     assert.doesNotMatch(route, /LIMITS\./);
 });
 
@@ -256,11 +273,11 @@ function connectRoute() {
 }
 
 test('table: the caps are computed from the heartbeat interval, the table limit and the engine\'s action floor', () => {
-    const beatsPerTable = Math.ceil(TABLE_REQUEST_WINDOW_MS / TABLE_HEARTBEAT_MS);
+    const beatsPerTable = mostCallsInWindow(TABLE_HEARTBEAT_MS, TABLE_REQUEST_WINDOW_MS);
     assert.equal(HEARTBEAT_CEILING, MAX_OPEN_TABLES * beatsPerTable);
     assert.equal(TABLE_ENDPOINT_LIMITS['poker/engine/connect'], HEARTBEAT_CEILING + MAX_OPEN_TABLES * PRESENCE_EVENTS_PER_TABLE);
     assert.equal(TABLE_ENDPOINT_LIMITS['poker/engine/chat'], TABLE_CHAT_PER_WINDOW);
-    assert.equal(STATE_READ_CEILING, MAX_OPEN_TABLES * Math.ceil(TABLE_REQUEST_WINDOW_MS / MIN_ACTION_GAP_MS) * STATE_READS_PER_ACTION);
+    assert.equal(STATE_READ_CEILING, MAX_OPEN_TABLES * mostCallsInWindow(MIN_ACTION_GAP_MS, TABLE_REQUEST_WINDOW_MS) * STATE_READS_PER_ACTION);
     assert.equal(TABLE_ENDPOINT_LIMITS['poker/engine/state'], STATE_READ_CEILING);
     for (const [key, max] of Object.entries(TABLE_ENDPOINT_LIMITS)) {
         assert.equal(pokerLimiter.ENDPOINT_LIMITS[key], max, `${key} is enforced at the computed cap`);
@@ -276,7 +293,7 @@ test('table: the real route accepts a minute of heartbeats from every open table
     const player = caller('/api/poker/engine/connect');
     const send = async body => { const res = response(); await handler({ ...player, method: 'POST', body }, res); return res; };
     const refused = [];
-    const beatsPerTable = Math.ceil(TABLE_REQUEST_WINDOW_MS / TABLE_HEARTBEAT_MS);
+    const beatsPerTable = mostCallsInWindow(TABLE_HEARTBEAT_MS, TABLE_REQUEST_WINDOW_MS);
     // Interleaved the way the page sends them: every table beats, and the
     // person chats in between.
     let lines = 0;
@@ -285,7 +302,8 @@ test('table: the real route accepts a minute of heartbeats from every open table
             const res = await send({ tableId: `t${table}`, type: 'heartbeat' });
             if (res.statusCode !== 200) refused.push(`heartbeat ${beat + 1} table ${table + 1}: ${res.statusCode}`);
         }
-        for (let n = 0; n < TABLE_CHAT_PER_WINDOW / beatsPerTable; n++) {
+        // spread the minute's chat over the beats (7 beats since 2026-12-21, so not an even split)
+        for (let n = 0; lines < TABLE_CHAT_PER_WINDOW && n < Math.ceil(TABLE_CHAT_PER_WINDOW / beatsPerTable); n++) {
             const res = await send({ tableId: 't0', type: 'chat', message: `line ${++lines}` });
             if (res.statusCode !== 200) refused.push(`chat ${lines}: ${res.statusCode}`);
         }
@@ -374,7 +392,7 @@ test('table: the client and the engine still use the numbers the caps were compu
 test('table: four tables re-reading state after every action at the engine\'s fastest pace are all answered', () => {
     const player = caller('/api/poker/engine/state');
     const refused = [];
-    const actionsPerTable = Math.ceil(TABLE_REQUEST_WINDOW_MS / MIN_ACTION_GAP_MS);
+    const actionsPerTable = mostCallsInWindow(MIN_ACTION_GAP_MS, TABLE_REQUEST_WINDOW_MS);
     for (let action = 0; action < actionsPerTable; action++) {
         for (let table = 0; table < MAX_OPEN_TABLES; table++) {
             for (let readNo = 0; readNo < STATE_READS_PER_ACTION; readNo++) {

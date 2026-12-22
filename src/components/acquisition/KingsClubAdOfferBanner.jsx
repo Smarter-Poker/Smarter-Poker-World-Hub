@@ -47,6 +47,7 @@ export default function KingsClubAdOfferBanner() {
     const [editingEmail, setEditingEmail] = useState(false);
     const [newEmail, setNewEmail] = useState('');
     const [unlocked, setUnlocked] = useState(null);
+    const [shareLabel, setShareLabel] = useState('');
 
     useEffect(() => {
         try {
@@ -70,7 +71,25 @@ export default function KingsClubAdOfferBanner() {
             .then((r) => (r && r.ok ? r.json() : null))
             .then((data) => {
                 if (cancelled || !data?.ok || !data?.offer) return;
-                if (data.offer.status === 'pending' && (!data.phoneVerified || !data.emailVerified)) {
+                if (data.autoUnlocked && data.adOffer?.status === 'auto_issued') {
+                    setStatusData(data);
+                    setUnlocked({
+                        ok: true,
+                        adOffer: data.adOffer,
+                        playUrl: data.playUrl,
+                        nextTournament35: data.nextTournament35 || null,
+                    });
+                    setMsg(
+                        data.adOffer.offerType === 'ticket35'
+                            ? 'Unlocked! Your 35 Free Tournament Ticket Is In Your KINGS CLUB Cashier.'
+                            : 'Unlocked! Your 25 Free Chips Are In Your KINGS CLUB Wallet.',
+                    );
+                    return;
+                }
+                if (
+                    data.offer.status === 'pending'
+                    && (!data.phoneVerified || !data.emailVerified || data.needsAlias || data.needsClubJoin)
+                ) {
                     setStatusData(data);
                     if (data.offer.cooldownRemainingSec > 0) {
                         setCooldown(data.offer.cooldownRemainingSec);
@@ -156,6 +175,25 @@ export default function KingsClubAdOfferBanner() {
         }
     }, [busy, cooldown, newEmail]);
 
+    const handleShareFriend = useCallback(async () => {
+        const shareUrl = 'https://smarter.poker/i/ZG9YGMZ';
+        try {
+            if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                await navigator.share({
+                    title: 'Join KINGS CLUB On Smarter.Poker',
+                    text: 'Play nightly poker tournaments in KINGS CLUB on Smarter.Poker!',
+                    url: shareUrl,
+                });
+                setShareLabel('Shared!');
+                return;
+            }
+            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(shareUrl);
+                setShareLabel('Link Copied!');
+            }
+        } catch { /* ignore cancelled share */ }
+    }, []);
+
     if (isHiddenRoute || dismissed || !statusData?.offer) return null;
 
     const isTicket = statusData.offer.offerType === 'ticket35';
@@ -197,8 +235,24 @@ export default function KingsClubAdOfferBanner() {
                         fontSize: 12,
                     }}
                 >
-                    {unlocked.nextTournament35?.name ? 'Open Next 35 Tournament' : 'Open KINGS CLUB'}
+                    {unlocked.nextTournament35?.name ? 'Redeem & Open Next 35 Tournament' : (isTicket ? 'Redeem In Cashier Tickets' : 'Open KINGS CLUB')}
                 </a>
+                <button
+                    type="button"
+                    onClick={handleShareFriend}
+                    style={{
+                        background: 'transparent',
+                        border: '1px solid #38bdf8',
+                        color: '#7dd3fc',
+                        fontWeight: 700,
+                        padding: '5px 10px',
+                        borderRadius: 6,
+                        fontSize: 12,
+                        cursor: 'pointer',
+                    }}
+                >
+                    {shareLabel || 'Share KINGS CLUB'}
+                </button>
                 <button
                     type="button"
                     onClick={handleDismiss}
@@ -235,7 +289,11 @@ export default function KingsClubAdOfferBanner() {
                         <span style={{ color: '#cbd5e1', marginLeft: 8 }}>
                             {!statusData.phoneVerified
                                 ? 'Verify Your Phone & Email To Auto-Drop Your Reward.'
-                                : `Enter The 6-Digit Code Sent To ${statusData.emailMasked || 'Your Email'} To Auto-Drop It Now.`}
+                                : !statusData.emailVerified
+                                    ? `Enter The 6-Digit Code Sent To ${statusData.emailMasked || 'Your Email'} To Auto-Drop It Now.`
+                                    : statusData.needsAlias
+                                        ? 'Choose Your Poker Alias To Finish Unlocking Your KINGS CLUB Reward.'
+                                        : 'Tap Join KINGS CLUB To Release Your Verified Reward Immediately.'}
                         </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -253,6 +311,38 @@ export default function KingsClubAdOfferBanner() {
                                 }}
                             >
                                 Verify Phone Now
+                            </a>
+                        )}
+                        {statusData.phoneVerified && statusData.emailVerified && statusData.needsAlias && (
+                            <a
+                                href="/hub/profile-edit"
+                                style={{
+                                    background: accent,
+                                    color: '#06121f',
+                                    fontWeight: 800,
+                                    padding: '6px 12px',
+                                    borderRadius: 6,
+                                    textDecoration: 'none',
+                                    fontSize: 12,
+                                }}
+                            >
+                                Pick Poker Alias
+                            </a>
+                        )}
+                        {statusData.phoneVerified && statusData.emailVerified && !statusData.needsAlias && statusData.needsClubJoin && (
+                            <a
+                                href="/hub/club-arena/invite/a41434bb-8d0c-400a-8f0d-e8b3d65afed4?i=ZG9YGMZ"
+                                style={{
+                                    background: accent,
+                                    color: '#06121f',
+                                    fontWeight: 800,
+                                    padding: '6px 12px',
+                                    borderRadius: 6,
+                                    textDecoration: 'none',
+                                    fontSize: 12,
+                                }}
+                            >
+                                Join KINGS CLUB
                             </a>
                         )}
                         <button

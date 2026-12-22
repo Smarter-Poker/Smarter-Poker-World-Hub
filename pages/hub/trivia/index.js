@@ -460,15 +460,31 @@ export default function TriviaHubPage({
         return () => { unsubEarned(); unsubSpent(); };
     }, [loadUserData]);
 
-    // Realtime subscription - live updates
+    // Realtime subscription - live updates with self-healing reconnect
     useEffect(() => {
         if (!user?.id) return;
-        const _ch = supabase
-            .channel(`trivia-hub:${user?.id}`)
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'daily_trivia_plays', filter: `user_id=eq.${user?.id}` }, () => { loadUserData({ force: true }); })
-            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'trivia_streaks', filter: `user_id=eq.${user?.id}` }, () => { loadUserData({ force: true }); })
-            .subscribe();
-        return () => { supabase.removeChannel(_ch); };
+        let disposed = false;
+        let sub = null;
+        const reloadForce = () => { loadUserData({ force: true }); };
+        import('../../../src/lib/walletRealtimeResilience.mjs')
+            .then(({ subscribeResilientRealtimeChannel }) => {
+                if (disposed) return;
+                sub = subscribeResilientRealtimeChannel({
+                    supabase,
+                    isPrivate: true,
+                    onReconnect: reloadForce,
+                    createChannel: (instanceSuffix) =>
+                        supabase
+                            .channel(`trivia-hub:${user?.id}:${instanceSuffix}`)
+                            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'daily_trivia_plays', filter: `user_id=eq.${user?.id}` }, reloadForce)
+                            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'trivia_streaks', filter: `user_id=eq.${user?.id}` }, reloadForce),
+                });
+            })
+            .catch(() => {});
+        return () => {
+            disposed = true;
+            if (sub) sub.dispose();
+        };
     }, [user?.id, loadUserData]);
 
     const [chicagoHour, setChicagoHour] = useState(null);

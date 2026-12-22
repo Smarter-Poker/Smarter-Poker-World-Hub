@@ -184,6 +184,12 @@ export default function ReportGameModal({
     const [selectedVenue, setSelectedVenue] = useState(null);
     const [venueSearch, setVenueSearch] = useState('');
     const [showVenueDropdown, setShowVenueDropdown] = useState(false);
+    useEffect(() => {
+        if (!isOpen) {
+            setVenueSearch('');
+            setShowVenueDropdown(false);
+        }
+    }, [isOpen]);
     const venueInputRef = useRef(null);
     const panelRef = useRef(null);
     // Holds the successful live-game response so a review retry does not
@@ -453,13 +459,16 @@ export default function ReportGameModal({
                     placeholder={selectedVenue ? selectedVenue.name : 'Search venues by name...'}
                     value={venueSearch}
                     onChange={e => { setVenueSearch(e.target.value); setShowVenueDropdown(true); setSelectedVenue(null); }}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && (venueSearch)) { e.preventDefault(); e.stopPropagation(); setVenueSearch(''); setShowVenueDropdown(true); setSelectedVenue(null); } }}
                     onFocus={() => setShowVenueDropdown(true)}
                     style={{
                         width: '100%', padding: '10px 12px 10px 36px',
                         background: 'rgba(255,255,255,0.05)',
                         border: selectedVenue ? '1px solid rgba(110,231,239,0.4)' : '1px solid rgba(255,255,255,0.15)',
                         borderRadius: 10, color: selectedVenue ? '#6ee7ef' : '#fff',
-                        fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box',
+                        fontSize: 16, fontFamily: 'inherit', boxSizing: 'border-box',
                         outline: 'none',
                     }}
                 />

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
+import { isSignInStorageEvent, pendingChipOfferReader } from '../../lib/seo/pendingChipOfferRead.mjs';
 
 const DISMISS_KEY = 'sp_kings_club_offer_banner_dismissed_v1';
 const EXCLUDED_PREFIXES = ['/auth', '/admin'];
@@ -37,7 +38,7 @@ export default function KingsClubOfferBanner() {
   const [claiming, setClaiming] = useState(false);
 
   const pathname = router?.pathname || '';
-  const isExcluded = EXCLUDED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const isExcluded = EXCLUDED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) || pathname === '/hub/verify-phone';
 
   useEffect(() => {
     if (typeof window === 'undefined' || isExcluded) return;
@@ -51,26 +52,19 @@ export default function KingsClubOfferBanner() {
     }
 
     let cancelled = false;
-    const checkOffer = () => {
+    // CHIP-OFFER-READ-IS-PACED-1: a `storage` event arrives for every key any
+    // other page of the site saves. Only a change of the sign-in keys can
+    // change the answer, and the shared reader never asks the server more
+    // often than its gap or inside a refused minute.
+    const checkOffer = (event) => {
+      if (!isSignInStorageEvent(event)) return;
       const token = readAccessToken();
       if (!token && !cancelled) setOffer(null);
       if (!token) return;
-      fetch('/api/club-arena/my-pending-chip-offer', {
-        credentials: 'include',
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((json) => {
-          if (cancelled) return;
-          if (json?.success && json.hasOffer) {
-            setOffer(json);
-          } else {
-            setOffer(null);
-          }
-        })
-        .catch(() => {
-          /* non-blocking */
-        });
+      pendingChipOfferReader.read(token).then((json) => {
+        if (cancelled) return;
+        setOffer(json || null);
+      });
     };
 
     checkOffer();
@@ -108,6 +102,11 @@ export default function KingsClubOfferBanner() {
 
   const handleOneTapClaim = async () => {
     if (claiming) return;
+    if (offer.requiresPhoneVerify) {
+      trackSeoFunnelEvent('kings_club_banner_claim_click', { chips: offer.chips, mode: 'verify_phone_unlock' });
+      router.push(offer.claimUrl || '/hub/verify-phone');
+      return;
+    }
     trackSeoFunnelEvent('kings_club_banner_claim_click', { chips: offer.chips, mode: 'one_tap_join' });
     const token = readAccessToken();
     const fallbackUrl = offer.claimUrl || '/i/ZG9YGMZ';
@@ -127,8 +126,15 @@ export default function KingsClubOfferBanner() {
         body: JSON.stringify({ clubCode: offer.clubCode || 25450 }),
       });
       if (resp.ok || resp.status === 409) {
+        pendingChipOfferReader.forget();
         setOffer(null);
-        router.push(offer.clubLobbyUrl || '/hub/club-arena/club/a41434bb-8d0c-400a-8f0d-e8b3d65afed4?welcome=chips');
+        const dest = (offer.clubLobbyUrl || '/hub/club-arena/clubs/a41434bb-8d0c-400a-8f0d-e8b3d65afed4?welcome=chips')
+          .replace(/^\/hub\/club-arena\/club\//, '/hub/club-arena/clubs/');
+        if (dest.startsWith('/hub/club-arena')) {
+          window.location.assign(dest);
+        } else {
+          router.push(dest);
+        }
         return;
       }
     } catch (_) {
@@ -165,10 +171,14 @@ export default function KingsClubOfferBanner() {
     >
       <div style={{ flex: '1 1 260px' }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: '#00d4ff', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-          Personal Club Invite Waiting
+          {offer.requiresPhoneVerify ? 'Verify Phone To Unlock' : 'Personal Club Invite Waiting'}
         </div>
         <div style={{ fontSize: 14, fontWeight: 700, color: '#f8fafc', marginTop: 2 }}>
-          You Have {offer.chips} Free {offer.clubName} Chips Ready To Claim
+          {offer.requiresPhoneVerify
+            ? (offer.offerType === 'ticket35'
+              ? `Verify Your Phone In 15 Seconds To Unlock Your 35 Free ${offer.clubName} Ticket`
+              : `Verify Your Phone In 15 Seconds To Unlock Your ${offer.chips} Free ${offer.clubName} Chips`)
+            : `You Have ${offer.chips} Free ${offer.clubName} Chips Ready To Claim`}
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -191,7 +201,9 @@ export default function KingsClubOfferBanner() {
             whiteSpace: 'nowrap',
           }}
         >
-          {claiming ? 'Joining Club...' : `Join & Claim ${offer.chips} Free Chips`}
+          {offer.requiresPhoneVerify
+            ? 'Verify Phone & Unlock'
+            : (claiming ? 'Joining Club...' : `Join & Claim ${offer.chips} Free Chips`)}
         </button>
         <button
           type="button"

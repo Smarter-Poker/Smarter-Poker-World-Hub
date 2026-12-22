@@ -14,7 +14,7 @@ test('Phase 14 Best Poker Players Of All Time guide exists, is in sitemap & llms
 
   assert.ok(page.includes("'@type': 'ItemList'"), 'Best Poker Players page must emit ItemList JSON-LD');
   assert.ok(page.includes("'@type': 'FAQPage'"), 'Best Poker Players page must emit FAQPage JSON-LD');
-  assert.ok(page.includes("slug: 'phil-ivey'") && page.includes('/hub/video-library/players/${player.slug}'), 'must deep-link to pro player video archives');
+  assert.ok(read('src/content/learn/playerGuides.mjs').includes("slug: 'phil-ivey'") && page.includes('/hub/video-library/players/${player.slug}'), 'must deep-link to pro player video archives');
   assert.ok(sitemap.includes("path: '/learn/best-poker-players-of-all-time'"), 'sitemap.xml.js must list /learn/best-poker-players-of-all-time');
   assert.ok(llms.includes('https://smarter.poker/learn/best-poker-players-of-all-time'), 'llms.txt must link Best Poker Players guide');
   assert.ok(llmsFull.includes('https://smarter.poker/learn/best-poker-players-of-all-time'), 'llms-full.txt must link Best Poker Players guide');

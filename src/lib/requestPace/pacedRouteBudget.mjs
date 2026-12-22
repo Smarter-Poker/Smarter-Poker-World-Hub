@@ -21,19 +21,31 @@
 // cap follows; __tests__/timed-callers-use-a-budgeted-route.law.test.mjs fails
 // if a page stops using the pace or a route stops using the cap.
 
+import { HEADER_STATS_HIDDEN_GAP_MS, HEADER_STATS_VISIBLE_GAP_MS } from '../headerStats.js';
+import { mostCallsInWindow } from './windowCeiling.mjs';
+import { sharedRoomLimit, SIGNED_OUT_ROOM_PEOPLE } from './sharedAddressRoom.mjs';
+
+export { SIGNED_OUT_ROOM_PEOPLE, sharedRoomLimit, countedCaller } from './sharedAddressRoom.mjs';
+
 export const PACE_WINDOW_MS = 60_000;
 
 /** The most calls that fit in one window when two calls are at least gapMs apart. */
-export const pacedCeiling = (gapMs) => Math.floor(PACE_WINDOW_MS / gapMs) + 1;
+export const pacedCeiling = (gapMs) => mostCallsInWindow(gapMs, PACE_WINDOW_MS);
 
-function paced(name, { minGapMs, direct }) {
+// `room`: how many signed-out people behind one network address the route is
+// sized for (see sharedAddressRoom.mjs). A route with a room applies its cap
+// through countedCaller(): a proven account gets `limit`, everyone else is
+// counted by address against `roomLimit` (limit x room).
+function paced(name, { minGapMs, direct, room }) {
     const ceiling = pacedCeiling(minGapMs);
+    const limit = Object.freeze({ max: ceiling + direct, windowMs: PACE_WINDOW_MS });
     return Object.freeze({
         name,
         minGapMs,
         ceiling,
         direct,
-        limit: Object.freeze({ max: ceiling + direct, windowMs: PACE_WINDOW_MS }),
+        limit,
+        ...(room ? { room, roomLimit: sharedRoomLimit(limit, room) } : {}),
     });
 }
 
@@ -49,13 +61,13 @@ export const GIF_SEARCH = paced('gif-search', { minGapMs: 600, direct: 19 });
  * search). The route also serves venue lists and single venues to the same
  * pages, so more of the 120 is kept for those.
  */
-export const VENUE_SEARCH = paced('venue-search', { minGapMs: 1000, direct: 59 });
+export const VENUE_SEARCH = paced('venue-search', { minGapMs: 1000, direct: 59, room: SIGNED_OUT_ROOM_PEOPLE }); // signed out: Poker Near Me
 
 /** Username availability while typing in the profile completion gate. */
 export const USERNAME_CHECK = paced('username-check', { minGapMs: 600, direct: 19 });
 
 /** Poker alias availability while typing during sign-up. */
-export const SIGNUP_ALIAS_CHECK = paced('signup-alias-check', { minGapMs: 600, direct: 19 });
+export const SIGNUP_ALIAS_CHECK = paced('signup-alias-check', { minGapMs: 600, direct: 19, room: SIGNED_OUT_ROOM_PEOPLE }); // signed out: sign-up page
 
 /** Club page address availability while typing (create and manage). */
 export const PAGE_SLUG_CHECK = paced('page-slug-check', { minGapMs: 600, direct: 19 });
@@ -69,10 +81,39 @@ export const VENUE_INTEGRITY_QUEUE = paced('venue-integrity-queue', { minGapMs: 
 export const NOTICE_BOARD_REFRESH = paced('notice-board-refresh', { minGapMs: 1000, direct: 59 });
 
 /** Public club floor re-read after a live update (club page, floor panel, embed). */
-export const CLUB_FLOOR_REFRESH = paced('club-floor-refresh', { minGapMs: 600, direct: 19 });
+export const CLUB_FLOOR_REFRESH = paced('club-floor-refresh', { minGapMs: 600, direct: 19, room: SIGNED_OUT_ROOM_PEOPLE }); // signed out: public club page and embed
 
-/** Header stats re-read in the messenger after a live profile update. */
-export const HEADER_STATS_REFRESH = paced('header-stats-refresh', { minGapMs: 600, direct: 19 });
+/**
+ * Header stats (HEADER-STATS-PACE-1, src/lib/headerStats.js): the unread
+ * badges of every open tab, the messenger's profile re-read and Club Arena's
+ * Messages badge all share this counter.
+ *
+ * 2026-12-21 root cause, found by the crowd rehearsal
+ * (__tests__/crowd-rehearsal-busy-evening.law.test.mjs): a message that arrives
+ * and is read asks every open tab for fresh counts twice (its notification row,
+ * then the "refresh_unread" broadcast), and each tab allowed itself one read
+ * per 300 ms, hidden or not. Two people chatting with a few tabs open passed
+ * 120 a minute. An event-driven read now waits until its tab's gap has passed
+ * since its last read; after a quiet spell it is as quick as before. A hidden
+ * tab only keeps the app-icon badge current and re-reads at once on return.
+ * The gaps live in headerStats.js because pages/_app.js already loads it and
+ * has a ceiling on modules and bytes.
+ *
+ * One person is sized as one visible
+ * tab at its gap, plus, in `direct`: two hidden tabs at theirs, one Club Arena
+ * tab, and the reads a person causes (opening a page, returning to a tab,
+ * saving a profile). The total is still the generic 120.
+ */
+export const HEADER_STATS_HIDDEN_TABS = 2;
+/** COUNT_DEBOUNCE_MS in Club Arena's src/stores/useHeaderDataStore.ts:247, its fastest Messages badge read. */
+export const ARENA_BADGE_READ_GAP_MS = 1_200;
+export const HEADER_STATS_BY_HAND = 14;
+export const HEADER_STATS_REFRESH = paced('header-stats-refresh', {
+    minGapMs: HEADER_STATS_VISIBLE_GAP_MS,
+    direct: HEADER_STATS_HIDDEN_TABS * mostCallsInWindow(HEADER_STATS_HIDDEN_GAP_MS, PACE_WINDOW_MS)
+        + mostCallsInWindow(ARENA_BADGE_READ_GAP_MS, PACE_WINDOW_MS)
+        + HEADER_STATS_BY_HAND,
+});
 
 // ── saves and checks after typing (were LIMITS.write, 30 a minute) ─────────
 // `direct` covers a save or check made by hand in the same minute.
@@ -86,8 +127,8 @@ export const TRAINING_PREFERENCES_SAVE = paced('training-preferences-save', { mi
 /** Training tool records: the tournament planner and Academy study notes. */
 export const TOOL_RECORDS_SAVE = paced('tool-records-save', { minGapMs: 2500, direct: 5 });
 
-/** Promo code check while typing during sign-up. A guess at a code stays at 30 a minute. */
-export const PROMO_CODE_CHECK = paced('promo-code-check', { minGapMs: 2500, direct: 5 });
+/** Promo code check during sign-up. Wrong guesses are counted on their own in the database (promoGuessLimits.mjs). */
+export const PROMO_CODE_CHECK = paced('promo-code-check', { minGapMs: 2500, direct: 5, room: SIGNED_OUT_ROOM_PEOPLE }); // signed out: sign-up page
 
 export const PACED_ROUTE_BUDGETS = Object.freeze([
     GIF_SEARCH, VENUE_SEARCH, USERNAME_CHECK, SIGNUP_ALIAS_CHECK, PAGE_SLUG_CHECK, VENUE_INTEGRITY_QUEUE,

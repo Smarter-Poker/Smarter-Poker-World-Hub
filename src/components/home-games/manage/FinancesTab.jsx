@@ -1,5 +1,5 @@
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, RefreshCw, Wallet } from 'lucide-react';
-import { toast } from 'react-hot-toast';
+import { toast } from '../../../stores/toastStore';
 import { busEmit } from '../../../engine/EventBus';
 import { getAccessToken } from '../../../lib/authUtils';
 import { makeIdemKey } from './requests';

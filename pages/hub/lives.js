@@ -11,6 +11,7 @@ import { LiveStreamViewer } from '../../src/components/social/LiveStreamViewer';
 
 import { useFeatureGate } from '../../src/components/gates/FeatureGatePopup';
 import { getAuthUser, authedFetch, getAccessToken } from '../../src/lib/authUtils';
+import { sendKeptWrite, keptWriteFailure } from '../../src/lib/refusedRequest.mjs';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import { LivesListing } from '../../src/components/seo/PublicFeedListing';
 import {
@@ -438,22 +439,26 @@ export default function LivesPage({ livesListing = null }) {
         const authedUserId = userId;
         if (!authedUserId) return;
         setSubmittingChat(true);
+        // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: the typed line stays in the box until
+        // the server has stored it; a refusal (429) waits the named time and sends
+        // it again by itself, and anything typed meanwhile is never wiped.
+        const sentText = chatText.trim();
         try {
             if (currentStream.isLive) {
                 // Live stream: use /api/live/comment (enforces ban/slow mode server-side)
                 const token = getAccessToken();
-                const res = await fetch('/api/live/comment', {
+                const res = await sendKeptWrite('/api/live/comment', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         ...(token ? { Authorization: `Bearer ${token}` } : {}),
                     },
                     credentials: 'same-origin',
-                    body: JSON.stringify({ stream_id: currentStream.id, text: chatText.trim() }),
+                    body: JSON.stringify({ stream_id: currentStream.id, text: sentText }),
                 });
                 if (!res.ok) {
-                    const d = await res.json().catch(() => ({}));
-                    throw new Error(d.error || `Request failed (${res.status})`);
+                    const d = await res.clone().json().catch(() => ({}));
+                    throw new Error(await keptWriteFailure(res, d.error || `Request failed (${res.status})`));
                 }
                 const json = await res.json();
                 if (json.comment) {
@@ -464,15 +469,16 @@ export default function LivesPage({ livesListing = null }) {
                 const res = await authedFetch('/api/social/interactions', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ post_id: currentStream.id, user_id: authedUserId, interaction_type: 'comment', content: chatText.trim() }),
+                    body: JSON.stringify({ post_id: currentStream.id, user_id: authedUserId, interaction_type: 'comment', content: sentText }),
+                    refusalRetry: 'unsent',
                 });
-                if (!res.ok) throw new Error(`Request failed (${res.status})`);
+                if (!res.ok) throw new Error(await keptWriteFailure(res, `Request failed (${res.status})`));
                 const json = await res.json();
                 if (json.comment) {
                     setChatMessages(prev => [...prev, { ...json.comment, author: { username: 'You' } }]);
                 }
             }
-            setChatText('');
+            setChatText((current) => (current.trim() === sentText ? '' : current));
         } catch (e) { console.warn('Submit chat:', e); }
         setSubmittingChat(false);
     };

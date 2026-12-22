@@ -36,6 +36,7 @@ import { fileURLToPath } from 'node:url';
 
 import { buildCleanTestEnv } from '../scripts/run-build-tests-clean-env.mjs';
 import { createVercelIgnoreMatcher } from '../scripts/ci/check-vercelignore-parity.mjs';
+import { sharedRunTestFiles } from './helpers/shared-run.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WRAPPER = path.join(ROOT, 'scripts/run-build-tests-clean-env.mjs');
@@ -188,10 +189,8 @@ test('wiring proof: clean-env wrapper survives .vercelignore and law test is reg
     'scripts/run-build-tests-clean-env.mjs must survive .vercelignore',
   );
 
-  const registry = fs.readFileSync(path.join(ROOT, '__tests__/_test-guards-exist.test.mjs'), 'utf8');
-  assert.match(
-    registry,
-    /import\s+['"]\.\/vercel-build-tests-isolated-from-prod-env\.law\.test\.mjs['"]/,
-    'law test must be imported in __tests__/_test-guards-exist.test.mjs so required CI CHECK 8 enforces it',
+  assert.ok(
+    sharedRunTestFiles().includes('vercel-build-tests-isolated-from-prod-env.law.test.mjs'),
+    'law test must be imported by __tests__/_test-guards-exist.test.mjs (by discovery) so required CI CHECK 8 enforces it',
   );
 });

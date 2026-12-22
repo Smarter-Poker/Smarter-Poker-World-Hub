@@ -69,6 +69,7 @@ export async function sendEmailVerification({
         : '';
 
     const text = [
+        ...(cleanCode ? [`Your Smarter.Poker code is: ${cleanCode}`, ''] : []),
         'Welcome to Smarter.Poker.',
         '',
         bodyLead,
@@ -79,6 +80,7 @@ export async function sendEmailVerification({
     ].join('\n');
 
     const html = `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#0b0f17;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#e8eef7;">
+${cleanCode ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;">Your Smarter.Poker code is: ${cleanCode}</div>` : ''}
 <div style="max-width:520px;margin:0 auto;background:#121a26;border:1px solid #223047;border-radius:12px;padding:28px;">
 <h1 style="margin:0 0 12px;font-size:22px;color:#ffffff;">${headline}</h1>
 <p style="margin:0 0 16px;font-size:15px;line-height:1.5;">${bodyLead}</p>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getAuthUser } from '../authUtils';
 import { getVerifiedCheckoutAuthorization } from './checkoutAuthorization';
 import { parseVipIntroCatalogOffer, parseVipIntroOfferStatus, vipIntroPromptCopy, vipIntroPromptState } from './vipIntroPrompt.mjs';
@@ -16,7 +16,7 @@ const NO_PHONE_OFFER = parsePhoneWelcomeOffer(false, null);
 async function readIntroOffer(accountId) {
   try {
     const authorization = await getVerifiedCheckoutAuthorization(accountId);
-    if (!authorization) return { eligible: null, reason: null, phoneOffer: NO_PHONE_OFFER, menuOffer: null, checkoutOpensAt: null };
+    if (!authorization) return { eligible: null, reason: null, bankrollChallenge: null, phoneOffer: NO_PHONE_OFFER, menuOffer: null, checkoutOpensAt: null };
     const response = await fetch('/api/store/vip-membership-status', {
       headers: { Authorization: `Bearer ${authorization.accessToken}` },
       cache: 'no-store',
@@ -32,7 +32,7 @@ async function readIntroOffer(accountId) {
         response.ok && typeof opensAt === 'string' && Number.isFinite(Date.parse(opensAt)) ? opensAt : null,
     };
   } catch (_) {
-    return { eligible: null, reason: null, phoneOffer: NO_PHONE_OFFER, menuOffer: null, checkoutOpensAt: null };
+    return { eligible: null, reason: null, bankrollChallenge: null, phoneOffer: NO_PHONE_OFFER, menuOffer: null, checkoutOpensAt: null };
   }
 }
 
@@ -95,7 +95,7 @@ export function usePublicVipIntroOffer(enabled = true) {
  * `enabled: false` asks nothing, for a prompt that is not on screen.
  */
 export function useVipIntroOffer(accountId, { enabled = true, sync = false } = {}) {
-  const [state, setState] = useState({ accountId: null, eligible: null, reason: null, phoneOffer: NO_PHONE_OFFER, menuOffer: null, checkoutOpensAt: null });
+  const [state, setState] = useState({ accountId: null, eligible: null, reason: null, bankrollChallenge: null, phoneOffer: NO_PHONE_OFFER, menuOffer: null, checkoutOpensAt: null });
   const requestRef = useRef(0);
   // A visitor (no account) is shown the offer only while the catalog has it on.
   const publicOffer = usePublicVipIntroOffer(enabled && !accountId);
@@ -103,12 +103,12 @@ export function useVipIntroOffer(accountId, { enabled = true, sync = false } = {
   const load = useCallback(async (force) => {
     const requestId = ++requestRef.current;
     if (!accountId || !enabled) {
-      setState({ accountId: null, eligible: null, reason: null, phoneOffer: NO_PHONE_OFFER, menuOffer: null, checkoutOpensAt: null });
+      setState({ accountId: null, eligible: null, reason: null, bankrollChallenge: null, phoneOffer: NO_PHONE_OFFER, menuOffer: null, checkoutOpensAt: null });
       return null;
     }
-    const { eligible, reason, phoneOffer, menuOffer, checkoutOpensAt } = await sharedIntroOffer(accountId, force);
+    const { eligible, reason, bankrollChallenge, phoneOffer, menuOffer, checkoutOpensAt } = await sharedIntroOffer(accountId, force);
     if (requestRef.current === requestId) {
-      setState({ accountId, eligible, reason, phoneOffer: phoneOffer || NO_PHONE_OFFER, menuOffer: menuOffer || null, checkoutOpensAt: checkoutOpensAt || null });
+      setState({ accountId, eligible, reason, bankrollChallenge: bankrollChallenge || null, phoneOffer: phoneOffer || NO_PHONE_OFFER, menuOffer: menuOffer || null, checkoutOpensAt: checkoutOpensAt || null });
     }
     return eligible;
   }, [accountId, enabled]);
@@ -148,7 +148,34 @@ export function useVipIntroOffer(accountId, { enabled = true, sync = false } = {
   const phoneOffer = current ? state.phoneOffer : NO_PHONE_OFFER;
   const menuOffer = current ? state.menuOffer : null;
   const checkoutOpensAt = current ? state.checkoutOpensAt : null;
-  return { eligible, reason, phoneOffer, menuOffer, checkoutOpensAt, loaded: current, publicOffer, display: accountId ? eligible === true : publicOffer === true, refresh };
+  const bankrollChallenge = current ? state.bankrollChallenge : null;
+  const display = accountId ? eligible === true : publicOffer === true;
+  return useMemo(
+    () => ({
+      eligible,
+      reason,
+      bankrollChallenge,
+      phoneOffer,
+      menuOffer,
+      checkoutOpensAt,
+      loaded: current,
+      publicOffer,
+      display,
+      refresh,
+    }),
+    [
+      eligible,
+      reason,
+      bankrollChallenge,
+      phoneOffer,
+      menuOffer,
+      checkoutOpensAt,
+      current,
+      publicOffer,
+      display,
+      refresh,
+    ]
+  );
 }
 
 /**

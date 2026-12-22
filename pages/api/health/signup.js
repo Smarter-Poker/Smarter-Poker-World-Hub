@@ -75,7 +75,60 @@ export default async function handler(req, res) {
         }
 
         const start = Date.now();
-        const [viewRes, attributionRes, seoFunnelRes] = await Promise.all([
+        const safeAdOfferHealth = async () => {
+            try {
+                const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+                const [settingsRes, unionRes, offersRes] = await Promise.all([
+                    sb
+                        .from('sp_digest_settings')
+                        .select('key, value')
+                        .in('key', [
+                            'kings_club_ad_offer_daily_cap',
+                            'kings_club_ad_offer_min_promo_wallet',
+                            'kings_club_ad_offer_paused_all',
+                            'kings_club_ad_offer_paused_chips25',
+                            'kings_club_ad_offer_paused_ticket35',
+                        ]),
+                    sb
+                        .from('union_wallets')
+                        .select('promo_wallet')
+                        .eq('union_id', 'fade0000-0000-0000-0000-000000000001')
+                        .maybeSingle(),
+                    sb
+                        .from('club_invite_promo_offers')
+                        .select('status, offer_source, hold_reason, claimed_at')
+                        .gte('created_at', since24h)
+                        .limit(200),
+                ]);
+                const sm = {};
+                for (const r of settingsRes?.data || []) {
+                    if (r?.key) sm[r.key] = Number(r.value);
+                }
+                const rows = Array.isArray(offersRes?.data) ? offersRes.data : [];
+                const promoWalletChips = unionRes?.data?.promo_wallet != null ? Math.floor(Number(unionRes.data.promo_wallet)) : null;
+                const pendingRows = rows.filter((r) => r.status === 'pending');
+                const pendingPhoneVerify24h = pendingRows.filter(
+                    (r) => !r.hold_reason || r.hold_reason === 'waiting_phone_verification' || r.hold_reason === 'waiting_phone_and_email',
+                ).length;
+                return {
+                    available: true,
+                    pausedAll: Number(sm.kings_club_ad_offer_paused_all || 0) >= 1,
+                    pausedChips25: Number(sm.kings_club_ad_offer_paused_chips25 || 0) >= 1,
+                    pausedTicket35: Number(sm.kings_club_ad_offer_paused_ticket35 || 0) >= 1,
+                    dailyCap: Number.isFinite(sm.kings_club_ad_offer_daily_cap) ? sm.kings_club_ad_offer_daily_cap : 50,
+                    promoWalletFloor: Number.isFinite(sm.kings_club_ad_offer_min_promo_wallet) ? sm.kings_club_ad_offer_min_promo_wallet : 5000,
+                    promoWalletChips,
+                    walletLowWarning: promoWalletChips !== null && promoWalletChips < 10000,
+                    paidLast24h: rows.filter((r) => r.status === 'auto_issued').length,
+                    pendingLast24h: pendingRows.length,
+                    pendingPhoneVerify24h,
+                    manualReviewLast24h: rows.filter((r) => r.status === 'manual_review').length,
+                };
+            } catch {
+                return { available: false };
+            }
+        };
+        const [viewRes, attributionRes, seoFunnelRes, adOfferAutoPayout] = await Promise.all([
             sb.from('signup_health_view').select('*').maybeSingle(),
             loadRecentSignupAttribution(sb, { windowDays: 7, maxPages: 10, timeoutMs: 2500 })
                 .catch(() => ({ available: false, truncated: false, window_days: 7, ...summarizeSignupAttribution([]) })),
@@ -83,6 +136,7 @@ export default async function handler(req, res) {
                 ? Promise.resolve().then(() => loadSeoFunnelRollup({ windowDays: 7, timeoutMs: 3000 }))
                 : Promise.resolve(unavailableSeoFunnel('unconfigured', 7)))
                 .catch(() => unavailableSeoFunnel('fetch_error', 7)),
+            safeAdOfferHealth(),
         ]);
         const { data, error } = viewRes;
 
@@ -172,6 +226,7 @@ export default async function handler(req, res) {
             authDoors: typeof evaluateAuthDoors === 'function'
                 ? evaluateAuthDoors({ env: process.env, attribution: attributionRes })
                 : null,
+            adOfferAutoPayout,
             latency_ms: Date.now() - start,
             version: (process.env.VERCEL_GIT_COMMIT_SHA || process.env.BUILD_COMMIT_SHA || 'local').substring(0, 8),
         });

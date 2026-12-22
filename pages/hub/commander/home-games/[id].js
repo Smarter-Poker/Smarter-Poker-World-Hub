@@ -11,8 +11,8 @@ import RsvpForm from '../../../../src/components/commander/home-games/RsvpForm';
 import TournamentList from '../../../../src/components/home-games/TournamentList';
 import PlayerRating from '../../../../src/components/commander/home-games/PlayerRating';
 import { supabase } from '../../../../src/lib/supabase';
-import { getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
-import { toast } from 'react-hot-toast';
+import { ensureAuthReady, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
+import { toast } from '../../../../src/stores/toastStore';
 import { safeCopyToClipboard } from '../../../../src/lib/clipboard';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
@@ -23,7 +23,12 @@ import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import CasinoActionDialog from '../../../../src/components/poker-near-me/CasinoActionDialog';
 import { gameClock, gameIsPast } from '../../../../src/lib/home-games/playerSchedule.mjs';
-import { readAlertRsvpIntent, decideAlertRsvp, withoutAlertRsvpParams } from '../../../../src/lib/home-games/alertRsvpIntent.mjs';
+import dynamic from 'next/dynamic';
+
+const HomeGameLineup = dynamic(() => import('../../../../src/components/home-games/HomeGameLineup'), {
+  ssr: false,
+  loading: () => <p role="status">Loading Game Lineup…</p>,
+});
 
 // Phase 41/bug-hunt-zero: idempotency-token generator. Used on every
 // state-changing POST in this page so a timeout-then-retry doesn't
@@ -69,7 +74,7 @@ function EventCard({ event, onRsvp, userRsvp }) {
 
       {!isPast && (
         <div className="flex flex-wrap gap-2">
-          {userRsvp === 'yes' ? (
+          {userRsvp === 'yes' || userRsvp === 'waitlist' ? (
             <>
               <button
                 onClick={() => onRsvp?.(event, 'no')}
@@ -79,7 +84,7 @@ function EventCard({ event, onRsvp, userRsvp }) {
               </button>
               <div className="flex-1 h-10 bg-[#86DAFF]/10 text-[#86DAFF] font-medium rounded-lg flex items-center justify-center gap-2">
                 <Check className="w-4 h-4" />
-                Going
+                {userRsvp === 'waitlist' ? 'Waitlisted' : 'Going'}
               </div>
             </>
           ) : userRsvp === 'maybe' ? (
@@ -101,10 +106,9 @@ function EventCard({ event, onRsvp, userRsvp }) {
             <>
               <button
                 onClick={() => onRsvp?.(event, 'yes')}
-                disabled={isFull}
-                className="cmd-btn cmd-btn-primary flex-1 h-10 disabled:opacity-50"
+                className="cmd-btn cmd-btn-primary flex-1 min-h-11"
               >
-                {isFull ? 'Full' : "I'm In"}
+                {isFull ? 'Join Waitlist' : "I'm In"}
               </button>
               <button
                 onClick={() => onRsvp?.(event, 'maybe')}
@@ -220,22 +224,6 @@ export default function HomeGameDetailPage() {
     onClose: () => setShowShareModal(false),
   });
 
-  // Get current user ID from token on mount
-  useEffect(() => {
-    (async () => {
-    const token = getAccessToken();
-
-    if (token) {
-      try {
-        const payload = JSON.parse(atob(token.split('.')[1]));
-        setCurrentUserId(payload.sub);
-      } catch (e) {
-        console.warn('Failed to decode token:', e);
-      }
-    }
-    })();
-  }, []);
-
   // Fetch group data
   const fetchGroup = useCallback(async () => {
       const controller = new AbortController();
@@ -243,6 +231,8 @@ export default function HomeGameDetailPage() {
     if (!id) return;
 
     try {
+      const user = await ensureAuthReady(supabase);
+      setCurrentUserId(user?.id ?? null);
       const token = getAccessToken();
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
@@ -297,18 +287,9 @@ export default function HomeGameDetailPage() {
         console.warn('[home-games/[id]] tournaments fetch threw:', trnErr);
       }
       if (membersData.success || membersData.members) {
-        setMembers(membersData.members || membersData.data?.members || []);
-        // Check if current user is a member (using decoded token ID)
-        const token = getAccessToken();
-        let userId = null;
-        if (token) {
-          try {
-            const payload = JSON.parse(atob(token.split('.')[1]));
-            userId = payload.sub;
-          } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
-        }
-        const membership = (membersData.members || []).find(m => m.user_id === userId);
-        setUserMembership(membership);
+        const roster = membersData.members || membersData.data?.members || [];
+        setMembers(roster);
+        setUserMembership(user?.id ? roster.find(m => m.user_id === user.id) : null);
       }
 
       // Posts/announcements
@@ -413,29 +394,6 @@ export default function HomeGameDetailPage() {
     // Without this the five review fetches re-ran on every single RSVP.
   }, [gameIdsKey]);
 
-  // An alert for a group without a social page links here with
-  // ?lineupEvent=<event>&rsvpAction=<action>. This page has no lineup board,
-  // so the link used to land on a page that asked nothing. Once the group,
-  // its games and the viewer's membership are known, open the RSVP dialog
-  // for an approved member (never the host, a past or a cancelled game), then
-  // drop the parameters without a reload so a refresh does not reopen it.
-  const alertIntentHandled = useRef(false);
-  useEffect(() => {
-    if (alertIntentHandled.current || loading || !group || typeof window === 'undefined') return;
-    const intent = readAlertRsvpIntent(window.location.search);
-    if (!intent) return;
-    if (currentUserId == null && getAccessToken()) return; // identity still decoding
-    alertIntentHandled.current = true;
-    const decision = decideAlertRsvp({
-      intent,
-      events,
-      isHost: Boolean(currentUserId) && group.owner_id === currentUserId,
-      membershipStatus: userMembership?.status,
-    });
-    if (decision.open) setSelectedRsvpEvent(decision.event);
-    window.history.replaceState(window.history.state, '', withoutAlertRsvpParams(window.location.pathname + window.location.search + window.location.hash));
-  }, [loading, group, events, userMembership, currentUserId]);
-
   // Join group
   async function handleJoin() {
     const token = await getFreshAccessToken();
@@ -527,15 +485,22 @@ export default function HomeGameDetailPage() {
         body: JSON.stringify(rsvpPayload)
       });
 
-      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
       const data = await res.json();
+      if (!res.ok || data?.success === false || data?.error) {
+        const reason = data?.error?.message || data?.error;
+        if (res.status < 500 && typeof reason === 'string') {
+          toast.error(reason);
+          return false;
+        }
+        throw new Error('RSVP Unconfirmed');
+      }
 
       // Use the ACTUAL response returned by the server - the DB trigger
       // fn_hg_enforce_rsvp_capacity may silently downgrade 'yes' → 'waitlist'.
       // Never display the optimistic status; always reconcile with server value.
       const actualResponse = data.rsvp?.response || null;
 
-      if (actualResponse) {
+      if (['yes', 'maybe', 'no', 'waitlist'].includes(actualResponse)) {
         setRsvps(prev => ({
           ...prev,
           [event.id]: data.rsvp || { response: actualResponse },
@@ -543,36 +508,18 @@ export default function HomeGameDetailPage() {
         if (actualResponse === 'waitlist' && status === 'yes') {
           // B14: game is full - player was auto-waitlisted
           const waitlistPos = data.rsvp?.waitlist_position || '';
-          toast(waitlistPos
+          toast.info(waitlistPos
             ? `You're #${waitlistPos} On The Waitlist - The Game Is Full`
-            : "You're On The Waitlist - The Game Is Full",
-            { icon: '⏳' }
+            : "You're On The Waitlist - The Game Is Full"
           );
         }
         fetchGroup();
         return true;
-      } else if (data.error) {
-        const errCode = data.error?.code || data.error;
-        if (errCode === 'GAME_STARTED') {
-          toast.error('This Game Started Already - Messaging The Host');
-          setTimeout(() => {
-            if (data.dm_url) router.push(data.dm_url);
-          }, 1500);
-        } else {
-          toast.error(data.error?.message || data.error || 'Failed To RSVP');
-        }
-        return false;
-      } else {
-        // Fallback for older API shape
-        if (data.success !== false) {
-          fetchGroup();
-          return true;
-        }
-        return false;
       }
-    } catch (error) {
-      console.warn('RSVP failed:', error);
-      toast.error(error.message || 'Failed To RSVP');
+      throw new Error('RSVP Unconfirmed');
+    } catch {
+      toast.error('RSVP Unconfirmed. Check Your Game Before Trying Again.');
+      fetchGroup();
       return false;
     } finally {
       // bug-hunt-zero/B-ID-3: always clear the in-flight marker for this event
@@ -585,8 +532,13 @@ export default function HomeGameDetailPage() {
   // bug-hunt-zero/B-ID-5: same idempotency-key pattern as the manage page
   // (PR #317). If the server doesn't already dedupe by (host, target),
   // the header lets a future fix collapse retries deterministically.
+  const dmBusy = useRef(false);
+  const [messaging, setMessaging] = useState(false);
   async function handleStartDm(targetUserId) {
-    if (targetUserId === currentUserId) return;
+    if (!targetUserId || targetUserId === currentUserId || dmBusy.current) return;
+    dmBusy.current = true;
+    setMessaging(true);
+    const origin = router.asPath;
     try {
       const token = await getAccessToken();
       const res = await fetch(`/api/commander/home-games/groups/${id}/dm-player`, {
@@ -599,14 +551,18 @@ export default function HomeGameDetailPage() {
         body: JSON.stringify({ target_user_id: targetUserId })
       });
       const data = await res.json();
-      if (data.success && data.dm_url) {
-        router.push(data.dm_url);
-      } else {
-        toast.error(data.error?.message || data.error || 'Failed To Start Message');
+      if (router.asPath !== origin) return;
+      if (!res.ok || data?.success !== true || data.error || typeof data.dm_url !== 'string' ||
+          !/^\/hub\/messenger\?conversation=[^&?#\s]+$/.test(data.dm_url)) {
+        toast.error(typeof data?.error === 'string' ? data.error : 'Failed To Start Message');
+        return;
       }
-    } catch (err) {
-      console.warn('DM start failed:', err);
+      await router.push(data.dm_url);
+    } catch {
       toast.error('Failed To Start Message');
+    } finally {
+      dmBusy.current = false;
+      setMessaging(false);
     }
   }
 
@@ -753,7 +709,7 @@ export default function HomeGameDetailPage() {
             <span>Back</span>
           </button>
         </div>
-        <header className="cmd-header-bar sticky top-0 z-40">
+        <header className="cmd-header-bar hg-group-header sticky top-0 z-40">
           <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div>
@@ -784,6 +740,7 @@ export default function HomeGameDetailPage() {
               {!isHost && isMember && (
                 <button
                   type="button"
+                  disabled={messaging || !group.owner_id}
                   onClick={() => handleStartDm(group.owner_id)} // 2026-07-25 audit fix: owner_id, not host_id
                   className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
                   title="Message Host"
@@ -862,6 +819,12 @@ export default function HomeGameDetailPage() {
               <div className="mt-2"><ReportHomeGame groupId={group.id || id} target="host" /></div>
             )}
           </div>
+
+          {/* The lineup reads the event and action together, including receipts for
+              cancelled games missing from the upcoming list. Never auto-submit. */}
+          {group.id === id && currentUserId && typeof router.query.lineupEvent === 'string' && router.query.lineupEvent && (
+            <HomeGameLineup groupId={group.id} userId={currentUserId} area={[group.city, group.state].filter(Boolean).join(', ')} />
+          )}
 
           {/* Tournaments (host mode = Edit + Cancel buttons).
               Edit navigates to the manage page; Cancel calls cancel_home_game
@@ -954,7 +917,7 @@ export default function HomeGameDetailPage() {
                   member={member}
                   // 2026-07-25 audit fix: owner_id, not host_id
                   isHost={member.user_id === group.owner_id}
-                  onMessage={member.user_id !== currentUserId ? () => handleStartDm(member.user_id) : undefined}
+                  onMessage={!messaging && member.user_id && member.user_id !== currentUserId ? () => handleStartDm(member.user_id) : undefined}
                 />
               ))}
             </div>

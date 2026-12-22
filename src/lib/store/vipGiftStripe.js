@@ -37,9 +37,10 @@ export async function reverseVipGift(db, stripe, object, eventType) {
       || !Number.isSafeInteger(object.amount_refunded))) throw new Error('Invalid VIP gift refund amount');
   if (!refund && (!Number.isSafeInteger(object.amount) || object.amount <= 0 || object.amount > gift.amount))
     throw new Error('Invalid VIP gift dispute amount');
+  const favorableClosure = ['won', 'warning_closed', 'prevented'].includes(String(object?.status || ''));
   const result = await db.rpc('reverse_vip_gift_atomic', { p_gift: gift.id,
     p_refunded: refund ? object.amount_refunded : 0,
-    p_dispute: refund ? null : eventType === 'charge.dispute.closed' ? object.status === 'won' ? 'won' : 'lost' : 'open',
+    p_dispute: refund ? null : eventType === 'charge.dispute.closed' ? favorableClosure ? 'won' : 'lost' : 'open',
     p_dispute_id: refund ? null : object.id });
   if (result.error || !result.data?.success) throw result.error || new Error('VIP gift reversal refused');
   return true;

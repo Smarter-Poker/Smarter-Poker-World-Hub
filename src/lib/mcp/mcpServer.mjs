@@ -19,6 +19,7 @@
  * 8. get_poker_term_definition: Look up official poker definitions, GTO concepts, and table rules.
  */
 import { SITE_ORIGIN } from '../seo/indexingService.mjs';
+import { buildSsrHeaders, internalSsrToken, isInternalSsrOrigin } from '../poker-near-me/seriesSeo.mjs';
 import { freeBuyAgentSchedule, FREE_BUY_SUMMARY } from '../freerolls/freeBuySchedule.mjs';
 import { calculateEquity, makeCard } from '../poker/pokerOddsEngine.js';
 import { calculateICM } from '../../engines/ICMCalculator.js';
@@ -2679,6 +2680,34 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: 'get_club_commander_info',
+    description: 'Returns authoritative Smarter.Poker Club Commander B2B poker room management software facts, pricing/hardware ROI estimate (vs legacy on-premise servers like Bravo Poker Live and PokerAtlas TableCaptain), 13 feature/comparison/migration URLs, 10 U.S. state market pages, free room audit, printable blind structure sheets, and zero-cookie website embed builder.',
+    annotations: {
+      title: 'Get Club Commander Poker Room Software Info & Hardware ROI',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topic: {
+          type: 'string',
+          description: 'Optional focus topic: "overview", "pricing", "bravo", "pokeratlas", "embeds", "audit", "blind-structures", or a U.S. state slug (e.g. "texas", "florida", "nevada").',
+        },
+        tables: {
+          type: 'number',
+          description: 'Optional poker table count (2-60) for first-year legacy hardware vs cloud ROI comparison.',
+        },
+        tv_screens: {
+          type: 'number',
+          description: 'Optional floor TV display count (1-20) for first-year legacy TV box CapEx comparison.',
+        },
+      },
+    },
+  },
 ];
 
 export const MCP_PROMPTS = [
@@ -4087,6 +4116,24 @@ export const TOOL_NAME_ALIASES = {
   calculate_poker_outs: 'calculate_draw_outs',
 };
 
+// A tool that reads this site's own public API is a loopback call, like a
+// server-rendered page's (src/lib/poker-near-me/seriesSeo.mjs fetchSeries).
+// The outside caller was already counted once, by its own address, at
+// /api/mcp. Until 2026-12-21 the loopback went out with no Referer and no
+// sign-in from the server's own address, so every MCP client on that server
+// shared one signed-out allowance on /api/poker/series and /api/poker/venues
+// and was refused as "signed out, no page" (67 refusals of /api/poker/series
+// on 2026-12-21 had exactly that shape). The bypass token goes only to this
+// app's own fixed origins; any other origin gets a plain request.
+async function ownApiFetch(base, path) {
+  const headers = buildSsrHeaders(undefined);
+  if (isInternalSsrOrigin(base)) {
+    const token = await internalSsrToken();
+    if (token) headers['x-sp-internal-ssr'] = token;
+  }
+  return fetch(`${base}${path}`, { headers });
+}
+
 export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venueStats = null } = {}) {
   const name = TOOL_NAME_ALIASES[rawName] || rawName;
   const base = origin || 'https://smarter.poker';
@@ -4103,7 +4150,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const limit = Math.min(Math.max(parseInt(args?.limit, 10) || 10, 1), 50);
       params.set('limit', String(limit));
 
-      const res = await fetch(`${base}/api/poker/venues?${params.toString()}`);
+      const res = await ownApiFetch(base, `/api/poker/venues?${params.toString()}`);
       if (!res.ok) {
         throw new Error(`Failed to search poker venues: HTTP ${res.status}`);
       }
@@ -4146,7 +4193,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (!id) {
         throw new Error('Missing required parameter: id');
       }
-      const res = await fetch(`${base}/api/poker/venues?id=${encodeURIComponent(id)}`);
+      const res = await ownApiFetch(base, `/api/poker/venues?id=${encodeURIComponent(id)}`);
       if (!res.ok) {
         throw new Error(`Failed to fetch venue details: HTTP ${res.status}`);
       }
@@ -4202,7 +4249,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const limit = Math.min(Math.max(parseInt(args?.limit, 10) || 10, 1), 50);
       params.set('limit', String(limit));
 
-      const res = await fetch(`${base}/api/poker/series?${params.toString()}`);
+      const res = await ownApiFetch(base, `/api/poker/series?${params.toString()}`);
       if (!res.ok) {
         throw new Error(`Failed to search tournament series: HTTP ${res.status}`);
       }
@@ -4245,7 +4292,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (!id) {
         throw new Error('Missing required parameter: id');
       }
-      const res = await fetch(`${base}/api/poker/series?id=${encodeURIComponent(id)}`);
+      const res = await ownApiFetch(base, `/api/poker/series?id=${encodeURIComponent(id)}`);
       if (!res.ok) {
         throw new Error(`Failed to fetch series details: HTTP ${res.status}`);
       }
@@ -8506,7 +8553,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (args.limit) qs.set('limit', String(Math.min(200, Math.max(1, Number(args.limit) || 25))));
       const endpoint = `${base}/api/ai/daily-tournaments${qs.toString() ? `?${qs.toString()}` : ''}`;
       try {
-        const resp = await fetch(endpoint);
+        const resp = await ownApiFetch(base, endpoint.slice(base.length));
         const data = await resp.json();
         return {
           content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
@@ -8539,7 +8586,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (args.limit) qs.set('limit', String(Math.min(200, Math.max(1, Number(args.limit) || 25))));
       const endpoint = `${base}/api/ai/series/us-calendar${qs.toString() ? `?${qs.toString()}` : ''}`;
       try {
-        const resp = await fetch(endpoint);
+        const resp = await ownApiFetch(base, endpoint.slice(base.length));
         const data = await resp.json();
         return {
           content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
@@ -8571,7 +8618,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (typeof args.traveling === 'boolean') qs.set('traveling', String(args.traveling));
       const endpoint = `${base}/api/ai/tours${qs.toString() ? `?${qs.toString()}` : ''}`;
       try {
-        const resp = await fetch(endpoint);
+        const resp = await ownApiFetch(base, endpoint.slice(base.length));
         const data = await resp.json();
         return {
           content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
@@ -8595,6 +8642,52 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           ],
         };
       }
+    }
+
+    case 'get_club_commander_info': {
+      const tables = Math.max(2, Math.min(60, Number(args.tables) || 14));
+      const tvScreens = Math.max(1, Math.min(20, Number(args.tv_screens) || 4));
+      const legacyHardwareCapEx = 6500 + tvScreens * 650;
+      const legacyAnnualSub = tables * 45 * 12;
+      const topic = String(args.topic || 'overview').trim().toLowerCase();
+      const payload = {
+        product: 'Club Commander By Smarter.Poker',
+        category: 'Cloud B2B Poker Room Management Software',
+        topic,
+        hubUrl: `${base}/club-commander`,
+        markdownUrl: `${base}/club-commander.md`,
+        liveConsoleUrl: `${base}/hub/commander`,
+        claimVenueUrl: `${base}/hub/poker-near-me/claim-venue`,
+        roomAuditUrl: `${base}/club-commander/room-audit`,
+        embedsUrl: `${base}/club-commander/embeds`,
+        blindStructuresUrl: `${base}/club-commander/blind-structures`,
+        pricingUrl: `${base}/club-commander/pricing`,
+        comparisons: {
+          vsBravoPokerLive: `${base}/club-commander/vs-bravo-poker-live`,
+          vsPokerAtlasTableCaptain: `${base}/club-commander/vs-pokeratlas-tablecaptain`,
+          migrateFromBravo: `${base}/club-commander/migrate-from-bravo-poker-live`,
+          migrateFromTableCaptain: `${base}/club-commander/migrate-from-pokeratlas-tablecaptain`,
+        },
+        localizedHubs: {
+          es: `${base}/es/club-commander`,
+          pt: `${base}/pt/club-commander`,
+        },
+        stateMarkets: ['texas', 'florida', 'california', 'nevada', 'michigan', 'illinois', 'pennsylvania', 'new-jersey', 'ohio', 'oklahoma'].map(
+          (st) => `${base}/club-commander/states/${st}`,
+        ),
+        hardwareRoiEstimate: {
+          tables,
+          tvScreens,
+          legacyServerAndTvBoxCapExUsd: legacyHardwareCapEx,
+          estimatedLegacyYear1TotalUsd: legacyHardwareCapEx + legacyAnnualSub,
+          clubCommanderHardwareCapExUsd: 0,
+          estimatedHardwareSavedUsd: legacyHardwareCapEx,
+          deploymentModel: '100% Cloud Browser, Standard Tablets & Smart TVs (Zero Proprietary Servers)',
+        },
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
     }
 
     default:

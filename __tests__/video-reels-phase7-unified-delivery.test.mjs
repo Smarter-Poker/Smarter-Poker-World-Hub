@@ -71,7 +71,9 @@ test('delivery metrics are aggregate-only and service-role protected', () => {
   // 2026-12-20: the generic write cap (30 a minute) was below what the page
   // sends by design (two reports per reel); the route now uses the cap
   // computed from the page's own session ceiling.
-  assert.match(METRICS_API, /applyRateLimit\(req, res, REELS_TELEMETRY_LIMIT\)/);
+  // 2026-12-21: applied through countedCaller (signed-out rooms, sharedAddressRoom.mjs).
+  assert.match(METRICS_API, /countedCaller\(req, REELS_TELEMETRY_CAPS, verifiedAccountId\(req\)\)/);
+  assert.match(METRICS_API, /applyRateLimit\(caller\.request, res, caller\.limit\)/);
   assert.match(METRICS_API, /Request body too large/);
   assert.match(METRICS_API, /SUPABASE_SERVICE_ROLE_KEY/);
 });

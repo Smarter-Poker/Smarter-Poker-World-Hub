@@ -1,4 +1,4 @@
-.night{background:linear-gradient(#142f50,#091a31);border:1px solid #617c99;border-radius:16px;padding:clamp(12px,3vw,22px);margin:16px 0;color:white;overflow-wrap:anywhere;min-width:0}
+.night{background:linear-gradient(#142f50,#091a31);border:4px solid transparent;border-image:url('/images/smarterdesign/chrome-row.webp') 13 / 5px stretch;padding:clamp(12px,3vw,22px);margin:16px 0;color:white;overflow-wrap:anywhere;min-width:0}
 .night header,.night nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .night header{justify-content:space-between;margin-bottom:12px}
 .night fieldset,.night form,.night label,.night article{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;margin:0;padding:0;border:0}
@@ -9,8 +9,8 @@
 .night p,.night label{font-size:15px;color:#c5e3fa}
 .night a{text-decoration:underline}
 .night button,.night input,.night textarea{padding:10px 12px;min-height:44px;max-width:100%;min-width:0;color:white;background:#0b2037;border:1px solid #62829e;border-radius:10px;font:inherit}
-.night button{font-size:14px;font-weight:650;cursor:pointer;background:#173858;box-shadow:inset 0 1px #c5e3fa35,0 2px 4px #0004}
-.night button[aria-pressed=true],.night form button{background:#1554bd}
+.night button{font-size:14px;font-weight:650;cursor:pointer;background:linear-gradient(#204365,#0a1d32);border-image:url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;box-shadow:inset 0 1px #c5e3fa35,0 2px 4px #0004}
+.night button[aria-pressed=true],.night form button{background:#1150a5;border-image:url('/images/smarterdesign/chrome-active-v2.webp') 11 / 5px stretch;}
 .night button:disabled{opacity:.65}
 .night img{max-width:100%;max-height:350px;object-fit:contain;border-radius:12px}
 .night summary {padding:12px 0;cursor:pointer;font-weight:650;color:#b9e5ff;min-height:44px}

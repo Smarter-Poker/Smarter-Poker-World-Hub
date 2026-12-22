@@ -1,5 +1,5 @@
-import { applyRateLimit } from '../../../../src/lib/apiRateLimit';
-import { CLUB_FLOOR_REFRESH } from '../../../../src/lib/requestPace/pacedRouteBudget.mjs';
+import { applyRateLimit, verifiedAccountId } from '../../../../src/lib/apiRateLimit';
+import { CLUB_FLOOR_REFRESH, countedCaller } from '../../../../src/lib/requestPace/pacedRouteBudget.mjs';
 /**
  * Public Venue API
  * GET /api/public/venue/[id] - Get public venue information
@@ -35,7 +35,9 @@ function getSupabase() {
 
 export default async function handler(req, res) {
   // A public read with no limit at all until 2026-12-10 (WH-E2).
-  if (!applyRateLimit(req, res, CLUB_FLOOR_REFRESH.limit)) return;
+  // Signed-out viewers in one room share an address: counted at the room cap (sharedAddressRoom.mjs).
+  const caller = countedCaller(req, CLUB_FLOOR_REFRESH, verifiedAccountId(req));
+  if (!applyRateLimit(caller.request, res, caller.limit)) return;
   try {
     // CDN cache: fresh for 60s, serve stale up to 300s
     if (req.method === 'GET') {

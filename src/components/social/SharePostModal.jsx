@@ -453,10 +453,13 @@ function SendToFriendTab({ post, authorUsername, currentUser, onClose, onShared 
                     type="text"
                     value={search}
                     onChange={e => setSearch(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }}
                     placeholder="Search Friends..."
                     style={{
                         width: '100%', padding: '10px 12px 10px 36px', border: `1px solid ${C.border}`,
-                        borderRadius: 8, fontSize: 14, background: C.bg,
+                        borderRadius: 8, fontSize: 16, background: C.bg,
                         color: C.text, outline: 'none', boxSizing: 'border-box',
                     }}
                 />

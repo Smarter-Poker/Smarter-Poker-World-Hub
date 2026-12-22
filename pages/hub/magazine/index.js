@@ -729,6 +729,9 @@ export default function SmarterPokerMagazineNewsstandPage({
                                 type="search"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
+                                autoComplete="off"
+                                spellCheck={false}
+                                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                                 placeholder="Search Issues, Cover Stories, Strategy Columns Or POY"
                                 aria-label="Search Magazine Issues And Departments"
                                 style={{

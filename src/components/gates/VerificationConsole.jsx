@@ -28,7 +28,8 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     bonusDiamonds, promoChips = 0, packageStatus, continueLabel, balance, wheelPath, returningToRewards,
     countryCode = '+1', countryCodes = DEFAULT_COUNTRY_CODES, onCountryCodeChange,
     channel = 'sms', onChannelChange, whatsappEnabled = false, phoneValid, normalizedPhone,
-    choice = 'phone', onChangeChoice, checkoutHref, showVipUpgradeNudge = false }) {
+    choice = 'phone', onChangeChoice, checkoutHref, showVipUpgradeNudge = false,
+    canInstallPwa = false, isIosSafari = false, onInstallPwa, onDismissPwa }) {
     if (checking) return <main className={styles.confirmationPage}>
         <section className={styles.confirmationToast} role="status" aria-live="polite" aria-busy="true">
             <h1>Loading Your Account...</h1>
@@ -60,9 +61,42 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 <p><Link href="/hub/new-player-rewards" className="sd-button">View Rewards</Link></p>
                 <p><Link href="/hub/help" className="sd-button">Contact Support</Link></p>
                 <button className="sd-button sd-primary" type="button" onClick={goHub}>{continueLabel || 'Continue'}</button>
-            </> : <span className={styles.confirmationDestination}>{choice === 'vip' ? 'Opening VIP Checkout...'
-                : wheelPath ? 'Opening Diamond Spins...' : returningToRewards ? 'Opening New Player Rewards...'
-                : continueLabel ? 'Opening Your Club...' : 'Opening The Hub...'}</span>}
+            </> : <>
+                <span className={styles.confirmationDestination}>{choice === 'vip' ? 'Opening VIP Checkout...'
+                    : wheelPath ? 'Opening Diamond Spins...' : returningToRewards ? 'Opening New Player Rewards...'
+                    : continueLabel ? 'Opening Your Club...' : 'Opening The Hub...'}</span>
+                <p style={{ marginTop: 12 }}>
+                    <a
+                        className="sd-button sd-primary"
+                        href={promoChips > 0 ? '/hub/club-arena/?welcome=chips' : '/hub'}
+                        data-testid="verify-phone-continue-now"
+                        onClick={(event) => {
+                            if (typeof goHub === 'function') {
+                                event.preventDefault();
+                                goHub();
+                            }
+                        }}
+                    >
+                        {promoChips > 0 ? 'Play Your First Hand Now' : (continueLabel || 'Enter Smarter.Poker Now')}
+                    </a>
+                </p>
+                {(canInstallPwa || isIosSafari) && (
+                    <div data-testid="verify-phone-pwa-install" style={{ marginTop: 12, fontSize: 12, opacity: 0.9 }}>
+                        {canInstallPwa && typeof onInstallPwa === 'function' ? (
+                            <a href="#install-app" className="sd-button" onClick={(e) => { e.preventDefault(); onInstallPwa(); }}>
+                                Install Smarter.Poker App
+                            </a>
+                        ) : (
+                            <span>Tip: Tap Share Then Add To Home Screen To Keep Smarter.Poker On Your Phone.</span>
+                        )}{' '}
+                        {typeof onDismissPwa === 'function' && (
+                            <a href="#dismiss-install" className="sd-button" onClick={(e) => { e.preventDefault(); onDismissPwa(); }} aria-label="Dismiss App Install Tip">
+                                Not Now
+                            </a>
+                        )}
+                    </div>
+                )}
+            </>}
         </section>
     </main>;
 

@@ -2526,6 +2526,8 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                         <div style={{ display: 'flex', gap: 6 }}>
                             <input
                                 type="search"
+                                autoComplete="off"
+                                spellCheck={false}
                                 aria-label="Filter Notice History"
                                 placeholder="Search Notices, Polls, Authors, Players..."
                                 value={searchQuery}
@@ -2533,7 +2535,15 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                                     setSearchQuery(e.target.value);
                                     if (!e.target.value.trim()) setServerSearchRows(null);
                                 }}
-                                onKeyDown={e => { if (e.key === 'Enter' && searchQuery.trim()) void runServerSearch(); }}
+                                onKeyDown={e => {
+                                    if (e.key === 'Enter' && searchQuery.trim()) void runServerSearch();
+                                    else if (e.key === 'Escape' && searchQuery) {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        setSearchQuery('');
+                                        setServerSearchRows(null);
+                                    }
+                                }}
                                 style={{
                                     flex: 1,
                                     minWidth: 0,
@@ -2543,7 +2553,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                                     background: surfaceBg,
                                     color: C.text,
                                     padding: '5px 10px',
-                                    fontSize: 12,
+                                    fontSize: 16,
                                     fontFamily: 'inherit',
                                 }}
                             />
@@ -3083,6 +3093,9 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                         placeholder="Search Agents & Admins..."
                         value={rosterSearch}
                         onChange={e => setRosterSearch(e.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        onKeyDown={(e) => { if (e.key === 'Escape' && (rosterSearch)) { e.preventDefault(); e.stopPropagation(); setRosterSearch(''); } }}
                         style={{
                             flex: '1 1 160px',
                             minWidth: 140,
@@ -3091,7 +3104,7 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                             background: C.bg,
                             color: C.text,
                             padding: '6px 10px',
-                            fontSize: 12,
+                            fontSize: 16,
                             fontFamily: 'inherit',
                         }}
                     />

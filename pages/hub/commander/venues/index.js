@@ -242,6 +242,9 @@ export default function VenueDiscoveryPage({ initialVenues = [] }) {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                 placeholder="Search By Name Or City..."
                 className="w-full h-12 pl-12 pr-4 cmd-input"
               />

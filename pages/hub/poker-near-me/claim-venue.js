@@ -262,6 +262,9 @@ export default function CommanderClaimVenuePage() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                 placeholder="Search Casino, Club, Or Charity Name..."
                 style={{
                   flex: '1 1 260px',

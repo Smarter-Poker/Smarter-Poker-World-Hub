@@ -1441,6 +1441,9 @@ function LiveCardroomFreerollsSection() {
             type="search"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (searchText)) { e.preventDefault(); e.stopPropagation(); setSearchText(''); } }}
             placeholder="Search Cardroom, City, Or Event Name..."
             aria-label="Search live cardroom freerolls"
             data-testid="live-freerolls-search-input"
@@ -1452,7 +1455,7 @@ function LiveCardroomFreerollsSection() {
               border: '1px solid #233547',
               borderRadius: 0,
               color: '#F0F4F8',
-              fontSize: '14px',
+              fontSize: '16px',
               outline: 'none',
             }}
           />

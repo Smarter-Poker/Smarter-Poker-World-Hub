@@ -512,6 +512,9 @@ export default function PokerAcademyBilingualLingoPage({
                   aria-label="Search Poker Lingo In English Or Spanish"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                   placeholder="Search Any Term In English Or Spanish (Button, Ciega, Nuts, Straddle, ICM...)"
                   style={{
                     minHeight: 44,

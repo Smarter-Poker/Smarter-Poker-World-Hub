@@ -258,8 +258,17 @@ export async function runMetaOAuthCanary({
       ['club_logo', resolvedReferral?.clubLogoUrl],
       ['inviter_avatar', resolvedReferral?.inviterAvatarUrl],
     ];
-    for (const [label, assetUrl] of assetUrls) {
-      if (typeof assetUrl !== 'string' || !/^https:\/\//i.test(assetUrl)) continue;
+    for (const [label, rawAssetUrl] of assetUrls) {
+      if (typeof rawAssetUrl !== 'string' || !rawAssetUrl.trim()) continue;
+      const trimmedAsset = rawAssetUrl.trim();
+      let assetUrl = '';
+      if (/^https:\/\//i.test(trimmedAsset)) {
+        assetUrl = trimmedAsset;
+      } else if (trimmedAsset.startsWith('/') && !trimmedAsset.startsWith('//')) {
+        assetUrl = `${siteOrigin.replace(/\/+$/, '')}${trimmedAsset}`;
+      } else {
+        continue;
+      }
       try {
         const headRes = await fetchImpl(assetUrl, {
           method: 'HEAD',

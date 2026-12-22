@@ -15,17 +15,7 @@
 import { useEffect } from 'react';
 import Head from 'next/head';
 import { arenaCardStyles as styles } from '../../src/lib/sharedArenaCardStyles';
-import {
-    CLUB_INVITE_COOKIE,
-    CLUB_INVITE_TTL_MS,
-    inviteCookieValue,
-    isInviteFresh,
-    isLinkPreviewBot,
-    normalizeInviteCode,
-    parseInviteCookieValue,
-    readCookie,
-    rememberInvite,
-} from '../../src/lib/clubInvite';
+import { keepSharedInvite, rememberInvite } from '../../src/lib/clubInvite';
 import {
     buyInRangeWords,
     clubArenaLightningPath,
@@ -48,21 +38,7 @@ export async function getServerSideProps({ params, query, req, res }) {
 
     const { i } = sanitizeShareParams(query);
     const shareParams = { i };
-    const bot = isLinkPreviewBot(req?.headers?.['user-agent']);
-    const canonicalInvite = normalizeInviteCode(i);
-
-    if (canonicalInvite && !bot) {
-        const existing = parseInviteCookieValue(readCookie(req?.headers?.cookie, CLUB_INVITE_COOKIE));
-        // First link wins: only write the cookie when there is no live one already.
-        if (!isInviteFresh(existing)) {
-            res.setHeader(
-                'Set-Cookie',
-                `${CLUB_INVITE_COOKIE}=${encodeURIComponent(inviteCookieValue(canonicalInvite, Date.now()))}; Max-Age=${Math.floor(
-                    CLUB_INVITE_TTL_MS / 1000
-                )}; Path=/; SameSite=Lax; Secure`
-            );
-        }
-    }
+    keepSharedInvite(req, res, i);
 
     let shared = { status: 'unknown' };
     try {

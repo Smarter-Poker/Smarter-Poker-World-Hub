@@ -9,7 +9,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, applyDurableRateLimit, durableCallerKey, LIMITS } from '../../../src/lib/apiRateLimit';
+import { bugReportLimit } from '../../../src/lib/security/crossServerCaps.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 // ─── HTML escape — prevents content injection in admin email ─────────────────
@@ -84,6 +85,17 @@ export default async function handler(req, res) {
                 }
             } catch { /* proceed as anonymous */ }
         }
+
+        // Every report files a ticket and mails the support inbox, and this
+        // route takes signed-out callers. The in-memory limiter above is per
+        // server instance, so the count that decides is kept in the database:
+        // per account when signed in, per HMAC of the network address when
+        // not. Over the cap is 429; a counter that cannot be read, or no key
+        // to count under, is 503. Nothing is stored or mailed in either case.
+        if (!(await applyDurableRateLimit(getSupabase(), res, bugReportLimit({
+            userId,
+            callerKey: userId ? null : durableCallerKey(req),
+        })))) return;
 
         // ── Store in database (atomic RPC + real-time DM injection) ──
         let ticketId = null;

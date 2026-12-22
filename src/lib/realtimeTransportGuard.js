@@ -228,7 +228,7 @@ function stopReconnectTimers(realtime) {
  * Idempotently hardens a Supabase client instance so synchronous Realtime
  * connection/subscription failures degrade cleanly instead of crashing React.
  */
-export function hardenSupabaseRealtime(client, { onRefused, warn, _warnOnce, win, doc } = {}) {
+export function hardenSupabaseRealtime(client, { onRefused, warn, _warnOnce, win, doc, nav } = {}) {
     if (!client || typeof client !== 'object') return client;
     if (client[HARDENED_CLIENT]) return client;
 
@@ -280,6 +280,8 @@ export function hardenSupabaseRealtime(client, { onRefused, warn, _warnOnce, win
 
     const targetWin = win !== undefined ? win : (typeof window !== 'undefined' ? window : null);
     const targetDoc = doc !== undefined ? doc : (typeof document !== 'undefined' ? document : null);
+    const targetNav = nav !== undefined ? nav : (typeof navigator !== 'undefined' ? navigator : null);
+    const targetConn = targetNav?.connection || targetNav?.mozConnection || targetNav?.webkitConnection || null;
     const onOnlineOrShow = () => { recoverRealtime(); };
     const onVisibilityChange = () => {
         if (!targetDoc || targetDoc.visibilityState === 'visible') {
@@ -293,6 +295,9 @@ export function hardenSupabaseRealtime(client, { onRefused, warn, _warnOnce, win
     if (targetDoc && typeof targetDoc.addEventListener === 'function') {
         targetDoc.addEventListener('visibilitychange', onVisibilityChange);
     }
+    if (targetConn && typeof targetConn.addEventListener === 'function') {
+        targetConn.addEventListener('change', onOnlineOrShow);
+    }
     const detachRecoveryListeners = () => {
         if (targetWin && typeof targetWin.removeEventListener === 'function') {
             targetWin.removeEventListener('online', onOnlineOrShow);
@@ -300,6 +305,9 @@ export function hardenSupabaseRealtime(client, { onRefused, warn, _warnOnce, win
         }
         if (targetDoc && typeof targetDoc.removeEventListener === 'function') {
             targetDoc.removeEventListener('visibilitychange', onVisibilityChange);
+        }
+        if (targetConn && typeof targetConn.removeEventListener === 'function') {
+            targetConn.removeEventListener('change', onOnlineOrShow);
         }
     };
 

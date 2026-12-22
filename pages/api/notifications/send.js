@@ -27,6 +27,8 @@ import { enqueuePush } from '../../../src/lib/push/push-enqueue';
 import { isPushConfigured } from '../../../src/lib/push/web-push';
 import { LEGACY_PREF_COLUMNS } from '../../../src/lib/push/push-prefs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { isOwnerOperationalPush } from '../../../src/lib/push/operational-push-routing.mjs';
+import { formatNotificationDisplayText } from '../../../src/lib/notifications/operationalCopy.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -208,20 +210,31 @@ export default async function handler(req, res) {
                 }
               : {};
 
+          const resolvedEvent = event || data?.type || (isCall ? 'incoming_call' : (category || null));
+          const rawTitle = title || 'Smarter Poker';
           const results = await Promise.all(
-              finalUserIds.map((userId) =>
-                  enqueuePush(supabase, {
+              finalUserIds.map((userId) => {
+                  const keepRawForOwnerRouting = isOwnerOperationalPush(userId, {
+                      event: resolvedEvent,
+                      title: rawTitle,
+                      data,
+                  });
+                  return enqueuePush(supabase, {
                       userId,
-                      title: title || 'Smarter Poker',
-                      body: message,
+                      title: keepRawForOwnerRouting
+                          ? rawTitle
+                          : formatNotificationDisplayText(rawTitle, resolvedEvent, data),
+                      body: keepRawForOwnerRouting
+                          ? message
+                          : formatNotificationDisplayText(message, resolvedEvent, data),
                       url: url || '/hub',
-                      event: event || data?.type || (isCall ? 'incoming_call' : (category || null)),
+                      event: resolvedEvent,
                       data,
                       icon: image || undefined,
                       relatedEntityId: null,
                       ...callPayload,
-                  })
-              )
+                  });
+              })
           );
 
           const delivered = results.filter((r) => r.sent).length;

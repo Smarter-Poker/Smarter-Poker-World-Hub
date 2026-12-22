@@ -196,6 +196,8 @@ describe('1. World Hub pages/_app.js JS & Static Data-Bank Diet', () => {
       'src/components/seo/SmarterUnlockedWelcomeBanner.jsx',
       'src/components/tutorial/TutorialProvider.jsx',
       'src/world/components/Geeves/ProactiveHelp.tsx',
+      // 34 KB of catalogue on every page until 2026-12-22 (AVATAR-CATALOGUE-ON-DEMAND-1).
+      'src/data/AVATAR_LIBRARY.js',
     ]) {
       assert.ok(
         !relPaths.includes(deferredFile),

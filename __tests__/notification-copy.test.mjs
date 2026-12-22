@@ -31,6 +31,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { enforceNotificationTitleCase } from '../src/lib/notifications/operationalCopy.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FEED = readFileSync(join(ROOT, 'pages/api/notifications/feed.js'), 'utf8');
@@ -40,7 +41,10 @@ const start = FEED.indexOf('function enforceTitleCase');
 assert.ok(start > -1, 'enforceTitleCase is gone; this test needs rewriting');
 const end = FEED.indexOf('// ── Server-side in-memory TTL cache', start);
 assert.ok(end > start, 'could not bound enforceTitleCase');
-const enforceTitleCase = new Function(`${FEED.slice(start, end)}; return enforceTitleCase;`)();
+const enforceTitleCase = new Function(
+    'enforceNotificationTitleCase',
+    `${FEED.slice(start, end)}; return enforceTitleCase;`
+)(enforceNotificationTitleCase);
 
 test('poker acronyms survive title casing', () => {
     assert.equal(

@@ -28,6 +28,7 @@
 import { useEffect } from 'react';
 import Head from 'next/head';
 import { arenaCardStyles as styles } from '../../src/lib/sharedArenaCardStyles';
+import { keepSharedInvite, rememberInvite } from '../../src/lib/clubInvite';
 import { sanitizeShareParams } from '../../src/lib/sharedGameLink';
 import {
     clubArenaTournamentPath,
@@ -43,12 +44,13 @@ import {
 
 const ORIGIN = 'https://smarter.poker';
 
-export async function getServerSideProps({ params, query, res }) {
+export async function getServerSideProps({ params, query, req, res }) {
     const id = normalizeTournamentId(String(params?.id || ''));
     if (!id) return { notFound: true };
     // The club code (and a seat-hold token) ride on to Club Arena, sanitised
     // exactly as /g/ sanitises them (2026-11-22). Nothing else is forwarded.
     const shareParams = sanitizeShareParams(query);
+    keepSharedInvite(req, res, shareParams.i);
     let shared = null;
     try {
         shared = await readSharedTournament(id);
@@ -58,7 +60,8 @@ export async function getServerSideProps({ params, query, res }) {
         shared = { status: 'unknown' };
         console.warn('[shared-tournament] read failed:', err?.message || err);
     }
-    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60');
+    // Never CDN-cache a page that sets the visitor's own attribution cookie.
+    res.setHeader('Cache-Control', shareParams.i ? 'private, no-store' : 'public, max-age=60, s-maxage=60');
     return {
         props: {
             id,
@@ -84,11 +87,14 @@ function formatBadgeLabel(preview) {
 export default function SharedTournamentLanding({ id, status, preview, renderedAt, shareParams }) {
     const target = clubArenaTournamentPath(id, shareParams);
 
+    const inviteCode = shareParams?.i || null;
+
     useEffect(() => {
+        if (inviteCode) rememberInvite(inviteCode);
         // Signed in: straight to the tournament. replace(): Back returns to
         // wherever the link was tapped.
         if (hasSignedInSession(window.localStorage)) window.location.replace(target);
-    }, [target]);
+    }, [inviteCode, target]);
 
     const pageUrl = `${ORIGIN}/t/${id}`;
     const found = status === 'found' && preview;

@@ -133,6 +133,9 @@ export default function VideoArchivePage({
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }}
                     placeholder="Filter Videos By Player, Title, Or Channel..."
                     className="archive-search-input"
                   />

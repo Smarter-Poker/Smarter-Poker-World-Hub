@@ -1,9 +1,61 @@
 {
-  "$comment": "Every worldhub.* operational alert source recorded through fn_record_operational_alert(s) must declare its resolution path. Guarded by __tests__/every-worldhub-alert-producer-has-a-resolver.law.test.mjs so no new World Hub alert producer can ship without a resolve contract (class hardening for ProviderAccountWatchCoverageGap, 2026-12-14).",
+  "$comment": "Every World Hub operational alert source recorded through fn_record_operational_alert(s) across src/, pages/, and scripts/ must declare its resolution path. Guarded by __tests__/every-worldhub-alert-producer-has-a-resolver.law.test.mjs so no new World Hub alert producer can ship without a resolve contract (class hardening for ProviderAccountWatchCoverageGap, 2026-12-14; expanded across all JS and Python producers, 2026-12-22).",
   "sources": {
+    "alertmanager": {
+      "kind": "twin-event",
+      "via": "src/lib/operationalAlerts.mjs (alertmanagerEvents) and pages/api/internal/alertmanager-page.js forward Alertmanager firing and resolved deliveries closed by fn_operational_alert_resolved_twin_closes_firing"
+    },
+    "charity-scraper": {
+      "kind": "twin-event",
+      "via": "scripts/scrape_charity_v5.py calls resolve_scraper_alerts in scripts/operational_alerts.py to post :resolved twins after a healthy run"
+    },
+    "kings-club-ad-offers": {
+      "kind": "twin-event",
+      "via": "src/lib/acquisition/kingsClubAdOfferPayout.mjs (resolveOpenKingsClubAlerts) posts :resolved twins when auto-payout stall clears, Midway Union promo wallet is topped up, and breaker conditions clear"
+    },
+    "local.pokeratlas-runtime": {
+      "kind": "twin-event",
+      "via": "scripts/local_scraper_runtime.py (recovery_twin) posts :resolved twins once the restarted collector stays healthy past HEALTHY_SECONDS"
+    },
+    "local.series-runtime": {
+      "kind": "twin-event",
+      "via": "scripts/local_scraper_runtime.py (recovery_twin) posts :resolved twins once the series collector completes cleanly or stays healthy past HEALTHY_SECONDS"
+    },
+    "local.tour-scraper-runtime": {
+      "kind": "twin-event",
+      "via": "scripts/tour_stealth_scraper.py calls resolve_local_runtime_alert in scripts/operational_alerts.py when tour scrape status returns active or pending"
+    },
+    "local.tournaments-runtime": {
+      "kind": "twin-event",
+      "via": "scripts/local_scraper_runtime.py (recovery_twin) posts :resolved twins once the tournaments collector stays healthy past HEALTHY_SECONDS"
+    },
+    "local.tours-runtime": {
+      "kind": "twin-event",
+      "via": "scripts/local_scraper_runtime.py (recovery_twin) posts :resolved twins once the tours collector completes cleanly or stays healthy past HEALTHY_SECONDS"
+    },
+    "meta-oauth-canary": {
+      "kind": "twin-event",
+      "via": "pages/api/cron/meta-oauth-canary.js posts :resolved twin naming open firing MetaOAuthCanaryFailed rows when report.ok && report.warnings.length === 0"
+    },
+    "openclaw": {
+      "kind": "twin-event",
+      "via": "src/lib/training/driftAuditCron.mjs (resolveOpenDriftAuditAlerts) posts :resolved twins when training cache drift audit completes healthy"
+    },
+    "owner-operational-push": {
+      "kind": "twin-event",
+      "via": "src/lib/push/operational-push-routing.mjs emits status 'resolved' operational inbox rows for *_resolved, *_recovered, and Horse Fleet Recovered notifications"
+    },
+    "tour-scraper": {
+      "kind": "twin-event",
+      "via": "scripts/scrape_tours_fast.py calls resolve_scraper_alerts in scripts/operational_alerts.py to post :resolved twins after a healthy run"
+    },
     "worldhub.auth-anomaly": {
       "kind": "point-in-time",
       "via": "Hourly security anomaly burst (2FA failure spike, Sign Out Everywhere burst, multi-account device login); reviewed per incident in operational_alert_events"
+    },
+    "worldhub.cron-health": {
+      "kind": "twin-event",
+      "via": "src/lib/ops/cronFailureAlerts.mjs (called by withCronHealth on every run) posts a resolved event naming the job's open firing rows on its first successful run"
     },
     "worldhub.csp-report": {
       "kind": "point-in-time",
@@ -12,6 +64,10 @@
     "worldhub.deploy-monitor": {
       "kind": "twin-event",
       "via": "pages/api/deploy-monitor.js posts resolved event on READY deployment for matching deploymentId"
+    },
+    "worldhub.hetzner-silence": {
+      "kind": "twin-event",
+      "via": "src/lib/ops/hetznerSilence.mjs (called every 5 minutes by pages/api/cron/critical-pager.js on Vercel) posts a resolved event naming every open firing row once Hetzner's every-minute jobs record a run again"
     },
     "worldhub.provider-account-watch": {
       "kind": "in-function",
@@ -22,29 +78,17 @@
       "kind": "twin-event",
       "via": "src/lib/push/pushHealthOperationalAlerts.mjs posts :resolved twin when push health recovers"
     },
-    "worldhub.stripe-webhook": {
-      "kind": "point-in-time",
-      "via": "Stripe webhook delivery/signature anomaly; reviewed per incident in operational_alert_events"
-    },
-    "worldhub.trivia-questions": {
+    "worldhub.revenuecat-webhook": {
       "kind": "twin-event",
-      "via": "pages/api/cron/trivia-pool-guard.js posts :resolved twin when trivia question pool recovers"
-    },
-    "worldhub.trivia-money-watch": {
-      "kind": "twin-event",
-      "via": "src/lib/trivia/moneyWatch.mjs (called hourly by pages/api/cron/trivia-pool-guard.js) posts a resolved event naming every still-open firing row of an alert once its condition (escrow held past due, failed PvP sweep, unrated decided match, rating failures, unreadable watch) no longer holds"
-    },
-    "worldhub.cron-health": {
-      "kind": "twin-event",
-      "via": "src/lib/ops/cronFailureAlerts.mjs (called by withCronHealth on every run) posts a resolved event naming the job's open firing rows on its first successful run"
-    },
-    "worldhub.hetzner-silence": {
-      "kind": "twin-event",
-      "via": "src/lib/ops/hetznerSilence.mjs (called every 5 minutes by pages/api/cron/critical-pager.js on Vercel) posts a resolved event naming every open firing row once Hetzner's every-minute jobs record a run again"
+      "via": "pages/api/store/webhooks/revenuecat.js (resolveIapSettlementAlerts) and SQL public.fn_iap_settle_event post :resolved twins when paid RevenueCat IAP events settle"
     },
     "worldhub.scheduled-job-watch": {
       "kind": "twin-event",
       "via": "src/lib/ops/scheduledJobWatch.mjs (called every 5 minutes by pages/api/cron/critical-pager.js) posts a resolved event naming each open firing row whose job or function scheduled_job_watch_v1 no longer reports"
+    },
+    "worldhub.stripe-webhook": {
+      "kind": "twin-event",
+      "via": "src/lib/store/vipPromoAwards.mjs (resolvePaidVipWebhookAlerts, resolvePaidStripeCheckoutAlerts) and SQL helpers (smarter_private.vip_resolve_paid_invoice_alert, smarter_private.resolve_paid_stripe_checkout_alert) post :resolved twins when paid VIP invoices and paid Stripe checkouts settle"
     },
     "worldhub.text-channel": {
       "kind": "twin-event",
@@ -54,6 +98,14 @@
       "kind": "in-function",
       "resolver": "src/lib/magazine/magazineWatchdog.mjs watchMagazine (run by pages/api/cron/critical-pager.js every five minutes)",
       "condition": "MagazineUpdateMissed resolves when the next watch run no longer finds that subject: the daily refresh has a success within 810 minutes and its last run did not fail, or the month's issue is published"
+    },
+    "worldhub.trivia-money-watch": {
+      "kind": "twin-event",
+      "via": "src/lib/trivia/moneyWatch.mjs (called hourly by pages/api/cron/trivia-pool-guard.js) posts a resolved event naming every still-open firing row of an alert once its condition (escrow held past due, failed PvP sweep, unrated decided match, rating failures, unreadable watch) no longer holds"
+    },
+    "worldhub.trivia-questions": {
+      "kind": "twin-event",
+      "via": "pages/api/cron/trivia-pool-guard.js posts :resolved twin when trivia question pool recovers"
     }
   }
 }

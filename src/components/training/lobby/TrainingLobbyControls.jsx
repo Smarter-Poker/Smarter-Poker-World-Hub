@@ -70,6 +70,9 @@ export default function TrainingLobbyControls({
             placeholder="Search All Games"
             value={filters.query}
             onChange={(event) => onUpdateFilters({ query: event.target.value })}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (filters.query)) { e.preventDefault(); e.stopPropagation(); onUpdateFilters({ query: '' }); } }}
           />
           {filters.query && (
             <button type="button" className={styles.clearSearch} aria-label="Clear Search" onClick={() => onUpdateFilters({ query: '' })}>

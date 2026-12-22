@@ -23,6 +23,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
+import { WATCH_GUIDE } from '../../tutorials/pageGuideRoutes.mjs';
+import { openPageGuide } from '../../tutorials/worldTour';
+import { toast } from '../../stores/toastStore';
 import {
   getTutorialForPath,
   hasSeenPrompt,
@@ -54,6 +57,30 @@ export default function TutorialProvider({ children }) {
   const [everOpened, setEverOpened] = useState(false);
   useEffect(() => { if (open) setEverOpened(true); }, [open]);
   const promptTimerRef = useRef(null);
+
+  // Playback survives the drawer closing. Leaving this route cancels
+  // both pending downloads and an active dialog, including its Replay timer.
+  const linkedCommander = router?.isReady && router.pathname === '/hub'
+    && router.query?.guide === 'club-commander';
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    function play(id) {
+      window.clearTimeout(promptTimerRef.current);
+      setPromptVisible(false);
+      setOpen(false);
+      openPageGuide(id, signal).catch(() => {
+        if (!signal.aborted) toast.error('Tutorial Unavailable. Please Try Again.');
+      });
+    }
+    const watch = event => play(event.detail);
+    window.addEventListener(WATCH_GUIDE, watch);
+    if (linkedCommander) play('club-commander');
+    return () => {
+      window.removeEventListener(WATCH_GUIDE, watch);
+      controller.abort();
+    };
+  }, [asPath, linkedCommander]);
 
   const openPageTutorial = useCallback(() => {
     if (!tutorial || typeof window === 'undefined') return;

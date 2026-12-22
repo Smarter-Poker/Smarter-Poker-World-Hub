@@ -217,6 +217,9 @@ export default function PokerMatchupsIndexPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
               placeholder="Search By Hand Or Matchup (AA Vs KK, AKs Vs QQ, 22 Vs AKo)..."
               style={styles.searchInput}
             />
@@ -557,7 +560,7 @@ const styles = {
     borderRadius: 0,
     padding: '11px 14px',
     color: '#f2f7ff',
-    fontSize: '14px',
+    fontSize: '16px',
     boxSizing: 'border-box',
   },
   categoryFilterRow: {

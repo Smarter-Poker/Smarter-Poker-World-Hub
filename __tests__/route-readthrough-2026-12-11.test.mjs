@@ -48,7 +48,7 @@ async function loadRoute(path, { db, user = { id: USER }, requires = {}, extra =
         serverAuth: { getServerUserWithFallback: async () => (user ? { user, error: null } : { user: null, error: 'none' }) },
         supabase: { supabase: {} },
         supabaseServerClient: { createClient: () => db },
-        apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+        apiRateLimit: { applyRateLimit: () => true, verifiedAccountId: () => null, LIMITS: { read: {}, write: {} } },
         apiErrorHandler: { reportApiError() {} },
         publicVenuePrivacy: { redactPublicVenue: (venue) => venue },
         pushNotifications: { sendPushNotification: async () => ({ ok: true }) },

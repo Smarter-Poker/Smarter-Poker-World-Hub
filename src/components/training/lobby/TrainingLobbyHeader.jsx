@@ -47,6 +47,7 @@ export default function TrainingLobbyHeader({
         </button>
         <Link
           href="/hub/personal-assistant/leaks?source=training-home"
+          prefetch={false}
           className={`${styles.chromeButton} ${styles.assistantAction}`}
           data-personal-assistant-leaks="true"
         >

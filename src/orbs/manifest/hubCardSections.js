@@ -12,7 +12,7 @@ export const HUB_SECTION_PORTALS = {
         label: 'Training Games, Tools & More',
         color: '#66ccba',
         gradient: ['#305e56', '#132421'],
-        imageUrl: '/cards/hub-training-portal.webp',
+        imageUrl: '/cards/hub-training-portal.webp?v=4a95a6dd5064',
     },
 };
 

@@ -301,17 +301,32 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
         return () => window.removeEventListener('toke-data-updated', handleSync);
     }, [loadData, refreshTrigger]);
 
-    // ── Supabase Realtime — debounced auto-refresh on any change to gig data ──
+    // ── Supabase Realtime — debounced auto-refresh with self-healing reconnect ──
     useEffect(() => {
         if (!userId) return;
-        const channel = supabase
-            .channel(`toke-realtime-${userId}`)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'toke_gigs', filter: `user_id=eq.${userId}` }, debouncedLoadData)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'toke_gig_days', filter: `user_id=eq.${userId}` }, debouncedLoadData)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'toke_downs', filter: `user_id=eq.${userId}` }, debouncedLoadData)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'toke_expenses', filter: `user_id=eq.${userId}` }, debouncedLoadData)
-            .subscribe();
-        return () => { supabase.removeChannel(channel); };
+        let disposed = false;
+        let sub = null;
+        import('../../lib/walletRealtimeResilience.mjs')
+            .then(({ subscribeResilientRealtimeChannel }) => {
+                if (disposed) return;
+                sub = subscribeResilientRealtimeChannel({
+                    supabase,
+                    isPrivate: true,
+                    onReconnect: debouncedLoadData,
+                    createChannel: (instanceSuffix) =>
+                        supabase
+                            .channel(`toke-realtime-${userId}-${instanceSuffix}`)
+                            .on('postgres_changes', { event: '*', schema: 'public', table: 'toke_gigs', filter: `user_id=eq.${userId}` }, debouncedLoadData)
+                            .on('postgres_changes', { event: '*', schema: 'public', table: 'toke_gig_days', filter: `user_id=eq.${userId}` }, debouncedLoadData)
+                            .on('postgres_changes', { event: '*', schema: 'public', table: 'toke_downs', filter: `user_id=eq.${userId}` }, debouncedLoadData)
+                            .on('postgres_changes', { event: '*', schema: 'public', table: 'toke_expenses', filter: `user_id=eq.${userId}` }, debouncedLoadData),
+                });
+            })
+            .catch(() => {});
+        return () => {
+            disposed = true;
+            if (sub) sub.dispose();
+        };
     }, [userId, debouncedLoadData]);
 
     // ── Auth state listener — re-load when session refreshes ──

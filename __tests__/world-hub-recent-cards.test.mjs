@@ -31,12 +31,12 @@ test('the recent row displays four complete original cards in supplied order and
     ].map(([id, label]) => ({ id, label, imageUrl: `/cards/${id}.webp?v=approved-v5-20261201` }));
     const selected = [];
     const renderer = TestRenderer.create(React.createElement(RecentWorldCards, {
-        cards, onOrbSelect: (id) => selected.push(id),
+        cards, heading: 'Start Here', onOrbSelect: (id) => selected.push(id),
     }));
     const buttons = renderer.root.findAllByType('button');
     assert.equal(buttons.length, 4);
     assert.equal(renderer.root.findByType('nav').props['aria-labelledby'], 'hub-recent-worlds-heading');
-    assert.equal(renderer.root.findByType('h2').children.join(''), 'Recently Visited');
+    assert.equal(renderer.root.findByType('h2').children.join(''), 'Start Here');
     for (const [index, button] of buttons.entries()) {
         const card = cards[index];
         assert.equal(button.props['data-world-id'], card.id);
@@ -52,8 +52,11 @@ test('the recent row displays four complete original cards in supplied order and
 
 test('the main carousel reserves the fixed recent row and keeps full artwork proportions', () => {
     const css = readFileSync(new URL('../src/world/WorldHubLayout.module.css', import.meta.url), 'utf8');
-    assert.match(css, /\.carouselStage\s*\{[^}]*top: calc\(var\(--sp-header-height/);
-    assert.match(css, /\.carouselStage\s*\{[^}]*bottom: calc\(var\(--hub-recent-bottom\)/);
+    // Header, search row, art, Explore, recents: each starts where the last ends.
+    assert.match(css, /--hub-tools-top: calc\(var\(--sp-header-height[^;]*--hub-guest-banner-height/);
+    assert.match(css, /--hub-stage-top: calc\(var\(--hub-tools-top\) \+ var\(--hub-tools-space\)\)/);
+    assert.match(css, /--hub-stage-bottom: calc\(var\(--hub-recent-bottom\) \+ var\(--hub-recent-card-width\) \* 1\.5[^;]*--hub-explore-space/);
+    assert.match(css, /\.carouselStage\s*\{[^}]*top: var\(--hub-stage-top\);[^}]*bottom: var\(--hub-stage-bottom\)/);
     assert.match(css, /\.recentRail\s*\{[^}]*position: fixed;[^}]*bottom: var\(--hub-recent-bottom\)/);
     assert.match(css, /\.recentCards\s*\{[^}]*display: flex/);
     assert.match(css, /\.recentImage\s*\{[^}]*aspect-ratio: 2 \/ 3;[^}]*object-fit: contain/);
@@ -61,6 +64,7 @@ test('the main carousel reserves the fixed recent row and keeps full artwork pro
     const hub = readFileSync(new URL('../src/world/WorldHub.tsx', import.meta.url), 'utf8');
     assert.match(hub, /useRecentWorldVisits\(recentWorldIds\)/);
     assert.match(hub, /<RecentWorldCards cards=\{recentCards\} onOrbSelect=\{handleOrbSelect\}/);
+    assert.match(hub, /heading=\{recentHeading\}/);
     assert.doesNotMatch(hub, /recordCardVisit\(orbId\)/);
 });
 

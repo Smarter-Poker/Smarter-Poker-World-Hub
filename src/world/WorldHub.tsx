@@ -7,12 +7,14 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { Suspense, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { useWorldTour } from '../tutorials/useWorldTour';
+import { flushSync } from 'react-dom';
 import { useRouter } from 'next/router';
 import { Canvas } from '@react-three/fiber';
 import { Float } from '@react-three/drei';
 import * as THREE from 'three';
 import { CarouselEngine } from './carousel/CarouselEngine';
-import { triggerHaptic, setLastCarouselIndex, getHiddenCardIds, hydrateHiddenCardIds } from '../state/userPreferences';
+import { triggerHaptic, getHiddenCardIds, hydrateHiddenCardIds } from '../state/userPreferences';
 import { useRecentWorldVisits } from '../hooks/useRecentWorldVisits';
 import { getAuthUser } from '../lib/authUtils';
 import { openClubCommander } from '../lib/commander/openClubCommander';
@@ -27,9 +29,17 @@ import { useCinematicIntro } from './components/CinematicIntro';
 import { useReturnBurst } from './components/ReturnBurst';
 import { HubErrorBoundary } from '../components/ui/HubErrorBoundary';
 import { hasHubGraphics } from './hubGraphics';
+import { hubReturnCard, rememberHubCard } from './hubReturnPosition.mjs';
 import { HubCardNavigation } from './HubCardNavigation';
 import usePokerNights from '../components/home-games/usePokerNights';
 import { RecentWorldCards } from './RecentWorldCards';
+import { HubTools, ExploreButton } from './HubTools';
+import { HubCardGrid } from './HubCardGrid';
+import { SpatialCarouselControls } from './HubCarouselControls';
+import { countNavigation } from '../lib/hub/navigationCounts.mjs';
+import { HubWhatsThis } from './HubWhatsThis';
+import { useHubDisplay } from '../hooks/useHubDisplay';
+import { HUB_VIEW_CHANGED, readHubView, saveHubView } from './hubViewPreference.mjs';
 import NightlyHubCountdown from '../components/trivia/NightlyHubCountdown';
 import styles from './WorldHubLayout.module.css';
 
@@ -37,7 +47,8 @@ import styles from './WorldHubLayout.module.css';
 // 📱 MOBILE DETECTION HOOK
 // ─────────────────────────────────────────────────────────────────────────────
 function useIsMobile() {
-    const [isMobile, setIsMobile] = useState(false);
+    // The Hub renders in the browser only, so the first frame already knows.
+    const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
 
     useEffect(() => {
         const checkMobile = () => {
@@ -265,7 +276,10 @@ function ProfileOrbInline({ onClick, size = 48, avatarUrl }: ProfileOrbInlinePro
 // ─────────────────────────────────────────────────────────────────────────────
 // 🌍 POKERBROS WORLD HUB — MAIN EXPORT
 // ─────────────────────────────────────────────────────────────────────────────
-export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomizer?: () => void } = {}) {
+// Outlives a remount between asking for a panel and the address being cleaned.
+let pendingPanel: string | null = null;
+
+export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }: { tutorialReady?: boolean; onOpenCardCustomizer?: () => void } = {}) {
     // Get store actions for navigation
     const selectOrb = useWorldStore((state) => state.selectOrb);
     const exitOrb = useWorldStore((state) => state.exitOrb);
@@ -286,12 +300,17 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
     const isMobile = useIsMobile();
     const guestBannerHeight = useGuestBannerHeight();
     const [graphicsAvailable, setGraphicsAvailable] = useState(false);
-    // Which card is centred, so a card's own live plate shows only with that card.
-    const [centredCardIndex, setCentredCardIndex] = useState(0);
-    const handleCarouselIndexChange = useCallback((index: number) => {
-        setLastCarouselIndex(index);
-        setCentredCardIndex(index);
-    }, []);
+    // The Hub control also works when already on /hub. Next retains the
+    // same page instance there, so reset only the carousel, not the intro.
+    const [homeReset, setHomeReset] = useState(0);
+    useEffect(() => {
+        if (section) return;
+        const reset = (url: string) => {
+            if (url === '/hub') setHomeReset(value => value + 1);
+        };
+        router.events.on('routeChangeComplete', reset);
+        return () => router.events.off('routeChangeComplete', reset);
+    }, [section, router.events]);
     useEffect(() => { setGraphicsAvailable(hasHubGraphics()); }, []);
 
     // Real-time Cloud Hydration for Hub Preferences
@@ -322,6 +341,51 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
     // UI STATE
     // ═══════════════════════════════════════════════════════════════════════
     const [isSearchOpen, setIsSearchOpen] = useState(false);
+    const [openPanel, setOpenPanel] = useState<string | null>(null);
+    const closeSearch = useCallback(() => { setIsSearchOpen(false); setOpenPanel(null); }, []);
+    // Read after mount so the server and first client render agree.
+    const [hubView, setHubView] = useState('carousel');
+    useEffect(() => {
+        const sync = () => setHubView(readHubView());
+        sync();
+        window.addEventListener(HUB_VIEW_CHANGED, sync);
+        return () => window.removeEventListener(HUB_VIEW_CHANGED, sync);
+    }, []);
+    const chooseView = (next: string) => { setHubView(next); saveHubView(next); };
+    const { display, words } = useHubDisplay(avatarUser?.id ?? null);
+
+    // What's This? While it is on, a tap explains a card instead of opening it.
+    const [explaining, setExplaining] = useState(false);
+    const [explained, setExplained] = useState(null);
+    const stopExplaining = () => { setExplaining(false); setExplained(null); };
+
+    // On phones the view choice and What's This? are rows in the lobby menu
+    // (owner, 2026-12-22), which sits outside this component.
+    useEffect(() => {
+        const explain = () => setExplaining(true);
+        window.addEventListener('sp:hub-explain', explain);
+        return () => window.removeEventListener('sp:hub-explain', explain);
+    }, []);
+
+    // A link or menu row can open the directory at one part, such as display.
+    // The address is cleaned first, so Back never opens it a second time.
+    const requestedPanel = router.isReady ? router.query?.panel : undefined;
+    useEffect(() => {
+        if (!router.isReady) return;
+        if (requestedPanel === 'display') {
+            pendingPanel = 'display';
+            const { panel, ...query } = router.query;
+            router.replace({ pathname: '/hub', query }, undefined, { shallow: true, scroll: false });
+            return;
+        }
+        // Open from the cleaned address itself, not from the replace promise: on
+        // a first load Next is still settling and that promise can outlive us.
+        if (!pendingPanel) return;
+        setOpenPanel(pendingPanel);
+        setIsSearchOpen(true);
+        pendingPanel = null;
+    }, [router.isReady, requestedPanel]);
+    const carouselStep = useRef<((direction: number) => void) | null>(null);
 
     // ═══════════════════════════════════════════════════════════════════════
     // LOGIN DETECTION — Cinematic intro ONLY on login, not navigation
@@ -423,7 +487,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
             .filter((orb) => orb.id !== 'club-arena' && !hidden.includes(orb.id));
     }, [avatarUser?.id]);
     const recentWorldIds = useMemo(() => recentWorldOptions.map((orb) => orb.id), [recentWorldOptions]);
-    const { cardIds: recentCardIds, recordVisit: recordRecentWorldVisit } = useRecentWorldVisits(recentWorldIds);
+    const { cardIds: recentCardIds, heading: recentHeading, recordVisit: recordRecentWorldVisit } = useRecentWorldVisits(recentWorldIds);
     const { events: nights } = usePokerNights(section ? null : avatarUser?.id, true);
     const nextNight = nights?.[0];
     const recentCards = recentCardIds.map((id) => recentWorldOptions.find((orb) => orb.id === id)).filter(Boolean);
@@ -558,12 +622,46 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
     };
 
     // Handle main carousel card click → Navigate to that world page
-    // The spatial carousel reports an unbounded position; wrap it onto the list.
-    const centredCardId = viewOrbs.length > 0
-        ? viewOrbs[((centredCardIndex % viewOrbs.length) + viewOrbs.length) % viewOrbs.length]?.id
-        : null;
+    // Save a stable ID instead of a position. A late preference load can
+    // remove the card or shift its index while the deck is already mounted.
+    const accountId = avatarUser?.id ?? null;
+    useWorldTour(!section ? 'poker' : null, accountId, !section && router.isReady && tutorialReady && introComplete && router.query?.guide !== 'club-commander');
+    const entry = useMemo(() => ({
+        id: hubReturnCard(section, accountId),
+    }), [section, accountId, homeReset]);
+    const [centred, setCentred] = useState(null);
+    const requestedId = centred?.entry === entry ? centred.id : entry.id;
+    const centredCardId = viewOrbs.find(card => card.id === requestedId)?.id ?? viewOrbs[0]?.id ?? null;
+    const carouselKey = section
+        ? JSON.stringify([section, accountId, ...viewOrbs.map(card => card.id)])
+        : 'home-' + homeReset;
+    const setCentredCardIndex = useCallback((index: number) => {
+        // The spatial carousel reports an unbounded position.
+        const n = viewOrbs.length;
+        const id = n ? viewOrbs[((index % n) + n) % n].id : null;
+        setCentred(previous => previous?.entry === entry && previous.id === id ? previous : { entry, id });
+    }, [entry, viewOrbs]);
+    const handleCarouselIndexChange = setCentredCardIndex;
 
-    const handleOrbSelect = (orbId: string) => {
+    // Links such as the countdown and header also leave the deck. Capture the
+    // outgoing entry once, before Next replaces it, never on each drag frame.
+    const launchingCard = useRef<string | null>(null);
+    useEffect(() => {
+        if (!section) return;
+        const remember = () => {
+            rememberHubCard(section, launchingCard.current ?? centredCardId, accountId);
+            launchingCard.current = null;
+        };
+        router.events.on('routeChangeStart', remember);
+        return () => router.events.off('routeChangeStart', remember);
+    }, [section, centredCardId, accountId, router.events]);
+
+    const cardArt = (id: string) => [...viewOrbs, ...carouselOrbs, ...recentWorldOptions].find(orb => orb.id === id);
+    const handleOrbSelect = (orbId: string, open = false) => {
+        if (explaining && !open) {
+            setExplained({ id: orbId, label: cardArt(orbId)?.label, open: () => handleOrbSelect(orbId, true) });
+            return;
+        }
         console.log(`Main card selected: ${orbId}`);
         triggerHaptic('heavy');
         const nextSection = getPortalSection(orbId);
@@ -571,6 +669,9 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
             router.push({ pathname: '/hub', query: { ...router.query, section: nextSection } }, undefined, { shallow: true, scroll: false });
             return;
         }
+        countNavigation('open', orbId, 'card');
+        // Also covers keyboard activation without first swiping to the card.
+        const selectedId = viewOrbs.some(card => card.id === orbId) ? orbId : centredCardId;
         selectOrb(orbId as any);
 
         const targetRoute = `/hub/${orbId}`;
@@ -585,6 +686,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
         // stale) and hands it to the one-time SSO endpoint. Pinned by
         // __tests__/commander-orb-sso.test.mjs.
         if (orbId === 'club-commander') {
+            rememberHubCard(section, selectedId, accountId);
             recordRecentWorldVisit(orbId);
             openClubCommander();
             return;
@@ -596,7 +698,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
             return;
         }
 
-        // Employee Portal removed — Work Schedule merged into Toke Tracker
+        if (section) launchingCard.current = selectedId;
 
         // Toke Tracker card routes to dedicated hub page with 4 icon cards
         if (orbId === 'toke-tracker') {
@@ -710,6 +812,17 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
                 3D SPATIAL LAYER — Camera for massive main card
                 z-index: 5 puts cards ABOVE background but BELOW HUD (z-index: 10)
                 ═══════════════════════════════════════════════════════════════ */}
+                {explaining ? (
+                    <HubWhatsThis picked={explained} art={cardArt(explained?.id)?.imageUrl} words={words} display={display}
+                        onPick={(id, label, open) => setExplained({ id, label, open })}
+                        onOpen={() => { const open = explained?.open; flushSync(stopExplaining); open?.(); }}
+                        onClose={stopExplaining} />
+                ) : (
+                    <HubTools view={hubView} onView={chooseView} onSearch={() => setIsSearchOpen(true)} onExplain={() => setExplaining(true)} words={words} display={display} />
+                )}
+                {hubView !== 'carousel' && (section ? viewOrbs : carouselOrbs).length > 0 ? (
+                    <HubCardGrid key={viewKey} section={viewKey} orbs={section ? viewOrbs : carouselOrbs} simple={hubView === 'simple'} words={words} display={display} onOrbSelect={handleOrbSelect} onExplore={() => setIsSearchOpen(true)} />
+                ) : <>
                 <div
                     ref={carouselStage}
                     className={styles.carouselStage}
@@ -725,7 +838,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
                         {onOpenCardCustomizer && <button type="button" onClick={onOpenCardCustomizer}>Customize My Hub</button>}
                     </div>
                 ) : (
-                <HubErrorBoundary name="3D Canvas Engine" fallback={<HubCardNavigation key={viewKey} orbs={viewOrbs} portalLayout={!section} onOrbSelect={handleOrbSelect} onActiveIndexChange={setCentredCardIndex} />}>
+                <HubErrorBoundary name="3D Canvas Engine" fallback={<HubCardNavigation key={carouselKey} returnCardId={centredCardId} orbs={viewOrbs} portalLayout={!section} onOrbSelect={handleOrbSelect} onActiveIndexChange={setCentredCardIndex} />}>
                     {graphicsAvailable ? <Canvas
                         style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 5 }}
                         dpr={[1, 2]}
@@ -766,7 +879,8 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
 
                             {/* Card Carousel with Snap */}
                             <CarouselEngine
-                                key={viewKey}
+                                key={carouselKey}
+                                returnCardId={centredCardId}
                                 portalLayout={!section}
                                 onOrbSelect={handleOrbSelect}
                                 // Card zero is Arena at home and the first visible leaf in a section.
@@ -775,9 +889,18 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
                                 isIntroComplete={isIntroComplete}
                                 orbs={viewOrbs}
                                 isMobile={isMobile}
+                                stepRef={carouselStep}
                             />
                         </Suspense>
-                    </Canvas> : <HubCardNavigation key={viewKey} orbs={viewOrbs} portalLayout={!section} onOrbSelect={handleOrbSelect} onActiveIndexChange={setCentredCardIndex} />}
+                    </Canvas> : <HubCardNavigation key={carouselKey} returnCardId={centredCardId} orbs={viewOrbs} portalLayout={!section} onOrbSelect={handleOrbSelect} onActiveIndexChange={setCentredCardIndex} />}
+                    {graphicsAvailable && (
+                        <SpatialCarouselControls
+                            index={Math.max(0, viewOrbs.findIndex(orb => orb.id === centredCardId))}
+                            total={viewOrbs.length}
+                            label={viewOrbs.find(orb => orb.id === centredCardId)?.label}
+                            onStep={direction => carouselStep.current?.(direction)}
+                        />
+                    )}
                     {graphicsAvailable && (
                         <nav className={styles.keyboardWorlds} aria-label="World Hub destinations">
                             {viewOrbs.map(orb => (
@@ -794,7 +917,9 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
                 </HubErrorBoundary>
                 </div>
 
-                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} upcoming={nextNight} />
+                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} heading={recentHeading} upcoming={nextNight} />
+                <ExploreButton onClick={() => setIsSearchOpen(true)} />
+                </>}
 
 
                 {/* Keyframe animations for shine, pedestal, and holographic inner effects */}
@@ -923,7 +1048,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
                 OVERLAYS — Search, Live Help (highest z-index)
                 ═══════════════════════════════════════════════════════════════ */}
                 <HubErrorBoundary name="Search Overlay" fallback={<></>}>
-                    <SearchOverlay isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+                    <SearchOverlay isOpen={isSearchOpen} onClose={closeSearch} panel={openPanel} onExplain={() => setExplaining(true)} />
                 </HubErrorBoundary>
 
                 {/* Live Help Panel - DISABLED per user request (no Jarvis/Geeves popups)

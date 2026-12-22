@@ -38,6 +38,8 @@ import {
     lookupNextKingsClub35Tournament,
 } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
+const PLACEHOLDER_ALIAS_RE = /^Player[0-9a-f]{8,}$/i;
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 let _supabase = null;
@@ -101,59 +103,121 @@ export default async function handler(req, res) {
             return res.status(503).json({ ok: false, error: 'Profile Temporarily Unavailable' });
         }
 
-        const currentEmail = (authedEmail || '').trim().toLowerCase();
+            const currentEmail = (authedEmail || '').trim().toLowerCase();
+            // Ensure returning sessions & hub/lobby visitors also carry a signed sp_did device cookie.
+            let deviceIdFromCookie = null;
+            try {
+                const { ensureDeviceIdCookie } = await import('../../../src/lib/acquisition/deviceIdCookie.mjs');
+                deviceIdFromCookie = ensureDeviceIdCookie(req, res);
+            } catch { /* non-blocking device cookie */ }
 
-        if (req.method === 'GET') {
-            const { data: offerRow } = await supabase
-                .from('club_invite_promo_offers')
-                .select('offer_type, status, amount, hold_reason, ticket_id, expires_at, email_code_sent_at, email_bounce_reason, updated_at')
-                .eq('user_id', userId)
-                .maybeSingle();
+            if (req.method === 'GET') {
+                const [{ data: offerRow }, { data: clubMemberRow }] = await Promise.all([
+                    supabase
+                        .from('club_invite_promo_offers')
+                        .select('offer_type, status, amount, hold_reason, ticket_id, expires_at, email_code_sent_at, email_bounce_reason, updated_at')
+                        .eq('user_id', userId)
+                        .maybeSingle(),
+                    supabase
+                        .from('club_members')
+                        .select('club_id, status, is_active')
+                        .eq('club_id', 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4')
+                        .eq('user_id', userId)
+                        .maybeSingle(),
+                ]);
 
-            let resolvedOffer = offerRow;
-            if (!resolvedOffer) {
-                const inferred = await resolveUserKingsClubAdOffer(supabase, { userId, email: currentEmail });
-                if (inferred?.offerType) {
-                    resolvedOffer = {
-                        offer_type: inferred.offerType,
-                        status: 'pending',
-                        amount: inferred.offerType === 'ticket35' ? 35 : 25,
-                        hold_reason: null,
-                        ticket_id: null,
-                        expires_at: null,
-                        email_code_sent_at: null,
-                        email_bounce_reason: null,
-                    };
+                let resolvedOffer = offerRow;
+                if (!resolvedOffer) {
+                    const inferred = await resolveUserKingsClubAdOffer(supabase, { userId, email: currentEmail });
+                    if (inferred?.offerType) {
+                        resolvedOffer = {
+                            offer_type: inferred.offerType,
+                            status: 'pending',
+                            amount: inferred.offerType === 'ticket35' ? 35 : 25,
+                            hold_reason: null,
+                            ticket_id: null,
+                            expires_at: null,
+                            email_code_sent_at: null,
+                            email_bounce_reason: null,
+                        };
+                    }
                 }
+
+                // Derive alias & club-join readiness from LIVE profile + club_members state
+                // (never from a stale historical `hold_reason` left before the player picked an alias).
+                const currentUsername = typeof profile.username === 'string' ? profile.username.trim() : '';
+                const needsAlias = !currentUsername || PLACEHOLDER_ALIAS_RE.test(currentUsername);
+                const isActiveKingsMember = Boolean(
+                    clubMemberRow
+                    && clubMemberRow.is_active !== false
+                    && ['active', 'approved'].includes(String(clubMemberRow.status || 'active').toLowerCase()),
+                );
+                const needsClubJoin = !isActiveKingsMember;
+
+                // If the player just cleared their last blocker (e.g. picked their Poker Alias
+                // or joined KINGS CLUB) and already verified both phone & email, auto-release now!
+                let autoUnlocked = false;
+                let autoPayoutRes = null;
+                if (
+                    resolvedOffer
+                    && resolvedOffer.status === 'pending'
+                    && profile.phone_verified === true
+                    && profile.email_verified === true
+                    && !needsAlias
+                    && !needsClubJoin
+                ) {
+                    try {
+                        autoPayoutRes = await attemptKingsClubAdOfferAutoPayout(supabase, {
+                            userId,
+                            explicitOffer: resolvedOffer.offer_type,
+                            email: currentEmail,
+                            deviceId: deviceIdFromCookie,
+                            clientIp: extractClientIp(req),
+                        });
+                        if (autoPayoutRes?.success && (autoPayoutRes.status === 'auto_issued' || autoPayoutRes.status === 'already_issued')) {
+                            autoUnlocked = true;
+                            resolvedOffer = {
+                                ...resolvedOffer,
+                                status: 'auto_issued',
+                                hold_reason: null,
+                                ticket_id: autoPayoutRes.ticketId || resolvedOffer.ticket_id,
+                                expires_at: autoPayoutRes.expiresAt || resolvedOffer.expires_at,
+                            };
+                        }
+                    } catch { /* non-blocking auto-release check */ }
+                }
+
+                const sentAtMs = resolvedOffer?.email_code_sent_at ? Date.parse(resolvedOffer.email_code_sent_at) : 0;
+                const cooldownRemainingSec = sentAtMs > 0
+                    ? Math.max(0, Math.ceil((sentAtMs + EMAIL_CODE_RESEND_COOLDOWN_MS - Date.now()) / 1000))
+                    : 0;
+
+                const nextTournament35 = autoPayoutRes?.nextTournament35
+                    || (resolvedOffer?.offer_type === 'ticket35'
+                        ? await lookupNextKingsClub35Tournament(supabase)
+                        : null);
+
+                return res.status(200).json({
+                    ok: true,
+                    emailMasked: maskEmailAddress(currentEmail),
+                    emailVerified: profile.email_verified === true,
+                    phoneVerified: profile.phone_verified === true,
+                    needsAlias,
+                    needsClubJoin,
+                    ...(autoUnlocked ? { autoUnlocked: true, adOffer: autoPayoutRes, playUrl: autoPayoutRes?.playUrl || '/hub/club-arena/' } : {}),
+                    offer: resolvedOffer ? {
+                        offerType: resolvedOffer.offer_type,
+                        status: resolvedOffer.status,
+                        amount: Number(resolvedOffer.amount || 0),
+                        holdReason: resolvedOffer.hold_reason || null,
+                        ticketId: resolvedOffer.ticket_id || null,
+                        expiresAt: resolvedOffer.expires_at || null,
+                        emailBounceReason: resolvedOffer.email_bounce_reason || null,
+                        cooldownRemainingSec,
+                    } : null,
+                    nextTournament35,
+                });
             }
-
-            const sentAtMs = resolvedOffer?.email_code_sent_at ? Date.parse(resolvedOffer.email_code_sent_at) : 0;
-            const cooldownRemainingSec = sentAtMs > 0
-                ? Math.max(0, Math.ceil((sentAtMs + EMAIL_CODE_RESEND_COOLDOWN_MS - Date.now()) / 1000))
-                : 0;
-
-            const nextTournament35 = resolvedOffer?.offer_type === 'ticket35'
-                ? await lookupNextKingsClub35Tournament(supabase)
-                : null;
-
-            return res.status(200).json({
-                ok: true,
-                emailMasked: maskEmailAddress(currentEmail),
-                emailVerified: profile.email_verified === true,
-                phoneVerified: profile.phone_verified === true,
-                offer: resolvedOffer ? {
-                    offerType: resolvedOffer.offer_type,
-                    status: resolvedOffer.status,
-                    amount: Number(resolvedOffer.amount || 0),
-                    holdReason: resolvedOffer.hold_reason || null,
-                    ticketId: resolvedOffer.ticket_id || null,
-                    expiresAt: resolvedOffer.expires_at || null,
-                    emailBounceReason: resolvedOffer.email_bounce_reason || null,
-                    cooldownRemainingSec,
-                } : null,
-                nextTournament35,
-            });
-        }
 
         // POST — either `resend` (with optional `newEmail` typo fix) or `verify_code`
         const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -227,6 +291,15 @@ export default async function handler(req, res) {
                 return res.status(400).json({ ok: false, error: 'Disposable Email Addresses Cannot Unlock Free Club Offers.' });
             }
 
+            // If the user fixed an email typo, re-match against Meta Lead Ads intake
+            // so leads whose original Meta form email differed can bind their offer.
+            if (emailChanged) {
+                try {
+                    const { lookupAndMatchLeadId } = await import('../../../src/lib/meta/capiReceipts.mjs');
+                    await lookupAndMatchLeadId(supabase, { email: targetEmail, userId });
+                } catch { /* non-blocking lead re-match */ }
+            }
+
             // Ensure offer row exists if this account belongs to a Kings Club ad offer
             let { data: offerRow } = await supabase
                 .from('club_invite_promo_offers')
@@ -235,7 +308,11 @@ export default async function handler(req, res) {
                 .maybeSingle();
 
             if (!offerRow) {
-                const seeded = await seedKingsClubAdOffer(supabase, { userId, email: targetEmail });
+                const seeded = await seedKingsClubAdOffer(supabase, {
+                    userId,
+                    email: targetEmail,
+                    clientIp: extractClientIp(req),
+                });
                 if (seeded?.seeded) {
                     offerRow = { offer_type: seeded.offerType, status: 'pending', email_code_sent_at: null };
                 }
@@ -395,10 +472,18 @@ export default async function handler(req, res) {
                 .eq('user_id', userId);
         } catch { /* non-blocking code clear */ }
 
+        let deviceId = deviceIdFromCookie;
+        if (!deviceId) {
+            try {
+                const { readDeviceIdFromRequest } = await import('../../../src/lib/acquisition/deviceIdCookie.mjs');
+                deviceId = readDeviceIdFromRequest(req);
+            } catch { /* non-blocking device cookie read */ }
+        }
         const adOffer = await attemptKingsClubAdOfferAutoPayout(supabase, {
             userId,
             explicitOffer: offerRow.offer_type,
             email: currentEmail,
+            deviceId,
             clientIp: extractClientIp(req),
         });
 

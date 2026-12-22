@@ -23,6 +23,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { sharedRunTestFiles } from './helpers/shared-run.mjs';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -120,7 +121,7 @@ test('only the two existing Trivia content handlers opt into their exact owner-a
   const proof = read('__tests__/trivia-mfa-gate-fortress-laws.test.mjs');
   assert.match(proof, /loadMiddleware/);
   assert.match(proof, /loadRoute/);
-  assert.match(read('__tests__/_test-guards-exist.test.mjs'), /import '\.\/trivia-mfa-gate-fortress-laws\.test\.mjs'/);
+  assert.ok(sharedRunTestFiles().includes('trivia-mfa-gate-fortress-laws.test.mjs'), 'the shared run (_test-guards-exist) imports the proof by discovery');
 });
 
 test('every operator-console route is exported through the operator wrapper, which applies the operator second-factor rule on writes', () => {

@@ -4852,8 +4852,96 @@ const nextConfig = {
           destination: '/club-commander?format=md',
         },
         {
+          source: '/club-commander/room-audit.md',
+          destination: '/club-commander/room-audit?format=md',
+        },
+        {
+          source: '/club-commander/blind-structures.md',
+          destination: '/club-commander/blind-structures?format=md',
+        },
+        {
+          source: '/club-commander/payout-structures.md',
+          destination: '/club-commander/payout-structures?format=md',
+        },
+        {
+          source: '/club-commander/2027-cardroom-benchmark.md',
+          destination: '/club-commander/2027-cardroom-benchmark?format=md',
+        },
+        {
+          source: '/club-commander/international.md',
+          destination: '/club-commander/international?format=md',
+        },
+        {
+          source: '/club-commander/demo.md',
+          destination: '/club-commander/demo?format=md',
+        },
+        {
+          source: '/club-commander/templates.md',
+          destination: '/club-commander/templates?format=md',
+        },
+        {
+          source: '/club-commander/badges.md',
+          destination: '/club-commander/badges?format=md',
+        },
+        {
+          source: '/club-commander/compare.md',
+          destination: '/club-commander/compare?format=md',
+        },
+        {
+          source: '/club-commander/startup-cost-calculator.md',
+          destination: '/club-commander/startup-cost-calculator?format=md',
+        },
+        {
+          source: '/club-commander/hardware-guide.md',
+          destination: '/club-commander/hardware-guide?format=md',
+        },
+        {
+          source: '/club-commander/qr-posters.md',
+          destination: '/club-commander/qr-posters?format=md',
+        },
+        {
+          source: '/club-commander/api-docs.md',
+          destination: '/club-commander/api-docs?format=md',
+        },
+        {
+          source: '/club-commander/global/:city.md',
+          destination: '/club-commander/global/:city?format=md',
+        },
+        {
+          source: '/poker-rooms/near-airport.md',
+          destination: '/poker-rooms/near-airport?format=md',
+        },
+        {
+          source: '/poker-rooms/near-airport/:code.md',
+          destination: '/poker-rooms/near-airport/:code?format=md',
+        },
+        {
+          source: '/poker-rooms/24-hour.md',
+          destination: '/poker-rooms/24-hour?format=md',
+        },
+        {
+          source: '/poker-rooms/texas-time-rake-clubs.md',
+          destination: '/poker-rooms/texas-time-rake-clubs?format=md',
+        },
+        {
+          source: '/club-commander/states/:state.md',
+          destination: '/club-commander/states/:state?format=md',
+        },
+        {
+          source: '/club-commander/cities/:city.md',
+          destination: '/club-commander/cities/:city?format=md',
+        },
+        {
           source: '/club-commander/:slug.md',
           destination: '/club-commander/:slug?format=md',
+        },
+        {
+          source: '/es/club-commander.md',
+          destination: '/es/club-commander?format=md',
+        },
+        {
+          source: '/pt/club-commander.md',
+          destination: '/pt/club-commander?format=md',
         },
         {
           source: '/daily-tournaments/:state.md',

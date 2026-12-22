@@ -164,6 +164,9 @@ const RECOVERY_ROUTES = [
     },
 ];
 
+const isClubArenaHref = (href) =>
+    typeof href === 'string' && (href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(href));
+
 export default function Custom404() {
     const router = useRouter();
     const [searchQuery, setSearchQuery] = useState('');
@@ -260,6 +263,9 @@ export default function Custom404() {
                         type="search"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                         placeholder="Search Poker Rooms, Cities, Or States..."
                         aria-label="Search Poker Rooms, Cities, Or States"
                         style={{
@@ -269,7 +275,7 @@ export default function Custom404() {
                             border: '1px solid rgba(255, 255, 255, 0.18)',
                             background: 'rgba(15, 23, 42, 0.85)',
                             color: '#fff',
-                            fontSize: 15,
+                            fontSize: 16,
                             outline: 'none',
                         }}
                     />
@@ -300,8 +306,10 @@ export default function Custom404() {
                         marginBottom: 28,
                     }}
                 >
-                    {RECOVERY_ROUTES.map((item) => (
-                        <Link
+                    {RECOVERY_ROUTES.map((item) => {
+                        const CardTag = isClubArenaHref(item.href) ? 'a' : Link;
+                        return (
+                        <CardTag
                             key={item.href}
                             href={item.href}
                             style={{
@@ -341,8 +349,9 @@ export default function Custom404() {
                             <div style={{ fontSize: 13, color: 'rgba(255, 255, 255, 0.65)' }}>
                                 {item.subtitle}
                             </div>
-                        </Link>
-                    ))}
+                        </CardTag>
+                        );
+                    })}
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 14, flexWrap: 'wrap' }}>

@@ -2170,6 +2170,13 @@ export default function LeakFinderPage() {
   const [practiceLength, setPracticeLength] = useState(PA_ANALYSIS_DEFAULTS.practiceLength);
   const [practiceDifficulty, setPracticeDifficulty] = useState(PA_ANALYSIS_DEFAULTS.practiceDifficulty);
   const [query, setQuery] = useState('');
+  const prevLeaksTabRef = useRef(tab);
+  useEffect(() => {
+    if (prevLeaksTabRef.current !== tab) {
+      prevLeaksTabRef.current = tab;
+      setQuery('');
+    }
+  }, [tab]);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [pastOpen, setPastOpen] = useState(false);
 
@@ -4838,6 +4845,9 @@ export default function LeakFinderPage() {
                         type="text"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }}
                         placeholder="Search Leaks Or Situations"
                         aria-label="Search Leaks"
                         style={styles.searchInput}

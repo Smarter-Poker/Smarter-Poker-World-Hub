@@ -78,6 +78,16 @@ export const VIP_SIGNUP_PROMO_COPY = Object.freeze({
   activeMemberTitle: 'Your VIP Is Active. The $1 Signup Is Still Yours.',
   activeMemberLine: 'Pay $1 Today And Get 500 Diamonds And 25 Chips. No Extra VIP Time Is Added: Your Membership Month Restarts Today.',
   activeMemberCta: 'Sign Up For $1',
+  /* Active 25 To 1,000 Bankroll Challenge pre-acceptance disclosure (Dan, 2026-12-21):
+     accepting the $1 VIP signup promo (500 Diamonds + 25 more chips) does not
+     disqualify the challenge, and increases the payout target from 1,000 to 1,500
+     chips upon explicit player confirmation before checkout. */
+  bankrollChallengeTitle: 'Bankroll Challenge Target Increases To 1,500 Chips',
+  bankrollChallengeNotice: 'Active 25 To 1,000 Bankroll Challenge: Accepting The $1 VIP Promo (500 Diamonds And 25 More Chips) Keeps Your Challenge Active And Increases Your Payout Target From 1,000 To 1,500 Chips.',
+  bankrollChallengeDetail: 'You Are Active In The 25 To 1,000 Bankroll Challenge. Joining VIP For $1 Grants 500 Diamonds And 25 More Chips Without Ending Your Challenge. If You Accept This Promo, Your Bankroll Challenge Target Increases From 1,000 To 1,500 Chips Within Your 45-Day Time Limit For The 2,500 Chip Bonus.',
+  bankrollChallengeConfirmRequired: 'You Have An Active 25 To 1,000 Bankroll Challenge. Accepting The $1 VIP Promo (500 Diamonds And 25 More Chips) Keeps Your Challenge Active And Increases Your Payout Target From 1,000 To 1,500 Chips. Confirm The 1,500 Target Before Continuing.',
+  bankrollChallengeAcceptCta: 'Accept 1,500 Target & Continue',
+  bankrollChallengeCancelCta: 'Keep 1,000 Target',
 });
 
 /** Chip statuses that end in the 25 chips being paid later, not refused. */

@@ -1,6 +1,8 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit } from '../../../src/lib/apiRateLimit';
-import { REELS_TELEMETRY_LIMIT } from '../../../src/lib/reelsDeliveryContract.mjs';
+import { applyRateLimit, verifiedAccountId } from '../../../src/lib/apiRateLimit';
+import { isProductionRuntime } from '../../../src/lib/isProductionRuntime.mjs';
+import { REELS_TELEMETRY_CAPS } from '../../../src/lib/reelsDeliveryContract.mjs';
+import { countedCaller } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 
 const SURFACES = new Set(['standalone', 'social', 'library']);
 const MODES = new Set(['for-you', 'following', 'latest', 'learning', 'shorts']);
@@ -31,7 +33,10 @@ export default async function handler(req, res) {
   }
   // The cap is the most one page is built to send (reelsDeliveryContract.mjs),
   // not the generic write cap, which is below normal swiping.
-  if (!applyRateLimit(req, res, REELS_TELEMETRY_LIMIT)) return;
+  // Signed-out viewers in one room share an address: they are counted at the
+  // room cap, a proven account at the one-page cap (sharedAddressRoom.mjs).
+  const caller = countedCaller(req, REELS_TELEMETRY_CAPS, verifiedAccountId(req));
+  if (!applyRateLimit(caller.request, res, caller.limit)) return;
   if (Number(req.headers['content-length'] || 0) > 4_000) {
     return res.status(413).json({ success: false, error: 'Request body too large' });
   }
@@ -62,6 +67,9 @@ export default async function handler(req, res) {
     battery_level: bounded(req.body?.battery_level, 0, 1),
     data_saver: req.body?.data_saver === true,
   };
+  // Only the production site keeps delivery measurements; a CI build or a
+  // preview holds the same database key and its browser is not a viewer.
+  if (!isProductionRuntime(process.env)) return res.status(202).json({ success: true });
   try {
     const { error } = await serviceClient().from('reels_delivery_metrics').insert(row);
     if (error) throw error;

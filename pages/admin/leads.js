@@ -36,14 +36,15 @@ function fmtAge(iso) {
 }
 
 function csvCell(v) {
-  const s = String(v ?? '');
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 export default function AdminLeadsDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [data, setData] = useState({ leads: [], watcher: null, summary: null, byAd: [], generatedAt: null });
+  const [data, setData] = useState({ leads: [], totalCount: 0, watcher: null, summary: null, byAd: [], generatedAt: null });
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [savingIds, setSavingIds] = useState({});
@@ -76,6 +77,7 @@ export default function AdminLeadsDashboard() {
       }
       setData({
         leads: json.leads || [],
+        totalCount: Number.isFinite(Number(json.totalCount)) ? Number(json.totalCount) : (json.leads || []).length,
         watcher: json.watcher || null,
         summary: json.summary || null,
         byAd: json.byAd || [],
@@ -178,7 +180,7 @@ export default function AdminLeadsDashboard() {
       lines.push([
         fmtTime(r.submitted_at), r.lead_id, r.full_name || '', r.phone || '', r.email || '',
         r.ad_name || '', r.signed_up ? 'Yes' : 'No', r.username || '', r.is_vip ? 'Yes' : 'No',
-        r.list_active === false ? 'Unsubscribed' : 'Active', r.bounced_at ? 'Yes' : 'No',
+        r.list_active === false ? 'Unsubscribed' : (r.list_active === true ? 'Active' : 'No Email'), r.bounced_at ? 'Yes' : 'No',
         r.replied_at ? 'Yes' : 'No', r.capi_synced ? 'Yes' : 'No', r.admin_status || 'new',
         r.admin_notes || '',
       ].map(csvCell).join(','));
@@ -307,11 +309,14 @@ export default function AdminLeadsDashboard() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }}
             placeholder="Search name, email, phone, ad, username, or ID..."
             style={S.input}
           />
           <select value={filter} onChange={(e) => setFilter(e.target.value)} style={S.select}>
-            <option value="all">All Leads ({data.leads.length})</option>
+            <option value="all">All Leads ({data.leads.length}{data.totalCount > data.leads.length ? ` of ${data.totalCount}` : ''})</option>
             <option value="signed_up">Signed Up Only</option>
             <option value="not_signed_up">Not Signed Up Yet</option>
             <option value="vip">VIP Only</option>
@@ -366,8 +371,8 @@ export default function AdminLeadsDashboard() {
                     </td>
                     <td style={{ ...S.td, fontSize: 11 }}>
                       <div>Welcome: {r.welcome_email_sent_at ? 'Sent' : '-'}</div>
-                      <div>Follow-Ups: {r.followup_24h_sent_at ? '24h✓' : '-'} / {r.followup_72h_sent_at ? '72h✓' : '-'}</div>
-                      <div>CAPI: {r.capi_synced ? '✓' : '-'}{r.replied_at ? ' · Replied' : ''}{r.bounced_at ? ' · Bounced' : ''}</div>
+                      <div>Follow-Ups: {r.followup_24h_sent_at ? '24h Sent' : (r.followup_24h_email_id ? (r.followups_cancelled_at ? '24h Cancelled' : '24h Sched') : '-')} / {r.followup_72h_sent_at ? '72h Sent' : (r.followup_72h_email_id ? (r.followups_cancelled_at ? '72h Cancelled' : '72h Sched') : '-')}</div>
+                      <div>CAPI: {r.capi_synced ? 'Synced' : '-'}{r.replied_at ? ' · Replied' : ''}{r.bounced_at ? ' · Bounced' : ''}</div>
                     </td>
                     <td style={S.td}>
                       <select

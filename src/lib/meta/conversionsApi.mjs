@@ -31,6 +31,7 @@ export const META_ACTIVATION_EVENTS = new Set([
   'PhoneVerified',
   'KingsClubJoined',
   'OfferAutoIssued',
+  'ActivatedPlayer',
   'FirstHandPlayed',
   'FirstDrillCompleted',
   'FirstTriviaCompleted',

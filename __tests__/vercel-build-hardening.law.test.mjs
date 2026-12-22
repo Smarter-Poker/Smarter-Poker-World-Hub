@@ -31,6 +31,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { sharedRunTestFiles } from './helpers/shared-run.mjs';
 
 import {
   validateModuleTree,
@@ -212,12 +213,12 @@ test('integration proof: git merge-tree catches broken vercel.json introduced on
 });
 
 test('wiring proof: vercel-json deployability, shared-game-links, and this fortress are wired into required CI & pre-push', () => {
-  const registry = fs.readFileSync(path.join(ROOT, '__tests__/_test-guards-exist.test.mjs'), 'utf8');
+  const sharedRun = sharedRunTestFiles(); // what _test-guards-exist imports, by discovery
   const prePush = fs.readFileSync(path.join(ROOT, 'scripts/hooks/pre-push-js-safety.sh'), 'utf8');
 
-  assert.match(registry, /import\s+['"]\.\/vercel-json-is-deployable\.law\.test\.mjs['"]/);
-  assert.match(registry, /import\s+['"]\.\/shared-game-links\.test\.mjs['"]/);
-  assert.match(registry, /import\s+['"]\.\/vercel-build-hardening\.law\.test\.mjs['"]/);
+  assert.ok(sharedRun.includes('vercel-json-is-deployable.law.test.mjs'));
+  assert.ok(sharedRun.includes('shared-game-links.test.mjs'));
+  assert.ok(sharedRun.includes('vercel-build-hardening.law.test.mjs'));
   assert.match(
     prePush,
     /DEPLOY_CONFIG_FILES/,

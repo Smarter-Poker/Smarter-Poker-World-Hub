@@ -35,6 +35,7 @@ import {
     summarizeSmsOtpDelivery,
     summarizeFunnelByBrowser,
     buildCampaignFunnelCsv,
+    filterActiveProbeHeartbeats,
 } from '../../src/lib/acquisition/metaLeadPipelineSummary.mjs';
 import {
     computeVariantSignificance,
@@ -203,7 +204,7 @@ export async function getServerSideProps({ req, res }) {
             ? Promise.resolve().then(() => loadSeoFunnelRollup({ windowDays: 7, timeoutMs: 6500 }))
             : Promise.resolve({ available: false, reason: 'unconfigured', window_days: 7, events: {}, stages: null, rates: null }))
             .catch(() => ({ available: false, reason: 'fetch_error', window_days: 7, events: {}, stages: null, rates: null })),
-        adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at').limit(500).then((r) => r, () => ({ data: [] })),
+        adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at, sms_error').limit(500).then((r) => r, () => ({ data: [] })),
         Promise.resolve(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, offer_type, auto_payout_status, auto_payout_ticket_id, auto_payout_expires_at, created_at').order('created_at', { ascending: false }).limit(50)).catch(() => ({ data: [] })),
         safeFunnelQuery(),
         safeOperatorAuditQuery(),
@@ -243,6 +244,7 @@ export async function getServerSideProps({ req, res }) {
         emails_sent: offerRows.filter((r) => Boolean(r.email_sent_at)).length,
         email_errors: offerRows.filter((r) => Boolean(r.email_error)).length,
         sms_sent: offerRows.filter((r) => Boolean(r.sms_sent_at)).length,
+        sms_errors: offerRows.filter((r) => Boolean(r.sms_error) && r.sms_error !== 'no_phone').length,
     };
     const kingsClubTickets = Array.isArray(ticketsRes?.data) ? ticketsRes.data : [];
     const [ssrFunnelHealth, ssrAdIdLeaderboard] = await Promise.all([
@@ -296,7 +298,9 @@ export async function getServerSideProps({ req, res }) {
     return {
         props: {
             health: mergedHealth,
-            heartbeats: heartbeatsRes.data || [],
+            heartbeats: typeof filterActiveProbeHeartbeats === 'function'
+                ? filterActiveProbeHeartbeats(heartbeatsRes.data || [])
+                : (heartbeatsRes.data || []),
             errors: errorsRes.data || [],
             error: healthRes.error?.message || null,
             generatedAt: new Date().toISOString(),
@@ -2080,6 +2084,9 @@ function LatestRealSignupsCard({ signups, nowMs }) {
                         type="search"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        onKeyDown={(e) => { if (e.key === 'Escape' && (searchTerm)) { e.preventDefault(); e.stopPropagation(); setSearchTerm(''); } }}
                         placeholder="Search Player, Provider, Or Status"
                         aria-label="Search Real Signups"
                         style={{ ...S.noteInput, minWidth: 220, flex: '1 1 220px' }}
@@ -2171,8 +2178,12 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
     const [copiedUserId, setCopiedUserId] = useState(null);
     const [capDraft, setCapDraft] = useState('');
     const [floorDraft, setFloorDraft] = useState('');
+    const [mapAdIdDraft, setMapAdIdDraft] = useState('');
+    const [mapOfferDraft, setMapOfferDraft] = useState('ticket35');
+    const [mapLabelDraft, setMapLabelDraft] = useState('');
     const copyTimerRef = useRef(null);
     const roiRows = Array.isArray(adOfferRoi) ? adOfferRoi : [];
+    const adOfferMapRows = Array.isArray(adOfferHealth?.adOfferMap) ? adOfferHealth.adOfferMap : [];
 
     useEffect(() => {
         if (adOfferHealth) {
@@ -2395,6 +2406,104 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
             if (typeof onReconciled === 'function') onReconciled();
         } catch (err) {
             setFeedback({ type: 'error', text: err?.message || 'Control Update Failed' });
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const saveAdOfferMapping = async () => {
+        const cleanId = mapAdIdDraft.trim();
+        if (!cleanId) {
+            setFeedback({ type: 'error', text: 'Enter A Meta Ad ID Or Campaign ID First.' });
+            return;
+        }
+        setBusyId('map_upsert');
+        setFeedback(null);
+        try {
+            let token = await resolveFreshAccessToken(false);
+            if (!token) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
+            const sendReq = (bearer) => fetch('/api/admin/host-ticket-action', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${bearer}`,
+                },
+                credentials: 'include',
+                body: JSON.stringify({
+                    action: 'upsert_ad_offer_map',
+                    adOrCampaignId: cleanId,
+                    offerType: mapOfferDraft,
+                    label: mapLabelDraft.trim(),
+                    backfill: true,
+                }),
+            });
+            let res = await sendReq(token);
+            if (res.status === 401) {
+                const refreshed = await resolveFreshAccessToken(true);
+                if (refreshed && refreshed !== token) {
+                    token = refreshed;
+                    res = await sendReq(token);
+                }
+            }
+            const json = await res.json().catch(() => ({}));
+            if (res.status === 403 && json?.requiresMfa) {
+                setFeedback({
+                    type: 'error',
+                    text: json.error || 'Second-Factor Verification Required For Ad Offer Mapping.',
+                    actionHref: buildMfaActionHref(Boolean(json.requiresEnrollment), '/admin/signup-health#kings-club-tickets'),
+                    actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+                });
+                return;
+            }
+            if (!res.ok) {
+                setFeedback({ type: 'error', text: json?.error || 'Could Not Save Ad ID Offer Mapping.' });
+                return;
+            }
+            setMapAdIdDraft('');
+            setMapLabelDraft('');
+            setFeedback({
+                type: 'ok',
+                text: `Mapped ${cleanId} To ${mapOfferDraft === 'ticket35' ? '35 Ticket' : '25 Chips'} (Backfilled ${Number(json?.backfilledLeads || 0)} Lead(s), Auto-Paid ${Number(json?.autoPaidCount || 0)}).`,
+            });
+            if (typeof onReconciled === 'function') onReconciled();
+        } catch {
+            setFeedback({ type: 'error', text: 'Ad Offer Mapping Request Failed.' });
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const removeAdOfferMapping = async (adOrCampaignId) => {
+        if (!adOrCampaignId) return;
+        setBusyId(`map_del_${adOrCampaignId}`);
+        setFeedback(null);
+        try {
+            let token = await resolveFreshAccessToken(false);
+            if (!token) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
+            const res = await fetch('/api/admin/host-ticket-action', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                credentials: 'include',
+                body: JSON.stringify({ action: 'delete_ad_offer_map', adOrCampaignId }),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setFeedback({ type: 'error', text: json?.error || 'Could Not Remove Ad ID Mapping.' });
+                return;
+            }
+            setFeedback({ type: 'ok', text: `Removed Mapping For ${adOrCampaignId}.` });
+            if (typeof onReconciled === 'function') onReconciled();
+        } catch {
+            setFeedback({ type: 'error', text: 'Remove Mapping Request Failed.' });
         } finally {
             setBusyId(null);
         }
@@ -2637,6 +2746,95 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                             {busyId === 'controls' ? 'Saving...' : 'Save Limits'}
                         </button>
                     </div>
+                    <div
+                        data-testid="ad-offer-id-mapper"
+                        style={{
+                            borderTop: '1px solid #1e334a',
+                            paddingTop: 10,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 8,
+                            fontSize: 12,
+                            color: '#cbd5e1',
+                        }}
+                    >
+                        <div style={{ fontWeight: 700, color: '#e2e8f0' }}>
+                            Meta Ad ID Offer Mapper (Auto-Backfills Last 14 Days)
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                            <input
+                                type="text"
+                                value={mapAdIdDraft}
+                                onChange={(e) => setMapAdIdDraft(e.target.value)}
+                                placeholder="Meta Ad ID Or Campaign ID"
+                                aria-label="Meta Ad ID Or Campaign ID"
+                                style={{ ...S.builderInput, width: 210, padding: '5px 8px', fontSize: 12 }}
+                            />
+                            <select
+                                value={mapOfferDraft}
+                                onChange={(e) => setMapOfferDraft(e.target.value)}
+                                aria-label="Mapped Offer Type"
+                                style={{ ...S.builderInput, width: 150, padding: '5px 8px', fontSize: 12 }}
+                            >
+                                <option value="ticket35">35 Free Ticket</option>
+                                <option value="chips25">25 Free Chips</option>
+                            </select>
+                            <input
+                                type="text"
+                                value={mapLabelDraft}
+                                onChange={(e) => setMapLabelDraft(e.target.value)}
+                                placeholder="Optional Ad Label"
+                                aria-label="Optional Ad Label"
+                                style={{ ...S.builderInput, width: 190, padding: '5px 8px', fontSize: 12 }}
+                            />
+                            <button
+                                type="button"
+                                disabled={busyId !== null || !mapAdIdDraft.trim()}
+                                onClick={saveAdOfferMapping}
+                                style={S.actionBtnPrimary}
+                            >
+                                {busyId === 'map_upsert' ? 'Mapping...' : 'Map Ad ID & Backfill'}
+                            </button>
+                        </div>
+                        {adOfferMapRows.length > 0 && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                {adOfferMapRows.map((m) => (
+                                    <span
+                                        key={m.ad_or_campaign_id}
+                                        style={{
+                                            ...S.attrBadge,
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: 6,
+                                            fontSize: 12,
+                                        }}
+                                    >
+                                        <span>
+                                            {m.ad_or_campaign_id} ({m.offer_type === 'ticket35' ? '35 Ticket' : '25 Chips'})
+                                            {m.label ? ` · ${m.label}` : ''}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            disabled={busyId !== null}
+                                            onClick={() => removeAdOfferMapping(m.ad_or_campaign_id)}
+                                            aria-label={`Remove Mapping ${m.ad_or_campaign_id}`}
+                                            style={{
+                                                background: 'transparent',
+                                                border: 0,
+                                                color: '#fda4af',
+                                                cursor: 'pointer',
+                                                fontSize: 12,
+                                                fontWeight: 700,
+                                                padding: '0 2px',
+                                            }}
+                                        >
+                                            ×
+                                        </button>
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+                    </div>
                 </div>
             )}
 
@@ -2645,6 +2843,9 @@ function KingsClubTicketQueueCard({ tickets, adOfferHealth, adOfferRoi, selected
                     type="search"
                     value={ticketSearch}
                     onChange={(e) => setTicketSearch(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && (ticketSearch)) { e.preventDefault(); e.stopPropagation(); setTicketSearch(''); } }}
                     placeholder="Search Ticket Queue By Player, Campaign, Or Note"
                     aria-label="Search Ticket Queue"
                     style={{ ...S.noteInput, minWidth: 220, flex: '1 1 220px' }}
