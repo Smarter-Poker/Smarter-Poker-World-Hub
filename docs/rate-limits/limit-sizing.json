@@ -836,6 +836,9 @@
     "pages/api/notifications/unread-count.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/offerwall/walls.js": {
+      "LIMITS.read": "Sized for one signed-in player opening the Earn Diamonds tab, which reads the enabled walls once; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/og/daily-spot.js": {
       "LIMITS.read": "Sized for signed-out visitors and link previews (counted by address) reading; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

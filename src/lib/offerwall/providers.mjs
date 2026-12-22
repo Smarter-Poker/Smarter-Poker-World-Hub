@@ -1,0 +1,754 @@
+/**
+ * Offerwall provider registry.
+ *
+ * A provider is enabled only when every env name in `requiredEnv` is set.
+ * Secrets stay on the server. Wall URLs are built server-side for the
+ * signed-in player's stable user id (the Supabase auth UUID, lowercase).
+ */
+
+import {
+  adgemV3Valid,
+  ayetCallbackValid,
+  bitlabsCallbackValid,
+  cpxPostbackHash,
+  cpxWallHash,
+  inbrainSignature,
+  ipAllowed,
+  lootablyHash,
+  offerwallGgSignature,
+  rapidoreachOfferHash,
+  rapidoreachTxnHash,
+  rapidoreachUid,
+  safeEqual,
+  tapresearchCallbackValid,
+  theoremReachCallbackValid,
+  theoremReachHash,
+  timewallHash,
+  toroxPostbackHash,
+} from './crypto.mjs';
+import { currencyDisagreesWithUsd, diamondsFromProviderCurrency, diamondsFromUsd, readShare } from './money.mjs';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function stableOfferwallUserId(userId) {
+  const id = String(userId || '').trim().toLowerCase();
+  return UUID_RE.test(id) ? id : '';
+}
+
+function envSet(env, names) {
+  return names.every((name) => typeof env[name] === 'string' && env[name].trim() !== '');
+}
+
+function q(query, ...keys) {
+  for (const key of keys) {
+    const value = query?.[key];
+    if (value !== undefined && value !== null && String(value) !== '') {
+      return Array.isArray(value) ? String(value[0]) : String(value);
+    }
+  }
+  return '';
+}
+
+function num(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function flagFraud(query, fields) {
+  const hits = [];
+  for (const field of fields) {
+    const value = q(query, field);
+    if (!value) continue;
+    if (/vpn|proxy|duplicate|fraud|multi.?account/i.test(value)) hits.push(`${field}:${value}`);
+  }
+  return hits;
+}
+
+function creditFromUsdOrCurrency({ usd, currency, share }) {
+  if (usd !== '' && usd !== undefined && usd !== null && Number(usd) !== 0) {
+    return diamondsFromUsd(usd, share);
+  }
+  if (currency !== '' && currency !== undefined && currency !== null) {
+    return diamondsFromProviderCurrency(currency, share);
+  }
+  return 0;
+}
+
+function reconcileFlags(flags, usd, currency, share) {
+  if (!currencyDisagreesWithUsd(usd, currency, share)) return flags;
+  return [...flags, 'currency_usd_mismatch'];
+}
+
+export const OFFERWALL_PROVIDERS = [
+  {
+    id: 'bitlabs',
+    name: 'BitLabs',
+    category: 'surveys',
+    requiredEnv: ['BITLABS_API_TOKEN', 'BITLABS_APP_SECRET'],
+    frameHosts: ['https://web.bitlabs.ai'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/bitlabs?uid=[%USER:UID%]&tx=[%TX%]&val=[%VALUE:CURRENCY%]&raw=[%VALUE:USD%]&type=[%ACTIVITY:TYPE%]&ref=[%REF%]',
+    buildWallUrl({ userId, env }) {
+      const url = new URL('https://web.bitlabs.ai/');
+      url.searchParams.set('uid', userId);
+      url.searchParams.set('token', env.BITLABS_API_TOKEN);
+      return url.toString();
+    },
+    parse({ query, env, requestUrl }) {
+      const type = q(query, 'type').toUpperCase();
+      const reversal = type === 'RECONCILIATION';
+      const screenout = type === 'SCREENOUT';
+      const share = readShare(env, 'bitlabs');
+      const diamonds = screenout && num(q(query, 'val', 'raw')) === 0
+        ? 0
+        : creditFromUsdOrCurrency({
+            usd: q(query, 'raw'),
+            currency: q(query, 'val'),
+            share,
+          });
+      return {
+        userId: q(query, 'uid'),
+        transactionId: q(query, 'tx'),
+        referenceId: q(query, 'ref'),
+        kind: reversal ? 'reversal' : screenout && diamonds === 0 ? 'screenout' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds || 0) : diamonds,
+        payoutUsd: num(q(query, 'raw')),
+        test: false,
+        fraudFlags: reconcileFlags(flagFraud(query, ['reason']), q(query, 'raw'), q(query, 'val'), share),
+        verified: bitlabsCallbackValid(requestUrl, env.BITLABS_APP_SECRET),
+      };
+    },
+  },
+  {
+    id: 'ayet',
+    name: 'ayeT-Studios',
+    category: 'offers',
+    requiredEnv: ['AYET_ADSLOT_ID', 'AYET_API_KEY'],
+    frameHosts: ['https://offerwall.ayet.io'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/ayet?transaction_id={transaction_id}&external_identifier={external_identifier}&currency_amount={currency_amount}&payout_usd={payout_usd}&is_chargeback={is_chargeback}',
+    buildWallUrl({ userId, env }) {
+      const url = new URL('https://offerwall.ayet.io/offers');
+      url.searchParams.set('adSlot', env.AYET_ADSLOT_ID);
+      url.searchParams.set('externalIdentifier', userId);
+      return url.toString();
+    },
+    parse({ query, headers, env }) {
+      const chargeback = q(query, 'is_chargeback') === '1' || q(query, 'transaction_id').startsWith('r-');
+      const share = readShare(env, 'ayet');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: q(query, 'payout_usd'),
+        currency: q(query, 'currency_amount', 'amount'),
+        share,
+      });
+      return {
+        userId: q(query, 'external_identifier', 'uid'),
+        transactionId: q(query, 'transaction_id'),
+        referenceId: q(query, 'transaction_id').replace(/^r-/, ''),
+        kind: chargeback ? 'reversal' : 'credit',
+        diamonds: chargeback ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(q(query, 'payout_usd')),
+        test: false,
+        fraudFlags: reconcileFlags(flagFraud(query, ['chargeback_reason']), q(query, 'payout_usd'), q(query, 'currency_amount', 'amount'), share),
+        verified: ayetCallbackValid(query, env.AYET_API_KEY, headers['x-ayetstudios-security-hash']),
+      };
+    },
+  },
+  {
+    id: 'cpx',
+    name: 'CPX Research',
+    category: 'surveys',
+    requiredEnv: ['CPX_APP_ID', 'CPX_SECURE_HASH'],
+    frameHosts: ['https://offers.cpx-research.com'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/cpx?status={status}&trans_id={trans_id}&user_id={user_id}&amount_local={amount_local}&amount_usd={amount_usd}&hash={secure_hash}',
+    buildWallUrl({ userId, env }) {
+      const url = new URL('https://offers.cpx-research.com/index.php');
+      url.searchParams.set('app_id', env.CPX_APP_ID);
+      url.searchParams.set('ext_user_id', userId);
+      url.searchParams.set('secure_hash', cpxWallHash(userId, env.CPX_SECURE_HASH));
+      return url.toString();
+    },
+    parse({ query, env }) {
+      const status = q(query, 'status');
+      const reversal = status === '2';
+      const share = readShare(env, 'cpx');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: q(query, 'amount_usd'),
+        currency: q(query, 'amount_local'),
+        share,
+      });
+      const hash = q(query, 'hash', 'secure_hash');
+      return {
+        userId: q(query, 'user_id'),
+        transactionId: q(query, 'trans_id'),
+        referenceId: q(query, 'trans_id'),
+        kind: reversal ? 'reversal' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(q(query, 'amount_usd')),
+        test: false,
+        fraudFlags: reconcileFlags([], q(query, 'amount_usd'), q(query, 'amount_local'), share),
+        verified: Boolean(hash) && safeEqual(cpxPostbackHash(q(query, 'trans_id'), env.CPX_SECURE_HASH), hash),
+      };
+    },
+  },
+  {
+    id: 'theoremreach',
+    name: 'TheoremReach',
+    category: 'surveys',
+    requiredEnv: ['THEOREMREACH_API_KEY', 'THEOREMREACH_SECRET'],
+    frameHosts: ['https://theoremreach.com'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/theoremreach?user_id={user_id}&tx_id={tx_id}&reward={reward}&currency={currency}&reversal={reversal}&debug={debug}',
+    buildWallUrl({ userId, env }) {
+      const base = `https://theoremreach.com/respondent_entry/direct?api_key=${encodeURIComponent(env.THEOREMREACH_API_KEY)}&user_id=${encodeURIComponent(userId)}`;
+      return `${base}&hash=${encodeURIComponent(theoremReachHash(base, env.THEOREMREACH_SECRET))}`;
+    },
+    parse({ query, env, requestUrl }) {
+      const debug = q(query, 'debug') === 'true';
+      const reversal = q(query, 'reversal') === 'true' || num(q(query, 'currency', 'reward')) < 0;
+      const share = readShare(env, 'theoremreach');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: q(query, 'currency', 'reward_amount_in_dollars'),
+        currency: q(query, 'reward'),
+        share,
+      });
+      return {
+        userId: q(query, 'user_id'),
+        transactionId: q(query, 'tx_id', 'transaction_id'),
+        referenceId: q(query, 'tx_id', 'transaction_id'),
+        kind: reversal ? 'reversal' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(q(query, 'currency', 'reward_amount_in_dollars')),
+        test: debug,
+        fraudFlags: reconcileFlags([], q(query, 'currency', 'reward_amount_in_dollars'), q(query, 'reward'), share),
+        verified: theoremReachCallbackValid(requestUrl, env.THEOREMREACH_SECRET),
+      };
+    },
+  },
+  {
+    id: 'adgem',
+    name: 'AdGem',
+    category: 'offers',
+    requiredEnv: ['ADGEM_APP_ID', 'ADGEM_POSTBACK_KEY'],
+    frameHosts: ['https://api.adgem.com'],
+    successBody: '',
+    successStatus: 200,
+    postbackUrl: 'https://smarter.poker/api/offerwall/adgem',
+    buildWallUrl({ userId, env }) {
+      const url = new URL('https://api.adgem.com/v1/wall');
+      url.searchParams.set('appid', env.ADGEM_APP_ID);
+      url.searchParams.set('player_id', userId);
+      return url.toString();
+    },
+    parse({ body, rawBody, headers, env }) {
+      const data = body?.data || {};
+      const share = readShare(env, 'adgem');
+      const payout = num(data.payout);
+      const diamonds = creditFromUsdOrCurrency({
+        usd: payout,
+        currency: data.amount,
+        share,
+      });
+      const allow = String(env.ADGEM_POSTBACK_IPS || '')
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+      return {
+        userId: String(data.player_id || '').toLowerCase(),
+        transactionId: String(data.conversion_id || ''),
+        referenceId: String(data.conversion_id || ''),
+        kind: payout < 0 || diamonds < 0 ? 'reversal' : 'credit',
+        diamonds: payout < 0 ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: payout,
+        test: false,
+        fraudFlags: reconcileFlags([], payout, data.amount, share),
+        ipAllowlist: allow,
+        verified: adgemV3Valid(rawBody || '', env.ADGEM_POSTBACK_KEY, headers.signature),
+      };
+    },
+  },
+  {
+    id: 'lootably',
+    name: 'Lootably',
+    category: 'offers',
+    requiredEnv: ['LOOTABLY_PLACEMENT_ID', 'LOOTABLY_POSTBACK_SECRET'],
+    frameHosts: ['https://wall.lootably.com'],
+    successBody: '1',
+    postbackUrl: 'https://smarter.poker/api/offerwall/lootably?userID={userID}&transactionID={transactionID}&ip={ip}&revenue={revenue}&currencyReward={currencyReward}&status={status}&hash={hash}',
+    buildWallUrl({ userId, env }) {
+      const url = new URL('https://wall.lootably.com/');
+      url.searchParams.set('placementID', env.LOOTABLY_PLACEMENT_ID);
+      url.searchParams.set('sid', userId);
+      return url.toString();
+    },
+    parse({ query, env }) {
+      const status = q(query, 'status') || '1';
+      const reversal = status === '0';
+      const share = readShare(env, 'lootably');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: q(query, 'revenue'),
+        currency: q(query, 'currencyReward', 'reward'),
+        share,
+      });
+      const expected = lootablyHash({
+        userID: q(query, 'userID'),
+        ip: q(query, 'ip', 'userIP'),
+        revenue: q(query, 'revenue'),
+        currencyReward: q(query, 'currencyReward', 'reward'),
+        secret: env.LOOTABLY_POSTBACK_SECRET,
+      });
+      return {
+        userId: q(query, 'userID'),
+        transactionId: q(query, 'transactionID'),
+        referenceId: q(query, 'transactionID'),
+        kind: reversal ? 'reversal' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(q(query, 'revenue')),
+        test: false,
+        fraudFlags: reconcileFlags([], q(query, 'revenue'), q(query, 'currencyReward', 'reward'), share),
+        verified: safeEqual(expected, q(query, 'hash')),
+      };
+    },
+  },
+  {
+    id: 'offerwallgg',
+    name: 'Offerwall.GG',
+    category: 'offers',
+    requiredEnv: ['OFFERWALLGG_PUBLIC_KEY', 'OFFERWALLGG_SECRET_KEY'],
+    frameHosts: ['https://offerwall.gg'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/offerwallgg?user={userId}&tx={transactionId}&amount={currencyAmount}&status={status}&test={test}&sig={signature}',
+    buildWallUrl({ userId, env }) {
+      return `https://offerwall.gg/wall/${encodeURIComponent(env.OFFERWALLGG_PUBLIC_KEY)}?userId=${encodeURIComponent(userId)}`;
+    },
+    parse({ query, env }) {
+      // Placement 10149 sends these names. Amount is already Diamonds at
+      // 100 per USD, and the signature covers user:tx:amount.
+      const userId = q(query, 'user');
+      const transactionId = q(query, 'tx');
+      const amount = q(query, 'amount');
+      const status = q(query, 'status');
+      const reversal = status === 'reversed' || num(amount) < 0;
+      const share = readShare(env, 'offerwallgg');
+      const diamonds = diamondsFromProviderCurrency(amount, share);
+      const expected = offerwallGgSignature({
+        userId,
+        transactionId,
+        currencyAmount: amount,
+        secret: env.OFFERWALLGG_SECRET_KEY,
+      });
+      return {
+        userId,
+        transactionId,
+        referenceId: transactionId,
+        kind: reversal ? 'reversal' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(amount) / 100,
+        test: q(query, 'test') === '1',
+        fraudFlags: [],
+        verified: Boolean(q(query, 'sig')) && safeEqual(expected, q(query, 'sig')),
+      };
+    },
+  },
+  {
+    id: 'torox',
+    name: 'Torox',
+    category: 'offers',
+    requiredEnv: ['TOROX_PLACEMENT_ID', 'TOROX_APP_TOKEN'],
+    frameHosts: ['https://wall.torox.io'],
+    successBody: '1',
+    failureBody: '0',
+    postbackUrl: 'https://smarter.poker/api/offerwall/torox?id={id}&oid={oid}&amount={amount}&user_id={user_id}&payout={payout}&sig={sig}',
+    async buildWallUrl({ userId, env }) {
+      const endpoint = new URL('https://api.wall.torox.io/partner/session');
+      endpoint.searchParams.set('placement_id', env.TOROX_PLACEMENT_ID);
+      endpoint.searchParams.set('token', env.TOROX_APP_TOKEN);
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ player: { uid: userId } }),
+      });
+      if (!response.ok) return '';
+      const payload = await response.json();
+      return payload?.ok && typeof payload.wall_url === 'string' ? payload.wall_url : '';
+    },
+    parse({ query, env, ip }) {
+      const share = readShare(env, 'torox');
+      const amount = num(q(query, 'amount'));
+      const payout = num(q(query, 'payout'));
+      const reversal = amount < 0 || payout < 0;
+      const diamonds = creditFromUsdOrCurrency({
+        usd: payout,
+        currency: amount,
+        share,
+      });
+      return {
+        userId: q(query, 'user_id'),
+        transactionId: q(query, 'id'),
+        referenceId: q(query, 'id'),
+        kind: reversal ? 'reversal' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: payout,
+        test: false,
+        fraudFlags: reconcileFlags([], payout, amount, share),
+        ipAllowlist: ['44.212.211.226'],
+        verified: safeEqual(toroxPostbackHash(q(query, 'oid'), q(query, 'user_id'), env.TOROX_APP_TOKEN), q(query, 'sig'))
+          && ipAllowed(ip, ['44.212.211.226']),
+      };
+    },
+  },
+  {
+    id: 'adgate',
+    name: 'AdGate Media',
+    category: 'offers',
+    requiredEnv: ['ADGATE_WALL_CODE'],
+    frameHosts: ['https://wall.adgaterewards.com'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/adgate?conversion_id={conversion_id}&user_id={s1}&point_value={points}&usd_value={payout}&state={state}',
+    buildWallUrl({ userId, env }) {
+      return `https://wall.adgaterewards.com/${encodeURIComponent(env.ADGATE_WALL_CODE)}/${encodeURIComponent(userId)}`;
+    },
+    parse({ query, env, ip }) {
+      const state = q(query, 'state') || (q(query, 'status') === '0' ? 'rejected' : 'approved');
+      if (state === 'pending') {
+        return { userId: q(query, 'user_id', 's1'), transactionId: q(query, 'conversion_id'), kind: 'pending', diamonds: 0, payoutUsd: 0, test: false, fraudFlags: [], verified: true, ipAllowlist: adgateIps(env) };
+      }
+      const reversal = state === 'rejected';
+      const share = readShare(env, 'adgate');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: q(query, 'usd_value', 'payout'),
+        currency: q(query, 'point_value', 'points'),
+        share,
+      });
+      const allow = adgateIps(env);
+      return {
+        userId: q(query, 'user_id', 's1'),
+        transactionId: q(query, 'conversion_id'),
+        referenceId: q(query, 'conversion_id'),
+        kind: reversal ? 'reversal' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(q(query, 'usd_value', 'payout')),
+        test: false,
+        fraudFlags: reconcileFlags(flagFraud(query, ['reason']), q(query, 'usd_value', 'payout'), q(query, 'point_value', 'points'), share),
+        ipAllowlist: allow,
+        verified: ipAllowed(ip, allow),
+      };
+    },
+  },
+  {
+    id: 'revu',
+    name: 'RevU',
+    category: 'offers',
+    requiredEnv: ['REVU_WALL_ID', 'REVU_POSTBACK_IPS'],
+    frameHosts: ['https://wall.revenueuniverse.com'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/revu?uid=$uid$&actionid=$actionid$&status=$status$&currency=$currency$&rate=$rate$&currencytype=$currencytype$',
+    buildWallUrl({ userId, env }) {
+      return `https://wall.revenueuniverse.com/${encodeURIComponent(env.REVU_WALL_ID)}/offers/${encodeURIComponent(userId)}`;
+    },
+    parse({ query, env, ip }) {
+      const status = q(query, 'status');
+      const currencyType = q(query, 'currencytype');
+      const reversal = status === '2' || currencyType === '3' || num(q(query, 'currency')) < 0 || num(q(query, 'rate')) < 0;
+      const share = readShare(env, 'revu');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: q(query, 'rate'),
+        currency: q(query, 'currency'),
+        share,
+      });
+      const allow = String(env.REVU_POSTBACK_IPS || '').split(',').map((item) => item.trim()).filter(Boolean);
+      const trackingOnly = q(query, 'crediting', 'is_crediting_event') === '0';
+      return {
+        userId: q(query, 'uid', 'userid'),
+        transactionId: q(query, 'actionid') || `${q(query, 'campaign')}:${q(query, 'uid')}:${q(query, 'timestamp')}`,
+        referenceId: q(query, 'actionid'),
+        kind: trackingOnly ? 'pending' : reversal ? 'reversal' : 'credit',
+        diamonds: trackingOnly ? 0 : reversal ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(q(query, 'rate')),
+        test: false,
+        fraudFlags: reconcileFlags([], q(query, 'rate'), q(query, 'currency'), share),
+        ipAllowlist: allow,
+        verified: allow.length > 0 && ipAllowed(ip, allow),
+      };
+    },
+  },
+  {
+    id: 'monlix',
+    name: 'Monlix',
+    category: 'offers',
+    requiredEnv: ['MONLIX_APP_KEY', 'MONLIX_APP_ZONE_ID', 'MONLIX_SECRET_KEY'],
+    frameHosts: ['https://rewards.monlix.com'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/monlix?user_id={user_id}&transaction_id={transaction_id}&payout={payout}&virtual_currency_reward={virtual_currency_reward}&status={status}&secret={secretKey}',
+    buildWallUrl({ userId, env }) {
+      const url = new URL('https://rewards.monlix.com/');
+      url.searchParams.set('app_key', env.MONLIX_APP_KEY);
+      url.searchParams.set('app_zone_id', env.MONLIX_APP_ZONE_ID);
+      url.searchParams.set('user_id', userId);
+      return url.toString();
+    },
+    parse({ query, env }) {
+      const status = q(query, 'status') || '1';
+      const reversal = status === '2' || num(q(query, 'payout')) < 0;
+      const share = readShare(env, 'monlix');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: q(query, 'payout'),
+        currency: q(query, 'virtual_currency_reward', 'rewardValue'),
+        share,
+      });
+      const presented = q(query, 'secret', 'secretKey', 'secret_key');
+      return {
+        userId: q(query, 'user_id', 'userId'),
+        transactionId: q(query, 'transaction_id', 'transactionId'),
+        referenceId: q(query, 'transaction_id', 'transactionId'),
+        kind: reversal ? 'reversal' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(q(query, 'payout')),
+        test: false,
+        fraudFlags: reconcileFlags([], q(query, 'payout'), q(query, 'virtual_currency_reward', 'rewardValue'), share),
+        verified: Boolean(presented) && safeEqual(presented, env.MONLIX_SECRET_KEY),
+      };
+    },
+  },
+  {
+    id: 'inbrain',
+    name: 'inBrain.ai',
+    category: 'surveys',
+    requiredEnv: ['INBRAIN_WALL_URL', 'INBRAIN_CALLBACK_SECRET'],
+    frameHosts: ['https://www.inbrain.ai', 'https://surveys.inbrain.ai'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/inbrain',
+    buildWallUrl({ userId, env }) {
+      const template = env.INBRAIN_WALL_URL;
+      return template.replaceAll('{userId}', encodeURIComponent(userId));
+    },
+    parse({ body, env }) {
+      const payload = body || {};
+      const rewardType = String(payload.RewardType || '');
+      const reversal = rewardType === 'offer_completion_reversed' || num(payload.Reward) < 0 || num(payload.RevenueAmount) < 0;
+      const share = readShare(env, 'inbrain');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: payload.RevenueAmount,
+        currency: payload.Reward,
+        share,
+      });
+      const panelistId = String(payload.PanelistId || '');
+      const rewardId = String(payload.RewardId || '');
+      return {
+        userId: panelistId,
+        transactionId: rewardId,
+        referenceId: rewardId,
+        kind: reversal ? 'reversal' : rewardType === 'survey_disqualified' && diamonds === 0 ? 'screenout' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(payload.RevenueAmount),
+        test: payload.IsTest === true || payload.IsTest === 'true',
+        fraudFlags: reconcileFlags([], payload.RevenueAmount, payload.Reward, share),
+        verified: Boolean(payload.Sig) && safeEqual(inbrainSignature(panelistId, rewardId, env.INBRAIN_CALLBACK_SECRET), payload.Sig),
+      };
+    },
+  },
+  {
+    id: 'timewall',
+    name: 'TimeWall',
+    category: 'offers',
+    requiredEnv: ['TIMEWALL_WALL_URL', 'TIMEWALL_SECRET'],
+    frameHosts: ['https://timewall.io', 'https://www.timewall.io'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/timewall?userID={userID}&transactionID={transactionID}&revenue={revenue}&currencyAmount={currencyAmount}&hash={hash}&type={type}',
+    buildWallUrl({ userId, env }) {
+      return env.TIMEWALL_WALL_URL.replaceAll('{userId}', encodeURIComponent(userId));
+    },
+    parse({ query, env, ip }) {
+      const type = q(query, 'type') || 'credit';
+      const reversal = type === 'chargeback';
+      const share = readShare(env, 'timewall');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: q(query, 'revenue'),
+        currency: q(query, 'currencyAmount'),
+        share,
+      });
+      const allow = String(env.TIMEWALL_POSTBACK_IPS || '173.44.49.203').split(',').map((item) => item.trim()).filter(Boolean);
+      return {
+        userId: q(query, 'userID'),
+        transactionId: q(query, 'transactionID'),
+        referenceId: q(query, 'transactionID'),
+        kind: reversal ? 'reversal' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(q(query, 'revenue')),
+        test: false,
+        fraudFlags: reconcileFlags([], q(query, 'revenue'), q(query, 'currencyAmount'), share),
+        ipAllowlist: allow,
+        verified: safeEqual(timewallHash(q(query, 'userID'), q(query, 'revenue'), env.TIMEWALL_SECRET), q(query, 'hash'))
+          && ipAllowed(ip, allow),
+      };
+    },
+  },
+  {
+    id: 'primesurveys',
+    name: 'Prime Surveys',
+    category: 'surveys',
+    requiredEnv: ['PRIME_SURVEYS_APP_KEY', 'PRIME_SURVEYS_POSTBACK_SECRET'],
+    frameHosts: ['https://surveys.primesurveys.com'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/primesurveys?user_id={user_id}&transaction_id={transaction_id}&payout={payout}&status={status}&secret={secret}',
+    buildWallUrl({ userId, env }) {
+      const url = new URL('https://surveys.primesurveys.com/');
+      url.searchParams.set('app', env.PRIME_SURVEYS_APP_KEY);
+      url.searchParams.set('uuid', userId);
+      return url.toString();
+    },
+    parse({ query, env }) {
+      const status = q(query, 'status') || '1';
+      const reversal = status === '2' || status === 'reversed' || num(q(query, 'payout')) < 0;
+      const share = readShare(env, 'primesurveys');
+      const diamonds = diamondsFromUsd(q(query, 'payout', 'amount_usd'), share);
+      return {
+        userId: q(query, 'user_id', 'uuid'),
+        transactionId: q(query, 'transaction_id', 'tx_id'),
+        referenceId: q(query, 'transaction_id', 'tx_id'),
+        kind: reversal ? 'reversal' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(q(query, 'payout', 'amount_usd')),
+        test: false,
+        fraudFlags: [],
+        verified: safeEqual(q(query, 'secret'), env.PRIME_SURVEYS_POSTBACK_SECRET),
+      };
+    },
+  },
+  {
+    id: 'tapresearch',
+    name: 'TapResearch',
+    category: 'surveys',
+    requiredEnv: ['TAPRESEARCH_API_TOKEN', 'TAPRESEARCH_SECRET', 'TAPRESEARCH_WALL_URL'],
+    frameHosts: ['https://www.tapresearch.com'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/tapresearch',
+    buildWallUrl({ userId, env }) {
+      const template = String(env.TAPRESEARCH_WALL_URL || '');
+      if (template.includes('{userId}')) return template.replaceAll('{userId}', encodeURIComponent(userId));
+      const url = new URL(template);
+      url.searchParams.set('uid', userId);
+      return url.toString();
+    },
+    parse({ query, env, requestUrl, ip }) {
+      const share = readShare(env, 'tapresearch');
+      const revenue = q(query, 'revenue');
+      const payoutAmount = q(query, 'payout_amount');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: revenue,
+        currency: payoutAmount,
+        share,
+      });
+      const reversal = num(revenue) < 0 || num(payoutAmount) < 0;
+      const tokenOk = safeEqual(q(query, 'api_token'), env.TAPRESEARCH_API_TOKEN);
+      return {
+        userId: q(query, 'uid'),
+        transactionId: q(query, 'cpid'),
+        referenceId: q(query, 'cpid'),
+        kind: reversal ? 'reversal' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(revenue),
+        test: false,
+        fraudFlags: reconcileFlags([], revenue, payoutAmount, share),
+        ipAllowlist: ['34.198.225.203', '3.88.121.21', '3.89.214.250', '3.92.129.242'],
+        verified: tokenOk && tapresearchCallbackValid(requestUrl, env.TAPRESEARCH_SECRET) && ipAllowed(ip, ['34.198.225.203', '3.88.121.21', '3.89.214.250', '3.92.129.242']),
+      };
+    },
+  },
+  {
+    id: 'rapidoreach',
+    name: 'RapidoReach',
+    category: 'surveys',
+    requiredEnv: ['RAPIDOREACH_APP_ID', 'RAPIDOREACH_APP_KEY', 'RAPIDOREACH_SECRET'],
+    frameHosts: ['https://www.rapidoreach.com'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/rapidoreach?transactionId={transactionId}&endUserId={endUserId}&status={status}&currencyAmt={currencyAmt}&amt={amt}&offerHash={offerHash}&txnHash={txnHash}&test={test}',
+    buildWallUrl({ userId, env }) {
+      // RapidoReach rejects a hyphen in the internal user id. The callback
+      // restores the UUID hyphens before the ledger lookup.
+      const internalUserId = String(userId).replace(/-/g, '');
+      const uid = rapidoreachUid(internalUserId, env.RAPIDOREACH_APP_ID, env.RAPIDOREACH_APP_KEY);
+      return `https://www.rapidoreach.com/ofw/?userId=${encodeURIComponent(uid)}`;
+    },
+    parse({ query, env, ip }) {
+      const status = (q(query, 'status', 'cmd') || '').toUpperCase();
+      const transactionId = q(query, 'transactionId');
+      const share = readShare(env, 'rapidoreach');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: q(query, 'amt'),
+        currency: q(query, 'currencyAmt'),
+        share,
+      });
+      const reversal = status === 'R' || num(q(query, 'currencyAmt')) < 0 || num(q(query, 'amt')) < 0;
+      const screenout = status === 'F' || status === 'P';
+      const test = q(query, 'test') === '1' || transactionId.startsWith('TEST-');
+      const allow = [
+        '62.171.147.161',
+        '161.97.78.55',
+        '173.212.227.149',
+        '75.119.139.250',
+        '75.119.139.251',
+        '89.250.70.73',
+      ];
+      const hashesOk = safeEqual(q(query, 'offerHash'), rapidoreachOfferHash(transactionId, env.RAPIDOREACH_APP_KEY))
+        && safeEqual(q(query, 'txnHash'), rapidoreachTxnHash(transactionId, env.RAPIDOREACH_SECRET));
+      return {
+        userId: rapidoreachInternalUserId(q(query, 'endUserId'), env.RAPIDOREACH_APP_ID),
+        transactionId,
+        referenceId: transactionId,
+        kind: reversal ? 'reversal' : screenout ? 'screenout' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : screenout ? 0 : diamonds,
+        payoutUsd: num(q(query, 'amt')),
+        test,
+        fraudFlags: reconcileFlags([], q(query, 'amt'), q(query, 'currencyAmt'), share),
+        ipAllowlist: allow,
+        verified: hashesOk && ipAllowed(ip, allow),
+      };
+    },
+  },
+];
+
+function rapidoreachInternalUserId(raw, appId) {
+  const value = String(raw || '');
+  const suffix = `-${appId}-`;
+  const internal = value.includes(suffix) ? value.slice(0, value.indexOf(suffix)) : value;
+  const compact = internal.replace(/-/g, '');
+  if (/^[0-9a-f]{32}$/i.test(compact)) {
+    return `${compact.slice(0, 8)}-${compact.slice(8, 12)}-${compact.slice(12, 16)}-${compact.slice(16, 20)}-${compact.slice(20)}`.toLowerCase();
+  }
+  return internal;
+}
+
+function adgateIps(env) {
+  const configured = String(env.ADGATE_POSTBACK_IPS || '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (configured.length) return configured;
+  return [
+    '52.42.57.125',
+    '54.186.70.83',
+    '52.39.181.185',
+    '54.190.14.75',
+    '52.11.36.128',
+    '54.191.9.88',
+    '3.21.111.51',
+    '3.135.140.42',
+    '3.133.245.65',
+  ];
+}
+
+export function getProvider(id) {
+  return OFFERWALL_PROVIDERS.find((provider) => provider.id === id) || null;
+}
+
+export function enabledProviders(env = process.env) {
+  return OFFERWALL_PROVIDERS.filter((provider) => envSet(env, provider.requiredEnv));
+}
+
+export function providerFrameHosts() {
+  return [...new Set(OFFERWALL_PROVIDERS.flatMap((provider) => provider.frameHosts))];
+}
+
+export { envSet };
