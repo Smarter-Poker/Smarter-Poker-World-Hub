@@ -85,10 +85,11 @@ async function resolveBoxArticle(box) {
         const articleAge = Date.now() - new Date(article.published_at).getTime();
         const twoHoursMs = 2 * 60 * 60 * 1000;
         if (articleAge > twoHoursMs) {
-            const { data: crossSource, error: crossError } = await getSupabase()
+            let crossQuery = getSupabase()
                 .from('poker_news')
-                .select(SOURCE_BOX_SELECT)
-                .textSearch('search_vector', "'mspt'", { config: 'english' })
+                .select(SOURCE_BOX_SELECT);
+            crossQuery = crossQuery.textSearch('search_vector', "'mspt'", { config: 'english' });
+            const { data: crossSource, error: crossError } = await crossQuery
                 .eq('is_published', true)
                 .order('published_at', { ascending: false })
                 .limit(1)

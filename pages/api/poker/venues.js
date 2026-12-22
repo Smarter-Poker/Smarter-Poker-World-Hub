@@ -1113,7 +1113,7 @@ export default async function handler(req, res) {
 
                   if (!dbErr && (offset > 0 || (dbVenues && dbVenues.length > 0))) {
                       const returnedLen = (dbVenues || []).length;
-                      hasMore = returnedLen === maxResults;
+                      hasMore = (dbVenues || []).length === maxResults;
                       if (Number.isFinite(dbCount)) {
                           matchedCount = dbCount;
                       } else if (offset === 0 && returnedLen < maxResults) {
