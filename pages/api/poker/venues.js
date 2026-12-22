@@ -1027,7 +1027,7 @@ export default async function handler(req, res) {
                   const wantsEventType = Boolean(effectiveType) && ['series', 'tour'].includes(effectiveType);
                   const roomListing = !wantsEventType && !(search && !effectiveType);
                   const applyVenueQueryFilters = (baseQuery) => {
-                      let filtered = (roomListing ? applyListedRoomFilter : applyPublicVenueFilter)(baseQuery);
+                      let q = (roomListing ? applyListedRoomFilter : applyPublicVenueFilter)(baseQuery);
                       const useBoundingBox = !!(effectiveLat && effectiveLng && effectiveRadius);
 
                       if (useBoundingBox) {
@@ -1037,7 +1037,7 @@ export default async function handler(req, res) {
                           if (Number.isFinite(userLat) && Number.isFinite(userLng) && Math.abs(userLat) <= 89.5 && Math.abs(userLng) <= 180) {
                               const latDelta = (radiusMi / 69) * 1.2;
                               const lngDelta = (radiusMi / (69 * Math.max(0.05, Math.cos(userLat * Math.PI / 180)))) * 1.2;
-                              filtered = filtered.gte('latitude', userLat - latDelta)
+                              q = q.gte('latitude', userLat - latDelta)
                                   .lte('latitude', userLat + latDelta)
                                   .gte('longitude', userLng - lngDelta)
                                   .lte('longitude', userLng + lngDelta);
@@ -1045,25 +1045,25 @@ export default async function handler(req, res) {
                       } else {
                           if (state) {
                               const normSt = normalizeUsStateCode(state);
-                              filtered = filtered.ilike('state', normSt || (state.length === 2 ? state.toUpperCase() : `%${state.replace(/[%_\\]/g, '')}%`));
+                              q = q.ilike('state', normSt || (state.length === 2 ? state.toUpperCase() : `%${state.replace(/[%_\\]/g, '')}%`));
                           } else if (lat && lng && user_state) {
-                              filtered = filtered.ilike('state', user_state.toUpperCase());
+                              q = q.ilike('state', user_state.toUpperCase());
                           }
                       }
 
                       if (city && !useBoundingBox) {
-                          filtered = filtered.ilike('city', `%${city}%`);
+                          q = q.ilike('city', `%${city}%`);
                       }
                       if (effectiveType) {
                           if (effectiveType === 'poker_club' || effectiveType === 'card_room') {
-                              filtered = filtered.in('venue_type', ['poker_club', 'card_room']);
+                              q = q.in('venue_type', ['poker_club', 'card_room']);
                           } else {
-                              filtered = filtered.eq('venue_type', effectiveType);
+                              q = q.eq('venue_type', effectiveType);
                           }
                       }
-                      if (tournaments === 'true') filtered = filtered.eq('has_tournaments', true);
-                      if (featured === 'true') filtered = filtered.eq('is_featured', true);
-                      if (commander_only === 'true') filtered = filtered.eq('commander_enabled', true);
+                      if (tournaments === 'true') q = q.eq('has_tournaments', true);
+                      if (featured === 'true') q = q.eq('is_featured', true);
+                      if (commander_only === 'true') q = q.eq('commander_enabled', true);
                       if (search) {
                           const rawTrimmed = search.trim().slice(0, 200);
                           const cityStateMatch = rawTrimmed.match(/^([^,]+),\s*(.+)$/);
@@ -1073,40 +1073,39 @@ export default async function handler(req, res) {
                               const statePart = cityStateMatch[2].trim().replace(/[()'\";%_\\]/g, '').replace(/\s+/g, ' ').trim();
                               const stateAbbrev = resolveStateAbbrev(statePart);
                               if (!(effectiveLat && effectiveLng)) {
-                                  if (cityPart) filtered = filtered.ilike('city', `%${cityPart}%`);
-                                  if (stateAbbrev) filtered = filtered.ilike('state', stateAbbrev);
-                                  else if (statePart) filtered = filtered.ilike('state', `%${statePart}%`);
+                                  if (cityPart) q = q.ilike('city', `%${cityPart}%`);
+                                  if (stateAbbrev) q = q.ilike('state', stateAbbrev);
+                                  else if (statePart) q = q.ilike('state', `%${statePart}%`);
                               }
                           } else {
                               const sanitizedSearch = rawTrimmed.replace(/[()'\",.;%_\\]/g, '').trim();
                               const searchStateAbbrev = resolveStateAbbrev(sanitizedSearch);
                               if (searchStateAbbrev) {
-                                  filtered = filtered.ilike('state', searchStateAbbrev);
+                                  q = q.ilike('state', searchStateAbbrev);
                               } else if (sanitizedSearch) {
-                                  filtered = filtered.or(`name.ilike.%${sanitizedSearch}%,city.ilike.%${sanitizedSearch}%,address.ilike.%${sanitizedSearch}%,state.ilike.%${sanitizedSearch}%`);
+                                  q = q.or(`name.ilike.%${sanitizedSearch}%,city.ilike.%${sanitizedSearch}%,address.ilike.%${sanitizedSearch}%,state.ilike.%${sanitizedSearch}%`);
                               }
                           }
                       }
 
                       if (viewportBounds) {
-                          filtered = filtered.gte('latitude', viewportBounds.south)
+                          q = q.gte('latitude', viewportBounds.south)
                               .lte('latitude', viewportBounds.north);
-                          filtered = viewportBounds.east >= viewportBounds.west
-                              ? filtered.gte('longitude', viewportBounds.west).lte('longitude', viewportBounds.east)
-                              : filtered.or(`longitude.gte.${viewportBounds.west},longitude.lte.${viewportBounds.east}`);
+                          q = viewportBounds.east >= viewportBounds.west
+                              ? q.gte('longitude', viewportBounds.west).lte('longitude', viewportBounds.east)
+                              : q.or(`longitude.gte.${viewportBounds.west},longitude.lte.${viewportBounds.east}`);
                       }
-                      return filtered;
+                      return q;
                   };
 
                   // Wave 5 CPU optimization: on page 0 (`offset === 0`), omit `{ count: 'exact' }`
                   // so any filtered result returning fewer than `maxResults` rows resolves
                   // `matchedCount` in a single pass with zero full-table count scan. Only
                   // execute a lightweight `head: true` count query when page 0 fills `maxResults`.
-                  let q = applyVenueQueryFilters(
-                      getSupabase()
-                          .from('poker_venues')
-                          .select(PUBLIC_VENUE_SELECT, offset > 0 ? { count: 'exact' } : undefined)
-                  );
+                  const venueSelectQuery = offset > 0
+                      ? getSupabase().from('poker_venues').select(PUBLIC_VENUE_SELECT, { count: 'exact' })
+                      : getSupabase().from('poker_venues').select(PUBLIC_VENUE_SELECT);
+                  let q = applyVenueQueryFilters(venueSelectQuery);
                   q = q.order('trust_score', { ascending: false, nullsFirst: false }).range(offset, offset + maxResults - 1);
                   q = q.order('id', { ascending: true });
                   const { data: dbVenues, error: dbErr, count: dbCount } = await q;
@@ -1114,11 +1113,10 @@ export default async function handler(req, res) {
                   if (!dbErr && (offset > 0 || (dbVenues && dbVenues.length > 0))) {
                       const returnedLen = (dbVenues || []).length;
                       hasMore = (dbVenues || []).length === maxResults;
-                      if (Number.isFinite(dbCount)) {
-                          matchedCount = dbCount;
-                      } else if (offset === 0 && returnedLen < maxResults) {
+                      matchedCount = Number.isFinite(dbCount) ? dbCount : null;
+                      if (matchedCount === null && offset === 0 && returnedLen < maxResults) {
                           matchedCount = returnedLen;
-                      } else {
+                      } else if (matchedCount === null) {
                           const headRes = await applyVenueQueryFilters(
                               getSupabase()
                                   .from('poker_venues')

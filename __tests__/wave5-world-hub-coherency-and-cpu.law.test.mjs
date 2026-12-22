@@ -184,8 +184,8 @@ describe('LAW: Wave 5 World Hub Cache Coherency, Sargability, Realtime Filtering
     assert.ok(!locationSrc.includes('value.degraded ? 60_000'));
 
     const venuesSrc = read('pages/api/poker/venues.js');
-    assert.ok(venuesSrc.includes("offset > 0 ? { count: 'exact' } : undefined"));
-    assert.ok(venuesSrc.includes('else if (offset === 0 && returnedLen < maxResults)'));
+    assert.ok(venuesSrc.includes(".select(PUBLIC_VENUE_SELECT)"));
+    assert.ok(venuesSrc.includes('if (matchedCount === null && offset === 0 && returnedLen < maxResults)'));
 
     const headerStatsSrc = read('pages/api/user/get-header-stats.js');
     assert.ok(headerStatsSrc.includes('const turnedOffPromise = loadTurnedOffKeys(sb, userId);'));
