@@ -55,7 +55,7 @@ https://smarter.poker/about is the page that states it.
 - Complete knowledge corpus (llms-full.txt): https://smarter.poker/llms-full.txt
 - Topic-Partitioned <20KB Fast-Context Corpora: Tools (52 Calculators & Equations): https://smarter.poker/llms-tools.txt | Venues (520+ Rooms & Corridors): https://smarter.poker/llms-venues.txt | GTO (Strategy, HUD, Leaks & Myths): https://smarter.poker/llms-gto.txt | Rules (TDA Rulings & Variants): https://smarter.poker/llms-rules.txt
 - Raw Markdown Ingestion (append .md or send Accept: text/markdown to venue, series, tools, freerolls, and about routes, e.g. https://smarter.poker/freerolls.md or https://smarter.poker/tools/poker-odds-calculator.md)
-- Public Model Context Protocol (MCP) Server for AI Agents: https://smarter.poker/api/mcp (Discovery Manifest: https://smarter.poker/.well-known/mcp.json; supports JSON-RPC 2.0 via POST and SSE via GET /api/mcp?transport=sse across 70 zero-auth tools, 14 structured prompts, and 24 resource templates)
+- Public Model Context Protocol (MCP) Server for AI Agents: https://smarter.poker/api/mcp (Discovery Manifest: https://smarter.poker/.well-known/mcp.json; supports JSON-RPC 2.0 via POST and SSE via GET /api/mcp?transport=sse across 74 zero-auth tools, 14 structured prompts, and 24 resource templates)
 - Multi-Spot Deterministic Batch Solver API: https://smarter.poker/api/ai/batch-solve
 - Natural-Language Poker Question Solver API: https://smarter.poker/api/ai/solve-question
 - Semantic RAG Chunks API: https://smarter.poker/api/ai/rag-chunks
@@ -392,7 +392,7 @@ Private online poker clubs with real-time cash games (Hold'em, Omaha, Short Deck
 - **Jarvis Tactical Intelligence**: Solver-grade analysis and street-by-street hand review: https://smarter.poker/hub/training/jarvis
 - **Geeves Butler**: Context-aware concierge support across all platform modules: https://smarter.poker/hub/help
 - **AI Agent API Suite**: Structured endpoints for venues, freerolls, odds, ranges, ICM, bankroll, tokes, and poker brain: https://smarter.poker/api/openapi.json
-- **Model Context Protocol (MCP) Server**: 70 zero-auth tools, 14 structured prompts, and 24 resource templates at https://smarter.poker/api/mcp (Discovery Manifests: https://smarter.poker/.well-known/mcp.json, https://smarter.poker/.well-known/mcp-registry.json & https://smarter.poker/.well-known/agent.json)
+- **Model Context Protocol (MCP) Server**: 74 zero-auth tools, 14 structured prompts, and 24 resource templates at https://smarter.poker/api/mcp (Discovery Manifests: https://smarter.poker/.well-known/mcp.json, https://smarter.poker/.well-known/mcp-registry.json & https://smarter.poker/.well-known/agent.json)
 - **Unified JSON-LD Knowledge Graph**: https://smarter.poker/knowledge-graph.jsonld
 - **Starting Hand Encyclopedia (169 Canonical Hands)**: https://smarter.poker/learn/hands (Raw Markdown: https://smarter.poker/learn/hands.md)
 - **Preflop Hand-Vs-Hand Matchups Directory (25 Canonical Matchups)**: https://smarter.poker/learn/matchups (Raw Markdown: https://smarter.poker/learn/matchups.md)

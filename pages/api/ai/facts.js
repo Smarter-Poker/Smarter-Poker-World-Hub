@@ -12,6 +12,7 @@ import { academyCounts } from '../../../src/content/academy/publicCounts.mjs';
  */
 import { SNAPSHOT_VENUE_STATS } from '../../../src/lib/venueCount.mjs';
 import { getVenueStats } from '../../../src/lib/server/venueStats.mjs';
+import { MCP_TOOLS } from '../../../src/lib/mcp/mcpServer.mjs';
 
 /**
  * The fact sheet for one set of venue stats: live from src/lib/server/venueStats.mjs
@@ -31,7 +32,7 @@ export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS) {
       linkedin: 'https://www.linkedin.com/in/daniel-bekavac-78060944a/',
     },
     calculatorsCount: 52,
-    mcpToolsCount: 70,
+    mcpToolsCount: MCP_TOOLS.length,
     streamerCommandsCount: 44,
     pokerAcademyUrl: 'https://smarter.poker/hub/poker-academy',
     pokerAcademyMarkdownUrl: 'https://smarter.poker/hub/poker-academy.md',

@@ -10,6 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { COMMANDER_CITY_MARKETS, getCityTournamentsHref } from '../../src/content/commander/cityMarkets.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE_URL = (process.env.SITE_URL || 'https://smarter.poker').replace(/\/$/, '');
@@ -58,7 +59,18 @@ async function main() {
       process.exit(1);
     }
   }
-  console.log(`[full-live-audit] Phase 59 Routes & .md Mirrors: ${PHASE59_PROBES.length}/${PHASE59_PROBES.length} HTTP 200`);
+  console.log(`[full-live-audit] Club Commander Growth & Open Data Routes: ${PHASE59_PROBES.length}/${PHASE59_PROBES.length} HTTP 200`);
+
+  // 2b. Verify every Club Commander city market's outbound daily-tournaments link returns HTTP 200
+  const cityLinks = [...new Set(COMMANDER_CITY_MARKETS.map((m) => getCityTournamentsHref(m)))];
+  for (const href of cityLinks) {
+    const r = await fetch(`${BASE_URL}${href}`, { redirect: 'manual' });
+    if (r.status !== 200) {
+      console.error(`[full-live-audit] FAIL city outbound link ${href}: status=${r.status}`);
+      process.exit(1);
+    }
+  }
+  console.log(`[full-live-audit] Club Commander City Outbound Tournament Links: ${cityLinks.length}/${cityLinks.length} HTTP 200`);
 
   // 3. /api/ai/facts verification
   const factsRes = await fetch(`${BASE_URL}/api/ai/facts`);
@@ -68,13 +80,25 @@ async function main() {
   }
   const facts = await factsRes.json();
   const cityCount = facts?.clubCommander?.cityMarkets?.length || 0;
-  if (cityCount < 25 || !facts?.clubCommander?.demoUrl || !facts?.clubCommander?.badgesUrl) {
-    console.error(`[full-live-audit] FAIL /api/ai/facts: cityMarkets=${cityCount}, demoUrl=${facts?.clubCommander?.demoUrl}`);
+  const intlCount = facts?.clubCommander?.internationalCityMarkets?.length || 0;
+  if (cityCount < 25 || intlCount < 8 || !facts?.clubCommander?.demoUrl || !facts?.clubCommander?.badgesUrl) {
+    console.error(`[full-live-audit] FAIL /api/ai/facts: cityMarkets=${cityCount}, intl=${intlCount}`);
     process.exit(1);
   }
-  console.log(`[full-live-audit] /api/ai/facts: OK (cityMarkets=${cityCount}, demo/templates/badges/compare present)`);
 
-  // 4. /api/mcp smoke test for get_club_commander_info
+  // 4. /api/mcp smoke test + tool count parity
+  const mcpListRes = await fetch(`${BASE_URL}/api/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+  });
+  const mcpList = await mcpListRes.json();
+  const actualMcpCount = mcpList?.result?.tools?.length || 0;
+  if (facts.mcpToolsCount !== actualMcpCount) {
+    console.error(`[full-live-audit] FAIL MCP count drift: facts=${facts.mcpToolsCount} vs live=${actualMcpCount}`);
+    process.exit(1);
+  }
+  console.log(`[full-live-audit] /api/ai/facts: OK (cityMarkets=${cityCount}, intl=${intlCount}, mcpToolsCount=${facts.mcpToolsCount})`);
   const mcpRes = await fetch(`${BASE_URL}/api/mcp`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
