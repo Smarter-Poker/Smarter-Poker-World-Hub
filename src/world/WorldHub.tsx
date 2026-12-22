@@ -568,7 +568,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
     // Save a stable ID instead of a position. A late preference load can
     // remove the card or shift its index while the deck is already mounted.
     const accountId = avatarUser?.id ?? null;
-    useWorldTour(section || 'poker', accountId, router.isReady && tutorialReady && introComplete && router.query?.guide !== 'club-commander');
+    useWorldTour(!section ? 'poker' : null, accountId, !section && router.isReady && tutorialReady && introComplete && router.query?.guide !== 'club-commander');
     const entry = useMemo(() => ({
         id: hubReturnCard(section, accountId),
     }), [section, accountId, homeReset]);

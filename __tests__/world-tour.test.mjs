@@ -26,7 +26,7 @@ async function fixture() {
     },
   };
   const replies = [];
-  const window = { setTimeout: () => 1, clearTimeout() {}, SmarterFirstTable: host, SmarterWorldTours: host };
+  const window = { setTimeout: () => 1, clearTimeout() {}, SmarterFirstTable: host };
   const context = createContext({
     window,
     localStorage: { getItem: (k) => cache.get(k), setItem: (k, v) => cache.set(k, v) },
@@ -63,16 +63,18 @@ async function fixture() {
   };
 }
 
-test('each world has its own admission and replay never claims a visit', async () => {
+test('only the poker world tour runs; training and media overview tours are disabled', async () => {
   const { run, cache, calls, replies } = await fixture();
-  replies.push({ admitted: true }, { admitted: false }, { admitted: true });
+  replies.push({ admitted: true });
   assert.equal(await run(), true);
   assert.equal(await run(), false);
   assert.equal(cache.get('sp:tour:v1:poker:first'), '1');
   assert.equal(await run({ world: 'training' }), false);
-  assert.equal(await run({ world: 'media' }), true);
-  assert.equal(await run({ world: 'training', manual: true }), true);
-  assert.deepEqual(calls, ['poker', 'media', 'training']);
+  assert.equal(await run({ world: 'media' }), false);
+  assert.equal(await run({ world: 'training', manual: true }), false);
+  assert.equal(await run({ world: 'media', manual: true }), false);
+  assert.equal(await run({ world: 'poker', manual: true }), true);
+  assert.deepEqual(calls, ['poker', 'poker']);
   assert.equal(await run({ world: 'unknown', manual: true }), false);
 });
 
@@ -81,8 +83,10 @@ test('a failed load, missing session, stale identity or inconclusive claim never
   replies.push({ status: 401 }, { status: 503 }, { admitted: 'yes' }, { admitted: true });
   assert.equal(await run({ token: () => null }), false);
   for (let i = 0; i < 3; i++) assert.equal(await run(), false);
-  delete window.SmarterWorldTours;
-  await assert.rejects(run({ world: 'media' }), /Unavailable/);
+  const host = window.SmarterFirstTable;
+  delete window.SmarterFirstTable;
+  await assert.rejects(run({ world: 'poker' }), /Unavailable/);
+  window.SmarterFirstTable = host;
   const waiting = run();
   switchUser();
   assert.equal(await waiting, false);
@@ -139,17 +143,11 @@ test('each Hub destination has an individually playable guide with complete full
   }
 });
 
-test('one tap cue per target, including both portal decks and all detailed lessons', () => {
+test('one tap cue per target in the poker tour and detailed lessons', () => {
   const lesson = read('public/first-table/host.js');
-  const decks = read('public/first-worlds/host.js');
   assert.match(lesson, /animation:touch [^;}]+ 1 both}/);
   assert.match(read('src/styles/tutorial.css'), /animation: spTutorialPulse [^;]+ 1 both;/);
   assert.doesNotMatch(lesson, /animation:(?:touch|ping)[^;}]*infinite/);
-  for (const key of ['point', 'press']) {
-    const cues = [...decks.matchAll(new RegExp('animation:' + key + ' ([^;}]+)', 'g'))];
-    assert.ok(cues.length > 0);
-    for (const cue of cues) assert.match(cue[1], / 1 both$/);
-  }
 });
 
 test('install guides teach the correct browser, confirmation and installed product without a claim', async () => {

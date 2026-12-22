@@ -190,6 +190,21 @@ test('the real Hub drawer links to Arena, opens the wallet and retains non-Hub m
   const [walletButton] = search('wallet');
   act(() => walletButton.props.onClick());
   assert.equal(wallet, 1);
+  router.query = { section: 'training' };
+  act(() => tree.update(view()));
+  assert.equal(
+    tree.root.findAll(node => node.type === 'button' && node.props['aria-label']?.startsWith('Watch Tutorial')).length,
+    0,
+    'Training overview tutorial is removed from the Hub lobby drawer'
+  );
+  router.query = { section: 'media' };
+  act(() => tree.update(view()));
+  assert.equal(
+    tree.root.findAll(node => node.type === 'button' && node.props['aria-label']?.startsWith('Watch Tutorial')).length,
+    0,
+    'Social Media overview tutorial is removed from the Hub lobby drawer'
+  );
+  delete router.query;
   router.pathname = router.asPath = '/hub/help';
   act(() => tree.update(view()));
   assert.equal(search('cashier').length, 0);
