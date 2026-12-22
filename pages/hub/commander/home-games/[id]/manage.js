@@ -201,8 +201,8 @@ export default function ManageHomeGamePage() {
       // host was typing. Only an answer that refuses access closes it.
       if (!error?.refused && savedGroup.current?.id === id) { setStale(true); return; }
       savedGroup.current = null;
+      // The page itself says so and offers Try Again; a toast said it twice.
       setReadError(true);
-      toast.error(error?.message || 'Failed To Load Management Data');
     } finally {
       if (!retired()) setLoading(false);
     }

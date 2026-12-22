@@ -144,7 +144,9 @@ test('the host manage page', async ({ browser, baseURL }) => {
   await usable(page.getByRole('button', { name: called('Schedule Game') }).first(), 'the manage page: Schedule Game');
   const tabs = ['Game Night Mode', 'Upcoming Games', 'Tournaments', 'Game Planner', `Members (3)`, 'Audience', 'Finances', 'Settings'];
   for (const name of tabs) {
-    const tab = page.getByRole('button', { name: called(name) }).or(page.getByRole('tab', { name: called(name) })).first();
+    // Audience carries its count in the name once somebody has saved the game.
+    const label = name === 'Audience' ? /^Audience/i : called(name);
+    const tab = page.getByRole('button', { name: label }).or(page.getByRole('tab', { name: label })).first();
     await usable(tab, `the manage page tab ${name}`);
     await tab.click();
     await expect(main).not.toHaveText('');
@@ -374,7 +376,7 @@ test('host actions: a lost refresh keeps the console, and failed sections say so
   await page.goto(managePath);
   await expect(page.getByRole('region', { name: 'Past Games' })).toContainText('Completed');
   await expect(page.getByRole('button', { name: /^Delete Game Scheduled For/i })).toHaveCount(1);
-  await page.getByRole('button', { name: called('Audience') }).click();
+  await page.getByRole('button', { name: /^Audience/i }).click(); // its count is part of the name
   await expect(page.getByText('And 2 Others Who Have Not Joined Or Followed')).toBeVisible();
   await page.getByRole('button', { name: called('Finances') }).click();
   await expect(page.getByText(/Could Not Load Escrow/)).toBeVisible();
