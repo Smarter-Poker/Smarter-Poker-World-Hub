@@ -1710,6 +1710,9 @@ function resolveSafeHubRedirectPath(pageKey, pathProp) {
   return `/hub/${key}`;
 }
 
+const isClubArenaHref = (href) =>
+  typeof href === 'string' && (href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(href));
+
 export default function HubPageSummary({ page, path, as = 'h2' }) {
   // Entries whose copy states a room count read it inside this page's read.
   const withPageStats = useWithVenueStats();
@@ -1767,9 +1770,15 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
       <ul className="sd-hub-summary__list">
         {entry.links.map((link) => (
           <li key={link.href} className={`${HUB_SUMMARY_KIT_CLASSES.tile} sd-hub-summary__tile`}>
-            <Link href={link.href} className="sd-hub-summary__link">
-              {link.name}
-            </Link>
+            {isClubArenaHref(link.href) ? (
+              <a href={link.href} className="sd-hub-summary__link">
+                {link.name}
+              </a>
+            ) : (
+              <Link href={link.href} className="sd-hub-summary__link">
+                {link.name}
+              </Link>
+            )}
             <span className="sd-hub-summary__text">{link.text}</span>
           </li>
         ))}

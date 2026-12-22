@@ -146,7 +146,7 @@ async function autoSuspendForFraud(supabaseAdmin, { userId, clubId, reason, ip }
         // Notify owner
         if (owner) {
             const { notifyUser } = require('./notify');
-            notifyUser(supabaseAdmin, {
+            await notifyUser(supabaseAdmin, {
                 userId: owner.user_id,
                 type: 'fraud_alert',
                 title: '🛡️ Anti-Fraud Alert',

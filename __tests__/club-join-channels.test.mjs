@@ -8,6 +8,7 @@ import * as digest from '../src/lib/push/push-digest.mjs';
 import { deliverClubJoinEmails } from '../src/lib/push/clubJoinEmail.mjs';
 import { buildWebPushPayload } from '../src/lib/push/web-push.js';
 import { buildFcmMessage } from '../src/lib/push/fcm.js';
+import { formatNotificationDisplayText } from '../src/lib/notifications/operationalCopy.mjs';
 import { sendJoinAlerts } from '../src/lib/push/joinDeviceDelivery.mjs';
 import { loadNotificationPushFacts } from '../src/lib/notifications/turnedOff.mjs';
 
@@ -140,6 +141,7 @@ async function dispatch({ count = 1, channels = {}, mute = false, fail = false, 
         routeOperationalPushRows: async () => ({ remaining: rows, routed: 0, pending: 0 }),
         isAccountingPush: () => false, isTournamentReminder: () => false, mayDeliverNotification: () => true,
         SUBSCRIPTION_COLUMNS: 'id', isReceiptEvent: () => false, withDeviceReceipt: p => p,
+        formatNotificationDisplayText,
         notePushAccepted: async () => false, sendPush: async (_, p, options) => { sent.push({ ...p, ttl: options?.ttl }); return { ok: true }; },
     }, fast ? 'dispatchClaimedJoins' : 'handler');
     const res = response();

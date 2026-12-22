@@ -16,7 +16,10 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { enrichOperationalResolution } from '../../../src/lib/notifications/operationalResolution.mjs';
-import { formatNotificationDisplayText } from '../../../src/lib/notifications/operationalCopy.mjs';
+import {
+    enforceNotificationTitleCase,
+    formatNotificationDisplayText,
+} from '../../../src/lib/notifications/operationalCopy.mjs';
 import { enrichClubJoinNotices } from '../../../src/lib/notifications/clubJoinNotice.mjs';
 import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
@@ -50,55 +53,10 @@ import { callerSupabase } from '../../../src/lib/server/callerSupabase';
  *     'club/union' -> 'Club/Union') instead of only the first fragment.
  */
 const formatOperationalFeedText = formatNotificationDisplayText;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function enforceTitleCase(str) {
-    if (!str) return '';
-    return String(str)
-        .split(' ')
-        .map((word, idx, words) => {
-            if (!word) return word;
-            const trimmed = word
-                .replace(/^[("'\u2018\u201c[\]{}<>`]+/, '')
-                .replace(/[)"'\u2019\u201d[\]{}<>`,.;:!?]+$/, '');
-            if (!trimmed) return word;
-            // Preserve URLs, relative paths, @handles, code/SQL filenames, domains, and UUIDs verbatim.
-            if (
-                trimmed.includes('://') ||
-                trimmed.startsWith('/') ||
-                trimmed.startsWith('@') ||
-                /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed) ||
-                /\.(?:sql|mjs|cjs|jsx?|tsx?|json|ya?ml|md|sh|py)$/i.test(trimmed) ||
-                /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/.*)?$/i.test(trimmed) && /\.(?:com|poker|io|net|org|dev|co|gov|edu|app|cloud|ai)\b/i.test(trimmed)
-            ) {
-                return word;
-            }
-            // Preserve parenthesised lowercase hex git SHAs `(abcdefab)` and entity tag hex prefixes `[table aabbccdd]`.
-            if (/^\([0-9a-f]{7,40}\)[.,;:!?]*$/.test(word)) return word;
-            if (/^[0-9a-f]{7,40}$/.test(trimmed) && idx > 0) {
-                const prevCore = (words[idx - 1] || '').replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '').toLowerCase();
-                if (prevCore === 'table' || prevCore === 'tournament' || prevCore === 'club' ||
-                    prevCore === 'hand' || prevCore === 'commit' || prevCore === 'sha') {
-                    return word;
-                }
-            }
-            // Already an acronym / deliberately capitalised, or numeric magnitude token (`$35K`, `$100M`, `5X`, `PLO5`).
-            const letters = word.replace(/[^A-Za-z]/g, '');
-            if (letters.length >= 2 && letters === letters.toUpperCase()) return word;
-            if (letters.length >= 1 && /[0-9]/.test(word) && letters === letters.toUpperCase()) return word;
-            // Capitalise each alphanumeric/alphabetic run: handles hyphens, slashes, dots.
-            //   1. A run containing a digit (`p95`, `v2`, `a224b68ae`) is a name/identifier,
-            //      not an English word — leave it untouched (matches worker/index.js).
-            //   2. A run directly after an apostrophe (`week's`, `don't`) or an inline
-            //      parenthetical plural suffix (`subscription(s)`) is not a new word.
-            return word.toLowerCase().replace(/[A-Za-z0-9]+/g, (run, offset, full) => {
-                if (/[0-9]/.test(run)) return run;
-                const prev = offset > 0 ? full[offset - 1] : '';
-                if (prev === "'" || prev === '\u2019') return run;
-                if (prev === '(' && offset >= 2 && /[A-Za-z0-9]/.test(full[offset - 2])) return run;
-                return run.charAt(0).toUpperCase() + run.slice(1);
-            });
-        })
-        .join(' ');
+    return enforceNotificationTitleCase(str);
 }
 
 // ── Server-side in-memory TTL cache (retired — always fresh) ─────────────────
@@ -338,7 +296,7 @@ export default async function handler(req, res) {
                     // BUG-FIX: Also check liker_id and commenter_id from legacy triggers
                     return n.actor_id || n.data?.actor_id || n.data?.sender_id || n.data?.friend_id || n.data?.liker_id || n.data?.commenter_id;
                 })
-                .filter(Boolean)
+                .filter(id => typeof id === 'string' && UUID_RE.test(id))
         )];
 
         // BUG-FIX: Old regex /^([A-Za-z]+\s+[A-Za-z]+)/ required TWO words,
@@ -464,7 +422,7 @@ export default async function handler(req, res) {
 
             // A poker alias is case-sensitive. Do not substitute an old signup
             // display name or title-case a player's chosen spelling.
-            const isJoin = (n.type === 'club_invite_joined' || n.type === 'member_joined') && n.data?.club_id;
+            const isJoin = (n.type === 'club_invite_joined' || n.type === 'member_joined') && (n.data?.club_id || n.data?.clubId) && !n.data?.group_id;
             const displayName = isJoin && profile?.username
                 ? profile.username
                 : enforceTitleCase(formatOperationalFeedText(displayNameRaw, n.type, n.data));
@@ -493,7 +451,7 @@ export default async function handler(req, res) {
             const row = {
                 ...n,
                 read: n.read === true || n.is_read === true,
-                title: typeof n.title === 'string' ? formatOperationalFeedText(n.title, n.type, n.data) : '',
+                title: typeof n.title === 'string' ? enforceTitleCase(formatOperationalFeedText(n.title, n.type, n.data)) : '',
                 message,
                 actor_avatar_url: profile?.avatar_url || null,
                 actor_name: displayName,

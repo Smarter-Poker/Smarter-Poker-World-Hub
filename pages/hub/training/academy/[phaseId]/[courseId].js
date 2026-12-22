@@ -684,6 +684,7 @@ export default function AcademyCoursePlayerPage({
   const goalTrack = progress?.enrollment?.goalTrack || 'live_cash';
   const showTrainingLink = href => href !== '/hub/training?category=MTT'
     || hasTournamentDrills;
+  const isClubArenaHref = href => typeof href === 'string' && (href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(href));
   const phase5Coaching = PHASE5_GOAL_TRACK_COACHING[goalTrack] || PHASE5_GOAL_TRACK_COACHING.live_cash;
   const phase5CourseNote = phase?.number === 5 ? getGoalTrackPhase5Note(goalTrack, course.id) : null;
   const courseQuizId = course.quizId || course.id;
@@ -1061,11 +1062,15 @@ export default function AcademyCoursePlayerPage({
                   ))}
                   {phase.number === 5 && <div>
                     <strong>{phase5Coaching.headline}</strong><p>{phase5Coaching.detail}</p>
-                    {showTrainingLink(phase5Coaching.ctaHref) && <Link href={phase5Coaching.ctaHref}>{phase5Coaching.ctaLabel}</Link>}
+                    {showTrainingLink(phase5Coaching.ctaHref) && (phase5Coaching.externalAnchor || isClubArenaHref(phase5Coaching.ctaHref)
+                      ? <a href={phase5Coaching.ctaHref}>{phase5Coaching.ctaLabel}</a>
+                      : <Link href={phase5Coaching.ctaHref}>{phase5Coaching.ctaLabel}</Link>)}
                   </div>}
                   {phase5CourseNote && <div data-goal-track-course-note={phase5CourseNote.courseId}>
                     <strong>{phase5CourseNote.headline}</strong><p>{phase5CourseNote.callout}</p>
-                    {showTrainingLink(phase5CourseNote.actionHref) && <Link href={phase5CourseNote.actionHref}>{phase5CourseNote.actionLabel}</Link>}
+                    {showTrainingLink(phase5CourseNote.actionHref) && (phase5CourseNote.externalAnchor || isClubArenaHref(phase5CourseNote.actionHref)
+                      ? <a href={phase5CourseNote.actionHref}>{phase5CourseNote.actionLabel}</a>
+                      : <Link href={phase5CourseNote.actionHref}>{phase5CourseNote.actionLabel}</Link>)}
                     {phase5CourseNote.courseId === 'course-5-4' && <Link href="/hub/training/academy/first-session-card">Print Your First Session Card</Link>}
                   </div>}
                 </div>

@@ -759,14 +759,16 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
         const current = () => !closed && mounted.current && getAuthUser()?.id === accountId;
         const hidden = () => document.visibilityState !== 'visible' || navigator.onLine === false;
         const incomingJoins = new Set();
+        const silentAlertPolls = new Set();
         const joinRefresh = createJoinRefresh({
-            overflow: () => { incomingJoins.clear(); gate.request(true); },
+            overflow: () => { incomingJoins.clear(); silentAlertPolls.clear(); gate.request(true); },
             async request(ids) {
                 const token = await getAccessToken();
                 if (!token || !current()) throw Object.assign(new Error('Account Changed'), { status: 401 });
                 return requestFeedPage(accountId, token, '/api/notifications/feed?ids=' + ids.join(',') + scope);
             },
             apply(id, row) {
+                silentAlertPolls.delete(id);
                 const existing = notificationsRef.current.find(n => n.id === id);
                 const insert = incomingJoins.delete(id);
                 if ((!existing && !insert) || !current()) return;
@@ -785,7 +787,11 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 if (!dismissed) setUndoJoin(prev => prev?.id === id ? null : prev);
             },
             failed(error, ids) {
-                ids.forEach(id => incomingJoins.delete(id));
+                const allSilentAlertPolls = ids.length > 0 && ids.every(id => silentAlertPolls.has(id));
+                ids.forEach(id => {
+                    incomingJoins.delete(id);
+                    silentAlertPolls.delete(id);
+                });
                 if (!current()) return;
                 if (error.status === 401 || error.status === 403) {
                     feedRequestSequence.current++;
@@ -798,13 +804,19 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                     notificationsRef.current = [];
                     setNotifications([]);
                     setNextCursor(null);
+                    setLoadError('Could Not Update Join Details. Please Try Again.');
+                    return;
                 }
+                // Background 15s operational-alert status polling is non-blocking; a
+                // transient non-auth failure must not lock out user feed controls.
+                if (allSilentAlertPolls) return;
                 setLoadError('Could Not Update Join Details. Please Try Again.');
             },
         });
         const pagination = paginationRef.current;
         pagination.resetDetails = () => {
             incomingJoins.clear();
+            silentAlertPolls.clear();
             joinRefresh.reset();
         };
         const gate = createRefreshGate(async () => {
@@ -819,16 +831,18 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             failedReadIds.current.clear();
             gate.wake(true);
         };
-        const queueJoin = (id, insert = false) => {
+        const queueJoin = (id, insert = false, { silentPoll = false } = {}) => {
             if (!current() || hidden()) return;
+            if (!silentPoll) silentAlertPolls.delete(id);
             if (gate.pending.queued || !joinRefresh.queue(id)) return;
+            if (silentPoll) silentAlertPolls.add(id);
             if (insert) incomingJoins.add(id);
             invalidateFeedReads(accountId);
         };
         const refreshOpenOperationalAlerts = () => {
             if (!current() || hidden()) return;
             const pendingAlertIds = unresolvedOwnerOperationalAlertIds(notificationsRef.current, accountId);
-            for (const id of pendingAlertIds) queueJoin(id, false);
+            for (const id of pendingAlertIds) queueJoin(id, false, { silentPoll: true });
         };
         const unsubscribe = subscribeToNotifications((event, payload, recipient) => {
             if (recipient !== accountId || !current()) return;
@@ -837,6 +851,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 if (payload.old?.id) {
                     joinRefresh.cancel(payload.old.id);
                     incomingJoins.delete(payload.old.id);
+                    silentAlertPolls.delete(payload.old.id);
                     reconcile(payload.old.id, null);
                 }
                 return;
@@ -897,7 +912,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                     ...(isOwnerAlert ? { operationalResolution: { status: 'open' } } : {}),
                 };
                 reconcile(n.id, { ...row, link: resolveNotificationRoute(row) }, true);
-                if (isOwnerAlert) queueJoin(n.id, false);
+                if (isOwnerAlert) queueJoin(n.id, false, { silentPoll: true });
             } else {
                 reconcile(n.id, { read: nowRead, is_read: nowRead, data: n.data });
             }
@@ -1938,10 +1953,21 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
 
                                 // ── Home games keep their slug-aware URL builder ───────
                                 // homeGameUrl() resolves a group UUID through the Phase 41
-                                // venue route; a raw /hub/home-games/<uuid> 404s.
+                                // venue route; a raw /hub/home-games/<uuid> 404s. Club Arena
+                                // `member_joined` rows carry `club_id`/`clubId` without `group_id`
+                                // and must fall through to resolveNotificationRoute (`/hub/club-arena/clubs/<id>/members`).
+                                const homeGroupId = d.group_id || d.groupId || d.home_group_id;
                                 if (!targetRow.link && !targetRow.action_url
-                                    && (t.startsWith('home_group') || t.startsWith('home_game') || t === 'member_joined')) {
-                                    if (d.group_id) { navigate(homeGameUrl({ id: d.group_id })); return; }
+                                    && (t.startsWith('home_group') || t.startsWith('home_game')
+                                        || (t === 'member_joined' && (homeGroupId || (!d.club_id && !d.clubId))))) {
+                                    if (homeGroupId || d.slug || d.host_social_page_slug || d.home_group_slug || d.club_code || d.home_group_club_code) {
+                                        navigate(homeGameUrl({
+                                            slug: d.slug || d.host_social_page_slug || d.home_group_slug,
+                                            club_code: d.club_code || d.home_group_club_code,
+                                            id: homeGroupId,
+                                        }));
+                                        return;
+                                    }
                                     navigate('/hub/home-games'); return;
                                 }
 
@@ -1971,10 +1997,7 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                             // the routing switch below it, so rows advertised
                             // themselves as clickable and then did nothing.
                             // Now it asks exactly the same question handleClick does.
-                            const isClickable = !dismissed && !!(
-                                safeDestination(resolveNotificationRoute(n),window.location.origin) ||
-                                (n.type && (n.type.startsWith('live') || n.type.startsWith('home_') || n.type === 'member_joined'))
-                            );
+                            const isClickable = !dismissed && !!safeDestination(resolveNotificationRoute(n),window.location.origin);
 
                             const isDeleting = deletingIds.has(n.id);
 

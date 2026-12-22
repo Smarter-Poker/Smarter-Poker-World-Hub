@@ -43,6 +43,32 @@ export function isOperationalTelemetryNotification(type, data) {
     return false;
 }
 
+const EMAIL_TOKEN_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+const UUID_TOKEN_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const HEX_VALUE_RE = /^(?:0x)?[0-9a-f]{7,64}$/i;
+const FILE_OR_DOMAIN_EXT_RE = /\.(?:sql|mjs|cjs|jsx?|tsx?|json|ya?ml|md|sh|py|css|html|txt|csv|log|toml|ini|lock|env|com|poker|io|net|org|dev|co|gov|edu|app|cloud|ai)$/i;
+const SQL_SCHEMA_NAMES = new Set([
+    'public',
+    'smarter_private',
+    'auth',
+    'storage',
+    'extensions',
+    'vault',
+    'pg_catalog',
+    'information_schema',
+]);
+
+function stripOuterPunct(token) {
+    return String(token || '')
+        .replace(/^[("'\u2018\u201c[\]{}<>`]+/, '')
+        .replace(/[)"'\u2019\u201d[\]{}<>`,.;:!?]+$/, '');
+}
+
+function isEmailToken(token) {
+    const core = stripOuterPunct(token);
+    return Boolean(core) && EMAIL_TOKEN_RE.test(core);
+}
+
 function humaniseSegment(segment) {
     if (!segment) return segment;
     if (segment === segment.toLowerCase()) {
@@ -51,13 +77,18 @@ function humaniseSegment(segment) {
     return segment;
 }
 
-function humaniseSnakeToken(token) {
+function humaniseSnakeToken(token, { allowSingle = false } = {}) {
     const rawParts = token.split('_').filter(Boolean);
-    if (rawParts.length < 2) return token;
+    if (rawParts.length === 0) return token;
+    if (rawParts.length < 2) return allowSingle ? humaniseSegment(rawParts[0]) : token;
     let parts = rawParts;
-    if (parts[0]?.toLowerCase() === 'fn' && parts.length >= 3) {
+    if (parts[0]?.toLowerCase() === 'fn' && parts.length >= 2) {
         const second = parts[1]?.toLowerCase();
-        parts = (second === 'ca' || second === 'sp') && parts.length >= 4 ? parts.slice(2) : parts.slice(1);
+        if ((second === 'ca' || second === 'sp') && parts.length >= 3) {
+            parts = parts.slice(2);
+        } else if (parts.length >= 2) {
+            parts = parts.slice(1);
+        }
     }
     if (parts[0]?.toLowerCase() === 'all' && parts[1]?.toLowerCase() === 'in') {
         const rest = parts.slice(2).map(humaniseSegment);
@@ -70,25 +101,99 @@ function humaniseNonUrlFragment(fragment) {
     const trailingPunctMatch = /[.?:]+$/.exec(fragment);
     const trailingPunct = trailingPunctMatch ? trailingPunctMatch[0] : '';
     const core = trailingPunct ? fragment.slice(0, -trailingPunct.length) : fragment;
+    if (!core || FILE_OR_DOMAIN_EXT_RE.test(core)) {
+        return fragment;
+    }
+    const schemaQual = /^([A-Za-z][A-Za-z0-9_]*)\.([A-Za-z][A-Za-z0-9_]*)$/.exec(core);
+    if (
+        schemaQual &&
+        (schemaQual[1].includes('_') ||
+            schemaQual[2].includes('_') ||
+            SQL_SCHEMA_NAMES.has(schemaQual[1].toLowerCase()))
+    ) {
+        return humaniseSnakeToken(schemaQual[2], { allowSingle: true }) + trailingPunct;
+    }
     if (!/^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+$/.test(core)) {
         return fragment;
     }
     return humaniseSnakeToken(core) + trailingPunct;
 }
 
+function isProtectedRhsValue(segment) {
+    const core = stripOuterPunct(segment);
+    if (!core) return true;
+    return (
+        segment.includes('/') ||
+        segment.includes('://') ||
+        core.startsWith('@') ||
+        EMAIL_TOKEN_RE.test(core) ||
+        UUID_TOKEN_RE.test(core) ||
+        HEX_VALUE_RE.test(core) ||
+        FILE_OR_DOMAIN_EXT_RE.test(core)
+    );
+}
+
+function normaliseSqlCallSpacing(chunk) {
+    // Separate snake_case / schema-qualified SQL function calls `fn_name(args)` -> `fn_name (args)`
+    // (or drop empty `()` on `fn_name()`) without ever touching English plurals like `subscription(s)`.
+    return chunk.replace(
+        /\b((?:[A-Za-z][A-Za-z0-9_]*\.)?[A-Za-z][A-Za-z0-9_]*)\(([^()\n]*)\)/g,
+        (full, ident, args) => {
+            const dotIdx = ident.indexOf('.');
+            const schema = dotIdx > -1 ? ident.slice(0, dotIdx) : '';
+            const fnName = dotIdx > -1 ? ident.slice(dotIdx + 1) : ident;
+            const isSqlCall =
+                fnName.includes('_') ||
+                schema.includes('_') ||
+                (schema && SQL_SCHEMA_NAMES.has(schema.toLowerCase()));
+            if (!isSqlCall) return full;
+            const trimmedArgs = args.trim();
+            return trimmedArgs ? `${ident} (${trimmedArgs})` : ident;
+        }
+    );
+}
+
 export function formatNotificationDisplayText(text, type, data) {
     if (typeof text !== 'string' || !text) return text ?? '';
-    if (!text.includes('_') || !isOperationalTelemetryNotification(type, data)) return text;
+    if ((!text.includes('_') && !/\b(?:public|smarter_private)\.[A-Za-z]/.test(text)) || !isOperationalTelemetryNotification(type, data)) {
+        return text;
+    }
 
-    return text.replace(/[^\s()[\]{}<>"'\u2018\u2019\u201c\u201d,;!`]+/g, (word) => {
-        if (word.includes('/') || word.includes('://') || word.startsWith('@')) {
-            return word;
-        }
-        if (word.includes('=')) {
-            return word.split('=').map(humaniseNonUrlFragment).join('=');
-        }
-        return humaniseNonUrlFragment(word);
-    });
+    // Split out full URLs first so query strings and parenthesised URL fragments stay 100% verbatim.
+    return text
+        .split(/(https?:\/\/\S+)/gi)
+        .map((part) => {
+            if (/^https?:\/\//i.test(part)) return part;
+            return normaliseSqlCallSpacing(part).replace(
+                /[^\s()[\]{}<>"'\u2018\u2019\u201c\u201d,;!`]+/g,
+                (word) => {
+                    if (
+                        word.includes('://') ||
+                        word.startsWith('/') ||
+                        word.startsWith('@') ||
+                        isEmailToken(word)
+                    ) {
+                        return word;
+                    }
+                    if (word.includes('=')) {
+                        return word
+                            .split('=')
+                            .map((seg, idx) => {
+                                if (idx === 0) return seg;
+                                if (isProtectedRhsValue(seg)) return seg;
+                                if (seg.includes('/') || seg.includes('://') || seg.startsWith('@') || isEmailToken(seg)) {
+                                    return seg;
+                                }
+                                return humaniseNonUrlFragment(seg);
+                            })
+                            .join('=');
+                    }
+                    if (word.includes('/')) return word;
+                    return humaniseNonUrlFragment(word);
+                }
+            );
+        })
+        .join('');
 }
 
 /**
@@ -99,47 +204,66 @@ export function formatNotificationDisplayText(text, type, data) {
  * Kept behaviourally identical to `enforceTitleCase` in `pages/api/notifications/feed.js`
  * (pinned by `__tests__/operational-alert-resolution-and-copy.law.test.mjs`).
  */
+function titleCaseSingleToken(word, idx, words, { isRhsValue = false } = {}) {
+    if (!word) return word;
+    const trimmed = stripOuterPunct(word);
+    if (!trimmed) return word;
+    // Preserve URLs, relative paths, @handles, emails, code/SQL filenames, domains, and UUIDs verbatim.
+    if (
+        trimmed.includes('://') ||
+        trimmed.startsWith('/') ||
+        trimmed.startsWith('@') ||
+        EMAIL_TOKEN_RE.test(trimmed) ||
+        UUID_TOKEN_RE.test(trimmed) ||
+        /\.(?:sql|mjs|cjs|jsx?|tsx?|json|ya?ml|md|sh|py)$/i.test(trimmed) ||
+        (/^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/.*)?$/i.test(trimmed) &&
+            /\.(?:com|poker|io|net|org|dev|co|gov|edu|app|cloud|ai)\b/i.test(trimmed))
+    ) {
+        return word;
+    }
+    if (isRhsValue && (word.includes('/') || HEX_VALUE_RE.test(trimmed))) {
+        return word;
+    }
+    if (!trimmed.includes('://') && word.includes('=')) {
+        return word
+            .split('=')
+            .map((seg, segIdx) => titleCaseSingleToken(seg, idx, words, { isRhsValue: segIdx > 0 }))
+            .join('=');
+    }
+    // Preserve parenthesised lowercase hex git SHAs `(abcdefab)` and entity tag hex prefixes `[table aabbccdd]`.
+    if (/^\([0-9a-f]{7,40}\)[.,;:!?]*$/.test(word)) return word;
+    if (/^[0-9a-f]{7,40}$/.test(trimmed) && idx > 0) {
+        const prevCore = (words[idx - 1] || '').replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '').toLowerCase();
+        if (
+            prevCore === 'table' ||
+            prevCore === 'tournament' ||
+            prevCore === 'club' ||
+            prevCore === 'hand' ||
+            prevCore === 'commit' ||
+            prevCore === 'sha'
+        ) {
+            return word;
+        }
+    }
+    // Already an acronym / deliberately capitalised, or numeric magnitude token (`$35K`, `$100M`, `5X`, `PLO5`).
+    const letters = word.replace(/[^A-Za-z]/g, '');
+    if (letters.length >= 2 && letters === letters.toUpperCase()) return word;
+    if (letters.length >= 1 && /[0-9]/.test(word) && letters === letters.toUpperCase()) return word;
+    const isInlinePlural = /^[A-Za-z]+\((?:s|es|ies)\)[.,;:!?]*$/i.test(trimmed) ||
+        /^[A-Za-z]+\((?:s|es|ies)\)[.,;:!?]*$/i.test(word);
+    return word.toLowerCase().replace(/[A-Za-z0-9]+/g, (run, offset, full) => {
+        if (/[0-9]/.test(run)) return run;
+        const prev = offset > 0 ? full[offset - 1] : '';
+        if (prev === "'" || prev === '\u2019') return run;
+        if (prev === '(' && isInlinePlural && offset >= 2 && /[A-Za-z0-9]/.test(full[offset - 2])) return run;
+        return run.charAt(0).toUpperCase() + run.slice(1);
+    });
+}
+
 export function enforceNotificationTitleCase(str) {
     if (!str) return '';
     return String(str)
         .split(' ')
-        .map((word, idx, words) => {
-            if (!word) return word;
-            const trimmed = word
-                .replace(/^[("'\u2018\u201c[\]{}<>`]+/, '')
-                .replace(/[)"'\u2019\u201d[\]{}<>`,.;:!?]+$/, '');
-            if (!trimmed) return word;
-            // Preserve URLs, relative paths, @handles, code/SQL filenames, domains, and UUIDs verbatim.
-            if (
-                trimmed.includes('://') ||
-                trimmed.startsWith('/') ||
-                trimmed.startsWith('@') ||
-                /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed) ||
-                /\.(?:sql|mjs|cjs|jsx?|tsx?|json|ya?ml|md|sh|py)$/i.test(trimmed) ||
-                /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/.*)?$/i.test(trimmed) && /\.(?:com|poker|io|net|org|dev|co|gov|edu|app|cloud|ai)\b/i.test(trimmed)
-            ) {
-                return word;
-            }
-            // Preserve parenthesised lowercase hex git SHAs `(abcdefab)` and entity tag hex prefixes `[table aabbccdd]`.
-            if (/^\([0-9a-f]{7,40}\)[.,;:!?]*$/.test(word)) return word;
-            if (/^[0-9a-f]{7,40}$/.test(trimmed) && idx > 0) {
-                const prevCore = (words[idx - 1] || '').replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '').toLowerCase();
-                if (prevCore === 'table' || prevCore === 'tournament' || prevCore === 'club' ||
-                    prevCore === 'hand' || prevCore === 'commit' || prevCore === 'sha') {
-                    return word;
-                }
-            }
-            // Already an acronym / deliberately capitalised, or numeric magnitude token (`$35K`, `$100M`, `5X`, `PLO5`).
-            const letters = word.replace(/[^A-Za-z]/g, '');
-            if (letters.length >= 2 && letters === letters.toUpperCase()) return word;
-            if (letters.length >= 1 && /[0-9]/.test(word) && letters === letters.toUpperCase()) return word;
-            return word.toLowerCase().replace(/[A-Za-z0-9]+/g, (run, offset, full) => {
-                if (/[0-9]/.test(run)) return run;
-                const prev = offset > 0 ? full[offset - 1] : '';
-                if (prev === "'" || prev === '\u2019') return run;
-                if (prev === '(' && offset >= 2 && /[A-Za-z0-9]/.test(full[offset - 2])) return run;
-                return run.charAt(0).toUpperCase() + run.slice(1);
-            });
-        })
+        .map((word, idx, words) => titleCaseSingleToken(word, idx, words))
         .join(' ');
 }

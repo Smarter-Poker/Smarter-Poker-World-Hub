@@ -89,36 +89,78 @@ export default async function handler(req, res) {
           }
 
           const rows = data || [];
+          const groupIds = [...new Set(
+              rows
+                  .filter(n => n.type === 'home_group_friend_joined' || n.type === 'home_group_announcement')
+                  .map(n => n.data?.group_id)
+                  .filter(id => typeof id === 'string' && UUID_RE.test(id))
+          )];
           const actorIds = [...new Set(
               rows
                   .map(n => n.actor_id || n.data?.actor_id || n.data?.sender_id || n.data?.friend_id || n.data?.liker_id || n.data?.commenter_id)
                   .filter(id => typeof id === 'string' && UUID_RE.test(id))
           )];
           const profileById = {};
-          if (actorIds.length > 0) {
-              const { data: profiles } = await supabase
-                  .from('profiles')
-                  .select('id, username, display_name, avatar_url')
-                  // in-list: bounded by limit (at most 100 notification rows)
-                  .in('id', actorIds)
-                  .limit(actorIds.length);
-              (profiles || []).forEach(p => { profileById[p.id] = p; });
-          }
+          const groupNameById = {};
+          const [profilesRes, groupsRes] = await Promise.all([
+              actorIds.length > 0
+                  ? supabase
+                      .from('profiles')
+                      .select('id, username, display_name, avatar_url')
+                      // in-list: bounded by limit (at most 100 notification rows)
+                      .in('id', actorIds)
+                      .limit(actorIds.length)
+                  : Promise.resolve({ data: [] }),
+              groupIds.length > 0
+                  ? supabase
+                      .from('commander_home_groups')
+                      .select('id, name')
+                      // in-list: bounded by limit (at most 100 notification rows)
+                      .in('id', groupIds)
+                      .limit(groupIds.length)
+                  : Promise.resolve({ data: [] }),
+          ]);
+          (profilesRes?.data || []).forEach(p => { profileById[p.id] = p; });
+          (groupsRes?.data || []).forEach(g => { groupNameById[g.id] = g.name || null; });
 
+          const SOCIAL_VERB = /^(commented|liked|replied|mentioned|shared|posted|started|sent|accepted|added|followed|invited|is\s+now|wants)/i;
           const enrichedRows = rows.map((n) => {
               const actorId = n.actor_id || n.data?.actor_id || n.data?.sender_id || n.data?.friend_id || n.data?.liker_id || n.data?.commenter_id;
-              const profile = actorId ? profileById[actorId] : null;
+              const profile = actorId && UUID_RE.test(String(actorId)) ? profileById[actorId] : null;
+              const personFromTitle = (() => {
+                  if (typeof n.title !== 'string') return null;
+                  const m = n.title.match(/^([A-Za-z][A-Za-z'\u2019-]*\s+[A-Za-z][A-Za-z'\u2019-]*)\s+(.*)$/);
+                  return m && SOCIAL_VERB.test(m[2]) ? m[1] : null;
+              })();
+              const displayNameRaw = profile?.display_name || profile?.username
+                  || n.data?.actor_name || n.data?.sender_name
+                  || personFromTitle
+                  || n.title
+                  || 'Someone';
+              const isJoin = (n.type === 'club_invite_joined' || n.type === 'member_joined')
+                  && (n.data?.club_id || n.data?.clubId) && !n.data?.group_id;
+              const actorName = isJoin && profile?.username
+                  ? profile.username
+                  : enforceNotificationTitleCase(formatNotificationDisplayText(displayNameRaw, n.type, n.data));
+              let rawMessage = n.message;
+              if (n.type === 'home_group_friend_joined' && n.data?.group_id) {
+                  const realGroupName = groupNameById[n.data.group_id];
+                  rawMessage = realGroupName
+                      ? `Your friend is now in ${realGroupName} - check it out`
+                      : 'Your friend joined a Home Game - check it out';
+              }
               const formattedTitle = typeof n.title === 'string'
                   ? enforceNotificationTitleCase(formatNotificationDisplayText(n.title, n.type, n.data))
                   : n.title;
-              const formattedMessage = typeof n.message === 'string'
-                  ? enforceNotificationTitleCase(formatNotificationDisplayText(n.message, n.type, n.data))
-                  : n.message;
+              const formattedMessage = typeof rawMessage === 'string'
+                  ? enforceNotificationTitleCase(formatNotificationDisplayText(rawMessage, n.type, n.data))
+                  : rawMessage;
               const row = {
                   ...n,
                   read: n.read === true || n.is_read === true,
                   title: formattedTitle,
                   message: formattedMessage,
+                  actor_name: actorName,
                   actor_avatar_url: profile?.avatar_url || n.actor_avatar_url || null,
                   actor_username: profile?.username || n.actor_username || null,
               };
