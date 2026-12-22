@@ -211,14 +211,18 @@ test('MAG LAW 2: Weekly Wire Tuesday 14:00 schedule remains intact alongside mag
         'Weekly Wire Tuesday 14:00 schedule must remain 100% intact in scripts/openclaw-cron-dispatcher.py'
     );
     assert.match(cronPy, /\/api\/news\/magazine-vault/, 'OpenClaw dispatcher must schedule /api/news/magazine-vault');
+    // MAG LAW 38 (amended by Dan, 2026-12-21): the 1st releases the month online
+    // by itself, gated, never emailing; the daily refresh keeps it current.
     assert.match(
         cronPy,
-        /\(['"]\/api\/news\/magazine\?action=monthly_draft['"],\s*dict\(day=1,\s*hour=15,\s*minute=0\)\)/,
-        'OpenClaw dispatcher must schedule the monthly draft (never an automatic publish)'
+        /\(['"]\/api\/news\/magazine\?action=monthly_release['"],\s*dict\(day=1,\s*hour=15,\s*minute=0\)\)/,
+        'OpenClaw dispatcher must schedule the gated 1st-of-month release'
     );
+    assert.match(cronPy, /\(['"]\/api\/news\/magazine\?action=daily_refresh['"],\s*dict\(hour=11,\s*minute=20\)\)/);
     assert.match(cronPy, /['"]\/api\/news\/magazine-vault['"]\s*:\s*300/);
-    assert.match(cronPy, /['"]\/api\/news\/magazine\?action=monthly_draft['"]\s*:\s*300/);
-    assert.doesNotMatch(cronPy, /action=monthly_publish/, 'The monthly schedule drafts only (MAG LAW 38)');
+    assert.match(cronPy, /['"]\/api\/news\/magazine\?action=monthly_release['"]\s*:\s*300/);
+    assert.match(cronPy, /['"]\/api\/news\/magazine\?action=daily_refresh['"]\s*:\s*300/);
+    assert.doesNotMatch(cronPy, /action=monthly_publish/, 'The old ungated publish name is never scheduled (MAG LAW 38)');
 
     // Weekly Wire post-send hook banks curated items into magazine vault non-blockingly
     const digestSrc = read('pages/api/news/digest.js');
@@ -3050,13 +3054,40 @@ test('MAG LAW 37: the Hand Of The Month is the biggest shared pot in big blinds,
     assert.match(read('src/lib/magazine/handOfTheMonth.mjs'), /horses are players and stay in/, 'horses are never excluded from the pick');
 });
 
-test('MAG LAW 38: the monthly run only drafts, publishing refuses a failing draft, and only an administrator can override', async () => {
+test('MAG LAW 38 (amended 2026-12-21): the 1st releases online only through the quality gate, never emails, and only an administrator can override', async () => {
     const api = read('pages/api/news/magazine.js');
     const monthly = api.slice(api.indexOf("if (action === 'monthly_draft' || action === 'monthly_publish')"));
     const monthlyBlock = monthly.slice(0, monthly.indexOf('\n        }\n') + 10);
     assert.match(monthlyBlock, /draftMonthlyIssue\(/);
-    assert.doesNotMatch(monthlyBlock, /publishCompiledIssue|sendEmail|dispatchMagazine/, 'the monthly run never publishes or emails');
+    assert.doesNotMatch(monthlyBlock, /publishCompiledIssue|sendEmail|dispatchMagazine/, 'the manual draft action never publishes or emails');
     assert.match(monthlyBlock, /published: false/);
+
+    // The scheduled release publishes only a draft that passed, with sendEmail: false.
+    const release = api.slice(api.indexOf('export async function releaseMonthlyIssue('));
+    const releaseFn = release.slice(0, release.indexOf('\n}\n') + 3);
+    assert.match(releaseFn, /sendEmail: false/);
+    assert.match(releaseFn, /overrideQualityGate: false/);
+    assert.match(releaseFn, /!passed/);
+    assert.doesNotMatch(releaseFn, /dispatchCoverRevealBroadcast|sendEmail: true/);
+
+    const { releaseMonthlyIssue } = await import('../pages/api/news/magazine.js');
+    const calls = [];
+    const publish = async (_sb, opts) => {
+        calls.push(opts);
+        return { issue: { status: 'published' } };
+    };
+    const draftWith = (extra) => async () => ({ issue: { status: 'review' }, qualityGate: { passed: true }, ...extra });
+    const passed = await releaseMonthlyIssue({}, { issuePeriod: '2026-12', siteUrl: 'https://smarter.poker' }, { draftMonthlyIssue: draftWith({}), publishCompiledIssue: publish });
+    assert.equal(passed.released, true);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].sendEmail, false, 'the release never emails subscribers');
+    assert.equal(calls[0].overrideQualityGate, false, 'the scheduler never overrides the gate');
+    const failed = await releaseMonthlyIssue({}, { issuePeriod: '2026-12' }, { draftMonthlyIssue: draftWith({ qualityGate: { passed: false, blocking: [{}] } }), publishCompiledIssue: publish });
+    assert.equal(failed.released, false);
+    assert.equal(failed.published, false);
+    const locked = await releaseMonthlyIssue({}, { issuePeriod: '2026-12' }, { draftMonthlyIssue: draftWith({ editorialLocked: true }), publishCompiledIssue: publish });
+    assert.equal(locked.released, false, 'an issue finished by hand is never released by the scheduler');
+    assert.equal(calls.length, 1, 'only the passing draft was published');
     assert.match(api, /throw new MagazineQualityGateError\(report\)/, 'publishing a failing draft is refused');
     assert.match(api, /res\.status\(409\)\.json\(\{[\s\S]{0,200}qualityGate: gateErr\.report/);
 
