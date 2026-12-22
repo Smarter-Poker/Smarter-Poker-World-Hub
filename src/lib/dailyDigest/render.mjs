@@ -1194,6 +1194,14 @@ export function tourSourceRows(digest) {
 
 // Requests refused for volume (2026-12-20). Hidden on a day with none.
 const LIMITER_REFUSALS_RED_AT = 50;
+// RATELIMIT-REFUSAL-CLIENT-KIND-1: a refused request that named no page says what kind of client sent it.
+const NO_PAGE_CLIENT = {
+    'no-page:crawler': 'a crawler, not one of our pages',
+    'no-page:script': 'a script or app, not one of our pages',
+    'no-page:browser': 'a browser that named no page',
+    'no-page:unnamed': 'a client that did not name itself',
+    unknown: 'no page named',
+};
 export function limiterRefusalRows(digest) {
     const l = digest && digest.limiter_refusals;
     if (!l) return [];
@@ -1202,7 +1210,7 @@ export function limiterRefusalRows(digest) {
     const rows = [['Refused Requests', fmtInt(l.total),
         `Across ${fmtInt(l.route_count)} route${l.route_count === 1 ? '' : 's'}; a floor, not an exact count`, false]];
     for (const r of l.routes || []) {
-        const from = r.from ? `Mostly from ${r.from.page} (${fmtInt(r.from.refusals)}); ${r.from.signed_in_share}% signed in` : '';
+        const from = r.from ? `Mostly from ${NO_PAGE_CLIENT[r.from.page] || r.from.page} (${fmtInt(r.from.refusals)}); ${r.from.signed_in_share}% signed in` : '';
         rows.push([r.route, fmtInt(r.refusals), from, r.refusals >= LIMITER_REFUSALS_RED_AT]);
     }
     // Four times a year: every route refused in the last 90 days, for a cap review.
