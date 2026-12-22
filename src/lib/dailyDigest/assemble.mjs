@@ -1393,6 +1393,33 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             }
         } catch { /* non-blocking digest summary */ }
     }
+    if (digest && !digest.meta_ad_creative_roi) {
+        try {
+            const { buildAdIdRoiLeaderboard, detectUnmappedMetaAdIds } = await import('../meta/adCreativeRoi.mjs');
+            const [leaderboard, unmapped] = await Promise.all([
+                buildAdIdRoiLeaderboard(sb, { windowDays: 14 }),
+                detectUnmappedMetaAdIds(sb, { windowDays: 14 }),
+            ]);
+            if (Array.isArray(leaderboard) && leaderboard.length > 0) {
+                digest.meta_ad_creative_roi = {
+                    window_days: 14,
+                    top: leaderboard.slice(0, 5),
+                    unmapped_ad_ids: Array.isArray(unmapped) ? unmapped.slice(0, 5) : [],
+                };
+            }
+            if (Array.isArray(unmapped) && unmapped.length > 0) {
+                const sample = unmapped.slice(0, 3).map((u) => u.adName || u.adId).join(', ');
+                pushAttention(digest, {
+                    rule: 'meta_unmapped_ad_ids',
+                    severity: 'warning',
+                    status: 'not_picked_up',
+                    title: `${unmapped.length} Meta ad creative${unmapped.length === 1 ? ' is' : 's are'} not explicitly mapped in club_invite_ad_offer_map (${sample})`,
+                    detail: { unmapped },
+                    dispatch: false,
+                });
+            }
+        } catch { /* non-blocking ad creative ROI digest summary */ }
+    }
     const costs = withCosts ? await providerSpend(day).catch(() => null) : null;
     return { digest, costs };
 }

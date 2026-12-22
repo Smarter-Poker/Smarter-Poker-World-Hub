@@ -88,7 +88,7 @@ export default async function handler(req, res) {
     : '';
   const validLeadIdTop = /^[0-9]{5,32}$/.test(rawLeadIdTop) ? rawLeadIdTop : '';
 
-  const token = sealPrefillToken({
+  const prefillPayload = {
     firstName: typeof body.firstName === 'string' ? body.firstName : undefined,
     lastName: typeof body.lastName === 'string' ? body.lastName : undefined,
     fullName: typeof body.fullName === 'string' ? body.fullName : (typeof body.name === 'string' ? body.name : undefined),
@@ -98,13 +98,23 @@ export default async function handler(req, res) {
     adId: adIdTop || undefined,
     formId: formIdTop || undefined,
     leadgenId: validLeadIdTop || undefined,
-  });
+  };
+  const token = sealPrefillToken(prefillPayload);
 
   if (!token) {
     return res.status(400).json({ ok: false, error: 'No valid lead details or signing key unavailable' });
   }
 
-  const url = `https://smarter.poker/i/${inviteCode}?p=${encodeURIComponent(token)}${offerType ? `&offer=${encodeURIComponent(offerType)}` : ''}`;
+  const offerSuffix = offerType ? `&offer=${encodeURIComponent(offerType)}` : '';
+  const url = `https://smarter.poker/i/${inviteCode}?p=${encodeURIComponent(token)}${offerSuffix}`;
+  // Dedicated email-only link carries signed `emailProven: true` so clicking
+  // from their own inbox auto-verifies email ownership (never minted for SMS).
+  const emailToken = prefillPayload.email && prefillPayload.email.trim()
+    ? sealPrefillToken({ ...prefillPayload, emailProven: true })
+    : null;
+  const emailUrl = emailToken
+    ? `https://smarter.poker/i/${inviteCode}?p=${encodeURIComponent(emailToken)}${offerSuffix}`
+    : url;
   let scheduledFollowups = 0;
   const followupErrors = [];
 
@@ -210,7 +220,7 @@ export default async function handler(req, res) {
           phone: cleanPhone,
           leadgenId: targetLeadRow.leadgen_id,
           inviteCode,
-          signupUrlOverride: url,
+          signupUrlOverride: emailUrl,
           offerType: offerType || '',
         });
         const d1Res = await sendTransactionalEmail({
@@ -239,7 +249,7 @@ export default async function handler(req, res) {
           phone: cleanPhone,
           leadgenId: targetLeadRow.leadgen_id,
           inviteCode,
-          signupUrlOverride: url,
+          signupUrlOverride: emailUrl,
           offerType: offerType || '',
         });
         const d3Res = await sendTransactionalEmail({
@@ -279,6 +289,7 @@ export default async function handler(req, res) {
     inviteCode,
     offerType: offerType || null,
     url,
+    ...(emailToken ? { emailUrl } : {}),
     scheduledFollowups,
     ...(followupErrors.length > 0 ? { followupErrors } : {}),
   });
