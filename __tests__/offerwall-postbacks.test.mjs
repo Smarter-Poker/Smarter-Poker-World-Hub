@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import {
   adgemV3Valid,
   ayetCallbackValid,
@@ -11,6 +11,10 @@ import {
   lootablyHash,
   offerwallGgSignature,
   theoremReachHash,
+  rapidoreachOfferHash,
+  rapidoreachTxnHash,
+  rapidoreachUid,
+  tapresearchCallbackValid,
   toroxPostbackHash,
 } from '../src/lib/offerwall/crypto.mjs';
 import { enabledProviders, getProvider } from '../src/lib/offerwall/providers.mjs';
@@ -276,4 +280,98 @@ test('BitLabs reconciliation is parsed as a reversal of the referenced transacti
   assert.equal(event.kind, 'reversal');
   assert.equal(event.referenceId, 'tx-9');
   assert.equal(event.diamonds, -50);
+});
+
+test('TapResearch accepts the documented HMAC-MD5 query signature and credits revenue', () => {
+  const secret = 'tapresearch-fixture-secret';
+  const token = 'tapresearch-fixture-token';
+  const unsigned = `api_token=${token}&cpid=tap_reward_1&payout_amount=100&revenue=1.00&uid=${USER}`;
+  const sig = createHmac('md5', secret).update(unsigned).digest('hex');
+  const requestUrl = `https://smarter.poker/api/offerwall/tapresearch?${unsigned}&sig=${sig}`;
+  assert.equal(tapresearchCallbackValid(requestUrl, secret), true);
+  assert.equal(tapresearchCallbackValid(requestUrl.replace('revenue=1.00', 'revenue=2.00'), secret), false);
+
+  const provider = getProvider('tapresearch');
+  const event = provider.parse({
+    query: {
+      api_token: token,
+      cpid: 'tap_reward_1',
+      payout_amount: '100',
+      revenue: '1.00',
+      uid: USER,
+      sig,
+    },
+    env: { TAPRESEARCH_API_TOKEN: token, TAPRESEARCH_SECRET: secret },
+    requestUrl,
+    ip: '3.88.121.21',
+  });
+  assert.equal(event.verified, true);
+  assert.equal(event.transactionId, 'tap_reward_1');
+  assert.equal(event.userId, USER);
+  assert.equal(event.diamonds, 100);
+  assert.equal(event.kind, 'credit');
+});
+
+test('RapidoReach verifies both documented hashes and ignores a test callback', () => {
+  const appId = 'EXAMPLEAPP';
+  const appKey = 'rapidoreach-fixture-key';
+  const secret = 'rapidoreach-fixture-secret';
+  const internal = USER.replace(/-/g, '');
+  assert.equal(
+    rapidoreachUid(internal, appId, appKey),
+    `${internal}-${appId}-${createHash('md5').update(`${internal}-${appId}-${appKey}`).digest('hex')}`,
+  );
+
+  const provider = getProvider('rapidoreach');
+  const transactionId = 'rr-tx-1';
+  const query = {
+    transactionId,
+    endUserId: internal,
+    status: 'C',
+    currencyAmt: '100',
+    amt: '1.00',
+    offerHash: rapidoreachOfferHash(transactionId, appKey),
+    txnHash: rapidoreachTxnHash(transactionId, secret),
+    test: '0',
+  };
+  const env = {
+    RAPIDOREACH_APP_ID: appId,
+    RAPIDOREACH_APP_KEY: appKey,
+    RAPIDOREACH_SECRET: secret,
+  };
+  const credit = provider.parse({ query, env, ip: '75.119.139.250' });
+  assert.equal(credit.verified, true);
+  assert.equal(credit.userId, USER);
+  assert.equal(credit.kind, 'credit');
+  assert.equal(credit.diamonds, 100);
+  assert.equal(credit.test, false);
+
+  const reversal = provider.parse({
+    query: { ...query, status: 'R', currencyAmt: '-100', amt: '-1.00' },
+    env,
+    ip: '75.119.139.250',
+  });
+  assert.equal(reversal.kind, 'reversal');
+  assert.equal(reversal.diamonds, -100);
+
+  const probe = provider.parse({
+    query: {
+      ...query,
+      transactionId: 'TEST-rr-tx-1',
+      offerHash: rapidoreachOfferHash('TEST-rr-tx-1', appKey),
+      txnHash: rapidoreachTxnHash('TEST-rr-tx-1', secret),
+      test: '1',
+    },
+    env,
+    ip: '75.119.139.250',
+  });
+  assert.equal(probe.verified, true);
+  assert.equal(probe.test, true);
+
+  const bad = provider.parse({
+    query: { ...query, txnHash: '0'.repeat(32) },
+    env,
+    ip: '75.119.139.250',
+  });
+  assert.equal(bad.verified, false);
 });

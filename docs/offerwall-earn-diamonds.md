@@ -26,6 +26,8 @@ In-app navigation is described in [docs/offerwall-in-app-policy.md](offerwall-in
 | inBrain.ai | `https://smarter.poker/api/offerwall/inbrain` |
 | TimeWall | `https://smarter.poker/api/offerwall/timewall?userID={userID}&transactionID={transactionID}&revenue={revenue}&currencyAmount={currencyAmount}&hash={hash}&type={type}` |
 | Prime Surveys | `https://smarter.poker/api/offerwall/primesurveys?user_id={user_id}&transaction_id={transaction_id}&payout={payout}&status={status}&secret={secret}` |
+| TapResearch | `https://smarter.poker/api/offerwall/tapresearch` |
+| RapidoReach | `https://smarter.poker/api/offerwall/rapidoreach` |
 
 Enable reversal callbacks in each dashboard. AdGem must use postbacks v3 (signed POST).
 
@@ -53,6 +55,12 @@ Providers:
 - inBrain.ai: `INBRAIN_WALL_URL` (include `{userId}`), `INBRAIN_CALLBACK_SECRET`
 - TimeWall: `TIMEWALL_WALL_URL` (include `{userId}`), `TIMEWALL_SECRET`, optional `TIMEWALL_POSTBACK_IPS`
 - Prime Surveys: `PRIME_SURVEYS_APP_KEY`, `PRIME_SURVEYS_POSTBACK_SECRET`
+- TapResearch: `TAPRESEARCH_API_TOKEN`, `TAPRESEARCH_SECRET`, `TAPRESEARCH_WALL_URL` (the dashboard hosted link; `{userId}` is replaced, or `uid` is added)
+- RapidoReach: `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, `RAPIDOREACH_SECRET`
+
+TapResearch sends a GET with `api_token`, `cpid`, `tid`, `uid`, `payout_amount`, `payout_currency`, `payout_type`, `revenue`, and a trailing `sig`. `sig` is HMAC-MD5 of the percent-decoded query string before `sig`, keyed with `TAPRESEARCH_SECRET`. Credit uses `cpid`, and `revenue` is publisher USD.
+
+RapidoReach sends a GET with `transactionId`, `endUserId`, `status`, `currencyAmt`, `amt`, `offerHash`, `txnHash`, and `test`. `offerHash` is MD5 of `transactionId + RAPIDOREACH_APP_KEY`. `txnHash` is MD5 of `transactionId + RAPIDOREACH_SECRET`. Status `C` credits, `R` reverses, and `F` or `P` records a screenout. `test=1` or a `TEST-` transaction id does not credit. The wall UID uses a hyphen-free user id because RapidoReach splits the UID on hyphens.
 
 ## Not integrated
 

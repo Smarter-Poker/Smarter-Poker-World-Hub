@@ -16,7 +16,11 @@ import {
   ipAllowed,
   lootablyHash,
   offerwallGgSignature,
+  rapidoreachOfferHash,
+  rapidoreachTxnHash,
+  rapidoreachUid,
   safeEqual,
+  tapresearchCallbackValid,
   theoremReachCallbackValid,
   theoremReachHash,
   timewallHash,
@@ -612,7 +616,109 @@ export const OFFERWALL_PROVIDERS = [
       };
     },
   },
+  {
+    id: 'tapresearch',
+    name: 'TapResearch',
+    category: 'surveys',
+    requiredEnv: ['TAPRESEARCH_API_TOKEN', 'TAPRESEARCH_SECRET', 'TAPRESEARCH_WALL_URL'],
+    frameHosts: ['https://www.tapresearch.com'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/tapresearch',
+    buildWallUrl({ userId, env }) {
+      const template = String(env.TAPRESEARCH_WALL_URL || '');
+      if (template.includes('{userId}')) return template.replaceAll('{userId}', encodeURIComponent(userId));
+      const url = new URL(template);
+      url.searchParams.set('uid', userId);
+      return url.toString();
+    },
+    parse({ query, env, requestUrl, ip }) {
+      const share = readShare(env, 'tapresearch');
+      const revenue = q(query, 'revenue');
+      const payoutAmount = q(query, 'payout_amount');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: revenue,
+        currency: payoutAmount,
+        share,
+      });
+      const reversal = num(revenue) < 0 || num(payoutAmount) < 0;
+      const tokenOk = safeEqual(q(query, 'api_token'), env.TAPRESEARCH_API_TOKEN);
+      return {
+        userId: q(query, 'uid'),
+        transactionId: q(query, 'cpid'),
+        referenceId: q(query, 'cpid'),
+        kind: reversal ? 'reversal' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(revenue),
+        test: false,
+        fraudFlags: reconcileFlags([], revenue, payoutAmount, share),
+        ipAllowlist: ['34.198.225.203', '3.88.121.21', '3.89.214.250', '3.92.129.242'],
+        verified: tokenOk && tapresearchCallbackValid(requestUrl, env.TAPRESEARCH_SECRET) && ipAllowed(ip, ['34.198.225.203', '3.88.121.21', '3.89.214.250', '3.92.129.242']),
+      };
+    },
+  },
+  {
+    id: 'rapidoreach',
+    name: 'RapidoReach',
+    category: 'surveys',
+    requiredEnv: ['RAPIDOREACH_APP_ID', 'RAPIDOREACH_APP_KEY', 'RAPIDOREACH_SECRET'],
+    frameHosts: ['https://www.rapidoreach.com'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/rapidoreach?transactionId={transactionId}&endUserId={endUserId}&status={status}&currencyAmt={currencyAmt}&amt={amt}&offerHash={offerHash}&txnHash={txnHash}&test={test}',
+    buildWallUrl({ userId, env }) {
+      // RapidoReach rejects a hyphen in the internal user id. The callback
+      // restores the UUID hyphens before the ledger lookup.
+      const internalUserId = String(userId).replace(/-/g, '');
+      const uid = rapidoreachUid(internalUserId, env.RAPIDOREACH_APP_ID, env.RAPIDOREACH_APP_KEY);
+      return `https://www.rapidoreach.com/ofw/?userId=${encodeURIComponent(uid)}`;
+    },
+    parse({ query, env, ip }) {
+      const status = (q(query, 'status', 'cmd') || '').toUpperCase();
+      const transactionId = q(query, 'transactionId');
+      const share = readShare(env, 'rapidoreach');
+      const diamonds = creditFromUsdOrCurrency({
+        usd: q(query, 'amt'),
+        currency: q(query, 'currencyAmt'),
+        share,
+      });
+      const reversal = status === 'R' || num(q(query, 'currencyAmt')) < 0 || num(q(query, 'amt')) < 0;
+      const screenout = status === 'F' || status === 'P';
+      const test = q(query, 'test') === '1' || transactionId.startsWith('TEST-');
+      const allow = [
+        '62.171.147.161',
+        '161.97.78.55',
+        '173.212.227.149',
+        '75.119.139.250',
+        '75.119.139.251',
+        '89.250.70.73',
+      ];
+      const hashesOk = safeEqual(q(query, 'offerHash'), rapidoreachOfferHash(transactionId, env.RAPIDOREACH_APP_KEY))
+        && safeEqual(q(query, 'txnHash'), rapidoreachTxnHash(transactionId, env.RAPIDOREACH_SECRET));
+      return {
+        userId: rapidoreachInternalUserId(q(query, 'endUserId'), env.RAPIDOREACH_APP_ID),
+        transactionId,
+        referenceId: transactionId,
+        kind: reversal ? 'reversal' : screenout ? 'screenout' : 'credit',
+        diamonds: reversal ? -Math.abs(diamonds) : screenout ? 0 : diamonds,
+        payoutUsd: num(q(query, 'amt')),
+        test,
+        fraudFlags: reconcileFlags([], q(query, 'amt'), q(query, 'currencyAmt'), share),
+        ipAllowlist: allow,
+        verified: hashesOk && ipAllowed(ip, allow),
+      };
+    },
+  },
 ];
+
+function rapidoreachInternalUserId(raw, appId) {
+  const value = String(raw || '');
+  const suffix = `-${appId}-`;
+  const internal = value.includes(suffix) ? value.slice(0, value.indexOf(suffix)) : value;
+  const compact = internal.replace(/-/g, '');
+  if (/^[0-9a-f]{32}$/i.test(compact)) {
+    return `${compact.slice(0, 8)}-${compact.slice(8, 12)}-${compact.slice(12, 16)}-${compact.slice(16, 20)}-${compact.slice(20)}`.toLowerCase();
+  }
+  return internal;
+}
 
 function adgateIps(env) {
   const configured = String(env.ADGATE_POSTBACK_IPS || '')

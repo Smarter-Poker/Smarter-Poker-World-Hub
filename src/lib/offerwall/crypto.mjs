@@ -92,6 +92,44 @@ export function toroxPostbackHash(oid, userId, secret) {
   return md5Hex(`${oid}-${userId}-${secret}`);
 }
 
+/**
+ * TapResearch GET postback: HMAC-MD5 of the percent-decoded query string
+ * before the trailing sig, keyed with the API secret. Literal + stays +.
+ */
+export function tapresearchCallbackValid(requestUrl, secret) {
+  const raw = String(requestUrl || '');
+  const queryAt = raw.indexOf('?');
+  if (queryAt < 0 || !secret) return false;
+  const query = raw.slice(queryAt + 1);
+  const marker = '&sig=';
+  const at = query.lastIndexOf(marker);
+  if (at < 0) return false;
+  const unsigned = query.slice(0, at);
+  const received = query.slice(at + marker.length);
+  let decoded;
+  try {
+    decoded = decodeURIComponent(unsigned.replace(/\+/g, '%2B'));
+  } catch {
+    return false;
+  }
+  return safeEqual(hmacHex('md5', secret, decoded), received);
+}
+
+/** RapidoReach legacy callback hashes. They cover the transaction id only. */
+export function rapidoreachOfferHash(transactionId, appKey) {
+  return md5Hex(`${transactionId}${appKey}`);
+}
+
+export function rapidoreachTxnHash(transactionId, appSecret) {
+  return md5Hex(`${transactionId}${appSecret}`);
+}
+
+/** RapidoReach web UID: internalUserId-appId-md5(internalUserId-appId-appKey). */
+export function rapidoreachUid(internalUserId, appId, appKey) {
+  const checksum = md5Hex(`${internalUserId}-${appId}-${appKey}`);
+  return `${internalUserId}-${appId}-${checksum}`;
+}
+
 /** Offerwall.GG: HMAC-SHA256 of userId:transactionId:currencyAmount. */
 export function offerwallGgSignature({ userId, transactionId, currencyAmount, secret }) {
   return hmacHex('sha256', secret, `${userId}:${transactionId}:${currencyAmount}`);
