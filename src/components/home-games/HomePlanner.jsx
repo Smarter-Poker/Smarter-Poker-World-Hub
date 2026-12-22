@@ -5,6 +5,7 @@ import FriendInvitation from './FriendInvitation';
 import styles from './HomeCommunity.module.css';
 import {GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 
+import {MAY_HAVE_CHANGED,isNoAnswer} from '../../lib/home-games/keepLastRead.mjs';
 import {planner} from '../../lib/home-games/plannerRpc';
 export {planner};
 
@@ -123,20 +124,38 @@ export default function HomePlanner({groupId,initialGame}) {
   const [notice,tell]=useState('');
   const generation=useRef(0);
   const locked=useRef(false);
+  // The last verified read of this game stays mounted: the message or arrival
+  // plan being written lives inside it. `away` hides it while the page is
+  // hidden, until the room answers again.
+  const verified=useRef(null);
+  const [stale,mark]=useState('');
+  const [away,hide]=useState(false);
   const read=useCallback(async()=>{
     const id=++generation.current;
-    if (document.hidden || !navigator.onLine) {set(null);show('');tell('Reconnect To See The Latest Details.');return;}
+    if (document.hidden) {show('');hide(true);return;}
+    if (!navigator.onLine) {
+      show('');hide(false);
+      if (verified.current===game) mark('Offline. Showing What Was Last Verified, It May Have Changed.');
+      else tell('Reconnect To See The Latest Details.');
+      return;
+    }
     try {
       const result=await planner(groupId,game);
       if (generation.current!==id) return;
       if (!game && result.games.length) { choose(result.games[0].id);return; }
-      set(result);
-    } catch {
-      if (generation.current===id) {set(null);show('');tell('Could Not Verify Membership Or Game. Refresh To Retry.');}
+      verified.current=game;
+      set(result);mark('');hide(false);
+    } catch (failure) {
+      if (generation.current!==id) return;
+      hide(false);
+      if (verified.current===game && isNoAnswer(failure)) {mark(MAY_HAVE_CHANGED);return;}
+      verified.current=null;
+      set(null);mark('');show('');tell('Could Not Verify Membership Or Game. Refresh To Retry.');
     }
   },[groupId,game]);
   useEffect(()=>{
-    set(null);show('');tell('');
+    verified.current=null;
+    set(null);mark('');show('');tell('');
     const update=()=>{if(!locked.current||document.hidden||!navigator.onLine){tell('');read();}};
     update();
     document.addEventListener('visibilitychange',update);window.addEventListener('online',update);window.addEventListener('offline',update);
@@ -150,6 +169,7 @@ export default function HomePlanner({groupId,initialGame}) {
   },[read,groupId]);
   async function save(action,data,form) {
     if (locked.current || !row) return;
+    if (!navigator.onLine) {tell('You Are Offline. Nothing Was Saved. Your Text Is Still Here.');return;}
     if (['delete','revoke','forget_venue'].includes(action)&&!window.confirm('Confirm This Removal?')) return;
     locked.current=true;setBusy(true);tell('');generation.current++;
     try {
@@ -164,7 +184,8 @@ export default function HomePlanner({groupId,initialGame}) {
   return <section className={styles.night} aria-label="Game Planner">
     <header><h2>Game Planner</h2><button type="button" disabled={busy} onClick={()=>{tell('');read();}}>Refresh Planner</button></header>
     {notice&&<p role="status">{notice}</p>}
-    {row && <fieldset disabled={busy}>
+    {stale&&<p role="status">{stale}</p>}
+    {row && <fieldset disabled={busy} hidden={away}>
       {row.welcome && <p>{row.welcome}</p>}
       {row.rules && <details><summary>House Rules</summary><p>{row.rules}</p></details>}
       <p>Your Check-Ins · {row.visits}{row.visits>=100?' · Century Club':row.visits>=50?' · 50 Games':row.visits>=10?' · Regular':row.visits?' · First Game':''}</p>

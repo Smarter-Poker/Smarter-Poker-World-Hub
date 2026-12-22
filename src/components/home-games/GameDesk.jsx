@@ -12,6 +12,7 @@ import {gameHealthSections,GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHe
 import HostHelp from './HostHelp';
 import useHomeFeatureSwitches from './useHomeFeatureSwitches';
 import {isRefusal} from '../../lib/home-games/offlineQueue.mjs';
+import {MAY_HAVE_CHANGED} from '../../lib/home-games/keepLastRead.mjs';
 import {collectDiagnostics,createErrorBuffer} from '../../lib/home-games/diagnostics.mjs';
 
 // The last few page errors travel with a host's support report (cleaned and
@@ -312,6 +313,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
   const locked=useRef(false);
   const seq=useRef(0);
   const kept=useRef(null);
+  const [stale,mark]=useState(false);
   useEffect(()=>{
     const keep=e=>deskErrors.push(e?.error||e?.reason||e?.message);
     window.addEventListener('error',keep);window.addEventListener('unhandledrejection',keep);
@@ -320,8 +322,10 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
   const read=useCallback(async()=>{
     const token=++seq.current;
     if(document.hidden){setRow(null);return;}
-    // A host desk without a signal stays open on its last verified details:
-    // the lineup inside it takes check-ins and moves until the phone is back.
+    // A desk without a signal stays open on its last verified details, for a
+    // host (the lineup inside it takes check-ins and moves until the phone is
+    // back) and for a member, whose sign-up list went blank instead.
+    if(!navigator.onLine)mark(kept.current?.game===gameId);
     if(!navigator.onLine){setRow(kept.current?.game===gameId?kept.current.row:null);return;}
     try{
       const next=await desk(groupId,gameId);
@@ -331,11 +335,11 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
         try{next.floor=await continuity(gameId);}
         catch{if(token===seq.current)tell('Timing Controls Unavailable. Refresh To Retry.');}
       }
-      if(token===seq.current&&!document.hidden&&navigator.onLine){kept.current=manage&&next.staff?{game:gameId,row:next}:null;setRow(next);}
+      if(token===seq.current&&!document.hidden&&navigator.onLine){kept.current={game:gameId,row:next};setRow(next);mark(false);}
     } catch(e) {
-      // No answer is not a refusal: a host keeps the desk, and the lineup keeps its waiting changes.
-      if(token===seq.current&&e.lost&&kept.current?.game===gameId){setRow(kept.current.row);return;}
-      if(token===seq.current){kept.current=null;setRow(null);setDraft(null);tell('Game Details Unavailable. Verify Access And Refresh.');}
+      // No answer is not a refusal: the desk stays, and the lineup keeps its waiting changes.
+      if(token===seq.current&&e.lost&&kept.current?.game===gameId){setRow(kept.current.row);mark(true);return;}
+      if(token===seq.current){kept.current=null;setRow(null);mark(false);setDraft(null);tell('Game Details Unavailable. Verify Access And Refresh.');}
     }
   },[groupId,gameId,manage]);
   useEffect(()=>{
@@ -405,6 +409,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
       <button type="button" disabled={busy} onClick={read}>Refresh Details</button>
       {manage&&<button type="button" aria-pressed={dark} onClick={()=>dim(!dark)}>Low Light</button>}</header>
     {notice&&<p role="status">{notice}</p>}
+    {stale&&row&&<p role="status">{MAY_HAVE_CHANGED}</p>}
     {!row&&<p>Waiting For Verified Game Details</p>}
     {row&&<fieldset disabled={busy}>
       {row.games.length?<label>Game<select value={gameId} onChange={e=>{setRow(null);pick(e.target.value);}}>
