@@ -7,7 +7,7 @@ export const MAX_FAVORITES = 12;
 export const MAX_RECENT = 4;
 export const PERSONAL_CHANGED = 'sp:hub-personal-changed';
 
-const EMPTY = Object.freeze({ favorites: [], recent: [], seen: [], checklistHidden: false });
+const EMPTY = Object.freeze({ favorites: [], recent: [], seen: [], checklistHidden: false, newsSeen: null });
 const known = (ids, limit = Infinity) => [...new Set(Array.isArray(ids) ? ids : [])]
   .filter(id => typeof id === 'string' && getHubDestination(id)).slice(0, limit);
 const keyFor = userId => PREFIX + (userId ? 'user:' + userId : 'guest');
@@ -22,6 +22,7 @@ export function readPersonal(userId, storage = store()) {
       recent: known(saved.recent, MAX_RECENT),
       seen: known(saved.seen),
       checklistHidden: saved.checklistHidden === true,
+      newsSeen: typeof saved.newsSeen === 'string' ? saved.newsSeen : null,
     };
   } catch {
     return { ...EMPTY };
@@ -48,6 +49,10 @@ export function setFavorites(userId, ids, storage) {
 
 export function hideChecklist(userId, storage) {
   return write(userId, { ...readPersonal(userId, storage), checklistHidden: true }, storage);
+}
+
+export function closeNews(userId, id, storage) {
+  return write(userId, { ...readPersonal(userId, storage), newsSeen: id }, storage);
 }
 
 export function recordDestination(userId, id, storage) {

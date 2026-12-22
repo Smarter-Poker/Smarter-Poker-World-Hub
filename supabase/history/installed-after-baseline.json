@@ -2677,6 +2677,12 @@
       "sha256": "e8303d9564348ab218fa352b2fe79b8db0c70361cb85fe4ca83bd7ef8bf4fd79",
       "installedVersion": "20261222020553",
       "installedName": "hub_tutorial_waits_until_seen"
+    },
+    {
+      "path": "supabase/migrations/20261222041251_hub_navigation_daily_counts.sql",
+      "sha256": "06a73685eeebaf4740ddb2818ddae6c62c4794be5c96dca519af9baf706a02ee",
+      "installedVersion": "20261222041251",
+      "installedName": "hub_navigation_daily_counts"
     }
   ]
 }

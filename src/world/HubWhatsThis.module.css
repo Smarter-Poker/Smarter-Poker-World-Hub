@@ -1,0 +1,73 @@
+.mode { position: static; }
+
+/* Takes the place of the search row, so nothing a player might ask about is covered. */
+.bar {
+    position: absolute;
+    top: var(--hub-tools-top);
+    left: 50%;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: min(760px, calc(100vw - 24px));
+    height: 48px;
+    padding: 0 4px 0 14px;
+    border: 1px solid #bde5ff;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
+    color: #fff;
+    transform: translateX(-50%);
+}
+.bar b { font: 700 16px/1.15 Inter, system-ui, sans-serif; }
+.bar button, .actions button {
+    flex: none;
+    min-width: 76px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid #bde5ff;
+    border-radius: 8px;
+    background: #04132a;
+    color: #fff;
+    font: 700 16px/1.1 Inter, system-ui, sans-serif;
+    cursor: pointer;
+}
+
+.card {
+    position: fixed;
+    right: 0;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: 0;
+    z-index: 30;
+    display: flex;
+    gap: 14px;
+    width: min(560px, calc(100vw - 24px));
+    margin: 0 auto;
+    padding: 12px;
+    border: 1px solid #3ea2ff;
+    border-radius: 12px;
+    background: linear-gradient(160deg, #0a2f60, #03132b 70%);
+    box-shadow: 0 14px 40px #000;
+    color: #fff;
+    animation: lift 180ms ease-out;
+}
+@keyframes lift { from { opacity: 0; transform: translateY(16px); } }
+.card img { flex: none; width: 64px !important; height: 96px !important; border-radius: 4px; object-fit: cover; }
+.card > div { flex: 1; min-width: 0; }
+.card h2 { margin: 0; color: #fff; font: 750 20px/1.15 Inter, system-ui, sans-serif !important; text-align: left; }
+.card p { margin: 6px 0 12px; color: #d3e3f3; font: 400 16px/1.35 Inter, system-ui, sans-serif; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions .primary { background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba); }
+.mode button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+.mode:not([lang='en']) { text-transform: capitalize; }
+.mode[data-hub-text='large'] .card { zoom: 1.12; }
+.mode[data-hub-text='largest'] .card { zoom: 1.25; }
+.mode[data-hub-still] .card { animation: none; }
+.mode[data-hub-contrast] .card { border: 2px solid #fff; background: #000; }
+.mode[data-hub-contrast] .card p { color: #fff; }
+
+@media (max-height: 600px) and (min-width: 700px) {
+    .bar { left: 12px; width: 330px; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } }

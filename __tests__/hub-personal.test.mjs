@@ -32,7 +32,7 @@ test('damaged, retired or hostile saved data is dropped, never shown', () => {
   const box = storage();
   for (const bad of ['{', 'null', '[]', '7']) {
     box.data.set('sp:hub-personal:v1:guest', bad);
-    assert.deepEqual(readPersonal(null, box), { favorites: [], recent: [], seen: [], checklistHidden: false });
+    assert.deepEqual(readPersonal(null, box), { favorites: [], recent: [], seen: [], checklistHidden: false, newsSeen: null });
   }
   box.data.set('sp:hub-personal:v1:guest', JSON.stringify({ favorites: ['retired-page', 'news', 'news', { href: '//evil' }, '__proto__'], recent: 'x' }));
   assert.deepEqual(readPersonal(null, box).favorites, ['news']);

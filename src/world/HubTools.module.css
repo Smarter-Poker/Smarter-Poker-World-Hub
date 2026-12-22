@@ -34,6 +34,13 @@
     white-space: nowrap;
 }
 
+.search i { font-style: normal; }
+
+/* A whole word beats a clipped name beside four full-size buttons. */
+@media (max-width: 430px) {
+    .search i { display: none; }
+}
+
 .views {
     display: flex;
     gap: 2px;
