@@ -82,6 +82,15 @@ export function selectRecentWorldCards(recentIds, availableIds = RECENT_WORLD_CA
   return normalizeRecentWorldVisits(candidates.filter((id) => available.has(id)));
 }
 
+// The row is always four cards. Name what is really in it: a visitor who has
+// opened nothing must never be told that suggested cards are their history.
+export function recentWorldHeading(cardIds, recentIds) {
+  const visited = new Set(normalizeRecentWorldVisits(recentIds));
+  const count = cardIds.filter((id) => visited.has(id)).length;
+  if (!count) return 'Start Here';
+  return count === cardIds.length ? 'Recently Visited' : 'Recent And Suggested';
+}
+
 export function resolveRecentWorldCardId(value) {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return null;
   const path = value.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';

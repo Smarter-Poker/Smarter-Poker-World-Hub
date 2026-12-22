@@ -430,7 +430,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
             .filter((orb) => orb.id !== 'club-arena' && !hidden.includes(orb.id));
     }, [avatarUser?.id]);
     const recentWorldIds = useMemo(() => recentWorldOptions.map((orb) => orb.id), [recentWorldOptions]);
-    const { cardIds: recentCardIds, recordVisit: recordRecentWorldVisit } = useRecentWorldVisits(recentWorldIds);
+    const { cardIds: recentCardIds, heading: recentHeading, recordVisit: recordRecentWorldVisit } = useRecentWorldVisits(recentWorldIds);
     const { events: nights } = usePokerNights(section ? null : avatarUser?.id, true);
     const nextNight = nights?.[0];
     const recentCards = recentCardIds.map((id) => recentWorldOptions.find((orb) => orb.id === id)).filter(Boolean);
@@ -834,7 +834,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
                 </HubErrorBoundary>
                 </div>
 
-                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} upcoming={nextNight} />
+                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} heading={recentHeading} upcoming={nextNight} />
 
 
                 {/* Keyframe animations for shine, pedestal, and holographic inner effects */}
