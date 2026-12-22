@@ -957,3 +957,273 @@ test('LAW: Promo funnel hardening — auth email sync, Welcome Promo copy, alrea
   assert.match(healthSignupSrc, /pendingPhoneVerify24h/);
   assert.match(healthSignupSrc, /walletLowWarning/);
 });
+
+test('LAW: Meta CRM Conversion Leads CAPI, value-based signals, Graph error telemetry, and 6.5d reconciliation backfill', async () => {
+  const {
+    META_CRM_STAGES,
+    META_MILESTONE_PROXY_VALUES,
+    parseMetaGraphError,
+    attachDefaultMilestoneValue,
+    sendMetaCrmConversion,
+    sendMetaEventByName,
+  } = await import('../src/lib/meta/conversionsApi.mjs');
+
+  // 1. Constants & proxy values
+  assert.equal(META_CRM_STAGES.has('QualifiedLead'), true);
+  assert.equal(META_CRM_STAGES.has('ConvertedLead'), true);
+  assert.ok(META_MILESTONE_PROXY_VALUES.CompleteRegistration > 0);
+  assert.ok(META_MILESTONE_PROXY_VALUES.FirstHandPlayed > META_MILESTONE_PROXY_VALUES.CompleteRegistration);
+  assert.ok(META_MILESTONE_PROXY_VALUES.ConvertedLead > META_MILESTONE_PROXY_VALUES.QualifiedLead);
+
+  // 2. Proxy value attachment preserves explicit caller value and fills default otherwise
+  const withDefault = attachDefaultMilestoneValue('FirstHandPlayed', { club_number: '25450' });
+  assert.equal(withDefault.currency, 'USD');
+  assert.equal(withDefault.value, META_MILESTONE_PROXY_VALUES.FirstHandPlayed);
+  const withExplicit = attachDefaultMilestoneValue('Purchase', { value: 99.99, currency: 'USD' });
+  assert.equal(withExplicit.value, 99.99);
+
+  // 3. Meta Graph error parser extracts structured code/subcode/type without leaking secrets
+  const parsedErr = await parseMetaGraphError({
+    ok: false,
+    status: 400,
+    json: async () => ({
+      error: { code: 190, error_subcode: 463, type: 'OAuthException', message: 'Error validating access token' },
+    }),
+  });
+  assert.equal(parsedErr.errorCode, 190);
+  assert.equal(parsedErr.errorSubcode, 463);
+  assert.equal(parsedErr.errorType, 'OAuthException');
+  assert.equal((await parseMetaGraphError(null)).errorCode, undefined);
+
+  const prevCapiToken = process.env.META_CAPI_TOKEN;
+  process.env.META_CAPI_TOKEN = 'test-token-123';
+  try {
+    // 4. sendMetaCrmConversion fails closed without a valid 6-32 digit numeric lead_id
+    let calledFetch = false;
+    const noFetch = async () => { calledFetch = true; return { ok: true, status: 200, json: async () => ({ events_received: 1 }) }; };
+    const badLead = await sendMetaCrmConversion({
+      stage: 'QualifiedLead',
+      leadId: '123',
+      eventId: 'crm_qual_123456',
+      email: 'lead@example.com',
+    }, noFetch);
+    assert.equal(badLead.sent, false);
+    assert.equal(calledFetch, false);
+
+    // 5. sendMetaCrmConversion sends exact Meta CRM Conversions API contract (system_generated + crm + lead_id)
+    let capturedBody = null;
+    const mockFetch = async (_url, opts) => {
+      capturedBody = JSON.parse(opts.body);
+      return { ok: true, status: 200, json: async () => ({ events_received: 1 }) };
+    };
+    const okCrm = await sendMetaCrmConversion({
+      stage: 'QualifiedLead',
+      leadId: '2228323818075746',
+      eventId: 'crm_qual_2228323818075746',
+      userId: 'user-crm-1',
+      email: 'Player@Example.com',
+      phone: '312-555-0199',
+    }, mockFetch);
+    assert.equal(okCrm.sent, true);
+    const sentEvt = capturedBody?.data?.[0];
+    assert.equal(sentEvt?.action_source, 'system_generated');
+    assert.equal(sentEvt?.event_name, 'QualifiedLead');
+    assert.equal(sentEvt?.user_data?.lead_id, '2228323818075746');
+    assert.equal(sentEvt?.custom_data?.event_source, 'crm');
+    assert.equal(sentEvt?.custom_data?.lead_event_source, 'Smarter.Poker');
+    assert.equal(sentEvt?.custom_data?.currency, 'USD');
+    assert.ok(sentEvt?.custom_data?.value > 0);
+    assert.ok(Array.isArray(sentEvt?.user_data?.em) && sentEvt.user_data.em[0].length === 64);
+    assert.ok(Array.isArray(sentEvt?.user_data?.ph) && sentEvt.user_data.ph[0].length === 64);
+
+    // 6. sendMetaEventByName routes crm_qualified & crm_converted dedupe keys to CRM API
+    capturedBody = null;
+    const convRes = await sendMetaEventByName({
+      eventName: 'FirstHandPlayed',
+      dedupeKey: 'crm_converted',
+      leadId: '2228323818075746',
+      eventId: 'crm_conv_2228323818075746',
+      userId: 'user-crm-1',
+      email: 'Player@Example.com',
+    }, mockFetch);
+    assert.equal(convRes.sent, true);
+    assert.equal(capturedBody?.data?.[0]?.event_name, 'ConvertedLead');
+    assert.equal(capturedBody?.data?.[0]?.action_source, 'system_generated');
+  } finally {
+    if (prevCapiToken === undefined) delete process.env.META_CAPI_TOKEN;
+    else process.env.META_CAPI_TOKEN = prevCapiToken;
+  }
+
+  // 7. Structural wiring across complete-registration, verify-otp, and hourly reconcile
+  assert.match(readRepo('pages/api/meta/complete-registration.js'), /sendMetaCrmConversion/);
+  assert.match(readRepo('pages/api/meta/complete-registration.js'), /dedupeKey: 'crm_qualified'/);
+  assert.match(readRepo('pages/api/sms/verify-otp.js'), /dedupeKey: 'crm_qualified'/);
+  const reconcileSrc = readRepo('src/lib/acquisition/ticketQueueReconcile.mjs');
+  assert.match(reconcileSrc, /export async function syncMetaCrmLeadConversions/);
+  assert.match(reconcileSrc, /dedupeKey: row\.dedupe_key/);
+  assert.match(reconcileSrc, /crmSync = await syncMetaCrmLeadConversions/);
+  assert.match(reconcileSrc, /meta_capi_partial_failures/);
+});
+
+test('LAW: Signed emailProven inbox auto-verify (fail-closed) and authenticated owner-only suggestedPhone prefill', async () => {
+  const {
+    EMAIL_PROVEN_COOKIE,
+    sealPrefillToken,
+    openPrefillToken,
+    writeEmailProvenCookie,
+    readEmailProvenFromRequest,
+  } = await import('../src/lib/signupPrefillToken.js');
+
+  const secret = 'test-signing-secret-2026-hardening';
+  const emailTok = sealPrefillToken({ firstName: 'Dan', email: 'Dan@Smarter.Poker', phone: '3125550199', emailProven: true }, { secret });
+  const smsTok = sealPrefillToken({ firstName: 'Dan', email: 'Dan@Smarter.Poker', phone: '3125550199' }, { secret });
+  assert.ok(emailTok && smsTok);
+
+  const openedEmail = openPrefillToken(emailTok, { secret });
+  assert.equal(openedEmail?.emailProven, true);
+  assert.equal(openedEmail?.email, 'dan@smarter.poker');
+
+  const openedSms = openPrefillToken(smsTok, { secret });
+  assert.equal(openedSms?.emailProven, undefined);
+
+  // Tampering a single byte fails closed
+  const tampered = `${emailTok.slice(0, -2)}${emailTok.slice(-2) === 'AA' ? 'BB' : 'AA'}`;
+  assert.equal(openPrefillToken(tampered, { secret }), null);
+
+  // Cookie writer enforces HttpOnly + SameSite=Lax + Secure; reader rejects SMS tokens & tampered values
+  const headers = {};
+  const fakeRes = {
+    getHeader(k) { return headers[k]; },
+    setHeader(k, v) { headers[k] = v; },
+  };
+  assert.equal(writeEmailProvenCookie(fakeRes, emailTok), true);
+  const setCookie = Array.isArray(headers['Set-Cookie']) ? headers['Set-Cookie'].join('\n') : String(headers['Set-Cookie'] || '');
+  assert.match(setCookie, new RegExp(`${EMAIL_PROVEN_COOKIE}=`));
+  assert.match(setCookie, /HttpOnly/);
+  assert.match(setCookie, /SameSite=Lax/);
+  assert.match(setCookie, /Secure/);
+
+  const okCookieReq = { headers: { cookie: `${EMAIL_PROVEN_COOKIE}=${encodeURIComponent(emailTok)}` } };
+  assert.equal(readEmailProvenFromRequest(okCookieReq, { secret }), 'dan@smarter.poker');
+  const smsCookieReq = { headers: { cookie: `${EMAIL_PROVEN_COOKIE}=${encodeURIComponent(smsTok)}` } };
+  assert.equal(readEmailProvenFromRequest(smsCookieReq, { secret }), null);
+  const badCookieReq = { headers: { cookie: `${EMAIL_PROVEN_COOKIE}=${encodeURIComponent(tampered)}` } };
+  assert.equal(readEmailProvenFromRequest(badCookieReq, { secret }), null);
+
+  // Structural invariants across lead-prefill-link, meta-leads, /i/[code], signup-details, verify-code, verify-phone
+  const prefillLinkSrc = readRepo('pages/api/internal/lead-prefill-link.js');
+  assert.match(prefillLinkSrc, /emailProven: true/);
+  assert.match(prefillLinkSrc, /emailUrl/);
+  const metaLeadsSrc = readRepo('pages/api/webhooks/meta-leads.js');
+  assert.match(metaLeadsSrc, /emailPrefillToken/);
+  assert.match(metaLeadsSrc, /encrypted_prefill: prefillToken/);
+  assert.match(readRepo('pages/i/[code].js'), /writeEmailProvenCookie/);
+  assert.match(readRepo('pages/api/profile/signup-details.js'), /readEmailProvenFromRequest/);
+  const verifyCodeSrc = readRepo('pages/api/email/verify-code.js');
+  assert.match(verifyCodeSrc, /readEmailProvenFromRequest/);
+  assert.match(verifyCodeSrc, /suggestedPhone/);
+  assert.match(readRepo('pages/hub/verify-phone.js'), /info\.suggestedPhone/);
+});
+
+test('LAW: Ad Creative ROI (10+ hands, VIP, unmapped ads), Lookalike Seed SHA-256 CSV, Twilio human reply rescue, Daily Digest, and /api/health/signup metaAcquisition', async () => {
+  const { buildAdIdRoiLeaderboard, detectUnmappedMetaAdIds, buildMetaLookalikeCsv } = await import('../src/lib/meta/adCreativeRoi.mjs');
+
+  // 1. buildAdIdRoiLeaderboard groups by ad_id / ad_name and tracks 10+ hands & VIP/Purchase
+  const roiDb = {
+    from(table) {
+      const chain = {
+        select() { return chain; },
+        eq() { return chain; },
+        gte() { return chain; },
+        not() { return chain; },
+        in() { return chain; },
+        limit() { return chain; },
+        then(resolve) {
+          if (table === 'meta_lead_ads_intake') {
+            return resolve({
+              data: [
+                { ad_id: 'ad_100', ad_name: 'Bankroll Builder 25', offer_type: 'chips25', matched_user_id: 'u1', followup_24h_email_id: 'e1' },
+                { ad_id: 'ad_100', ad_name: 'Bankroll Builder 25', offer_type: 'chips25', matched_user_id: 'u2', followup_24h_email_id: null },
+                { ad_id: null, ad_name: 'Organic Named Ad', offer_type: 'ticket35', matched_user_id: null, followup_24h_email_id: null },
+              ],
+              error: null,
+            });
+          }
+          if (table === 'club_members') {
+            return resolve({ data: [{ user_id: 'u1', hands_played: 25 }, { user_id: 'u2', hands_played: 2 }], error: null });
+          }
+          if (table === 'profiles') {
+            return resolve({
+              data: [
+                { id: 'u1', phone_verified: true, email_verified: true, total_hands_played: 25, is_vip: true },
+                { id: 'u2', phone_verified: true, email_verified: false, total_hands_played: 2, is_vip: false },
+              ],
+              error: null,
+            });
+          }
+          if (table === 'meta_conversion_receipts') {
+            return resolve({ data: [{ user_id: 'u1', event_name: 'FirstHandPlayed' }], error: null });
+          }
+          if (table === 'club_invite_ad_offer_map') {
+            return resolve({ data: [{ ad_or_campaign_id: 'ad_mapped' }], error: null });
+          }
+          return resolve({ data: [], error: null });
+        },
+      };
+      return chain;
+    },
+  };
+  const lb = await buildAdIdRoiLeaderboard(roiDb, { windowDays: 14 });
+  assert.equal(lb.length, 2);
+  assert.equal(lb[0].adId, 'ad_100');
+  assert.equal(lb[0].adName, 'Bankroll Builder 25');
+  assert.equal(lb[0].retained10Hands, 1);
+  assert.equal(lb[0].vipOrPurchased, 1);
+  assert.equal(lb[0].dualVerified, 1);
+  assert.equal(lb[1].adName, 'Organic Named Ad');
+
+  const unmapped = await detectUnmappedMetaAdIds(roiDb, { windowDays: 14 });
+  assert.equal(unmapped.length, 1);
+  assert.equal(unmapped[0].adId, 'ad_100');
+
+  // 2. buildMetaLookalikeCsv hashes all PII via SHA-256, excludes horses/synthetics, and assigns value tiers
+  const { csv, rowCount } = buildMetaLookalikeCsv([
+    { username: 'RealVip', email: 'VIP@Example.com', phone: '(312) 555-0199', full_name: 'Jane Doe', city: 'Chicago', state: 'IL', country: 'US', total_hands_played: 12, is_vip: true, is_horse: false },
+    { username: 'ActiveGrinder', email: 'grinder@example.com', phone: '+13125550188', full_name: 'Bob Smith', total_hands_played: 75, is_vip: false, is_horse: false },
+    { username: 'HorseBot', email: 'horse@example.com', phone: '3125550177', total_hands_played: 999, is_vip: true, is_horse: true },
+    { username: 'probe_smoke_1', email: 'probe@example.com', phone: '3125550166', total_hands_played: 50, is_vip: false, is_horse: false },
+  ]);
+  assert.equal(rowCount, 2);
+  const lines = csv.trim().split('\r\n');
+  assert.equal(lines[0], 'email,phone,fn,ln,ct,st,country,value');
+  assert.doesNotMatch(csv, /vip@example\.com/i, 'CSV must never contain plaintext email');
+  assert.doesNotMatch(csv, /3125550199/, 'CSV must never contain plaintext phone');
+  assert.doesNotMatch(csv, /Jane/i, 'CSV must never contain plaintext name');
+  assert.match(lines[1], /^[0-9a-f]{64},[0-9a-f]{64},.*,50$/);
+  assert.match(lines[2], /^[0-9a-f]{64},[0-9a-f]{64},.*,25$/);
+
+  // 3. Admin auth, UI wiring, Twilio reply rescue, Daily Digest, and /api/health/signup proof block
+  const seedRouteSrc = readRepo('pages/api/admin/meta-lookalike-seed.js');
+  assert.match(seedRouteSrc, /export default withAdminSecondFactor\(handler\)/);
+  assert.match(seedRouteSrc, /isAuthorizedAdminProfile/);
+
+  const signupHealthUi = readRepo('pages/admin/signup-health.js');
+  assert.match(signupHealthUi, /data-testid="export-lookalike-csv-btn"/);
+  assert.match(signupHealthUi, /\/api\/admin\/meta-lookalike-seed/);
+  assert.match(signupHealthUi, /10\+ Hands/);
+
+  const twilioSrc = readRepo('pages/api/webhooks/twilio-inbound.js');
+  assert.match(twilioSrc, /lead_sms_reply/);
+  assert.match(twilioSrc, /REPLY_DEDUPE_WINDOW_MS/);
+  assert.match(twilioSrc, /url: '\/admin\/leads'/);
+
+  assert.match(readRepo('src/lib/dailyDigest/assemble.mjs'), /meta_ad_creative_roi/);
+  assert.match(readRepo('src/lib/dailyDigest/assemble.mjs'), /meta_unmapped_ad_ids/);
+  assert.match(readRepo('src/lib/dailyDigest/render.mjs'), /Top Meta Ad Creative \(14d\)/);
+
+  const healthSrc = readRepo('pages/api/health/signup.js');
+  assert.match(healthSrc, /metaAcquisition/);
+  assert.match(healthSrc, /crmQualified7d/);
+  assert.match(healthSrc, /crmConverted7d/);
+  assert.match(healthSrc, /facebookAppId: '838993589254717'/);
+});

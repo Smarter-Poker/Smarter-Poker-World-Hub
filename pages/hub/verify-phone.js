@@ -432,7 +432,25 @@ export default function VerifyPhonePage() {
             countryCodeRef.current = split.countryCode;
             setPhone((current) => current || split.localPhone);
             setPrefilledFromLink(true);
+            return undefined;
         }
+        if (typeof authedFetch !== 'function' || typeof splitStoredPhone !== 'function') return undefined;
+        let cancelled = false;
+        authedFetch('/api/email/verify-code', { method: 'GET', cache: 'no-store' })
+            .then((r) => (r && r.ok ? r.json() : null))
+            .then((info) => {
+                if (cancelled || !info?.ok) return;
+                if (info.emailVerified === true) setProfileEmailVerified(true);
+                if (info.suggestedPhone) {
+                    const split = splitStoredPhone(info.suggestedPhone);
+                    setCountryCode(split.countryCode);
+                    countryCodeRef.current = split.countryCode;
+                    setPhone((current) => current || split.localPhone);
+                    setPrefilledFromLink(true);
+                }
+            })
+            .catch(() => { /* best-effort owner phone prefill */ });
+        return () => { cancelled = true; };
     }, [user?.id]);
 
     // ── WebOTP 1-tap SMS code autofill (Android Chrome / supported browsers) ──

@@ -19,6 +19,8 @@ import { normalizeKingsClubAdOffer } from './acquisition/kingsClubAdOffers.mjs';
 const TOKEN_VERSION = 1;
 const KEY_DOMAIN = 'smarter-poker-signup-prefill-v1';
 export const DEFAULT_PREFILL_TOKEN_TTL_S = 7 * 24 * 60 * 60;
+export const EMAIL_PROVEN_COOKIE = 'sp_signup_email_proven';
+const EMAIL_PROVEN_COOKIE_TTL_S = 30 * 60;
 const MAX_TOKEN_LEN = 1200;
 
 function deriveKey(explicitSecret) {
@@ -49,6 +51,7 @@ export function sealPrefillToken(input = {}, { ttlSeconds = DEFAULT_PREFILL_TOKE
     ? String(rawLeadId).trim()
     : '';
   if (!clean.firstName && !clean.lastName && !clean.email && !clean.phone && !cleanOffer) return null;
+  const emailProven = input.emailProven === true && Boolean(clean.email);
   const payload = {
     v: TOKEN_VERSION,
     exp: Math.floor(now / 1000) + Math.max(60, Math.min(30 * 86400, Math.floor(ttlSeconds))),
@@ -60,6 +63,7 @@ export function sealPrefillToken(input = {}, { ttlSeconds = DEFAULT_PREFILL_TOKE
     ...(cleanAdId ? { aid: cleanAdId } : {}),
     ...(cleanFormId ? { fid: cleanFormId } : {}),
     ...(cleanLeadId ? { lid: cleanLeadId } : {}),
+    ...(emailProven ? { ep: 1 } : {}),
   };
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
@@ -97,6 +101,7 @@ export function openPrefillToken(rawToken, { now = Date.now(), secret } = {}) {
     const adId = typeof parsed.aid === 'string' && parsed.aid.trim() ? parsed.aid.trim().slice(0, 64) : '';
     const formId = typeof parsed.fid === 'string' && parsed.fid.trim() ? parsed.fid.trim().slice(0, 64) : '';
     const leadgenId = typeof parsed.lid === 'string' && /^[0-9]{5,32}$/.test(parsed.lid.trim()) ? parsed.lid.trim() : '';
+    const emailProven = parsed.ep === 1 && Boolean(clean.email);
     if (!clean.firstName && !clean.lastName && !clean.email && !clean.phone && !offer) return null;
     return {
       ...clean,
@@ -104,8 +109,70 @@ export function openPrefillToken(rawToken, { now = Date.now(), secret } = {}) {
       ...(adId ? { adId } : {}),
       ...(formId ? { formId } : {}),
       ...(leadgenId ? { leadgenId } : {}),
+      ...(emailProven ? { emailProven: true } : {}),
     };
   } catch {
     return null;
   }
+}
+
+function appendSetCookieHeader(res, cookieLine) {
+  if (!res || typeof res.setHeader !== 'function') return;
+  const existing = typeof res.getHeader === 'function' ? res.getHeader('Set-Cookie') : undefined;
+  const list = Array.isArray(existing) ? existing.slice() : (existing ? [existing] : []);
+  list.push(cookieLine);
+  res.setHeader('Set-Cookie', list);
+}
+
+/**
+ * Store a verified email-link ?p= token in an HttpOnly cookie (30-min TTL)
+ * so signup completion or verify-phone can prove inbox ownership server-side
+ * without ever exposing the signed claim to client JavaScript.
+ */
+export function writeEmailProvenCookie(res, rawToken, { ttlSeconds = EMAIL_PROVEN_COOKIE_TTL_S } = {}) {
+  if (!res || typeof rawToken !== 'string') return false;
+  const trimmed = rawToken.trim();
+  if (!trimmed || trimmed.length > MAX_TOKEN_LEN || !/^[A-Za-z0-9_-]+$/.test(trimmed)) return false;
+  const maxAge = Math.max(60, Math.min(3600, Math.floor(ttlSeconds)));
+  appendSetCookieHeader(
+    res,
+    `${EMAIL_PROVEN_COOKIE}=${encodeURIComponent(trimmed)}; Max-Age=${maxAge}; Path=/; HttpOnly; SameSite=Lax; Secure`,
+  );
+  return true;
+}
+
+export function clearEmailProvenCookie(res) {
+  appendSetCookieHeader(
+    res,
+    `${EMAIL_PROVEN_COOKIE}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax; Secure`,
+  );
+}
+
+/**
+ * Read and cryptographically verify the HttpOnly email-proven cookie from an
+ * incoming request. Returns the lowercased proven email address, or null if
+ * missing, expired, tampered, or minted without `emailProven: true`.
+ */
+export function readEmailProvenFromRequest(req, { now = Date.now(), secret } = {}) {
+  const header = req?.headers?.cookie;
+  if (typeof header !== 'string' || !header) return null;
+  const prefix = `${EMAIL_PROVEN_COOKIE}=`;
+  let rawValue = '';
+  for (const part of header.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      rawValue = trimmed.slice(prefix.length);
+      break;
+    }
+  }
+  if (!rawValue) return null;
+  let decoded = rawValue;
+  try {
+    decoded = decodeURIComponent(rawValue);
+  } catch {
+    return null;
+  }
+  const opened = openPrefillToken(decoded, { now, secret });
+  if (!opened || opened.emailProven !== true || !opened.email) return null;
+  return String(opened.email).trim().toLowerCase() || null;
 }

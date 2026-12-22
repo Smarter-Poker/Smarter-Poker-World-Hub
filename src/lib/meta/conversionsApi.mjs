@@ -46,6 +46,27 @@ export const META_STANDARD_EVENTS = new Set([
   'Lead',
 ]);
 
+export const META_CRM_STAGES = new Set([
+  'QualifiedLead',
+  'ConvertedLead',
+  'Purchase',
+]);
+
+/**
+ * Calibrated USD proxy values for value-based Meta ad optimization when a
+ * milestone event does not carry an explicit Stripe transaction amount.
+ */
+export const META_MILESTONE_PROXY_VALUES = Object.freeze({
+  CompleteRegistration: 2,
+  KingsClubJoined: 5,
+  QualifiedLead: 5,
+  PhoneVerified: 10,
+  OfferAutoIssued: 12,
+  FirstHandPlayed: 25,
+  ConvertedLead: 25,
+  ActivatedPlayer: 30,
+});
+
 export function metaCapiPixelId() {
   return resolveMetaPixelId(process.env.NEXT_PUBLIC_META_PIXEL_ID || process.env.META_PIXEL_ID);
 }
@@ -222,33 +243,37 @@ function sanitizeCustomData(raw) {
   return count > 0 ? out : undefined;
 }
 
-async function dispatchMetaEvent(eventName, input = {}, fetchImpl = globalThis.fetch) {
-  if (!metaCapiEnabled()) return { sent: false, reason: 'unset' };
-  const eventId = cleanShort(input.eventId, 80);
-  if (!eventId || !EVENT_ID_RE.test(eventId)) return { sent: false, reason: 'event_id' };
+export async function parseMetaGraphError(response) {
+  if (!response || response.ok === true) return {};
+  try {
+    if (typeof response.json !== 'function') return {};
+    const body = await response.json().catch(() => null);
+    const err = body && typeof body === 'object' ? body.error : null;
+    if (!err || typeof err !== 'object') return {};
+    const out = {};
+    if (Number.isFinite(Number(err.code))) out.errorCode = Number(err.code);
+    if (Number.isFinite(Number(err.error_subcode))) out.errorSubcode = Number(err.error_subcode);
+    if (typeof err.type === 'string' && err.type.trim()) out.errorType = err.type.trim().slice(0, 64);
+    return out;
+  } catch {
+    return {};
+  }
+}
 
-  const nowMs = Date.now();
-  const nowSec = Math.floor(nowMs / 1000);
-  const rawEventTime = Number(input.eventTime);
-  const eventTimeSec = (
-    Number.isFinite(rawEventTime)
-    && rawEventTime >= nowSec - 7 * 24 * 60 * 60 + 60
-    && rawEventTime <= nowSec + 60
-  ) ? Math.floor(rawEventTime) : nowSec;
-  const userData = buildUserData(input, nowMs);
-  const source = cleanShort(input.eventSourceUrl, 500) || 'https://smarter.poker/auth/signup';
-  const customData = sanitizeCustomData(input.customData);
+export function attachDefaultMilestoneValue(eventName, customData) {
+  const proxy = META_MILESTONE_PROXY_VALUES[eventName];
+  if (!Number.isFinite(proxy)) return customData;
+  const merged = customData && typeof customData === 'object' ? { ...customData } : {};
+  if (typeof merged.value !== 'number' || !Number.isFinite(merged.value)) {
+    merged.value = proxy;
+  }
+  if (typeof merged.currency !== 'string' || !merged.currency.trim()) {
+    merged.currency = 'USD';
+  }
+  return merged;
+}
 
-  const eventObj = {
-    event_name: eventName,
-    event_time: eventTimeSec,
-    event_id: eventId,
-    action_source: 'website',
-    event_source_url: source,
-    user_data: userData,
-  };
-  if (customData) eventObj.custom_data = customData;
-
+async function postMetaGraphEvent(eventObj, fetchImpl = globalThis.fetch) {
   const payload = { data: [eventObj] };
   const testCode = metaCapiTestEventCode();
   if (testCode) payload.test_event_code = testCode;
@@ -265,10 +290,106 @@ async function dispatchMetaEvent(eventName, input = {}, fetchImpl = globalThis.f
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    return { sent: response.ok === true, status: response.status };
+    if (response?.ok === true) {
+      return { sent: true, status: response.status };
+    }
+    const metaErr = await parseMetaGraphError(response);
+    return {
+      sent: false,
+      status: response?.status,
+      ...(metaErr.errorCode !== undefined ? { errorCode: metaErr.errorCode } : {}),
+      ...(metaErr.errorSubcode !== undefined ? { errorSubcode: metaErr.errorSubcode } : {}),
+      ...(metaErr.errorType ? { errorType: metaErr.errorType } : {}),
+    };
   } catch {
     return { sent: false, reason: 'network' };
   }
+}
+
+async function dispatchMetaEvent(eventName, input = {}, fetchImpl = globalThis.fetch) {
+  if (!metaCapiEnabled()) return { sent: false, reason: 'unset' };
+  const eventId = cleanShort(input.eventId, 80);
+  if (!eventId || !EVENT_ID_RE.test(eventId)) return { sent: false, reason: 'event_id' };
+
+  const nowMs = Date.now();
+  const nowSec = Math.floor(nowMs / 1000);
+  const rawEventTime = Number(input.eventTime);
+  const eventTimeSec = (
+    Number.isFinite(rawEventTime)
+    && rawEventTime >= nowSec - 7 * 24 * 60 * 60 + 60
+    && rawEventTime <= nowSec + 60
+  ) ? Math.floor(rawEventTime) : nowSec;
+  const userData = buildUserData(input, nowMs);
+  const source = cleanShort(input.eventSourceUrl, 500) || 'https://smarter.poker/auth/signup';
+  const rawCustomData = sanitizeCustomData(input.customData);
+  const customData = attachDefaultMilestoneValue(eventName, rawCustomData);
+
+  const eventObj = {
+    event_name: eventName,
+    event_time: eventTimeSec,
+    event_id: eventId,
+    action_source: 'website',
+    event_source_url: source,
+    user_data: userData,
+  };
+  if (customData) eventObj.custom_data = customData;
+
+  return postMetaGraphEvent(eventObj, fetchImpl);
+}
+
+/**
+ * Send a Meta Conversions API for CRM event (`action_source: 'system_generated'`)
+ * tied directly to a Meta Instant Form `lead_id` so Meta Leads Center marks
+ * leads Qualified / Converted and unlocks Conversion Leads optimization.
+ *
+ * Fails closed unless a valid 6-32 digit `leadId` and allowlisted `stage`
+ * (`QualifiedLead` | `ConvertedLead` | `Purchase`) are supplied.
+ */
+export async function sendMetaCrmConversion(input = {}, fetchImpl = globalThis.fetch) {
+  if (!metaCapiEnabled()) return { sent: false, reason: 'unset' };
+  const stage = cleanShort(input.stage || input.eventName || 'QualifiedLead', 40);
+  if (!stage || !META_CRM_STAGES.has(stage)) {
+    return { sent: false, reason: 'unsupported_crm_stage' };
+  }
+  const leadId = cleanShort(String(input.leadId || ''), 32);
+  if (!leadId || !LEAD_ID_RE.test(leadId)) {
+    return { sent: false, reason: 'missing_lead_id' };
+  }
+  const eventId = cleanShort(input.eventId, 80);
+  if (!eventId || !EVENT_ID_RE.test(eventId)) return { sent: false, reason: 'event_id' };
+
+  const nowMs = Date.now();
+  const nowSec = Math.floor(nowMs / 1000);
+  const rawEventTime = Number(input.eventTime);
+  const eventTimeSec = (
+    Number.isFinite(rawEventTime)
+    && rawEventTime >= nowSec - 7 * 24 * 60 * 60 + 60
+    && rawEventTime <= nowSec + 60
+  ) ? Math.floor(rawEventTime) : nowSec;
+
+  const userData = buildUserData({ ...input, leadId }, nowMs);
+  const extraCustom = sanitizeCustomData(input.customData) || {};
+  const rawValue = Number(input.value);
+  const resolvedValue = Number.isFinite(rawValue) && rawValue >= 0
+    ? Math.round(rawValue * 100) / 100
+    : META_MILESTONE_PROXY_VALUES[stage];
+  const currency = cleanShort(input.currency, 8).toUpperCase() || 'USD';
+
+  const eventObj = {
+    event_name: stage,
+    event_time: eventTimeSec,
+    event_id: eventId,
+    action_source: 'system_generated',
+    user_data: userData,
+    custom_data: {
+      ...extraCustom,
+      event_source: 'crm',
+      lead_event_source: 'Smarter.Poker',
+      ...(Number.isFinite(resolvedValue) ? { value: resolvedValue, currency } : {}),
+    },
+  };
+
+  return postMetaGraphEvent(eventObj, fetchImpl);
 }
 
 /**
@@ -298,6 +419,11 @@ export async function sendMetaActivationEvent(input = {}, fetchImpl = globalThis
  * 7-day unsent-receipt replay queue once META_CAPI_TOKEN is live).
  */
 export async function sendMetaEventByName(input = {}, fetchImpl = globalThis.fetch) {
+  if (input.actionSource === 'system_generated' || input.dedupeKey === 'crm_qualified' || input.dedupeKey === 'crm_converted') {
+    const crmStage = input.stage
+      || (input.dedupeKey === 'crm_converted' ? 'ConvertedLead' : 'QualifiedLead');
+    return sendMetaCrmConversion({ ...input, stage: crmStage }, fetchImpl);
+  }
   const eventName = cleanShort(input.eventName, 40);
   if (!eventName || (!META_ACTIVATION_EVENTS.has(eventName) && !META_STANDARD_EVENTS.has(eventName))) {
     return { sent: false, reason: 'unsupported_event' };

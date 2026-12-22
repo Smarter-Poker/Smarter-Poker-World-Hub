@@ -429,7 +429,7 @@ test('LAW 8: 7-day unsent CAPI receipts replay cleanly, missing ticket-queue row
   // 2. lead-prefill-link persists ad_id and schedules encrypted ?p= Day 1 & Day 3 follow-ups
   const linkApiSrc = readRepo('pages/api/internal/lead-prefill-link.js');
   assert.match(linkApiSrc, /ad_id:\s*adId/, 'lead-prefill-link must persist ad_id for Per-Ad-ID ROI leaderboard');
-  assert.match(linkApiSrc, /buildLeadFollowupEmail[\s\S]*signupUrlOverride:\s*url/, 'lead-prefill-link must schedule Day 1 / Day 3 follow-ups with encrypted ?p= URL');
+  assert.match(linkApiSrc, /buildLeadFollowupEmail[\s\S]*signupUrlOverride:\s*(?:emailUrl|url)/, 'lead-prefill-link must schedule Day 1 / Day 3 follow-ups with encrypted ?p= URL');
   assert.match(linkApiSrc, /body\.skipFollowups\s*!==\s*true/, 'lead-prefill-link must honor skipFollowups to avoid duplicate sends');
 
   // 3. host-ticket-action reconcile_queue triggers flushPendingMetaCapiReceipts too

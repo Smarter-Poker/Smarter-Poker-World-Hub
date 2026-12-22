@@ -112,6 +112,35 @@ export default async function handler(req, res) {
             } catch { /* non-blocking device cookie */ }
 
             if (req.method === 'GET') {
+                // If this authenticated player arrived via a signed email-inbox link
+                // (HttpOnly sp_signup_email_proven cookie matching their exact account email),
+                // auto-stamp profiles.email_verified = true so they never need a second email code.
+                if (profile.email_verified !== true && currentEmail) {
+                    try {
+                        const { readEmailProvenFromRequest, clearEmailProvenCookie } = await import('../../../src/lib/signupPrefillToken.js');
+                        const provenEmail = readEmailProvenFromRequest(req);
+                        if (provenEmail && provenEmail === currentEmail) {
+                            const { data: stampedProf, error: stampErr } = await supabase
+                                .from('profiles')
+                                .update({ email_verified: true })
+                                .eq('id', userId)
+                                .select('id');
+                            if (!stampErr && Array.isArray(stampedProf) && stampedProf.length > 0) {
+                                profile.email_verified = true;
+                                clearEmailProvenCookie(res);
+                                if (appMetadata?.email_ownership === 'unproven' || !emailConfirmedAt) {
+                                    try {
+                                        await supabase.auth.admin.updateUserById(userId, {
+                                            email_confirm: true,
+                                            app_metadata: { ...(appMetadata || {}), email_ownership: 'proven' },
+                                        });
+                                    } catch { /* non-blocking auth metadata sync */ }
+                                }
+                            }
+                        }
+                    } catch { /* non-blocking email-proven cookie check */ }
+                }
+
                 const [{ data: offerRow }, { data: clubMemberRow }] = await Promise.all([
                     supabase
                         .from('club_invite_promo_offers')
@@ -197,6 +226,47 @@ export default async function handler(req, res) {
                         ? await lookupNextKingsClub35Tournament(supabase)
                         : null);
 
+                // For authenticated unverified-phone leads, recover their own phone number
+                // from their matched meta_lead_ads_intake.encrypted_prefill so /hub/verify-phone
+                // can prefill it cleanly even across browser/session switches (owner-only).
+                let suggestedPhone = null;
+                if (profile.phone_verified !== true) {
+                    try {
+                        const [{ openPrefillToken }, { hashEmailForCrm }] = await Promise.all([
+                            import('../../../src/lib/signupPrefillToken.js'),
+                            import('../../../src/lib/meta/conversionsApi.mjs'),
+                        ]);
+                        let intakeRow = null;
+                        const { data: byUser } = await supabase
+                            .from('meta_lead_ads_intake')
+                            .select('encrypted_prefill')
+                            .eq('matched_user_id', userId)
+                            .not('encrypted_prefill', 'is', null)
+                            .order('created_at', { ascending: false })
+                            .limit(1)
+                            .maybeSingle();
+                        intakeRow = byUser || null;
+                        if (!intakeRow?.encrypted_prefill && currentEmail) {
+                            const emailHash = hashEmailForCrm(currentEmail);
+                            if (emailHash) {
+                                const { data: byEmail } = await supabase
+                                    .from('meta_lead_ads_intake')
+                                    .select('encrypted_prefill')
+                                    .eq('email_sha256', emailHash)
+                                    .not('encrypted_prefill', 'is', null)
+                                    .order('created_at', { ascending: false })
+                                    .limit(1)
+                                    .maybeSingle();
+                                intakeRow = byEmail || null;
+                            }
+                        }
+                        if (intakeRow?.encrypted_prefill) {
+                            const opened = openPrefillToken(intakeRow.encrypted_prefill);
+                            if (opened?.phone) suggestedPhone = opened.phone;
+                        }
+                    } catch { /* non-blocking lead phone suggestion */ }
+                }
+
                 return res.status(200).json({
                     ok: true,
                     emailMasked: maskEmailAddress(currentEmail),
@@ -204,6 +274,7 @@ export default async function handler(req, res) {
                     phoneVerified: profile.phone_verified === true,
                     needsAlias,
                     needsClubJoin,
+                    ...(suggestedPhone ? { suggestedPhone } : {}),
                     ...(autoUnlocked ? { autoUnlocked: true, adOffer: autoPayoutRes, playUrl: autoPayoutRes?.playUrl || '/hub/club-arena/' } : {}),
                     offer: resolvedOffer ? {
                         offerType: resolvedOffer.offer_type,

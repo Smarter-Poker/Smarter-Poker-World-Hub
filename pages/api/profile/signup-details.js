@@ -206,16 +206,28 @@ export default async function handler(req, res) {
                         import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs'),
                         import('../../../src/lib/acquisition/deviceIdCookie.mjs'),
                     ]);
-                    // Verified Google OAuth accounts already proved inbox ownership to Google:
-                    // auto-stamp profiles.email_verified so Google leads unlock in 1 step on phone verify.
-                    if (isVerifiedGoogleOAuthUser(account)) {
+                    // Verified Google OAuth accounts or players arriving from a signed
+                    // email-inbox link (?p= token with emailProven: true matching account.email)
+                    // already proved inbox ownership — auto-stamp profiles.email_verified.
+                    let emailAutoVerified = isVerifiedGoogleOAuthUser(account);
+                    if (!emailAutoVerified && account.email) {
+                        try {
+                            const { readEmailProvenFromRequest, clearEmailProvenCookie } = await import('../../../src/lib/signupPrefillToken.js');
+                            const provenEmail = readEmailProvenFromRequest(req);
+                            if (provenEmail && provenEmail === String(account.email).trim().toLowerCase()) {
+                                emailAutoVerified = true;
+                                clearEmailProvenCookie(res);
+                            }
+                        } catch { /* non-blocking email-proven cookie check */ }
+                    }
+                    if (emailAutoVerified) {
                         try {
                             await db
                                 .from('profiles')
                                 .update({ email_verified: true })
                                 .eq('id', caller.id)
                                 .neq('email_verified', true);
-                        } catch { /* non-blocking Google email_verified stamp */ }
+                        } catch { /* non-blocking email_verified stamp */ }
                     }
                     const fwdHeader = req.headers?.['x-forwarded-for'];
                     const clientIp = typeof fwdHeader === 'string' && fwdHeader.trim()
