@@ -260,7 +260,7 @@ export async function runStrategyDesk(
         const { system, user } = buildStrategyDeskPrompt(queue);
         written = parseSpots(await writer({ system, user, apiKey, fetchImpl }));
     } catch (err) {
-        summary.errors.push(`writer: ${str(err?.message || err).slice(0, 160)}`);
+        summary.errors.push(`writer: ${str(err?.message || err).slice(0, 240)}`);
         return summary;
     }
     const bySlug = new Map(written.map((w) => [str(w?.slug), w]));
