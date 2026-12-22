@@ -1,0 +1,144 @@
+/* /hub/magazine/permission (#SmarterDesign). Colours are read by name from
+   styles/smarterdesign.css: ice, silver, white ink, cobalt, house green.
+   No yellow, gold, amber, purple, violet, pink or magenta anywhere. */
+.page {
+  min-height: 100vh;
+  padding: 24px 14px 120px;
+  background: radial-gradient(ellipse at 50% -10%, #0f2a46 0%, #050e18 62%);
+}
+
+.column {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.masthead {
+  padding-right: 64px;
+}
+
+.masthead h1 {
+  margin: 2px 0 6px;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--sd-silver-dim);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.lede {
+  margin: 0;
+  color: var(--sd-silver);
+  line-height: 1.5;
+}
+
+.card {
+  display: grid;
+  gap: 14px;
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cardTitle {
+  margin: 4px 0 0;
+  color: var(--sd-white-ink);
+  font-family: var(--sd-type);
+  font-size: clamp(1.2rem, 3.4vw, 1.6rem);
+  font-weight: 750;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  padding: 6px 12px;
+  border: 1px solid var(--sd-line);
+  border-radius: 999px;
+  color: var(--sd-silver);
+  background: #0a1a2a;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.statusYes {
+  border-color: var(--sd-house-green);
+  color: var(--sd-house-green);
+}
+
+.storyBox {
+  padding: 14px 16px;
+  border: 1px solid var(--sd-line);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #0c2135, #071422);
+  box-shadow: inset 0 1px 0 rgba(189, 208, 226, 0.12), inset 0 -2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.storyLabel {
+  margin: 0 0 8px;
+  color: var(--sd-ice);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.storyLine {
+  margin: 0 0 8px;
+  color: var(--sd-white-ink);
+  line-height: 1.55;
+}
+
+.storyNote {
+  margin: 10px 0 0;
+  color: var(--sd-silver-dim);
+  font-size: 0.86rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.actions :global(.sd-button) {
+  min-height: 44px;
+  padding: 0 18px;
+}
+
+.empty {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  color: var(--sd-silver);
+}
+
+.help {
+  color: var(--sd-silver);
+}
+
+.helpList {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  line-height: 1.6;
+}
+
+.notice {
+  margin: 0;
+  color: var(--sd-house-green);
+  font-weight: 700;
+}
+
+.error {
+  margin: 0;
+  color: var(--sd-error-red);
+  font-weight: 700;
+}
