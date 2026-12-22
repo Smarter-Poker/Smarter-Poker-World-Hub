@@ -908,9 +908,13 @@ test('PG17 fail-before / pass-after proof across operational alerts, promo RPCs,
     const migD = stripRollbackComment(
       readFileSync(join(MIGRATIONS_DIR, findMigration(/^\d{14}_operational_alert_twin_recursion_and_indexed_prefix_guard\.sql$/)), 'utf8')
     );
+    const migE = stripRollbackComment(
+      readFileSync(join(MIGRATIONS_DIR, findMigration(/^\d{14}_operational_alert_twin_self_reentrancy_guard\.sql$/)), 'utf8')
+    );
     await client.query(migA);
     await client.query(migB);
     await client.query(migD);
+    await client.query(migE);
     const batchReconcile = (await client.query(`SELECT smarter_private.reconcile_stale_operational_alert_mirrors(100) AS r`)).rows[0].r;
     assert.equal(batchReconcile.total_resolved, 2, 'reconcile_stale_operational_alert_mirrors resolves both stale alertmanager & financial-alerts mirror rows');
     const batchReconcile2 = (await client.query(`SELECT smarter_private.reconcile_stale_operational_alert_mirrors(100) AS r`)).rows[0].r;
@@ -1192,7 +1196,7 @@ test('estate-wide PL/pgSQL subtransaction concurrency & lock-order law across ha
       if (!/\bWHEN\s+OTHERS\s+THEN\b/i.test(handler)) continue;
       // A cleanup block that unconditionally ends with RAISE; is already safe.
       const whenOthersBody = handler.split(/\bWHEN\s+OTHERS\s+THEN\b/i)[1];
-      if (/^\s*(?:PERFORM\s+set_config\([^;]+;\s*)*RAISE\s*;\s*$/i.test(whenOthersBody)) continue;
+      if (/^\s*(?:PERFORM\s+(?:pg_catalog\.)?set_config\([^;]+;\s*)*RAISE\s*;\s*$/i.test(whenOthersBody)) continue;
       assert.match(
         whenOthersBody,
         /40P01[\s\S]*40001[\s\S]*55P03[\s\S]*57014[\s\S]*RAISE\s*;/,
@@ -1236,7 +1240,7 @@ test('estate-wide PL/pgSQL subtransaction concurrency & lock-order law across ha
         const handler = rawBlock.split(/\bEND\s*;/i)[0];
         if (!/\bWHEN\s+OTHERS\s+THEN\b/i.test(handler)) continue;
         const whenOthersBody = handler.split(/\bWHEN\s+OTHERS\s+THEN\b/i)[1];
-        if (/^\s*(?:PERFORM\s+set_config\([^;]+;\s*)*RAISE\s*;\s*$/i.test(whenOthersBody)) continue;
+        if (/^\s*(?:PERFORM\s+(?:pg_catalog\.)?set_config\([^;]+;\s*)*RAISE\s*;\s*$/i.test(whenOthersBody)) continue;
         assert.match(
           whenOthersBody,
           /40P01[\s\S]*40001[\s\S]*55P03[\s\S]*57014[\s\S]*RAISE\s*;/,
