@@ -114,6 +114,22 @@
     }
 }
 
+@media (max-width: 767px) {
+    .shell {
+        --hub-tools-space: 0px;
+        --hub-explore-space: 0px;
+        --hub-explore-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        --hub-recent-bottom: calc(var(--hub-explore-bottom) + 56px);
+    }
+
+    /* The What's This? bar takes the old search row, only while it is open. */
+    .shell[data-hub-explain-bar] { --hub-tools-space: 56px; }
+}
+
+@media (max-width: 767px) and (max-height: 600px) {
+    .shell { --hub-recent-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .recentCard {
         transition: none;

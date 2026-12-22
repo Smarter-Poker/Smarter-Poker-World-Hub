@@ -337,4 +337,54 @@ export const approvedHeaderCss = `
   [data-membership='vip'] .approved-global-header__profile .sp-header-caption { display: none; }
   .sp-header-short-name { display: block; font-size: 10px; }
 }
+
+/* Lobby search on phones (owner, 2026-12-22): one compact control under Back
+   and Hub. It takes the caption band those two buttons leave empty, so the
+   header keeps its single-row height and every other control keeps its place.
+   Wider screens keep the search row on the page itself. */
+.sp-header-frame .sp-header-search { display: none; }
+@media (max-width: 767px) {
+  /* Specific enough to outrank the site-wide phone rule that makes every
+     button 44px tall with 16px text (src/index.css). */
+  .sp-header-frame[data-header-search='true'] .sp-header-left > button.sp-header-search {
+    grid-column: 2 / 4;
+    grid-row: 1;
+    align-self: end;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    height: 22px;
+    min-height: 0;
+    margin: 0;
+    padding: 0 6px;
+    box-sizing: border-box;
+    appearance: none;
+    border: 1px solid #4f9dff;
+    border-radius: 999px;
+    background: #04132a;
+    color: #d9ecff;
+    font: 680 12px/1 -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sp-header-frame .sp-header-search svg { flex: none; }
+  .sp-header-frame .sp-header-search:focus-visible { outline: 2px solid #8adfff; outline-offset: -2px; }
+  .sp-header-frame .sp-header-search:active { transform: scale(.97); }
+  /* All four share the one row: name each cell so the grid never wraps. */
+  [data-header-search='true'] .sp-header-left > :nth-child(1) { grid-area: 1 / 1; }
+  [data-header-search='true'] .sp-header-left > :nth-child(2) { grid-area: 1 / 2; }
+  [data-header-search='true'] .sp-header-left > :nth-child(3) { grid-area: 1 / 3; }
+  [data-header-search='true'] .sp-header-left > .sp-header-button:not(:first-child) { padding-bottom: 24px; }
+  [data-header-theme='cobalt'][data-header-search='true'] .sp-header-nav-art--back {
+    max-width: min(100%, calc((var(--sp-header-surface-height) - 38px) * 398 / 223));
+  }
+  [data-header-theme='cobalt'][data-header-search='true'] .sp-header-nav-art--hub {
+    max-width: min(100%, calc((var(--sp-header-surface-height) - 38px) * 428 / 223));
+  }
+}
 `;
