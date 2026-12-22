@@ -122,6 +122,9 @@ export default class MyDocument extends Document {
                         public/google4a08a61d13d67e09.html; keep both. */}
                     <meta name="google-site-verification" content="uPsE17EgFSxEEZwMy8_v87NvDJVLqnGdL4c5z2B3roE" />
                     <meta name="msvalidate.01" content="6A4ECB27751F6F74E131B598604D6175" />
+                    {/* Offerwall.GG placement ownership. Public by design; the same
+                        token is also served at /offerwall.txt. */}
+                    <meta name="offerwall-verification" content="ow-383057173824998bfc02" />
 
                     {/* Open Graph and Twitter defaults live in _app.js. Unlike
                         _document, next/head can deduplicate and replace those

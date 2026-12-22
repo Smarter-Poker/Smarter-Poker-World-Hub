@@ -16,7 +16,7 @@ The signed-in player's Supabase user id is the stable offerwall user id. It is n
 | TheoremReach | `https://smarter.poker/api/offerwall/theoremreach?user_id={user_id}&tx_id={tx_id}&reward={reward}&currency={currency}&reversal={reversal}&debug={debug}` |
 | AdGem | `https://smarter.poker/api/offerwall/adgem` |
 | Lootably | `https://smarter.poker/api/offerwall/lootably?userID={userID}&transactionID={transactionID}&ip={ip}&revenue={revenue}&currencyReward={currencyReward}&status={status}&hash={hash}` |
-| Offerwall.GG | `https://smarter.poker/api/offerwall/offerwallgg?user={userId}&amount={currencyAmount}&tx={transactionId}&status={status}&sig={signature}&payout={payoutUsd}&test={test}` |
+| Offerwall.GG | `https://smarter.poker/api/offerwall/offerwallgg?user={userId}&tx={transactionId}&amount={currencyAmount}&status={status}&test={test}&sig={signature}` |
 | Torox | `https://smarter.poker/api/offerwall/torox?id={id}&oid={oid}&amount={amount}&user_id={user_id}&payout={payout}&sig={sig}` |
 | AdGate Media | `https://smarter.poker/api/offerwall/adgate?conversion_id={conversion_id}&user_id={s1}&point_value={points}&usd_value={payout}&state={state}` |
 | RevU | `https://smarter.poker/api/offerwall/revu?uid=$uid$&actionid=$actionid$&status=$status$&currency=$currency$&rate=$rate$&currencytype=$currencytype$` |

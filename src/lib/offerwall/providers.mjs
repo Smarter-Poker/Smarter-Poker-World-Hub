@@ -314,22 +314,20 @@ export const OFFERWALL_PROVIDERS = [
     requiredEnv: ['OFFERWALLGG_PUBLIC_KEY', 'OFFERWALLGG_SECRET_KEY'],
     frameHosts: ['https://offerwall.gg'],
     successBody: 'OK',
-    postbackUrl: 'https://smarter.poker/api/offerwall/offerwallgg?user={userId}&amount={currencyAmount}&tx={transactionId}&status={status}&sig={signature}&payout={payoutUsd}&test={test}',
+    postbackUrl: 'https://smarter.poker/api/offerwall/offerwallgg?user={userId}&tx={transactionId}&amount={currencyAmount}&status={status}&test={test}&sig={signature}',
     buildWallUrl({ userId, env }) {
       return `https://offerwall.gg/wall/${encodeURIComponent(env.OFFERWALLGG_PUBLIC_KEY)}?userId=${encodeURIComponent(userId)}`;
     },
     parse({ query, env }) {
+      // Placement 10149 sends these names. Amount is already Diamonds at
+      // 100 per USD, and the signature covers user:tx:amount.
+      const userId = q(query, 'user');
+      const transactionId = q(query, 'tx');
+      const amount = q(query, 'amount');
       const status = q(query, 'status');
-      const reversal = status === 'reversed' || num(q(query, 'amount', 'currencyAmount')) < 0;
+      const reversal = status === 'reversed' || num(amount) < 0;
       const share = readShare(env, 'offerwallgg');
-      const diamonds = creditFromUsdOrCurrency({
-        usd: q(query, 'payout', 'payoutUsd'),
-        currency: q(query, 'amount', 'currencyAmount'),
-        share,
-      });
-      const userId = q(query, 'user', 'userId');
-      const transactionId = q(query, 'tx', 'transactionId');
-      const amount = q(query, 'amount', 'currencyAmount');
+      const diamonds = diamondsFromProviderCurrency(amount, share);
       const expected = offerwallGgSignature({
         userId,
         transactionId,
@@ -342,10 +340,10 @@ export const OFFERWALL_PROVIDERS = [
         referenceId: transactionId,
         kind: reversal ? 'reversal' : 'credit',
         diamonds: reversal ? -Math.abs(diamonds) : diamonds,
-        payoutUsd: num(q(query, 'payout', 'payoutUsd')),
+        payoutUsd: num(amount) / 100,
         test: q(query, 'test') === '1',
-        fraudFlags: reconcileFlags([], q(query, 'payout', 'payoutUsd'), q(query, 'amount', 'currencyAmount'), share),
-        verified: safeEqual(expected, q(query, 'sig', 'signature')),
+        fraudFlags: [],
+        verified: Boolean(q(query, 'sig')) && safeEqual(expected, q(query, 'sig')),
       };
     },
   },

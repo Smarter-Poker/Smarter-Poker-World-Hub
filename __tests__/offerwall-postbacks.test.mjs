@@ -181,6 +181,80 @@ test('BitLabs credits from publisher USD at 100 diamonds per dollar', () => {
   assert.deepEqual(event.fraudFlags, ['currency_usd_mismatch']);
 });
 
+test('Offerwall.GG reads the placement query names, credits Diamonds, and ignores tests', () => {
+  const provider = getProvider('offerwallgg');
+  const secret = 'gg-fixture-secret';
+  const amount = '1750.2857';
+  const sig = offerwallGgSignature({
+    userId: USER,
+    transactionId: 'tx-gg',
+    currencyAmount: amount,
+    secret,
+  });
+  const credit = provider.parse({
+    query: { user: USER, tx: 'tx-gg', amount, status: 'credited', test: '0', sig },
+    env: { OFFERWALLGG_SECRET_KEY: secret },
+  });
+  assert.equal(credit.verified, true);
+  assert.equal(credit.userId, USER);
+  assert.equal(credit.transactionId, 'tx-gg');
+  assert.equal(credit.kind, 'credit');
+  assert.equal(credit.diamonds, 1750);
+  assert.equal(credit.test, false);
+
+  const reversed = provider.parse({
+    query: {
+      user: USER,
+      tx: 'tx-gg',
+      amount: '-1750.2857',
+      status: 'reversed',
+      test: '0',
+      sig: offerwallGgSignature({
+        userId: USER,
+        transactionId: 'tx-gg',
+        currencyAmount: '-1750.2857',
+        secret,
+      }),
+    },
+    env: { OFFERWALLGG_SECRET_KEY: secret },
+  });
+  assert.equal(reversed.verified, true);
+  assert.equal(reversed.kind, 'reversal');
+  assert.equal(reversed.diamonds, -1750);
+
+  const probe = provider.parse({
+    query: {
+      user: USER,
+      tx: 'tx-gg-test',
+      amount,
+      status: 'credited',
+      test: '1',
+      sig: offerwallGgSignature({
+        userId: USER,
+        transactionId: 'tx-gg-test',
+        currencyAmount: amount,
+        secret,
+      }),
+    },
+    env: { OFFERWALLGG_SECRET_KEY: secret },
+  });
+  assert.equal(probe.verified, true);
+  assert.equal(probe.test, true);
+
+  const aliasOnly = provider.parse({
+    query: {
+      userId: USER,
+      transactionId: 'tx-gg',
+      currencyAmount: amount,
+      status: 'credited',
+      signature: sig,
+    },
+    env: { OFFERWALLGG_SECRET_KEY: secret },
+  });
+  assert.equal(aliasOnly.verified, false);
+  assert.equal(aliasOnly.userId, '');
+});
+
 test('BitLabs reconciliation is parsed as a reversal of the referenced transaction', () => {
   const provider = getProvider('bitlabs');
   const secret = 'bitlabs-secret';
