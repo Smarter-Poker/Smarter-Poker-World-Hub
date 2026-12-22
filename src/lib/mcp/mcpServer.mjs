@@ -8553,7 +8553,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (args.limit) qs.set('limit', String(Math.min(200, Math.max(1, Number(args.limit) || 25))));
       const endpoint = `${base}/api/ai/daily-tournaments${qs.toString() ? `?${qs.toString()}` : ''}`;
       try {
-        const resp = await fetch(endpoint);
+        const resp = await ownApiFetch(base, endpoint.slice(base.length));
         const data = await resp.json();
         return {
           content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
@@ -8586,7 +8586,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (args.limit) qs.set('limit', String(Math.min(200, Math.max(1, Number(args.limit) || 25))));
       const endpoint = `${base}/api/ai/series/us-calendar${qs.toString() ? `?${qs.toString()}` : ''}`;
       try {
-        const resp = await fetch(endpoint);
+        const resp = await ownApiFetch(base, endpoint.slice(base.length));
         const data = await resp.json();
         return {
           content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
@@ -8618,7 +8618,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (typeof args.traveling === 'boolean') qs.set('traveling', String(args.traveling));
       const endpoint = `${base}/api/ai/tours${qs.toString() ? `?${qs.toString()}` : ''}`;
       try {
-        const resp = await fetch(endpoint);
+        const resp = await ownApiFetch(base, endpoint.slice(base.length));
         const data = await resp.json();
         return {
           content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],

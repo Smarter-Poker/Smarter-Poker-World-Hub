@@ -1,0 +1,4 @@
+
+# Every branch adds its markers at the end of this list, so two branches always
+# conflicted there. Both sides are always wanted.
+.github/audit-markers.txt merge=union

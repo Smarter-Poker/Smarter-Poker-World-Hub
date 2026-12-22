@@ -34,6 +34,9 @@
     "pages/api/admin/host-ticket-action.js": {
       "LIMITS.write": "Sized for one staff member on an admin page saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/admin/hub-navigation.js": {
+      "{ max: 15, windowMs: 60000, scope: 'hub-navigation-report' }": "Sized for one staff member on an admin page switching between 7 and 30 days by hand; no timer, keystroke or per-item caller"
+    },
     "pages/api/admin/leads.js": {
       "req.method === 'PATCH' ? LIMITS.write : LIMITS.read": "Sized for one staff member on an admin page saving or sending or reading by hand; generic LIMITS.write 30 a minute, LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
@@ -527,6 +530,9 @@
     "pages/api/hub/claim-tutorial.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/hub/navigation.js": {
+      "{ max: 600, windowMs: 60000, scope: 'hub-navigation', sampled: true }": "Sized for a card room of 200 players on one address, each opening three Hub features a minute. Nobody waits on a count, so past the cap it is sampled (202, not stored), never refused."
+    },
     "pages/api/internal/horse-solver-v31.js": {
       "{ max: 240, windowMs: 60_000, scope: ':horse-solver-v31' }": "Sized for our own servers and workers calling it; typed cap { max: 240, windowMs: 60_000, scope: ':horse-solver-v31' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
@@ -854,7 +860,7 @@
       "{ key: `hand-reader-vision:day:${user.id}`, max: 60, windowSeconds: 86400 }": "Sized for one signed-in member (counted by account in the database) reaching a database-counted allowance by hand; typed cap { max: 60, windowSeconds: 86400 }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/poker/calendar-feed.js": {
-      "{ max: 40, windowMs: 60_000, keyPrefix: 'pnm-calendar-feed' }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap { max: 40, windowMs: 60_000, keyPrefix: 'pnm-calendar-feed' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+      "{ max: 40, windowMs: 60_000, scope: 'pnm-calendar-feed' }": "Sized for one address of calendar apps refreshing a subscription, 40 fetches a minute, on this feed's own counter; one app refreshes a subscription every few minutes at most"
     },
     "pages/api/poker/checkins.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
@@ -1106,6 +1112,7 @@
       "LIMITS.read": "Sized for signed-out visitors and link previews (counted by address) reading; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/public/venue/[id]/manage.js": {
+      "LIMITS.read": "Sized for one signed-in venue manager opening the manage page by hand, one read per open; generic LIMITS.read 120 a minute",
       "LIMITS.write": "Sized for signed-out visitors and link previews (counted by address) saving or sending; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/public/venue/[id]/photos.js": {

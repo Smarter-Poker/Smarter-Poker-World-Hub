@@ -47,7 +47,6 @@ export const ALLOWLIST = Object.freeze({
     'src/lib/email/transactionalEmail.mjs': 'server only: one opt-in retry of the mail provider',
     'src/lib/store/marketplaceReadiness.js': 'server only: readiness probe of the payment provider; a 429 ends the probe',
     'src/lib/poker-engine/brain/SupabaseResilience.js': 'server only: engine writes to Supabase, never through the site limiter',
-    'src/components/personal-assistant/LiveSpotQuickEntry.jsx': 'a 429 stops the batch run; nothing is sent again',
     'src/hooks/useYouTubeErrorManager.js': 'names 429 only to leave it out of what it reports',
     'src/services/pokerNearMePlayerPlanning.js': 'names 429 only to mark it as not a confirmed refusal; no retry',
     'src/lib/pendingSignupCodes.mjs': 'keeps a code for the next verification page; no timer retries it',

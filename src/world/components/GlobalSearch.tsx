@@ -12,15 +12,23 @@ import { TRAINING_LIBRARY } from '../../data/TRAINING_LIBRARY';
 
 import { openClubCommander } from '../../lib/commander/openClubCommander';
 import { rememberHelpOrigin } from '../../lib/guides/helpContext.mjs';
-import { browseHubDirectory, openHubAction, searchHubOverlay } from '../../lib/hub/search.mjs';
+import { browseHubDirectory, openHubAction, searchHubOverlay, searchHubTasks } from '../../lib/hub/search.mjs';
 import {
-    checklistProgress, hideChecklist, readPersonal, recordDestination, setFavorites, toggleFavorite,
+    checklistProgress, closeNews, hideChecklist, readPersonal, recordDestination, setFavorites, toggleFavorite,
 } from '../../lib/hub/personal.mjs';
 import { readHubPreferences, saveHubPreferences } from '../../lib/hub/preferencesSync.mjs';
+import { countNavigation } from '../../lib/hub/navigationCounts.mjs';
+import { displayAttributes } from '../../lib/hub/display.mjs';
+import { HUB_TASKS } from '../../lib/hub/tasks.mjs';
+import { LATEST_NEWS, unseenNews } from '../../lib/hub/whatsNew.mjs';
+import { phrase } from '../../lib/hub/words.mjs';
 import { supabase } from '../../lib/supabase';
 import { openPageOverlay } from '../../stores/pageOverlayStore';
+import { useHubDisplay } from '../../hooks/useHubDisplay';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import { guideForPage, watchGuide } from '../../tutorials/pageGuideRoutes.mjs';
+import HubDisplayPanel from './HubDisplayPanel';
+import HubTrouble from './HubTrouble';
 import styles from './HubDirectory.module.css';
 
 interface DirectoryItem {
@@ -36,6 +44,9 @@ interface DirectoryItem {
 interface SearchOverlayProps {
     isOpen: boolean;
     onClose: () => void;
+    /** Open already scrolled to one part, such as the display settings. */
+    panel?: string | null;
+    onExplain?: () => void;
 }
 
 const HUB_CARDS = [TOKE_TRACKER_ORB, COMMANDER_ORB, ...POKER_IQ_ORBS];
@@ -63,7 +74,7 @@ const Glass = () => (
     </svg>
 );
 
-export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
+export function SearchOverlay({ isOpen, onClose, panel = null, onExplain }: SearchOverlayProps) {
     const router = useRouter();
     const [query, setQuery] = useState('');
     const dialog = useRef<HTMLDialogElement>(null);
@@ -72,18 +83,22 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
     const selecting = useRef(false);
     useModalHistory(isOpen, onClose);
 
+    const userId = isOpen ? getAuthUser()?.id ?? null : null;
+    const { display, words, change: changeDisplay } = useHubDisplay(userId);
+    const t = (name: string, ...values: (string | number)[]) => phrase(words, name, ...values);
+
     // Derive matches in the same render as the input. Enter must never use
     // the previous query's first row, including after closing and reopening.
     const hidden = useMemo(() => isOpen ? getOwnerOnlyHiddenCardIds(getAuthUser()?.id) : [], [isOpen]);
     const results: DirectoryItem[] = useMemo(() => isOpen && query.trim()
         ? searchHubOverlay(query, hidden,
-            [TOKE_TRACKER_ORB, COMMANDER_ORB, ...POKER_IQ_ORBS], TRAINING_LIBRARY)
-        : [], [isOpen, query, hidden]);
+            [TOKE_TRACKER_ORB, COMMANDER_ORB, ...POKER_IQ_ORBS], TRAINING_LIBRARY, words)
+        : [], [isOpen, query, hidden, words]);
+    const foundTasks = useMemo(() => isOpen ? searchHubTasks(query, words) : [], [isOpen, query, words]);
     const groups: { category: string; items: DirectoryItem[] }[] = useMemo(
         () => isOpen ? browseHubDirectory(hidden) : [], [isOpen, hidden]);
 
     // Favorites, recent places and the checklist belong to one account.
-    const userId = isOpen ? getAuthUser()?.id ?? null : null;
     const [personal, setPersonal] = useState(() => readPersonal(null));
     const [editing, setEditing] = useState(false);
     useEffect(() => {
@@ -112,7 +127,19 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
         afterClosing(go);
     };
 
-    const openItem = (item: DirectoryItem) => leave(() => {
+    const showPart = (selector: string) => {
+        setQuery('');
+        requestAnimationFrame(() => {
+            const part = list.current?.querySelector<HTMLElement>(selector);
+            if (part instanceof HTMLDetailsElement) part.open = true;
+            part?.scrollIntoView({ block: 'start' });
+        });
+    };
+
+    const openItem = (item: DirectoryItem, source: string) => {
+        if (item.id.startsWith('hub-')) countNavigation('open', item.id.slice(4), source);
+        if (item.id === 'hub-display') { showPart('#hub-directory-display'); return; }
+        leave(() => {
         // Poker Arena and the action rows never reach the page router.
         if (item.id.startsWith('hub-')) recordDestination(userId, item.id.slice(4));
         if (item.action) {
@@ -126,7 +153,16 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
             return;
         }
         router.push(item.route);
-    });
+        });
+    };
+
+    // A search that found nothing is worth knowing about. The words are not sent.
+    const missed = isOpen && query.trim().length > 2 && results.length === 0 && foundTasks.length === 0;
+    useEffect(() => {
+        if (!missed) return undefined;
+        const timer = setTimeout(() => countNavigation('none', 'search', 'search'), 1200);
+        return () => clearTimeout(timer);
+    }, [missed]);
 
     useEffect(() => {
         if (!isOpen) {
@@ -139,13 +175,17 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
         if (element && !element.open) element.showModal();
         // Do not raise a phone keyboard over the list the player came to browse.
         if (window.matchMedia?.('(pointer: fine)').matches) inputRef.current?.focus();
-    }, [isOpen]);
+        if (panel) showPart('#hub-directory-' + panel);
+    }, [isOpen, panel]);
 
     if (!isOpen) return null;
 
     const searching = Boolean(query.trim());
 
-    const row = (item: DirectoryItem) => {
+    const about = (item: DirectoryItem) => words?.about[item.id.slice(4)] ?? item.subtitle;
+    const news = editing ? [] : unseenNews(personal.newsSeen);
+
+    const row = (source: string) => (item: DirectoryItem) => {
         const id = item.id.slice(4);
         const starred = personal.favorites.includes(id);
         const guide = item.action === 'commander'
@@ -153,32 +193,50 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
             : guideForPage(item.route?.split('?')[0]);
         return (
             <li key={item.id} className={styles.row}>
-                <button type="button" className={styles.open} data-directory-item={item.id} onClick={() => openItem(item)}>
+                <button type="button" className={styles.open} data-directory-item={item.id} onClick={() => openItem(item, source)}>
                     <img src={artwork.get(item.card || 'club-arena')} alt="" width={42} height={56} loading="lazy" />
-                    <span><b>{item.label}</b><small>{item.subtitle}</small></span>
+                    <span><b>{item.label}</b><small>{about(item)}</small></span>
                 </button>
                 {editing && items.has(id) ? (
                     <button type="button" className={styles.how} aria-pressed={starred} aria-label={(starred ? 'Remove ' : 'Add ') + item.label + (starred ? ' From' : ' To') + ' My Favorites'} onClick={() => favorite(id)}>
                         <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill={starred ? '#1981ec' : 'none'} stroke="#a2dafa" strokeWidth="1.6" strokeLinejoin="round" /></svg>
-                        <span>{starred ? 'Added' : 'Add'}</span>
+                        <span>{t(starred ? 'added' : 'add')}</span>
                     </button>
                 ) : guide && (
-                    <button type="button" className={styles.how} aria-label={'Show Me How ' + item.label + ' Works'} onClick={() => leave(() => watchGuide(guide.id))}>
+                    <button type="button" className={styles.how} aria-label={'Show Me How ' + item.label + ' Works'} onClick={() => { countNavigation('guide', id, source); leave(() => watchGuide(guide.id)); }}>
                         <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#063867" stroke="#a2dafa" strokeWidth="1.5" /><path d="M10 7l7 5-7 5z" fill="#fff" /></svg>
-                        <span>Show Me</span>
+                        <span>{t('showMe')}</span>
                     </button>
                 )}
             </li>
         );
     };
 
+    const task = (item: typeof HUB_TASKS[number]) => {
+        const [label, ...steps] = words?.tasks[item.id] ?? [item.label, ...item.steps];
+        const target = items.get(item.open);
+        return (
+            <li key={item.id}>
+                <details className={styles.task} data-hub-task={item.id} onToggle={event => { if (event.currentTarget.open) countNavigation('task', item.id, searching ? 'search' : 'directory'); }}>
+                    <summary>{label}</summary>
+                    <ol>{steps.map((step: string) => <li key={step}>{step}</li>)}</ol>
+                    <div>
+                        {target && <button type="button" onClick={() => openItem(target, 'task')}>{t('takeMe')}</button>}
+                        {item.guide && <a href={item.guide} onClick={event => { event.preventDefault(); leave(() => router.push(item.guide!)); }}>{t('fullGuide')}</a>}
+                    </div>
+                </details>
+            </li>
+        );
+    };
+
     return (
         <dialog ref={dialog} className={styles.directory} aria-label="Explore All Features" data-hub-directory
+            lang={display.language} {...displayAttributes(display)}
             onCancel={event => { event.preventDefault(); onClose(); }}>
             <header className={styles.top}>
                 <img src="/images/geeves-avatar.webp" alt="" width={46} height={46} />
-                <h2>What Are You Looking For?</h2>
-                <button type="button" onClick={onClose}>Close</button>
+                <h2>{t('looking')}</h2>
+                <button type="button" onClick={onClose}>{t('close')}</button>
             </header>
             <div className={styles.box}>
                 <Glass />
@@ -195,7 +253,7 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                     onKeyDown={e => {
                         if (e.key === 'Enter' && results.length > 0) {
                             e.preventDefault();
-                            openItem(results[0]);
+                            openItem(results[0], 'search');
                         } else if (e.key === 'Escape' && query) {
                             // First Escape clears the words, the next one closes.
                             e.preventDefault();
@@ -203,34 +261,60 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                             setQuery('');
                         }
                     }}
-                    placeholder="Try Join A Club Or Trivia"
+                    placeholder={t('placeholder')}
                 />
             </div>
             {!searching && (
                 <nav className={styles.chips} aria-label="Jump To A Category">
+                    <button type="button" onClick={() => showPart('#hub-directory-tasks')}>{t('howDoI')}</button>
                     {groups.map((group, index) => (
                         <button type="button" key={group.category} onClick={() => list.current?.querySelector('#hub-directory-' + index)?.scrollIntoView({ block: 'start' })}>
-                            {group.category}
+                            {words?.categories[group.category] ?? group.category}
                         </button>
                     ))}
+                    <button type="button" onClick={() => showPart('#hub-directory-display')}>{t('display')}</button>
                 </nav>
             )}
             <div ref={list} className={styles.list} data-hub-directory-list>
                 {searching ? <>
-                    <h3 role="status">{results.length ? 'Best Matches' : 'Nothing Matched That'}</h3>
-                    {results.length > 0 ? <ul>{results.map(row)}</ul> : (
+                    <h3 role="status">{t(results.length || foundTasks.length ? 'matches' : 'nothing')}</h3>
+                    {results.length > 0 && <ul>{results.map(row('search'))}</ul>}
+                    {foundTasks.length > 0 && <>
+                        <h3>{t('howDoI')}</h3>
+                        <ul>{foundTasks.map(task)}</ul>
+                    </>}
+                    {results.length + foundTasks.length === 0 && (
                         <div className={styles.none}>
-                            <p>Try Another Word, Or Let Geeves Point You There.</p>
-                            <button type="button" onClick={() => setQuery('')}>See Everything</button>
-                            <button type="button" onClick={() => leave(() => { rememberHelpOrigin('/hub/help'); router.push('/hub/help'); })}>Get Help</button>
+                            <p>{t('another')}</p>
+                            <button type="button" onClick={() => setQuery('')}>{t('everything')}</button>
+                            <button type="button" onClick={() => leave(() => { rememberHelpOrigin('/hub/help'); router.push('/hub/help'); })}>{t('help')}</button>
+                            <HubTrouble words={words} source="search" />
                         </div>
                     )}
                 </> : <>
+                    {news.length > 0 && (
+                        <details className={styles.checklist} data-hub-news>
+                            <summary><b>{t('news')}</b><span aria-hidden="true">+</span></summary>
+                            <ul>
+                                {news.map((item, index) => (
+                                    <li key={item.text}>
+                                        <button type="button" onClick={() => {
+                                            const target = item.open && items.get(item.open);
+                                            if (target) openItem(target, 'news');
+                                            else if (item.task) showPart('#hub-directory-tasks');
+                                            else if (item.explain && onExplain) leave(onExplain);
+                                        }}>{t('new-' + index)}</button>
+                                    </li>
+                                ))}
+                            </ul>
+                            <button type="button" className={styles.quiet} onClick={() => setPersonal(closeNews(userId, LATEST_NEWS))}>{t('gotIt')}</button>
+                        </details>
+                    )}
                     {checklist.show && !editing && (
                         <details className={styles.checklist} data-hub-checklist>
                             <summary>
-                                <b>Get To Know Smarter.Poker</b>
-                                <span>{checklist.count} Of {checklist.total} Done</span>
+                                <b>{t('know')}</b>
+                                <span>{t('progress', checklist.count, checklist.total)}</span>
                                 <progress value={checklist.count} max={checklist.total} aria-label="Your Progress" />
                             </summary>
                             <ul>
@@ -238,40 +322,50 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                                     const target = items.get(step.open);
                                     return (
                                         <li key={step.open}>
-                                            <button type="button" disabled={step.complete || !target} onClick={() => target && openItem(target)}>
+                                            <button type="button" disabled={step.complete || !target} onClick={() => target && openItem(target, 'checklist')}>
                                                 <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill={step.complete ? '#0c55c0' : 'none'} stroke="#86daff" strokeWidth="1.5" />{step.complete && <path d="M7 12.5l3.3 3.3L17 9" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}</svg>
-                                                {step.label}<span className={styles.hiddenText}>{step.complete ? ', Done' : ''}</span>
+                                                {words?.checklist[step.open] ?? step.label}<span className={styles.hiddenText}>{step.complete ? ', ' + t('done') : ''}</span>
                                             </button>
                                         </li>
                                     );
                                 })}
                             </ul>
-                            <button type="button" className={styles.quiet} onClick={() => setPersonal(hideChecklist(userId))}>Hide This List</button>
+                            <button type="button" className={styles.quiet} onClick={() => setPersonal(hideChecklist(userId))}>{t('hide')}</button>
                         </details>
                     )}
                     <section aria-labelledby="hub-directory-favorites">
                         <div className={styles.heading}>
-                            <h3 id="hub-directory-favorites">My Favorites</h3>
+                            <h3 id="hub-directory-favorites">{t('favorites')}</h3>
                             <button type="button" className={styles.quiet} aria-pressed={editing} onClick={() => setEditing(value => !value)}>
-                                {editing ? 'Done' : personal.favorites.length ? 'Change' : 'Add Favorites'}
+                                {t(editing ? 'done' : personal.favorites.length ? 'change' : 'addFavorites')}
                             </button>
                         </div>
                         {personal.favorites.length > 0
-                            ? <ul>{pick(personal.favorites).map(row)}</ul>
-                            : <p className={styles.hint}>{editing ? 'Tap Add On Anything Below.' : 'Keep The Places You Use Most Right Here.'}</p>}
+                            ? <ul>{pick(personal.favorites).map(row('favorites'))}</ul>
+                            : <p className={styles.hint}>{t(editing ? 'tapAdd' : 'keep')}</p>}
                     </section>
                     {personal.recent.length > 0 && !editing && (
                         <section aria-labelledby="hub-directory-recent">
-                            <h3 id="hub-directory-recent">Pick Up Where You Left Off</h3>
-                            <ul>{pick(personal.recent).map(row)}</ul>
+                            <h3 id="hub-directory-recent">{t('recent')}</h3>
+                            <ul>{pick(personal.recent).map(row('recent'))}</ul>
+                        </section>
+                    )}
+                    {!editing && (
+                        <section id="hub-directory-tasks" aria-labelledby="hub-directory-tasks-heading">
+                            <h3 id="hub-directory-tasks-heading">{t('howDoI')}</h3>
+                            <ul className={styles.tasks}>{HUB_TASKS.map(task)}</ul>
                         </section>
                     )}
                     {groups.map((group, index) => (
                     <section key={group.category} aria-labelledby={'hub-directory-' + index}>
-                        <h3 id={'hub-directory-' + index}>{group.category}</h3>
-                        <ul>{group.items.map(row)}</ul>
+                        <h3 id={'hub-directory-' + index}>{words?.categories[group.category] ?? group.category}</h3>
+                        <ul>{group.items.map(row('directory'))}</ul>
                     </section>
                     ))}
+                    {!editing && <>
+                        <HubDisplayPanel display={display} onChange={changeDisplay} words={words} />
+                        <HubTrouble words={words} />
+                    </>}
                 </>}
             </div>
         </dialog>
