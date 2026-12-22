@@ -108,6 +108,11 @@ export function installSigningKeys(jwks, crypto = nodeCrypto()) {
     return accepted;
 }
 export function resetSigningKeysForTest() { signingKeys.clear(); signingKeysAskedAt = 0; verifiedCache.clear(); }
+// Test seam: forget every in-memory count. Test files share one process in CI
+// (_test-guards-exist imports them all), so two laws that used the same account
+// on the same route shared one count: the load law's player 99 started a run
+// already over its cap (2026-12-21). A law that counts calls resets first.
+export function resetRateLimitCountsForTest() { store.clear(); }
 
 function signingKey(crypto, kid, now) {
     if (typeof kid !== 'string' || !kid) return null;
@@ -239,7 +244,10 @@ function isInternalSsrRequest(req) {
 // legitimate shared-IP users (offices, CGNAT) don't starve each other.
 const IP_HEADROOM = 5;
 
-export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '' } = {}) {
+// `sampled: true` is for telemetry the page never waits on (speed beacons):
+// past the cap it is counted under its own "…:sampled" label, which the hourly
+// alert ignores, instead of as a refusal a person met (RATELIMIT-SAMPLED-1).
+export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '', sampled = false } = {}) {
     // Verified internal SSR loopback calls (e.g. from getServerSideProps during crawler index passes)
     // must not be throttled or fail with 429/503.
     if (isInternalSsrRequest(req)) {
@@ -301,7 +309,7 @@ export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '' } = {})
         // Which page sent it and whether the caller was signed in go to the
         // refusal-source record (ids are removed from both before they are kept).
         const bearer = typeof req.headers?.authorization === 'string' && req.headers.authorization.startsWith('Bearer ');
-        noteRefusal(req.url, `${max}/${windowMs}${rep.max === max ? '' : ':address'}`, {}, { page: req.headers?.referer, signedIn: Boolean(account) || bearer });
+        noteRefusal(req.url, `${max}/${windowMs}${rep.max === max ? '' : ':address'}${sampled ? ':sampled' : ''}`, {}, { page: req.headers?.referer, signedIn: Boolean(account) || bearer });
     }
 
     return {
@@ -320,6 +328,12 @@ export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '' } = {})
 export function applyRateLimit(req, res, opts = {}) {
     const result = rateLimit(req, opts);
     Object.entries(result.headers || {}).forEach(([k, v]) => res.setHeader(k, v));
+    if (!result.ok && opts.sampled) {
+        // A sample past its cap is not stored and nobody is told to wait.
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.status(202).json({ ok: true, recorded: false, sampled: true });
+        return false;
+    }
     if (!result.ok) {
         res.setHeader('Cache-Control', 'private, no-store');
         if (result.retryAfter) res.setHeader('Retry-After', String(result.retryAfter));

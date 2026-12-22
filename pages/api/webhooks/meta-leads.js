@@ -105,13 +105,13 @@ export default async function handler(req, res) {
 
   for (const evt of events) {
     let fieldData = evt.fieldData;
-    let adName = typeof evt.adName === 'string' ? evt.adName.trim().slice(0, 160) : null;
+    let adName = typeof evt.adName === 'string' && evt.adName.trim() ? evt.adName.trim().slice(0, 160) : null;
     let adId = evt.adId || null;
     let adgroupId = evt.adgroupId || null;
     let formId = evt.formId || null;
-    if (!fieldData && graphToken) {
+    if ((!fieldData || !adName) && graphToken) {
       const details = await fetchLeadDetailsFromGraph(evt.leadgenId, graphToken);
-      if (details && Array.isArray(details.field_data)) {
+      if (!fieldData && details && Array.isArray(details.field_data)) {
         fieldData = details.field_data;
       }
       if (!adName && typeof details?.ad_name === 'string' && details.ad_name.trim()) {
@@ -126,16 +126,21 @@ export default async function handler(req, res) {
     const phoneSha256 = hashPhoneForLeadMatch(phone);
     if (!emailSha256 && !phoneSha256) continue;
     let offerType = inferKingsClubAdOfferFromCampaign({ adName: adName || '' });
-    if (!offerType && supabase && (evt.adId || evt.formId)) {
+    if ((!offerType || !adName) && supabase && (adId || formId)) {
       try {
-        const keys = [evt.adId, evt.formId].filter(Boolean);
+        const keys = [adId, formId].filter(Boolean);
         const { data: mapped } = await supabase
           .from('club_invite_ad_offer_map')
-          .select('offer_type')
+          .select('offer_type, label')
           .in('ad_or_campaign_id', keys.slice(0, 4))
           .limit(1);
-        if (Array.isArray(mapped) && mapped[0]?.offer_type) {
-          offerType = inferKingsClubAdOfferFromCampaign({ offer: mapped[0].offer_type }) || null;
+        if (Array.isArray(mapped) && mapped[0]) {
+          if (!offerType && mapped[0].offer_type) {
+            offerType = inferKingsClubAdOfferFromCampaign({ offer: mapped[0].offer_type }) || null;
+          }
+          if (!adName && typeof mapped[0].label === 'string' && mapped[0].label.trim()) {
+            adName = mapped[0].label.trim().slice(0, 160);
+          }
         }
       } catch { /* non-blocking ad_offer_map fallback */ }
     }
@@ -160,7 +165,7 @@ export default async function handler(req, res) {
     if (supabase) {
       const { data: existing, error: selErr } = await supabase
         .from('meta_lead_ads_intake')
-        .select('leadgen_id, welcome_email_sent_at, matched_user_id, followup_24h_email_id, followup_72h_email_id, phone_sha256, encrypted_prefill, ad_id, form_id')
+        .select('leadgen_id, welcome_email_sent_at, matched_user_id, followup_24h_email_id, followup_72h_email_id, phone_sha256, encrypted_prefill, ad_id, form_id, ad_name, offer_type')
         .eq('leadgen_id', evt.leadgenId)
         .maybeSingle();
       if (selErr) {
@@ -177,8 +182,8 @@ export default async function handler(req, res) {
         if (prefillToken && !existing.encrypted_prefill) backfillPatch.encrypted_prefill = prefillToken;
         if (adId && !existing.ad_id) backfillPatch.ad_id = adId;
         if (formId && !existing.form_id) backfillPatch.form_id = formId;
-        if (adName) backfillPatch.ad_name = adName;
-        if (offerType) backfillPatch.offer_type = offerType;
+        if (adName && !existing.ad_name) backfillPatch.ad_name = adName;
+        if (offerType && !existing.offer_type) backfillPatch.offer_type = offerType;
         if (Object.keys(backfillPatch).length > 0) {
           const { data: updRows, error: updErr } = await supabase
             .from('meta_lead_ads_intake')

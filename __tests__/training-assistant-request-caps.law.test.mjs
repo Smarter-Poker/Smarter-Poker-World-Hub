@@ -428,7 +428,8 @@ function fakeTimers(clock) {
 }
 
 test('the flashcard save pace fits inside the tool-records save cap with room to spare', () => {
-    assert.equal(FLASHCARD_TIMED_SAVE_CEILING, Math.ceil(FLASHCARD_SAVE_WINDOW_MS / FLASHCARD_SAVE_MIN_INTERVAL_MS));
+    // 2026-12-21: a limiter window is closed at both ends, so saves one interval apart fit window / interval + 1 times.
+    assert.equal(FLASHCARD_TIMED_SAVE_CEILING, Math.floor(FLASHCARD_SAVE_WINDOW_MS / FLASHCARD_SAVE_MIN_INTERVAL_MS) + 1);
     assert.equal(FLASHCARD_SAVE_CEILING, FLASHCARD_TIMED_SAVE_CEILING + FLASHCARD_LEAVE_SAVE_ALLOWANCE);
     assert.ok(FLASHCARD_SAVE_CEILING <= LIMITS.write.max, `Flashcards can send ${FLASHCARD_SAVE_CEILING} saves a minute; tool-records accepts ${LIMITS.write.max}`);
     assert.ok(FLASHCARD_SAVE_PAUSE_MS <= FLASHCARD_SAVE_MAX_WAIT_MS);

@@ -2581,6 +2581,24 @@
       "sha256": "c153f1bf4c70747cff68f161120f46a6f09c0c162c180e373f08fbd1e3831d1e",
       "installedVersion": "20261221151209",
       "installedName": "claim_hub_tutorial"
+    },
+    {
+      "path": "supabase/migrations/20261221160901_meta_lead_ad_name_sync_rpcs.sql",
+      "installedVersion": "20261221160901",
+      "installedName": "meta_lead_ad_name_sync_rpcs",
+      "sha256": "a9d393aa2c17147b6647793266d6734bb1ba57e3a9ad1629a8a3e0982d74c532"
+    },
+    {
+      "path": "supabase/migrations/20261221160937_meta_lead_intake_ad_name_backfill_and_sync_rpc.sql",
+      "installedVersion": "20261221160937",
+      "installedName": "meta_lead_intake_ad_name_backfill_and_sync_rpc",
+      "sha256": "5d8321d66683504f951aba389fdadfcdcd126c515501b21da14e65420c80ab0a"
+    },
+    {
+      "path": "supabase/migrations/20261221194202_refusal_record_keeps_long_route_names.sql",
+      "installedVersion": "20261221194202",
+      "installedName": "refusal_record_keeps_long_route_names",
+      "sha256": "2a55919e7e416431af954002e7ba95feed84ccd14466fd03799dce2a0eed9626"
     }
   ]
 }

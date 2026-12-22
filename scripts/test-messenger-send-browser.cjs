@@ -13,8 +13,10 @@ fs.mkdirSync(evidence, { recursive: false });
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const user = { id: uuid(1), email: 'messenger-send-fixture@example.invalid', user_metadata: { full_name: 'Send Fixture', username: 'send_fixture' } };
 const conversationId = uuid(3);
-// The page names its conversation channel `conversation:<id>:<random suffix>`.
-const isConversationTopic = topic => topic === `realtime:conversation:${conversationId}` || String(topic).startsWith(`realtime:conversation:${conversationId}:`);
+// The page names its conversation channel `conversation:<id>:<random suffix>`
+// (scripts/lib/messengerChannelTopic.cjs, shared with the continuity harness).
+const { isConversationTopic: topicIsConversation } = require('./lib/messengerChannelTopic.cjs');
+const isConversationTopic = topic => topicIsConversation(topic, conversationId);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let browser;
 const report = { observedAt: new Date().toISOString(), base: base.origin, passed: false, cases: [], errors: [], limitation: 'Actual local frontend with isolated API persistence and WebSocket fixtures; database correctness and published API proof are separate checks. No physical device or real peer delivery is asserted.' };

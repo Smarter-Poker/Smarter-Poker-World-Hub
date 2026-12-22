@@ -4854,8 +4854,40 @@ const nextConfig = {
           destination: '/club-commander/blind-structures?format=md',
         },
         {
+          source: '/club-commander/payout-structures.md',
+          destination: '/club-commander/payout-structures?format=md',
+        },
+        {
+          source: '/club-commander/2027-cardroom-benchmark.md',
+          destination: '/club-commander/2027-cardroom-benchmark?format=md',
+        },
+        {
+          source: '/club-commander/international.md',
+          destination: '/club-commander/international?format=md',
+        },
+        {
+          source: '/club-commander/demo.md',
+          destination: '/club-commander/demo?format=md',
+        },
+        {
+          source: '/club-commander/templates.md',
+          destination: '/club-commander/templates?format=md',
+        },
+        {
+          source: '/club-commander/badges.md',
+          destination: '/club-commander/badges?format=md',
+        },
+        {
+          source: '/club-commander/compare.md',
+          destination: '/club-commander/compare?format=md',
+        },
+        {
           source: '/club-commander/states/:state.md',
           destination: '/club-commander/states/:state?format=md',
+        },
+        {
+          source: '/club-commander/cities/:city.md',
+          destination: '/club-commander/cities/:city?format=md',
         },
         {
           source: '/club-commander/:slug.md',

@@ -35,6 +35,7 @@ import { nonProductionCrashReason } from '../src/lib/crashSource.mjs';
 import { expectedAuthRejectionReason } from '../src/lib/expectedAuthRejections.mjs';
 import * as discoverySearch from '../src/lib/poker-near-me/discoverySearch.mjs';
 import * as reelsDeliveryContract from '../src/lib/reelsDeliveryContract.mjs';
+import * as pacedRouteBudget from '../src/lib/requestPace/pacedRouteBudget.mjs';
 import * as syntheticGuard from '../src/lib/academy/isSyntheticAnalyticsRequest.mjs';
 import { noteRefusal, pendingRefusals, resetRefusalsForTest } from '../src/lib/rateLimitRefusals.mjs';
 
@@ -67,6 +68,7 @@ function recordingDb(rpcAnswers = {}) {
 /** The limiter lets everything through; the durable counter is a real database call, so it is recorded. */
 const limiter = {
     applyRateLimit: () => true,
+    verifiedAccountId: () => null, // routes sized for a signed-out room ask who is calling (2026-12-21)
     LIMITS: { write: { max: 30, windowMs: 60_000 }, read: { max: 120, windowMs: 60_000 } },
     durableCallerKey: () => 'a:0123456789abcdef0123456789abcdef',
     durableRateLimitAllows: async (db, { key }) => { await db.rpc('check_rate_limit_strict', { p_key: key }); return true; },
@@ -141,7 +143,7 @@ const ROUTES = [
     },
     {
         path: 'pages/api/reels/delivery-metrics.js',
-        imports: db => ({ supabaseServerClient: { createClient: () => db }, apiRateLimit: limiter, reelsDeliveryContract }),
+        imports: db => ({ supabaseServerClient: { createClient: () => db }, apiRateLimit: limiter, reelsDeliveryContract, pacedRouteBudget }),
         request: { method: 'POST', headers: PUBLIC_HOST, body: { surface: 'standalone', feed_mode: 'for-you', playback_type: 'native', event_kind: 'startup', viewport_width: 390, startup_ms: 420 } },
         stores: ['insert:reels_delivery_metrics'],
         live: [202, { success: true }],

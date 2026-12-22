@@ -530,28 +530,46 @@ export default function SmarterQuickSignupSheet() {
                 </span>
               </button>
 
-              <button
-                type="button"
-                className={styles.btnSharpSecondary}
-                style={{ width: '100%', minHeight: 44 }}
-                onClick={() => handleOAuthOneTap('google')}
-                disabled={Boolean(oauthProviderBusy)}
-                data-testid="quick-signup-google-btn"
-              >
-                <span>{googleButtonLabel}</span>
-              </button>
+              {!iabInfo?.googleBlocked ? (
+                <button
+                  type="button"
+                  className={styles.btnSharpSecondary}
+                  style={{ width: '100%', minHeight: 44 }}
+                  onClick={() => handleOAuthOneTap('google')}
+                  disabled={Boolean(oauthProviderBusy)}
+                  data-testid="quick-signup-google-btn"
+                >
+                  <span>{googleButtonLabel}</span>
+                </button>
+              ) : (
+                <p
+                  data-testid="quick-signup-iab-google-hidden"
+                  style={{ margin: '2px 0 0', fontSize: 12, lineHeight: 1.4, color: '#b7d0e8' }}
+                >
+                  Google Sign-In Is Disabled Inside {iabInfo.appName || 'In-App'} Browsers. Use Facebook Above Or Email Below.
+                </p>
+              )}
             </>
           ) : (
             <>
-              <button
-                type="button"
-                className={styles.ctaPrimary}
-                onClick={() => handleOAuthOneTap('google')}
-                disabled={Boolean(oauthProviderBusy)}
-                data-testid="quick-signup-google-btn"
-              >
-                <span>{googleButtonLabel}</span>
-              </button>
+              {!iabInfo?.googleBlocked ? (
+                <button
+                  type="button"
+                  className={styles.ctaPrimary}
+                  onClick={() => handleOAuthOneTap('google')}
+                  disabled={Boolean(oauthProviderBusy)}
+                  data-testid="quick-signup-google-btn"
+                >
+                  <span>{googleButtonLabel}</span>
+                </button>
+              ) : (
+                <p
+                  data-testid="quick-signup-iab-google-hidden"
+                  style={{ margin: '2px 0 0', fontSize: 12, lineHeight: 1.4, color: '#b7d0e8' }}
+                >
+                  Google Sign-In Is Disabled Inside {iabInfo.appName || 'In-App'} Browsers. Use Facebook Or Email Below.
+                </p>
+              )}
 
               <button
                 type="button"

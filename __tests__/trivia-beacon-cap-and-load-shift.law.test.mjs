@@ -79,7 +79,7 @@ test('the beacon cap is the tab ceiling times the tabs budgeted behind one addre
     assert.doesNotMatch(read('src/lib/trivia/rumBeaconBudget.mjs'), /^\s*import\s/m);
     // Wiring: the route and the collector both read the shared numbers.
     const route = read('pages/api/trivia/rum-beacon.js');
-    assert.match(route, /applyRateLimit\(req, res, \{ \.\.\.RUM_BEACON_LIMIT, scope: 'trivia-rum-beacon' \}\)/);
+    assert.match(route, /applyRateLimit\(req, res, \{ \.\.\.RUM_BEACON_LIMIT, scope: 'trivia-rum-beacon', sampled: true \}\)/);
     assert.doesNotMatch(route, /LIMITS\./, 'no generic cap on the beacon route');
     assert.match(read('src/lib/trivia/triviaRumTelemetry.mjs'), /claimRumBeaconSlot\(/);
 });
@@ -165,9 +165,12 @@ test('a card room on one address has every beacon accepted, and the next one ove
     }
     const over = fakeRes();
     await route.default(beacon(address), over);
-    assert.equal(over.statusCode, 429, 'one beacon over the computed cap is refused');
-    assert.equal(over.body.error, 'Too many requests');
-    assert.ok(Number(over.getHeader('retry-after')) > 0);
+    // 2026-12-21: past the cap a beacon is sampled out, not refused. Nothing
+    // is stored, no "too many requests" is sent for a request nobody waits
+    // on, and no Retry-After asks the browser to wait (RATELIMIT-SAMPLED-1).
+    assert.equal(over.statusCode, 202, 'one beacon over the computed cap is not stored');
+    assert.deepEqual(over.body, { ok: true, recorded: false, sampled: true });
+    assert.equal(over.getHeader('retry-after'), undefined);
 
     const elsewhere = fakeRes();
     await route.default(beacon('203.0.113.78'), elsewhere);
