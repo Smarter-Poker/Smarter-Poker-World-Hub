@@ -6,6 +6,8 @@
  *   - `?preview=1`  -> Admin/Cron-only proofing of `review` / `accumulating` issues with `private, no-store`.
  *                      Anyone else gets the published-only behaviour: a draft stays private (404)
  *                      until an administrator publishes it.
+ *   - `?press=1`    -> The press edition: each page on a sheet with 0.125in bleed, crop marks,
+ *                      a printer's slug line and PDF TrimBox/BleedBox. Built on request.
  *   - `?refresh=1`  -> Admin/Cron-only regeneration + Supabase Storage `magazine-assets` cache update
  *
  * When `magazine_issues.pdf_url` is already populated and `?refresh=1` is not set,
@@ -124,8 +126,10 @@ export default async function handler(req, res) {
     const wantsDownload = ['1', 'true', 'yes'].includes(safeQ(req.query?.download).toLowerCase());
     const wantsPreview = ['1', 'true', 'yes'].includes(safeQ(req.query?.preview).toLowerCase());
     const wantsStream = ['1', 'true', 'yes'].includes(safeQ(req.query?.stream).toLowerCase());
+    // The press edition: bleed, crop marks and trim boxes for a commercial printer.
+    const wantsPress = ['1', 'true', 'yes'].includes(safeQ(req.query?.press).toLowerCase());
 
-    if (!(await checkPdfRateLimit(req, res, wantsRefresh ? 'write' : 'read'))) {
+    if (!(await checkPdfRateLimit(req, res, wantsRefresh || wantsPress ? 'write' : 'read'))) {
         return;
     }
 
@@ -207,7 +211,7 @@ export default async function handler(req, res) {
 
         const manifest = normalizeIssueManifest(chosen.manifest_json || {}, chosen);
         const safeSlug = sanitizeFileSlug(chosen.slug || manifest.slug || manifest.issuePeriod);
-        const filename = `Smarter-Poker-Magazine-${safeSlug}.pdf`;
+        const filename = `Smarter-Poker-Magazine-${safeSlug}${wantsPress ? '-Press' : ''}.pdf`;
         const disposition = `${wantsDownload ? 'attachment' : 'inline'}; filename="${filename}"`;
 
         const isPublishedIssue = chosen.status === 'published';
@@ -218,7 +222,7 @@ export default async function handler(req, res) {
             isAllowedMagazineAssetImageUrl(existingPdfUrl) &&
             existingPdfUrl.toLowerCase().endsWith('.pdf');
 
-        if (hasValidCachedPdf && !wantsRefresh && !wantsStream) {
+        if (hasValidCachedPdf && !wantsRefresh && !wantsStream && !wantsPress) {
             let redirectTarget = existingPdfUrl;
             if (wantsDownload) {
                 try {
@@ -244,12 +248,14 @@ export default async function handler(req, res) {
         const pdfBuffer = await buildMagazineIssuePdfBuffer(manifest, {
             embedImages: true,
             fetchImpl: typeof req?._fetchImpl === 'function' ? req._fetchImpl : fetch,
+            press: wantsPress,
         });
 
         const storagePath = `${manifest.issuePeriod}/smarter-poker-magazine-${safeSlug}.pdf`;
         let uploadedPublicUrl = null;
 
-        if (isPublishedIssue) {
+        // The press file is built on request and never replaces the reader PDF.
+        if (isPublishedIssue && !wantsPress) {
             try {
                 if (sb?.storage?.from) {
                     const bucket = sb.storage.from(MAGAZINE_STORAGE_BUCKET);
