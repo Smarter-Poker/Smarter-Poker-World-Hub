@@ -1591,6 +1591,18 @@ def main():
             'venues_failed': len(errors),
             'elapsed_seconds': round((datetime.now() - ts_start).total_seconds()),
         })
+        if not VENUE_FILTER and len(results) > 0 and len(errors) <= len(targets) / 2:
+            try:
+                from operational_alerts import resolve_scraper_alerts
+                resolve_scraper_alerts(
+                    'charity-scraper',
+                    BATCH_ID,
+                    f'Charity scraper healthy: {len(results)}/{len(targets)} venues yielded {total_inserted} records.',
+                    SUPABASE_URL,
+                    SERVICE_KEY,
+                )
+            except Exception as _res_err:
+                print(f'  WARN: could not resolve prior charity-scraper alerts: {_res_err}')
 
     elif DRY_RUN:
         for r in results:

@@ -15,36 +15,14 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
+import { PLAYER_GUIDES } from '../../src/content/learn/playerGuides.mjs';
 
 const PAGE_PATH = '/learn/best-tournament-poker-players';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
 const PUBLISHED_DATE = '2026-12-11';
 
-const MTT_LEGENDS = [
-  { rank: 1, name: 'Jason Koon', slug: 'jason-koon', specialty: 'Triton & Super High Roller MTTs', summary: 'One Of The Most Complete Modern Tournament Strategists With 10+ Triton Titles, A WSOP Bracelet, And Elite ICM Execution.' },
-  { rank: 2, name: 'Bryn Kenney', slug: null, specialty: 'All-Time Live Tournament Earnings', summary: 'Longtime Leader On Poker’s All-Time Live Tournament Money List With Deep Finishes Across Triton, WSOP, And Global High Rollers.' },
-  { rank: 3, name: 'Stephen Chidwick', slug: null, specialty: 'Global High Roller Consistency', summary: 'Widely Voted By Elite Pros As The Toughest Regular In Super High Roller Fields Thanks To Unshakeable Solver Fundamentals.' },
-  { rank: 4, name: 'Justin Bonomo', slug: null, specialty: 'Super High Rollers & Big One For One Drop', summary: 'Three-Time WSOP Bracelet Winner Who Delivered One Of The Greatest Single-Year Live Tournament Runs In 2018.' },
-  { rank: 5, name: 'Phil Hellmuth', slug: 'phil-hellmuth', specialty: 'Large-Field WSOP Tournaments', summary: 'Unrivaled 17 WSOP Bracelets Driven By Disciplined Exploitative Adjustments Against Massive Amateur And Pro Fields.' },
-  { rank: 6, name: 'Daniel Negreanu', slug: 'daniel-negreanu', specialty: 'WSOP, WPT & Mixed-Game MTTs', summary: 'Seven WSOP Bracelets, Two WPT Championships, And Decades Of Elite Live Reads Paired With Modern GTO Preparation.' },
-  { rank: 7, name: 'Erik Seidel', slug: null, specialty: 'Four-Decade Tournament Longevity', summary: 'Ten WSOP Bracelets And A Seamless Evolution From 1980s Freezeouts To Modern Super High Roller Final Tables.' },
-  { rank: 8, name: 'Isaac Haxton', slug: null, specialty: 'GTO High Rollers & ICM Final Tables', summary: 'Former Online SNG Pioneer Who Became One Of The Most Feared Live High-Roller Tournament Champions Worldwide.' },
-];
-
-const FAQS = [
-  {
-    q: 'Who Is The Best Tournament Poker Player In The World?',
-    a: 'In Modern Super High Roller Fields, Jason Koon, Stephen Chidwick, Bryn Kenney, And Isaac Haxton Lead The Debate, While Phil Hellmuth And Erik Seidel Hold Historic Multi-Decade Resumes.',
-  },
-  {
-    q: 'What Skill Separates Elite Tournament Players From Cash Players?',
-    a: 'Independent Chip Model (ICM) Mastery, Bubble Pressure, Short-Stack Push/Fold Precision, And Final Table Pay-Jump Adjustments Separate Top MTT Champions.',
-  },
-  {
-    q: 'How Can Players Train Tournament ICM Spots Free?',
-    a: 'Use Smarter.Poker’s Free ICM Calculator, Final Table Simulator, And 2027 Tournament Series Schedules (RunGood, WSOP, WPT, MSPT) With Zero Subscription.',
-  },
-];
+const MTT_LEGENDS = PLAYER_GUIDES['best-tournament-poker-players'].rows;
+const FAQS = PLAYER_GUIDES['best-tournament-poker-players'].faqs;
 
 export default function BestTournamentPlayersPage() {
   const jsonLd = {

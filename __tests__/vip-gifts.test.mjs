@@ -26,7 +26,8 @@ async function harness({user={id:sender,email_confirmed_at:'confirmed'},rpcResul
  const deps={'../../../src/lib/store/vipGiftStripe':{settleVipGift},stripe:{default:function Stripe(){return stripe}},'../../../src/lib/supabaseServerClient':{createClient:()=>db},
  '../../../src/lib/serverAuth':{getServerUserWithFallback:async()=>({user})},'../../../src/lib/apiRateLimit':{applyRateLimit:()=>true,LIMITS:{write:{}}},
  '../../../src/data/diamondStoreData':{VIP_MEMBERSHIP:catalog},'../../../src/lib/store/privateCommerceResponse':{setPrivateCommerceResponse:r=>r.setHeader('Cache-Control','private, no-store')},
- '../../../src/lib/store/vipGiftContract.mjs':contract,'../../../src/lib/store/vipPurchaseGuards.mjs':guards};
+ '../../../src/lib/store/vipGiftContract.mjs':contract,'../../../src/lib/store/vipPurchaseGuards.mjs':guards,
+ '../../../src/lib/store/vipPromoAwards.mjs':{resolvePaidStripeCheckoutAlerts:async()=>({resolved:0})}};
  const module=new vm.SourceTextModule(source,{context});
  await module.link(spec=>new vm.SyntheticModule(Object.keys(deps[spec]),function(){for(const [k,v]of Object.entries(deps[spec]))this.setExport(k,v)},{context}));
  await module.evaluate();

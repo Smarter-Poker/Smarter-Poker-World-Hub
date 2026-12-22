@@ -30,6 +30,7 @@ export default function VipGifts({ accountId, productPlan = null }) {
   const [message, setMessage] = useState('');
   const lock = useRef(false);
   const mounted = useRef(true);
+  const returnHandledRef = useRef(null);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const current = () => mounted.current && getAuthUser()?.id === accountId;
   const storageKey = `vip-gift-intent:${accountId}`;
@@ -76,6 +77,77 @@ export default function VipGifts({ accountId, productPlan = null }) {
     } catch (error) { if (current()) setMessage(error.name === 'AbortError' ? 'Loading Timed Out. Please Refresh Your Gifts.' : error.message); }
     finally { lock.current = false; if (mounted.current) setBusy(false); }
   }
+  useEffect(() => {
+    if (typeof window === 'undefined' || !accountId) return;
+    const params = new URLSearchParams(window.location.search);
+    const giftParam = params.get('gift');
+    const hash = window.location.hash;
+    if (giftParam !== 'sent' && giftParam !== 'canceled' && hash !== '#gifts') return;
+    const handleKey = `${accountId}:${giftParam || ''}:${hash || ''}`;
+    if (returnHandledRef.current === handleKey) return;
+    returnHandledRef.current = handleKey;
+
+    setOpen(true);
+
+    if (giftParam === 'sent' || giftParam === 'canceled') {
+      try {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('gift');
+        window.history.replaceState({}, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+      } catch { /* non-fatal history cleanup */ }
+    }
+
+    (async () => {
+      if (giftParam === 'canceled') {
+        await refresh();
+        if (current()) {
+          setMessage('Gift Checkout Was Canceled. Your Saved Gift Request Can Be Resumed Or Edited Below.');
+        }
+        return;
+      }
+      if (giftParam === 'sent') {
+        let saved = null;
+        try { saved = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch { saved = null; }
+        const validSaved = saved && sameGiftOffer(
+          saved.offerConfirmation,
+          vipGiftOffer(accountId, saved.recipientId, saved.plan, saved.method, VIP_MEMBERSHIP)
+        );
+        let settledStatus = null;
+        if (validSaved && !lock.current) {
+          lock.current = true;
+          setBusy(true);
+          try {
+            const settled = await request('/api/store/vip-gifts', saved);
+            if (!settled?.checkoutUrl && settled?.gift) {
+              settledStatus = settled.gift.status;
+              if (settled.gift.status !== 'pending') {
+                savePending(null);
+                setReview(null);
+                setOtherPending(false);
+              }
+            }
+          } catch {
+            // Fall through to refresh() so durable gift history & saved request remain inspectable.
+          } finally {
+            lock.current = false;
+            if (mounted.current) setBusy(false);
+          }
+        }
+        await refresh();
+        if (current()) {
+          setMessage(
+            settledStatus === 'available'
+              ? 'Your VIP Gift Card Was Sent. Your Friend Can Redeem It Here.'
+              : 'Payment Received. Refresh Gifts In A Moment If Your Card Is Still Processing.'
+          );
+        }
+        return;
+      }
+      if (!loaded) {
+        await refresh();
+      }
+    })();
+  }, [accountId]);
   async function loadMore() {
     if (lock.current || !cursor) return;
     lock.current = true; setBusy(true); setMessage('');

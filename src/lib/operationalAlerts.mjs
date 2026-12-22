@@ -109,6 +109,32 @@ export async function openFiringAlertIds({ source, alertname, field, value }) {
   }
   return rows.map((row) => row.id);
 }
+
+export async function openFiringAlertIdsBySource({ source, alertname }) {
+  if (![source, alertname].every((v) => typeof v === 'string' && v.trim())) {
+    throw new TypeError('source and alertname are required');
+  }
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '').trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!url || !key) throw new Error('Operational inbox is not configured');
+  const query = new URLSearchParams({
+    select: 'id',
+    source: `eq.${source}`,
+    alertname: `eq.${alertname}`,
+    status: 'eq.firing',
+    investigation_status: 'in.(new,investigating)',
+    limit: '50',
+  });
+  const response = await fetch(`${url.replace(/\/$/, '')}/rest/v1/operational_alert_events?${query}`, {
+    method: 'GET', headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error(`Operational inbox lookup refused (${response.status})`);
+  const rows = await response.json();
+  if (!Array.isArray(rows) || rows.some((row) => !Number.isSafeInteger(row?.id) || row.id <= 0)) {
+    throw new Error('Operational inbox lookup returned an invalid result');
+  }
+  return rows.map((row) => row.id);
+}
 const RETRYABLE_INBOX_STATUSES = new Set([429, 502, 503, 504]);
 const DEFAULT_RECORD_RETRY_DELAYS_MS = Object.freeze([350, 900]);
 const RECORD_TOTAL_BUDGET_MS = 7500;

@@ -172,6 +172,7 @@ const SECTION_DEFS = [
             { label: 'Total Revenue', path: 'sales.revenue_usd', fmt: fmtUsd, series: 'revenue_usd' },
             { label: 'Diamond Packages', path: 'sales.diamond_packages.count', fmt: fmtInt, extra: 'sales.diamond_packages.usd' },
             { label: 'New VIP Subscriptions', path: 'sales.vip_new.count', fmt: fmtInt, extra: 'sales.vip_new.usd' },
+            { label: 'VIP Auto-Renewals', path: 'sales.vip_renewals.count', fmt: fmtInt, extra: 'sales.vip_renewals.usd', naIfMissing: true },
             { label: 'Lifetime VIP', path: 'sales.vip_lifetime.count', fmt: fmtInt, extra: 'sales.vip_lifetime.usd' },
             { label: 'Merch Orders', path: 'sales.merch.count', fmt: fmtInt, extra: 'sales.merch.usd' },
             { label: 'VIP Cancellations', path: 'sales.vip_cancelled', fmt: fmtInt },
@@ -692,6 +693,44 @@ export function promoViolationTitle(p) {
     return `${n} promo payment${n === 1 ? '' : 's'} broke a promo rule: ${names.join('; ')}${list.length > 4 ? '; more in the Daily Update' : ''}`;
 }
 
+function revenueBreakdownSub(sales) {
+    if (!sales || typeof sales !== 'object') return '';
+    const parts = [];
+    const diamondUsd = Number(sales?.diamond_packages?.usd) || 0;
+    const vipNewUsd = Number(sales?.vip_new?.usd) || 0;
+    const vipRenewUsd = Number(sales?.vip_renewals?.usd) || 0;
+    const lifetimeUsd = Number(sales?.vip_lifetime?.usd) || 0;
+    const merchUsd = Number(sales?.merch?.usd) || 0;
+    if (diamondUsd > 0) parts.push(`Diamond packages ${fmtUsd(diamondUsd)}`);
+    if (vipNewUsd > 0) parts.push(`VIP signups ${fmtUsd(vipNewUsd)}`);
+    if (vipRenewUsd > 0) parts.push(`VIP auto-renewals ${fmtUsd(vipRenewUsd)}`);
+    if (lifetimeUsd > 0) parts.push(`Lifetime VIP ${fmtUsd(lifetimeUsd)}`);
+    if (merchUsd > 0) parts.push(`Merch ${fmtUsd(merchUsd)}`);
+    return parts.join(', ');
+}
+
+export function vipSignupsRenewalsRow(m) {
+    const sales = m?.sales || {};
+    const vipNew = sales.vip_new || {};
+    const newCount = Number(vipNew.count) || 0;
+    const newUsd = Number(vipNew.usd) || 0;
+    const promoCount = Number(vipNew.promo_count) || 0;
+    const comebackCount = Number(vipNew.comeback_count) || 0;
+    const promoNotes = [];
+    if (promoCount > 0) promoNotes.push(`${fmtInt(promoCount)} $1 promo`);
+    if (comebackCount > 0) promoNotes.push(`${fmtInt(comebackCount)} $10 comeback`);
+    const signupPart = `${plural(newCount, 'signup')} (${fmtUsd(newUsd)}${promoNotes.length ? `; ${promoNotes.join(', ')}` : ''})`;
+
+    const renewalsObj = sales.vip_renewals;
+    if (!renewalsObj || typeof renewalsObj !== 'object' || num(renewalsObj.count) === null) {
+        return ['VIP Signups / Renewals', `${fmtInt(newCount)} / ${MISSING}`, `${signupPart}, auto-renewals not recorded for this day`];
+    }
+    const renewCount = Number(renewalsObj.count) || 0;
+    const renewUsd = Number(renewalsObj.usd) || 0;
+    const renewPart = `${plural(renewCount, 'auto-renewal')} (${fmtUsd(renewUsd)})`;
+    return ['VIP Signups / Renewals', `${fmtInt(newCount)} / ${fmtInt(renewCount)}`, `${signupPart}, ${renewPart}`];
+}
+
 export function dailyUpdateRows(digest, opts = {}) {
     const m = digest?.metrics || {};
     const cashRake = Number(get(m, 'money.cash_rake')) || 0;
@@ -701,7 +740,8 @@ export function dailyUpdateRows(digest, opts = {}) {
     // Dan 2026-11-13: Real Player Signups is the first line under Needs Your Attention.
     return [
         ['Real Player Signups', fmtInt(get(m, 'growth.signups')), `${fmtInt(get(m, 'growth.active_humans'))} active real players`],
-        ['Revenue', fmtUsd(get(m, 'sales.revenue_usd')), ''],
+        ['Revenue', fmtUsd(get(m, 'sales.revenue_usd')), revenueBreakdownSub(m.sales)],
+        vipSignupsRenewalsRow(m),
         ['Rake (Cash + Tournament)', fmtNum(cashRake + tourneyRake), `Cash ${fmtNum(cashRake)}, tournament and spin ${fmtNum(tourneyRake)}`],
         bbjRakeRow(digest, 'day'),
         ['Rakeback Paid', fmtNum(get(m, 'money.rakeback_paid')), ''],
