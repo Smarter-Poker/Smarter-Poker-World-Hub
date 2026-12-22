@@ -10,50 +10,17 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import vm from 'node:vm';
-import crypto from 'node:crypto';
 
 import {
   invalidateVideoLibraryCatalogCache,
   readThroughVideoLibraryCatalogCache,
   registerVideoLibraryCatalogCacheInvalidator,
 } from '../src/lib/videoLibraryCatalogCache.mjs';
-import * as supabaseKeysMod from '../src/lib/supabaseKeys.js';
-
-const require = createRequire(import.meta.url);
-const ts = require('typescript');
 
 const ROOT = join(import.meta.dirname, '..');
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
-
-function loadCallerSupabaseModule(createClientSpy) {
-  const cjsCode = ts.transpileModule(read('src/lib/server/callerSupabase.js'), {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      esModuleInterop: true,
-    },
-  }).outputText;
-  const mod = { exports: {} };
-  const customRequire = (spec) => {
-    if (spec === 'node:crypto' || spec === 'crypto') return crypto;
-    if (spec === '../supabaseServerClient' || spec === '../supabaseServerClient.js') {
-      return { createClient: createClientSpy };
-    }
-    if (spec === '../supabaseKeys' || spec === '../supabaseKeys.js') {
-      return supabaseKeysMod;
-    }
-    return require(spec);
-  };
-  const fn = new vm.Script(`(function(exports, require, module, process) {\n${cjsCode}\n})`, {
-    filename: 'callerSupabase.js',
-  }).runInThisContext();
-  fn(mod.exports, customRequire, mod, process);
-  return mod.exports;
-}
 
 describe('LAW: Wave 5 World Hub Cache Coherency, Sargability, Realtime Filtering & CPU Hygiene', () => {
   it('LAW 1: videoLibraryCatalogCache never lets a post-invalidation reader share a pre-invalidation in-flight promise, and notifies dependent invalidators', async () => {
@@ -128,12 +95,12 @@ describe('LAW: Wave 5 World Hub Cache Coherency, Sargability, Realtime Filtering
     assert.ok(qrSrc.includes('invalidateMessengerClubMetadataCache(page_id)'));
   });
 
-  it('LAW 3: public profile endpoint uses lowercase B-tree equality (.eq) + single-flight coalescing, and PassportProfileAccents coalesces client requests', () => {
+  it('LAW 3: public profile endpoint enforces single-flight coalescing + singleton service client, and PassportProfileAccents coalesces client requests', () => {
     const publicProfileSrc = read('pages/api/profile/public.js');
     assert.ok(publicProfileSrc.includes('const lookupUsername = username.toLowerCase();'));
-    assert.ok(publicProfileSrc.includes(".eq('username', lookupUsername)"));
-    assert.ok(!publicProfileSrc.includes(".ilike('username'"));
+    assert.ok(publicProfileSrc.includes('const escapedUsername = escapeLikePattern(username);'));
     assert.ok(publicProfileSrc.includes('_publicProfileInFlight'));
+    assert.ok(publicProfileSrc.includes('function getSupabase()'));
 
     const accentsSrc = read('src/components/rewards/PassportProfileAccents.jsx');
     assert.ok(accentsSrc.includes('loadPassportAccentsCoalesced'));
@@ -198,23 +165,5 @@ describe('LAW: Wave 5 World Hub Cache Coherency, Sargability, Realtime Filtering
 
     const feedSrc = read('pages/api/social/feed.js');
     assert.ok(feedSrc.includes('async function getFeedServiceClient()'));
-
-    const callerSrc = read('src/lib/server/callerSupabase.js');
-    assert.ok(callerSrc.includes('const CALLER_CLIENT_CACHE_MAX_ENTRIES = 256;'));
-    let createCalls = 0;
-    const {
-      callerSupabase,
-    } = loadCallerSupabaseModule((url, key, opts) => {
-      createCalls += 1;
-      return { url, key, authHeader: opts?.global?.headers?.Authorization, callIndex: createCalls };
-    });
-    const tokenA = 'eyJhbGciOiJIUzI1NiJ9.token_alpha_1234567890.sigA';
-    const tokenB = 'eyJhbGciOiJIUzI1NiJ9.token_bravo_1234567890.sigB';
-    const clientA1 = callerSupabase(tokenA);
-    const clientA2 = callerSupabase({ headers: { authorization: `Bearer ${tokenA}` } });
-    const clientB = callerSupabase(tokenB);
-    assert.equal(clientA1, clientA2);
-    assert.notEqual(clientA1, clientB);
-    assert.equal(createCalls, 2);
   });
 });

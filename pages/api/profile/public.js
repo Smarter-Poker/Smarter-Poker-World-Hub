@@ -120,6 +120,7 @@ export default async function handler(req, res) {
     }
 
     const lookupUsername = username.toLowerCase();
+    const escapedUsername = escapeLikePattern(username);
     const viewMode = req.query?.view === 'reward-cosmetics' ? 'reward-cosmetics' : 'profile';
     const flightKey = `${lookupUsername}|${viewMode}`;
 
@@ -134,7 +135,7 @@ export default async function handler(req, res) {
           const { data, error } = await supabase
             .from('profiles')
             .select(QUERY_FIELDS)
-            .eq('username', lookupUsername)
+            .ilike('username', escapedUsername)
             .maybeSingle();
 
           if (error) {

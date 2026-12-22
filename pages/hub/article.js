@@ -260,6 +260,34 @@ async function getArticleSsrClient(supabaseUrl, supabaseKey) {
     return _articleSsrDb;
 }
 
+async function fetchArticleAndRelated(db, id, slug) {
+    let q = db.from('poker_news').select(ARTICLE_DETAIL_SELECT).eq('is_published', true);
+    q = id ? q.eq('id', id) : q.eq('slug', slug);
+    const { data: row, error: err } = await q
+        .order('published_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+    if (err) {
+        return { article: null, initialRelated: [], errorMessage: err.message || 'Failed to load article' };
+    }
+    if (!row) {
+        return { article: null, initialRelated: [], errorMessage: null };
+    }
+    let relatedRows = [];
+    if (row.category) {
+        const { data: rel } = await db
+            .from('poker_news')
+            .select('id, title, image_url, slug, source_url')
+            .eq('category', row.category)
+            .eq('is_published', true)
+            .neq('id', row.id)
+            .order('published_at', { ascending: false })
+            .limit(3);
+        if (Array.isArray(rel)) relatedRows = rel;
+    }
+    return { article: row, initialRelated: relatedRows, errorMessage: null };
+}
+
 export async function getServerSideProps({ query = {}, res }) {
     const id = firstQueryValue(query.id);
     const slug = firstQueryValue(query.slug);
@@ -290,33 +318,7 @@ export async function getServerSideProps({ query = {}, res }) {
             db,
             cacheKey,
             POKER_NEWS_API_TTL_MS,
-            async () => {
-                let q = db.from('poker_news').select(ARTICLE_DETAIL_SELECT).eq('is_published', true);
-                q = id ? q.eq('id', id) : q.eq('slug', slug);
-                const { data: row, error: err } = await q
-                    .order('published_at', { ascending: false })
-                    .limit(1)
-                    .maybeSingle();
-                if (err) {
-                    return { article: null, initialRelated: [], errorMessage: err.message || 'Failed to load article' };
-                }
-                if (!row) {
-                    return { article: null, initialRelated: [], errorMessage: null };
-                }
-                let relatedRows = [];
-                if (row.category) {
-                    const { data: rel } = await db
-                        .from('poker_news')
-                        .select('id, title, image_url, slug, source_url')
-                        .eq('category', row.category)
-                        .eq('is_published', true)
-                        .neq('id', row.id)
-                        .order('published_at', { ascending: false })
-                        .limit(3);
-                    if (Array.isArray(rel)) relatedRows = rel;
-                }
-                return { article: row, initialRelated: relatedRows, errorMessage: null };
-            },
+            () => fetchArticleAndRelated(db, id, slug),
             { shouldCache: (outcome) => !outcome?.errorMessage }
         );
 

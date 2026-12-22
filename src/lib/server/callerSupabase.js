@@ -15,21 +15,9 @@
  * Use it only for tables whose policies grant the caller what the route needs
  * (read pg_policies first). Money, admin, cron and cross-account work keeps
  * the service-role client.
- *
- * Wave 5 CPU hardening (2026-12-22):
- *  - Bounded (`CALLER_CLIENT_CACHE_MAX_ENTRIES = 256`), short-TTL (`15_000ms`)
- *    LRU cache keyed by SHA-256 digest of `(url, key, token)` eliminates
- *    per-request `SupabaseClient` / `GoTrueClient` / `RealtimeClient` allocation
- *    churn during burst header/notification fetches while strictly isolating
- *    distinct Bearer tokens.
  */
-import crypto from 'node:crypto';
-import { createClient } from '../supabaseServerClient.js';
-import { resolveAnonKey, SUPABASE_URL_FALLBACK } from '../supabaseKeys.js';
-
-const CALLER_CLIENT_CACHE_MAX_ENTRIES = 256;
-const CALLER_CLIENT_CACHE_TTL_MS = 15_000;
-const _callerClientCache = new Map();
+import { createClient } from '../supabaseServerClient';
+import { resolveAnonKey, SUPABASE_URL_FALLBACK } from '../supabaseKeys';
 
 /** The bearer token of a request (Next.js req or a Fetch Request), or null. */
 export function bearerTokenFrom(req) {
@@ -52,40 +40,8 @@ export function callerSupabase(reqOrToken) {
     if (!token) throw new Error('callerSupabase: no caller token');
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || SUPABASE_URL_FALLBACK;
     const { key } = resolveAnonKey(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-
-    const cacheKey = crypto
-        .createHash('sha256')
-        .update(`${url}|${key}|${token}`, 'utf8')
-        .digest('hex');
-    const now = Date.now();
-    const hit = _callerClientCache.get(cacheKey);
-    if (hit && hit.expiresAt > now && hit.createClientRef === createClient) {
-        _callerClientCache.delete(cacheKey);
-        _callerClientCache.set(cacheKey, hit);
-        return hit.client;
-    }
-    if (hit) _callerClientCache.delete(cacheKey);
-
-    const client = createClient(url, key, {
+    return createClient(url, key, {
         global: { headers: { Authorization: `Bearer ${token}` } },
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
-
-    if (_callerClientCache.size >= CALLER_CLIENT_CACHE_MAX_ENTRIES) {
-        for (const [k, existing] of _callerClientCache) {
-            if (existing.expiresAt <= now) _callerClientCache.delete(k);
-            if (_callerClientCache.size < CALLER_CLIENT_CACHE_MAX_ENTRIES) break;
-        }
-    }
-    while (_callerClientCache.size >= CALLER_CLIENT_CACHE_MAX_ENTRIES) {
-        const oldestKey = _callerClientCache.keys().next().value;
-        if (oldestKey === undefined) break;
-        _callerClientCache.delete(oldestKey);
-    }
-    _callerClientCache.set(cacheKey, {
-        client,
-        expiresAt: now + CALLER_CLIENT_CACHE_TTL_MS,
-        createClientRef: createClient,
-    });
-    return client;
 }
