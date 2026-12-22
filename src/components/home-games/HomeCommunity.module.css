@@ -2,6 +2,7 @@
 .night header,.night nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .night header{justify-content:space-between;margin-bottom:12px}
 .night fieldset,.night form,.night label,.night article{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;margin:0;padding:0;border:0}
+.night [hidden]{display:none}
 .night h2,.night h3,.night p{margin:0;white-space:pre-line}
 .night h2{font-size:20px;font-weight:750}
 .night h3{font-size:17px;font-weight:650}

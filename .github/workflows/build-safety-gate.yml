@@ -322,6 +322,9 @@ jobs:
           __tests__/home-games-relay-signs-the-caller.law.test.mjs
           __tests__/home-games-join-fits-a-shared-room.law.test.mjs
           __tests__/home-game-schedule-refresh.test.mjs
+          __tests__/home-game-loaders-keep-verified-data.law.test.mjs
+          __tests__/home-game-player-pages.test.mjs
+          __tests__/home-game-follow-notice.test.mjs
           __tests__/home-game-preferred-seat.test.mjs
           __tests__/home-game-amenity-filters.test.mjs
           __tests__/home-game-open-seats-nearby.test.mjs

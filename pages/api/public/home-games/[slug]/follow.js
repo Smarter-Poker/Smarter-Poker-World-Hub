@@ -291,7 +291,7 @@ export default async function handler(req, res) {
 /**
  * dispatchFollowNotification
  * Sends in-app notification + push to the host whenever someone follows
- * their home game page. Deduped to once per follower per 24 hours so
+ * their home game page. Deduped to once per follower and page per 24 hours so
  * re-follows (e.g. unfollow then re-follow) don't spam.
  */
 async function dispatchFollowNotification(supabase, { page, follower_user_id, pending = false }) {
@@ -320,6 +320,8 @@ async function dispatchFollowNotification(supabase, { page, follower_user_id, pe
             .eq('type', 'home_game_new_follower')
             .gte('created_at', oneDayAgo)
             .filter('data->>follower_id', 'eq', String(follower_user_id))
+            // Per page: following a host's second game is news of its own.
+            .filter('data->>page_id', 'eq', String(page.id))
             .limit(1);
         if (recentErr) {
             console.warn('[follow] dedup lookup failed:', recentErr.message);
@@ -360,7 +362,6 @@ async function dispatchFollowNotification(supabase, { page, follower_user_id, pe
         // above never existed.
         const { error: err_notifications_vjuvs } = await supabase.from('notifications').insert({
             user_id: host_user_id,
-            type: 'home_game_new_follower',
             // _push:'inline' stops fn_mirror_notification_to_push_outbox mirroring
             // this row -- the explicit sendPushNotification() below already
             // handles push. Without it the user got TWO pushes for one follow.

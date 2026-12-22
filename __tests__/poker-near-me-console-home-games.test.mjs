@@ -501,7 +501,7 @@ test('every Home Games route renders exactly one main landmark in every state', 
   // consoles each carry their pre-content states plus the console itself.
   const expected = new Map([
     [LEGACY_INVITE, 4],
-    [CMD_DETAIL, 3],
+    [CMD_DETAIL, 4], // Loading, no answer with a retry, not found, and the room.
     [CMD_MANAGE, 4], // Loading, unavailable access check, denied, and the console.
     [CMD_ROSTER, 3], // Loading, failed access/read with retry, and the authorized roster.
   ]);

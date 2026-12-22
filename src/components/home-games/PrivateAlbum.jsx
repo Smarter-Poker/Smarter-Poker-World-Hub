@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAccessToken } from '../../lib/authUtils';
 import { supabase } from '../../lib/supabase';
+import { MAY_HAVE_CHANGED, isNoAnswer } from '../../lib/home-games/keepLastRead.mjs';
 
 async function request(group,action,fields={}) {
   const token=getAccessToken();
-  if (!token) throw new Error('Sign In First');
+  if (!token) throw Object.assign(new Error('Sign In First'),{status:navigator.onLine?401:undefined});
   const reply=await fetch('/api/home-games/album',{
     method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
     body:JSON.stringify({group,action,...fields})
   });
-  const data=await reply.json();
-  if (!reply.ok || !data?.ok) throw new Error(data?.error || 'Album Unavailable');
+  const data=await reply.json().catch(()=>null);
+  if (!reply.ok || !data?.ok) throw Object.assign(new Error(data?.error || 'Album Unavailable'),{status:reply.ok?502:reply.status});
   return data;
 }
 function readPhoto(file) {
@@ -33,28 +34,37 @@ export default function PrivateAlbum({groupId,people=false}) {
   const gen=useRef(0);
   const reading=useRef(0);
   const writing=useRef(false);
+  // The list and the form in it stay on a dead connection, so a photo's album,
+  // description and file are not lost. An open photo still closes.
+  const verified=useRef(false);
+  const [stale,mark]=useState(false);
 
   const reload=useCallback(async()=>{
     if (typeof document !== 'undefined' && document.hidden) return;
     const id=++gen.current;
     reading.current++;
-    if (!navigator.onLine) {show(null);set(null);return;}
+    if (!navigator.onLine) {show(null);mark(verified.current);return;}
     try {
       const result=await request(groupId,'list');
       if (id===gen.current) {
-        set(result);
+        verified.current=true;
+        set(result);mark(false);
         show(old=>old && Array.isArray(result?.photos) && result.photos.some(row=>row.id===old.id)?old:null);
         tell(old=>old==='Opening Photo...' || old.startsWith('Album Access')?'':old);
         choose(old=>result.photos.some(row=>row.album===old)?old:'');
       }
-    } catch {
-      if (id===gen.current) {show(null);set(null);tell('Album Access Unavailable. Check Membership And Connection.');}
+    } catch (failure) {
+      if (id!==gen.current) return;
+      show(null);
+      if (verified.current && isNoAnswer(failure)) mark(true);
+      else {verified.current=false;mark(false);set(null);tell('Album Access Unavailable. Check Membership And Connection.');}
     }
   },[groupId]);
   useEffect(()=>{
     let active=true;
     let everSubscribed=false;
     let sawDisconnect=false;
+    verified.current=false;set(null);mark(false);
     reload();
     const channel=supabase.channel('hg-album-'+groupId)
       .on('broadcast',{event:'changed'},reload)
@@ -90,6 +100,11 @@ export default function PrivateAlbum({groupId,people=false}) {
       supabase.removeChannel(channel);
     };
   },[groupId,reload]);
+  useEffect(()=>{
+    if (!stale) return;
+    const id=setInterval(()=>{if (navigator.onLine && !document.hidden && !writing.current) reload();},10000);
+    return ()=>clearInterval(id);
+  },[stale,reload]);
   async function view(id) {
     const seq=++reading.current;
     show(null);tell('Opening Photo...');
@@ -120,6 +135,7 @@ export default function PrivateAlbum({groupId,people=false}) {
     </header>
     {!live && <p role="status">Connecting To Live Updates. Reopen The Album If Photos Are Unavailable.</p>}
     {notice && <p role="status">{notice}</p>}
+    {stale && <p role="status">{MAY_HAVE_CHANGED}</p>}
     {!data && !notice && <p role="status">Checking Access...</p>}
     {data && <fieldset disabled={pending}>
       {people ? <>

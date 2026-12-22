@@ -711,6 +711,40 @@ test('host actions: a seat request reflects the server waitlist and can be withd
   expect(replies).toEqual(['yes', 'no']);
 });
 
+// 2026-12-22: the page forgot the player's own reply after a reload, and
+// saving again wiped the guests and the note.
+test('the room page shows the saved reply and opens it with its guests and note', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, ANA, '/hub/my-poker-nights');
+  await page.route('**/api/commander/home-games/events?group_id=*', route => route.fulfill({ json: { events: [
+    { id: 'finished', group_id: GROUP_ID, title: 'Finished Night', scheduled_date: '2026-01-02', start_time: '19:00:00', status: 'completed', format: 'cash', max_players: 9, my_rsvp: null },
+    { id: GAME_ID, group_id: GROUP_ID, title: 'Friday Night Holdem', scheduled_date: room.date, start_time: '19:00:00', status: 'scheduled', format: 'cash', max_players: 9, allow_guests: true, guest_limit: 2,
+      my_rsvp: { response: 'yes', is_confirmed: false, seat_number: null, bringing_guests: 1, guest_names: ['Jamie'], message: 'Running Late' } },
+  ] } }));
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}`);
+  await expect(page.getByText('Going', { exact: true })).toBeVisible();
+  const details = page.getByRole('button', { name: called('Guests / Note') });
+  await expect(details, 'the finished game is not upcoming').toHaveCount(1);
+  await details.click();
+  const dialog = page.getByRole('dialog', { name: called('RSVP To Game') });
+  await expect(dialog.getByPlaceholder('Any Notes For The Host...')).toHaveValue('Running Late');
+  await expect(dialog.getByPlaceholder('Guest Names (comma Separated)')).toHaveValue('Jamie');
+  await noSidewaysScroll(page, 'saved reply');
+});
+
+test('a room that gets no answer offers a retry instead of Group Not Found', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, ANA, '/hub/my-poker-nights');
+  let down = true;
+  await page.route(`**/api/commander/home-games/groups/${GROUP_ID}`, route => (down ? route.fulfill({ status: 503, json: { error: 'Unavailable' } }) : route.fallback()));
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}`);
+  await expect(page.getByRole('heading', { name: 'Could Not Load This Home Game' })).toBeVisible();
+  await expect(page.getByText('Group Not Found')).toHaveCount(0);
+  const retry = page.getByRole('button', { name: called('Try Again') });
+  await usable(retry, 'try again');
+  down = false;
+  await retry.click();
+  await expect(page.getByRole('button', { name: 'Share Home Game' })).toBeVisible();
+});
+
 for (const tool of ['home-game-director', 'home-game-kit']) {
   test(`home game tools: ${tool} reports clipboard and storage results accurately`, async ({ browser, baseURL }) => {
     const page = await open(browser, baseURL!, null, '/tools/' + tool);
