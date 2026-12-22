@@ -38,9 +38,9 @@
     .strip a { padding: 0 6px; }
 }
 
-/* Small phones: '14 Tables · 38 Open' reads whole; a clipped word does not. */
+/* Phones: '14 Tables · 38 Open' reads whole; a clipped word does not. */
 .strip i { font-style: normal; }
-@media (max-width: 379px) { .strip i { display: none; } }
+@media (max-width: 430px) { .strip i { display: none; } }
 
 /* The rail hides its reserved slot on short landscape screens. */
 @media (max-height: 440px) { .strip:not(.inGrid) { display: none; } }
