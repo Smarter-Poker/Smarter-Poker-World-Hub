@@ -1,4 +1,5 @@
 import { pausedMessage } from '../../lib/home-games/featureSwitches.mjs';
+import { describeRefusal, refusalNamesItsWait } from '../../lib/refusedRequest.mjs';
 // Keep the same operation identity after a timeout or unreadable response.
 export async function sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, tag, limit, revision, client }, attempt) {
   if (!token) throw new Error('Sign In Again To Send This Announcement.');
@@ -58,7 +59,8 @@ export async function sendAnnouncement({ groupId, token, audience, push, message
   if (res.status >= 500) throw unknown;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 429) throw new Error('Announcement Limit Reached. Try Again Later.');
+    // The wait, when the server names one, is worded in one place (describeRefusal).
+    if (res.status === 429) throw new Error(refusalNamesItsWait(res, data) ? describeRefusal(res, data, { lead: 'Announcement Limit Reached.' }).message : 'Announcement Limit Reached. Try Again Later.');
     if (res.status === 403) throw new Error('Only The Group Owner Or An Approved Admin Can Send Announcements.');
     throw new Error(typeof data?.error === 'string' ? data.error : 'Unable To Send This Announcement.');
   }

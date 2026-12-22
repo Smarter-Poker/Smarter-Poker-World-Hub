@@ -676,7 +676,9 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
         : postMedia.length > 0
           ? 'image'
           : 'text';
-      const res = await fetch('/api/social/pages/posts', {
+      // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: kept and sent again after a refusal (429).
+      const { sendKeptWrite, keptWriteFailure } = await import('../../lib/refusedRequest.mjs');
+      const res = await sendKeptWrite('/api/social/pages/posts', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -690,7 +692,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
           media_urls: mediaUrls,
         }),
       });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      if (!res.ok) throw new Error(await keptWriteFailure(res, `Request failed (${res.status})`));
       const json = await res.json();
       if (json.success && json.data) {
         setPosts((prev) => [

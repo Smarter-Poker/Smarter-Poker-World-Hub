@@ -235,7 +235,8 @@ function PostCard({ post, user, onLike, onComment, onDelete, onPin, onEdit, onDe
         if (!content) return;
         try {
             const token = getAccessToken();
-            const res = await fetch('/api/social/pages/posts', {
+            // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: the edit stays open until it is stored.
+            const res = await sendKeptWrite('/api/social/pages/posts', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
                 body: JSON.stringify({ id: post.id, content }),
@@ -1534,11 +1535,17 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         setSubmittingReview(true);
         try {
             const token = getAccessToken();
-            const res = await fetch('/api/social/pages/reviews', {
+            // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: kept and sent again after a refusal.
+            const res = await sendKeptWrite('/api/social/pages/reviews', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
                 body: JSON.stringify({ page_id: page.id, overall_rating: reviewRating, title: reviewTitle, content: reviewContent }),
             });
+            if (res.status === 429) {
+                toast.error(await keptWriteFailure(res, 'Failed to submit review. Please try again.'));
+                setSubmittingReview(false);
+                return;
+            }
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             if (json.success) {
@@ -1880,7 +1887,9 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         setPosting(true);
         try {
             const token = getAccessToken();
-            const res = await fetch('/api/social/pages/posts', {
+            // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: the composer keeps the post until it
+            // is stored; a refusal (429) waits the named time and sends it again.
+            const res = await sendKeptWrite('/api/social/pages/posts', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1905,6 +1914,11 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                     ...(mentions && mentions.length > 0 ? { mentions } : {}) // Pass mentions if needed by API
                 }),
             });
+            if (res.status === 429) {
+                toast.error(await keptWriteFailure(res, 'Post failed - try again'));
+                setPosting(false);
+                return false;
+            }
             if (!res.ok) throw new Error(`Request failed (${res.status})`);
             const json = await res.json();
             if (json.success) {
@@ -4169,6 +4183,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
 import { createClient as _spgssCreateClient } from '@supabase/supabase-js';
 import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
 import { spKeyActivate } from '../../../src/lib/keyboardActivate';
+import { sendKeptWrite, keptWriteFailure } from '../../../src/lib/refusedRequest.mjs';
 
 let _spgssSupabase = null;
 function _spgssGetSupabase() {

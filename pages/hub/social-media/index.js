@@ -5864,7 +5864,9 @@ function SocialMediaPage() {
           );
 
         const token = getAccessToken();
-        const res = await fetch('/api/social/pages/posts', {
+        // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: kept and sent again after a refusal (429).
+        const { sendKeptWrite, keptWriteFailure } = await import('../../../src/lib/refusedRequest.mjs');
+        const res = await sendKeptWrite('/api/social/pages/posts', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -5898,7 +5900,7 @@ function SocialMediaPage() {
               : {}),
           }),
         });
-        if (!res.ok) throw new Error(`Request failed (${res.status})`);
+        if (!res.ok) throw new Error(await keptWriteFailure(res, `Request failed (${res.status})`));
         const json = await res.json();
         if (!json.success) throw new Error(json.error || 'Failed to post as club');
 

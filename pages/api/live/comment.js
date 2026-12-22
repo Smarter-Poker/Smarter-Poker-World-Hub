@@ -123,8 +123,12 @@ export default async function handler(req, res) {
         const elapsedMs = Date.now() - lastSent;
         if (elapsedMs < delaySecs * 1000) {
           const waitSecs = Math.ceil((delaySecs * 1000 - elapsedMs) / 1000);
+          // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: name the wait, so the page can
+          // hold the comment and send it when slow mode allows (nothing was stored).
+          res.setHeader('Retry-After', String(waitSecs));
           return res.status(429).json({
             error: `Slow mode: wait ${waitSecs}s before commenting again`,
+            retryAfter: waitSecs,
           });
         }
       }

@@ -2137,7 +2137,11 @@ export function GoLiveModal({
       // which expires after ~1h, causing comment POSTs to 401 silently.
       const { getFreshAccessToken, getAccessToken } = await import('../../lib/authUtils');
       const token = (await getFreshAccessToken()) || getAccessToken();
-      const resp = await fetch('/api/live/comment', {
+      // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: a refusal (429) waits the time the
+      // server named and sends the same comment again ("Sending..." notice);
+      // if it still does not go, the typed text comes back into the box.
+      const { sendKeptWrite, keptWriteFailure } = await import('../../lib/refusedRequest.mjs');
+      const resp = await sendKeptWrite('/api/live/comment', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -2146,18 +2150,21 @@ export function GoLiveModal({
         credentials: 'same-origin',
         body: JSON.stringify({ stream_id: streamId, text }),
       });
-      const json = await resp.json();
+      const json = await resp.clone().json().catch(() => ({}));
       if (!resp.ok) {
         setComments((prev) => prev.filter((c) => c.id !== optimisticId));
+        setCommentInput((current) => current || text);
         // 2026-08-15 final sweep: toast, not setError — the inline error div
         // only renders in the preview stage, so a rejected comment (ban,
         // slow-mode) vanished with zero feedback during the live stage.
-        try { toast.error(json.error || 'Comment failed'); } catch (_) {}
+        const reason = await keptWriteFailure(resp, json.error || 'Comment failed');
+        try { toast.error(reason); } catch (_) {}
       } else if (json.comment) {
         setComments((prev) => prev.map((c) => (c.id === optimisticId ? json.comment : c)));
       }
     } catch (err) {
       setComments((prev) => prev.filter((c) => c.id !== optimisticId));
+      setCommentInput((current) => current || text);
       console.warn('[GoLive] comment failed:', err);
     }
   };
