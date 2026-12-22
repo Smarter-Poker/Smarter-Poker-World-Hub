@@ -10,7 +10,7 @@ import { ExportRoster, TransferGroup } from '../HostTools';
 // The text fields write to the page's group state as the host types, so what
 // they typed is still there after a switch to another tab and back.
 export default function SettingsTab({
-  id, group, setGroup, members, isGroupOwner, pageSlug, router, fetchData, requestAction,
+  id, group, setGroup, savedGroup, members, isGroupOwner, pageSlug, router, fetchData, requestAction,
   deletingGroupRef, deleteError, setDeleteError, setActiveTab, setBroadcastOpen,
 }) {
   const [copySuccess, setCopySuccess] = useState(false);
@@ -70,13 +70,15 @@ export default function SettingsTab({
         const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Update Settings (${res.status})`;
         throw new Error(msg);
       }
+      const stored = Object.fromEntries(Object.keys(newSettings).filter(key => Object.hasOwn(data.group, key)).map(key => [key, data.group[key]]));
+      if (savedGroup.current?.id === id) savedGroup.current = { ...savedGroup.current, ...stored };
       // Blur saves one field. A delayed response must not overwrite a draft
       // in a different input, or newer typing in the same one.
       setGroup(prev => {
         if (prev?.id !== id) return prev;
         const next = { ...prev };
-        for (const key of Object.keys(newSettings)) {
-          if (prev[key] === group[key] && Object.hasOwn(data.group, key)) next[key] = data.group[key];
+        for (const key of Object.keys(stored)) {
+          if (prev[key] === group[key]) next[key] = stored[key];
         }
         return next;
       });

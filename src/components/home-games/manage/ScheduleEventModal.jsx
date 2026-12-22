@@ -5,6 +5,7 @@ import useAccessibleDialog from '../../../hooks/useAccessibleDialog';
 import { getAccessToken } from '../../../lib/authUtils';
 import { planner } from '../../../lib/home-games/plannerRpc';
 import { getLocalDateKey, nextGameDate } from '../../../lib/home-games/playerSchedule.mjs';
+import { hostErrorMessage } from '../../../lib/home-games/hostErrors.mjs';
 import { makeIdemKey } from './requests';
 
 // The manage page keeps this mounted after it is first opened, so a game the
@@ -107,17 +108,11 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
         onSubmit?.(data.event);
         onClose();
       } else {
-        // B13: surface PAST_SCHEDULED_DATE from the DB trigger
-        const errMsg = data.error?.message || (typeof data.error === 'string' ? data.error : '');
-        if (errMsg.includes('PAST_SCHEDULED_DATE') || errMsg.includes('past')) {
-          toast.error('Cannot Schedule A Game In The Past - Please Choose A Future Date');
-        } else {
-          toast.error(errMsg || 'Failed To Schedule Game');
-        }
+        toast.error(hostErrorMessage(data, 'Failed To Schedule Game'));
       }
     } catch (error) {
       console.warn('Failed to schedule event:', error);
-      toast.error(error.message || 'Failed To Schedule Game');
+      toast.error('Could Not Confirm The Game Was Scheduled. Check Your Connection And Try Again.');
     } finally {
       setSubmitting(false);
     }

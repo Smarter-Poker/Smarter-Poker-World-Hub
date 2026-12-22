@@ -364,6 +364,31 @@ test('host actions: schedule a game, retry an unreadable RSVP list, approve and 
   ]);
 });
 
+test('host actions: a lost refresh keeps the console, and failed sections say so', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const past = { id: otherGame, group_id: GROUP_ID, title: 'Last Month', scheduled_date: '2026-01-02', start_time: '19:00', status: 'completed', max_players: 9, format: 'cash' };
+  const next = { ...past, id: GAME_ID, title: 'Friday', scheduled_date: room.date, status: 'scheduled' };
+  let down = false;
+  await page.route(`**${hostApi}/events?**`, route => (down ? route.abort('internetdisconnected') : route.fulfill({ json: { events: [next, past], total: 2 } })));
+  await page.route('**/api/commander/escrow?**', route => route.fulfill({ status: 503, json: { success: false } }));
+  await page.goto(managePath);
+  await expect(page.getByRole('region', { name: 'Past Games' })).toContainText('Completed');
+  await expect(page.getByRole('button', { name: /^Delete Game Scheduled For/i })).toHaveCount(1);
+  await page.getByRole('button', { name: called('Audience') }).click();
+  await expect(page.getByText('And 2 Others Who Have Not Joined Or Followed')).toBeVisible();
+  await page.getByRole('button', { name: called('Finances') }).click();
+  await expect(page.getByText(/Could Not Load Escrow/)).toBeVisible();
+  await expect(page.getByText('No Transactions Yet')).toHaveCount(0);
+  down = true;
+  await page.getByRole('alert').getByRole('button', { name: called('Try Again') }).click();
+  await expect(page.getByText(/These Details May Have Changed/)).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Manage Group Sections' })).toBeVisible();
+  await noSidewaysScroll(page, 'the host console after a lost refresh');
+  down = false;
+  await page.getByRole('status').getByRole('button', { name: called('Try Again') }).click();
+  await expect(page.getByText(/These Details May Have Changed/)).toHaveCount(0);
+});
+
 test('host actions: switching games retires a slow RSVP read', async ({ browser, baseURL }) => {
   const page = await hostPhone(browser, baseURL!);
   const events = [GAME_ID, otherGame].map((id, index) => ({

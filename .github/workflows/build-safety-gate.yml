@@ -363,6 +363,7 @@ jobs:
           __tests__/home-game-daily-digest.test.mjs
           __tests__/home-game-diagnostics.test.mjs
           __tests__/home-game-health-insights.test.mjs
+          __tests__/home-game-host-console.test.mjs
           __tests__/home-game-host-help.test.mjs
           __tests__/home-game-listing-options.test.mjs
           __tests__/home-game-manage-split.test.mjs
