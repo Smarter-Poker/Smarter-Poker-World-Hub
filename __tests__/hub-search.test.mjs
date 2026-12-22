@@ -94,6 +94,9 @@ test('Ctrl/Cmd+K uses the latest query, resets on close, and activates each owne
     '../../stores/pageOverlayStore': { openPageOverlay: (name, { url }) => opened.push([name, url]) },
     '../../lib/supabase': { supabase: null },
     '../../hooks/useModalHistory': { useModalHistory() {} },
+    '../../hooks/useHubDisplay': { useHubDisplay: () => ({ display: { language: 'en', text: 'normal' }, words: null, change() {} }) },
+    './HubDisplayPanel': { __esModule: true, default: () => null },
+    './HubTrouble': { __esModule: true, default: () => null },
     './HubDirectory.module.css': new Proxy({}, { get: (_, key) => key }),
   });
   let closed = 0;

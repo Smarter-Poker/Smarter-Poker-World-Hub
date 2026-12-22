@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
+import { getHubDestination } from '../lib/hub/navigation.mjs';
+import { displayAttributes } from '../lib/hub/display.mjs';
 import { ExploreButton } from './HubTools';
 import { readGridScroll, saveGridScroll } from './hubViewPreference.mjs';
 import styles from './HubCardGrid.module.css';
@@ -8,21 +10,24 @@ const ORDER = ['club-arena', 'poker-academy', 'training', 'personal-assistant', 
     'poker-near-me', 'trivia', 'social-media', 'video-library', 'news', 'preflop-charts', 'toke-tracker', 'marketplace', 'club-commander'];
 const rank = id => (ORDER.indexOf(id) + 1 || ORDER.length + 1);
 
-/** The same preference-filtered cards as the carousel, all at once. */
-export function HubCardGrid({ orbs, section = 'home', onOrbSelect, onExplore }) {
+/** The same preference-filtered cards as the carousel, all at once. The simple
+    Hub shows them as large rows that say what each one is for. */
+export function HubCardGrid({ orbs, section = 'home', simple = false, words = null, display, onOrbSelect, onExplore }) {
     const scroller = useRef(null);
     useLayoutEffect(() => {
         if (scroller.current) scroller.current.scrollTop = readGridScroll(section);
     }, [section]);
     return (
-        <nav ref={scroller} className={styles.grid} aria-label="All Hub Cards" data-hub-grid
+        <nav ref={scroller} className={styles.grid} aria-label="All Hub Cards" data-hub-grid={simple ? 'simple' : 'cards'}
+            lang={display?.language} {...(display ? displayAttributes(display) : {})}
             onScroll={event => saveGridScroll(section, event.currentTarget.scrollTop)}>
-            <div className={styles.cells}>
+            <div className={simple ? styles.rows : styles.cells}>
                 {[...orbs].sort((a, b) => rank(a.id) - rank(b.id)).map((orb, index) => (
-                    <button key={orb.id} type="button" className={styles.card} aria-label={orb.label} data-hub-grid-card={orb.id} onClick={() => onOrbSelect(orb.id)}>
-                        {orb.imageUrl
-                            ? <img src={orb.imageUrl} alt="" width={1024} height={1536} loading={index < 10 ? 'eager' : 'lazy'} decoding="async" draggable={false} />
-                            : <span style={{ background: orb.color }}>{orb.label}</span>}
+                    <button key={orb.id} type="button" className={simple ? styles.plain : styles.card} aria-label={orb.label} data-hub-grid-card={orb.id} onClick={() => onOrbSelect(orb.id)}>
+                        {/* The name holds the place until the picture arrives over it. */}
+                        {!simple && <span aria-hidden="true">{orb.label}</span>}
+                        {orb.imageUrl && <img src={orb.imageUrl} alt="" width={1024} height={1536} loading={index < 10 ? 'eager' : 'lazy'} decoding="async" draggable={false} />}
+                        {simple && <span><b>{orb.label}</b><small>{words?.about[orb.id] ?? getHubDestination(orb.id)?.description ?? orb.description}</small></span>}
                     </button>
                 ))}
             </div>

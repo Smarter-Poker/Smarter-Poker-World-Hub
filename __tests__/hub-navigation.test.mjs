@@ -57,6 +57,8 @@ test('unique destinations use a real page, an approved Arena entrance or a named
       assert.ok(arena.has(href.slice('/hub/club-arena'.length)), href);
     } else if (href.startsWith('/hub/poker-near-me/') && !href.endsWith('/lobby')) {
       assert.ok(footerLinks.has(href) && existsSync(file('pages/hub/poker-near-me/[pnmTab].js')), href);
+    } else if (href.startsWith('/guides/')) {
+      assert.ok(JSON.parse(read('src/content/field-guides/routes.json')).some(guide => guide.route === href), href);
     } else if (href === '/guides') {
       assert.ok(existsSync(file('pages/guides/[[...slug]].js')));
     } else {
@@ -66,6 +68,8 @@ test('unique destinations use a real page, an approved Arena entrance or a named
         if (url.pathname === '/hub/settings') {
           assert.deepEqual([...url.searchParams.keys()], ['section']);
           assert.match(read(route + '.js'), new RegExp("validSections = \\[.*'" + url.searchParams.get('section') + "'"));
+        } else if (href === '/hub?panel=display') {
+          assert.match(read('src/world/WorldHub.tsx'), /router\.query\?\.panel === 'display'/);
         } else {
           assert.ok(footerLinks.has(href), href);
         }

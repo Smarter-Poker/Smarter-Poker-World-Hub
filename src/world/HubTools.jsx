@@ -1,3 +1,4 @@
+import { phrase } from '../lib/hub/words.mjs';
 import styles from './HubTools.module.css';
 
 const SearchIcon = () => (
@@ -7,18 +8,21 @@ const SearchIcon = () => (
 );
 
 /** Search and the view switch, in their own reserved row under the header. */
-export function HubTools({ view, onView, onSearch }) {
+export function HubTools({ view, onView, onSearch, onExplain, words = null, display }) {
     return (
-        <div className={styles.tools} data-hub-tools>
+        <div className={styles.tools} data-hub-tools lang={display?.language}>
             <button type="button" className={`${styles.search} sp-no-press`} aria-label="Search Smarter.Poker" aria-haspopup="dialog" onClick={onSearch}>
-                <SearchIcon /><span>Search Smarter.Poker</span>
+                <SearchIcon /><span>Search<i> Smarter.Poker</i></span>
             </button>
             <div className={styles.views} role="group" aria-label="Hub View">
-                <button type="button" aria-label="Carousel View" aria-pressed={view !== 'grid'} onClick={() => onView('carousel')}>
+                <button type="button" aria-label="Carousel View" aria-pressed={view === 'carousel'} onClick={() => onView('carousel')}>
                     <svg width="24" height="20" viewBox="0 0 24 20" fill="currentColor" aria-hidden="true"><rect x="7" y="1" width="10" height="18" rx="2" /><rect y="4" width="5" height="12" rx="1.5" opacity=".6" /><rect x="19" y="4" width="5" height="12" rx="1.5" opacity=".6" /></svg>
                 </button>
-                <button type="button" aria-label="Grid View" aria-pressed={view === 'grid'} onClick={() => onView('grid')}>
+                <button type="button" aria-label="Grid View" aria-pressed={view === 'grid' || view === 'simple'} onClick={() => onView('grid')}>
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect width="8.5" height="8.5" rx="2" /><rect x="11.5" width="8.5" height="8.5" rx="2" /><rect y="11.5" width="8.5" height="8.5" rx="2" /><rect x="11.5" y="11.5" width="8.5" height="8.5" rx="2" /></svg>
+                </button>
+                <button type="button" aria-label="What's This?" title={phrase(words, 'whatsThis')} onClick={onExplain}>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M9 9.2a3 3 0 1 1 4.4 2.7c-.9.5-1.4 1-1.4 2" /><path d="M12 17.2v.1" /></svg>
                 </button>
             </div>
         </div>
