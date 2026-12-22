@@ -312,7 +312,7 @@ describe('2. World Hub Wave 2B Additive *-opt-v1.webp Media Diet', () => {
 
     assert.match(
       read('src/components/training/games/UniversalDynamicTable.jsx'),
-      /\/hub\/table-theme\/tables\/skin_classic_green-opt-v1\.webp/,
+      /\/hub\/table-theme\/tables\/skin_classic_black-opt-v1\.webp/,
     );
     assert.match(
       read('src/components/profile-edit/CardDeckPreferenceSection.js'),

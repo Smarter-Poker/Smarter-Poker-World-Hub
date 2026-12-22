@@ -81,8 +81,8 @@ export default router;
 
 const fixtureModules = {
   router: routerSource,
-  avatar: `const guest = { user: null, initializing: false, avatar: null, showWelcomeModal: false, dismissWelcomeModal() {} }; export const useAvatar = () => guest;`,
-  auth: `export const getAuthUserId = () => null; export const getAuthUser = () => null; export const getAccessToken = () => null;`,
+  avatar: `const guest = { user: localStorage.getItem('fixture:member') ? { id: 'member' } : null, initializing: false, avatar: null, showWelcomeModal: false, dismissWelcomeModal() {} }; export const useAvatar = () => guest;`,
+  auth: `const member = localStorage.getItem('fixture:member'); export const getAuthUserId = () => member && 'member'; export const getAuthUser = () => null; export const getAccessToken = () => member;`,
   supabase: `export const supabase = {};`,
   commander: `export const openClubCommander = () => { window.__commanderLaunched = true; };`,
   cinematic: `export const useCinematicIntro = () => ({ showIntro: false, introComplete: true, CinematicIntroComponent: null });`,
@@ -136,7 +136,7 @@ function App() {
   }, []);
   return <><WorldHubVisitTracker /><header ref={header} data-layout-test-header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000 }}>
     <ApprovedHeaderSurface menuProps={{ 'aria-label': 'Open Hub Menu' }} onBack={getHubSectionBackFallback(router) || (() => router.back())} onHub={() => router.push('/hub')} />
-  </header><GuestConversionBar />{router.pathname === '/hub' ? <WorldHub /> : <main data-fixture-world={router.pathname} />}</>;
+  </header>{!localStorage.getItem('fixture:member') && <GuestConversionBar />}{router.pathname === '/hub' ? <WorldHub /> : <main data-fixture-world={router.pathname} />}</>;
 }
 window.__hubProjectedCards = () => {
   const state = window.__hubThree?.get() || window.__hubThree;
@@ -285,7 +285,77 @@ try {
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--enable-unsafe-swiftshader'] });
+  // A blank page says nothing on its own; print what the page itself threw.
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async options => {
+    const context = await newContext(options);
+    context.on('weberror', error => console.error('page error in ' + activeCase + ': ' + (error.error()?.stack || error.error())));
+    return context;
+  };
   const results = [];
+  // A signed-in player with games running. The strip is one tap to the club and
+  // must not cover, clip or move the cards on any screen, with or without data.
+  for (const [width, height] of [[390, 844], [390, 740], [390, 664], [360, 640], [844, 390], [1440, 900]]) {
+    activeCase = 'your-games-' + width + 'x' + height;
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    await context.addInitScript(() => { if (location.protocol === 'http:') localStorage.setItem('fixture:member', 'token'); });
+    let off = [];
+    let games = { club: { id: 'c1', name: 'KINGS CLUB' }, tables: 14, seats: 38, seat: null, freeBuy: { id: 'f1', startsAt: new Date(Date.now() + 25 * 60000).toISOString() } };
+    await context.route('**/api/hub/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/api/hub/switches') return route.fulfill({ json: { off } });
+      if (path === '/api/hub/my-games') {
+        assert.equal(route.request().headers().authorization, 'Bearer token');
+        return games ? route.fulfill({ json: games }) : route.fulfill({ status: 503 });
+      }
+      return route.abort();
+    });
+    const page = await context.newPage();
+    lastPage = page;
+    const strip = page.locator('[data-hub-games]');
+    const stage = page.locator('[data-hub-section="home"]');
+    await page.goto(origin + '/hub');
+    await page.locator('[data-hub-games=club]').waitFor({ state: 'attached' });
+    const short = height <= 440;
+    assert.equal(await strip.isVisible(), !short);
+    if (!short) {
+      const box = await strip.boundingBox();
+      const bed = await stage.boundingBox();
+      assert.ok(box.height >= 44 && box.x >= 0 && box.x + box.width <= width, 'the strip fits');
+      assert.ok(box.y >= bed.y + bed.height, 'the strip stays below the cards');
+      const recent = await page.locator('#hub-recent-worlds-heading').boundingBox();
+      assert.ok(box.y + box.height <= recent.y, 'the strip stays above the recent cards');
+      const explore = await page.locator('[data-hub-explore]').first().boundingBox();
+      if (explore) {
+        assert.ok(explore.y + explore.height <= box.y, 'Explore All stays above the strip');
+        const art = await page.evaluate(() => window.__hubLandingCards('webgl'));
+        const bottom = Math.max(...art.map(card => card.bottom));
+        assert.ok(art.length && explore.y >= bottom - 1, 'Explore All stays off the cards: ' + explore.y + ' against ' + bottom);
+      }
+      assert.deepEqual(await strip.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
+        ['/hub/club-arena/clubs/c1', '/hub/club-arena/tournaments/f1']);
+      assert.ok(await strip.locator('strong, span').evaluateAll(all => all.every(el => el.scrollWidth <= el.clientWidth + 1)), 'nothing on the strip is cut off');
+      await page.screenshot({ path: join(evidence, activeCase + '.png') });
+      games = null;
+      await page.reload();
+      await page.locator('[data-hub-games=arena]').waitFor();
+      await page.waitForTimeout(300);
+      assert.deepEqual(await stage.boundingBox(), bed, 'an unreachable answer never moves the cards');
+      games = { seat: { id: 't1', name: 'NLH 1/2' }, club: { id: 'c1', name: 'KINGS CLUB' } };
+      await page.evaluate(() => localStorage.setItem('sp:hub-view:v1', 'simple'));
+      await page.reload();
+      await page.locator('[data-hub-grid=simple] [data-hub-games=seat] a[href="/hub/club-arena/table/t1"]').waitFor();
+      await page.screenshot({ path: join(evidence, activeCase + '-simple.png') });
+    }
+    off = ['live-games', 'search', 'views', 'whats-this'];
+    await page.reload();
+    await stage.waitFor();
+    await strip.waitFor({ state: 'detached' });
+    assert.equal(await page.locator('[data-hub-tools] button').count(), 0, 'every switched-off tool is gone');
+    assert.equal(await page.locator('[data-hub-explore]').count(), 0);
+    results.push({ case: activeCase, scenario: 'club, held seat, unreachable answer and every switch off', status: 'passed' });
+    await context.close();
+  }
   // Exercise the same host script and event used by Watch Tutorial. No wager,
   // signup or admission RPC. Assert the control stays fixed across scenes.
   for (const width of [390, 1440]) {

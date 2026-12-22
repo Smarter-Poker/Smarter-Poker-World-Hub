@@ -121,6 +121,14 @@
     }
 }
 
+/* With the games strip taking a row, a small phone has no free row left for
+   this button: it would sit on the cards. Search opens the same directory. */
+@media (max-height: 719px) {
+    [data-upcoming='true'] .placed {
+        display: none;
+    }
+}
+
 /* Very short stages keep only the search bar, which opens the same directory. */
 @media (max-height: 600px) {
     .placed {

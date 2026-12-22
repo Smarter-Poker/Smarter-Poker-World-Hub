@@ -6,7 +6,7 @@ import css from '../../src/components/admin/VipOperations.module.css';
 
 const SOURCES = {
   card: 'Hub Cards', directory: 'Explore All List', search: 'Search', favorites: 'Favorites', recent: 'Pick Up Where You Left Off',
-  checklist: 'New Player Checklist', task: 'How Do I Steps', news: "What's New", explain: "What's This?", help: 'Help',
+  checklist: 'New Player Checklist', task: 'How Do I Steps', news: "What's New", explain: "What's This?", help: 'Help', games: 'Your Games Strip',
 };
 
 function Ranking({ title, note, rows }) {
@@ -22,6 +22,33 @@ function Ranking({ title, note, rows }) {
           </tr>)}</tbody></table>
       </div>
     )}
+  </section>;
+}
+
+function Switches() {
+  const [state, setState] = useState({ switches: [] });
+  const [busy, setBusy] = useState(false);
+  async function send(change) {
+    setBusy(true);
+    try {
+      const { response, redirected } = await adminFetch('/api/admin/hub-switches', change
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change) } : { cache: 'no-store' });
+      if (redirected) return;
+      const data = await response.json();
+      setState(previous => (response.ok ? data : { ...previous, error: 'The Switches Could Not Be Reached. Nothing Changed.' }));
+    } catch {
+      setState(previous => ({ ...previous, error: 'The Switches Could Not Be Reached. Check This Page Again Before Retrying.' }));
+    } finally { setBusy(false); }
+  }
+  useEffect(() => { send(); }, []);
+  return <section className={styles.panel}>
+    <h2>Turn Hub Features On Or Off</h2>
+    <p>A Change Reaches Players The Next Time They Open The Hub.</p>
+    {state.error && <p role="alert">{state.error}</p>}
+    <form onSubmit={event => event.preventDefault()}>
+      {state.switches.map(item => <button key={item.id} type="button" role="switch" aria-checked={item.enabled} disabled={busy}
+        onClick={() => send({ feature: item.id, enabled: !item.enabled })}>{item.label}: {item.enabled ? 'On' : 'Off'}</button>)}
+    </form>
   </section>;
 }
 
@@ -65,6 +92,7 @@ export default function HubNavigationReport() {
         </dl>}
       </section>
       {data && <>
+        <Switches />
         <Ranking title="Where Players Say They Are Stuck" rows={data.trouble} />
         <Ranking title="Most Opened Features" rows={data.opened} />
         <Ranking title="How They Got There" rows={data.sources.map(row => ({ ...row, name: SOURCES[row.name] || row.name }))} />

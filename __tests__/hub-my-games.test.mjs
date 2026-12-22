@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { createRouteContext, loadModule, response } from './helpers/api-route-vm.mjs';
+import { gamesStrip, startsIn } from '../src/lib/hub/myGames.mjs';
+import { HUB_SWITCHES, forgetSwitches, readSwitchedOff, switchedOff } from '../src/lib/hub/switches.mjs';
+import { validCount } from '../src/lib/hub/navigationCounts.mjs';
+
+const now = new Date(2026, 11, 22, 9, 0);
+const club = { id: 'c1', name: 'KINGS CLUB' };
+const at = (...time) => new Date(...time).toISOString();
+
+test('a held seat comes before everything, then the club, then a first club', () => {
+  assert.deepEqual(gamesStrip({ club, tables: 4, seats: 9, seat: { id: 't 1', name: 'NLH 1/2' } }, now),
+    { kind: 'seat', main: { href: '/hub/club-arena/table/t%201', title: 'Back To Your Table', detail: 'NLH 1/2' } });
+  const strip = gamesStrip({ club, tables: 4, seats: 1, freeBuy: { id: 'f1', startsAt: at(2026, 11, 22, 13, 30) } }, now);
+  assert.deepEqual(strip.main, { href: '/hub/club-arena/clubs/c1', title: 'KINGS CLUB', detail: '4 Tables · 1 Open Seat' });
+  assert.deepEqual(strip.side, { href: '/hub/club-arena/tournaments/f1', title: 'Next Free Buy', detail: '1:30 PM' });
+  assert.equal(gamesStrip({ club: null, tables: 0, seats: 0 }, now).kind, 'join');
+});
+
+test('it never invents games: full, empty, late and unreadable answers all say something true', () => {
+  assert.equal(gamesStrip({ club, tables: 1, seats: 0 }, now).main.detail, '1 Table · Waiting List Open');
+  assert.equal(gamesStrip({ club, tables: 0, seats: 0 }, now).main.detail, 'Open Your Club Lobby');
+  assert.equal(gamesStrip({ club, tables: 'x', seats: -3 }, now).main.detail, 'Open Your Club Lobby');
+  assert.equal(gamesStrip({ club, freeBuy: { id: 'f', startsAt: at(2026, 11, 22, 8) } }, now).side, undefined);
+  assert.equal(gamesStrip({ club, freeBuy: { id: 'f', startsAt: 'soon' } }, now).side, undefined);
+  for (const nothing of [null, undefined, 'x']) assert.equal(gamesStrip(nothing, now).kind, 'arena');
+  assert.equal(startsIn(at(2026, 11, 22, 9, 12), now), 'In 12 Minutes');
+  assert.equal(startsIn(at(2026, 11, 22, 9, 1), now), 'In 1 Minute');
+  assert.equal(startsIn(at(2026, 11, 23, 0, 30), now), 'Tomorrow 12:30 AM');
+});
+
+test('every word the strip shows starts with a capital', () => {
+  for (const games of [null, { club: null }, { club, tables: 2, seats: 0 }, { club }, { seat: { id: 'x' } }, { club, tables: 1, seats: 2, freeBuy: { id: 'f', startsAt: at(2026, 11, 22, 9, 5) } }]) {
+    const { main, side } = gamesStrip(games, now);
+    for (const text of [main.title, main.detail, side?.title, side?.detail].filter(Boolean)) {
+      for (const word of text.split(/[\s-]+/)) assert.match(word, /^[A-Z0-9·?]/, text);
+    }
+  }
+  for (const target of ['club-arena', 'join-club', 'tournaments']) assert.equal(validCount('open', target, 'games'), true);
+});
+
+async function call(path, { session, db, req = {}, proof } = {}) {
+  const res = response();
+  res.end = () => { res.headersSent = true; };
+  const route = await loadModule(path, {
+    serverAuth: { getServerUserWithFallback: async () => session },
+    apiSupabase: { getServiceSupabase: () => db },
+    apiRateLimit: { applyRateLimit: () => true, LIMITS: {} },
+    adminSecondFactor: { withAdminSecondFactor: handler => handler },
+    switches: { HUB_SWITCHES, switchedOff },
+    operatorAudit: { auditOperatorAction: async () => ({ ok: true }) },
+  }, createRouteContext());
+  await route.namespace.default({ method: 'GET', headers: {}, query: { userId: randomUUID() }, adminSecondFactor: proof, ...req }, res);
+  return res;
+}
+
+test('games are read for the verified session only', async () => {
+  const user = { id: randomUUID(), role: 'authenticated' };
+  const asked = [];
+  const db = { rpc: async (name, args) => { asked.push([name, { ...args }]); return { data: { club: null } }; } };
+  assert.equal((await call('pages/api/hub/my-games.js', { session: { user }, db })).statusCode, 200);
+  assert.deepEqual(asked, [['hub_my_games', { p_user_id: user.id }]]);
+  for (const session of [{}, { user, error: 'revoked' }, { user: { ...user, role: 'anon' } }]) {
+    assert.equal((await call('pages/api/hub/my-games.js', { session, db })).statusCode, 401);
+  }
+  assert.equal((await call('pages/api/hub/my-games.js', { session: { user }, db, req: { method: 'POST' } })).statusCode, 405);
+  assert.equal(asked.length, 1);
+  const down = { rpc: async () => ({ error: {} }) };
+  assert.equal((await call('pages/api/hub/my-games.js', { session: { user }, db: down })).statusCode, 503);
+});
+
+test('a switch turns one known feature off, and an unreadable list leaves the Hub whole', async () => {
+  assert.deepEqual(switchedOff([{ feature: 'search', enabled: false }, { feature: 'views', enabled: true }, { feature: 'nope', enabled: false }]), ['search']);
+  for (const ask of [async () => { throw new Error('offline'); }, async () => ({ ok: false }), async () => ({ ok: true, json: async () => ({ off: 'search' }) })]) {
+    forgetSwitches();
+    assert.deepEqual(await readSwitchedOff(ask), []);
+  }
+  forgetSwitches();
+  assert.deepEqual(await readSwitchedOff(async () => ({ ok: true, json: async () => ({ off: ['tour', 'x'] }) })), ['tour']);
+  forgetSwitches();
+});
+
+test('only an administrator with a second factor can flip a switch', async () => {
+  const saved = [];
+  const db = { from: () => ({ upsert: async row => { saved.push(row.feature); return {}; }, select: async () => ({ data: [{ feature: 'search', enabled: false }] }) }) };
+  const flip = (proof, body) => call('pages/api/admin/hub-switches.js', { db, proof, req: { method: 'POST', body } });
+  const mfa = { kind: 'mfa', userId: randomUUID() };
+  assert.equal((await flip({ kind: 'none' }, { feature: 'search', enabled: false })).statusCode, 403);
+  assert.equal((await flip(mfa, { feature: 'nope', enabled: false })).statusCode, 400);
+  assert.equal((await flip(mfa, { feature: 'search', enabled: 'no' })).statusCode, 400);
+  assert.deepEqual(saved, []);
+  const { statusCode, body } = await flip(mfa, { feature: 'search', enabled: false });
+  assert.equal(statusCode, 200);
+  assert.deepEqual(saved, ['search']);
+  assert.equal(body.switches.length, HUB_SWITCHES.length);
+  assert.equal(body.switches.find(item => item.id === 'search').enabled, false);
+});
+
+test('the house table is black everywhere the Hub falls back to one', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  assert.match(read('src/lib/clubArenaTheme.js'), /ARENA_DEFAULT_SKIN_ID = 'classic_black'/);
+  assert.ok(existsSync(new URL('../public/hub/table-theme/tables/skin_classic_black-opt-v1.webp', import.meta.url)));
+  for (const path of ['src/lib/clubArenaTheme.js', 'src/lib/academy/graduationHandoff.mjs', 'pages/hub/personal-assistant/sandbox.js',
+    'src/components/sandbox/SandboxPokerTable.jsx', 'src/components/sandbox/TableCustomizers.jsx',
+    'src/components/training/academy/labs/FeltLabThemePicker.jsx', 'src/components/training/games/UniversalDynamicTable.jsx']) {
+    assert.doesNotMatch(read(path), /(\|\||return|useState\(|tableSkinId =|'default-dark':) ?'(classic_green|classic-green)'/, path);
+  }
+});
+
+test('a signed-out visitor has no games and no crash', () => {
+  // undefined === undefined once let a guest through and blanked the whole Hub.
+  return import('node:fs').then(({ readFileSync }) => {
+    assert.match(readFileSync(new URL('../src/hooks/useHubGames.js', import.meta.url), 'utf8'), /return state && state\.userId === userId/);
+  });
+});

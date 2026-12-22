@@ -4,7 +4,7 @@
 import { getHubDestination } from './navigation.mjs';
 import { hubTask } from './tasks.mjs';
 
-export const COUNT_SOURCES = Object.freeze(['search', 'directory', 'favorites', 'recent', 'checklist', 'task', 'news', 'explain', 'card', 'help']);
+export const COUNT_SOURCES = Object.freeze(['search', 'directory', 'favorites', 'recent', 'checklist', 'task', 'news', 'explain', 'card', 'help', 'games']);
 export const TROUBLE = Object.freeze([
   { id: 'cannot-find', label: 'I Cannot Find A Feature', next: 'Type What You Want To Do In The Search Box, Or Pick A Category Below It.' },
   { id: 'confusing-page', label: 'I Do Not Understand This Page', next: 'Tap The Question Mark On Your Hub, Then Tap Anything To Learn What It Does.' },

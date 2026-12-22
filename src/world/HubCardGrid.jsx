@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { getHubDestination } from '../lib/hub/navigation.mjs';
 import { displayAttributes } from '../lib/hub/display.mjs';
 import { ExploreButton } from './HubTools';
+import { HubGames } from './HubGames';
 import { readGridScroll, saveGridScroll } from './hubViewPreference.mjs';
 import styles from './HubCardGrid.module.css';
 
@@ -12,7 +13,7 @@ const rank = id => (ORDER.indexOf(id) + 1 || ORDER.length + 1);
 
 /** The same preference-filtered cards as the carousel, all at once. The simple
     Hub shows them as large rows that say what each one is for. */
-export function HubCardGrid({ orbs, section = 'home', simple = false, words = null, display, onOrbSelect, onExplore }) {
+export function HubCardGrid({ orbs, section = 'home', simple = false, words = null, display, games = null, onOrbSelect, onExplore }) {
     const scroller = useRef(null);
     useLayoutEffect(() => {
         if (scroller.current) scroller.current.scrollTop = readGridScroll(section);
@@ -21,6 +22,7 @@ export function HubCardGrid({ orbs, section = 'home', simple = false, words = nu
         <nav ref={scroller} className={styles.grid} aria-label="All Hub Cards" data-hub-grid={simple ? 'simple' : 'cards'}
             lang={display?.language} {...(display ? displayAttributes(display) : {})}
             onScroll={event => saveGridScroll(section, event.currentTarget.scrollTop)}>
+            <HubGames strip={games} inGrid />
             <div className={simple ? styles.rows : styles.cells}>
                 {[...orbs].sort((a, b) => rank(a.id) - rank(b.id)).map((orb, index) => (
                     <button key={orb.id} type="button" className={simple ? styles.plain : styles.card} aria-label={orb.label} data-hub-grid-card={orb.id} onClick={() => onOrbSelect(orb.id)}>
@@ -31,7 +33,7 @@ export function HubCardGrid({ orbs, section = 'home', simple = false, words = nu
                     </button>
                 ))}
             </div>
-            <ExploreButton inGrid onClick={onExplore} />
+            {onExplore && <ExploreButton inGrid onClick={onExplore} />}
         </nav>
     );
 }

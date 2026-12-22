@@ -20,7 +20,8 @@ vm.runInNewContext(compiled, {
     // The card's wording lives in an ES module; hand it over already loaded so
     // this CommonJS sandbox does not depend on require() of an ES module.
     require: (path) => path.endsWith('.module.css') ? new Proxy({}, { get: (_, key) => key })
-        : path.endsWith('/tonightCard.mjs') ? tonightCard : nodeRequire(path),
+        : path.endsWith('/tonightCard.mjs') ? tonightCard
+        : path === './HubGames' ? { HubGames: ({ strip }) => (strip ? React.createElement('section', { 'data-hub-games': strip.kind }) : null) } : nodeRequire(path),
 });
 const { RecentWorldCards } = module.exports;
 
