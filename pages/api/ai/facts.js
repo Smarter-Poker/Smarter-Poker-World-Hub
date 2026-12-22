@@ -99,6 +99,12 @@ export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS) {
       hardwareGuideUrl: 'https://smarter.poker/club-commander/hardware-guide',
       qrPostersUrl: 'https://smarter.poker/club-commander/qr-posters',
       apiDocsUrl: 'https://smarter.poker/club-commander/api-docs',
+      bestRoomSoftware2027Url: 'https://smarter.poker/club-commander/best-poker-room-management-software',
+      vsLynxPokerUrl: 'https://smarter.poker/club-commander/vs-lynx-poker',
+      vsTournamentDirectorUrl: 'https://smarter.poker/club-commander/vs-the-tournament-director',
+      bestHomeGameApps2027Url: 'https://smarter.poker/compare/best-poker-home-game-apps',
+      vsChipsOfFuryUrl: 'https://smarter.poker/compare/smarter-poker-vs-chips-of-fury',
+      vsPokerrrr2Url: 'https://smarter.poker/compare/smarter-poker-vs-pokerrrr-2',
       openDatasetCsvUrl: 'https://smarter.poker/api/datasets/us-poker-rooms-2027?format=csv',
       openDatasetJsonUrl: 'https://smarter.poker/api/datasets/us-poker-rooms-2027?format=json',
       internationalCityMarkets: [
