@@ -60,6 +60,7 @@ import * as reels from '../src/lib/reelsDeliveryContract.mjs';
 import * as crossServer from '../src/lib/security/crossServerCaps.mjs';
 import * as promo from '../src/lib/promo/promoGuessLimits.mjs';
 import * as drill from '../src/lib/sandbox/quickDrillBudget.mjs';
+import * as joinRelay from '../src/lib/home-games/joinCodeRelayBudget.mjs';
 import * as cashout from '../src/lib/club-arena/cashoutDecisionBudget.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -269,6 +270,19 @@ const SURFACES = [
         // the page stops itself at this many reports per page load
         streams: [upTo(reels.REELS_MOBILE_BUDGETS.maxTelemetryEventsPerSession, reels.REELS_TELEMETRY_WINDOW_MS)],
         ...room(reels.REELS_TELEMETRY_CAPS, 'REELS_TELEMETRY_ROOM_PEOPLE'),
+    },
+    {
+        // Ten people at a home game opening one invite on one Wi-Fi.
+        id: 'home games join relay', module: 'home-games/joinCodeRelayBudget.mjs',
+        route: 'pages/api/commander/home-games/join/[code].js', url: '/api/commander/home-games/join/ABC123',
+        cap: joinRelay.JOIN_RELAY_CAPS.limit, streams: [upTo(joinRelay.JOIN_REQUESTS_PER_PERSON)],
+        ...room(joinRelay.JOIN_RELAY_CAPS, 'JOIN_RELAY_CAPS.room'),
+        // counted the way the route counts it: one counter whatever the code
+        uses: 'joinRelayCaller(req, verifiedAccountId(req))',
+        check: (req) => {
+            const caller = joinRelay.joinRelayCaller(req, verifiedAccountId(req));
+            return rateLimit(caller.request, caller.limit).ok;
+        },
     },
     pacedRow(paced.GIF_SEARCH, 'pages/api/messenger/gif-search.js', '/api/messenger/gif-search'),
     pacedRow(paced.VENUE_SEARCH, 'pages/api/poker/venues.js', '/api/poker/venues', room(paced.VENUE_SEARCH, 'VENUE_SEARCH.room')),
