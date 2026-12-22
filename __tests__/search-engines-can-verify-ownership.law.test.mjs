@@ -26,3 +26,13 @@ test('the document head carries the Google and Bing ownership tags', () => {
 test('the Google verification file is at the root with the content Google issued', () => {
   assert.equal(read('public/google4a08a61d13d67e09.html'), 'google-site-verification: google4a08a61d13d67e09.html');
 });
+
+test('Offerwall.GG can verify the domain from the document head and the root file', () => {
+  assert.match(
+    read('pages/_document.js'),
+    /<meta name="offerwall-verification" content="ow-383057173824998bfc02" \/>/,
+  );
+  assert.equal(read('public/offerwall.txt').trim(), 'offerwall-verification=ow-383057173824998bfc02');
+  const geo = JSON.parse(read('config/geo-blocks.json'));
+  assert.equal(geo.allow_paths.includes('/offerwall.txt'), true);
+});

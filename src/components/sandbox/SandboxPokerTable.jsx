@@ -4,7 +4,7 @@
  * Mirrors Club Arena's live TablePage / SeatSlot / PotDisplay / DealerButton /
  * ActionPanel architecture verbatim:
  *  - Authentic Club Arena room backdrop (`clubArenaTheme.backgroundLayers`)
- *  - Authentic Club Arena 605:1000 oval table skin (`skin_classic_green.png`
+ *  - Authentic Club Arena 605:1000 oval table skin (`skin_classic_black.png`
  *    or player's locked Club Arena table theme)
  *  - Club Arena measured seat-ring coordinates (2-max through 6-max, board
  *    band completely clear of side seats)
@@ -43,6 +43,7 @@ import {
     ARENA_BACKGROUND_SIZE,
     ARENA_BACKGROUND_REPEAT,
     ARENA_BACKDROP_COLOR,
+  ARENA_DEFAULT_SKIN_ID,
 } from '../../lib/clubArenaTheme';
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -638,7 +639,7 @@ export default function SandboxPokerTable({
     );
     const resolvedTableSkinUrl = honorArenaLock
         ? arenaTheme.feltUrl
-        : resolveArenaSkinUrl(tableSkinId || arenaTheme?.tableId || 'classic_green', arenaTheme?.themeId);
+        : resolveArenaSkinUrl(tableSkinId || arenaTheme?.tableId || ARENA_DEFAULT_SKIN_ID, arenaTheme?.themeId);
     const resolvedRoomBg = honorArenaLock
         ? arenaTheme.backgroundLayers
         : resolveArenaBackgroundLayers(roomBgId || arenaTheme?.backgroundId || 'midnight');

@@ -62,8 +62,9 @@ test('traps and restores focus for every purchase and operator confirmation dial
 
 test('exposes rewards, club filters, fields, and status changes semantically', () => {
   assert.match(page, /role="tablist"\s+aria-label="Smarter Rewards Sections"/);
-  assert.equal((page.match(/role="tab"/g) || []).length, 3);
-  assert.equal((page.match(/role="tabpanel"/g) || []).length, 3);
+  assert.equal((page.match(/role="tab"/g) || []).length, 4);
+  assert.equal((page.match(/role="tabpanel"/g) || []).length, 4);
+  assert.match(page, /Earn Diamonds/);
   assert.match(page, /aria-pressed=\{clubShopSubTab === st\.key\}/);
   assert.match(page, /aria-pressed=\{clubShopCategory === cat\}/);
   for (const label of [

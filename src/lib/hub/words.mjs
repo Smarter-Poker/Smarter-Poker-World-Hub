@@ -19,6 +19,8 @@ export const WORDS = Object.freeze({
   xMedia: 'Friends, News, Videos, Trivia And The Store',
   tapAnything: 'Tap Anything To Learn What It Does',
   whatsThis: "What's This?",
+  lookTitle: 'What Were You Looking For?', lookHint: 'Tell Us In A Few Words. Please Leave Out Names And Personal Details.',
+  lookSend: 'Send', lookThanks: 'Thank You. We Read Every One.', lookFailed: 'That Did Not Send. Please Try Again.',
   'new-0': 'Practice At A Real Table Against The Computer', 'new-1': 'Follow Simple Steps For The Things Players Ask Most',
   'new-2': 'Tap Anything On Your Hub To Learn What It Does', 'new-3': 'Pick Your Language, Text Size And A Simpler Hub',
 });

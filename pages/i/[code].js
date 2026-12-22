@@ -54,16 +54,21 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
     // link, because some messaging crawlers do not follow 307 redirects.
     if (!bot && hasPrefillParams(query)) {
         let decrypted = null;
+        let writeEmailProven = null;
         const rawP = Array.isArray(query.p) ? query.p[0] : query.p;
         if (typeof rawP === 'string' && rawP.trim()) {
             try {
                 const tokenMod = await import('../../src/lib/signupPrefillToken');
                 decrypted = tokenMod.openPrefillToken(rawP);
+                writeEmailProven = tokenMod.writeEmailProvenCookie;
             } catch {
                 decrypted = null;
             }
         }
         writePrefillCookie(res, query, undefined, decrypted);
+        if (decrypted?.emailProven === true && decrypted?.email && typeof writeEmailProven === 'function') {
+            writeEmailProven(res, rawP);
+        }
         if (!bot) {
         try {
             const { ensureDeviceIdCookie } = await import('../../src/lib/acquisition/deviceIdCookie.mjs');

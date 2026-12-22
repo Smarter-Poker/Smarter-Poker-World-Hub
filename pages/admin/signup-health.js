@@ -3407,6 +3407,9 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
         { key: 'first_hand', label: 'First Hand Played', count: Number(totals.first_hand || 0), accent: '#a7f3d0' },
     ];
 
+    const [lookalikeBusy, setLookalikeBusy] = useState(false);
+    const [lookalikeStatus, setLookalikeStatus] = useState('');
+
     function handleExportCsv() {
         if (typeof window === 'undefined' || typeof document === 'undefined') return;
         const csv = buildCampaignFunnelCsv(campaigns, adIdLeaderboard);
@@ -3419,6 +3422,38 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function handleExportLookalikeCsv() {
+        if (typeof window === 'undefined' || typeof document === 'undefined' || lookalikeBusy) return;
+        setLookalikeBusy(true);
+        setLookalikeStatus('');
+        try {
+            const token = await resolveFreshAccessToken(false);
+            if (!token) throw new Error('Session Ended');
+            const resp = await fetch('/api/admin/meta-lookalike-seed', {
+                method: 'GET',
+                credentials: 'include',
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const rowCount = resp.headers.get('X-Seed-Row-Count') || '0';
+            const csvText = await resp.text();
+            const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'smarter-poker-meta-lookalike-seed.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            setLookalikeStatus(`Exported ${rowCount} Hashed Players`);
+        } catch {
+            setLookalikeStatus('Lookalike Export Failed');
+        } finally {
+            setLookalikeBusy(false);
+        }
     }
 
     return (
@@ -3447,6 +3482,16 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
                     >
                         Export Funnel CSV
                     </button>
+                    <button
+                        type="button"
+                        data-testid="export-lookalike-csv-btn"
+                        disabled={lookalikeBusy}
+                        onClick={handleExportLookalikeCsv}
+                        style={{ ...S.actionBtnSecondary, fontSize: 12, padding: '6px 10px' }}
+                    >
+                        {lookalikeBusy ? 'Exporting Lookalike...' : 'Export Meta Lookalike CSV'}
+                    </button>
+                    {lookalikeStatus ? <span style={{ fontSize: 12, color: '#93c5fd' }}>{lookalikeStatus}</span> : null}
                     <span style={S.attrBadge}>Rolling {Number(funnel?.windowDays || 7)} Days</span>
                 </div>
             </div>
@@ -3623,29 +3668,38 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
 
             {adIdLeaderboard.length > 0 && (
                 <div style={{ marginTop: 18 }} data-testid="meta-ad-id-roi-table">
-                    <h3 style={S.attrSubhead}>By Meta Ad ID (14-Day Real Player ROI)</h3>
-                    <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Meta Ad ID Player ROI">
+                    <h3 style={S.attrSubhead}>By Meta Ad Creative (14-Day Real Player ROI)</h3>
+                    <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Meta Ad Creative Player ROI">
                         <table style={S.table}>
                             <thead>
                                 <tr>
-                                    <th style={S.th}>Meta Ad ID</th>
+                                    <th style={S.th}>Ad Creative / ID</th>
+                                    <th style={S.th}>Offer</th>
                                     <th style={S.th}>Leads</th>
                                     <th style={S.th}>Matched</th>
                                     <th style={S.th}>Kings Club Joined</th>
                                     <th style={S.th}>Phone Verified</th>
                                     <th style={S.th}>First Hand</th>
+                                    <th style={S.th}>10+ Hands</th>
+                                    <th style={S.th}>VIP</th>
                                     <th style={S.th}>Join Rate</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {adIdLeaderboard.map((row) => (
                                     <tr key={row.adId}>
-                                        <td style={S.td}><code>{row.adId}</code></td>
+                                        <td style={S.td}>
+                                            <div style={{ fontWeight: 600 }}>{row.adName || row.adId}</div>
+                                            {row.adName && row.adName !== row.adId ? <code style={{ fontSize: 12, color: '#94a3b8' }}>{row.adId}</code> : null}
+                                        </td>
+                                        <td style={S.td}>{row.offerType === 'ticket35' ? '35 Ticket' : '25 Chips'}</td>
                                         <td style={S.td}>{row.leads}</td>
                                         <td style={S.td}>{row.matchedSignups}</td>
                                         <td style={S.td}>{row.kingsClubJoined}</td>
                                         <td style={S.td}>{row.phoneVerified}</td>
                                         <td style={S.td}>{row.firstHandPlayed}</td>
+                                        <td style={S.td}>{Number(row.retained10Hands || 0)}</td>
+                                        <td style={S.td}>{Number(row.vipOrPurchased || 0)}</td>
                                         <td style={S.td}>{row.joinRatePct}%</td>
                                     </tr>
                                 ))}

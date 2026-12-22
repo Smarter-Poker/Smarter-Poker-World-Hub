@@ -7,6 +7,7 @@
  * (dark card, teal accent, red only where a rule fired).
  */
 import { homeGamesRows } from './homeGames.mjs';
+import { hubStuckRows } from './hubStuck.mjs';
 
 const C = {
     page: '#05070a',
@@ -752,6 +753,19 @@ export function dailyUpdateRows(digest, opts = {}) {
                 `Pending ${fmtInt(digest.kings_club_ad_offers.pending_total)}, manual review ${fmtInt(digest.kings_club_ad_offers.manual_review)}${digest.kings_club_ad_offers.promo_wallet != null ? `, promo wallet ${fmtInt(digest.kings_club_ad_offers.promo_wallet)} chips` : ''}`,
             ]]
             : []),
+        ...(Array.isArray(digest?.meta_ad_creative_roi?.top) && digest.meta_ad_creative_roi.top.length > 0
+            ? (() => {
+                const top = digest.meta_ad_creative_roi.top[0];
+                const unmappedCount = Array.isArray(digest.meta_ad_creative_roi.unmapped_ad_ids)
+                    ? digest.meta_ad_creative_roi.unmapped_ad_ids.length
+                    : 0;
+                return [[
+                    'Top Meta Ad Creative (14d)',
+                    `${top.adName || top.adId}: ${fmtInt(top.kingsClubJoined)} Joined / ${fmtInt(top.leads)} Leads`,
+                    `First hand ${fmtInt(top.firstHandPlayed)}, 10+ hands ${fmtInt(top.retained10Hands)}, VIP ${fmtInt(top.vipOrPurchased)}${unmappedCount > 0 ? `, ${fmtInt(unmappedCount)} unmapped ad IDs` : ''}`,
+                ]];
+            })()
+            : []),
         ['Hands Dealt', fmtInt(get(m, 'play.hands')), `Cash ${fmtInt(get(m, 'play.hands_cash'))}, tournament ${fmtInt(get(m, 'play.hands_tournament'))}`],
         ...(digest?.daily_results ? dailyResultsRows(digest) : [horse, ...dailyResultsRows(digest)]),
         ['Diamonds Given Out / Taken In', `${fmtInt(get(m, 'diamonds.given_out'))} / ${fmtInt(get(m, 'diamonds.taken_in'))}`, ''],
@@ -1236,6 +1250,12 @@ function homeGamesCard(digest) {
     return cardOpen('Home Games') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
 }
 
+function hubStuckCard(digest) {
+    const rows = hubStuckRows(digest);
+    if (!rows.length) return '';
+    return cardOpen('Where Players Got Stuck This Week') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
+}
+
 function tourSourceCard(digest) {
     const rows = tourSourceRows(digest);
     if (!rows.length) return '';
@@ -1276,6 +1296,7 @@ export function buildHtml(digest, opts = {}) {
     body += freeBuyFundingCard(digest);
     body += tourSourceCard(digest);
     body += limiterRefusalCard(digest);
+    body += hubStuckCard(digest);
     body += homeGamesCard(digest);
     if (!opts.email) body += horseRosterCard(digest);
     else body += listCard('Horse Roster', horseRosterRows(digest).slice(0, 6));
@@ -1795,6 +1816,11 @@ export function buildText(digest, opts = {}) {
     if (homeRows.length) {
         lines.push('', 'HOME GAMES');
         for (const [label, value, sub] of homeRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
+    }
+    const stuck = hubStuckRows(digest);
+    if (stuck.length) {
+        lines.push('', 'WHERE PLAYERS GOT STUCK THIS WEEK');
+        for (const [label, value, sub] of stuck) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
     }
     const roster = horseRosterRows(digest);
     if (roster.length) {

@@ -57,6 +57,7 @@ const ALLOWED = {
     'pages/api/live/room-camera.js': { cap: WRITE, worst: 8, how: 'one status call every 8 s before the camera is active, every 15 s after' },
     'pages/api/poker/engine/tables.js': { cap: 60, worst: 8, how: 'lobby list every 8 s' },
     'pages/api/poker/leaderboards.js': { cap: READ, worst: 1, how: 'refresh every 60 s' },
+    'pages/api/hub/my-games.js': { cap: 600, worst: 2, how: 'Hub games strip once a minute while the Hub is on screen (FRESH_MS), and once on return after a minute away' },
     'pages/api/poker/live-tables.js': { cap: READ, worst: 9, how: 'live feed every 2 min, lobby map every 15 min, one read per compared room (4 at most), one per submitted search' },
     'pages/api/poker/platform-counts.js': { cap: READ, worst: 61, how: 'live count re-read at most once a second after a live update (60), lobby every 5 min (1)' },
     'pages/api/poker/scraper-health.js': { cap: READ, worst: 2, how: 'dashboard every 30 s' },

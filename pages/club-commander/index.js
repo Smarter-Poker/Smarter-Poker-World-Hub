@@ -417,6 +417,23 @@ export default function ClubCommanderSeoHubPage() {
             >
               API &amp; Embed Docs
             </Link>
+            <Link
+              href="/club-commander/best-poker-room-management-software"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#34d399',
+                border: '1px solid rgba(52,211,153,0.45)',
+                fontWeight: 800,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              2027 Software Rankings
+            </Link>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
             {COMMANDER_HUB.highlights.map((h) => (

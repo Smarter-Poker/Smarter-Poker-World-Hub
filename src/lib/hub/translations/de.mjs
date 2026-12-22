@@ -171,4 +171,9 @@ new-0|Übe an einem echten Tisch gegen den Computer
 new-1|Folge einfachen Schritten für die häufigsten Fragen
 new-2|Tippe in deinem Hub auf etwas und erfahre, was es tut
 new-3|Wähle Sprache, Textgröße und einen einfacheren Hub
+lookTitle|Wonach hast du gesucht?
+lookHint|Sag es uns in wenigen Worten. Bitte keine Namen oder persönlichen Angaben.
+lookSend|Senden
+lookThanks|Danke. Wir lesen jede Nachricht.
+lookFailed|Das wurde nicht gesendet. Bitte versuche es noch einmal.
 `);
