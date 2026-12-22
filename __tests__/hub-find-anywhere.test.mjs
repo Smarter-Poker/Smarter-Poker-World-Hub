@@ -16,7 +16,8 @@ test('one search opens from any page, and never twice on the Hub', () => {
   assert.deepEqual(heard, ['free buys', '']);
   for (const path of ['/hub', '/hub/', '/hub?section=media']) assert.equal(hubOwnsSearch(path), true, path);
   for (const path of ['/hub/help', '/', '/hub/training', undefined]) assert.equal(hubOwnsSearch(path), false);
-  assert.match(read('src/components/ui/GlobalPageOverlay.jsx'), /if \(!hubOwnsSearch\(window\.location\.pathname\)\) setSearch/);
+  assert.match(read('src/components/ui/SiteSearch.jsx'), /if \(!hubOwnsSearch\(window\.location\.pathname\)\) setQuery/);
+  assert.match(read('pages/_app.js'), /<SiteSearch \/>/);
   assert.match(read('src/components/ui/HamburgerMenu.jsx'), /<SearchEverywhereRow query=\{query\} onClose=\{onClose\} \/>/);
 });
 

@@ -157,6 +157,7 @@ import { TrainingSettingsProvider } from '../src/contexts/TrainingSettingsContex
 import { ActiveIdentityProvider } from '../src/contexts/ActiveIdentityContext';
 import CallProvider from '../src/components/calls/CallProvider';
 import ToastContainer from '../src/components/ui/ToastContainer';
+const SiteSearch = dynamic(() => import('../src/components/ui/SiteSearch'), { ssr: false });
 const GlobalPageOverlay = dynamic(() => import('../src/components/ui/GlobalPageOverlay'), {
   ssr: false,
   loading: () => null,
@@ -1536,6 +1537,7 @@ export default function App({ Component, pageProps }) {
                                       something calls the store. */}
                                   <HubErrorBoundary name="Global Page Overlay" fallback={<></>}>
                                     <GlobalPageOverlay />
+                                    <SiteSearch />
                                   </HubErrorBoundary>
                                 </>
                               )}
