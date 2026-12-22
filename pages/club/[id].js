@@ -16,6 +16,7 @@ import PokerCardText from '../../src/components/social/PokerCardText';
 import Link from 'next/link';
 import { isPublishableStreetAddress } from '../../src/lib/poker-near-me/structuredData';
 import { pagePostIdentity } from '../../src/lib/socialHelpers';
+import { sendKeptWrite, keptWriteFailure } from '../../src/lib/refusedRequest.mjs';
 import {
   MapPin,
   Phone,
@@ -149,8 +150,11 @@ function PostCard({ post, page, onLike, onComment, isLiked, onShare }) {
     if (!commentText.trim() || submittingComment) return;
     setSubmittingComment(true);
     try {
-      await onComment?.(post.id, commentText.trim());
-      setCommentText('');
+      // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: the box is cleared only when the
+      // comment was stored; a refused or failed comment keeps what was typed.
+      const sent = commentText.trim();
+      const stored = await onComment?.(post.id, sent);
+      if (stored) setCommentText((current) => (current.trim() === sent ? '' : current));
     } finally {
       setSubmittingComment(false);
     }
@@ -749,9 +753,11 @@ export default function ClubPage() {
   }
 
   async function handleComment(postId, content) {
-    if (!user?.id || !content) return;
+    if (!user?.id || !content) return false;
     try {
-      const res = await fetch('/api/social/interactions', {
+      // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: a refusal (429) waits the time the
+      // server named and sends the same comment again ("Sending..." notice).
+      const res = await sendKeptWrite('/api/social/interactions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ post_id: postId, user_id: user.id, interaction_type: 'comment', content }),
@@ -763,10 +769,13 @@ export default function ClubPage() {
             ? { ...p, comments_count: (p.comments_count || 0) + 1 }
             : p
         ));
+        return true;
       }
+      alert('Comment Not Posted: ' + await keptWriteFailure(res, `Request Failed (${res.status})`));
     } catch (err) {
       console.warn('Comment error:', err);
     }
+    return false;
   }
 
   async function handleShare(postId) {
@@ -910,7 +919,8 @@ export default function ClubPage() {
       const mediaUrls = postMedia.map(m => m.url);
       const contentType = postMedia.some(m => m.type === 'video') ? 'video' : (postMedia.length > 0 ? 'image' : 'text');
       const pageId = venue?.social_page_id || id;
-      const res = await fetch('/api/social/pages/posts', {
+      // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: kept and sent again after a refusal.
+      const res = await sendKeptWrite('/api/social/pages/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -921,7 +931,7 @@ export default function ClubPage() {
           media_urls: mediaUrls
         }),
       });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      if (!res.ok) throw new Error(await keptWriteFailure(res, `Request failed (${res.status})`));
       const json = await res.json();
       if (json.success && json.data) {
         // Add to posts list with mapped shape for PostCard. The post is the
@@ -962,7 +972,8 @@ export default function ClubPage() {
     setReviewSuccess('');
     try {
       const resolvedId = venue?.id || id;
-      const res = await fetch('/api/social/pages/reviews', {
+      // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: kept and sent again after a refusal.
+      const res = await sendKeptWrite('/api/social/pages/reviews', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -973,6 +984,10 @@ export default function ClubPage() {
           content: reviewContent.trim() || null
         })
       });
+      if (res.status === 429) {
+        setReviewError(await keptWriteFailure(res, 'Failed to submit review. Please try again.'));
+        return;
+      }
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const data = await res.json();
       if (data.success) {

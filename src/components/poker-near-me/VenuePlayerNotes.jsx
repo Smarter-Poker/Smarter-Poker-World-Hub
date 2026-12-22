@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { getAccessToken } from '../../lib/authUtils';
+import { describeRefusal } from '../../lib/refusedRequest.mjs';
 import { NOTE_MAX } from '../../lib/poker-near-me/venuePlayerNotes.mjs';
 import { lastCheckedCopy, formatLastChecked } from '../../lib/poker-near-me/venueLastChecked.mjs';
 import styles from './VenueCommunity.module.css';
@@ -57,7 +58,8 @@ export default function VenuePlayerNotes({ venueId, timeZone, onSignIn }) {
       });
       const json = await res.json().catch(function () { return {}; });
       if (res.ok && json.success) { setDraft(''); await load(); }
-      else if (res.status === 429) setError('You Have Added Several Notes. Try Again Later.');
+      // The draft is kept; the wait is the one the server named (hourly cap or burst).
+      else if (res.status === 429) setError(describeRefusal(res, json, { lead: 'You Have Added Several Notes.' }).message);
       else setError(json.error || 'Note Could Not Be Saved.');
     } catch {
       setError('Note Could Not Be Saved. Check Your Connection.');
