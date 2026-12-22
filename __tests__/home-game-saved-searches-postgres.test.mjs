@@ -23,6 +23,7 @@ const migrations = join(root, 'supabase/migrations');
 const named = (suffix) => join(migrations, readdirSync(migrations).find((f) => f.endsWith(suffix)));
 const schema = named('_home_game_saved_searches_schema.sql');
 const functions = named('_home_game_saved_search_alerts.sql');
+const checkedKey = named('_home_game_saved_search_checked.sql');
 const switchSchema = join(migrations, '20261218015901_home_game_feature_switches_schema.sql');
 const gateSource = readFileSync(join(migrations, '20261221123546_home_game_alert_room_clock.sql'), 'utf8');
 const installedGate = gateSource.slice(gateSource.indexOf('CREATE OR REPLACE FUNCTION smarter_private.hg_filter_alert(n notifications)'),
@@ -167,6 +168,7 @@ test('saved searches live on the account and alert once, within every limit, on 
       INSERT INTO commander_home_members(group_id,user_id,status,role) VALUES ('${g3}','${ann}','approved','member'),('${g1}','${bob}','approved','member');`);
     apply(schema);
     apply(functions);
+    apply(checkedKey);
     const post = query(gateMd5);
     assert.notEqual(post, INSTALLED_GATE_MD5);
     assert.ok(readFileSync(functions, 'utf8').includes(`-- @live-proof: md5(pg_get_functiondef('smarter_private.hg_filter_alert(public.notifications)'::regprocedure)) = '${post}'`),
@@ -323,7 +325,10 @@ test('saved searches live on the account and alert once, within every limit, on 
 
     // ---- baseline, one alert, no repeat ------------------------------------
     query(`UPDATE hg_saved_searches SET checked_at = NULL, claim = NULL WHERE id='${state.id}'`);
+    const isChecked = () => JSON.parse(query(`SELECT smarter_private.hg_saved_search_list('${ann}')`)).searches.find((s) => s.id === state.id).checked;
+    assert.equal(isChecked(), false, 'no sweep has finished a check yet');
     assert.deepEqual(sweep(fresh1), { ok: true, alerted: false, matches: 1, reason: 'baseline' });
+    assert.equal(isChecked(), true, 'the player can see the server checked it');
     assert.equal(alerts(ann).length, 0, 'turning alerts on never announces what already matched');
     const fresh2 = [{ group: g2, fp: `${g2}:2027-01-10:18:00:00:true` }];
     const sent = sweep([...fresh1, ...fresh2]);
