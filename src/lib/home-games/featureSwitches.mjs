@@ -16,6 +16,8 @@ export const FEATURE_SWITCHES = Object.freeze({
   // 2026-12-18: an emergency brake on growth. Games already scheduled keep running.
   new_groups: 'New Groups',
   joins: 'Join Requests',
+  // 2026-12-22: saving and opening searches keeps working; only the alerts stop.
+  saved_search_alerts: 'Saved Search Alerts',
 });
 export const FEATURE_PAUSED = 'FEATURE_PAUSED';
 

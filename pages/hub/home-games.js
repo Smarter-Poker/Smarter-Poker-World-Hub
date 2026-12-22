@@ -43,7 +43,10 @@ const HOME_GAMES_SCHEMA = hubProductSchema({
 });
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
-import { listingFields, useNightDirectory, NightBadges, SavedHomeSearch } from '../../src/components/home-games/NightDirectory';
+import { useNightDirectory, NightBadges, SavedHomeSearch } from '../../src/components/home-games/NightDirectory';
+// One definition of the discovery request, the directory row and the directory
+// filters, shared with the server's saved search alerts.
+import { discoveryParams, directoryRow, uniqueGroups, directoryFilter, DISCOVERY_MAX_PAGES } from '../../src/lib/home-games/savedSearchMatch.mjs';
 import { useAvatar } from '../../src/contexts/AvatarContext';
 import { getAccessToken } from '../../src/lib/authUtils';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
@@ -394,23 +397,7 @@ export default function HomeGamesPage() {
         // Same fix already shipped in PodHomeGames; it was never applied here.
         // Scoped queries (explicit state or a search term) intentionally skip
         // the geo params so they search nationally, as the pod does.
-        const params = new URLSearchParams({ limit: '100' });
-        const scoped = (filters.selectedState && filters.selectedState !== 'all')
-                       || !!searchQuery.trim();
-        if (filters.selectedState && filters.selectedState !== 'all') {
-            params.set('state', filters.selectedState);
-        }
-        if (searchQuery.trim()) params.set('search', searchQuery.trim());
-        if (
-            !scoped
-            && filters.radius !== 'Any'
-            && userLocation?.lat != null
-            && userLocation?.lng != null
-        ) {
-            params.set('lat', String(userLocation.lat));
-            params.set('lng', String(userLocation.lng));
-            params.set('radius_miles', String(Math.min(Number(filters.radius) || 100, 500)));
-        }
+        const params = new URLSearchParams(discoveryParams({ filters, search: searchQuery }, userLocation));
         setDisplayCount(PAGE_SIZE);
 
         (async () => {
@@ -418,7 +405,7 @@ export default function HomeGamesPage() {
             let offset = 0;
             let hasMore = true;
             let pageCount = 0;
-            while (hasMore && pageCount < 501) {
+            while (hasMore && pageCount < DISCOVERY_MAX_PAGES) {
                 params.set('offset', String(offset));
                 const response = await fetch(
                     `/api/public/home-games/discover?${params.toString()}`,
@@ -441,70 +428,16 @@ export default function HomeGamesPage() {
 
             // A row can move between pages while activity changes. Keep the
             // first occurrence so a live refresh never renders duplicate cards.
-            const uniqueRows = Array.from(new Map(rows.map((row) => [String(row.id), row])).values());
-                // Adapt to the shape VenueCard/VenueMap expect: they look for
-                // id, name, city, state, latitude, longitude, venue_type.
-                const adapted = uniqueRows.map(g => ({
-                    id: g.id,
-                    slug: g.slug,                       // canonical URL key
-                    club_code: g.club_code,             // share fallback
-                    name: g.name,
-                    description: g.description,
-                    city: g.city,
-                    state: g.state,
-                    // commander_home_groups stores coords on the group row;
-                    // they're not exposed publicly by the discover endpoint
-                    // yet (privacy). Cards still render without a pin.
-                    latitude: g.latitude ?? null,
-                    longitude: g.longitude ?? null,
-                    distance_miles: g.distance_miles ?? null,
-                    venue_type: 'home_game',
-                    // Pass through raw game/schedule fields so HomeGameCard
-                    // can format them inline. The prior adapter flattened
-                    // these into `games_offered` and `schedule` strings that
-                    // HomeGameCard never consumed, so the card body had no
-                    // data to show.
-                    default_game_type: g.next_game_type || g.default_game_type,
-                    default_stakes: g.next_game_stakes || g.default_stakes,
-                    typical_buyin_min: g.typical_buyin_min,
-                    typical_buyin_max: g.typical_buyin_max,
-                    typical_day: g.typical_day,
-                    typical_time: g.typical_time,
-                    max_players: g.max_players || null,
-                    // Host
-                    host_display_name: g.host?.display_name || null,
-                    host_avatar_url: g.host?.avatar_url || null,
-                    // Social counts
-                    member_count: g.member_count || 0,
-                    saves_count: g.follower_count || 0,
-                    games_hosted: g.games_hosted || 0,
-                    // Next scheduled game
-                    ...listingFields(g),
-                    // Media
-                    cover_url: g.cover_url,
-                    avatar_url: g.avatar_url,
-                    // Legacy passthrough — kept for any downstream consumers
-                    // (sort/filter logic, share cards, etc.) that still
-                    // reference these flattened representations.
-                    games_offered: (g.next_game_type || g.default_game_type)
-                        ? [`${(g.next_game_type || g.default_game_type || '').toUpperCase()}${g.next_game_stakes || g.default_stakes ? ' ' + (g.next_game_stakes || g.default_stakes) : ''}`.trim()]
-                        : [],
-                    schedule: [g.frequency, g.typical_day].filter(Boolean).join(' · ') || null,
-                    trust_score: null,
-                    // UNIFICATION (audit 2026-08-14):
-                    // - detailUrl: canonical destination from the shared
-                    //   builder — VenueMap's popup reads it; without it the
-                    //   popup went to /hub/venues/<uuid> while the marker
-                    //   handler used slug/club_code.
-                    // - distance_mi: alias — VenueCard reads distance_mi,
-                    //   this adapter only emitted distance_miles.
-                    // - has_tournaments: MapTabPanel's tournaments chip
-                    //   filters on it; omitting it dropped every row here
-                    //   from that chip.
-                    detailUrl: homeGameUrl(g),
-                    distance_mi: g.distance_miles ?? null,
-                    has_tournaments: !!g.next_game_date,
-                }));
+            const uniqueRows = uniqueGroups(rows);
+                // Adapt to the shape VenueCard/VenueMap and the directory
+                // filters expect. directoryRow is the shared definition (the
+                // saved search alerts match on the same row); this page adds
+                // only its own link.
+                // UNIFICATION (audit 2026-08-14): detailUrl is the canonical
+                // destination from the shared builder. VenueMap's popup reads
+                // it; without it the popup went to /hub/venues/<uuid> while
+                // the marker handler used slug/club_code.
+                const adapted = uniqueRows.map(g => ({ ...directoryRow(g), detailUrl: homeGameUrl(g) }));
                 setVenues(adapted);
                 setLoadError('');
                 setLoading(false);
@@ -679,80 +612,14 @@ export default function HomeGamesPage() {
         }
     };
 
-    // Haversine distance
-    const haversineMiles = (lat1, lng1, lat2, lng2) => {
-        const R = 3958.8;
-        const dLat = (lat2 - lat1) * Math.PI / 180;
-        const dLng = (lng2 - lng1) * Math.PI / 180;
-        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
-        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    };
-
     // Sort venues
     const night = useNightDirectory(venues, userId, sortBy === 'default' ? 'recommended' : 'preserve');
     const byGroup = new Map(night.matches.map(game => [game.row.id, game]));
     const sortedVenues = useMemo(() => {
-        let filtered = night.matches.map(game => game.row);
-
-        // Apply search filter locally
-        if (searchQuery) {
-            const lower = searchQuery.toLowerCase();
-            filtered = filtered.filter(v =>
-                (v.name || '').toLowerCase().includes(lower) ||
-                (v.city || '').toLowerCase().includes(lower) ||
-                (v.state || '').toLowerCase().includes(lower)
-            );
-        }
-
-        // Apply state filter
-        if (filters.selectedState && filters.selectedState !== 'all') {
-            filtered = filtered.filter(v => v.state === filters.selectedState);
-        }
-
-        // Apply game type filter
-        if (filters.gameType && filters.gameType !== 'all') {
-            const targetGame = filters.gameType.toLowerCase();
-            filtered = filtered.filter(v => {
-                const raw = String(v.default_game_type || '').toLowerCase();
-                const offered = Array.isArray(v.games_offered) ? v.games_offered.join(' ').toLowerCase() : '';
-                if (targetGame === 'nlh') return raw === 'nlh' || raw === 'nlhe' || offered.includes('nlh') || offered.includes('hold');
-                if (targetGame === 'plo') return raw.startsWith('plo') || offered.includes('plo') || offered.includes('omaha');
-                if (targetGame === 'mixed') return raw === 'mixed' || offered.includes('mixed') || offered.includes('horse') || offered.includes('dealer');
-                return raw.includes(targetGame) || offered.includes(targetGame);
-            });
-        }
-
-        // Apply format filter (cash vs tournament)
-        if (filters.format && filters.format !== 'all') {
-            filtered = filtered.filter(v => {
-                const fmt = String(v.next_game_format || '').toLowerCase();
-                if (filters.format === 'tournament') return fmt === 'tournament';
-                return fmt === 'cash' || (!fmt && Boolean(v.default_stakes));
-            });
-        }
-
-        // Calculate distance if we have user location
-        if (userLocation) {
-            filtered = filtered.map(v => {
-                const apiDist = v.distance_miles != null && Number.isFinite(Number(v.distance_miles))
-                    ? Number(v.distance_miles)
-                    : null;
-                const coordDist = (v.latitude && v.longitude)
-                    ? haversineMiles(userLocation.lat, userLocation.lng, v.latitude, v.longitude)
-                    : null;
-                return {
-                    ...v,
-                    _distance: apiDist ?? coordDist ?? null,
-                };
-            });
-
-            // Apply radius filter only against known distances so privacy-omitted
-            // coordinates returned by the geo API are never silently dropped.
-            if (filters.radius !== 'Any') {
-                const maxMiles = Number(filters.radius);
-                filtered = filtered.filter(v => v._distance == null || v._distance <= maxMiles);
-            }
-        }
+        // Search text, state, game, format and radius: the shared directory
+        // filter, so a saved search alert matches exactly what this list shows.
+        let filtered = directoryFilter(night.matches.map(game => game.row),
+            { filters, search: searchQuery }, userLocation);
 
         // Sort
         switch (sortBy) {
@@ -988,6 +855,8 @@ export default function HomeGamesPage() {
                             {userId && <SavedHomeSearch key={userId} userId={userId}
                                 value={{ filters, search: searchQuery, sortBy, prefs: night.prefs }}
                                 rows={sortedVenues} loading={loading || !!loadError || night.loading || night.failed}
+                                location={userLocation}
+                                openId={typeof router?.query?.saved === 'string' ? router.query.saved : null}
                                 restore={saved => {
                                     setFilters(saved.filters);
                                     setSearchQuery(saved.search);
