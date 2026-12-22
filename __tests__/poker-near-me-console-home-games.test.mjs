@@ -380,14 +380,16 @@ test('discovery withholds unlisted groups and fails closed on publication-read e
 });
 
 test('a dense schedule cannot starve another group next-game card and seats include guests', async () => {
+  // The next game is one that is still ahead, so the dates follow today.
+  const ahead = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
   const tables = {
     commander_home_groups: [publicGroupFixture, { ...publicGroupFixture, id: 'group-b' }],
     social_pages: [publicPageFixture],
     commander_home_games: [
       ...Array.from({ length: 1_000 }, (_, index) => ({
-        id: `a-${index}`, group_id: 'group-a', status: 'scheduled', scheduled_date: '2026-11-01', max_players: 9,
+        id: `a-${index}`, group_id: 'group-a', status: 'scheduled', scheduled_date: ahead(3), max_players: 9,
       })),
-      { id: 'b-1', group_id: 'group-b', status: 'confirmed', scheduled_date: '2026-12-01', title: 'Next B', max_players: 9 },
+      { id: 'b-1', group_id: 'group-b', status: 'confirmed', scheduled_date: ahead(30), title: 'Next B', max_players: 9 },
     ],
     commander_home_rsvps: [{ id: 'rsvp-b', game_id: 'b-1', response: 'yes', bringing_guests: 3 }],
   };

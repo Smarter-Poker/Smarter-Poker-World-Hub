@@ -1,0 +1,214 @@
+// Which game is "next", and what the calendar file says about it (2026-12-22).
+//
+// The next game was the first row dated on or after UTC minus twelve hours. So
+// last night's game that nobody closed hid the real next one until the following
+// morning, and tonight's game stayed "next" with open seats after it started. The
+// calendar file stamped the host's wall clock as UTC (a 7:00 PM Chicago game was
+// exported as 1:00 PM), invented a start 24 hours away for a group with no game,
+// and exported cancelled games. One definition now: nextGame in
+// playerSchedule.mjs, read through readNextHomeGames.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { gameStart, nextGame } from '../src/lib/home-games/playerSchedule.mjs';
+import * as schedule from '../src/lib/home-games/playerSchedule.mjs';
+import * as publicSchedule from '../src/lib/home-games/publicScheduleServer.mjs';
+import { discoverHomeGames } from '../src/lib/home-games/discoverServer.mjs';
+import { directoryRow, freshOpenMatches } from '../src/lib/home-games/savedSearchMatch.mjs';
+import { loadSurface, render, React } from './social-poker-card-harness.mjs';
+
+const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const HOUR = 3600000;
+const CHICAGO = 'America/Chicago';
+const at = (iso) => Date.parse(iso);
+const game = (id, scheduled_date, over = {}) => ({ id, group_id: 'g1', status: 'scheduled', scheduled_date, start_time: '19:00:00', timezone: null, max_players: 9, ...over });
+
+// Rows as PostgREST filters them. `asked` keeps every filter value sent.
+function database(tables) {
+  const asked = [];
+  class Query {
+    constructor(table) { this.table = table; this.filters = []; this.start = 0; this.end = null; this.one = false; }
+    select() { return this; }
+    eq(key, v) { asked.push([this.table, key, v]); this.filters.push((r) => r[key] === v); return this; }
+    in(key, values) { this.filters.push((r) => values.includes(r[key])); return this; }
+    gte(key, v) { if (key === 'scheduled_date') this.filters.push((r) => r[key] >= v); return this; }
+    or(v) { asked.push([this.table, 'or', v]); return this; }
+    ilike(key, v) { asked.push([this.table, key, v]); return this; }
+    lte() { return this; } not() { return this; } order() { return this; }
+    range(start, end) { this.start = start; this.end = end; return this; }
+    maybeSingle() { this.one = true; return this; }
+    then(resolve, reject) {
+      const rows = tables[this.table] || [];
+      if (rows.error) return Promise.resolve({ data: null, error: rows.error }).then(resolve, reject);
+      const found = rows.filter((r) => this.filters.every((f) => f(r))).slice(this.start, this.end === null ? undefined : this.end + 1);
+      return Promise.resolve({ data: this.one ? found[0] || null : found, error: null }).then(resolve, reject);
+    }
+  }
+  return { asked, from: (table) => new Query(table), rpc: async () => ({ data: {}, error: null }) };
+}
+const group = (over = {}) => ({ id: 'g1', name: 'Friday Game', is_active: true, is_private: false, timezone: CHICAGO, state: 'IL', city: 'Joliet',
+  default_game_type: 'nlh', default_stakes: '1/2', created_at: new Date().toISOString(), last_activity_at: new Date().toISOString(), member_count: 4, ...over });
+const pages = [{ id: 'p1', linked_entity_type: 'home_group', linked_entity_id: 'g1', page_type: 'home_game', slug: 'friday-game', name: 'Friday Game',
+  is_public: true, location_city: 'Joliet', location_state: 'IL' }];
+// A room-clock date and time some hours from now.
+function room(hours, zone = CHICAGO) {
+  const text = new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'medium' }).format(Date.now() + hours * HOUR);
+  return { scheduled_date: text.slice(0, 10), start_time: text.slice(11, 19), timezone: zone };
+}
+
+test('a start is read on the room clock, summer and winter, and a missing time is 7:00 PM', () => {
+  assert.equal(gameStart(game('a', '2027-01-08'), CHICAGO), at('2027-01-09T01:00:00Z'));
+  assert.equal(gameStart(game('a', '2027-07-09'), CHICAGO), at('2027-07-10T00:00:00Z'));
+  assert.equal(gameStart(game('a', '2027-01-08', { timezone: 'America/New_York' }), CHICAGO), at('2027-01-09T00:00:00Z'), "the game's own zone wins");
+  assert.equal(gameStart(game('a', '2027-01-08', { start_time: null }), CHICAGO), at('2027-01-09T01:00:00Z'));
+  assert.equal(gameStart(game('a', '2027-01-08'), null), null);
+  assert.equal(gameStart(null, CHICAGO), null);
+});
+
+test('the next game is the earliest one still ahead in its own zone', () => {
+  const last = game('last', '2027-01-07'); const tonight = game('tonight', '2027-01-08'); const next = game('next', '2027-01-15');
+  const pick = (iso, list = [last, tonight, next]) => nextGame(list, CHICAGO, at(iso))?.id;
+  assert.equal(pick('2027-01-08T06:30:00Z'), 'tonight', 'half past midnight: last night is over');
+  assert.equal(pick('2027-01-09T00:59:00Z'), 'tonight', 'a minute before the start, already the 9th in UTC');
+  assert.equal(pick('2027-01-09T01:00:00Z'), 'next', 'started');
+  assert.equal(pick('2027-01-16T02:00:00Z'), undefined);
+  assert.equal(pick('2027-01-01T00:00:00Z', [next, tonight]), 'tonight', 'whatever order the rows arrive in');
+  // 8:00 PM in New York comes before 7:30 PM in Chicago.
+  assert.equal(pick('2027-01-08T12:00:00Z', [game('chicago', '2027-01-08', { start_time: '19:30:00' }), game('newyork', '2027-01-08', { start_time: '20:00:00', timezone: 'America/New_York' })]), 'newyork');
+  // A game whose zone cannot be read counts only once its date is ahead everywhere.
+  assert.equal(nextGame([game('x', '2027-01-08')], null, at('2027-01-08T12:00:00Z')), null);
+  assert.equal(nextGame([game('x', '2027-01-08')], null, at('2027-01-06T12:00:00Z')).id, 'x');
+  assert.equal(nextGame([], CHICAGO), null);
+});
+
+test('discovery offers the real next game, never a finished or started one', async () => {
+  const listed = async (games) => (await discoverHomeGames(database({ commander_home_groups: [group()], social_pages: pages, commander_home_games: games }), {})).body.groups[0];
+  const next = game('next', null, { ...room(24 * 7), title: 'Next Friday' });
+  const over = game('over', null, { ...room(-8), title: 'Never Closed' });
+  const started = game('started', null, { ...room(-1), title: 'Started, Never Marked' });
+  const row = await listed([over, started, next]);
+  assert.equal(row.next_game_title, 'Next Friday');
+  assert.equal(row.next_game_seats_left, 9);
+  assert.equal(freshOpenMatches([directoryRow(row)], []).length, 1);
+  const none = await listed([over, started]);
+  assert.deepEqual([none.next_game_date, none.next_game_seats_left], [null, null], 'no open seats are offered at a game already under way');
+  assert.deepEqual(freshOpenMatches([directoryRow(none)], []), [], 'and no saved search alert announces it');
+  // A game being played is Playing Now, not the next game.
+  assert.equal((await listed([game('live', null, { ...room(1), status: 'in_progress' }), next])).next_game_title, 'Next Friday');
+  await assert.rejects(discoverHomeGames(database({ commander_home_groups: [group()], social_pages: pages, commander_home_games: { error: new Error('down') } }), {}), /down/);
+});
+
+test('a search with a period reaches the database as that name', async () => {
+  const sent = async (params) => { const db = database({}); await discoverHomeGames(db, params);
+    return db.asked.filter(([, key, v]) => key === 'city' || (key === 'or' && v.startsWith('name.ilike'))).map(([, , v]) => v); };
+  const [pattern] = await sent({ search: 'St. Louis' });
+  assert.equal(pattern, 'name.ilike.%St_ Louis%,city.ilike.%St_ Louis%,state.ilike.%St_ Louis%');
+  // `_` is LIKE's any-one-character, so it finds the name as it is stored.
+  const like = new RegExp('^' + pattern.split(',')[1].slice('city.ilike.'.length).replaceAll('%', '.*').replaceAll('_', '.') + '$', 'i');
+  assert.match('St. Louis', like); assert.match('East St. Louis', like); assert.doesNotMatch('Saint Louis', like);
+  assert.deepEqual(await sent({ city: 'St. Paul' }), ['%St_ Paul%']);
+  // No delimiter of the filter grammar survives, and typed wildcards stay literal.
+  const [hostile] = await sent({ search: 'a,is_private.eq.true)(50%_x\\' });
+  assert.equal(hostile.split(',')[0], 'name.ilike.%a_is\\_private_eq_true__50\\%\\_x\\\\%');
+  assert.equal(hostile.split(',').length, 3);
+});
+
+function calendar(tables) {
+  const db = database(tables);
+  const { module } = loadSurface('pages/api/social/calendar-ics.js', { mocks: {
+    'src/lib/supabaseServerClient.js': { createClient: () => db },
+    'src/lib/server/serviceRoleKey.js': { requireServiceRoleKey: () => 'fixture', sendServiceKeyMissing: () => false },
+    'src/lib/apiRateLimit.js': { applyRateLimit: () => true, LIMITS: { read: {} } },
+    'src/lib/apiErrorHandler.js': { reportApiError: () => {} },
+    'src/lib/home-games/playerSchedule.mjs': schedule,
+    'src/lib/home-games/publicScheduleServer.mjs': publicSchedule,
+  } });
+  return async (query) => {
+    const res = { statusCode: 200, headersSent: false, setHeader() {}, status(code) { this.statusCode = code; return this; },
+      json(body) { this.body = body; return this; }, send(text) { this.text = text; return this; } };
+    await module.default({ method: 'GET', query, headers: {} }, res);
+    return { code: res.statusCode, start: res.text?.match(/DTSTART:(\S+)/)?.[1], end: res.text?.match(/DTEND:(\S+)/)?.[1], text: res.text };
+  };
+}
+
+test('the calendar file has the moment the game starts, not the wall clock stamped as UTC', async () => {
+  const ask = calendar({ commander_home_groups: [group()], commander_home_games: [
+    game('winter', '2027-01-08'), game('summer', '2027-07-09'), game('eastern', '2027-01-08', { timezone: 'America/New_York' }),
+    game('cancelled', '2027-01-08', { status: 'cancelled' }), game('draft', '2027-01-08', { status: 'draft' })] });
+  const event = (id) => ask({ type: 'home_game', id });
+  assert.deepEqual([(await event('winter')).start, (await event('winter')).end], ['20270109T010000Z', '20270109T050000Z'], '7:00 PM in Chicago');
+  assert.equal((await event('summer')).start, '20270710T000000Z', 'daylight time');
+  assert.equal((await event('eastern')).start, '20270109T000000Z');
+  assert.equal((await event('cancelled')).code, 404);
+  assert.equal((await event('draft')).code, 404, 'a draft is not public');
+});
+
+test('a group exports its own next game, and nothing is invented when there is none', async () => {
+  const next = room(48);
+  const ask = (games, over) => calendar({ commander_home_groups: [group(over)], commander_home_games: games })({ type: 'home_game', id: 'g1', title: 'Ignored', date: '2020-01-01' });
+  const good = await ask([game('over', null, room(-3)), game('next', null, { ...next, title: 'Next Friday' })]);
+  assert.equal(good.code, 200);
+  assert.equal(good.start, new Date(gameStart(next)).toISOString().replace(/[-:]|\.\d+/g, ''));
+  assert.match(good.text, /SUMMARY:Next Friday/);
+  assert.match(good.text, /UID:sp-homegame-next@/);
+  assert.equal((await ask([])).code, 404);
+  assert.equal((await ask([game('over', null, room(-3)), game('off', null, { ...next, status: 'cancelled' })])).code, 404);
+  assert.equal((await ask([game('next', null, next)], { is_private: true })).code, 404);
+  assert.equal((await ask({ error: new Error('down') })).code, 500, 'a failed read is not "no game"');
+});
+
+test('a listing sent by title keeps its printed time, and needs a date', async () => {
+  const ask = calendar({ commander_tournaments: [{ id: 't1', name: 'Main', scheduled_start: '2027-01-08T19:00:00-06:00', status: 'scheduled' },
+    { id: 't2', name: 'Off', scheduled_start: '2027-01-08T19:00:00-06:00', status: 'cancelled' }, { id: 't3', name: 'Undated', scheduled_start: null }] });
+  // No zone is known here, so the time floats: no Z, shown exactly as printed.
+  assert.deepEqual([(await ask({ title: 'Nightly', date: '2027-01-08', time: '19:00' })).start, (await ask({ title: 'Nightly', date: '2027-01-08', time: '7:15 PM' })).start], ['20270108T190000', '20270108T191500']);
+  assert.equal((await ask({ title: 'Nightly', date: '2027-01-08', time: '12:05 AM' })).start, '20270108T000500');
+  assert.equal((await ask({ title: 'Nightly' })).code, 400);
+  assert.equal((await ask({ title: 'Nightly', date: 'soon' })).code, 400);
+  assert.equal((await ask({ type: 'tournament', id: 't1' })).start, '20270109T010000Z');
+  assert.equal((await ask({ type: 'tournament', id: 't2' })).code, 404);
+  assert.equal((await ask({ type: 'tournament', id: 't3' })).code, 404);
+});
+
+const CITY = 'pages/hub/home-games/in/[state]/[city].js';
+test('the city page offers the calendar button only when a group has a next game', async () => {
+  const load = (games) => loadSurface(CITY, { expose: ['GameCard'], mocks: {
+    '@supabase/supabase-js': { createClient: () => database({ commander_home_groups: [group()], social_pages: pages, commander_home_games: games }) },
+    'src/lib/server/serviceRoleKey.js': { serviceRoleKeyOrNull: () => 'fixture' },
+    'src/lib/home-games/locationUtils.js': locations,
+    'src/lib/home-games/geoDirectoryServer.mjs': directory,
+    'src/lib/home-games/publicScheduleServer.mjs': publicSchedule,
+  } });
+  const before = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://qualification.invalid';
+  try {
+    const card = async (games) => {
+      const { module, exposed } = load(games);
+      const res = { setHeader() {} };
+      const { props } = await module.getServerSideProps({ params: { state: 'il', city: 'joliet' }, res, req: {}, query: {} });
+      assert.equal(props.games.length, 1, 'the game is listed either way');
+      assert.ok(!JSON.stringify(props).includes(CHICAGO), 'nothing new about the group reaches the page');
+      return render(React.createElement(exposed.GameCard, { game: props.games[0] }));
+    };
+    assert.match(await card([game('next', null, room(48))]), /calendar-ics\?type=home_game&amp;id=g1"[^>]*>Add To Calendar \(\.ICS\)/);
+    assert.doesNotMatch(await card([]), /Add To Calendar/);
+    assert.doesNotMatch(await card([game('over', null, room(-3))]), /Add To Calendar/);
+    assert.doesNotMatch(await card({ error: new Error('down') }), /Add To Calendar/, 'a failed schedule read hides the button, not the page');
+  } finally { if (before === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = before; }
+});
+
+test('near me offers the calendar button only for a dated game', () => {
+  const page = read('pages/hub/home-games/near-me.js');
+  assert.match(page, /\{g\.next_game_date && <a\s*href=\{`\/api\/social\/calendar-ics\?type=home_game&id=\$\{encodeURIComponent\(String\(g\.id\)\)\}`\}/);
+  assert.equal(page.match(/calendar-ics/g).length, 1);
+});
+
+test('the next game is chosen in one place', () => {
+  const core = read('src/lib/home-games/discoverServer.mjs');
+  assert.match(core, /await readNextHomeGames\(supabase, groupList, \{/);
+  assert.doesNotMatch(core, /\.from\('commander_home_games'\)|12 \* 60 \* 60/, 'discovery holds no cutoff of its own');
+  for (const path of [CITY, 'pages/api/social/calendar-ics.js']) assert.match(read(path), /readNextHomeGames\(/);
+});
+
+import * as directory from '../src/lib/home-games/geoDirectoryServer.mjs';
+import * as locations from '../src/lib/home-games/locationUtils.js';
