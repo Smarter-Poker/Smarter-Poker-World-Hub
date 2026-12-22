@@ -76,15 +76,15 @@ export function onWalletBalanceInvalidated(listener) {
   return () => { invalidationListeners.delete(listener); };
 }
 
-export const getWalletMutationEpoch = (userId) => {
+export function getWalletMutationEpoch(userId) {
   const uid = normUid(userId);
   return uid ? (userEpochs.get(uid)?.epoch ?? 0) : 0;
-};
+}
 
-export const getLatestAuthoritativeBalance = (userId) => {
+export function getLatestAuthoritativeBalance(userId) {
   const uid = normUid(userId);
   return uid ? (userEpochs.get(uid)?.balance ?? null) : null;
-};
+}
 
 export function recordWalletBalanceMutation(userId, nextBalance = null, { externalEpoch = null, now = Date.now() } = {}) {
   const uid = normUid(userId);
