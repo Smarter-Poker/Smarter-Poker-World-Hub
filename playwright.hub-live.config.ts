@@ -2,8 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * hub-live: read-only signed-in check of the published World Hub
- * (e2e/hub-live.spec.ts), run only by the `hub-live` suite of
- * .github/workflows/e2e-tests.yml. The sign-in is the shared
+ * (e2e/hub-live.spec.ts), run only by
+ * .github/workflows/hub-live-check.yml. The sign-in is the shared
  * e2e/00-auth.setup.ts and its platform service account.
  * No retries: a flake here is evidence about production.
  */

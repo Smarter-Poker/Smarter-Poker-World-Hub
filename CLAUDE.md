@@ -904,6 +904,12 @@ GitHub's environment to execute:
   `__tests__/academy-nightly-live-check.law.test.mjs` and
   `__tests__/academy-nightly-diagnosis.test.mjs`.
 
+- `hub-live-check.yml` — every four hours at :41 UTC, opens the published World
+  Hub signed in as the platform service account, read-only, and raises one
+  GitHub issue labelled `hub-live` while it fails. It needs a browser and the
+  test-account secrets, which Open Claw does not hold. Added 2026-12-22 (owner:
+  alert if the Hub, search or the tour breaks). Pinned by
+  `__tests__/hub-my-games.test.mjs`.
 - `home-games-live-check.yml` — daily 19:23 UTC (13:23 Central standard),
   added 2026-12-18 as the backup run of the Home Games signed-in live check
   (owner approval 2026-12-17: "YES APPROVED" to the test accounts; the
