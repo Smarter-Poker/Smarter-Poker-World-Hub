@@ -273,8 +273,8 @@ export const approvedHeaderCss = `
   background: linear-gradient(transparent, #367dff 43%, #1b5cc8 57%, transparent);
   width: 2px;
 }
-/* A 605:115 wordmark must fit the 92px-tall max brand slot even at 4K. */
-[data-header-theme='cobalt'] .sp-header-brand-art { max-width: 480px; }
+/* A 605:115 wordmark must fit the 75px-tall max brand slot even at 4K. */
+[data-header-theme='cobalt'] .sp-header-brand-art { max-width: 390px; }
 [data-header-theme='cobalt'] .sp-header-left { grid-template-columns: .77fr 1fr 1fr; gap: 2%; padding: 0; }
 [data-header-theme='cobalt'] .sp-header-actions { gap: 1px; padding-left: 0; }
 [data-header-theme='cobalt'] .sp-header-button {
