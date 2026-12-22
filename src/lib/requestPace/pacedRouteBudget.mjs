@@ -97,8 +97,8 @@ export const TRAINING_PREFERENCES_SAVE = paced('training-preferences-save', { mi
 /** Training tool records: the tournament planner and Academy study notes. */
 export const TOOL_RECORDS_SAVE = paced('tool-records-save', { minGapMs: 2500, direct: 5 });
 
-/** Promo code check while typing during sign-up. A guess at a code stays at 30 a minute. */
-export const PROMO_CODE_CHECK = paced('promo-code-check', { minGapMs: 2500, direct: 5 });
+/** Promo code check during sign-up. Wrong guesses are counted on their own in the database (promoGuessLimits.mjs). */
+export const PROMO_CODE_CHECK = paced('promo-code-check', { minGapMs: 2500, direct: 5, room: SIGNED_OUT_ROOM_PEOPLE }); // signed out: sign-up page
 
 export const PACED_ROUTE_BUDGETS = Object.freeze([
     GIF_SEARCH, VENUE_SEARCH, USERNAME_CHECK, SIGNUP_ALIAS_CHECK, PAGE_SLUG_CHECK, VENUE_INTEGRITY_QUEUE,

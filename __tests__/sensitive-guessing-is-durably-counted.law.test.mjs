@@ -310,13 +310,50 @@ test('mfa: fn_consume_mfa_backup_code has exactly one caller in the app, the cou
 
 // ══ 3. Promo codes ══════════════════════════════════════════════════════════
 
-function promoWorld(limiter = strictLimiter()) {
+/**
+ * The database's lockout counter (fn_rate_limit_blocked reads it without
+ * counting, fn_rate_limit_hit counts one and locks the identifier out once it
+ * is over), with the same answers as the functions in production.
+ */
+function lockoutCounter() {
+    const rows = new Map();
+    const id = ({ p_identifier, p_endpoint, p_identifier_type }) => `${p_identifier_type}|${p_identifier}|${p_endpoint}`;
+    const blocked = (args) => ({ data: rows.get(id(args))?.lockedFor || 0, error: null });
+    const hit = (args) => {
+        const row = rows.get(id(args)) || { count: 0, lockedFor: 0 };
+        rows.set(id(args), row);
+        if (row.lockedFor) return { data: { allowed: false, reason: 'LOCKED_OUT', retry_after: row.lockedFor }, error: null };
+        row.count += 1;
+        if (row.count > args.p_max_requests) {
+            row.lockedFor = args.p_lockout_minutes * 60;
+            return { data: { allowed: false, reason: 'RATE_LIMITED', retry_after: row.lockedFor }, error: null };
+        }
+        return { data: { allowed: true, reason: null, retry_after: 0 }, error: null };
+    };
+    return { blocked, hit, rows };
+}
+
+function promoWorld(limiter = strictLimiter(), lockout = lockoutCounter()) {
     return countingReads(fakeSupabase({
-        rpc: { check_rate_limit_strict: limiter, add_diamonds_to_balance: async () => ({ data: null, error: null }) },
+        rpc: {
+            check_rate_limit_strict: limiter,
+            fn_rate_limit_blocked: lockout.blocked,
+            fn_rate_limit_hit: lockout.hit,
+            add_diamonds_to_balance: async () => ({ data: null, error: null }),
+        },
         tables: {
             promo_codes: [{
                 id: 'promo-1', code: 'WELCOME', description: 'Welcome Bonus', reward_type: 'diamonds', reward_value: 100,
                 max_uses: null, times_used: 0, is_active: true, expires_at: null,
+            }, {
+                id: 'promo-2', code: 'OLDNIGHT', description: 'Old', reward_type: 'diamonds', reward_value: 5,
+                max_uses: null, times_used: 0, is_active: true, expires_at: '2020-01-01T00:00:00Z',
+            }, {
+                id: 'promo-3', code: 'GONE', description: 'Used up', reward_type: 'diamonds', reward_value: 5,
+                max_uses: 1, times_used: 1, is_active: true, expires_at: null,
+            }, {
+                id: 'promo-4', code: 'PAUSED', description: 'Off', reward_type: 'diamonds', reward_value: 5,
+                max_uses: null, times_used: 0, is_active: false, expires_at: null,
             }],
             promo_code_redemptions: [],
             profiles: [{ id: USER, phone_verified: true }],
@@ -358,34 +395,68 @@ async function promoCall(file, db, code, { ip, env = ENV, claims = [], signedIn 
 }
 const guess = (i) => `GUESS${i}`;
 
-test('promo/validate-promo-code: one address gets the allowance and no more, across new instances and tokens; a refused check reads nothing', async () => {
-    const cap = promoGuessLimits.PROMO_CHECKS_PER_WINDOW;
+// The check counts only codes that do not exist (2026-12-21). Until then every
+// check was a guess, so a card room checking one real code on one connection
+// was refused after 60 checks and new players lost the code.
+const VALIDATE = 'validate-promo-code'; // PROMO-WRONG-GUESSES-ONLY-1
+const hits = (db) => db.calls.rpc.filter((c) => c.name === 'fn_rate_limit_hit');
+
+test('promo/validate-promo-code: one address gets the wrong-guess allowance and no more, across new instances and tokens; then even the real code answers nothing', async () => {
+    const cap = promoGuessLimits.PROMO_WRONG_GUESSES_PER_WINDOW;
     const db = promoWorld();
     const statuses = [];
-    for (let i = 0; i < cap + 4; i++) statuses.push((await promoCall('validate-promo-code', db, i >= cap ? 'WELCOME' : guess(i), { ip: ATTACKER })).statusCode);
+    for (let i = 0; i <= cap; i++) statuses.push((await promoCall(VALIDATE, db, guess(i), { ip: ATTACKER })).statusCode);
+    for (let i = 0; i < 3; i++) statuses.push((await promoCall(VALIDATE, db, 'WELCOME', { ip: ATTACKER })).statusCode);
     assert.deepEqual(statuses.slice(0, cap), Array(cap).fill(404), 'a wrong code answers as before inside the allowance');
-    assert.deepEqual(statuses.slice(cap), Array(4).fill(429), 'even the real code answers nothing once over');
-    assert.equal(db.reads.filter((t) => t === 'promo_codes').length, cap);
-    const [key] = counterKeys(db);
-    assert.match(key, /^promo-check:a:[0-9a-f]{32}$/);
-    assert.equal(key.includes(ATTACKER), false);
+    assert.deepEqual(statuses.slice(cap), Array(4).fill(429), 'the guess over the allowance, and the real code after it, answer nothing');
+    assert.equal(db.reads.filter((t) => t === 'promo_codes').length, cap + 1, 'a locked-out address reads nothing');
+    const identifiers = new Set(hits(db).map((c) => c.args.p_identifier));
+    assert.equal(identifiers.size, 1);
+    const [identifier] = identifiers;
+    assert.match(identifier, /^a:[0-9a-f]{32}$/);
+    assert.equal(identifier.includes(ATTACKER), false);
+    for (const c of hits(db)) {
+        assert.equal(c.args.p_endpoint, promoGuessLimits.PROMO_WRONG_GUESS_ENDPOINT);
+        assert.equal(c.args.p_identifier_type, 'ip');
+        assert.equal(c.args.p_max_requests, cap);
+    }
+    const locked = await promoCall(VALIDATE, db, 'WELCOME', { ip: ATTACKER });
+    assert.equal(locked.headers['retry-after'] ?? locked.headers['Retry-After'], String(promoGuessLimits.PROMO_WRONG_GUESS_LOCKOUT_MINUTES * 60));
 });
 
-test('promo/validate-promo-code: a real code inside the allowance answers as before, signed out, and another address is counted on its own', async () => {
+test('promo/validate-promo-code: a room on one connection checks a real code as often as its ceiling allows, and real codes that cannot be used are never guesses', async () => {
     const db = promoWorld();
-    const res = await promoCall('validate-promo-code', db, 'welcome', { ip: ATTACKER, signedIn: false });
-    assert.equal(res.statusCode, 200);
-    assert.deepEqual(res.body, { valid: true, code: 'WELCOME', description: 'Welcome Bonus', type: 'diamonds', value: 100 });
-    for (let i = 0; i < promoGuessLimits.PROMO_CHECKS_PER_WINDOW + 2; i++) await promoCall('validate-promo-code', db, guess(i), { ip: ATTACKER });
-    assert.equal((await promoCall('validate-promo-code', db, 'WELCOME', { ip: '198.51.100.201', signedIn: false })).statusCode, 200);
+    const first = await promoCall(VALIDATE, db, 'welcome', { ip: ATTACKER, signedIn: false });
+    assert.equal(first.statusCode, 200);
+    assert.deepEqual(first.body, { valid: true, code: 'WELCOME', description: 'Welcome Bonus', type: 'diamonds', value: 100 });
+    for (const code of ['OLDNIGHT', 'GONE', 'PAUSED']) assert.equal((await promoCall(VALIDATE, db, code, { ip: ATTACKER })).statusCode, 400);
+    for (let i = 4; i < promoGuessLimits.PROMO_CHECKS_PER_WINDOW; i++) {
+        assert.equal((await promoCall(VALIDATE, db, 'WELCOME', { ip: ATTACKER, signedIn: i % 2 === 0 })).statusCode, 200, `check ${i + 1}`);
+    }
+    assert.equal(hits(db).length, 0, 'no real code was counted as a guess');
+    assert.ok(promoGuessLimits.PROMO_CHECKS_PER_WINDOW > 60, 'more than the old one-person allowance');
+    const over = await promoCall(VALIDATE, db, 'WELCOME', { ip: ATTACKER });
+    assert.equal(over.statusCode, 429, 'every check from one address still has a ceiling');
+    assert.equal(db.reads.filter((t) => t === 'promo_codes').length, promoGuessLimits.PROMO_CHECKS_PER_WINDOW);
+    assert.equal((await promoCall(VALIDATE, db, 'WELCOME', { ip: '198.51.100.201', signedIn: false })).statusCode, 200, 'another address is counted on its own');
 });
 
-test('promo/validate-promo-code: a counter that cannot be read, or no secret to name the address with, refuses and reads nothing', async () => {
+test('promo/validate-promo-code: a counter that cannot be read or written, or no secret to name the address with, refuses and says nothing about the code', async () => {
     const down = promoWorld(brokenCounter);
-    assert.equal((await promoCall('validate-promo-code', down, 'WELCOME', { ip: ATTACKER })).statusCode, 503);
+    assert.equal((await promoCall(VALIDATE, down, 'WELCOME', { ip: ATTACKER })).statusCode, 503);
     assert.equal(down.reads.length, 0);
+
+    const lockoutUnreadable = promoWorld(strictLimiter(), { blocked: brokenCounter, hit: brokenCounter });
+    assert.equal((await promoCall(VALIDATE, lockoutUnreadable, 'WELCOME', { ip: ATTACKER })).statusCode, 503);
+    assert.equal(lockoutUnreadable.reads.length, 0);
+
+    const countUnwritable = promoWorld(strictLimiter(), { blocked: lockoutCounter().blocked, hit: brokenCounter });
+    const wrong = await promoCall(VALIDATE, countUnwritable, 'NOPE', { ip: ATTACKER });
+    assert.equal(wrong.statusCode, 503, 'a wrong code that could not be counted is not answered');
+    assert.equal(wrong.body.valid, false);
+
     const noSecret = promoWorld();
-    assert.equal((await promoCall('validate-promo-code', noSecret, 'WELCOME', { ip: ATTACKER, env: { ...ENV, CRON_SECRET: '' } })).statusCode, 503);
+    assert.equal((await promoCall(VALIDATE, noSecret, 'WELCOME', { ip: ATTACKER, env: { ...ENV, CRON_SECRET: '' } })).statusCode, 503);
     assert.equal(noSecret.reads.length, 0);
 });
 
@@ -436,10 +507,15 @@ test('promo: the two redeem routes spend ONE allowance per account', async () =>
 });
 
 test('promo: the allowances are sized for real use, not for guessing', () => {
-    // Signup checks a code once each time it is set; a card room can share one address.
-    assert.ok(promoGuessLimits.PROMO_CHECKS_PER_WINDOW >= 30, 'a room of people on one connection is not refused');
-    // The shortest admin code is 4 of 36 characters: the hourly allowance must be a vanishing share of that.
-    const perHour = promoGuessLimits.PROMO_CHECKS_PER_WINDOW * (3600 / promoGuessLimits.PROMO_CHECK_WINDOW_SECONDS);
+    // A card room can share one address, and the page checks while a code is typed.
+    assert.ok(promoGuessLimits.PROMO_CHECKS_PER_WINDOW >= 300, 'a room of people checking a real code is not refused');
+    assert.ok(promoGuessLimits.PROMO_WRONG_GUESSES_PER_WINDOW >= 30, 'a room of people typing a code is not locked out');
+    // Only wrong codes are guesses. Over its allowance an address is locked out,
+    // so its most wrong codes in an hour is one allowance per window plus lockout.
+    // The shortest admin code is 4 of 36 characters: that must be a vanishing share.
+    const cycleMinutes = promoGuessLimits.PROMO_WRONG_GUESS_WINDOW_MINUTES + promoGuessLimits.PROMO_WRONG_GUESS_LOCKOUT_MINUTES;
+    const perHour = promoGuessLimits.PROMO_WRONG_GUESSES_PER_WINDOW * Math.ceil(60 / cycleMinutes);
     assert.ok(perHour / 36 ** 4 < 0.001);
+    assert.ok(perHour <= 360, 'no more wrong codes an hour than the old every-check allowance');
     assert.ok(promoGuessLimits.PROMO_REDEEMS_PER_WINDOW >= 5 && promoGuessLimits.PROMO_REDEEMS_PER_WINDOW <= 20);
 });
