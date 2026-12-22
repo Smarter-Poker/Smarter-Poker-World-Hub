@@ -110,7 +110,7 @@ export async function readThroughVideoLibraryCatalogCache(params, loader) {
     }
 
     const existingFlight = inFlightRequests.get(key);
-    if (existingFlight) {
+    if (existingFlight && existingFlight.generation === cacheGeneration) {
         const shared = await existingFlight.promise;
         return deepCloneCatalogValue(shared);
     }

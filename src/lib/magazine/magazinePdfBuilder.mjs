@@ -256,7 +256,38 @@ export async function fetchMagazinePagePhotos(pages, fetchImpl = fetch, concurre
  * Draws a photo filling the box at its own aspect ratio, cropping the overflow
  * (object-fit: cover), so nothing in the PDF is ever stretched.
  */
+/**
+ * Press edition (`press: true`): every page sits on a larger sheet with
+ * PRESS_BLEED_IN of bleed and a slug for crop marks around the trim. A fill or
+ * photo that touches a trim edge is pushed out to the bleed edge on that side,
+ * so nothing white shows if the guillotine drifts.
+ */
+export const PRESS_BLEED_IN = MAGAZINE_TRIM.bleedIn; // 0.125 in
+export const PRESS_SLUG_IN = 0.25;
+export const PRESS_OFFSET_IN = PRESS_BLEED_IN + PRESS_SLUG_IN; // trim origin on the sheet
+
+const EDGE_EPS = 0.002;
+
+export function extendBoxToBleed(x, y, w, h, bleed = PRESS_BLEED_IN) {
+    let nx = x;
+    let ny = y;
+    let nw = w;
+    let nh = h;
+    if (x <= EDGE_EPS) {
+        nx = x - bleed;
+        nw += bleed;
+    }
+    if (y <= EDGE_EPS) {
+        ny = y - bleed;
+        nh += bleed;
+    }
+    if (x + w >= PAGE_W - EDGE_EPS) nw += bleed;
+    if (y + h >= PAGE_H - EDGE_EPS) nh += bleed;
+    return [nx, ny, nw, nh];
+}
+
 function drawPhotoCover(doc, img, x, y, w, h) {
+    if (doc.__smarterPress) [x, y, w, h] = extendBoxToBleed(x, y, w, h);
     const imgAspect = img.width / img.height;
     const boxAspect = w / h;
     let drawW = w;
@@ -1497,12 +1528,70 @@ function buildSynthesizedPagesWhenEmpty(normalized) {
 }
 
 /**
+ * Opens a press page: moves the drawing origin to the trim corner and records
+ * the PDF TrimBox and BleedBox printers read (in points, from the bottom left).
+ */
+function beginPressPage(doc, sheetH) {
+    const k = 72;
+    const info = typeof doc.getCurrentPageInfo === 'function' ? doc.getCurrentPageInfo() : null;
+    const ctx = info?.pageContext;
+    if (ctx) {
+        const o = PRESS_OFFSET_IN * k;
+        const b = (PRESS_OFFSET_IN - PRESS_BLEED_IN) * k;
+        ctx.trimBox = { bottomLeftX: o, bottomLeftY: o, topRightX: o + PAGE_W * k, topRightY: o + PAGE_H * k };
+        ctx.bleedBox = {
+            bottomLeftX: b,
+            bottomLeftY: b,
+            topRightX: b + (PAGE_W + 2 * PRESS_BLEED_IN) * k,
+            topRightY: b + (PAGE_H + 2 * PRESS_BLEED_IN) * k,
+        };
+    }
+    void sheetH;
+    doc.saveGraphicsState();
+    // jsPDF draws from the top of the larger sheet, so the trim sits PRESS_OFFSET_IN
+    // right and PRESS_OFFSET_IN down: x + o, and y - o in PDF (bottom-up) space.
+    doc.setCurrentTransformationMatrix(new doc.Matrix(1, 0, 0, 1, PRESS_OFFSET_IN * k, -PRESS_OFFSET_IN * k));
+}
+
+/**
+ * Closes a press page: back to sheet space, then crop marks at the four trim
+ * corners (registration black, outside the bleed) and a slug line naming the
+ * issue and page for the printer.
+ */
+function endPressPage(doc, { pageIndex, pageCount, normalized }) {
+    doc.restoreGraphicsState();
+    const o = PRESS_OFFSET_IN;
+    const gap = PRESS_BLEED_IN + 0.03;
+    const len = PRESS_SLUG_IN - 0.05;
+    doc.setDrawColor(1, 1, 1, 1); // registration: 100% of every ink
+    doc.setLineWidth(0.25 / 72);
+    const corners = [
+        [o, o, -1, -1],
+        [o + PAGE_W, o, 1, -1],
+        [o, o + PAGE_H, -1, 1],
+        [o + PAGE_W, o + PAGE_H, 1, 1],
+    ];
+    for (const [cx, cy, sx, sy] of corners) {
+        doc.line(cx + sx * gap, cy, cx + sx * (gap + len), cy);
+        doc.line(cx, cy + sy * gap, cx, cy + sy * (gap + len));
+    }
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.5);
+    doc.setTextColor(0, 0, 0, 1);
+    const label = toPdfSafeText(
+        `${MAGAZINE_MASTHEAD} ${formatPeriodLabel(normalized?.issuePeriod)} Issue ${normalized?.issueNumber || ''} . Page ${pageIndex + 1} Of ${pageCount} . Trim ${PAGE_W} x ${PAGE_H} in . Bleed ${PRESS_BLEED_IN} in`,
+        MAGAZINE_MASTHEAD
+    );
+    doc.text(label, o + 0.6, o + PAGE_H + PRESS_BLEED_IN + 0.12);
+}
+
+/**
  * Generates a commercial `8.375in x 10.875in` multi-page PDF Buffer (`%PDF-1.x`)
  * for a compiled `magazine_issues` manifest.
  */
 export async function buildMagazineIssuePdfBuffer(
     manifest = {},
-    { embedImages = true, fetchImpl = fetch } = {}
+    { embedImages = true, fetchImpl = fetch, press = false } = {}
 ) {
     const normalized = normalizeIssueManifest(manifest);
     const rawPages =
@@ -1531,12 +1620,26 @@ export async function buildMagazineIssuePdfBuffer(
     );
 
     const { jsPDF } = await import('jspdf');
+    const sheetW = press ? PAGE_W + 2 * PRESS_OFFSET_IN : PAGE_W;
+    const sheetH = press ? PAGE_H + 2 * PRESS_OFFSET_IN : PAGE_H;
     const doc = new jsPDF({
         orientation: 'portrait',
         unit: 'in',
-        format: [PAGE_W, PAGE_H],
+        format: [sheetW, sheetH],
         compress: true,
     });
+    if (press) {
+        doc.__smarterPress = true;
+        // Fills that touch a trim edge run out to the bleed edge.
+        const rawRect = doc.rect.bind(doc);
+        doc.rect = (x, y, w, h, style) => {
+            if (typeof style === 'string' && /F/i.test(style)) {
+                const [nx, ny, nw, nh] = extendBoxToBleed(x, y, w, h);
+                return rawRect(nx, ny, nw, nh, style);
+            }
+            return rawRect(x, y, w, h, style);
+        };
+    }
 
     doc.setProperties({
         title: toPdfSafeText(normalized.title, MAGAZINE_MASTHEAD),
@@ -1547,8 +1650,9 @@ export async function buildMagazineIssuePdfBuffer(
 
     pages.forEach((page, idx) => {
         if (idx > 0) {
-            doc.addPage([PAGE_W, PAGE_H], 'portrait');
+            doc.addPage([sheetW, sheetH], 'portrait');
         }
+        if (press) beginPressPage(doc, sheetH);
         const kind = String(page?.kind || 'cover_feature');
         if (kind === 'front_cover' || idx === 0) {
             renderFrontCoverPdfPage(doc, page, normalized, coverPhoto);
@@ -1572,6 +1676,7 @@ export async function buildMagazineIssuePdfBuffer(
             if (photo) printedPhotoUrls.add(photoUrl);
             renderItemsOrFeaturePdfPage(doc, page, normalized, photo);
         }
+        if (press) endPressPage(doc, { pageIndex: idx, pageCount: pages.length, normalized });
     });
 
     const arrayBuffer = doc.output('arraybuffer');

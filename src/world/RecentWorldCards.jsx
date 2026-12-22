@@ -1,8 +1,10 @@
 import styles from './WorldHubLayout.module.css';
 import { hubNightCard } from '../lib/home-games/tonightCard.mjs';
+import { cardImage } from '../lib/hub/cardImage.mjs';
+import { HubGames } from './HubGames';
 
 /** Reuse the complete hub artwork, uniformly scaled into a fixed recent row. */
-export function RecentWorldCards({ cards, heading, onOrbSelect, upcoming }) {
+export function RecentWorldCards({ cards, heading, onOrbSelect, upcoming, games = null }) {
     const night = hubNightCard(upcoming);
     return (
         <nav className={styles.recentRail} aria-labelledby="hub-recent-worlds-heading" data-hub-recent-worlds>
@@ -12,6 +14,7 @@ export function RecentWorldCards({ cards, heading, onOrbSelect, upcoming }) {
                 <span>{night.when}</span>
                 <span>{night.detail}</span>
             </a>}
+            {!night && <HubGames strip={games} />}
             <h2 className={styles.recentHeading} id="hub-recent-worlds-heading">{heading}</h2>
             <ol className={styles.recentCards}>
                 {cards.map((card) => (
@@ -25,7 +28,7 @@ export function RecentWorldCards({ cards, heading, onOrbSelect, upcoming }) {
                         >
                             <img
                                 className={styles.recentImage}
-                                src={card.imageUrl}
+                                {...cardImage(card.imageUrl, '(max-width: 900px) 80px, 112px', [96, 256, 384])}
                                 alt={card.label}
                                 width={1024}
                                 height={1536}

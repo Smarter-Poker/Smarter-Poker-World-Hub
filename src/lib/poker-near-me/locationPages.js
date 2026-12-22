@@ -13,7 +13,31 @@ import { NEARBY_ROOM_MAX_MILES, nearbyRoomsForCity } from './nearbyRooms.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
 const LOCATION_CACHE_TTL_MS = 5 * 60 * 1000;
+const LOCATION_CACHE_MAX_ENTRIES = 256;
+
 const locationRequestCache = new Map();
+const locationInFlight = new Map();
+let locationCacheGeneration = 0;
+
+let _locationSupabase = null;
+function getLocationSupabase() {
+  if (!_locationSupabase) {
+    _locationSupabase = createClient();
+  }
+  return _locationSupabase;
+}
+
+function cloneLocationPayload(val) {
+  if (!val || typeof val !== 'object') return val;
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(val);
+    } catch {
+      // fall through
+    }
+  }
+  return JSON.parse(JSON.stringify(val));
+}
 
 function finiteOrNull(value) {
   if (value === null || value === undefined || value === '') return null;
@@ -58,13 +82,26 @@ function normalizeVenue(row) {
 
 export async function fetchPokerVenueLocation({ state, city }) {
   const cacheKey = `${state || 'all'}:${city || 'all'}`.toLowerCase();
+  const now = Date.now();
   const cached = locationRequestCache.get(cacheKey);
-  if (cached?.value && cached.expiresAt > Date.now()) return cached.value;
-  if (cached?.promise) return cached.promise;
+  if (cached) {
+    if (cached.generation === locationCacheGeneration && cached.expiresAt > now) {
+      locationRequestCache.delete(cacheKey);
+      locationRequestCache.set(cacheKey, cached);
+      return cloneLocationPayload(cached.value);
+    }
+    locationRequestCache.delete(cacheKey);
+  }
 
+  const existingFlight = locationInFlight.get(cacheKey);
+  if (existingFlight && existingFlight.generation === locationCacheGeneration) {
+    return existingFlight.promise.then(cloneLocationPayload);
+  }
+
+  const startGen = locationCacheGeneration;
   const promise = (async () => {
     const payload = await fetchVenueDirectoryResilient({
-      supabase: createClient(),
+      supabase: getLocationSupabase(),
       // City slugs intentionally remove punctuation ("St. Augustine" becomes
       // "st-augustine"). Fetch the bounded state projection, then apply the
       // same slug normalizer below; an exact database city filter would turn
@@ -111,26 +148,47 @@ export async function fetchPokerVenueLocation({ state, city }) {
     };
   })();
 
-  locationRequestCache.set(cacheKey, { promise });
+  const flight = { generation: startGen, promise };
+  locationInFlight.set(cacheKey, flight);
+
   try {
     const value = await promise;
-    locationRequestCache.set(cacheKey, {
-      value,
-      expiresAt: Date.now() + (value.degraded ? 60_000 : LOCATION_CACHE_TTL_MS),
-    });
-    return value;
+    if (locationCacheGeneration === startGen && !value.degraded) {
+      if (locationRequestCache.size >= LOCATION_CACHE_MAX_ENTRIES) {
+        const pruneNow = Date.now();
+        for (const [k, existing] of locationRequestCache) {
+          if (existing.expiresAt <= pruneNow) locationRequestCache.delete(k);
+          if (locationRequestCache.size < LOCATION_CACHE_MAX_ENTRIES) break;
+        }
+      }
+      while (locationRequestCache.size >= LOCATION_CACHE_MAX_ENTRIES) {
+        const oldestKey = locationRequestCache.keys().next().value;
+        if (oldestKey === undefined) break;
+        locationRequestCache.delete(oldestKey);
+      }
+      locationRequestCache.set(cacheKey, {
+        value,
+        generation: startGen,
+        expiresAt: Date.now() + LOCATION_CACHE_TTL_MS,
+      });
+    }
+    return cloneLocationPayload(value);
   } catch (error) {
     console.warn('[poker-near-me] Location directory fallback failed:', error?.message || error);
-    const value = {
+    return {
       venues: [],
+      nearbyVenues: [],
+      nearbyRadiusMiles: city ? NEARBY_ROOM_MAX_MILES : null,
       degraded: true,
       dataSource: 'unavailable',
       dataRevision: null,
       snapshot: null,
       fetchedAt: new Date().toISOString(),
     };
-    locationRequestCache.set(cacheKey, { value, expiresAt: Date.now() + 60_000 });
-    return value;
+  } finally {
+    if (locationInFlight.get(cacheKey) === flight) {
+      locationInFlight.delete(cacheKey);
+    }
   }
 }
 

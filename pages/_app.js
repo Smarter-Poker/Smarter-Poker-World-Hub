@@ -157,6 +157,7 @@ import { TrainingSettingsProvider } from '../src/contexts/TrainingSettingsContex
 import { ActiveIdentityProvider } from '../src/contexts/ActiveIdentityContext';
 import CallProvider from '../src/components/calls/CallProvider';
 import ToastContainer from '../src/components/ui/ToastContainer';
+const SiteSearch = dynamic(() => import('../src/components/ui/SiteSearch'), { ssr: false });
 const GlobalPageOverlay = dynamic(() => import('../src/components/ui/GlobalPageOverlay'), {
   ssr: false,
   loading: () => null,
@@ -364,6 +365,7 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/lives',
   '/hub/magazine',
   '/hub/magazine/[issue]',
+  '/hub/magazine/live',
   '/hub/magazine/poker-rooms',
   '/hub/magazine/print/[issue]',
   '/hub/magazine/table-tent',
@@ -1536,6 +1538,9 @@ export default function App({ Component, pageProps }) {
                                       something calls the store. */}
                                   <HubErrorBoundary name="Global Page Overlay" fallback={<></>}>
                                     <GlobalPageOverlay />
+                                  </HubErrorBoundary>
+                                  <HubErrorBoundary name="Site Search" fallback={<></>}>
+                                    <SiteSearch />
                                   </HubErrorBoundary>
                                 </>
                               )}

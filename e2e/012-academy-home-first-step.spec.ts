@@ -137,9 +137,13 @@ test('a reader jumps by page number and returns to their actual last lesson', as
   await expect(page).toHaveURL(/course-1-1\?lesson=lesson-1-1-2$/);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_last_visited_v1') || '{}').lessonId)).toBe('lesson-1-1-2');
   const pager = page.getByRole('navigation', { name: 'Lesson pages' });
+  // The address changes a moment before the page does. Read the new title, never the old one.
+  const title = page.locator('article[data-academy-reader] h1');
+  const cover = await title.innerText();
   await advanceGuestCheckpoint(pager.getByRole('button', { name: /^Next\b/ }));
   await expect(page).toHaveURL(/lesson=lesson-1-1-2&step=2$/);
-  const topic = await page.locator('article[data-academy-reader] h1').innerText();
+  await expect(title).not.toHaveText(cover);
+  const topic = await title.innerText();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_last_visited_v1') || '{}').readerPage)).toBe(2);
   await page.goto('/hub/poker-academy');
   await expect(page.getByRole('heading', { name: /^How A Hand Is Won$/i })).toBeVisible();

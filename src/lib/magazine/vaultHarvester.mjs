@@ -399,7 +399,7 @@ async function loadExistingVaultMap(client, period) {
     return map;
 }
 
-async function upsertVaultItemsResilient(client, rows) {
+export async function upsertVaultItemsResilient(client, rows) {
     if (!Array.isArray(rows) || rows.length === 0) {
         return { upsertedCount: 0, rows: [] };
     }

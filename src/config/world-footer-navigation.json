@@ -2,8 +2,8 @@
   "fallback": {
     "id": "global",
     "label": "Smarter.Poker",
-    "theme": "light",
-    "accent": "#1877f2",
+    "theme": "dark",
+    "accent": "#4599ff",
     "items": [
       { "href": "/hub/social-media", "label": "Home", "title": "Social Home", "icon": "home" },
       { "href": "/hub/personal-assistant", "label": "Coach", "title": "Personal Assistant", "icon": "brain" },

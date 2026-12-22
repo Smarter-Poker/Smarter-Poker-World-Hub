@@ -24,6 +24,10 @@ export default async function handler(req, res) {
       return res.status(session.status === 503 ? 503 : 401).end();
     }
 
+    // Switched off, nobody's first visit is spent: it plays once it is back on.
+    const { data: tour } = await db.from('hub_feature_switches').select('enabled').eq('feature', 'tour').maybeSingle();
+    if (tour?.enabled === false) return res.status(503).end();
+
     const { data, error } = await db.rpc('claim_hub_tutorial', {
       p_user_id: session.user.id,
       p_world: world,

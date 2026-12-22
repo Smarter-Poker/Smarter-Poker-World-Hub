@@ -81,8 +81,8 @@ export default router;
 
 const fixtureModules = {
   router: routerSource,
-  avatar: `const guest = { user: null, initializing: false, avatar: null, showWelcomeModal: false, dismissWelcomeModal() {} }; export const useAvatar = () => guest;`,
-  auth: `export const getAuthUserId = () => null; export const getAuthUser = () => null; export const getAccessToken = () => null;`,
+  avatar: `const guest = { user: localStorage.getItem('fixture:member') ? { id: 'member' } : null, initializing: false, avatar: null, showWelcomeModal: false, dismissWelcomeModal() {} }; export const useAvatar = () => guest;`,
+  auth: `const member = localStorage.getItem('fixture:member'); export const getAuthUserId = () => member && 'member'; export const getAuthUser = () => null; export const getAccessToken = () => member;`,
   supabase: `export const supabase = {};`,
   commander: `export const openClubCommander = () => { window.__commanderLaunched = true; };`,
   cinematic: `export const useCinematicIntro = () => ({ showIntro: false, introComplete: true, CinematicIntroComponent: null });`,
@@ -137,7 +137,7 @@ function App() {
   }, []);
   return <><WorldHubVisitTracker /><header ref={header} data-layout-test-header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000 }}>
     <ApprovedHeaderSurface menuProps={{ 'aria-label': 'Open Hub Menu' }} onBack={getHubSectionBackFallback(router) || (() => router.back())} onHub={() => router.push('/hub')} />
-  </header><GuestConversionBar />{router.pathname === '/hub' ? <WorldHub /> : <main data-fixture-world={router.pathname} />}</>;
+  </header>{!localStorage.getItem('fixture:member') && <GuestConversionBar />}{router.pathname === '/hub' ? <WorldHub /> : <main data-fixture-world={router.pathname} />}</>;
 }
 // The lobby menu is not mounted here. Its rows call exactly these two.
 window.__hubMenu = { view: saveHubView, explain: () => window.dispatchEvent(new Event('sp:hub-explain')) };
@@ -244,6 +244,22 @@ async function checkLandingFrames(page, renderer) {
   }
 }
 
+// What a screen reader needs: names, roles, order and contrast. An automatic
+// scan is not a person using one, but it stops the common breakages coming back.
+const axeSource = await readFile(join(root, 'node_modules/axe-core/axe.min.js'), 'utf8');
+async function checkAccessible(page, name) {
+  await page.evaluate(axeSource);
+  const { checked, problems } = await page.evaluate(async () => {
+    const result = await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] });
+    return {
+      checked: result.passes.length,
+      problems: result.violations.map(item => item.id + ': ' + item.nodes.map(node => node.target.join(' ')).slice(0, 4).join(', ')),
+    };
+  });
+  assert.ok(checked > 10, name + ' was really scanned');
+  assert.deepEqual(problems, [], name + ' is accessible');
+}
+
 let server;
 let browser;
 let lastPage;
@@ -272,11 +288,13 @@ try {
       });
     }}],
   });
-  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/bundle.css"></head><body><div id="__next"></div><script src="/bundle.js"></script></body></html>';
+  const html = '<!doctype html><html lang="en"><head><title>World Hub</title><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/bundle.css"></head><body><div id="__next"></div><script src="/bundle.js"></script></body></html>';
   const mime = { '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
   server = createServer(async (req, res) => {
     try {
-      const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      let path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      // The image service resizes a picture; here the picture itself is enough.
+      if (path === '/_next/image') path = new URL(req.url, 'http://localhost').searchParams.get('url').split('?')[0];
       if (path === '/' || path.startsWith('/hub')) { res.setHeader('content-type', 'text/html'); res.end(html); return; }
       const base = path === '/bundle.js' || path === '/bundle.css' ? scratch : join(root, 'public');
       const file = resolve(base, '.' + path);
@@ -288,7 +306,97 @@ try {
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--enable-unsafe-swiftshader'] });
+  // A blank page says nothing on its own; print what the page itself threw.
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async options => {
+    const context = await newContext(options);
+    context.on('weberror', error => console.error('page error in ' + activeCase + ': ' + (error.error()?.stack || error.error())));
+    return context;
+  };
   const results = [];
+  // A signed-in player with games running. The strip is one tap to the club and
+  // must not cover, clip or move the cards on any screen, with or without data.
+  for (const [width, height] of [[390, 844], [390, 740], [390, 664], [360, 640], [844, 390], [1440, 900]]) {
+    activeCase = 'your-games-' + width + 'x' + height;
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    await context.addInitScript(() => { if (location.protocol === 'http:') localStorage.setItem('fixture:member', 'token'); });
+    let off = [];
+    let games = { club: { id: 'c1', name: 'KINGS CLUB' }, tables: 14, seats: 38, seat: null, freeBuy: { id: 'f1', startsAt: new Date(Date.now() + 25 * 60000).toISOString() } };
+    await context.route('**/api/hub/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/api/hub/switches') return route.fulfill({ json: { off } });
+      if (path === '/api/hub/my-games') {
+        assert.equal(route.request().headers().authorization, 'Bearer token');
+        return games ? route.fulfill({ json: games }) : route.fulfill({ status: 503 });
+      }
+      return route.abort();
+    });
+    const page = await context.newPage();
+    lastPage = page;
+    const strip = page.locator('[data-hub-games]');
+    const stage = page.locator('[data-hub-section="home"]');
+    await page.goto(origin + '/hub');
+    await page.locator('[data-hub-games=club]').waitFor({ state: 'attached' });
+    await page.evaluate(() => document.fonts.ready);
+    const short = height <= 440;
+    assert.equal(await strip.isVisible(), !short);
+    if (!short) {
+      const box = await strip.boundingBox();
+      const bed = await stage.boundingBox();
+      assert.ok(box.height >= 44 && box.x >= 0 && box.x + box.width <= width, 'the strip fits');
+      assert.ok(box.y >= bed.y + bed.height, 'the strip stays below the cards');
+      const recent = await page.locator('#hub-recent-worlds-heading').boundingBox();
+      assert.ok(box.y + box.height <= recent.y, 'the strip stays above the recent cards');
+      const explore = await page.locator('[data-hub-explore]').first().boundingBox();
+      if (explore && width < 768) {
+        const cards = await page.locator('[data-hub-recent-worlds]').boundingBox();
+        assert.ok(explore.y >= cards.y + cards.height, 'on a phone Explore All stays under the recent row');
+      } else if (explore) {
+        assert.ok(explore.y + explore.height <= box.y, 'Explore All stays above the strip');
+        await page.waitForFunction(() => window.__hubLandingCards('webgl').length === 3);
+        const art = await page.evaluate(() => window.__hubLandingCards('webgl'));
+        const bottom = Math.max(...art.map(card => card.bottom));
+        assert.ok(art.length && explore.y >= bottom - 1, 'Explore All stays off the cards: ' + explore.y + ' against ' + bottom);
+      }
+      assert.deepEqual(await strip.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
+        ['/hub/club-arena/clubs/c1', '/hub/club-arena/tournaments/f1']);
+      assert.deepEqual(await strip.locator('strong, span').evaluateAll(all => all.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent + ': ' + el.scrollWidth + ' in ' + el.clientWidth)), [], 'nothing on the strip is cut off at ' + width);
+      await page.screenshot({ path: join(evidence, activeCase + '.png') });
+      if (width === 390 && height === 844 || width === 1440) {
+        await checkAccessible(page, 'the carousel');
+        await page.getByRole('button', { name: 'Search Smarter.Poker' }).click();
+        await page.getByRole('searchbox').fill('underwater basket');
+        await page.locator('[data-hub-looking-for]').waitFor();
+        await checkAccessible(page, 'a search that found nothing');
+        await page.getByRole('searchbox').fill('');
+        await checkAccessible(page, 'the directory');
+        await page.getByRole('button', { name: 'Close' }).click();
+        // On a phone this is a row in the lobby menu, outside this fixture.
+        if (width < 768) await page.evaluate(() => window.dispatchEvent(new Event('sp:hub-explain')));
+        else await page.getByRole('button', { name: "What's This?" }).click();
+        await checkAccessible(page, "What's This?");
+      }
+      games = null;
+      await page.reload();
+      await page.locator('[data-hub-games=arena]').waitFor();
+      await page.waitForTimeout(300);
+      assert.deepEqual(await stage.boundingBox(), bed, 'an unreachable answer never moves the cards');
+      games = { seat: { id: 't1', name: 'NLH 1/2' }, club: { id: 'c1', name: 'KINGS CLUB' } };
+      await page.evaluate(() => localStorage.setItem('sp:hub-view:v1', 'simple'));
+      await page.reload();
+      await page.locator('[data-hub-grid=simple] [data-hub-games=seat] a[href="/hub/club-arena/table/t1"]').waitFor();
+      await page.screenshot({ path: join(evidence, activeCase + '-simple.png') });
+      await checkAccessible(page, 'the simple Hub');
+    }
+    off = ['live-games', 'search', 'views', 'whats-this'];
+    await page.reload();
+    await stage.waitFor();
+    await strip.waitFor({ state: 'detached' });
+    assert.equal(await page.locator('[data-hub-tools] button').count(), 0, 'every switched-off tool is gone');
+    assert.equal(await page.locator('[data-hub-explore]').count(), 0);
+    results.push({ case: activeCase, scenario: 'club, held seat, unreachable answer and every switch off', status: 'passed' });
+    await context.close();
+  }
   // Exercise the same host script and event used by Watch Tutorial. No wager,
   // signup or admission RPC. Assert the control stays fixed across scenes.
   for (const width of [390, 1440]) {
@@ -428,7 +536,7 @@ try {
     await page.locator('[data-testid="guest-conversion-bar"]').waitFor({ state: bannerVisible ? 'visible' : 'hidden' });
     const recent = page.locator('[data-hub-recent-worlds]');
     await recent.waitFor({ state: 'visible' });
-    await page.waitForFunction(() => [...document.querySelectorAll('[data-hub-recent-worlds] img')].every(img => img.complete && img.naturalWidth === 1024));
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-hub-recent-worlds] img')].every(img => img.complete && img.naturalWidth > 0));
     assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), defaults);
     if (renderer === 'webgl') await page.waitForFunction(() => window.__hubProjectedCards().length === 3);
     else await page.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();

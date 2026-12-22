@@ -13,6 +13,7 @@ import {
     CLUB_ARENA_BACKGROUNDS,
     CLUB_ARENA_CARD_BACKS,
     CLUB_ARENA_DEALER_BUTTONS,
+  ARENA_DEFAULT_SKIN_ID,
 } from '../../lib/clubArenaTheme';
 import { T, F, S, R, btn, pill, sectionTitle } from './paTokens';
 
@@ -22,7 +23,7 @@ const DECK_STYLES = [
 ];
 
 export default function TableCustomizers({
-    tableSkinId = 'classic_green',
+    tableSkinId = ARENA_DEFAULT_SKIN_ID,
     onChangeSkin,
     roomBgId = 'midnight',
     onChangeRoomBg,

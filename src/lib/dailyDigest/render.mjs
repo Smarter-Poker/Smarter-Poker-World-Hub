@@ -7,6 +7,7 @@
  * (dark card, teal accent, red only where a rule fired).
  */
 import { homeGamesRows } from './homeGames.mjs';
+import { hubStuckRows } from './hubStuck.mjs';
 
 const C = {
     page: '#05070a',
@@ -1236,6 +1237,12 @@ function homeGamesCard(digest) {
     return cardOpen('Home Games') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
 }
 
+function hubStuckCard(digest) {
+    const rows = hubStuckRows(digest);
+    if (!rows.length) return '';
+    return cardOpen('Where Players Got Stuck This Week') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
+}
+
 function tourSourceCard(digest) {
     const rows = tourSourceRows(digest);
     if (!rows.length) return '';
@@ -1276,6 +1283,7 @@ export function buildHtml(digest, opts = {}) {
     body += freeBuyFundingCard(digest);
     body += tourSourceCard(digest);
     body += limiterRefusalCard(digest);
+    body += hubStuckCard(digest);
     body += homeGamesCard(digest);
     if (!opts.email) body += horseRosterCard(digest);
     else body += listCard('Horse Roster', horseRosterRows(digest).slice(0, 6));
@@ -1795,6 +1803,11 @@ export function buildText(digest, opts = {}) {
     if (homeRows.length) {
         lines.push('', 'HOME GAMES');
         for (const [label, value, sub] of homeRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
+    }
+    const stuck = hubStuckRows(digest);
+    if (stuck.length) {
+        lines.push('', 'WHERE PLAYERS GOT STUCK THIS WEEK');
+        for (const [label, value, sub] of stuck) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
     }
     const roster = horseRosterRows(digest);
     if (roster.length) {

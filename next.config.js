@@ -995,6 +995,16 @@ const nextConfig = {
       })(),
     ],
     formats: ['image/avif', 'image/webp'],
+    // Any local picture without a query, as before, plus the Hub cards at their
+    // exact versions (Next refuses a local query it was not told about). A new
+    // card version is added here too; __tests__/hub-my-games.test.mjs says so.
+    localPatterns: [
+      { pathname: '/**', search: '' },
+      { pathname: '/cards/**', search: '?v=approved-v5-20261201' },
+      { pathname: '/cards/**', search: '?v=graduate-black-chips-v1' },
+      { pathname: '/cards/**', search: '?v=splash1' },
+      { pathname: '/cards/**', search: '?v=4a95a6dd5064' },
+    ],
     deviceSizes: [375, 640, 750, 828, 1080, 1200, 1920],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     // Cache optimized /_next/image responses at the edge for 30 days. Avatars,
@@ -4896,6 +4906,30 @@ const nextConfig = {
         {
           source: '/club-commander/api-docs.md',
           destination: '/club-commander/api-docs?format=md',
+        },
+        {
+          source: '/club-commander/best-poker-room-management-software.md',
+          destination: '/club-commander/best-poker-room-management-software?format=md',
+        },
+        {
+          source: '/club-commander/vs-lynx-poker.md',
+          destination: '/club-commander/vs-lynx-poker?format=md',
+        },
+        {
+          source: '/club-commander/vs-the-tournament-director.md',
+          destination: '/club-commander/vs-the-tournament-director?format=md',
+        },
+        {
+          source: '/compare/best-poker-home-game-apps.md',
+          destination: '/compare/best-poker-home-game-apps?format=md',
+        },
+        {
+          source: '/compare/smarter-poker-vs-chips-of-fury.md',
+          destination: '/compare/smarter-poker-vs-chips-of-fury?format=md',
+        },
+        {
+          source: '/compare/smarter-poker-vs-pokerrrr-2.md',
+          destination: '/compare/smarter-poker-vs-pokerrrr-2?format=md',
         },
         {
           source: '/club-commander/global/:city.md',

@@ -142,5 +142,23 @@ test('the view choice is in the lobby menu and nowhere else that reuses that men
     assert.match(menus, /\.\.\.\(state\?\.hubView && typeof handlers\?\.setHubView === 'function'/);
     const page = read('pages/hub/index.js');
     assert.match(page, /setHubView: saveHubView/);
-    assert.match(page, /phoneUnverified: phonePromptEligible === true, hubView \}/);
+    assert.match(page, /phoneUnverified: phonePromptEligible === true, hubView: isOn\('views'\) && hubView \}/);
+});
+
+test('switching off the views or What\'s This? removes its menu row and leaves the other', async () => {
+    const page = read('pages/hub/index.js');
+    assert.match(page, /hubView: isOn\('views'\) && hubView \}/);
+    assert.match(page, /explainHub: isOn\('whats-this'\) && /);
+    const menus = read('src/config/hamburgerMenus.js');
+    const start = menus.indexOf('...(state?.hubView && typeof handlers?.setHubView');
+    const block = menus.slice(start, menus.indexOf("createMenuItem.action('Customize My Hub'"));
+    const rows = new Function('state', 'handlers', 'createMenuItem', 'MenuIcons', 'return [' + block + '];');
+    const item = kind => (label, action, icon, active, enabled, extra) => extra?.id ?? kind;
+    const shown = (hubView, explainHub) => rows({ hubView }, { setHubView() {}, explainHub }, { action: item('action'), section: item('section'), divider: item('divider') }, {});
+    const views = ['section', 'hub-view-carousel', 'hub-view-grid'];
+    assert.deepEqual(shown('grid', () => {}), [...views, 'hub-whats-this', 'divider']);
+    assert.deepEqual(shown(false, () => {}), ['hub-whats-this', 'divider']);
+    assert.deepEqual(shown('grid', false), [...views, 'divider']);
+    assert.deepEqual(shown(false, false), []);
+    assert.deepEqual(shown(undefined, undefined), [], 'other pages that reuse this menu are unchanged');
 });

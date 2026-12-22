@@ -136,14 +136,28 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
         if (signal?.aborted || document.hidden || !(await claim())) return false;
       }
       if (signal?.aborted) return false;
-      show(owner, club, signal, onClose, lesson);
+      show(owner, club, signal, onClose, lesson, Boolean(claim) && !lesson);
       return true;
     } finally {
       signal?.removeEventListener('abort', releasePending);
       releasePending();
     }
   }
-  function show(owner, club, signal, onClose, lesson) {
+  function show(owner, club, signal, onClose, lesson, firstVisit) {
+    // One plain total for a new player's first tour: the last step they saw and
+    // how it ended. No account goes with it, and Do Not Track is respected.
+    let counted = !firstVisit;
+    function countEnd(how) {
+      if (counted || !line) return;
+      counted = true;
+      try {
+        if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1') return;
+        const target = line.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase());
+        navigator.sendBeacon('/api/hub/navigation', new Blob([JSON.stringify({ kind: 'tour', target, source: how })], { type: 'application/json' }));
+      } catch {
+        /* A count is never worth interrupting the tour for. */
+      }
+    }
     const parent = document.createElement('div');
     const root = parent.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>${style}</style>
@@ -230,6 +244,7 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
     };
     function dispose() {
       if (active !== owner) return;
+      countEnd('left');
       active = null;
       controller.abort();
       signal?.removeEventListener('abort', dispose);
@@ -243,8 +258,9 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       if (fx) void fx.close().catch(() => {});
       onClose?.();
     }
-    function finish() {
+    function finish(done) {
       if (!dialog.open) return;
+      countEnd(done === true ? 'done' : 'skip');
       ++seq;
       pause();
       tasks = [];
@@ -784,7 +800,7 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
     }
     function go(n, override) {
       if (n >= steps.length) {
-        finish();
+        finish(true);
         return;
       }
       ++seq;
@@ -838,7 +854,8 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
     again.onclick = begin;
     next.onclick = advance;
     prev.onclick = back;
-    get('#skip').onclick = finish;
+    get('#skip').onclick = () => finish();
+    window.addEventListener('pagehide', () => countEnd('left'), { signal: controller.signal });
     dialog.onkeydown = (e) => e.stopPropagation();
     dialog.oncancel = (e) => {
       e.preventDefault();
