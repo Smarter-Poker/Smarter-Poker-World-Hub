@@ -237,6 +237,10 @@ export default function MessengerChat({ actorId, identity, conversation, service
             if (inFlightLoad.current) inFlightLoad.current.dirty = true;
             clearTimeout(refreshTimer);
             if (payload?.eventType === 'INSERT' && !nearBottom.current) { setNewAvailable(true); return; }
+            // A chat nobody can see is not re-read for every message: two busy
+            // hidden docks alone could pass the route's cap. returned() below
+            // re-reads it the moment the tab is shown (MSGR-HIDDEN-DOCK-WAITS-1).
+            if (document.visibilityState === 'hidden') return;
             const anchor = !nearBottom.current ? visibleMessageBoundary(scroll.current)?.first : null;
             refreshTimer = setTimeout(() => void load(null, anchor), 50);
         };

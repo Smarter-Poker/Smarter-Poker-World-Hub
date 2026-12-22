@@ -32,7 +32,10 @@
  *
  *   4. NO RATE LIMIT (§7.4). This was the ONLY endpoint in the repo with no
  *      limiter, in front of an invite-code oracle over a 6-8 character
- *      space. Now LIMITS.auth (10/min).
+ *      space. It was given LIMITS.auth (10/min).
+ *      2026-12-21: guessing is guarded by Commander's own wrong-code counter
+ *      in Postgres. The cap here only bounds the relay, and is sized for a
+ *      room of people (src/lib/home-games/joinCodeRelayBudget.mjs).
  *
  *   5. UNVALIDATED CODE (§7.5). `code` was interpolated unchecked: an array
  *      became "a,b" and a missing value became the literal string
@@ -42,8 +45,16 @@
  *
  * Also relays upstream Retry-After / WWW-Authenticate so the client can see
  * upstream rate-limit and auth signals instead of a bare status code (§7.7).
+ *
+ * ROUTING, checked live 2026-12-21: on smarter.poker the vercel.json rewrite
+ * /api/commander/:path* is matched BEFORE this dynamic route, so production
+ * requests go straight to Commander and this file does not run there (the July
+ * note above has the order the wrong way round). It runs under `next dev`, and
+ * would run live only behind an entry point outside that prefix, the way
+ * pages/api/commander-player-checkin/[id].js does it.
  */
-import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';
+import { applyRateLimit, verifiedAccountId } from '../../../../../src/lib/apiRateLimit';
+import { joinRelayCaller } from '../../../../../src/lib/home-games/joinCodeRelayBudget.mjs';
 import { RELAY_CLIENT_HEADER, signRelayClient } from '../../../../../src/lib/commander/relayClientAddress.mjs';
 
 const ALLOWED_METHODS = ['GET', 'POST'];
@@ -54,8 +65,10 @@ const ALLOWED_METHODS = ['GET', 'POST'];
 const CODE_PATTERN = /^[A-Za-z0-9_-]{4,32}$/;
 
 export default async function handler(req, res) {
-  // (4) Invite-code oracle - rate limit before doing any work.
-  if (!applyRateLimit(req, res, LIMITS.auth)) return;
+  // (4) Rate limit before doing any work: one count per account, or per
+  // address for a room of people. HG-JOIN-FITS-A-ROOM-1
+  const caller = joinRelayCaller(req, verifiedAccountId(req));
+  if (!applyRateLimit(caller.request, res, caller.limit)) return;
 
   // (1) Explicit method allowlist.
   if (!ALLOWED_METHODS.includes(req.method)) {

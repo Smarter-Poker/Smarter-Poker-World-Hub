@@ -2,6 +2,17 @@
 const DEFAULT_MAX_AGE_MS = 5000;
 const FORCE_COALESCE_MS = 300;
 
+// HEADER-STATS-PACE-1: why, and the cap: requestPace/pacedRouteBudget.mjs
+export const HEADER_STATS_VISIBLE_GAP_MS = 1_500;
+export const HEADER_STATS_HIDDEN_GAP_MS = 10_000;
+let lastReadAt = null;
+
+export function headerStatsDelay(ownDelayMs = 0, { hidden = false, now = Date.now() } = {}) {
+  if (lastReadAt === null) return ownDelayMs;
+  const gap = hidden ? HEADER_STATS_HIDDEN_GAP_MS : HEADER_STATS_VISIBLE_GAP_MS;
+  return Math.max(ownDelayMs, lastReadAt + gap - now);
+}
+
 let inflight = null;
 let inflightAt = 0;
 let inflightForced = false;
@@ -17,6 +28,7 @@ function readAccessToken() {
 }
 
 async function requestHeaderStats() {
+  lastReadAt = Date.now();
   const accessToken = readAccessToken();
   const response = await fetch('/api/user/get-header-stats', {
     method: 'GET',
