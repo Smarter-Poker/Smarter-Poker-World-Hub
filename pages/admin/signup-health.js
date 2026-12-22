@@ -3690,7 +3690,7 @@ function KingsClubAdFunnelCard({ funnel, metaLeadPipeline, clientAuthErrors, sms
                                     <tr key={row.adId}>
                                         <td style={S.td}>
                                             <div style={{ fontWeight: 600 }}>{row.adName || row.adId}</div>
-                                            {row.adName && row.adName !== row.adId ? <code style={{ fontSize: 11, color: '#94a3b8' }}>{row.adId}</code> : null}
+                                            {row.adName && row.adName !== row.adId ? <code style={{ fontSize: 12, color: '#94a3b8' }}>{row.adId}</code> : null}
                                         </td>
                                         <td style={S.td}>{row.offerType === 'ticket35' ? '35 Ticket' : '25 Chips'}</td>
                                         <td style={S.td}>{row.leads}</td>
