@@ -9,7 +9,7 @@
  * And Age Review, which names the player staff must act on; no street location
  * appears anywhere.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.module.css';
@@ -38,8 +38,13 @@ const fmtTime = (iso) => {
   }
 };
 
+const REFRESH_FAILED = 'Could Not Refresh. The Figures Below Are From The Time Shown.';
+
 export default function HomeGameOperationsAdmin() {
   const [state, setState] = useState({ status: 0, loading: true, report: null, at: null, actionError: null });
+
+  // Whose session loaded the report on screen.
+  const viewer = useRef(null);
 
   const load = useCallback(async (post = null) => {
     let token = await resolveFreshAccessToken(false);
@@ -85,7 +90,11 @@ export default function HomeGameOperationsAdmin() {
           }));
           return;
         }
-        setState({ status: response.status, loading: false, report: null, at: null, actionError: null });
+        // A server fault keeps the last report, dated, with the failure said
+        // beside it. A refusal takes the report away.
+        setState((prev) => prev.report && response.status >= 500
+          ? { ...prev, loading: false, actionError: { text: REFRESH_FAILED } }
+          : { status: response.status, loading: false, report: null, at: null, actionError: null });
         return;
       }
       const data = await response.json();
@@ -100,10 +109,11 @@ export default function HomeGameOperationsAdmin() {
         setState({ status: 401, loading: false, report: null, at: null, actionError: null });
         return;
       }
+      viewer.current = reqSub;
       setState({ status: 200, loading: false, report: data.home || {}, at: new Date().toISOString(), actionError: null });
     } catch (_e) {
-      setState((prev) => post && prev.report
-        ? { ...prev, loading: false, actionError: { text: 'Request Failed Or Timed Out. Try Again.' } }
+      setState((prev) => prev.report
+        ? { ...prev, loading: false, actionError: { text: post ? 'Request Failed Or Timed Out. Try Again.' : REFRESH_FAILED } }
         : { status: 0, loading: false, report: null, at: null, actionError: null });
     } finally {
       if (timer) clearTimeout(timer);
@@ -114,7 +124,13 @@ export default function HomeGameOperationsAdmin() {
   useEffect(() => {
     const hide = (event) => {
       if (event.key && event.key !== 'smarter-poker-auth') return;
-      setState({ status: 401, loading: false, report: null, at: null });
+      // Another tab refreshing the same admin's token writes this key about
+      // once an hour, and blanked the report each time. Only a sign-out or a
+      // different account clears it.
+      const token = readLocalAccessToken();
+      const sub = token ? decodeJwtSub(token) : null;
+      if (sub && sub === viewer.current) return;
+      setState({ status: 401, loading: false, report: null, at: null, actionError: null });
     };
     window.addEventListener('storage', hide);
     return () => window.removeEventListener('storage', hide);

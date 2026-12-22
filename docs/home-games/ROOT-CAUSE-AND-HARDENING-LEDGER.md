@@ -126,6 +126,23 @@ Method for every fix: reproduce it, fix the cause rather than the symptom, verif
 | Host actions collided with headings. Roster and date fields needed sideways scrolling. | Six fixed columns served eight tabs. The table required 800 pixels and the schedule form forced two columns on every phone. | Wrap controls by available width. Retain column names on stacked roster rows and use full-width phone inputs. | The narrow phone suite opens the host tabs and editors and measures populated roster cells up to desktop width. |
 | Fixed navigation covered the public seat dialog’s Close button. | The page created an isolated stacking context below the global header. | Mount the seat, sharing and vouch dialogs on the document body and keep their scrolling inside the safe area. | The public page test checks the Close button at its touch point and dismisses the dialog in both browser engines. |
 
+## Host Side Audit (2026-12-22)
+
+Commander's half is in its `docs/changelog/2026-12-22-*.md`. World Hub cases are in `home-game-host-console.test.mjs`, which renders the real screens; `HG_PRE` runs them against an older checkout.
+
+| Defect | Why It Broke | Fix | What Pins It |
+| --- | --- | --- | --- |
+| One failed background read closed the whole host console, and any refresh erased unsaved Settings text. | Every seat and member change re-reads the page. The loader treated no answer like a refusal and replaced the group the fields are typed into. | Only 401, 403 or 404 closes a verified console; otherwise it stays with "These Details May Have Changed". A refresh keeps fields that differ from what was last read or saved (`hostConsole.mjs`). | The console refresh and typing cases; `home-games-320.spec.ts`. |
+| Finances said "No Transactions Yet" to every host. | The tab asked by `group_id`; the route required `home_game_id` and answered 400, which was ignored. | Commander answers for a group. A failed read is an error, never an empty list. | The Finances case; the hub contract now covers `/api/commander/escrow`. |
+| Release always failed for a host. | Only the depositing player may release; the button was built without reading the route. | Release is gone from the host's tab, Refund shows only when `can_refund` is true, and a refusal shows the server's words. | The Finances case. |
+| Audience was always empty. | It read `poker_near_me_favorites` from the browser, where row security shows a person only their own rows. | `hg_group_savers`: the total, and names for members and followers only. | The Audience case. |
+| Hosts were offered Delete on finished games, mixed in with upcoming ones. | The tab listed whatever the API sent under Upcoming Games. | Past Games is its own section; a finished game has no Delete, and the API refuses it. | The Upcoming Games case. |
+| A taken or past date showed a constraint name or a code. | Forms printed `error.message`. | `hostErrors.mjs` holds the words; an unknown code falls back to a sentence. | The date cases, which also check that every host form uses it. |
+| Emptying a tournament's starting stack or description changed nothing. | The form sent NULL, which the update function reads as "leave as it is". | It sends 0 and an empty string, which the function stores as none. | The clearing case. |
+| Add A Table showed No-Limit Hold'em while saving Omaha. | A game stores `plo`; the menu's value is `PLO`, and a select with no match shows its first choice. | The value is matched to the menu before it is shown or sent. | The Add A Table case. |
+| The host dashboard showed 0 RSVPs, mixed old games into Upcoming, and told a host whose read failed to schedule their first game. | It read `rsvp_count`, which the API never sends, did not ask for upcoming games, and swallowed the error. | Reads `rsvp_yes`, asks for upcoming, shows the failure with Try Again. | The dashboard case; `rsvp_yes` and `total` are in the hub contract. |
+| Home Game Operations blanked itself about once an hour. | Any write to the sign-in key in another tab, a routine token refresh included, cleared the report. | Only a sign-out or another account clears it; a failed refresh keeps the dated report. | The operations case. |
+
 ## Saved Search Alerts (2026-12-22)
 
 | Defect | Why It Broke | Fix | What Pins It |

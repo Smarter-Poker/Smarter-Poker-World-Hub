@@ -197,6 +197,7 @@ export class HomeGamesRoom {
       games: [{ id: GAME_ID, title: 'Friday Night Holdem', scheduled_date: this.date, status: 'scheduled' }],
     };
     if (name === 'rpc_hg_list_tournaments') return [];
+    if (name === 'hg_group_savers') return { total: 3, savers: [{ user_id: ANA.id, display_name: ANA.name, avatar_url: null, created_at: '2026-01-01T00:00:00Z' }] };
     if (name === 'hg_my_saved_searches' || name === 'hg_save_search' || name === 'hg_import_saved_searches' || name === 'hg_remove_saved_search'
       || name === 'hg_mark_saved_search_seen' || name === 'hg_set_saved_search_alerts') return this.saved(viewer, name, args);
     return null;
