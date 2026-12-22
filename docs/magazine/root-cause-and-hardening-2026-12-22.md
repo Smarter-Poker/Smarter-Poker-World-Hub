@@ -23,3 +23,4 @@ Each row: what was wrong, why it happened, the fix at the root, and the law that
 - A test harness that copies the pager's dependencies broke when the pager gained one (Pre-Deploy failure). The new dependency was added to both harnesses; new pager dependencies must be added there too.
 - One commit carried unrelated files because everything was staged at once. Commits now stage named files only.
 - Local tests never bundle for the browser, which hid problem 11 until a preview build. Law FL C1 now catches it before CI.
+- Checks stopped running on the first pull request for over an hour because the branch had fallen into a conflict with main, and GitHub starts no pull request checks on a conflicted branch. A pull request that shows no new checks after a push is now first checked for a conflict with main.
