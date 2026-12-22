@@ -59,6 +59,7 @@ import { auditMagazineManifest } from '../../../src/lib/magazine/magazineQuality
 import { DAILY_JOB, RELEASE_JOB, dailyRefreshFailure, monthlyReleaseFailure, recordMagazineRun } from '../../../src/lib/magazine/magazineWatchdog.mjs';
 import { runFeatureWire } from '../../../src/lib/magazine/featureWire.mjs';
 import { printableVaultItems, runOwnWordsDesk } from '../../../src/lib/magazine/ownWords.mjs';
+import { runStrategyDesk } from '../../../src/lib/magazine/strategyDesk.mjs';
 import { loadWeekBoard } from '../../../src/lib/magazine/magazineWeekBoard.mjs';
 import { RELEASE_NOTES } from '../../../src/lib/magazine/releaseNotesRegistry.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
@@ -599,6 +600,15 @@ export async function runDailyMagazineRefresh(sb, { siteUrl, now = new Date() } 
     } catch (err) {
         ownWords = { period, errors: [`desk: ${String(err?.message || err).slice(0, 160)}`] };
     }
+    // Step 3: write this month's Strategy Lab explanations in our own words,
+    // from the spots' own figures only, before the rebuild prints them.
+    const strategyDesk = deps.runStrategyDesk || runStrategyDesk;
+    let strategy;
+    try {
+        strategy = await strategyDesk(sb, { period });
+    } catch (err) {
+        strategy = { period, errors: [`desk: ${String(err?.message || err).slice(0, 160)}`] };
+    }
     let liveDraft = { issuePeriod: period, rebuilt: false, reason: '' };
     try {
         const { data } = await sb.from('magazine_issues').select('id, status').eq('issue_period', period).limit(1);
@@ -618,7 +628,7 @@ export async function runDailyMagazineRefresh(sb, { siteUrl, now = new Date() } 
     } catch (err) {
         liveDraft.reason = `rebuild failed: ${String(err?.message || err).slice(0, 160)}`;
     }
-    return { featureWire, ownWords, liveDraft };
+    return { featureWire, ownWords, strategy, liveDraft };
 }
 
 export async function releaseMonthlyIssue(sb, { issuePeriod, siteUrl }, deps = {}) {

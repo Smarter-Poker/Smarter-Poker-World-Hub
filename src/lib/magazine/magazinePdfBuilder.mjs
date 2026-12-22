@@ -1003,14 +1003,14 @@ function renderStrategyColumnPdfPage(doc, page, issueMeta) {
         doc.setFontSize(9);
         setTextRgb(doc, RGB.blue);
         doc.text(
-            `SOLVER LINE (${toPdfSafeText(spot.correctKey, 'A')}): ${toPdfSafeText(spot.solverFrequency || `${spot.solverPct || 68}% Preferred`)}`,
+            `${toPdfSafeText(spot.verdictLabel, 'Solver Line').toUpperCase()} (${toPdfSafeText(spot.correctKey, 'A')}): ${toPdfSafeText(spot.solverFrequency, `Option ${toPdfSafeText(spot.correctKey, 'A')}`)}`,
             MARGIN_X + 0.14,
             hEnd + 1.24
         );
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8.5);
         setTextRgb(doc, RGB.slateMuted);
-        drawWrappedLines(doc, toPdfSafeText(spot.evSummary), MARGIN_X + 0.14, hEnd + 1.44, CONTENT_W - 0.28, 0.14, 1);
+        drawWrappedLines(doc, toPdfSafeText(spot.writeup?.analysis?.[0] || spot.evSummary), MARGIN_X + 0.14, hEnd + 1.44, CONTENT_W - 0.28, 0.14, 1);
     } else if (Array.isArray(spot.options) && spot.options.length > 0) {
         const optLine = spot.options
             .slice(0, 3)
