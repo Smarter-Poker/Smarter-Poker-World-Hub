@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createRouteContext, loadModule, response } from './helpers/api-route-vm.mjs';
 import { gamesStrip, startsIn } from '../src/lib/hub/myGames.mjs';
@@ -80,6 +81,17 @@ test('a switch turns one known feature off, and an unreadable list leaves the Hu
   forgetSwitches();
   assert.deepEqual(await readSwitchedOff(async () => ({ ok: true, json: async () => ({ off: ['tour', 'x'] }) })), ['tour']);
   forgetSwitches();
+});
+
+test('switches that cannot be read answer calmly: nothing is off, nothing is kept, and the live check is told', async () => {
+  const from = result => ({ from: () => ({ select: async () => result }) });
+  const down = await call('pages/api/hub/switches.js', { db: from({ error: { message: 'offline' } }) });
+  assert.equal(down.statusCode, 200);
+  assert.deepEqual({ ...down.body, off: [...down.body.off] }, { off: [], unread: true });
+  assert.equal(down.headers['cache-control'] ?? down.headers['Cache-Control'], 'no-store');
+  const up = await call('pages/api/hub/switches.js', { db: from({ data: [{ feature: 'tour', enabled: false }] }) });
+  assert.deepEqual([up.statusCode, [...up.body.off], up.body.unread], [200, ['tour'], undefined]);
+  assert.match(readFileSync(new URL('../e2e/hub-live.spec.ts', import.meta.url), 'utf8'), /unread, 'the off switches can be read'/);
 });
 
 test('only an administrator with a second factor can flip a switch', async () => {
