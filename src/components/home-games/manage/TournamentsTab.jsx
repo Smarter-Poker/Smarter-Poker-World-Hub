@@ -1,6 +1,7 @@
 import { Plus, Trophy } from 'lucide-react';
 import { toast } from '../../../stores/toastStore';
 import { supabase } from '../../../lib/supabase';
+import { hostErrorMessage } from '../../../lib/home-games/hostErrors.mjs';
 import TournamentList from '../TournamentList';
 
 // Dan-fix/tournament-buildout: Add / Edit / Cancel for tournament events.
@@ -9,7 +10,7 @@ import TournamentList from '../TournamentList';
 // cancel_home_game. The page's Realtime listener already subscribes to
 // commander_home_games changes so the list refreshes after each mutation
 // without an explicit refetch.
-export default function TournamentsTab({ tournaments, currentUserId, setTournamentModal, fetchData }) {
+export default function TournamentsTab({ tournaments, unread, currentUserId, setTournamentModal, fetchData }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -31,7 +32,13 @@ export default function TournamentsTab({ tournaments, currentUserId, setTourname
         </button>
       </div>
 
-      {tournaments.length === 0 ? (
+      {unread && (
+        <div role="alert" className="cmd-panel p-4 flex flex-wrap items-center gap-3 text-white">
+          {tournaments.length === 0 ? 'Could Not Load Tournaments' : 'Could Not Refresh. This List May Have Changed.'}
+          <button type="button" className="cmd-btn cmd-btn-secondary" onClick={() => fetchData()}>Try Again</button>
+        </div>
+      )}
+      {unread && tournaments.length === 0 ? null : tournaments.length === 0 ? (
         <div className="cmd-panel p-8 text-center">
           <Trophy className="w-12 h-12 text-[#8FA6BE] mx-auto mb-3" />
           <p className="text-[#9FB3C8]">No Tournaments Scheduled</p>
@@ -65,7 +72,7 @@ export default function TournamentsTab({ tournaments, currentUserId, setTourname
               // explicit refetch avoids any race on the toast → render).
               fetchData();
             } catch (ex) {
-              toast.error(ex?.message || 'Failed To Cancel Tournament');
+              toast.error(hostErrorMessage(ex, 'Could Not Cancel This Tournament. Try Again.'));
             }
           }}
         />

@@ -28,6 +28,7 @@
  *      `SUBSCRIBED` coalescing when `supabase.realtime.setAuth` re-joined on hydration.
  */
 
+import * as keepLastRead from '../src/lib/home-games/keepLastRead.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -934,6 +935,7 @@ test('LAW 5: PrivateAlbum.jsx coalesces mount + initial SUBSCRIBED without wipin
                 if (spec === 'react') return React;
                 if (spec.endsWith('authUtils')) return { getAccessToken: () => 'member-jwt' };
                 if (spec.endsWith('supabase')) return { supabase: fakeSupabase };
+                if (spec.endsWith('keepLastRead.mjs')) return keepLastRead;
                 return require(spec);
             },
             module: mod,

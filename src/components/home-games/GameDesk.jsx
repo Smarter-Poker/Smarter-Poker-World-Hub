@@ -12,6 +12,7 @@ import {gameHealthSections,GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHe
 import HostHelp from './HostHelp';
 import useHomeFeatureSwitches from './useHomeFeatureSwitches';
 import {isRefusal} from '../../lib/home-games/offlineQueue.mjs';
+import {MAY_HAVE_CHANGED} from '../../lib/home-games/keepLastRead.mjs';
 import {collectDiagnostics,createErrorBuffer} from '../../lib/home-games/diagnostics.mjs';
 
 // The last few page errors travel with a host's support report (cleaned and
@@ -312,6 +313,11 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
   const locked=useRef(false);
   const seq=useRef(0);
   const kept=useRef(null);
+  const [stale,mark]=useState(false);
+  // The desk is private, so nothing on it shows while the phone is locked or
+  // before the room answers again. It is hidden, not removed: removing it threw
+  // away every form the host had half filled in.
+  const [away,hide]=useState(false);
   useEffect(()=>{
     const keep=e=>deskErrors.push(e?.error||e?.reason||e?.message);
     window.addEventListener('error',keep);window.addEventListener('unhandledrejection',keep);
@@ -319,10 +325,12 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
   },[]);
   const read=useCallback(async()=>{
     const token=++seq.current;
-    if(document.hidden){setRow(null);return;}
-    // A host desk without a signal stays open on its last verified details:
-    // the lineup inside it takes check-ins and moves until the phone is back.
-    if(!navigator.onLine){setRow(kept.current?.game===gameId?kept.current.row:null);return;}
+    if(document.hidden){hide(true);return;}
+    // A desk without a signal stays open on its last verified details, for a
+    // host (the lineup inside it takes check-ins and moves until the phone is
+    // back) and for a member, whose sign-up list went blank instead.
+    if(!navigator.onLine)mark(kept.current?.game===gameId);
+    if(!navigator.onLine){hide(false);setRow(kept.current?.game===gameId?kept.current.row:null);return;}
     try{
       const next=await desk(groupId,gameId);
       if(token!==seq.current) return;
@@ -331,11 +339,11 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
         try{next.floor=await continuity(gameId);}
         catch{if(token===seq.current)tell('Timing Controls Unavailable. Refresh To Retry.');}
       }
-      if(token===seq.current&&!document.hidden&&navigator.onLine){kept.current=manage&&next.staff?{game:gameId,row:next}:null;setRow(next);}
+      if(token===seq.current&&!document.hidden&&navigator.onLine){kept.current={game:gameId,row:next};setRow(next);mark(false);hide(false);}
     } catch(e) {
-      // No answer is not a refusal: a host keeps the desk, and the lineup keeps its waiting changes.
-      if(token===seq.current&&e.lost&&kept.current?.game===gameId){setRow(kept.current.row);return;}
-      if(token===seq.current){kept.current=null;setRow(null);setDraft(null);tell('Game Details Unavailable. Verify Access And Refresh.');}
+      // No answer is not a refusal: the desk stays, and the lineup keeps its waiting changes.
+      if(token===seq.current&&e.lost&&kept.current?.game===gameId){setRow(kept.current.row);mark(true);hide(false);return;}
+      if(token===seq.current){kept.current=null;setRow(null);mark(false);hide(false);setDraft(null);tell('Game Details Unavailable. Verify Access And Refresh.');}
     }
   },[groupId,gameId,manage]);
   useEffect(()=>{
@@ -405,8 +413,9 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
       <button type="button" disabled={busy} onClick={read}>Refresh Details</button>
       {manage&&<button type="button" aria-pressed={dark} onClick={()=>dim(!dark)}>Low Light</button>}</header>
     {notice&&<p role="status">{notice}</p>}
-    {!row&&<p>Waiting For Verified Game Details</p>}
-    {row&&<fieldset disabled={busy}>
+    {stale&&row&&!away&&<p role="status">{MAY_HAVE_CHANGED}</p>}
+    {(!row||away)&&<p>Waiting For Verified Game Details</p>}
+    {row&&<fieldset disabled={busy} hidden={away}>
       {row.games.length?<label>Game<select value={gameId} onChange={e=>{setRow(null);pick(e.target.value);}}>
         {row.games.map(g=><option key={g.id} value={g.id}>{g.scheduled_date} · {g.title} · {g.status}</option>)}
       </select></label>:<p>{PHASE_LABELS[gamePhase({}).phase]} · No Games Scheduled</p>}
@@ -449,6 +458,6 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
       {canManage&&<Insights row={row} groupId={groupId} gameId={gameId}/>}
       {canManage&&<HostHelp groupId={groupId} row={row} gameId={gameId} events={events} members={members}/>}
     </fieldset>}
-    {draft&&canManage&&<HomeAnnouncement groupId={groupId} initialGameId={draft.gameId??gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/>}
+    {draft&&canManage&&<div hidden={away}><HomeAnnouncement groupId={groupId} initialGameId={draft.gameId??gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/></div>}
   </section>;
 }

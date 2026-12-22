@@ -79,26 +79,33 @@ function stripComments(src) {
     let out = '';
     let i = 0;
     let quote = null;
+    // The end of `out`, whitespace runs kept as one. Trimming all of `out` at
+    // every slash read each file again from the top: 140 s of a release.
+    let tail = '';
+    const put = (text) => {
+        out += text;
+        for (const ch of text) if (/\S/.test(ch) || /\S$/.test(tail)) tail = (tail + ch).slice(-16);
+    };
     while (i < src.length) {
         const c = src[i];
         const n = src[i + 1];
         if (quote) {
-            out += c;
-            if (c === '\\') { out += n ?? ''; i += 2; continue; }
+            put(c);
+            if (c === '\\') { put(n ?? ''); i += 2; continue; }
             if (c === quote) quote = null;
             i += 1;
             continue;
         }
-        if (c === '"' || c === "'" || c === '`') { quote = c; out += c; i += 1; continue; }
-        if (c === '/' && n !== '/' && n !== '*' && /[(,=:[!&|?{};+\-*%<>~^]$|^$|\breturn$|\btypeof$/.test(out.replace(/\s+$/, '').slice(-7))) {
+        if (c === '"' || c === "'" || c === '`') { quote = c; put(c); i += 1; continue; }
+        if (c === '/' && n !== '/' && n !== '*' && /[(,=:[!&|?{};+\-*%<>~^]$|^$|\breturn$|\btypeof$/.test(tail.trimEnd().slice(-7))) {
             // A regex literal: copy it through so a quote inside it cannot
             // open a string.
             let inClass = false;
-            out += c; i += 1;
+            put(c); i += 1;
             while (i < src.length && src[i] !== '\n') {
                 const r = src[i];
-                out += r;
-                if (r === '\\') { out += src[i + 1] ?? ''; i += 2; continue; }
+                put(r);
+                if (r === '\\') { put(src[i + 1] ?? ''); i += 2; continue; }
                 if (r === '[') inClass = true;
                 else if (r === ']') inClass = false;
                 else if (r === '/' && !inClass) { i += 1; break; }
@@ -112,11 +119,11 @@ function stripComments(src) {
         }
         if (c === '/' && n === '*') {
             i += 2;
-            while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) { if (src[i] === '\n') out += '\n'; i += 1; }
+            while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) { if (src[i] === '\n') put('\n'); i += 1; }
             i += 2;
             continue;
         }
-        out += c;
+        put(c);
         i += 1;
     }
     return out;

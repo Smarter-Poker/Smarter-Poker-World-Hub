@@ -164,7 +164,7 @@ describe('Law 1 & 2: Verified Meta Dataset ID & High-EMQ Conversions API', { con
     );
     assert.equal(ok.sent, true);
     assert.equal(captured.data[0].event_name, 'PhoneVerified');
-    assert.deepEqual(captured.data[0].custom_data, { welcome: true });
+    assert.deepEqual(captured.data[0].custom_data, { welcome: true, value: 10, currency: 'USD' });
   });
 
   test('splitFullName extracts firstName and lastName safely', () => {

@@ -57,7 +57,7 @@ import '../src/styles/worlds/poker-near-me-console-menu.css';
 import '../src/styles/worlds/poker-near-me-home-games-directory.css';
 import '../src/styles/worlds/poker-near-me-smarterdesign.css';
 import '../src/styles/single-field-focus.css';
-import '../src/components/magazine/magazine-print.css';
+// magazine-print.css is imported by the pages that render magazine markup (site-wide-payload-budget).
 import { installSingleFieldFocus } from '../src/lib/singleFieldFocus.mjs';
 import {
   Orbitron,
@@ -157,6 +157,7 @@ import { TrainingSettingsProvider } from '../src/contexts/TrainingSettingsContex
 import { ActiveIdentityProvider } from '../src/contexts/ActiveIdentityContext';
 import CallProvider from '../src/components/calls/CallProvider';
 import ToastContainer from '../src/components/ui/ToastContainer';
+const SiteSearch = dynamic(() => import('../src/components/ui/SiteSearch'), { ssr: false });
 const GlobalPageOverlay = dynamic(() => import('../src/components/ui/GlobalPageOverlay'), {
   ssr: false,
   loading: () => null,
@@ -364,6 +365,8 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/lives',
   '/hub/magazine',
   '/hub/magazine/[issue]',
+  '/hub/magazine/live',
+  '/hub/magazine/permission',
   '/hub/magazine/poker-rooms',
   '/hub/magazine/print/[issue]',
   '/hub/magazine/table-tent',
@@ -1536,6 +1539,9 @@ export default function App({ Component, pageProps }) {
                                       something calls the store. */}
                                   <HubErrorBoundary name="Global Page Overlay" fallback={<></>}>
                                     <GlobalPageOverlay />
+                                  </HubErrorBoundary>
+                                  <HubErrorBoundary name="Site Search" fallback={<></>}>
+                                    <SiteSearch />
                                   </HubErrorBoundary>
                                 </>
                               )}

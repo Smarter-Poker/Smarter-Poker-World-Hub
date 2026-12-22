@@ -2,6 +2,7 @@ import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import crypto from 'node:crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { invalidateVideoLibraryCatalogCache } from '../../../src/lib/videoLibraryCatalogCache.mjs';
 const { isVideoAdminProfile } = require('../../../lib/videoAdminAuthorization');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i,
@@ -173,6 +174,7 @@ async function handler(req, res) {
           .eq('status', 'reserved');
         return res.status(400).json({ error: result.error.message });
       }
+      invalidateVideoLibraryCatalogCache();
       return res.status(201).json({ master: result.data });
     }
     if (action === 'queue_rendition') {
@@ -188,6 +190,7 @@ async function handler(req, res) {
         p_settings: settings,
       });
       if (result.error) return res.status(400).json({ error: result.error.message });
+      invalidateVideoLibraryCatalogCache();
       return res.status(202).json({ rendition: result.data });
     }
     if (action === 'revoke_master') {
@@ -198,6 +201,7 @@ async function handler(req, res) {
         p_reason: reason,
       });
       if (result.error) return res.status(400).json({ error: result.error.message });
+      invalidateVideoLibraryCatalogCache();
       const paths = result.data || {};
       const source = paths.source_path ? [paths.source_path] : [],
         outputs = Array.isArray(paths.output_paths) ? paths.output_paths : [];
@@ -224,6 +228,7 @@ async function handler(req, res) {
           error: 'Storage was purged, but deletion confirmation requires retry',
           cleanup_pending: true,
         });
+      invalidateVideoLibraryCatalogCache();
       return res.status(200).json({ revoked: true, deleted: true });
     }
     return res.status(400).json({ error: 'Unsupported studio action' });

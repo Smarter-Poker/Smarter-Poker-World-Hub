@@ -158,6 +158,24 @@ export function videoFrameCaption(it) {
     return maker ? `A frame from ${maker}'s video, ${title}.` : `A frame from the video ${title}.`;
 }
 
+/**
+ * Print rights (Dan, 2026-12-22: "print needs permission or our own art").
+ * A photo is ours when it comes from a Smarter.Poker source (our own clubs,
+ * tools and pages). An outlet's or a venue's photo is someone else's until a
+ * vault row records rights 'owned' or 'licensed' in its metadata. The web keeps
+ * showing credited photos; the press edition prints only cleared ones.
+ */
+export const OWNED_PHOTO_SOURCE_TYPES = Object.freeze(
+    new Set(['club_arena_shared_hand', 'kings_club_tournament', 'platform_update', 'release_note', 'tool_spotlight', 'trivia_quiz', 'strategy_spot'])
+);
+export const CLEARED_PHOTO_RIGHTS = Object.freeze(new Set(['owned', 'licensed']));
+
+export function vaultPhotoRights(row) {
+    const declared = String(row?.metadata_json?.rights || '').trim().toLowerCase();
+    if (CLEARED_PHOTO_RIGHTS.has(declared)) return declared;
+    return OWNED_PHOTO_SOURCE_TYPES.has(String(row?.source_type || '')) ? 'owned' : 'third_party';
+}
+
 function buildPhotoLedger(vaultItems = []) {
     const info = new Map();
     for (const row of Array.isArray(vaultItems) ? vaultItems : []) {
@@ -179,6 +197,8 @@ function buildPhotoLedger(vaultItems = []) {
             credit: stripMagazineDashes(String(row.author_byline || prev?.credit || '')).trim(),
             width: Number(row.image_width || 0),
             height: Number(row.image_height || 0),
+            // One cleared row is enough: the same picture banked twice keeps its best rights.
+            rights: CLEARED_PHOTO_RIGHTS.has(prev?.rights) ? prev.rights : vaultPhotoRights(row),
             isRemoteVideo: row.source_type === 'video_library',
         });
     }
@@ -397,8 +417,11 @@ export function finalizeMagazineIssueManifest(manifest, { vaultItems = [] } = {}
             // Pixel width of the photo, so the renderer never prints it wider than it
             // stays sharp at (benchmark rule 17).
             p.imageWidth = pick.role === 'photo' ? Number(ledger.get(magazineImageAssetKey(pick.url))?.width || 0) : 0;
+            // Who may print it: unknown is someone else's (the press edition prints only cleared photos).
+            p.imageRights = pick.role === 'photo' ? ledger.get(magazineImageAssetKey(pick.url))?.rights || 'third_party' : '';
         } else {
             p.imageWidth = 0;
+            p.imageRights = '';
             p.imageCredit = '';
             p.imageUrl = '';
             p.masterImageUrl = '';

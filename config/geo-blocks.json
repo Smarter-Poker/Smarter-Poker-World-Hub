@@ -55,6 +55,7 @@
     "/sitemap-videos.xml",
     "/sitemap-news.xml",
     "/llms.txt",
+    "/offerwall.txt",
     "/llms-full.txt",
     "/.well-known/",
     "/feed.xml",

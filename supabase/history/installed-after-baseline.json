@@ -2685,6 +2685,42 @@
       "installedName": "hub_navigation_daily_counts"
     },
     {
+      "path": "supabase/migrations/20261222072903_home_game_direct_write_guard.sql",
+      "sha256": "3ed4b5bc5c21574ab1c3d2d962746760be55334a89497b388209e7deb4808e21",
+      "installedVersion": "20261222072903",
+      "installedName": "home_game_direct_write_guard"
+    },
+    {
+      "path": "supabase/migrations/20261222073411_home_game_evening_dates_savers_live_sender.sql",
+      "sha256": "a2775526b8b74c7561d196ad20de01560b6fef00015541f402e236ec17791a9f",
+      "installedVersion": "20261222073411",
+      "installedName": "home_game_evening_dates_savers_live_sender"
+    },
+    {
+      "path": "supabase/migrations/20261222081000_home_game_saved_search_checked.sql",
+      "sha256": "63148435eb214885a2bfee33d6283e1af2d0f2950a9cc24d9959382f35d0eb3d",
+      "installedVersion": "20261222081000",
+      "installedName": "home_game_saved_search_checked"
+    },
+    {
+      "path": "supabase/migrations/20261222142808_home_game_saved_search_large_first_check.sql",
+      "sha256": "52036a7cad9a47b69014952bf5e45d63a483a13630a7af520bd24f647bccc9bf",
+      "installedVersion": "20261222142808",
+      "installedName": "home_game_saved_search_large_first_check"
+    },
+    {
+      "path": "supabase/migrations/20261222153926_hub_looking_for.sql",
+      "sha256": "bcb508cdb35b032ecbc537e89b94531beca270a8820fa5e5aeb04d295dd88931",
+      "installedVersion": "20261222153926",
+      "installedName": "hub_looking_for"
+    },
+    {
+      "path": "supabase/migrations/20261222161333_hub_navigation_counts_the_tour.sql",
+      "sha256": "7be346bc5dc5c5702c8b4201b2f3932ee3e8f59281a16ba605a7fa0279372f36",
+      "installedVersion": "20261222161333",
+      "installedName": "hub_navigation_counts_the_tour"
+    },
+    {
       "path": "supabase/migrations/20261222011757_home_game_saved_searches_schema.sql",
       "sha256": "859f4450b545914ea9d2758b56cf4e74f652f05d7fed44375c34159a48f7c60f",
       "installedVersion": "20261222011757",
@@ -2713,6 +2749,48 @@
       "sha256": "38ef2d97fec4eab51a5b7b88ec65e7916d2d85bc0eed882e6fb313e0318ca5f0",
       "installedVersion": "20261222161145",
       "installedName": "rate_limit_refusals_name_the_player"
+    },
+    {
+      "path": "supabase/migrations/20261222174932_offerwall_diamond_ledger_schema.sql",
+      "sha256": "b1f873c9e9a19cf18619f09e1e09c32314fb712a8e0b14455c62e6fbcbf3ea6f",
+      "installedVersion": "20261222174932",
+      "installedName": "offerwall_diamond_ledger_schema"
+    },
+    {
+      "path": "supabase/migrations/20261222174945_offerwall_diamond_ledger_settle.sql",
+      "sha256": "2829d762cc5398a1b9e9f56c2f71864b7d6697e550428f66a2180bfb8e19d769",
+      "installedVersion": "20261222174945",
+      "installedName": "offerwall_diamond_ledger_settle"
+    },
+    {
+      "path": "supabase/migrations/20261222180335_offerwall_ledger_explicit_access.sql",
+      "sha256": "5ed33b810dd02b7eb79218597c65793e90cabf424ec9438adf58689e6fdfb2e7",
+      "installedVersion": "20261222180335",
+      "installedName": "offerwall_ledger_explicit_access"
+    },
+    {
+      "path": "supabase/migrations/20261222174351_magazine_room_invites.sql",
+      "sha256": "a5fbe20af2a1e428aa394812f9f1ba175231f0b4a9fb31fd8727cae262d7da17",
+      "installedVersion": "20261222174351",
+      "installedName": "magazine_room_invites"
+    },
+    {
+      "path": "supabase/migrations/20261222174439_magazine_story_consents.sql",
+      "sha256": "26cab61228acfb2336ee0c37712a187101e1b554e1bd8b52a23f194ce5c81b86",
+      "installedVersion": "20261222174439",
+      "installedName": "magazine_story_consents"
+    },
+    {
+      "path": "supabase/migrations/20261222180927_magazine_sponsor_placements.sql",
+      "sha256": "c67b14d27a163aff74b82ac6b199435613acd94220c20d9730b37fe273c7c141",
+      "installedVersion": "20261222180927",
+      "installedName": "magazine_sponsor_placements"
+    },
+    {
+      "path": "supabase/migrations/20261222204116_offerwall_admantum_reversal_lookup.sql",
+      "sha256": "d97d98f401de6347e1f8945b54d7c880cb0305db71f88baaa3c90b34d3dafc24",
+      "installedVersion": "20261222204116",
+      "installedName": "offerwall_admantum_reversal_lookup"
     }
   ]
 }

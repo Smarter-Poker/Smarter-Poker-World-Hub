@@ -363,7 +363,7 @@ for (const route of ROUTES) {
 
 // The approved presentation is shared by two live header owners. Exercise its
 // actual React markup in both membership states without a synthetic login.
-test('approved header keeps labels, badges and artwork inside one row at phone and desktop widths', async ({ page, baseURL }) => {
+test('approved header keeps badges and artwork inside one row, with no words, at phone and desktop widths', async ({ page, baseURL }) => {
   // Two membership states at every phone size and on both sides of the
   // compact-target and former stacking breakpoints, with a capture for each.
   test.setTimeout(90_000);
@@ -387,9 +387,9 @@ test('approved header keeps labels, badges and artwork inside one row at phone a
       await page.locator('.sp-header-avatar').evaluate((image: HTMLImageElement) => image.decode());
       const actions = page.locator('.sp-header-actions');
       await expect(actions.locator('button')).toHaveCount(isVip ? 5 : 4);
-      const names = isVip ? [width < 600 ? 'Me' : 'Profile', 'Wallet', 'VIP'] : ['Profile', 'Wallet'];
-      await expect(page.locator('.sp-header-caption:visible, .sp-header-short-name:visible'))
-        .toHaveText(['Menu', ...names, 'Inbox', 'Alerts']);
+      // Owner (2026-12-22): "REMOVE THE WORDS UNDER THE ICONS IN THE GLOBAL
+      // HEADER." Only the two unread counts are written; names are spoken.
+      expect((await page.locator('.sp-header-frame').innerText()).split(/\s+/).filter(Boolean)).toEqual(['99+', '99+']);
       await expect(actions.locator('.sp-header-badge')).toHaveText(['99+', '99+']);
       const geometry = await page.locator('.sp-header-frame').evaluate((frame) => {
         const bounds = (element: Element) => {
@@ -405,8 +405,8 @@ test('approved header keeps labels, badges and artwork inside one row at phone a
         const photo = avatar.getBoundingClientRect();
         const buttons = Array.from(frame.querySelectorAll('button')).map((button) => {
           const art = button.querySelector('.sp-header-nav-art, .sp-header-avatar-slot, .sp-header-icon')!;
-          const text = Array.from(button.querySelectorAll('.sp-header-caption, .sp-header-short-name, .sp-header-badge'))
-            .map(node => ({ ...bounds(node), badge: node.classList.contains('sp-header-badge'), text: node.textContent }))
+          const text = Array.from(button.querySelectorAll('.sp-header-badge'))
+            .map(node => ({ ...bounds(node), text: node.textContent }))
             .filter(box => box.width > 0);
           return { ...bounds(button), name: button.getAttribute('aria-label'), art: bounds(art), text };
         });
@@ -418,7 +418,7 @@ test('approved header keeps labels, badges and artwork inside one row at phone a
       });
       const state = `${width}px ${isVip ? 'VIP' : 'standard'}`;
       expect(geometry.width).toBe(width);
-      expect(Math.abs(geometry.height - Math.min(112, Math.max(68, width * 0.084)))).toBeLessThan(1);
+      expect(Math.abs(geometry.height - Math.min(92, Math.max(56, width * 0.07)))).toBeLessThan(1);
       if (width < 600) {
         // Owner (2026-12-21): hide the middle Smarter.Poker wordmark on mobile.
         expect(geometry.brand.width, `${state} wordmark must be hidden on mobile`).toBe(0);
@@ -447,11 +447,9 @@ test('approved header keeps labels, badges and artwork inside one row at phone a
           expect(text.right, key + ' right edge').toBeLessThanOrEqual(button.right + 0.5);
           expect(text.top, key + ' top edge').toBeGreaterThanOrEqual(button.top - 0.5);
           expect(text.bottom, key + ' bottom edge').toBeLessThanOrEqual(button.bottom + 0.5);
-          if (!text.badge) {
-            expect(button.name).toContain(text.text);
-            expect(text.top, key + ' overlaps artwork').toBeGreaterThanOrEqual(button.art.bottom - 0.5);
-          }
         }
+        expect(button.name, `${state} an icon with no words needs a spoken name`).toBeTruthy();
+        expect(Math.abs(button.art.centerY - geometry.centerY), `${state} ${button.name} artwork is off the centre line`).toBeLessThan(1);
         expect(button.art.width, `${state} ${button.name} artwork disappeared`).toBeGreaterThan(0);
         expect(button.art.height, `${state} ${button.name} artwork disappeared`).toBeGreaterThan(0);
         expect(button.art.left, `${state} ${button.name} artwork escapes its target`).toBeGreaterThanOrEqual(button.left - 0.5);

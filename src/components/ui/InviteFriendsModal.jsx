@@ -25,8 +25,8 @@ function getSupabase() {
 }
 
 // Share channel configurations
-const SHARE_MESSAGE = "Join me on Smarter.Poker - the ultimate poker training platform! Use my referral link to get 500 free diamonds on signup!";
-const SHARE_TITLE = "Join Smarter.Poker - Get 500 Free Diamonds!";
+const SHARE_MESSAGE = "Join me on Smarter.Poker - the ultimate poker training platform! Sign up with my referral link and verify your phone to get 500 free diamonds!";
+const SHARE_TITLE = "Join Smarter.Poker - Verify Your Phone For 500 Free Diamonds!";
 
 export default function InviteFriendsModal({
     isOpen,
@@ -277,7 +277,7 @@ export default function InviteFriendsModal({
                         }}>
                             {customUrl
                                 ? <span>{shareMsg}</span>
-                                : <>Earn <strong style={{ color: '#31A24C' }}>500 Diamonds</strong> For Every Friend Who Signs Up!</>
+                                : <>Earn <strong style={{ color: '#31A24C' }}>500 Diamonds</strong> For Every Friend, Once They Verify Phone And Email And Join The KINGS CLUB</>
                             }
                         </p>
                     </div>
@@ -626,7 +626,7 @@ export default function InviteFriendsModal({
                         <br />
                         {customUrl
                             ? 'Share this link and let your friends join directly.'
-                            : 'Friends Enter Your Code During Signup And You Earn 500 Diamonds Each Time'
+                            : 'Friends Enter Your Code During Signup And You Earn 500 Diamonds Once They Verify Phone And Email And Join The KINGS CLUB'
                         }
                     </p>
                 </div>

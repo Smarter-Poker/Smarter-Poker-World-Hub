@@ -32,6 +32,7 @@ import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { assertFetchableUrl, fetchGuarded } from '../security/fetchableUrl.js';
 import { SPOT_OF_THE_WEEK_CATALOG } from './weeklyWireCatalog.mjs';
+import { strategySpotBySlug } from '../magazine/strategySpotCatalog.mjs';
 import { buildSpotFeltSvg } from './spotCardSvg.mjs';
 
 export const EMAIL_IMAGE_PATH = '/api/news/email-image';
@@ -439,7 +440,12 @@ export function verifySpotCardImageSignature(spotSlug, signature, { secret = '' 
     const expBuf = Buffer.from(expected, 'utf8');
     if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
 
-    return SPOT_OF_THE_WEEK_CATALOG.find((s) => s.slug === cleanSlug) || null;
+    return findCardSpot(cleanSlug);
+}
+
+/** A Weekly Wire spot, or a magazine Strategy Lab spot, by slug. */
+function findCardSpot(cleanSlug) {
+    return SPOT_OF_THE_WEEK_CATALOG.find((s) => s.slug === cleanSlug) || strategySpotBySlug(cleanSlug) || null;
 }
 
 export function buildSpotCardImageUrl(
@@ -448,7 +454,7 @@ export function buildSpotCardImageUrl(
 ) {
     const cleanSite = relative ? '' : String(siteUrl || DEFAULT_SITE_ORIGIN).replace(/\/+$/, '');
     const cleanSlug = cleanSpotSlug(spotSlug);
-    const known = SPOT_OF_THE_WEEK_CATALOG.some((s) => s.slug === cleanSlug);
+    const known = Boolean(findCardSpot(cleanSlug));
     const sig = known ? computeSpotCardImageSignature(cleanSlug, { secret }) : '';
     if (!known || !sig) {
         return `${cleanSite}${EMAIL_IMAGE_PATH}?fallback=1&m=hero`;

@@ -45,3 +45,14 @@
 
 .panel button:focus-visible, .trouble button:focus-visible, .trouble summary:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .switch i::after { transition: none; } }
+
+.looking { display: grid; gap: 6px; margin-top: 18px; padding: 14px; border: 1px solid #2f6cab; border-radius: 10px; background: linear-gradient(160deg, #0a2f60, #03132b 70%); color: #f2f7ff; font: 400 1em/1.35 Inter, system-ui, sans-serif; text-align: left; }
+.looking label { font-weight: 700; font-size: 1.05em; }
+.looking small { color: #bdd0e2; font-size: .9em; }
+.looking div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 4px; }
+.looking input { min-width: 0; min-height: 48px; padding: 0 12px; border: 1px solid #4d86bf; border-radius: 8px; background: #020a16; color: #fff; font: inherit; font-size: max(16px, 1em); }
+.looking button { min-height: 48px; padding: 0 20px; border: 1px solid #bde5ff; border-radius: 8px; background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba); color: #fff; font: inherit; font-weight: 700; }
+.looking button:disabled { opacity: .55; }
+.looking p { min-height: 1.35em; margin: 0; color: #ffd0d0; }
+.looking input:focus-visible, .looking button:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+.sent { margin: 18px 0 0; padding: 14px; border: 1px solid #2f6cab; border-radius: 10px; color: #f2f7ff; }

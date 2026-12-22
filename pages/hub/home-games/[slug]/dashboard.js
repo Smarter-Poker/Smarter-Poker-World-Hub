@@ -123,23 +123,27 @@ const EVENTS_PREVIEW_LIMIT = 5;
 
 function OverviewTab({ group, token, slug }) {
   const [events, setEvents] = useState([]);
-  // Total events reported by the API when it sends one, otherwise null so the
-  // tile can fall back to the number of rows we actually received.
+  // Upcoming games in all, or null until they have been read.
   const [eventCount, setEventCount] = useState(null);
+  const [eventsFailed, setEventsFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!token || !group?.id) return;
     let cancelled = false;
-    // Fetch upcoming events
-    apiFetch(`/api/commander/home-games/events?group_id=${group.id}&limit=${EVENTS_PREVIEW_LIMIT}`, token)
+    setEventsFailed(false);
+    apiFetch(`/api/commander/home-games/events?group_id=${group.id}&upcoming=true&limit=${EVENTS_PREVIEW_LIMIT}`, token)
       .then(d => {
         if (cancelled) return;
-        setEvents(d.events || []);
-        setEventCount(typeof d.total === 'number' ? d.total : (typeof d.count === 'number' ? d.count : null));
+        if (!Array.isArray(d.events)) throw new Error('Unreadable Events');
+        setEvents(d.events);
+        setEventCount(typeof d.total === 'number' ? d.total : d.events.length);
       })
-      .catch(() => {});
+      // A failed read used to be swallowed, and a host with a full calendar was
+      // told to schedule their first game.
+      .catch(() => { if (!cancelled) setEventsFailed(true); });
     return () => { cancelled = true; };
-  }, [token, group?.id]);
+  }, [token, group?.id, attempt]);
 
   // BUG-FIX: the tiles used to read group.event_count / group.post_count, which
   // the group payload never returns, so both rendered 0 forever even when the
@@ -149,13 +153,8 @@ function OverviewTab({ group, token, slug }) {
   const statTiles = [
     { label: 'Members', value: group?.member_count || 0, color: C.teal },
     {
-      label: 'Events',
-      // Without a server-side total the fallback is the preview itself, which
-      // is capped — render "5+" rather than asserting a host with 20 upcoming
-      // games has exactly 5.
-      value: eventCount != null
-        ? eventCount
-        : (events.length >= EVENTS_PREVIEW_LIMIT ? `${EVENTS_PREVIEW_LIMIT}+` : events.length),
+      label: 'Upcoming',
+      value: eventCount ?? '-',
       color: C.cyan,
     },
   ];
@@ -180,7 +179,14 @@ function OverviewTab({ group, token, slug }) {
       {/* Upcoming Events */}
       <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 3, padding: 18, marginBottom: 16 }}>
         <div style={{ fontWeight: 700, fontSize: 14, color: C.text, marginBottom: 14 }}>Upcoming Events</div>
-        {events.length === 0 ? (
+        {eventsFailed ? (
+          <div role="alert" style={{ textAlign: 'center', padding: '24px 0', color: C.text, fontSize: 13 }}>
+            <p>Could Not Load Upcoming Events.</p>
+            <button type="button" onClick={() => setAttempt(n => n + 1)} style={{ minHeight: 44, padding: '0 16px', borderRadius: 3, border: `1px solid ${C.tealBorder}`, background: C.tealDim, color: C.teal, fontWeight: 700, cursor: 'pointer' }}>Try Again</button>
+          </div>
+        ) : eventCount === null ? (
+          <div role="status" style={{ textAlign: 'center', padding: '24px 0', color: C.textMuted, fontSize: 13 }}>Loading Upcoming Events</div>
+        ) : events.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '24px 0', color: C.textMuted, fontSize: 13 }}>No Upcoming Events. Schedule Your First Game!</div>
         ) : (
           events.map(ev => (
@@ -194,7 +200,7 @@ function OverviewTab({ group, token, slug }) {
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: 14, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ev.title || 'Game Night'}</div>
-                <div style={{ fontSize: 12, color: C.textSec }}>{ev.rsvp_count || 0} RSVPs</div>
+                <div style={{ fontSize: 12, color: C.textSec }}>{ev.rsvp_yes || 0} Going</div>
               </div>
             </div>
           ))

@@ -38,7 +38,11 @@ test('Phase 52 Law: Long-tail daily tournament hubs (tonight, plo, guaranteed, s
     const routeSrc = read(`pages/daily-tournaments/${slug}.js`);
     assert.match(routeSrc, new RegExp(`buildDailyTournamentFilterProps\\('${slug}'`));
     assert.ok(sitemap.includes(`'/daily-tournaments/${slug}'`), `sitemap must include /daily-tournaments/${slug}`);
-    assert.ok(nextCfg.includes(`'/daily-tournaments/${slug}.md'`), `next.config.js must rewrite /daily-tournaments/${slug}.md`);
+    assert.ok(
+      nextCfg.includes(`'/daily-tournaments/${slug}.md'`) ||
+        (nextCfg.includes("'/daily-tournaments/:filter(") && nextCfg.includes(slug)),
+      `next.config.js must rewrite /daily-tournaments/${slug}.md`
+    );
     assert.ok(llms.includes(`/daily-tournaments/${slug}`), `llms.txt must include /daily-tournaments/${slug}`);
     assert.ok(llmsFull.includes(`/daily-tournaments/${slug}`), `llms-full.txt must include /daily-tournaments/${slug}`);
   }

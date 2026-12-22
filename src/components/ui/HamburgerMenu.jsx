@@ -47,6 +47,7 @@ export const NOTIFICATIONS_MENU_ROW = Object.freeze({
   description: 'Turn On Push Alerts For This Device',
   icon: MenuIcons.bell,
 });
+import SearchEverywhereRow from './SearchEverywhereRow';
 import { openPageOverlay } from '../../stores/pageOverlayStore';
 import { guideForPage, watchGuide } from '../../tutorials/pageGuideRoutes.mjs';
 import { watchWorldTour } from '../../tutorials/useWorldTour';
@@ -1552,6 +1553,7 @@ function HamburgerMenuContent({
           </div>
         )}
 
+        <SearchEverywhereRow query={query} onClose={onClose} />
         {showWatch && (
           <button
             type="button"
@@ -1587,7 +1589,7 @@ function HamburgerMenuContent({
                 <div style={{ fontSize: 16, fontWeight: 700, color: colors.text, marginBottom: 6 }}>
                   No Matches
                 </div>
-                Nothing In This Menu Matches &ldquo;{query.trim()}&rdquo;. Try A Shorter Word.
+                Nothing In This Menu Matches &ldquo;{query.trim()}&rdquo;. Search Everywhere Above, Or Try A Shorter Word.
               </div>
             ) : (
               <div role="group" aria-label="Search results">

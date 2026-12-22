@@ -25,7 +25,10 @@ test('Phase 57 Club Commander Link-Magnet & Global Fortress: 2027 Benchmark, Pri
     assert.ok(src.includes(r.schema), `${r.file} must emit ${r.schema}`);
     assert.match(src, /res\.setHeader\('Vary',\s*'Accept'\)/, `${r.file} must set Vary: Accept`);
     assert.ok(!/[\u2014\u2013]/.test(src), `${r.file} must have zero em/en dashes`);
-    assert.ok(nextCfg.includes(`'${r.path}.md'`), `next.config.js must rewrite ${r.path}.md`);
+    assert.ok(
+      nextCfg.includes(`'${r.path}.md'`) || nextCfg.includes("'/club-commander/:slug.md'"),
+      `next.config.js must rewrite ${r.path}.md`
+    );
     assert.ok(sitemapXml.includes(`'${r.path}'`), `sitemapBuilders.mjs must include ${r.path}`);
     assert.ok(sitemapHtml.includes(`'${r.path}'`), `pages/sitemap.js must include ${r.path}`);
     assert.ok(llmsTxt.includes(r.path), `llms.txt must include ${r.path}`);

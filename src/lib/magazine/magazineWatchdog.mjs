@@ -1,0 +1,241 @@
+/**
+ * The magazine's missed-update alert (Dan, 2026-12-22: "you hear from me if a
+ * daily refresh or the release on the 1st doesn't happen, so nobody finds a
+ * stale page first").
+ *
+ * WHY THIS EXISTS. Both magazine jobs run on the Open Claw dispatcher on
+ * Hetzner, which only writes a journal line when a job fails, and both used to
+ * answer HTTP 200 even when their work failed (a missing writer key, a failed
+ * rebuild, an issue held by the quality gate). No detector could see a missed
+ * or failed run, so a stale Live Edition or an unreleased issue would have been
+ * found by a reader first.
+ *
+ * HOW. Each run records itself in cron_health_log (recordMagazineRun). The
+ * critical pager, which runs on Vercel every five minutes and so keeps working
+ * when Hetzner is down, calls watchMagazine. It pages the owner by email and
+ * text through sp_critical_pages, one row per step of a problem, and keeps one
+ * operational alert open per problem until it clears:
+ *   - the daily refresh has not finished cleanly for 13.5 hours (it runs every
+ *     12), or its last run failed;
+ *   - after 10 AM Central on the 1st (16:00 UTC), the month just ended is not
+ *     published, through the 7th.
+ */
+import { recordOperationalAlerts } from '../operationalAlerts.mjs';
+
+export const MAGAZINE_WATCH_SOURCE = 'worldhub.magazine-watch';
+export const DAILY_JOB = 'magazine-daily-refresh';
+export const RELEASE_JOB = 'magazine-monthly-release';
+// The first scheduled daily refresh after the autopilot shipped. Before it there
+// is no run to miss, so the stale clock starts here, never earlier.
+export const MAGAZINE_WATCH_FROM = '2026-12-22T23:20:00Z';
+const MINUTE = 60 * 1000;
+export const DAILY_STALE_MINUTES = 13 * 60 + 30;
+const RELEASE_DUE_UTC_HOUR = 16; // the release runs at 15:00 UTC; one hour of grace
+const RELEASE_WATCH_DAYS = 7;
+
+function centralLabel(ms) {
+    return new Date(ms).toLocaleString('en-US', {
+        timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+    });
+}
+
+function previousPeriod(nowMs) {
+    const d = new Date(nowMs);
+    const y = d.getUTCFullYear();
+    const m = d.getUTCMonth(); // 0-based: the month just ended is m - 1
+    const prev = new Date(Date.UTC(y, m - 1, 1));
+    return `${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function periodLabel(period) {
+    const [y, m] = period.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, 15)).toLocaleString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+}
+
+/**
+ * Why a daily refresh result counts as failed, or '' when it did its work. A
+ * refresh that left a month alone because it is in review, published or
+ * finished by hand did its work. Pure.
+ */
+export function dailyRefreshFailure(result) {
+    const wireErrors = Array.isArray(result?.featureWire?.errors) ? result.featureWire.errors.filter(Boolean) : [];
+    const reason = String(result?.liveDraft?.reason || '');
+    const deskErrors = Array.isArray(result?.ownWords?.errors) ? result.ownWords.errors.filter(Boolean) : [];
+    const strategyErrors = Array.isArray(result?.strategy?.errors) ? result.strategy.errors.filter(Boolean) : [];
+    const parts = [];
+    if (wireErrors.length) parts.push(`feature wire: ${wireErrors.slice(0, 3).join('; ')}`);
+    if (deskErrors.length) parts.push(`own words: ${deskErrors.slice(0, 2).join('; ')}`);
+    if (strategyErrors.length) parts.push(`strategy desk: ${strategyErrors.slice(0, 2).join('; ')}`);
+    if (/^rebuild failed/i.test(reason)) parts.push(reason);
+    return parts.join(' | ').slice(0, 480);
+}
+
+/** Why a monthly release did not put the issue online, or '' when it is online. Pure. */
+export function monthlyReleaseFailure(result) {
+    if (result?.published) return '';
+    if (result?.editorialLocked) return 'the issue is locked for hand finishing and was not released';
+    const blocking = Array.isArray(result?.qualityGate?.blocking) ? result.qualityGate.blocking : [];
+    if (result?.blockedByQualityGate || blocking.length || result?.qualityGate?.passed === false) {
+        const first = blocking.slice(0, 2).map((b) => b?.message || b?.code || '').filter(Boolean).join('; ');
+        return `held by the quality gate (${blocking.length} blocking${first ? `: ${first}` : ''})`.slice(0, 480);
+    }
+    return 'the issue was not published';
+}
+
+/**
+ * Records one run in cron_health_log, keeping the time of the last clean run in
+ * metadata.last_success_at so the watch can tell a stale job from a busy one.
+ * Fail-open: telemetry never breaks the job.
+ */
+export async function recordMagazineRun(sb, job, { failure = '', startedMs = Date.now(), nowMs = Date.now() } = {}) {
+    try {
+        const { data: previous } = await sb.from('cron_health_log').select('metadata').eq('cron_name', job).maybeSingle();
+        const meta = previous?.metadata && typeof previous.metadata === 'object' ? previous.metadata : {};
+        const at = new Date(nowMs).toISOString();
+        const { error } = await sb.from('cron_health_log').upsert(
+            {
+                cron_name: job,
+                last_run_at: at,
+                last_status: failure ? 'error' : 'success',
+                last_duration_ms: Math.max(0, nowMs - startedMs),
+                error_message: failure || null,
+                metadata: { ...meta, ...(failure ? {} : { last_success_at: at }) },
+            },
+            { onConflict: 'cron_name' },
+        );
+        if (error) throw new Error(error.message);
+        return true;
+    } catch (err) {
+        console.warn('[magazineWatchdog]', job, 'run not recorded:', err?.message || err);
+        return false;
+    }
+}
+
+/**
+ * What is wrong now, as pages to send. `daily` and `release` are the jobs'
+ * cron_health_log rows (or null); `releasedIssue` is the month just ended's
+ * magazine_issues row (or null). Pure.
+ */
+export function magazineWatchConditions({ daily, release, releasedIssue, nowMs }) {
+    const out = [];
+    const watchFromMs = Date.parse(MAGAZINE_WATCH_FROM);
+    if (nowMs >= watchFromMs) {
+        const lastSuccessMs = Math.max(Date.parse(daily?.metadata?.last_success_at || '') || 0, watchFromMs);
+        const staleMinutes = Math.floor((nowMs - lastSuccessMs) / MINUTE);
+        if (staleMinutes >= DAILY_STALE_MINUTES) {
+            // One page when it goes stale, then one a day while it stays stale.
+            const step = Math.floor((staleMinutes - DAILY_STALE_MINUTES) / (24 * 60));
+            const since = new Date(lastSuccessMs).toISOString();
+            const lastError = daily?.last_status === 'error' ? String(daily?.error_message || '') : '';
+            out.push({
+                subject: 'daily-refresh-stale',
+                dedupe_key: `magazine_daily_stale:${since}:${step}`,
+                rule: 'magazine_daily_stale',
+                title: `The magazine's daily refresh has not finished since ${centralLabel(lastSuccessMs)} Central, so the Live Edition is going stale${lastError ? `. Last error: ${lastError.slice(0, 160)}` : ''}`,
+                detail: { last_success_at: since, stale_minutes: staleMinutes, last_run_at: daily?.last_run_at || null, last_error: lastError || null },
+            });
+        } else if (daily?.last_status === 'error' && daily?.last_run_at) {
+            out.push({
+                subject: 'daily-refresh-failed',
+                dedupe_key: `magazine_daily_failed:${daily.last_run_at}`,
+                rule: 'magazine_daily_failed',
+                title: `The magazine's daily refresh at ${centralLabel(Date.parse(daily.last_run_at))} Central did not finish its work: ${String(daily.error_message || 'no error text').slice(0, 200)}`,
+                detail: { last_run_at: daily.last_run_at, error: daily.error_message || null },
+            });
+        }
+    }
+
+    const now = new Date(nowMs);
+    const day = now.getUTCDate();
+    const due = day > 1 || now.getUTCHours() >= RELEASE_DUE_UTC_HOUR;
+    if (day <= RELEASE_WATCH_DAYS && due) {
+        const period = previousPeriod(nowMs);
+        if (releasedIssue?.status !== 'published') {
+            const releaseRanThisMonth = release?.last_run_at && new Date(release.last_run_at).getUTCMonth() === now.getUTCMonth();
+            const why = releaseRanThisMonth
+                ? String(release.error_message || 'the release ran but the issue is not published')
+                : 'the release did not run';
+            out.push({
+                subject: `release-${period}`,
+                dedupe_key: `magazine_release_missing:${period}:${day}`,
+                rule: 'magazine_release_missing',
+                title: `The ${periodLabel(period)} magazine is not released yet: ${why.slice(0, 200)}`,
+                detail: { issue_period: period, status: releasedIssue?.status || null, release_last_run_at: release?.last_run_at || null, reason: why },
+            });
+        }
+    }
+    return out;
+}
+
+/** One firing event per new condition, one resolved event per open alert that has cleared. Pure. */
+export function magazineWatchEvents(conditions, openRows, nowMs) {
+    const open = new Set(openRows.map((r) => r.payload?.subject));
+    const now = new Set(conditions.map((c) => c.subject));
+    const day = new Date(nowMs).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+    const firing = conditions
+        .filter((c) => !open.has(c.subject))
+        .map((c) => ({
+            source: MAGAZINE_WATCH_SOURCE,
+            event_key: `MagazineUpdateMissed:${c.subject}:${day}`,
+            alertname: 'MagazineUpdateMissed',
+            status: 'firing',
+            severity: 'critical',
+            payload: { subject: c.subject, summary: c.title, detail: c.detail },
+        }));
+    const ended = openRows
+        .filter((r) => !now.has(r.payload?.subject))
+        .map((r) => ({
+            source: MAGAZINE_WATCH_SOURCE,
+            event_key: `MagazineUpdateMissed:resolved:${r.id}`,
+            alertname: 'MagazineUpdateMissed',
+            status: 'resolved',
+            severity: 'info',
+            payload: {
+                subject: r.payload?.subject,
+                resolves_event_ids: [r.id],
+                resolved_at: new Date(nowMs).toISOString(),
+                summary: `${r.payload?.subject} is back on schedule`,
+            },
+        }));
+    return [...firing, ...ended];
+}
+
+/** Called by the critical pager every five minutes. Throws only when it cannot read. */
+export async function watchMagazine(sb, { nowMs = Date.now(), record = recordOperationalAlerts } = {}) {
+    const { data: rows, error } = await sb
+        .from('cron_health_log')
+        .select('cron_name,last_run_at,last_status,error_message,metadata')
+        .in('cron_name', [DAILY_JOB, RELEASE_JOB]);
+    if (error) throw new Error(`magazine runs: ${error.message}`);
+    const byName = new Map((rows || []).map((r) => [r.cron_name, r]));
+    const period = previousPeriod(nowMs);
+    const { data: issueRows, error: issueError } = await sb
+        .from('magazine_issues')
+        .select('issue_period,status')
+        .eq('issue_period', period)
+        .limit(1);
+    if (issueError) throw new Error(`magazine issue: ${issueError.message}`);
+    const conditions = magazineWatchConditions({
+        daily: byName.get(DAILY_JOB) || null,
+        release: byName.get(RELEASE_JOB) || null,
+        releasedIssue: (issueRows || [])[0] || null,
+        nowMs,
+    });
+    // The page rows go in first: the owner's email and text must not wait on the alert inbox.
+    for (const c of conditions) {
+        const { error: pageError } = await sb
+            .from('sp_critical_pages')
+            .upsert({ dedupe_key: c.dedupe_key, rule: c.rule, title: c.title, detail: c.detail }, { onConflict: 'dedupe_key', ignoreDuplicates: true });
+        if (pageError) throw new Error(`page write: ${pageError.message}`);
+    }
+    const { data: openRows, error: openError } = await sb
+        .from('operational_alert_events')
+        .select('id,payload')
+        .eq('source', MAGAZINE_WATCH_SOURCE)
+        .eq('status', 'firing')
+        .limit(50);
+    if (openError) throw new Error(`open alerts: ${openError.message}`);
+    const events = magazineWatchEvents(conditions, openRows || [], nowMs);
+    if (events.length) await record(events);
+    return { conditions: conditions.map((c) => c.rule), recorded: events.length };
+}

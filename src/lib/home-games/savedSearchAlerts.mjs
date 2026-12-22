@@ -27,10 +27,16 @@ import { alertBlocker, discoveryParams, savedSearchMatches, freshOpenMatches, ma
 export const SWEEP_CLAIM_LIMIT = 20;
 /** The sweep stops starting new checks after this long, whatever is left. */
 export const SWEEP_BUDGET_MS = 3000;
+/** No check starts with less time than this left: a check cut short is only repeated work. */
+export const SWEEP_MIN_CHECK_MS = 1000;
 /** Discovery pages read for one search. Beyond it the answer is partial, and still true. */
 export const SWEEP_MAX_PAGES = 10;
-/** New matches sent to the database for one search. */
-export const SWEEP_MAX_FRESH = 50;
+/**
+ * New matches sent to the database for one search: the most
+ * hg_finish_saved_search_alert accepts. When some are left out it is told so
+ * (p_more), and the silent first check goes on until every listed game is marked.
+ */
+export const SWEEP_MAX_FRESH = 100;
 
 function within(promise, ms) {
   let timer;
@@ -64,16 +70,19 @@ async function checkOne(db, claim, discover, now) {
   const location = claim.point_lat != null && claim.point_lng != null
     ? { lat: Number(claim.point_lat), lng: Number(claim.point_lng) } : null;
   let fresh = [];
+  let more = false;
   // A search that cannot be checked from here (it should not have alerts on)
   // releases its claim with nothing to announce.
   if (!alertBlocker(value, location)) {
     const { groups } = await readListedGroups(db, discoveryParams(value, location), discover);
     const rows = savedSearchMatches(value, groups, { location, now });
-    fresh = freshOpenMatches(rows, claim.seen_marks).slice(0, SWEEP_MAX_FRESH)
+    const found = freshOpenMatches(rows, claim.seen_marks);
+    more = found.length > SWEEP_MAX_FRESH;
+    fresh = found.slice(0, SWEEP_MAX_FRESH)
       .map(row => ({ group: row.id, fp: matchFingerprint(row) }));
   }
   const { data, error } = await db.rpc('hg_finish_saved_search_alert', {
-    p_id: claim.search_id, p_claim: claim.claim_id, p_fresh: fresh,
+    p_id: claim.search_id, p_claim: claim.claim_id, p_fresh: fresh, p_more: more,
   });
   if (error || !data || typeof data !== 'object') throw new Error('Saved Search Result Was Not Recorded');
   return data;
@@ -82,31 +91,41 @@ async function checkOne(db, claim, discover, now) {
 /**
  * One bounded pass. Resolves to counts, never rejects.
  *   paused  - the staff switch is off: nothing was claimed, nothing sent
- *   claimed - searches this run holds; checked - checks recorded
+ *   claimed - searches this run held; checked - checks recorded
  *   alerted - alerts the database created
  *   failed  - checks that did not finish (their fingerprints are untouched and
  *             the search is due again in 30 minutes)
- *   skipped - claimed searches the time budget did not reach (also due again)
+ *
+ * Searches are claimed ONE AT A TIME, while there is time to check one. Claiming
+ * stamps a search as checked, so claiming twenty and running out of time after
+ * eight made the other twelve wait 30 minutes and then lose the same race again:
+ * they were never checked. A search the budget does not reach is now simply not
+ * claimed, keeps its older stamp, and is first in line a minute later.
  */
 export async function sweepSavedSearchAlerts(db, { discover = discoverHomeGames, clock = Date.now, budgetMs = SWEEP_BUDGET_MS, limit = SWEEP_CLAIM_LIMIT } = {}) {
-  const stats = { paused: false, claimed: 0, checked: 0, alerted: 0, failed: 0, skipped: 0 };
+  const stats = { paused: false, claimed: 0, checked: 0, alerted: 0, failed: 0 };
   try {
     const deadline = clock() + budgetMs;
     if (!(await featureOn(db, 'saved_search_alerts'))) { stats.paused = true; return stats; }
-    const { data, error } = await db.rpc('hg_claim_saved_search_alerts', { p_limit: limit });
-    if (error || !Array.isArray(data)) { stats.failed = 1; return stats; }
-    const claims = data.filter(c => c && c.search_id && c.claim_id).slice(0, limit);
-    stats.claimed = claims.length;
-    for (const claim of claims) {
-      const left = deadline - clock();
-      if (left <= 0) { stats.skipped += 1; continue; }
+    // The longest check of this run is the best guess at the next one's length.
+    let needed = Math.min(SWEEP_MIN_CHECK_MS, budgetMs / 3);
+    while (stats.claimed < limit) {
+      const started = clock();
+      const left = deadline - started;
+      if (left < needed) break;
+      const { data, error } = await db.rpc('hg_claim_saved_search_alerts', { p_limit: 1 });
+      if (error || !Array.isArray(data)) { stats.failed += 1; break; }
+      const claim = data[0];
+      if (!claim?.search_id || !claim.claim_id) break;
+      stats.claimed += 1;
       try {
-        const result = await within(checkOne(db, claim, discover, clock()), left);
+        const result = await within(checkOne(db, claim, discover, started), deadline - clock());
         stats.checked += 1;
         if (result.alerted === true) stats.alerted += 1;
       } catch {
         stats.failed += 1;
       }
+      needed = Math.max(needed, clock() - started);
     }
   } catch {
     stats.failed += 1;

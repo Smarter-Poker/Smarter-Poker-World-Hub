@@ -57,6 +57,7 @@ const ALLOWED = {
     'pages/api/live/room-camera.js': { cap: WRITE, worst: 8, how: 'one status call every 8 s before the camera is active, every 15 s after' },
     'pages/api/poker/engine/tables.js': { cap: 60, worst: 8, how: 'lobby list every 8 s' },
     'pages/api/poker/leaderboards.js': { cap: READ, worst: 1, how: 'refresh every 60 s' },
+    'pages/api/hub/my-games.js': { cap: 600, worst: 2, how: 'Hub games strip once a minute while the Hub is on screen (FRESH_MS), and once on return after a minute away' },
     'pages/api/poker/live-tables.js': { cap: READ, worst: 9, how: 'live feed every 2 min, lobby map every 15 min, one read per compared room (4 at most), one per submitted search' },
     'pages/api/poker/platform-counts.js': { cap: READ, worst: 61, how: 'live count re-read at most once a second after a live update (60), lobby every 5 min (1)' },
     'pages/api/poker/scraper-health.js': { cap: READ, worst: 2, how: 'dashboard every 30 s' },
@@ -81,6 +82,11 @@ const ALLOWED = {
     'pages/api/pwa/prompt-status.js': { cap: WRITE, worst: 3, how: 'one record per prompt outcome (later, installed, standalone); the timer only decides when to show the prompt' },
     'pages/api/store/diamond-transactions.js': { cap: READ, worst: 20, how: 'one extra first-page read when a balance change lands during a read; bounded by balance changes, a purchase or gift every 3 s at the very most' },
     'pages/api/sandbox/[...path].js': { cap: READ, worst: 4, how: 'reads only: each panel (leaderboard, session stats twice, macro analysis) at most once a minute (useThrottledRefresh). The drill write, coach-result, has its own computed cap in src/lib/sandbox/quickDrillBudget.mjs' },
+
+    'pages/api/home-games/tables/index.js': { cap: READ, worst: 7, how: 'seat picker asks again every 10 s only while its last refresh got no answer (GET tables)' },
+    'pages/api/home-games/album.js': { cap: READ, worst: 7, how: 'private album asks again every 10 s only while its last refresh got no answer (the list action, a read)' },
+    'pages/api/commander/home-games/groups/[id].js': { cap: READ, worst: 7, how: 'room page asks again every 10 s only while its last refresh got no answer' },
+    'pages/api/commander/home-games/[id]/posts.js': { cap: READ, worst: 7, how: 'room page asks again every 10 s only while its last refresh got no answer' },
 
     // ── debounces and delayed one-shots ──
     'pages/api/calls/cancel.js': { cap: WRITE, worst: 2, how: 'one cancel when a ring times out (CALL_RING_TIMEOUT_MS); the timer is a ring timeout, not a debounce' },

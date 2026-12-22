@@ -27,7 +27,9 @@ async function handler(req, res) {
       rows.push(...data);
       if (data.length < PAGE) break;
     }
-    return res.status(200).json(navigationReport(rows));
+    const notes = await db.from('hub_looking_for').select('day,words').gt('day', since).order('id', { ascending: false }).limit(100);
+    if (notes.error) throw notes.error;
+    return res.status(200).json({ ...navigationReport(rows), notes: notes.data });
   } catch {
     return res.status(503).json({ error: 'Report Unavailable' });
   }

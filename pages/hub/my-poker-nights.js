@@ -13,6 +13,7 @@ import OpenSeatsNearby from '../../src/components/home-games/OpenSeatsNearby';
 import { getLocalDateKey, playerSchedule } from '../../src/lib/home-games/playerSchedule.mjs';
 import styles from '../../src/components/home-games/HomeGameLineup.module.css';
 import { supabase } from '../../src/lib/supabase';
+import { MAY_HAVE_CHANGED, isNoAnswer } from '../../src/lib/home-games/keepLastRead.mjs';
 import { openInvitations, invitationTitle, invitationDetail, invitationRequest } from '../../src/lib/home-games/myInvitations.mjs';
 
 // Invitations addressed to this player (hg_my_nights.invitations), answered
@@ -21,23 +22,24 @@ function Invitations({list,refresh}) {
   const [busy,setBusy]=useState('');
   const [notice,tell]=useState('');
   const items=openInvitations(list);
-  if (!items.length) return null;
+  if (!items.length && !notice) return null;
   async function answer(item,choice) {
     const request=invitationRequest(item,choice);
     if (!request || busy) return;
     if (choice==='accept' && !window.confirm('Accept '+invitationTitle(item)+'?')) return;
     setBusy(item.id);tell('');
     try {
-      const {error}=await supabase.rpc('hg_lineup_action',request);
-      if (error) throw error;
+      const {error,status}=await supabase.rpc('hg_lineup_action',request);
+      if (error) throw Object.assign(new Error(error.message),{code:error.code,status});
       tell(choice==='accept'?'Accepted. Your Seat Is Updated.':'Declined.');
       window.dispatchEvent(new Event('home-lineup-updated'));
-    } catch {
-      tell('This Invitation Changed Or Expired. Refresh To See The Latest.');
+    } catch (failure) {
+      tell(isNoAnswer(failure) ? 'Your Answer Could Not Be Confirmed. Check Your Seat Before Answering Again.' :
+        'This Invitation Changed Or Expired. Your Answer Was Not Recorded.');
     } finally { setBusy(''); refresh(); }
   }
   return <section aria-label="Invitations For You">
-    <h2>Invitations For You · {items.length}</h2>
+    <h2>Invitations For You{items.length?' · '+items.length:''}</h2>
     {items.map(i=><article key={i.kind+i.id}>
       <strong>{invitationTitle(i)}</strong>
       <p>{invitationDetail(i)}{i.until?' · Answer By '+new Date(i.until).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}</p>
@@ -65,7 +67,7 @@ function Schedule({userId}) {
   const [focus,open]=useState(null);
   const [tab,choose]=useState('Upcoming');
   const [preferences,select]=useState('');
-  const {events,rooms,invitations,error,offline,refresh}=usePokerNights(userId);
+  const {events,rooms,invitations,error,offline,stale,refresh}=usePokerNights(userId);
   if (error) return <div role="alert">Schedule Unavailable. <button onClick={refresh}>Try Again</button></div>;
   if (!events) return <p role="status">Loading Your Schedule...</p>;
   const pending=rooms.filter(g=>g.pending);
@@ -79,6 +81,7 @@ function Schedule({userId}) {
   const groups=events.map(e=>({id:e.group_id,club_code:e.club_code}));
   return <>
     {offline && <p role="status">Offline. Showing Your Last Schedule, It May Have Changed. Reconnect To Update.</p>}
+    {stale && <p role="status">{MAY_HAVE_CHANGED}</p>}
     {next && <article className={styles.featured}>
       <strong>{next.queue==='offered'?'Your Seat Offer':next.status==='in_progress'?'Playing Now':next.scheduled_date===getLocalDateKey(next.zone)?'You’re Playing Tonight':'Your Next Game'}</strong>
       <h2>{next.title}</h2>

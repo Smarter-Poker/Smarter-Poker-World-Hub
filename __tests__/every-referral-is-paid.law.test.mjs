@@ -12,6 +12,11 @@
  * 20261017223126_a_referral_is_recorded_and_paid_when_the_new_player_confirms,
  * pinned there by tests/every-referral-is-paid.law.test.ts. These pins keep
  * every World Hub door feeding it.
+ *
+ * 2026-12-22 (owner): the reward is released only once the new player has
+ * verified phone and email and joined the KINGS CLUB. The database decides that
+ * (smarter_private.referral_waiting_on, Club Arena 20261222202526); these pins
+ * keep every promise a player reads saying so.
  */
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
@@ -100,4 +105,17 @@ test('players are told the rule that is actually paid', () => {
     assert.doesNotMatch(crewCard, /bonusPerReferral \|\| 100\}/);
     const growth = read('src/components/social/ViralGrowthModule.js');
     assert.doesNotMatch(growth, /Both You And Your Friend Earn 500/);
+    const RULE = /once they verify phone and email and join the KINGS CLUB/i;
+    for (const file of [
+        'src/components/diamonds/DiamondRewardTracker.tsx',
+        'src/components/social/ReferralCrewCard.js',
+        'src/components/social/ViralGrowthModule.js',
+        'src/components/ui/InviteFriendsModal.jsx',
+        'src/config/hamburgerMenus.js',
+    ]) {
+        const source = read(file);
+        assert.match(source, RULE, `${file} says when a referral pays`);
+        assert.doesNotMatch(source, /(moment|soon as) they confirm their email|diamonds? (on|per) signup|for every friend who signs up/i, `${file} promises the retired rule`);
+    }
+    assert.match(read('src/config/diamondRewards.js'), /verified their phone and email and joined the KINGS CLUB\. 500 Diamonds to you/);
 });

@@ -1,7 +1,9 @@
+import '../../../src/components/magazine/magazine-print.css';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import NewsletterCaptureBar from '../../../src/components/news/NewsletterCaptureBar.js';
+import MagazineLiveEditionStrip from '../../../src/components/magazine/MagazineLiveEditionStrip.js';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import {
     FALLBACK_MAGAZINE_IMAGE,
@@ -86,11 +88,13 @@ export async function getServerSideProps({ res }) {
     res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
 
     let issues = [];
+    let liveBoard = null;
     const previewIssue = null;
 
+    let sb = null;
     try {
         const { createClient } = await import('../../../src/lib/supabaseServerClient.js');
-        const sb = createClient();
+        sb = createClient();
 
         const { data: publishedRows } = await sb
             .from('magazine_issues')
@@ -110,12 +114,24 @@ export async function getServerSideProps({ res }) {
         console.warn('[magazine/index] SSR fallback:', err?.message || err);
     }
 
+    // The Live Edition strip: this week and next week, from the vault. Loaded on
+    // its own so a failed issue read never hides it (and the reverse).
+    if (sb) {
+        try {
+            const { loadWeekBoard } = await import('../../../src/lib/magazine/magazineWeekBoard.mjs');
+            liveBoard = JSON.parse(JSON.stringify(await loadWeekBoard(sb, { now: new Date() })));
+        } catch (boardErr) {
+            console.warn('[magazine/index] live board skipped:', boardErr?.message || boardErr);
+        }
+    }
+
     const fallbackPeriod = currentIssuePeriod();
 
     return {
         props: {
             issues,
             previewIssue,
+            liveBoard,
             fallbackPeriod,
             fallbackPeriodLabel: formatPeriodLabel(fallbackPeriod),
         },
@@ -130,6 +146,7 @@ const DEPARTMENT_FILTERS = [
 export default function SmarterPokerMagazineNewsstandPage({
     issues = [],
     previewIssue = null,
+    liveBoard = null,
     fallbackPeriod = '2026-11',
     fallbackPeriodLabel = 'November 2026',
 }) {
@@ -673,6 +690,8 @@ export default function SmarterPokerMagazineNewsstandPage({
                             </div>
                         </div>
                     </section>
+
+                    <MagazineLiveEditionStrip board={liveBoard} />
 
                     <div style={{ marginBottom: '28px' }}>
                         <NewsletterCaptureBar variant="inline" alwaysVisible pathname="/hub/magazine" source="capture:magazine" />
