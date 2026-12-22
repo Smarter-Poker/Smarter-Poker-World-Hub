@@ -81,6 +81,30 @@ export function refusalPage(referer) {
     } catch { return 'unknown'; }
 }
 
+// RATELIMIT-REFUSAL-CLIENT-KIND-1 (2026-12-22). A request with no page (no
+// Referer) is not one of our pages asking. /api/poker/series was refused 67
+// and 83 times on 2026-12-21 and 22 with page "unknown", and nothing kept
+// could say whether that was a search crawler, a script or a browser, so the
+// question "is this a crawler?" had no answer. The kind of client is now kept
+// in place of "unknown": one of four words, never the User-Agent itself.
+const CRAWLER = /bot\b|bot[/;) ]|crawl|spider|slurp|archiver|preview|facebookexternalhit|bingpreview|lighthouse|pagespeed|headless|gptbot|chatgpt|claude|anthropic|perplexity|ccbot|bytespider|amazonbot|applebot|duckduck|yandex|baidu|semrush|ahrefs|mj12|dotbot|petalbot/i;
+const SCRIPT = /^(?:curl|wget|python|node|undici|axios|go-http-client|okhttp|java|ruby|php|libwww|postman|insomnia|httpie|got |deno|bun|aiohttp|httpx|guzzle|scrapy|restsharp|dart)/i;
+
+/** What kind of client a User-Agent says it is: 'crawler', 'script', 'browser' or 'unnamed'. */
+export function refusalClient(userAgent) {
+    const agent = typeof userAgent === 'string' ? userAgent.trim() : '';
+    if (!agent) return 'unnamed';
+    if (CRAWLER.test(agent)) return 'crawler';
+    if (SCRIPT.test(agent)) return 'script';
+    return /^Mozilla\//.test(agent) ? 'browser' : 'script';
+}
+
+/** Where a refusal came from: its page, or for a request with no page the kind of client. */
+export function refusalOrigin(source) {
+    const page = refusalPage(source?.page);
+    return page === 'unknown' && source && 'agent' in source ? `no-page:${refusalClient(source.agent)}` : page;
+}
+
 async function sendSources(send, url, key) {
     if (sources.size === 0) return;
     const rows = [...sources.entries()].slice(0, MAX_ROWS).map(([name, n]) => {
@@ -240,7 +264,7 @@ export function noteRefusal(route, cap, deps = {}, source = null) {
         const slot = state.pending.has(name) || state.pending.size < MAX_PENDING_KEYS ? name : `other${SEPARATOR}other`;
         state.pending.set(slot, (state.pending.get(slot) || 0) + 1);
         if (source && slot === name) {
-            const from = `${name}${SEPARATOR}${refusalPage(source.page)}${SEPARATOR}${source.signedIn ? 'in' : 'out'}`;
+            const from = `${name}${SEPARATOR}${refusalOrigin(source)}${SEPARATOR}${source.signedIn ? 'in' : 'out'}`;
             if (sources.has(from) || sources.size < MAX_SOURCE_KEYS) sources.set(from, (sources.get(from) || 0) + 1);
         }
         // A proven account only, and never a sampled beacon.

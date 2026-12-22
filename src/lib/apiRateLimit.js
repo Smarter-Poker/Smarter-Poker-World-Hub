@@ -323,7 +323,7 @@ export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '', sample
         // Which page sent it and whether the caller was signed in go to the
         // refusal-source record (ids are removed from both before they are kept).
         const bearer = typeof req.headers?.authorization === 'string' && req.headers.authorization.startsWith('Bearer ');
-        noteRefusal(req.url, capLabel(rep.max), {}, { page: req.headers?.referer, signedIn: Boolean(account) || bearer, account: account && !sampled ? account : null });
+        noteRefusal(req.url, capLabel(rep.max), {}, { page: req.headers?.referer, signedIn: Boolean(account) || bearer, account: account && !sampled ? account : null, agent: req.headers?.['user-agent'] });
         // `account` reaches the 14-day per-player record only when the token was
         // PROVEN and the call is not sampled (RATELIMIT-REFUSALS-NAME-THE-PLAYER-1).
     }
