@@ -1,6 +1,8 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { MAGAZINE_MASTHEAD, MAGAZINE_SITE_URL } from '../../../src/lib/magazine/magazineSchema.mjs';
+import BankrollImageHeader from '../../../src/components/bankroll/BankrollImageHeader';
+import styles from '../../../src/components/magazine/MagazineLive.module.css';
 
 /**
  * The Live Edition (/hub/magazine/live): the month's issue as it is being
@@ -42,33 +44,25 @@ export async function getServerSideProps({ res }) {
     return { props: { board: board ? JSON.parse(JSON.stringify(board)) : null, latestIssue } };
 }
 
-const C = {
-    ink: '#05070a',
-    navy: '#0b1520',
-    card: '#102131',
-    rim: '#1b2c3d',
-    teal: '#4fc1b3',
-    blue: '#60a5fa',
-    soft: '#9fb3c8',
-    white: '#ffffff',
+const LIVE_HEADER_ART = {
+    scene: '/images/smarterdesign/headers/news-scene.webp',
+    seal: '/images/magazine/brain-mark.webp',
 };
 
-const PANEL = {
-    background: `linear-gradient(160deg, #13283b 0%, ${C.navy} 46%, #08111a 100%)`,
-    border: `1px solid ${C.rim}`,
-    boxShadow: '0 1px 0 rgba(255,255,255,0.06) inset, 0 -1px 0 rgba(0,0,0,0.6) inset, 0 18px 40px rgba(0,0,0,0.55)',
-    borderRadius: 0,
-};
-
-const KICKER = {
-    color: C.teal,
-    fontSize: '11.5px',
-    fontWeight: 800,
-    letterSpacing: '2.4px',
-    textTransform: 'uppercase',
-};
-
-const SERIF = "Georgia, 'Times New Roman', serif";
+const LIVE_FAQS = [
+    {
+        question: 'How Often Does The Live Edition Change?',
+        answer: 'Poker news and results are collected every few hours, and new Smarter.Poker features are written up twice a day. Each visit shows the latest.',
+    },
+    {
+        question: 'What Happens On The 1st?',
+        answer: 'The month\u2019s pages are bound into the printed issue. It is released online when it passes every quality check, with a PDF you can download.',
+    },
+    {
+        question: 'What Is The Difference Between This Week And Next Week?',
+        answer: 'This Week covers the past seven days of news, final tables, features and videos. Next Week lists the live series running or starting in the next seven days.',
+    },
+];
 
 function updatedLabel(iso) {
     const t = Date.parse(iso || '');
@@ -86,198 +80,118 @@ function isExternal(url) {
     return /^https?:\/\//i.test(String(url || '')) && !String(url).startsWith(MAGAZINE_SITE_URL);
 }
 
-function StoryLink({ url, children, style }) {
-    if (!url) return <span style={style}>{children}</span>;
+function StoryLink({ url, children, className = styles.link }) {
+    if (!url) return <span className={className}>{children}</span>;
     if (isExternal(url)) {
         return (
-            <a href={url} target="_blank" rel="noopener noreferrer nofollow" style={style}>
+            <a href={url} target="_blank" rel="noopener noreferrer nofollow" className={className}>
                 {children}
             </a>
         );
     }
     return (
-        <Link href={url} style={style}>
+        <Link href={url} className={className}>
             {children}
         </Link>
     );
 }
 
-function SectionHeading({ kicker, title, range }) {
+function Photo({ src, alt = '' }) {
+    if (!src) return null;
+    return <img className={styles.photo} src={src} alt={alt} loading="lazy" decoding="async" />;
+}
+
+function PanelHead({ kicker, title, range, id }) {
     return (
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', margin: '0 0 16px 0' }}>
+        <div className={styles.head}>
             <div>
-                <div style={KICKER}>{kicker}</div>
-                <h2 style={{ margin: '4px 0 0 0', fontFamily: SERIF, fontSize: 'clamp(24px, 3.4vw, 32px)', fontWeight: 900, color: C.white, lineHeight: 1.15 }}>
+                <p className={styles.kicker}>{kicker}</p>
+                <h2 id={id} className={styles.title}>
                     {title}
                 </h2>
             </div>
-            {range ? (
-                <span
-                    style={{
-                        border: `1px solid ${C.teal}`,
-                        color: C.teal,
-                        padding: '5px 12px',
-                        fontSize: '12.5px',
-                        fontWeight: 800,
-                        letterSpacing: '0.6px',
-                        background: 'rgba(79,193,179,0.08)',
-                        boxShadow: '0 0 14px rgba(79,193,179,0.22)',
-                    }}
-                >
-                    {range}
-                </span>
-            ) : null}
+            {range ? <span className={`sd-metric ${styles.range}`}>{range}</span> : null}
         </div>
     );
 }
 
-function SubHeading({ children }) {
-    return (
-        <h3
-            style={{
-                margin: '26px 0 12px 0',
-                fontSize: '13px',
-                fontWeight: 900,
-                letterSpacing: '2px',
-                textTransform: 'uppercase',
-                color: C.blue,
-                borderBottom: `1px solid ${C.rim}`,
-                paddingBottom: '8px',
-            }}
-        >
-            {children}
-        </h3>
-    );
-}
-
-function Empty({ children }) {
-    return <p style={{ margin: 0, color: C.soft, fontSize: '14.5px', lineHeight: 1.6 }}>{children}</p>;
+function storyMeta(s) {
+    return [s.source, s.dayLabel].filter(Boolean).join(' \u2022 ');
 }
 
 function LeadStory({ story }) {
     return (
-        <article style={{ ...PANEL, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', overflow: 'hidden' }}>
-            {story.imageUrl ? (
-                <div style={{ minHeight: '240px', background: `${C.ink} center / cover no-repeat url("${story.imageUrl}")` }} role="img" aria-label={story.headline} />
-            ) : null}
-            <div style={{ padding: '24px 26px' }}>
-                <div style={{ ...KICKER, color: C.blue }}>
-                    {[story.source, story.dayLabel].filter(Boolean).join(' \u2022 ')}
-                </div>
-                <h3 style={{ margin: '8px 0 10px 0', fontFamily: SERIF, fontSize: 'clamp(22px, 3vw, 28px)', lineHeight: 1.2, color: C.white }}>
-                    <StoryLink url={story.url} style={{ color: C.white, textDecoration: 'none' }}>
-                        {story.headline}
-                    </StoryLink>
+        <article className={styles.lead}>
+            {story.imageUrl ? <Photo src={story.imageUrl} alt={story.headline} /> : null}
+            <div>
+                <div className={styles.meta}>{storyMeta(story)}</div>
+                <h3 className={styles.leadTitle}>
+                    <StoryLink url={story.url}>{story.headline}</StoryLink>
                 </h3>
-                {story.deck ? <p style={{ margin: '0 0 14px 0', color: '#c9d6e3', fontSize: '15.5px', lineHeight: 1.65 }}>{story.deck}</p> : null}
+                {story.deck ? <p className={styles.deck}>{story.deck}</p> : null}
                 {story.url ? (
-                    <StoryLink url={story.url} style={{ color: C.teal, fontWeight: 800, fontSize: '13.5px', textDecoration: 'none' }}>
-                        Read The Full Story &rarr;
-                    </StoryLink>
+                    <div className={styles.actions}>
+                        <StoryLink url={story.url} className="sd-button">
+                            Read The Full Story &rarr;
+                        </StoryLink>
+                    </div>
                 ) : null}
             </div>
         </article>
     );
 }
 
-function NewsCard({ story }) {
+function Story({ story }) {
     return (
-        <article style={{ ...PANEL, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            {story.imageUrl ? (
-                <div style={{ aspectRatio: '16 / 9', background: `${C.ink} center / cover no-repeat url("${story.imageUrl}")` }} role="img" aria-label={story.headline} />
-            ) : null}
-            <div style={{ padding: '16px 18px 18px 18px', display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
-                <div style={{ fontSize: '11.5px', fontWeight: 800, letterSpacing: '1.4px', textTransform: 'uppercase', color: C.blue }}>
-                    {[story.source, story.dayLabel].filter(Boolean).join(' \u2022 ')}
-                </div>
-                <h4 style={{ margin: 0, fontFamily: SERIF, fontSize: '18px', lineHeight: 1.3, color: C.white }}>
-                    <StoryLink url={story.url} style={{ color: C.white, textDecoration: 'none' }}>
-                        {story.headline}
-                    </StoryLink>
-                </h4>
-                {story.deck ? <p style={{ margin: 0, color: C.soft, fontSize: '14px', lineHeight: 1.6 }}>{story.deck}</p> : null}
-            </div>
+        <article className={styles.story}>
+            {story.imageUrl ? <Photo src={story.imageUrl} alt={story.headline} /> : null}
+            <div className={styles.meta}>{storyMeta(story)}</div>
+            <h3 className={styles.storyTitle}>
+                <StoryLink url={story.url}>{story.headline}</StoryLink>
+            </h3>
+            {story.deck ? <p className={styles.deck}>{story.deck}</p> : null}
         </article>
     );
 }
 
-function FeatureCard({ note }) {
+function FeatureRow({ note }) {
     return (
-        <article style={{ ...PANEL, padding: '18px 20px', borderLeft: `3px solid ${C.teal}` }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <span
-                    style={{
-                        background: C.teal,
-                        color: C.ink,
-                        fontSize: '11px',
-                        fontWeight: 900,
-                        letterSpacing: '1.2px',
-                        textTransform: 'uppercase',
-                        padding: '3px 9px',
-                    }}
-                >
-                    {note.area}
-                </span>
-                <span style={{ color: C.soft, fontSize: '12.5px', fontWeight: 700 }}>Shipped {note.dayLabel}</span>
+        <li className={styles.row}>
+            <div className={styles.rowTop}>
+                <span className={styles.area}>{note.area}</span>
+                <span className={styles.shipped}>Shipped {note.dayLabel}</span>
             </div>
-            <h4 style={{ margin: '10px 0 6px 0', fontFamily: SERIF, fontSize: '19px', lineHeight: 1.3, color: C.white }}>{note.title}</h4>
-            <p style={{ margin: '0 0 10px 0', color: '#c9d6e3', fontSize: '14.5px', lineHeight: 1.6 }}>{note.summary}</p>
+            <h3 className={styles.featureTitle}>{note.title}</h3>
+            <p className={styles.deck}>{note.summary}</p>
             {note.writeup ? (
-                <details>
-                    <summary style={{ cursor: 'pointer', color: C.blue, fontWeight: 800, fontSize: '13.5px' }}>Read The Write-Up</summary>
-                    <div style={{ marginTop: '10px' }}>
-                        {note.writeup
-                            .split(/\n{2,}/)
-                            .filter(Boolean)
-                            .map((para, i) => (
-                                <p key={i} style={{ margin: '0 0 10px 0', color: C.soft, fontSize: '14.5px', lineHeight: 1.7 }}>
-                                    {para}
-                                </p>
-                            ))}
-                    </div>
+                <details className={styles.writeup}>
+                    <summary>Read The Write-Up</summary>
+                    {note.writeup
+                        .split(/\n{2,}/)
+                        .filter(Boolean)
+                        .map((para, i) => (
+                            <p key={i}>{para}</p>
+                        ))}
                 </details>
             ) : null}
-            <Link href={note.path || '/hub'} style={{ display: 'inline-block', marginTop: '8px', color: C.teal, fontWeight: 800, fontSize: '13.5px', textDecoration: 'none' }}>
-                Try It On Smarter.Poker &rarr;
-            </Link>
-        </article>
+            <div className={styles.actions}>
+                <Link href={note.path || '/hub'} className="sd-button sd-primary">
+                    Try It On Smarter.Poker &rarr;
+                </Link>
+            </div>
+        </li>
     );
 }
 
 function SeriesRow({ s }) {
     return (
-        <li
-            style={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(120px, 160px) 1fr',
-                gap: '14px',
-                alignItems: 'center',
-                padding: '14px 0',
-                borderBottom: `1px solid ${C.rim}`,
-            }}
-        >
-            <span
-                style={{
-                    color: C.teal,
-                    fontWeight: 900,
-                    fontSize: '13px',
-                    letterSpacing: '0.4px',
-                    border: `1px solid ${C.rim}`,
-                    background: C.ink,
-                    padding: '6px 8px',
-                    textAlign: 'center',
-                    boxShadow: '0 1px 0 rgba(255,255,255,0.05) inset',
-                }}
-            >
-                {s.dateLabel}
-            </span>
+        <li className={styles.series}>
+            <span className={`sd-metric ${styles.date}`}>{s.dateLabel}</span>
             <div>
-                <StoryLink url={s.url} style={{ color: C.white, fontWeight: 800, fontSize: '15.5px', textDecoration: 'none', fontFamily: SERIF }}>
-                    {s.name}
-                </StoryLink>
-                <div style={{ color: C.soft, fontSize: '13.5px', marginTop: '3px' }}>
-                    {[s.venue, s.place, s.gameType].filter(Boolean).join(' \u2022 ')}
+                <div className={styles.seriesName}>
+                    <StoryLink url={s.url}>{s.name}</StoryLink>
                 </div>
+                <div className={styles.small}>{[s.venue, s.place, s.gameType].filter(Boolean).join(' \u2022 ')}</div>
             </div>
         </li>
     );
@@ -322,192 +236,138 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
                 />
             </Head>
 
-            <main
-                style={{
-                    minHeight: '100vh',
-                    background: `radial-gradient(1200px 600px at 50% -200px, #12304a 0%, ${C.ink} 62%)`,
-                    color: C.white,
-                    padding: '32px 16px 120px 16px',
-                    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-                }}
-            >
-                <div style={{ maxWidth: '1120px', margin: '0 auto' }}>
-                    <nav aria-label="Breadcrumb" style={{ marginBottom: '14px' }}>
-                        <Link href="/hub/magazine" style={{ color: C.blue, fontWeight: 800, fontSize: '13.5px', textDecoration: 'none' }}>
-                            &larr; Magazine Newsstand
-                        </Link>
-                    </nav>
-
-                    <header style={{ ...PANEL, padding: '26px 28px', marginBottom: '28px', position: 'relative', overflow: 'hidden' }}>
-                        <div
-                            aria-hidden="true"
-                            style={{
-                                position: 'absolute',
-                                left: 0,
-                                right: 0,
-                                top: 0,
-                                height: '3px',
-                                background: `linear-gradient(90deg, transparent, ${C.teal}, ${C.blue}, transparent)`,
-                                boxShadow: `0 0 18px ${C.teal}`,
-                            }}
-                        />
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
-                            <span style={KICKER}>{MAGAZINE_MASTHEAD} &bull; The Live Edition</span>
-                            <span
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    fontSize: '11.5px',
-                                    fontWeight: 900,
-                                    letterSpacing: '1.4px',
-                                    textTransform: 'uppercase',
-                                    color: C.white,
-                                    background: 'rgba(96,165,250,0.14)',
-                                    border: `1px solid ${C.blue}`,
-                                    padding: '3px 10px',
-                                }}
-                            >
-                                <span
-                                    aria-hidden="true"
-                                    style={{ width: '8px', height: '8px', borderRadius: '50%', background: C.teal, boxShadow: `0 0 10px ${C.teal}` }}
-                                />
+            <main className={`smarterdesign ${styles.page}`} data-magazine-live="">
+                <div className={styles.wrap}>
+                    <BankrollImageHeader
+                        art="news"
+                        artwork={LIVE_HEADER_ART}
+                        section="magazine-live"
+                        title="The Live Edition"
+                        titleId="magazine-live-title"
+                        parent={`${MAGAZINE_MASTHEAD}${issueLabel ? ` \u2022 The ${issueLabel} Issue` : ''}`}
+                        back={{ href: '/hub/magazine', label: 'Back To The Newsstand' }}
+                        faqs={LIVE_FAQS}
+                        helpContent={
+                            <p>
+                                The Live Edition is this month&rsquo;s issue as it is being made. Every story, final table and new Smarter.Poker feature lands
+                                here first, and the finished issue prints on the 1st.
+                            </p>
+                        }
+                    >
+                        <div className={styles.status}>
+                            <span className={styles.live}>
+                                <span className={styles.dot} aria-hidden="true" />
                                 Updated Daily
                             </span>
+                            {updated ? <span>Last Updated {updated} Central</span> : null}
+                            {printsOn ? <span>Prints {printsOn}</span> : null}
                         </div>
-                        <h1 style={{ margin: '0 0 10px 0', fontFamily: SERIF, fontSize: 'clamp(30px, 4.6vw, 44px)', fontWeight: 900, lineHeight: 1.1 }}>
-                            This Week And Next Week In Poker
-                        </h1>
-                        <p style={{ margin: 0, color: C.soft, fontSize: '15.5px', lineHeight: 1.6, maxWidth: '820px' }}>
-                            {issueLabel
-                                ? `The ${issueLabel} Issue As It Is Being Made. Every Story, Result And New Smarter.Poker Feature Lands Here First, And The Finished Issue Prints On ${printsOn}.`
-                                : 'The Month\u2019s Issue As It Is Being Made. Every Story, Result And New Smarter.Poker Feature Lands Here First.'}
-                        </p>
-                        {updated ? (
-                            <p style={{ margin: '10px 0 0 0', color: C.teal, fontSize: '13px', fontWeight: 700 }}>Last Updated {updated} Central</p>
-                        ) : null}
-                    </header>
+                    </BankrollImageHeader>
 
                     {!board ? (
-                        <section style={{ ...PANEL, padding: '24px 26px' }}>
-                            <Empty>The Live Edition Is Refreshing. Please Check Back In A Few Minutes.</Empty>
+                        <section className={`sd-panel ${styles.panel}`}>
+                            <p className={styles.empty}>The Live Edition Is Refreshing. Please Check Back In A Few Minutes.</p>
                         </section>
                     ) : (
                         <>
-                            <section aria-label="This Week" style={{ marginBottom: '40px' }}>
-                                <SectionHeading kicker="The Rail" title="This Week" range={tw.rangeLabel} />
-                                {lead ? <LeadStory story={lead} /> : <Empty>The First Stories Of The Week Are On Their Way.</Empty>}
+                            <section className={`sd-panel ${styles.panel}`} aria-labelledby="live-this-week">
+                                <PanelHead id="live-this-week" kicker="The Rail" title="This Week" range={tw.rangeLabel} />
+                                {lead ? <LeadStory story={lead} /> : <p className={styles.empty}>The First Stories Of The Week Are On Their Way.</p>}
                                 {moreNews.length ? (
-                                    <div
-                                        style={{
-                                            display: 'grid',
-                                            gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-                                            gap: '18px',
-                                            marginTop: '18px',
-                                        }}
-                                    >
+                                    <div className={styles.grid}>
                                         {moreNews.map((s) => (
-                                            <NewsCard key={s.id} story={s} />
+                                            <Story key={s.id} story={s} />
                                         ))}
                                     </div>
-                                ) : null}
-
-                                <SubHeading>{tw.featuresFallback ? 'Latest On Smarter.Poker This Month' : 'New On Smarter.Poker This Week'}</SubHeading>
-                                {tw.features?.length ? (
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
-                                        {tw.features.map((n) => (
-                                            <FeatureCard key={n.id} note={n} />
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <Empty>New Features Land Here The Day They Ship.</Empty>
-                                )}
-
-                                {tw.results?.length ? (
-                                    <>
-                                        <SubHeading>Final Tables This Week</SubHeading>
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '14px' }}>
-                                            {tw.results.map((r) => (
-                                                <article key={r.id} style={{ ...PANEL, padding: '14px 16px' }}>
-                                                    <div style={{ color: C.blue, fontSize: '11.5px', fontWeight: 800, letterSpacing: '1.2px', textTransform: 'uppercase' }}>
-                                                        {r.dayLabel}
-                                                    </div>
-                                                    <StoryLink url={r.url} style={{ display: 'block', margin: '6px 0 4px 0', color: C.white, fontWeight: 800, fontSize: '15px', textDecoration: 'none' }}>
-                                                        {r.headline}
-                                                    </StoryLink>
-                                                    <div style={{ color: C.soft, fontSize: '13.5px', lineHeight: 1.5 }}>{r.deck}</div>
-                                                </article>
-                                            ))}
-                                        </div>
-                                    </>
-                                ) : null}
-
-                                {tw.videos?.length ? (
-                                    <>
-                                        <SubHeading>New In The Video Library</SubHeading>
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px' }}>
-                                            {tw.videos.map((v) => (
-                                                <StoryLink key={v.id} url={v.url} style={{ ...PANEL, display: 'block', textDecoration: 'none', overflow: 'hidden' }}>
-                                                    {v.imageUrl ? (
-                                                        <div style={{ aspectRatio: '16 / 9', background: `${C.ink} center / cover no-repeat url("${v.imageUrl}")` }} />
-                                                    ) : null}
-                                                    <div style={{ padding: '12px 14px' }}>
-                                                        <div style={{ color: C.white, fontWeight: 800, fontSize: '14.5px' }}>{v.headline}</div>
-                                                        <div style={{ color: C.soft, fontSize: '12.5px', marginTop: '3px' }}>{v.source}</div>
-                                                    </div>
-                                                </StoryLink>
-                                            ))}
-                                        </div>
-                                    </>
                                 ) : null}
                             </section>
 
-                            <section aria-label="Next Week" style={{ ...PANEL, padding: '24px 26px', marginBottom: '32px' }}>
-                                <SectionHeading kicker="Tour Radar" title="Next Week" range={nw.rangeLabel} />
+                            <section className={`sd-panel ${styles.panel}`} aria-labelledby="live-features">
+                                <PanelHead
+                                    id="live-features"
+                                    kicker="New On Smarter.Poker"
+                                    title={tw.featuresFallback ? 'Latest On Smarter.Poker This Month' : 'New On Smarter.Poker This Week'}
+                                />
+                                {tw.features?.length ? (
+                                    <ul className={styles.rows}>
+                                        {tw.features.map((n) => (
+                                            <FeatureRow key={n.id} note={n} />
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className={styles.empty}>New Features Land Here The Day They Ship.</p>
+                                )}
+                            </section>
+
+                            {tw.results?.length || tw.videos?.length ? (
+                                <section className={`sd-panel ${styles.panel}`} aria-labelledby="live-tables">
+                                    <PanelHead id="live-tables" kicker="Results And Video" title="Final Tables And New Videos" />
+                                    <div className={styles.split}>
+                                        {tw.results?.length ? (
+                                            <div>
+                                                <h3 className={styles.sub}>Final Tables This Week</h3>
+                                                {tw.results.map((r) => (
+                                                    <div key={r.id} className={styles.result}>
+                                                        <div className={styles.meta}>{r.dayLabel}</div>
+                                                        <div className={styles.resultTitle}>
+                                                            <StoryLink url={r.url}>{r.headline}</StoryLink>
+                                                        </div>
+                                                        {r.deck ? <div className={styles.small}>{r.deck}</div> : null}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : null}
+                                        {tw.videos?.length ? (
+                                            <div>
+                                                <h3 className={styles.sub}>New In The Video Library</h3>
+                                                {tw.videos.map((v) => (
+                                                    <StoryLink key={v.id} url={v.url} className={styles.video}>
+                                                        {v.imageUrl ? <Photo src={v.imageUrl} alt="" /> : <span />}
+                                                        <span>
+                                                            <span className={styles.resultTitle} style={{ display: 'block', color: '#f2f7ff' }}>
+                                                                {v.headline}
+                                                            </span>
+                                                            <span className={styles.small}>{v.source}</span>
+                                                        </span>
+                                                    </StoryLink>
+                                                ))}
+                                            </div>
+                                        ) : null}
+                                    </div>
+                                </section>
+                            ) : null}
+
+                            <section className={`sd-panel ${styles.panel}`} aria-labelledby="live-next-week">
+                                <PanelHead id="live-next-week" kicker="Tour Radar" title="Next Week" range={nw.rangeLabel} />
                                 {nw.series?.length ? (
-                                    <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                                    <ul className={styles.rows}>
                                         {nw.series.map((s) => (
                                             <SeriesRow key={s.id} s={s} />
                                         ))}
                                     </ul>
                                 ) : (
-                                    <Empty>No Live Series Start In The Next Seven Days.</Empty>
+                                    <p className={styles.empty}>No Live Series Start In The Next Seven Days.</p>
                                 )}
-                                <Link
-                                    href="/hub/events-calendar"
-                                    style={{ display: 'inline-block', marginTop: '16px', color: C.teal, fontWeight: 800, fontSize: '13.5px', textDecoration: 'none' }}
-                                >
-                                    Open The Full Events Calendar &rarr;
-                                </Link>
+                                <div className={styles.actions} style={{ marginTop: '14px' }}>
+                                    <Link href="/hub/events-calendar" className="sd-button">
+                                        Open The Full Events Calendar &rarr;
+                                    </Link>
+                                </div>
                             </section>
                         </>
                     )}
 
                     {latestIssue ? (
-                        <section style={{ ...PANEL, padding: '22px 26px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
+                        <section className={`sd-panel ${styles.panel} ${styles.issue}`} aria-label="Latest Printed Issue">
                             <div>
-                                <div style={KICKER}>Latest Printed Issue &bull; No. {latestIssue.issueNumber}</div>
-                                <div style={{ fontFamily: SERIF, fontSize: '20px', fontWeight: 900, marginTop: '4px' }}>{latestIssue.coverHeadline}</div>
+                                <p className={styles.kicker}>Latest Printed Issue &bull; No. {latestIssue.issueNumber}</p>
+                                <h2 className={styles.title}>{latestIssue.coverHeadline}</h2>
                             </div>
-                            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                                <Link
-                                    href={`/hub/magazine/${latestIssue.slug}`}
-                                    style={{
-                                        background: `linear-gradient(180deg, #5fd3c4 0%, ${C.teal} 55%, #2f9c8f 100%)`,
-                                        color: C.ink,
-                                        fontWeight: 900,
-                                        fontSize: '14px',
-                                        padding: '10px 18px',
-                                        textDecoration: 'none',
-                                        boxShadow: '0 1px 0 rgba(255,255,255,0.5) inset, 0 8px 20px rgba(79,193,179,0.35)',
-                                    }}
-                                >
+                            <div className={styles.actions}>
+                                <Link href={`/hub/magazine/${latestIssue.slug}`} className="sd-button sd-primary">
                                     Read The Issue &rarr;
                                 </Link>
-                                <a
-                                    href={`/api/news/magazine-pdf?issue=${encodeURIComponent(latestIssue.slug)}&download=1`}
-                                    style={{ border: `1px solid ${C.blue}`, color: C.blue, fontWeight: 800, fontSize: '14px', padding: '10px 18px', textDecoration: 'none' }}
-                                >
+                                <a href={`/api/news/magazine-pdf?issue=${encodeURIComponent(latestIssue.slug)}&download=1`} className="sd-button">
                                     Download PDF
                                 </a>
                             </div>

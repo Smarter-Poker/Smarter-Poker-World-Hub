@@ -235,3 +235,48 @@ test('AUTO 6: the Live Edition page and the newsstand strip read the board on th
     assert.match(index, /<MagazineLiveEditionStrip board=\{liveBoard\} \/>/);
     assert.match(index, /\.eq\('status', 'published'\)/);
 });
+
+// AUTO 7 (Dan, 2026-12-22: the Live Edition and its newsstand box were "too
+// flat" for #SmarterDesign). Both are built from the shared #SmarterDesign
+// pieces: one image header with the painted "?" and the return link above it,
+// the chrome .sd-panel rim on every surface, chrome buttons, and inks from the
+// approved palette only. A flat inline-styled rebuild cannot come back.
+function hueOf(hex) {
+    let h = hex.replace('#', '');
+    if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const d = max - min;
+    if (d < 0.12) return null; // greys, navies and steels carry no hue worth judging
+    let hue;
+    if (max === r) hue = ((g - b) / d) % 6;
+    else if (max === g) hue = (b - r) / d + 2;
+    else hue = (r - g) / d + 4;
+    return (hue * 60 + 360) % 360;
+}
+
+test('AUTO 7: the Live Edition and the newsstand box are #SmarterDesign surfaces, never flat', () => {
+    const live = read('pages/hub/magazine/live.js');
+    const strip = read('src/components/magazine/MagazineLiveEditionStrip.js');
+    const css = read('src/components/magazine/MagazineLive.module.css');
+    assert.match(live, /<BankrollImageHeader\b/, 'the page has the one #SmarterDesign image header');
+    assert.equal((live.match(/<BankrollImageHeader\b/g) || []).length, 1, 'exactly one image header');
+    assert.match(live, /back=\{\{ href: '\/hub\/magazine'/, 'the return link sits above the header, through the back prop');
+    assert.match(live, /className=\{`smarterdesign /, 'the page is scoped .smarterdesign');
+    assert.ok((live.match(/sd-panel/g) || []).length >= 4, 'every section is a chrome .sd-panel surface');
+    assert.match(live, /sd-button sd-primary/, 'the primary action is the cobalt chrome button');
+    assert.match(strip, /sd-panel/);
+    assert.match(strip, /sd-button sd-primary/);
+    for (const [name, src] of [['live.js', live], ['strip', strip]]) {
+        assert.doesNotMatch(src, /const PANEL = \{|const C = \{/, `${name}: no private inline palette or flat panel style`);
+        assert.doesNotMatch(src, /Georgia|Times New Roman/, `${name}: titles use the #SmarterDesign condensed type`);
+    }
+    const hexes = [...live.matchAll(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi), ...strip.matchAll(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi), ...css.matchAll(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi)].map((m) => m[0]);
+    const banned = hexes.filter((hex) => {
+        const hue = hueOf(hex);
+        return hue !== null && ((hue >= 20 && hue <= 70) || (hue >= 260 && hue <= 345));
+    });
+    assert.deepEqual(banned, [], 'no yellow, gold, amber, purple or pink ink');
+    assert.doesNotMatch(css, /border:\s*1px solid #1b2c3d/, 'the old flat one-pixel rim is gone');
+});
