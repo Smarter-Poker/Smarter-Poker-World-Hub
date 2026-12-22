@@ -379,9 +379,8 @@ test('/g/[id] and /l/[id] redirect signed-in visitors, preserve attribution, nev
     assert.match(tablePage, /const target = clubArenaTablePath\(id, shareParams\);/);
     assert.match(tablePage, /if \(hasSignedInSession\(window\.localStorage\)\) window\.location\.replace\(target\);/);
     assert.match(tablePage, /if \(inviteCode\) rememberInvite\(inviteCode\);/);
-    assert.match(tablePage, /if \(canonicalInvite && !bot\)/);
-    assert.match(tablePage, /if \(!isInviteFresh\(existing\)\)/);
-    assert.match(tablePage, /res\.setHeader\(\s*'Set-Cookie'/);
+    // The cookie rules run for real in every-shared-link-keeps-its-referrer.law.test.mjs.
+    assert.match(tablePage, /keepSharedInvite\(req, res, shareParams\.i\);/);
     assert.match(tablePage, /\/api\/og\/club-game\?kind=table/);
     assert.match(tablePage, /Create Account &amp; Play/);
     assert.match(tablePage, /Open Table/);
@@ -395,9 +394,8 @@ test('/g/[id] and /l/[id] redirect signed-in visitors, preserve attribution, nev
     assert.match(lightningPage, /const target = clubArenaLightningPath\(id, shareParams\);/);
     assert.match(lightningPage, /if \(hasSignedInSession\(window\.localStorage\)\) window\.location\.replace\(target\);/);
     assert.match(lightningPage, /if \(inviteCode\) rememberInvite\(inviteCode\);/);
-    assert.match(lightningPage, /if \(canonicalInvite && !bot\)/);
-    assert.match(lightningPage, /if \(!isInviteFresh\(existing\)\)/);
-    assert.match(lightningPage, /res\.setHeader\(\s*'Set-Cookie'/);
+    // The cookie rules run for real in every-shared-link-keeps-its-referrer.law.test.mjs.
+    assert.match(lightningPage, /keepSharedInvite\(req, res, i\);/);
     assert.match(lightningPage, /\/api\/og\/club-game\?kind=lightning/);
     assert.match(lightningPage, /Create Account &amp; Play/);
     assert.match(lightningPage, /Open Lightning Game/);
