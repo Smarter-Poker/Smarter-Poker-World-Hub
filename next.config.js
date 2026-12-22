@@ -4902,6 +4902,22 @@ const nextConfig = {
           destination: '/club-commander/global/:city?format=md',
         },
         {
+          source: '/poker-rooms/near-airport.md',
+          destination: '/poker-rooms/near-airport?format=md',
+        },
+        {
+          source: '/poker-rooms/near-airport/:code.md',
+          destination: '/poker-rooms/near-airport/:code?format=md',
+        },
+        {
+          source: '/poker-rooms/24-hour.md',
+          destination: '/poker-rooms/24-hour?format=md',
+        },
+        {
+          source: '/poker-rooms/texas-time-rake-clubs.md',
+          destination: '/poker-rooms/texas-time-rake-clubs?format=md',
+        },
+        {
           source: '/club-commander/states/:state.md',
           destination: '/club-commander/states/:state?format=md',
         },
