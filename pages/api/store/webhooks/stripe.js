@@ -30,8 +30,15 @@ import { VIP_INTRO_OFFER } from '../../../../src/lib/store/vipIntroOffer.mjs';
 import { vipDiscountedAdmissionDecision, VIP_DISCOUNTED_ADMISSION_DENIALS } from '../../../../src/lib/store/vipDiscountedAdmission.mjs';
 import {
     applyVipPromoAward,
+    canCoalesceSettledVipWebhookBurst,
+    extractPaidNonVipStripeCheckout,
+    isPaidStripeCheckoutAlreadySettled,
+    isPlatformFreezeVipDeferral,
     isVipInvoiceAlreadySettled,
+    PAID_CHECKOUT_UNCONFIRMED_ALERT,
+    reconcileWonVipPromoDispute,
     recordVipPromoReversal,
+    resolvePaidStripeCheckoutAlerts,
     resolvePaidVipWebhookAlerts,
     vipMembershipPaymentMatches,
     vipSwitchPaymentMatches,
@@ -288,6 +295,9 @@ export default async function handler(req, res) {
                   claimErr?.message || claimErr
               );
               await alertPaidVipFailure(event, 'claim');
+              if (typeof alertPaidNonVipCheckoutFailure === 'function') {
+                  await alertPaidNonVipCheckoutFailure(event, 'claim');
+              }
               return res.status(503).json({ error: 'Webhook claim unavailable' });
           }
           eventClaimAcquired = claim?.claimed === true;
@@ -316,6 +326,16 @@ export default async function handler(req, res) {
               await forwardCommanderBillingEvent(event, {
                   mint: (secret, payload) => mintRelayTicket(secret, RELAY_PURPOSE_BILLING_EVENT, payload),
               });
+              if (typeof extractPaidNonVipStripeCheckout === 'function'
+                  && typeof resolvePaidStripeCheckoutAlerts === 'function') {
+                  const commanderPaid = extractPaidNonVipStripeCheckout(event);
+                  if (commanderPaid?.keys?.length) {
+                      await resolvePaidStripeCheckoutAlerts({
+                          checkoutKeys: commanderPaid.keys,
+                          eventId: event.id,
+                      });
+                  }
+              }
           } else switch (event.type) {
               case 'checkout.session.completed':
                   await handleCheckoutCompleted(event.data.object);
@@ -335,6 +355,18 @@ export default async function handler(req, res) {
 
               case 'customer.subscription.created':
               case 'customer.subscription.updated': {
+                  const coalescedSub = typeof canCoalesceSettledVipWebhookBurst === 'function'
+                      ? await canCoalesceSettledVipWebhookBurst(getSupabase(), event)
+                      : null;
+                  if (coalescedSub?.coalesced === true) {
+                      if (typeof resolvePaidVipWebhookAlerts === 'function') {
+                          await resolvePaidVipWebhookAlerts({
+                              invoiceId: coalescedSub.invoiceId,
+                              eventId: event.id,
+                          });
+                      }
+                      break;
+                  }
                   const outcome = await handleStripeSubscriptionEvent(event.data.object);
                   const current = outcome?.verifiedInvoice;
                   // The provider read can be newer than this signed update. A stale
@@ -353,9 +385,22 @@ export default async function handler(req, res) {
                   await handleStripeSubscriptionEvent(event.data.object, { deletedEvent: true });
                   break;
 
-              case 'invoice.payment_succeeded':
+              case 'invoice.payment_succeeded': {
+                  const coalescedInv = typeof canCoalesceSettledVipWebhookBurst === 'function'
+                      ? await canCoalesceSettledVipWebhookBurst(getSupabase(), event)
+                      : null;
+                  if (coalescedInv?.coalesced === true) {
+                      if (typeof resolvePaidVipWebhookAlerts === 'function') {
+                          await resolvePaidVipWebhookAlerts({
+                              invoiceId: coalescedInv.invoiceId,
+                              eventId: event.id,
+                          });
+                      }
+                      break;
+                  }
                   await handleInvoicePaymentSucceeded(event.data.object);
                   break;
+              }
 
               case 'invoice.payment_failed':
                   await handleInvoicePaymentFailed(event.data.object);
@@ -431,7 +476,23 @@ export default async function handler(req, res) {
                   console.error(`[stripe-webhook] FAILED TO RELEASE claim on ${event.id} - retries will be skipped:`, releaseErr?.message || releaseErr);
               }
           }
+          const freezeDeferred = Boolean(error?.vipFreezeDeferred)
+              || (typeof isPlatformFreezeVipDeferral === 'function' && isPlatformFreezeVipDeferral(error));
+          if (freezeDeferred) {
+              if (typeof res.setHeader === 'function') {
+                  res.setHeader('Retry-After', '120');
+              }
+              return res.status(503).json({
+                  received: false,
+                  deferred: true,
+                  status: 'frozen',
+                  error: 'VIP reward issuance deferred during scheduled platform maintenance',
+              });
+          }
           await alertPaidVipFailure(event, stage, verifiedPayment);
+          if (typeof alertPaidNonVipCheckoutFailure === 'function') {
+              await alertPaidNonVipCheckoutFailure(event, stage);
+          }
           return res.status(500).json({ error: 'Webhook handler failed' });
       }
 
@@ -483,7 +544,17 @@ async function alertPaidVipFailure(event, stage, verifiedPayment = null) {
 
 async function handleCheckoutCompleted(session) {
     const { id, customer, metadata, mode } = session;
-    if (await settleVipGift(getSupabase(), session)) return;
+    if (await settleVipGift(getSupabase(), session)) {
+        if (typeof resolvePaidStripeCheckoutAlerts === 'function') {
+            await resolvePaidStripeCheckoutAlerts({
+                checkoutKeys: [
+                    ...(metadata?.gift_id ? [`vip_gift:${metadata.gift_id}`] : []),
+                    ...(id ? [`session:${id}`] : []),
+                ],
+            });
+        }
+        return;
+    }
 
 
     if (mode === 'payment') {
@@ -534,6 +605,11 @@ async function handleCheckoutCompleted(session) {
                     `Diamond card settlement refused: ${settlement?.error || 'unknown_error'}`
                 );
             }
+            if (typeof resolvePaidStripeCheckoutAlerts === 'function') {
+                await resolvePaidStripeCheckoutAlerts({
+                    checkoutKeys: [`diamond:${metadata.purchase_id}`, ...(id ? [`session:${id}`] : [])],
+                });
+            }
             if (!settlement.duplicate) {
                 await emitStripeMetaConversion({
                     eventName: 'Purchase',
@@ -575,6 +651,11 @@ async function handleCheckoutCompleted(session) {
                 throw settlementError || new Error(
                     `Lifetime VIP settlement refused: ${settlement?.error || 'unknown_error'}`
                 );
+            }
+            if (typeof resolvePaidStripeCheckoutAlerts === 'function') {
+                await resolvePaidStripeCheckoutAlerts({
+                    checkoutKeys: [`vip_lifetime:${metadata.purchase_id}`, ...(id ? [`session:${id}`] : [])],
+                });
             }
             if (!settlement.duplicate) {
                 await emitStripeMetaConversion({
@@ -660,6 +741,11 @@ async function handleCheckoutCompleted(session) {
                 throw settlementError || new Error(
                     `Paid merchandise settlement refused: ${settlement?.error || 'unknown_error'}`
                 );
+            }
+            if (typeof resolvePaidStripeCheckoutAlerts === 'function') {
+                await resolvePaidStripeCheckoutAlerts({
+                    checkoutKeys: [`merchandise:${metadata.order_id}`, ...(id ? [`session:${id}`] : [])],
+                });
             }
             const stockTaken = settlement.stock_taken === true;
             if (stockTaken) {
@@ -2253,6 +2339,9 @@ async function handleDispute(dispute, eventType) {
         }
         const reversal = await recordVipPromoReversal(getSupabase(), stripe, dispute.charge, eventType, disputeId);
         if (reversal) {
+            if (typeof reconcileWonVipPromoDispute === 'function') {
+                await reconcileWonVipPromoDispute(getSupabase(), reversal, eventType);
+            }
             await emitStripeDisputeAlert({
                 dispute: reversal.reviewStatus ? { ...dispute, status: reversal.reviewStatus } : dispute,
                 eventType, correlation: 'vip_subscription',
@@ -2861,6 +2950,165 @@ async function handleCommanderSubscriptionCanceled(subscription) {
             console.error('[stripe-webhook] Commander disable MATCHED ZERO ROWS for venue', venueId, '- a cancelled venue may still hold the paid feature.');
         }
     }
+}
+
+async function alertPaidNonVipCheckoutFailure(event, stage) {
+    if (typeof extractPaidNonVipStripeCheckout !== 'function') return;
+    const descriptor = extractPaidNonVipStripeCheckout(event);
+    if (!descriptor?.primaryKey) return;
+    if (typeof isPaidStripeCheckoutAlreadySettled === 'function'
+        && await isPaidStripeCheckoutAlreadySettled(getSupabase(), descriptor)) {
+        if (typeof resolvePaidStripeCheckoutAlerts === 'function') {
+            await resolvePaidStripeCheckoutAlerts({
+                checkoutKeys: descriptor.keys,
+                eventId: event?.id,
+            });
+        }
+        return;
+    }
+    const source = 'worldhub.stripe-webhook';
+    const alertname = typeof PAID_CHECKOUT_UNCONFIRMED_ALERT === 'string'
+        ? PAID_CHECKOUT_UNCONFIRMED_ALERT
+        : 'StripePaidCheckoutUnconfirmed';
+    try {
+        await recordOperationalAlerts([{
+            source,
+            alertname,
+            severity: 'critical',
+            status: 'firing',
+            event_key: alertEventKey({ source, alertname, checkout: descriptor.primaryKey }),
+            payload: {
+                summary: `Paid Stripe ${descriptor.product} checkout (${descriptor.primaryKey}) failed during ${stage}. Verify settlement before manual recovery.`,
+                event_id: event?.id || null,
+                checkout_key: descriptor.primaryKey,
+                product: descriptor.product,
+                session_id: descriptor.sessionId || null,
+                invoice_id: descriptor.invoiceId || null,
+                subscription_id: descriptor.subscriptionId || null,
+                amount_cents: descriptor.amountCents,
+                stage,
+            },
+        }]);
+    } catch {
+        console.error('[stripe-webhook] paid checkout alert unavailable', event?.id);
+    }
+}
+
+export async function confirmVerifiedVipCheckoutSession({
+    sessionId,
+    userId,
+    prefetchedSession = null,
+} = {}) {
+    if (!sessionId || !userId || !UUID_PATTERN.test(userId)) {
+        return { found: false };
+    }
+    const stripeRuntime = inspectStripeRuntime(process.env, { requirePublishable: false });
+    if (!stripe || !stripeRuntime.ready) {
+        throw new Error('Stripe runtime is not ready');
+    }
+    const session = prefetchedSession?.id === sessionId
+        ? prefetchedSession
+        : await stripe.checkout.sessions.retrieve(sessionId);
+    if (!session || session.id !== sessionId || session.mode !== 'subscription'
+        || session.metadata?.user_id !== userId || !stripeEventModeAllowed(session)) {
+        return { found: false };
+    }
+
+    const subscriptionId = stripeObjectId(session.subscription);
+    const invoiceId = stripeObjectId(session.invoice);
+    if (session.status !== 'complete' || session.payment_status !== 'paid' || !subscriptionId) {
+        return {
+            found: true,
+            confirmed: false,
+            vipActive: false,
+            status: 'pending',
+            paymentStatus: session.payment_status || 'unpaid',
+            subscriptionId: subscriptionId || null,
+            invoiceId: invoiceId || null,
+        };
+    }
+
+    // Fast-path: if the webhook burst already projected this exact subscription
+    // and settled its paid invoice, return the durable DB state immediately.
+    const [existingSubRes, existingClaimRes] = await Promise.all([
+        getSupabase()
+            .from('vip_subscriptions')
+            .select('user_id, stripe_subscription_id, tier, status, current_period_end')
+            .eq('user_id', userId)
+            .eq('stripe_subscription_id', subscriptionId)
+            .maybeSingle(),
+        getSupabase()
+            .from('vip_subscription_checkout_claims')
+            .select('state')
+            .eq('user_id', userId)
+            .maybeSingle(),
+    ]);
+    if (existingSubRes.error) throw existingSubRes.error;
+    if (existingClaimRes.error) throw existingClaimRes.error;
+
+    if (existingSubRes.data?.status === 'active'
+        && existingClaimRes.data?.state !== 'admitting'
+        && (!invoiceId || await isVipInvoiceAlreadySettled(getSupabase(), invoiceId))) {
+        const awardRes = invoiceId
+            ? await getSupabase()
+                .from('vip_signup_promo_awards')
+                .select('diamonds_status, chips_status')
+                .eq('user_id', userId)
+                .eq('stripe_invoice_id', invoiceId)
+                .maybeSingle()
+            : { data: null, error: null };
+        if (awardRes.error) throw awardRes.error;
+        return {
+            found: true,
+            confirmed: true,
+            coalesced: true,
+            vipActive: true,
+            tier: existingSubRes.data.tier || null,
+            subscriptionId,
+            invoiceId: invoiceId || null,
+            diamondsStatus: awardRes.data?.diamonds_status || null,
+            chipsStatus: awardRes.data?.chips_status || null,
+        };
+    }
+
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId, {
+        expand: ['items.data.price'],
+    });
+    const subOutcome = await handleStripeSubscriptionEvent(subscription, {
+        checkoutSession: session,
+        authoritative: true,
+    });
+    const initial = subOutcome?.verifiedInvoice;
+    if (initial?.billing_reason === 'subscription_create'
+        && session.status === 'complete' && session.payment_status === 'paid'
+        && invoiceId === initial.id
+        && stripeObjectId(session.customer) === stripeObjectId(initial.customer)
+        && session.currency === initial.currency && session.amount_total === initial.amount_paid
+        && vipPaymentModeMatches(session, initial)) {
+        await settleProjectedVipRewards(subOutcome, initial);
+    }
+
+    const awardRes = invoiceId
+        ? await getSupabase()
+            .from('vip_signup_promo_awards')
+            .select('diamonds_status, chips_status')
+            .eq('user_id', userId)
+            .eq('stripe_invoice_id', invoiceId)
+            .maybeSingle()
+        : { data: null, error: null };
+    if (awardRes.error) throw awardRes.error;
+
+    return {
+        found: true,
+        confirmed: Boolean(subOutcome?.projected),
+        coalesced: false,
+        vipActive: subOutcome?.status === 'active',
+        tier: subOutcome?.tier || null,
+        subscriptionId,
+        invoiceId: invoiceId || null,
+        diamondsStatus: awardRes.data?.diamonds_status || null,
+        chipsStatus: awardRes.data?.chips_status || null,
+    };
 }
 
 // Disable default body parser - we need raw body for signature verification

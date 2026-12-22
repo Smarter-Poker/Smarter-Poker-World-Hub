@@ -921,6 +921,7 @@ export default function DiamondStorePage({
   const [changeCard, setChangeCard] = useState(null);
   const recoverVipRef = useRef(null);
   const stopVerification = useRef(null);
+  const vipConfirmedSessionRef = useRef(null);
   const vipCardAttemptRef = useRef(0);
   const vipCardAbortRef = useRef(null);
   const vipDiamondAttemptRef = useRef(0);
@@ -1362,6 +1363,69 @@ export default function DiamondStorePage({
     // /hub/club-shop, which resolves a DIFFERENT club.
     router.replace(withLegacyTabQuery(TAB_ROUTES[tab], router.query));
   }, [router.isReady, initialTab, router.query]);
+
+  // Synchronous VIP return confirmation: when a member returns to the VIP tab
+  // with a fresh Stripe session_id, confirm and project the subscription +
+  // rewards immediately so UI activation does not wait on webhook delivery lag.
+  useEffect(() => {
+    if (!router.isReady || activeTab !== 'vip' || lookupOwnsReturn) return undefined;
+    const rawSuccess = Array.isArray(router.query.success)
+      ? router.query.success[0]
+      : router.query.success;
+    if (rawSuccess !== 'true' || typeof returnSession !== 'string') return undefined;
+    if (!STRIPE_CHECKOUT_SESSION_ID_RE.test(returnSession)) return undefined;
+    if (vipConfirmedSessionRef.current === returnSession) return undefined;
+
+    const token = getAccessToken();
+    const expectedAccountId = getAuthUser()?.id || null;
+    if (!token || !expectedAccountId || expectedAccountId !== user?.id) return undefined;
+
+    vipConfirmedSessionRef.current = returnSession;
+    let cancelled = false;
+    const controller = new AbortController();
+
+    (async () => {
+      try {
+        const response = await boundedCommerceFetch(
+          '/api/store/vip/confirm-checkout',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ sessionId: returnSession }),
+            signal: controller.signal,
+          },
+          CHECKOUT_STATUS_REQUEST_TIMEOUT_MS
+        );
+        const body = await response.json().catch(() => null);
+        if (cancelled || controller.signal.aborted) return;
+        if (!response.ok || !body?.success || !body.confirmed) return;
+        if (getAuthUser()?.id !== expectedAccountId) return;
+        broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
+        try { window.dispatchEvent(new CustomEvent('vip-status-changed')); } catch (_) { /* no window */ }
+        vipIntro.refresh();
+        setCheckoutVerificationAttempt((attempt) => attempt + 1);
+      } catch (_) {
+        // Non-fatal: the checkout-status verification poll and Stripe webhook
+        // continue independently if synchronous confirmation is unavailable.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [
+    activeTab,
+    lookupOwnsReturn,
+    returnSession,
+    router.isReady,
+    router.query.success,
+    user?.id,
+    vipIntro,
+  ]);
 
   // A Stripe return URL is only a transport signal. `success=true` is never
   // trusted on its own: the server retrieves the session from Stripe, verifies

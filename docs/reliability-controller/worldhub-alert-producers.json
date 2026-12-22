@@ -24,7 +24,7 @@
     },
     "worldhub.stripe-webhook": {
       "kind": "twin-event",
-      "via": "src/lib/store/vipPromoAwards.mjs resolvePaidVipWebhookAlerts and smarter_private.vip_resolve_paid_invoice_alert post :resolved twin when the paid VIP invoice settles"
+      "via": "src/lib/store/vipPromoAwards.mjs (resolvePaidVipWebhookAlerts, resolvePaidStripeCheckoutAlerts) and SQL helpers (smarter_private.vip_resolve_paid_invoice_alert, smarter_private.resolve_paid_stripe_checkout_alert) post :resolved twins when paid VIP invoices and paid Stripe checkouts settle"
     },
     "worldhub.trivia-questions": {
       "kind": "twin-event",
