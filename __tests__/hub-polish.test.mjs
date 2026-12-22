@@ -34,7 +34,13 @@ test('display choices reach every page and go away when they are turned off', ()
   browser.dispatchEvent(new Event('storage'));
   assert.deepEqual(root.dataset, { spContrast: 'on' });
   assert.match(read('src/components/ui/SiteSearch.jsx'), /useEffect\(\(\) => followSiteDisplay\(\), \[\]\)/);
-  assert.match(read('pages/_app.js'), /styles\/site-display\.css/);
+  const added = [];
+  const page = { getElementById: () => added[0] ?? null, createElement: () => ({}), head: { append: style => added.push(style) } };
+  applySiteDisplay({ text: 'normal' }, { dataset: {}, ownerDocument: page });
+  assert.equal(added.length, 0, 'nobody loads styles they did not ask for');
+  for (let i = 0; i < 2; i++) applySiteDisplay({ text: 'large' }, { dataset: {}, ownerDocument: page });
+  assert.equal(added.length, 1);
+  assert.match(added[0].textContent, /text-size-adjust: 112%/);
 });
 
 function database({ profiles, members = [], reminded = [], fail }) {
