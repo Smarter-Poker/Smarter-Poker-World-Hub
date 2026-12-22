@@ -265,6 +265,15 @@ function MagLink({ href, mode, className, children }) {
     const raw = String(href || '').trim();
     if (!raw || isPrint(mode)) return <span className={className}>{children}</span>;
     const internal = toInternalMagazineHref(raw, '');
+    if (internal && internal.startsWith('/go/s/')) {
+        // A sponsor's tracked link: a full page load, so the server counts the
+        // click and sends the reader on (never a client-side route change).
+        return (
+            <a href={internal} className={className} rel="sponsored noopener">
+                {children}
+            </a>
+        );
+    }
     if (internal) {
         return (
             <Link href={internal} className={className}>
@@ -627,8 +636,16 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
 }
 
 /** House ads: Kings Club offer (p2), Weekly Wire and cardroom bundles (pp42 to 43). */
+/** The sponsor of a sold page (sponsorPlacements.mjs), or null for our own page. */
+function pageSponsor(page) {
+    const s = page?.meta?.sponsor;
+    const name = s && typeof s === 'object' ? cleanText(s.name) : '';
+    return name ? { name } : null;
+}
+
 function AdLayout({ page, mode }) {
     const art = pagePicture(page, mode);
+    const sponsor = pageSponsor(page);
     const isBundle = page?.kind === 'cardroom_bundle_cta';
     const href = isBundle ? page?.ctaUrl || '/hub/magazine/poker-rooms' : page?.ctaUrl || '/auth/signup';
     const items = (Array.isArray(page?.items) ? page.items : []).filter((it) => it && (it.title || it.headline));
@@ -636,7 +653,11 @@ function AdLayout({ page, mode }) {
 
     return (
         <div className="spm-ad">
-            <div className="spm-ad__label">Advertisement</div>
+            {sponsor ? (
+                <div className="spm-ad__label">{`Advertisement • Sponsored By ${sponsor.name}`}</div>
+            ) : (
+                <div className="spm-ad__label">Advertisement</div>
+            )}
             {art ? (
                 <div className="spm-ad__art" data-spm-figure="1">
                     <MagImg src={art} alt={cleanText(page?.headline)} mode={mode} />
@@ -644,10 +665,17 @@ function AdLayout({ page, mode }) {
                 </div>
             ) : null}
             <div className={`spm-ad__body${art ? '' : ' spm-ad__body--noart'}`}>
-                <div className="spm-ad__top">
-                    <MagImg src={LOGO_LIGHT} alt={MAGAZINE_MASTHEAD} className="spm-ad__logo" mode={mode} />
-                    <span className="spm-ad__badge">{badge}</span>
-                </div>
+                {sponsor ? (
+                    <div className="spm-ad__top">
+                        <span className="spm-ad__sponsor">{sponsor.name}</span>
+                        <span className="spm-ad__badge">Sponsored</span>
+                    </div>
+                ) : (
+                    <div className="spm-ad__top">
+                        <MagImg src={LOGO_LIGHT} alt={MAGAZINE_MASTHEAD} className="spm-ad__logo" mode={mode} />
+                        <span className="spm-ad__badge">{badge}</span>
+                    </div>
+                )}
                 <h2 className="spm-headline spm-headline--md">{cleanText(page?.headline)}</h2>
                 {page?.subheadline ? <p className="spm-deck">{cleanText(page.subheadline)}</p> : null}
                 {items.length ? (
@@ -1785,6 +1813,7 @@ function DirectoryGridLayout({ page, issueMeta, mode }) {
 
 function BackCoverLayout({ page, mode }) {
     const art = pagePicture(page, mode);
+    const sponsor = pageSponsor(page);
     return (
         <>
             {art ? (
@@ -1793,8 +1822,13 @@ function BackCoverLayout({ page, mode }) {
                 </div>
             ) : null}
             <div className="spm-shade-bottom" style={{ height: '80%' }} />
+            {sponsor ? <div className="spm-ad__label spm-back__adlabel">{`Advertisement • Sponsored By ${sponsor.name}`}</div> : null}
             <div className="spm-overlay-story spm-overlay-story--back">
-                <MagImg src={WORDMARK} alt={MAGAZINE_MASTHEAD} className="spm-back__wordmark" mode={mode} />
+                {sponsor ? (
+                    <div className="spm-back__sponsor">{sponsor.name}</div>
+                ) : (
+                    <MagImg src={WORDMARK} alt={MAGAZINE_MASTHEAD} className="spm-back__wordmark" mode={mode} />
+                )}
                 <h2 className="spm-headline spm-headline--xl">{cleanText(page?.headline)}</h2>
                 {page?.subheadline ? <p className="spm-deck">{cleanText(page.subheadline)}</p> : null}
                 <Copy paragraphs={page?.paragraphs} />

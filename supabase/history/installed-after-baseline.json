@@ -2527,6 +2527,12 @@
       "sha256": "26cab61228acfb2336ee0c37712a187101e1b554e1bd8b52a23f194ce5c81b86",
       "installedVersion": "20261222174439",
       "installedName": "magazine_story_consents"
+    },
+    {
+      "path": "supabase/migrations/20261222180927_magazine_sponsor_placements.sql",
+      "sha256": "c67b14d27a163aff74b82ac6b199435613acd94220c20d9730b37fe273c7c141",
+      "installedVersion": "20261222180927",
+      "installedName": "magazine_sponsor_placements"
     }
   ]
 }
