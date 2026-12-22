@@ -1,0 +1,20 @@
+/* Display choices from the Hub, on every page (src/lib/hub/siteDisplay.mjs).
+   Phones scale the words themselves, so fixed layouts keep their shape. The
+   header, footers, the Hub stage and its panels size their own words. */
+html[data-sp-text='large'] { -webkit-text-size-adjust: 112% !important; text-size-adjust: 112% !important; }
+html[data-sp-text='largest'] { -webkit-text-size-adjust: 125% !important; text-size-adjust: 125% !important; }
+html[data-sp-text] :is(header, nav, [data-hub-world-shell], [data-hub-directory], canvas, table) { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+html[data-sp-contrast] {
+  --world-text-secondary: #fff !important;
+  --world-text-muted: #e8f2fb !important;
+  --sp-text-secondary: #fff !important;
+  --sp-text-tertiary: #f1f5f9 !important;
+  --sp-text-muted: #e2e8f0 !important;
+}
+html[data-sp-contrast] :is(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid #fff !important; outline-offset: 2px; }
+
+/* Ends still arrive, so anything waiting for an animation to finish still runs. */
+html[data-sp-still] *,
+html[data-sp-still] *::before,
+html[data-sp-still] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

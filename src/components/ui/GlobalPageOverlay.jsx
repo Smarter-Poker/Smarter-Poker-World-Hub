@@ -38,6 +38,7 @@ import dynamic from 'next/dynamic';
 import FullScreenPageOverlay from './FullScreenPageOverlay';
 import { usePageOverlayStore } from '../../stores/pageOverlayStore';
 import { OPEN_SEARCH, hubOwnsSearch } from '../../lib/hub/openSearch.mjs';
+import { followSiteDisplay } from '../../lib/hub/siteDisplay.mjs';
 
 /**
  * NOTIFICATIONS RENDERS NATIVELY, NOT IN A FRAME (2026-09-02).
@@ -73,6 +74,7 @@ export default function GlobalPageOverlay() {
   const setNotifClearedCount = usePageOverlayStore((s) => s.setNotifClearedCount);
   const [search, setSearch] = useState(/** @type {{query: string}|null} */ (null));
   const closeSearch = useCallback(() => setSearch(null), []);
+  useEffect(() => followSiteDisplay(), []);
   useEffect(() => {
     const open = (event) => {
       if (!hubOwnsSearch(window.location.pathname)) setSearch({ query: event.detail?.query || '' });

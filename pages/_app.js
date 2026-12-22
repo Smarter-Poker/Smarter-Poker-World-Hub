@@ -30,6 +30,7 @@ import '../styles/tools-smarterdesign.css';
 import '../src/styles/worlds/preflop-smarterdesign.css';
 import '../src/styles/worlds/training-lobby-arena.css';
 import '../src/styles/tutorial.css';
+import '../src/styles/site-display.css';
 import '../src/styles/worlds/trivia.css';
 import '../src/styles/worlds/trivia-console.css';
 import '../src/styles/worlds/trivia-console-progress.css';

@@ -161,6 +161,7 @@ const EVENT_ALIASES = {
     welcome_back_chips: 'bonus',
     promo_play_through: 'bonus',
     welcome_back_club_nudge: 'bonus',
+    join_first_club: 'bonus',
     welcome_back_play_nudge: 'bonus',
     // poker
     late_reg: 'late_reg_closing',
