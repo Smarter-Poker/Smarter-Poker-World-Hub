@@ -89,7 +89,7 @@ const fixtureModules = {
   help: `const help = { setIsOpen() {} }; export const useLiveHelp = () => help;`,
   welcome: `export default function NewUserWelcomeModal() { return null; }`,
   streak: `export function StreakPopup() { return null; }`,
-  search: `export function SearchOverlay() { return null; }`,
+  pageOverlay: `export const openPageOverlay = (name) => { window.__pageOverlay = name; };`,
   guestPrompt: `export default function OptionalGuestPrompt() { return null; }`,
   quickSignup: `export const openQuickSignup = () => {};`,
   fiber: `
@@ -106,7 +106,7 @@ const replacements = [
   [/\/components\/CinematicIntro$/, 'cinematic'], [/\/components\/LaunchPad$/, 'launch'],
   [/\/components\/ReturnBurst$/, 'burst'], [/\/components\/Geeves(?:\/useLiveHelp)?$/, 'help'],
   [/\/gates\/NewUserWelcomeModal$/, 'welcome'], [/\/components\/StreakPopup$/, 'streak'],
-  [/\/components\/GlobalSearch$/, 'search'], [/^@react-three\/fiber$/, 'fiber'],
+  [/\/stores\/pageOverlayStore$/, 'pageOverlay'], [/^@react-three\/fiber$/, 'fiber'],
   [/^\.\/(SmarterGoogleOneTap|ReturningGuestSyncPill)$/, 'guestPrompt'],
   [/^\.\/(SmarterQuickSignupSheet|quickSignup)$/, 'quickSignup'],
 ];
@@ -444,23 +444,31 @@ try {
         const banner = document.querySelector('[data-testid="guest-conversion-bar"]');
         const stage = document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect();
         const header = document.querySelector('[data-layout-test-header]').getBoundingClientRect();
-        if (!showBanner) return !banner && stage.top <= header.bottom + 12;
+        const tools = document.querySelector('[data-hub-tools]').getBoundingClientRect();
+        const top = Math.min(stage.top, tools.top);
+        if (!showBanner) return !banner && top <= header.bottom + 12;
         if (!banner) return false;
         const bannerRect = banner.getBoundingClientRect();
-        return Math.abs(bannerRect.top - header.bottom) <= 2 && stage.top >= bannerRect.bottom;
+        return Math.abs(bannerRect.top - header.bottom) <= 2 && top >= bannerRect.bottom;
       }, expectBanner);
       const { geometry, mainCards } = await page.evaluate(activeRenderer => {
         const box = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom }; };
+        const target = el => {
+          const r = box(el);
+          return { ...r, receivesPointer: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) };
+        };
         const banner = document.querySelector('[data-testid="guest-conversion-bar"]');
         const geometry = {
           header: box(document.querySelector('[data-layout-test-header]')),
           banner: banner ? { ...box(banner), position: getComputedStyle(banner).position } : null,
           stage: box(document.querySelector('[data-hub-carousel-stage]')),
+          tools: [...document.querySelectorAll('[data-hub-tools] button')].map(target),
+          explore: [...document.querySelectorAll('[data-hub-explore]')].filter(el => el.offsetParent).map(target),
           rail: box(document.querySelector('[data-hub-recent-worlds]')),
           railPosition: getComputedStyle(document.querySelector('[data-hub-recent-worlds]')).position,
           headingSize: getComputedStyle(document.querySelector('[data-hub-recent-worlds] h2')).fontSize,
           cards: [...document.querySelectorAll('[data-hub-recent-worlds] img')].map(img => ({ ...box(img), src: img.getAttribute('src'), fit: getComputedStyle(img).objectFit })),
-          controls: [...document.querySelectorAll('[data-hub-card-navigation] button[aria-label="Previous world"], [data-hub-card-navigation] button[aria-label="Next world"]')].map(button => {
+          controls: [...document.querySelectorAll('[data-hub-carousel-stage] button[aria-label="Previous world"], [data-hub-carousel-stage] button[aria-label="Next world"]')].map(button => {
             const bounds = box(button);
             return { ...bounds, receivesPointer: button.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)) };
           }),
@@ -502,8 +510,20 @@ try {
       assert.ok(arena.top >= Math.max(geometry.header.bottom, geometry.banner?.bottom || 0), 'Arena clears both the original header and guest banner');
       assert.ok(arena.width > geometry.cards[0].width, 'main card remains larger than recents');
       assert.ok(mainCards[0].right > 20 && mainCards[2].left < viewport.width - 20, 'both neighboring cards remain visible');
-      if (renderer === 'fallback') {
-        assert.equal(geometry.controls.length, 2, 'both fallback arrow controls remain available');
+      // Search, the view switch and Explore occupy their own space.
+      const separate = (a, b) => a.right <= b.x + 1 || b.right <= a.x + 1 || a.bottom <= b.y + 1 || b.bottom <= a.y + 1;
+      const posters = mainCards.map(card => ({ x: card.left, right: card.right, y: card.top, bottom: card.bottom }));
+      assert.equal(geometry.tools.length, 4);
+      assert.equal(geometry.explore.length, viewport.height > 600 ? 1 : 0);
+      for (const control of [...geometry.tools, ...geometry.explore]) {
+        assert.ok(control.width >= 44 && control.height >= 44, 'hub tools keep full touch targets');
+        assert.ok(control.x >= 0 && control.right <= viewport.width, 'hub tools stay on screen');
+        assert.equal(control.receivesPointer, true, 'hub tools receive pointer input');
+        assert.ok(control.y >= Math.max(geometry.header.bottom, geometry.banner?.bottom || 0), 'hub tools clear the header and guest banner');
+        for (const other of [geometry.rail, ...posters, ...geometry.controls]) assert.ok(separate(control, other), 'hub tools never cover a card, an arrow or the recent row');
+      }
+      {
+        assert.equal(geometry.controls.length, 2, 'both arrow controls are available in either renderer');
         for (const control of geometry.controls) {
           assert.ok(control.width >= 44 && control.height >= 44, 'fallback arrows retain their 44px targets');
           assert.equal(control.receivesPointer, true, 'fallback arrows receive pointer input above the cards');
@@ -529,12 +549,173 @@ try {
       activeCase = casePrefix + '-banner-dismissed';
       await page.getByRole('button', { name: 'Dismiss Account Banner', exact: true }).click();
       await page.locator('[data-testid="guest-conversion-bar"]').waitFor({ state: 'hidden' });
-      await page.waitForFunction(() => document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect().top <= document.querySelector('[data-layout-test-header]').getBoundingClientRect().bottom + 12);
+      await page.waitForFunction(() => Math.min(...['[data-hub-carousel-stage]', '[data-hub-tools]'].map(key => document.querySelector(key).getBoundingClientRect().top)) <= document.querySelector('[data-layout-test-header]').getBoundingClientRect().bottom + 12);
       assert.equal(await page.evaluate(() => sessionStorage.getItem('sp_guest_conversion_bar_dismissed_v1')), '1');
       await captureLayout(activeCase, false);
     }
 
     if ((viewport.width === 390 || viewport.width === 1440) && !bannerVisible) {
+      // Arrows, grid and directory with the player's own input type.
+      activeCase = casePrefix + '-find-anything';
+      const press = locator => (viewport.width === 390 ? locator.tap() : locator.click());
+      const position = page.locator('[data-hub-carousel-stage] [role="status"]').first();
+      assert.match(await position.textContent(), /Poker Arena,\s*1 \/ 3/);
+      await press(page.getByRole('button', { name: 'Next world' }));
+      await page.waitForFunction(() => /2 \/ 3/.test(document.querySelector('[data-hub-carousel-stage] [role="status"]').textContent));
+      await press(page.getByRole('button', { name: 'Previous world' }));
+      await page.waitForFunction(() => /1 \/ 3/.test(document.querySelector('[data-hub-carousel-stage] [role="status"]').textContent));
+
+      const directory = page.getByRole('dialog', { name: 'Explore All Features' });
+      await press(page.locator('[data-hub-explore]'));
+      await directory.waitFor();
+      assert.equal(await directory.getByRole('heading', { level: 3 }).count(), 13, 'favorites, steps, display and all ten categories are listed');
+      assert.ok(await directory.locator('[data-directory-item]').count() >= 77, 'every destination is listed');
+      await page.screenshot({ path: join(evidence, casePrefix + '-directory.png') });
+      const portrait = await directory.locator('header img').boundingBox();
+      assert.ok(Math.abs(portrait.width - portrait.height) < 1, 'the Geeves portrait stays round');
+      // Favorites and the checklist use only this device in the guest fixture.
+      await directory.getByText('1 Of 8 Done').waitFor();
+      await press(directory.locator('[data-hub-checklist] summary'));
+      assert.equal(await directory.locator('[data-hub-checklist] li').count(), 8);
+      await page.screenshot({ path: join(evidence, casePrefix + '-checklist.png') });
+      await press(directory.getByRole('button', { name: 'Hide This List' }));
+      await directory.locator('[data-hub-checklist]').waitFor({ state: 'detached' });
+      await press(directory.getByRole('button', { name: 'Add Favorites' }));
+      await press(directory.getByRole('button', { name: 'Add Trivia To My Favorites' }));
+      const favorites = directory.locator('section[aria-labelledby="hub-directory-favorites"]');
+      await favorites.locator('[data-directory-item="hub-trivia"]').waitFor();
+      await press(favorites.getByRole('button', { name: 'Done' }));
+      await page.screenshot({ path: join(evidence, casePrefix + '-favorites.png') });
+      await press(directory.getByRole('button', { name: 'My Account', exact: true }));
+      await page.waitForFunction(() => {
+        const heading = [...document.querySelectorAll('[data-hub-directory-list] h3')].find(node => node.textContent === 'My Account');
+        const box = heading.getBoundingClientRect();
+        return box.top < innerHeight && box.bottom > 0;
+      });
+      // The phone Back gesture closes the directory and keeps the Hub.
+      await page.goBack();
+      await directory.waitFor({ state: 'detached' });
+      assert.equal(new URL(page.url()).pathname, '/hub');
+      await press(page.getByRole('button', { name: 'Search Smarter.Poker' }));
+      const field = directory.getByRole('searchbox', { name: 'Search Smarter.Poker' });
+      for (const [words, first] of [['triva', 'Trivia'], ['join a club', 'Join A Club'], ['find a casino', 'Poker Near Me'], ['cashier', 'Cashier'], ['messages', 'Messenger']]) {
+        await field.fill(words);
+        assert.equal(await directory.locator('[data-directory-item] b').first().textContent(), first, words);
+      }
+      await field.fill('zzzzqqq');
+      await directory.getByText('Nothing Matched That').waitFor();
+      await field.press('Escape');
+      assert.equal(await field.inputValue(), '');
+      assert.ok(await directory.isVisible(), 'the first Escape clears the words');
+      await field.press('Escape');
+      await directory.waitFor({ state: 'detached' });
+      await press(page.getByRole('button', { name: 'Search Smarter.Poker' }));
+      await field.fill('news');
+      const overflow = await directory.evaluate(el => el.scrollWidth - el.clientWidth);
+      assert.ok(overflow <= 1, 'the directory never scrolls sideways');
+      await page.evaluate(() => { window.__guide = null; window.addEventListener('sp:watch-page-guide', event => { window.__guide = event.detail; }, { once: true }); });
+      await press(directory.getByRole('button', { name: 'Show Me How News Works', exact: true }));
+      await page.waitForFunction(() => window.__guide === 'news');
+      await directory.waitFor({ state: 'detached' });
+      await press(page.getByRole('button', { name: 'Search Smarter.Poker' }));
+      await field.fill('news');
+      await press(directory.locator('[data-directory-item="hub-news"]'));
+      await page.waitForURL(url => url.pathname === '/hub/news');
+      await page.goBack();
+      await page.locator('[data-hub-section="home"]').waitFor();
+      assert.equal(await directory.count(), 0, 'Back returns to the Hub, not to a stale directory');
+      await press(page.getByRole('button', { name: 'Search Smarter.Poker' }));
+      await directory.locator('section[aria-labelledby="hub-directory-recent"] [data-directory-item="hub-news"]').waitFor();
+      assert.equal(await favorites.locator('[data-directory-item="hub-trivia"]').count(), 1, 'favorites survive leaving the Hub');
+      assert.equal(await directory.locator('[data-hub-checklist]').count(), 0, 'a hidden checklist stays hidden');
+      await press(directory.getByRole('button', { name: 'Close', exact: true }));
+      await directory.waitFor({ state: 'detached' });
+
+      await press(page.getByRole('button', { name: 'Grid View' }));
+      const grid = page.locator('[data-hub-grid]');
+      await grid.waitFor();
+      const shown = await grid.locator('[data-hub-grid-card]').evaluateAll(nodes => nodes.map(node => node.dataset.hubGridCard));
+      assert.equal(shown.length, 15);
+      assert.deepEqual(shown.slice(0, 4), ['club-arena', 'poker-academy', 'training', 'personal-assistant']);
+      const gridBox = await grid.boundingBox();
+      const toolsBox = await page.locator('[data-hub-tools]').boundingBox();
+      assert.ok(gridBox.y >= toolsBox.y + toolsBox.height, 'the grid starts below the search row');
+      await page.screenshot({ path: join(evidence, casePrefix + '-grid.png') });
+      const last = grid.locator('[data-hub-grid-card]').last();
+      await last.scrollIntoViewIfNeeded();
+      const scrolled = await grid.evaluate(el => el.scrollTop);
+      assert.ok(scrolled > 0);
+      const target = grid.locator('[data-hub-grid-card="marketplace"]');
+      await press(target);
+      await page.waitForURL(url => url.pathname === '/hub/marketplace');
+      await page.goBack();
+      await grid.waitFor();
+      assert.ok(Math.abs(await grid.evaluate(el => el.scrollTop) - scrolled) < 4, 'Back keeps the place in the grid');
+      await page.reload();
+      await grid.waitFor();
+      // What's This? explains a card, never opens it, until the player says Open.
+      await press(page.getByRole('button', { name: "What's This?" }));
+      await press(grid.locator('[data-hub-grid-card="bankroll-manager"]'));
+      const explained = page.locator('[data-hub-explained]');
+      await explained.getByText('Track Your Sessions And Results').waitFor();
+      assert.equal(new URL(page.url()).pathname, '/hub');
+      const explainedBox = await explained.boundingBox();
+      assert.ok(explainedBox.x >= 0 && explainedBox.x + explainedBox.width <= viewport.width && explainedBox.y + explainedBox.height <= viewport.height, 'the explanation fits the screen');
+      await page.screenshot({ path: join(evidence, casePrefix + '-whats-this.png') });
+      await press(explained.getByRole('button', { name: 'Open', exact: true }));
+      await page.waitForURL(url => url.pathname === '/hub/bankroll-manager');
+      await page.goBack();
+      await grid.waitFor();
+      await press(page.getByRole('button', { name: "What's This?" }));
+      await page.keyboard.press('Escape');
+      await page.locator('[data-hub-explaining]').waitFor({ state: 'detached' });
+
+      // Steps, languages, text size and the simple Hub.
+      await press(page.getByRole('button', { name: 'Search Smarter.Poker' }));
+      await field.fill('join a club');
+      await press(directory.locator('[data-hub-task="join-a-club"] summary'));
+      await directory.getByText('Type The Club Code You Were Sent.').waitFor();
+      await page.screenshot({ path: join(evidence, casePrefix + '-steps.png') });
+      await field.fill('');
+      await press(directory.locator('[data-hub-trouble] summary'));
+      await press(directory.getByRole('button', { name: 'I Cannot Find A Feature' }));
+      await directory.getByText('Type What You Want To Do In The Search Box').waitFor();
+      const display = directory.locator('[data-hub-display-panel]');
+      await press(display.getByRole('button', { name: 'Largest' }));
+      await press(display.getByRole('button', { name: 'Español' }));
+      await directory.getByRole('heading', { name: '¿Qué estás buscando?' }).waitFor();
+      assert.equal(await directory.getAttribute('lang'), 'es');
+      assert.ok(await directory.locator('[data-hub-directory-list]').evaluate(el => el.scrollWidth - el.clientWidth) <= 1, 'the largest text never scrolls sideways');
+      await page.screenshot({ path: join(evidence, casePrefix + '-spanish-largest.png') });
+      await press(display.getByRole('switch', { name: /Hub sencillo/ }));
+      await press(directory.getByRole('button', { name: 'Cerrar', exact: true }));
+      await directory.waitFor({ state: 'detached' });
+      await page.locator('[data-hub-grid="simple"]').getByText('Registra tus sesiones y resultados').waitFor();
+      await page.screenshot({ path: join(evidence, casePrefix + '-simple.png') });
+      await page.goto(new URL('/hub?panel=display', page.url()).href);
+      await display.waitFor();
+      assert.equal(new URL(page.url()).search, '', 'the address is cleaned so Back cannot reopen it');
+      await press(display.getByRole('button', { name: 'English' }));
+      await press(display.getByRole('button', { name: 'Normal' }));
+      await press(directory.getByRole('button', { name: 'Close', exact: true }));
+      await directory.waitFor({ state: 'detached' });
+      results.push({ case: activeCase, scenario: 'explanations, steps, languages, largest text and the simple Hub', status: 'passed' });
+      await press(page.getByRole('button', { name: 'Carousel View' }));
+      await page.locator('[data-hub-section="home"]').waitFor();
+      await page.evaluate(() => { localStorage.clear(); sessionStorage.setItem('sp_guest_conversion_bar_dismissed_v1', '1'); });
+      await page.reload();
+      await recent.waitFor();
+      if (renderer === 'webgl') await page.waitForFunction(() => window.__hubProjectedCards().length === 3);
+      // The header publishes its height after the first paint. Measure motion
+      // only once two frames, a quarter second apart, agree on the stage.
+      await page.waitForFunction(async () => {
+        const read = () => JSON.stringify(document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect());
+        const before = read();
+        await new Promise(done => setTimeout(done, 250));
+        return before === read() && [...document.images].every(image => image.complete);
+      });
+      assert.deepEqual(errors, []);
+      results.push({ case: activeCase, scenario: 'arrows, directory, search, guides, grid, Back and remembered view', status: 'passed' });
       activeCase = casePrefix + '-stationary-landing';
       await checkStationaryLanding(page, renderer);
       if (viewport.width === 1440) await checkLandingFrames(page, renderer);

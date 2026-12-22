@@ -62,6 +62,14 @@ export const INSTALLED_BEFORE_THE_LAW_WAS_READ = Object.freeze({
   // replaced it 39 minutes later with the body pinned. It cannot gain a pin now.
   '20261221122249_wave9_lead_pipeline_offer_inference.sql': Object.freeze([
     'public.fn_lead_pipeline_7d_summary']),
+  // Installed 2026-12-22 02:05:53 UTC without a pin: its author ran only the
+  // local pre-push gate, which did not include this law until this same change.
+  // Proven safe from schema_migrations: the only earlier migration that ever
+  // installed this function is this repository's own 20261221151209, and both
+  // files match the recorded statements byte for byte (md5 ec6615f3 and
+  // af3d8a4e). The body read three minutes before the install was e47ffcdc.
+  '20261222020553_hub_tutorial_waits_until_seen.sql': Object.freeze([
+    'public.claim_hub_tutorial']),
 });
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -213,6 +221,7 @@ test('the installed-before-the-law list is closed and names exactly what it excu
     '20261207011357_trivia_nightly_noshow_alerts_redeliver_and_digest_accuracy.sql',
     '20261217161320_home_game_group_timezone_source.sql',
     '20261221122249_wave9_lead_pipeline_offer_inference.sql',
+    '20261222020553_hub_tutorial_waits_until_seen.sql',
   ]);
   const dir = new URL('../supabase/migrations/', import.meta.url);
   for (const [file, fns] of Object.entries(INSTALLED_BEFORE_THE_LAW_WAS_READ)) {

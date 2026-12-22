@@ -141,7 +141,7 @@ test('lead-phone-match: a real lead inside the allowance gets the same answer as
     const first = await leadRoute(db);
     const res = await first.post(`(312) 555-0199`, { token: false });
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(res.body, { matched: true, firstName: 'Mike', lastName: 'Rivers', email: 'mike@example.com', phone: LEAD_PHONE });
+    assert.deepEqual(res.body, { matched: true, firstName: 'Mike', lastName: 'Rivers', email: 'mike@example.com', phone: LEAD_PHONE, offerType: 'chips25' });
     assert.equal(first.cookies.length, 1, 'the prefill cookie is still written');
     const miss = await (await leadRoute(db)).post('3125550000', { token: false });
     assert.deepEqual([miss.statusCode, miss.body], [200, { matched: false }]);

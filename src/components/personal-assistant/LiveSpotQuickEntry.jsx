@@ -29,6 +29,7 @@ import {
 } from '../../lib/personal-assistant/liveSpotHandHistory.mjs';
 import { parseLiveShorthand } from '../../lib/personal-assistant/shorthandParser.mjs';
 import { recordPaMilestone } from '../../lib/personal-assistant/telemetry.mjs';
+import { describeRefusal } from '../../lib/refusedRequest.mjs';
 
 export { buildLiveSpotHandHistory, detectExternalHandFormat };
 export { parseLiveShorthand };
@@ -539,7 +540,7 @@ export default function LiveSpotQuickEntry({
         const message = response.status === 422
           ? 'No Supported No-Limit Hold\u2019em Hands Could Be Read From This Text. Nothing Was Saved.'
           : response.status === 429
-            ? 'Too Many Requests. Wait A Moment And Try Again.'
+            ? describeRefusal(response, payload).message
             : response.status === 413
               ? 'This Hand History Is Too Large. Paste Fewer Hands.'
               : (typeof payload?.error === 'string' && payload.error) || `The Audit Could Not Finish (HTTP ${response.status}).`;

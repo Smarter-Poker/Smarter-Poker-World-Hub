@@ -19,6 +19,7 @@
  * 8. get_poker_term_definition: Look up official poker definitions, GTO concepts, and table rules.
  */
 import { SITE_ORIGIN } from '../seo/indexingService.mjs';
+import { buildSsrHeaders, internalSsrToken, isInternalSsrOrigin } from '../poker-near-me/seriesSeo.mjs';
 import { freeBuyAgentSchedule, FREE_BUY_SUMMARY } from '../freerolls/freeBuySchedule.mjs';
 import { calculateEquity, makeCard } from '../poker/pokerOddsEngine.js';
 import { calculateICM } from '../../engines/ICMCalculator.js';
@@ -4115,6 +4116,24 @@ export const TOOL_NAME_ALIASES = {
   calculate_poker_outs: 'calculate_draw_outs',
 };
 
+// A tool that reads this site's own public API is a loopback call, like a
+// server-rendered page's (src/lib/poker-near-me/seriesSeo.mjs fetchSeries).
+// The outside caller was already counted once, by its own address, at
+// /api/mcp. Until 2026-12-21 the loopback went out with no Referer and no
+// sign-in from the server's own address, so every MCP client on that server
+// shared one signed-out allowance on /api/poker/series and /api/poker/venues
+// and was refused as "signed out, no page" (67 refusals of /api/poker/series
+// on 2026-12-21 had exactly that shape). The bypass token goes only to this
+// app's own fixed origins; any other origin gets a plain request.
+async function ownApiFetch(base, path) {
+  const headers = buildSsrHeaders(undefined);
+  if (isInternalSsrOrigin(base)) {
+    const token = await internalSsrToken();
+    if (token) headers['x-sp-internal-ssr'] = token;
+  }
+  return fetch(`${base}${path}`, { headers });
+}
+
 export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venueStats = null } = {}) {
   const name = TOOL_NAME_ALIASES[rawName] || rawName;
   const base = origin || 'https://smarter.poker';
@@ -4131,7 +4150,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const limit = Math.min(Math.max(parseInt(args?.limit, 10) || 10, 1), 50);
       params.set('limit', String(limit));
 
-      const res = await fetch(`${base}/api/poker/venues?${params.toString()}`);
+      const res = await ownApiFetch(base, `/api/poker/venues?${params.toString()}`);
       if (!res.ok) {
         throw new Error(`Failed to search poker venues: HTTP ${res.status}`);
       }
@@ -4174,7 +4193,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (!id) {
         throw new Error('Missing required parameter: id');
       }
-      const res = await fetch(`${base}/api/poker/venues?id=${encodeURIComponent(id)}`);
+      const res = await ownApiFetch(base, `/api/poker/venues?id=${encodeURIComponent(id)}`);
       if (!res.ok) {
         throw new Error(`Failed to fetch venue details: HTTP ${res.status}`);
       }
@@ -4230,7 +4249,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const limit = Math.min(Math.max(parseInt(args?.limit, 10) || 10, 1), 50);
       params.set('limit', String(limit));
 
-      const res = await fetch(`${base}/api/poker/series?${params.toString()}`);
+      const res = await ownApiFetch(base, `/api/poker/series?${params.toString()}`);
       if (!res.ok) {
         throw new Error(`Failed to search tournament series: HTTP ${res.status}`);
       }
@@ -4273,7 +4292,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (!id) {
         throw new Error('Missing required parameter: id');
       }
-      const res = await fetch(`${base}/api/poker/series?id=${encodeURIComponent(id)}`);
+      const res = await ownApiFetch(base, `/api/poker/series?id=${encodeURIComponent(id)}`);
       if (!res.ok) {
         throw new Error(`Failed to fetch series details: HTTP ${res.status}`);
       }
@@ -8534,7 +8553,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (args.limit) qs.set('limit', String(Math.min(200, Math.max(1, Number(args.limit) || 25))));
       const endpoint = `${base}/api/ai/daily-tournaments${qs.toString() ? `?${qs.toString()}` : ''}`;
       try {
-        const resp = await fetch(endpoint);
+        const resp = await ownApiFetch(base, endpoint.slice(base.length));
         const data = await resp.json();
         return {
           content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
@@ -8567,7 +8586,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (args.limit) qs.set('limit', String(Math.min(200, Math.max(1, Number(args.limit) || 25))));
       const endpoint = `${base}/api/ai/series/us-calendar${qs.toString() ? `?${qs.toString()}` : ''}`;
       try {
-        const resp = await fetch(endpoint);
+        const resp = await ownApiFetch(base, endpoint.slice(base.length));
         const data = await resp.json();
         return {
           content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
@@ -8599,7 +8618,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       if (typeof args.traveling === 'boolean') qs.set('traveling', String(args.traveling));
       const endpoint = `${base}/api/ai/tours${qs.toString() ? `?${qs.toString()}` : ''}`;
       try {
-        const resp = await fetch(endpoint);
+        const resp = await ownApiFetch(base, endpoint.slice(base.length));
         const data = await resp.json();
         return {
           content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],

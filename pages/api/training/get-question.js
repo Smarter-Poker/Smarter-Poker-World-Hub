@@ -31,7 +31,8 @@ import TRAINING_CONFIG from '../../../src/config/trainingConfig';
 import { getGameConfig } from '../../../src/config/gameConfigs';
 import { pioQueryService } from '../../../src/services/PIOQueryService';
 import { getGameScenarioConfig } from '../../../src/config/GameScenarioMap';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { QUESTION_DELIVERY_LIMIT } from '../../../src/lib/training/answerRecordingBudget.mjs';
 import {
   sanitizeParam,
   withTiming,
@@ -180,7 +181,7 @@ export default async function handler(req, res) {
     res.setHeader('Vary', 'Authorization');
     withTiming(res);
     attachServerTiming(res);
-    if (!applyRateLimit(req, res, LIMITS.read)) return;
+    if (!applyRateLimit(req, res, QUESTION_DELIVERY_LIMIT)) return;
 
     // BUG #245 FIX: Require JWT auth
     const _token = req.headers.authorization?.replace('Bearer ', '');

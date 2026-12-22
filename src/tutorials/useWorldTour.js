@@ -12,6 +12,7 @@ export function watchWorldTour() {
 // down the tour. A route or account change tears down even an in-flight load.
 export function useWorldTour(world, accountId, ready) {
   useEffect(() => {
+    if (!world) return undefined;
     const controller = new AbortController();
     const { signal } = controller;
     function start(manual) {

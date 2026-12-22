@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   }
   if (!applyRateLimit(req, res, LIMITS.write)) return;
   const world = req.body?.world;
-  if (!['poker', 'training', 'media'].includes(world) || Object.keys(req.body).length !== 1) {
+  if (world !== 'poker' || Object.keys(req.body).length !== 1) {
     return res.status(400).end();
   }
 

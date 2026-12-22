@@ -13,6 +13,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadRoute, fakeRes } from './helpers/route-harness.mjs';
+import * as joinCodeRelayBudget from '../src/lib/home-games/joinCodeRelayBudget.mjs';
 import * as relay from '../src/lib/commander/relayClientAddress.mjs';
 
 const SECRET = 'test-only-relay-secret-0123456789';
@@ -40,7 +41,8 @@ async function relayOnce(headers, method = 'GET') {
 async function relayWith(headers, method, sent) {
     const { default: handler } = await loadRoute('pages/api/commander/home-games/join/[code].js', {
         imports: {
-            apiRateLimit: { applyRateLimit: () => true, LIMITS: { auth: {} } },
+            apiRateLimit: { applyRateLimit: () => true, verifiedAccountId: () => null },
+            joinCodeRelayBudget,
             relayClientAddress: relay,
         },
         globals: {

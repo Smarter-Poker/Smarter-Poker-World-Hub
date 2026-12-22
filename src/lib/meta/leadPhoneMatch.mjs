@@ -93,6 +93,9 @@ export async function lookupLeadPrefillByPhone(
         }
       } catch { /* non-blocking ad_offer_map fallback */ }
     }
+    if (!offerType) {
+      offerType = 'chips25';
+    }
 
     return {
       matched: true,

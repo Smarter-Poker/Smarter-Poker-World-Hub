@@ -20,6 +20,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import * as pageCopy from '../src/lib/messengerContinuity.mjs';
@@ -76,10 +77,12 @@ function world(lib, { asyncEvents = false } = {}) {
     };
     // The send: the server clears the draft it was written from, and the
     // sending tab takes the cleared revision (src/lib/messenger/sentDraft.mjs).
-    const send = tab => {
+    // `during` is what happens while the send is on its way.
+    const send = async (tab, during = null) => {
         const captured = tab.c.state(conv).draft;
+        await during?.();
         server.text = ''; server.revision += 1;
-        tab.c.adoptClearedDraft(conv, captured, server.revision);
+        return tab.c.adoptClearedDraft(conv, captured, server.revision);
     };
     const type = (tab, text) => { for (let i = 1; i <= text.length; i++) tab.c.edit(conv, 'draft', { text: text.slice(0, i), replyToId: null }); };
     return { open, close, deliver, stored, send, type, server };
@@ -102,7 +105,7 @@ for (const [name, lib] of [['page', pageCopy], ['dock', dockCopy]]) {
         const typing = w.open(); const watching = w.open();
         await typing.c.read(conv); await watching.c.read(conv);
         w.type(typing, MESSAGE);
-        w.send(typing);
+        await w.send(typing);
         await watching.c.read(conv); // the focus refresh or the peer announcement
         assert.equal(typing.c.state(conv).draft.text, '');
         assert.equal(watching.c.state(conv).draft.text, '', 'the watching tab is not left holding a letter');
@@ -123,7 +126,7 @@ for (const [name, lib] of [['page', pageCopy], ['dock', dockCopy]]) {
         await watching.c.read(conv); // a refresh lands between two keystrokes
         w.deliver();
         w.type(typing, MESSAGE); w.deliver();
-        w.send(typing); w.deliver();
+        await w.send(typing); w.deliver();
         await watching.c.read(conv); w.deliver();
         assert.equal(watching.c.state(conv).draft.text, '');
         assert.equal(w.stored(), null);
@@ -183,7 +186,74 @@ for (const [name, lib] of [['page', pageCopy], ['dock', dockCopy]]) {
         assert.equal(two.c.state(conv).draft.text, 'mine', 'a page\'s own typing is never replaced by another tab');
         assert.equal(two.c.state(conv).draft.conflict, true);
     });
+
+    // ── 2026-12-22: three gaps the first fix left open ──────────────────────
+    const written = async () => {
+        const w = world(lib);
+        const mine = w.open(); const other = w.open();
+        await mine.c.read(conv); await other.c.read(conv);
+        w.type(mine, MESSAGE);
+        await mine.c.write(conv, 'draft');
+        await other.c.read(conv);
+        return { w, mine, other };
+    };
+    const SCROLL = { messageId: '33333333-3333-4333-8333-333333333333', offset: 4 };
+
+    test(`${name}: a sent message does not come back as a draft when another tab scrolls while it is on its way`, async () => {
+        const { w, mine, other } = await written();
+        await w.send(mine, () => other.c.edit(conv, 'position', SCROLL));
+        assert.equal(mine.c.state(conv).draft.text, '');
+        assert.equal(mine.c.state(conv).draft.dirty, false, 'nothing is queued to be saved back to the account');
+    });
+
+    test(`${name}: a sent message does not come back as a draft when this page re-reads while it is on its way`, async () => {
+        const { w, mine } = await written();
+        await w.send(mine, () => mine.c.read(conv));
+        assert.equal(mine.c.state(conv).draft.text, '');
+        assert.equal(mine.c.state(conv).draft.dirty, false);
+    });
+
+    test(`${name}: a letter another tab types while a send travels stays that tab's`, async () => {
+        const { w, mine, other } = await written();
+        await w.send(mine, () => other.c.edit(conv, 'draft', { text: 'y', replyToId: null }));
+        assert.equal(mine.c.state(conv).draft.dirty, false, 'the sending page never saves the other tab\'s letter');
+        other.c.edit(conv, 'draft', { text: '', replyToId: null });
+        await other.c.write(conv, 'draft');
+        assert.equal(mine.c.state(conv).draft.text, '', 'cleared there, cleared here');
+    });
+
+    test(`${name}: text typed here while a send travels is still kept and saved`, async () => {
+        const { w, mine } = await written();
+        await w.send(mine, () => mine.c.edit(conv, 'draft', { text: 'And Another Thing', replyToId: null }));
+        assert.equal(mine.c.state(conv).draft.text, 'And Another Thing');
+        assert.equal(mine.c.state(conv).draft.dirty, true);
+    });
+
+    test(`${name}: a tab opened in the middle of the typing follows it instead of owning the first letter`, async () => {
+        const w = world(lib);
+        const typing = w.open();
+        await typing.c.read(conv);
+        w.type(typing, 'y');
+        const late = w.open();
+        await late.c.read(conv);
+        w.type(typing, 'you can');
+        assert.equal(late.c.state(conv).draft.text, 'you can');
+        assert.ok(!late.c.state(conv).draft.conflict);
+        typing.c.edit(conv, 'draft', { text: '', replyToId: null });
+        assert.equal(late.c.state(conv).draft.text, '', 'deleted there, gone here');
+        assert.equal(late.c.state(conv).draft.dirty, false);
+    });
 }
+
+test('World Hub and Club Arena run the same controller on the same stored record (MSGR-CONTINUITY-ONE-CONTRACT-1)', () => {
+    const how = 'messengerContinuity.mjs changed. Club Arena runs the same code on the same stored record: make the same change in its '
+        + 'src/components/messenger/dock/messengerContinuity.mjs, raise CONTINUITY_CONTRACT_VERSION in both, and pin the new version and '
+        + 'digest here and in its tests/dock-tab-mirror-is-not-a-draft.law.test.ts';
+    const code = readFileSync(path.join(ROOT, 'src/lib/messengerContinuity.mjs'), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s+/g, '');
+    assert.equal(pageCopy.CONTINUITY_CONTRACT_VERSION, 2, how);
+    assert.equal(createHash('sha256').update(code).digest('hex'), 'a30c251c4ac0ec7ce4b78916ba64c16cc231f659b0017c84a2195c653712b1af', how);
+});
 
 test('wiring: both copies are the same file, and the marker names this law', () => {
     const page = readFileSync(path.join(ROOT, 'src/lib/messengerContinuity.mjs'), 'utf8');

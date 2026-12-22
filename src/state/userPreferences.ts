@@ -6,6 +6,7 @@
 import { POKER_IQ_ORBS, COMMANDER_ORB, EMPLOYEE_PORTAL_ORB, TOKE_TRACKER_ORB } from '../orbs/manifest/registry';
 import type { OrbConfig } from '../orbs/manifest/registry';
 import { supabase } from '../lib/supabase';
+import { saveHubPreferences } from '../lib/hub/preferencesSync.mjs';
 
 // Resolve an orb ID to its config — checks standard orbs, Commander, Employee Portal, and Toke Tracker
 function resolveOrb(id: string): OrbConfig | undefined {
@@ -248,10 +249,7 @@ export function setHiddenCardIds(ids: string[], userId?: string): void {
 
     // 2. Background Cloud Persistence via RPC
     if (userId) {
-        supabase.rpc('update_hub_preferences', {
-            p_user_id: userId,
-            p_preferences: { hiddenCardIds: ids }
-        }).then(({ error }) => {
+        saveHubPreferences(supabase, userId, { hiddenCardIds: ids }).then(({ error }) => {
             if (error) console.warn('[UserPreferences] Failed to sync hidden cards to cloud:', error);
         });
     }

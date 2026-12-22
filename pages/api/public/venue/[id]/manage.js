@@ -54,11 +54,10 @@ export default async function handler(req, res) {
     // one manager's payload to the next visitor of the same URL — or hand a
     // cached 403 to a legitimate manager.
     res.setHeader('Cache-Control', 'private, no-store');
+    // Only GET reaches this point: every other method was answered above.
 
-    if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
-      if (!applyRateLimit(req, res, LIMITS.write)) return;
-    }
-
+      // Reads had no limit at all; a manager's page reads this once per open.
+      if (!applyRateLimit(req, res, LIMITS.read)) return;
       const id = contributionId(req.query.id);
       const session = await contributionSession(req, res);
       if (!session) return;

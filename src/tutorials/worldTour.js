@@ -2,14 +2,13 @@
 // The server owns first visits. This local marker only avoids extra requests.
 const loading = new Map();
 
-function loadHost(world) {
-  const poker = world === 'poker';
-  const key = poker ? 'SmarterFirstTable' : 'SmarterWorldTours';
+function loadHost() {
+  const key = 'SmarterFirstTable';
   if (window[key]?.open) return Promise.resolve(window[key]);
   if (!loading.has(key)) {
     const request = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = poker ? '/first-table/host.js?v=2' : '/first-worlds/host.js';
+      script.src = '/first-table/host.js?v=2';
       script.async = true;
       const fail = () => {
         script.remove();
@@ -31,7 +30,7 @@ function loadHost(world) {
 }
 
 export async function startWorldTour({ world, accountId, currentUser, token, signal, manual = false }) {
-  if (!['poker', 'training', 'media'].includes(world)) return false;
+  if (world !== 'poker') return false;
   const current = () => !signal.aborted && (manual || (accountId && currentUser() === accountId));
   if (!current()) return false;
   const key = 'sp:tour:v1:' + world + ':' + accountId;
@@ -42,7 +41,7 @@ export async function startWorldTour({ world, accountId, currentUser, token, sig
       /* Storage is optional. */
     }
   }
-  const host = await loadHost(world);
+  const host = await loadHost();
   if (!current()) return false;
   const claim = async () => {
     const bearer = token();
@@ -85,7 +84,7 @@ export async function openPageGuide(id, signal) {
     catalog = (await import('./pageGuides.json')).default;
   }
   if (signal.aborted || typeof id !== 'string' || !Object.hasOwn(catalog, id)) return false;
-  const host = await loadHost('poker');
+  const host = await loadHost();
   if (signal.aborted) return false;
   return host.open({ lesson: catalog[id], signal });
 }
