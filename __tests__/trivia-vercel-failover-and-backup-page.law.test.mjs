@@ -459,6 +459,7 @@ test('critical-pager isolates Trivia failover errors and backup channel failures
     watchHetznerSilence: async () => ({ silent: true, silent_minutes: 15 }),
     watchTextChannel: async () => ({ working: false, reason: 'Twilio closed' }),
     watchScheduledJobs: async () => ({ conditions: 0, recorded: 0 }),
+    watchMagazine: async () => ({ conditions: [], recorded: 0 }),
     sendEmail: async (msg) => { emails.push(msg); return { ok: true }; },
     sendSms: async () => { throw new Error('must not be called while texts are closed'); },
     dispatchBackupPage: async () => { throw new Error('webhook down and webpush failed'); },
