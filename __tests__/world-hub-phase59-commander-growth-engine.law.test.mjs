@@ -52,7 +52,10 @@ test('Phase 59: demo, templates, badges, and compare pages ship .md mirrors, rew
     assert.ok(src.includes('text/markdown'), `${slug}.js missing text/markdown mirror`);
     assert.ok(src.includes('Vary'), `${slug}.js missing Vary: Accept`);
     assert.ok(src.includes('/api/og/club-commander'), `${slug}.js missing dynamic OG`);
-    assert.ok(nextConfig.includes(`'/club-commander/${slug}.md'`), `next.config.js missing ${slug}.md rewrite`);
+    assert.ok(
+      nextConfig.includes(`'/club-commander/${slug}.md'`) || nextConfig.includes("'/club-commander/:slug.md'"),
+      `next.config.js missing ${slug}.md rewrite`
+    );
     assert.ok(sitemapBuilders.includes(`/club-commander/${slug}`), `sitemapBuilders.mjs missing /club-commander/${slug}`);
     assert.ok(htmlSitemap.includes(`/club-commander/${slug}`), `pages/sitemap.js missing /club-commander/${slug}`);
     assert.ok(hubIndex.includes(`/club-commander/${slug}`), `pages/club-commander/index.js missing /club-commander/${slug}`);

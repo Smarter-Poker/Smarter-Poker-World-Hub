@@ -91,7 +91,7 @@ test('Phase 55 Club Commander B2B Fortress: 13 sub-pages, 10 state markets, Room
   assert.match(ptSrc, /hrefLang="es"/);
 
   const nextCfg = read('next.config.js');
-  for (const rw of ['/club-commander/room-audit.md', '/club-commander/states/:state.md', '/es/club-commander.md', '/pt/club-commander.md']) {
+  for (const rw of ['/club-commander/:slug.md', '/club-commander/states/:state.md', '/:lang(es|pt)/club-commander.md']) {
     assert.ok(nextCfg.includes(`'${rw}'`), `next.config.js must rewrite ${rw}`);
   }
 
