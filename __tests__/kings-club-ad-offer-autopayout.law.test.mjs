@@ -136,6 +136,7 @@ test('resolveClubInvitePromo dynamically tailors Kings Club copy for chips25, ti
     clubName: 'KINGS CLUB',
     inviterName: 'Dan Bekavac',
     alias: 'KingFish',
+    playerNumber: '1',
   };
   const chips = resolveClubInvitePromo({ ...base, adOffer: 'chips25' });
   assert.equal(chips.adOffer, 'chips25');
