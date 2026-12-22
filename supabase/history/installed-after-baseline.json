@@ -2515,6 +2515,18 @@
       "sha256": "e3b8cf781e973780b56bb1e1d9ea2b4fb8ebc0f049d733c48017e364dd6018d9",
       "installedVersion": "20261221033424",
       "installedName": "notification_receipt_privacy"
+    },
+    {
+      "path": "supabase/migrations/20261222174351_magazine_room_invites.sql",
+      "sha256": "a5fbe20af2a1e428aa394812f9f1ba175231f0b4a9fb31fd8727cae262d7da17",
+      "installedVersion": "20261222174351",
+      "installedName": "magazine_room_invites"
+    },
+    {
+      "path": "supabase/migrations/20261222174439_magazine_story_consents.sql",
+      "sha256": "26cab61228acfb2336ee0c37712a187101e1b554e1bd8b52a23f194ce5c81b86",
+      "installedVersion": "20261222174439",
+      "installedName": "magazine_story_consents"
     }
   ]
 }

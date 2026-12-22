@@ -2413,7 +2413,7 @@ test('MAG LAW 23: appendMagazineQrUtm tags all 48 QR URLs without mutating ctaUr
         assert.match(capturedEmailReq?.body?.html || '', /\/hub\/magazine\/table-tent\?/);
         assert.match(capturedEmailReq?.body?.html || '', /the-lodge-card-club-round-rock/);
 
-        // End-to-end POST handler links venue_id and returns matched_venue_slug + confirmationEmailSent
+        // End-to-end POST handler links poker_venue_id and returns matched_venue_slug + confirmationEmailSent
         let insertedPayload = null;
         let postStatus = 200;
         let postJson = null;
@@ -2495,8 +2495,11 @@ test('MAG LAW 23: appendMagazineQrUtm tags all 48 QR URLs without mutating ctaUr
             }
         );
         assert.equal(postStatus, 201);
-        assert.equal(insertedPayload?.venue_id, 4242);
-        assert.equal(postJson?.subscription?.venue_id, 4242);
+        // The poker_venues id is an integer: it goes in poker_venue_id, never in
+        // the legacy uuid venue_id column (22P02 on every matched room until 2026-12-22).
+        assert.equal(insertedPayload?.poker_venue_id, 4242);
+        assert.equal(insertedPayload?.venue_id, undefined);
+        assert.equal(postJson?.subscription?.poker_venue_id, 4242);
     } finally {
         if (savedBulkKey === undefined) delete process.env.RESEND_BULK_API_KEY;
         else process.env.RESEND_BULK_API_KEY = savedBulkKey;
