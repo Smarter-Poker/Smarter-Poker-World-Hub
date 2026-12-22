@@ -2713,6 +2713,24 @@
       "sha256": "38ef2d97fec4eab51a5b7b88ec65e7916d2d85bc0eed882e6fb313e0318ca5f0",
       "installedVersion": "20261222161145",
       "installedName": "rate_limit_refusals_name_the_player"
+    },
+    {
+      "path": "supabase/migrations/20261222174932_offerwall_diamond_ledger_schema.sql",
+      "sha256": "b1f873c9e9a19cf18619f09e1e09c32314fb712a8e0b14455c62e6fbcbf3ea6f",
+      "installedVersion": "20261222174932",
+      "installedName": "offerwall_diamond_ledger_schema"
+    },
+    {
+      "path": "supabase/migrations/20261222174945_offerwall_diamond_ledger_settle.sql",
+      "sha256": "2829d762cc5398a1b9e9f56c2f71864b7d6697e550428f66a2180bfb8e19d769",
+      "installedVersion": "20261222174945",
+      "installedName": "offerwall_diamond_ledger_settle"
+    },
+    {
+      "path": "supabase/migrations/20261222180335_offerwall_ledger_explicit_access.sql",
+      "sha256": "5ed33b810dd02b7eb79218597c65793e90cabf424ec9438adf58689e6fdfb2e7",
+      "installedVersion": "20261222180335",
+      "installedName": "offerwall_ledger_explicit_access"
     }
   ]
 }

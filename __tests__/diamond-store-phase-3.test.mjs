@@ -79,7 +79,7 @@ test('rewards tabs implement roving focus and standard keyboard navigation', () 
   for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
     assert.match(STORE, new RegExp(`event\\.key === '${key}'`));
   }
-  for (const tab of ['overview', 'diamonds', 'eggs']) {
+  for (const tab of ['overview', 'diamonds', 'earn', 'eggs']) {
     assert.match(STORE, new RegExp(`tabIndex=\\{rewardsSubTab === '${tab}' \\? 0 : -1\\}`));
     assert.match(
       STORE,

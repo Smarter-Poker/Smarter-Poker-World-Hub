@@ -1,0 +1,115 @@
+import { useEffect, useState } from 'react';
+import supabase from '../../lib/supabase';
+
+const panelStyle = {
+  display: 'grid',
+  gap: 16,
+};
+
+const cardRowStyle = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 8,
+};
+
+const buttonStyle = {
+  minHeight: 44,
+  padding: '8px 14px',
+  borderRadius: 8,
+  border: '1px solid rgba(134, 218, 255, 0.45)',
+  background: 'rgba(8, 20, 40, 0.85)',
+  color: '#f2f7ff',
+  cursor: 'pointer',
+};
+
+const activeButtonStyle = {
+  ...buttonStyle,
+  background: 'linear-gradient(180deg, #1981ec, #0c55c0)',
+  color: '#f4f8ff',
+};
+
+export default function OfferwallEarnPanel() {
+  const [state, setState] = useState({ status: 'loading', walls: [], dailyCap: 0, error: '' });
+  const [activeId, setActiveId] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (!token) {
+        if (!cancelled) setState({ status: 'signed_out', walls: [], dailyCap: 0, error: '' });
+        return;
+      }
+      try {
+        const response = await fetch('/api/offerwall/walls', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || 'Offer walls could not be loaded');
+        if (cancelled) return;
+        const walls = Array.isArray(payload.walls) ? payload.walls : [];
+        setState({ status: 'ready', walls, dailyCap: payload.dailyCap || 0, error: '' });
+        setActiveId(walls[0]?.id || '');
+      } catch (error) {
+        if (!cancelled) {
+          setState({ status: 'error', walls: [], dailyCap: 0, error: error.message || 'Offer walls could not be loaded' });
+        }
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (state.status === 'loading') {
+    return <p style={{ color: '#bdd0e2' }}>Loading Offer Walls...</p>;
+  }
+  if (state.status === 'signed_out') {
+    return <p style={{ color: '#bdd0e2' }}>Sign In To Complete Surveys, Offers, And Games For Diamonds.</p>;
+  }
+  if (state.status === 'error') {
+    return <p style={{ color: '#ff8a93' }}>{state.error}</p>;
+  }
+  if (state.walls.length === 0) {
+    return (
+      <p style={{ color: '#bdd0e2' }}>
+        Partner Offer Walls Appear Here After Their Keys Are Configured. Diamonds Have No Cash Value.
+      </p>
+    );
+  }
+
+  const active = state.walls.find((wall) => wall.id === activeId) || state.walls[0];
+
+  return (
+    <div style={panelStyle}>
+      <p style={{ color: '#bdd0e2', margin: 0 }}>
+        Complete A Task With A Partner Wall. The Partner Pays Smarter.Poker, And Diamonds Are Credited
+        To Your Account. Diamonds Are Play Money With No Cash Value. Offerwall Earnings Are Limited To{' '}
+        {state.dailyCap} Diamonds Per Day.
+      </p>
+      <div style={cardRowStyle} role="tablist" aria-label="Offer Wall Providers">
+        {state.walls.map((wall) => (
+          <button
+            key={wall.id}
+            type="button"
+            role="tab"
+            aria-selected={wall.id === active.id}
+            onClick={() => setActiveId(wall.id)}
+            style={wall.id === active.id ? activeButtonStyle : buttonStyle}
+          >
+            {wall.name}
+          </button>
+        ))}
+      </div>
+      <iframe
+        title={`${active.name} Offer Wall`}
+        src={active.wallUrl}
+        style={{ width: '100%', minHeight: 720, border: 0, background: '#06101f' }}
+        allow="clipboard-write"
+        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"
+      />
+    </div>
+  );
+}

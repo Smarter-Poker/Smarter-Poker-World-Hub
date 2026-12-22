@@ -13,6 +13,7 @@ import VipGifts from '../../src/components/store/VipGifts';
 
 import dynamic from 'next/dynamic';
 import ApprovedHeaderSurface from '../../src/components/ui/ApprovedHeaderSurface';
+import OfferwallEarnPanel from '../../src/components/diamond-store/OfferwallEarnPanel';
 import useHasMounted from '../../src/hooks/useHasMounted';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -249,7 +250,7 @@ const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 // an `initialTab` prop, so there is exactly one implementation of the store and
 // five addresses into it. The old `?tab=` deep links still work.
 export const STORE_TABS = ['diamonds', 'vip', 'merch', 'rewards', 'club-shop'];
-const REWARD_TABS = ['overview', 'diamonds', 'eggs'];
+const REWARD_TABS = ['overview', 'diamonds', 'earn', 'eggs'];
 const CHECKOUT_STATUS_RETRY_DELAYS = [0, 1200, 2400, 4800];
 const CHECKOUT_STATUS_REQUEST_TIMEOUT_MS = 20000;
 const CLUB_CARD_REFRESH_CODES = new Set([
@@ -4812,6 +4813,23 @@ export default function DiamondStorePage({
                     >
                       Diamond Rewards
                     </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      id="rewards-tab-earn"
+                      aria-selected={rewardsSubTab === 'earn'}
+                      aria-controls="rewards-panel-earn"
+                      tabIndex={rewardsSubTab === 'earn' ? 0 : -1}
+                      onClick={() => setRewardsSubTab('earn')}
+                      onKeyDown={(event) => handleRewardsTabKeyDown(event, 'earn')}
+                      style={{
+                        ...styles.rewardsSubTab,
+                        ...(rewardsSubTab === 'earn' ? styles.rewardsSubTabActive : {}),
+                        ...(rewardsSubTab === 'earn' ? SD_ACTIVE : SD_CONTROL),
+                      }}
+                    >
+                      Earn Diamonds
+                    </button>
 
                     <button
                       type="button"
@@ -5024,6 +5042,19 @@ export default function DiamondStorePage({
                           ))}
                         </div>
                       </div>
+                    </div>
+                  )}
+
+                  {rewardsSubTab === 'earn' && (
+                    <div
+                      id="rewards-panel-earn"
+                      role="tabpanel"
+                      aria-labelledby="rewards-tab-earn"
+                      tabIndex={0}
+                      className={shellStyles.subPanel}
+                    >
+                      <h2 style={styles.earnTitle}>Earn Diamonds</h2>
+                      <OfferwallEarnPanel />
                     </div>
                   )}
 

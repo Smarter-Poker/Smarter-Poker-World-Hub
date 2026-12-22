@@ -1,0 +1,139 @@
+/**
+ * Offerwall signature helpers. Pure functions, no I/O.
+ * Comparisons are constant-time on equal-length buffers.
+ */
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+
+export function safeEqual(left, right) {
+  const a = Buffer.from(String(left ?? ''), 'utf8');
+  const b = Buffer.from(String(right ?? ''), 'utf8');
+  if (a.length === 0 || a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+export function hmacHex(algorithm, secret, payload) {
+  return createHmac(algorithm, String(secret)).update(String(payload)).digest('hex');
+}
+
+export function md5Hex(payload) {
+  return createHash('md5').update(String(payload)).digest('hex');
+}
+
+export function sha256Hex(payload) {
+  return createHash('sha256').update(String(payload)).digest('hex');
+}
+
+/** BitLabs: HMAC-SHA1 of the callback URL with the trailing &hash= value removed. */
+export function bitlabsCallbackValid(fullUrl, secret) {
+  const marker = '&hash=';
+  const at = String(fullUrl).lastIndexOf(marker);
+  if (at < 0) return false;
+  const signed = String(fullUrl).slice(0, at);
+  const received = String(fullUrl).slice(at + marker.length);
+  return safeEqual(hmacHex('sha1', secret, signed), received);
+}
+
+/** TheoremReach entry and callback: URL-safe Base64 HMAC-SHA1 of the URL up to &hash=. */
+export function theoremReachHash(urlWithoutHash, secret) {
+  const digest = createHmac('sha1', String(secret)).update(String(urlWithoutHash)).digest();
+  return digest.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+export function theoremReachCallbackValid(fullUrl, secret) {
+  const marker = '&hash=';
+  const at = String(fullUrl).lastIndexOf(marker);
+  if (at < 0) return false;
+  const signed = String(fullUrl).slice(0, at);
+  const received = decodeURIComponent(String(fullUrl).slice(at + marker.length));
+  return safeEqual(theoremReachHash(signed, secret), received);
+}
+
+/**
+ * ayeT-Studios: HMAC-SHA256 of alphabetically sorted, URL-encoded query
+ * parameters (space as +), keyed by the publisher API key.
+ */
+export function ayetSortedQuery(params) {
+  const entries = Object.entries(params || {})
+    .filter(([, value]) => value !== undefined && value !== null)
+    .map(([key, value]) => [String(key), Array.isArray(value) ? String(value[0] ?? '') : String(value)]);
+  entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return entries
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value).replace(/%20/g, '+')}`)
+    .join('&');
+}
+
+export function ayetCallbackValid(params, secret, headerHash) {
+  if (!headerHash) return false;
+  return safeEqual(hmacHex('sha256', secret, ayetSortedQuery(params)), String(headerHash).trim());
+}
+
+/** AdGem v3: HMAC-SHA256 of the raw POST body, compared with the Signature header. */
+export function adgemV3Valid(rawBody, secret, signatureHeader) {
+  if (!signatureHeader) return false;
+  return safeEqual(hmacHex('sha256', secret, rawBody), String(signatureHeader).trim());
+}
+
+/** Lootably: SHA256(userID + ip + revenue + currencyReward + secret). */
+export function lootablyHash({ userID, ip, revenue, currencyReward, secret }) {
+  return sha256Hex(`${userID}${ip}${revenue}${currencyReward}${secret}`);
+}
+
+/** CPX Research postback: md5(trans_id + "-" + app secure hash). Wall hash: md5(user_id + "-" + hash). */
+export function cpxPostbackHash(transId, secret) {
+  return md5Hex(`${transId}-${secret}`);
+}
+
+export function cpxWallHash(userId, secret) {
+  return md5Hex(`${userId}-${secret}`);
+}
+
+/** Torox: md5(oid + "-" + user_id + "-" + placement key). */
+export function toroxPostbackHash(oid, userId, secret) {
+  return md5Hex(`${oid}-${userId}-${secret}`);
+}
+
+/** Offerwall.GG: HMAC-SHA256 of userId:transactionId:currencyAmount. */
+export function offerwallGgSignature({ userId, transactionId, currencyAmount, secret }) {
+  return hmacHex('sha256', secret, `${userId}:${transactionId}:${currencyAmount}`);
+}
+
+/** inBrain: MD5(PanelistId + RewardId + callback secret). */
+export function inbrainSignature(panelistId, rewardId, secret) {
+  return md5Hex(`${panelistId}${rewardId}${secret}`);
+}
+
+/** TimeWall: SHA256(userID + revenue + secret). */
+export function timewallHash(userId, revenue, secret) {
+  return sha256Hex(`${userId}${revenue}${secret}`);
+}
+
+export function clientIp(req) {
+  const realIp = req?.headers?.['x-real-ip'];
+  if (typeof realIp === 'string' && realIp.trim()) return realIp.trim();
+  const forwarded = req?.headers?.['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    const parts = forwarded.split(',').map((part) => part.trim()).filter(Boolean);
+    return parts[parts.length - 1] || '';
+  }
+  return req?.socket?.remoteAddress || '';
+}
+
+export function ipAllowed(ip, allowlist) {
+  if (!allowlist || allowlist.length === 0) return true;
+  const normalized = String(ip || '').replace(/^::ffff:/, '');
+  return allowlist.some((entry) => {
+    const rule = String(entry).trim();
+    if (!rule) return false;
+    if (rule.endsWith('##')) return normalized.startsWith(rule.slice(0, -2));
+    if (rule.includes('/')) {
+      const [base, bitsText] = rule.split('/');
+      const bits = Number(bitsText);
+      if (!Number.isInteger(bits) || bits < 0 || bits > 32) return false;
+      const toInt = (value) => value.split('.').reduce((acc, octet) => (acc << 8) + Number(octet), 0) >>> 0;
+      if (!/^\d+\.\d+\.\d+\.\d+$/.test(normalized) || !/^\d+\.\d+\.\d+\.\d+$/.test(base)) return false;
+      const mask = bits === 0 ? 0 : (~0 << (32 - bits)) >>> 0;
+      return (toInt(normalized) & mask) === (toInt(base) & mask);
+    }
+    return normalized === rule;
+  });
+}

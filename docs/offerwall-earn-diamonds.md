@@ -1,0 +1,65 @@
+# Offerwall Earn Diamonds
+
+Partner walls live on the existing Smarter Rewards page, Earn Diamonds tab (`/hub/smarter-rewards`). A wall is shown only when every env var for that provider is set. Nothing credits until the matching postback secret is configured.
+
+Diamond rule used here: 1 diamond = $0.01 USD. The player receives `OFFERWALL_USER_SHARE` of the publisher payout (default 1), floored. $1.00 received is 100 diamonds. When a postback includes publisher USD, diamonds are computed from that USD amount at 100 diamonds per dollar. A provider currency amount is used only when USD is absent, and only matches that rule when the provider dashboard is set to 100 Diamonds per USD. If both amounts are present and disagree, the USD amount is credited and the ledger records `currency_usd_mismatch`. Offerwall credits use `OFFERWALL_DAILY_DIAMOND_CAP` (default 5000) and do not consume the catalog activity cap of 110 / 150. The terms page is unchanged. Diamonds have no cash value.
+
+The signed-in player's Supabase user id is the stable offerwall user id. It is not an email address or username.
+
+## Postback URLs
+
+| Provider | Postback URL |
+| --- | --- |
+| BitLabs | `https://smarter.poker/api/offerwall/bitlabs?uid=[%USER:UID%]&tx=[%TX%]&val=[%VALUE:CURRENCY%]&raw=[%VALUE:USD%]&type=[%ACTIVITY:TYPE%]&ref=[%REF%]` |
+| ayeT-Studios | `https://smarter.poker/api/offerwall/ayet?transaction_id={transaction_id}&external_identifier={external_identifier}&currency_amount={currency_amount}&payout_usd={payout_usd}&is_chargeback={is_chargeback}` |
+| CPX Research | `https://smarter.poker/api/offerwall/cpx?status={status}&trans_id={trans_id}&user_id={user_id}&amount_local={amount_local}&amount_usd={amount_usd}&hash={secure_hash}` |
+| TheoremReach | `https://smarter.poker/api/offerwall/theoremreach?user_id={user_id}&tx_id={tx_id}&reward={reward}&currency={currency}&reversal={reversal}&debug={debug}` |
+| AdGem | `https://smarter.poker/api/offerwall/adgem` |
+| Lootably | `https://smarter.poker/api/offerwall/lootably?userID={userID}&transactionID={transactionID}&ip={ip}&revenue={revenue}&currencyReward={currencyReward}&status={status}&hash={hash}` |
+| Offerwall.GG | `https://smarter.poker/api/offerwall/offerwallgg?user={userId}&amount={currencyAmount}&tx={transactionId}&status={status}&sig={signature}&payout={payoutUsd}&test={test}` |
+| Torox | `https://smarter.poker/api/offerwall/torox?id={id}&oid={oid}&amount={amount}&user_id={user_id}&payout={payout}&sig={sig}` |
+| AdGate Media | `https://smarter.poker/api/offerwall/adgate?conversion_id={conversion_id}&user_id={s1}&point_value={points}&usd_value={payout}&state={state}` |
+| RevU | `https://smarter.poker/api/offerwall/revu?uid=$uid$&actionid=$actionid$&status=$status$&currency=$currency$&rate=$rate$&currencytype=$currencytype$` |
+| Monlix | `https://smarter.poker/api/offerwall/monlix?user_id={user_id}&transaction_id={transaction_id}&payout={payout}&virtual_currency_reward={virtual_currency_reward}&status={status}&secret={secretKey}` |
+| inBrain.ai | `https://smarter.poker/api/offerwall/inbrain` |
+| TimeWall | `https://smarter.poker/api/offerwall/timewall?userID={userID}&transactionID={transactionID}&revenue={revenue}&currencyAmount={currencyAmount}&hash={hash}&type={type}` |
+| Prime Surveys | `https://smarter.poker/api/offerwall/primesurveys?user_id={user_id}&transaction_id={transaction_id}&payout={payout}&status={status}&secret={secret}` |
+
+Enable reversal callbacks in each dashboard. AdGem must use postbacks v3 (signed POST).
+
+## Environment variables
+
+Shared:
+
+- `OFFERWALL_USER_SHARE` default `1`
+- `OFFERWALL_DAILY_DIAMOND_CAP` default `5000`
+- `OFFERWALL_<PROVIDER>_USER_SHARE` optional per-provider override
+
+Providers:
+
+- BitLabs: `BITLABS_API_TOKEN`, `BITLABS_APP_SECRET`
+- ayeT-Studios: `AYET_ADSLOT_ID`, `AYET_API_KEY`
+- CPX Research: `CPX_APP_ID`, `CPX_SECURE_HASH`
+- TheoremReach: `THEOREMREACH_API_KEY`, `THEOREMREACH_SECRET`
+- AdGem: `ADGEM_APP_ID`, `ADGEM_POSTBACK_KEY`, optional `ADGEM_POSTBACK_IPS`
+- Lootably: `LOOTABLY_PLACEMENT_ID`, `LOOTABLY_POSTBACK_SECRET`
+- Offerwall.GG: `OFFERWALLGG_PUBLIC_KEY`, `OFFERWALLGG_SECRET_KEY`
+- Torox: `TOROX_PLACEMENT_ID`, `TOROX_APP_TOKEN`
+- AdGate Media: `ADGATE_WALL_CODE`, optional `ADGATE_POSTBACK_IPS`
+- RevU: `REVU_WALL_ID`, `REVU_POSTBACK_IPS`
+- Monlix: `MONLIX_APP_KEY`, `MONLIX_APP_ZONE_ID`, `MONLIX_SECRET_KEY`
+- inBrain.ai: `INBRAIN_WALL_URL` (include `{userId}`), `INBRAIN_CALLBACK_SECRET`
+- TimeWall: `TIMEWALL_WALL_URL` (include `{userId}`), `TIMEWALL_SECRET`, optional `TIMEWALL_POSTBACK_IPS`
+- Prime Surveys: `PRIME_SURVEYS_APP_KEY`, `PRIME_SURVEYS_POSTBACK_SECRET`
+
+## Not integrated
+
+- Pollfish: publisher signup now lands on BitLabs.
+- Adscend Media: developer portal refused the public docs request, so the postback signature was not verified.
+- Notik: public pages describe an iframe and postbacks, but the parameter and signature contract is not published.
+- adjoe Playtime, Mistplay, Google AdMob, Meta Audience Network, AppLovin, Unity Ads, ironSource: mobile SDK products, not a website wall with a documented web postback.
+- DT Offer Wall: documented web mode is an in-app browser mode and requires a store listing.
+- Unity Tapjoy web offerwall: public docs were not confirmed for this web credit path.
+- Kiwiwall, Wannads, Revlum, MyLead, OfferDaddy, Appreciate, Mode Earn, BitcoTasks, Perkox: public web postback docs were missing or the sites did not load.
+
+Signup for publisher accounts needs the `support@smarter.poker` mailbox. That mailbox was not available in this environment, so no provider account was created and no keys were invented.
