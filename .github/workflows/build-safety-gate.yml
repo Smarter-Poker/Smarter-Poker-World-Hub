@@ -336,6 +336,9 @@ jobs:
           __tests__/home-game-saved-search-match.test.mjs
           __tests__/home-game-saved-search-alerts.test.mjs
           __tests__/home-game-saved-search-screen.test.mjs
+          __tests__/home-game-room-camera-page.test.mjs
+          __tests__/home-game-next-game.test.mjs
+          __tests__/home-game-push-expiry.test.mjs
           __tests__/home-game-trust-terms.test.mjs
           __tests__/home-game-trust-messages.test.mjs
           __tests__/home-games-state-rules-draft.test.mjs

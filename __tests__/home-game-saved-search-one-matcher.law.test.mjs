@@ -43,8 +43,9 @@ test('the page, the directory and the sweep import the one matcher', () => {
   assert.match(read(PAGE), /new URLSearchParams\(discoveryParams\(\{ filters, search: searchQuery \}, userLocation\)\)/);
   assert.match(read(PAGE), /uniqueRows\.map\(g => \(\{ \.\.\.directoryRow\(g\), detailUrl: homeGameUrl\(g\) \}\)\)/);
   assert.match(read(PAGE), /directoryFilter\(night\.matches\.map\(game => game\.row\),\s*\{ filters, search: searchQuery \}, userLocation\)/);
-  assert.match(read(DIRECTORY), /import \{ listingFields, browseGames, matchFingerprints, alertBlocker, searchUsesLocation, SAVED_SEARCH_LIMIT, SAVED_SEARCH_NAME_MAX \} from '\.\.\/\.\.\/lib\/home-games\/savedSearchMatch\.mjs';/);
+  assert.match(read(DIRECTORY), /import \{ listingFields, browseGames, matchFingerprints, sameSavedValue, alertBlocker, searchUsesLocation, SAVED_SEARCH_LIMIT, SAVED_SEARCH_NAME_MAX \} from '\.\.\/\.\.\/lib\/home-games\/savedSearchMatch\.mjs';/);
   assert.match(read(DIRECTORY), /const events = matchFingerprints\(rows\);/);
+  assert.match(read(DIRECTORY), /saved\.find\(s => sameSavedValue\(s\.value, value\)\)/, 'never compared as text: jsonb does not keep key order');
   assert.match(read(DIRECTORY), /const matches = browseGames\(displayGames, current\?\.details \|\| \{\}, /);
   assert.match(read(SWEEP), /import \{ alertBlocker, discoveryParams, savedSearchMatches, freshOpenMatches, matchFingerprint, DISCOVERY_PAGE_SIZE \} from '\.\/savedSearchMatch\.mjs';/);
   assert.match(read(SWEEP), /readListedGroups\(db, discoveryParams\(value, location\), discover\)/);

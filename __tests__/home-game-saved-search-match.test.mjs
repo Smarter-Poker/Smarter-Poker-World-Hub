@@ -7,7 +7,7 @@ import {
   SAVED_SEARCH_LIMIT, SAVED_SEARCH_NAME_MAX, DISCOVERY_PAGE_SIZE,
   validSavedValue, validSavedName, searchUsesLocation, coarsePoint, alertBlocker, discoveryParams,
   listingFields, directoryRow, uniqueGroups, browseGames, directoryFilter, haversineMiles,
-  matchFingerprint, matchFingerprints, savedSearchMatches, freshOpenMatches,
+  matchFingerprint, sameSavedValue, matchFingerprints, savedSearchMatches, freshOpenMatches,
 } from '../src/lib/home-games/savedSearchMatch.mjs';
 import { nearbyDiscoverUrl } from '../src/lib/home-games/openSeatsNearby.mjs';
 
@@ -37,6 +37,19 @@ test('a saved value holds strings, booleans and a radius, nothing else', () => {
   for (const bad of [null, {}, value({ search: 1 }), value({ sortBy: null }), value({ filters: { radius: 'Any' } }),
     value({ filters: filters({ radius: null }) }), value({ prefs: [] }), value({ prefs: { day: 3 } }), value({ prefs: { where: { lat: 1 } } })])
     assert.equal(validSavedValue(bad), false, JSON.stringify(bad));
+});
+
+test('two values that ask the same thing are the same search, however they are written', () => {
+  const page = { filters: { radius: 25, gameType: 'all', format: 'all', selectedState: 'IL' }, search: '', sortBy: 'default', prefs: { day: '5', open: true } };
+  const stored = { prefs: { day: '5', open: true }, search: '', sortBy: 'default', filters: { format: 'all', radius: 25, gameType: 'all', selectedState: 'IL' } };
+  assert.notEqual(JSON.stringify(page), JSON.stringify(stored), 'the text differs, as PostgreSQL returns it');
+  assert.equal(sameSavedValue(page, stored), true);
+  assert.equal(sameSavedValue(page, { ...stored, filters: { ...stored.filters, radius: '25' } }), true, 'a radius from the address bar is a string');
+  assert.equal(sameSavedValue(page, { ...stored, prefs: { open: true, day: '5', soon: false, amenity: '' } }), true, 'a filter switched off again');
+  for (const over of [{ search: 'x' }, { sortBy: 'distance' }, { prefs: {} }, { prefs: { day: '6', open: true } }, { filters: { ...stored.filters, radius: 50 } },
+    { filters: { ...stored.filters, radius: 'Any' } }, { filters: { ...stored.filters, selectedState: 'TX' } }, { filters: { ...stored.filters, format: 'cash' } }, { filters: { ...stored.filters, gameType: 'plo' } }])
+    assert.equal(sameSavedValue(page, { ...stored, ...over }), false, JSON.stringify(over));
+  assert.equal(sameSavedValue(null, null), false);
 });
 
 test('only a radius search uses a location, and only a coarse point is ever kept', () => {

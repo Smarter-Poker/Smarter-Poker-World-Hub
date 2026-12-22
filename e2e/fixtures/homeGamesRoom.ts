@@ -14,6 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { asJsonb } from '../../__tests__/helpers/jsonb.mjs';
 import type { BrowserContext, Page, Route, WebSocketRoute } from '@playwright/test';
 
 export const GROUP_ID = '22222222-2222-4222-8222-222222222222';
@@ -226,7 +227,8 @@ export class HomeGamesRoom {
       target.alerts = args.p_on === true;
       target.hasLocation = target.alerts && radius(target.value) && args.p_lat != null;
     }
-    return { limit: 8, alertsPaused: this.savedSearchAlertsPaused, searches: list, ...(imported == null ? {} : { imported }) };
+    // Key order as jsonb returns it, not as the page sent it.
+    return { limit: 8, alertsPaused: this.savedSearchAlertsPaused, searches: list.map((s) => ({ ...s, value: asJsonb(s.value) })), ...(imported == null ? {} : { imported }) };
   }
 
   private async answer(link: Link, route: Route, origin: string) {

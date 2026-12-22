@@ -13,8 +13,7 @@
 // the route turns into its usual unavailable answer.
 import { readVerifiedHosts } from './hostVerification.mjs';
 import { LISTING_KEYS, parseListingFilters, matchesListingFilters } from './listingOptions.mjs';
-import { fetchAllHomeGameDirectoryRows } from './geoDirectoryServer.mjs';
-import { addPublicHomeGameSeatCounts } from './publicScheduleServer.mjs';
+import { addPublicHomeGameSeatCounts, readNextHomeGames } from './publicScheduleServer.mjs';
 
 const respond = (status, body) => ({ status, body });
 
@@ -22,11 +21,13 @@ function escapeIlike(s) {
   // audit F-14: this escaped only LIKE wildcards. The value is interpolated
   // into a PostgREST `or=(...)` expression, whose grammar is delimited by
   // commas, dots and parentheses — so those characters let a caller inject
-  // additional predicates. Strip them the same way pages/api/friends/index.js
-  // does before its own or= interpolation, THEN escape LIKE wildcards.
+  // additional predicates. They never reach it.
+  // LIKE wildcards are escaped first, then each delimiter becomes `_`, which
+  // matches exactly the one character it stands for: "St. Louis" finds St. Louis.
+  // Until 2026-12-22 it became a space, so any name with a period found nothing.
   return String(s || '')
-    .replace(/[(),.]/g, ' ')
-    .replace(/[%_\\]/g, (c) => '\\' + c);
+    .replace(/[%_\\]/g, (c) => '\\' + c)
+    .replace(/[(),.]/g, '_');
 }
 
 // Coarse coordinate for public display. The ORIGINAL design used a hash
@@ -386,35 +387,14 @@ export async function discoverHomeGames(db, params = {}) {
   groupIds = groupList.map((group) => group.id);
 
   // ── 3. Pull the next upcoming game per group (single query, filter app-side).
-  // Timezone safety: toISOString() is UTC, so from ~5pm local onward in US
-  // timezones the UTC date is already tomorrow and tonight's game would be
-  // excluded — exactly when players are looking for a game. Shift 12h west
-  // so the cutoff never runs ahead of any US local date.
-  const today = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  // Read the complete bounded schedule before picking one event per group.
-  // A shared limit lets a dense first group's schedule hide another group's
-  // next game. Stable tie-breaks and a ceiling sentinel prevent false absence.
-  const upcomingResult = groupIds.length ? await fetchAllHomeGameDirectoryRows((start, end) => supabase
-    .from('commander_home_games')
-    .select('id, group_id, title, scheduled_date, start_time, timezone, rsvps_closed, rsvp_closes_at, game_type, stakes, format, structure, starting_stack, buyin_min, buyin_max, rsvp_yes, max_players, status')
-    // in-list: bounded by the page size (limit is capped at 100 groups above)
-    .in('group_id', groupIds)
-    .gte('scheduled_date', today)
-    // UNIFIED 2026-08-14: same 'upcoming' definition as both public group
-    // endpoints — scheduled/confirmed only. The old .neq('cancelled') put
-    // draft and in_progress games in the "Next game" banner.
-    .in('status', ['scheduled', 'confirmed'])
-    .order('scheduled_date', { ascending: true })
-    .order('start_time', { ascending: true })
-    .order('id', { ascending: true })
-    .range(start, end)) : { rows: [], complete: true, error: null };
-  if (upcomingResult.error || !upcomingResult.complete) throw upcomingResult.error || new Error('Incomplete Upcoming Schedule');
-
+  // The next game is the first whose start, in its own zone, is still ahead
+  // (readNextHomeGames). Until 2026-12-22 this took the first row dated on or
+  // after UTC minus twelve hours, so last night's unclosed game hid the real
+  // next one and a game already under way was offered with open seats.
   const nextByGroupId = {};
-  upcomingResult.rows.forEach((g) => {
-    if (!nextByGroupId[g.group_id]) nextByGroupId[g.group_id] = g;
-  });
-  const nextGames = await addPublicHomeGameSeatCounts(supabase, Object.values(nextByGroupId));
+  const nextGames = await addPublicHomeGameSeatCounts(supabase, [...(await readNextHomeGames(supabase, groupList, {
+    select: 'title, rsvps_closed, rsvp_closes_at, game_type, stakes, format, structure, starting_stack, buyin_min, buyin_max, rsvp_yes, max_players',
+  })).values()]);
   for (const game of nextGames) nextByGroupId[game.group_id] = game;
 
   const verifiedHosts = await readVerifiedHosts(supabase, groupIds);

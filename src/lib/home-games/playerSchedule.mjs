@@ -17,6 +17,26 @@ function instant(day, time, zone) {
   return null;
 }
 
+// The instant a game starts, in its own zone or else its group's. A game saved
+// without a start time starts at 7:00 PM, as the database reads it.
+export function gameStart(event, groupZone) {
+  return instant(String(event?.scheduled_date || '').slice(0,10), event?.start_time || '19:00',
+    event?.timezone || groupZone);
+}
+
+// A group's next game: the earliest one still ahead. Yesterday's game that nobody
+// closed and tonight's game that already started are not next, whatever their
+// status says; a calendar date alone cannot tell. A game whose start cannot be
+// placed on the clock counts only once its date is ahead in every time zone.
+export function nextGame(events, groupZone, now=Date.now()) {
+  let next=null, first=Infinity;
+  for (const event of events || []) {
+    const at = gameStart(event, groupZone) ?? Date.parse(String(event?.scheduled_date || '').slice(0,10)+'T00:00Z')-14*3600000;
+    if (at > now && at < first) { next=event; first=at; }
+  }
+  return next;
+}
+
 // The date and start time a host set, for showing them back as written: the
 // room's own wall clock. scheduled_date alone must never go through new Date():
 // a bare date is midnight UTC, which in America is the evening before, so a
