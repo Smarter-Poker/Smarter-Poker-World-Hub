@@ -8,7 +8,7 @@ import { isLiveInvite, liveInviteHref } from '../lib/messenger/liveInvite.mjs';
 import { supabase } from '../lib/supabase';
 import { getAuthUser, getAccessToken } from '../lib/authUtils';
 import { listenBroadcast, broadcastSync, BROADCAST_TAB_ID } from '../lib/broadcastSync';
-import { getHeaderStats, invalidateHeaderStats } from '../lib/headerStats';
+import { getHeaderStats, headerStatsDelay, invalidateHeaderStats } from '../lib/headerStats';
 import toast from '../stores/toastStore';
 import { requestPushNudge } from '../lib/push/enrollment-nudge.mjs';
 // Keep a large cross-device mark-all to one active enumeration per tab.
@@ -301,7 +301,23 @@ export function UnreadProvider({ children }) {
             console.warn('[UnreadProvider] Count refresh failed:', error?.message || error);
         }
     };
-    const refreshUnread = () => refreshCounts({ force: true, invalidate: true });
+    const refreshUnread = () => {
+        ++refreshSequence.current;
+        invalidateHeaderStats();
+        scheduleRefresh(0);
+    };
+    // The one timer for every event-driven read (HEADER-STATS-PACE-1).
+    const scheduleRefresh = (ownDelayMs) => {
+        if (!userId || identityRef.current !== userId || notifDebounceRef.current) return;
+        const run = () => {
+            notifDebounceRef.current = null;
+            refreshCounts({ force: true, invalidate: true });
+        };
+        const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+        const delay = headerStatsDelay(ownDelayMs, { hidden });
+        if (delay <= 0) run();
+        else notifDebounceRef.current = setTimeout(run, delay);
+    };
     const refreshNotifications = (opts) => refreshCounts(opts);
 
     // Refresh on mount and when userId changes
@@ -340,11 +356,7 @@ export function UnreadProvider({ children }) {
             const scheduleNotifRefresh = () => {
                 // A busy club can receive events continuously. Coalesce into
                 // bounded windows without postponing the badge indefinitely.
-                if (cancelled || identityRef.current !== userId || notifDebounceRef.current) return;
-                notifDebounceRef.current = setTimeout(() => {
-                    notifDebounceRef.current = null;
-                    refreshCounts({ force: true, invalidate: true });
-                }, 300);
+                if (!cancelled) scheduleRefresh(300);
             };
 
             let notifChannel = null;
@@ -519,6 +531,7 @@ export function UnreadProvider({ children }) {
                 if (document.visibilityState === 'visible') {
                     lastInputAt = Date.now();
                     missedWhileIdle = false;
+                    if (notifDebounceRef.current) { clearTimeout(notifDebounceRef.current); notifDebounceRef.current = null; }
                     tick();
                     checkPendingWaitlistOffer();
                 }

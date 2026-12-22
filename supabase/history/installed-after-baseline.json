@@ -2629,6 +2629,54 @@
       "sha256": "8fb76e4d71cf3e43bd5a80280db18771b99d73f636ad0642ae04c2bd6f3d99db",
       "installedVersion": "20261222004129",
       "installedName": "operational_alert_twin_self_reentrancy_guard"
+    },
+    {
+      "path": "supabase/migrations/20261219152853_trivia_daily_seat_ticket_accessible_and_streak.sql",
+      "sha256": "9eaf746b88be36e13f7625a88529803487098bf7e5bd2dfd6dd258a053538e32",
+      "installedVersion": "20261219152853",
+      "installedName": "trivia_daily_seat_ticket_accessible_and_streak"
+    },
+    {
+      "path": "supabase/migrations/20261219153324_trivia_second_chance_awards_table.sql",
+      "sha256": "d253ca265019b6ae381d9cb426fb5c6dcedad62c8fac50827f19693d97d6506c",
+      "installedVersion": "20261219153324",
+      "installedName": "trivia_second_chance_awards_table"
+    },
+    {
+      "path": "supabase/migrations/20261219153428_trivia_second_chance_smart_gated.sql",
+      "sha256": "e9fd4fa5e9ad1169e33ff6f5f88865c66993d1970bc24a547eb01bea79e97efb",
+      "installedVersion": "20261219153428",
+      "installedName": "trivia_second_chance_smart_gated"
+    },
+    {
+      "path": "supabase/migrations/20261219153544_trivia_tournament_horse_pacing_and_round_skill.sql",
+      "sha256": "6d58eee6a59c5730933638b164529dcf39524a1dd78bd9f52d15f14e7e41a916",
+      "installedVersion": "20261219153544",
+      "installedName": "trivia_tournament_horse_pacing_and_round_skill"
+    },
+    {
+      "path": "supabase/migrations/20261219153611_trivia_review_queue_unlocks_unreviewed_and_prioritizes_thin_categories.sql",
+      "sha256": "74a5b9472a4db1f0f653d5ea0b32eb2f9322aaecc550308789f49bd5df7bbd8c",
+      "installedVersion": "20261219153611",
+      "installedName": "trivia_review_queue_unlocks_unreviewed_and_prioritizes_thin_categories"
+    },
+    {
+      "path": "supabase/migrations/20261220181727_kings_club_ad_offer_least_privilege_acl.sql",
+      "sha256": "69ed9a7ac3160f582f7bc6029f59f02c7f3ba1cefa1559e5797db7da7be11a8b",
+      "installedVersion": "20261220181727",
+      "installedName": "kings_club_ad_offer_least_privilege_acl"
+    },
+    {
+      "path": "supabase/migrations/20261221122249_wave9_lead_pipeline_offer_inference.sql",
+      "sha256": "43a990d4b45c0ccea1dd6a93a3705588e6bfae550b9c425ceebbdc249eec6bda",
+      "installedVersion": "20261221122249",
+      "installedName": "wave9_lead_pipeline_offer_inference"
+    },
+    {
+      "path": "supabase/migrations/20261222020553_hub_tutorial_waits_until_seen.sql",
+      "sha256": "e8303d9564348ab218fa352b2fe79b8db0c70361cb85fe4ca83bd7ef8bf4fd79",
+      "installedVersion": "20261222020553",
+      "installedName": "hub_tutorial_waits_until_seen"
     }
   ]
 }

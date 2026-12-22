@@ -10,6 +10,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
+import TutorialLibrary from '../../src/components/help/TutorialLibrary';
 import BusinessHubGuide from '../../src/components/help/BusinessHubGuide';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 
@@ -68,7 +69,7 @@ export default function HelpPage() {
                 },
                 {
                     q: 'How do I send messages?',
-                    a: 'Open Messenger from the sidebar menu, select a contact, and start chatting. You can also send images and videos.'
+                    a: 'Tap Inbox in the header, choose a friend, and start chatting. You can also send images and videos.'
                 },
                 {
                     q: 'Can I go live?',
@@ -85,7 +86,7 @@ export default function HelpPage() {
                 },
                 {
                     q: 'How do I join a tournament?',
-                    a: 'Visit the Tournaments page, browse available events, and click "Register" on any tournament you want to join.'
+                    a: 'Open Poker Arena, enter your club, and tap Tournaments. Choose an event, check the buy-in and start time, then tap Register.'
                 },
                 {
                     q: 'What is the Diamond Arena?',
@@ -191,6 +192,8 @@ export default function HelpPage() {
                         <Link href="/guides/topics" style={{ color: C.accent, fontWeight: 600 }}>A To Z Index</Link>
                     </p>
                 </section>
+
+                <TutorialLibrary />
 
                 <BusinessHubGuide />
 

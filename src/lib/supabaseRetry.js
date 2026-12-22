@@ -23,8 +23,12 @@ const RETRYABLE_CODES = new Set([
     '53300',     // Too many connections
 ]);
 
-// HTTP status codes worth retrying
-const RETRYABLE_HTTP = new Set([502, 503, 504, 408, 429]);
+// HTTP status codes worth retrying 500 ms later.
+// REFUSED-RETRIES-WAIT-FOR-THE-SERVER-1 (2026-12-21): 429 is not one of them.
+// A refusal is not transient inside its window; retrying it 500 ms later was a
+// retry inside the refused window (rule 2 of
+// docs/rate-limits/ROOT-CAUSE-AND-HARDENING-LEDGER.md). It is returned as is.
+const RETRYABLE_HTTP = new Set([502, 503, 504, 408]);
 
 /**
  * Determine if an error is retryable (transient network/connection issue).

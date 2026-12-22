@@ -531,7 +531,14 @@ test('social pages: Share To My Feed stores the post text without cutting a card
 
 test('social pages: an edited post is saved with its card line rebuilt, never a broken token', async () => {
   const saved = [];
-  const surface = loadSurface(PAGE_FILE, { expose: PAGE_EXPOSE, state: { editing: true, editContent: BROKEN_EDIT } });
+  // The edit is a kept write (REFUSED-WRITES-ARE-KEPT-AND-SENT-1): it leaves through
+  // sendKeptWrite, recorded here exactly as the harness records a plain fetch.
+  let surface = null;
+  const keptWrite = { sendKeptWrite: async (url, init = {}) => {
+    surface.fetchCalls.push({ url, init, body: JSON.parse(init.body) });
+    return { ok: true, status: 200, json: async () => ({ success: true, data: {} }) };
+  }, keptWriteFailure: async (_res, fallback) => fallback };
+  surface = loadSurface(PAGE_FILE, { expose: PAGE_EXPOSE, state: { editing: true, editContent: BROKEN_EDIT }, mocks: { '../../../src/lib/refusedRequest.mjs': keptWrite } });
   const tree = surface.exposed.PostCard(pageCardProps(pagePost('nice hand'), { onEdit: (id, content) => saved.push(content) }));
   await elements(tree).find((element) => element.type === 'button' && textOf(element) === 'Save').props.onClick();
   const put = surface.fetchCalls.find((call) => call.init.method === 'PUT');

@@ -13,7 +13,24 @@ export default function WorldHubVisitTracker() {
 
   useEffect(() => {
     if (!isReady || initializing) return;
-    return subscribeWorldHubRouteVisits(events, () => current.current);
+    // The directory is large and this component is on every page: load it after
+    // the page, and only to remember where the player went.
+    let live = true;
+    const remember = url => {
+      if (current.current.userId === undefined) return;
+      import('../lib/hub/personal.mjs').then(({ destinationForRoute, recordDestination }) => {
+        const id = destinationForRoute(url);
+        if (live && id) recordDestination(current.current.userId, id);
+      }).catch(() => {});
+    };
+    events.on('routeChangeComplete', remember);
+    remember(current.current.router.asPath);
+    const stop = subscribeWorldHubRouteVisits(events, () => current.current);
+    return () => {
+      live = false;
+      events.off('routeChangeComplete', remember);
+      stop();
+    };
   }, [events, isReady, isFallback, initializing, userId]);
 
   return null;

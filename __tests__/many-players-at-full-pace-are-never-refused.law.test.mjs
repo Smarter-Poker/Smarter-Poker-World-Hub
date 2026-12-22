@@ -49,6 +49,7 @@ import {
 import { countedCaller, SIGNED_OUT_ROOM_PEOPLE } from '../src/lib/requestPace/sharedAddressRoom.mjs';
 import * as continuity from '../src/lib/messenger/continuityBudget.mjs';
 import * as sends from '../src/lib/messenger/sendBudget.mjs';
+import * as receipts from '../src/lib/messenger/readReceiptBudget.mjs';
 import * as trivia from '../src/lib/trivia/requestBudget.mjs';
 import * as beacon from '../src/lib/trivia/rumBeaconBudget.mjs';
 import * as training from '../src/lib/training/answerRecordingBudget.mjs';
@@ -60,6 +61,7 @@ import * as reels from '../src/lib/reelsDeliveryContract.mjs';
 import * as crossServer from '../src/lib/security/crossServerCaps.mjs';
 import * as promo from '../src/lib/promo/promoGuessLimits.mjs';
 import * as drill from '../src/lib/sandbox/quickDrillBudget.mjs';
+import * as joinRelay from '../src/lib/home-games/joinCodeRelayBudget.mjs';
 import * as cashout from '../src/lib/club-arena/cashoutDecisionBudget.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -147,6 +149,12 @@ const SURFACES = [
         streams: [upTo(sends.PACED_SEND_BUDGET), upTo(sends.INTERACTIVE_SEND_RESERVE)],
     },
     {
+        id: 'messenger read receipt', module: 'messenger/readReceiptBudget.mjs',
+        route: 'pages/api/messenger/mark-read.js', uses: 'READ_RECEIPT_LIMIT', url: '/api/messenger/mark-read',
+        cap: receipts.READ_RECEIPT_LIMIT, check: api(receipts.READ_RECEIPT_LIMIT),
+        streams: [upTo(receipts.READ_RECEIPT_BURST), every(receipts.READ_RECEIPT_MIN_GAP_MS)],
+    },
+    {
         id: 'trivia review list and study cards', module: 'trivia/requestBudget.mjs',
         route: 'pages/api/trivia/study-srs.js', uses: 'STUDY_SRS_POST_LIMIT', url: '/api/trivia/study-srs',
         cap: trivia.STUDY_SRS_POST_LIMIT, check: api({ ...trivia.STUDY_SRS_POST_LIMIT, scope: 'trivia-study-srs' }),
@@ -200,6 +208,12 @@ const SURFACES = [
         route: 'pages/api/training/next-street.js', uses: 'NEXT_STREET_LIMIT', url: '/api/training/next-street',
         cap: training.NEXT_STREET_LIMIT, check: api(training.NEXT_STREET_LIMIT),
         streams: [every(training.FASTEST_DECISION_MS)],
+    },
+    {
+        id: 'training next question', module: 'training/answerRecordingBudget.mjs',
+        route: 'pages/api/training/get-question.js', uses: 'QUESTION_DELIVERY_LIMIT', url: '/api/training/get-question',
+        cap: training.QUESTION_DELIVERY_LIMIT, check: api(training.QUESTION_DELIVERY_LIMIT),
+        streams: [every(training.FASTEST_DECISION_MS), upTo(training.MAX_SIMULTANEOUS_TABLES * training.QUESTION_OPENS_PER_TABLE)],
     },
     {
         id: 'quick drill result', module: 'sandbox/quickDrillBudget.mjs',
@@ -270,10 +284,24 @@ const SURFACES = [
         streams: [upTo(reels.REELS_MOBILE_BUDGETS.maxTelemetryEventsPerSession, reels.REELS_TELEMETRY_WINDOW_MS)],
         ...room(reels.REELS_TELEMETRY_CAPS, 'REELS_TELEMETRY_ROOM_PEOPLE'),
     },
+    {
+        // Ten people at a home game opening one invite on one Wi-Fi.
+        id: 'home games join relay', module: 'home-games/joinCodeRelayBudget.mjs',
+        route: 'pages/api/commander/home-games/join/[code].js', url: '/api/commander/home-games/join/ABC123',
+        cap: joinRelay.JOIN_RELAY_CAPS.limit, streams: [upTo(joinRelay.JOIN_REQUESTS_PER_PERSON)],
+        ...room(joinRelay.JOIN_RELAY_CAPS, 'JOIN_RELAY_CAPS.room'),
+        // counted the way the route counts it: one counter whatever the code
+        uses: 'joinRelayCaller(req, verifiedAccountId(req))',
+        check: (req) => {
+            const caller = joinRelay.joinRelayCaller(req, verifiedAccountId(req));
+            return rateLimit(caller.request, caller.limit).ok;
+        },
+    },
     pacedRow(paced.GIF_SEARCH, 'pages/api/messenger/gif-search.js', '/api/messenger/gif-search'),
     pacedRow(paced.VENUE_SEARCH, 'pages/api/poker/venues.js', '/api/poker/venues', room(paced.VENUE_SEARCH, 'VENUE_SEARCH.room')),
     pacedRow(paced.USERNAME_CHECK, 'pages/api/profile/check-username.js', '/api/profile/check-username'),
-    pacedRow(paced.SIGNUP_ALIAS_CHECK, 'pages/api/profile/signup-alias.js', '/api/profile/signup-alias'),
+    // A room since 2026-12-21: people signing up in a card room are signed out.
+    pacedRow(paced.SIGNUP_ALIAS_CHECK, 'pages/api/profile/signup-alias.js', '/api/profile/signup-alias', room(paced.SIGNUP_ALIAS_CHECK, 'SIGNUP_ALIAS_CHECK.room')),
     pacedRow(paced.PAGE_SLUG_CHECK, 'pages/api/social/pages/check-slug.js', '/api/social/pages/check-slug'),
     pacedRow(paced.VENUE_INTEGRITY_QUEUE, 'pages/api/admin/venue-integrity.js', '/api/admin/venue-integrity'),
     pacedRow(paced.NOTICE_BOARD_REFRESH, 'pages/api/messenger/notice-board.js', '/api/messenger/notice-board'),

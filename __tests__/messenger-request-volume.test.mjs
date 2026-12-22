@@ -434,3 +434,26 @@ test('the badge listens for exactly the event the dock announces', async () => {
 
 import './messenger-workspace-single-pass-and-dock-coalesce.law.test.mjs';
 import './messenger-club-page-metadata-cache.law.test.mjs';
+
+test('a dock chat in a hidden tab is not re-read for every message, and is re-read when the tab is shown (MSGR-HIDDEN-DOCK-WAITS-1)', () => {
+    const chat = readFileSync(new URL('../src/components/messenger/dock/MessengerChat.jsx', import.meta.url), 'utf8');
+    const start = chat.indexOf('const refresh = payload => {');
+    const body = chat.slice(start, chat.indexOf('\n        };', start) + '\n        };'.length);
+    // Runs the chat's own handler: 40 messages arrive, then says how many reads were booked.
+    const readsBooked = (visibilityState, nearBottom = true) => {
+        const seen = { reads: 0, pill: 0 };
+        const run = new Function('seen', 'document', 'nearBottom', `
+            let refreshTimer = null;
+            const current = () => true, loadMutationSeq = { current: 0 }, inFlightLoad = { current: null }, scroll = { current: null };
+            const clearTimeout = () => {}, setTimeout = fn => { fn(); return 1; };
+            const setNewAvailable = () => { seen.pill += 1; }, visibleMessageBoundary = () => null, load = () => { seen.reads += 1; };
+            ${body}
+            for (let i = 0; i < 40; i += 1) refresh({ eventType: 'INSERT' });`);
+        run(seen, { visibilityState }, { current: nearBottom });
+        return seen;
+    };
+    assert.equal(readsBooked('visible').reads, 40, 'premise: a visible chat reads');
+    assert.equal(readsBooked('hidden').reads, 0, 'a hidden chat books no read');
+    assert.equal(readsBooked('hidden', false).pill, 40, 'the new-messages pill is still raised for a reader who had scrolled up');
+    assert.match(chat, /if \(document\.visibilityState === 'visible'\) \{ void load\(/, 'returning to the tab reads once');
+});
