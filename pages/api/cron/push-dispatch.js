@@ -159,6 +159,9 @@ const EVENT_TTL_SECONDS = {
     // Default TTL for Nightly acquisition invites (7:30 PM CT 30-min call).
     // Noon invites override to 8h in resolveEventTtlSeconds() so they expire at 8 PM CT.
     trivia_nightly_invite: 30 * 60,
+    // A room camera is often on for minutes. Never invite a player to one that
+    // went off hours ago because their phone was.
+    home_game_live: 30 * 60,
 };
 
 function resolveEventTtlSeconds(row) {
@@ -171,6 +174,11 @@ function resolveEventTtlSeconds(row) {
         && row.tag.startsWith('trivia_nightly_invite:noon:')
     ) {
         return 8 * 60 * 60;
+    }
+    // Home Game reminders share one event; the database names the moment each is
+    // about (hg_alert_dispatch intent). "Game In 2 Hours" is not news tomorrow.
+    if (row.event === 'home_game_reminder') {
+        return { '2h': 2 * 60 * 60, reconfirm: 2 * 60 * 60, started: 3 * 60 * 60 }[row.homeIntent];
     }
     return EVENT_TTL_SECONDS[row.event];
 }
