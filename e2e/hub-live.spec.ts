@@ -51,6 +51,8 @@ test('search, the simple hub and the tour all work signed in', async ({ page }) 
 
 test('an ordinary account cannot read or change hub switches or reports', async ({ page }) => {
   await openHub(page);
+  const switches = await (await page.request.get('/api/hub/switches')).json();
+  expect(switches.unread, 'the off switches can be read').toBeUndefined();
   const statuses = await page.evaluate(async () => {
     const token = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}')?.access_token;
     const headers = { Authorization: `Bearer ${token}` };
