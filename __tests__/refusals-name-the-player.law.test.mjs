@@ -30,7 +30,7 @@ import { loadRoute } from './helpers/route-harness.mjs';
 import * as rateLimitHealthModule from '../src/lib/rateLimitHealth.mjs';
 import { rateLimit, resetRateLimitCountsForTest } from '../src/lib/apiRateLimit.js';
 import {
-    flushRefusals, nearMissAt, pendingAccountRefusals, pendingNearMisses, pendingRefusals, resetRefusalsForTest,
+    flushRefusals, nearMissAt, pendingAccountRefusals, pendingNearMisses, pendingRefusals, resetRefusalsForTest, noteNearMiss,
 } from '../src/lib/rateLimitRefusals.mjs';
 import { PLAYER_REFUSALS_ALERT_ABOVE, alertOnPlayerRefusals, playerAlertWorthy } from '../src/lib/rateLimitRefusalAlert.mjs';
 import {
@@ -214,4 +214,23 @@ test('an MCP read of the series list is our own loopback, not a signed-out stran
         if (savedToken !== undefined) process.env.INTERNAL_SSR_TOKEN = savedToken;
         resetRateLimitCountsForTest();
     }
+});
+
+test('the near-miss counter itself: one count per route with ids removed, nothing without a server key, and a bounded number of routes', () => {
+    resetRefusalsForTest();
+    const deps = { env: LIVE, sleep: () => new Promise(() => {}), defer: null };
+    try {
+        noteNearMiss('/api/messenger/send/11111111-1111-4111-8111-111111111111?x=1', '30/60000', deps);
+        noteNearMiss('/api/messenger/send/22222222-2222-4222-8222-222222222222', '30/60000', deps);
+        const counted = [...pendingNearMisses()];
+        assert.equal(counted.length, 1, 'two accounts on one route are one row');
+        assert.equal(counted[0][1], 2);
+        assert.doesNotMatch(counted[0][0], /1111|2222|x=1/, 'no id or query reaches the record');
+        for (let i = 0; i < 1000; i += 1) noteNearMiss(`/api/route-${String.fromCharCode(97 + (i % 26))}${'abcdefghij'[Math.floor(i / 26) % 10]}${'klmnopqrst'[Math.floor(i / 260)]}`, '30/60000', deps);
+        assert.ok(pendingNearMisses().size <= 201, 'memory is bounded');
+        assert.equal(nearMissAt(4), 0, 'a cap below 5 has no near miss apart from the cap itself');
+        assert.equal(nearMissAt(30), 24);
+    } finally { resetRefusalsForTest(); }
+    noteNearMiss('/api/messenger/send', '30/60000', { ...deps, env: { ...LIVE, VERCEL_ENV: 'preview' } });
+    assert.equal(pendingNearMisses().size, 0, 'previews and CI are never counted as players');
 });
