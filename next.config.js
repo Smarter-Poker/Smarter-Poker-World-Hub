@@ -4508,16 +4508,8 @@ const nextConfig = {
           destination: '/api/compare-markdown?slug=index',
         },
         {
-          source: '/compare/best-poker-home-game-apps.md',
-          destination: '/compare/best-poker-home-game-apps?format=md',
-        },
-        {
-          source: '/compare/smarter-poker-vs-chips-of-fury.md',
-          destination: '/compare/smarter-poker-vs-chips-of-fury?format=md',
-        },
-        {
-          source: '/compare/smarter-poker-vs-pokerrrr-2.md',
-          destination: '/compare/smarter-poker-vs-pokerrrr-2?format=md',
+          source: '/compare/:guide(best-poker-home-game-apps|smarter-poker-vs-chips-of-fury|smarter-poker-vs-pokerrrr-2).md',
+          destination: '/compare/:guide?format=md',
         },
         {
           source: '/compare/:slug.md',
@@ -4844,112 +4836,24 @@ const nextConfig = {
           destination: '/api/discovery-markdown?slug=daily-tournaments-national',
         },
         {
-          source: '/daily-tournaments/under-100.md',
-          destination: '/daily-tournaments/under-100?format=md',
-        },
-        {
-          source: '/daily-tournaments/tonight.md',
-          destination: '/daily-tournaments/tonight?format=md',
-        },
-        {
-          source: '/daily-tournaments/plo.md',
-          destination: '/daily-tournaments/plo?format=md',
-        },
-        {
-          source: '/daily-tournaments/guaranteed.md',
-          destination: '/daily-tournaments/guaranteed?format=md',
-        },
-        {
-          source: '/daily-tournaments/seniors.md',
-          destination: '/daily-tournaments/seniors?format=md',
+          source: '/daily-tournaments/:filter(under-100|tonight|plo|guaranteed|seniors).md',
+          destination: '/daily-tournaments/:filter?format=md',
         },
         {
           source: '/club-commander.md',
           destination: '/club-commander?format=md',
         },
         {
-          source: '/club-commander/room-audit.md',
-          destination: '/club-commander/room-audit?format=md',
-        },
-        {
-          source: '/club-commander/blind-structures.md',
-          destination: '/club-commander/blind-structures?format=md',
-        },
-        {
-          source: '/club-commander/payout-structures.md',
-          destination: '/club-commander/payout-structures?format=md',
-        },
-        {
-          source: '/club-commander/2027-cardroom-benchmark.md',
-          destination: '/club-commander/2027-cardroom-benchmark?format=md',
-        },
-        {
-          source: '/club-commander/international.md',
-          destination: '/club-commander/international?format=md',
-        },
-        {
-          source: '/club-commander/demo.md',
-          destination: '/club-commander/demo?format=md',
-        },
-        {
-          source: '/club-commander/templates.md',
-          destination: '/club-commander/templates?format=md',
-        },
-        {
-          source: '/club-commander/badges.md',
-          destination: '/club-commander/badges?format=md',
-        },
-        {
-          source: '/club-commander/compare.md',
-          destination: '/club-commander/compare?format=md',
-        },
-        {
-          source: '/club-commander/startup-cost-calculator.md',
-          destination: '/club-commander/startup-cost-calculator?format=md',
-        },
-        {
-          source: '/club-commander/hardware-guide.md',
-          destination: '/club-commander/hardware-guide?format=md',
-        },
-        {
-          source: '/club-commander/qr-posters.md',
-          destination: '/club-commander/qr-posters?format=md',
-        },
-        {
-          source: '/club-commander/api-docs.md',
-          destination: '/club-commander/api-docs?format=md',
-        },
-        {
-          source: '/club-commander/best-poker-room-management-software.md',
-          destination: '/club-commander/best-poker-room-management-software?format=md',
-        },
-        {
-          source: '/club-commander/vs-lynx-poker.md',
-          destination: '/club-commander/vs-lynx-poker?format=md',
-        },
-        {
-          source: '/club-commander/vs-the-tournament-director.md',
-          destination: '/club-commander/vs-the-tournament-director?format=md',
-        },
-        {
           source: '/club-commander/global/:city.md',
           destination: '/club-commander/global/:city?format=md',
         },
         {
-          source: '/poker-rooms/near-airport.md',
-          destination: '/poker-rooms/near-airport?format=md',
+          source: '/poker-rooms/:guide(near-airport|24-hour|texas-time-rake-clubs).md',
+          destination: '/poker-rooms/:guide?format=md',
         },
         {
           source: '/poker-rooms/near-airport/:code.md',
           destination: '/poker-rooms/near-airport/:code?format=md',
-        },
-        {
-          source: '/poker-rooms/24-hour.md',
-          destination: '/poker-rooms/24-hour?format=md',
-        },
-        {
-          source: '/poker-rooms/texas-time-rake-clubs.md',
-          destination: '/poker-rooms/texas-time-rake-clubs?format=md',
         },
         {
           source: '/club-commander/states/:state.md',
@@ -4964,12 +4868,8 @@ const nextConfig = {
           destination: '/club-commander/:slug?format=md',
         },
         {
-          source: '/es/club-commander.md',
-          destination: '/es/club-commander?format=md',
-        },
-        {
-          source: '/pt/club-commander.md',
-          destination: '/pt/club-commander?format=md',
+          source: '/:lang(es|pt)/club-commander.md',
+          destination: '/:lang/club-commander?format=md',
         },
         {
           source: '/daily-tournaments/:state.md',
