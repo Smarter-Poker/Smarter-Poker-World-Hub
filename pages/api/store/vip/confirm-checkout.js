@@ -64,9 +64,17 @@ export default async function handler(req, res) {
     }
 
     const session = await stripe.checkout.sessions.retrieve(rawSessionId);
-    if (!exactVipSession(session, rawSessionId, user.id, stripeRuntime.keyMode)
-        || session.metadata?.user_id !== user.id
-        || session.mode !== 'subscription') {
+    if (!session || session.id !== rawSessionId || session.metadata?.user_id !== user.id) {
+      return res.status(404).json({ success: false, error: 'Checkout reference not found' });
+    }
+    if (session.mode !== 'subscription' || session.metadata?.type !== 'subscription') {
+      return res.status(400).json({
+        success: false,
+        reason: 'not_vip_subscription_session',
+        error: 'Checkout session is not a VIP subscription purchase',
+      });
+    }
+    if (!exactVipSession(session, rawSessionId, user.id, stripeRuntime.keyMode)) {
       return res.status(404).json({ success: false, error: 'Checkout reference not found' });
     }
 
@@ -77,6 +85,14 @@ export default async function handler(req, res) {
     });
     if (!result?.found) {
       return res.status(404).json({ success: false, error: 'Checkout reference not found' });
+    }
+    if (!result.confirmed) {
+      return res.status(202).json({
+        success: true,
+        accountId: user.id,
+        reason: result.status === 'pending' ? 'payment_not_settled' : 'projection_pending',
+        ...result,
+      });
     }
 
     return res.status(200).json({

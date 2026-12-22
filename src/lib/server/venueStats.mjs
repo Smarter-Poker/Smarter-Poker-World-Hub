@@ -206,6 +206,45 @@ export async function getStateRooms(stateCode, { client, fallbackVenues = [], li
   }
 }
 
+/**
+ * The top listed rooms in one city (or state fallback for multi-city metros)
+ * from the same cached read.
+ */
+export async function getCityRooms(stateCode, cityName, { client, fallbackVenues = [], limit = 6, onFallback } = {}) {
+  const code = String(stateCode || '').trim().toUpperCase();
+  const targetCity = String(cityName || '').trim().toLowerCase();
+  const inState = (v) => String(v?.state || '').trim().toUpperCase() === code && v?.id != null && v?.name;
+  const inCity = (v) => {
+    const c = String(v?.city || '').trim().toLowerCase();
+    return Boolean(targetCity) && (c === targetCity || c.includes(targetCity));
+  };
+  try {
+    const { rows, stats } = await load({ client });
+    const stateRows = rows.filter(inState).sort(rankRooms);
+    const cityRows = stateRows.filter(inCity);
+    const useCity = cityRows.length > 0;
+    const chosen = useCity ? cityRows : stateRows;
+    return {
+      count: useCity ? cityRows.length : (stats.byState[code] || stateRows.length),
+      topRooms: chosen.slice(0, limit).map(toTopRoom),
+      isCityExact: useCity,
+      source: stats.source,
+    };
+  } catch (error) {
+    if (typeof onFallback === 'function') onFallback(error);
+    const stateRows = (Array.isArray(fallbackVenues) ? fallbackVenues : []).filter(isListedRoom).filter(inState).sort(rankRooms);
+    const cityRows = stateRows.filter(inCity);
+    const useCity = cityRows.length > 0;
+    const chosen = useCity ? cityRows : stateRows;
+    return {
+      count: useCity ? cityRows.length : (SNAPSHOT_VENUE_STATS.byState[code] || 0),
+      topRooms: chosen.slice(0, limit).map(toTopRoom),
+      isCityExact: useCity,
+      source: 'snapshot',
+    };
+  }
+}
+
 /** Plain JSON copy for page props (Next.js serialises props as JSON). */
 export function venueStatsProps(stats) {
   return JSON.parse(JSON.stringify(stats));

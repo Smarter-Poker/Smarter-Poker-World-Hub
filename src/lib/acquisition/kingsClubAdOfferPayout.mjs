@@ -758,31 +758,39 @@ export async function attemptKingsClubAdOfferAutoPayout(
         .eq('ticket_status', 'pending');
     } catch { /* non-blocking queue reconciliation */ }
 
-  } else if (status === 'daily_cap_reached' || status === 'insufficient_promo_balance' || status === 'paused') {
-    // One operational incident per reason per day. No player details or personal push.
-    try {
-      const summaryText = status === 'daily_cap_reached'
-        ? 'Daily cap reached. Review queued offers in Signup Health.'
-        : status === 'paused'
-          ? `Auto-payouts are currently paused (${offerType}). Review queued offers in Signup Health.`
-          : 'Midway Union promo wallet reached its reserve floor. Review queued offers in Signup Health.';
-      const { error: issue } = await supabase.rpc('fn_record_operational_alert', {
-        p_source: 'kings-club-ad-offers',
-        p_event_key: `kc_ad_offer_breaker:${status}:${new Date().toISOString().slice(0, 10)}`,
-        p_alertname: 'KingsClubAdOfferNeedsReview',
-        p_status: 'firing',
-        p_severity: 'warning',
-        p_payload: {
-          target_task_id: '01a09b86-5ba8-7290-8657-1041f13dd3ca',
-          summary: summaryText,
-          status,
-          offer_type: offerType,
-          url: '/admin/signup-health#kings-club-tickets',
-        },
-      });
-      if (issue) throw issue;
-    } catch (issue) {
-      console.warn('[kings-club-ad-offer] Operational receipt unavailable', issue?.code || 'write_failed');
+  } else {
+    const breakerReason = status === 'manual_review' && data?.reason === 'offer_paused'
+      ? 'paused'
+      : (status === 'daily_cap_reached' || status === 'insufficient_promo_balance' || status === 'paused'
+          ? status
+          : null);
+    if (breakerReason) {
+      // One operational incident per reason per day. No player details or personal push.
+      try {
+        const summaryText = breakerReason === 'daily_cap_reached'
+          ? 'Daily cap reached. Review queued offers in Signup Health.'
+          : breakerReason === 'paused'
+            ? `Auto-payouts are currently paused (${offerType}). Review queued offers in Signup Health.`
+            : 'Midway Union promo wallet reached its reserve floor. Review queued offers in Signup Health.';
+        const { error: issue } = await supabase.rpc('fn_record_operational_alert', {
+          p_source: 'kings-club-ad-offers',
+          p_event_key: `kc_ad_offer_breaker:${breakerReason}:${new Date().toISOString().slice(0, 10)}`,
+          p_alertname: 'KingsClubAdOfferNeedsReview',
+          p_status: 'firing',
+          p_severity: 'warning',
+          p_payload: {
+            target_task_id: '01a09b86-5ba8-7290-8657-1041f13dd3ca',
+            summary: summaryText,
+            status: breakerReason,
+            rpc_status: status,
+            offer_type: offerType,
+            url: '/admin/signup-health#kings-club-tickets',
+          },
+        });
+        if (issue) throw issue;
+      } catch (issue) {
+        console.warn('[kings-club-ad-offer] Operational receipt unavailable', issue?.code || 'write_failed');
+      }
     }
   }
 
@@ -828,7 +836,10 @@ export async function runKingsClubAdOfferSweep(
     expiryWarn2dSent: 0,
     firstHandNudgesSent: 0,
     queueReconciledCount: 0,
+    firstHandCapiSentCount: 0,
     activatedCapiSentCount: 0,
+    dormantChipsNudgesSent: 0,
+    lowChipReloadNudgesSent: 0,
     stallCanaryAlerted: false,
     lowPromoWalletAlerted: false,
   };
@@ -873,7 +884,7 @@ export async function runKingsClubAdOfferSweep(
         }
       }
 
-      const nudgeMinMs = 45 * 60 * 1000;
+      const nudgeMinMs = 15 * 60 * 1000;
       const nudgeMaxMs = 24 * 60 * 60 * 1000;
 
       for (const row of pendingRows) {
@@ -1059,6 +1070,23 @@ export async function runKingsClubAdOfferSweep(
         const prof = profMap.get(row.user_id);
         if (!prof?.email) continue;
         if (Number(prof.total_hands_played || 0) > 0) {
+          if (typeof sendCapi === 'function') {
+            try {
+              const fhRes = await sendCapi({
+                eventName: 'FirstHandPlayed',
+                eventId: `kc_first_hand_${row.user_id}`,
+                userId: row.user_id,
+                email: prof.email || '',
+                eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
+                customData: {
+                  offer_type: row.offer_type,
+                  hands_played: Number(prof.total_hands_played || 1),
+                  club_id: KINGS_CLUB_UUID,
+                },
+              }).catch(() => ({ sent: false }));
+              if (fhRes?.sent === true) out.firstHandCapiSentCount += 1;
+            } catch { /* non-blocking FirstHandPlayed CAPI */ }
+          }
           await supabase
             .from('club_invite_promo_offers')
             .update({ first_hand_nudge_sent_at: nowIso, updated_at: nowIso })
@@ -1096,6 +1124,116 @@ export async function runKingsClubAdOfferSweep(
     }
   } catch (err) {
     log(`[kings-club-ad-offers] first-hand nudge failed: ${err?.message || err}`);
+  }
+
+  // 4b. 7-Day Dormant chips25 Reactivation Nudge (0 hands played 7-14d after receiving 25 promo chips)
+  try {
+    const cutoff7dDormantIso = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const cutoff14dDormantIso = new Date(nowMs - 14 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: dormantRows } = await supabase
+      .from('club_invite_promo_offers')
+      .select('user_id, offer_source, claimed_at')
+      .eq('status', 'auto_issued')
+      .eq('offer_type', 'chips25')
+      .is('expiry_warn_7d_sent_at', null)
+      .lte('claimed_at', cutoff7dDormantIso)
+      .gte('claimed_at', cutoff14dDormantIso)
+      .limit(20);
+    if (Array.isArray(dormantRows) && dormantRows.length > 0 && typeof sendEmail === 'function') {
+      const uids = [...new Set(dormantRows.map((r) => r.user_id).filter(Boolean))];
+      const { data: profs } = await supabase
+        .from('profiles')
+        .select('id, username, email, total_hands_played')
+        .in('id', uids.slice(0, 20));
+      const profMap = new Map((profs || []).map((p) => [p.id, p]));
+      for (const row of dormantRows) {
+        const prof = profMap.get(row.user_id);
+        if (!prof?.email) continue;
+        if (Number(prof.total_hands_played || 0) > 0) {
+          await supabase
+            .from('club_invite_promo_offers')
+            .update({ expiry_warn_7d_sent_at: nowIso, updated_at: nowIso })
+            .eq('user_id', row.user_id)
+            .is('expiry_warn_7d_sent_at', null);
+          continue;
+        }
+        const alias = cleanShort(prof.username, 40) || 'Player';
+        const chipsLabel = chips25OfferLabel(row.offer_source || null);
+        const url = 'https://smarter.poker/hub/club-arena/?welcome=chips';
+        const eRes = await sendEmail({
+          to: prof.email,
+          subject: 'Your 25 Free KINGS CLUB Chips Are Still Waiting For Your First Hand',
+          text: `Hey ${alias},\n\nYour ${chipsLabel} are still sitting in your KINGS CLUB wallet - jump in and play your first hand tonight:\n${url}\n\nSee you at the tables,\nDan (KingFish) & Smarter.Poker`,
+          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#121a26;color:#e8eef7;border:1px solid #223047;border-radius:12px;"><h2 style="margin:0 0 12px;color:#ffffff;">Your 25 Free Chips Are Still Waiting</h2><p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hey ${escapeHtml(alias)}, your <strong>${escapeHtml(chipsLabel)}</strong> are still ready in KINGS CLUB. Sit down at any table and play your first hand tonight.</p><p style="margin:0;"><a href="${url}" style="display:inline-block;background:#10b981;color:#052e16;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Play KINGS CLUB Now</a></p></div>`,
+          idempotencyKey: `kc-chips25-dormant-7d:${row.user_id}`,
+        }).catch(() => ({ ok: false }));
+        if (eRes?.ok) {
+          out.dormantChipsNudgesSent += 1;
+          await supabase
+            .from('club_invite_promo_offers')
+            .update({ expiry_warn_7d_sent_at: nowIso, updated_at: nowIso })
+            .eq('user_id', row.user_id)
+            .is('expiry_warn_7d_sent_at', null);
+        }
+      }
+    }
+  } catch (err) {
+    log(`[kings-club-ad-offers] dormant chips25 nudge failed: ${err?.message || err}`);
+  }
+
+  // 4c. First-Deposit Low-Chip Reload Nudge (active chips25 players who played >= 5 hands and dropped < 5 chips)
+  try {
+    const { data: activeChipsRows } = await supabase
+      .from('club_invite_promo_offers')
+      .select('user_id')
+      .eq('status', 'auto_issued')
+      .eq('offer_type', 'chips25')
+      .is('expiry_warn_2d_sent_at', null)
+      .order('claimed_at', { ascending: false })
+      .limit(25);
+    if (Array.isArray(activeChipsRows) && activeChipsRows.length > 0) {
+      const uids = [...new Set(activeChipsRows.map((r) => r.user_id).filter(Boolean))];
+      const [{ data: members }, { data: profs }] = await Promise.all([
+        supabase
+          .from('club_members')
+          .select('user_id, chip_balance')
+          .eq('club_id', KINGS_CLUB_UUID)
+          .in('user_id', uids.slice(0, 25)),
+        supabase
+          .from('profiles')
+          .select('id, total_hands_played')
+          .in('id', uids.slice(0, 25)),
+      ]);
+      const balByUid = new Map((members || []).map((m) => [m.user_id, Number(m.chip_balance)]));
+      const handsByUid = new Map((profs || []).map((p) => [p.id, Number(p.total_hands_played || 0)]));
+      const dispatchNotify = await import('../notify.js')
+        .then((m) => (typeof m?.notify === 'function' ? m.notify : null))
+        .catch(() => null);
+      if (typeof dispatchNotify === 'function') {
+        for (const uid of uids) {
+          const bal = balByUid.get(uid);
+          const hands = handsByUid.get(uid) || 0;
+          if (!Number.isFinite(bal) || bal >= 5 || hands < 5) continue;
+          await dispatchNotify(supabase, {
+            userId: uid,
+            type: 'kings_club_reload_ready',
+            title: 'Ready To Reload In KINGS CLUB?',
+            body: 'Your Promo Stack Is Running Low. Open The KINGS CLUB Cashier Or Message Your Host To Top Up.',
+            url: `/hub/club-arena/clubs/${KINGS_CLUB_UUID}/cashier`,
+            tag: `kc_low_chip_reload:${uid}`,
+            data: { club_id: KINGS_CLUB_UUID, chip_balance: bal, hands_played: hands },
+          }).catch(() => {});
+          out.lowChipReloadNudgesSent += 1;
+          await supabase
+            .from('club_invite_promo_offers')
+            .update({ expiry_warn_2d_sent_at: nowIso, updated_at: nowIso })
+            .eq('user_id', uid)
+            .is('expiry_warn_2d_sent_at', null);
+        }
+      }
+    }
+  } catch (err) {
+    log(`[kings-club-ad-offers] low-chip reload nudge failed: ${err?.message || err}`);
   }
 
   // 5. Zero-drift queue reconciliation (auto_issued & already_claimed -> club_invite_ticket_queue)
@@ -1228,47 +1366,98 @@ export async function runKingsClubAdOfferSweep(
     }
   }
 
+  async function resolveOpenKingsClubAlerts(alertname, summary, extraPayload = {}) {
+    if (!supabase || typeof supabase.from !== 'function' || typeof supabase.rpc !== 'function') return 0;
+    try {
+      const { data: openRows, error: openErr } = await supabase
+        .from('operational_alert_events')
+        .select('id, event_key')
+        .eq('source', 'kings-club-ad-offers')
+        .eq('alertname', alertname)
+        .eq('status', 'firing')
+        .in('investigation_status', ['new', 'investigating'])
+        .limit(50);
+      if (openErr || !Array.isArray(openRows) || openRows.length === 0) return 0;
+      const openIds = openRows.map((r) => Number(r?.id)).filter((id) => Number.isSafeInteger(id) && id > 0);
+      if (!openIds.length) return 0;
+      const baseKey = String(openRows[0]?.event_key || `kc_ad_offer:${alertname}`).replace(/:resolved$/, '');
+      const { error: resErr } = await supabase.rpc('fn_record_operational_alert', {
+        p_source: 'kings-club-ad-offers',
+        p_event_key: `${baseKey}:resolved`,
+        p_alertname: alertname,
+        p_status: 'resolved',
+        p_severity: 'info',
+        p_payload: {
+          target_task_id: '01a09b86-5ba8-7290-8657-1041f13dd3ca',
+          resolves: baseKey,
+          resolves_event_ids: openIds,
+          resolved_at: nowIso,
+          summary,
+          url: '/admin/signup-health#kings-club-tickets',
+          ...extraPayload,
+        },
+      });
+      return resErr ? 0 : openIds.length;
+    } catch {
+      return 0;
+    }
+  }
+
   // 7. Silent Auto-Payout Stall Canary (>= 3 dual-verified pending offers > 15m old, OR >= 5 in 24h with 0 paid)
+  let todayAutoIssuedCount = 0;
   try {
     const since24h = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+    const todayPrefix = nowIso.slice(0, 10);
     const stale15mCutoffMs = nowMs - 15 * 60 * 1000;
-    const { data: recentOffers } = await supabase
+    const { data: recentOffers, error: recentErr } = await supabase
       .from('club_invite_promo_offers')
-      .select('user_id, status, created_at')
+      .select('user_id, status, created_at, claimed_at')
       .gte('created_at', since24h)
       .limit(200);
-    if (Array.isArray(recentOffers) && recentOffers.length >= 3) {
-      const paid24h = recentOffers.filter((r) => r.status === 'auto_issued').length;
-      const pendingRows24h = recentOffers.filter((r) => r.status === 'pending' && r.user_id);
-      const pendingIds = pendingRows24h.map((r) => r.user_id);
-      if (pendingIds.length >= 3) {
-        const { data: dualProfs } = await supabase
-          .from('profiles')
-          .select('id')
-          .in('id', pendingIds.slice(0, 50))
-          .eq('phone_verified', true)
-          .eq('email_verified', true);
-        const dualSet = new Set((dualProfs || []).map((p) => p.id));
-        const staleDualCount = pendingRows24h.filter((r) => dualSet.has(r.user_id) && (!r.created_at || Date.parse(r.created_at) <= stale15mCutoffMs)).length;
-        const shouldAlert = (paid24h === 0 && dualSet.size >= 5) || staleDualCount >= 3;
-        if (shouldAlert) {
-          const { error: canaryErr } = await supabase.rpc('fn_record_operational_alert', {
-            p_source: 'kings-club-ad-offers',
-            p_event_key: `kc_ad_offer_stall:${nowIso.slice(0, 10)}`,
-            p_alertname: 'KingsClubAdOfferAutoPayoutStalled',
-            p_status: 'firing',
-            p_severity: 'critical',
-            p_payload: {
-              target_task_id: '01a09b86-5ba8-7290-8657-1041f13dd3ca',
-              summary: `${dualSet.size} dual-verified ad-offer players pending (${staleDualCount} older than 15m, ${paid24h} paid in 24h). Check pause switches, promo wallet floor, or RPC health.`,
-              dual_verified_pending: dualSet.size,
-              stale_dual_pending: staleDualCount,
-              paid_24h: paid24h,
-              url: '/admin/signup-health#kings-club-tickets',
-            },
-          });
-          if (!canaryErr) out.stallCanaryAlerted = true;
+    if (!recentErr && Array.isArray(recentOffers)) {
+      todayAutoIssuedCount = recentOffers.filter(
+        (r) => r.status === 'auto_issued' && String(r.claimed_at || r.created_at || '').startsWith(todayPrefix)
+      ).length;
+      let shouldAlert = false;
+      if (recentOffers.length >= 3) {
+        const paid24h = recentOffers.filter((r) => r.status === 'auto_issued').length;
+        const pendingRows24h = recentOffers.filter((r) => r.status === 'pending' && r.user_id);
+        const pendingIds = pendingRows24h.map((r) => r.user_id);
+        if (pendingIds.length >= 3) {
+          const { data: dualProfs } = await supabase
+            .from('profiles')
+            .select('id')
+            .in('id', pendingIds.slice(0, 50))
+            .eq('phone_verified', true)
+            .eq('email_verified', true);
+          const dualSet = new Set((dualProfs || []).map((p) => p.id));
+          const staleDualCount = pendingRows24h.filter((r) => dualSet.has(r.user_id) && (!r.created_at || Date.parse(r.created_at) <= stale15mCutoffMs)).length;
+          shouldAlert = (paid24h === 0 && dualSet.size >= 5) || staleDualCount >= 3;
+          if (shouldAlert) {
+            const { error: canaryErr } = await supabase.rpc('fn_record_operational_alert', {
+              p_source: 'kings-club-ad-offers',
+              p_event_key: `kc_ad_offer_stall:${nowIso.slice(0, 10)}`,
+              p_alertname: 'KingsClubAdOfferAutoPayoutStalled',
+              p_status: 'firing',
+              p_severity: 'critical',
+              p_payload: {
+                target_task_id: '01a09b86-5ba8-7290-8657-1041f13dd3ca',
+                summary: `${dualSet.size} dual-verified ad-offer players pending (${staleDualCount} older than 15m, ${paid24h} paid in 24h). Check pause switches, promo wallet floor, or RPC health.`,
+                dual_verified_pending: dualSet.size,
+                stale_dual_pending: staleDualCount,
+                paid_24h: paid24h,
+                url: '/admin/signup-health#kings-club-tickets',
+              },
+            });
+            if (!canaryErr) out.stallCanaryAlerted = true;
+          }
         }
+      }
+      if (!shouldAlert) {
+        await resolveOpenKingsClubAlerts(
+          'KingsClubAdOfferAutoPayoutStalled',
+          'Kings Club ad-offer auto-payout stall cleared; dual-verified queue is healthy.'
+        );
       }
     }
   } catch (err) {
@@ -1299,6 +1488,34 @@ export async function runKingsClubAdOfferSweep(
         },
       });
       if (!lowErr) out.lowPromoWalletAlerted = true;
+    } else if (Number.isFinite(promoBal) && promoBal >= MIDWAY_PROMO_WALLET_WARN_THRESHOLD) {
+      await resolveOpenKingsClubAlerts(
+        'MidwayUnionPromoWalletLow',
+        `Midway Union promo wallet recovered to ${promoBal.toFixed(2)} chips (at or above ${MIDWAY_PROMO_WALLET_WARN_THRESHOLD}).`,
+        { promo_wallet: promoBal }
+      );
+    }
+
+    if (Number.isFinite(promoBal) && promoBal >= 5000 && todayAutoIssuedCount < KINGS_CLUB_AD_OFFER_DAILY_CAP) {
+      let anyPaused = false;
+      if (out.paidCount === 0) {
+        const { data: pauseRows } = await supabase
+          .from('sp_digest_settings')
+          .select('key, value')
+          .in('key', [
+            'kings_club_ad_offer_paused_all',
+            'kings_club_ad_offer_paused_chips25',
+            'kings_club_ad_offer_paused_ticket35',
+          ]);
+        anyPaused = Array.isArray(pauseRows) && pauseRows.some((r) => Number(r?.value || 0) >= 1);
+      }
+      if (!anyPaused) {
+        await resolveOpenKingsClubAlerts(
+          'KingsClubAdOfferNeedsReview',
+          'Kings Club ad-offer circuit breaker conditions (pause switches, daily cap, and 5,000 reserve floor) are clear.',
+          { promo_wallet: promoBal, today_auto_issued: todayAutoIssuedCount }
+        );
+      }
     }
   } catch (err) {
     log(`[kings-club-ad-offers] promo wallet balance check failed: ${err?.message || err}`);

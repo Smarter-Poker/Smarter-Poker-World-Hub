@@ -98,6 +98,7 @@ const ALLOWED = {
     'pages/api/proxy.js': { cap: READ, worst: 20, how: 'one fallback read 3 s after an article frame fails to load' },
     'pages/api/rewards/eggs/evaluate.js': { cap: WRITE, worst: 15, how: 'sweep at most every 4 s' },
     'pages/api/social/pages/schedule.js': { cap: READ, worst: 100, how: 'club page re-reads at most every 600 ms after a live update' },
+    'pages/api/store/vip/confirm-checkout.js': { cap: WRITE, worst: 2, how: 'one POST on Stripe return plus at most one 5-15 s deferred-freeze retry' },
 
     // ── one request per item ──
     'pages/api/admin/trivia-pool-curate.js': { cap: WRITE, worst: 3, how: 'one POST per difficulty tier (easy, medium, hard) per click' },

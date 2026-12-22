@@ -15,36 +15,14 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
+import { PLAYER_GUIDES } from '../../src/content/learn/playerGuides.mjs';
 
 const PAGE_PATH = '/learn/best-cash-game-poker-players';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
 const PUBLISHED_DATE = '2026-12-11';
 
-const CASH_LEGENDS = [
-  { rank: 1, name: 'Phil Ivey', slug: 'phil-ivey', format: 'Live Mixed & Nosebleed Hold’em/PLO', summary: 'Feared Across Bobby’s Room, Macau Super High Stakes, And Online Nosebleeds For Relentless Hand-Reading And Fearless River Pressure.' },
-  { rank: 2, name: 'Chip Reese', slug: null, format: 'High-Stakes Mixed Cash Games', summary: 'Widely Regarded By His Peers As The Greatest All-Around Live Cash Game Player Of The Pre-Solver Era And Inaugural 50K H.O.R.S.E. Champion.' },
-  { rank: 3, name: 'Doyle Brunson', slug: null, format: 'Deep-Stack No-Limit & Mixed Cash', summary: 'Sustained Over Five Decades At The Highest Live Cash Stakes In Las Vegas While Authoring Super/System.' },
-  { rank: 4, name: 'Linus Loeliger (LLinusLLove)', slug: null, format: '6-Max Online GTO No-Limit Hold’em', summary: 'Set The Modern Theoretical Standard In Tough 6-Max High-Stakes Online Cash Games Through Solver Precision And Creative River Exploits.' },
-  { rank: 5, name: 'Tom Dwan', slug: 'tom-dwan', format: 'Deep-Stack Live & Televised Cash', summary: 'Redefined Multi-Street Deep-Stack Aggression On High Stakes Poker, Poker After Dark, And Macau Private Cash Games.' },
-  { rank: 6, name: 'Patrik Antonius', slug: null, format: 'High-Stakes Live & Online PLO/NLH', summary: 'Two Decades Of Composed, Ultra-Deep Cash Game Excellence Across Both Online Nosebleeds And Televised Million-Dollar Pots.' },
-  { rank: 7, name: 'Phil Galfond', slug: null, format: 'Pot-Limit Omaha High-Stakes Cash', summary: 'Master Of Deep-Stack Pot-Limit Omaha And Multi-Million-Dollar Heads-Up PLO Challenges.' },
-  { rank: 8, name: 'Garrett Adelstein', slug: 'garrett-adelstein', format: 'Modern Livestreamed High-Stakes NLH', summary: 'Dominated Southern California Deep-Stack Livestreamed Cash Games With Disciplined Range Construction And Relentless Thin Value.' },
-];
-
-const FAQS = [
-  {
-    q: 'Who Is The Best Cash Game Poker Player Of All Time?',
-    a: 'Phil Ivey And Chip Reese Share Top Consensus Honors For Live Mixed And High-Stakes Cash Games, While Linus Loeliger Leads The Modern Online 6-Max GTO Cash Era.',
-  },
-  {
-    q: 'How Does Cash Game Strategy Differ From Tournament Strategy?',
-    a: 'Cash Games Play Deep-Stacked (100BB To 500BB+) With Zero ICM Bubble Pressure, Rewarding Postflop Range Construction, Nut Advantage, And Multi-Street Bet Sizing.',
-  },
-  {
-    q: 'Where Can Players Practice 6-Max Cash Game Spots Free?',
-    a: 'Practice 6-Max Cash Decisions Free In The Smarter.Poker Felt Lab And 100-Lesson Poker Academy With Zero Paywalls Or Real-Money Risk.',
-  },
-];
+const CASH_LEGENDS = PLAYER_GUIDES['best-cash-game-poker-players'].rows;
+const FAQS = PLAYER_GUIDES['best-cash-game-poker-players'].faqs;
 
 export default function BestCashGamePlayersPage() {
   const jsonLd = {

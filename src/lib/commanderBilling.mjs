@@ -190,6 +190,7 @@ export async function readCommanderCheckout(stripe, sessionId) {
 
 export function summarizeSubscription(sub) {
     const item = sub?.items?.data?.[0];
+    const periodEnd = sub?.current_period_end || item?.current_period_end || null;
     return {
         id: sub.id,
         status: sub.status,
@@ -197,7 +198,7 @@ export function summarizeSubscription(sub) {
         venue_id: sub.metadata?.venue_id ? Number(sub.metadata.venue_id) : null,
         customer_id: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id || null,
         cents: item?.price?.unit_amount ?? null,
-        current_period_end: sub.current_period_end ? new Date(sub.current_period_end * 1000).toISOString() : null,
+        current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
         cancel_at_period_end: sub.cancel_at_period_end === true,
         canceled_at: sub.canceled_at ? new Date(sub.canceled_at * 1000).toISOString() : null,
     };
@@ -359,14 +360,17 @@ export function commanderEventSummary(event) {
             operation_id: meta.operation_id || null,
         };
     }
+    const idOf = (v) => (typeof v === 'string' ? v : v?.id || null);
     if (o.object === 'subscription') return { ...base, subscription: summarizeSubscription(o) };
     if (o.object === 'invoice') {
         return {
             ...base,
             invoice: {
                 id: o.id,
-                subscription_id: typeof o.subscription === 'string' ? o.subscription : o.subscription?.id || null,
-                customer_id: typeof o.customer === 'string' ? o.customer : null,
+                subscription_id: idOf(o.subscription)
+                    || idOf(o.parent?.subscription_details?.subscription)
+                    || idOf(o.subscription_details?.subscription),
+                customer_id: idOf(o.customer),
                 amount_paid_cents: o.amount_paid ?? null,
                 status: o.status || null,
                 paid_at: o.status_transitions?.paid_at ? new Date(o.status_transitions.paid_at * 1000).toISOString() : null,
@@ -383,9 +387,9 @@ export function commanderEventSummary(event) {
                 payment_status: o.payment_status,
                 amount_total_cents: o.amount_total ?? null,
                 currency: o.currency || null,
-                customer_id: typeof o.customer === 'string' ? o.customer : null,
-                subscription_id: typeof o.subscription === 'string' ? o.subscription : null,
-                payment_intent_id: typeof o.payment_intent === 'string' ? o.payment_intent : null,
+                customer_id: idOf(o.customer),
+                subscription_id: idOf(o.subscription),
+                payment_intent_id: idOf(o.payment_intent),
                 email: o.customer_details?.email || null,
             },
         };

@@ -460,6 +460,18 @@ def main():
     # Non-zero exit so a cron/CI wrapper cannot mistake a partial run for success.
     if failed_tours or db_failures or DB_ERRORS:
         return 1
+    if SERVICE_KEY and len(results) >= 3:
+        try:
+            from operational_alerts import resolve_scraper_alerts
+            resolve_scraper_alerts(
+                'tour-scraper',
+                BATCH_ID,
+                f'Tour scraper healthy: {len(results)}/{total_tours} tours completed cleanly.',
+                SUPABASE_URL,
+                SERVICE_KEY,
+            )
+        except Exception as _res_err:
+            print(f'WARN: could not resolve prior tour-scraper alerts: {_res_err}')
     return 0
 
 if __name__ == '__main__':
