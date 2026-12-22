@@ -1706,6 +1706,7 @@ import './world-hub-perf-and-crash-hardening.law.test.mjs';
 import './invite-signup-branding.test.mjs';
 // 2026-12-20: per-recipient messenger sends are paced, never duplicated, and reported honestly.
 import './share-and-invite-sends-are-paced.law.test.mjs';
+import './refused-writes-are-kept-and-sent.law.test.mjs';
 // 2026-12-21: the messenger browser harnesses find the page's suffixed conversation channel.
 import './messenger-harness-matches-the-page-channel.law.test.mjs';
 // 2026-12-21: public routes fit a room of signed-out people on one network; signed-in players are counted by account.
