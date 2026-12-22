@@ -1,67 +1,47 @@
-/**
- * App Settings Sync — Shared utility for DB-persisted user settings
- * ═══════════════════════════════════════════════════════════════════
- * Reads/writes individual settings to profiles.app_settings JSONB.
- * Used across Hub, Club Arena, poker table, and all pages needing
- * cross-device persistence. localStorage is kept as fast cache.
- * ═══════════════════════════════════════════════════════════════════
- */
-
+// App Settings Sync — DB-persisted user settings (profiles.app_settings JSONB).
 import { supabase } from './supabase';
 import { getAuthUser } from './authUtils';
-import { sanitizePersistedFilterObject } from './searchInputHardening.mjs';
 
-function sanitizeSettingValue(value) {
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-        return sanitizePersistedFilterObject(value);
+const TRANSIENT_SEARCH_SETTING_KEYS = new Set(['search','searchQuery','searchInput','searchTerm','searchText','filterText','filterQuery','query','q','keyword','keywords','venueSearch','clubShopSearch','playerSearch','memberSearch','tableSearch','tournamentSearch','gameSearch','articleSearch','videoSearch','friendSearch']);
+
+export function sanitizePersistedFilterObject(raw, depth = 0) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || depth > 4) return raw;
+    const next = { ...raw };
+    for (const key of Object.keys(next)) {
+        const val = next[key];
+        if (TRANSIENT_SEARCH_SETTING_KEYS.has(key) && typeof val === 'string' && val !== '') next[key] = '';
+        else if (val && typeof val === 'object' && !Array.isArray(val)) next[key] = sanitizePersistedFilterObject(val, depth + 1);
     }
-    return value;
+    return next;
 }
 
-// Coalescing queue: collects all pending key-value pairs and flushes
-// them in a single atomic DB write. Prevents race conditions when
-// multiple different keys are saved within the debounce window.
+function sanitizeSettingValue(value) {
+    return value && typeof value === 'object' && !Array.isArray(value) ? sanitizePersistedFilterObject(value) : value;
+}
+
 const _pendingValues = {};
 let _flushTimer = null;
 
-/**
- * Flush all pending settings to DB in one atomic read-merge-write.
- * This eliminates the race condition where per-key debounce timers
- * could each read stale app_settings and overwrite each other.
- */
 async function _flushPendingSettings() {
     _flushTimer = null;
     const toSave = { ..._pendingValues };
-    // Clear immediately so new saves during the async operation
-    // will be queued for the next flush cycle
     for (const k of Object.keys(toSave || {})) delete _pendingValues[k];
-
     if (Object.keys(toSave || {}).length === 0) return;
-
     try {
         const user = getAuthUser();
         if (!user?.id) return;
-
-        // Single atomic read-merge-write for ALL queued keys
         const { data: profile, error: readError } = await supabase
             .from('profiles')
             .select('app_settings')
             .eq('id', user.id)
             .maybeSingle();
-
-        // CRITICAL: If read fails, do NOT proceed — writing with empty 'current'
-        // would overwrite all existing settings with only the new keys.
         if (readError) {
             console.warn('[AppSettings] Flush aborted - SELECT failed:', readError.message);
-            // Re-queue the values so they're retried on the next flush cycle
             Object.assign(_pendingValues, toSave);
             if (!_flushTimer) _flushTimer = setTimeout(_flushPendingSettings, 2000);
             return;
         }
-
-        const current = profile?.app_settings || {};
-        const merged = { ...current, ...toSave };
-
+        const merged = { ...(profile?.app_settings || {}), ...toSave };
         const { error } = await supabase.from('profiles').update({ app_settings: merged }).eq('id', user.id);
         if (error) console.warn('[AppSettings] Flush DB error:', error.message, 'Keys:', Object.keys(toSave || {}));
     } catch (err) {
@@ -69,51 +49,29 @@ async function _flushPendingSettings() {
     }
 }
 
-/**
- * Save a single setting to profiles.app_settings JSONB.
- * Also writes to localStorage for instant local reads.
- * Coalesced — multiple keys are batched into a single DB write
- * after a 500ms quiet period.
- *
- * @param {string} key - Setting key (e.g. 'poker_sound_pack', 'theme')
- * @param {*} value - Value to save
- * @param {string} [localStorageKey] - Optional localStorage key to also update
- */
 export function saveAppSetting(key, value, localStorageKey) {
     const safeValue = sanitizeSettingValue(value);
-    // 1. Write to localStorage immediately (fast cache)
     if (localStorageKey && typeof window !== 'undefined') {
         try { localStorage.setItem(localStorageKey, typeof safeValue === 'object' ? JSON.stringify(safeValue) : String(safeValue)); } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
     }
-
-    // 2. Queue for coalesced DB write
     _pendingValues[key] = safeValue;
     if (_flushTimer) clearTimeout(_flushTimer);
     _flushTimer = setTimeout(_flushPendingSettings, 500);
 }
 
-/**
- * Save multiple settings at once (batched write).
- *
- * @param {Object} settingsMap - { key: value } pairs to save
- */
 export async function saveAppSettingsBatch(settingsMap) {
     try {
         const user = getAuthUser();
         if (!user?.id) return;
-
         const { data: profile, error: readError } = await supabase
             .from('profiles')
             .select('app_settings')
             .eq('id', user.id)
             .maybeSingle();
-
-        // CRITICAL: If read fails, do NOT proceed — would overwrite all settings
         if (readError) {
             console.warn('[AppSettings] Batch aborted - SELECT failed:', readError.message);
             return;
         }
-
         const current = profile?.app_settings || {};
         const sanitizedMap = {};
         for (const [k, v] of Object.entries(settingsMap || {})) {

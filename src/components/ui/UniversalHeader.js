@@ -41,15 +41,15 @@ const HamburgerMenu = dynamic(() => import('./HamburgerMenu'), {
 import { useAvatar } from '../../contexts/AvatarContext';
 import { useUnreadCount } from '../../hooks/useUnreadCount';
 import { useDiamondBalance } from '../../hooks/useDiamondBalance';
-import {
-  getLatestAuthoritativeBalance,
-  getWalletMutationEpoch,
-} from '../../lib/walletBalanceAuthority.mjs';
 import useCurrentUser from '../../hooks/useCurrentUser';
 import { useActiveIdentity } from '../../contexts/ActiveIdentityContext';
 import { eventBus, EventType } from '../../engine/EventBus';
 import { listenBroadcast, BROADCAST_TAB_ID } from '../../lib/broadcastSync';
-import { getHeaderStats } from '../../lib/headerStats';
+import {
+  getHeaderStats,
+  getLatestAuthoritativeBalance,
+  getWalletMutationEpoch,
+} from '../../lib/headerStats';
 import { resolveWorldMenu } from '../../config/worldMenuNavigation';
 import { resolveActiveVip, resolveHeaderPortrait } from '../../lib/headerPortrait';
 import { OWNER_PROFILE_RPC } from '../../lib/ownProfile';
