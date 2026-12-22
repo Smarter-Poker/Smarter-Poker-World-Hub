@@ -2671,6 +2671,12 @@
       "sha256": "43a990d4b45c0ccea1dd6a93a3705588e6bfae550b9c425ceebbdc249eec6bda",
       "installedVersion": "20261221122249",
       "installedName": "wave9_lead_pipeline_offer_inference"
+    },
+    {
+      "path": "supabase/migrations/20261222020553_hub_tutorial_waits_until_seen.sql",
+      "sha256": "e8303d9564348ab218fa352b2fe79b8db0c70361cb85fe4ca83bd7ef8bf4fd79",
+      "installedVersion": "20261222020553",
+      "installedName": "hub_tutorial_waits_until_seen"
     }
   ]
 }

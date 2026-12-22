@@ -2019,7 +2019,7 @@ function HamburgerMenuContent({
             kept mounted (hidden) during search so they never refetch. */}
         {everOpened && (
           <div className={isPokerNearMeMenu ? 'sp-command-assist' : undefined} style={{ display: searching ? 'none' : 'block' }}>
-            <GeevesMenuWidget />
+            <GeevesMenuWidget onNavigate={onClose} />
             <div className={isPokerNearMeMenu ? 'sp-command-report-bug' : undefined} style={{ padding: '8px 16px' }}>
               <ReportBugWidget onOpenChange={setChildDialogOpen} />
             </div>
