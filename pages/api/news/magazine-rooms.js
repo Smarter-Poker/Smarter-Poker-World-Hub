@@ -386,7 +386,7 @@ export async function sendCardroomConfirmationEmail(
     }
 }
 
-async function authorizeRoomAdmin(req, sbClient = null) {
+export async function authorizeRoomAdmin(req, sbClient = null) {
     const cronSecret = (process.env.CRON_SECRET || '').trim();
     if (authorizedAlert(req, cronSecret)) {
         return { kind: 'cron', userId: null };
@@ -542,17 +542,22 @@ async function findExistingActiveRoomSubscription(sb, contactEmail, roomName) {
     }
 }
 
+// The poker_venues link is an INTEGER and lives in poker_venue_id (migration
+// 20261222174351). venue_id is a legacy uuid column: writing a poker_venues id
+// into it failed every matched request with 22P02 until 2026-12-22, which is
+// why no room had ever subscribed. Pinned by
+// __tests__/magazine-rooms-players.law.test.mjs.
 function isMissingVenueIdColumnError(err) {
     const msg = String(err?.message || err?.details || '');
-    return /\bvenue_id\b/i.test(msg) && /column|schema cache/i.test(msg);
+    return /\bpoker_venue_id\b/i.test(msg) && /column|schema cache/i.test(msg);
 }
 
 async function runRoomWriteWithOptionalVenueId(writeFn, payload) {
     const firstRes = await writeFn(payload);
-    if (!firstRes?.error || !('venue_id' in payload) || !isMissingVenueIdColumnError(firstRes.error)) {
+    if (!firstRes?.error || !('poker_venue_id' in payload) || !isMissingVenueIdColumnError(firstRes.error)) {
         return firstRes;
     }
-    const { venue_id: _omittedVenueId, ...fallbackPayload } = payload;
+    const { poker_venue_id: _omittedVenueId, ...fallbackPayload } = payload;
     return writeFn(fallbackPayload);
 }
 
@@ -569,7 +574,7 @@ async function upsertOrInsertRoomSubscription(sb, record) {
             shipping_address_json: record.shipping_address_json,
             table_count: record.table_count,
             requested_copies: record.requested_copies,
-            ...(record.venue_id != null ? { venue_id: record.venue_id } : {}),
+            ...(record.poker_venue_id != null ? { poker_venue_id: record.poker_venue_id } : {}),
             ...(record.contact_phone !== undefined ? { contact_phone: record.contact_phone } : {}),
             ...(record.notes !== undefined ? { notes: record.notes } : {}),
             updated_at: new Date().toISOString(),
@@ -581,8 +586,8 @@ async function upsertOrInsertRoomSubscription(sb, record) {
         if (updRes?.error) throw updRes.error;
         const row = Array.isArray(updRes?.data) ? updRes.data[0] : updRes?.data;
         const mergedRow = row || { ...existing, ...updatePayload };
-        if (record.venue_id != null && mergedRow.venue_id === undefined) {
-            mergedRow.venue_id = record.venue_id;
+        if (record.poker_venue_id != null && mergedRow.poker_venue_id === undefined) {
+            mergedRow.poker_venue_id = record.poker_venue_id;
         }
         return { row: mergedRow, deduplicated: true };
     }
@@ -594,8 +599,8 @@ async function upsertOrInsertRoomSubscription(sb, record) {
     if (!insRes?.error) {
         const created = Array.isArray(insRes?.data) ? insRes.data[0] : insRes?.data || record;
         const mergedCreated = created && typeof created === 'object' ? { ...created } : { ...record };
-        if (record.venue_id != null && mergedCreated.venue_id === undefined) {
-            mergedCreated.venue_id = record.venue_id;
+        if (record.poker_venue_id != null && mergedCreated.poker_venue_id === undefined) {
+            mergedCreated.poker_venue_id = record.poker_venue_id;
         }
         return { row: mergedCreated, deduplicated: false };
     }
@@ -613,7 +618,7 @@ async function upsertOrInsertRoomSubscription(sb, record) {
                 shipping_address_json: record.shipping_address_json,
                 table_count: record.table_count,
                 requested_copies: record.requested_copies,
-                ...(record.venue_id != null ? { venue_id: record.venue_id } : {}),
+                ...(record.poker_venue_id != null ? { poker_venue_id: record.poker_venue_id } : {}),
                 ...(record.contact_phone !== undefined ? { contact_phone: record.contact_phone } : {}),
                 ...(record.notes !== undefined ? { notes: record.notes } : {}),
                 updated_at: new Date().toISOString(),
@@ -625,8 +630,8 @@ async function upsertOrInsertRoomSubscription(sb, record) {
             if (!retryRes?.error) {
                 const row = Array.isArray(retryRes?.data) ? retryRes.data[0] : retryRes?.data;
                 const mergedRaced = row || { ...raced, ...updatePayload };
-                if (record.venue_id != null && mergedRaced.venue_id === undefined) {
-                    mergedRaced.venue_id = record.venue_id;
+                if (record.poker_venue_id != null && mergedRaced.poker_venue_id === undefined) {
+                    mergedRaced.poker_venue_id = record.poker_venue_id;
                 }
                 return { row: mergedRaced, deduplicated: true };
             }
@@ -658,19 +663,19 @@ export default async function handler(req, res) {
                 return res.status(400).json({ success: false, error: validation.error });
             }
 
-            const explicitVenueId = Number.parseInt(String(body.venue_id ?? body.venueId ?? ''), 10);
+            const explicitVenueId = Number.parseInt(String(body.poker_venue_id ?? body.pokerVenueId ?? body.venue_id ?? body.venueId ?? ''), 10);
             const recordToSave = {
                 ...validation.record,
                 ...(Number.isInteger(explicitVenueId) && explicitVenueId > 0 && !isExcludedVenueId(explicitVenueId)
-                    ? { venue_id: explicitVenueId }
+                    ? { poker_venue_id: explicitVenueId }
                     : {}),
             };
 
             let matchedVenueSlug = null;
-            if (recordToSave.venue_id == null) {
+            if (recordToSave.poker_venue_id == null) {
                 const venueMatch = await resolveMatchingPokerVenueId(sb, recordToSave);
                 if (venueMatch?.venueId) {
-                    recordToSave.venue_id = venueMatch.venueId;
+                    recordToSave.poker_venue_id = venueMatch.venueId;
                     matchedVenueSlug = venueMatch.slug || null;
                 }
             }

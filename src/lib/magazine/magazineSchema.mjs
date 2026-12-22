@@ -762,6 +762,111 @@ function sanitizeTocEntry(entry) {
 }
 
 /**
+ * A page's meta travels as it is, except a sponsor mark (sponsorPlacements.mjs),
+ * which is kept as exactly { id, name, slot } so the renderer, the PDF and the
+ * quality gate all read the same sponsor. A malformed mark is kept (not
+ * dropped) so the gate can refuse it.
+ */
+function sanitizePageMeta(meta) {
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return {};
+    if (!('sponsor' in meta)) return meta;
+    const raw = meta.sponsor;
+    if (raw === null || raw === undefined || raw === false) {
+        const { sponsor: _drop, ...rest } = meta;
+        return rest;
+    }
+    const s = raw && typeof raw === 'object' ? raw : {};
+    return {
+        ...meta,
+        sponsor: {
+            id: String(s.id || '').trim().toLowerCase().slice(0, 36),
+            name: stripMagazineDashes(String(s.name || '')).replace(/\s+/g, ' ').trim().slice(0, 80),
+            slot: String(s.slot || '').trim().slice(0, 20),
+        },
+    };
+}
+
+/**
+ * Player stories (Dan, 2026-12-22): a story names a real player and prints only
+ * with that player's permission. Only a story built from a GRANTED consent row
+ * (playerStories.mjs selectPrintablePlayerStories, attached by the compiler)
+ * survives this normalizer; anything else is dropped, so it can never reach a
+ * page, the print proof or the PDF. One story per kind.
+ */
+export const MAGAZINE_PLAYER_STORY_KINDS = Object.freeze(['club_champion', 'hand_of_month']);
+const PLAYER_STORY_REPLAY_RE = /^\/h\/[A-Za-z0-9]{6,16}$/;
+const PLAYER_STORY_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
+
+function cleanStoryText(value, max) {
+    const text = stripMagazineDashes(String(value ?? ''))
+        .replace(/[<>]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    return text.length > max ? '' : text;
+}
+
+export function normalizeManifestPlayerStories(raw) {
+    const out = [];
+    const kinds = new Set();
+    for (const s of Array.isArray(raw) ? raw : []) {
+        if (!s || typeof s !== 'object') continue;
+        const kind = String(s.kind || '');
+        if (!MAGAZINE_PLAYER_STORY_KINDS.includes(kind) || kinds.has(kind)) continue;
+        if (s.consentStatus !== 'granted') continue;
+        const consentId = String(s.consentId || '').trim();
+        if (!PLAYER_STORY_ID_RE.test(consentId)) continue;
+        const screenName = cleanStoryText(s.screenName, 40);
+        const headline = cleanStoryText(s.headline, 160);
+        const label = cleanStoryText(s.label, 60);
+        const rawBody = Array.isArray(s.body) ? s.body : [];
+        const body = rawBody.map((b) => cleanStoryText(b, 400)).filter(Boolean);
+        // A cut or emptied sentence means the story is not what the player saw: none prints.
+        if (!screenName || !headline || !body.length || body.length !== rawBody.length || body.length > 3) continue;
+        const replayPath = kind === 'hand_of_month' ? String(s.replayPath || '') : '';
+        if (kind === 'hand_of_month' && !PLAYER_STORY_REPLAY_RE.test(replayPath)) continue;
+        kinds.add(kind);
+        out.push({
+            kind,
+            label,
+            headline,
+            body,
+            screenName,
+            ...(replayPath ? { replayPath } : {}),
+            consentId,
+            consentStatus: 'granted',
+        });
+    }
+    return out.sort((a, b) => MAGAZINE_PLAYER_STORY_KINDS.indexOf(a.kind) - MAGAZINE_PLAYER_STORY_KINDS.indexOf(b.kind));
+}
+
+/**
+ * The player stories one page prints, taken only from the manifest's own
+ * playerStories:
+ *   club_champion  the opening Kings Club results page (kings_club_champions, first of the run).
+ *   hand_of_month  the Kings Club page that prints the real shared Hand Of The
+ *                  Month (spot.kind hand_of_month), and only when the story is
+ *                  about that same hand. Pages 38-39 (hand_of_the_month) are a
+ *                  hypothetical spot that names no real player, so no player
+ *                  story ever prints there.
+ */
+export function magazinePlayerStoriesForPage(page, playerStories) {
+    if (!page || page.kind !== 'kings_club_champions') return [];
+    const stories = normalizeManifestPlayerStories(playerStories);
+    if (!stories.length) return [];
+    const out = [];
+    const spot = page.spot && typeof page.spot === 'object' ? page.spot : null;
+    if (!Number(page.runIndex || 0) && spot?.kind !== 'hand_of_month') {
+        const champion = stories.find((s) => s.kind === 'club_champion');
+        if (champion) out.push(champion);
+    }
+    if (spot?.kind === 'hand_of_month' && spot.token) {
+        const hand = stories.find((s) => s.kind === 'hand_of_month' && s.replayPath === `/h/${String(spot.token)}`);
+        if (hand) out.push(hand);
+    }
+    return out;
+}
+
+/**
  * Defensive normalizer ensuring reader, flipbook, and print pages always receive
  * a valid, complete manifest structure.
  */
@@ -793,7 +898,7 @@ export function normalizeIssueManifest(raw = {}, fallbackIssue = {}) {
               stats: Array.isArray(p?.stats) ? p.stats.map(sanitizeManifestStat) : [],
               spot: p?.spot && typeof p.spot === 'object' ? sanitizeManifestEntryObject(p.spot) : null,
               standings: Array.isArray(p?.standings) ? p.standings.map(sanitizeManifestEntryObject) : [],
-              meta: p?.meta && typeof p.meta === 'object' ? p.meta : {},
+              meta: sanitizePageMeta(p?.meta),
               showQr: typeof p?.showQr === 'boolean' ? p.showQr : null,
               qrLabel: stripMagazineDashes(p?.qrLabel || ''),
               imageRole: MAGAZINE_IMAGE_ROLES.has(p?.imageRole)
@@ -805,6 +910,8 @@ export function normalizeIssueManifest(raw = {}, fallbackIssue = {}) {
               imageCredit: stripMagazineDashes(p?.imageCredit || ''),
               // Pixel width of the page photo, so the renderer can keep a small photo sharp (benchmark rule 17).
               imageWidth: Number.isFinite(Number(p?.imageWidth)) && Number(p.imageWidth) > 0 ? Math.round(Number(p.imageWidth)) : 0,
+              // Print rights of the page photo ('owned', 'licensed' or 'third_party'); kept so the press edition can honour them.
+              imageRights: ['owned', 'licensed', 'third_party'].includes(p?.imageRights) ? p.imageRights : '',
               kicker: stripMagazineDashes(p?.kicker || ''),
               standingsLabels:
                   p?.standingsLabels && typeof p.standingsLabels === 'object'
@@ -872,6 +979,7 @@ export function normalizeIssueManifest(raw = {}, fallbackIssue = {}) {
         toc,
         stats: Array.isArray(m.stats) ? m.stats.map(sanitizeManifestStat) : [],
         meta: m.meta && typeof m.meta === 'object' ? m.meta : {},
+        playerStories: normalizeManifestPlayerStories(m.playerStories),
         pages,
     };
 }

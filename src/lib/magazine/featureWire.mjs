@@ -74,13 +74,9 @@ export const AREA_HOME_ROUTES = Object.freeze({
     'Smarter.Poker': '/hub',
 });
 
-/** Routes players never see: staff, operator, simulated-player and test pages. */
-const INTERNAL_PATH_RE =
-    /^\/(?:api|admin|commander|horses|auth|clear-cache|sandbox|debug)(?:[/?#]|$)|^\/hub\/(?:admin|reset-auth|header-test|god-mode-demo|godmode|reliability|horses)(?:[/?#]|$)/i;
-
-export function isInternalPath(path) {
-    return INTERNAL_PATH_RE.test(str(path));
-}
+// Player-route checks live in a browser-safe module (magazinePlayerRoutes.mjs).
+export { isInternalPath } from './magazinePlayerRoutes.mjs';
+import { isInternalPath } from './magazinePlayerRoutes.mjs';
 
 const NON_UI_FILE_RE = /(?:^|\/)(?:__tests__|tests?|e2e|docs|scripts|supabase|migrations|\.github|api|server)\/|\.(?:test|spec)\.[a-z]+$|\.(?:md|sql|ya?ml|lock|py|sh|txt)$/i;
 const INTERNAL_FILE_RE = /(?:^|\/)(?:admin|horses?|godmode|god-mode|reliability|ops|internal)(?:\/|\.|-)/i;
@@ -417,7 +413,7 @@ export function mergeReleaseNotes(registry = [], banked = []) {
     return out;
 }
 
-async function callWriter({ system, user, apiKey, fetchImpl }) {
+export async function callWriter({ system, user, apiKey, fetchImpl }) {
     const res = await fetchImpl('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
