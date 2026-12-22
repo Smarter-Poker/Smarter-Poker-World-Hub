@@ -87,7 +87,10 @@ import JoinWelcomeToolbar from './JoinWelcomeToolbar';
 import JoinHistoryControls, { JoinTools, useJoinPreferences } from './JoinHistoryControls';
 import { groupNotificationsByDate, groupNotificationsByClub, isClubAdmission, joinActions, matchesJoinFilter, shouldDismissSwipe, shouldReadSwipe, joinHistoryScope, burstRows, memberCount, priorityKeys } from '../../lib/notificationFeedGroups.mjs';
 import { notificationMessageText } from '../../lib/notificationMessageText.mjs';
-import { formatNotificationDisplayText } from '../../lib/notifications/operationalCopy.mjs';
+import {
+    enforceNotificationTitleCase,
+    formatNotificationDisplayText,
+} from '../../lib/notifications/operationalCopy.mjs';
 import { ACTIVE_OPERATIONAL_ALERT_REFRESH_MS, unresolvedOwnerOperationalAlertIds } from '../../lib/notifications/operationalResolution.mjs';
 import { isOwnerId } from '../../lib/notifications/ownerOperationalClassifier.mjs';
 import JoinNoticeActions from './JoinNoticeActions';
@@ -770,7 +773,15 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 if (!row || row.user_id !== accountId || !isVisibleNotification(row, accountId, dismissed)) return reconcile(id, null);
                 const read = (existing?.read === true && !undoReads.current.has(id)) ||
                     row.read === true || row.is_read === true;
-                reconcile(id, { ...row, read, is_read: read }, insert && !existing);
+                const nextUnknownCount = row.operationalResolution?.status === 'unknown'
+                    ? (existing?._unknownPollCount || 0) + 1
+                    : 0;
+                reconcile(id, {
+                    ...row,
+                    read,
+                    is_read: read,
+                    ...(nextUnknownCount > 0 ? { _unknownPollCount: nextUnknownCount } : { _unknownPollCount: undefined }),
+                }, insert && !existing);
                 if (!dismissed) setUndoJoin(prev => prev?.id === id ? null : prev);
             },
             failed(error, ids) {
@@ -869,10 +880,16 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             if (event === 'INSERT') {
                 if (existing) return;
                 const isOwnerAlert = n.type === 'system' && n.data?.source === 'owner-real-alert';
-                const formattedTitle = formatNotificationDisplayText(n.title || 'New Notification', n.type, n.data);
+                const formattedTitle = enforceNotificationTitleCase(
+                    formatNotificationDisplayText(n.title || 'New Notification', n.type, n.data)
+                );
+                const formattedMessage = typeof n.message === 'string'
+                    ? enforceNotificationTitleCase(formatNotificationDisplayText(n.message, n.type, n.data))
+                    : n.message;
                 const row = {
                     ...n,
                     title: formattedTitle,
+                    message: formattedMessage,
                     read: nowRead,
                     _source: 'social',
                     actor_name: formattedTitle,
@@ -1881,6 +1898,15 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                                 return;
                                             }
                                             window.top.location.href = localPath;
+                                        } else if (
+                                            localPath === '/hub/club-arena' ||
+                                            localPath.startsWith('/hub/club-arena/') ||
+                                            localPath.startsWith('/hub/club-arena?') ||
+                                            localPath.startsWith('/hub/club-arena#')
+                                        ) {
+                                            // `/hub/club-arena*` is a Next.js reverse-proxy rewrite to
+                                            // `ca-static.smarter.poker`; client-side `router.push` fails across the rewrite.
+                                            window.location.assign(localPath);
                                         } else {
                                             router.push(localPath);
                                         }
@@ -2086,8 +2112,8 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
 
                                             {n.operationalResolution && n.operationalResolution.status !== 'resolved' && (
                                                 <div data-alert-status={n.operationalResolution.status}
-                                                    style={{ fontSize: 12, marginTop: 4, color: n.operationalResolution.status === 'resolved' ? C.green : C.textSec }}>
-                                                    {n.operationalResolution.status === 'resolved' ? 'Resolved' : n.operationalResolution.status === 'open' ? 'Open' : 'Status Unavailable'}
+                                                    style={{ fontSize: 12, marginTop: 4, color: C.textSec }}>
+                                                    {n.operationalResolution.status === 'open' ? 'Open' : 'Status Unavailable'}
                                                 </div>
                                             )}
                                             {(n.type === 'cashout_overdue' || n.type === 'cashout_prebreach_warning') && (n.data?.resolution_label || n.metadata?.resolution_label) && (

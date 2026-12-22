@@ -81,6 +81,11 @@ const ActiveWaitlistPill = dynamic(
 // pulled livekit-client - a 527 KB WebRTC chunk - onto every feed load.
 import * as LiveStreamService from '../../../src/services/liveStreamReads';
 import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
+import { notificationMessageText } from '../../../src/lib/notificationMessageText.mjs';
+import {
+  enforceNotificationTitleCase,
+  formatNotificationDisplayText,
+} from '../../../src/lib/notifications/operationalCopy.mjs';
 import { persistMarkAllNotificationsRead } from '../../../src/lib/notificationReads.mjs';
 import {
   LONG_PRESS_MS,
@@ -5055,22 +5060,37 @@ function SocialMediaPage() {
                     profileById[p.id] = p;
                   });
 
+                  const SOCIAL_VERB = /^(commented|liked|replied|mentioned|shared|posted|started|sent|accepted|added|followed|invited|is\s+now|wants)/i;
                   const enrichedNotifs = visibleNotifs.map((n) => {
                     const actorId =
                       n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id;
                     const profile = actorId ? profileById[actorId] : null;
+                    const personFromTitle = (() => {
+                      if (typeof n.title !== 'string') return null;
+                      const m = n.title.match(/^([A-Za-z][A-Za-z'\u2019-]*\s+[A-Za-z][A-Za-z'\u2019-]*)\s+(.*)$/);
+                      return m && SOCIAL_VERB.test(m[2]) ? m[1] : null;
+                    })();
                     const dispName =
                       n.data?.actor_name ||
                       n.data?.sender_name ||
-                      n.title?.match(/^([A-Za-z]+\s+[A-Za-z]+)/)?.[1] ||
+                      personFromTitle ||
                       n.title;
                     const normalizedRead = n.read === true || n.is_read === true;
+                    const rawActorName = profile?.username || profile?.display_name || dispName;
                     return {
                       ...n,
                       read: normalizedRead,
                       is_read: normalizedRead,
+                      title: typeof n.title === 'string'
+                        ? enforceNotificationTitleCase(formatNotificationDisplayText(n.title, n.type, n.data))
+                        : n.title,
+                      message: typeof n.message === 'string'
+                        ? enforceNotificationTitleCase(formatNotificationDisplayText(n.message, n.type, n.data))
+                        : n.message,
                       actor_avatar_url: profile?.avatar_url || n.data?.actor_avatar || null,
-                      actor_name: profile?.username || profile?.display_name || dispName,
+                      actor_name: profile?.username
+                        ? profile.username
+                        : enforceNotificationTitleCase(formatNotificationDisplayText(rawActorName, n.type, n.data)),
                       actor_username: profile?.username || null,
                     };
                   });
@@ -5307,11 +5327,29 @@ function SocialMediaPage() {
     }
   }, [user?.id, router.isReady, router.query.createPage, router.query.ref, router.query.viewPage, router.query.stream, router.query.post, router.query.reel]);
 
-  //  REFRESH NOTIFICATIONS when modal opens — always show latest data
+  //  REFRESH NOTIFICATIONS when modal opens — always show latest server-enriched data
   useEffect(() => {
     if (!showNotifications || !user) return;
     (async () => {
       try {
+        try {
+          const token = await getAccessToken();
+          if (token) {
+            const feedResp = await fetch('/api/notifications/feed?limit=50', {
+              headers: { Authorization: `Bearer ${token}` },
+              credentials: 'include',
+            });
+            if (feedResp.ok) {
+              const feedJson = await feedResp.json();
+              if (feedJson?.success && Array.isArray(feedJson.notifications)) {
+                setNotifications(feedJson.notifications);
+                return;
+              }
+            }
+          }
+        } catch (_) {
+          // Fall back to direct Supabase read below if feed endpoint is unreachable.
+        }
         const { data: notifs, error } = await supabase
           .from('notifications')
           .select('*')
@@ -5349,22 +5387,37 @@ function SocialMediaPage() {
             profileById[p.id] = p;
           });
         }
+        const SOCIAL_VERB = /^(commented|liked|replied|mentioned|shared|posted|started|sent|accepted|added|followed|invited|is\s+now|wants)/i;
         const enriched = visibleNotifs.map((n) => {
           const actorId =
             n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id;
           const profile = actorId ? profileById[actorId] : null;
+          const personFromTitle = (() => {
+            if (typeof n.title !== 'string') return null;
+            const m = n.title.match(/^([A-Za-z][A-Za-z'\u2019-]*\s+[A-Za-z][A-Za-z'\u2019-]*)\s+(.*)$/);
+            return m && SOCIAL_VERB.test(m[2]) ? m[1] : null;
+          })();
           const displayName =
             n.data?.actor_name ||
             n.data?.sender_name ||
-            n.title?.match(/^([A-Za-z]+\s+[A-Za-z]+)/)?.[1] ||
+            personFromTitle ||
             n.title;
           const normalizedRead = n.read === true || n.is_read === true;
+          const rawActorName = profile?.username || profile?.display_name || displayName;
           return {
             ...n,
             read: normalizedRead,
             is_read: normalizedRead,
+            title: typeof n.title === 'string'
+              ? enforceNotificationTitleCase(formatNotificationDisplayText(n.title, n.type, n.data))
+              : n.title,
+            message: typeof n.message === 'string'
+              ? enforceNotificationTitleCase(formatNotificationDisplayText(n.message, n.type, n.data))
+              : n.message,
             actor_avatar_url: profile?.avatar_url || n.data?.actor_avatar || null,
-            actor_name: profile?.username || profile?.display_name || displayName,
+            actor_name: profile?.username
+              ? profile.username
+              : enforceNotificationTitleCase(formatNotificationDisplayText(rawActorName, n.type, n.data)),
             actor_username: profile?.username || null,
           };
         });
@@ -8110,6 +8163,13 @@ function SocialMediaPage() {
                               if (target) {
                                 if (target.startsWith('http://') || target.startsWith('https://')) {
                                   window.open(target, '_blank', 'noopener,noreferrer');
+                                } else if (
+                                  target === '/hub/club-arena' ||
+                                  target.startsWith('/hub/club-arena/') ||
+                                  target.startsWith('/hub/club-arena?') ||
+                                  target.startsWith('/hub/club-arena#')
+                                ) {
+                                  window.location.assign(target);
                                 } else {
                                   router.push(target);
                                 }
@@ -8172,9 +8232,13 @@ function SocialMediaPage() {
                           <div style={{ flex: 1 }}>
                             <div style={{ fontSize: 15, color: C.text, lineHeight: 1.4 }}>
                               <span style={{ fontWeight: 700 }}>
-                                {n.actor_name || n.data?.actor_name || n.title}
+                                {formatNotificationDisplayText(
+                                  n.actor_name || n.data?.actor_name || n.title,
+                                  n.type,
+                                  n.data
+                                )}
                               </span>{' '}
-                              {n.message}
+                              {notificationMessageText(n)}
                             </div>
                             <div
                               style={{
@@ -8188,6 +8252,11 @@ function SocialMediaPage() {
                               }}
                             >
                               <span>{timeAgo(n.created_at)}</span>
+                              {n.operationalResolution && n.operationalResolution.status !== 'resolved' && (
+                                <span style={{ color: C.textSec }}>
+                                  · {n.operationalResolution.status === 'open' ? 'Open' : 'Status Unavailable'}
+                                </span>
+                              )}
                             </div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, marginTop: 4 }}>

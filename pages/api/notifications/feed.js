@@ -16,6 +16,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { enrichOperationalResolution } from '../../../src/lib/notifications/operationalResolution.mjs';
+import { formatNotificationDisplayText } from '../../../src/lib/notifications/operationalCopy.mjs';
 import { enrichClubJoinNotices } from '../../../src/lib/notifications/clubJoinNotice.mjs';
 import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
@@ -48,15 +49,42 @@ import { callerSupabase } from '../../../src/lib/server/callerSupabase';
  *     hyphens and slashes get their own capital ('win-loss' -> 'Win-Loss',
  *     'club/union' -> 'Club/Union') instead of only the first fragment.
  */
+const formatOperationalFeedText = formatNotificationDisplayText;
+
 function enforceTitleCase(str) {
     if (!str) return '';
     return String(str)
         .split(' ')
-        .map((word) => {
+        .map((word, idx, words) => {
             if (!word) return word;
-            // Already an acronym / deliberately capitalised. Leave it alone.
+            const trimmed = word
+                .replace(/^[("'\u2018\u201c[\]{}<>`]+/, '')
+                .replace(/[)"'\u2019\u201d[\]{}<>`,.;:!?]+$/, '');
+            if (!trimmed) return word;
+            // Preserve URLs, relative paths, @handles, code/SQL filenames, domains, and UUIDs verbatim.
+            if (
+                trimmed.includes('://') ||
+                trimmed.startsWith('/') ||
+                trimmed.startsWith('@') ||
+                /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed) ||
+                /\.(?:sql|mjs|cjs|jsx?|tsx?|json|ya?ml|md|sh|py)$/i.test(trimmed) ||
+                /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/.*)?$/i.test(trimmed) && /\.(?:com|poker|io|net|org|dev|co|gov|edu|app|cloud|ai)\b/i.test(trimmed)
+            ) {
+                return word;
+            }
+            // Preserve parenthesised lowercase hex git SHAs `(abcdefab)` and entity tag hex prefixes `[table aabbccdd]`.
+            if (/^\([0-9a-f]{7,40}\)[.,;:!?]*$/.test(word)) return word;
+            if (/^[0-9a-f]{7,40}$/.test(trimmed) && idx > 0) {
+                const prevCore = (words[idx - 1] || '').replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '').toLowerCase();
+                if (prevCore === 'table' || prevCore === 'tournament' || prevCore === 'club' ||
+                    prevCore === 'hand' || prevCore === 'commit' || prevCore === 'sha') {
+                    return word;
+                }
+            }
+            // Already an acronym / deliberately capitalised, or numeric magnitude token (`$35K`, `$100M`, `5X`, `PLO5`).
             const letters = word.replace(/[^A-Za-z]/g, '');
             if (letters.length >= 2 && letters === letters.toUpperCase()) return word;
+            if (letters.length >= 1 && /[0-9]/.test(word) && letters === letters.toUpperCase()) return word;
             // Capitalise each alphanumeric/alphabetic run: handles hyphens, slashes, dots.
             //   1. A run containing a digit (`p95`, `v2`, `a224b68ae`) is a name/identifier,
             //      not an English word — leave it untouched (matches worker/index.js).
@@ -71,45 +99,6 @@ function enforceTitleCase(str) {
             });
         })
         .join(' ');
-}
-
-const OPERATIONAL_COPY_TYPES = new Set([
-    'system', 'club_security', 'page_completion_nudge', 'weekly_wire_published',
-    'monthly_magazine_published', 'engine_break_failed', 'engine_break_recovered',
-    'estate_digest', 'admin_test', 'self_test', 'diagnostic', 'financial_digest',
-    'weekly_payout_report', 'weekly_horse_promo_report', 'weekly_settlement_summary',
-    'financial_incident', 'financial_incident_resolved', 'financial_attestation',
-    'guarantee_bank_short', 'guarantee_bank_recovered',
-]);
-
-function formatOperationalFeedText(text, type, data) {
-    if (typeof text !== 'string' || !text || !text.includes('_')) return text ?? '';
-    const t = typeof type === 'string' ? type.trim().toLowerCase() : '';
-    const src = typeof data?.source === 'string' ? data.source.trim() : '';
-    const isOperational = OPERATIONAL_COPY_TYPES.has(t) ||
-        src === 'owner-real-alert' ||
-        src === 'owner-route-reader-silence' ||
-        (typeof data?.alert === 'string' && data.alert.trim().length > 0) ||
-        (typeof data?.alertname === 'string' && data.alertname.trim().length > 0);
-    if (!isOperational) return text;
-    return text.replace(/[^\s()[\]{}<>"',;:!?]+/g, (word) => {
-        if (word.includes('/') || word.includes('://') || word.startsWith('@')) return word;
-        const trailingDotsMatch = /\.+$/.exec(word);
-        const trailingDots = trailingDotsMatch ? trailingDotsMatch[0] : '';
-        const core = trailingDots ? word.slice(0, -trailingDots.length) : word;
-        if (!/^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+$/.test(core)) return word;
-        let parts = core.split('_').filter(Boolean);
-        if (parts.length < 2) return word;
-        if (parts[0]?.toLowerCase() === 'fn' && parts.length >= 3) {
-            const second = parts[1]?.toLowerCase();
-            parts = (second === 'ca' || second === 'sp') && parts.length >= 4 ? parts.slice(2) : parts.slice(1);
-        }
-        const seg = (s) => (s && s === s.toLowerCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-        if (parts[0]?.toLowerCase() === 'all' && parts[1]?.toLowerCase() === 'in') {
-            return ['All-In', ...parts.slice(2).map(seg)].join(' ') + trailingDots;
-        }
-        return parts.map(seg).join(' ') + trailingDots;
-    });
 }
 
 // ── Server-side in-memory TTL cache (retired — always fresh) ─────────────────
