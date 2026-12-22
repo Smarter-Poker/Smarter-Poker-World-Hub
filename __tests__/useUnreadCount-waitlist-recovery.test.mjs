@@ -118,7 +118,7 @@ function loadHookModule(mocks = {}) {
         '../lib/supabase': { supabase: mocks.supabase || createSupabaseMock().client },
         '../lib/authUtils': { getAuthUser: mocks.getAuthUser || (() => null) },
         '../lib/broadcastSync': { listenBroadcast: () => () => {}, broadcastSync: () => {}, BROADCAST_TAB_ID: 'tab-1' },
-        '../lib/headerStats': { getHeaderStats: async () => ({ success: true, unreadMessages: 0, notificationCount: 0 }), invalidateHeaderStats: () => {} },
+        '../lib/headerStats': { getHeaderStats: async () => ({ success: true, unreadMessages: 0, notificationCount: 0 }), headerStatsDelay: (own) => own, invalidateHeaderStats: () => {} },
         '../stores/toastStore': { default: { action: () => {} } },
         '../lib/push/enrollment-nudge.mjs': { requestPushNudge: () => {} },
     };

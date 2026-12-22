@@ -1,6 +1,6 @@
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
-import { applyRateLimit } from '../../../src/lib/apiRateLimit';
-import { SIGNUP_ALIAS_CHECK } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
+import { applyRateLimit, verifiedAccountId } from '../../../src/lib/apiRateLimit';
+import { SIGNUP_ALIAS_CHECK, countedCaller } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import {
     SIGNUP_ALIAS_HINT,
@@ -12,7 +12,9 @@ import {
 export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
-    if (!applyRateLimit(req, res, SIGNUP_ALIAS_CHECK.limit)) return;
+    // Signed out, a whole room shares one address (sharedAddressRoom.mjs).
+    const caller = countedCaller(req, SIGNUP_ALIAS_CHECK, verifiedAccountId(req));
+    if (!applyRateLimit(caller.request, res, caller.limit)) return;
     const alias = req.body?.pokerAlias;
     if (typeof alias !== 'string' || !SIGNUP_ALIAS_PATTERN.test(alias)) return res.status(400).json({ error: SIGNUP_ALIAS_HINT });
     try {

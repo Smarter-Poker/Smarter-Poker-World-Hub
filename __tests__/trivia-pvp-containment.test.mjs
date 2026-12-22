@@ -28,6 +28,7 @@ import {
     validateTriviaSessionDeadline,
     validateTriviaSessionRoster,
 } from '../src/lib/trivia/awardResponsePolicy.mjs';
+import { sharedRunTestFiles } from './helpers/shared-run.mjs';
 
 const ROOT = process.cwd();
 const read = (file) => readFileSync(join(ROOT, file), 'utf8');
@@ -46,7 +47,6 @@ const productionSmoke = read('scripts/trivia/phase1-production-smoke.cjs');
 const migrationRehearsal = read('scripts/trivia/phase1-migration-rehearsal.cjs');
 const productionVerifier = read('scripts/verify-tournament-system.js');
 const productionDatabaseVerifier = read('scripts/trivia/phase1-production-db-verify.cjs');
-const guard = read('__tests__/_test-guards-exist.test.mjs');
 const pkg = JSON.parse(read('package.json'));
 
 const IDS = Object.freeze({
@@ -881,7 +881,7 @@ test('migration closes browser writes and creates a unique durable binding', () 
 test('the containment suite is wired into build and the blocking PR guard', () => {
     assert.match(pkg.scripts['test:trivia-pvp-containment'], /trivia-pvp-containment\.test\.mjs/);
     assert.match(pkg.scripts.prebuild, /trivia-pvp-containment\.test\.mjs/);
-    assert.match(guard, /import '\.\/trivia-pvp-containment\.test\.mjs'/);
+    assert.ok(sharedRunTestFiles().includes('trivia-pvp-containment.test.mjs'), 'the shared run (_test-guards-exist) imports this suite by discovery');
     assert.match(pkg.scripts['verify:trivia-phase-1-migration'], /phase1-migration-rehearsal\.cjs/);
     assert.match(pkg.scripts['verify:trivia-phase-1-production'], /verify-tournament-system\.js/);
     assert.match(pkg.scripts['smoke:trivia-phase-1-production'], /phase1-production-smoke\.cjs/);

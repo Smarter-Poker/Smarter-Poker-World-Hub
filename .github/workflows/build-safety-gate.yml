@@ -320,6 +320,7 @@ jobs:
           __tests__/home-game-desk-phase.test.mjs
           __tests__/home-game-tonight-card.test.mjs
           __tests__/home-games-relay-signs-the-caller.law.test.mjs
+          __tests__/home-games-join-fits-a-shared-room.law.test.mjs
           __tests__/home-game-schedule-refresh.test.mjs
           __tests__/home-game-preferred-seat.test.mjs
           __tests__/home-game-amenity-filters.test.mjs

@@ -45,6 +45,7 @@ import {
   validateWorkingTree,
 } from '../scripts/ci/check-vercelignore-parity.mjs';
 import { applyVercelIgnoreInPlace } from '../scripts/ci/apply-vercelignore-for-parity.mjs';
+import { sharedRunTestFiles } from './helpers/shared-run.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PARITY_SCRIPT = path.join(ROOT, 'scripts/ci/check-vercelignore-parity.mjs');
@@ -375,9 +376,7 @@ test('cross-PR git merge-tree catches .vercelignore regression before merge', (t
 test('wiring proof: CI CHECK 28, CHECK 28b, CHECK 29, Vercel Build Parity, pre-push, and test registry all enforce .vercelignore parity', () => {
   const ciYml = fs.readFileSync(path.join(ROOT, '.github/workflows/build-safety-gate.yml'), 'utf8');
   const prePush = fs.readFileSync(path.join(ROOT, 'scripts/hooks/pre-push-js-safety.sh'), 'utf8');
-  const registry = fs.readFileSync(path.join(ROOT, '__tests__/_test-guards-exist.test.mjs'), 'utf8');
-
-  assert.match(registry, /import\s+['"]\.\/vercel-build-test-deps-survive-vercelignore\.law\.test\.mjs['"]/);
+  assert.ok(sharedRunTestFiles().includes('vercel-build-test-deps-survive-vercelignore.law.test.mjs'), 'the shared run (_test-guards-exist) imports this law by discovery');
 
   // CHECK 28 + CHECK 28b in required Pre-Deploy Safety Checks
   assert.match(ciYml, /node scripts\/ci\/check-vercelignore-parity\.mjs --merge-against/);

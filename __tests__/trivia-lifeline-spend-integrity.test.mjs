@@ -14,6 +14,7 @@ import {
     fixedSpendAmount,
     validateDiamondSpendReceipt,
 } from '../src/lib/diamonds/spendReceiptPolicy.mjs';
+import { sharedRunTestFiles } from './helpers/shared-run.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = relativePath => fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
@@ -161,6 +162,5 @@ test('the durable database rehearsal cannot commit its migration or fixtures', (
 });
 
 test('the adversarial lifeline suite is reachable from the blocking meta-guard', () => {
-    const guard = read('__tests__/_test-guards-exist.test.mjs');
-    assert.match(guard, /import '\.\/trivia-lifeline-spend-integrity\.test\.mjs';/);
+    assert.ok(sharedRunTestFiles().includes('trivia-lifeline-spend-integrity.test.mjs'), 'the shared run (_test-guards-exist) imports this suite by discovery');
 });

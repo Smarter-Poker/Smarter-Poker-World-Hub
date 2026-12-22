@@ -3,6 +3,8 @@
 // transient failure is retried quietly before anybody is told. Only a failure
 // that survives every attempt reaches the player. A refusal (4xx) is final at
 // once: retrying a 403 or a 400 cannot change the answer.
+import { createReadReceiptPace } from './messenger/readReceiptBudget.mjs';
+
 export const READ_RETRY_DELAYS_MS = Object.freeze([800, 2500]);
 
 export function isRetryableReadFailure(error) {
@@ -10,6 +12,10 @@ export function isRetryableReadFailure(error) {
     if (!Number.isFinite(status) || status === 0) return true; // network or unreadable response
     return status === 408 || status === 429 || status >= 500;
 }
+
+// One pace per tab: the full-page messenger and the dock send receipts through
+// this file, and the server counts them together (MSGR-READ-RECEIPT-PACE-1).
+const tabPace = createReadReceiptPace();
 
 // REFUSED-RETRIES-WAIT-FOR-THE-SERVER-1 (2026-12-21): a refusal (429) was
 // retried 800 ms and 2.5 s later, inside the 60-second window the server had
@@ -35,24 +41,34 @@ export function refusalWaitMs(error) {
  * Runs `attempt` until it succeeds, a non-retryable failure occurs, or the
  * retry budget is spent. `stillWanted()` is checked before every retry so a
  * receipt for a conversation the player has left is abandoned, not replayed.
+ * `conversationId` lets a newer receipt for the same conversation replace one
+ * that is still waiting its turn.
  */
 export async function persistReadWithRetry(attempt, {
     delays = READ_RETRY_DELAYS_MS,
     stillWanted = () => true,
     wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
+    conversationId = null,
+    pace = tabPace,
 } = {}) {
     let lastError;
     for (let index = 0; index <= delays.length; index++) {
-        if (index > 0) {
-            const refusal = refusalWaitMs(lastError);
-            await wait(Math.max(delays[index - 1], refusal || 0));
-            if (!stillWanted()) return { ok: false, abandoned: true, error: lastError };
+        const ticket = pace.claim(conversationId, index > 0 ? delays[index - 1] : 0);
+        if (ticket.delayMs > 0) {
+            await wait(ticket.delayMs);
+            if (ticket.superseded || !stillWanted()) {
+                pace.release(ticket);
+                return { ok: false, abandoned: true, error: lastError };
+            }
         }
+        pace.sent(ticket);
         try {
             return { ok: true, value: await attempt(), attempts: index + 1 };
         } catch (error) {
             lastError = error;
-            if (!isRetryableReadFailure(error) || refusalWaitMs(error) === null) break;
+            const refusal = refusalWaitMs(error);
+            if (!isRetryableReadFailure(error) || refusal === null) break;
+            if (refusal > 0) pace.close(refusal);
         }
     }
     return { ok: false, abandoned: false, error: lastError };
