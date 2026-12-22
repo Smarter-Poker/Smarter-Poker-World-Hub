@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { sharedRunTestFiles } from './helpers/shared-run.mjs';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -507,10 +508,10 @@ test('the scraper help preflight succeeds before production secrets are injected
 
 test('Open Claw builds only locally and an inactive service is never started', () => {
   const requiredWorkflow = readFileSync(new URL('../.github/workflows/build-safety-gate.yml', import.meta.url), 'utf8');
-  const guardRegistry = readFileSync(new URL('./_test-guards-exist.test.mjs', import.meta.url), 'utf8');
+  const sharedRun = sharedRunTestFiles(); // what _test-guards-exist imports, by discovery
   assert.match(requiredWorkflow, /node --test[\s\S]*?__tests__\/_test-guards-exist\.test\.mjs/);
-  assert.match(guardRegistry, /^import '\.\/openclaw-video-library-routing\.test\.mjs';$/m);
-  assert.match(guardRegistry, /^import '\.\/yt-worker-release-safety\.test\.mjs';$/m);
+  assert.ok(sharedRun.includes('openclaw-video-library-routing.test.mjs'));
+  assert.ok(sharedRun.includes('yt-worker-release-safety.test.mjs'));
   assert.match(deployWorkflow, /runs-on: ubuntu-latest/);
   assert.match(deployWorkflow, /if: github\.ref == 'refs\/heads\/main'/);
   assert.doesNotMatch(deployWorkflow, /self-hosted|smarter-local-publish|sudo (?:apt-get|pip|npm)|systemctl enable|systemctl disable/);
