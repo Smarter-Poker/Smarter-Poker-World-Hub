@@ -6,6 +6,8 @@ Diamond rule used here: 1 diamond = $0.01 USD. The player receives `OFFERWALL_US
 
 The signed-in player's Supabase user id is the stable offerwall user id. It is not an email address or username.
 
+In-app navigation is described in [docs/offerwall-in-app-policy.md](offerwall-in-app-policy.md). Every offer type stays enabled. The wall iframe may run any of those offers. External navigation is allowed only to the app stores.
+
 ## Postback URLs
 
 | Provider | Postback URL |

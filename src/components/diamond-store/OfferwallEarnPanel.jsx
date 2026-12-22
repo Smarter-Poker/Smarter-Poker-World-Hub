@@ -103,12 +103,21 @@ export default function OfferwallEarnPanel() {
           </button>
         ))}
       </div>
+      {/* Cross-origin limit: this page cannot read the provider iframe's
+          clicks, form posts, or window.open targets. The sandbox therefore
+          allows the wall to run, and withholds allow-top-navigation and
+          allow-popups. A popup the parent cannot see cannot be forced through
+          /api/offerwall/out, so popups stay off. App-store exits that our own
+          origin starts go through that handler, which redirects only to the
+          store allowlist and otherwise returns the player to the wall. The
+          native webview must apply the same allowlist itself. */}
       <iframe
         title={`${active.name} Offer Wall`}
         src={active.wallUrl}
         style={{ width: '100%', minHeight: 720, border: 0, background: '#06101f' }}
         allow="clipboard-write"
-        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"
+        sandbox="allow-scripts allow-forms allow-same-origin"
+        referrerPolicy="no-referrer"
       />
     </div>
   );
