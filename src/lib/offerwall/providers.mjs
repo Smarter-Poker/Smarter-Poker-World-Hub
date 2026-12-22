@@ -7,6 +7,7 @@
  */
 
 import {
+  admantumHashValid,
   adgemV3Valid,
   ayetCallbackValid,
   bitlabsCallbackValid,
@@ -16,9 +17,11 @@ import {
   ipAllowed,
   lootablyHash,
   offerwallGgSignature,
+  rapidoreachHashMatches,
   rapidoreachOfferHash,
   rapidoreachTxnHash,
   rapidoreachUid,
+  rewardtymSignatureValid,
   safeEqual,
   tapresearchCallbackValid,
   theoremReachCallbackValid,
@@ -315,21 +318,25 @@ export const OFFERWALL_PROVIDERS = [
     id: 'offerwallgg',
     name: 'Offerwall.GG',
     category: 'offers',
-    requiredEnv: ['OFFERWALLGG_PUBLIC_KEY', 'OFFERWALLGG_SECRET_KEY'],
+    requiredEnv: ['OFFERWALLGG_PUBLIC_KEY', 'OFFERWALLGG_SECRET_KEY', 'OFFERWALLGG_PLACEMENT_ID'],
     frameHosts: ['https://offerwall.gg'],
     successBody: 'OK',
     postbackUrl: 'https://smarter.poker/api/offerwall/offerwallgg?user={userId}&tx={transactionId}&amount={currencyAmount}&status={status}&test={test}&sig={signature}',
     buildWallUrl({ userId, env }) {
+      // Docs: https://offerwall.gg/wall/{publicKey}?userId={userId}. The
+      // placement id gates the card; the public key is what the wall URL uses.
       return `https://offerwall.gg/wall/${encodeURIComponent(env.OFFERWALLGG_PUBLIC_KEY)}?userId=${encodeURIComponent(userId)}`;
     },
-    parse({ query, env }) {
-      // Placement 10149 sends these names. Amount is already Diamonds at
-      // 100 per USD, and the signature covers user:tx:amount.
-      const userId = q(query, 'user');
-      const transactionId = q(query, 'tx');
-      const amount = q(query, 'amount');
-      const status = q(query, 'status');
-      const reversal = status === 'reversed' || num(amount) < 0;
+    parse({ query, body, env }) {
+      const fields = offerwallGgFields(query, body);
+      // Placement callbacks use the short names. The full names are accepted too.
+      // Amount is already Diamonds at 100 per USD. Signature covers user:tx:amount.
+      const userId = q(fields, 'user', 'userId');
+      const transactionId = q(fields, 'tx', 'transactionId');
+      const amount = q(fields, 'amount', 'currencyAmount');
+      const status = q(fields, 'status').toLowerCase();
+      const reversal = status === 'reversed';
+      const credit = status === 'credited';
       const share = readShare(env, 'offerwallgg');
       const diamonds = diamondsFromProviderCurrency(amount, share);
       const expected = offerwallGgSignature({
@@ -338,16 +345,17 @@ export const OFFERWALL_PROVIDERS = [
         currencyAmount: amount,
         secret: env.OFFERWALLGG_SECRET_KEY,
       });
+      const received = q(fields, 'sig', 'signature').toLowerCase();
       return {
         userId,
         transactionId,
         referenceId: transactionId,
-        kind: reversal ? 'reversal' : 'credit',
-        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
-        payoutUsd: num(amount) / 100,
-        test: q(query, 'test') === '1',
+        kind: reversal ? 'reversal' : credit ? 'credit' : 'pending',
+        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
+        payoutUsd: num(q(fields, 'payoutUsd')) || num(amount) / 100,
+        test: q(fields, 'test') === '1',
         fraudFlags: [],
-        verified: Boolean(q(query, 'sig')) && safeEqual(expected, q(query, 'sig')),
+        verified: Boolean(received) && safeEqual(expected, received),
       };
     },
   },
@@ -680,7 +688,8 @@ export const OFFERWALL_PROVIDERS = [
         currency: q(query, 'currencyAmt'),
         share,
       });
-      const reversal = status === 'R' || num(q(query, 'currencyAmt')) < 0 || num(q(query, 'amt')) < 0;
+      const reversal = status === 'R' || status === 'REVERSAL';
+      const credit = status === 'C' || status === 'CREDIT';
       const screenout = status === 'F' || status === 'P';
       const test = q(query, 'test') === '1' || transactionId.startsWith('TEST-');
       const allow = [
@@ -691,14 +700,14 @@ export const OFFERWALL_PROVIDERS = [
         '75.119.139.251',
         '89.250.70.73',
       ];
-      const hashesOk = safeEqual(q(query, 'offerHash'), rapidoreachOfferHash(transactionId, env.RAPIDOREACH_APP_KEY))
-        && safeEqual(q(query, 'txnHash'), rapidoreachTxnHash(transactionId, env.RAPIDOREACH_SECRET));
+      const hashesOk = rapidoreachHashMatches(q(query, 'offerHash'), rapidoreachOfferHash(transactionId, env.RAPIDOREACH_APP_KEY))
+        && rapidoreachHashMatches(q(query, 'txnHash'), rapidoreachTxnHash(transactionId, env.RAPIDOREACH_SECRET));
       return {
-        userId: rapidoreachInternalUserId(q(query, 'endUserId'), env.RAPIDOREACH_APP_ID),
+        userId: rapidoreachInternalUserId(q(query, 'endUserId', 'userId'), env.RAPIDOREACH_APP_ID),
         transactionId,
         referenceId: transactionId,
-        kind: reversal ? 'reversal' : screenout ? 'screenout' : 'credit',
-        diamonds: reversal ? -Math.abs(diamonds) : screenout ? 0 : diamonds,
+        kind: reversal ? 'reversal' : credit ? 'credit' : screenout ? 'screenout' : 'pending',
+        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
         payoutUsd: num(q(query, 'amt')),
         test,
         fraudFlags: reconcileFlags([], q(query, 'amt'), q(query, 'currencyAmt'), share),
@@ -707,7 +716,109 @@ export const OFFERWALL_PROVIDERS = [
       };
     },
   },
+  {
+    id: 'rewardtym',
+    name: 'RewardTym',
+    category: 'offers',
+    requiredEnv: ['REWARDTYM_PARTNER_ID', 'REWARDTYM_WEBHOOK_SECRET'],
+    frameHosts: ['https://rewardtym.online'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/rewardtym',
+    buildWallUrl({ userId, env }) {
+      return `https://rewardtym.online/offerwall?partnerid=${encodeURIComponent(env.REWARDTYM_PARTNER_ID)}&userid=${encodeURIComponent(userId)}`;
+    },
+    parse({ query, body, env }) {
+      const fields = rewardtymFields(query, body);
+      const status = String(fields.status ?? '').trim().toLowerCase();
+      const share = readShare(env, 'rewardtym');
+      const publisherUsd = fields.publisher_payout_usd;
+      const diamonds = diamondsFromUsd(publisherUsd, share);
+      const reversal = status === 'reversed';
+      const credit = status === 'approved';
+      return {
+        userId: String(fields.user_id ?? ''),
+        transactionId: String(fields.conversion_id ?? ''),
+        referenceId: String(fields.conversion_id ?? ''),
+        kind: reversal ? 'reversal' : credit ? 'credit' : 'pending',
+        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
+        payoutUsd: num(publisherUsd),
+        test: false,
+        fraudFlags: reconcileFlags([], publisherUsd, fields.payout_amount, share),
+        verified: rewardtymSignatureValid(fields, fields.signature, env.REWARDTYM_WEBHOOK_SECRET),
+      };
+    },
+  },
+  {
+    id: 'admantum',
+    name: 'AdMantum',
+    category: 'offers',
+    requiredEnv: ['ADMANTUM_APP_ID', 'ADMANTUM_SECRET_KEY'],
+    frameHosts: ['https://www.admantum.com', 'https://admantum.com'],
+    successBody: 'OK',
+    failureBody: 'NOT OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/admantum?offer_id={of_id}&user_id={uid}&amount={virtual_currency}&payout={payout}&transaction_id={transaction_id}&status={status}&hash={hash}',
+    buildWallUrl({ userId, env }) {
+      return `https://www.admantum.com/offers?appid=${encodeURIComponent(env.ADMANTUM_APP_ID)}&uid=${encodeURIComponent(userId)}`;
+    },
+    parse({ query, body, env }) {
+      const fields = admantumFields(query, body);
+      const userId = String(fields.user_id ?? fields.uid ?? '');
+      const offerId = String(fields.offer_id ?? fields.of_id ?? '');
+      const amount = fields.amount ?? fields.virtual_currency ?? '';
+      const payout = fields.payout;
+      const share = readShare(env, 'admantum');
+      const diamonds = creditFromUsdOrCurrency({ usd: payout, currency: amount, share });
+      const reversal = String(fields.status ?? '') === '0';
+      const credit = String(fields.status ?? '') === '1';
+      return {
+        userId,
+        transactionId: String(fields.transaction_id ?? ''),
+        // A reversal carries a new transaction id. The ledger finds the earlier
+        // credit for this user and offer when that original id is absent.
+        referenceId: String(fields.transaction_id ?? ''),
+        kind: reversal ? 'reversal' : credit ? 'credit' : 'pending',
+        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
+        payoutUsd: num(payout),
+        test: false,
+        fraudFlags: reconcileFlags([], payout, amount, share),
+        verified: admantumHashValid({
+          userId,
+          offerId,
+          amount: String(amount ?? ''),
+          secret: env.ADMANTUM_SECRET_KEY,
+          hash: fields.hash,
+        }),
+      };
+    },
+  },
 ];
+
+function offerwallGgFields(query, body) {
+  const source = body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).length
+    ? { ...(query || {}), ...body }
+    : query;
+  const fields = { ...(source || {}) };
+  delete fields.provider;
+  return fields;
+}
+
+function admantumFields(query, body) {
+  const source = body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).length
+    ? body
+    : query;
+  const fields = { ...(source || {}) };
+  delete fields.provider;
+  return fields;
+}
+
+function rewardtymFields(query, body) {
+  const source = body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).length
+    ? body
+    : query;
+  const fields = { ...(source || {}) };
+  delete fields.provider;
+  return fields;
+}
 
 function rapidoreachInternalUserId(raw, appId) {
   const value = String(raw || '');

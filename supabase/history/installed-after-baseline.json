@@ -2785,6 +2785,12 @@
       "sha256": "c67b14d27a163aff74b82ac6b199435613acd94220c20d9730b37fe273c7c141",
       "installedVersion": "20261222180927",
       "installedName": "magazine_sponsor_placements"
+    },
+    {
+      "path": "supabase/migrations/20261222204116_offerwall_admantum_reversal_lookup.sql",
+      "sha256": "d97d98f401de6347e1f8945b54d7c880cb0305db71f88baaa3c90b34d3dafc24",
+      "installedVersion": "20261222204116",
+      "installedName": "offerwall_admantum_reversal_lookup"
     }
   ]
 }

@@ -13,6 +13,7 @@ import {
   normalizeQuery,
   publicRequestUrl,
   readRawBody,
+  rapidoreachPostbackStatus,
   settleWithDatabase,
 } from '../../../src/lib/offerwall/settle.mjs';
 
@@ -107,7 +108,16 @@ export default async function handler(req, res) {
     return sendProviderResult(res, provider, 500, provider.failureBody || 'Temporary failure');
   }
 
-  // Unknown users and duplicates are acknowledged so the provider stops retrying.
+  // RapidoReach retries any non-200. Acknowledge only after the ledger write,
+  // including a duplicate, a screenout, and a test callback that must not credit.
+  if (provider.id === 'rapidoreach') {
+    const status = rapidoreachPostbackStatus(result);
+    if (status !== 200) {
+      return sendProviderResult(res, provider, status, provider.failureBody || 'Callback was not processed');
+    }
+  }
+
+  // Other providers acknowledge unknown users and duplicates so they stop retrying.
   // Unknown users are not credited.
   return sendProviderResult(res, provider, 200, provider.successBody);
 }

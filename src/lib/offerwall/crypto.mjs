@@ -130,9 +130,46 @@ export function rapidoreachUid(internalUserId, appId, appKey) {
   return `${internalUserId}-${appId}-${checksum}`;
 }
 
+/** AdMantum: MD5 of uid + offer id + virtual currency + secret, no separators. */
+export function admantumHash({ userId, offerId, amount, secret }) {
+  return md5Hex(`${userId}${offerId}${amount}${secret}`);
+}
+
+export function admantumHashValid({ userId, offerId, amount, secret, hash }) {
+  const received = String(hash || '').trim().toLowerCase();
+  if (!received || !secret) return false;
+  return safeEqual(admantumHash({ userId, offerId, amount, secret }), received);
+}
+
 /** Offerwall.GG: HMAC-SHA256 of userId:transactionId:currencyAmount. */
 export function offerwallGgSignature({ userId, transactionId, currencyAmount, secret }) {
   return hmacHex('sha256', secret, `${userId}:${transactionId}:${currencyAmount}`);
+}
+
+/**
+ * RewardTym: HMAC-SHA256 hex over JSON of every field except signature.
+ * Keys are sorted alphabetically and null or undefined fields are omitted.
+ * The hex digest is compared case-insensitively.
+ */
+export function rewardtymCanonicalJson(fields) {
+  const sorted = {};
+  for (const key of Object.keys(fields || {}).sort()) {
+    if (key === 'signature') continue;
+    const value = fields[key];
+    if (value === null || value === undefined) continue;
+    sorted[key] = value;
+  }
+  return JSON.stringify(sorted);
+}
+
+export function rewardtymSignature(fields, secret) {
+  return hmacHex('sha256', secret, rewardtymCanonicalJson(fields));
+}
+
+export function rewardtymSignatureValid(fields, signature, secret) {
+  const received = String(signature || '').trim().toLowerCase();
+  if (!received || !secret) return false;
+  return safeEqual(rewardtymSignature(fields, secret), received);
 }
 
 /** inBrain: MD5(PanelistId + RewardId + callback secret). */
@@ -146,6 +183,14 @@ export function timewallHash(userId, revenue, secret) {
 }
 
 export function clientIp(req) {
+  // Vercel sets x-vercel-forwarded-for and x-real-ip to the real client.
+  // The leftmost x-forwarded-for value can be supplied by the caller, so the
+  // rightmost hop is the one Vercel appended.
+  const vercelForwarded = req?.headers?.['x-vercel-forwarded-for'];
+  if (typeof vercelForwarded === 'string' && vercelForwarded.trim()) {
+    const parts = vercelForwarded.split(',').map((part) => part.trim()).filter(Boolean);
+    return parts[0] || '';
+  }
   const realIp = req?.headers?.['x-real-ip'];
   if (typeof realIp === 'string' && realIp.trim()) return realIp.trim();
   const forwarded = req?.headers?.['x-forwarded-for'];
@@ -154,6 +199,12 @@ export function clientIp(req) {
     return parts[parts.length - 1] || '';
   }
   return req?.socket?.remoteAddress || '';
+}
+
+export function rapidoreachHashMatches(received, expected) {
+  const left = String(received || '').trim().toLowerCase();
+  const right = String(expected || '').trim().toLowerCase();
+  return safeEqual(left, right);
 }
 
 export function ipAllowed(ip, allowlist) {
