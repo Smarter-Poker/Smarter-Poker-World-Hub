@@ -19,6 +19,7 @@ import { POKER_TRAVEL_CORRIDORS } from '../../../src/content/guides/corridors.js
 import { POKER_ROOMS_BY_GAME } from '../../../src/content/guides/byGame.js';
 import { SNAPSHOT_VENUE_STATS } from '../../../src/lib/venueCount.mjs';
 import { getVenueStats } from '../../../src/lib/server/venueStats.mjs';
+import { MCP_TOOLS_COUNT } from '../../../src/lib/mcp/mcpToolCount.mjs';
 
 function computeDatasetManifestSha256(manifestPayload) {
   return createHash('sha256').update(JSON.stringify(manifestPayload)).digest('hex');
@@ -51,7 +52,7 @@ export function buildFreshnessLedger(venueStats = SNAPSHOT_VENUE_STATS) {
         doi: '10.5281/zenodo.24115636',
         swhid: 'swh:1:snp:02b8992833424620305edcfb730b3cf8add15747',
         verifiedAt,
-        mcpToolsCount: 70,
+        mcpToolsCount: MCP_TOOLS_COUNT,
         streamerCommandsCount: 44,
       }),
       verifiedAt,
@@ -98,7 +99,7 @@ export function buildFreshnessLedger(venueStats = SNAPSHOT_VENUE_STATS) {
     collectionDoi: '10.5281/zenodo.24115647',
     counts: {
       calculatorsCount: 52,
-      mcpToolsCount: 70,
+      mcpToolsCount: MCP_TOOLS_COUNT,
       streamerCommandsCount: 44,
       researchDatasetsCount: 15,
       // Listed poker rooms, exact, from src/lib/server/venueStats.mjs.
