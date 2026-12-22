@@ -58,8 +58,11 @@ import { renderMonthlyMagazineCoverEmail } from '../../../src/lib/magazine/magaz
 import { auditMagazineManifest } from '../../../src/lib/magazine/magazineQualityGate.mjs';
 import { DAILY_JOB, RELEASE_JOB, dailyRefreshFailure, monthlyReleaseFailure, recordMagazineRun } from '../../../src/lib/magazine/magazineWatchdog.mjs';
 import { runFeatureWire } from '../../../src/lib/magazine/featureWire.mjs';
+import { printableVaultItems, runOwnWordsDesk } from '../../../src/lib/magazine/ownWords.mjs';
+import { runStrategyDesk } from '../../../src/lib/magazine/strategyDesk.mjs';
 import { loadWeekBoard } from '../../../src/lib/magazine/magazineWeekBoard.mjs';
 import { RELEASE_NOTES } from '../../../src/lib/magazine/releaseNotesRegistry.mjs';
+import { keepStillGrantedPlayerStories } from '../../../src/lib/magazine/playerStoryServer.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
@@ -589,6 +592,24 @@ export async function runDailyMagazineRefresh(sb, { siteUrl, now = new Date() } 
     const compile = deps.compileMonthlyMagazineIssue || compileMonthlyMagazineIssue;
     const featureWire = await wire(sb, { now, registry: RELEASE_NOTES, siteUrl });
     const period = currentIssuePeriod();
+    // Step 2: retell this month's outlet stories in our own words before the
+    // rebuild, so the draft prints our writing, never theirs.
+    const desk = deps.runOwnWordsDesk || runOwnWordsDesk;
+    let ownWords;
+    try {
+        ownWords = await desk(sb, { period, limit: 48 });
+    } catch (err) {
+        ownWords = { period, errors: [`desk: ${String(err?.message || err).slice(0, 160)}`] };
+    }
+    // Step 3: write this month's Strategy Lab explanations in our own words,
+    // from the spots' own figures only, before the rebuild prints them.
+    const strategyDesk = deps.runStrategyDesk || runStrategyDesk;
+    let strategy;
+    try {
+        strategy = await strategyDesk(sb, { period });
+    } catch (err) {
+        strategy = { period, errors: [`desk: ${String(err?.message || err).slice(0, 160)}`] };
+    }
     let liveDraft = { issuePeriod: period, rebuilt: false, reason: '' };
     try {
         const { data } = await sb.from('magazine_issues').select('id, status').eq('issue_period', period).limit(1);
@@ -608,7 +629,7 @@ export async function runDailyMagazineRefresh(sb, { siteUrl, now = new Date() } 
     } catch (err) {
         liveDraft.reason = `rebuild failed: ${String(err?.message || err).slice(0, 160)}`;
     }
-    return { featureWire, liveDraft };
+    return { featureWire, ownWords, strategy, liveDraft };
 }
 
 export async function releaseMonthlyIssue(sb, { issuePeriod, siteUrl }, deps = {}) {
@@ -658,6 +679,17 @@ async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUr
         manifest = compiled.manifest;
     } else {
         manifest = normalizeIssueManifest(issue.manifest_json, issue);
+    }
+
+    // A player story goes out only while its permission still stands: a story
+    // withdrawn since the compile is taken out of what is published.
+    const beforeStories = manifest.playerStories?.length || 0;
+    manifest = await keepStillGrantedPlayerStories(sb, manifest);
+    if (wasAlreadyPublished && issue?.id && (manifest.playerStories?.length || 0) !== beforeStories) {
+        await sb
+            .from('magazine_issues')
+            .update({ manifest_json: manifest, pdf_url: null, pdf_storage_path: null, updated_at: new Date().toISOString() })
+            .eq('id', issue.id);
     }
 
     // The quality gate (MAG LAW 38): an issue goes public only when it passes,
@@ -893,7 +925,7 @@ export default async function handler(req, res) {
                 return res.status(404).json({ success: false, error: 'Magazine Issue Not Found' });
             }
 
-            const manifest = normalizeIssueManifest(row.manifest_json || {}, row);
+            const manifest = await keepStillGrantedPlayerStories(sb, normalizeIssueManifest(row.manifest_json || {}, row));
             const vaultSummary = wantsReview ? await loadVaultSummary(sb, manifest.issuePeriod) : undefined;
 
             return res.status(200).json({
@@ -1208,7 +1240,7 @@ export default async function handler(req, res) {
                     issueNumber: Number(issueRow?.issue_number || 1),
                     volumeNumber: Number(issueRow?.volume_number || 1),
                     issuePeriod: period,
-                    vaultItems,
+                    vaultItems: printableVaultItems(vaultItems),
                     overrides: {
                         coverHeadline: body.coverHeadline || '',
                         coverSubheadline: body.coverSubheadline || '',

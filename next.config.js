@@ -784,6 +784,12 @@ const nextConfig = {
       // The hand replayer's transport glyph font (fonts/hand-clip, OFL).
       'fonts/hand-clip/**/*',
     ],
+    // The magazine press edition embeds the Liberation fonts (fonts/press, OFL,
+    // metric-compatible with Helvetica, Times and Courier); a press build
+    // without them is refused. The builder names each file in full, and this
+    // include makes sure the folder ships with the route. Pinned by PRINT 4 in
+    // __tests__/magazine-print.law.test.mjs.
+    'pages/api/news/magazine-pdf': ['fonts/press/**/*'],
   },
   experimental: {
     // NOTE: cpus is a webpack-specific option; Turbopack ignores it harmlessly.

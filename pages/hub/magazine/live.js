@@ -3,6 +3,14 @@ import Link from 'next/link';
 import { MAGAZINE_MASTHEAD, MAGAZINE_SITE_URL } from '../../../src/lib/magazine/magazineSchema.mjs';
 import BankrollImageHeader from '../../../src/components/bankroll/BankrollImageHeader';
 import styles from '../../../src/components/magazine/MagazineLive.module.css';
+import NewsletterCaptureBar from '../../../src/components/news/NewsletterCaptureBar.js';
+import { sendMagazineEvent } from '../../../src/lib/magazine/magazineReaderMetrics.mjs';
+import {
+    MAGAZINE_FEATURE_CLICK_EVENT,
+    MAGAZINE_WEB_MEDIUMS,
+    magazineFeatureClickProperties,
+    tagMagazineFeatureUrl,
+} from '../../../src/lib/magazine/magazineWebAttribution.mjs';
 
 /**
  * The Live Edition (/hub/magazine/live): the month's issue as it is being
@@ -154,7 +162,12 @@ function Story({ story }) {
     );
 }
 
-function FeatureRow({ note }) {
+function FeatureRow({ note, period = '' }) {
+    // Web attribution (Dan, 2026-12-22): the link carries utm_source=magazine_web so a visit
+    // is counted, and the click fires its own event so a reader already on the site counts too.
+    const attribution = { medium: MAGAZINE_WEB_MEDIUMS.liveEdition, period, featureId: note.id, area: note.area, path: note.path };
+    const href = tagMagazineFeatureUrl(note.path || '/hub', attribution);
+    const onTry = () => sendMagazineEvent(MAGAZINE_FEATURE_CLICK_EVENT, magazineFeatureClickProperties(attribution));
     return (
         <li className={styles.row}>
             <div className={styles.rowTop}>
@@ -175,7 +188,7 @@ function FeatureRow({ note }) {
                 </details>
             ) : null}
             <div className={styles.actions}>
-                <Link href={note.path || '/hub'} className="sd-button sd-primary">
+                <Link href={href} className="sd-button sd-primary" onClick={onTry} data-magazine-feature-link="live_edition">
                     Try It On Smarter.Poker &rarr;
                 </Link>
             </div>
@@ -291,7 +304,7 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
                                 {tw.features?.length ? (
                                     <ul className={styles.rows}>
                                         {tw.features.map((n) => (
-                                            <FeatureRow key={n.id} note={n} />
+                                            <FeatureRow key={n.id} note={n} period={board?.issue?.period || ''} />
                                         ))}
                                     </ul>
                                 ) : (
@@ -356,6 +369,12 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
                             </section>
                         </>
                     )}
+
+                    {/* Subscribe (Dan, 2026-12-22). The inline bar carries its own chrome rim, so it sits
+                        bare in the column; it owns the page's one subscribe slot and the floating bar yields. */}
+                    <div data-magazine-subscribe="capture:magazine_live">
+                        <NewsletterCaptureBar variant="inline" alwaysVisible pathname="/hub/magazine/live" source="capture:magazine_live" />
+                    </div>
 
                     {latestIssue ? (
                         <section className={`sd-panel ${styles.panel} ${styles.issue}`} aria-label="Latest Printed Issue">

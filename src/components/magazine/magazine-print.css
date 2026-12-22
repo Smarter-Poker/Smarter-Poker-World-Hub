@@ -713,6 +713,70 @@
     margin-top: 0.4cqw;
 }
 
+/* New On Smarter.Poker entries: a QR code and its short address in print,
+   a #SmarterDesign button into the feature on the web (Dan, 2026-12-22). */
+.spm-brief--qr {
+    grid-template-columns: 1fr auto;
+    align-items: start;
+}
+
+.spm-brief__qr {
+    /* 7.6cqw of an 8.375in sheet is 0.64in: never under 0.6in, so a phone scans it. */
+    width: 7.6cqw;
+    height: 7.6cqw;
+    background: #ffffff;
+    padding: 0.3cqw;
+    box-sizing: content-box;
+}
+
+.spm-brief__qr img {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.spm-brief__path {
+    font-family: var(--spm-sans);
+    font-size: 1.35cqw;
+    color: var(--spm-teal-ink);
+    margin-top: 0.6cqw;
+    word-break: break-all;
+}
+
+.spm-sheet .spm-feature-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 5.2cqw;
+    margin-top: 1cqw;
+    padding: 0.6cqw 2.4cqw;
+    font-size: calc(1.7cqw * (0.5 + var(--spm-fit, 1) / 2));
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+/* A player story printed with the player's permission. */
+.spm-player-story {
+    margin-top: 1.8cqw;
+}
+
+.spm-player-story__headline {
+    font-family: var(--spm-display);
+    font-weight: 800;
+    font-size: calc(2.4cqw * (0.5 + var(--spm-fit, 1) / 2));
+    line-height: 1.15;
+    color: var(--spm-ink);
+    margin-top: 0.8cqw;
+}
+
+.spm-player-story__text {
+    font-family: var(--spm-serif);
+    font-size: var(--spm-body-size, 1.62cqw);
+    line-height: 1.34;
+    color: var(--spm-ink-soft);
+    margin-top: 0.6cqw;
+}
+
 /* ── QR block (only on pages where a scan goes somewhere specific) ──────── */
 
 .spm-qr {
@@ -1362,6 +1426,36 @@
     text-align: center;
     color: rgba(255, 255, 255, 0.62);
     border-bottom: 0.1cqw solid rgba(255, 255, 255, 0.16);
+}
+
+/* Sold pages (sponsorPlacements.mjs): the sponsor's name in place of our logo,
+   and the back cover carries the same Advertisement line across its top. */
+.spm-ad__sponsor {
+    font-family: var(--spm-label);
+    font-weight: 700;
+    font-size: 3cqw;
+    letter-spacing: 0.04em;
+    color: #ffffff;
+    text-shadow: 0 0.3cqw 0.9cqw rgba(0, 0, 0, 0.55);
+}
+
+.spm-back__adlabel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    background: rgba(5, 12, 28, 0.55);
+}
+
+.spm-back__sponsor {
+    font-family: var(--spm-label);
+    font-weight: 700;
+    font-size: 4.4cqw;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--spm-teal);
+    text-shadow: 0 0.6cqw 1.4cqw rgba(0, 0, 0, 0.7);
 }
 
 .spm-ad__responsible {
