@@ -206,6 +206,7 @@ export async function keepStillGrantedPlayerStories(client, manifest) {
         const { data, error } = await client
             .from('magazine_story_consents')
             .select('id, issue_period, story_kind, status')
+            // in-list: bounded, one consent per story kind (two kinds)
             .in('id', ids)
             .eq('status', 'granted')
             .limit(20);

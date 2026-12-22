@@ -1,3 +1,4 @@
+import '../../../src/components/magazine/magazine-print.css';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRef, useState } from 'react';

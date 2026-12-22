@@ -17,6 +17,7 @@ Each row: what was wrong, why it happened, the fix at the root, and the law that
 | 11 | The combined branch failed to build for the browser | The renderer imported the feature wire for one regex, and the wire reaches server-only modules | The route check moved to a browser-safe module | FL C1 (walks every magazine component's imports) |
 | 12 | Player stories could print without consent, or after a withdrawal | There was no consent record | Consent table with row-level security; only granted stories survive the manifest, and every read re-checks consent | Feature links and player story laws |
 | 13 | Sponsor pages did not exist | Ad pages were fixed house ads | Approved placements replace only their own page, tracked redirect, admin approval, gate checks | Sponsor laws |
+| 14 | The magazine's print design was sent to every page of the site | `magazine-print.css` (44 KB) was imported by `_app`, and growing it pushed the site over its CSS budget | The sheet is imported only by the pages that render magazine markup | site-wide-payload-budget (users law and scope law) |
 
 ## Process Lessons
 

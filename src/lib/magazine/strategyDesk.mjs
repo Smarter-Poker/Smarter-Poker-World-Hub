@@ -238,6 +238,7 @@ export async function runStrategyDesk(
             .select('id, issue_period, section, source_type, source_id, metadata_json')
             .eq('issue_period', period)
             .eq('source_type', 'strategy_spot')
+            // in-list: bounded, one spot per strategy lane (three lanes)
             .in('source_id', picks.map((s) => s.slug))
             .limit(50);
         if (error) throw new Error(error.message);

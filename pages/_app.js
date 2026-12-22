@@ -57,7 +57,7 @@ import '../src/styles/worlds/poker-near-me-console-menu.css';
 import '../src/styles/worlds/poker-near-me-home-games-directory.css';
 import '../src/styles/worlds/poker-near-me-smarterdesign.css';
 import '../src/styles/single-field-focus.css';
-import '../src/components/magazine/magazine-print.css';
+// magazine-print.css is imported by the pages that render magazine markup (site-wide-payload-budget).
 import { installSingleFieldFocus } from '../src/lib/singleFieldFocus.mjs';
 import {
   Orbitron,
