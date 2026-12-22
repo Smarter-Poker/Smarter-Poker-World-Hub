@@ -33,6 +33,7 @@ import * as compatibilityMod from '../src/data/videoLibraryCompatibility.js';
 import * as channelPureMod from '../src/lib/videoLibraryChannels.mjs';
 import * as browseMod from '../src/lib/videoLibraryBrowse.mjs';
 import * as playerPureMod from '../src/lib/videoLibraryPlayers.mjs';
+import * as catalogCacheStaticMod from '../src/lib/videoLibraryCatalogCache.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -297,6 +298,7 @@ function loadChannelsServerModule({ createClient, DateGlobal = Date } = {}) {
             if (spec.endsWith('videoLibraryWatch.mjs')) return watchMod;
             if (spec.endsWith('videoLibraryCompatibility')) return compatibilityMod;
             if (spec.endsWith('videoLibraryChannels.mjs')) return channelPureMod;
+            if (spec.endsWith('videoLibraryCatalogCache.mjs')) return catalogCacheStaticMod;
             throw new Error(`Unexpected import in videoLibraryChannels.js: ${spec}`);
         },
         { Date: DateGlobal },
@@ -312,6 +314,7 @@ function loadPlayersServerModule({ channelServerClient }) {
             if (spec.endsWith('videoLibraryCuration.mjs')) return curationMod;
             if (spec.endsWith('videoLibraryWatch.mjs')) return watchMod;
             if (spec.endsWith('videoLibraryPlayers.mjs')) return playerPureMod;
+            if (spec.endsWith('videoLibraryCatalogCache.mjs')) return catalogCacheStaticMod;
             throw new Error(`Unexpected import in videoLibraryPlayers.js: ${spec}`);
         },
     );

@@ -12,6 +12,7 @@
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { invalidateVideoLibraryCatalogCache } from '../../../src/lib/videoLibraryCatalogCache.mjs';
 
 // Lazy-init Supabase admin (avoids crash during Next.js static prerendering when env vars are undefined)
 let _supabaseAdmin = null;
@@ -175,6 +176,7 @@ export default async function handler(req, res) {
                 .eq('youtube_video_id', videoId);
 
             if (error) throw error;
+            invalidateVideoLibraryCatalogCache();
 
             return res.status(200).json({ videoId, tags, count: tags.length });
         } catch (err) {
@@ -232,14 +234,18 @@ export default async function handler(req, res) {
                 }
             }
 
+            const processed = untagged.length;
             const succeeded = results.filter(r => r.status === 'fulfilled').length;
             const failed = results.filter(r => r.status === 'rejected').length;
+            if (processed > 0) {
+                invalidateVideoLibraryCatalogCache();
+            }
 
             return res.status(200).json({
-                processed: untagged.length,
+                processed,
                 succeeded,
                 failed,
-                remaining: Math.max(0, untagged.length - succeeded),
+                remaining: Math.max(0, processed - succeeded),
             });
         } catch (err) {
             if (sendServiceKeyMissing(res, err)) return;

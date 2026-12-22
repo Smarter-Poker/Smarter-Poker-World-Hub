@@ -8,6 +8,13 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { normalizeEditorialTitle } from '../../../src/lib/newsletter/editorialCleaners.mjs';
 import { followsFilter } from '../../../src/lib/news/storyDesk.mjs';
 import { isEchoingOrEmptyBlurb } from '../../../src/lib/newsletter/weeklyWireEngine.mjs';
+import {
+    POKER_NEWS_API_TTL_MS,
+    readThroughPokerNewsCache,
+    invalidatePokerNewsCache,
+} from '../../../src/lib/news/pokerNewsCache.mjs';
+
+export { invalidatePokerNewsCache };
 
 let _supabase = null;
 function getSupabase() {
@@ -140,90 +147,112 @@ export default async function handler(req, res) {
                   String((Array.isArray(rawInclude) ? rawInclude[0] : rawInclude) || '').toLowerCase()
               );
               const selectColumns = includeContent ? ARTICLE_WITH_CONTENT_SELECT : ARTICLE_LIST_SELECT;
+              const sb = getSupabase();
+              const cacheKey = JSON.stringify([
+                  limit,
+                  offset,
+                  category || 'all',
+                  following ? 1 : 0,
+                  followFilter,
+                  safeSources.join(','),
+                  safeSearch,
+                  featured === 'true' ? 1 : 0,
+                  sort,
+                  includeContent ? 1 : 0,
+              ]);
 
-              // count: 'exact' runs the same filters as the row query, so
-              // `total` always describes THIS filtered result set (not the
-              // whole table) and hasMore stays correct under search/category.
-              let query = applyFilters(
-                  getSupabase().from('poker_news').select(selectColumns, { count: 'exact' })
-              );
-              if (sort === 'popular') {
-                  query = query
-                      .order('views', { ascending: false, nullsFirst: false })
-                      .order('published_at', { ascending: false });
-              } else {
-                  query = query.order('published_at', { ascending: false });
-              }
-              query = query.range(offset, offset + limit - 1);
+              const payload = await readThroughPokerNewsCache(sb, cacheKey, POKER_NEWS_API_TTL_MS, async () => {
+                  // Single-pass page-0 count: omit { count: 'exact' } when offset === 0
+                  // so results shorter than `limit` never run a second count evaluation;
+                  // run head-only count ONLY when offset === 0 && rows.length >= limit.
+                  const baseSelect = offset === 0
+                      ? sb.from('poker_news').select(selectColumns)
+                      : sb.from('poker_news').select(selectColumns, { count: 'exact' });
+                  let query = applyFilters(baseSelect);
+                  if (sort === 'popular') {
+                      query = query
+                          .order('views', { ascending: false, nullsFirst: false })
+                          .order('published_at', { ascending: false });
+                  } else {
+                      query = query.order('published_at', { ascending: false });
+                  }
+                  query = query.range(offset, offset + limit - 1);
 
-              const { data, error, count } = await query;
+                  const { data, error, count } = await query;
 
-              // An ?offset= past the end of the filtered set is an empty page,
-              // not a failure — and that is exactly what this route returned
-              // before count:'exact' made PostgREST start answering 416. Ask
-              // for the count on its own so `total` stays honest, and never
-              // surface a 500 for it.
-              if (error && isRangeNotSatisfiable(error)) {
-                  const { count: totalOnly, error: countError } = await applyFilters(
-                      getSupabase().from('poker_news').select('id', { count: 'exact', head: true })
-                  );
-                  if (countError) throw countError;
+                  // An ?offset= past the end of the filtered set is an empty page,
+                  // not a failure — and that is exactly what this route returned
+                  // before count:'exact' made PostgREST start answering 416. Ask
+                  // for the count on its own so `total` stays honest, and never
+                  // surface a 500 for it.
+                  if (error && isRangeNotSatisfiable(error)) {
+                      const { count: totalOnly, error: countError } = await applyFilters(
+                          sb.from('poker_news').select('id', { count: 'exact', head: true })
+                      );
+                      if (countError) throw countError;
 
-                  res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
-                  return res.status(200).json({
-                      success: true,
-                      data: [],
-                      pagination: {
-                          limit,
-                          offset,
-                          total: typeof totalOnly === 'number' ? totalOnly : 0,
-                          hasMore: false,
-                          sort
+                      return {
+                          success: true,
+                          data: [],
+                          pagination: {
+                              limit,
+                              offset,
+                              total: typeof totalOnly === 'number' ? totalOnly : 0,
+                              hasMore: false,
+                              sort,
+                          },
+                      };
+                  }
+
+                  if (error) throw error;
+
+                  const rows = Array.isArray(data) ? data : [];
+                  let exactCount = typeof count === 'number' ? count : null;
+                  if (offset === 0) {
+                      if (rows.length < limit) {
+                          exactCount = rows.length;
+                      } else if (exactCount === null) {
+                          const countQuery = applyFilters(
+                              sb.from('poker_news').select('id', { count: 'exact', head: true })
+                          );
+                          const countRes = typeof countQuery?.then === 'function'
+                              ? await countQuery
+                              : (typeof countQuery?.range === 'function' ? await countQuery.range(0, 0) : null);
+                          if (countRes?.error) throw countRes.error;
+                          if (typeof countRes?.count === 'number') exactCount = countRes.count;
                       }
+                  }
+
+                  const slimRows = rows.map((row) => {
+                      if (!row || typeof row !== 'object') return row;
+                      // eslint-disable-next-line no-unused-vars
+                      const { search_vector, content, ...rest } = row;
+                      const cleanTitle = typeof row.title === 'string' ? normalizeEditorialTitle(row.title) : row.title;
+                      const cleanExcerpt = isEchoingOrEmptyBlurb(row.title, row.excerpt) ? '' : row.excerpt;
+                      const cleanSummary = isEchoingOrEmptyBlurb(row.title, row.summary) ? '' : row.summary;
+                      const normalized = {
+                          ...rest,
+                          title: cleanTitle,
+                          excerpt: cleanExcerpt,
+                          summary: cleanSummary,
+                      };
+                      return includeContent ? { ...normalized, content } : normalized;
                   });
-              }
+                  const hasCount = typeof exactCount === 'number';
+                  const total = hasCount ? exactCount : offset + rows.length;
+                  const hasMore = hasCount
+                      ? offset + rows.length < total
+                      : rows.length >= limit;
 
-              if (error) throw error;
-
-              // BACKWARD COMPATIBLE: `data` keeps its exact previous meaning and
-              // shape (the page of rows). `pagination` is purely additive, so
-              // existing callers that only read `data` are unaffected.
-              const rows = Array.isArray(data) ? data : [];
-              const slimRows = rows.map((row) => {
-                  if (!row || typeof row !== 'object') return row;
-                  // eslint-disable-next-line no-unused-vars
-                  const { search_vector, content, ...rest } = row;
-                  const cleanTitle = typeof row.title === 'string' ? normalizeEditorialTitle(row.title) : row.title;
-                  const cleanExcerpt = isEchoingOrEmptyBlurb(row.title, row.excerpt) ? '' : row.excerpt;
-                  const cleanSummary = isEchoingOrEmptyBlurb(row.title, row.summary) ? '' : row.summary;
-                  const normalized = {
-                      ...rest,
-                      title: cleanTitle,
-                      excerpt: cleanExcerpt,
-                      summary: cleanSummary,
+                  return {
+                      success: true,
+                      data: slimRows,
+                      pagination: { limit, offset, total, hasMore, sort },
                   };
-                  return includeContent ? { ...normalized, content } : normalized;
               });
-              // If the count comes back null (PostgREST can omit it), fall back
-              // to a lower bound rather than inventing a number.
-              const hasCount = typeof count === 'number';
-              const total = hasCount ? count : offset + rows.length;
-              // CONTRACT FIX: deriving hasMore from that lower-bound `total`
-              // always produced `false`, which silently dead-ends the news
-              // page's infinite scroll after page 1 (the client trusts a
-              // boolean hasMore and only falls back when it is absent). With no
-              // count to compare against, "a full page came back" is the honest
-              // signal that another page probably exists.
-              const hasMore = hasCount
-                  ? offset + rows.length < total
-                  : rows.length >= limit;
 
               res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
-      return res.status(200).json({
-          success: true,
-          data: slimRows,
-          pagination: { limit, offset, total, hasMore, sort }
-      });
+              return res.status(200).json(payload);
           } catch (error) {
               if (sendServiceKeyMissing(res, error)) return;
               try { reportApiError(error, req); } catch (_e) { /* noop */ }

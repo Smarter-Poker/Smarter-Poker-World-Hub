@@ -96,6 +96,30 @@ const WATCH_HELP_STEPS = VIDEO_LIBRARY_HELP_STEPS.watch;
 const RELATED_LIMIT = 8;
 const CHANNEL_LIMIT = 6;
 
+let _watchServerDb = null;
+let _watchServerDbKey = '';
+let _watchServerDbPromise = null;
+
+async function getWatchServerClient(url, key) {
+    const clientKey = `${url}|${key}`;
+    if (_watchServerDb && _watchServerDbKey === clientKey) return _watchServerDb;
+    if (_watchServerDbPromise && _watchServerDbKey === clientKey) return _watchServerDbPromise;
+    _watchServerDb = null;
+    _watchServerDbKey = clientKey;
+    const pending = (async () => {
+        const { createClient } = await import('../../../../../src/lib/supabaseServerClient');
+        const created = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+        if (_watchServerDbKey === clientKey) _watchServerDb = created;
+        return created;
+    })();
+    _watchServerDbPromise = pending;
+    try {
+        return await pending;
+    } finally {
+        if (_watchServerDbPromise === pending) _watchServerDbPromise = null;
+    }
+}
+
 function pickCard(video) {
     const channel = getVideoChannel(video);
     return {
@@ -135,8 +159,7 @@ export async function getServerSideProps({ req, query, params, res }) {
     }
 
     try {
-        const { createClient } = await import('@supabase/supabase-js');
-        const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+        const db = await getWatchServerClient(url, key);
         const { data: row, error } = await db
             .from('video_library_public_catalog')
             .select(VIDEO_ROW_FIELDS)

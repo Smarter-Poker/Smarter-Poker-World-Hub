@@ -1889,3 +1889,5 @@ import './wave4-ad-funnel-rpc-admin-hardening.law.test.mjs';
 import './operational-alert-resolution-and-copy.law.test.mjs';
 // 2026-12-21 (Wave 3 CPU): Single-pass page-0 video catalog pagination, WeakMap channel registry coalescer, zero-catalog watch-page channel resolution, and bounded L1 public catalog cache.
 import './video-library-single-pass-and-channel-registry-cache.law.test.mjs';
+// 2026-12-21 (Wave 4 CPU): Video Library & Poker News cache coherency, single-flight SSR/API L1 coalescing, singleton server clients, page-0 single-pass counts, and Realtime initial-SUBSCRIBED coalescing.
+import './wave4-video-news-cache-coherency-and-realtime-coalesce.law.test.mjs';

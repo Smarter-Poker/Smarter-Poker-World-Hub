@@ -9,6 +9,7 @@ export default async function handler(req, res) {
         const channelId = one(req.query.channelId);
         const payload = await loadVideoLibraryChannels({ channelId, offset: one(req.query.offset), limit: one(req.query.limit) });
         if (channelId && !payload.channel) return res.status(404).json({ success: false, error: 'Channel not found' });
+        res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
         return res.status(200).json({ success: true, ...payload });
     } catch (error) {
         console.warn('[video-library/channels] read failed:', error?.message || error);
