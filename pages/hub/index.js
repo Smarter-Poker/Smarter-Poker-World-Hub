@@ -33,6 +33,7 @@ import { warmCache } from '../../src/lib/cacheWarmer';
 import { reapStaleCaches } from '../../src/lib/cacheReaper';
 import { CardCustomizerPanel } from '../../src/world/components/CardCustomizerPanel';
 import { HubErrorBoundary } from '../../src/components/ui/HubErrorBoundary';
+import { HUB_VIEW_CHANGED, readHubView, saveHubView } from '../../src/world/hubViewPreference.mjs';
 
 // Dynamic import with SSR disabled to prevent hydration mismatches from R3F/WebGL
 // Error handling on the dynamic import itself catches module-level init failures
@@ -184,11 +185,23 @@ export default function HubPage() {
         setUnlockedSpecialIds(unlocked);
     }, []);
 
+    // The view choice lives in the menu (owner, 2026-12-22). WorldHub listens
+    // for the same saved-view event, so the menu and the page never disagree.
+    const [hubView, setHubView] = useState('carousel');
+    useEffect(() => {
+        const sync = () => setHubView(readHubView());
+        sync();
+        window.addEventListener(HUB_VIEW_CHANGED, sync);
+        return () => window.removeEventListener(HUB_VIEW_CHANGED, sync);
+    }, []);
+
     const handlers = {
         openCardCustomizer: () => {
             setMenuOpen(false);
             setTimeout(() => setCardCustomizerOpen(true), 150); // slight delay after menu closes
         },
+        setHubView: saveHubView,
+        explainHub: () => window.dispatchEvent(new Event('sp:hub-explain')),
     };
 
     // 🔴 BUS LISTENER — 'hub-open-customizer' can be dispatched from anywhere
@@ -199,7 +212,7 @@ export default function HubPage() {
         return () => window.removeEventListener('hub-open-customizer', handleOpenCustomizer);
     }, []);
 
-    const menuConfig = getMenuConfig('hub-home', user, { phoneUnverified: phonePromptEligible === true }, handlers);
+    const menuConfig = getMenuConfig('hub-home', user, { phoneUnverified: phonePromptEligible === true, hubView }, handlers);
 
     return (
         <>

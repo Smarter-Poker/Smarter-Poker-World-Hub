@@ -416,3 +416,49 @@ test('four times a year the digest lists every route refused in the last 90 days
     assert.match(text, /Review: \/api\/a \| 46 \| 3 days; cap 30\/60000/);
     assert.doesNotMatch(text, /\u2014/);
 });
+
+// ── A request with no page says what kind of client sent it (2026-12-22) ────
+// RATELIMIT-REFUSAL-CLIENT-KIND-1. /api/poker/series was refused 67 and 83 times
+// on two days with page "unknown"; nothing kept could tell a crawler from a script.
+import { refusalClient, refusalOrigin } from '../src/lib/rateLimitRefusals.mjs';
+
+test('a refusal with no page keeps the kind of client, never the User-Agent', async () => {
+    assert.equal(refusalClient('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'), 'crawler');
+    assert.equal(refusalClient('Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)'), 'crawler');
+    assert.equal(refusalClient('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'), 'browser');
+    assert.equal(refusalClient('python-requests/2.32.3'), 'script');
+    assert.equal(refusalClient('curl/8.7.1'), 'script');
+    assert.equal(refusalClient('node'), 'script');
+    assert.equal(refusalClient('SomethingNobodyHasSeen/1.0'), 'script');
+    assert.equal(refusalClient(''), 'unnamed');
+    assert.equal(refusalClient(undefined), 'unnamed');
+
+    assert.equal(refusalOrigin({ page: 'https://smarter.poker/hub/series/5001217', agent: 'curl/8.7.1' }), '/hub/series/:id', 'a page wins over the client kind');
+    assert.equal(refusalOrigin({ page: undefined, agent: 'curl/8.7.1' }), 'no-page:script');
+    assert.equal(refusalOrigin({ page: undefined }), 'unknown', 'a caller that passes no agent is recorded as before');
+    // The label survives the database's own cleaning of the page column unchanged.
+    for (const kind of ['crawler', 'script', 'browser', 'unnamed']) assert.equal(`no-page:${kind}`.replace(/[^A-Za-z0-9/:._[\]-]/g, ''), `no-page:${kind}`);
+
+    resetRefusalsForTest();
+    const deps = { env: KEY, fetch: async () => ({ ok: true, status: 200, json: async () => 1 }), defer: null, alert: async () => 0, sleep: () => new Promise(() => {}) };
+    const secret = 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/) token=abc123';
+    noteRefusal('/api/poker/series?id=5001217', '120/60000', deps, { page: undefined, signedIn: false, agent: secret });
+    noteRefusal('/api/poker/series?id=5001218', '120/60000', deps, { page: undefined, signedIn: false, agent: 'python-requests/2.32.3' });
+    assert.deepEqual([...pendingRefusalSources()].sort(), [
+        ['/api/poker/series 120/60000 no-page:crawler out', 1],
+        ['/api/poker/series 120/60000 no-page:script out', 1],
+    ]);
+    assert.doesNotMatch(JSON.stringify([...pendingRefusalSources()]), /Ahrefs|abc123|python/);
+    resetRefusalsForTest();
+
+    // The limiter hands the User-Agent over, so the label is not always "unnamed".
+    const limiter = fs.readFileSync(new URL('../src/lib/apiRateLimit.js', import.meta.url), 'utf8');
+    assert.match(limiter, /noteRefusal\([^\n]*agent: req\.headers\?\.\['user-agent'\]/);
+});
+
+test('the digest words a page-less refusal in plain English', () => {
+    const rows = limiterRefusalRows({ limiter_refusals: { total: 83, route_count: 1, routes: [{ route: '/api/poker/series', refusals: 83, caps: ['120/60000'], from: { page: 'no-page:crawler', refusals: 83, signed_in_share: 0 } }] } });
+    assert.match(rows[1][2], /Mostly from a crawler, not one of our pages \(83\); 0% signed in/);
+    const page = limiterRefusalRows({ limiter_refusals: { total: 5, route_count: 1, routes: [{ route: '/api/a', refusals: 5, caps: ['120/60000'], from: { page: '/hub/messenger', refusals: 5, signed_in_share: 100 } }] } });
+    assert.match(page[1][2], /Mostly from \/hub\/messenger \(5\)/);
+});
