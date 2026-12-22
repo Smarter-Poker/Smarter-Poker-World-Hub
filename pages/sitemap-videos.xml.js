@@ -17,6 +17,7 @@
 import { BLOCKED_VIDEO_LIBRARY_IDS, isVideoLibraryVideoAllowed } from '../src/lib/videoLibraryAvailability';
 import { RETIRED_VIDEO_WATCH_IDS } from '../src/config/retiredVideoWatchRedirects';
 import { VIDEO_LIBRARY_POKER_TYPES, isCuratedFeedVideo, mixedContentFilter } from '../src/lib/videoLibraryCuration.mjs';
+import { createClient } from '../src/lib/supabaseServerClient';
 
 const RETIRED_VIDEO_WATCH_ID_SET = new Set(RETIRED_VIDEO_WATCH_IDS);
 import { VIDEO_ROW_FIELDS, normaliseVideoRow, videoSitemapEntry } from '../src/lib/videoLibraryWatch.mjs';
@@ -58,14 +59,25 @@ const PAGE_SIZE = 1000;
 // Google accepts 50,000 entries per sitemap file; stop well before it.
 const MAX_ENTRIES = 40000;
 
+let _sitemapServerDb = null;
+let _sitemapServerDbKey = '';
+
+function getSitemapServerClient(url, key) {
+    const clientKey = `${url}|${key}`;
+    if (!_sitemapServerDb || _sitemapServerDbKey !== clientKey) {
+        _sitemapServerDb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+        _sitemapServerDbKey = clientKey;
+    }
+    return _sitemapServerDb;
+}
+
 async function fetchPokerVideos() {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     // Service role only: the public catalog view is not granted to the anon
     // role (checked 2026-10-12), so a public-key fallback would always fail.
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) throw new Error('catalog configuration unavailable');
-    const { createClient } = await import('@supabase/supabase-js');
-    const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const db = getSitemapServerClient(url, key);
     const rows = [];
     for (let from = 0; from < MAX_ENTRIES; from += PAGE_SIZE) {
         const { data, error } = await db

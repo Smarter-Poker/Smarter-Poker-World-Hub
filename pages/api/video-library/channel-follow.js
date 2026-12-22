@@ -1,7 +1,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { loadVideoLibraryChannels, channelServerClient } from '../../../src/lib/server/videoLibraryChannels';
+import { resolveVideoLibraryChannel, channelServerClient } from '../../../src/lib/server/videoLibraryChannels';
 const one = value => Array.isArray(value) ? value[0] : value;
 export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
@@ -16,7 +16,7 @@ export default async function handler(req, res) {
         if (expected && expected !== user.id) return res.status(409).json({ success: false, error: 'Account Changed. Retry The Request' });
         const key = String(one(input.channelId) || '').trim();
         if (!key) return res.status(400).json({ success: false, error: 'Channel Is Required' });
-        const payload = await loadVideoLibraryChannels({ channelId: key, limit: 1 });
+        const payload = await resolveVideoLibraryChannel(key);
         if (!payload.channel) return res.status(404).json({ success: false, error: 'Channel Not Found' });
         const token = String(one(req.headers.authorization) || '').match(/^Bearer\s+(.+)$/i)?.[1];
         if (!token) return res.status(401).json({ success: false, error: 'Sign In To Follow Channels' });

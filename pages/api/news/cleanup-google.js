@@ -10,6 +10,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
+import { invalidatePokerNewsCache } from '../../../src/lib/news/pokerNewsCache.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -65,6 +66,7 @@ export default async function handler(req, res) {
           console.warn('[Cleanup Google] Delete failed:', error.message);
           return res.status(500).json({ success: false, error: 'Internal server error' });
       }
+      invalidatePokerNewsCache();
 
       return res.status(200).json({
           success: true,

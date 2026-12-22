@@ -11,6 +11,9 @@
 import { readFile } from 'node:fs/promises';
 import * as pacedRouteBudget from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 import * as realIsProductionRuntime from '../../src/lib/isProductionRuntime.mjs';
+import * as realVideoLibraryCatalogCache from '../../src/lib/videoLibraryCatalogCache.mjs';
+import * as realPokerNewsCache from '../../src/lib/news/pokerNewsCache.mjs';
+import * as realClubMetadataCache from '../../src/lib/messenger/clubMetadataCache.mjs';
 import vm from 'node:vm';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -56,7 +59,11 @@ export async function loadModule(path, dependencies, context) {
             // Paced route budgets are plain numbers shared by pages and routes; a route under test gets the real ones.
             || (name === 'pacedRouteBudget' ? pacedRouteBudget : undefined)
             // The live-site check is a pure function of the env a route passes it; a route under test gets the real one.
-            || (name === 'isProductionRuntime' ? realIsProductionRuntime : undefined);
+            || (name === 'isProductionRuntime' ? realIsProductionRuntime : undefined)
+            // Pure in-memory L1 cache invalidators/coalescers with zero network or Node dependencies.
+            || (name === 'videoLibraryCatalogCache' ? realVideoLibraryCatalogCache : undefined)
+            || (name === 'pokerNewsCache' ? realPokerNewsCache : undefined)
+            || (name === 'clubMetadataCache' ? realClubMetadataCache : undefined);
         if (!dep) throw new Error(`Unexpected import in ${path}: ${specifier}`);
         if (dep instanceof vm.Module) return dep;
         return new vm.SyntheticModule(Object.keys(dep), function () {

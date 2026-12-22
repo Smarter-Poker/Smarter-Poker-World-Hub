@@ -22,6 +22,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { VIDEO_LIBRARY_ALLOWED_TYPES } from '../../../src/lib/videoLibraryAvailability';
+import { invalidateVideoLibraryCatalogCache } from '../../../src/lib/videoLibraryCatalogCache.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -168,6 +169,9 @@ async function adjudicateReportedFailure(supabase, videoId, errorCode) {
             recentAdjudicationAttempts.delete(videoId);
             console.warn('[youtube-report] Verdict superseded by a newer report for', videoId);
             return null;
+        }
+        if (typeof invalidateVideoLibraryCatalogCache === 'function') {
+            invalidateVideoLibraryCatalogCache();
         }
         console.warn('[youtube-report] Quarantined', videoId, 'after oEmbed verdict', verdict);
         return verdictRow;

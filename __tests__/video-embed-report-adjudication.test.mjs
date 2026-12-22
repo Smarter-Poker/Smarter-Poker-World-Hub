@@ -137,6 +137,9 @@ function loadRoute({
     },
     LIMITS: { write: {} },
     VIDEO_LIBRARY_ALLOWED_TYPES: ELIGIBLE_LIBRARY_TYPES,
+    invalidateVideoLibraryCatalogCache() {
+      calls.catalogInvalidations = (calls.catalogInvalidations || 0) + 1;
+    },
     async getServerUserWithFallback() {
       return user ? { user, error: null } : { user: null, error: 'No token' };
     },

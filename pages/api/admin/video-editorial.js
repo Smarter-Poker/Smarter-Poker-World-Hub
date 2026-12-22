@@ -3,6 +3,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { notifyPublishedUrls } from '../../../src/lib/seo/indexNowPing.mjs';
+import { invalidateVideoLibraryCatalogCache } from '../../../src/lib/videoLibraryCatalogCache.mjs';
 const { isVideoAdminProfile } = require('../../../lib/videoAdminAuthorization');
 
 function clients() {
@@ -81,6 +82,7 @@ async function handler(req,res) {
       const allowed=new Set(['edit','approve','reject','schedule','quarantine','restore','replay']); if (!allowed.has(action)) return res.status(400).json({error:'Unsupported action'});
       const result=await c.admin.rpc('fn_apply_video_editorial_action',{p_video_id:id,p_actor_id:user.id,p_action:action,p_expected_version:version,p_changes:req.body?.changes||{},p_reason:req.body?.reason||null});
       if (result.error) return res.status(result.error.message?.includes('version conflict')?409:400).json({error:result.error.message});
+      invalidateVideoLibraryCatalogCache();
       if (action==='replay') await c.admin.rpc('fn_enqueue_video_enrichment',{p_video_id:id,p_generation:version+1});
       if (action==='approve' || action==='restore') {
         const ytId=result.data?.youtube_video_id || result.data?.video_id_youtube || null;

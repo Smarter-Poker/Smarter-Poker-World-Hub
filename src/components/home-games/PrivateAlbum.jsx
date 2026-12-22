@@ -35,40 +35,58 @@ export default function PrivateAlbum({groupId,people=false}) {
   const writing=useRef(false);
 
   const reload=useCallback(async()=>{
+    if (typeof document !== 'undefined' && document.hidden) return;
     const id=++gen.current;
     reading.current++;
-    show(null);
-    if (document.hidden || !navigator.onLine) {set(null);return;}
+    if (!navigator.onLine) {show(null);set(null);return;}
     try {
       const result=await request(groupId,'list');
       if (id===gen.current) {
         set(result);
+        show(old=>old && Array.isArray(result?.photos) && result.photos.some(row=>row.id===old.id)?old:null);
         tell(old=>old==='Opening Photo...' || old.startsWith('Album Access')?'':old);
         choose(old=>result.photos.some(row=>row.album===old)?old:'');
       }
     } catch {
-      if (id===gen.current) {set(null);tell('Album Access Unavailable. Check Membership And Connection.');}
+      if (id===gen.current) {show(null);set(null);tell('Album Access Unavailable. Check Membership And Connection.');}
     }
   },[groupId]);
   useEffect(()=>{
     let active=true;
+    let everSubscribed=false;
+    let sawDisconnect=false;
     reload();
     const channel=supabase.channel('hg-album-'+groupId)
       .on('broadcast',{event:'changed'},reload)
       .subscribe(status=>{
         if (!active) return;
         connected(status==='SUBSCRIBED');
-        if (status==='SUBSCRIBED') reload();
-        else {reading.current++;show(null);}
+        if (status==='SUBSCRIBED') {
+          if (!everSubscribed && !sawDisconnect) {
+            everSubscribed=true;
+            return;
+          }
+          everSubscribed=true;
+          sawDisconnect=false;
+          reload();
+        } else {
+          if (status==='CHANNEL_ERROR' || status==='TIMED_OUT' || status==='CLOSED') {
+            sawDisconnect=true;
+          }
+          reading.current++;show(null);
+        }
       });
+    const onVisibility=()=>{
+      if (!document.hidden) reload();
+    };
     window.addEventListener('offline',reload);
     window.addEventListener('online',reload);
-    document.addEventListener('visibilitychange',reload);
+    document.addEventListener('visibilitychange',onVisibility);
     return ()=>{
       active=false;gen.current++;reading.current++;
       window.removeEventListener('offline',reload);
       window.removeEventListener('online',reload);
-      document.removeEventListener('visibilitychange',reload);
+      document.removeEventListener('visibilitychange',onVisibility);
       supabase.removeChannel(channel);
     };
   },[groupId,reload]);

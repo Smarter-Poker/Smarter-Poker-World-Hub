@@ -57,7 +57,7 @@ async function setup(t) {
   });
   await renderer.act(async()=>{tree=renderer.create(React.createElement(module.exports.default));});
   t.after(()=>renderer.act(()=>tree.unmount()));
-  return {get tree(){return tree;},navigations,listeners,get reads(){return reads;},setRows(value){rows=value;},fail(){error=new Error('offline');},block(){const d=deferred();nextRead=d.promise;return d;},auth:id=>auth('SIGNED_IN',{user:{id}}),reconnect:()=>status('SUBSCRIBED'),link:()=>tree.root.findAllByType('button').find(b=>/^Sit Down:|^Checking Seat/.test(b.children.join(''))),unmount(){renderer.act(()=>tree.unmount());},async click(){await renderer.act(async()=>{await this.link().props.onClick();});}};
+  return {get tree(){return tree;},navigations,listeners,get reads(){return reads;},setRows(value){rows=value;},fail(){error=new Error('offline');},block(){const d=deferred();nextRead=d.promise;return d;},auth:id=>auth('SIGNED_IN',{user:{id}}),reconnect:()=>{status('CLOSED');status('SUBSCRIBED');},link:()=>tree.root.findAllByType('button').find(b=>/^Sit Down:|^Checking Seat/.test(b.children.join(''))),unmount(){renderer.act(()=>tree.unmount());},async click(){await renderer.act(async()=>{await this.link().props.onClick();});}};
 }
 
 test('a cached link is revalidated at the press and never navigates to a departed seat',async t=>{

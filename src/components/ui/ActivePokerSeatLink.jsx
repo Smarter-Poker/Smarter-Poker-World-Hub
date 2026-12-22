@@ -5,6 +5,7 @@ import { activePokerSeats, createRefreshGate } from './activePokerSeats.mjs';
 import styles from './ActivePokerSeatLink.module.css';
 
 const SEAT_FIRST_READ_FALLBACK_MS = 3000;
+const SEAT_INITIAL_SUBSCRIBED_COALESCE_MS = 2500;
 
 /** The World Hub must restore the way back even after a full browser reload. */
 export default function ActivePokerSeatLink() {
@@ -19,6 +20,7 @@ export default function ActivePokerSeatLink() {
     let firstRead = null;
     let returnIntent = 0;
     let returning = false;
+    let lastLoadStartAt = 0;
     const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
     const clearFirstRead = () => {
       if (firstRead) {
@@ -30,6 +32,7 @@ export default function ActivePokerSeatLink() {
       const id = actor;
       const request = ++revision;
       if (!id) return;
+      lastLoadStartAt = Date.now();
       try {
         const [seats, sessions] = await Promise.all([
           supabase.from('table_seats').select('id,table_id,left_at,tables(name,is_deleted,status,lifecycle,cluster_id,tournament_id)').eq('user_id', id).is('left_at', null),
@@ -83,11 +86,14 @@ export default function ActivePokerSeatLink() {
       ++revision;
       ++returnIntent;
       returning = false;
+      lastLoadStartAt = 0;
       clearFirstRead();
       if (channel) void supabase.removeChannel(channel);
       channel = null;
       setState({ actor: id, seats: [], failed: false, following: null, notice: null });
       if (!id) return;
+      let everSubscribed = false;
+      let sawDisconnect = false;
       if (typeof setTimeout === 'function') {
         firstRead = setTimeout(() => {
           firstRead = null;
@@ -96,14 +102,24 @@ export default function ActivePokerSeatLink() {
       }
       const subscribed = () => {
         clearFirstRead();
+        const recentStart = lastLoadStartAt > 0 && (Date.now() - lastLoadStartAt) < SEAT_INITIAL_SUBSCRIBED_COALESCE_MS;
+        if (!sawDisconnect && (everSubscribed && recentStart || recentStart)) {
+          everSubscribed = true;
+          return;
+        }
+        everSubscribed = true;
+        sawDisconnect = false;
         gate.request();
       };
       channel = supabase.channel(`world-return-seat:${id}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'table_seats', filter: `user_id=eq.${id}` }, () => { gate.request(); })
         .subscribe(status => {
-          if (alive && actor === id && (status === 'SUBSCRIBED' || (firstRead && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')))) {
+          if (!alive || actor !== id) return;
+          const disconnected = status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED';
+          if (status === 'SUBSCRIBED' || (firstRead && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT'))) {
             subscribed();
           }
+          if (disconnected) sawDisconnect = true;
         });
     };
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
