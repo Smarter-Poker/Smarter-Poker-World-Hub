@@ -1356,9 +1356,10 @@ test('JS webhook burst coalescing, freeze hold-down, won-dispute symmetry, non-V
   assert.equal(rpcCalls.length, 1);
   assert.equal(rpcCalls[0].args.p_event, 'charge.dispute.closed:won');
 
-  // 3. Item 14: isPlatformFreezeVipDeferral recognizes frozen/diamond_issuance_frozen responses
+  // 3. Item 14: isPlatformFreezeVipDeferral recognizes frozen deferral responses without masking explicit stipend_error failures
   assert.equal(isPlatformFreezeVipDeferral({ status: 'frozen' }), true);
   assert.equal(isPlatformFreezeVipDeferral({ diamonds_detail: { reason: 'diamond_issuance_frozen' } }), true);
+  assert.equal(isPlatformFreezeVipDeferral({ status: 'stipend_error: VIP stipend not verified: diamond_issuance_frozen' }), false);
   assert.equal(isPlatformFreezeVipDeferral({ status: 'qualified', chips_status: 'granted' }), false);
 
   // 4. Item 15: non-VIP paid Stripe checkout extraction, settled suppression, and :resolved twin closure

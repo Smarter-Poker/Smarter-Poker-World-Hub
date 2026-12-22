@@ -34,10 +34,10 @@ export const PAID_CHECKOUT_UNCONFIRMED_ALERT = 'StripePaidCheckoutUnconfirmed';
 export function isPlatformFreezeVipDeferral(dataOrError) {
   if (!dataOrError) return false;
   if (dataOrError.vipFreezeDeferred === true || dataOrError.code === 'VIP_FREEZE_DEFERRED') return true;
-  if (dataOrError.status === 'frozen' || dataOrError.chips_status === 'frozen') return true;
-  if (dataOrError?.diamonds_detail?.reason === 'diamond_issuance_frozen') return true;
+  if (dataOrError.status === 'frozen' || dataOrError.chips_status === 'frozen' || dataOrError.diamonds_status === 'frozen') return true;
+  if (!dataOrError.status && dataOrError?.diamonds_detail?.reason === 'diamond_issuance_frozen') return true;
   const msg = String(dataOrError?.message || dataOrError?.error || '');
-  return /\b(VIP_FREEZE_DEFERRED|diamond_issuance_frozen|platform_frozen)\b/i.test(msg);
+  return /\b(VIP_FREEZE_DEFERRED|platform_frozen)\b/i.test(msg);
 }
 
 const RENEWING_TIERS = new Set(['monthly', 'yearly']);
