@@ -198,6 +198,10 @@ export default function SpotLabPage() {
   const [multiStreetSimOpen, setMultiStreetSimOpen] = useState(false);
   const [hoveredPaintClass, setHoveredPaintClass] = useState(null);
   const [handSearchInput, setHandSearchInput] = useState('');
+  useEffect(() => {
+    setHandSearchInput('');
+    setRunoutFlopQuery('');
+  }, [activeTab]);
   const [runoutTextureFilter, setRunoutTextureFilter] = useState('all');
   const [savedRanges, setSavedRanges] = useState([]);
   const [savedRangeSignedOut, setSavedRangeSignedOut] = useState(false);
@@ -1860,6 +1864,9 @@ export default function SpotLabPage() {
                       type="search"
                       value={runoutFlopQuery}
                       onChange={(e) => setRunoutFlopQuery(e.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onKeyDown={(e) => { if (e.key === 'Escape' && (runoutFlopQuery)) { e.preventDefault(); e.stopPropagation(); setRunoutFlopQuery(''); } }}
                       placeholder="Filter Flops (e.g. AsKd, 7c, Qh)..."
                       aria-label="Filter Solved Flop Trees"
                       style={{
@@ -1868,7 +1875,7 @@ export default function SpotLabPage() {
                         border: '1px solid rgba(56, 189, 248, 0.3)',
                         background: '#0f172a',
                         color: '#e2e8f0',
-                        fontSize: 13,
+                        fontSize: 16,
                         minWidth: 220,
                       }}
                     />

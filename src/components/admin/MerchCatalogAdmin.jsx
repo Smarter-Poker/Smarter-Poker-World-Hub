@@ -351,7 +351,7 @@ export default function MerchCatalogAdmin({ authFetch }) {
           <div className={styles.filters}>
             <label className={styles.searchBox}>
               <Search size={16} />
-              <input type="search" placeholder="Search Products" value={query} onChange={event => setQuery(event.target.value)} />
+              <input type="search" placeholder="Search Products" value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }} />
             </label>
             <select aria-label="Filter By Category" value={category} onChange={event => setCategory(event.target.value)}>
               <option value="all">All Categories</option>

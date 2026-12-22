@@ -152,11 +152,11 @@ export default function HandHistoryPage() {
   const [selectedSession, setSelectedSession] = useState(null);
   const [hands, setHands] = useState([]);
   const [handsLoading, setHandsLoading] = useState(false);
-  const { filters: _hf, setFilter: _setHF } = usePersistedFilters('commander-hand-history', { searchQuery: '', filter: 'all' });
-  const [searchQuery, setSearchQuery] = useState(_hf.searchQuery);
+  const { filters: _hf, setFilter: _setHF } = usePersistedFilters('commander-hand-history', { filter: 'all' });
+  const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState(_hf.filter);
-  // Sync filter changes to localStorage
-  useEffect(() => { _setHF('filter', filter); }, [filter, _setHF]);
+  // Sync non-text filter changes to localStorage; clear search when switching filter tab
+  useEffect(() => { _setHF('filter', filter); setSearchQuery(''); }, [filter, _setHF]);
 
   useEffect(() => {
     fetchSessions();

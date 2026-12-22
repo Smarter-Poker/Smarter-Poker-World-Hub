@@ -107,7 +107,10 @@ function PresetRangeLibrary() {
         <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
           <input
             type="text" placeholder="Search ranges..." value={searchText} onChange={e => setSearchText(e.target.value)}
-            style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: '#fff', fontSize: 12, flex: 1, minWidth: 120 }}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (searchText)) { e.preventDefault(); e.stopPropagation(); setSearchText(''); } }}
+            style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: '#fff', fontSize: 16, flex: 1, minWidth: 120 }}
           />
           {categories.map(c => (
             <button key={c} onClick={() => setFilterCat(c)} style={{

@@ -232,6 +232,9 @@ export default function PokerPlayerTypesIndexPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
               placeholder="Filter By Player Type, VPIP, Or Leak..."
               aria-label="Filter Player Archetypes"
               style={styles.searchInput}
@@ -483,7 +486,7 @@ const styles = {
     border: '1px solid #2b4663',
     background: '#071321',
     color: '#f2f7ff',
-    fontSize: 13.5,
+    fontSize: 16,
     minWidth: 260,
   },
   cardGrid: {

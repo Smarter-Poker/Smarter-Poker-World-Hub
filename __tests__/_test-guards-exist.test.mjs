@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url';
+import './search-input-reset-and-ux-hardening.law.test.mjs';
+import './wallet-realtime-and-balance-authority.law.test.mjs';
 import './vip-money-integrity-deadlock-and-alert-hardening.law.test.mjs';
 import './money-commerce-promo-iap-alert-suite.law.test.mjs';
 import './kings-club-ad-offer-autopayout.law.test.mjs';
@@ -1706,6 +1708,7 @@ import './world-hub-perf-and-crash-hardening.law.test.mjs';
 import './invite-signup-branding.test.mjs';
 // 2026-12-20: per-recipient messenger sends are paced, never duplicated, and reported honestly.
 import './share-and-invite-sends-are-paced.law.test.mjs';
+import './refused-writes-are-kept-and-sent.law.test.mjs';
 // 2026-12-21: the messenger browser harnesses find the page's suffixed conversation channel.
 import './messenger-harness-matches-the-page-channel.law.test.mjs';
 // 2026-12-21: public routes fit a room of signed-out people on one network; signed-in players are counted by account.
@@ -1852,6 +1855,7 @@ import './world-hub-phase57-commander-benchmark-payouts-intl.law.test.mjs';
 import './world-hub-phase58-commander-cities-and-canary.law.test.mjs';
 import './world-hub-phase59-commander-growth-engine.law.test.mjs';
 import './world-hub-phase60-intl-cities-tools-and-open-data.law.test.mjs';
+import './world-hub-phase61-forensic-hardening.law.test.mjs';
 // 2026-12-17: the field guides live on smarter.poker/guides; every guide
 // routes, every internal link resolves, the copy matches its source digest.
 // Imported here so CHECK 8 runs it on every pull request.

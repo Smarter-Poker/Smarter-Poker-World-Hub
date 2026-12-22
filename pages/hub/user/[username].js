@@ -62,6 +62,7 @@ import LeagueTrophyCase from '../../../src/components/profile/LeagueTrophyCase';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
 import { removeOwnedReels } from '../../../src/lib/removeOwnedReels';
 import { BROWSER_POST_SELECT } from '../../../src/lib/socialPostShape';
+import { sendKeptWrite, keptWriteFailure } from '../../../src/lib/refusedRequest.mjs';
 const PlayerNotes = dynamic(() => import('../../../src/components/poker/PlayerNotes'), {
   ssr: false,
 });
@@ -577,7 +578,10 @@ function FriendsModal({ isOpen, onClose, profileId, profileName, currentUserId, 
           {visibleTabs.map((tab) => (
             <button
               key={tab.key}
-              onClick={() => setModalTab(tab.key)}
+              onClick={() => {
+                setModalTab(tab.key);
+                setSearchQuery('');
+              }}
               style={{
                 padding: '12px 16px',
                 border: 'none',
@@ -603,13 +607,16 @@ function FriendsModal({ isOpen, onClose, profileId, profileName, currentUserId, 
             placeholder="Search friends..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
             style={{
               width: '100%',
               padding: '10px 14px',
               borderRadius: 24,
               border: `1px solid ${C.border}`,
               background: C.bg,
-              fontSize: 15,
+              fontSize: 16,
               outline: 'none',
               boxSizing: 'border-box',
             }}
@@ -1330,9 +1337,12 @@ function PostCard({
   const submitComment = async () => {
     if (!commentText.trim() || !currentUserId) return;
     setSubmittingComment(true);
+    // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: the comment stays in the box until it is
+    // stored; a refusal (429) waits the named time and goes again by itself.
+    const sent = commentText.trim();
     try {
       const token = getAccessToken();
-      const res = await fetch('/api/social/interactions', {
+      const res = await sendKeptWrite('/api/social/interactions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1342,9 +1352,14 @@ function PostCard({
           post_id: post.id,
           user_id: currentUserId,
           interaction_type: 'comment',
-          content: commentText.trim(),
+          content: sent,
         }),
       });
+      if (res.status === 429) {
+        toast.error(await keptWriteFailure(res, 'Could not submit comment'));
+        setSubmittingComment(false);
+        return;
+      }
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const json = await res.json();
       if (json.comment) {
@@ -1353,7 +1368,7 @@ function PostCard({
         // Notify other views/tabs of new comment
         busEmit.socialCommentAdded(post.id, currentUserId);
       }
-      setCommentText('');
+      setCommentText((current) => (current.trim() === sent ? '' : current));
     } catch (e) {
       console.warn('Submit comment error:', e);
       toast.error('Could not submit comment');

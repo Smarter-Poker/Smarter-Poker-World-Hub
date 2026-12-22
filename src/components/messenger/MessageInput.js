@@ -30,6 +30,9 @@ export function MessageInput({
     const [showEmoji, setShowEmoji] = useState(false);
     const [showGifPicker, setShowGifPicker] = useState(false);
     const [gifSearchQuery, setGifSearchQuery] = useState('');
+    useEffect(() => {
+        if (!showGifPicker) setGifSearchQuery('');
+    }, [showGifPicker]);
     const [gifs, setGifs] = useState([]);
     const [loadingGifs, setLoadingGifs] = useState(false);
     const [gifError, setGifError] = useState('');
@@ -656,10 +659,13 @@ export function MessageInput({
                         <input
                             type="text" value={gifSearchQuery}
                             onChange={e => searchGifs(e.target.value)}
+                            autoComplete="off"
+                            spellCheck={false}
+                            onKeyDown={(e) => { if (e.key === 'Escape' && (gifSearchQuery)) { e.preventDefault(); e.stopPropagation(); searchGifs(''); } }}
                             placeholder="Search GIFs..."
                             style={{
                                 width: '100%', border: 'none', background: C.bg,
-                                borderRadius: 20, padding: '8px 12px', fontSize: 14,
+                                borderRadius: 20, padding: '8px 12px', fontSize: 16,
                                 outline: 'none', color: C.text,
                             }}
                             autoFocus

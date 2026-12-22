@@ -381,7 +381,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
             </div>
             <label className={styles.search}>
               <span>Search</span>
-              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Venue, city, state or ID" />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }} placeholder="Venue, city, state or ID" />
             </label>
             <button type="button" className={styles.refresh} onClick={() => loadQueue({ preserveSelection: true })} disabled={state.loading}>Reload Queue</button>
             {!previewQueue && <button type="button" className={styles.refresh} onClick={refreshIndex} disabled={saving}>Rescan Registry</button>}

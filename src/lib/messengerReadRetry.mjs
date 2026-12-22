@@ -11,6 +11,26 @@ export function isRetryableReadFailure(error) {
     return status === 408 || status === 429 || status >= 500;
 }
 
+// REFUSED-RETRIES-WAIT-FOR-THE-SERVER-1 (2026-12-21): a refusal (429) was
+// retried 800 ms and 2.5 s later, inside the 60-second window the server had
+// just refused, so both retries were refused as well. A refusal now waits the
+// time the server named (`retryAfter` seconds or `retryAfterMs` on the error;
+// a whole limiter window when it named none) and is never retried when that
+// wait is longer than a minute.
+const LONGEST_REFUSAL_WAIT_MS = 61_000;
+const UNNAMED_REFUSAL_WAIT_MS = 60_000;
+
+/** Milliseconds a refused (429) receipt waits before it is sent again, or null when it must not be. */
+export function refusalWaitMs(error) {
+    if (Number(error?.status) !== 429) return 0;
+    const named = Number.isFinite(Number(error?.retryAfterMs)) && Number(error.retryAfterMs) > 0
+        ? Number(error.retryAfterMs)
+        : (error?.retryAfter !== undefined && error?.retryAfter !== null && Number.isFinite(Number(error.retryAfter)) ? Number(error.retryAfter) * 1000 : null);
+    if (named === null) return UNNAMED_REFUSAL_WAIT_MS;
+    if (named > LONGEST_REFUSAL_WAIT_MS) return null;
+    return Math.max(1_000, Math.ceil(named));
+}
+
 /**
  * Runs `attempt` until it succeeds, a non-retryable failure occurs, or the
  * retry budget is spent. `stillWanted()` is checked before every retry so a
@@ -24,14 +44,15 @@ export async function persistReadWithRetry(attempt, {
     let lastError;
     for (let index = 0; index <= delays.length; index++) {
         if (index > 0) {
-            await wait(delays[index - 1]);
+            const refusal = refusalWaitMs(lastError);
+            await wait(Math.max(delays[index - 1], refusal || 0));
             if (!stillWanted()) return { ok: false, abandoned: true, error: lastError };
         }
         try {
             return { ok: true, value: await attempt(), attempts: index + 1 };
         } catch (error) {
             lastError = error;
-            if (!isRetryableReadFailure(error)) break;
+            if (!isRetryableReadFailure(error) || refusalWaitMs(error) === null) break;
         }
     }
     return { ok: false, abandoned: false, error: lastError };

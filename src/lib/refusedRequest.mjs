@@ -51,12 +51,25 @@ function wholeSeconds(waitMs) {
     return Math.max(1, Math.ceil((Number(waitMs) || 0) / 1000));
 }
 
-/** The sentence a person reads. Title Case, no em dash, never the server's text. */
-export function refusalMessage(waitMs, { retrying = false } = {}) {
+/** "12 Seconds", "About 15 Minutes", "About 2 Hours": a stated wait in plain words. */
+export function refusalWaitWords(waitMs) {
     const seconds = wholeSeconds(waitMs);
     // An hourly or daily cap names its real wait, never a made-up 61 seconds.
     const [count, unit] = seconds > 5400 ? [Math.ceil(seconds / 3600), 'Hour'] : seconds > 90 ? [Math.ceil(seconds / 60), 'Minute'] : [seconds, 'Second'];
-    return `Slow Down A Moment. ${retrying ? 'Retrying' : 'Try Again'} In ${seconds > 90 ? 'About ' : ''}${count} ${unit}${count === 1 ? '' : 's'}.`;
+    return `${seconds > 90 ? 'About ' : ''}${count} ${unit}${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * The sentence a person reads. Title Case, no em dash, never the server's text.
+ * `sending`: a kept write (see sendKeptWrite) is waiting and will go by itself.
+ * `lead`: a page's own first sentence ("Too Many Promo Code Checks."); the
+ * wait is always worded here, so every surface says it the same way.
+ */
+export function refusalMessage(waitMs, { retrying = false, sending = false, lead = '' } = {}) {
+    const words = refusalWaitWords(waitMs);
+    if (sending) return `Sending... Your Text Is Kept And Goes In ${words}.`;
+    const opening = String(lead || '').trim() || 'Slow Down A Moment.';
+    return `${opening} ${retrying ? 'Retrying' : 'Try Again'} In ${words}.`;
 }
 
 /** The longest wait this module will sit out by itself before sending again. */
@@ -79,7 +92,7 @@ export function statedRefusalWaitMs(subject, payload = null) {
  * Returns `{ refused, waitMs, message }`; `refused` is false, `waitMs` 0 and
  * `message` '' for anything that is not a 429.
  */
-export function describeRefusal(subject, payload = null, { retrying = false } = {}) {
+export function describeRefusal(subject, payload = null, { retrying = false, lead = '' } = {}) {
     const status = Number(subject?.status ?? subject?.statusCode ?? payload?.status);
     if (status !== 429) return { refused: false, waitMs: 0, message: '' };
     const statedMs = statedRefusalWaitMs(subject, payload);
@@ -87,7 +100,21 @@ export function describeRefusal(subject, payload = null, { retrying = false } = 
     const waitMs = Math.min(REFUSAL_LONGEST_AUTOMATIC_WAIT_MS, statedMs);
     // A wait longer than this module sits out is never worded as "Retrying": nothing will retry it.
     const long = statedMs > REFUSAL_LONGEST_AUTOMATIC_WAIT_MS;
-    return { refused: true, waitMs, statedMs, message: refusalMessage(statedMs, { retrying: retrying && !long }) };
+    return { refused: true, waitMs, statedMs, message: refusalMessage(statedMs, { retrying: retrying && !long, lead }) };
+}
+
+/** True when the server named a wait (Retry-After header or `retryAfter` in the body). */
+export function refusalNamesItsWait(subject, payload = null) {
+    if (Number.isFinite(Number(subject?.retryAfterMs)) && Number(subject.retryAfterMs) > 0) return true;
+    let header = null;
+    try {
+        header = subject?.headers?.get?.('Retry-After') ?? subject?.headers?.get?.('retry-after') ?? null;
+    } catch (_) {
+        header = null;
+    }
+    if (header !== null && header !== undefined && header !== '' && Number.isFinite(Number(header))) return true;
+    const stated = payload?.retryAfter ?? subject?.retryAfter;
+    return stated !== null && stated !== undefined && stated !== '' && Number.isFinite(Number(stated)) && Number(stated) >= 0;
 }
 
 function requestMethod(input, init) {
@@ -112,11 +139,37 @@ export function isReplaySafe(input, init = {}) {
     const method = requestMethod(input, init);
     if (method === 'GET' || method === 'HEAD') return true;
     if (init?.refusalRetry !== 'safe') return false;
+    return bodyCanBeSentTwice(input, init);
+}
+
+function bodyCanBeSentTwice(input, init) {
     if (typeof input !== 'string' && !(typeof URL !== 'undefined' && input instanceof URL)) return false;
     const body = init?.body;
     if (body && typeof body === 'object' && typeof body.getReader === 'function') return false;
     return true;
 }
+
+/**
+ * REFUSED-WRITES-ARE-KEPT-AND-SENT-1 (2026-12-21). A write the caller marks
+ * `refusalRetry: 'unsent'` is one whose route refuses (429) only BEFORE it
+ * writes anything: the limiter is its first step and every other 429 it can
+ * answer comes before its first database write. That is checked for every
+ * such route by __tests__/refused-writes-are-kept-and-sent.law.test.mjs, so a
+ * refusal proves nothing was stored and the same text may go again. It goes
+ * again only after the wait the server NAMED (never a guessed one), at most
+ * KEPT_WRITE_MAX_WAITS times, and never when the named wait is longer than a
+ * minute (an hourly or daily cap): then the page keeps the text and says how
+ * long to wait.
+ */
+export function isKeptWrite(input, init = {}) {
+    if (init?.refusalRetry !== 'unsent') return false;
+    const method = requestMethod(input, init);
+    if (method === 'GET' || method === 'HEAD') return false;
+    return bodyCanBeSentTwice(input, init);
+}
+
+/** How many refusals one kept write waits out before the page is told. */
+export const KEPT_WRITE_MAX_WAITS = 3;
 
 function abortError(signal) {
     if (signal?.reason !== undefined) return signal.reason;
@@ -235,32 +288,35 @@ export function plainRefusals(input, sent, origin = '') {
  * Send one request and handle a refusal.
  *
  * `fetchImpl(input, init)` is the real sender. Options:
- *   maxWaits   how many refusals one request may wait out (default 2)
+ *   maxWaits   how many refusals one request may wait out (default 2, a kept write 3)
  *   onWaiting  called with `{ waitMs, message, attempt, path }` when a wait starts
  *   sleep, now injected clock (tests pass fakes; no global timers are touched)
  *   gate       a createThrottleGate() shared by requests that hit the same counter
  *
- * `init.refusalRetry`: `'safe'` marks a write the server deduplicates, `false`
- * turns the handling off for this call. The key is removed before sending.
+ * `init.refusalRetry`: `'safe'` marks a write the server deduplicates,
+ * `'unsent'` a write whose route refuses only before writing (isKeptWrite),
+ * `false` turns the handling off for this call. `init.onRefusalWait` is told
+ * when a wait starts. Both keys are removed before sending.
  */
 export async function fetchWithRefusalRetry(fetchImpl, input, init = {}, {
-    maxWaits = REFUSAL_MAX_WAITS,
+    maxWaits = null,
     onWaiting = null,
     sleep,
     now,
     gate = null,
 } = {}) {
-    const { refusalRetry, ...sendInit } = init || {};
+    const { refusalRetry, onRefusalWait, ...sendInit } = init || {};
     if (refusalRetry === false) return fetchImpl(input, sendInit);
 
     const replaySafe = isReplaySafe(input, init || {});
+    const kept = !replaySafe && isKeptWrite(input, init || {});
     const ownGate = gate || createThrottleGate({ ...(now ? { now } : {}), ...(sleep ? { sleep } : {}) });
     const signal = sendInit.signal;
-    const limit = Math.max(0, Math.floor(Number(maxWaits) || 0));
+    const limit = Math.max(0, Math.floor(Number(maxWaits ?? (kept ? KEPT_WRITE_MAX_WAITS : REFUSAL_MAX_WAITS)) || 0));
 
     for (let waits = 0; ; waits += 1) {
-        // A read never leaves while the server has said "not yet" to this path.
-        if (replaySafe) await waitForGate(ownGate, signal);
+        // Nothing that may be sent again leaves while the server has said "not yet" to this path.
+        if (replaySafe || (kept && waits > 0)) await waitForGate(ownGate, signal);
         const response = await fetchImpl(input, sendInit);
         if (response?.status !== 429) return response;
 
@@ -269,15 +325,58 @@ export async function fetchWithRefusalRetry(fetchImpl, input, init = {}, {
         const waitMs = Math.min(REFUSAL_LONGEST_AUTOMATIC_WAIT_MS, statedMs);
         // An hourly or daily cap: waiting a minute and sending again would only be refused again.
         if (statedMs > REFUSAL_LONGEST_AUTOMATIC_WAIT_MS) return plainRefusal(response, payload, statedMs);
-        if (!replaySafe || waits >= limit) return plainRefusal(response, payload, waitMs);
+        // A kept write goes again only on a wait the server named: a guessed wait is a retry inside the refused window.
+        const resend = replaySafe || (kept && refusalNamesItsWait(response, payload));
+        if (!resend || waits >= limit) return plainRefusal(response, payload, waitMs);
 
         ownGate.close(waitMs);
-        if (typeof onWaiting === 'function') {
+        const notice = { waitMs, message: refusalMessage(waitMs, kept ? { sending: true } : { retrying: true }), attempt: waits + 1, path: requestPath(input), sending: kept };
+        for (const presenter of [onWaiting, onRefusalWait]) {
+            if (typeof presenter !== 'function') continue;
             try {
-                onWaiting({ waitMs, message: refusalMessage(waitMs, { retrying: true }), attempt: waits + 1, path: requestPath(input) });
+                presenter(notice);
             } catch (_) { /* a presenter must never break the request */ }
         }
     }
+}
+
+/**
+ * Send a write the person typed (a post, a comment, a review, a profile
+ * field) so that a refusal never costs them the text: the request waits the
+ * time the server named and goes again by itself (see isKeptWrite), while
+ * `onSending` and the page-wide notice say "Sending...". Resolves with the
+ * final Response; a page clears its input only when that Response is ok.
+ * Use only for a route the kept-write law has checked.
+ */
+export function sendKeptWrite(input, init = {}, {
+    fetchImpl = (...args) => globalThis.fetch(...args),
+    onSending = null,
+    maxWaits = KEPT_WRITE_MAX_WAITS,
+    notify = publishRefusalNotice,
+    sleep,
+    now,
+} = {}) {
+    return fetchWithRefusalRetry(fetchImpl, input, { ...(init || {}), refusalRetry: 'unsent' }, {
+        maxWaits,
+        ...(sleep ? { sleep } : {}),
+        ...(now ? { now } : {}),
+        onWaiting(notice) {
+            if (typeof onSending === 'function') onSending(notice);
+            if (typeof notify === 'function') notify(notice);
+        },
+    });
+}
+
+/**
+ * The sentence for a kept write that did not go: the plain refusal wording
+ * with the real wait for a 429 that names its wait, otherwise the page's own
+ * fallback (a route's own reason, such as a daily review limit, is kept).
+ */
+export async function keptWriteFailure(response, fallback) {
+    if (response?.status !== 429) return fallback;
+    const payload = response.bodyUsed ? null : await readJson(response);
+    if (!refusalNamesItsWait(response, payload)) return fallback;
+    return describeRefusal(response, payload).message || fallback;
 }
 
 // ── Notices: one place a page-level presenter (the toast container) listens ──
@@ -306,7 +405,7 @@ function publishRefusalNotice(notice) {
  * refused window instead of one per waiting request.
  */
 export function createRefusalAwareFetch(fetchImpl, {
-    maxWaits = REFUSAL_MAX_WAITS,
+    maxWaits = null,
     selfHandledPrefixes = REFUSAL_SELF_HANDLED_PREFIXES,
     notify = publishRefusalNotice,
     sleep,

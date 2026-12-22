@@ -31,12 +31,12 @@ test('the recent row displays four complete original cards in supplied order and
     ].map(([id, label]) => ({ id, label, imageUrl: `/cards/${id}.webp?v=approved-v5-20261201` }));
     const selected = [];
     const renderer = TestRenderer.create(React.createElement(RecentWorldCards, {
-        cards, onOrbSelect: (id) => selected.push(id),
+        cards, heading: 'Start Here', onOrbSelect: (id) => selected.push(id),
     }));
     const buttons = renderer.root.findAllByType('button');
     assert.equal(buttons.length, 4);
     assert.equal(renderer.root.findByType('nav').props['aria-labelledby'], 'hub-recent-worlds-heading');
-    assert.equal(renderer.root.findByType('h2').children.join(''), 'Recently Visited');
+    assert.equal(renderer.root.findByType('h2').children.join(''), 'Start Here');
     for (const [index, button] of buttons.entries()) {
         const card = cards[index];
         assert.equal(button.props['data-world-id'], card.id);
@@ -61,6 +61,7 @@ test('the main carousel reserves the fixed recent row and keeps full artwork pro
     const hub = readFileSync(new URL('../src/world/WorldHub.tsx', import.meta.url), 'utf8');
     assert.match(hub, /useRecentWorldVisits\(recentWorldIds\)/);
     assert.match(hub, /<RecentWorldCards cards=\{recentCards\} onOrbSelect=\{handleOrbSelect\}/);
+    assert.match(hub, /heading=\{recentHeading\}/);
     assert.doesNotMatch(hub, /recordCardVisit\(orbId\)/);
 });
 

@@ -10,6 +10,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
+import { sendKeptWrite, keptWriteFailure } from '../../lib/refusedRequest.mjs';
 
 // ────────────────────────────────────────
 // Design Tokens
@@ -329,7 +330,8 @@ export default function VenueReviews({ venueId, venueName, defaultOpen = false, 
                 body.category_ratings = filledCategories;
             }
 
-            const res = await fetch('/api/poker/reviews', {
+            // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: kept and sent again after a refusal (429).
+            const res = await sendKeptWrite('/api/poker/reviews', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -347,8 +349,8 @@ export default function VenueReviews({ venueId, venueName, defaultOpen = false, 
                 setTimeout(() => setSuccessMsg(''), 4000);
                 fetchReviews();
             } else {
-                const data = await res.json().catch(() => ({}));
-                setError(data.error || 'Failed to submit review');
+                const data = await res.clone().json().catch(() => ({}));
+                setError(await keptWriteFailure(res, data.error || 'Failed to submit review'));
             }
         } catch (err) {
             setError('Network error. Please try again.');

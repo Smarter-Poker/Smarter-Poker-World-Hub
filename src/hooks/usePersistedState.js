@@ -11,6 +11,14 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { sanitizePersistedFilterObject } from '../lib/searchInputHardening.mjs';
+
+function sanitizePersistedValue(val) {
+  if (val && typeof val === 'object' && !Array.isArray(val)) {
+    return sanitizePersistedFilterObject(val);
+  }
+  return val;
+}
 
 /**
  * @param {string} key — localStorage key
@@ -71,11 +79,11 @@ export function usePersistedState(key, defaultValue, options = {}) {
           }
           return;
         }
-        setValueRaw(parsed.__v);
+        setValueRaw(sanitizePersistedValue(parsed.__v));
         return;
       }
 
-      setValueRaw(parsed);
+      setValueRaw(sanitizePersistedValue(parsed));
     } catch {
       if (keyChanged) {
         const init = defaultValueRef.current;
@@ -88,12 +96,13 @@ export function usePersistedState(key, defaultValue, options = {}) {
   const writeToStorage = useCallback((val) => {
     if (typeof window === 'undefined') return;
     try {
-      if (val === undefined || val === null) {
+      const safeVal = sanitizePersistedValue(val);
+      if (safeVal === undefined || safeVal === null) {
         localStorage.removeItem(key);
       } else if (ttl) {
-        localStorage.setItem(key, JSON.stringify({ __v: val, __exp: Date.now() + ttl }));
+        localStorage.setItem(key, JSON.stringify({ __v: safeVal, __exp: Date.now() + ttl }));
       } else {
-        localStorage.setItem(key, JSON.stringify(val));
+        localStorage.setItem(key, JSON.stringify(safeVal));
       }
     } catch (error) {
       console.warn('[usePersistedState] Write failed:', key, error?.name);

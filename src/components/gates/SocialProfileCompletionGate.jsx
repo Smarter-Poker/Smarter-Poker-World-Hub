@@ -28,6 +28,7 @@ import { supabase } from '../../lib/supabase';
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
 import { busEmit } from '../../engine/EventBus';
 import { USERNAME_CHECK, pacedTimeout } from '../../lib/requestPace/pacedRouteBudget.mjs';
+import { sendKeptWrite, keptWriteFailure } from '../../lib/refusedRequest.mjs';
 
 const ANIM = `
 @keyframes spcgFadeIn  { from { opacity:0; transform:translateY(12px) scale(0.98); } to { opacity:1; transform:translateY(0) scale(1); } }
@@ -154,7 +155,8 @@ export default function SocialProfileCompletionGate({ profile, onComplete }) {
         setSubmitError('');
         try {
             const token = await getAccessToken();
-            const resp = await fetch('/api/profile/complete-social', {
+            // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: kept and sent again after a refusal (429).
+            const resp = await sendKeptWrite('/api/profile/complete-social', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -165,6 +167,10 @@ export default function SocialProfileCompletionGate({ profile, onComplete }) {
                     username:  username.trim(),
                 }),
             });
+            if (resp.status === 429) {
+                setSubmitError(await keptWriteFailure(resp, 'Could not save your profile. Try again.'));
+                return;
+            }
             const data = await resp.json();
             if (!resp.ok || !data?.success) {
                 // Any username-related error returns user to the username step

@@ -7,6 +7,7 @@
  */
 import { getScoringLabel, formatPrizePoolSummary } from '../commanderLeagueDisplay.js';
 import { publicVenueLeaguesUrl, normalizePublicVenueLeague } from '../commanderPublicReads.js';
+import { retryAfterMs } from '../retryAfter.mjs';
 
 const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const PERIODS = [
@@ -157,7 +158,16 @@ export function fetchVenueOfferings(venueId, fetchImpl = (typeof fetch === 'func
   const promise = fetchImpl(`/api/commander/public/venue-offerings?venue_id=${id}`)
     .then(async (res) => {
       if (!res || !res.ok) {
-        const isTransient = !res || (typeof res.status === 'number' && (res.status >= 500 || res.status === 408 || res.status === 429));
+        // REFUSED-RETRIES-WAIT-FOR-THE-SERVER-1 (2026-12-21): a refusal (429)
+        // used to drop this venue's shared answer, so the next card that mounted
+        // asked again at once, inside the window the server had just refused.
+        // The refused answer now stands for exactly the wait the server named.
+        if (res?.status === 429) {
+          const refusedFor = retryAfterMs(res, null, { maxMs: TTL_MS });
+          cache.set(id, { at: Date.now() - TTL_MS + refusedFor, promise });
+          return readPnmOfflineCache(offlineKey, { allowExpiredWhenOffline: true })?.data || null;
+        }
+        const isTransient = !res || (typeof res.status === 'number' && (res.status >= 500 || res.status === 408));
         if (isTransient) {
           cache.delete(id);
           return readPnmOfflineCache(offlineKey, { allowExpiredWhenOffline: true })?.data || null;

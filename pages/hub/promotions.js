@@ -7,7 +7,7 @@
 import SEOHead from '../../src/components/seo/SEOHead';
 import useHasMounted from '../../src/hooks/useHasMounted';
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { usePersistedState } from '../../src/hooks/usePersistedState';
 import useSWR from 'swr';
 import { supabase } from '../../src/lib/supabase';
@@ -66,6 +66,14 @@ export default function PromotionsPage() {
     const [activeTab, setActiveTab] = usePersistedState('sp-filters-promotions', 'all');
     const [searchQuery, setSearchQuery] = useState('');
     const [searchInput, setSearchInput] = useState('');
+    const prevPromoTabRef = useRef(activeTab);
+    useEffect(() => {
+        if (prevPromoTabRef.current !== activeTab) {
+            prevPromoTabRef.current = activeTab;
+            setSearchQuery('');
+            setSearchInput('');
+        }
+    }, [activeTab]);
 
     const menuConfig = getMenuConfig('promotions', null, {}, {});
 
@@ -173,6 +181,9 @@ export default function PromotionsPage() {
                                 placeholder="Search Promotions..."
                                 value={searchInput}
                                 onChange={e => setSearchInput(e.target.value)}
+                                autoComplete="off"
+                                spellCheck={false}
+                                onKeyDown={(e) => { if (e.key === 'Escape' && (searchInput)) { e.preventDefault(); e.stopPropagation(); setSearchInput(''); } }}
                                 className="search-input"
                             />
                             {searchInput && (

@@ -170,6 +170,7 @@ export const COMMANDER_CITY_MARKETS = [
     city: 'Phoenix',
     stateCode: 'AZ',
     stateSlug: 'arizona',
+    tournamentsHref: '/daily-tournaments/arizona',
     title: 'Phoenix Poker Room Software',
     heading: 'Phoenix & Scottsdale Casino Poker Room Software',
     description:
@@ -186,6 +187,7 @@ export const COMMANDER_CITY_MARKETS = [
     city: 'San Diego',
     stateCode: 'CA',
     stateSlug: 'california',
+    tournamentsHref: '/daily-tournaments/california',
     title: 'San Diego Cardroom Software',
     heading: 'San Diego Cardroom & Casino Poker Operations Software',
     description:
@@ -202,6 +204,7 @@ export const COMMANDER_CITY_MARKETS = [
     city: 'Bay Area',
     stateCode: 'CA',
     stateSlug: 'california',
+    tournamentsHref: '/daily-tournaments/california',
     title: 'Bay Area Cardroom Software',
     heading: 'San Francisco Bay Area & San Jose Cardroom Software',
     description:
@@ -218,6 +221,7 @@ export const COMMANDER_CITY_MARKETS = [
     city: 'Orlando',
     stateCode: 'FL',
     stateSlug: 'florida',
+    tournamentsHref: '/daily-tournaments/florida',
     title: 'Orlando Poker Room Software',
     heading: 'Orlando & Central Florida Poker Room Management Software',
     description:
@@ -250,6 +254,7 @@ export const COMMANDER_CITY_MARKETS = [
     city: 'Chicago',
     stateCode: 'IL',
     stateSlug: 'illinois',
+    tournamentsHref: '/daily-tournaments/illinois',
     title: 'Chicago Charity Poker Software',
     heading: 'Chicagoland Charity & Casino Poker Room Software',
     description:
@@ -346,6 +351,7 @@ export const COMMANDER_CITY_MARKETS = [
     city: 'Oklahoma City',
     stateCode: 'OK',
     stateSlug: 'oklahoma',
+    tournamentsHref: '/daily-tournaments/oklahoma',
     title: 'Oklahoma City Poker Software',
     heading: 'Oklahoma City & Central Oklahoma Casino Poker Software',
     description:
@@ -410,4 +416,9 @@ export const COMMANDER_CITY_MARKETS = [
 export function findCommanderCityMarket(slug) {
   const key = String(slug || '').trim().toLowerCase();
   return COMMANDER_CITY_MARKETS.find((c) => c.slug === key) || null;
+}
+
+export function getCityTournamentsHref(market) {
+  if (!market) return '/daily-tournaments';
+  return market.tournamentsHref || `/daily-tournaments/${market.stateSlug}/${market.slug}`;
 }

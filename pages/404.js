@@ -260,6 +260,9 @@ export default function Custom404() {
                         type="search"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                         placeholder="Search Poker Rooms, Cities, Or States..."
                         aria-label="Search Poker Rooms, Cities, Or States"
                         style={{
@@ -269,7 +272,7 @@ export default function Custom404() {
                             border: '1px solid rgba(255, 255, 255, 0.18)',
                             background: 'rgba(15, 23, 42, 0.85)',
                             color: '#fff',
-                            fontSize: 15,
+                            fontSize: 16,
                             outline: 'none',
                         }}
                     />

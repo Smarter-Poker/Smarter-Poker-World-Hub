@@ -585,6 +585,9 @@ export default function PokerLobby({ supabase, userId, onJoinTable }) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }}
             placeholder="Search tables..."
             style={{
               background: 'rgba(255,255,255,0.05)',
@@ -592,7 +595,7 @@ export default function PokerLobby({ supabase, userId, onJoinTable }) {
               border: '1px solid rgba(255,255,255,0.08)',
               borderRadius: 8,
               padding: '6px 12px',
-              fontSize: 12,
+              fontSize: 16,
               outline: 'none',
               width: 180,
             }}

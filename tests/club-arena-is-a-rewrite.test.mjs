@@ -116,4 +116,42 @@ test('no page or component uses Next.js client navigation (<Link> or router.push
     /action\.navigate\.startsWith\('\/hub\/club-arena'\)[\s\S]{0,120}window\.location\.assign\(action\.navigate\)/,
     'DynamicQuickActions must hard-navigate /hub/club-arena via window.location.assign'
   );
+
+  // Every dynamic notification/banner navigator must hard-navigate `/hub/club-arena*`
+  // via `window.location.assign(...)` instead of Next.js client `router.push(...)`,
+  // and no source file may emit the non-existent singular `/hub/club-arena/club/` path
+  // (Club Arena mounts `clubs/:clubId`).
+  for (const [relPath, pattern, msg] of [
+    [
+      'src/components/notifications/HubNotificationsFeed.jsx',
+      /localPath\.startsWith\('\/hub\/club-arena\/'\)[\s\S]{0,600}window\.location\.assign\(localPath\)/,
+      'HubNotificationsFeed must hard-navigate /hub/club-arena* via window.location.assign',
+    ],
+    [
+      'pages/hub/social-media/index.js',
+      /target\.startsWith\('\/hub\/club-arena\/'\)[\s\S]{0,240}window\.location\.assign\(target\)/,
+      'social-media notification modal must hard-navigate /hub/club-arena* via window.location.assign',
+    ],
+    [
+      'src/components/seo/KingsClubOfferBanner.jsx',
+      /dest\.startsWith\('\/hub\/club-arena'\)[\s\S]{0,120}window\.location\.assign\(dest\)/,
+      'KingsClubOfferBanner must hard-navigate /hub/club-arena* via window.location.assign',
+    ],
+  ]) {
+    assert.match(readFileSync(join(ROOT, relPath), 'utf8'), pattern, msg);
+  }
+
+  const singularClubPathViolations = [];
+  for (const file of files) {
+    const rel = relative(ROOT, file);
+    const src = stripComments(readFileSync(file, 'utf8'));
+    if (/['"`]\/hub\/club-arena\/club\//.test(src)) {
+      singularClubPathViolations.push(rel);
+    }
+  }
+  assert.deepEqual(
+    singularClubPathViolations,
+    [],
+    `Club Arena mounts /hub/club-arena/clubs/:clubId (plural), never /hub/club-arena/club/:clubId:\n  ${singularClubPathViolations.join('\n  ')}`
+  );
 });
