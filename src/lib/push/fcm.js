@@ -24,6 +24,11 @@
 import { createSign } from 'node:crypto';
 import { clubJoinDisplayPayload } from './clubJoinDisplay.mjs';
 import { accountingDisplayPayload } from './accounting-display.mjs';
+import {
+    enforceNotificationTitleCase,
+    formatNotificationDisplayText,
+    isOperationalTelemetryNotification,
+} from '../notifications/operationalCopy.mjs';
 
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const TOKEN_EARLY_MS = 60_000;
@@ -113,8 +118,16 @@ export function buildFcmMessage(token, payload = {}, opts = {}) {
     // The OS can display this notification block before native JavaScript runs.
     // Sanitize here even if a caller bypassed the canonical dispatch formatter.
     payload = clubJoinDisplayPayload(accountingDisplayPayload(payload));
-    const title = String(payload.title || 'Smarter Poker').slice(0, 120);
-    const body = String(payload.body || '').slice(0, 500);
+    const eventType = payload?.event || payload?.data?.event || payload?.data?.type;
+    const isOperational = isOperationalTelemetryNotification(eventType, payload?.data);
+    const rawTitle = String(payload.title || 'Smarter Poker');
+    const rawBody = String(payload.body || '');
+    const title = (isOperational
+        ? enforceNotificationTitleCase(formatNotificationDisplayText(rawTitle, eventType, payload?.data))
+        : rawTitle).slice(0, 120);
+    const body = (isOperational
+        ? enforceNotificationTitleCase(formatNotificationDisplayText(rawBody, eventType, payload?.data))
+        : rawBody).slice(0, 500);
     const url = String(payload.url || '/hub');
     const tag = payload.tag ? String(payload.tag) : undefined;
     const data = {

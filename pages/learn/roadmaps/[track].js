@@ -149,7 +149,9 @@ export default function PokerRoadmapDetailPage({ roadmap, otherRoadmaps = [] }) 
               <p>{milestone.objective}</p>
               <ul>{milestone.actionItems.map((item) => <li key={item}>{item}</li>)}</ul>
               <div className={styles.links}>{milestone.recommendedLinks.map((link) =>
-                <Link key={link.href} className="sd-button" href={link.href}>{link.label}</Link>
+                (link.href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(link.href))
+                  ? <a key={link.href} className="sd-button" href={link.href}>{link.label}</a>
+                  : <Link key={link.href} className="sd-button" href={link.href}>{link.label}</Link>
               )}</div>
             </details>
           ))}

@@ -86,16 +86,24 @@ test('no page or component uses Next.js client navigation (<Link> or router.push
   const files = [...walkSourceFiles(join(ROOT, 'pages')), ...walkSourceFiles(join(ROOT, 'src'))];
   const linkViolations = [];
   const routerViolations = [];
+  const singularClubPathViolations = [];
   const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+  const parsedFiles = files.map((file) => {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    const raw = readFileSync(file, 'utf8');
+    const src = stripComments(raw);
+    return { rel, raw, src };
+  });
 
-  for (const file of files) {
-    const rel = relative(ROOT, file);
-    const src = stripComments(readFileSync(file, 'utf8'));
+  for (const { rel, src } of parsedFiles) {
     if (/<Link\b[^>]*\bhref\s*=\s*(?:\{\s*)?["'`]\/hub\/club-arena\b/.test(src)) {
       linkViolations.push(rel);
     }
     if (/\brouter\.(?:push|replace)\(\s*["'`]\/hub\/club-arena\b/.test(src)) {
       routerViolations.push(rel);
+    }
+    if (/['"`]\/hub\/club-arena\/club\//.test(src)) {
+      singularClubPathViolations.push(rel);
     }
   }
 
@@ -110,15 +118,18 @@ test('no page or component uses Next.js client navigation (<Link> or router.push
     `router.push/replace('/hub/club-arena...') attempts client-side Next.js routing across a reverse-proxy rewrite; use window.location.assign('/hub/club-arena') instead:\n  ${routerViolations.join('\n  ')}`
   );
 
-  const quickActions = readFileSync(join(ROOT, 'src/world/components/Geeves/DynamicQuickActions.tsx'), 'utf8');
+  const rawByRel = new Map(parsedFiles.map((f) => [f.rel, f.raw]));
+  const readCached = (relPath) => rawByRel.get(relPath) ?? readFileSync(join(ROOT, relPath), 'utf8');
+
+  const quickActions = readCached('src/world/components/Geeves/DynamicQuickActions.tsx');
   assert.match(
     quickActions,
     /action\.navigate\.startsWith\('\/hub\/club-arena'\)[\s\S]{0,120}window\.location\.assign\(action\.navigate\)/,
     'DynamicQuickActions must hard-navigate /hub/club-arena via window.location.assign'
   );
 
-  // Every dynamic notification/banner navigator must hard-navigate `/hub/club-arena*`
-  // via `window.location.assign(...)` instead of Next.js client `router.push(...)`,
+  // Every dynamic notification/banner/product/SEO navigator must hard-navigate `/hub/club-arena*`
+  // via `<a href={...}>` or `window.location.assign(...)` instead of Next.js client `<Link>` / `router.push(...)`,
   // and no source file may emit the non-existent singular `/hub/club-arena/club/` path
   // (Club Arena mounts `clubs/:clubId`).
   for (const [relPath, pattern, msg] of [
@@ -137,18 +148,118 @@ test('no page or component uses Next.js client navigation (<Link> or router.push
       /dest\.startsWith\('\/hub\/club-arena'\)[\s\S]{0,120}window\.location\.assign\(dest\)/,
       'KingsClubOfferBanner must hard-navigate /hub/club-arena* via window.location.assign',
     ],
+    [
+      'pages/404.js',
+      /isClubArenaHref\(item\.href\)\s*\?\s*'a'\s*:\s*Link/,
+      'pages/404.js RECOVERY_ROUTES must render <a href> for /hub/club-arena*',
+    ],
+    [
+      'src/components/landing/LandingProductSummary.js',
+      /isClubArenaHref\(product\.href\)\s*\?\s*\(\s*<a\b[^>]*href=\{product\.href\}/,
+      'LandingProductSummary LANDING_PRODUCTS must render <a href> for /hub/club-arena*',
+    ],
+    [
+      'src/components/seo/HubPageSummary.js',
+      /isClubArenaHref\(link\.href\)\s*\?\s*\(\s*<a\b[^>]*href=\{link\.href\}/,
+      'HubPageSummary entry.links must render <a href> for /hub/club-arena*',
+    ],
+    [
+      'pages/sitemap.js',
+      /isClubArenaHref\(item\.href\)\s*\?\s*\(\s*<a\b[^>]*href=\{item\.href\}/,
+      'pages/sitemap.js CORE_HUB_LINKS must render <a href> for /hub/club-arena*',
+    ],
+    [
+      'src/components/features/FeatureLanderLayout.js',
+      /isClubArenaHref\(primaryCtaHref\)\s*\?\s*\(\s*<a\b[^>]*href=\{primaryCtaHref\}[\s\S]*isClubArenaHref\(t\.href\)\s*\?\s*\(\s*<a\b[^>]*href=\{t\.href\}/,
+      'FeatureLanderLayout primaryCtaHref and tools must render <a href> for /hub/club-arena*',
+    ],
+    [
+      'pages/features/index.js',
+      /isClubArenaHref\(feat\.appHref\)\s*\?\s*\(\s*<a\b[^>]*href=\{feat\.appHref\}/,
+      'pages/features/index.js feat.appHref must render <a href> for /hub/club-arena*',
+    ],
+    [
+      'pages/compare/decision-matrix.js',
+      /isClubArenaHref\(d\.winnerHref\)\s*\?\s*\(\s*<a\b[^>]*href=\{d\.winnerHref\}/,
+      'pages/compare/decision-matrix.js d.winnerHref must render <a href> for /hub/club-arena*',
+    ],
+    [
+      'pages/hub/training/academy/[phaseId]/[courseId].js',
+      /isClubArenaHref\(phase5Coaching\.ctaHref\)\s*\?\s*<a\b[^>]*href=\{phase5Coaching\.ctaHref\}[\s\S]*isClubArenaHref\(phase5CourseNote\.actionHref\)\s*\?\s*<a\b[^>]*href=\{phase5CourseNote\.actionHref\}/,
+      'Academy course page phase5Coaching.ctaHref and phase5CourseNote.actionHref must render <a href> for /hub/club-arena*',
+    ],
+    [
+      'src/world/PremiumHub.tsx',
+      /route === '\/hub\/club-arena'[\s\S]{0,120}window\.location\.assign\(route\)/,
+      'PremiumHub handleCardClick must hard-navigate /hub/club-arena* via window.location.assign',
+    ],
   ]) {
-    assert.match(readFileSync(join(ROOT, relPath), 'utf8'), pattern, msg);
+    assert.match(readCached(relPath), pattern, msg);
   }
 
-  const singularClubPathViolations = [];
-  for (const file of files) {
-    const rel = relative(ROOT, file);
-    const src = stripComments(readFileSync(file, 'utf8'));
-    if (/['"`]\/hub\/club-arena\/club\//.test(src)) {
-      singularClubPathViolations.push(rel);
+  // Generalized class-wide guard: any page/component in pages/ or src/ that defines
+  // non-asset `/hub/club-arena` navigation targets (or consumes a shared navigation data
+  // module whose exported links include `/hub/club-arena`) and also invokes `<Link` or
+  // `router.push` / `router.replace` MUST have an explicit `/hub/club-arena` hard-navigation
+  // guard (`<a href={...}>` or `window.location.assign/replace/href`).
+  const CA_DATA_IMPORT_PATTERNS = [
+    /\b(?:HUB_PAGE_SUMMARIES|getHubPageSummary)\b[\s\S]{0,160}hubPageSummariesData/,
+    /\bPOKER_ROADMAPS\b[\s\S]{0,160}content\/learn\/roadmaps/,
+    /\bGLOSSARY_TERMS\b[\s\S]{0,160}content\/glossary\/terms/,
+    /\bPRODUCTS\b[\s\S]{0,160}content\/compare\/(?:pages|facts)/,
+    /\b(?:getPhase5Coaching|PHASE_5_COACHING|getGoalTrackPhase5CourseNote|GOAL_TRACK_PHASE5_NOTES)\b[\s\S]{0,200}content\/academy\/curriculum/,
+    /\b(?:arenaCard|arenaSteps|arenaDestinations|afterPhoneReward)\b[\s\S]{0,200}arenaRewards/,
+  ];
+  const hasNonAssetClubArenaLiteral = (src) => {
+    if (!src.includes('/hub/club-arena')) return false;
+    const withoutNonNavigationRefs = src
+      .replace(/<link\b[^>]*\brel\s*=\s*["']prefetch["'][^>]*>/g, ' ')
+      .replace(/['"`]\/hub\/club-arena\/[^'"`]*\.(?:webp|png|jpe?g|svg|gif|mp3|wav|ogg|mp4|vtt|json)['"`]/gi, ' ')
+      .replace(/['"`]\/hub\/club-arena\/(?:cards|card-backs|chips|sounds|images|assets|felt|avatars)\/[^'"`]*['"`]/g, ' ')
+      .replace(/\bpath\s*===\s*['"`]\/hub\/club-arena['"`]\s*\|\|\s*path\.startsWith\(['"`]\/hub\/club-arena\/['"`]\)/g, ' ');
+    return /['"`]\/hub\/club-arena(?:[/?#][^'"`]*)?['"`]/.test(withoutNonNavigationRefs);
+  };
+  const usesClientRouterOrDynamicLink = (src) =>
+    /<Link\b[^>]*\bhref\s*=\s*\{/.test(src) || /\brouter\.(?:push|replace)\s*\(/.test(src);
+  const hasExplicitClubArenaHardNavGuard = (src) =>
+    /\bisClubArenaHref\b/.test(src) ||
+    /\bisClubArena\b/.test(src) ||
+    /\bsafeClubArenaPath\b/.test(src) ||
+    /\bneedsHardNav\b/.test(src) ||
+    /\bHARD_NAV_PREFIXES\b/.test(src) ||
+    /\bArenaRewardMessage\b/.test(src) ||
+    /window\.location\.(?:assign|replace|href)\s*(?:\(|\s*=)\s*['"`]\/hub\/club-arena/.test(src) ||
+    /\/hub\/club-arena['"`/)\]]*[\s\S]{0,280}window\.location\.(?:assign|replace|href)/.test(src) ||
+    /(?:startsWith\(['"`]\/hub\/club-arena|\\\/hub\\\/club-arena)[\s\S]{0,320}(?:<a\b|\?\s*['"]a['"]\s*:|externalAnchor|hardNav|window\.location\.(?:assign|replace|href))/.test(src) ||
+    /<a\b[^>]*\bhref\s*=\s*(?:["'`]\/hub\/club-arena|\{(?:step|action|product|item|route|link|feat|d)\.href\})/.test(src);
+
+  const unguardedDynamicConsumers = [];
+  for (const { rel, src } of parsedFiles) {
+    if (rel.startsWith('pages/api/') || rel.startsWith('src/lib/') || rel.startsWith('src/content/') || rel.startsWith('src/config/')) {
+      continue;
+    }
+    if (!usesClientRouterOrDynamicLink(src)) continue;
+
+    const directCa = hasNonAssetClubArenaLiteral(src);
+    const importedCa = CA_DATA_IMPORT_PATTERNS.some((re) => {
+      if (!re.test(src)) return false;
+      // Glossary / roadmaps index pages only link to `/glossary/<slug>` or `/learn/roadmaps/<slug>`, never `.relatedTools` or `step.href`.
+      if (re.source.includes('GLOSSARY_TERMS') && !/\.relatedTools\b/.test(src)) return false;
+      if (re.source.includes('POKER_ROADMAPS') && !/\bsteps\b[\s\S]{0,200}\.href\b/.test(src)) return false;
+      return true;
+    });
+
+    if ((directCa || importedCa) && !hasExplicitClubArenaHardNavGuard(src)) {
+      unguardedDynamicConsumers.push(rel);
     }
   }
+
+  assert.deepEqual(
+    unguardedDynamicConsumers,
+    [],
+    `Dynamic <Link href={...}> or router.push/replace in a /hub/club-arena consumer lacks an explicit hard-navigation (<a href> or window.location.assign) guard:\n  ${unguardedDynamicConsumers.join('\n  ')}`
+  );
+
   assert.deepEqual(
     singularClubPathViolations,
     [],

@@ -11,6 +11,7 @@ import * as pushActions from '../src/lib/push/push-actions.mjs';
 import { buildFcmMessage } from '../src/lib/push/fcm.js';
 import * as deliveryPolicy from '../src/lib/notifications/deliveryPolicy.mjs';
 import * as accountingDisplay from '../src/lib/push/accounting-display.mjs';
+import * as operationalCopy from '../src/lib/notifications/operationalCopy.mjs';
 import { ALERT_OWNER_ID, routeOperationalPushRows, routeQueuedOperationalPushes } from '../src/lib/push/operational-push-routing.mjs';
 
 function load(path, modules) {
@@ -114,6 +115,7 @@ function fixture(count = 1, recipientId = 'recipient') {
         '../../../src/lib/push/sms-backup.mjs': { dispatchNoticeSmsBackups: async () => ({ candidates: 0 }) },
         '../../../src/lib/push/push-digest.mjs': pushDigest,
         '../../../src/lib/push/push-actions.mjs': pushActions,
+        '../../../src/lib/notifications/operationalCopy.mjs': operationalCopy,
     });
     const run = async () => {
         const res = { code: 0, body: null, status(n) { this.code = n; return this; }, json(body) { this.body = body; return this; } };

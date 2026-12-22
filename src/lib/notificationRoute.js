@@ -31,6 +31,9 @@
  *   case to __tests__/notificationRoute.test.js.
  */
 
+import { homeGameUrl } from './home-games/urls.js';
+import { liveInviteHref } from './messenger/liveInvite.mjs';
+
 /** Club Arena is a Vite SPA mounted under this prefix inside the Next app. */
 const CA = '/hub/club-arena';
 
@@ -131,15 +134,32 @@ export function resolveNotificationRoute(n) {
         return `${CA}/waitlist`;
     }
 
+    if (t === 'table_opened') {
+        const tableId = pick(d, 'table_id', 'tableId');
+        if (tableId) return `${CA}/table/${seg(tableId)}`;
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) return `${CA}/clubs/${seg(clubId)}`;
+        return CA;
+    }
+
     if (t === 'table_invite' || t === 'your_turn' || t === 'your_turn_reminder' || t === 'time_bank_active' || t === 'hand_won') {
         const tableId = pick(d, 'table_id', 'tableId');
         if (tableId) return `${CA}/table/${seg(tableId)}`;
         return null;
     }
 
-    if (t === 'tournament_starting' || t === 'tournament_start' || t === 'tournament_registered') {
+    if (
+        t === 'tournament_starting' ||
+        t === 'tournament_start' ||
+        t === 'tournament_registered' ||
+        t === 'tournament_created' ||
+        t === 'tournament_blinding_off' ||
+        t === 'tournament_resumed'
+    ) {
         const tid = pick(d, 'tournament_id', 'tournamentId');
         if (tid) return `${CA}/tournaments/${seg(tid)}`;
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) return `${CA}/clubs/${seg(clubId)}/tournaments`;
         return `${CA}/tournaments`;
     }
 
@@ -149,16 +169,22 @@ export function resolveNotificationRoute(n) {
     // where the chips actually move, so a FAILED settlement goes there.
     if (t === 'union_invoice') {
         const unionId = pick(d, 'union_id', 'unionId');
-        if (unionId) return `${CA}/unions/${unionId}/statements`;
+        if (unionId) return `${CA}/unions/${seg(unionId)}/statements`;
         return `${CA}/unions`;
     }
 
-    if (t === 'settlement' || t === 'settlement_failed') {
+    if (t === 'settlement' || t === 'settlement_failed' || t === 'settlement_complete') {
         const unionId = pick(d, 'union_id', 'unionId');
-        if (unionId) return `${CA}/unions/${unionId}/settlement`;
+        if (unionId) return `${CA}/unions/${seg(unionId)}/settlement`;
         const clubId = pick(d, 'club_id', 'clubId');
-        if (clubId) return `${CA}/clubs/${clubId}/settlement`;
+        if (clubId) return `${CA}/clubs/${seg(clubId)}/settlement`;
         return `${CA}/settlement-dashboard`;
+    }
+
+    if (t === 'settlement_dispute_filed' || t === 'dispute_resolved') {
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) return `${CA}/clubs/${seg(clubId)}/disputes`;
+        return `${CA}/disputes`;
     }
 
     if (t === 'cashout_overdue' || t === 'notice_board_mention' || t === 'notice_board_reply') {
@@ -187,27 +213,120 @@ export function resolveNotificationRoute(n) {
         return '/hub/messenger';
     }
 
-    if (t === 'cashout_request' || t === 'cashout_approved' || t === 'cashout_denied') {
+    if (
+        t === 'cashout_request' ||
+        t === 'cashout_requested' ||
+        t === 'cashout_approved' ||
+        t === 'cashout_denied' ||
+        t === 'cashout_cancelled' ||
+        t === 'cashout_request_escrow' ||
+        t === 'cashout_expired_refund'
+    ) {
         const clubId = pick(d, 'club_id', 'clubId');
-        if (clubId) return `${CA}/clubs/${clubId}/financials`;
+        if (clubId) return `${CA}/clubs/${seg(clubId)}/financials`;
         return `${CA}/wallet`;
     }
 
-    // ── 4. Club Arena club-scoped ─────────────────────────────────────
-    if (t === 'club_announcement' || t === 'club_invite') {
-        const clubId = pick(d, 'club_id', 'clubId', 'club_slug', 'clubSlug');
-        if (clubId) return `${CA}/clubs/${clubId}`;
-        return null;
+    if (t === 'chip_distribution' || t === 'clawback') {
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) return `${CA}/clubs/${seg(clubId)}/cashier`;
+        return `${CA}/wallet`;
     }
 
-    if (t === 'bonus' || t === 'promotion' || t === 'rakeback') {
+    if (t === 'chips_minted') {
         const clubId = pick(d, 'club_id', 'clubId');
-        if (clubId) return `${CA}/clubs/${clubId}/promotions`;
+        if (clubId) return `${CA}/clubs/${seg(clubId)}/financials`;
+        return `${CA}/wallet`;
+    }
+
+    if (
+        t === 'agent_credit' ||
+        t === 'credit_request' ||
+        t === 'credit_approved' ||
+        t === 'credit_denied' ||
+        t === 'credit_cancelled'
+    ) {
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) return `${CA}/clubs/${seg(clubId)}/agent-dashboard`;
+        return t === 'credit_request' ? `${CA}/credit-admin` : `${CA}/agent-portal`;
+    }
+
+    // ── 4. Club Arena club-scoped ─────────────────────────────────────
+    if (t === 'club_announcement' || t === 'club_invite' || t === 'member_approved') {
+        const clubId = pick(d, 'club_id', 'clubId', 'club_slug', 'clubSlug');
+        if (clubId) return `${CA}/clubs/${seg(clubId)}`;
+        return t === 'member_approved' ? CA : null;
+    }
+
+    if (t === 'join_request') {
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) return `${CA}/clubs/${seg(clubId)}/applicants`;
+        return CA;
+    }
+
+    const groupId = pick(d, 'group_id', 'groupId', 'home_group_id');
+    if (t === 'club_invite_joined' || (t === 'member_joined' && !groupId && pick(d, 'club_id', 'clubId'))) {
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) {
+            const sub = d.membership_status === 'pending' ? 'applicants' : 'members';
+            return `${CA}/clubs/${seg(clubId)}/${sub}`;
+        }
+        return CA;
+    }
+
+    if (t === 'member_removed' || t === 'club_member_left') {
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) return `${CA}/clubs/${seg(clubId)}/members`;
+        return CA;
+    }
+
+    if (t === 'bonus' || t === 'promotion' || t === 'rakeback' || t === 'promo_received' || t === 'promo_distributed') {
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) return `${CA}/clubs/${seg(clubId)}/promotions`;
         return `${CA}/bonuses`;
+    }
+
+    if (t === 'weekly_rakeback_credit' || t === 'rakeback_claimed') {
+        return `${CA}/rakeback`;
+    }
+
+    if (t === 'bbj_won') {
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) return `${CA}/clubs/${seg(clubId)}/jackpot`;
+        return CA;
+    }
+
+    if (t === 'fraud_alert') {
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) return `${CA}/clubs/${seg(clubId)}/anti-cheat`;
+        return `${CA}/anti-cheat`;
     }
 
     if (t === 'achievement' || t === 'achievement_unlocked') {
         return `${CA}/achievements`;
+    }
+
+    // ── 4b. Live streams & Home Games ─────────────────────────────────
+    if (t === 'live' || t === 'live_started' || t === 'live_now') {
+        const sid = pick(d, 'stream_id', 'streamId');
+        if (sid) return `/hub/social-media?stream=${seg(sid)}`;
+        return '/hub/lives';
+    }
+
+    if (t === 'live_invite') {
+        return liveInviteHref(d.content || '');
+    }
+
+    if (t === 'live_scheduled') {
+        return '/hub/lives';
+    }
+
+    if (t.startsWith('home_game') || t.startsWith('home_group') || t === 'member_joined') {
+        return homeGameUrl({
+            slug: pick(d, 'slug', 'host_social_page_slug', 'home_group_slug'),
+            club_code: pick(d, 'club_code', 'home_group_club_code'),
+            id: groupId,
+        });
     }
 
     // ── 5. Social: posts ──────────────────────────────────────────────
@@ -218,7 +337,7 @@ export function resolveNotificationRoute(n) {
         const postId = pick(d, 'post_id', 'postId');
         if (postId) {
             const isReel = d.is_reel === true || d.post_type === 'reel';
-            return isReel ? `/hub/reels?id=${postId}` : `/hub/social-media?post=${postId}`;
+            return isReel ? `/hub/reels?id=${seg(postId)}` : `/hub/social-media?post=${seg(postId)}`;
         }
         return '/hub/social-media';
     }
@@ -244,7 +363,7 @@ export function resolveNotificationRoute(n) {
     if (t === 'message' || t === 'messenger_message' || t === 'direct_message'
         || t === 'new_message' || t === 'missed_call' || t === 'accounting_invoice' || t === 'agent_weekly_statement') {
         const convo = pick(d, 'conversation_id', 'conversationId', 'thread_id');
-        if (convo) return `/hub/messenger?conversation=${convo}`;
+        if (convo) return `/hub/messenger?conversation=${seg(convo)}`;
         if (t === 'accounting_invoice') {
             const clubId = pick(d, 'club_id', 'clubId');
             if (clubId) return `/hub/messenger?clubId=${seg(clubId)}&folder=invoices`;
@@ -271,20 +390,23 @@ export function resolveNotificationRoute(n) {
     const pageType = pick(d, 'page_type', 'pageType');
     const pageId = pick(d, 'page_id', 'pageId');
     if (pageType && pageId) {
-        if (pageType === 'venue') return `/hub/venues/${pageId}`;
-        if (pageType === 'tour') return `/hub/tours/${pageId}`;
-        if (pageType === 'series') return `/hub/series/${pageId}`;
-        return `/club/${pageId}`;
+        if (pageType === 'venue') return `/hub/venues/${seg(pageId)}`;
+        if (pageType === 'tour') return `/hub/tours/${seg(pageId)}`;
+        if (pageType === 'series') return `/hub/series/${seg(pageId)}`;
+        return `/club/${seg(pageId)}`;
     }
 
     const clubId = pick(d, 'club_id', 'clubId');
-    if (clubId) return `/club/${clubId}`;
-    if (pageId) return `/hub/social-pages/${pageId}`;
+    if (clubId) {
+        if (d.source === 'club_arena') return `${CA}/clubs/${seg(clubId)}`;
+        return `/club/${seg(clubId)}`;
+    }
+    if (pageId) return `/hub/social-pages/${seg(pageId)}`;
 
     const postId = pick(d, 'post_id', 'postId');
     if (postId) {
         const isReel = d.is_reel === true || d.post_type === 'reel';
-        return isReel ? `/hub/reels?id=${postId}` : `/hub/social-media?post=${postId}`;
+        return isReel ? `/hub/reels?id=${seg(postId)}` : `/hub/social-media?post=${seg(postId)}`;
     }
 
     const tournamentId = pick(d, 'tournament_id', 'tournamentId');

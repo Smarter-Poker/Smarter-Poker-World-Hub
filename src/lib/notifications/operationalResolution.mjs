@@ -1,6 +1,7 @@
 import { isOwnerId } from './ownerOperationalClassifier.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 const checked = result => { if (result.error) throw result.error; return result.data || []; };
 // Reject Go zero-time (`0001-01-01T00:00:00Z`, negative epoch) so unclosed Alertmanager
 // `endsAt` placeholders are never mistaken for real resolution timestamps.
@@ -9,7 +10,10 @@ const validIso = value => {
     const parsed = Date.parse(value);
     return Number.isFinite(parsed) && parsed > 0 ? value : null;
 };
-const validUuid = value => typeof value === 'string' && UUID.test(value) ? value : null;
+const validUuid = value =>
+    typeof value === 'string' && UUID.test(value) && value.toLowerCase() !== NIL_UUID ? value : null;
+const sameUserId = (a, b) =>
+    typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 
 // Every source declared by `public.fn_ca_owner_page_kind(p_source, p_alertname, p_severity)`.
 // Pinned 1-to-1 against `__tests__/fixtures/fn-ca-owner-page-kind.snapshot.sql` and
@@ -38,7 +42,7 @@ export function unresolvedOwnerOperationalAlertIds(rows, userId, { nowMs = Date.
     if (!isOwnerId(userId) || !Array.isArray(rows)) return [];
     const ids = [];
     for (const row of rows) {
-        if (!row?.id || row.user_id !== userId) continue;
+        if (!row?.id || !sameUserId(row.user_id, userId)) continue;
         if (row.type !== 'system' || row.data?.source !== 'owner-real-alert') continue;
         if (!Number.isSafeInteger(row.data.inbox_id) || row.data.inbox_id <= 0) continue;
         const status = row.operationalResolution?.status;
@@ -80,8 +84,27 @@ function financialAlertIdFromEvent(event) {
 
 function driftIncidentIdFromEvent(event, userId) {
     const original = event?.payload?.original_notification;
-    if (original?.user_id !== userId) return null;
+    if (!sameUserId(original?.user_id, userId)) return null;
     return validUuid(original?.data?.incident_id);
+}
+
+function engineAlertSourceIdFromEvent(event) {
+    const refId = event?.payload?.evidence_reference?.source_id;
+    if (Number.isSafeInteger(refId) && refId > 0) return refId;
+    if (typeof refId === 'string') {
+        const trimmed = refId.trim();
+        if (/^[1-9]\d{0,14}$/.test(trimmed)) return Number(trimmed);
+        if (/^[1-9]\d{15,18}$/.test(trimmed)) return trimmed;
+        const asUuid = validUuid(trimmed);
+        if (asUuid) return asUuid;
+    }
+    const keyPrefix = String(event?.event_key || '').split(':')[0].trim();
+    const keyUuid = validUuid(keyPrefix);
+    if (keyUuid) return keyUuid;
+    if (/^[1-9]\d{0,14}$/.test(keyPrefix) && String(event?.event_key || '').includes(':')) {
+        return Number(keyPrefix);
+    }
+    return null;
 }
 
 function resolveInPlaceStatefulEvent(event) {
@@ -92,9 +115,12 @@ function resolveInPlaceStatefulEvent(event) {
     return event.status === 'firing' ? { status: 'open' } : { status: 'unknown' };
 }
 
-function resolveOwnerOperationalNotificationEvent(event, { userId, driftById, driftFailed }) {
+async function resolveOwnerOperationalNotificationEvent(
+    event,
+    { supabase, userId, driftById, driftFailed, guaranteeRecoveryCache }
+) {
     const original = event.payload?.original_notification;
-    if (original?.user_id !== userId) return { status: 'unknown' };
+    if (!sameUserId(original?.user_id, userId)) return { status: 'unknown' };
     const incidentId = validUuid(original?.data?.incident_id);
     if (incidentId) {
         if (driftFailed) return { status: 'unknown' };
@@ -105,6 +131,9 @@ function resolveOwnerOperationalNotificationEvent(event, { userId, driftById, dr
             if (incident.status === 'resolved' && incident.closure_basis !== 'aged_out_unverified') {
                 const resolvedAt = validIso(incident.resolved_at) || eventResolvedAt(event);
                 return resolvedAt ? { status: 'resolved', resolvedAt } : { status: 'unknown' };
+            }
+            if (incident.status !== 'resolved') {
+                return { status: 'open' };
             }
             if (isEventClosed(event)) {
                 const resolvedAt = eventResolvedAt(event);
@@ -117,6 +146,52 @@ function resolveOwnerOperationalNotificationEvent(event, { userId, driftById, dr
             return resolvedAt ? { status: 'resolved', resolvedAt } : { status: 'unknown' };
         }
         return { status: 'unknown' };
+    }
+    if (isEventClosed(event)) {
+        const resolvedAt = eventResolvedAt(event);
+        return resolvedAt ? { status: 'resolved', resolvedAt } : { status: 'unknown' };
+    }
+    if (String(event.alertname || '').startsWith('guarantee_bank_short:')) {
+        const entityKey = validUuid(original?.data?.bank_entity_id)
+            ? 'bank_entity_id'
+            : (validUuid(original?.data?.union_id) ? 'union_id' : 'club_id');
+        const bankEntityId = validUuid(
+            original?.data?.bank_entity_id ||
+            original?.data?.union_id ||
+            original?.data?.club_id
+        );
+        if (bankEntityId) {
+            const normalizedBankId = bankEntityId.toLowerCase();
+            const eventReceivedAt = validIso(event.received_at);
+            const cacheKey = `${entityKey}\0${normalizedBankId}\0${eventReceivedAt || ''}`;
+            let recoveryPromise = guaranteeRecoveryCache.get(cacheKey);
+            if (!recoveryPromise) {
+                const lookupByField = (field) => {
+                    let query = supabase.from('operational_alert_events')
+                        .select('id,payload,received_at,last_received_at')
+                        .eq('source', 'owner-operational-notifications')
+                        .ilike('alertname', 'guarantee_bank_recovered:%')
+                        .ilike(`payload->original_notification->data->>${field}`, normalizedBankId);
+                    if (eventReceivedAt) {
+                        query = query.gte('received_at', eventReceivedAt);
+                    }
+                    return Promise.resolve(
+                        query.order('id', { ascending: false }).limit(1)
+                    ).then(res => checked(res)[0]);
+                };
+                recoveryPromise = lookupByField(entityKey).then(row =>
+                    row || (entityKey !== 'bank_entity_id' ? lookupByField('bank_entity_id') : undefined)
+                );
+                guaranteeRecoveryCache.set(cacheKey, recoveryPromise);
+            }
+            const recovery = await recoveryPromise;
+            if (recovery) {
+                const resolvedAt = validIso(recovery.received_at) || validIso(recovery.last_received_at);
+                if (resolvedAt && (!eventReceivedAt || Date.parse(resolvedAt) >= Date.parse(eventReceivedAt))) {
+                    return { status: 'resolved', resolvedAt };
+                }
+            }
+        }
     }
     return resolveInPlaceStatefulEvent(event);
 }
@@ -144,74 +219,117 @@ async function resolveAlertmanagerEvent(event, { supabase, alertmanagerCache }) 
     const startsAt = validIso(alert?.startsAt);
     if (isEventClosed(event)) {
         const directEndsAt = validIso(alert?.endsAt);
-        const resolvedAt = (directEndsAt && (!startsAt || Date.parse(directEndsAt) >= Date.parse(startsAt))
+        const resolvedAt = (directEndsAt && (!startsAt || Date.parse(directEndsAt) >= Date.parse(startsAt) - 1000)
             ? directEndsAt
             : null) || eventResolvedAt(event);
         return resolvedAt ? { status: 'resolved', resolvedAt } : { status: 'unknown' };
     }
-    if (typeof alert?.fingerprint !== 'string' || !startsAt) {
+    const fingerprint = typeof alert?.fingerprint === 'string' ? alert.fingerprint.trim() : '';
+    if (!fingerprint || !startsAt) {
         return { status: 'unknown' };
     }
-    // Fingerprint alone identifies a series, not this particular outage.
-    // Match its start as well so a later recovery cannot close an older episode.
-    // Text equality on both keys selects `operational_alert_events_alertmanager_recovery_idx`
-    // (club-arena 20261021224043): 0.1 ms instead of a 185 ms payload scan.
-    const cacheKey = `${event.alertname}\0${alert.fingerprint}\0${startsAt}`;
+    // Alertmanager's `fingerprint` is the deterministic FNV-64a hash of the full
+    // label set (`alertname` + all labels). When Prometheus restarts or flaps across
+    // a missed webhook, the recovery notice for that exact `(alertname, fingerprint)`
+    // carries a newer `payload.alert.startsAt` (`r_starts >= f_starts`). Match on
+    // `(source, status, alertname, fingerprint)` with `received_at >= event.received_at`
+    // and reject only recoveries from an older episode (`recStartsAt < startsAt - 1000`).
+    const eventReceivedAt = validIso(event.received_at);
+    const cacheKey = `${event.alertname}\0${fingerprint}\0${eventReceivedAt || startsAt}`;
     let recoveryPromise = alertmanagerCache.get(cacheKey);
     if (!recoveryPromise) {
+        let query = supabase.from('operational_alert_events')
+            .select('id,payload,last_received_at,received_at')
+            .eq('source', 'alertmanager')
+            .eq('status', 'resolved')
+            .eq('alertname', event.alertname)
+            .eq('payload->alert->>fingerprint', fingerprint);
+        if (eventReceivedAt) {
+            query = query.gte('received_at', eventReceivedAt);
+        }
         recoveryPromise = Promise.resolve(
-            supabase.from('operational_alert_events')
-                .select('id,payload,last_received_at,received_at')
-                .eq('source', 'alertmanager')
-                .eq('status', 'resolved')
-                .eq('alertname', event.alertname)
-                .eq('payload->alert->>fingerprint', alert.fingerprint)
-                .eq('payload->alert->>startsAt', startsAt)
-                .limit(1)
+            query.order('id', { ascending: false }).limit(1)
         ).then(res => checked(res)[0]);
         alertmanagerCache.set(cacheKey, recoveryPromise);
     }
     const recovery = await recoveryPromise;
     if (recovery) {
-        const endsAt = validIso(recovery?.payload?.alert?.endsAt);
-        const fallbackAt = validIso(recovery?.last_received_at) || validIso(recovery?.received_at);
-        const resolvedAt = (endsAt && Date.parse(endsAt) >= Date.parse(startsAt))
-            ? endsAt
-            : (fallbackAt && Date.parse(fallbackAt) >= Date.parse(startsAt) ? fallbackAt : null);
-        if (resolvedAt) return { status: 'resolved', resolvedAt };
+        const startsMs = Date.parse(startsAt);
+        const recStartsAt = validIso(recovery?.payload?.alert?.startsAt);
+        if (!recStartsAt || Date.parse(recStartsAt) >= startsMs - 1000) {
+            const endsAt = validIso(recovery?.payload?.alert?.endsAt);
+            const fallbackAt = validIso(recovery?.last_received_at) || validIso(recovery?.received_at);
+            const resolvedAt = (endsAt && Date.parse(endsAt) >= startsMs - 1000)
+                ? endsAt
+                : (fallbackAt && Date.parse(fallbackAt) >= startsMs - 1000 ? fallbackAt : null);
+            if (resolvedAt) return { status: 'resolved', resolvedAt };
+        }
     }
     return event.status === 'firing' ? { status: 'open' } : { status: 'unknown' };
 }
 
-async function resolveEngineAlertsEvent(event, { supabase, engineEpisodeCache }) {
+async function resolveEngineAlertsEvent(event, { supabase, engineEpisodeCache, engineAlertCache }) {
     if (isEventClosed(event)) {
         const resolvedAt = eventResolvedAt(event);
         return resolvedAt ? { status: 'resolved', resolvedAt } : { status: 'unknown' };
     }
-    const episodeId = validUuid(event.payload?.original_event?.labels?.engine_alert_episode_id);
+    const rawEvent = event.payload?.original_event ?? event.payload;
+    let episodeId = validUuid(rawEvent?.labels?.engine_alert_episode_id);
+    let startsAt = validIso(rawEvent?.starts_at);
+    if (!episodeId) {
+        const sourceId = engineAlertSourceIdFromEvent(event);
+        if (sourceId !== null) {
+            const cacheId = String(sourceId).toLowerCase();
+            let alertPromise = engineAlertCache.get(cacheId);
+            if (!alertPromise) {
+                alertPromise = Promise.resolve(
+                    supabase.from('engine_alerts')
+                        .select('id,status,starts_at,ends_at,labels')
+                        .eq('id', sourceId)
+                        .limit(1)
+                ).then(res => checked(res)[0]);
+                engineAlertCache.set(cacheId, alertPromise);
+            }
+            const engineAlert = await alertPromise;
+            if (engineAlert) {
+                startsAt = startsAt || validIso(engineAlert.starts_at);
+                if (engineAlert.status === 'resolved') {
+                    const directEnd = validIso(engineAlert.ends_at);
+                    if (directEnd && (!startsAt || Date.parse(directEnd) >= Date.parse(startsAt) - 1000)) {
+                        return { status: 'resolved', resolvedAt: directEnd };
+                    }
+                }
+                episodeId = validUuid(engineAlert.labels?.engine_alert_episode_id);
+            }
+        }
+    }
     if (episodeId) {
-        const startsAt = validIso(event.payload?.original_event?.starts_at);
-        const cacheKey = `${event.alertname}\0${episodeId.toLowerCase()}`;
+        const normalizedEpisode = episodeId.toLowerCase();
+        const cacheKey = `${event.alertname}\0${normalizedEpisode}`;
         let recoveryPromise = engineEpisodeCache.get(cacheKey);
         if (!recoveryPromise) {
-            recoveryPromise = Promise.resolve(
+            const lookupEpisode = (jsonPath) => Promise.resolve(
                 supabase.from('operational_alert_events')
                     .select('id,payload,last_received_at,received_at')
                     // in-list: static 2-element source pair
                     .in('source', ['engine-alerts-backfill', 'engine-alerts-updates'])
                     .eq('status', 'resolved')
                     .eq('alertname', event.alertname)
-                    .eq('payload->original_event->labels->>engine_alert_episode_id', episodeId)
+                    .ilike(jsonPath, normalizedEpisode)
+                    .order('id', { ascending: false })
                     .limit(1)
             ).then(res => checked(res)[0]);
+            recoveryPromise = lookupEpisode('payload->original_event->labels->>engine_alert_episode_id')
+                .then(row => row || lookupEpisode('payload->labels->>engine_alert_episode_id'));
             engineEpisodeCache.set(cacheKey, recoveryPromise);
         }
         const recovery = await recoveryPromise;
-        const endsAt = validIso(recovery?.payload?.original_event?.ends_at) ||
-            validIso(recovery?.payload?.original_event?.resolved_at) ||
+        const recRaw = recovery?.payload?.original_event ?? recovery?.payload;
+        const endsAt = validIso(recRaw?.ends_at) ||
+            validIso(recRaw?.resolved_at) ||
             validIso(recovery?.last_received_at) ||
             validIso(recovery?.received_at);
-        if (endsAt && (!startsAt || Date.parse(endsAt) >= Date.parse(startsAt))) {
+        if (endsAt && (!startsAt || Date.parse(endsAt) >= Date.parse(startsAt) - 1000)) {
             return { status: 'resolved', resolvedAt: endsAt };
         }
     }
@@ -245,7 +363,7 @@ const IN_BATCH_SIZE = 100;
 // historical message or confuse a read receipt with an incident resolution.
 export async function enrichOperationalResolution(supabase, rows, userId) {
     if (!isOwnerId(userId)) return rows;
-    const originals = rows.filter(row => row.user_id === userId && row.type === 'system' &&
+    const originals = rows.filter(row => sameUserId(row.user_id, userId) && row.type === 'system' &&
         row.data?.source === 'owner-real-alert' && Number.isSafeInteger(row.data.inbox_id) && row.data.inbox_id > 0);
     if (!originals.length) return rows;
     const ids = [...new Set(originals.map(row => row.data.inbox_id))];
@@ -319,6 +437,8 @@ export async function enrichOperationalResolution(supabase, rows, userId) {
         driftFailed,
         alertmanagerCache: new Map(),
         engineEpisodeCache: new Map(),
+        engineAlertCache: new Map(),
+        guaranteeRecoveryCache: new Map(),
     };
     const statusById = new Map();
     await Promise.all(matchedEvents.map(async event => {

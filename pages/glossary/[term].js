@@ -399,9 +399,15 @@ export default function GlossaryTermPage({ term, related, products, lessons = []
               <ul style={styles.list}>
                 {products.map((p) => (
                   <li key={p.href} style={styles.item}>
-                    <Link href={p.href} style={styles.link}>
-                      {p.name}
-                    </Link>
+                    {p.href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(p.href) ? (
+                      <a href={p.href} style={styles.link}>
+                        {p.name}
+                      </a>
+                    ) : (
+                      <Link href={p.href} style={styles.link}>
+                        {p.name}
+                      </Link>
+                    )}
                     <span style={styles.itemText}>{p.text}</span>
                   </li>
                 ))}
