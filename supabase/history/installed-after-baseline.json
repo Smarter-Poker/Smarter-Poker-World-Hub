@@ -2707,6 +2707,12 @@
       "sha256": "2225c53127e89d84d5fed9f0421898cb2c52f0594a4b2c4406ed9e695df1dab1",
       "installedVersion": "20261222144131",
       "installedName": "unify_signup_bonus_iap_dispute_gift_and_subxact_hardening"
+    },
+    {
+      "path": "supabase/migrations/20261222161145_rate_limit_refusals_name_the_player.sql",
+      "sha256": "38ef2d97fec4eab51a5b7b88ec65e7916d2d85bc0eed882e6fb313e0318ca5f0",
+      "installedVersion": "20261222161145",
+      "installedName": "rate_limit_refusals_name_the_player"
     }
   ]
 }

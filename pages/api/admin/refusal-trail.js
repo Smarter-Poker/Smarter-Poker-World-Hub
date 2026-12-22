@@ -9,7 +9,7 @@
  * an account id, an hour, a route with ids removed, a cap and a count; no
  * address, token, page or request body. They are written only for a caller
  * whose sign-in token was proven by its signature and are removed after 14
- * days by the recording function (migration 20261222013403).
+ * days by the recording function (migration 20261222161145).
  */
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient.js';
