@@ -18,6 +18,7 @@ Each row: what was wrong, why it happened, the fix at the root, and the law that
 | 12 | Player stories could print without consent, or after a withdrawal | There was no consent record | Consent table with row-level security; only granted stories survive the manifest, and every read re-checks consent | Feature links and player story laws |
 | 13 | Sponsor pages did not exist | Ad pages were fixed house ads | Approved placements replace only their own page, tracked redirect, admin approval, gate checks | Sponsor laws |
 | 14 | The magazine's print design was sent to every page of the site | `magazine-print.css` (44 KB) was imported by `_app`, and growing it pushed the site over its CSS budget | The sheet is imported only by the pages that render magazine markup | site-wide-payload-budget (users law and scope law) |
+| 15 | The new permission page had no site header | New hub pages must either draw the shared header or be listed for the app root to draw it, and this page did neither | Listed for the app root header | global-header-approved (page inventory) |
 
 ## Process Lessons
 
