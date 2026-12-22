@@ -1376,6 +1376,9 @@ export default function SessionDashboard() {
                           aria-label="Search Personal Hand Notes"
                           value={handNoteSearch}
                           onChange={(e) => setHandNoteSearch(e.target.value)}
+                          autoComplete="off"
+                          spellCheck={false}
+                          onKeyDown={(e) => { if (e.key === 'Escape' && (handNoteSearch)) { e.preventDefault(); e.stopPropagation(); setHandNoteSearch(''); } }}
                           placeholder="Search Notes..."
                           style={{
                             minHeight: 30,
@@ -1384,7 +1387,7 @@ export default function SessionDashboard() {
                             border: '1px solid rgba(148, 163, 184, 0.3)',
                             background: '#091322',
                             color: '#f8fafc',
-                            fontSize: 12,
+                            fontSize: 16,
                             width: 140,
                           }}
                         />
@@ -1883,6 +1886,9 @@ export default function SessionDashboard() {
                           type="search"
                           value={adminSearchQuery}
                           onChange={(e) => setAdminSearchQuery(e.target.value)}
+                          autoComplete="off"
+                          spellCheck={false}
+                          onKeyDown={(e) => { if (e.key === 'Escape' && (adminSearchQuery)) { e.preventDefault(); e.stopPropagation(); setAdminSearchQuery(''); } }}
                           placeholder="Search Question ID, Game ID, Reviewer, Or Artifact Checksum"
                           aria-label="Search Reviewed Question Inventory"
                           style={{
@@ -1893,7 +1899,7 @@ export default function SessionDashboard() {
                             border: '1px solid rgba(124,158,187,0.35)',
                             background: 'rgba(6, 18, 32, 0.85)',
                             color: '#f2f7ff',
-                            fontSize: 13,
+                            fontSize: 16,
                           }}
                         />
                         <select

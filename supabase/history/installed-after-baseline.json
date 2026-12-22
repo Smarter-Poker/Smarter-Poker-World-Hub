@@ -2599,6 +2599,36 @@
       "installedVersion": "20261221194202",
       "installedName": "refusal_record_keeps_long_route_names",
       "sha256": "2a55919e7e416431af954002e7ba95feed84ccd14466fd03799dce2a0eed9626"
+    },
+    {
+      "path": "supabase/migrations/20261221194213_classify_all_registered_alert_producers.sql",
+      "sha256": "15ccd810fae2a4b8814170db457888b4a3ca4fda2fab2dc33dfa8e3a1667b67b",
+      "installedVersion": "20261221194213",
+      "installedName": "classify_all_registered_alert_producers"
+    },
+    {
+      "path": "supabase/migrations/20261221202350_operational_alert_repeat_twins_and_hot_indexes.sql",
+      "sha256": "5b0bf777de912ab29db2e8aec7ce0bfce20badc3fe375d3b99a36b844f83c51a",
+      "installedVersion": "20261221202350",
+      "installedName": "operational_alert_repeat_twins_and_hot_indexes"
+    },
+    {
+      "path": "supabase/migrations/20261221203010_money_commerce_promo_iap_lock_and_subxact_hardening.sql",
+      "sha256": "563bd432038bd29a3cb277f1850deb845a22e69e9f71d33b9da9ba127cc5ae7a",
+      "installedVersion": "20261221203010",
+      "installedName": "money_commerce_promo_iap_lock_and_subxact_hardening"
+    },
+    {
+      "path": "supabase/migrations/20261221204707_operational_alert_twin_recursion_and_indexed_prefix_guard.sql",
+      "sha256": "c0a38eacd4267da43a21982683cd928114bf3b75f3b439d14296ac6051b5b954",
+      "installedVersion": "20261221204707",
+      "installedName": "operational_alert_twin_recursion_and_indexed_prefix_guard"
+    },
+    {
+      "path": "supabase/migrations/20261222004129_operational_alert_twin_self_reentrancy_guard.sql",
+      "sha256": "8fb76e4d71cf3e43bd5a80280db18771b99d73f636ad0642ae04c2bd6f3d99db",
+      "installedVersion": "20261222004129",
+      "installedName": "operational_alert_twin_self_reentrancy_guard"
     }
   ]
 }

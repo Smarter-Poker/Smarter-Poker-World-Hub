@@ -72,7 +72,12 @@ import {
 // God-Mode Stack
 import supabase from '../../src/lib/supabase';
 import useTrainingBus from '../../src/hooks/useTrainingBus';
-import { broadcastSync, listenBroadcast } from '../../src/lib/broadcastSync';
+import { broadcastSync, listenBroadcast, BROADCAST_TAB_ID } from '../../src/lib/broadcastSync';
+import { subscribeResilientRealtimeChannel } from '../../src/lib/walletRealtimeResilience.mjs';
+import {
+  createWalletSyncEnvelope,
+  evaluateWalletSyncMessage,
+} from '../../src/lib/walletBalanceAuthority.mjs';
 import {
   ensureAuthReady,
   getAccessToken,
@@ -921,6 +926,7 @@ export default function DiamondStorePage({
   const [changeCard, setChangeCard] = useState(null);
   const recoverVipRef = useRef(null);
   const stopVerification = useRef(null);
+  const vipConfirmedSessionRef = useRef(null);
   const vipCardAttemptRef = useRef(0);
   const vipCardAbortRef = useRef(null);
   const vipDiamondAttemptRef = useRef(0);
@@ -1081,6 +1087,14 @@ export default function DiamondStorePage({
   const [clubShopSubTab, setClubShopSubTab] = useState('store');
   const [clubShopClubId, setClubShopClubId] = useState(null);
   const [clubShopRole, setClubShopRole] = useState('player');
+  const prevClubShopTabKeyRef = useRef(`${activeTab}|store`);
+  useEffect(() => {
+    const nextKey = `${activeTab}|${clubShopSubTab}`;
+    if (prevClubShopTabKeyRef.current !== nextKey) {
+      prevClubShopTabKeyRef.current = nextKey;
+      setClubShopSearch('');
+    }
+  }, [activeTab, clubShopSubTab]);
   const [clubShopSuccess, setClubShopSuccess] = useState(null);
   const [clubShopSortMode, setClubShopSortMode] = useState('newest');
   // On a statically optimized wrapper route the query is EMPTY for the first
@@ -1363,6 +1377,69 @@ export default function DiamondStorePage({
     router.replace(withLegacyTabQuery(TAB_ROUTES[tab], router.query));
   }, [router.isReady, initialTab, router.query]);
 
+  // Synchronous VIP return confirmation: when a member returns to the VIP tab
+  // with a fresh Stripe session_id, confirm and project the subscription +
+  // rewards immediately so UI activation does not wait on webhook delivery lag.
+  useEffect(() => {
+    if (!router.isReady || activeTab !== 'vip' || lookupOwnsReturn) return undefined;
+    const rawSuccess = Array.isArray(router.query.success)
+      ? router.query.success[0]
+      : router.query.success;
+    if (rawSuccess !== 'true' || typeof returnSession !== 'string') return undefined;
+    if (!STRIPE_CHECKOUT_SESSION_ID_RE.test(returnSession)) return undefined;
+    if (vipConfirmedSessionRef.current === returnSession) return undefined;
+
+    const token = getAccessToken();
+    const expectedAccountId = getAuthUser()?.id || null;
+    if (!token || !expectedAccountId || expectedAccountId !== user?.id) return undefined;
+
+    vipConfirmedSessionRef.current = returnSession;
+    let cancelled = false;
+    const controller = new AbortController();
+
+    (async () => {
+      try {
+        const response = await boundedCommerceFetch(
+          '/api/store/vip/confirm-checkout',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ sessionId: returnSession }),
+            signal: controller.signal,
+          },
+          CHECKOUT_STATUS_REQUEST_TIMEOUT_MS
+        );
+        const body = await response.json().catch(() => null);
+        if (cancelled || controller.signal.aborted) return;
+        if (!response.ok || !body?.success || !body.confirmed) return;
+        if (getAuthUser()?.id !== expectedAccountId) return;
+        broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
+        try { window.dispatchEvent(new CustomEvent('vip-status-changed')); } catch (_) { /* no window */ }
+        vipIntro.refresh();
+        setCheckoutVerificationAttempt((attempt) => attempt + 1);
+      } catch (_) {
+        // Non-fatal: the checkout-status verification poll and Stripe webhook
+        // continue independently if synchronous confirmation is unavailable.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [
+    activeTab,
+    lookupOwnsReturn,
+    returnSession,
+    router.isReady,
+    router.query.success,
+    user?.id,
+    vipIntro,
+  ]);
+
   // A Stripe return URL is only a transport signal. `success=true` is never
   // trusted on its own: the server retrieves the session from Stripe, verifies
   // ownership, and compares the backing store record before this page claims
@@ -1525,7 +1602,15 @@ export default function DiamondStorePage({
                 },
               })
             );
-            broadcastSync('smarter_poker_diamond_sync', 'refresh');
+            broadcastSync(
+              'smarter_poker_diamond_sync',
+              createWalletSyncEnvelope({
+                userId: receipt.accountId,
+                balance: verifiedWalletBalance,
+                action: 'checkout_status',
+                tabId: BROADCAST_TAB_ID,
+              })
+            );
           }
           const isTerminal = status === 'complete' || status === 'failed' || status === 'refunded';
           const recoveryRetired =
@@ -1779,21 +1864,51 @@ export default function DiamondStorePage({
     const refresh = () => refreshStoreProfile(() => cancelled);
     // Realtime omits private balance fields. Treat its row as an invalidation
     // so delayed payloads cannot mix an old VIP tier with a new balance.
-    const channel = supabase
-      .channel(`dstore:${committedStoreAccountId}`)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${committedStoreAccountId}` },
-        (payload) => {
-          if (payload.new?.id === committedStoreAccountId) return refresh();
-        }
-      )
-      .subscribe();
-    const cleanup = listenBroadcast('smarter_poker_diamond_sync', refresh);
+    const sub =
+      typeof subscribeResilientRealtimeChannel === 'function'
+        ? subscribeResilientRealtimeChannel({
+            supabase,
+            isPrivate: true,
+            onReconnect: refresh,
+            createChannel: (instanceSuffix) =>
+              supabase
+                .channel(`dstore:${committedStoreAccountId}:${instanceSuffix}`)
+                .on(
+                  'postgres_changes',
+                  { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${committedStoreAccountId}` },
+                  (payload) => {
+                    if (payload.new?.id === committedStoreAccountId) return refresh();
+                  }
+                ),
+          })
+        : (() => {
+            const ch = supabase
+              .channel(`dstore:${committedStoreAccountId}`)
+              .on(
+                'postgres_changes',
+                { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${committedStoreAccountId}` },
+                (payload) => {
+                  if (payload.new?.id === committedStoreAccountId) return refresh();
+                }
+              )
+              .subscribe();
+            return { dispose: () => supabase.removeChannel(ch) };
+          })();
+    const handleDiamondBroadcast =
+      typeof evaluateWalletSyncMessage === 'function'
+        ? (msg) => {
+            const decision = evaluateWalletSyncMessage(msg, {
+              activeUserId: committedStoreAccountId,
+              currentTabId: typeof BROADCAST_TAB_ID !== 'undefined' ? BROADCAST_TAB_ID : null,
+            });
+            if (decision.accept) refresh();
+          }
+        : refresh;
+    const cleanup = listenBroadcast('smarter_poker_diamond_sync', handleDiamondBroadcast);
     return () => {
       cancelled = true;
       cleanup();
-      supabase.removeChannel(channel);
+      sub.dispose();
     };
   }, [committedStoreAccountId, refreshStoreProfile]);
 
@@ -2338,7 +2453,15 @@ export default function DiamondStorePage({
             : current
         );
         broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
-        broadcastSync('smarter_poker_diamond_sync', 'refresh');
+        broadcastSync(
+          'smarter_poker_diamond_sync',
+          createWalletSyncEnvelope({
+            userId: expectedAccountId,
+            balance: verifiedPurchase.newBalance,
+            action: 'vip_diamond_purchase',
+            tabId: BROADCAST_TAB_ID,
+          })
+        );
         return true;
       }
       showStoreToast(
@@ -3041,7 +3164,15 @@ export default function DiamondStorePage({
       setClubDiamondBalance(verifiedPurchase.newBalance);
       // The Club Shop spends the platform diamond wallet, so notify the same
       // cross-tab channel as every other diamond purchase.
-      broadcastSync('smarter_poker_diamond_sync', 'refresh');
+      broadcastSync(
+        'smarter_poker_diamond_sync',
+        createWalletSyncEnvelope({
+          userId: expectedAccountId,
+          balance: verifiedPurchase.newBalance,
+          action: 'club_shop_purchase',
+          tabId: BROADCAST_TAB_ID,
+        })
+      );
       setClubShopBuyTarget(null);
       clubShopLoadingRef.current = false;
       loadClubShop(true);
@@ -3592,42 +3723,52 @@ export default function DiamondStorePage({
   // ═══ Club Shop: Real-time Supabase subscriptions ═══
   useEffect(() => {
     if (!clubShopClubId) return;
-    const channelKey = `dstore-club-shop-${clubShopClubId}`;
-    const channel = supabase
-      .channel(channelKey)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'club_shop_items',
-          filter: `club_id=eq.${clubShopClubId}`,
-        },
-        () => {
-          clubShopLoadingRef.current = false;
-          loadClubShop(true);
-          if (clubShopAdminLoaded) loadClubShopAdmin();
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'club_shop_purchases',
-          filter: `club_id=eq.${clubShopClubId}`,
-        },
-        () => {
-          clubShopLoadingRef.current = false;
-          loadClubShop(true);
-          if (clubShopAdminLoaded) loadClubShopAdmin();
-        }
-      )
-      .subscribe((status) => {
+    const triggerReload = () => {
+      clubShopLoadingRef.current = false;
+      loadClubShop(true);
+      if (clubShopAdminLoaded) loadClubShopAdmin();
+    };
+    const sub = subscribeResilientRealtimeChannel({
+      supabase,
+      isPrivate: true,
+      onReconnect: triggerReload,
+      onStatus: (status) => {
         if (status === 'CHANNEL_ERROR') console.warn('[Club Shop] Realtime channel error');
-      });
+      },
+      createChannel: (instanceSuffix) =>
+        supabase
+          .channel(`dstore-club-shop-${clubShopClubId}-${instanceSuffix}`)
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'club_shop_items',
+              filter: `club_id=eq.${clubShopClubId}`,
+            },
+            () => {
+              clubShopLoadingRef.current = false;
+              loadClubShop(true);
+              if (clubShopAdminLoaded) loadClubShopAdmin();
+            }
+          )
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'club_shop_purchases',
+              filter: `club_id=eq.${clubShopClubId}`,
+            },
+            () => {
+              clubShopLoadingRef.current = false;
+              loadClubShop(true);
+              if (clubShopAdminLoaded) loadClubShopAdmin();
+            }
+          ),
+    });
     return () => {
-      supabase.removeChannel(channel);
+      sub.dispose();
     };
   }, [clubShopClubId, loadClubShop, clubShopAdminLoaded, loadClubShopAdmin]);
 
@@ -3638,12 +3779,22 @@ export default function DiamondStorePage({
       clubShopLoadingRef.current = false;
       loadClubShop(true);
     };
+    const handleDiamondSync = (msg) => {
+      if (committedStoreAccountId) {
+        const decision = evaluateWalletSyncMessage(msg, {
+          activeUserId: committedStoreAccountId,
+          currentTabId: BROADCAST_TAB_ID,
+        });
+        if (!decision.accept) return;
+      }
+      refresh();
+    };
     const unsubs = [
       listenBroadcast('BALANCE_UPDATED', refresh),
-      listenBroadcast('smarter_poker_diamond_sync', refresh),
+      listenBroadcast('smarter_poker_diamond_sync', handleDiamondSync),
     ];
     return () => unsubs.forEach((u) => u());
-  }, [clubShopClubId, loadClubShop]);
+  }, [clubShopClubId, committedStoreAccountId, loadClubShop]);
 
   // ═══ Club Shop: Visibility refresh (tab re-focus) ═══
   useEffect(() => {
@@ -5502,11 +5653,14 @@ export default function DiamondStorePage({
                               placeholder="Search Items..."
                               value={clubShopSearch}
                               onChange={(e) => setClubShopSearch(e.target.value)}
+                              autoComplete="off"
+                              spellCheck={false}
+                              onKeyDown={(e) => { if (e.key === 'Escape' && (clubShopSearch)) { e.preventDefault(); e.stopPropagation(); setClubShopSearch(''); } }}
                               style={{
                                 flex: 1,
                                 padding: '10px 16px',
                                 ...SD_CONTROL,
-                                fontSize: 14,
+                                fontSize: 16,
                                 boxSizing: 'border-box',
                               }}
                             />

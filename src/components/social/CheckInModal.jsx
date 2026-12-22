@@ -271,10 +271,13 @@ export default function CheckInModal({ onSelect, onClose, userId }) {
                             ref={inputRef}
                             value={query}
                             onChange={e => handleSearch(e.target.value)}
+                            autoComplete="off"
+                            spellCheck={false}
+                            onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); handleSearch(''); } }}
                             placeholder="Search venues..."
                             style={{
                                 flex: 1, border: 'none', background: 'transparent', outline: 'none',
-                                fontSize: 15, color: '#1c1e21',
+                                fontSize: 16, color: '#1c1e21',
                             }}
                         />
                         {query && (

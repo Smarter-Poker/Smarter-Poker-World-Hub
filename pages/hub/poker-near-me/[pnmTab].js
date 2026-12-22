@@ -117,6 +117,11 @@ import {
   venueMatchesStakes,
   mergeLiveVenuesIntoMapDirectory,
 } from '../../../src/components/poker-near-me/discoveryController';
+import {
+  sanitizePersistedFilterObject,
+  parseSanitizedPersistedFilters,
+} from '../../../src/lib/searchInputHardening.mjs';
+
 const GlobalSearchOverlay = dynamic(
   () => import('../../../src/components/poker-near-me/GlobalSearchOverlay'),
   { ssr: false }
@@ -996,7 +1001,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     try {
       const saved = localStorage.getItem('poker-near-me-search-filters');
       if (!saved) return;
-      const parsed = JSON.parse(saved);
+      const parsed = parseSanitizedPersistedFilters(saved, {});
       // ENFORCE venueType=all so tour pins + all venues always show on map
       // Also sanitize stale 'undefined' string values from the ?filter=undefined bug
       // Legacy 'poker_tour' values match no current filter domain and left the
@@ -1029,13 +1034,14 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       // BUG FIX: selectedDay was persisted forever, so returning users saw a stale
       // day's daily tournaments presented as today's. Always reset it to today.
       parsed.selectedDay = getCurrentDay();
-      // Write sanitized filters BACK to localStorage to prevent stale 'any' from persisting
+      const sanitizedParsed = sanitizePersistedFilterObject(parsed);
+      // Write sanitized filters BACK to localStorage to prevent stale 'any' or text search from persisting
       try {
-        localStorage.setItem('poker-near-me-search-filters', JSON.stringify(parsed));
+        localStorage.setItem('poker-near-me-search-filters', JSON.stringify(sanitizedParsed));
       } catch (e) {
         console.warn('[App] Handled exception:', e?.message || e);
       }
-      setFilters((prev) => ({ ...prev, ...parsed }));
+      setFilters((prev) => ({ ...prev, ...sanitizedParsed }));
     } catch (e) {
       console.warn(e);
     }
@@ -1096,7 +1102,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   const filterSyncPrevStrRef = useRef(null);
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const currentStr = JSON.stringify(filters);
+      const safeFilters = sanitizePersistedFilterObject(filters);
+      const currentStr = JSON.stringify(safeFilters);
       if (filterSyncPrevStrRef.current !== currentStr) {
         try {
           localStorage.setItem('poker-near-me-search-filters', currentStr);
@@ -1105,9 +1112,9 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             console.warn('[PNM] Storage quota exceeded, skipping filter persistence.');
           }
         }
-        window.dispatchEvent(new CustomEvent('poker-near-me-filters-sync', { detail: filters }));
+        window.dispatchEvent(new CustomEvent('poker-near-me-filters-sync', { detail: safeFilters }));
         // Fulfill hard rule: Wire Real-Time pushes to the Global Event Bus
-        eventBus.emit('PNM_FILTERS_UPDATED', filters);
+        eventBus.emit('PNM_FILTERS_UPDATED', safeFilters);
         filterSyncPrevStrRef.current = currentStr;
       }
     }
@@ -1118,10 +1125,11 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   useEffect(() => {
     const handleSync = (e) => {
       if (e && e.detail && typeof window !== 'undefined') {
+        const safeDetail = sanitizePersistedFilterObject(e.detail);
         const currentStr = JSON.stringify(filtersRef.current);
-        const newStr = JSON.stringify(e.detail);
+        const newStr = JSON.stringify(safeDetail);
         if (currentStr !== newStr) {
-          setFilters(e.detail);
+          setFilters(safeDetail);
         }
       }
     };
@@ -1136,11 +1144,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     // exponentially growing JSON.
     const handleBusSync = (event) => {
       if (typeof window === 'undefined') return;
-      const next = event?.payload || event;
-      if (!next || typeof next !== 'object' || Array.isArray(next)) return;
+      const rawNext = event?.payload || event;
+      if (!rawNext || typeof rawNext !== 'object' || Array.isArray(rawNext)) return;
       // Shape guard: a real filters payload always carries at least one known key.
-      if (next.radius === undefined && next.venueType === undefined && next.gameType === undefined)
+      if (rawNext.radius === undefined && rawNext.venueType === undefined && rawNext.gameType === undefined)
         return;
+      const next = sanitizePersistedFilterObject(rawNext);
       const newStr = JSON.stringify(next);
       // Ignore our own emission (filterSyncPrevStrRef holds what we last emitted).
       if (newStr === filterSyncPrevStrRef.current) return;
@@ -1151,9 +1160,11 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     const handleStorage = (e) => {
       if (e.key === 'poker-near-me-search-filters' && e.newValue) {
         try {
-          const parsed = JSON.parse(e.newValue);
+          const parsed = parseSanitizedPersistedFilters(e.newValue, null);
+          if (!parsed) return;
+          const sanitizedStr = JSON.stringify(parsed);
           const currentStr = JSON.stringify(filtersRef.current);
-          if (currentStr !== e.newValue) {
+          if (currentStr !== sanitizedStr) {
             setFilters(parsed);
           }
         } catch (err) {
@@ -2223,7 +2234,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         if (nextTier) {
           // Update radius in state, then trigger a re-fetch
           setFilters((prev) => {
-            const updated = { ...prev, radius: nextTier };
+            const updated = sanitizePersistedFilterObject({ ...prev, radius: nextTier });
             // Persist to localStorage immediately
             try {
               localStorage.setItem('poker-near-me-search-filters', JSON.stringify(updated));
@@ -2975,6 +2986,34 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // live-venue search) was removed — search now lives in GlobalSearchOverlay,
   // which does its own fetching. The overlay is wired to page state below
   // (searchQuery / searchHistory / addToSearchHistory).
+
+  // Reset searchQuery on browser bfcache restore (pageshow persisted) and internal sub-tab switch
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onPageShow = (event) => {
+      if (event?.persisted) {
+        setSearchQuery('');
+        setShowGlobalSearch(false);
+      }
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
+
+  const prevTabKeyRef = useRef(null);
+  useEffect(() => {
+    const tabKey = `${activeTab}|${activeEventTab}|${activeMoreTab}|${showLiveTab ? '1' : '0'}`;
+    if (prevTabKeyRef.current === null) {
+      prevTabKeyRef.current = tabKey;
+      return;
+    }
+    if (prevTabKeyRef.current !== tabKey) {
+      prevTabKeyRef.current = tabKey;
+      if (paramsAbsorbed.current && !showGlobalSearch) {
+        setSearchQuery('');
+      }
+    }
+  }, [activeTab, activeEventTab, activeMoreTab, showLiveTab, showGlobalSearch]);
 
   // ═══ DEEP LINK PERSISTENCE: write tab + search to URL (debounced) ═══
   const deepLinkRef = useRef(null);

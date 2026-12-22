@@ -159,25 +159,38 @@ function TokeCalendar({ userId, headerAction = false }) {
     loadEvents();
   }, [loadEvents]);
 
-  // ── Supabase Realtime — debounced auto-refresh ──
+  // ── Supabase Realtime — debounced auto-refresh with self-healing reconnect ──
   useEffect(() => {
     if (!userId) return;
-    const channel = supabase
-      .channel(`toke-calendar-${userId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'dealer_calendar_events',
-          filter: `user_id=eq.${userId}`,
-        },
-        debouncedLoadEvents
-      )
-      .subscribe();
+    let disposed = false;
+    let sub = null;
+    import('../../lib/walletRealtimeResilience.mjs')
+      .then(({ subscribeResilientRealtimeChannel }) => {
+        if (disposed) return;
+        sub = subscribeResilientRealtimeChannel({
+          supabase,
+          isPrivate: true,
+          onReconnect: debouncedLoadEvents,
+          createChannel: (instanceSuffix) =>
+            supabase
+              .channel(`toke-calendar-${userId}-${instanceSuffix}`)
+              .on(
+                'postgres_changes',
+                {
+                  event: '*',
+                  schema: 'public',
+                  table: 'dealer_calendar_events',
+                  filter: `user_id=eq.${userId}`,
+                },
+                debouncedLoadEvents
+              ),
+        });
+      })
+      .catch(() => {});
     return () => {
+      disposed = true;
       clearTimeout(realtimeTimerRef.current);
-      supabase.removeChannel(channel);
+      if (sub) sub.dispose();
     };
   }, [userId, debouncedLoadEvents]);
 

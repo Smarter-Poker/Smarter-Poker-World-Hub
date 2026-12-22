@@ -6,6 +6,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { getStorage } from '../lib/storage';
+import { sanitizePersistedFilterObject } from '../lib/searchInputHardening.mjs';
 
 const useRadarStore = create(
     persist(
@@ -285,10 +286,21 @@ const useRadarStore = create(
         {
             name: 'radar-search-store',
             storage: getStorage(),
+            merge: (persistedState, currentState) => {
+                const persisted = persistedState && typeof persistedState === 'object' ? persistedState : {};
+                return {
+                    ...currentState,
+                    ...persisted,
+                    filters: sanitizePersistedFilterObject({
+                        ...currentState.filters,
+                        ...(persisted.filters || {}),
+                    }),
+                };
+            },
             partialize: (state) => ({
                 mode: state.mode,
                 gameType: state.gameType,
-                filters: state.filters,
+                filters: sanitizePersistedFilterObject(state.filters),
                 userGpsLocation: state.userGpsLocation,
             }),
         }

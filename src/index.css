@@ -756,3 +756,14 @@ img[style*="borderRadius:50%"] {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
 }
+
+/* ── Mobile Search Input Anti-Zoom Law (iOS Safari >= 16px) ─────────────── */
+@media (max-width: 768px) {
+  input[type="search"],
+  input[data-sp-search-input="true"],
+  input[role="searchbox"],
+  input[placeholder*="Search" i],
+  input[aria-label*="Search" i] {
+    font-size: max(16px, 1rem) !important;
+  }
+}

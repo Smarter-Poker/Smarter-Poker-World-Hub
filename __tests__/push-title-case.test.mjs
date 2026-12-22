@@ -145,6 +145,12 @@ test('a token containing a digit is a name and is left exactly as written', () =
   assert.equal(toTitleCase('table a1b2c3 stalled'), 'Table a1b2c3 Stalled');
   // And a plain word that merely SITS beside a number is still a word.
   assert.equal(toTitleCase('3 tables stalled'), '3 Tables Stalled');
+  // All-letter hex git SHAs in parentheses and bracketed entity tags survive untouched.
+  assert.equal(toTitleCase('merged at dec 21 (abcdefab).'), 'Merged At Dec 21 (abcdefab).');
+  assert.equal(
+    toTitleCase('slowest phase: load inputs [table aabbccdd] [tournament eeffbeef]'),
+    'Slowest Phase: Load Inputs [Table aabbccdd] [Tournament eeffbeef]'
+  );
 });
 
 test('the two service workers render a notification identically', () => {

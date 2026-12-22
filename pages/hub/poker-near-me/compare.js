@@ -378,6 +378,15 @@ export default function PokerRoomComparePage({
   };
 
   const handlePickerKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      if (searchTerm) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSearchTerm('');
+      }
+      setActiveSuggestionIdx(-1);
+      return;
+    }
     if (!searchMatches.length) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -388,9 +397,6 @@ export default function PokerRoomComparePage({
     } else if (e.key === 'Enter' && activeSuggestionIdx >= 0 && searchMatches[activeSuggestionIdx]) {
       e.preventDefault();
       handleAddVenue(searchMatches[activeSuggestionIdx]);
-    } else if (e.key === 'Escape') {
-      setSearchTerm('');
-      setActiveSuggestionIdx(-1);
     }
   };
 
@@ -571,6 +577,8 @@ export default function PokerRoomComparePage({
               <input
                 id="pnm-cmp-search"
                 type="search"
+                autoComplete="off"
+                spellCheck={false}
                 role="combobox"
                 aria-expanded={searchMatches.length > 0}
                 aria-controls="pnm-cmp-suggestions-list"

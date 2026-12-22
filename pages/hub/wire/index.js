@@ -575,6 +575,9 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                                 type="search"
                                 value={searchQuery}
                                 onChange={(ev) => setSearchQuery(ev.target.value)}
+                                autoComplete="off"
+                                spellCheck={false}
+                                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                                 placeholder="Search Editions, Headlines Or Topics"
                                 aria-label="Search Editions, Headlines Or Topics"
                                 style={{
@@ -584,7 +587,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                                     borderRadius: 0,
                                     padding: '11px 16px',
                                     color: '#ffffff',
-                                    fontSize: '14px',
+                                    fontSize: '16px',
                                     outline: 'none',
                                 }}
                             />

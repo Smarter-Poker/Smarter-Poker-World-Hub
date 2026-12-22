@@ -13,7 +13,8 @@ import {
   inspectCommerceRequestRecovery,
   replaceCommerceRequestId,
 } from '../../../src/lib/store/checkoutIntentStore';
-import { broadcastSync } from '../../../src/lib/broadcastSync';
+import { broadcastSync, BROADCAST_TAB_ID } from '../../../src/lib/broadcastSync';
+import { createWalletSyncEnvelope } from '../../../src/lib/walletBalanceAuthority.mjs';
 import { marketplaceCopy } from '../../../src/lib/store/marketplaceCopy';
 import { boundedCommerceFetch } from '../../../src/lib/store/boundedCommerceFetch';
 import { resolveClubShopProductArt } from '../../../src/lib/store/clubShopProductArt';
@@ -674,7 +675,15 @@ export default function ClubShopItemDetail({ routeItemId = null }) {
             },
           })
         );
-        broadcastSync('smarter_poker_diamond_sync', 'refresh');
+        broadcastSync(
+          'smarter_poker_diamond_sync',
+          createWalletSyncEnvelope({
+            userId: expectedAccountId,
+            balance: verifiedPurchase.newBalance,
+            action: 'club_shop_item_purchase',
+            tabId: BROADCAST_TAB_ID,
+          })
+        );
         setState({
           kind: 'complete',
           message: recoveryRetired
@@ -1019,7 +1028,15 @@ export default function ClubShopItemDetail({ routeItemId = null }) {
                     },
                   })
                 );
-                broadcastSync('smarter_poker_diamond_sync', 'refresh');
+                broadcastSync(
+                  'smarter_poker_diamond_sync',
+                  createWalletSyncEnvelope({
+                    userId: expectedAccountId,
+                    balance: verifiedWalletBalance,
+                    action: 'club_shop_checkout_status',
+                    tabId: BROADCAST_TAB_ID,
+                  })
+                );
               }
               if (receipt.redemptionStatus === 'needs_review') {
                 setState({

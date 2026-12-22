@@ -35,11 +35,15 @@ import {
     ACTIVE_OPERATIONAL_ALERT_REFRESH_MS,
     enrichOperationalResolution,
     HANDLED_OPERATIONAL_ALERT_SOURCES,
+    MAX_UNKNOWN_ALERT_POLL_ATTEMPTS,
     OWNER_PAGE_ALERT_SOURCES,
     unresolvedOwnerOperationalAlertIds,
 } from '../src/lib/notifications/operationalResolution.mjs';
 import { createJoinRefresh } from '../src/lib/notifications/feedSync.mjs';
-import { formatNotificationDisplayText } from '../src/lib/notifications/operationalCopy.mjs';
+import {
+    enforceNotificationTitleCase,
+    formatNotificationDisplayText,
+} from '../src/lib/notifications/operationalCopy.mjs';
 import { OWNER_OPERATIONAL_ID } from '../src/lib/notifications/ownerOperationalClassifier.mjs';
 import { notificationMessageText } from '../src/lib/notificationMessageText.mjs';
 import { resolveNotificationRoute } from '../src/lib/notificationRoute.js';
@@ -299,26 +303,67 @@ test('WH-RC1b: all 10 fn_ca_owner_page_kind operational alert sources resolve cl
     });
 });
 
-test('WH-RC2: operational snake_case tokens humanise cleanly and digit/plural tokens are never mangled across feed, client, and bell', () => {
+test('WH-RC2: operational snake_case tokens humanise cleanly and identifiers/acronyms/magnitudes/filenames are never mangled across feed, client, and bell', () => {
     const start = FEED_SRC.indexOf('function enforceTitleCase');
     const end = FEED_SRC.indexOf('// ── Server-side in-memory TTL cache', start);
     assert.ok(start > -1 && end > start, 'enforceTitleCase block must remain bounded in feed.js');
-    const { enforceTitleCase, formatOperationalFeedText } = new Function(
-        `${FEED_SRC.slice(start, end)}; return { enforceTitleCase, formatOperationalFeedText };`
+    const enforceTitleCase = new Function(
+        `${FEED_SRC.slice(start, end)}; return enforceTitleCase;`
     )();
 
+    assert.match(
+        FEED_SRC,
+        /import\s*\{\s*formatNotificationDisplayText\s*\}\s*from\s*'\.\.\/\.\.\/\.\.\/src\/lib\/notifications\/operationalCopy\.mjs'/,
+        'feed.js must import formatNotificationDisplayText directly from operationalCopy.mjs (no inline fork)'
+    );
     assert.deepEqual([...OWNER_PAGE_ALERT_SOURCES].sort(), [...REQUIRED_OWNER_PAGE_SOURCES].sort());
 
-    // Exact parity between feed.js server copy helper and shared client/bell operationalCopy.mjs:
-    for (const [text, type, data] of [
-        ['tournament all_in_showdown hands delayed', 'system', { source: 'owner-real-alert' }],
-        ['Alert fn_ca_hand_gap_watch on accounts.hetzner.com saw showdown_river_chips...', 'system', { alert: 'fn_ca_hand_gap_watch' }],
-        ['All_In_Showdown at https://smarter.poker/hub/club_arena/table_1 and /api/hand_gap', 'system', {}],
-        ['A_100% Joined North Club.', 'member_joined', {}],
-        ['@poker_king_99 liked your post', 'like', {}],
+    // Exact parity between feed.js enforceTitleCase and shared operationalCopy.mjs enforceNotificationTitleCase:
+    for (const sample of [
+        'production serves main exactly (a224b68ae).',
+        'merged at dec 21 06:50 central (abcdefab).',
+        'top slow phase: Load Next Hand Inputs [table aabbccdd] [tournament eeffbeef]',
+        'top tournament: Nightly $35K GTD ($100K Guarantee, 5X Stack).',
+        '20261221125000_balancer_board_rpc_cron_stagger_and_gap_watch.sql merged at dec 21 06:50 central (abcdefab)',
+        'open accounts.hetzner.com. host ca-static.smarter.poker.',
+        'inspect https://smarter.poker/hub/club-arena/table/abcdef12-3456-7890-abcd-ef1234567890?raw_key=keep_me',
+        '3 zombie subscription(s) across 1 user(s) cannot receive push',
+        '(recommended) check your VIP status in 6-max',
     ]) {
-        assert.equal(formatOperationalFeedText(text, type, data), formatNotificationDisplayText(text, type, data));
+        assert.equal(enforceTitleCase(sample), enforceNotificationTitleCase(sample), `title-case drift on: ${sample}`);
     }
+
+    // Backticks, key=value pairs, and curly quotes humanise snake_case while URL query strings stay untouched:
+    assert.equal(
+        formatNotificationDisplayText(
+            'Slowest `load_next_hand_inputs` phase=operator_floor_boundary “all_in_showdown” at https://smarter.poker/api/test?shape=all_in_showdown',
+            'system',
+            { source: 'owner-real-alert' }
+        ),
+        'Slowest `Load Next Hand Inputs` phase=Operator Floor Boundary “All-In Showdown” at https://smarter.poker/api/test?shape=all_in_showdown'
+    );
+
+    // Phase 3 typography & identifier preservation laws:
+    assert.equal(
+        enforceTitleCase('top slow phase: Load Next Hand Inputs [table aabbccdd] [tournament eeffbeef]'),
+        'Top Slow Phase: Load Next Hand Inputs [Table aabbccdd] [Tournament eeffbeef]'
+    );
+    assert.equal(
+        enforceTitleCase('merged at dec 21 06:50 central (abcdefab).'),
+        'Merged At Dec 21 06:50 Central (abcdefab).'
+    );
+    assert.equal(
+        enforceTitleCase('top tournament: Nightly $35K GTD ($100M series, 5X stack).'),
+        'Top Tournament: Nightly $35K GTD ($100M Series, 5X Stack).'
+    );
+    assert.equal(
+        enforceTitleCase('20261221125000_balancer_board_rpc_cron_stagger_and_gap_watch.sql still not installed on accounts.hetzner.com.'),
+        '20261221125000_balancer_board_rpc_cron_stagger_and_gap_watch.sql Still Not Installed On accounts.hetzner.com.'
+    );
+    assert.equal(
+        enforceTitleCase('open https://smarter.poker/hub/club-arena/table/abcdef12-3456-7890-abcd-ef1234567890 now'),
+        'Open https://smarter.poker/hub/club-arena/table/abcdef12-3456-7890-abcd-ef1234567890 Now'
+    );
 
     // Exact production screenshot body (`public.notifications` id 8872bb9d-7986-4151-a8e8-614843ea790a):
     const rawScreenshotMessage =
@@ -369,10 +414,138 @@ test('WH-RC2: operational snake_case tokens humanise cleanly and digit/plural to
         'player handles with underscores must never be rewritten'
     );
 
-    // Sibling surfaces wired: list.js enriches operational resolution and NotificationBell + HubNotificationsFeed format operational copy.
+    // Sibling surfaces wired: list.js enriches operational resolution + routes + copy, and NotificationBell + HubNotificationsFeed format operational copy.
     assert.match(LIST_SRC, /enrichOperationalResolution/, 'pages/api/notifications/list.js must enrich operational resolution');
+    assert.match(LIST_SRC, /resolveNotificationRoute/, 'pages/api/notifications/list.js must resolve notification routes');
+    assert.match(LIST_SRC, /formatNotificationDisplayText/, 'pages/api/notifications/list.js must format operational display text');
     assert.match(BELL_SRC, /formatNotificationDisplayText/, 'NotificationBell.js must format operational display text');
     assert.match(HUB_FEED_SRC, /formatNotificationDisplayText/, 'HubNotificationsFeed.jsx Realtime INSERT must format operational display text');
+});
+
+test('WH-P3 (Phase 3): firing alertmanager alerts report open, Go zero-time in-place closures resolve, engine-alerts-updates match, aged_out_unverified stays open, and unknown polling backs off', async () => {
+    const tStarts = '2026-12-18T10:58:52.313Z';
+    const tTouched = '2026-12-18T16:25:02.717087+00:00';
+    const tResolved = '2026-12-21T04:00:00.000Z';
+    const episodeId = 'a1b2c3d4-e5f6-4789-8012-34567890abcd';
+    const agedIncidentId = uuid(301);
+
+    const { db } = makeResolutionDb({
+        operational_alert_events: [
+            // 1) Actively firing alertmanager alert (no recovery twin yet) -> MUST be 'open', never 'unknown'.
+            {
+                id: 501,
+                source: 'alertmanager',
+                alertname: 'EngineDown',
+                status: 'firing',
+                payload: { alert: { fingerprint: 'fp-firing', startsAt: tStarts, endsAt: '0001-01-01T00:00:00Z' } },
+            },
+            // 2) Live row 458413 shape: in-place twin-closed alertmanager row whose stored alert.endsAt is Go zero-time.
+            {
+                id: 458413,
+                source: 'alertmanager',
+                alertname: 'EngineRestartedOutsideTheBreak',
+                status: 'resolved',
+                payload: { alert: { fingerprint: '741ea22331b3fad6', startsAt: tStarts, endsAt: '0001-01-01T00:00:00Z' } },
+                received_at: '2026-12-18T16:18:19.028494+00:00',
+                last_received_at: '2026-12-18T16:18:19.028495+00:00',
+                investigation_status: 'informational',
+                investigation_touched_at: tTouched,
+            },
+            // 3) engine-alerts-backfill resolved via an `engine-alerts-updates` twin row.
+            {
+                id: 503,
+                source: 'engine-alerts-backfill',
+                alertname: 'ClubArenaEngineKillStorm',
+                status: 'firing',
+                payload: { original_event: { starts_at: tStarts, labels: { engine_alert_episode_id: episodeId } } },
+            },
+            {
+                id: 5039,
+                source: 'engine-alerts-updates',
+                alertname: 'ClubArenaEngineKillStorm',
+                status: 'resolved',
+                payload: { original_event: { resolved_at: tResolved, labels: { engine_alert_episode_id: episodeId } } },
+            },
+            // 4) ca_drift_incidents closed with `aged_out_unverified` while inbox row stays firing -> MUST remain 'open'.
+            {
+                id: 504,
+                source: 'owner-operational-notifications',
+                alertname: 'financial_incident:Unverified Drift',
+                status: 'firing',
+                payload: { original_notification: { user_id: OWNER_OPERATIONAL_ID, data: { incident_id: agedIncidentId } } },
+            },
+        ],
+        ca_drift_incidents: [
+            { id: agedIncidentId, status: 'resolved', closure_basis: 'aged_out_unverified', resolved_at: tResolved },
+        ],
+    });
+
+    const rows = [
+        [501, 'EngineDown'],
+        [458413, 'EngineRestartedOutsideTheBreak'],
+        [503, 'ClubArenaEngineKillStorm'],
+        [504, 'financial_incident:Unverified Drift'],
+    ].map(([inboxId, alert], idx) => ({
+        id: uuid(700 + idx),
+        user_id: OWNER_OPERATIONAL_ID,
+        type: 'system',
+        title: `Row ${inboxId}`,
+        actor_name: `Row ${inboxId}`,
+        message: 'Body',
+        read: false,
+        data: { source: 'owner-real-alert', inbox_id: inboxId, alert },
+    }));
+
+    const out = await enrichOperationalResolution(db, rows, OWNER_OPERATIONAL_ID);
+    assert.deepEqual(out[0].operationalResolution, { status: 'open' });
+    assert.deepEqual(out[1].operationalResolution, { status: 'resolved', resolvedAt: tTouched });
+    assert.equal(out[1].title, 'Row 458413 (Resolved)');
+    assert.deepEqual(out[2].operationalResolution, { status: 'resolved', resolvedAt: tResolved });
+    assert.deepEqual(out[3].operationalResolution, { status: 'open' });
+
+    // Bounded `unknown` polling backoff:
+    const nowMs = Date.parse('2026-12-22T00:00:00.000Z');
+    const pollCandidates = [
+        {
+            id: uuid(801),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            created_at: '2026-12-21T23:50:00.000Z',
+            data: { source: 'owner-real-alert', inbox_id: 801 },
+            operationalResolution: { status: 'unknown' },
+            _unknownPollCount: MAX_UNKNOWN_ALERT_POLL_ATTEMPTS - 1,
+        },
+        {
+            id: uuid(802),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            created_at: '2026-12-21T23:50:00.000Z',
+            data: { source: 'owner-real-alert', inbox_id: 802 },
+            operationalResolution: { status: 'unknown' },
+            _unknownPollCount: MAX_UNKNOWN_ALERT_POLL_ATTEMPTS,
+        },
+        {
+            id: uuid(803),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            created_at: '2026-12-19T00:00:00.000Z',
+            data: { source: 'owner-real-alert', inbox_id: 803 },
+            operationalResolution: { status: 'unknown' },
+        },
+        {
+            id: uuid(804),
+            user_id: OWNER_OPERATIONAL_ID,
+            type: 'system',
+            created_at: '2026-12-19T00:00:00.000Z',
+            data: { source: 'owner-real-alert', inbox_id: 804 },
+            operationalResolution: { status: 'open' },
+        },
+    ];
+    assert.deepEqual(
+        unresolvedOwnerOperationalAlertIds(pollCandidates, OWNER_OPERATIONAL_ID, { nowMs }),
+        [uuid(801), uuid(804)],
+        'unknown rows past max attempts or >24h old stop polling while open rows keep polling'
+    );
 });
 
 test('WH-RC3 (Item 12): fail-closed fn_ca_owner_page_kind SQL snapshot parity with OWNER_PAGE_ALERT_SOURCES and explicit resolvers', async () => {

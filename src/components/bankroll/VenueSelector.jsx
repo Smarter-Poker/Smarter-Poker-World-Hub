@@ -231,8 +231,17 @@ export default function VenueSelector({ inputId, value, venueType, onChange, use
                 <input
                     id={inputId}
                     type="text"
+                    autoComplete="off"
+                    spellCheck={false}
                     value={searchQuery}
                     onChange={handleInputChange}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Escape' && searchQuery) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleInputChange({ target: { value: '' } });
+                        }
+                    }}
                     onFocus={() => {
                         if (suggestions.length > 0) setShowSuggestions(true);
                     }}
@@ -392,7 +401,7 @@ const styles = {
     input: {
         width: '100%',
         padding: '10px 12px',
-        fontSize: 14,
+        fontSize: 16,
         background: 'rgba(255,255,255,0.15)',
         border: '2px solid rgba(255,255,255,0.1)',
         borderRadius: 8,

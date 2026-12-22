@@ -46,7 +46,7 @@ import { fileURLToPath } from 'node:url';
 import {
     rateLimit, LIMITS, applyDurableRateLimit, installSigningKeys, resetSigningKeysForTest, resetRateLimitCountsForTest, verifiedAccountId,
 } from '../src/lib/apiRateLimit.js';
-import { countedCaller } from '../src/lib/requestPace/sharedAddressRoom.mjs';
+import { countedCaller, SIGNED_OUT_ROOM_PEOPLE } from '../src/lib/requestPace/sharedAddressRoom.mjs';
 import * as continuity from '../src/lib/messenger/continuityBudget.mjs';
 import * as sends from '../src/lib/messenger/sendBudget.mjs';
 import * as trivia from '../src/lib/trivia/requestBudget.mjs';
@@ -282,10 +282,9 @@ const SURFACES = [
     pacedRow(paced.TOURNAMENT_ALERTS_SAVE, 'pages/api/poker/tournament-alerts.js', '/api/poker/tournament-alerts'),
     pacedRow(paced.TRAINING_PREFERENCES_SAVE, 'pages/api/training/preferences.js', '/api/training/preferences'),
     pacedRow(paced.TOOL_RECORDS_SAVE, 'pages/api/training/tool-records.js', '/api/training/tool-records'),
-    // Left at one person on purpose (2026-12-21): this cap guards against code
-    // guessing and every check is counted before the code is looked up, so a
-    // bigger room would be more guesses. See the database-counted test below.
-    pacedRow(paced.PROMO_CODE_CHECK, 'pages/api/promo/validate-promo-code.js', '/api/promo/validate-promo-code', { signedOut: { people: 1, stated: null } }),
+    // A room since 2026-12-21: wrong codes are now counted on their own in the
+    // database, so a room checking a real code is no longer more guesses.
+    pacedRow(paced.PROMO_CODE_CHECK, 'pages/api/promo/validate-promo-code.js', '/api/promo/validate-promo-code', room(paced.PROMO_CODE_CHECK, 'PROMO_CODE_CHECK.room')),
 ];
 
 // ── people ──────────────────────────────────────────────────────────────────
@@ -487,19 +486,17 @@ test('database-counted caps: signed-in people are counted by account, and signed
     }
     assert.equal(await applyDurableRateLimit(newsletter, quietRes(), limit), false, 'newsletter: one more than the room allowance is refused');
 
-    // FINDING (2026-12-21), deliberately NOT given a room: the promo check file
-    // says "one person needs a few" and states no number of people. Every check
-    // is counted BEFORE the code is looked up, hit or miss, because a check
-    // that finds a real code must also be refused once an address is over its
-    // guessing allowance. Letting a room's checks of one real code skip the
-    // allowance needs the database to answer "would this be over?" without
-    // counting it (or to count distinct codes per address); the only durable
-    // counter today, check_rate_limit_strict, always counts. Raising the cap
-    // instead would be more guesses per address. The cap itself is pinned here.
+    // The promo check (2026-12-21): every check from one address shares a
+    // ceiling sized for the room, and only codes that do not exist are counted
+    // as guesses, in their own counter, also sized for the room.
     const promoCheck = durableCounter();
     const check = promo.promoCheckLimit('a:one-room');
-    for (let i = 1; i <= promo.PROMO_CHECKS_PER_WINDOW; i++) assert.equal(await applyDurableRateLimit(promoCheck, quietRes(), check), true);
-    assert.equal(await applyDurableRateLimit(promoCheck, quietRes(), check), false);
+    const perPerson = promo.PROMO_CHECKS_PER_PERSON;
+    for (let person = 1; person <= SIGNED_OUT_ROOM_PEOPLE; person++) {
+        for (let i = 1; i <= perPerson; i++) assert.equal(await applyDurableRateLimit(promoCheck, quietRes(), check), true, `promo check: person ${person} in one room`);
+    }
+    assert.equal(await applyDurableRateLimit(promoCheck, quietRes(), check), false, 'promo check: one more than the room is refused');
+    assert.equal(promo.PROMO_WRONG_GUESSES_PER_WINDOW, promo.PROMO_WRONG_GUESSES_PER_PERSON * SIGNED_OUT_ROOM_PEOPLE, 'wrong codes: a room of people typing');
     assert.equal(promo.promoCheckLimit(null).key, null, 'an address that cannot be named is refused, never uncounted');
 });
 

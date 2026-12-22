@@ -709,7 +709,15 @@ export default function HomeGamesPage() {
                                     placeholder="Search Home Games..."
                                     value={searchQuery}
                                     onChange={handleSearchChange}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Escape' && searchQuery) {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            setSearchQuery('');
+                                        }
+                                    }}
                                     autoComplete="off"
+                                    spellCheck={false}
                                     aria-label="Search Home Games"
                                 />
                             </form>                    </header>

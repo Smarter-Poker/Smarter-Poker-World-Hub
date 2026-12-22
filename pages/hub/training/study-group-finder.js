@@ -353,6 +353,9 @@ export default function StudyGroupFinderPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }}
             placeholder="Search groups by name, focus, or tool..."
             aria-label="Search Study Groups"
             className={st.input}

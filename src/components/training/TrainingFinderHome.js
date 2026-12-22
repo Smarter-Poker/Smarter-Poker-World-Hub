@@ -65,7 +65,7 @@ export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, o
         <label className={styles.search}>
           <Search size={20} aria-hidden="true" />
           <input type="search" aria-label="Search all training games" placeholder={`Search All ${countLabel(games.length, 'Game')}`}
-            value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" />
+            value={query} onChange={event => setQuery(event.target.value)} spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }} autoComplete="off" />
         </label>
         {searching && (
           <p role="status" className={styles.count}>

@@ -577,7 +577,10 @@ function FriendsModal({ isOpen, onClose, profileId, profileName, currentUserId, 
           {visibleTabs.map((tab) => (
             <button
               key={tab.key}
-              onClick={() => setModalTab(tab.key)}
+              onClick={() => {
+                setModalTab(tab.key);
+                setSearchQuery('');
+              }}
               style={{
                 padding: '12px 16px',
                 border: 'none',
@@ -603,13 +606,16 @@ function FriendsModal({ isOpen, onClose, profileId, profileName, currentUserId, 
             placeholder="Search friends..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
             style={{
               width: '100%',
               padding: '10px 14px',
               borderRadius: 24,
               border: `1px solid ${C.border}`,
               background: C.bg,
-              fontSize: 15,
+              fontSize: 16,
               outline: 'none',
               boxSizing: 'border-box',
             }}

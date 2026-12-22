@@ -57,7 +57,7 @@ export default async function handler(req, res) {
       chips,
       clubName: 'KINGS CLUB',
       clubCode: 25450,
-      clubLobbyUrl: '/hub/club-arena/club/a41434bb-8d0c-400a-8f0d-e8b3d65afed4?welcome=chips',
+      clubLobbyUrl: '/hub/club-arena/clubs/a41434bb-8d0c-400a-8f0d-e8b3d65afed4?welcome=chips',
       inviteCode,
       claimUrl: `/i/${encodeURIComponent(inviteCode)}`,
     });

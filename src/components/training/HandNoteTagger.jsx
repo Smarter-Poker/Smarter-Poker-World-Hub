@@ -110,10 +110,13 @@ export default function HandNoteTagger() {
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
           <input
             value={searchText} onChange={e => setSearchText(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (searchText)) { e.preventDefault(); e.stopPropagation(); setSearchText(''); } }}
             placeholder="Search hands, notes, positions..."
             style={{
               flex: 1, padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.1)',
-              background: 'rgba(0,0,0,0.3)', color: '#f1f5f9', fontSize: 12,
+              background: 'rgba(0,0,0,0.3)', color: '#f1f5f9', fontSize: 16,
             }}
           />
           <button onClick={() => setFilterStarred(!filterStarred)} style={{

@@ -433,7 +433,9 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
 
     useEffect(() => {
         if (!user?.id) return;
-        const cleanupVipSync = listenBroadcast('smarter_poker_vip_sync', () => {
+        const cleanupVipSync = listenBroadcast('smarter_poker_vip_sync', (msg) => {
+            if (msg && typeof msg === 'object' && msg.userId && msg.userId !== user.id) return;
+            if (identityRef.current.id !== user.id) return;
             fetchVipStatus(user.id);
         });
         return () => cleanupVipSync();

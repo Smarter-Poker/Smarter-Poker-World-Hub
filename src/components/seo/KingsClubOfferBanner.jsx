@@ -123,7 +123,13 @@ export default function KingsClubOfferBanner() {
       if (resp.ok || resp.status === 409) {
         pendingChipOfferReader.forget();
         setOffer(null);
-        router.push(offer.clubLobbyUrl || '/hub/club-arena/club/a41434bb-8d0c-400a-8f0d-e8b3d65afed4?welcome=chips');
+        const dest = (offer.clubLobbyUrl || '/hub/club-arena/clubs/a41434bb-8d0c-400a-8f0d-e8b3d65afed4?welcome=chips')
+          .replace(/^\/hub\/club-arena\/club\//, '/hub/club-arena/clubs/');
+        if (dest.startsWith('/hub/club-arena')) {
+          window.location.assign(dest);
+        } else {
+          router.push(dest);
+        }
         return;
       }
     } catch (_) {

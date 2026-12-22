@@ -256,6 +256,9 @@ export default function GlossaryPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }}
             placeholder="Search Terms..."
             aria-label="Search Glossary Terms"
             type="search"

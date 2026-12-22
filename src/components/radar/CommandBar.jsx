@@ -120,6 +120,9 @@ export default function CommandBar() {
                             placeholder="ZIP, City, Or Casino Name..."
                             value={searchInput}
                             onChange={(e) => handleSearchInput(e.target.value)}
+                            autoComplete="off"
+                            spellCheck={false}
+                            onKeyDown={(e) => { if (e.key === 'Escape' && (searchInput)) { e.preventDefault(); e.stopPropagation(); handleSearchInput(''); } }}
                         />
                         {inputType && (
                             <span className="input-type-badge">{inputType.toUpperCase()}</span>

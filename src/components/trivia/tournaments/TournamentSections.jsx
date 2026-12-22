@@ -1020,7 +1020,7 @@ export function TournamentFieldList({ field, loading, error, query, onQuery, onS
         <section className="tt-field tt-section" aria-labelledby="tt-field-title">
             <div className="tt-section-head"><h2 id="tt-field-title" className="tc-label">Searchable Field</h2><span className="tc-ink--muted">{exactDiamonds(total)} Players</span></div>
             <form className="tt-field-search" onSubmit={event => { event.preventDefault(); onSearch(); }}>
-                <label className="tt-search"><span>Player Name</span><input value={query} onChange={event => onQuery(event.target.value)} placeholder="Search The Field" /></label>
+                <label className="tt-search"><span>Player Name</span><input value={query} onChange={event => onQuery(event.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); onQuery(''); } }} placeholder="Search The Field" /></label>
                 <TriviaGlassAction label="Search Field" disabled={loading} onClick={onSearch} />
             </form>
             {loading ? <TournamentStateBanner title="Loading Field" message="Reading The Server Roster." tone="muted" /> : null}

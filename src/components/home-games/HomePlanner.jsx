@@ -61,7 +61,7 @@ function GameNotes({row,save,game}) {
     </form>}
     {!game && channel==='game' && <p>Choose A Game For Its Discussion.</p>}
     {game && !row.active && channel==='game' && <p>Archived Discussion</p>}
-    <label>Search Recent Messages<input type="search" value={filter} onChange={e=>search(e.target.value)}/></label>
+    <label>Search Recent Messages<input type="search" value={filter} onChange={e=>search(e.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (filter)) { e.preventDefault(); e.stopPropagation(); search(''); } }}/></label>
     {!visible.length && <p>No Matching Messages</p>}
     {visible.map(m=><article key={m.id}>
       <b>{m.pinned?'Pinned · ':''}{m.author||'Player'} · {new Date(m.created_at).toLocaleString()}</b>
