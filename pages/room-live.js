@@ -4,6 +4,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import { bufferedCamera, cameraConstraints, readFloor } from '../src/lib/roomCameraMedia.mjs';
 import { getAuthUserId, getFreshAccessToken } from '../src/lib/authUtils';
+import { createThrottleGate, retryAfterMs } from '../src/lib/retryAfter.mjs';
 
 async function request(scope, action, consent = false) {
   const controller = new AbortController();
@@ -44,7 +45,12 @@ async function send(scope, action, consent, signal) {
     body: JSON.stringify({ ...scope, action, consent }),
   });
   const result = await response.json();
-  if (!response.ok) throw Object.assign(new Error(result.error || 'Could Not Open The Camera.'), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(result.error || 'Could Not Open The Camera.'), {
+    status: response.status,
+    // A refused check counts against the same allowance, so the next one waits
+    // as long as the server said.
+    waitMs: response.status === 429 ? retryAfterMs(response, result) : 0,
+  });
   return result;
 }
 
@@ -73,6 +79,7 @@ function Camera({ group, venue, mode }) {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
   const [failure, setFailure] = useState(null);
+  const [checks] = useState(() => createThrottleGate());
   const [state, setState] = useState('Loading');
   const [consent, setConsent] = useState(false);
   const [front, setFront] = useState(false);
@@ -119,6 +126,7 @@ function Camera({ group, venue, mode }) {
   function stop(message = '', err = null) {
     close();
     setError(message);
+    checks.close(err?.waitMs);
     setFailure(err && failureOf(err));
     setConsent(false);
     setPaused(false);
@@ -215,14 +223,15 @@ function Camera({ group, venue, mode }) {
       // A network failure clears sensitive details. Coming online can
       // re-open status only, never resume video or turn the camera on.
       if (state !== 'Stopped') return;
-      window.addEventListener('online', inspect);
+      const online = () => { if (checks.isOpen()) inspect(); };
+      window.addEventListener('online', online);
       // One failed check must not end the checks: a wall TV has nobody there to
       // press Refresh. Private details stay cleared until a check succeeds.
       const current = session.current;
       let disposed = false;
       let pending = false;
       async function recheck() {
-        if (pending || disposed || document.hidden || current !== session.current) return;
+        if (pending || disposed || document.hidden || !checks.isOpen() || current !== session.current) return;
         pending = true;
         try {
           const next = await request(scope, 'inspect');
@@ -232,14 +241,18 @@ function Camera({ group, venue, mode }) {
           setInfo(next);
           setState(next.live ? 'Camera Live' : 'Camera Off');
         } catch (err) {
-          if (!disposed && current === session.current) { setError(err.message); setFailure(failureOf(err)); }
+          if (!disposed && current === session.current) {
+            checks.close(err.waitMs);
+            setError(err.message);
+            setFailure(failureOf(err));
+          }
         } finally { pending = false; }
       }
       const timer = failure?.retry ? window.setInterval(recheck, 8000) : null;
       return () => {
         disposed = true;
         if (timer) window.clearInterval(timer);
-        window.removeEventListener('online', inspect);
+        window.removeEventListener('online', online);
       };
     }
     const current = session.current;

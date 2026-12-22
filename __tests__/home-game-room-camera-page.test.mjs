@@ -20,6 +20,7 @@ const compile = (source) => {
   const ts = require('typescript');
   return ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
 };
+const helpers = { '../src/lib/retryAfter.mjs': await import('../src/lib/retryAfter.mjs') };
 const RETRY = 'Could Not Verify Room Access Or Camera Status. Try Again.';
 
 async function page({ token = 'token', account = 'viewer', answer = {}, query = { group: 'g' } } = {}) {
@@ -52,13 +53,13 @@ async function page({ token = 'token', account = 'viewer', answer = {}, query = 
     const { action } = JSON.parse(options.body);
     state.requests.push(action);
     if (state.down) throw new TypeError('Load failed');
-    if (state.status !== 200) return { ok: false, status: state.status, json: async () => ({ error: state.status === 401 ? 'Sign In First.' : RETRY }) };
+    if (state.status !== 200) return { ok: false, status: state.status, headers: new Headers(state.status === 429 ? { 'Retry-After': '30' } : {}), json: async () => ({ error: state.status === 401 ? 'Sign In First.' : RETRY }) };
     return { ok: true, status: 200, json: async () => ({ host: state.host, live: state.live, title: 'Friday Game', binding: { session: 's', publisher: false } }) };
   };
   const module = { exports: {} };
   const listeners = { addEventListener() {}, removeEventListener() {} };
   new Function('require', 'module', 'exports', 'window', 'navigator', 'fetch', 'document', compile(read('pages/room-live.js')))(
-    (key) => mocks[key] || require(key), module, module.exports,
+    (key) => mocks[key] || (key.startsWith('../src/') ? helpers[key] : require(key)), module, module.exports,
     { ...listeners, setInterval: (fn) => { timers.add(fn); return fn; }, clearInterval: (fn) => timers.delete(fn) }, {}, fetcher, listeners);
   let tree;
   // A concurrent root, as Next.js mounts it, so updates batch as they do live.
@@ -134,7 +135,7 @@ test('a camera that really stops, before or during a reconnect, still ends the s
 });
 
 test('one failed status check clears the details but never ends the checks', async () => {
-  for (const failure of [{ status: 503 }, { status: 429 }, { down: true }]) {
+  for (const failure of [{ status: 503 }, { down: true }]) {
     const ui = await page();
     assert.match(ui.status(), /^Camera Live/);
     Object.assign(ui.state, failure);
@@ -157,6 +158,26 @@ test('one failed status check clears the details but never ends the checks', asy
   assert.match(refused.status(), /^Stopped/);
   assert.equal(refused.pollers(), 0);
   await refused.close();
+});
+
+test('a refused check (429) waits as long as the server said, then comes back by itself', async (t) => {
+  let clock = Date.now();
+  t.mock.method(Date, 'now', () => clock);
+  const ui = await page();
+  ui.state.status = 429;
+  await ui.poll();
+  assert.match(ui.status(), /^Stopped/);
+  assert.equal(ui.pollers(), 1, 'still checking');
+  const sent = ui.state.requests.length;
+  ui.state.status = 200;
+  clock += 29_000;
+  await ui.poll();
+  assert.equal(ui.state.requests.length, sent, 'nothing is sent before the wait is over');
+  clock += 1_000;
+  await ui.poll();
+  assert.equal(ui.state.requests.length, sent + 1);
+  assert.match(ui.status(), /^Camera Live/);
+  await ui.close();
 });
 
 test('a signed-out visitor is offered the sign-in, and it returns to this room', async () => {
