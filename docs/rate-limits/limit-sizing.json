@@ -140,7 +140,7 @@
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/analytics/invite-funnel.js": {
-      "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+      "{ ...LIMITS.write, sampled: true }": "Sized for one address opening invites, 30 step beacons a minute. Nobody waits on a beacon, so past the cap it is sampled (202, not stored), never refused."
     },
     "pages/api/assistant/archetypes.js": {
       "LIMITS.read || { max: 60, windowMs: 60_000 }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
@@ -437,9 +437,6 @@
     "pages/api/commander/home-games/groups/[id]/posts.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading or saving or sending by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
-    "pages/api/commander/home-games/join/[code].js": {
-      "LIMITS.auth": "Sized for one person (a verified sign-in is counted by account, anyone else by address) signing in or proving who they are by hand; generic LIMITS.auth 10 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
     "pages/api/commander/tournaments/[[...path]].js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading or saving or sending by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; route's timed caller, settled in the timed-callers law: clock page reads the tournament and its clock every 15 s (8), my-status every 30 s (2) (worst 10 a minute)"
     },
@@ -670,9 +667,6 @@
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/messenger/mark-all-read.js": {
-      "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
-    "pages/api/messenger/mark-read.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/messenger/notice-board.js": {
@@ -1536,9 +1530,6 @@
       "req.method === 'GET' ? (LIMITS.read || LIMITS.write) : LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading or saving or sending by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/training/get-progress.js": {
-      "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
-    },
-    "pages/api/training/get-question.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/training/get-sessions.js": {
