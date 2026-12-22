@@ -784,6 +784,12 @@ const nextConfig = {
       // The hand replayer's transport glyph font (fonts/hand-clip, OFL).
       'fonts/hand-clip/**/*',
     ],
+    // The magazine press edition embeds the Liberation fonts (fonts/press, OFL,
+    // metric-compatible with Helvetica, Times and Courier); a press build
+    // without them is refused. The builder names each file in full, and this
+    // include makes sure the folder ships with the route. Pinned by PRINT 4 in
+    // __tests__/magazine-print.law.test.mjs.
+    'pages/api/news/magazine-pdf': ['fonts/press/**/*'],
   },
   experimental: {
     // NOTE: cpus is a webpack-specific option; Turbopack ignores it harmlessly.
@@ -4508,6 +4514,18 @@ const nextConfig = {
           destination: '/api/compare-markdown?slug=index',
         },
         {
+          source: '/compare/best-poker-home-game-apps.md',
+          destination: '/compare/best-poker-home-game-apps?format=md',
+        },
+        {
+          source: '/compare/smarter-poker-vs-chips-of-fury.md',
+          destination: '/compare/smarter-poker-vs-chips-of-fury?format=md',
+        },
+        {
+          source: '/compare/smarter-poker-vs-pokerrrr-2.md',
+          destination: '/compare/smarter-poker-vs-pokerrrr-2?format=md',
+        },
+        {
           source: '/compare/:slug.md',
           destination: '/api/compare-markdown?slug=:slug',
         },
@@ -4918,18 +4936,6 @@ const nextConfig = {
         {
           source: '/club-commander/vs-the-tournament-director.md',
           destination: '/club-commander/vs-the-tournament-director?format=md',
-        },
-        {
-          source: '/compare/best-poker-home-game-apps.md',
-          destination: '/compare/best-poker-home-game-apps?format=md',
-        },
-        {
-          source: '/compare/smarter-poker-vs-chips-of-fury.md',
-          destination: '/compare/smarter-poker-vs-chips-of-fury?format=md',
-        },
-        {
-          source: '/compare/smarter-poker-vs-pokerrrr-2.md',
-          destination: '/compare/smarter-poker-vs-pokerrrr-2?format=md',
         },
         {
           source: '/club-commander/global/:city.md',

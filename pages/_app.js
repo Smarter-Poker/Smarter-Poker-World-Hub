@@ -57,7 +57,7 @@ import '../src/styles/worlds/poker-near-me-console-menu.css';
 import '../src/styles/worlds/poker-near-me-home-games-directory.css';
 import '../src/styles/worlds/poker-near-me-smarterdesign.css';
 import '../src/styles/single-field-focus.css';
-import '../src/components/magazine/magazine-print.css';
+// magazine-print.css is imported by the pages that render magazine markup (site-wide-payload-budget).
 import { installSingleFieldFocus } from '../src/lib/singleFieldFocus.mjs';
 import {
   Orbitron,
@@ -366,6 +366,7 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/magazine',
   '/hub/magazine/[issue]',
   '/hub/magazine/live',
+  '/hub/magazine/permission',
   '/hub/magazine/poker-rooms',
   '/hub/magazine/print/[issue]',
   '/hub/magazine/table-tent',

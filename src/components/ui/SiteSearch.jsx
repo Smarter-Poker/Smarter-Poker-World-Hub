@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { followSiteDisplay } from '../../lib/hub/siteDisplay.mjs';
 import { OPEN_SEARCH, hubOwnsSearch } from '../../lib/hub/openSearch.mjs';
 
 // Search reaches every page, and costs a page nothing until it is asked for.
@@ -9,6 +10,8 @@ const SearchOverlay = dynamic(() => import('../../world/components/GlobalSearch'
 export default function SiteSearch() {
   const [query, setQuery] = useState(/** @type {string|null} */ (null));
   const close = useCallback(() => setQuery(null), []);
+  // The player's text size, contrast and motion, on every page.
+  useEffect(() => followSiteDisplay(), []);
   useEffect(() => {
     const open = (event) => {
       if (!hubOwnsSearch(window.location.pathname)) setQuery(event.detail?.query || '');

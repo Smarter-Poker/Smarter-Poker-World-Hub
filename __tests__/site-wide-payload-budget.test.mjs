@@ -55,7 +55,16 @@ const PAGE_SCOPED_WORLD_CSS = {
     scope: /\.trivia-tournaments-page|\.tt-[a-z]/,
     rootPrefix: '--tt-',
     name: 'the Nightly Trivia Tournament',
+  },  // 2026-12-22: the magazine's print design moved out of _app. Every rule hangs
+  // off an spm- class, and only the two magazine components that render spm-
+  // markup use it; the pages that render them import it first.
+  'src/components/magazine/magazine-print.css': {
+    classPattern: /MagazineSpreadRenderer|MagazineNewsstandBanner/,
+    scope: /\.spm-/,
+    rootPrefix: '--spm-',
+    name: 'the magazine',
   },
+
 };
 
 test('page-scoped world stylesheets are never imported by _app', () => {
@@ -119,6 +128,34 @@ test('the Nightly Trivia Tournament page imports its stylesheet first, and nothi
     rel !== path.normalize('pages/_app.js') && PAGE_SCOPED_WORLD_CSS[css].classPattern.test(src)
   );
   assert.deepEqual(users.map(([rel]) => rel), [path.normalize('pages/hub/trivia/tournaments.js')]);
+  for (const [rel, src] of users) {
+    const imports = [...src.matchAll(/^import\s+(?:[^'";]+?\s+from\s+)?'([^']+)';/gm)].map((m) => m[1]);
+    assert.equal(path.normalize(path.join(path.dirname(rel), imports[0])), path.normalize(css), `${rel}: first import`);
+  }
+});
+
+test('every page that renders magazine markup imports the magazine stylesheet first', () => {
+  const css = 'src/components/magazine/magazine-print.css';
+  // spm- markup lives only in these two components; a third would need the sheet too.
+  const owners = ['src', 'pages'].flatMap((dir) => {
+    const out = [];
+    const walk = (d) => {
+      for (const e of fs.readdirSync(path.join(ROOT, d), { withFileTypes: true })) {
+        const rel = path.join(d, e.name);
+        if (e.isDirectory()) { if (!['node_modules', 'api'].includes(e.name)) walk(rel); }
+        else if (/\.(js|jsx|mjs|tsx)$/.test(e.name) && /["'`\s]spm-[a-z]/.test(read(rel))) out.push(rel);
+      }
+    };
+    walk(dir);
+    return out;
+  });
+  assert.deepEqual(owners.sort(), [
+    path.normalize('src/components/magazine/MagazineNewsstandBanner.js'),
+    path.normalize('src/components/magazine/MagazineSpreadRenderer.js'),
+  ]);
+  const sources = walkPages('pages').map((rel) => [rel, read(rel)]);
+  const users = sources.filter(([rel, src]) => rel !== path.normalize('pages/_app.js') && PAGE_SCOPED_WORLD_CSS[css].classPattern.test(src));
+  assert.ok(users.length >= 7, `expected the magazine pages, news and poker rooms, found ${users.map(([r]) => r)}`);
   for (const [rel, src] of users) {
     const imports = [...src.matchAll(/^import\s+(?:[^'";]+?\s+from\s+)?'([^']+)';/gm)].map((m) => m[1]);
     assert.equal(path.normalize(path.join(path.dirname(rel), imports[0])), path.normalize(css), `${rel}: first import`);

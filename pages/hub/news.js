@@ -1,3 +1,4 @@
+import '../../src/components/magazine/magazine-print.css';
 import React from 'react';
 import useHasMounted from '../../src/hooks/useHasMounted';
 import dynamic from 'next/dynamic';

@@ -14,6 +14,7 @@
  *   - Zero duplicate paragraphs across pp. 12-17 and zero duplicate items/venues.
  *   - Monotonic `issue_number` assignment in `public.magazine_issues` with `23505` conflict retry.
  */
+import { printableVaultItems } from './ownWords.mjs';
 import { buildPromoSignupUrl } from '../promoCampaigns/promoSignupToken.mjs';
 import { isCompetitorSponsoredPost, normalizeEditorialTitle } from '../newsletter/editorialCleaners.mjs';
 import { appendMagazineQrUtm } from '../newsletter/utmAttribution.mjs';
@@ -28,7 +29,6 @@ import {
 import { isEchoingOrEmptyBlurb } from '../newsletter/weeklyWireEngine.mjs';
 import {
     PLATFORM_UPDATES_CATALOG,
-    SPOT_OF_THE_WEEK_CATALOG,
     TOOL_SPOTLIGHT_CATALOG,
     TRIVIA_OF_THE_WEEK_CATALOG,
 } from '../newsletter/weeklyWireCatalog.mjs';
@@ -56,10 +56,15 @@ import {
 } from './magazineSchema.mjs';
 import { IMAGE_VAULT_FALLBACK_URL } from './imageVault.mjs';
 import { RELEASE_NOTE_SOURCE_TYPE, mergeReleaseNotes, releaseNotesFromVault } from './featureWire.mjs';
+import { attachPlayerStoriesToManifest } from './playerStories.mjs';
+import { loadPrintablePlayerStories } from './playerStoryServer.mjs';
 import { RELEASE_NOTES } from './releaseNotesRegistry.mjs';
 import { finalizeMagazineIssueManifest } from './magazineArtDirection.mjs';
 import { HAND_OF_MONTH_SOURCE_TYPE, buildHandOfMonthSpot } from './handOfTheMonth.mjs';
 import { hasWeakHeadline, runMagazineQualityGate } from './magazineQualityGate.mjs';
+import { loadApprovedSponsorPlacements, withSponsorPlacements } from './sponsorPlacements.mjs';
+import { strategySpotsForPeriod } from './strategySpotCatalog.mjs';
+import { KEY_TAKEAWAY_PREFIX, currentStrategyWriteup } from './strategyDesk.mjs';
 import { buildCleanNonEchoingDeck, stripScraperBylinePrefix } from './vaultHarvester.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -392,17 +397,23 @@ function buildKingsClubRow({ rank, name, gameType, buyInChips, prizePoolChips, p
     };
 }
 
+/**
+ * One Strategy Lab spot as the spread prints it. The month's catalog spot is
+ * the text; its vault row adds the reader votes, the card picture and the
+ * Strategy Desk's write-up, which prints only while it is still valid for the
+ * spot (currentStrategyWriteup). A spot with no frequency prints none: the
+ * verdict number is never made up.
+ */
 function buildSpotModel(catalogSpot, vaultSpotItem) {
     const meta = readItemMeta(vaultSpotItem);
-    const base = catalogSpot || SPOT_OF_THE_WEEK_CATALOG[0];
-    const slug = String(meta.slug || vaultSpotItem?.source_id || base.slug);
+    const base = catalogSpot;
+    const slug = String(base.slug);
     const cardImageUrl = ensureFirstPartyMagazineImageUrl(
         meta.cardImageUrl || vaultSpotItem?.vaulted_image_url || buildSpotCardImageUrl(slug, { relative: true })
     );
-    const solverFrequency = stripDollarForChips(meta.solverFrequency || base.solverFrequency || '');
-    const pctMatch =
-        /^(\d+(?:\.\d+)?)%/.exec(solverFrequency.trim()) || /(\d+(?:\.\d+)?)\s*%/.exec(solverFrequency);
-    const solverPct = pctMatch ? Math.min(100, Math.max(0, Math.round(Number(pctMatch[1])))) : 68;
+    const solverFrequency = stripDollarForChips(base.solverFrequency || '');
+    const pctMatch = /^(\d+(?:\.\d+)?)%/.exec(solverFrequency.trim());
+    const solverPct = pctMatch ? Math.min(100, Math.max(0, Math.round(Number(pctMatch[1])))) : null;
 
     const votes = meta.communityVotes || { A: 0, B: 0, C: 0, total: 0, solverAgreementPct: null };
     const totalVotes = Number(votes.total || 0);
@@ -417,29 +428,75 @@ function buildSpotModel(catalogSpot, vaultSpotItem) {
         communityVotes.total > 0 && communityVotes.solverAgreementPct != null
             ? Math.min(100, Math.max(0, Math.round(Number(communityVotes.solverAgreementPct))))
             : null;
+    const handLabUrl = base.handLabSpot
+        ? `${MAGAZINE_SITE_URL}/hub/training/hand-lab?spot=${encodeURIComponent(slug)}`
+        : String(base.targetUrl || `${MAGAZINE_SITE_URL}/hub/training/hand-lab`);
+    const writeup = currentStrategyWriteup(vaultSpotItem, base);
 
     return {
         slug,
-        category: stripDollarForChips(meta.category || base.category || 'Solver Lab'),
-        title: stripDollarForChips(vaultSpotItem?.headline || base.title),
-        variant: String(meta.variant || base.variant || 'nlh'),
-        situation: stripDollarForChips(vaultSpotItem?.summary || base.situation),
-        heroCards: Array.isArray(meta.heroCards) && meta.heroCards.length ? meta.heroCards : base.heroCards || [],
-        boardCards: Array.isArray(meta.boardCards) && meta.boardCards.length ? meta.boardCards : base.boardCards || [],
-        options: (Array.isArray(meta.options) && meta.options.length ? meta.options : base.options || []).map((o) => ({
+        lane: base.lane,
+        category: stripDollarForChips(base.category || 'Solver Lab'),
+        title: stripDollarForChips(base.title),
+        variant: String(base.variant || 'nlh'),
+        situation: stripDollarForChips(base.situation),
+        heroCards: Array.isArray(base.heroCards) ? base.heroCards : [],
+        boardCards: Array.isArray(base.boardCards) ? base.boardCards : [],
+        options: (base.options || []).map((o) => ({
             key: String(o.key || 'A'),
             label: stripDollarForChips(o.label || ''),
         })),
-        correctKey: String(meta.correctKey || base.correctKey || 'A'),
+        correctKey: String(base.correctKey || 'A'),
         solverFrequency,
         solverPct,
+        verdictLabel: stripDollarForChips(base.verdictLabel || 'Solver Verdict'),
         communityPct,
-        evSummary: stripDollarForChips(meta.evSummary || base.evSummary || ''),
+        evSummary: stripDollarForChips(base.evSummary || ''),
+        setupNote: stripDollarForChips(base.setupNote || ''),
+        fallbackTakeaway: stripDollarForChips(base.fallbackTakeaway || ''),
+        source: base.source || null,
         cardImageUrl,
         imageUrl: cardImageUrl,
         communityVotes,
-        handLabUrl: `${MAGAZINE_SITE_URL}/hub/training/hand-lab?spot=${encodeURIComponent(slug)}`,
+        handLabUrl,
+        ctaPath: handLabUrl.startsWith(MAGAZINE_SITE_URL) ? handLabUrl.slice(MAGAZINE_SITE_URL.length) || '/' : handLabUrl,
+        writeup: writeup
+            ? {
+                  headline: stripDollarForChips(writeup.headline),
+                  lead: stripDollarForChips(writeup.lead),
+                  analysis: writeup.analysis.map((p) => stripDollarForChips(p)),
+                  takeaway: stripDollarForChips(writeup.takeaway),
+              }
+            : null,
     };
+}
+
+/** The setup page's copy: the situation, then the desk's lead or the lab's standing line. */
+function spotSetupParagraphs(spot, laneNote) {
+    return [spot.situation, spot.writeup?.lead || spot.setupNote || laneNote].filter(Boolean);
+}
+
+/** The verdict page's copy: the desk's explanation, or the catalog's own. */
+function spotVerdictParagraphs(spot, laneLine = '') {
+    if (spot.writeup) return [...spot.writeup.analysis, `${KEY_TAKEAWAY_PREFIX}${spot.writeup.takeaway}`];
+    return [spot.evSummary, spot.fallbackTakeaway ? `${KEY_TAKEAWAY_PREFIX}${spot.fallbackTakeaway}` : laneLine].filter(Boolean);
+}
+
+/**
+ * The verdict page's headline: the desk's, or the verdict and its figure. A
+ * spot's own verdict label carries its lab's name, so two labs never print
+ * the same headline.
+ */
+const LAB_VERDICT = Object.freeze({
+    nlh: { solver: 'Solver Verdict', other: 'NLH' },
+    icm: { solver: 'ICM Verdict', other: 'Tournament' },
+    plo: { solver: 'PLO Solver Verdict', other: 'PLO' },
+});
+function spotVerdictHeadline(spot, lab) {
+    if (spot.writeup?.headline) return spot.writeup.headline;
+    const names = LAB_VERDICT[lab] || LAB_VERDICT.nlh;
+    const label = spot.verdictLabel === 'Solver Verdict' ? names.solver : `${names.other} ${spot.verdictLabel}`;
+    return `${label}: ${spot.solverFrequency}`;
 }
 
 function makeTocEntry({ pageNumber, endPageNumber, title, subtitle, group, groupLabel, kind }) {
@@ -852,19 +909,15 @@ export function buildMagazineManifestFromVault({
             rank: i + 1,
         }));
 
-    // Strategy Spots (pp. 26-31)
+    // Strategy Spots (pp. 26-31): the month's spot in each lane of the pool
+    // (strategySpotCatalog), so none repeats within 12 months; its vault row,
+    // matched by slug, adds votes and the Strategy Desk's write-up.
     const vaultSpots = bySection('strategy_spot');
-    const nlhCatalog = SPOT_OF_THE_WEEK_CATALOG.find((s) => s.variant === 'nlh' && !/icm|satellite/i.test(s.slug)) || SPOT_OF_THE_WEEK_CATALOG[0];
-    const icmCatalog = SPOT_OF_THE_WEEK_CATALOG.find((s) => /icm|satellite/i.test(s.slug)) || SPOT_OF_THE_WEEK_CATALOG[2];
-    const ploCatalog = SPOT_OF_THE_WEEK_CATALOG.find((s) => s.variant === 'plo4' || s.variant === 'plo5') || SPOT_OF_THE_WEEK_CATALOG[5];
-
-    const nlhVaultMatch = vaultSpots.find((v) => readItemMeta(v).variant === 'nlh' && !/icm|satellite/i.test(v.source_id || ''));
-    const icmVaultMatch = vaultSpots.find((v) => /icm|satellite|pko/i.test(`${v.source_id} ${v.headline}`));
-    const ploVaultMatch = vaultSpots.find((v) => ['plo4', 'plo5'].includes(readItemMeta(v).variant) || /plo/i.test(v.source_id || ''));
-
-    const nlhSpot = buildSpotModel(nlhCatalog, nlhVaultMatch);
-    const icmSpot = buildSpotModel(icmCatalog, icmVaultMatch);
-    const ploSpot = buildSpotModel(ploCatalog, ploVaultMatch);
+    const monthSpots = strategySpotsForPeriod(period);
+    const spotRow = (spot) => vaultSpots.find((v) => String(v.source_id || '') === spot.slug) || null;
+    const nlhSpot = buildSpotModel(monthSpots.nlh, spotRow(monthSpots.nlh));
+    const icmSpot = buildSpotModel(monthSpots.icm, spotRow(monthSpots.icm));
+    const ploSpot = buildSpotModel(monthSpots.plo, spotRow(monthSpots.plo));
 
     // Trivia Quiz (pp. 34-35) - 4 Questions
     const vaultTrivia = bySection('trivia_quiz').map((item) => {
@@ -1533,14 +1586,14 @@ export function buildMagazineManifestFromVault({
             imageUrl: nlhSpot.cardImageUrl,
             masterImageUrl: nlhSpot.cardImageUrl,
             ctaLabel: 'Play Spot In Hand Lab',
-            ctaUrl: `/hub/training/hand-lab?spot=${encodeURIComponent(nlhSpot.slug)}`,
+            ctaUrl: nlhSpot.ctaPath,
             qrUrl: nlhSpot.handLabUrl,
             spot: nlhSpot,
             items: nlhSpot.options,
-            paragraphs: [
-                nlhSpot.situation,
-                'Before turning your eyes to Page 27, lock in your exact action and sizing choice from Options A, B, and C, then compare your intuition against the solver equilibrium and Weekly Wire reader vote.',
-            ],
+            paragraphs: spotSetupParagraphs(
+                nlhSpot,
+                'Before turning your eyes to Page 27, lock in your exact action and sizing choice from Options A, B, and C, then compare your intuition against the solver equilibrium and Weekly Wire reader vote.'
+            ),
             meta: { spreadHalf: 'setup' },
         },
         {
@@ -1549,19 +1602,16 @@ export function buildMagazineManifestFromVault({
             department: 'The Strategy Lab',
             tocGroup: 'strategy',
             runningHeader: 'NLH Solver Lab • Equilibrium Verdict',
-            headline: `Solver Verdict: ${nlhSpot.solverFrequency}`,
-            subheadline: `Recommended Line: Option ${nlhSpot.correctKey} • Community Vote Vs. GTO`,
+            headline: spotVerdictHeadline(nlhSpot, 'nlh'),
+            subheadline: `Recommended Line: Option ${nlhSpot.correctKey} • ${nlhSpot.writeup ? `${nlhSpot.verdictLabel}: ${nlhSpot.solverFrequency}` : 'Community Vote Vs. GTO'}`,
             byline: 'Smarter.Poker GTO Lab',
             imageUrl: nlhSpot.cardImageUrl,
             masterImageUrl: nlhSpot.cardImageUrl,
             ctaLabel: 'Drill More NLH Spots',
-            ctaUrl: `/hub/training/hand-lab?spot=${encodeURIComponent(nlhSpot.slug)}`,
+            ctaUrl: nlhSpot.ctaPath,
             qrUrl: nlhSpot.handLabUrl,
             spot: nlhSpot,
-            paragraphs: [
-                nlhSpot.evSummary,
-                'Key Takeaway: Whenever preflop and flop callers cap their top-of-range nutted density while you retain sets, two-pairs, and overpairs, geometric overbets outperform small sizing.',
-            ],
+            paragraphs: spotVerdictParagraphs(nlhSpot),
             meta: { spreadHalf: 'verdict' },
         },
         // pp. 28-29: strategy_icm (2 pages: setup vs verdict)
@@ -1581,10 +1631,10 @@ export function buildMagazineManifestFromVault({
             qrUrl: `${siteOrigin}/tools/icm-calculator`,
             spot: icmSpot,
             items: icmSpot.options,
-            paragraphs: [
-                icmSpot.situation,
-                'Chip EV and tournament equity diverge sharply whenever micro-stacks sit on the brink of elimination while a covering big stack opens ahead of you.',
-            ],
+            paragraphs: spotSetupParagraphs(
+                icmSpot,
+                'Chip EV and tournament equity diverge sharply whenever micro-stacks sit on the brink of elimination while a covering big stack opens ahead of you.'
+            ),
             meta: { spreadHalf: 'setup' },
         },
         {
@@ -1593,8 +1643,8 @@ export function buildMagazineManifestFromVault({
             department: 'The Strategy Lab',
             tocGroup: 'strategy',
             runningHeader: 'Tournament ICM Lab • Bubble Factor Math',
-            headline: `ICM Verdict: ${icmSpot.solverFrequency}`,
-            subheadline: `Recommended Action: Option ${icmSpot.correctKey} • Scan Below To Run Custom Stacks`,
+            headline: spotVerdictHeadline(icmSpot, 'icm'),
+            subheadline: `Recommended Action: Option ${icmSpot.correctKey} • ${icmSpot.writeup ? `${icmSpot.verdictLabel}: ${icmSpot.solverFrequency}` : 'Scan Below To Run Custom Stacks'}`,
             byline: 'Smarter.Poker Tournament Lab',
             imageUrl: icmSpot.cardImageUrl,
             masterImageUrl: icmSpot.cardImageUrl,
@@ -1602,10 +1652,10 @@ export function buildMagazineManifestFromVault({
             ctaUrl: '/tools/icm-calculator',
             qrUrl: `${siteOrigin}/tools/icm-calculator`,
             spot: icmSpot,
-            paragraphs: [
-                icmSpot.evSummary,
-                'Scan the QR badge on this page at any live final table to compare Chip-Chop, Even-Split, and exact ICM numbers on your phone in seconds.',
-            ],
+            paragraphs: spotVerdictParagraphs(
+                icmSpot,
+                'Scan the QR badge on this page at any live final table to compare Chip-Chop, Even-Split, and exact ICM numbers on your phone in seconds.'
+            ),
             meta: { spreadHalf: 'verdict' },
         },
         // pp. 30-31: strategy_plo (2 pages: setup vs verdict)
@@ -1620,15 +1670,15 @@ export function buildMagazineManifestFromVault({
             byline: 'Smarter.Poker Omaha Desk',
             imageUrl: ploSpot.cardImageUrl,
             masterImageUrl: ploSpot.cardImageUrl,
-            ctaLabel: 'Train PLO In Hand Lab',
-            ctaUrl: `/hub/training/hand-lab?spot=${encodeURIComponent(ploSpot.slug)}`,
+            ctaLabel: ploSpot.handLabUrl.includes('/hand-lab') ? 'Train PLO In Hand Lab' : 'Open The PLO Matchup',
+            ctaUrl: ploSpot.ctaPath,
             qrUrl: ploSpot.handLabUrl,
             spot: ploSpot,
             items: ploSpot.options,
-            paragraphs: [
-                ploSpot.situation,
-                'In four-card and five-card Pot-Limit Omaha, bare non-nut draws and unbacked wraps routinely get quartered or freerolled when stacks go in without redraw protection.',
-            ],
+            paragraphs: spotSetupParagraphs(
+                ploSpot,
+                'In four-card and five-card Pot-Limit Omaha, bare non-nut draws and unbacked wraps routinely get quartered or freerolled when stacks go in without redraw protection.'
+            ),
             meta: { spreadHalf: 'setup' },
         },
         {
@@ -1637,8 +1687,8 @@ export function buildMagazineManifestFromVault({
             department: 'The Strategy Lab',
             tocGroup: 'strategy',
             runningHeader: 'Pot-Limit Omaha Lab • Solver Breakdown',
-            headline: `PLO Solver Verdict: ${ploSpot.solverFrequency}`,
-            subheadline: `Recommended Line: Option ${ploSpot.correctKey} • Counting Clean Nut Outs`,
+            headline: spotVerdictHeadline(ploSpot, 'plo'),
+            subheadline: `Recommended Line: Option ${ploSpot.correctKey} • ${ploSpot.writeup ? `${ploSpot.verdictLabel}: ${ploSpot.solverFrequency}` : 'Counting Clean Nut Outs'}`,
             byline: 'Smarter.Poker Omaha Desk',
             imageUrl: ploSpot.cardImageUrl,
             masterImageUrl: ploSpot.cardImageUrl,
@@ -1646,10 +1696,10 @@ export function buildMagazineManifestFromVault({
             ctaUrl: '/tools/plo-outs-calculator',
             qrUrl: `${siteOrigin}/tools/plo-outs-calculator`,
             spot: ploSpot,
-            paragraphs: [
-                ploSpot.evSummary,
-                'Use the free Smarter.Poker PLO Wrap & Redraw Outs Counter between sessions to separate 13-to-20 card nut wraps from dominated sucker-end straight draws.',
-            ],
+            paragraphs: spotVerdictParagraphs(
+                ploSpot,
+                'Use the free Smarter.Poker PLO Wrap & Redraw Outs Counter between sessions to separate 13-to-20 card nut wraps from dominated sucker-end straight draws.'
+            ),
             meta: { spreadHalf: 'verdict' },
         },
         // pp. 32-33: strategy_ai_coach (2 pages)
@@ -2194,9 +2244,24 @@ export async function compileMonthlyMagazineIssue(
         };
     }
     const previousHouseSlugs = await readPreviousHouseSectionSlugs(client, period);
+    // Sold sponsor pages (p. 2, 47, 48) print only from APPROVED rows; a failed
+    // read is recorded so the quality gate holds the issue instead of printing
+    // a house ad over a paid page.
+    let sponsorPlacements = [];
+    let sponsorReadFailed = false;
+    try {
+        sponsorPlacements = await loadApprovedSponsorPlacements(client, period);
+    } catch {
+        sponsorReadFailed = true;
+    }
     const hasExplicitHeadline = Boolean(String(coverHeadline || '').trim());
     const hasExplicitSubheadline = Boolean(String(coverSubheadline || '').trim());
     const hasNewPin = Boolean(String(pinnedVaultItemId || '').trim());
+
+    // Player stories print only with the player's permission: granted consent
+    // rows for this month, built from the facts the player agreed to. A read
+    // failure returns none, so a failure can only ever leave a story out.
+    const printableStories = await loadPrintablePlayerStories(client, period);
 
     let lastConflictError = null;
     for (let conflictAttempt = 0; conflictAttempt < 3; conflictAttempt += 1) {
@@ -2244,12 +2309,22 @@ export async function compileMonthlyMagazineIssue(
             nowMs,
         };
 
-        const builtManifest = buildMagazineManifestFromVault({
+        // The compiler reads printable text only: an outlet's story carries our
+        // own retelling, or its facts without the outlet's sentences (ownWords).
+        // The gate below audits against the raw rows, so a copied run is caught.
+        // Granted player stories ride on the manifest from here on (playerStories.mjs).
+        const unsponsoredManifest = attachPlayerStoriesToManifest(buildMagazineManifestFromVault({
             issueNumber,
             volumeNumber,
             issuePeriod: period,
-            vaultItems,
+            vaultItems: printableVaultItems(vaultItems),
             overrides: effectiveOverrides,
+        }), printableStories);
+        // Sold pages print before the gate, so the gate audits what will print.
+        const builtManifest = withSponsorPlacements(unsponsoredManifest, sponsorPlacements, {
+            siteOrigin: String(siteUrl || MAGAZINE_SITE_URL).replace(/\/+$/, ''),
+            period,
+            readFailed: sponsorReadFailed,
         });
         // Every compile runs the quality gate (MAG LAW 36): copy is fitted to the
         // page, and the verdict travels with the issue at meta.qualityGate.
