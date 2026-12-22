@@ -58,9 +58,9 @@ export function closeNews(userId, id, storage) {
 export function recordDestination(userId, id, storage) {
   if (!getHubDestination(id)) return readPersonal(userId, storage);
   const now = readPersonal(userId, storage);
-  // Home is where the player already is. It counts as seen, never as a place
-  // to pick back up.
-  const recent = id === 'hub' ? now.recent : known([id, ...now.recent], MAX_RECENT);
+  // Home is where the player already is, and display is a setting. They count
+  // as seen, never as a place to pick back up.
+  const recent = id === 'hub' || id === 'display' ? now.recent : known([id, ...now.recent], MAX_RECENT);
   const seen = now.seen.includes(id) ? now.seen : [...now.seen, id];
   if (seen === now.seen && recent.join() === now.recent.join()) return now;
   return write(userId, { ...now, recent, seen }, storage);
