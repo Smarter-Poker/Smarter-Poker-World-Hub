@@ -394,14 +394,15 @@ test('every wrapped route admits its legitimate callers, and every route off the
         const adminWrite = await call(loaded, 'POST', { authorization: bearerFor(ADMIN), cookie: await proofCookie(ADMIN) });
         assert.ok(adminWrite.entered, `${file}: a platform admin write with a proof reaches the handler (${adminWrite.status} ${adminWrite.code})`);
         const adminSecret = await call(loaded, 'GET', { 'x-admin-secret': ADMIN_ROUTE_SECRET });
-        if (file === 'pages/api/admin/arena-onboarding.js') {
-          // Individual history lookups require an auditable human administrator.
+        if (['pages/api/admin/arena-onboarding.js', 'pages/api/admin/hub-switches.js'].includes(file)) {
+          // Individual history lookups, and turning a Hub feature off for every
+          // player, require an auditable human administrator.
           assert.equal(config.secondFactor, 'all');
           assert.equal(config.adminSession, 'always');
           assert.deepEqual(config.machine, []);
           for (const attempt of [adminSecret, await call(loaded, 'POST', { 'x-admin-secret': ADMIN_ROUTE_SECRET })]) {
             assert.deepEqual([attempt.entered, attempt.status, attempt.code, attempt.calls],
-              [false, 401, 'unauthorized', 0], 'a machine secret cannot access player history');
+              [false, 401, 'unauthorized', 0], file + ': a machine secret is refused');
           }
         } else {
           assert.ok(adminSecret.entered, `${file}: the admin route secret reaches the handler (${adminSecret.status} ${adminSecret.code})`);
