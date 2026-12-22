@@ -4508,6 +4508,18 @@ const nextConfig = {
           destination: '/api/compare-markdown?slug=index',
         },
         {
+          source: '/compare/best-poker-home-game-apps.md',
+          destination: '/compare/best-poker-home-game-apps?format=md',
+        },
+        {
+          source: '/compare/smarter-poker-vs-chips-of-fury.md',
+          destination: '/compare/smarter-poker-vs-chips-of-fury?format=md',
+        },
+        {
+          source: '/compare/smarter-poker-vs-pokerrrr-2.md',
+          destination: '/compare/smarter-poker-vs-pokerrrr-2?format=md',
+        },
+        {
           source: '/compare/:slug.md',
           destination: '/api/compare-markdown?slug=:slug',
         },
@@ -4918,18 +4930,6 @@ const nextConfig = {
         {
           source: '/club-commander/vs-the-tournament-director.md',
           destination: '/club-commander/vs-the-tournament-director?format=md',
-        },
-        {
-          source: '/compare/best-poker-home-game-apps.md',
-          destination: '/compare/best-poker-home-game-apps?format=md',
-        },
-        {
-          source: '/compare/smarter-poker-vs-chips-of-fury.md',
-          destination: '/compare/smarter-poker-vs-chips-of-fury?format=md',
-        },
-        {
-          source: '/compare/smarter-poker-vs-pokerrrr-2.md',
-          destination: '/compare/smarter-poker-vs-pokerrrr-2?format=md',
         },
         {
           source: '/club-commander/global/:city.md',
