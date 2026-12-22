@@ -1231,6 +1231,75 @@ test('estate-wide PL/pgSQL subtransaction concurrency & lock-order law across ha
     assert.ok(profLockIdx > 0 && childLockIdx > profLockIdx, `${fnName} must lock public.profiles before ${childTable}`);
   }
 
+  // Phase 3 unified SQL hardening checks (20261222143556 + 20261222144131)
+  const migPhase3Alerts = stripRollbackComment(
+    readFileSync(
+      join(MIGRATIONS_DIR, findMigration(/^\d{14}_classify_and_resolve_all_remaining_operational_alert_sources\.sql$/)),
+      'utf8'
+    )
+  );
+  for (const requiredSource of [
+    'worldhub.revenuecat-webhook',
+    'kings-club-ad-offers',
+    'meta-oauth-canary',
+    'charity-scraper',
+    'tour-scraper',
+    'local.tour-scraper-runtime',
+    'club-arena.heads-up-rematch-certification',
+    'promo-leak-watch',
+    'HostVolumeNotMounted',
+    'HostEnvCredentialRejected',
+    'sp-daily-digest',
+    'owner-operational-push',
+    'owner-operational-notifications',
+  ]) {
+    assert.ok(
+      migPhase3Alerts.includes(`'${requiredSource}'`),
+      `Phase 3 alert classification migration must classify ${requiredSource}`
+    );
+  }
+
+  const migPhase3Money = stripRollbackComment(
+    readFileSync(
+      join(MIGRATIONS_DIR, findMigration(/^\d{14}_unify_signup_bonus_iap_dispute_gift_and_subxact_hardening\.sql$/)),
+      'utf8'
+    )
+  );
+  for (const [fnName, childTable] of [
+    ['fn_ca_signup_bonus', 'PERFORM public.fn_club_membership_lock(p_user_id)'],
+    ['fn_sp_vip_signup_promo_claim_chips', 'FROM public.vip_signup_promo_awards a WHERE a.user_id = p_user_id FOR UPDATE'],
+    ['fn_ca_bankroll_challenge_pay_bonus', 'FROM public.ca_bankroll_challenge_entries'],
+    ['fn_iap_settle_event', 'INSERT INTO public.vip_subscriptions'],
+    ['fn_diamond_purchase_dispute', 'FROM public.diamond_purchases WHERE id = p_purchase_id FOR UPDATE'],
+    ['reverse_vip_gift_atomic', 'FROM public.vip_gifts WHERE id = p_gift FOR UPDATE'],
+    ['return_vip_gift_atomic', 'FROM public.vip_gifts WHERE id = p_gift FOR UPDATE'],
+    ['fn_growth_apply_play_grant', 'FROM public.growth_play_chip_grants'],
+  ]) {
+    const start = migPhase3Money.indexOf(`FUNCTION public.${fnName}(`);
+    assert.ok(start !== -1, `Expected ${fnName} in Phase 3 money hardening migration`);
+    const body = migPhase3Money.slice(start, migPhase3Money.indexOf('$function$;', start));
+    const profLockIdx = body.search(/FROM\s+public\.profiles\b[\s\S]{0,140}\bFOR\s+(?:NO\s+KEY\s+)?UPDATE\b/);
+    const childLockIdx = body.indexOf(childTable);
+    assert.ok(profLockIdx > 0 && childLockIdx > profLockIdx, `${fnName} must lock public.profiles before ${childTable}`);
+  }
+  for (const fnName of [
+    'fn_ca_consume_purchase_lots',
+    'fn_ca_diamond_incident',
+    'fn_award_daily_mission_milestones',
+    'fn_ca_commerce_execute_approved_refunds',
+    'fn_sp_announcement_award_run',
+    'fn_ca_kingfish_signup_bonus_on_event',
+    'fn_ca_signup_bonus_on_member',
+    'fn_bankroll_challenge_my_status',
+    'fn_ca_bankroll_challenge_on_diamonds',
+    'fn_ca_bankroll_challenge_on_ledger',
+  ]) {
+    const start = migPhase3Money.indexOf(`FUNCTION public.${fnName}(`);
+    assert.ok(start !== -1, `Expected ${fnName} in Phase 3 money hardening migration`);
+    const body = migPhase3Money.slice(start, migPhase3Money.indexOf('$function$;', start));
+    assert.match(body, /40P01[\s\S]*40001[\s\S]*55P03[\s\S]*57014[\s\S]*RAISE\s*;/);
+  }
+
   // Forward corpus guard (Item 13): any post-20261221190000 migration defining a money/promo/commerce/ledger
   // function with EXCEPTION WHEN OTHERS must re-raise transient concurrency SQLSTATEs (40P01, 40001, 55P03, 57014).
   const postCutoffFiles = migrationFiles.filter((f) => /^\d{14}_/.test(f) && f >= '20261221190000');
