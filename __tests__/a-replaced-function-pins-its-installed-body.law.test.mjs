@@ -54,6 +54,14 @@ export const INSTALLED_BEFORE_THE_LAW_WAS_READ = Object.freeze({
   // home-game-migrations-meet-the-applier-laws.law.test.mjs holds them to it.
   '20261217161320_home_game_group_timezone_source.sql': Object.freeze([
     'public.fn_validate_home_group_timezone']),
+  // Installed directly on 2026-12-21 12:22 UTC and committed to no repository
+  // until 2026-12-22, when it was recorded byte for byte from schema_migrations.
+  // Proven from schema_migrations (read 2026-12-22 02:00 UTC): the only earlier
+  // migration that installed fn_lead_pipeline_7d_summary is this repository's
+  // 20261221002046, and 20261221130917_wave9_lead_pipeline_offer_inference_pinned
+  // replaced it 39 minutes later with the body pinned. It cannot gain a pin now.
+  '20261221122249_wave9_lead_pipeline_offer_inference.sql': Object.freeze([
+    'public.fn_lead_pipeline_7d_summary']),
 });
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -204,6 +212,7 @@ test('the installed-before-the-law list is closed and names exactly what it excu
     '20261207011004_trivia_nightly_email_reminder_respects_optouts_and_releases.sql',
     '20261207011357_trivia_nightly_noshow_alerts_redeliver_and_digest_accuracy.sql',
     '20261217161320_home_game_group_timezone_source.sql',
+    '20261221122249_wave9_lead_pipeline_offer_inference.sql',
   ]);
   const dir = new URL('../supabase/migrations/', import.meta.url);
   for (const [file, fns] of Object.entries(INSTALLED_BEFORE_THE_LAW_WAS_READ)) {
