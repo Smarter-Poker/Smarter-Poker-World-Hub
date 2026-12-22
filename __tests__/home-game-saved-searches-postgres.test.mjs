@@ -28,6 +28,7 @@ const named = (suffix) => join(migrations, readdirSync(migrations).find((f) => f
 const schema = named('_home_game_saved_searches_schema.sql');
 const functions = named('_home_game_saved_search_alerts.sql');
 const checkedKey = named('_home_game_saved_search_checked.sql');
+const largeFirstCheck = named('_home_game_saved_search_large_first_check.sql');
 const switchSchema = join(migrations, '20261218015901_home_game_feature_switches_schema.sql');
 const gateSource = readFileSync(join(migrations, '20261221123546_home_game_alert_room_clock.sql'), 'utf8');
 const installedGate = gateSource.slice(gateSource.indexOf('CREATE OR REPLACE FUNCTION smarter_private.hg_filter_alert(n notifications)'),
@@ -82,9 +83,9 @@ test('saved searches live on the account and alert once, within every limit, on 
     `SELECT public.hg_save_search('${name}', ${lit(v)}, ARRAY[${seen.map((s) => `'${s}'`).join(',')}]::text[])`));
   const due = () => query(`UPDATE hg_saved_searches SET checked_at = now() - interval '31 minutes' WHERE alerts`);
   const claim = (limit = 20) => service(`SELECT coalesce(json_agg(c), '[]') FROM public.hg_claim_saved_search_alerts(${limit}) c`);
-  const finish = (c, fresh) => JSON.parse(service(
-    `SELECT public.hg_finish_saved_search_alert('${c.search_id}', '${c.claim_id}', ${lit(fresh)})`));
-  const sweep = (fresh) => { due(); const [c] = JSON.parse(claim()); assert.ok(c, 'a due search is claimed'); return finish(c, fresh); };
+  const finish = (c, fresh, more) => JSON.parse(service(
+    `SELECT public.hg_finish_saved_search_alert('${c.search_id}', '${c.claim_id}', ${lit(fresh)}${more === undefined ? '' : `, ${more}`})`));
+  const sweep = (fresh, more) => { due(); const [c] = JSON.parse(claim()); assert.ok(c, 'a due search is claimed'); return finish(c, fresh, more); };
   const alerts = (id) => JSON.parse(query(`SELECT coalesce(json_agg(json_build_object('title', title, 'message', message, 'link', link, 'data', data) ORDER BY created_at, id), '[]')
     FROM notifications WHERE user_id='${id}' AND data->>'alert_kind'='saved_search'`));
   try {
@@ -194,6 +195,7 @@ test('saved searches live on the account and alert once, within every limit, on 
     apply(schema);
     apply(functions);
     apply(checkedKey);
+    apply(largeFirstCheck);
     const post = query(gateMd5);
     assert.notEqual(post, INSTALLED_GATE_MD5);
     assert.ok(readFileSync(functions, 'utf8').includes(`-- @live-proof: md5(pg_get_functiondef('smarter_private.hg_filter_alert(public.notifications)'::regprocedure)) = '${post}'`),
@@ -352,6 +354,19 @@ test('saved searches live on the account and alert once, within every limit, on 
     query(`UPDATE hg_saved_searches SET checked_at = NULL, claim = NULL WHERE id='${state.id}'`);
     const isChecked = () => JSON.parse(query(`SELECT smarter_private.hg_saved_search_list('${ann}')`)).searches.find((s) => s.id === state.id).checked;
     assert.equal(isChecked(), false, 'no sweep has finished a check yet');
+    // More already matched than one check carries: the silent first check goes on.
+    const earlier = [{ group: g1, fp: `${g1}:earlier` }];
+    assert.equal(sweep(earlier, true).reason, 'baseline');
+    assert.equal(isChecked(), false, 'games are still left to mark');
+    assert.equal(alerts(ann).length, 0);
+    // It always ends: at the 500 marks a search keeps, or when nothing new was marked.
+    query(`UPDATE hg_saved_searches SET seen = ARRAY(SELECT 'm' || i FROM generate_series(1, 499) i) WHERE id='${state.id}'`);
+    sweep(earlier, true);
+    assert.equal(isChecked(), true, 'a full list of marks ends it');
+    query(`UPDATE hg_saved_searches SET seen = ARRAY['${g1}:earlier'], baselined = false WHERE id='${state.id}'`);
+    sweep(earlier, true);
+    assert.equal(isChecked(), true, 'a check that marked nothing ends it');
+    query(`UPDATE hg_saved_searches SET seen = '{}', baselined = false WHERE id='${state.id}'`);
     assert.deepEqual(sweep(fresh1), { ok: true, alerted: false, matches: 1, reason: 'baseline' });
     assert.equal(isChecked(), true, 'the player can see the server checked it');
     assert.equal(alerts(ann).length, 0, 'turning alerts on never announces what already matched');

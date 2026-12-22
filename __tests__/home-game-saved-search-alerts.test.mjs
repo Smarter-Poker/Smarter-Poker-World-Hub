@@ -68,7 +68,7 @@ function database({ searches = [], groups = [], games = [], rsvps = [], members 
       s.claim = null;
       const sent = args.p_fresh.filter((f) => !s.seen.includes(f.fp) && !members.some((m) => m.group === f.group && m.user === s.user));
       if (!sent.length) { s.baselined = true; return { data: { ok: true, alerted: false, matches: 0 }, error: null }; }
-      if (!s.baselined) { s.baselined = true; s.seen = [...sent.map((f) => f.fp), ...s.seen]; return { data: { ok: true, alerted: false, matches: sent.length, reason: 'baseline' }, error: null }; }
+      if (!s.baselined) { s.baselined = args.p_more !== true; s.seen = [...sent.map((f) => f.fp), ...s.seen]; return { data: { ok: true, alerted: false, matches: sent.length, reason: 'baseline' }, error: null }; }
       if (s.alertedAt != null && s.alertedAt > state.clock - 12 * HOUR) return { data: { ok: true, alerted: false, matches: sent.length, reason: 'recently_alerted' }, error: null };
       state.notifications.push({ user: s.user, search: s.id, groups: sent.map((f) => f.group) });
       s.alertedAt = state.clock; s.seen = [...sent.map((f) => f.fp), ...s.seen];
@@ -103,7 +103,7 @@ test('a new listed game with an open seat is alerted once, through real discover
   assert.deepEqual(await sweep(db, state), { paused: false, claimed: 1, checked: 1, alerted: 1, failed: 0 });
   // Only the Illinois game matches the saved state filter; the sweep sends ids and fingerprints, nothing else.
   assert.deepEqual(state.finishes[0].p_fresh, [{ group: 'g1', fp: `g1:${future(3)}:19:00:00:true` }]);
-  assert.deepEqual(Object.keys(state.finishes[0]).sort(), ['p_claim', 'p_fresh', 'p_id']);
+  assert.deepEqual(Object.keys(state.finishes[0]).sort(), ['p_claim', 'p_fresh', 'p_id', 'p_more']);
   assert.deepEqual(state.notifications, [{ user: 'ann', search: 's1', groups: ['g1'] }]);
   // Inside 30 minutes it is not due; after it, nothing is new.
   assert.equal((await sweep(db, state)).claimed, 0);
@@ -228,6 +228,19 @@ test('more searches than one run can check are all checked: none is starved', as
     assert.equal(checks.size, 20, cost + ' ms a check: every search was checked');
     assert.ok(Math.min(...checks.values()) >= 4 && Math.max(...checks.values()) - Math.min(...checks.values()) <= 1, 'and equally often');
   }
+});
+
+test('a search matching more than one check carries never announces the rest as new', async () => {
+  const ids = Array.from({ length: 180 }, (_, i) => 'g' + i);
+  const { db, state } = database({ searches: [{ baselined: false }], groups: ids.map((id) => ({ id, name: id, slug: id })), games: ids.map((id) => ({ id: 'e' + id, group_id: id, scheduled_date: future(3) })) });
+  await sweep(db, state);
+  assert.deepEqual([state.finishes[0].p_fresh.length, state.finishes[0].p_more], [100, true]);
+  assert.equal(state.searches[0].baselined, false);
+  state.clock += 31 * 60000;
+  await sweep(db, state);
+  assert.deepEqual([state.finishes[1].p_fresh.length, state.finishes[1].p_more], [80, false]);
+  assert.equal(state.searches[0].baselined, true);
+  assert.equal(state.notifications.length, 0);
 });
 
 test('the silent first check marks as many listed games as the database takes', async () => {

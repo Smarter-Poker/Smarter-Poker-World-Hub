@@ -290,6 +290,24 @@ for (const [file, props, answers, open] of drafts) {
   });
 }
 
+test('Game Night Tools keeps a half filled form through a locked phone, and shows nothing meanwhile', async () => {
+  const env = world({ server: ({ rpc }) => ({ status: 200, body: rpc === 'hg_game_desk' ? { ok: true, staff: false, games: [event('g1', 2)], items: [], people: [], help: [], zone: 'America/Chicago' } : {} }) });
+  const view = await mount(load('src/components/home-games/GameDesk.jsx', env).default, { groupId: 'r1', userId: 'ana', initialGame: 'g1' }, env);
+  const desk = () => view.root.findAll(n => n.type === 'fieldset')[0];
+  const form = view.root.findAll(n => n.type === 'form')[0];
+  assert.ok(form, 'there is a form to write in');
+  await env.hide(true);
+  assert.equal(desk().props.hidden, true, 'nothing private is left showing');
+  assert.match(view.text(), /Waiting For Verified Game Details/);
+  await env.hide(false);
+  assert.equal(desk().props.hidden, false);
+  assert.equal(view.root.findAll(n => n.type === 'form')[0], form, 'the same form, not a new empty one');
+  env.failing = 403;
+  await env.refresh();
+  assert.equal(desk(), undefined, 'a refusal still clears the desk');
+  await view.close();
+});
+
 // ── Joining ─────────────────────────────────────────────────────────────────
 test('Go To The Game goes to the game that was joined', async () => {
   for (const [query, status, to] of [[{ code: 'ABC123' }, 'approved', '/hub/commander/home-games/r1'], [{ code: 'ABC123', fromBoard: '1' }, 'approved', '/home-game/ABC123'],

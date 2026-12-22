@@ -33,8 +33,8 @@ export const SWEEP_MIN_CHECK_MS = 1000;
 export const SWEEP_MAX_PAGES = 10;
 /**
  * New matches sent to the database for one search: the most
- * hg_finish_saved_search_alert accepts, so the silent first check marks as many
- * already listed games as it can.
+ * hg_finish_saved_search_alert accepts. When some are left out it is told so
+ * (p_more), and the silent first check goes on until every listed game is marked.
  */
 export const SWEEP_MAX_FRESH = 100;
 
@@ -70,16 +70,19 @@ async function checkOne(db, claim, discover, now) {
   const location = claim.point_lat != null && claim.point_lng != null
     ? { lat: Number(claim.point_lat), lng: Number(claim.point_lng) } : null;
   let fresh = [];
+  let more = false;
   // A search that cannot be checked from here (it should not have alerts on)
   // releases its claim with nothing to announce.
   if (!alertBlocker(value, location)) {
     const { groups } = await readListedGroups(db, discoveryParams(value, location), discover);
     const rows = savedSearchMatches(value, groups, { location, now });
-    fresh = freshOpenMatches(rows, claim.seen_marks).slice(0, SWEEP_MAX_FRESH)
+    const found = freshOpenMatches(rows, claim.seen_marks);
+    more = found.length > SWEEP_MAX_FRESH;
+    fresh = found.slice(0, SWEEP_MAX_FRESH)
       .map(row => ({ group: row.id, fp: matchFingerprint(row) }));
   }
   const { data, error } = await db.rpc('hg_finish_saved_search_alert', {
-    p_id: claim.search_id, p_claim: claim.claim_id, p_fresh: fresh,
+    p_id: claim.search_id, p_claim: claim.claim_id, p_fresh: fresh, p_more: more,
   });
   if (error || !data || typeof data !== 'object') throw new Error('Saved Search Result Was Not Recorded');
   return data;

@@ -208,8 +208,10 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | A co-host going live alerted themselves and not the owner. | `hg_live_alert` always named the owner as sender. | It takes the publisher, who must be the owner or approved staff. | Evening dates test; `home-games-alternate-privacy.test.mjs`. |
 | Nobody could tell whether the saved search sweep was running. | A sweep that stopped looked the same as a quiet week. | `20261222081000`: a search reports `checked` once a check has finished. The daily live check saves a search as the test player, waits for the sweep and removes it. | `home-games-live-check-uses-isolated-fixtures.law.test.mjs`; saved searches PostgreSQL test. |
 | Public game pages could list last night's unclosed game as upcoming. | They cut by date at UTC minus 12 hours. | `gamesAhead`, the same rule discovery uses: the start, in the room's zone, is still to come. | `home-game-next-game.test.mjs`. |
+| A saved search matching more than 100 games announced games listed all along as new. | The silent first check carries at most 100 and was marked complete anyway. | `20261222142808`: the sweep says when it left games out and the silent check goes on. It ends when nothing is left, nothing new was marked, or the 500 marks are full. | Saved searches PostgreSQL test (all three endings); `home-game-saved-search-alerts.test.mjs` with 180 games. |
+| A form half filled in Game Night Tools was emptied when the phone locked. | Hiding private details was done by removing the desk, which removes its forms. | The desk is hidden until the room answers again; only a refusal or another game clears it. | `home-game-player-pages.test.mjs` (locked phone, then a refusal). |
 
-Known limits: a saved search that matches more than 100 open games when alerts are turned on announces the rest later. Text typed in Game Night Tools is still cleared when the phone locks, which an existing privacy test requires. Escrow has no deposit screen in either app, so Finances can list and refund but nothing creates a deposit.
+Known limit: escrow has no deposit screen in either app, so Finances can list and refund but nothing creates a deposit.
 
 ## Club Commander
 
