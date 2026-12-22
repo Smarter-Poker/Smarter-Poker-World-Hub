@@ -298,6 +298,46 @@ test('LAW 3: simulated players are never picked and never labelled', () => {
     assert.doesNotMatch(read('pages/hub/magazine/permission.js'), /horse|simulat/i);
 });
 
+test('LAW 3b: a Club Champion tied on cashes is never called "more than any other player"', () => {
+    const HUMAN_C = '66666666-6666-4666-8666-666666666666';
+    const prof = new Map([...profiles, [HUMAN_C, { id: HUMAN_C, username: 'FlopZilla', is_horse: false, role: 'user' }]]);
+    const words = (c) => {
+        const d = buildPlayerStoryRequestDraft(c, PERIOD);
+        return [d.notification.message, d.story.headline, ...d.story.body].join('\n');
+    };
+    const claimsSole = /more than any other player,|more Club Arena tournaments than anyone|than anyone in/;
+
+    // Tied on three cashes, ahead on prize chips: the tie is named, the prize lead is true.
+    const tiedAhead = pickClubChampion([
+        cash(HUMAN_A, 'a1', 18, 300), cash(HUMAN_A, 'a2', 20, 300), cash(HUMAN_A, 'a3', 30, 246),
+        cash(HUMAN_B, 'b1', 1, 100), cash(HUMAN_B, 'b2', 9, 50), cash(HUMAN_B, 'b3', 9, 25),
+    ], { profiles: prof, simulatedIds });
+    assert.equal(tiedAhead.userId, HUMAN_A);
+    assert.equal(tiedAhead.facts.tiedOnCashes, 1);
+    assert.equal(tiedAhead.facts.aheadOnPrize, true);
+    const ta = words(tiedAhead);
+    assert.doesNotMatch(ta, claimsSole, 'a tie is not a sole lead');
+    assert.match(ta, /tied for the most Club Arena tournament cashes/);
+    assert.match(ta, /more than any other player who cashed 3 times/);
+    assert.deepEqual(playerStoryCopyProblems(buildPlayerStoryRequestDraft(tiedAhead, PERIOD)), []);
+
+    // Tied on cashes and on prize chips: no claim of any lead at all.
+    const tiedLevel = pickClubChampion([
+        cash(HUMAN_A, 'a1', 5, 100), cash(HUMAN_C, 'c1', 6, 100),
+    ], { profiles: prof, simulatedIds });
+    assert.equal(tiedLevel.facts.aheadOnPrize, false);
+    const tl = words(tiedLevel);
+    assert.doesNotMatch(tl, claimsSole);
+    assert.doesNotMatch(tl, /more than any other player|most prize chips/);
+
+    // A clear leader keeps the sole-lead wording.
+    const sole = pickClubChampion([
+        cash(HUMAN_A, 'a1', 3, 400), cash(HUMAN_A, 'a2', 1, 900), cash(HUMAN_B, 'b1', 2, 700),
+    ], { profiles: prof, simulatedIds });
+    assert.equal(sole.facts.tiedOnCashes, 0);
+    assert.match(words(sole), /more than any other player, with 1 win/);
+});
+
 // ─── 4. Prints only when granted ─────────────────────────────────────────────
 
 test('LAW 4: a player story prints only when its permission is granted', async () => {

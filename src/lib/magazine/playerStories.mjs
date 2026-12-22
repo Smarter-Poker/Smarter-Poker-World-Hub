@@ -143,6 +143,13 @@ export function pickClubChampion(results = [], { profiles = new Map(), simulated
     );
     const top = ranked[0];
     if (!top) return null;
+    // A tie on cashes is broken by prize chips (then finish, wins, time, id) so
+    // the pick is stable, but the printed words must not claim "more than any
+    // other player" when others cashed just as often. These two facts let the
+    // story say exactly what is true.
+    const level = ranked.filter((r) => r !== top && r.cashes === top.cashes);
+    const tiedOnCashes = level.length;
+    const aheadOnPrize = level.every((r) => Math.round(r.prizeChips) < Math.round(top.prizeChips));
     const screenName = screenNameOf(profileFrom(profiles, top.userId), top.fallbackName);
     if (!screenName) return null;
     return {
@@ -157,6 +164,8 @@ export function pickClubChampion(results = [], { profiles = new Map(), simulated
             wins: top.wins,
             bestFinish: Number.isFinite(top.bestFinish) ? top.bestFinish : null,
             prizeChips: Math.round(top.prizeChips),
+            tiedOnCashes,
+            aheadOnPrize,
             clubScoped: Boolean(clubId),
         },
     };
@@ -207,10 +216,18 @@ export function buildPlayerStory(kind, facts = {}, period = '') {
         const record = wins > 0
             ? `${wins} ${wins === 1 ? 'win' : 'wins'}`
             : best > 0 ? `a best finish of ${ordinal(best)}` : '';
-        const body = [
-            `${name} cashed in ${cashes} Club Arena ${cashes === 1 ? 'tournament' : 'tournaments'} in ${month}, more than any other player${record ? `, with ${record}` : ''}.`,
-            `That run was worth ${chips(facts.prizeChips)} chips in prizes.`,
-        ];
+        const tied = Math.round(Number(facts.tiedOnCashes) || 0) > 0;
+        const body = tied
+            ? [
+                `${name} tied for the most Club Arena tournament cashes in ${month}, with ${cashes}${record ? `, and had ${record}` : ''}.`,
+                facts.aheadOnPrize === true
+                    ? `That run was worth ${chips(facts.prizeChips)} chips in prizes, more than any other player who cashed ${cashes === 1 ? 'once' : `${cashes} times`}.`
+                    : `That run was worth ${chips(facts.prizeChips)} chips in prizes.`,
+            ]
+            : [
+                `${name} cashed in ${cashes} Club Arena ${cashes === 1 ? 'tournament' : 'tournaments'} in ${month}, more than any other player${record ? `, with ${record}` : ''}.`,
+                `That run was worth ${chips(facts.prizeChips)} chips in prizes.`,
+            ];
         return {
             kind,
             label: PLAYER_STORY_LABELS[kind],
@@ -251,9 +268,14 @@ export function buildPlayerStoryRequestDraft(candidate, period) {
     const story = buildPlayerStory(candidate.kind, candidate.facts, period);
     if (!story) return null;
     const month = formatPeriodLabel(period);
-    const why = candidate.kind === 'club_champion'
-        ? `you cashed in more Club Arena tournaments than anyone in ${month}`
-        : `you shared the biggest pot of ${month}`;
+    const tied = Math.round(Number(candidate.facts?.tiedOnCashes) || 0) > 0;
+    const why = candidate.kind !== 'club_champion'
+        ? `you shared the biggest pot of ${month}`
+        : !tied
+          ? `you cashed in more Club Arena tournaments than anyone in ${month}`
+          : candidate.facts?.aheadOnPrize === true
+            ? `you tied for the most Club Arena tournament cashes in ${month} and won the most prize chips of the players level with you`
+            : `you tied for the most Club Arena tournament cashes in ${month}`;
     const title = 'Can I Feature You In The Magazine?';
     const message = `I'd like to put you in the ${month} issue of Smarter.Poker Magazine, because ${why}. It prints under your screen name only if you say yes, and you can change your mind before the issue goes out.`;
     return {
