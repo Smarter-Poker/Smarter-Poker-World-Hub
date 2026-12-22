@@ -14,7 +14,7 @@
  */
 
 import { serviceRoleKeyOrNull } from '../server/serviceRoleKey.js';
-import { createClient } from '../supabaseServerClient.js';
+import { createClient } from '@supabase/supabase-js';
 import {
   POKER_NEWS_ARCHIVE_TTL_MS,
   readThroughPokerNewsCache,

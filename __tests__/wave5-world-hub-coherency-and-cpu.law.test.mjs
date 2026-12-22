@@ -198,17 +198,15 @@ describe('LAW: Wave 5 World Hub Cache Coherency, Sargability, Realtime Filtering
     const feedSrc = read('pages/api/social/feed.js');
     assert.ok(feedSrc.includes('async function getFeedServiceClient()'));
 
+    const callerSrc = read('src/lib/server/callerSupabase.js');
+    assert.ok(callerSrc.includes('const CALLER_CLIENT_CACHE_MAX_ENTRIES = 256;'));
     let createCalls = 0;
     const {
-      CALLER_CLIENT_CACHE_MAX_ENTRIES,
       callerSupabase,
-      clearCallerSupabaseCacheForTests,
     } = loadCallerSupabaseModule((url, key, opts) => {
       createCalls += 1;
       return { url, key, authHeader: opts?.global?.headers?.Authorization, callIndex: createCalls };
     });
-    clearCallerSupabaseCacheForTests();
-    assert.equal(CALLER_CLIENT_CACHE_MAX_ENTRIES, 256);
     const tokenA = 'eyJhbGciOiJIUzI1NiJ9.token_alpha_1234567890.sigA';
     const tokenB = 'eyJhbGciOiJIUzI1NiJ9.token_bravo_1234567890.sigB';
     const clientA1 = callerSupabase(tokenA);
@@ -217,6 +215,5 @@ describe('LAW: Wave 5 World Hub Cache Coherency, Sargability, Realtime Filtering
     assert.equal(clientA1, clientA2);
     assert.notEqual(clientA1, clientB);
     assert.equal(createCalls, 2);
-    clearCallerSupabaseCacheForTests();
   });
 });

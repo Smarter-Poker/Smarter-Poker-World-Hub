@@ -27,13 +27,9 @@ import crypto from 'node:crypto';
 import { createClient } from '../supabaseServerClient.js';
 import { resolveAnonKey, SUPABASE_URL_FALLBACK } from '../supabaseKeys.js';
 
-export const CALLER_CLIENT_CACHE_MAX_ENTRIES = 256;
-export const CALLER_CLIENT_CACHE_TTL_MS = 15_000;
+const CALLER_CLIENT_CACHE_MAX_ENTRIES = 256;
+const CALLER_CLIENT_CACHE_TTL_MS = 15_000;
 const _callerClientCache = new Map();
-
-export function clearCallerSupabaseCacheForTests() {
-    _callerClientCache.clear();
-}
 
 /** The bearer token of a request (Next.js req or a Fetch Request), or null. */
 export function bearerTokenFrom(req) {
