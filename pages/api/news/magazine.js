@@ -61,6 +61,7 @@ import { runFeatureWire } from '../../../src/lib/magazine/featureWire.mjs';
 import { printableVaultItems, runOwnWordsDesk } from '../../../src/lib/magazine/ownWords.mjs';
 import { loadWeekBoard } from '../../../src/lib/magazine/magazineWeekBoard.mjs';
 import { RELEASE_NOTES } from '../../../src/lib/magazine/releaseNotesRegistry.mjs';
+import { keepStillGrantedPlayerStories } from '../../../src/lib/magazine/playerStoryServer.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
@@ -670,6 +671,17 @@ async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUr
         manifest = normalizeIssueManifest(issue.manifest_json, issue);
     }
 
+    // A player story goes out only while its permission still stands: a story
+    // withdrawn since the compile is taken out of what is published.
+    const beforeStories = manifest.playerStories?.length || 0;
+    manifest = await keepStillGrantedPlayerStories(sb, manifest);
+    if (wasAlreadyPublished && issue?.id && (manifest.playerStories?.length || 0) !== beforeStories) {
+        await sb
+            .from('magazine_issues')
+            .update({ manifest_json: manifest, pdf_url: null, pdf_storage_path: null, updated_at: new Date().toISOString() })
+            .eq('id', issue.id);
+    }
+
     // The quality gate (MAG LAW 38): an issue goes public only when it passes,
     // checked again here against what will actually print. An issue that is
     // already live is a refresh and is not re-gated.
@@ -903,7 +915,7 @@ export default async function handler(req, res) {
                 return res.status(404).json({ success: false, error: 'Magazine Issue Not Found' });
             }
 
-            const manifest = normalizeIssueManifest(row.manifest_json || {}, row);
+            const manifest = await keepStillGrantedPlayerStories(sb, normalizeIssueManifest(row.manifest_json || {}, row));
             const vaultSummary = wantsReview ? await loadVaultSummary(sb, manifest.issuePeriod) : undefined;
 
             return res.status(200).json({

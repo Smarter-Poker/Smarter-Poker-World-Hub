@@ -57,6 +57,8 @@ import {
 } from './magazineSchema.mjs';
 import { IMAGE_VAULT_FALLBACK_URL } from './imageVault.mjs';
 import { RELEASE_NOTE_SOURCE_TYPE, mergeReleaseNotes, releaseNotesFromVault } from './featureWire.mjs';
+import { attachPlayerStoriesToManifest } from './playerStories.mjs';
+import { loadPrintablePlayerStories } from './playerStoryServer.mjs';
 import { RELEASE_NOTES } from './releaseNotesRegistry.mjs';
 import { finalizeMagazineIssueManifest } from './magazineArtDirection.mjs';
 import { HAND_OF_MONTH_SOURCE_TYPE, buildHandOfMonthSpot } from './handOfTheMonth.mjs';
@@ -2210,6 +2212,11 @@ export async function compileMonthlyMagazineIssue(
     const hasExplicitSubheadline = Boolean(String(coverSubheadline || '').trim());
     const hasNewPin = Boolean(String(pinnedVaultItemId || '').trim());
 
+    // Player stories print only with the player's permission: granted consent
+    // rows for this month, built from the facts the player agreed to. A read
+    // failure returns none, so a failure can only ever leave a story out.
+    const printableStories = await loadPrintablePlayerStories(client, period);
+
     let lastConflictError = null;
     for (let conflictAttempt = 0; conflictAttempt < 3; conflictAttempt += 1) {
         let issueNumber = Number(existingIssue?.issue_number || 0);
@@ -2259,13 +2266,14 @@ export async function compileMonthlyMagazineIssue(
         // The compiler reads printable text only: an outlet's story carries our
         // own retelling, or its facts without the outlet's sentences (ownWords).
         // The gate below audits against the raw rows, so a copied run is caught.
-        const unsponsoredManifest = buildMagazineManifestFromVault({
+        // Granted player stories ride on the manifest from here on (playerStories.mjs).
+        const unsponsoredManifest = attachPlayerStoriesToManifest(buildMagazineManifestFromVault({
             issueNumber,
             volumeNumber,
             issuePeriod: period,
             vaultItems: printableVaultItems(vaultItems),
             overrides: effectiveOverrides,
-        });
+        }), printableStories);
         // Sold pages print before the gate, so the gate audits what will print.
         const builtManifest = withSponsorPlacements(unsponsoredManifest, sponsorPlacements, {
             siteOrigin: String(siteUrl || MAGAZINE_SITE_URL).replace(/\/+$/, ''),

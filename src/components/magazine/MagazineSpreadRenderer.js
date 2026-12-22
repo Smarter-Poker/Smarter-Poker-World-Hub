@@ -27,10 +27,21 @@ import {
     magazineScreenImageUrl,
     magazineScreenImageSrcSet,
     MAGAZINE_SCREEN_IMAGE_SIZES,
+    magazinePlayerStoriesForPage,
     stripMagazineDashes,
 } from '../../lib/magazine/magazineSchema.mjs';
 import { magazinePromisedItemCount } from '../../lib/magazine/magazinePromisedCount.mjs';
 import { MAGAZINE_HAND_PICK_EVENT, sendMagazineEvent } from '../../lib/magazine/magazineReaderMetrics.mjs';
+import {
+    magazineFeatureItemCtaLabel,
+    magazineFeatureItemQrUrl,
+    magazineFeatureItemWebHref,
+} from '../../lib/magazine/magazineFeatureLinks.mjs';
+import {
+    MAGAZINE_FEATURE_CLICK_EVENT,
+    MAGAZINE_WEB_MEDIUMS,
+    magazineFeatureClickProperties,
+} from '../../lib/magazine/magazineWebAttribution.mjs';
 
 export const FALLBACK_MAGAZINE_IMAGE = '/api/news/email-image?fallback=1&w=960&h=540';
 
@@ -473,6 +484,39 @@ function SectionHead({ kicker, headline, deck, size = '', byline, bylineLabel })
     );
 }
 
+/**
+ * The web edition's button into one feature (New On Smarter.Poker). The link
+ * carries web attribution (magazine_web, issue_edition), never the print QR
+ * source, and a click is counted once.
+ */
+function FeatureButton({ link }) {
+    const onClick = () =>
+        sendMagazineEvent(
+            MAGAZINE_FEATURE_CLICK_EVENT,
+            magazineFeatureClickProperties({
+                medium: MAGAZINE_WEB_MEDIUMS.issueEdition,
+                period: link.period,
+                featureId: link.featureId,
+                area: link.area,
+                path: link.href,
+            })
+        );
+    return (
+        <Link href={link.href} className="sd-button sd-primary spm-feature-cta" onClick={onClick} data-magazine-feature-link="issue_edition">
+            {link.label}
+        </Link>
+    );
+}
+
+/** The printed entry QR (at least 0.6 in, so a phone scans it) beside a New On Smarter.Poker entry. */
+function FeatureQr({ link, mode }) {
+    return (
+        <div className="spm-brief__qr" data-magazine-item-qr="1">
+            <MagImg src={buildMagazineQrDataUri(link.qrUrl, 240)} alt={link.label} mode={mode} />
+        </div>
+    );
+}
+
 function Briefs({ items, mode, grid = false, fill = false, keep = 0 }) {
     if (!items.length) return null;
     const kept = Math.min(Math.max(0, keep), items.length);
@@ -487,10 +531,15 @@ function Briefs({ items, mode, grid = false, fill = false, keep = 0 }) {
                 const meta = [it.duration, magazineTitleCase(it.category), source ? (thumb ? `Story And Photo: ${source}` : source) : '']
                     .filter(Boolean)
                     .map((v) => cleanText(v));
+                // A feature entry (New On Smarter.Poker): a button on the web, a QR
+                // code and its short address in print. Neither when it has no player page.
+                const link = it.featureLink || null;
+                const printQr = isPrint(mode) && link?.qrUrl ? link : null;
+                const webCta = !isPrint(mode) && link?.href ? link : null;
                 return (
                     <article
                         key={i}
-                        className={`spm-brief${thumb ? '' : ' spm-brief--noimg'}`}
+                        className={`spm-brief${thumb ? '' : ' spm-brief--noimg'}${printQr ? ' spm-brief--qr' : ''}`}
                         data-spm-optional={i > 0 && i >= kept ? String(10 + i) : undefined}
                     >
                         {thumb ? (
@@ -507,7 +556,10 @@ function Briefs({ items, mode, grid = false, fill = false, keep = 0 }) {
                             </h3>
                             {it.summary ? <p className="spm-brief__text">{cleanText(it.summary)}</p> : null}
                             {meta.length ? <div className="spm-brief__source">{meta.join(' • ')}</div> : null}
+                            {printQr ? <div className="spm-brief__path">{formatReadableShortPath(printQr.qrUrl)}</div> : null}
+                            {webCta ? <FeatureButton link={webCta} /> : null}
                         </div>
+                        {printQr ? <FeatureQr link={printQr} mode={mode} /> : null}
                     </article>
                 );
             })}
@@ -1034,6 +1086,10 @@ function StandingsTableLayout({ page, issueMeta, mode }) {
               : [];
     const displayRows = rows.slice(0, 13);
     const hand = page?.spot?.kind === 'hand_of_month' ? page.spot : null;
+    // Player stories print only from the manifest's own granted stories.
+    const stories = magazinePlayerStoriesForPage(page, issueMeta?.playerStories);
+    const championStory = stories.find((st) => st.kind === 'club_champion') || null;
+    const handStory = stories.find((st) => st.kind === 'hand_of_month') || null;
     const isOpener = !page?.runIndex;
     const art = pagePicture(page, mode);
     // A page may carry its own kicker and column labels, so a real results
@@ -1094,7 +1150,9 @@ function StandingsTableLayout({ page, issueMeta, mode }) {
                 </tbody>
             </table>
             ) : null}
+            {championStory ? <PlayerStoryBox story={championStory} /> : null}
             {isKings && hand ? <HandOfTheMonthBox hand={hand} /> : null}
+            {handStory ? <PlayerStoryBox story={handStory} /> : null}
             <Copy paragraphs={page?.paragraphs} cols />
             {/* A results page whose list runs short carries a pull quote from its
                 facing page instead of a blank bottom; copyfit drops it first. */}
@@ -1128,6 +1186,27 @@ function HandOfTheMonthBox({ hand }) {
                 </p>
             ) : null}
         </div>
+    );
+}
+
+/**
+ * A player story (Club Champion, the player behind the Hand Of The Month): the
+ * exact words the player saw and agreed to, under their screen name, and
+ * nothing else. Only stories from a granted permission reach this box.
+ */
+function PlayerStoryBox({ story }) {
+    const body = (Array.isArray(story?.body) ? story.body : []).map((p) => cleanText(p)).filter(Boolean);
+    if (!body.length) return null;
+    return (
+        <aside className="spm-box spm-player-story" data-magazine-player-story={story.kind}>
+            <div className="spm-box__title">{cleanText(story.label)}</div>
+            <div className="spm-player-story__headline">{cleanText(story.headline)}</div>
+            {body.map((p, i) => (
+                <p key={i} className="spm-player-story__text">
+                    {p}
+                </p>
+            ))}
+        </aside>
     );
 }
 
@@ -1703,8 +1782,29 @@ function HandOfTheMonthLayout({ page, issueMeta, mode }) {
 
 /** New On Smarter.Poker (pp. 40-41): what shipped this month, each with its place in the app. */
 function NewOnSmarterPokerLayout({ page, issueMeta, mode }) {
+    const period = issueMeta?.issuePeriod || '';
     const rows = (Array.isArray(page?.items) ? page.items : [])
         .filter((it) => it && (it.headline || it.title))
+        .map((it) => {
+            const href = magazineFeatureItemWebHref(it, { period });
+            const qrUrl = magazineFeatureItemQrUrl(it);
+            return {
+                ...it,
+                // The headline links to the same tagged page as the button.
+                url: href || it.url,
+                featureLink:
+                    href || qrUrl
+                        ? {
+                              href,
+                              qrUrl,
+                              label: magazineFeatureItemCtaLabel(it),
+                              period,
+                              featureId: it.releaseId || '',
+                              area: it.category || '',
+                          }
+                        : null,
+            };
+        })
         .map((it) => ({
             ...it,
             badge: [cleanText(it.category), it.dates ? `Shipped ${cleanText(it.dates)}` : ''].filter(Boolean).join(' • '),

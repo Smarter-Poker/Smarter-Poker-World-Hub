@@ -9,7 +9,9 @@
  *
  *   utm_source   magazine_web   (never mag_qr: that source belongs to the
  *                                printed QR codes, MAG LAW 23)
- *   utm_medium   live_edition | newsstand_strip
+ *   utm_medium   live_edition | newsstand_strip | issue_edition (the
+ *                "Open" button under each New On Smarter.Poker entry in
+ *                the web edition of an issue)
  *   utm_campaign mag_<YYYY-MM>  (the issue the Live Edition is building)
  *   utm_content  the feature's release-note id
  *
@@ -22,6 +24,7 @@ export const MAGAZINE_FEATURE_CLICK_EVENT = 'magazine_feature_click';
 export const MAGAZINE_WEB_MEDIUMS = Object.freeze({
     liveEdition: 'live_edition',
     newsstandStrip: 'newsstand_strip',
+    issueEdition: 'issue_edition',
 });
 
 const KNOWN_MEDIUMS = new Set(Object.values(MAGAZINE_WEB_MEDIUMS));

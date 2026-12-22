@@ -31,9 +31,15 @@
  * Pure module: no database, no network.
  */
 import { pickHandOfTheMonth } from './handOfTheMonth.mjs';
-import { formatPeriodLabel, isValidIssuePeriod } from './magazineSchema.mjs';
+import {
+    MAGAZINE_PLAYER_STORY_KINDS,
+    formatPeriodLabel,
+    isValidIssuePeriod,
+    normalizeManifestPlayerStories,
+} from './magazineSchema.mjs';
 
-export const PLAYER_STORY_KINDS = Object.freeze(['club_champion', 'hand_of_month']);
+/** One list of kinds, shared with the manifest normalizer in magazineSchema.mjs. */
+export const PLAYER_STORY_KINDS = MAGAZINE_PLAYER_STORY_KINDS;
 export const PLAYER_STORY_LABELS = Object.freeze({
     club_champion: 'Club Champion',
     hand_of_month: 'Hand Of The Month Player',
@@ -364,7 +370,7 @@ export function selectPrintablePlayerStories(rows = [], period = '') {
         const story = buildPlayerStory(r.story_kind, r.story_facts || {}, period);
         if (!story) continue;
         kinds.add(r.story_kind);
-        out.push({ ...story, consentId: r.id });
+        out.push({ ...story, consentId: r.id, consentStatus: 'granted' });
     }
     return out.sort((a, b) => PLAYER_STORY_KINDS.indexOf(a.kind) - PLAYER_STORY_KINDS.indexOf(b.kind));
 }
@@ -372,12 +378,18 @@ export function selectPrintablePlayerStories(rows = [], period = '') {
 /**
  * The compiler hook: returns the manifest with `playerStories` set to the
  * printable stories (possibly none). It never adds a name that is not in a
- * granted story.
+ * granted story: a story without consentStatus 'granted' and a consentId is
+ * dropped, whatever else it carries.
  */
 export function attachPlayerStoriesToManifest(manifest, printableStories = []) {
     if (!manifest || typeof manifest !== 'object') return manifest;
-    const stories = (Array.isArray(printableStories) ? printableStories : []).filter(
-        (s) => s && PLAYER_STORY_KINDS.includes(s.kind) && s.consentId
+    // Only a story that came from a granted consent row passes; the schema's
+    // normalizer (the same one every reader, print proof and PDF runs) drops
+    // anything else, so attach and render agree on what may print.
+    const stories = normalizeManifestPlayerStories(
+        (Array.isArray(printableStories) ? printableStories : []).filter(
+            (s) => s && PLAYER_STORY_KINDS.includes(s.kind) && s.consentId && s.consentStatus === 'granted'
+        )
     );
     return {
         ...manifest,

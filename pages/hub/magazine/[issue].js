@@ -199,7 +199,9 @@ export async function getServerSideProps({ params, query, res }) {
         }
 
         const chosen = publishedRows[0];
-        const manifest = normalizeIssueManifest(chosen.manifest_json || {}, chosen);
+        // A player story prints only while its permission still stands.
+        const { keepStillGrantedPlayerStories } = await import('../../../src/lib/magazine/playerStoryServer.mjs');
+        const manifest = await keepStillGrantedPlayerStories(sb, normalizeIssueManifest(chosen.manifest_json || {}, chosen));
         const safeManifest = JSON.parse(JSON.stringify(manifest));
         const maxPage = safeManifest.pages?.length || safeManifest.pageCount || 48;
         const initialPage = clampPageNumber(rawQueryPage, maxPage) || 1;

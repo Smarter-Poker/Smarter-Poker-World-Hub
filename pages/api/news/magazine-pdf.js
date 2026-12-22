@@ -28,6 +28,7 @@ import {
     isAllowedMagazineAssetImageUrl,
 } from '../../../src/lib/magazine/magazinePdfBuilder.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { keepStillGrantedPlayerStories } from '../../../src/lib/magazine/playerStoryServer.mjs';
 import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
 export const config = { maxDuration: 120 };
@@ -209,7 +210,11 @@ export default async function handler(req, res) {
             return res.status(404).json({ success: false, error: 'Magazine Issue Not Found' });
         }
 
-        const manifest = normalizeIssueManifest(chosen.manifest_json || {}, chosen);
+        // A player story prints only while its permission still stands. When one
+        // was withdrawn since the cached PDF was made, the cache is stale.
+        const storedManifest = normalizeIssueManifest(chosen.manifest_json || {}, chosen);
+        const manifest = await keepStillGrantedPlayerStories(sb, storedManifest);
+        const playerStoryWithdrawn = manifest.playerStories.length !== storedManifest.playerStories.length;
         const safeSlug = sanitizeFileSlug(chosen.slug || manifest.slug || manifest.issuePeriod);
         const filename = `Smarter-Poker-Magazine-${safeSlug}${wantsPress ? '-Press' : ''}.pdf`;
         const disposition = `${wantsDownload ? 'attachment' : 'inline'}; filename="${filename}"`;
@@ -222,7 +227,7 @@ export default async function handler(req, res) {
             isAllowedMagazineAssetImageUrl(existingPdfUrl) &&
             existingPdfUrl.toLowerCase().endsWith('.pdf');
 
-        if (hasValidCachedPdf && !wantsRefresh && !wantsStream && !wantsPress) {
+        if (hasValidCachedPdf && !playerStoryWithdrawn && !wantsRefresh && !wantsStream && !wantsPress) {
             let redirectTarget = existingPdfUrl;
             if (wantsDownload) {
                 try {
@@ -297,6 +302,9 @@ export default async function handler(req, res) {
                         .update({
                             pdf_url: uploadedPublicUrl,
                             pdf_storage_path: storagePath,
+                            // The stored issue drops a withdrawn story too, so the next
+                            // request serves this PDF from the cache.
+                            ...(playerStoryWithdrawn ? { manifest_json: manifest } : {}),
                             updated_at: nowIso,
                         })
                         .eq('id', chosen.id);
