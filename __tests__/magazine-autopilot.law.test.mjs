@@ -81,7 +81,11 @@ test('AUTO 1: the feature wire keeps player-facing pull requests and banks only 
     const calls = [];
     const fetchImpl = async (url, opts = {}) => {
         calls.push(String(url));
-        if (String(url).startsWith('https://api.github.com/')) {
+        if (/\/pulls\/4397\/files/.test(String(url))) {
+            return { ok: true, json: async () => [{ filename: 'pages/hub/messenger.js' }, { filename: '__tests__/messenger.test.mjs' }] };
+        }
+        if (String(url) === 'https://smarter.poker/hub/messenger') return { ok: true, status: 200 };
+        if (String(url).startsWith('https://api.github.com/search/')) {
             return {
                 ok: true,
                 json: async () => ({
@@ -117,7 +121,7 @@ test('AUTO 1: the feature wire keeps player-facing pull requests and banks only 
     assert.equal(summary.banked, 1);
     assert.equal(summary.dropped, 1, 'the dashed note is dropped, never repaired');
     assert.equal(banked[0].source_id, 'rn-smarter-poker-world-hub-4397');
-    assert.ok(calls.every((u) => u.startsWith('https://api.github.com/') || u === 'https://api.anthropic.com/v1/messages'));
+    assert.ok(calls.every((u) => u.startsWith('https://api.github.com/') || u === 'https://api.anthropic.com/v1/messages' || u === 'https://smarter.poker/hub/messenger'));
 });
 
 test('AUTO 2: banked notes join the registry on the New On pages and a feature never prints twice', async () => {

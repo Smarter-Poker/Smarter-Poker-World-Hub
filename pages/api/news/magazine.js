@@ -56,6 +56,7 @@ import {
 } from '../../../src/lib/magazine/magazineCompiler.mjs';
 import { renderMonthlyMagazineCoverEmail } from '../../../src/lib/magazine/magazineEmailRenderer.mjs';
 import { auditMagazineManifest } from '../../../src/lib/magazine/magazineQualityGate.mjs';
+import { DAILY_JOB, RELEASE_JOB, dailyRefreshFailure, monthlyReleaseFailure, recordMagazineRun } from '../../../src/lib/magazine/magazineWatchdog.mjs';
 import { runFeatureWire } from '../../../src/lib/magazine/featureWire.mjs';
 import { loadWeekBoard } from '../../../src/lib/magazine/magazineWeekBoard.mjs';
 import { RELEASE_NOTES } from '../../../src/lib/magazine/releaseNotesRegistry.mjs';
@@ -1102,8 +1103,20 @@ export default async function handler(req, res) {
             if (auth.kind !== 'cron' && auth.kind !== 'admin') {
                 return res.status(403).json({ success: false, error: 'Scheduler Or Administrator Only' });
             }
-            const refreshed = await runDailyMagazineRefresh(sb, { siteUrl });
-            return res.status(200).json({ success: true, action: 'daily_refresh', ...refreshed, published: false });
+            // Every run is recorded, and a run that did not do its work answers
+            // 500, so the missed-update alert (magazineWatchdog) and the
+            // dispatcher both see it. A thrown error is recorded the same way.
+            const startedMs = Date.now();
+            let refreshed;
+            try {
+                refreshed = await runDailyMagazineRefresh(sb, { siteUrl });
+            } catch (err) {
+                await recordMagazineRun(sb, DAILY_JOB, { failure: `threw: ${String(err?.message || err).slice(0, 400)}`, startedMs });
+                throw err;
+            }
+            const failure = dailyRefreshFailure(refreshed);
+            await recordMagazineRun(sb, DAILY_JOB, { failure, startedMs });
+            return res.status(failure ? 500 : 200).json({ success: !failure, action: 'daily_refresh', ...refreshed, failure: failure || null, published: false });
         }
 
         // The scheduled 1st-of-month release: publishes online only when the
@@ -1113,7 +1126,17 @@ export default async function handler(req, res) {
                 return res.status(403).json({ success: false, error: 'Scheduler Or Administrator Only' });
             }
             const period = rawPeriod || previousIssuePeriod();
-            const released = await releaseMonthlyIssue(sb, { issuePeriod: period, siteUrl });
+            const startedMs = Date.now();
+            let released;
+            try {
+                released = await releaseMonthlyIssue(sb, { issuePeriod: period, siteUrl });
+            } catch (err) {
+                await recordMagazineRun(sb, RELEASE_JOB, { failure: `threw: ${String(err?.message || err).slice(0, 400)}`, startedMs });
+                throw err;
+            }
+            // A held issue is an answer, not a crash (200), but it is recorded
+            // as a failed release so the owner is paged until it is online.
+            await recordMagazineRun(sb, RELEASE_JOB, { failure: monthlyReleaseFailure(released), startedMs });
             return res.status(200).json({
                 success: true,
                 action: 'monthly_release',

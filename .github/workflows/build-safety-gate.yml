@@ -1799,7 +1799,7 @@ jobs:
       # 2026-12-21: the magazine runs itself (Live Edition, feature wire, gated
       # 1st-of-month release, press PDF). Its laws run here so a break is seen.
       - name: Magazine Autopilot Laws
-        run: node --test __tests__/magazine-autopilot.law.test.mjs
+        run: node --test __tests__/magazine-autopilot.law.test.mjs __tests__/magazine-safeguards.law.test.mjs
 
       - name: "CHECK 8: Auth-critical files exist"
         run: |
