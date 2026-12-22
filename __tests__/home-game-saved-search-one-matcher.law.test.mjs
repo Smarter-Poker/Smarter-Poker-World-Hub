@@ -58,7 +58,13 @@ test('no second copy of the request, the filters or the fingerprint exists anywh
     assert.deepEqual(found.sort(), [...allowed].sort(), what);
   };
   only(/next_game_seats_left\s*>\s*0\s*\]\s*\.join\(/, 'the fingerprint is built in the matcher only');
-  only(/function\s+(?:matchFingerprints?|savedSearchMatches|freshOpenMatches|discoveryParams|directoryFilter|directoryRow)\b/, 'the matcher functions are defined once');
+  only(/function\s+(?:matchFingerprints?|savedSearchMatches|freshOpenMatches|discoveryParams|directoryFilter)\b/, 'the matcher functions are defined once');
+  // directoryRow is an ordinary name (the World Hub menu search has a private
+  // one for hub pages, added on main 2026-12-21), so the pin is on a second
+  // adapter of Home Games discovery rows: a directoryRow in a file that reads
+  // a discovery row's next_game_ fields.
+  const adapters = product.filter((p) => /function\s+directoryRow\b/.test(read(p)) && /next_game_/.test(read(p)));
+  assert.deepEqual(adapters, [MATCHER], 'the Home Games row adapter is defined once');
   only(/function\s+browseGames\b/, 'the night filters are defined once');
   only(/function\s+listingFields\b/, 'the listing fields are defined once');
   // The request the Home Games directory sends is built in one place: no file
