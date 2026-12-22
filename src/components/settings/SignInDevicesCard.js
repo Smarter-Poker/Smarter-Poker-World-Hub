@@ -20,6 +20,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getAccessToken } from '../../lib/authUtils';
 import styles from './settingsStyles';
+import { describeRefusal } from '../../lib/refusedRequest.mjs';
 
 const DANGER = '#ff4757';
 
@@ -114,7 +115,7 @@ export default function SignInDevicesCard({ onSignedOutEverywhere, openConfirm =
                 setFeedback({
                     type: 'error',
                     message: res.status === 429
-                        ? 'Too Many Attempts. Please Wait A Few Minutes And Try Again.'
+                        ? describeRefusal(res, json, { lead: 'Too Many Attempts.' }).message
                         : (typeof json.error === 'string' && json.error) || 'We Could Not Sign You Out Everywhere. Please Try Again.',
                 });
                 setWorking(false);
