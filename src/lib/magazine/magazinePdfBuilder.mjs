@@ -24,10 +24,12 @@ import {
     MAGAZINE_TRIM,
     formatChipsOnly,
     formatPeriodLabel,
+    magazinePlayerStoriesForPage,
     normalizeIssueManifest,
     stripMagazineDashes,
 } from './magazineSchema.mjs';
 import { padPagesToSignature } from './magazineImposition.mjs';
+import { MAGAZINE_ITEM_QR_IN, isMagazineFeatureLinkKind, magazineFeatureItemQrUrl } from './magazineFeatureLinks.mjs';
 
 const PAGE_W = MAGAZINE_TRIM.widthIn; // 8.375 in
 const PAGE_H = MAGAZINE_TRIM.heightIn; // 10.875 in
@@ -435,6 +437,31 @@ function drawWrappedLines(doc, text, x, y, maxWidth, lineHeightIn, maxLines = 6)
 }
 
 /**
+ * One genuine ISO/IEC 18004 QR code as vector squares on a white tile of
+ * `size` inches (quiet zone included). Shared by the page QR badge and the
+ * per-entry QR codes on the New On Smarter.Poker pages.
+ */
+function drawVectorQrSquare(doc, url, x, y, size) {
+    setFill(doc, RGB.white);
+    doc.rect(x, y, size, size, 'F');
+
+    const qr = createIsoQrCode(url, { errorCorrectionLevel: 'M' });
+    const modCount = qr.modules.size;
+    const quiet = 3;
+    const totalMods = modCount + quiet * 2;
+    const cell = size / totalMods;
+
+    setFill(doc, RGB.obsidian);
+    for (let r = 0; r < modCount; r += 1) {
+        for (let c = 0; c < modCount; c += 1) {
+            if (qr.modules.get(r, c)) {
+                doc.rect(x + (c + quiet) * cell, y + (r + quiet) * cell, cell * 1.02, cell * 1.02, 'F');
+            }
+        }
+    }
+}
+
+/**
  * Draws a genuine ISO/IEC 18004 Reed-Solomon QR code directly as vector rectangles in jsPDF.
  */
 function drawVectorQrBadge(
@@ -459,23 +486,7 @@ function drawVectorQrBadge(
     const qrX = x + 0.08;
     const qrY = y + (height - qrBoxSize) / 2;
 
-    setFill(doc, RGB.white);
-    doc.rect(qrX, qrY, qrBoxSize, qrBoxSize, 'F');
-
-    const qr = createIsoQrCode(cleanUrl, { errorCorrectionLevel: 'M' });
-    const modCount = qr.modules.size;
-    const quiet = 3;
-    const totalMods = modCount + quiet * 2;
-    const cell = qrBoxSize / totalMods;
-
-    setFill(doc, RGB.obsidian);
-    for (let r = 0; r < modCount; r += 1) {
-        for (let c = 0; c < modCount; c += 1) {
-            if (qr.modules.get(r, c)) {
-                doc.rect(qrX + (c + quiet) * cell, qrY + (r + quiet) * cell, cell * 1.02, cell * 1.02, 'F');
-            }
-        }
-    }
+    drawVectorQrSquare(doc, cleanUrl, qrX, qrY, qrBoxSize);
 
     const textX = qrX + qrBoxSize + 0.14;
     const textMaxW = Math.max(1.5, width - (textX - x) - 0.12);
@@ -938,10 +949,67 @@ function renderStandingsPdfPage(doc, page, issueMeta) {
         y += 0.44;
     });
 
+    // Player stories print only from the manifest's own granted stories, whole
+    // or not at all (a story is never cut off).
+    for (const story of magazinePlayerStoriesForPage(page, issueMeta?.playerStories)) {
+        y = drawPlayerStoryPdfBox(doc, story, y + 0.14);
+    }
+
     drawVectorQrBadge(doc, {
         qrUrl: page?.qrUrl || buildDefaultUrl(isKingsClub ? '/hub/club-arena/?join=25450' : '/hub/news'),
         ctaLabel: page?.ctaLabel || (isKingsClub ? 'Take A Seat In Kings Club 25450' : 'View Live POY Leaderboard'),
     });
+}
+
+/**
+ * A player story box: the label, the headline and the exact sentences the
+ * player agreed to. Drawn only when the whole box fits above the page QR
+ * badge; returns the next y (unchanged when nothing was drawn).
+ */
+function drawPlayerStoryPdfBox(doc, story, y) {
+    const innerW = CONTENT_W - 0.32;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.4);
+    const headLines = doc.splitTextToSize(toPdfSafeText(story?.headline), innerW);
+    doc.setFont('times', 'normal');
+    doc.setFontSize(9.4);
+    const body = (Array.isArray(story?.body) ? story.body : []).map((p) => toPdfSafeText(p)).filter(Boolean);
+    const bodyLines = body.map((p) => doc.splitTextToSize(p, innerW));
+    const headCount = Array.isArray(headLines) ? headLines.length : 1;
+    const bodyCount = bodyLines.reduce((n, l) => n + (Array.isArray(l) ? l.length : 1), 0);
+    if (!body.length || headCount > 3) return y;
+    const h = 0.34 + headCount * 0.17 + 0.06 + bodyCount * 0.155 + 0.12;
+    if (y + h > PAGE_H - 1.46) return y;
+
+    setFill(doc, RGB.paperSubtle);
+    setStroke(doc, RGB.tealInk);
+    doc.setLineWidth(0.012);
+    doc.roundedRect(MARGIN_X, y, CONTENT_W, h, 0.05, 0.05, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    setTextRgb(doc, RGB.tealInk);
+    doc.text(toPdfSafeText(story?.label, 'Player Story').toUpperCase(), MARGIN_X + 0.16, y + 0.24);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.4);
+    setTextRgb(doc, RGB.obsidian);
+    let ty = y + 0.43;
+    for (const line of Array.isArray(headLines) ? headLines : [headLines]) {
+        doc.text(String(line), MARGIN_X + 0.16, ty);
+        ty += 0.17;
+    }
+    doc.setFont('times', 'normal');
+    doc.setFontSize(9.4);
+    setTextRgb(doc, RGB.slateBody);
+    ty += 0.04;
+    for (const lines of bodyLines) {
+        for (const line of Array.isArray(lines) ? lines : [lines]) {
+            doc.text(String(line), MARGIN_X + 0.16, ty);
+            ty += 0.155;
+        }
+    }
+    return y + h;
 }
 
 function renderStrategyColumnPdfPage(doc, page, issueMeta) {
@@ -1475,12 +1543,22 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
     }
 
     if (items.length > 0 && paragraphs.length === 0) {
+        const featureLinks = isMagazineFeatureLinkKind(kind);
         for (const item of items.slice(0, 6)) {
             if (y > PAGE_H - 1.95) break;
             setFill(doc, isDarkSpread ? RGB.navyCard : RGB.paperCard);
             setStroke(doc, isDarkSpread ? RGB.navyBorder : RGB.paperBorder);
             doc.setLineWidth(0.008);
             doc.roundedRect(MARGIN_X, y, CONTENT_W, 1.02, 0.05, 0.05, 'FD');
+
+            // A New On Smarter.Poker entry prints its own QR code (0.62 in, never
+            // under 0.6 in) at the right of its card, with its short address under
+            // the text. Only a player page on smarter.poker gets one.
+            const itemQr = featureLinks ? magazineFeatureItemQrUrl(item) : '';
+            const textW = itemQr ? CONTENT_W - 0.24 - MAGAZINE_ITEM_QR_IN - 0.14 : CONTENT_W - 0.24;
+            if (itemQr) {
+                drawVectorQrSquare(doc, itemQr, MARGIN_X + CONTENT_W - 0.12 - MAGAZINE_ITEM_QR_IN, y + 0.2, MAGAZINE_ITEM_QR_IN);
+            }
 
             const badge = toPdfSafeText(
                 item?.category || item?.badge || item?.dates || [item?.city, item?.state].filter(Boolean).join(', ')
@@ -1499,7 +1577,7 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
                 item?.headline || item?.title || item?.venueName || item?.name,
                 'Smarter.Poker Highlight'
             );
-            const tEnd = drawWrappedLines(doc, itemTitle, MARGIN_X + 0.12, y + 0.43, CONTENT_W - 0.24, 0.17, 2);
+            const tEnd = drawWrappedLines(doc, itemTitle, MARGIN_X + 0.12, y + 0.43, textW, 0.17, 2);
 
             const bodyCopy = toPdfSafeText(
                 item?.summary || item?.description || item?.subheadline || item?.prizePoolLabel || ''
@@ -1508,7 +1586,15 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
                 doc.setFont('helvetica', 'normal');
                 doc.setFontSize(8.6);
                 setTextRgb(doc, isDarkSpread ? RGB.slateMuted : RGB.slateBody);
-                drawWrappedLines(doc, bodyCopy, MARGIN_X + 0.12, tEnd + 0.04, CONTENT_W - 0.24, 0.14, 2);
+                // With an address line under it, a two-line title leaves room for one line of copy.
+                const bodyLines = itemQr && tEnd > y + 0.62 ? 1 : 2;
+                drawWrappedLines(doc, bodyCopy, MARGIN_X + 0.12, tEnd + 0.04, textW, 0.14, bodyLines);
+            }
+            if (itemQr) {
+                doc.setFont('courier', 'normal');
+                doc.setFontSize(7.2);
+                setTextRgb(doc, isDarkSpread ? RGB.teal : RGB.tealInk);
+                doc.text(formatShortPdfPath(itemQr), MARGIN_X + 0.12, y + 0.94);
             }
             y += 1.12;
         }

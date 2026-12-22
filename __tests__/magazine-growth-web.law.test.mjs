@@ -188,7 +188,7 @@ test('GROWTH 4: feature links carry utm_source=magazine_web, never mag_qr, throu
     assert.equal(MAGAZINE_WEB_UTM_SOURCE, 'magazine_web');
     assert.notEqual(MAGAZINE_WEB_UTM_SOURCE, 'mag_qr');
     assert.equal(MAGAZINE_FEATURE_CLICK_EVENT, 'magazine_feature_click');
-    assert.deepEqual({ ...MAGAZINE_WEB_MEDIUMS }, { liveEdition: 'live_edition', newsstandStrip: 'newsstand_strip' });
+    assert.deepEqual({ ...MAGAZINE_WEB_MEDIUMS }, { liveEdition: 'live_edition', newsstandStrip: 'newsstand_strip', issueEdition: 'issue_edition' });
     assert.equal(magazineWebCampaign('2026-12'), 'mag_2026-12');
     assert.equal(magazineWebCampaign('December 2026'), 'mag_live');
     assert.equal(magazineWebCampaign(''), 'mag_live');

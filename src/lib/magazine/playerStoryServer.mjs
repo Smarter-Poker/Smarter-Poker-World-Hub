@@ -183,3 +183,45 @@ export async function loadPrintablePlayerStories(client, period) {
         return [];
     }
 }
+
+/**
+ * THE READ-TIME CHECK. A player can withdraw after the issue was compiled, so
+ * every server path that hands a stored manifest to a reader, the print proof,
+ * the PDF or the publish step runs it through this first: a story whose
+ * consent row is no longer granted for the issue's own month is removed. A
+ * failed read removes every story (a failure can only leave a story out).
+ * Returns the same manifest object when nothing had to change.
+ */
+export async function keepStillGrantedPlayerStories(client, manifest) {
+    const stories = Array.isArray(manifest?.playerStories) ? manifest.playerStories : [];
+    if (!stories.length) return manifest;
+    const strip = (kept) => ({
+        ...manifest,
+        playerStories: kept,
+        meta: { ...(manifest.meta || {}), playerStoryCount: kept.length },
+    });
+    const ids = [...new Set(stories.map((s) => String(s?.consentId || '')).filter(Boolean))];
+    if (!client || typeof client.from !== 'function' || !ids.length) return strip([]);
+    try {
+        const { data, error } = await client
+            .from('magazine_story_consents')
+            .select('id, issue_period, story_kind, status')
+            .in('id', ids)
+            .eq('status', 'granted')
+            .limit(20);
+        if (error) {
+            console.warn('[magazine] player story consents unreadable, printing none:', error.message);
+            return strip([]);
+        }
+        const granted = new Map(
+            (data || [])
+                .filter((r) => r && r.status === 'granted' && r.issue_period === manifest.issuePeriod)
+                .map((r) => [String(r.id), String(r.story_kind)])
+        );
+        const kept = stories.filter((s) => granted.get(String(s?.consentId || '')) === s?.kind);
+        return kept.length === stories.length ? manifest : strip(kept);
+    } catch (err) {
+        console.warn('[magazine] player story consents unreadable, printing none:', err?.message || err);
+        return strip([]);
+    }
+}
