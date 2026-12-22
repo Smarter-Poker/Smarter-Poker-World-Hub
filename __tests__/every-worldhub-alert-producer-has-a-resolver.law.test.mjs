@@ -3,13 +3,15 @@
 // Class hardening for ProviderAccountWatchCoverageGap and non-prefixed World Hub
 // alert producers (`kings-club-ad-offers`, `meta-oauth-canary`, `openclaw`,
 // `owner-operational-push`, `charity-scraper`, `tour-scraper`, `local.*-runtime`,
-// `worldhub.revenuecat-webhook`): scans ALL JS/TS and Python operational alert
-// writers across `src/`, `pages/`, and `scripts/` so no World Hub alert producer
-// can ship without a declared resolve contract (`in-function`, `twin-event`, or
-// `point-in-time`) and no payment/money-integrity producer can declare `point-in-time`.
+// `worldhub.revenuecat-webhook`): scans ALL tracked JS/TS and Python operational
+// alert writers across `src/`, `pages/`, and `scripts/` so no World Hub alert
+// producer can ship without a declared resolve contract (`in-function`,
+// `twin-event`, or `point-in-time`) and no payment/money-integrity producer can
+// declare `point-in-time`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,15 +19,33 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST_PATH = join(ROOT, 'docs/reliability-controller/worldhub-alert-producers.json');
 const KINDS = new Set(['in-function', 'twin-event', 'point-in-time']);
 
-function walk(dir, extRe, out = []) {
-  for (const name of readdirSync(dir)) {
-    if (name === 'node_modules' || name === '.next' || name === '.git' || name === '__pycache__') continue;
-    const full = join(dir, name);
-    const st = statSync(full);
-    if (st.isDirectory()) walk(full, extRe, out);
-    else if (extRe.test(name)) out.push(full);
+function listCandidateAlertFiles(sources) {
+  const out = execFileSync(
+    'git',
+    [
+      'grep',
+      '-lE',
+      'worldhub\\.|fn_record_operational_alert|recordOperationalAlerts|operationalAlerts|record_alert|record_local_runtime_alert|COMPONENTS',
+      '--',
+      'src',
+      'pages',
+      'scripts',
+    ],
+    { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }
+  );
+  const set = new Set(
+    out
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  );
+  for (const entry of Object.values(sources)) {
+    if (!entry?.via) continue;
+    for (const m of entry.via.matchAll(/\b((?:src|pages|scripts)\/[A-Za-z0-9_./-]+\.(?:mjs|js|ts|tsx|jsx|py))\b/g)) {
+      if (existsSync(join(ROOT, m[1]))) set.add(m[1]);
+    }
   }
-  return out;
+  return [...set].sort();
 }
 
 function extractConstStrings(text) {
@@ -45,10 +65,11 @@ test('every World Hub operational alert source across src/, pages/, and scripts/
   const found = new Set();
   const allTexts = [];
 
-  for (const dir of [join(ROOT, 'src'), join(ROOT, 'pages')]) {
-    for (const file of walk(dir, /\.(mjs|js|ts|tsx|jsx)$/)) {
-      const rel = file.slice(ROOT.length + 1);
-      const text = readFileSync(file, 'utf8');
+  for (const rel of listCandidateAlertFiles(sources)) {
+    const full = join(ROOT, rel);
+    if (!existsSync(full)) continue;
+    if ((rel.startsWith('src/') || rel.startsWith('pages/')) && /\.(mjs|js|ts|tsx|jsx)$/.test(rel)) {
+      const text = readFileSync(full, 'utf8');
       allTexts.push({ file: rel, text });
       const consts = extractConstStrings(text);
 
@@ -64,40 +85,38 @@ test('every World Hub operational alert source across src/, pages/, and scripts/
         for (const m of text.matchAll(/\bp_source\s*:\s*([A-Z0-9_]+)\b/g)) {
           if (consts.has(m[1])) found.add(consts.get(m[1]));
         }
-        for (const m of text.matchAll(/\{[^{}]{0,260}\bsource\s*:\s*(?:['"]([a-z0-9._-]+)['"]|([A-Z0-9_]+))[^{}]{0,260}\b(?:alertname|event_key)\s*:/g)) {
-          if (m[1]) found.add(m[1]);
-          else if (m[2] && consts.has(m[2])) found.add(consts.get(m[2]));
-        }
-        for (const m of text.matchAll(/\{[^{}]{0,260}\b(?:alertname|event_key)\s*:[^{}]{0,260}\bsource\s*:\s*(?:['"]([a-z0-9._-]+)['"]|([A-Z0-9_]+))/g)) {
-          if (m[1]) found.add(m[1]);
-          else if (m[2] && consts.has(m[2])) found.add(consts.get(m[2]));
+        for (const bm of text.matchAll(/\{([^{}]{1,400})\}/g)) {
+          const block = bm[1];
+          if (!/\b(?:alertname|event_key)\s*:/.test(block)) continue;
+          const sm = block.match(/\bsource\s*:\s*(?:['"]([a-z0-9._-]+)['"]|([A-Z0-9_]+))/);
+          if (sm) {
+            if (sm[1]) found.add(sm[1]);
+            else if (sm[2] && consts.has(sm[2])) found.add(consts.get(sm[2]));
+          }
         }
         for (const m of text.matchAll(/\bfunction\s+alertmanagerEvents\([^)]*source\s*=\s*['"]([a-z0-9._-]+)['"]/g)) {
           found.add(m[1]);
         }
       }
-    }
-  }
+    } else if (rel.startsWith('scripts/') && /\.py$/.test(rel)) {
+      if (rel.startsWith('scripts/test_') || rel.includes('/probes/')) continue;
+      const text = readFileSync(full, 'utf8');
+      allTexts.push({ file: rel, text });
+      const consts = extractConstStrings(text);
 
-  for (const file of walk(join(ROOT, 'scripts'), /\.py$/)) {
-    const rel = file.slice(ROOT.length + 1);
-    if (rel.startsWith('scripts/test_') || rel.includes('/probes/')) continue;
-    const text = readFileSync(file, 'utf8');
-    allTexts.push({ file: rel, text });
-    const consts = extractConstStrings(text);
-
-    for (const m of text.matchAll(/\brecord_alert\(\s*['"]([a-z0-9._-]+)['"]/g)) {
-      found.add(m[1]);
-    }
-    for (const m of text.matchAll(/\brecord_local_runtime_alert\(\s*(?:['"]([a-z0-9._-]+)['"]|([A-Z0-9_]+))/g)) {
-      if (m[1]) found.add(m[1]);
-      else if (m[2] && consts.has(m[2])) found.add(consts.get(m[2]));
-    }
-    if (rel === 'scripts/local_scraper_runtime.py') {
-      const compBlock = text.match(/COMPONENTS\s*=\s*\{([\s\S]*?)\n\}/);
-      if (compBlock) {
-        for (const cm of compBlock[1].matchAll(/^\s*['"]([a-z0-9_-]+)['"]\s*:/gm)) {
-          found.add(`local.${cm[1]}-runtime`);
+      for (const m of text.matchAll(/\brecord_alert\(\s*['"]([a-z0-9._-]+)['"]/g)) {
+        found.add(m[1]);
+      }
+      for (const m of text.matchAll(/\brecord_local_runtime_alert\(\s*(?:['"]([a-z0-9._-]+)['"]|([A-Z0-9_]+))/g)) {
+        if (m[1]) found.add(m[1]);
+        else if (m[2] && consts.has(m[2])) found.add(consts.get(m[2]));
+      }
+      if (rel === 'scripts/local_scraper_runtime.py') {
+        const compBlock = text.match(/COMPONENTS\s*=\s*\{([\s\S]*?)\n\}/);
+        if (compBlock) {
+          for (const cm of compBlock[1].matchAll(/^\s*['"]([a-z0-9_-]+)['"]\s*:/gm)) {
+            found.add(`local.${cm[1]}-runtime`);
+          }
         }
       }
     }

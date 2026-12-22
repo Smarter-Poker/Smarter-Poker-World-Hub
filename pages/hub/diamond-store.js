@@ -1553,10 +1553,13 @@ export default function DiamondStorePage({
 
     (async () => {
       try {
-        const verifiedAuth = await getVerifiedCheckoutAuthorization(expectedAccountId, {
-          signal: controller.signal,
-        }).catch(() => null);
-        const token = verifiedAuth?.accessToken || initialToken;
+        let token = initialToken;
+        if (!token && typeof getVerifiedCheckoutAuthorization === 'function') {
+          const verifiedAuth = await getVerifiedCheckoutAuthorization(expectedAccountId, {
+            signal: controller.signal,
+          }).catch(() => null);
+          token = verifiedAuth?.accessToken || null;
+        }
         if (!token) {
           if (!cancelled && !controller.signal.aborted) {
             setCheckoutReturn({
@@ -1568,6 +1571,7 @@ export default function DiamondStorePage({
           return;
         }
         let pendingWasReported = false;
+        let refreshedAfter401 = false;
 
         for (let attempt = 0; attempt < CHECKOUT_STATUS_RETRY_DELAYS.length; attempt += 1) {
           const delay = CHECKOUT_STATUS_RETRY_DELAYS[attempt];
@@ -1619,6 +1623,21 @@ export default function DiamondStorePage({
           }
 
           const body = await response.json().catch(() => null);
+          if (
+            response.status === 401 &&
+            !refreshedAfter401 &&
+            typeof getVerifiedCheckoutAuthorization === 'function'
+          ) {
+            refreshedAfter401 = true;
+            const verifiedAuth = await getVerifiedCheckoutAuthorization(expectedAccountId, {
+              signal: controller.signal,
+            }).catch(() => null);
+            if (verifiedAuth?.accessToken) {
+              token = verifiedAuth.accessToken;
+              attempt -= 1;
+              continue;
+            }
+          }
           if (!response.ok || !body?.success) {
             throw new Error(body?.error || 'Could Not Verify Checkout Status.');
           }

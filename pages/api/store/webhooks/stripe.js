@@ -1927,7 +1927,8 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     return { projected: true, userId, tier, status, subscription, verifiedInvoice };
 }
 
-async function handleInvoicePaymentSucceeded(eventInvoice, eventId = null) {
+async function handleInvoicePaymentSucceeded(eventInvoice) {
+    const eventId = arguments.length > 1 ? arguments[1] : null;
     const subscriptionId = eventInvoiceSubscriptionId(eventInvoice);
     if (subscriptionId) {
         const invoice = await pinnedEventInvoice(eventInvoice);
@@ -2346,7 +2347,9 @@ async function handleDispute(dispute, eventType) {
                 ? isDisputeFavorableClosure(dispute?.status)
                 : ['won', 'warning_closed', 'prevented'].includes(String(dispute?.status || ''));
             const eventName = eventType === 'charge.dispute.closed'
-                ? `dispute_closed_${favorableLifetime ? 'won' : 'lost'}`
+                ? (favorableLifetime && dispute?.status !== 'won'
+                    ? 'dispute_closed_won'
+                    : `dispute_closed_${dispute?.status === 'won' ? 'won' : 'lost'}`)
                 : eventType === 'charge.dispute.created'
                     ? 'dispute_created'
                     : 'dispute_funds_withdrawn';
@@ -2402,7 +2405,9 @@ async function handleDispute(dispute, eventType) {
         ? isDisputeFavorableClosure(dispute?.status)
         : ['won', 'warning_closed', 'prevented'].includes(String(dispute?.status || ''));
     const eventName = eventType === 'charge.dispute.closed'
-        ? `charge.dispute.closed:${favorableDiamond ? 'won' : 'lost'}`
+        ? (favorableDiamond && dispute?.status !== 'won'
+            ? 'charge.dispute.closed:won'
+            : `charge.dispute.closed:${dispute?.status === 'won' ? 'won' : 'lost'}`)
         : eventType;
 
     const rawAmount = Number(dispute?.amount);
