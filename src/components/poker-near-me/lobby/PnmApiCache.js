@@ -4,6 +4,8 @@
  * Extracted to reduce bundle duplication (~50 lines each page saved)
  */
 
+import { fetchWithRefusalRetry } from '../../../lib/refusedRequest.mjs';
+
 // ─── Constants ───
 export const API_CACHE_TTL = 60000; // 60 seconds
 export const API_CACHE_MAX_ENTRIES = 50;
@@ -56,10 +58,17 @@ export function cachedFetch(url, ttl = API_CACHE_TTL) {
  * /api/poker/venues returns exactly this), 404 or 422 was retried three times
  * with 500ms + 1000ms sleeps, so the user waited ~1.5s to be told the request
  * was malformed and the origin took three hits for a deterministic failure.
- * Only 408 (timeout), 429 (rate limited) and 5xx can change on a retry.
+ * Only 408 (timeout) and 5xx can change on a quick retry.
+ *
+ * REFUSED-RETRIES-WAIT-FOR-THE-SERVER-1 (2026-12-21): a refusal (429) is NOT
+ * retried here. It was, 500 ms and 1 s later, inside the 60-second window the
+ * server had just refused, so both retries were refused too and each used up
+ * more of the allowance. fetchWithRefusalRetry below waits the time the server
+ * named and sends a read again (bounded); a 429 that is still refused after
+ * that is final.
  */
 function isRetryableStatus(status) {
-  if (status === 408 || status === 429) return true;
+  if (status === 408) return true;
   return status >= 500;
 }
 
@@ -73,7 +82,7 @@ export async function fetchWithRetry(url, options = {}, maxRetries = 3) {
   for (let attempt = 0; attempt < maxRetries; attempt++) {
     let retryable = true;
     try {
-      const res = await fetch(url, options);
+      const res = await fetchWithRefusalRetry((input, init) => fetch(input, init), url, options);
       if (!res.ok) {
         retryable = isRetryableStatus(res.status);
         const httpErr = new Error(`HTTP ${res.status}`);
