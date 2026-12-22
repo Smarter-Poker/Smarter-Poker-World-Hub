@@ -82,7 +82,7 @@ export default router;
 const fixtureModules = {
   router: routerSource,
   avatar: `const guest = { user: null, initializing: false, avatar: null, showWelcomeModal: false, dismissWelcomeModal() {} }; export const useAvatar = () => guest;`,
-  auth: `export const getAuthUserId = () => null; export const getAuthUser = () => null; export const getAccessToken = () => null;`,
+  auth: `export const getAuthUserId = () => null; export const getAuthUser = () => null; export const getAccessToken = () => null; export const authedFetch = () => Promise.reject(new Error('offline fixture'));`,
   supabase: `export const supabase = {};`,
   commander: `export const openClubCommander = () => { window.__commanderLaunched = true; };`,
   cinematic: `export const useCinematicIntro = () => ({ showIntro: false, introComplete: true, CinematicIntroComponent: null });`,
