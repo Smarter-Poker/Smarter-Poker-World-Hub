@@ -30,10 +30,14 @@ import { stripMagazineDashes } from './magazineSchema.mjs';
 export const RELEASE_NOTE_SOURCE_TYPE = 'release_note';
 export const RELEASE_NOTE_SECTION = 'platform_highlight';
 
-/** The repositories that ship what players see on smarter.poker. */
+/**
+ * The repositories that ship what players see on smarter.poker, under their
+ * CURRENT owner. GitHub redirects a renamed repository everywhere except in a
+ * search, which answers 422 for the old name (alert 462783, 2026-12-22).
+ */
 export const FEATURE_WIRE_REPOS = Object.freeze([
     Object.freeze({ owner: 'Smarter-Poker', repo: 'Smarter-Poker-World-Hub', key: 'smarter-poker-world-hub' }),
-    Object.freeze({ owner: 'Smarter-Poker', repo: 'Smarter-Poker-Club-Arena', key: 'smarter-poker-club-arena' }),
+    Object.freeze({ owner: 'Smarter-Software-PIQ', repo: 'Smarter-Poker-Club-Arena', key: 'smarter-poker-club-arena' }),
 ]);
 
 export const RELEASE_NOTE_AREAS = Object.freeze([
@@ -428,7 +432,16 @@ export async function callWriter({ system, user, apiKey, fetchImpl }) {
     });
     if (!res || !res.ok) {
         const status = res ? res.status : 0;
-        throw new Error(`feature wire writer answered ${status}`);
+        // The provider says why (a bad request and an empty balance are both
+        // 400). Without it the alert names a number nobody can act on.
+        let why = '';
+        try {
+            const { error } = await res.json();
+            why = [error?.type, error?.message].map(str).filter(Boolean).join(': ').replace(/\s+/g, ' ').slice(0, 110);
+        } catch {
+            // The status alone is reported.
+        }
+        throw new Error(`feature wire writer answered ${status}${why ? ` (${why})` : ''}`);
     }
     const json = await res.json();
     return (json?.content || [])
