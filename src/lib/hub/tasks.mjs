@@ -1,7 +1,6 @@
 // The twelve things players ask how to do. Each step names a button that is on
 // the screen it opens, taken from the published guides, and every task stops
 // before anything that spends, joins or changes an account.
-import { getHubDestination } from './navigation.mjs';
 
 const GUIDE = '/guides/features/';
 const task = (id, label, open, guide, ...steps) => Object.freeze({
@@ -36,4 +35,3 @@ export const HUB_TASKS = Object.freeze([
 ]);
 
 export function hubTask(id) { return HUB_TASKS.find(item => item.id === id); }
-export function taskDestination(id) { return getHubDestination(hubTask(id)?.open); }
