@@ -1923,6 +1923,7 @@ jobs:
             __tests__/union-settlement-math.test.mjs \
             __tests__/union-leave-read-errors.test.mjs \
             __tests__/public-shell-precache.test.mjs \
+            __tests__/the-worker-fetches-only-what-connect-src-allows.law.test.mjs \
             __tests__/manifest-icons.test.mjs \
             __tests__/fixed-elements-stay-fixed.test.mjs \
             __tests__/cashier-push-types.test.mjs \
