@@ -31,6 +31,7 @@ import {
 import { HAND_OF_MONTH_SOURCE_TYPE } from './handOfTheMonth.mjs';
 import { magazinePromisedItemCount } from './magazinePromisedCount.mjs';
 import { auditHouseSections } from './magazineHouseSections.mjs';
+import { auditSponsorPages } from './sponsorPlacements.mjs';
 
 export const MAGAZINE_GATE_VERSION = 1;
 export const MAGAZINE_ISSUE_PAGE_COUNT = 48;
@@ -687,6 +688,10 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
     // the Hand Of The Month labeled hypothetical with a valid answer key, and
     // New On Smarter.Poker with enough shipped features traced to merged PRs.
     for (const problem of auditHouseSections(pages)) block(problem.pageNumber, problem.code, problem.message);
+    // Sponsor pages (2026-12-22): only the three pages for sale, labelled as an
+    // advertisement, naming the sponsor, linked through our tracked https
+    // redirect; a failed sponsor read blocks the issue.
+    for (const problem of auditSponsorPages(manifest)) block(problem.pageNumber, problem.code, problem.message);
 
     // Someone else's writing (2026-12-22): no page carries a run of
     // COPIED_RUN_WORDS or more words copied from an outlet's story, its

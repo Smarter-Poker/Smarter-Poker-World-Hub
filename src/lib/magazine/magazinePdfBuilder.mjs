@@ -677,6 +677,68 @@ function renderFrontCoverPdfPage(doc, page, issueMeta, coverPhoto) {
     });
 }
 
+/** The sponsor of a sold page (sponsorPlacements.mjs) as printable text, or ''. */
+export function pdfSponsorName(page) {
+    const s = page?.meta?.sponsor;
+    return s && typeof s === 'object' ? toPdfSafeText(s.name) : '';
+}
+
+/**
+ * A sold back cover: the sponsor's headline, copy and art, labelled as an
+ * advertisement, with its QR going to our tracked redirect. None of our own
+ * back-cover pillars print on it.
+ */
+function renderSponsoredBackCoverPdfPage(doc, page, photo = null) {
+    const sponsorName = pdfSponsorName(page);
+    setFill(doc, RGB.obsidian);
+    doc.rect(0, 0, PAGE_W, PAGE_H, 'F');
+
+    setStroke(doc, RGB.teal);
+    doc.setLineWidth(0.02);
+    doc.roundedRect(0.36, 0.36, PAGE_W - 0.72, PAGE_H - 0.72, 0.1, 0.1, 'S');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    setTextRgb(doc, RGB.teal);
+    doc.text(`ADVERTISEMENT | SPONSORED BY ${sponsorName.toUpperCase()}`, MARGIN_X + 0.12, 0.92);
+
+    doc.setFont('times', 'bold');
+    doc.setFontSize(22);
+    setTextRgb(doc, RGB.white);
+    let y = drawWrappedLines(doc, toPdfSafeText(page?.headline, sponsorName), MARGIN_X + 0.12, 1.34, CONTENT_W - 0.24, 0.32, 3);
+
+    if (photo) {
+        try {
+            drawPhotoCover(doc, photo, MARGIN_X + 0.12, y + 0.2, CONTENT_W - 0.24, 4.4);
+            y += 4.6;
+        } catch {
+            // Art that will not decode leaves the sponsor's words on their own.
+        }
+    }
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    setTextRgb(doc, RGB.slateMuted);
+    for (const para of Array.isArray(page?.paragraphs) ? page.paragraphs : []) {
+        y = drawWrappedLines(doc, toPdfSafeText(para), MARGIN_X + 0.12, y + 0.3, CONTENT_W - 0.24, 0.2, 6);
+    }
+
+    drawVectorQrBadge(doc, {
+        qrUrl: page?.qrUrl,
+        ctaLabel: page?.ctaLabel || 'Learn More',
+        x: MARGIN_X + 0.12,
+        y: PAGE_H - 1.75,
+        width: CONTENT_W - 0.24,
+        height: 0.86,
+        darkSurface: true,
+    });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    setTextRgb(doc, RGB.slateMuted);
+    doc.text(`${MAGAZINE_MASTHEAD} | ${toPdfSafeText(MAGAZINE_POSTAL_ADDRESS)}`, PAGE_W / 2, PAGE_H - 0.56, { align: 'center' });
+}
+
 function renderBackCoverPdfPage(doc, page, issueMeta) {
     setFill(doc, RGB.obsidian);
     doc.rect(0, 0, PAGE_W, PAGE_H, 'F');
@@ -1425,8 +1487,12 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.2);
     setTextRgb(doc, isDarkSpread ? RGB.teal : RGB.tealInk);
-    const sectionLabel =
-        (kind === 'feature_spotlight' || kind === 'new_on_smarter_poker') && page?.kicker ? page.kicker : page?.department;
+    const sponsorName = pdfSponsorName(page);
+    const sectionLabel = sponsorName
+        ? 'Advertisement'
+        : (kind === 'feature_spotlight' || kind === 'new_on_smarter_poker') && page?.kicker
+          ? page.kicker
+          : page?.department;
     doc.text(toPdfSafeText(sectionLabel, MAGAZINE_MASTHEAD).toUpperCase(), MARGIN_X, 0.82);
 
     doc.setFont('times', 'bold');
@@ -1449,7 +1515,13 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
         y = drawWrappedLines(doc, page.subheadline, MARGIN_X, y + 0.06, CONTENT_W, 0.17, 3);
     }
 
-    if (page?.byline) {
+    if (sponsorName) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        setTextRgb(doc, isDarkSpread ? RGB.blue : RGB.blueInk);
+        doc.text(`SPONSORED BY ${sponsorName.toUpperCase()}`, MARGIN_X, y + 0.14);
+        y += 0.24;
+    } else if (page?.byline) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8.2);
         setTextRgb(doc, isDarkSpread ? RGB.blue : RGB.blueInk);
@@ -1741,6 +1813,10 @@ export async function buildMagazineIssuePdfBuffer(
             // The press cover is a cleared, sharp photo or our own art, never an empty box.
             const pressCover = coverPhoto && pressPhotoCleared(page) ? coverPhoto : PRESS_HOUSE_ART;
             renderFrontCoverPdfPage(doc, page, normalized, press ? pressCover : coverPhoto);
+        } else if (kind === 'back_cover' && pdfSponsorName(page)) {
+            const photoUrl = pdfPagePhotoUrl(page);
+            const photo = photoUrl ? pagePhotos.get(photoUrl) || null : null;
+            renderSponsoredBackCoverPdfPage(doc, page, press && photo && !pressPhotoCleared(page) ? PRESS_HOUSE_ART : photo);
         } else if (kind === 'back_cover') {
             renderBackCoverPdfPage(doc, page, normalized);
         } else if (kind === 'toc_left' || kind === 'toc_right') {

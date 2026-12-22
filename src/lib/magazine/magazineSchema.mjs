@@ -762,6 +762,31 @@ function sanitizeTocEntry(entry) {
 }
 
 /**
+ * A page's meta travels as it is, except a sponsor mark (sponsorPlacements.mjs),
+ * which is kept as exactly { id, name, slot } so the renderer, the PDF and the
+ * quality gate all read the same sponsor. A malformed mark is kept (not
+ * dropped) so the gate can refuse it.
+ */
+function sanitizePageMeta(meta) {
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return {};
+    if (!('sponsor' in meta)) return meta;
+    const raw = meta.sponsor;
+    if (raw === null || raw === undefined || raw === false) {
+        const { sponsor: _drop, ...rest } = meta;
+        return rest;
+    }
+    const s = raw && typeof raw === 'object' ? raw : {};
+    return {
+        ...meta,
+        sponsor: {
+            id: String(s.id || '').trim().toLowerCase().slice(0, 36),
+            name: stripMagazineDashes(String(s.name || '')).replace(/\s+/g, ' ').trim().slice(0, 80),
+            slot: String(s.slot || '').trim().slice(0, 20),
+        },
+    };
+}
+
+/**
  * Defensive normalizer ensuring reader, flipbook, and print pages always receive
  * a valid, complete manifest structure.
  */
@@ -793,7 +818,7 @@ export function normalizeIssueManifest(raw = {}, fallbackIssue = {}) {
               stats: Array.isArray(p?.stats) ? p.stats.map(sanitizeManifestStat) : [],
               spot: p?.spot && typeof p.spot === 'object' ? sanitizeManifestEntryObject(p.spot) : null,
               standings: Array.isArray(p?.standings) ? p.standings.map(sanitizeManifestEntryObject) : [],
-              meta: p?.meta && typeof p.meta === 'object' ? p.meta : {},
+              meta: sanitizePageMeta(p?.meta),
               showQr: typeof p?.showQr === 'boolean' ? p.showQr : null,
               qrLabel: stripMagazineDashes(p?.qrLabel || ''),
               imageRole: MAGAZINE_IMAGE_ROLES.has(p?.imageRole)

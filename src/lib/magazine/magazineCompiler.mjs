@@ -61,6 +61,7 @@ import { RELEASE_NOTES } from './releaseNotesRegistry.mjs';
 import { finalizeMagazineIssueManifest } from './magazineArtDirection.mjs';
 import { HAND_OF_MONTH_SOURCE_TYPE, buildHandOfMonthSpot } from './handOfTheMonth.mjs';
 import { hasWeakHeadline, runMagazineQualityGate } from './magazineQualityGate.mjs';
+import { loadApprovedSponsorPlacements, withSponsorPlacements } from './sponsorPlacements.mjs';
 import { buildCleanNonEchoingDeck, stripScraperBylinePrefix } from './vaultHarvester.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -2195,6 +2196,16 @@ export async function compileMonthlyMagazineIssue(
         };
     }
     const previousHouseSlugs = await readPreviousHouseSectionSlugs(client, period);
+    // Sold sponsor pages (p. 2, 47, 48) print only from APPROVED rows; a failed
+    // read is recorded so the quality gate holds the issue instead of printing
+    // a house ad over a paid page.
+    let sponsorPlacements = [];
+    let sponsorReadFailed = false;
+    try {
+        sponsorPlacements = await loadApprovedSponsorPlacements(client, period);
+    } catch {
+        sponsorReadFailed = true;
+    }
     const hasExplicitHeadline = Boolean(String(coverHeadline || '').trim());
     const hasExplicitSubheadline = Boolean(String(coverSubheadline || '').trim());
     const hasNewPin = Boolean(String(pinnedVaultItemId || '').trim());
@@ -2248,12 +2259,18 @@ export async function compileMonthlyMagazineIssue(
         // The compiler reads printable text only: an outlet's story carries our
         // own retelling, or its facts without the outlet's sentences (ownWords).
         // The gate below audits against the raw rows, so a copied run is caught.
-        const builtManifest = buildMagazineManifestFromVault({
+        const unsponsoredManifest = buildMagazineManifestFromVault({
             issueNumber,
             volumeNumber,
             issuePeriod: period,
             vaultItems: printableVaultItems(vaultItems),
             overrides: effectiveOverrides,
+        });
+        // Sold pages print before the gate, so the gate audits what will print.
+        const builtManifest = withSponsorPlacements(unsponsoredManifest, sponsorPlacements, {
+            siteOrigin: String(siteUrl || MAGAZINE_SITE_URL).replace(/\/+$/, ''),
+            period,
+            readFailed: sponsorReadFailed,
         });
         // Every compile runs the quality gate (MAG LAW 36): copy is fitted to the
         // page, and the verdict travels with the issue at meta.qualityGate.

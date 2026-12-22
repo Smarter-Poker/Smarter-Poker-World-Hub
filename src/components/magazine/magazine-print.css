@@ -1364,6 +1364,36 @@
     border-bottom: 0.1cqw solid rgba(255, 255, 255, 0.16);
 }
 
+/* Sold pages (sponsorPlacements.mjs): the sponsor's name in place of our logo,
+   and the back cover carries the same Advertisement line across its top. */
+.spm-ad__sponsor {
+    font-family: var(--spm-label);
+    font-weight: 700;
+    font-size: 3cqw;
+    letter-spacing: 0.04em;
+    color: #ffffff;
+    text-shadow: 0 0.3cqw 0.9cqw rgba(0, 0, 0, 0.55);
+}
+
+.spm-back__adlabel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    background: rgba(5, 12, 28, 0.55);
+}
+
+.spm-back__sponsor {
+    font-family: var(--spm-label);
+    font-weight: 700;
+    font-size: 4.4cqw;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--spm-teal);
+    text-shadow: 0 0.6cqw 1.4cqw rgba(0, 0, 0, 0.7);
+}
+
 .spm-ad__responsible {
     margin-top: 1.6cqw;
     font-family: var(--spm-sans);

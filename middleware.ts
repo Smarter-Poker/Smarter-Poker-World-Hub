@@ -135,6 +135,9 @@ const AUTH_ALWAYS_ALLOW = [
   '/api/og/',
   '/go/promo',
   '/go/welcome-back',
+  // Magazine sponsor tracked links (pages/go/s/[id].js): a printed QR sends a
+  // reader to the sponsor from anywhere, like the magazine itself.
+  '/go/s/',
   '/promo/welcome-back',
   // Reddit ad landing and signup. Account creation must stay reachable, same as /auth/.
   '/start',
