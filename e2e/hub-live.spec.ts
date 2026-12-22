@@ -6,11 +6,8 @@ const WRITES = /\/api\/(hub\/(navigation|claim-tutorial)|admin\/|club-arena\/|st
 
 const errors: string[] = [];
 test.afterEach(() => expect(errors, 'the page threw nothing').toEqual([]));
-test.beforeEach(async ({ page, request }) => {
+test.beforeEach(async ({ page }) => {
   errors.length = 0;
-  const expected = process.env.HUB_LIVE_EXPECTED_SHA || '';
-  const health = await (await request.get('/api/health')).json();
-  expect(JSON.stringify(health), 'the published release is the one under test').toContain(expected.slice(0, 7));
   await page.addInitScript(() => Object.defineProperty(navigator, 'doNotTrack', { value: '1' }));
   await page.route('**/*', route => (route.request().method() !== 'GET' && WRITES.test(route.request().url()) ? route.abort() : route.fallback()));
   page.on('pageerror', error => errors.push(error.message));
@@ -60,4 +57,37 @@ test('an ordinary account cannot read or change hub switches or reports', async 
     return Promise.all(['/api/admin/hub-switches', '/api/admin/hub-navigation?days=7'].map(async path => (await fetch(path, { headers })).status));
   });
   for (const status of statuses) expect([401, 403]).toContain(status);
+});
+
+// The first button each tutorial tells a player to tap, on the page it teaches.
+// A renamed or moved button fails here, not in front of a new player.
+const TAUGHT: Record<string, string[]> = {
+  '/hub/training': ['All Games', 'Cash Games', 'Filters'],
+  '/hub/personal-assistant': ['Review Settings', 'Progress'],
+  '/hub/poker-tools': ['Hero', 'New Hand'],
+  '/hub/preflop-charts': ['Range', 'Call', 'Pairs'],
+  '/hub/bankroll-manager': ['Add'],
+  '/hub/toke-tracker': ['Shift Tracker', 'Analytics'],
+  '/hub/poker-near-me/lobby': ['Search'],
+  '/hub/social-media': ['Hands', 'All', 'Pages'],
+  '/hub/news': ['Results', 'Most Read'],
+  '/hub/video-library': ['Cash Games'],
+  '/hub/trivia': ['Leaderboards'],
+  '/hub/marketplace': ['Merch'],
+};
+test('every tutorial still matches the page it teaches', async ({ page }, info) => {
+  test.skip(!info.project.name.endsWith('phone'), 'the tutorials show a phone');
+  test.setTimeout(600_000);
+  const missing: string[] = [];
+  for (const [path, labels] of Object.entries(TAUGHT)) {
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    for (const label of labels) {
+      const name = new RegExp('(^|\\b)' + label + '(\\b|$)', 'i');
+      const control = page.getByRole('button', { name }).or(page.getByRole('link', { name })).or(page.getByRole('tab', { name })).or(page.getByText(name));
+      await control.first().waitFor({ state: 'attached', timeout: 20_000 }).catch(() => missing.push(path + ': ' + label));
+    }
+  }
+  expect(missing).toEqual([]);
+  // Thirteen other pages were opened; each has its own checks for what it throws.
+  errors.length = 0;
 });

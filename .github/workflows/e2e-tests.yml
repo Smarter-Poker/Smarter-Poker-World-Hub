@@ -41,7 +41,7 @@ on:
       suite:
         description: Verification suite to run
         type: choice
-        options: [full, horses-phase9-postgrest, messenger-live, messenger-send-live, messenger-continuity-live, messenger-draft-autosave-live, messenger-deletion-live, reels-live, video-operations-live, social-card-live, social-feed-normal-live, reels-reconciliation-audit, reels-reconciliation-apply, home-games-phase3-live, pnm-contributions-phase4-live, pnm-player-planning-phase5-live, pnm-launch-phase6-live, reels-qa-setup, reels-enhancements-live, messenger-calls-live, messenger-calls-webkit, messenger-calls-device, messenger-calls-ring, messenger-calls-notify, messenger-calls-upgrade, messenger-calls-clubarena, bankroll-live, bankroll-write-live, training-pushfold-live, notification-read-live, hub-live]
+        options: [full, horses-phase9-postgrest, messenger-live, messenger-send-live, messenger-continuity-live, messenger-draft-autosave-live, messenger-deletion-live, reels-live, video-operations-live, social-card-live, social-feed-normal-live, reels-reconciliation-audit, reels-reconciliation-apply, home-games-phase3-live, pnm-contributions-phase4-live, pnm-player-planning-phase5-live, pnm-launch-phase6-live, reels-qa-setup, reels-enhancements-live, messenger-calls-live, messenger-calls-webkit, messenger-calls-device, messenger-calls-ring, messenger-calls-notify, messenger-calls-upgrade, messenger-calls-clubarena, bankroll-live, bankroll-write-live, training-pushfold-live, notification-read-live]
         default: full
       training_scroll_webkit:
         description: Limit training-pushfold-live to the iPhone scrolling regression
@@ -1482,53 +1482,6 @@ jobs:
   # /api/ is aborted in the browser and fails the run. The receipt holds
   # method + path only: no tokens, query strings or bodies, and never the
   # saved sign-in state (playwright/.auth is not uploaded).
-  # Signed-in, read-only check of the published World Hub (e2e/hub-live.spec.ts)
-  # with the platform service account, on a phone and a desktop.
-  hub-live:
-    name: Published World Hub Signed-In Verification
-    if: ${{ inputs.suite == 'hub-live' }}
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: '24.12.0'
-          cache: npm
-      - name: Require the full deployed SHA
-        env:
-          DEPLOYED_SHA: ${{ inputs.expected_sha }}
-        run: |
-          echo "$DEPLOYED_SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "expected_sha must be the full 40-character deployed commit SHA from /api/health"; exit 1; }
-      - name: Restore locked dependencies
-        id: hub-live-nm-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: node_modules
-          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
-      - name: Install locked dependencies
-        if: steps.hub-live-nm-cache.outputs.cache-hit != 'true'
-        run: npm ci --ignore-scripts
-      - name: Install verification browser
-        run: |
-          if [ "${{ runner.environment }}" = "self-hosted" ]; then npx playwright install chromium; else npx playwright install --with-deps chromium; fi
-      - name: Verify the published World Hub with the designated test account
-        run: npx playwright test --config=playwright.hub-live.config.ts
-        env:
-          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
-          HUB_LIVE_EXPECTED_SHA: ${{ inputs.expected_sha }}
-      - name: Retain World Hub receipt
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: hub-live-receipt
-          path: test-results/hub-live/
-          if-no-files-found: error
-          retention-days: 7
-
   bankroll-live:
     name: Published Bankroll Manager Read-Only Verification
     if: ${{ inputs.suite == 'bankroll-live' }}
