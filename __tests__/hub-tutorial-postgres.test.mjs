@@ -75,6 +75,7 @@ test('Hub tutorial admission on PostgreSQL 17', async t => {
     await db.query(fixture);
     await db.query(migration('hub_tutorial_storage'));
     await db.query(migration('claim_hub_tutorial'));
+    await db.query(migration('hub_tutorial_waits_until_seen'));
     const claim = async (client, user, world = 'poker') => (await client.query(
       'SELECT public.claim_hub_tutorial($1,$2) AS admitted', [user, world])).rows[0].admitted;
     const receipts = async user => (await db.query(
@@ -130,20 +131,27 @@ test('Hub tutorial admission on PostgreSQL 17', async t => {
       assert.deepEqual(await receipts(user), []);
     });
 
-    await t.test('Poker requires current matching first-login evidence, even after a new sign-in', async () => {
-      const missing = await seed();
-      const mismatch = await seed();
+    // Regression: login number one and a 30 minute clock used to decide this, so
+    // a player who tapped away or came back later never got the tour at all.
+    await t.test('a new player keeps the Poker tour until it has been shown once', async () => {
+      const late = await seed({ age: '31 minutes' });
       const returning = await seed({ age: '31 minutes' });
-      await db.query('DELETE FROM smarter_private.player_login_counts WHERE user_id=$1', [missing]);
-      await db.query("UPDATE smarter_private.player_login_counts SET last_sign_in_at=last_sign_in_at-interval '1 second' WHERE user_id=$1", [mismatch]);
       await signIn(returning);
-      for (const user of [missing, mismatch, returning, await seed({ age: '30 minutes' }),
-        await seed({ created: '1 second' })]) {
-        assert.equal(await claim(a, user), false);
-        assert.deepEqual(await receipts(user), []);
+      assert.equal((await db.query('SELECT logins FROM smarter_private.player_login_counts WHERE user_id=$1',
+        [returning])).rows[0].logins, 2);
+      const uncounted = await seed();
+      await db.query('DELETE FROM smarter_private.player_login_counts WHERE user_id=$1', [uncounted]);
+      for (const user of [late, returning, uncounted]) {
+        assert.equal(await claim(a, user), true);
+        await signIn(user);
+        assert.equal(await claim(b, user), false);
+        assert.equal((await receipts(user)).length, 1);
       }
-      assert.equal(await claim(b, await seed({ age: '29 minutes' })), true);
-      assert.equal(await claim(a, returning, 'media'), true);
+      // An account from before launch is never interrupted, however it signs in.
+      const veteran = await seed({ created: '3 days' });
+      await signIn(veteran);
+      assert.equal(await claim(a, veteran), false);
+      assert.deepEqual(await receipts(veteran), []);
     });
 
     await t.test('OAuth signup, immediate repeat sign-in, and delayed OTP each get one Poker admission', async () => {
@@ -180,19 +188,18 @@ test('Hub tutorial admission on PostgreSQL 17', async t => {
       assert.equal(await claim(b, user), true);
     });
 
-    await t.test('a concurrent second login cannot leak a stale count of one', async () => {
+    await t.test('a sign-in in progress never delays or refuses the tour', async () => {
       const user = await seed();
       await db.query('BEGIN');
       try {
         await db.query('UPDATE smarter_private.player_login_counts SET logins=2 WHERE user_id=$1', [user]);
         await a.query("SET lock_timeout='100ms'");
-        await assert.rejects(claim(a, user), { code: '55P03' });
+        assert.equal(await claim(a, user), true);
       } finally {
         await db.query('COMMIT');
         await a.query('RESET lock_timeout');
       }
-      assert.equal(await claim(a, user), false);
-      assert.deepEqual(await receipts(user), []);
+      assert.equal(await claim(b, user), false);
     });
   } finally {
     await Promise.allSettled(clients.map(client => client.end()));

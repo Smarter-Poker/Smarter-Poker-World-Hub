@@ -26,6 +26,7 @@ function component(name, extension) {
         module, exports: module.exports,
         require: id => {
             if (id.endsWith('.module.css') || id.endsWith('/manifest/registry')) return {};
+            if (id === './HubCarouselControls') return { HubCarouselControls: () => null };
             if (id === './OrbCore') return { OrbCore: 'orb' };
             if (id === '@react-three/fiber') return {
                 useFrame() {},
@@ -38,6 +39,20 @@ function component(name, extension) {
 }
 
 const spatial = component('carousel/CarouselEngine', '.tsx');
+test('the visible arrows move the spatial carousel one card and stop working once it unmounts', () => {
+    const stepRef = { current: null };
+    let centred;
+    let tree;
+    act(() => { tree = create(React.createElement(spatial, { orbs: media, stepRef, onIndexChange: index => { centred = index; } })); });
+    assert.equal(centred, 0);
+    act(() => stepRef.current(1));
+    assert.equal(centred, 1);
+    act(() => stepRef.current(-1));
+    act(() => stepRef.current(-1));
+    assert.equal(((centred % media.length) + media.length) % media.length, media.length - 1);
+    act(() => tree.unmount());
+    assert.equal(stepRef.current, null);
+});
 const fallback = component('HubCardNavigation', '.jsx');
 
 for (const renderer of [spatial, fallback]) {

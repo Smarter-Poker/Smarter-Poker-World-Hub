@@ -74,6 +74,17 @@ export const NEXT_STREET_LIMIT = Object.freeze({
     windowMs: ANSWER_WINDOW_MS,
 });
 
+// The next hand (GET /api/training/get-question): one question per answer, plus
+// opening, restarting or changing level at each open table. The route used the
+// generic 120 reads, one short of the answers alone: a player at full pace was
+// refused a hand (found by the crowd rehearsal, 2026-12-21,
+// TRAINING-REQUEST-CAPS-3).
+export const QUESTION_OPENS_PER_TABLE = 5;
+export const QUESTION_DELIVERY_LIMIT = Object.freeze({
+    max: LIVE_ANSWER_CEILING + MAX_SIMULTANEOUS_TABLES * QUESTION_OPENS_PER_TABLE,
+    windowMs: ANSWER_WINDOW_MS,
+});
+
 // A server error (5xx) or a dropped connection is tried again after these
 // short waits. A refusal (429) never is: it waits for Retry-After instead.
 export const SERVER_ERROR_RETRY_DELAYS_MS = Object.freeze([250, 500]);

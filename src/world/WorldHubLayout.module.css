@@ -5,13 +5,18 @@
     --hub-recent-heading-height: 16px;
     --hub-recent-heading-gap: 12px;
     --hub-recent-clearance: 24px;
+    --hub-tools-space: 56px;
+    --hub-explore-space: 56px;
+    --hub-tools-top: calc(var(--sp-header-height, var(--sp-hub-header-reserve, 68px)) + var(--hub-guest-banner-height, 0px) + 8px);
+    --hub-stage-top: calc(var(--hub-tools-top) + var(--hub-tools-space));
+    --hub-stage-bottom: calc(var(--hub-recent-bottom) + var(--hub-recent-card-width) * 1.5 + var(--hub-recent-heading-height) + var(--hub-recent-heading-gap) + var(--hub-recent-clearance) + var(--hub-upcoming-space, 0px) + var(--hub-explore-space));
 }
 
 .carouselStage {
     position: absolute;
-    top: calc(var(--sp-header-height, var(--sp-hub-header-reserve, 68px)) + var(--hub-guest-banner-height, 0px) + 8px);
+    top: var(--hub-stage-top);
     right: 0;
-    bottom: calc(var(--hub-recent-bottom) + var(--hub-recent-card-width) * 1.5 + var(--hub-recent-heading-height) + var(--hub-recent-heading-gap) + var(--hub-recent-clearance) + var(--hub-upcoming-space, 0px));
+    bottom: var(--hub-stage-bottom);
     left: 0;
     z-index: 5;
     overflow: hidden;
@@ -89,6 +94,15 @@
         --hub-recent-card-width: min(92px, calc((100vw - 64px) / 4));
         --hub-recent-gap: 10px;
     }
+}
+
+/* Explore All Features moves into the arrow row; see HubTools.module.css. */
+@media (max-height: 759px) {
+    .shell { --hub-explore-space: 0px; }
+}
+
+@media (max-height: 600px) and (min-width: 700px) {
+    .shell { --hub-tools-space: 0px; }
 }
 
 @media (max-height: 600px) {

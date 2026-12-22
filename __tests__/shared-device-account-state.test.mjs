@@ -98,21 +98,26 @@ async function loadAuthUtils(local, session) {
   });
 }
 
-function useBrowser(local, session = memoryStorage()) {
+// Each test that opens this browser closes it again (t.after): the file runs in
+// one process with hundreds of others, and a window left behind makes the next
+// server-render test believe it is in a browser.
+function useBrowser(t, local, session = memoryStorage()) {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  t.after(() => { if (had) Object.defineProperty(globalThis, 'window', had); else delete globalThis.window; });
   globalThis.window = { localStorage: local, sessionStorage: session, addEventListener() {}, location: { href: '/' } };
   return { local, session };
 }
 
-test('restricted: after sign-out through the shared helper nothing of the account is left for the next person', async () => {
-  const { local, session } = useBrowser(alicesBrowser());
+test('restricted: after sign-out through the shared helper nothing of the account is left for the next person', async (t) => {
+  const { local, session } = useBrowser(t, alicesBrowser());
   const authUtils = await loadAuthUtils(local, session);
   authUtils.clearAuth(true);
   for (const key of ACCOUNT_KEYS_GONE) assert.equal(local.getItem(key), null, `${key} must not be readable after sign-out`);
   assert.equal(local.getItem('smarter-poker-auth'), null);
 });
 
-test('legitimate: device preferences survive sign-out, and the same player gets their own notes back', async () => {
-  const { local, session } = useBrowser(alicesBrowser());
+test('legitimate: device preferences survive sign-out, and the same player gets their own notes back', async (t) => {
+  const { local, session } = useBrowser(t, alicesBrowser());
   const authUtils = await loadAuthUtils(local, session);
   authUtils.clearAuth(true);
   assert.equal(local.getItem('smarter-poker-theme'), 'dark');
@@ -146,8 +151,8 @@ function fakeIndexedDb() {
   return { deleted, deleteDatabase(name) { deleted.push(name); const req = {}; setTimeout(() => req.onsuccess?.(), 0); return req; } };
 }
 
-test('restricted: a sign-out from any path (the auth event) clears storage, API caches, IndexedDB and realtime channels', async () => {
-  const { local } = useBrowser(alicesBrowser());
+test('restricted: a sign-out from any path (the auth event) clears storage, API caches, IndexedDB and realtime channels', async (t) => {
+  const { local } = useBrowser(t, alicesBrowser());
   globalThis.caches = fakeCacheStorage(['public-api', 'venues-api', 'pnm-offline-catalog', 'public-api-v2', 'static-assets']);
   globalThis.indexedDB = fakeIndexedDb();
   const client = fakeAuthClient();
@@ -169,8 +174,8 @@ test('restricted: a sign-out from any path (the auth event) clears storage, API 
   }
 });
 
-test('restricted: an account switch with no sign-out in between puts the previous account away', async () => {
-  const { local } = useBrowser(alicesBrowser());
+test('restricted: an account switch with no sign-out in between puts the previous account away', async (t) => {
+  const { local } = useBrowser(t, alicesBrowser());
   globalThis.caches = fakeCacheStorage(['public-api-v2']);
   const client = fakeAuthClient();
   const uninstall = accountState.installAccountStateGuard(client);
@@ -182,19 +187,19 @@ test('restricted: an account switch with no sign-out in between puts the previou
   } finally { uninstall(); delete globalThis.caches; }
 });
 
-test('restricted: a sign-out that happened while this tab was closed is settled at the next load', async () => {
+test('restricted: a sign-out that happened while this tab was closed is settled at the next load', async (t) => {
   const local = alicesBrowser();
   local.removeItem('smarter-poker-auth'); // signed out in Club Arena or another tab
-  useBrowser(local);
+  useBrowser(t, local);
   const uninstall = accountState.installAccountStateGuard(fakeAuthClient());
   try {
     for (const key of ACCOUNT_KEYS_GONE) assert.equal(local.getItem(key), null);
   } finally { uninstall(); }
 });
 
-test('legitimate: a visitor who never signed in keeps their own assistant thread through a sign-out event', async () => {
+test('legitimate: a visitor who never signed in keeps their own assistant thread through a sign-out event', async (t) => {
   const local = memoryStorage({ jarvis_messenger_history: '[{"text":"guest question"}]' });
-  useBrowser(local);
+  useBrowser(t, local);
   const client = fakeAuthClient();
   const uninstall = accountState.installAccountStateGuard(client);
   try {
@@ -212,10 +217,10 @@ test('legitimate: clearAccountState returns the owner and runs both halves', asy
 });
 
 // ── 3. The persisted request cache ──────────────────────────────────────────
-async function mountRequestCache(local) {
+async function mountRequestCache(t, local) {
   const handlers = {};
   const session = memoryStorage();
-  useBrowser(local, session);
+  useBrowser(t, local, session);
   globalThis.window.addEventListener = (name, fn) => { handlers[name] = fn; };
   const mod = await loadRoute('src/lib/swrCacheProvider.js', {
     imports: { 'lz-string': { default: LZString } },
@@ -231,23 +236,23 @@ async function mountRequestCache(local) {
   return { map, persist: () => handlers.beforeunload?.() };
 }
 
-test("restricted: the next account is not handed the previous account's cached requests", async () => {
+test("restricted: the next account is not handed the previous account's cached requests", async (t) => {
   const local = alicesBrowser();
   local.setItem('smarter-poker-auth', sessionFor(BOB)); // B is signed in now; A's cache is still in storage
   local.setItem('sp-account-owner', BOB);
-  const { map } = await mountRequestCache(local);
+  const { map } = await mountRequestCache(t, local);
   assert.equal(map.get('/api/user/profile'), undefined);
   assert.equal(local.getItem('sp_swr_cache_v1'), null, "A's stored cache is removed, not kept for later");
 });
 
-test('legitimate: the same account gets its own cached requests back after a page load', async () => {
-  const { map } = await mountRequestCache(alicesBrowser());
+test('legitimate: the same account gets its own cached requests back after a page load', async (t) => {
+  const { map } = await mountRequestCache(t, alicesBrowser());
   assert.deepEqual(map.get('/api/user/profile'), { email: 'alice@example.test' });
 });
 
-test('restricted: after sign-out the page forgets what it fetched and cannot write it back on unload', async () => {
+test('restricted: after sign-out the page forgets what it fetched and cannot write it back on unload', async (t) => {
   const local = alicesBrowser();
-  const { map, persist } = await mountRequestCache(local);
+  const { map, persist } = await mountRequestCache(t, local);
   map.set('/api/commander/notifications/my', { secret: 'for alice' });
   accountState.clearAccountStorage({ local, session: memoryStorage() });
   assert.equal(map.size, 0);

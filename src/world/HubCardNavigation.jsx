@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getPortalFrameUrl, portalFrameBorder } from './portalFrame.js';
 import { openingCardIndex } from './hubReturnPosition.mjs';
+import { HubCarouselControls } from './HubCarouselControls';
 import styles from './HubCardNavigation.module.css';
 
 // The same filtered cards and real navigation handler as the spatial carousel.
@@ -150,17 +151,7 @@ export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange,
                     );
                 })}
             </div>
-            <div className={styles.controls}>
-                <button type="button" className={styles.arrow} aria-label="Previous world" disabled={orbs.length < 2} onClick={() => showCard(activeIndex - 1)}>
-                    <span aria-hidden="true">‹</span>
-                </button>
-                <span className={styles.position} role="status" aria-live="polite" aria-atomic="true">
-                    <span className={styles.srOnly}>{activeOrb.label}, </span>{activeIndex + 1} / {orbs.length}
-                </span>
-                <button type="button" className={styles.arrow} aria-label="Next world" disabled={orbs.length < 2} onClick={() => showCard(activeIndex + 1)}>
-                    <span aria-hidden="true">›</span>
-                </button>
-            </div>
+            <HubCarouselControls index={activeIndex} total={orbs.length} label={activeOrb.label} onStep={step => showCard(activeIndex + step)} />
         </nav>
     );
 }

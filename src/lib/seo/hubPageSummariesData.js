@@ -11,7 +11,7 @@ export const HUB_PAGE_SUMMARIES = {
   hub: {
     heading: 'The Smarter Poker World Hub',
     lead:
-      'The World Hub Is The Command Center For Smarter Poker, A Free Online Poker Platform From Smarter Software Inc. Every Product Below Opens From Here: GTO Training, Private Poker Clubs, A Live Poker Room Directory, Home Games, A Bankroll Manager And The Community Feed. There Is No Real-Money Gambling: Club Chips Are Play Credits With No Cash Value, And Diamonds Are A Promotional Rewards Currency.',
+      'The World Hub Is The Command Center For Smarter Poker, A Free Online Poker Platform From Smarter Software Inc. Every Product Below Opens From Here: GTO Training, Private Poker Clubs, A Live Poker Room Directory, Home Games, A Bankroll Manager And The Community Feed. There Is No Real-Money Gambling: Club Chips Are Play Credits With No Cash Value, And Diamonds Are Play-Money Virtual Currency With No Cash Value.',
     links: [
       { name: 'Zero-To-Hero Poker Academy', href: '/hub/poker-academy', text: 'Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Beginner-To-Winner Poker Course With The Playable Felt Lab.' },
       { name: 'Poker Arena', href: '/hub/club-arena', text: 'Private Online Poker Clubs With Chips, Tournaments And Hand Histories.' },
@@ -65,6 +65,14 @@ export const HUB_PAGE_SUMMARIES = {
       'Practice With Solved Flop Decisions, Poker Math And Mental Game Scenarios. The Server Grades Each Answer. Solver Drills Use The Strategy For The Specified Hand And Ranges. Math Exercises Use The Given Numbers. Mental Game Questions Ask Which Response Fits The Situation. The First Three Levels Of Each Game Are Free. Higher Levels, Autopilot And Some Chart Sets Need VIP Or A Diamond Day Pass. There Is No Real-Money Gambling Anywhere On Smarter Poker.',
     links: [
       { name: 'Zero-To-Hero Poker Academy', href: '/hub/poker-academy', text: 'Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Curriculum With 10 Skill Labs And The Playable Felt Lab.' },
+      { name: 'Pro Spot & Range Lab', href: '/hub/training/spot-lab', text: 'Inspect 52-Card Runout Shift Matrices, Equity Realization, And Solver Lines.' },
+      { name: 'GTO Diagnostic & Leak Index', href: '/hub/training/diagnostic', text: 'Measure Position-By-Street Accuracy Heatmaps And Priority Leak Drills.' },
+      { name: 'PvP GTO Arena & Blitz Duels', href: '/hub/training/pvp-lobby', text: 'Compete In Ranked Heads-Up GTO Duels And Blitz Rooms With Elo Ratings.' },
+      { name: 'Free ICM & PKO Bounty Calculator', href: '/hub/training/icm-calculator', text: 'Compute 9-Player Malmuth-Harville ICM Equity, PKO Bounties, And Bubble Factors.' },
+      { name: 'Free NLH & PLO Equity Calculator', href: '/hub/training/equity-calculator', text: 'Compare Multiway 2 To 6 Player Holdem, PLO4, PLO5, PLO6, And PLO8 Equities With MDF.' },
+      { name: 'Multi-Table GTO Simulator', href: '/hub/training/multi-table', text: 'Train Across 2 To 4 Simultaneous NLH And PLO Tables With Live EV Tracking.' },
+      { name: 'GTO Vs Exploitative Strategy', href: '/hub/training/gto-vs-exploitative', text: 'Compare Solver Baselines Against Node-Locked Exploitative Adjustments.' },
+      { name: 'Best Free GTO Wizard Alternatives', href: '/compare/best-free-gto-wizard-alternatives', text: 'Side-By-Side Feature And Pricing Comparison Of Free GTO Poker Trainers.' },
       { name: 'Jarvis Training Insights', href: '/hub/training/jarvis', text: 'A Priority Leak Curriculum Ranked By EV Loss From Your Recorded Sessions.' },
       { name: 'Hand History Upload', href: '/hub/training/hand-history-upload', text: 'Bring Real Sessions In And Have Them Read For Leaks.' },
       { name: 'Solutions Library', href: '/hub/training/solutions', text: 'Audited PioSOLVER Flop Solutions With Action Frequencies And Hand-Class EV.' },

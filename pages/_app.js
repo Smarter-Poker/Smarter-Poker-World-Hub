@@ -1373,7 +1373,9 @@ export default function App({ Component, pageProps }) {
               .capitalize-world select, 
               .capitalize-world [contenteditable="true"], 
               .capitalize-world .no-capitalize,
-              .capitalize-world .no-capitalize * {
+              .capitalize-world .no-capitalize *,
+              .capitalize-world [data-pa-verbatim],
+              .capitalize-world [data-pa-verbatim] * {
                 text-transform: none !important;
               }
             `,
