@@ -5,7 +5,7 @@ import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import { isSignInStorageEvent, pendingChipOfferReader } from '../../lib/seo/pendingChipOfferRead.mjs';
 
 const DISMISS_KEY = 'sp_kings_club_offer_banner_dismissed_v1';
-const EXCLUDED_PREFIXES = ['/auth', '/admin', '/hub/verify-phone'];
+const EXCLUDED_PREFIXES = ['/auth', '/admin'];
 
 function readAccessToken() {
   if (typeof window === 'undefined') return null;
@@ -38,7 +38,7 @@ export default function KingsClubOfferBanner() {
   const [claiming, setClaiming] = useState(false);
 
   const pathname = router?.pathname || '';
-  const isExcluded = EXCLUDED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const isExcluded = EXCLUDED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) || pathname === '/hub/verify-phone';
 
   useEffect(() => {
     if (typeof window === 'undefined' || isExcluded) return;
