@@ -2,6 +2,10 @@
  * Single Article Page
  */
 import { serviceRoleKeyOrNull } from '../../src/lib/server/serviceRoleKey';
+import {
+    POKER_NEWS_API_TTL_MS,
+    readThroughPokerNewsCache,
+} from '../../src/lib/news/pokerNewsCache.mjs';
 import SEOHead from '../../src/components/seo/SEOHead';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -239,6 +243,23 @@ function formatDate(dateStr) {
     });
 }
 
+const ARTICLE_DETAIL_SELECT = 'id, title, summary, content, excerpt, source_name, source_url, source_icon, image_url, image_caption, category, tags, published_at, scraped_at, updated_at, social_post_id, view_count, author_name, is_featured, is_published, read_time, views, slug, source_box, is_archived';
+
+let _articleSsrDb = null;
+let _articleSsrDbKey = '';
+
+async function getArticleSsrClient(supabaseUrl, supabaseKey) {
+    const ck = `${supabaseUrl}|${supabaseKey}`;
+    if (!_articleSsrDb || _articleSsrDbKey !== ck) {
+        const { createClient } = await import('../../src/lib/supabaseServerClient');
+        _articleSsrDb = createClient(supabaseUrl, supabaseKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+        });
+        _articleSsrDbKey = ck;
+    }
+    return _articleSsrDb;
+}
+
 export async function getServerSideProps({ query = {}, res }) {
     const id = firstQueryValue(query.id);
     const slug = firstQueryValue(query.slug);
@@ -263,40 +284,63 @@ export async function getServerSideProps({ query = {}, res }) {
     }
 
     try {
-        const { createClient } = await import('@supabase/supabase-js');
-        const db = createClient(supabaseUrl, supabaseKey, {
-            auth: { persistSession: false, autoRefreshToken: false },
-        });
-        let q = db.from('poker_news').select('*').eq('is_published', true);
-        q = id ? q.eq('id', id) : q.eq('slug', slug);
-        const { data, error } = await q.order('published_at', { ascending: false }).limit(1).maybeSingle();
-        if (error) {
+        const db = await getArticleSsrClient(supabaseUrl, supabaseKey);
+        const cacheKey = id ? `article:id:${id}` : `article:slug:${slug}`;
+        const cachedOutcome = await readThroughPokerNewsCache(
+            db,
+            cacheKey,
+            POKER_NEWS_API_TTL_MS,
+            async () => {
+                let q = db.from('poker_news').select(ARTICLE_DETAIL_SELECT).eq('is_published', true);
+                q = id ? q.eq('id', id) : q.eq('slug', slug);
+                const { data: row, error: err } = await q
+                    .order('published_at', { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
+                if (err) {
+                    return { article: null, initialRelated: [], errorMessage: err.message || 'Failed to load article' };
+                }
+                if (!row) {
+                    return { article: null, initialRelated: [], errorMessage: null };
+                }
+                let relatedRows = [];
+                if (row.category) {
+                    const { data: rel } = await db
+                        .from('poker_news')
+                        .select('id, title, image_url, slug, source_url')
+                        .eq('category', row.category)
+                        .eq('is_published', true)
+                        .neq('id', row.id)
+                        .order('published_at', { ascending: false })
+                        .limit(3);
+                    if (Array.isArray(rel)) relatedRows = rel;
+                }
+                return { article: row, initialRelated: relatedRows, errorMessage: null };
+            },
+            { shouldCache: (outcome) => !outcome?.errorMessage }
+        );
+
+        if (cachedOutcome.errorMessage) {
             res.statusCode = 503;
             res.setHeader('Retry-After', '300');
             res.setHeader('Cache-Control', 'no-store');
-            return { props: { initialArticle: null, initialRelated: [], initialError: error.message || 'Failed to load article' } };
+            return { props: { initialArticle: null, initialRelated: [], initialError: cachedOutcome.errorMessage } };
         }
-        if (!data) {
+        if (!cachedOutcome.article) {
             res.statusCode = 404;
             res.setHeader('Cache-Control', 'public, s-maxage=60');
             return { props: { initialArticle: null, initialRelated: [], initialError: null } };
         }
 
-        let initialRelated = [];
-        if (data.category) {
-            const { data: rel } = await db
-                .from('poker_news')
-                .select('id, title, image_url, slug, source_url')
-                .eq('category', data.category)
-                .eq('is_published', true)
-                .neq('id', data.id)
-                .order('published_at', { ascending: false })
-                .limit(3);
-            if (Array.isArray(rel)) initialRelated = rel;
-        }
-
         res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=600, stale-while-revalidate=3600');
-        return { props: { initialArticle: data, initialRelated, initialError: null, venueStats: await getVenueStatsProps() } };
+        return {
+            props: {
+                initialArticle: cachedOutcome.article,
+                initialRelated: cachedOutcome.initialRelated,
+                initialError: null,
+                venueStats: await getVenueStatsProps(),
+            },
+        };
     } catch {
         res.statusCode = 503;
         res.setHeader('Retry-After', '300');
@@ -367,7 +411,7 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                 setArticle(null);
                 return;
             }
-            let query = supabase.from('poker_news').select('*').eq('is_published', true);
+            let query = supabase.from('poker_news').select(ARTICLE_DETAIL_SELECT).eq('is_published', true);
 
             if (id) {
                 query = query.eq('id', id);

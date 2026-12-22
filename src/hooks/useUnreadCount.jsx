@@ -441,15 +441,6 @@ export function UnreadProvider({ children }) {
                             publish('DELETE', payload);
                             scheduleNotifRefresh();
                         })
-                        .on('postgres_changes', {
-                            event: 'INSERT',
-                            schema: 'public',
-                            table: 'club_notice_board',
-                        }, (payload) => {
-                            if (payload?.new?.author_id && payload.new.author_id !== userId) {
-                                scheduleNotifRefresh();
-                            }
-                        })
                         .subscribe((status) => {
                             if (cancelled) return;
                             if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {

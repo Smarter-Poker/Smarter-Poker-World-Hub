@@ -39,17 +39,22 @@ export default async function handler(req, res) {
 
         const uid = user.id;
         const sb = getSupabase();
+        const callerSb = callerSupabase(req);
         // A type the player turned off is never counted: neither a row the
         // database stored turned off nor an older row of that type.
-        const turnedOffKeys = await loadTurnedOffKeys(sb, uid);
+        const turnedOffPromise = loadTurnedOffKeys(sb, uid);
 
-        const [socialResult, followResult] = await Promise.all([
-            withTurnedOffFilters(callerSupabase(req)
-                .from('personal_notifications')
-                .select('*', { count: 'exact', head: true })
-                .eq('user_id', uid), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys)
-                .not('read', 'is', true)
-                .not('is_read', 'is', true),
+        const [turnedOffKeys, socialResult, followResult] = await Promise.all([
+            turnedOffPromise,
+            (async () => {
+                const keys = await turnedOffPromise;
+                return withTurnedOffFilters(callerSb
+                    .from('personal_notifications')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('user_id', uid), FEED_VISIBLE_TYPE_OR_FILTER, keys)
+                    .not('read', 'is', true)
+                    .not('is_read', 'is', true);
+            })(),
             sb
                 .from('page_followers')
                 .select('page_type, page_id')

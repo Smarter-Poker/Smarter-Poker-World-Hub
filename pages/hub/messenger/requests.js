@@ -41,21 +41,35 @@ export default function MessageRequests() {
     // Realtime subscription — live updates (gated while hidden & filtered to request threads)
     useEffect(() => {
         if (!user?.id) return;
+        const onRequestDelta = () => {
+            if (document.visibilityState === 'hidden') {
+                gateRef.current.request(true);
+                return;
+            }
+            gateRef.current.request();
+        };
         const _ch = supabase
             .channel(`msg-req:${user.id}`)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'social_conversations' }, (payload) => {
-                if (
-                    (payload?.eventType === 'UPDATE' && payload.new?.is_request !== true && payload.old?.is_request !== true) ||
-                    (payload?.eventType === 'INSERT' && payload.new?.is_request === false)
-                ) {
-                    return;
-                }
-                if (document.visibilityState === 'hidden') {
-                    gateRef.current.request(true);
-                    return;
-                }
-                gateRef.current.request();
-            })
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'social_conversation_participants',
+                    filter: `user_id=eq.${user.id}`,
+                },
+                onRequestDelta
+            )
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'social_conversations',
+                    filter: 'is_request=eq.true',
+                },
+                onRequestDelta
+            )
             .subscribe();
         let wasHidden = documentIsHidden();
         const onVisibility = () => {

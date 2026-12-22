@@ -3,6 +3,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { rpcRefusalMessage } from '../../../src/lib/videoRightsRefusal.mjs';
 import { VIDEO_RIGHTS_ACTIONS, UUID_RE, bearerToken, boundedText } from '../../../src/lib/videoRightsContract.mjs';
+import { invalidateVideoLibraryCatalogCache } from '../../../src/lib/videoLibraryCatalogCache.mjs';
 
 let adminClient;
 const admin = () => adminClient ||= createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
@@ -101,6 +102,7 @@ export default async function handler(req, res) {
       console.warn('[video-rights/portal] rpc refused:', fn, result.error.code || '', result.error.message);
       return res.status(result.error.code === '23505' ? 409 : 400).json({ success: false, error: rpcRefusalMessage(result.error) });
     }
+    invalidateVideoLibraryCatalogCache();
     return res.status(200).json({ success: true, ownerId: user.id, receipt: result.data });
   } catch (requestError) {
     console.warn('[video-rights/portal] failed:', requestError?.message || requestError);

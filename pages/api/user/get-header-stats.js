@@ -59,34 +59,30 @@ export default async function handler(req, res) {
       try {
           // Use a single client reference so all queries share the same connection pool slot
           const sb = getSupabase();
-          // A type the player turned off is never counted on the bell badge.
-          const turnedOffKeys = await loadTurnedOffKeys(sb, userId);
+          const callerSb = callerSupabase(req);
+          // Start notification-preference lookup concurrently with profile, page_followers,
+          // and messenger unread summary instead of awaiting it sequentially first.
+          const turnedOffPromise = loadTurnedOffKeys(sb, userId);
 
-          // BUG-12 FIX: Run ALL 4 queries in parallel instead of sequential waterfall.
+          // BUG-12 FIX: Run ALL queries in parallel instead of sequential waterfall.
           // BUG-29 FIX: Capture single 'sb' reference — prevents re-resolving module singleton
           //             on each getSupabase() call inside Promise.all.
-          const [profileResult, socialCountResult, followResult, messengerSummary] = await Promise.all([
+          const [turnedOffKeys, profileResult, socialCountResult, followResult, messengerSummary] = await Promise.all([
+              turnedOffPromise,
               // 1. Profile
               sb.from('profiles')
                   .select('username, full_name, avatar_url, arena_avatar_url, use_avatar_as_profile_pic, diamonds, is_vip, vip_expires_at, is_admin')
                   .eq('id', userId)
                   .maybeSingle(),
-              // 2. Unread social notifications count.
-              // BUGFIX (header-audit #1): this was an `.or(...)` over both legacy columns,
-              // which means EITHER flag looking unread counted the row. A row with
-              // read=true but is_read=NULL — exactly what every writer that touches only
-              // one column produces — matched `is_read.is.null` and was counted as unread
-              // forever, so "Mark all read" cleared the badge and the next poll restored
-              // it. The intent stated in the old comment was "neither flag set to true";
-              // this is that intent, expressed correctly.
-              // Read personal_notifications through callerSupabase (security_invoker=true)
-              // so the header badge uses the exact same RLS boundary as unread-count,
-              // mark-read, and delete.
-              withTurnedOffFilters(callerSupabase(req).from('personal_notifications')
-                  .select('*', { count: 'exact', head: true })
-                  .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys)
-                  .not('read', 'is', true)
-                  .not('is_read', 'is', true),
+              // 2. Unread social notifications count (awaits turnedOffPromise concurrently with 1, 3, 4).
+              (async () => {
+                  const keys = await turnedOffPromise;
+                  return withTurnedOffFilters(callerSb.from('personal_notifications')
+                      .select('*', { count: 'exact', head: true })
+                      .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, keys)
+                      .not('read', 'is', true)
+                      .not('is_read', 'is', true);
+              })(),
               // 3. Page followers for poker notifications
               sb.from('page_followers')
                   .select('page_type, page_id')

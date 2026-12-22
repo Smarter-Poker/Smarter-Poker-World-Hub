@@ -9,6 +9,7 @@
  * Workers: src/lib/newsImageMirror.ts and src/routes/image-health-sweep.ts.
  */
 import { createHash } from 'node:crypto';
+import { invalidatePokerNewsCache } from './pokerNewsCache.mjs';
 
 export const NEWS_BUCKET = 'images';
 export const NEWS_POSTER_UUID = '2d1cd6c3-5700-4af9-a271-d4863fdab20d';
@@ -60,6 +61,7 @@ export async function removeNewsPicture({ supabase, storyId, reason, adminId, ar
         .in('image_url', [...new Set([story.image_url, publicUrl])])
         .select('id, source_url, social_post_id');
     if (updateError) throw updateError;
+    invalidatePokerNewsCache();
 
     const updatedPostIds = new Set();
     const socialPostIds = [...new Set((rows || []).map((r) => r.social_post_id).filter(Boolean))];

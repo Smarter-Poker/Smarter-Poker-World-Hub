@@ -1026,115 +1026,108 @@ export default async function handler(req, res) {
                   // the listed-room type rule below.
                   const wantsEventType = Boolean(effectiveType) && ['series', 'tour'].includes(effectiveType);
                   const roomListing = !wantsEventType && !(search && !effectiveType);
-                  let q = (roomListing ? applyListedRoomFilter : applyPublicVenueFilter)(getSupabase()
-                      .from('poker_venues')
-                      .select(PUBLIC_VENUE_SELECT, { count: 'exact' }))
+                  const applyVenueQueryFilters = (baseQuery) => {
+                      let filtered = (roomListing ? applyListedRoomFilter : applyPublicVenueFilter)(baseQuery);
+                      const useBoundingBox = !!(effectiveLat && effectiveLng && effectiveRadius);
 
-                  const useBoundingBox = !!(effectiveLat && effectiveLng && effectiveRadius);
-                  
-                  if (useBoundingBox) {
-                      const userLat = parseFloat(effectiveLat);
-                      const userLng = parseFloat(effectiveLng);
-                      const radiusMi = Math.min(Math.max(0, parseFloat(effectiveRadius) || 50), 150); // server cap: 150mi max
-                      if (Number.isFinite(userLat) && Number.isFinite(userLng) && Math.abs(userLat) <= 89.5 && Math.abs(userLng) <= 180) {
-                          // 1 degree latitude ≈ 69 miles; 1 degree longitude ≈ 69*cos(lat) miles.
-                          // Pad by 20% so bounding box is always larger than the radius circle.
-                          const latDelta = (radiusMi / 69) * 1.2;
-                          const lngDelta = (radiusMi / (69 * Math.max(0.05, Math.cos(userLat * Math.PI / 180)))) * 1.2;
-                          q = q.gte('latitude', userLat - latDelta)
-                               .lte('latitude', userLat + latDelta)
-                               .gte('longitude', userLng - lngDelta)
-                               .lte('longitude', userLng + lngDelta);
-                      }
-                  } else {
-                      if (state) {
-                          const normSt = normalizeUsStateCode(state);
-                          q = q.ilike('state', normSt || (state.length === 2 ? state.toUpperCase() : `%${state.replace(/[%_\\]/g, '')}%`));
-                      } else if (lat && lng && user_state) {
-                          // GPS active without radius — fallback: same-state filter to avoid global top-500
-                          q = q.ilike('state', user_state.toUpperCase());
-                      }
-                  }
-
-                  if (city && !useBoundingBox) {
-                      q = q.ilike('city', `%${city}%`);
-                  }
-                  if (effectiveType) {
-                      // Merge card_room and poker_club — both represent standalone poker rooms
-                      if (effectiveType === 'poker_club' || effectiveType === 'card_room') {
-                          q = q.in('venue_type', ['poker_club', 'card_room']);
+                      if (useBoundingBox) {
+                          const userLat = parseFloat(effectiveLat);
+                          const userLng = parseFloat(effectiveLng);
+                          const radiusMi = Math.min(Math.max(0, parseFloat(effectiveRadius) || 50), 150);
+                          if (Number.isFinite(userLat) && Number.isFinite(userLng) && Math.abs(userLat) <= 89.5 && Math.abs(userLng) <= 180) {
+                              const latDelta = (radiusMi / 69) * 1.2;
+                              const lngDelta = (radiusMi / (69 * Math.max(0.05, Math.cos(userLat * Math.PI / 180)))) * 1.2;
+                              filtered = filtered.gte('latitude', userLat - latDelta)
+                                  .lte('latitude', userLat + latDelta)
+                                  .gte('longitude', userLng - lngDelta)
+                                  .lte('longitude', userLng + lngDelta);
+                          }
                       } else {
-                          q = q.eq('venue_type', effectiveType);
+                          if (state) {
+                              const normSt = normalizeUsStateCode(state);
+                              filtered = filtered.ilike('state', normSt || (state.length === 2 ? state.toUpperCase() : `%${state.replace(/[%_\\]/g, '')}%`));
+                          } else if (lat && lng && user_state) {
+                              filtered = filtered.ilike('state', user_state.toUpperCase());
+                          }
                       }
-                  }
-                  // Tour/series parent entries are metadata containers, not
-                  // playable venues; the listed-room filter above already leaves
-                  // them (and home-game rows) out of every room listing.
-                  if (tournaments === 'true') q = q.eq('has_tournaments', true);
-                  if (featured === 'true') q = q.eq('is_featured', true);
-                  if (commander_only === 'true') q = q.eq('commander_enabled', true);
-                  if (search) {
-                      // [GEOFENCE FIX] Check for "City, State" format BEFORE sanitizing —
-                      // the sanitizer strips commas which breaks the comma-based split.
-                      // "Chicago, IL".replace(/,/g,'') → "Chicago  IL" → no cityStateMatch.
-                      const rawTrimmed = search.trim().slice(0, 200);
-                      const cityStateMatch = rawTrimmed.match(/^([^,]+),\s*(.+)$/);
 
-                      if (cityStateMatch) {
-                          // Each part is sanitized individually while preserving spaces for multi-word cities/states ("San Antonio", "New Jersey")
-                          const cityPart = cityStateMatch[1].trim().replace(/[()'\";%_\\]/g, '').replace(/\s+/g, ' ').trim();
-                          const statePart = cityStateMatch[2].trim().replace(/[()'\";%_\\]/g, '').replace(/\s+/g, ' ').trim();
-                          const stateAbbrev = resolveStateAbbrev(statePart);
-                          // [GEOFENCE FIX] When we have effective coordinates (from real GPS OR auto-geocoded
-                          // from city name), skip the state filter entirely — let the bounding box + distance
-                          // filter handle inclusion. This allows cross-state venues within the radius to appear.
-                          if (effectiveLat && effectiveLng) {
-                              // GPS or auto-geocoded: bounding box already applied above. No state restriction.
-                              // If it's truly a city search, don't restrict by city name either (bounding box handles it)
+                      if (city && !useBoundingBox) {
+                          filtered = filtered.ilike('city', `%${city}%`);
+                      }
+                      if (effectiveType) {
+                          if (effectiveType === 'poker_club' || effectiveType === 'card_room') {
+                              filtered = filtered.in('venue_type', ['poker_club', 'card_room']);
                           } else {
-                              if (cityPart) q = q.ilike('city', `%${cityPart}%`);
-                              if (stateAbbrev) q = q.ilike('state', stateAbbrev);
-                              else if (statePart) q = q.ilike('state', `%${statePart}%`);
-                          }
-                      } else {
-                          // Not a "City, State" pattern — sanitize fully and do generic text search
-                          const sanitizedSearch = rawTrimmed.replace(/[()'\",.;%_\\]/g, '').trim();
-                          const searchStateAbbrev = resolveStateAbbrev(sanitizedSearch);
-                          if (searchStateAbbrev) {
-                              q = q.ilike('state', searchStateAbbrev);
-                          } else if (sanitizedSearch) {
-                              q = q.or(`name.ilike.%${sanitizedSearch}%,city.ilike.%${sanitizedSearch}%,address.ilike.%${sanitizedSearch}%,state.ilike.%${sanitizedSearch}%`);
+                              filtered = filtered.eq('venue_type', effectiveType);
                           }
                       }
-                  }
+                      if (tournaments === 'true') filtered = filtered.eq('has_tournaments', true);
+                      if (featured === 'true') filtered = filtered.eq('is_featured', true);
+                      if (commander_only === 'true') filtered = filtered.eq('commander_enabled', true);
+                      if (search) {
+                          const rawTrimmed = search.trim().slice(0, 200);
+                          const cityStateMatch = rawTrimmed.match(/^([^,]+),\s*(.+)$/);
 
-                  // Apply viewport coordinates before pagination so a dense national
-                  // directory cannot consume the 1,000-row window before the selected
-                  // city/region is reached. The in-memory filter below remains the
-                  // canonical guard for JSON, social-page, and home-game merges.
-                  if (viewportBounds) {
-                      q = q.gte('latitude', viewportBounds.south)
-                          .lte('latitude', viewportBounds.north);
-                      q = viewportBounds.east >= viewportBounds.west
-                          ? q.gte('longitude', viewportBounds.west).lte('longitude', viewportBounds.east)
-                          : q.or(`longitude.gte.${viewportBounds.west},longitude.lte.${viewportBounds.east}`);
-                  }
+                          if (cityStateMatch) {
+                              const cityPart = cityStateMatch[1].trim().replace(/[()'\";%_\\]/g, '').replace(/\s+/g, ' ').trim();
+                              const statePart = cityStateMatch[2].trim().replace(/[()'\";%_\\]/g, '').replace(/\s+/g, ' ').trim();
+                              const stateAbbrev = resolveStateAbbrev(statePart);
+                              if (!(effectiveLat && effectiveLng)) {
+                                  if (cityPart) filtered = filtered.ilike('city', `%${cityPart}%`);
+                                  if (stateAbbrev) filtered = filtered.ilike('state', stateAbbrev);
+                                  else if (statePart) filtered = filtered.ilike('state', `%${statePart}%`);
+                              }
+                          } else {
+                              const sanitizedSearch = rawTrimmed.replace(/[()'\",.;%_\\]/g, '').trim();
+                              const searchStateAbbrev = resolveStateAbbrev(sanitizedSearch);
+                              if (searchStateAbbrev) {
+                                  filtered = filtered.ilike('state', searchStateAbbrev);
+                              } else if (sanitizedSearch) {
+                                  filtered = filtered.or(`name.ilike.%${sanitizedSearch}%,city.ilike.%${sanitizedSearch}%,address.ilike.%${sanitizedSearch}%,state.ilike.%${sanitizedSearch}%`);
+                              }
+                          }
+                      }
 
-                  // No artificial cap — return ALL venues
+                      if (viewportBounds) {
+                          filtered = filtered.gte('latitude', viewportBounds.south)
+                              .lte('latitude', viewportBounds.north);
+                          filtered = viewportBounds.east >= viewportBounds.west
+                              ? filtered.gte('longitude', viewportBounds.west).lte('longitude', viewportBounds.east)
+                              : filtered.or(`longitude.gte.${viewportBounds.west},longitude.lte.${viewportBounds.east}`);
+                      }
+                      return filtered;
+                  };
+
+                  // Wave 5 CPU optimization: on page 0 (`offset === 0`), omit `{ count: 'exact' }`
+                  // so any filtered result returning fewer than `maxResults` rows resolves
+                  // `matchedCount` in a single pass with zero full-table count scan. Only
+                  // execute a lightweight `head: true` count query when page 0 fills `maxResults`.
+                  let q = applyVenueQueryFilters(
+                      getSupabase()
+                          .from('poker_venues')
+                          .select(PUBLIC_VENUE_SELECT, offset > 0 ? { count: 'exact' } : undefined)
+                  );
                   q = q.order('trust_score', { ascending: false, nullsFirst: false }).range(offset, offset + maxResults - 1);
                   q = q.order('id', { ascending: true });
                   const { data: dbVenues, error: dbErr, count: dbCount } = await q;
 
-                  // A successful query is authoritative even when it returns 0 rows for a
-                  // page past the end of the result set: treating that as "no data" made
-                  // those requests fall back to the JSON dataset (which ignores `offset`),
-                  // so infinite scroll restarted from venue #1 and never ended.
-                  // On the FIRST page an empty result still falls through to the JSON
-                  // dataset — that fallback covers venues the DB does not carry, and
-                  // removing it would blank out the listing entirely.
                   if (!dbErr && (offset > 0 || (dbVenues && dbVenues.length > 0))) {
-                      hasMore = (dbVenues || []).length === maxResults;
-                      matchedCount = Number.isFinite(dbCount) ? dbCount : null;
+                      const returnedLen = (dbVenues || []).length;
+                      hasMore = returnedLen === maxResults;
+                      if (Number.isFinite(dbCount)) {
+                          matchedCount = dbCount;
+                      } else if (offset === 0 && returnedLen < maxResults) {
+                          matchedCount = returnedLen;
+                      } else {
+                          const headRes = await applyVenueQueryFilters(
+                              getSupabase()
+                                  .from('poker_venues')
+                                  .select('id', { count: 'exact', head: true })
+                          );
+                          matchedCount = !headRes?.error && Number.isFinite(headRes?.count)
+                              ? headRes.count
+                              : null;
+                      }
                       // Exclude "Harrahs Joliet" — confirmed no poker room at this location
                       venues = (dbVenues || []).filter(v => !(v.name?.toLowerCase().includes('harrah') && v.name?.toLowerCase().includes('joliet')));
                       usedSupabase = true;

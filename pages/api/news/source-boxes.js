@@ -15,6 +15,10 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import {
+    POKER_NEWS_API_TTL_MS,
+    readThroughPokerNewsCache,
+} from '../../../src/lib/news/pokerNewsCache.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -84,7 +88,7 @@ async function resolveBoxArticle(box) {
             const { data: crossSource, error: crossError } = await getSupabase()
                 .from('poker_news')
                 .select(SOURCE_BOX_SELECT)
-                .ilike('title', '%MSPT%')
+                .textSearch('search_vector', "'mspt'", { config: 'english' })
                 .eq('is_published', true)
                 .order('published_at', { ascending: false })
                 .limit(1)
@@ -130,8 +134,15 @@ export default async function handler(req, res) {
       }
 
       try {
-          // Resolve all boxes concurrently (was up to 13 sequential round-trips)
-          const boxArticles = await Promise.all(SOURCE_BOXES.map(resolveBoxArticle));
+          // Resolve all boxes concurrently through single-flight L1 pokerNewsCache
+          // (invalidated automatically via invalidatePokerNewsCache() on news mutations).
+          const sb = getSupabase();
+          const boxArticles = await readThroughPokerNewsCache(
+              sb,
+              'source-boxes:v1',
+              POKER_NEWS_API_TTL_MS,
+              () => Promise.all(SOURCE_BOXES.map(resolveBoxArticle))
+          );
 
           // Primary above-the-fold data for the news hub — cache at the edge
           res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
