@@ -36,6 +36,7 @@ and a missing switch reads as on.
 | `stream_the_room` | Room cameras misbehave (wrong room, privacy, cost). | No new pairing or publishing; a stream already running can still be stopped. |
 | `new_groups` | New groups are being created for spam or abuse. | Create Group answers that New Groups is paused. Existing groups and games carry on. |
 | `joins` | Join requests are being abused, or a safety problem means growth must stop. | Join answers that Join Requests is paused. Members, seats and scheduled games carry on. |
+| `saved_search_alerts` | Saved search alerts announce the wrong games, repeat, or arrive in a burst. | No new alert is created or pushed. Players can still save, open and remove searches; the Saved Searches panel says alerts are paused, and a player can still turn their own alert off. Matches found while paused are announced after Resume. |
 | `alert_email_fallback` | Urgent alert emails go wrong (wrong text, repeats, bounces). | Urgent alerts stay in the app and on push; nothing is queued, and on resume only alerts from the last two hours are considered. |
 
 After pausing: open an engineering task with the reason, tell affected hosts if

@@ -108,3 +108,65 @@ test('the player dashboard follows remote seat changes, expiration and recovery 
   await act(async()=>{tree.unmount();});
   assert.equal(timers.size,0);
 });
+
+// 2026-12-22: a phone that lost signal kept "Schedule Unavailable" and lost
+// the lineup inside the schedule, seat and all (e2e/home-games-live-seats.spec.ts,
+// "a player offline sees the honest state"). An offline read keeps the same
+// account's last schedule, marked offline; an online failure still clears it,
+// and nothing carries across accounts.
+test('an offline read keeps the last schedule marked offline; an online failure still clears it',async()=>{
+  const window=new EventTarget(),document=new EventTarget(),navigator={onLine:true};
+  const event={group_id:'room',id:'night',spot:{seat:2}};
+  let fail=false,resolve,slow=false,latest,tree;
+  const supabase={
+    rpc(){
+      if(slow) return new Promise(done=>{resolve=done;});
+      return fail?Promise.reject(new Error('network')):Promise.resolve({data:{rooms:[{id:'room'}],events:[event],invitations:[]}});
+    },
+    channel(){ return {on(){return this;},subscribe(){return this;}}; },
+    removeChannel(){},
+  };
+  const modules={'../../lib/supabase':{supabase}};
+  modules['./listenToLineup']=component('listenToLineup.js',modules);
+  const usePokerNights=component('usePokerNights.js',modules,{
+    window,document,navigator,setTimeout:()=>0,clearTimeout(){},
+  }).default;
+  function Viewer({id}){ latest=usePokerNights(id); return null; }
+  await act(async()=>{tree=create(React.createElement(Viewer,{id:'ana'}));});
+  assert.equal(latest.events[0].spot.seat,2);
+
+  // A read in flight when the signal drops fails, and the schedule stays.
+  slow=true;
+  await act(async()=>{latest.refresh();});
+  navigator.onLine=false;
+  await act(async()=>{resolve(Promise.reject(new Error('offline')));});
+  assert.equal(latest.error,undefined,'an offline failure is not Schedule Unavailable');
+  assert.equal(latest.offline,true);
+  assert.equal(latest.events[0].spot.seat,2);
+  slow=false;
+
+  // The offline event alone marks it, and a read while offline sends nothing.
+  await act(async()=>{window.dispatchEvent(new Event('offline'));});
+  assert.equal(latest.offline,true);
+  await act(async()=>{await latest.refresh();});
+  assert.equal(latest.offline,true);
+
+  // Back online: the next read replaces it and clears the mark.
+  navigator.onLine=true;
+  await act(async()=>{window.dispatchEvent(new Event('online'));});
+  assert.equal(latest.offline,undefined);
+  assert.equal(latest.events[0].spot.seat,2);
+
+  // Online and refused: the stale ticket is still never shown.
+  fail=true;
+  await act(async()=>{await latest.refresh();});
+  assert.equal(latest.error,true);
+  assert.equal(latest.events,undefined);
+
+  // Offline before anything was read for another account: nothing to keep.
+  fail=false; navigator.onLine=false;
+  await act(async()=>{tree.update(React.createElement(Viewer,{id:'ben'}));});
+  assert.equal(latest.events,undefined,'one account never sees another account\'s schedule');
+  assert.equal(latest.error,true);
+  await act(async()=>{tree.unmount();});
+});

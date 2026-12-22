@@ -17,7 +17,9 @@ test('Phase 32: venue detail renders verified Commander high hands and live cloc
 });
 
 test('Phase 32: home-games discovery and events calendar expose tournament format, starting_stack, and structure', () => {
-  const discoverApi = read('pages/api/public/home-games/discover.js');
+  // 2026-12-22: discovery's core moved to discoverServer.mjs; the route answers with it.
+  assert.match(read('pages/api/public/home-games/discover.js'), /await discoverHomeGames\(getSupabase, req\.query\)/);
+  const discoverApi = read('src/lib/home-games/discoverServer.mjs');
   const homeGamesPage = read('pages/hub/home-games.js');
   const eventsApi = read('pages/api/poker/events-calendar.js');
 
