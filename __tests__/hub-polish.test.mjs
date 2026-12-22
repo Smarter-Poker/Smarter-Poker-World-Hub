@@ -33,7 +33,7 @@ test('display choices reach every page and go away when they are turned off', ()
   saved.value = 'null';
   browser.dispatchEvent(new Event('storage'));
   assert.deepEqual(root.dataset, { spContrast: 'on' });
-  assert.match(read('src/components/ui/GlobalPageOverlay.jsx'), /useEffect\(\(\) => followSiteDisplay\(\), \[\]\)/);
+  assert.match(read('src/components/ui/SiteSearch.jsx'), /useEffect\(\(\) => followSiteDisplay\(\), \[\]\)/);
   assert.match(read('pages/_app.js'), /styles\/site-display\.css/);
 });
 
