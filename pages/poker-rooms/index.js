@@ -456,6 +456,38 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
         </div>
 
         <section
+          aria-labelledby="specialty-poker-guides"
+          style={{
+            background: '#0a1a2b',
+            border: '1px solid rgba(56, 189, 248, 0.35)',
+            borderRadius: 0,
+            padding: 22,
+            marginBottom: 20,
+          }}
+        >
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>
+            Travel &amp; Specialty Poker Room Directories
+          </div>
+          <h2 id="specialty-poker-guides" style={{ fontSize: 20, color: '#f8fafc', margin: '0 0 8px' }}>
+            Airport Poker Travel Guides, 24-Hour Rooms &amp; Texas Time-Rake Clubs
+          </h2>
+          <p style={{ fontSize: 14, lineHeight: 1.6, color: '#cbd5e1', margin: '0 0 14px' }}>
+            Plan Layover Sessions Minutes From 12 Major U.S. Airports, Locate Always-Open 24-Hour Cash Games, Or Compare Hourly Seat-Fee Texas Social Poker Clubs.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <Link href="/poker-rooms/near-airport" style={styles.cloudChipCyan}>
+              Poker Rooms Near 12 Major Airports
+            </Link>
+            <Link href="/poker-rooms/24-hour" style={styles.cloudChipEmerald}>
+              24-Hour &amp; Late-Night Poker Rooms
+            </Link>
+            <Link href="/poker-rooms/texas-time-rake-clubs" style={styles.cloudChipOutline}>
+              Texas Time-Rake &amp; No-Rake Clubs
+            </Link>
+          </div>
+        </section>
+
+        <section
           aria-labelledby="commander-operator-callout"
           style={{
             background: '#0a1a2b',
