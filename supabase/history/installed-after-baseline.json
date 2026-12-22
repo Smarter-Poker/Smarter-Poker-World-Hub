@@ -2629,6 +2629,12 @@
       "sha256": "8fb76e4d71cf3e43bd5a80280db18771b99d73f636ad0642ae04c2bd6f3d99db",
       "installedVersion": "20261222004129",
       "installedName": "operational_alert_twin_self_reentrancy_guard"
+    },
+    {
+      "path": "supabase/migrations/20261222020553_hub_tutorial_waits_until_seen.sql",
+      "sha256": "e8303d9564348ab218fa352b2fe79b8db0c70361cb85fe4ca83bd7ef8bf4fd79",
+      "installedVersion": "20261222020553",
+      "installedName": "hub_tutorial_waits_until_seen"
     }
   ]
 }

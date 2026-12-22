@@ -26,9 +26,10 @@ interface CarouselEngineProps {
     orbs?: OrbConfig[];
     isMobile?: boolean;
     portalLayout?: boolean;
+    stepRef?: { current: ((direction: number) => void) | null };
 }
 
-export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, onIndexChange, isIntroComplete = true, orbs, isMobile = false, portalLayout = false }: CarouselEngineProps) {
+export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, onIndexChange, isIntroComplete = true, orbs, isMobile = false, portalLayout = false, stepRef }: CarouselEngineProps) {
     const allOrbs = orbs || POKER_IQ_ORBS;
     const TOTAL_ORBS = allOrbs.length;
     const groupRef = useRef<Group>(null);
@@ -75,6 +76,13 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [TOTAL_ORBS]);
+
+    // The visible arrows live outside the canvas and move one card at a time.
+    useEffect(() => {
+        if (!stepRef) return undefined;
+        stepRef.current = direction => setTargetPosition(prev => Math.round(prev) + direction);
+        return () => { stepRef.current = null; };
+    }, [stepRef]);
 
     const { size, gl, viewport } = useThree();
 
@@ -242,8 +250,8 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
     const maxScale = cardWidth * viewport.width / Math.max(size.width, 1);
     const minScale = maxScale * 0.4375;
     const spacing = maxScale * (portalLayout ? 1.05 : isMobile ? 0.5625 : 0.6875);
-    // The spatial home has no lower arrow bar. Center its entrances vertically.
-    const verticalOffset = compactStage || portalLayout ? 0 : 32 * viewport.height / Math.max(size.height, 1);
+    // Lift the art clear of the lower arrow bar, exactly as the DOM carousel does.
+    const verticalOffset = compactStage ? 0 : 32 * viewport.height / Math.max(size.height, 1);
 
     return (
         <group ref={groupRef} position={[0, verticalOffset, 0]}>
