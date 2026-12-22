@@ -18,6 +18,7 @@ import {
   getCityTournamentsHref,
 } from '../src/content/commander/cityMarkets.mjs';
 import { MCP_TOOLS } from '../src/lib/mcp/mcpServer.mjs';
+import { MCP_TOOLS_COUNT } from '../src/lib/mcp/mcpToolCount.mjs';
 import { buildCanonicalFacts } from '../pages/api/ai/facts.js';
 import { buildFreshnessLedger } from '../pages/api/ai/freshness-ledger.js';
 
@@ -51,6 +52,8 @@ test('Phase 61: all 6 state-rollup metros use verified state daily-tournament hu
 
 test('Phase 61: MCP tool count is dynamically synchronized across facts, freshness-ledger, ai-facts.json, and llms.txt', () => {
   const expected = MCP_TOOLS.length;
+  assert.equal(MCP_TOOLS_COUNT, expected, 'mcpToolCount.mjs must match MCP_TOOLS.length');
+  assert.ok(!read('pages/api/ai/facts.js').includes('mcpServer.mjs'), 'facts.js must not import server-only mcpServer.mjs (breaks webpack client bundle)');
   assert.equal(buildCanonicalFacts().mcpToolsCount, expected);
   assert.equal(buildFreshnessLedger().counts.mcpToolsCount, expected);
 
