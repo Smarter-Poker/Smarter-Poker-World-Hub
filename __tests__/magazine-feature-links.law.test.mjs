@@ -24,6 +24,8 @@ import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -463,4 +465,45 @@ test('FL PDF: entry QR addresses and granted stories print; nothing else does', 
         await buildMagazineIssuePdfBuffer({ ...base, playerStories: [{ ...champ, consentStatus: 'requested' }] }, { embedImages: false })
     );
     assert.doesNotMatch(withoutStory, /RiverRat/, 'a story without permission never prints');
+});
+
+// FL C1 (2026-12-22): the preview build of the merged magazine branch failed
+// because the browser renderer imported the feature wire for one regex, and the
+// wire reaches the vault harvester (node:crypto, node:dns, sharp). Local laws
+// never bundle for the browser, so this law walks every magazine component's
+// import graph, dynamic imports included, and refuses any server-only module.
+test('FL C1: no magazine component reaches a server-only module through its imports', () => {
+    const SERVER_ONLY = /^node:|^(fs|dns|net|tls|crypto|child_process|worker_threads)(\/|$)|^@supabase\/supabase-js$|^jspdf$|^sharp$|^resend$/;
+    const IMPORT_RE = /(?:^|\n)\s*(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|(?:^|\n)\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)|\brequire\(\s*['"]([^'"]+)['"]\s*\)/g;
+    const resolveRel = (from, spec) => {
+        const base = path.resolve(path.dirname(from), spec);
+        for (const c of [base, `${base}.js`, `${base}.mjs`, `${base}.jsx`, `${base}.ts`, `${base}.tsx`, path.join(base, 'index.js')]) {
+            if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
+        }
+        return null;
+    };
+    const seen = new Set();
+    const hits = [];
+    const walk = (file, chain) => {
+        if (seen.has(file)) return;
+        seen.add(file);
+        for (const m of fs.readFileSync(file, 'utf8').matchAll(IMPORT_RE)) {
+            const spec = m[1] || m[2] || m[3] || m[4];
+            if (spec.startsWith('.')) {
+                const r = resolveRel(file, spec);
+                if (r) walk(r, [...chain, path.relative(ROOT, r)]);
+            } else if (SERVER_ONLY.test(spec)) {
+                hits.push(`${spec} <= ${chain.join(' -> ')}`);
+            }
+        }
+    };
+    const dir = path.join(ROOT, 'src/components/magazine');
+    const entries = fs
+        .readdirSync(dir)
+        .filter((f) => /\.(jsx?|mjs)$/.test(f))
+        .map((f) => path.join(dir, f))
+        .concat(path.join(ROOT, 'src/components/admin/MagazineOutreachPanel.jsx'));
+    for (const e of entries) walk(e, [path.relative(ROOT, e)]);
+    assert.ok(seen.size > entries.length, 'the walk followed the components into their imports');
+    assert.deepEqual(hits, [], 'a magazine component imports a server-only module');
 });

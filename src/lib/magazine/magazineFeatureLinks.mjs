@@ -17,7 +17,7 @@
  * Pure, zero-dependency apart from sibling pure modules: safe for the browser
  * bundle, SSR, the PDF builder and node --test.
  */
-import { isInternalPath } from './featureWire.mjs';
+import { isInternalPath } from './magazinePlayerRoutes.mjs';
 import { MAGAZINE_SITE_URL, isSelfReferentialMagazineQr } from './magazineSchema.mjs';
 import { MAGAZINE_WEB_MEDIUMS, tagMagazineFeatureUrl } from './magazineWebAttribution.mjs';
 
