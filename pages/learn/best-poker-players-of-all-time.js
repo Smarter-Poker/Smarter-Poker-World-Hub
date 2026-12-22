@@ -18,112 +18,14 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
+import { PLAYER_GUIDES } from '../../src/content/learn/playerGuides.mjs';
 
 const PAGE_PATH = '/learn/best-poker-players-of-all-time';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
 const PUBLISHED_DATE = '2026-12-11';
 
-const GREATEST_PLAYERS = [
-  {
-    rank: 1,
-    name: 'Phil Ivey',
-    slug: 'phil-ivey',
-    specialty: 'All-Around Cash, Mixed Games & Tournaments',
-    accolades: '11 WSOP Bracelets, Poker Hall Of Fame, Legendary High-Stakes Mixed & No-Limit Cash Record',
-    whyGreat: 'Widely Regarded As The Most Complete Player In Poker History, Excelling Equally In High-Stakes Live Cash Games, Mixed Games, And Major Tournament Fields.',
-  },
-  {
-    rank: 2,
-    name: 'Phil Hellmuth',
-    slug: 'phil-hellmuth',
-    specialty: 'No-Limit Hold’em Tournaments',
-    accolades: '17 WSOP Bracelets (All-Time Record), 1989 WSOP Main Event Champion, Poker Hall Of Fame',
-    whyGreat: 'Unmatched Longevity And Exploitative Reading Ability In Large-Field No-Limit Hold’em Tournaments Across Four Decades.',
-  },
-  {
-    rank: 3,
-    name: 'Daniel Negreanu',
-    slug: 'daniel-negreanu',
-    specialty: 'Tournaments & Mixed Games',
-    accolades: '7 WSOP Bracelets, 2 WPT Titles, 2x WSOP Player Of The Year, Poker Hall Of Fame',
-    whyGreat: 'Combined Elite Live Hand-Reading With Modern GTO Study To Stay Competitive Against Every New Generation Of High-Roller Regulars.',
-  },
-  {
-    rank: 4,
-    name: 'Doyle Brunson',
-    slug: null,
-    specialty: 'High-Stakes Cash & Legacy Hold’em',
-    accolades: '10 WSOP Bracelets, Back-To-Back WSOP Main Event Champion (1976-1977), Author Of Super/System',
-    whyGreat: 'Godfather Of Modern Texas Hold’em Who Defined Aggressive Big-Bet Poker And Competed At The Highest Live Cash Stakes For Over 50 Years.',
-  },
-  {
-    rank: 5,
-    name: 'Erik Seidel',
-    slug: null,
-    specialty: 'High Rollers & Mixed Tournaments',
-    accolades: '10 WSOP Bracelets, WPT Champion, Poker Hall Of Fame, Over 35 Years At The Top',
-    whyGreat: 'Model Of Quiet Adaptation Who Transitioned Smoothly From Old-School Limit Games To Modern Super High Roller GTO Fields.',
-  },
-  {
-    rank: 6,
-    name: 'Jason Koon',
-    slug: 'jason-koon',
-    specialty: 'Super High Roller MTTs & Short Deck',
-    accolades: '10+ Triton Poker Titles, WSOP Bracelet Winner, Top-Tier Solver-Era Strategist',
-    whyGreat: 'One Of The Defining Players Of The Modern Solver Era, Combining Deep Theoretical Precision With Fearless Pressure In High-Roller Fields.',
-  },
-  {
-    rank: 7,
-    name: 'Bryn Kenney',
-    slug: null,
-    specialty: 'Super High Roller Tournaments',
-    accolades: 'All-Time Live Tournament Money Leader, WSOP Bracelet, Multiple Triton Titles',
-    whyGreat: 'Consistent High-Roller Crusher Known For Creative Exploits And Deep Runs In The Largest Buy-In Events Worldwide.',
-  },
-  {
-    rank: 8,
-    name: 'Justin Bonomo',
-    slug: null,
-    specialty: 'Super High Rollers & Heads-Up',
-    accolades: '3 WSOP Bracelets, Big One For One Drop Champion, Historic 2018 Tournament Run',
-    whyGreat: 'Blended Online Multitabling Volume With Elite Live High-Roller Execution And Deep ICM Mastery.',
-  },
-  {
-    rank: 9,
-    name: 'Tom Dwan',
-    slug: 'tom-dwan',
-    specialty: 'Deep-Stack High-Stakes Cash Games',
-    accolades: 'Icon Of High Stakes Poker, Full Tilt Nosebleeds, And Modern Ultra-Deep Live Cash',
-    whyGreat: 'Revolutionized Deep-Stack No-Limit Hold’em Aggression And Multi-Street Bluffing In Televised And Private High-Stakes Games.',
-  },
-  {
-    rank: 10,
-    name: 'Doug Polk',
-    slug: 'doug-polk',
-    specialty: 'Heads-Up No-Limit Hold’em & Theory',
-    accolades: '3 WSOP Bracelets Including High Roller For One Drop, Iconic Heads-Up Challenge Winner',
-    whyGreat: 'Pioneered Balanced, Game-Theory-Driven Heads-Up No-Limit Hold’em And Helped Popularize Modern Solver Study Worldwide.',
-  },
-];
-
-const FAQ_ENTRIES = [
-  {
-    q: 'Who Is Widely Considered The Best Poker Player Of All Time?',
-    a: 'Most Poker Historians And Pros Name Phil Ivey For All-Around Mastery Across Cash Games, Mixed Games, And Tournaments, While Phil Hellmuth Holds The All-Time Record With 17 WSOP Bracelets.',
-  },
-  {
-    q: 'How Do Experts Compare Cash Game Legends Against Tournament Champions?',
-    a: 'Evaluators Weigh Four Pillars: Longevity Across Eras, Multi-Variant Versatility (Hold’em, PLO, And Mixed Games), Performance In High-Stakes Cash Games, And Consistency In Elite Tournament Fields.',
-  },
-  {
-    q: 'Who Are The Best Modern Solver-Era Poker Players?',
-    a: 'Jason Koon, Justin Bonomo, Bryn Kenney, Stephen Chidwick, And Doug Polk Lead The Modern Solver Era By Pairing GTO Foundations With High-Stakes Live Exploits.',
-  },
-  {
-    q: 'How Can Beginners Study The Same Concepts Top Poker Pros Use?',
-    a: 'Start Free In The Smarter.Poker Zero-To-Hero Poker Academy For Rules, Hand Rankings, Position, And Pot Odds, Then Watch Verified Pro Hand Breakdowns In The Video Library.',
-  },
-];
+const GREATEST_PLAYERS = PLAYER_GUIDES['best-poker-players-of-all-time'].rows;
+const FAQ_ENTRIES = PLAYER_GUIDES['best-poker-players-of-all-time'].faqs;
 
 export default function BestPokerPlayersPage() {
   const jsonLd = {
