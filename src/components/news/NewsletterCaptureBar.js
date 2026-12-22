@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
 import styles from './NewsletterCaptureBar.module.css';
@@ -36,6 +36,36 @@ export function applyWireSubscriptionMode(mode) {
     } catch {
         /* ignore environments without Event */
     }
+}
+
+// One subscribe bar per screen (Dan, 2026-12-22). Every inline bar that mounts registers here,
+// in mount order. The first inline bar on the page owns the slot; any later inline bar and the
+// global floating bar yield to it. This is the runtime half of the rule: a page that mounts an
+// inline bar never has to be added to a hand-kept list for the floating bar to step aside.
+const inlineCaptureBarRegistry = [];
+export const WIRE_INLINE_BAR_CHANGED_EVENT = 'sp-wire-inline-bar-changed';
+
+function announceInlineCaptureBarChange() {
+    if (typeof window === 'undefined') return;
+    try {
+        window.dispatchEvent(new Event(WIRE_INLINE_BAR_CHANGED_EVENT));
+    } catch {
+        /* ignore environments without Event */
+    }
+}
+
+export function registerInlineCaptureBar(token) {
+    if (!inlineCaptureBarRegistry.includes(token)) inlineCaptureBarRegistry.push(token);
+    announceInlineCaptureBarChange();
+    return () => {
+        const at = inlineCaptureBarRegistry.indexOf(token);
+        if (at >= 0) inlineCaptureBarRegistry.splice(at, 1);
+        announceInlineCaptureBarChange();
+    };
+}
+
+export function readInlineCaptureBarSlot() {
+    return { count: inlineCaptureBarRegistry.length, owner: inlineCaptureBarRegistry[0] || null };
 }
 
 // Which signed-in member the session check last read; keyed per member so switching accounts in
@@ -186,6 +216,35 @@ export function isInteractiveConversionRoute(rawPath) {
     );
 }
 
+// Routes whose page mounts <NewsletterCaptureBar variant="inline" /> in flow. The floating bar
+// yields on these from the first paint, before the inline bar's mount registers at runtime.
+// Every page under /hub/magazine/ that takes a bar (the newsstand, the Live Edition and every
+// issue) carries its own inline bar, so the whole magazine tree is listed, not page by page.
+export function routeMountsInlineCaptureBar(rawPath) {
+    const cleanPath = normalizeCapturePath(rawPath);
+    return (
+        cleanPath === '/hub/article' ||
+        cleanPath.startsWith('/hub/article/') ||
+        cleanPath === '/hub/wire' ||
+        cleanPath === '/hub/magazine' ||
+        cleanPath.startsWith('/hub/magazine/')
+    );
+}
+
+// Whether this bar must step aside so the screen shows exactly one subscribe bar.
+// Floating: yields on a route that mounts an inline bar, or whenever any inline bar is mounted.
+// Inline: yields to an earlier inline bar that already owns the slot.
+export function shouldCaptureBarYield({
+    isInline = false,
+    pathname = '',
+    inlineCount = 0,
+    inlineOwner = null,
+    self = null,
+} = {}) {
+    if (isInline) return Boolean(inlineOwner) && inlineOwner !== self;
+    return Number(inlineCount) > 0 || routeMountsInlineCaptureBar(pathname);
+}
+
 export function shouldSuppressNewsletterBar({
     pathname = '',
     quickSignupOpen = false,
@@ -229,6 +288,21 @@ export default function NewsletterCaptureBar({
     const [submitting, setSubmitting] = useState(false);
     const [subscribed, setSubscribed] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
+    const slotTokenRef = useRef(null);
+    if (slotTokenRef.current === null) slotTokenRef.current = {};
+    const [inlineSlot, setInlineSlot] = useState({ count: 0, owner: null });
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const syncSlot = () => setInlineSlot(readInlineCaptureBarSlot());
+        window.addEventListener(WIRE_INLINE_BAR_CHANGED_EVENT, syncSlot);
+        const release = isInline ? registerInlineCaptureBar(slotTokenRef.current) : null;
+        syncSlot();
+        return () => {
+            window.removeEventListener(WIRE_INLINE_BAR_CHANGED_EVENT, syncSlot);
+            if (release) release();
+        };
+    }, [isInline]);
 
     useEffect(() => {
         if (typeof window === 'undefined') return undefined;
@@ -351,15 +425,17 @@ export default function NewsletterCaptureBar({
     const routeEligible = isNewsletterCaptureRoute(activePath);
     const effectiveSource = String(source || '').trim() || deriveCaptureSource(cleanPath);
 
-    // Article, Weekly Wire index, and Magazine newsstand pages mount
-    // <NewsletterCaptureBar variant="inline" /> directly in flow, so the global
-    // floating bar yields there to avoid rendering duplicate bars on the same screen.
-    const suppressedForInlineArticle =
-        !isInline &&
-        (cleanPath === '/hub/article' ||
-            cleanPath.startsWith('/hub/article/') ||
-            cleanPath === '/hub/wire' ||
-            cleanPath === '/hub/magazine');
+    // Article, Weekly Wire index, Magazine newsstand, Live Edition and issue pages mount
+    // <NewsletterCaptureBar variant="inline" /> directly in flow, so the global floating bar
+    // yields there (route list for the first paint, registry for any other inline mount) and
+    // a second inline bar yields to the first: one subscribe bar per screen.
+    const suppressedForInlineArticle = shouldCaptureBarYield({
+        isInline,
+        pathname: cleanPath,
+        inlineCount: inlineSlot.count,
+        inlineOwner: inlineSlot.owner,
+        self: slotTokenRef.current,
+    });
 
     const isCalculatorLander = ['/tools/poker-odds-calculator', '/tools/icm-calculator'].includes(cleanPath);
     if (!ready || !routeEligible || suppressedForInlineArticle || (!isInline && isCalculatorLander)) {
