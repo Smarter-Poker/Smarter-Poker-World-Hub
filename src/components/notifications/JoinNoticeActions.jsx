@@ -24,6 +24,7 @@ const TONE = { pending: '#1965CD', success: '#2F855A', muted: '#65676B' };
 export default function JoinNoticeActions({ notice, playerName, onState, textColor, notificationId, viewerId }) {
     const busyRef = useRef(false);
     const [busy, setBusy] = useState(null);
+    const [ticketResolved, setTicketResolved] = useState(null);
     const status = joinNoticeStatus(notice);
     const reviewable = notice.requested && notice.state === 'pending' && notice.canReview;
     const member = notice.state === 'active' && !notice.stale;
@@ -36,6 +37,36 @@ export default function JoinNoticeActions({ notice, playerName, onState, textCol
     const name = playerName || 'This Player';
     const club = notice.clubName || 'This Club';
     const stop = (e) => e.stopPropagation();
+
+    const handleTicketAction = async (e, action) => {
+        e.stopPropagation();
+        if (busyRef.current || !ticket?.id) return;
+        const offerType = ticket.offerType === 'ticket35' ? 'ticket35' : 'chips25';
+        const ask = action === 'approve_and_payout'
+            ? `Issue ${offerType === 'ticket35' ? '35 Free Ticket' : '25 Promo Chips'} To ${name}?`
+            : `Mark ${name} As Already Paid Without Sending Chips?`;
+        if (typeof window !== 'undefined' && !window.confirm(ask)) return;
+        busyRef.current = true;
+        setBusy(action);
+        try {
+            const token = await getAccessToken();
+            if (!token) throw new Error('Sign In To Manage Promo Offers');
+            const res = await fetch('/api/admin/host-ticket-action', {
+                method: 'POST', cache: 'no-store',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ id: ticket.id, action, offerType }),
+            });
+            const json = await res.json().catch(() => null);
+            if (!res.ok || json?.ok !== true) throw new Error(json?.error || 'Could Not Update Promo Status');
+            setTicketResolved(action === 'approve_and_payout' ? 'Issued' : 'Marked Paid');
+            toast.success(action === 'approve_and_payout' ? 'Promo Offer Issued' : 'Marked Already Paid');
+        } catch (error) {
+            toast.error(error?.message || 'Could Not Update Promo Status');
+        } finally {
+            busyRef.current = false;
+            setBusy(null);
+        }
+    };
 
     const decide = async (e, decision) => {
         e.stopPropagation();
@@ -168,6 +199,16 @@ export default function JoinNoticeActions({ notice, playerName, onState, textCol
                         }}>
                         Send Welcome Message
                     </a>
+                )}
+                {ticket?.id && !ticketResolved && (ticket.status === 'Pending' || ticket.status === 'Review Needed') && (
+                    <>
+                        <button type="button" style={pill(false)} disabled={!!busy} onClick={(e) => handleTicketAction(e, 'approve_and_payout')}>
+                            {busy === 'approve_and_payout' ? 'Issuing...' : (ticket.offerType === 'ticket35' ? 'Issue 35 Ticket' : 'Issue 25 Chips')}
+                        </button>
+                        <button type="button" style={pill(false)} disabled={!!busy} onClick={(e) => handleTicketAction(e, 'mark_issued')}>
+                            {busy === 'mark_issued' ? 'Saving...' : 'Mark Already Paid'}
+                        </button>
+                    </>
                 )}
                 {ticket?.url && (
                     <a style={{ ...pill(false), textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}

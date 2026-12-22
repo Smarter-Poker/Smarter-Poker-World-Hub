@@ -5,7 +5,7 @@ import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import { isSignInStorageEvent, pendingChipOfferReader } from '../../lib/seo/pendingChipOfferRead.mjs';
 
 const DISMISS_KEY = 'sp_kings_club_offer_banner_dismissed_v1';
-const EXCLUDED_PREFIXES = ['/auth', '/admin'];
+const EXCLUDED_PREFIXES = ['/auth', '/admin', '/hub/verify-phone'];
 
 function readAccessToken() {
   if (typeof window === 'undefined') return null;
@@ -102,6 +102,11 @@ export default function KingsClubOfferBanner() {
 
   const handleOneTapClaim = async () => {
     if (claiming) return;
+    if (offer.requiresPhoneVerify) {
+      trackSeoFunnelEvent('kings_club_banner_claim_click', { chips: offer.chips, mode: 'verify_phone_unlock' });
+      router.push(offer.claimUrl || '/hub/verify-phone');
+      return;
+    }
     trackSeoFunnelEvent('kings_club_banner_claim_click', { chips: offer.chips, mode: 'one_tap_join' });
     const token = readAccessToken();
     const fallbackUrl = offer.claimUrl || '/i/ZG9YGMZ';
@@ -166,10 +171,14 @@ export default function KingsClubOfferBanner() {
     >
       <div style={{ flex: '1 1 260px' }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: '#00d4ff', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-          Personal Club Invite Waiting
+          {offer.requiresPhoneVerify ? 'Verify Phone To Unlock' : 'Personal Club Invite Waiting'}
         </div>
         <div style={{ fontSize: 14, fontWeight: 700, color: '#f8fafc', marginTop: 2 }}>
-          You Have {offer.chips} Free {offer.clubName} Chips Ready To Claim
+          {offer.requiresPhoneVerify
+            ? (offer.offerType === 'ticket35'
+              ? `Verify Your Phone In 15 Seconds To Unlock Your 35 Free ${offer.clubName} Ticket`
+              : `Verify Your Phone In 15 Seconds To Unlock Your ${offer.chips} Free ${offer.clubName} Chips`)
+            : `You Have ${offer.chips} Free ${offer.clubName} Chips Ready To Claim`}
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -192,7 +201,9 @@ export default function KingsClubOfferBanner() {
             whiteSpace: 'nowrap',
           }}
         >
-          {claiming ? 'Joining Club...' : `Join & Claim ${offer.chips} Free Chips`}
+          {offer.requiresPhoneVerify
+            ? 'Verify Phone & Unlock'
+            : (claiming ? 'Joining Club...' : `Join & Claim ${offer.chips} Free Chips`)}
         </button>
         <button
           type="button"
