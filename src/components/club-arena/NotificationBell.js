@@ -10,6 +10,7 @@ import { openPageOverlay } from '../../stores/pageOverlayStore';
 import { broadcastSync, listenBroadcast, BROADCAST_TAB_ID } from '../../lib/broadcastSync';
 import { persistMarkAllNotificationsRead, persistNotificationReads } from '../../lib/notificationReads.mjs';
 import { resolveNotificationRoute } from '../../lib/notificationRoute';
+import { safeDestination } from '../../lib/notifications/center.mjs';
 import { formatNotificationDisplayText } from '../../lib/notifications/operationalCopy.mjs';
 import {
   LONG_PRESS_MS,
@@ -63,6 +64,10 @@ export default function NotificationBell({ userId }) {
   const panelRef = useRef(null);
   const mountedRef = useRef(true);
   const longPressRef = useRef(null);
+  const suppressNextClickRef = useRef(false);
+  const requestSeqRef = useRef(0);
+  const activeUserIdRef = useRef(userId);
+  activeUserIdRef.current = userId;
   const touchOriginRef = useRef({ x: 0, y: 0 });
 
   const clearLongPress = useCallback(() => {
@@ -87,9 +92,14 @@ export default function NotificationBell({ userId }) {
     return () => clearTimeout(timer);
   }, [muteNotice]);
 
-  // Reset mute UI state when switching accounts
+  // Reset notification + mute UI state when switching accounts or signing out
   useEffect(() => {
+    requestSeqRef.current += 1;
     clearLongPress();
+    suppressNextClickRef.current = false;
+    setNotifications([]);
+    setUnreadCount(0);
+    setLoading(false);
     setMenuNotifId(null);
     setMutedTypeKeys(new Set());
     setMutingKey(null);
@@ -98,10 +108,11 @@ export default function NotificationBell({ userId }) {
     setShowMutedPanel(false);
   }, [userId, clearLongPress]);
 
-  // Sync cross-surface / cross-tab per-type mute changes
+  // Sync cross-surface / cross-tab per-type mute changes (scoped to current userId)
   useEffect(() => {
     return listenBroadcast('smarter_poker_notif_prefs_sync', (msg) => {
       if (!mountedRef.current || !msg?.key || msg.tabId === BROADCAST_TAB_ID) return;
+      if (msg.userId && (!activeUserIdRef.current || msg.userId !== activeUserIdRef.current)) return;
       setMutedTypeKeys((prev) => {
         const next = new Set(prev);
         if (msg.enabled) next.delete(msg.key);
@@ -112,13 +123,17 @@ export default function NotificationBell({ userId }) {
   }, []);
 
   const hydrateMutedTypes = useCallback(async () => {
+    const targetUser = userId;
+    if (!targetUser) return;
     try {
       const token = getAccessToken();
       if (!token) return;
       const muted = await fetchTurnedOffNotificationTypes(token);
-      if (mountedRef.current) setMutedTypeKeys(muted);
+      if (mountedRef.current && activeUserIdRef.current === targetUser) {
+        setMutedTypeKeys(muted);
+      }
     } catch (_) { /* best-effort pref sync */ }
-  }, []);
+  }, [userId]);
 
   // Hydrate turned-off types whenever the dropdown opens so their rows are left out immediately
   useEffect(() => {
@@ -151,6 +166,7 @@ export default function NotificationBell({ userId }) {
       broadcastSync('smarter_poker_notif_prefs_sync', {
         key: target.key,
         enabled: Boolean(nextEnabled),
+        userId,
         tabId: BROADCAST_TAB_ID,
       });
       setMenuNotifId(null);
@@ -161,10 +177,12 @@ export default function NotificationBell({ userId }) {
     } finally {
       if (mountedRef.current) setMutingKey(null);
     }
-  }, [mutingKey]);
+  }, [mutingKey, userId]);
 
   const loadNotifications = useCallback(async () => {
     if (!userId) return;
+    const seq = ++requestSeqRef.current;
+    const targetUser = userId;
     try {
       const token = getAccessToken();
       if (!token) return;
@@ -178,13 +196,41 @@ export default function NotificationBell({ userId }) {
           ...n,
           read: n.read === true || n.is_read === true,
         }));
-        if (mountedRef.current) {
+        if (mountedRef.current && seq === requestSeqRef.current && activeUserIdRef.current === targetUser) {
           setNotifications(notifs);
           setUnreadCount(notifs.filter(n => !n.read).length);
         }
       }
     } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
   }, [userId]);
+
+  // Sync cross-tab / cross-surface read & delete events for the active account
+  useEffect(() => {
+    if (!userId) return undefined;
+    return listenBroadcast('smarter_poker_notif_sync', (msg) => {
+      if (!mountedRef.current || !msg || msg.tabId === BROADCAST_TAB_ID) return;
+      if (msg.userId && msg.userId !== activeUserIdRef.current) return;
+      if (msg.action === 'mark_all_read') {
+        setNotifications((prev) => prev.map((n) => ({ ...n, read: true, is_read: true })));
+        setUnreadCount(0);
+      } else if (msg.action === 'mark_read' && Array.isArray(msg.ids)) {
+        const idSet = new Set(msg.ids);
+        setNotifications((prev) => {
+          const next = prev.map((n) => (idSet.has(n.id) ? { ...n, read: true, is_read: true } : n));
+          setUnreadCount(next.filter((n) => !(n.read === true || n.is_read === true)).length);
+          return next;
+        });
+      } else if (msg.action === 'delete' && msg.id) {
+        setNotifications((prev) => {
+          const next = prev.filter((n) => n.id !== msg.id);
+          setUnreadCount(next.filter((n) => !(n.read === true || n.is_read === true)).length);
+          return next;
+        });
+      } else {
+        void loadNotifications();
+      }
+    });
+  }, [userId, loadNotifications]);
 
   useEffect(() => {
     loadNotifications();
@@ -245,7 +291,7 @@ export default function NotificationBell({ userId }) {
       // Fire global broadcasts so UniversalHeader and other tabs sync the badge drop
       try {
         const { eventBus, EventType } = require('../../engine/EventBus');
-        broadcastSync('smarter_poker_notif_sync', { action: 'mark_all_read', tabId: BROADCAST_TAB_ID });
+        broadcastSync('smarter_poker_notif_sync', { action: 'mark_all_read', userId, tabId: BROADCAST_TAB_ID });
         eventBus.emit(EventType.NOTIFICATIONS_READ, { count: unreadCount, allRead: true }, 'NotificationBell');
         // Clear local storage count assumption since we wiped unread rows
         localStorage.setItem('sp-notif-count', '0');
@@ -272,7 +318,7 @@ export default function NotificationBell({ userId }) {
       setUnreadCount(prev => Math.max(0, prev - 1));
       try {
         const { eventBus, EventType } = require('../../engine/EventBus');
-        broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID });
+        broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', userId, tabId: BROADCAST_TAB_ID });
         eventBus.emit(EventType.NOTIFICATIONS_READ, { count: 1, allRead: false }, 'NotificationBell');
       } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
     } catch (err) {
@@ -442,10 +488,21 @@ export default function NotificationBell({ userId }) {
               <div
                 key={n.id}
                 onClick={() => {
+                  if (suppressNextClickRef.current) {
+                    suppressNextClickRef.current = false;
+                    return;
+                  }
                   if (!isRead) void markItemRead(n);
                   if (targetUrl && typeof window !== 'undefined') {
-                    setOpen(false);
-                    window.location.assign(targetUrl);
+                    const dest = safeDestination(targetUrl, window.location.origin);
+                    if (dest) {
+                      setOpen(false);
+                      window.location.assign(
+                        dest.origin === window.location.origin
+                          ? `${dest.pathname}${dest.search}${dest.hash}`
+                          : dest.href
+                      );
+                    }
                   }
                 }}
                 onContextMenu={(e) => {
@@ -456,11 +513,13 @@ export default function NotificationBell({ userId }) {
                 onTouchStart={(e) => {
                   if (!muteTarget) return;
                   clearLongPress();
+                  suppressNextClickRef.current = false;
                   const touch = e.touches?.[0];
                   if (!touch) return;
                   touchOriginRef.current = { x: touch.clientX, y: touch.clientY };
                   longPressRef.current = setTimeout(() => {
                     longPressRef.current = null;
+                    suppressNextClickRef.current = true;
                     void openItemMenu(n.id);
                   }, LONG_PRESS_MS);
                 }}

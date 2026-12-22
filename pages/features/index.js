@@ -245,6 +245,9 @@ export const WORLD_HUB_TOOLS_DIRECTORY = [
   { name: 'Editorial & Solver Standards', href: '/editorial-standards', category: 'Platform Utilities' },
 ];
 
+const isClubArenaHref = (href) =>
+  typeof href === 'string' && (href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(href));
+
 function FeaturesIndexPage() {
   // This page's room-count read (its venueStats prop, venueStatsContext).
   const roomLabel = useRoomLabel();
@@ -360,9 +363,15 @@ function FeaturesIndexPage() {
                 <Link href={feat.href} style={styles.primaryBtn}>
                   Read Feature Guide
                 </Link>
-                <Link href={feat.appHref} style={styles.secondaryBtn}>
-                  Launch Tool
-                </Link>
+                {isClubArenaHref(feat.appHref) ? (
+                  <a href={feat.appHref} style={styles.secondaryBtn}>
+                    Launch Tool
+                  </a>
+                ) : (
+                  <Link href={feat.appHref} style={styles.secondaryBtn}>
+                    Launch Tool
+                  </Link>
+                )}
                 <Link href={feat.mdHref} style={styles.mdBtn}>
                   Markdown Spec
                 </Link>

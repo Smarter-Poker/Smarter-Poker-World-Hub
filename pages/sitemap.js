@@ -302,6 +302,9 @@ export async function getStaticProps() {
   };
 }
 
+const isClubArenaHref = (href) =>
+  typeof href === 'string' && (href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(href));
+
 function SitemapSection({ title, items }) {
   return (
     <section style={{ marginBottom: 32, padding: 22, background: '#0d1f33', border: '1px solid #2b4663', borderRadius: 0 }}>
@@ -320,9 +323,15 @@ function SitemapSection({ title, items }) {
       >
         {items.map((item) => (
           <li key={item.href} style={{ fontSize: 13.5, lineHeight: 1.5 }}>
-            <Link prefetch={false} href={item.href} style={{ color: '#38bdf8', textDecoration: 'none' }}>
-              {item.label}
-            </Link>
+            {isClubArenaHref(item.href) ? (
+              <a href={item.href} style={{ color: '#38bdf8', textDecoration: 'none' }}>
+                {item.label}
+              </a>
+            ) : (
+              <Link prefetch={false} href={item.href} style={{ color: '#38bdf8', textDecoration: 'none' }}>
+                {item.label}
+              </Link>
+            )}
           </li>
         ))}
       </ul>

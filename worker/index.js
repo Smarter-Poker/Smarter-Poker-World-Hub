@@ -218,14 +218,30 @@ self.addEventListener('activate', (event) => {
    fails if they differ. See the note about the fork below. */
 const TITLE_CASE_WORD_START = /(^|[\s[{"'‘“-])([a-z])(?![A-Za-z0-9]*[0-9])/g;
 const TITLE_CASE_BRACKET_WORD = /(^|\s)\(([a-z])(?![A-Za-z0-9]*[0-9])(?![a-f]{6,39}\))/g;
+const TITLE_CASE_URL_RE = /https?:\/\/[^\s)\]}"'’”>]+/gi;
+const TITLE_CASE_REL_PATH_RE = /(^|[\s([{"'‘“=])(\/[A-Za-z0-9._~:/?#[\]@!$&'*+,;=%-]*[A-Za-z0-9/_-])/g;
+const TITLE_CASE_UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+const TITLE_CASE_DOMAIN_OR_FILE_RE = /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|poker|io|net|org|dev|co|gov|edu|app|cloud|ai|sql|mjs|cjs|jsx?|tsx?|json|ya?ml|md|sh|py)\b/gi;
+const TITLE_CASE_TAGGED_HEX_RE = /((?:\b(?:commit|sha)[:\s]+|\[(?:table|tournament|club|hand|commit|sha)\s+))([0-9a-f]{7,40})(?=\b|\])/gi;
 
 function toTitleCase(text) {
     if (typeof text !== 'string' || text === '') return text;
     try {
+        const kept = [];
+        const stash = (value) => {
+            const idx = kept.length;
+            kept.push(value);
+            return '\uE000' + idx + '\uE001';
+        };
         return text
+            .replace(TITLE_CASE_URL_RE, (m) => stash(m))
+            .replace(TITLE_CASE_REL_PATH_RE, (_m, lead, relPath) => lead + stash(relPath))
+            .replace(TITLE_CASE_UUID_RE, (m) => stash(m))
+            .replace(TITLE_CASE_DOMAIN_OR_FILE_RE, (m) => stash(m))
+            .replace(TITLE_CASE_TAGGED_HEX_RE, (_m, pre, hex) => pre + stash(hex))
             .replace(TITLE_CASE_WORD_START, (_m, lead, letter) => lead + letter.toUpperCase())
             .replace(TITLE_CASE_BRACKET_WORD, (_m, lead, letter) => lead + '(' + letter.toUpperCase())
-            .replace(/(\[(?:Table|Tournament|Club|Hand)\s+)([A-F][a-f]{7})(\])/g, (_m, pre, hex, post) => pre + hex.toLowerCase() + post);
+            .replace(/\uE000(\d+)\uE001/g, (_m, idx) => kept[Number(idx)]);
     } catch (e) {
         // If anything in here ever throws, the notification must still be
         // shown. Unstyled copy beats no notification.

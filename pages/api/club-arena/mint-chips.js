@@ -227,7 +227,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ success: false, error: mintRes?.error || 'Mint failed' });
       }
 
-      notifyClubAdmins(supabaseAdmin, {
+      await notifyClubAdmins(supabaseAdmin, {
         clubId, type: 'chips_minted',
         title: `${amount.toLocaleString()} Chips Minted`,
         message: `${amount.toLocaleString()} chips minted from ${diamondsNeeded.toLocaleString()} diamonds${notes ? ` - ${notes}` : ''}.`,

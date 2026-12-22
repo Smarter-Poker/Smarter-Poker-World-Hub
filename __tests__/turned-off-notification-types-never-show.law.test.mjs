@@ -23,7 +23,7 @@ import { serviceRoleKeyDoubleFor } from './helpers/service-role-key-double.mjs';
 import * as turnedOff from '../src/lib/notifications/turnedOff.mjs';
 import { FEED_VISIBLE_TYPE_OR_FILTER, isVisibleNotification, notificationCache, readNotificationCache } from '../src/lib/notificationVisibility.mjs';
 import { notificationTypePrefKeyMap, notificationTypesForKeys } from '../src/lib/push/push-prefs.js';
-import { isNotificationTypeTurnedOff, listTurnedOffNotificationTargets } from '../src/lib/notificationTypeMute.mjs';
+import { isNotificationTypeTurnedOff, listTurnedOffNotificationTargets, resolveNotificationMuteTarget } from '../src/lib/notificationTypeMute.mjs';
 import { prefIsOff, pushTypeAllowed, notificationRowPrefKey, SNOOZE_UNTIL_RE } from '../src/lib/push/push-prefs.js';
 import { gateDecision } from '../src/lib/push/push-gate.js';
 
@@ -484,4 +484,79 @@ test('join feed visibility, dismissal and private cache are independent of push 
     assert.equal(facts.get(row.id).soundOff, true);
     assert.equal(facts.get(hidden.id).turnedOff, false);
     assert.equal(facts.get(dismissed.id).turnedOff, true);
+});
+
+// ---------------------------------------------------------------------------
+// 7. WH-P4-1: Long-press / per-row mute targets on World Hub isolate
+//    owner-real-alert operational categories (`ops_<kind>`) from `system`
+//    account security alerts and surface turned-off `ops_*` switches in
+//    "Turned Off (N)" / "Manage Turned Off Types".
+// ---------------------------------------------------------------------------
+
+test('WH-P4-1: resolveNotificationMuteTarget isolates owner-real-alert ops_<kind> switches from system security alerts', () => {
+    assert.deepEqual(
+        resolveNotificationMuteTarget({
+            type: 'system',
+            data: { source: 'owner-real-alert', kind: 'hand_delay' },
+        }),
+        {
+            key: 'ops_hand_delay',
+            label: 'Ops Alerts: Delay Between Hands',
+            desc: 'Owner operational alert category',
+            group: 'Rewards and Account',
+        }
+    );
+    assert.deepEqual(
+        resolveNotificationMuteTarget({
+            type: null,
+            data: { source: 'owner-real-alert', kind: 'money' },
+        }),
+        {
+            key: 'ops_money',
+            label: 'Ops Alerts: Money',
+            desc: 'Owner operational alert category',
+            group: 'Rewards and Account',
+        }
+    );
+    assert.deepEqual(
+        resolveNotificationMuteTarget({
+            type: 'daily_challenge',
+            data: { source: 'owner-real-alert', kind: 'db_cpu' },
+        }),
+        {
+            key: 'ops_db_cpu',
+            label: 'Ops Alerts: Db Cpu',
+            desc: 'Owner operational alert category',
+            group: 'Rewards and Account',
+        }
+    );
+
+    // Ordinary `system` alerts (or malformed `kind`) still resolve to `system`, never a broken `ops_*` key.
+    assert.equal(resolveNotificationMuteTarget({ type: 'system', data: { source: 'platform' } })?.key, 'system');
+    assert.equal(resolveNotificationMuteTarget({ type: 'system', data: null })?.key, 'system');
+    assert.equal(
+        resolveNotificationMuteTarget({ type: 'system', data: { source: 'owner-real-alert', kind: 'DB-CPU' } })?.key,
+        'system'
+    );
+    assert.equal(
+        resolveNotificationMuteTarget({ type: 'system', data: { source: 'owner-real-alert', kind: 'x'.repeat(41) } })?.key,
+        'system'
+    );
+});
+
+test('WH-P4-1: listTurnedOffNotificationTargets surfaces turned-off ops_* switches alongside PUSH_TYPES in Turned Off (N)', () => {
+    const targets = listTurnedOffNotificationTargets(
+        new Set(['ops_money', 'like', 'ops_hand_delay', 'ops_db_cpu', 'ops_Bad-Kind', 'not_a_key'])
+    );
+    assert.deepEqual(
+        targets.map((t) => ({ key: t.key, label: t.label, group: t.group })),
+        [
+            { key: 'like', label: 'Post Likes', group: 'Social' },
+            { key: 'ops_db_cpu', label: 'Ops Alerts: Db Cpu', group: 'Rewards and Account' },
+            { key: 'ops_hand_delay', label: 'Ops Alerts: Delay Between Hands', group: 'Rewards and Account' },
+            { key: 'ops_money', label: 'Ops Alerts: Money', group: 'Rewards and Account' },
+        ]
+    );
+    assert.deepEqual(listTurnedOffNotificationTargets(new Set()), []);
+    assert.deepEqual(listTurnedOffNotificationTargets(null), []);
 });

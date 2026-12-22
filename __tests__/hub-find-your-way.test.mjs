@@ -13,7 +13,7 @@ import { HUB_TASKS } from '../src/lib/hub/tasks.mjs';
 import { WORDS, phrase } from '../src/lib/hub/words.mjs';
 import { LANGUAGES, cleanDisplay, loadTranslation, readDisplay, saveDisplay } from '../src/lib/hub/display.mjs';
 import { COUNT_SOURCES, TROUBLE, countNavigation, validCount } from '../src/lib/hub/navigationCounts.mjs';
-import { CHECKLIST, closeNews, readPersonal } from '../src/lib/hub/personal.mjs';
+import { CHECKLIST, closeNews, readPersonal, recordDestination } from '../src/lib/hub/personal.mjs';
 import { LATEST_NEWS, WHATS_NEW, unseenNews } from '../src/lib/hub/whatsNew.mjs';
 import { searchHubOverlay, searchHubTasks } from '../src/lib/hub/search.mjs';
 import { readHubView, saveHubView } from '../src/world/hubViewPreference.mjs';
@@ -161,4 +161,12 @@ test('the report adds up totals and names what nobody opened', () => {
   assert.equal(report.missed, 4);
   assert.deepEqual(report.trouble, [{ name: 'I Cannot Find A Feature', count: 1 }]);
   assert.ok(report.neverOpened.includes('Poker Arena') && !report.neverOpened.includes('Trivia'));
+});
+
+test('a setting is never offered as a place to pick back up, and steps keep their numbers', () => {
+  const box = storage();
+  recordDestination(null, 'display', box);
+  recordDestination(null, 'trivia', box);
+  assert.deepEqual(readPersonal(null, box).recent, ['trivia']);
+  assert.match(read('src/world/components/HubDirectory.module.css'), /\.directory \.task ol \{ list-style: decimal; \}/);
 });

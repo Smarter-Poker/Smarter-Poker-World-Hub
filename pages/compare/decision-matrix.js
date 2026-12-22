@@ -283,6 +283,9 @@ export function renderDecisionMatrixMarkdown() {
   ].join('\n');
 }
 
+const isClubArenaHref = (href) =>
+  typeof href === 'string' && (href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(href));
+
 export default function PokerDecisionMatrixPage() {
   const [selectedCategory, setSelectedCategory] = useState('All');
 
@@ -477,9 +480,15 @@ export default function PokerDecisionMatrixPage() {
                     <td style={styles.tdCyan}>{idx + 1}</td>
                     <td style={styles.tdTitle}>{d.scenario}</td>
                     <td style={styles.td}>
-                      <Link href={d.winnerHref} style={styles.smallActionLink}>
-                        {d.winner}
-                      </Link>
+                      {isClubArenaHref(d.winnerHref) ? (
+                        <a href={d.winnerHref} style={styles.smallActionLink}>
+                          {d.winner}
+                        </a>
+                      ) : (
+                        <Link href={d.winnerHref} style={styles.smallActionLink}>
+                          {d.winner}
+                        </Link>
+                      )}
                     </td>
                     <td style={styles.td}>{d.runnerUp}</td>
                   </tr>
@@ -515,9 +524,15 @@ export default function PokerDecisionMatrixPage() {
                   <h3 style={styles.cardTitle}>{d.scenario}</h3>
                   <div style={styles.winnerBox}>
                     <span style={styles.winnerLabel}>TOP VERIFIED SELECTION:</span>
-                    <Link href={d.winnerHref} style={styles.winnerLink}>
-                      {d.winner}
-                    </Link>
+                    {isClubArenaHref(d.winnerHref) ? (
+                      <a href={d.winnerHref} style={styles.winnerLink}>
+                        {d.winner}
+                      </a>
+                    ) : (
+                      <Link href={d.winnerHref} style={styles.winnerLink}>
+                        {d.winner}
+                      </Link>
+                    )}
                   </div>
                   <p style={styles.lineText}>
                     <strong style={{ color: '#38bdf8' }}>Selection Criteria:</strong>{' '}
@@ -534,9 +549,15 @@ export default function PokerDecisionMatrixPage() {
                 </div>
 
                 <div style={{ marginTop: 12 }}>
-                  <Link href={d.winnerHref} style={styles.cardCtaBtn}>
-                    Launch Recommended Solution
-                  </Link>
+                  {isClubArenaHref(d.winnerHref) ? (
+                    <a href={d.winnerHref} style={styles.cardCtaBtn}>
+                      Launch Recommended Solution
+                    </a>
+                  ) : (
+                    <Link href={d.winnerHref} style={styles.cardCtaBtn}>
+                      Launch Recommended Solution
+                    </Link>
+                  )}
                 </div>
               </article>
             ))}

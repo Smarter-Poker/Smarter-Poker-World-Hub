@@ -49,6 +49,7 @@ import { notePushAccepted } from '../../../src/lib/push/receipt-gap.mjs';
 import { dispatchNoticeSmsBackups } from '../../../src/lib/push/sms-backup.mjs';
 import { DIGEST_THRESHOLD, composeDigest, digestGroupKey } from '../../../src/lib/push/push-digest.mjs';
 import { joinRequestPushActions, homeGamePushActions } from '../../../src/lib/push/push-actions.mjs';
+import { formatNotificationDisplayText } from '../../../src/lib/notifications/operationalCopy.mjs';
 
 // Vercel's default Pages-Router function timeout is short, and this route
 // fans out to every subscription of up to BATCH_LIMIT recipients. Give it room,
@@ -818,8 +819,8 @@ async function processClaimedRows(supabase, claimedRows, {
                 silent: row.soundOff === true,
                 data: { event: row.event, outboxId: row.id, confirmedJoin: true },
             } : {
-                title: row.title,
-                body: row.body,
+                title: formatNotificationDisplayText(row.title, row.event, row.data),
+                body: formatNotificationDisplayText(row.body, row.event, row.data),
                 url: row.url,
                 tag: row.tag || undefined,
                 icon: row.icon_url || undefined,

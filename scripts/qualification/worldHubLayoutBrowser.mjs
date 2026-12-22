@@ -65,7 +65,9 @@ function navigate(method, input, as, options = {}) {
   return Promise.resolve(true);
 }
 router.push = (...args) => navigate('pushState', ...args);
-router.replace = (...args) => navigate('replaceState', ...args);
+// On a real first load the promise from replace can go unanswered. The Hub must
+// follow the address itself, so this one never answers (live defect, 2026-12-22).
+router.replace = (...args) => { navigate('replaceState', ...args); return new Promise(() => {}); };
 router.back = () => history.back();
 window.addEventListener('popstate', () => { syncLocation(); events.emit('routeChangeComplete', router.asPath, { shallow: true }); });
 syncLocation();
