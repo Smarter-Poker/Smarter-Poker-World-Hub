@@ -1537,6 +1537,8 @@ export default function App({ Component, pageProps }) {
                                       something calls the store. */}
                                   <HubErrorBoundary name="Global Page Overlay" fallback={<></>}>
                                     <GlobalPageOverlay />
+                                  </HubErrorBoundary>
+                                  <HubErrorBoundary name="Site Search" fallback={<></>}>
                                     <SiteSearch />
                                   </HubErrorBoundary>
                                 </>
