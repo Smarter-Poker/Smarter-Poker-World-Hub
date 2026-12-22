@@ -23,7 +23,6 @@ import {
   ArrowRight,
   CheckCircle2,
   Gamepad2,
-  Lock,
 } from 'lucide-react';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
@@ -68,7 +67,6 @@ import {
   loadPhaseLessons,
 } from '../../../../../src/content/academy/phases/loadPhaseLessons';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
-import CourseSeoGeoAeoSection from '../../../../../src/components/training/academy/CourseSeoGeoAeoSection';
 import { academyCourseOrder, academyTestOutHref } from '../../../../../src/lib/academy/courseOrder.mjs';
 import { normalizeReaderPage, readerPageSuffix } from '../../../../../src/lib/academy/readerPage.mjs';
 import AcademyReaderHeader from '../../../../../src/components/training/academy/AcademyReaderHeader';
@@ -84,6 +82,7 @@ import { useHaptics } from '../../../../../src/hooks/useHaptics';
 // Loaded on demand for lab mode and the closed Course Menu dialog so initial
 // lesson pages stay well inside their First-Load JS bundle budget.
 const AcademyShellHeader = dynamic(() => import('../../../../../src/components/training/academy/AcademyShellHeader'));
+const CourseSeoGeoAeoSection = dynamic(() => import('../../../../../src/components/training/academy/CourseSeoGeoAeoSection'));
 const AcademyCourseQuizReward = dynamic(
   () => import('../../../../../src/components/training/academy/AcademyCourseQuizReward'),
   { ssr: false }
