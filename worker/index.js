@@ -217,14 +217,15 @@ self.addEventListener('activate', (event) => {
    `__tests__/push-title-case.test.mjs` extracts this block from BOTH files and
    fails if they differ. See the note about the fork below. */
 const TITLE_CASE_WORD_START = /(^|[\s[{"'‘“-])([a-z])(?![A-Za-z0-9]*[0-9])/g;
-const TITLE_CASE_BRACKET_WORD = /(^|\s)\(([a-z])(?![A-Za-z0-9]*[0-9])/g;
+const TITLE_CASE_BRACKET_WORD = /(^|\s)\(([a-z])(?![A-Za-z0-9]*[0-9])(?![a-f]{6,39}\))/g;
 
 function toTitleCase(text) {
     if (typeof text !== 'string' || text === '') return text;
     try {
         return text
             .replace(TITLE_CASE_WORD_START, (_m, lead, letter) => lead + letter.toUpperCase())
-            .replace(TITLE_CASE_BRACKET_WORD, (_m, lead, letter) => lead + '(' + letter.toUpperCase());
+            .replace(TITLE_CASE_BRACKET_WORD, (_m, lead, letter) => lead + '(' + letter.toUpperCase())
+            .replace(/(\[(?:Table|Tournament|Club|Hand)\s+)([A-F][a-f]{7})(\])/g, (_m, pre, hex, post) => pre + hex.toLowerCase() + post);
     } catch (e) {
         // If anything in here ever throws, the notification must still be
         // shown. Unstyled copy beats no notification.

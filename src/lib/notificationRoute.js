@@ -104,9 +104,9 @@ export function resolveNotificationRoute(n) {
     if (explicit) {
         if (explicit === CA && d.source === 'owner-real-alert' && d.kind !== 'money') {
             const tid = pick(d, 'tournament_id', 'tournamentId');
-            if (tid) return `${CA}/tournaments/${tid}`;
+            if (tid) return `${CA}/tournaments/${seg(tid)}`;
             const tblId = pick(d, 'table_id', 'tableId');
-            if (tblId) return `${CA}/table/${tblId}`;
+            if (tblId) return `${CA}/table/${seg(tblId)}`;
         }
         return explicit;
     }
@@ -116,7 +116,7 @@ export function resolveNotificationRoute(n) {
     // the table. data.table_id -> the live table surface.
     if (t === 'waitlist_seat_open' || t === 'seat_available' || t === 'waitlist_ready' || t === 'table_ready') {
         const tableId = pick(d, 'table_id', 'tableId');
-        if (tableId) return `${CA}/table/${tableId}`;
+        if (tableId) return `${CA}/table/${seg(tableId)}`;
         return `${CA}/waitlist`;
     }
 
@@ -133,13 +133,13 @@ export function resolveNotificationRoute(n) {
 
     if (t === 'table_invite' || t === 'your_turn' || t === 'your_turn_reminder' || t === 'time_bank_active' || t === 'hand_won') {
         const tableId = pick(d, 'table_id', 'tableId');
-        if (tableId) return `${CA}/table/${tableId}`;
+        if (tableId) return `${CA}/table/${seg(tableId)}`;
         return null;
     }
 
     if (t === 'tournament_starting' || t === 'tournament_start' || t === 'tournament_registered') {
         const tid = pick(d, 'tournament_id', 'tournamentId');
-        if (tid) return `${CA}/tournaments/${tid}`;
+        if (tid) return `${CA}/tournaments/${seg(tid)}`;
         return `${CA}/tournaments`;
     }
 
@@ -288,10 +288,10 @@ export function resolveNotificationRoute(n) {
     }
 
     const tournamentId = pick(d, 'tournament_id', 'tournamentId');
-    if (tournamentId) return `${CA}/tournaments/${tournamentId}`;
+    if (tournamentId) return `${CA}/tournaments/${seg(tournamentId)}`;
 
     const tableId = pick(d, 'table_id', 'tableId');
-    if (tableId) return `${CA}/table/${tableId}`;
+    if (tableId) return `${CA}/table/${seg(tableId)}`;
 
     if (n.actor_username) return `/hub/user/${seg(n.actor_username)}`;
     if (t.includes('friend') || t.includes('follow')) return '/hub/friends';
