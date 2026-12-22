@@ -1,0 +1,352 @@
+// What a player sees and sends on the Home Games pages (2026-12-22 audit).
+// Each case renders the real page and fails on the code before its fix:
+//   HG_SOURCE_REF=origin/main node --test __tests__/home-game-player-pages.test.mjs
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { load, mount, sourceOf, world } from './helpers/home-game-screen.mjs';
+
+const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+const event = (id, offset, over = {}) => ({ id, group_id: 'r1', title: 'Game ' + id, scheduled_date: day(offset), start_time: '19:00:00',
+  status: offset < 0 ? 'completed' : 'scheduled', format: 'cash', max_players: 9, timezone: 'America/Chicago', my_rsvp: null, ...over });
+const room = { id: 'r1', name: 'Fixture Room', owner_id: 'host', max_players: 9, city: 'Austin', state: 'TX', default_stakes: '$2/$5', default_game_type: 'plo' };
+const reply = (response, over = {}) => ({ response, is_confirmed: false, seat_number: null, bringing_guests: 0, guest_names: [], message: null, ...over });
+
+function roomServer({ events = [], membership = { status: 'approved', role: 'member' }, posts = [], reviews = {}, group = room, write } = {}) {
+  return request => {
+    const { url = '', method, rpc } = request;
+    if (rpc) return { status: 200, body: [] };
+    if (method !== 'GET') return write?.(request) || { status: 200, body: { success: true } };
+    const review = /events\/([^/]+)\/reviews$/.exec(url);
+    if (review) {
+      const list = reviews[review[1]] || [];
+      return { status: 200, body: { success: true, data: { reviews: list, average_rating: 4, total_reviews: list.length } } };
+    }
+    if (/\/members$/.test(url)) return membership?.status === 'approved' ? { status: 200, body: { success: true, members: [{ id: 'm1', user_id: 'ana', ...membership }] } } : { status: 403, body: { success: false, error: 'No' } };
+    if (/\/posts$/.test(url)) return { status: 200, body: { success: true, posts } };
+    if (/events\?/.test(url)) return { status: 200, body: { events } };
+    return { status: 200, body: { success: true, group, my_membership: membership } };
+  };
+}
+async function openRoom(options) {
+  const env = world({ server: roomServer(options) });
+  const page = load('pages/hub/commander/home-games/[id].js', env);
+  env.router.query.id = 'r1';
+  return { env, view: await mount(page.default, {}, env) };
+}
+
+test('the room lists what is next and never a finished game as upcoming, in any order', async () => {
+  const { view } = await openRoom({ events: [event('old', -30), event('older', -60), event('later', 9, { max_players: 8 }), event('next', 2, { max_players: 6, rsvp_seats: 2 })] });
+  assert.equal(view.text().match(/Guests \/ Note/g).length, 2, 'only the two coming games are listed');
+  const links = view.root.findAll(n => n.type === 'a' && /calendar-ics/.test(n.props.href || '')).map(n => n.props.href);
+  assert.match(links[0], /id=next$/);
+  assert.match(links[1], /id=later$/);
+  assert.match(view.find('SEOHead')[0].props.description, /Next Game: 2\/6 Seats/);
+  await view.close();
+});
+
+test('the room shows its own stakes and game, not a made-up default', async () => {
+  const { view } = await openRoom();
+  assert.match(view.text(), /\$2\/\$5/);
+  assert.match(view.text(), /PLO/);
+  assert.doesNotMatch(view.text(), /\$1\/\$2/);
+  await view.close();
+});
+
+test('the page remembers the reply, guests, names and note the player already sent', async () => {
+  const mine = reply('yes', { bringing_guests: 2, guest_names: ['Alex', 'Jamie'], message: 'Running Late' });
+  const { env, view } = await openRoom({ events: [event('next', 2, { my_rsvp: mine, allow_guests: true })] });
+  assert.match(view.text(), /Going/);
+  assert.doesNotMatch(view.text(), /I'm In/);
+  await view.do(() => view.button('Guests / Note').props.onClick());
+  const form = view.find('RsvpForm')[0].props.currentRsvp;
+  assert.equal(form.bringing_guests, 2);
+  assert.equal(JSON.stringify(form.guest_names), '["Alex","Jamie"]');
+  assert.equal(form.message, 'Running Late');
+  // A quick button sends the answer alone; the server keeps the rest.
+  await view.do(() => view.button('Cancel').props.onClick());
+  const sent = env.requests.find(r => /\/rsvp$/.test(r.url || ''));
+  assert.deepEqual(sent.body, { response: 'no' });
+  await view.close();
+});
+
+test('an older server that sends only the answer still shows it', async () => {
+  const { view } = await openRoom({ events: [event('next', 2, { my_rsvp: 'waitlist' })] });
+  assert.match(view.text(), /Waitlisted/);
+  await view.close();
+});
+
+test('an answer changed on another device replaces the one made here', async () => {
+  const events = [event('next', 2)];
+  const { env, view } = await openRoom({ events, write: () => ({ status: 200, body: { success: true, rsvp: { response: 'yes' } } }) });
+  events[0].my_rsvp = reply('yes');
+  await view.do(() => view.button("I'm In").props.onClick());
+  assert.match(view.text(), /Going/);
+  events[0].my_rsvp = reply('maybe');
+  await env.refresh();
+  assert.doesNotMatch(view.text(), /Going/);
+  assert.ok(view.button('Confirm'));
+  await view.close();
+});
+
+test('the review is for the latest game the player attended', async () => {
+  const events = [event('first', -90), event('missed', -3, { my_rsvp: reply('no') }), event('played', -10, { my_rsvp: reply('yes') }), event('longago', -40, { my_rsvp: reply('yes') })];
+  const { env, view } = await openRoom({ events });
+  assert.equal(view.find('PlayerRating')[0].props.event.id, 'played');
+  await view.do(() => view.find('PlayerRating')[0].props.onSubmit({ rating: 5, review_text: 'Great' }));
+  assert.match(env.requests.find(r => r.method === 'POST').url, /events\/played\/reviews$/);
+  assert.equal(view.find('PlayerRating').length, 0);
+  await view.close();
+});
+
+test('a player who attended nothing is not asked for a review, nor asked twice', async () => {
+  let opened = await openRoom({ events: [event('a', -5), event('b', -9, { my_rsvp: reply('no') })] });
+  assert.equal(opened.view.find('PlayerRating').length, 0);
+  await opened.view.close();
+  opened = await openRoom({ events: [event('a', -5, { my_rsvp: reply('yes') })], reviews: { a: [{ id: 'v', reviewer_id: 'ana', rating: 4, review_text: 'Loved The Snacks', created_at: day(-4) }] } });
+  assert.equal(opened.view.find('PlayerRating').length, 0);
+  assert.match(opened.view.text(), /Loved The Snacks/, 'the written review is shown');
+  await opened.view.close();
+});
+
+test('a review that was not saved tells the form so, and keeps the reason', async () => {
+  const { env, view } = await openRoom({ events: [event('a', -5, { my_rsvp: reply('yes') })],
+    write: () => ({ status: 403, body: { success: false, error: { message: 'Must Attend Game To Review' } } }) });
+  let failure;
+  await view.do(async () => { try { await view.find('PlayerRating')[0].props.onSubmit({ rating: 5 }); } catch (error) { failure = error; } });
+  assert.match(String(failure?.message), /Must Attend Game To Review/, 'the form is told, so it keeps the text');
+  assert.deepEqual(env.toasts, [['error', 'Must Attend Game To Review']]);
+  assert.equal(view.find('PlayerRating').length, 1);
+  await view.close();
+});
+
+test('no answer on the first read offers a retry; only a refusal is Group Not Found', async () => {
+  const env = world({ server: roomServer() });
+  const page = load('pages/hub/commander/home-games/[id].js', env);
+  env.router.query.id = 'r1';
+  env.failing = 'dead';
+  let view = await mount(page.default, {}, env);
+  assert.doesNotMatch(view.text(), /Group Not Found/);
+  assert.match(view.text(), /Could Not Load This Home Game/);
+  env.failing = null;
+  await view.do(() => view.button('Try Again').props.onClick());
+  assert.match(view.text(), /Fixture Room/);
+  await view.close();
+  env.failing = 404;
+  view = await mount(page.default, {}, env);
+  assert.match(view.text(), /Group Not Found/);
+  await view.close();
+});
+
+test('an older read that answers late does not overwrite a newer one', async () => {
+  const events = [event('next', 2)];
+  const { env, view } = await openRoom({ events });
+  const real = env.server;
+  let release;
+  const held = new Promise(done => { release = done; });
+  env.server = async request => {
+    if (!/events\?/.test(request.url || '')) return real(request);
+    const seen = structuredClone(events);
+    if (!env.held) { env.held = true; await held; }
+    return { status: 200, body: { events: seen } };
+  };
+  await env.change(); // This read has the old list and is held back.
+  events[0].my_rsvp = reply('yes');
+  await env.change();
+  assert.match(view.text(), /Going/);
+  await view.do(() => release());
+  assert.match(view.text(), /Going/, 'the late answer is dropped');
+  await view.close();
+});
+
+test('a pending player sees the request waiting, not another join form', async () => {
+  const { view } = await openRoom({ membership: { status: 'pending', role: 'member' } });
+  assert.match(view.text(), /Waiting For Host Approval/);
+  assert.equal(view.find('AgeConfirmation').length, 0);
+  await view.close();
+});
+
+test('a co-host gets the manage link the owner gets; a member does not', async () => {
+  const manage = view => view.root.findAll(n => n.type === 'button' && n.props['aria-label'] === 'Manage Home Game').length;
+  for (const [membership, links] of [[{ status: 'approved', role: 'admin' }, 1], [{ status: 'approved', role: 'member' }, 0], [{ status: 'pending', role: 'admin' }, 0]]) {
+    const { view } = await openRoom({ membership });
+    assert.equal(manage(view), links, JSON.stringify(membership));
+    await view.close();
+  }
+});
+
+test('a post names its author', async () => {
+  const { view } = await openRoom({ posts: [{ id: 'p', author_id: 'ben', author: { id: 'ben', display_name: 'Ben Stone' }, content: 'Hello', created_at: day(0) }] });
+  assert.match(view.text(), /Ben Stone/);
+  await view.close();
+});
+
+// ── My Home Games ───────────────────────────────────────────────────────────
+const groups = [
+  { ...room, id: 'r1', name: 'Cheap Room', typical_buyin_max: 100, default_game_type: 'nlhe', default_stakes: '$1/$2', profiles: { display_name: 'Ana Rivers' } },
+  { ...room, id: 'r2', name: 'Deep Room', typical_buyin_max: 1000, default_game_type: 'plo', default_stakes: '$5/$10', is_private: true, profiles: { display_name: 'Ben Stone' } },
+];
+async function openIndex(events = []) {
+  const env = world({ server: ({ url = '' }) => ({ status: 200, body: url.includes('/groups') ? { groups } : { events } }) });
+  const view = await mount(load('pages/hub/commander/home-games/index.js', env).default, {}, env);
+  return { env, view, cards: () => view.find('GroupCard').map(card => card.props.group.name) };
+}
+
+test('Max Buy-In, Game Type and the host search read the fields a group has', async () => {
+  const { view, cards } = await openIndex();
+  assert.deepEqual(cards(), ['Cheap Room', 'Deep Room']);
+  await view.do(() => view.button('FILTERS').props.onClick());
+  const pick = (id, value) => view.do(() => view.root.findAll(n => n.type === 'select' && n.props.id === id)[0].props.onChange({ target: { value } }));
+  await pick('home-games-buyin-filter', '200');
+  assert.deepEqual(cards(), ['Cheap Room']);
+  await pick('home-games-buyin-filter', '');
+  await pick('home-games-type-filter', 'plo');
+  assert.deepEqual(cards(), ['Deep Room']);
+  await pick('home-games-type-filter', 'all');
+  await view.do(() => view.root.findAll(n => n.type === 'input' && /Search By City/.test(n.props.placeholder))[0].props.onChange({ target: { value: 'ben stone' } }));
+  assert.deepEqual(cards(), ['Deep Room']);
+  const card = view.find('GroupCard')[0].props.group;
+  assert.equal(card.default_stakes, '$5/$10', 'the card keeps the stakes');
+  assert.equal(card.is_private, true);
+  await view.close();
+});
+
+test('My Home Games listens to its own rooms and reads once for a burst', async () => {
+  const { env, view } = await openIndex();
+  const bindings = env.channels.flatMap(channel => channel.bindings.map(binding => binding.filter));
+  assert.ok(bindings.every(filter => filter.filter), 'no table is watched for the whole platform');
+  assert.equal(bindings.find(filter => filter.table === 'commander_home_games').filter, 'group_id=in.(r1,r2)');
+  const before = env.requests.length;
+  await env.change();
+  assert.equal(env.requests.length - before, 2, 'one read of each list for four events');
+  await view.close();
+});
+
+test('the schedule understands the whole reply as well as the plain answer', async () => {
+  const { view } = await openIndex([event('a', 2, { my_rsvp: reply('yes', { is_confirmed: true }) }), event('b', 3, { my_rsvp: 'maybe', my_confirmed: false })]);
+  const shown = view.find('PlayerSchedule')[0].props.events;
+  assert.equal(JSON.stringify(shown.map(e => [e.my_rsvp, e.my_confirmed])), '[["yes",true],["maybe",false]]');
+  await view.close();
+});
+
+test('another account never sees the previous one, even when its read fails', async () => {
+  const { env, view, cards } = await openIndex();
+  env.failing = 'dead';
+  await view.do(() => env.signedIn('ben'));
+  assert.deepEqual(cards(), []);
+  assert.match(view.text(), /Could Not Be Loaded|Unable To Load/);
+  await view.close();
+});
+
+// ── My Poker Nights ─────────────────────────────────────────────────────────
+test('the answer to the last invitation is still told after it leaves the list', async () => {
+  const offer = { kind: 'seat_offer', id: 'o1', game: 'g1', name: 'Friday', title: 'Friday Game', table: 1, seat: 4, date: day(1), time: '19:00:00', zone: 'America/Chicago', until: new Date(Date.now() + 600000).toISOString() };
+  for (const [answer, words] of [[{ status: 200, body: { ok: true } }, /Accepted\. Your Seat Is Updated/],
+    [{ status: 400, body: { error: 'OFFER_EXPIRED' } }, /Changed Or Expired\. Your Answer Was Not Recorded/],
+    [{ status: 503, body: {} }, /Could Not Be Confirmed\. Check Your Seat Before Answering Again/]]) {
+    let open = true;
+    const env = world({ server: ({ rpc }) => {
+      if (rpc === 'hg_lineup_action') { open = false; return answer; }
+      return { status: 200, body: { rooms: [], events: [], invitations: open ? [offer] : [] } };
+    } });
+    const view = await mount(load('pages/hub/my-poker-nights.js', env).default, {}, env);
+    await view.do(() => view.button('Accept').props.onClick());
+    assert.match(view.text(), words);
+    assert.equal(view.button('Accept'), undefined);
+    await view.close();
+  }
+});
+
+// ── Typed text ──────────────────────────────────────────────────────────────
+const drafts = [
+  ['src/components/home-games/HomeCommunity.jsx', { groupId: 'r1', userId: 'ana' }, { hg_night: { ok: true, room, upcoming: [], history: [], people: [], posts: [], polls: [], leaders: [], live: [] } },
+    async view => { await view.do(() => view.button('Community').props.onClick()); }],
+  ['src/components/home-games/HomePlanner.jsx', { groupId: 'r1', initialGame: 'g1' }, { hg_planner: { success: true, active: true, games: [event('g1', 2)], messages: [], people: [], arrivals: [], carpools: [], templates: [], venues: [], invites: [], notes: [] } }, async () => {}],
+];
+for (const [file, props, answers, open] of drafts) {
+  test(`${file}: text being written survives a locked phone and an offline Save`, async () => {
+    const env = world({ server: ({ rpc }) => ({ status: 200, body: answers[rpc] ?? {} }) });
+    const view = await mount(load(file, env).default, props, env);
+    await open(view);
+    const forms = () => view.root.findAll(n => n.type === 'form');
+    const [form] = forms();
+    assert.ok(form, 'there is a form to write in');
+    await env.hide(true);
+    assert.equal(forms()[0], form, 'the same form, not a new empty one');
+    assert.equal(view.root.findAll(n => n.type === 'fieldset')[0].props.hidden, true, 'nothing private is left showing');
+    await env.hide(false);
+    assert.equal(forms()[0], form);
+    assert.equal(view.root.findAll(n => n.type === 'fieldset')[0].props.hidden, false);
+    await env.connect(false);
+    let reset = 0;
+    const field = { value: 'My Words', files: [], checked: false };
+    const elements = new Proxy({}, { get: () => field });
+    const before = env.requests.length;
+    await view.do(() => form.props.onSubmit({ preventDefault() {}, currentTarget: { elements, reset() { reset += 1; } } }));
+    assert.equal(env.requests.length, before, 'nothing is sent offline');
+    assert.equal(reset, 0, 'the words stay');
+    assert.equal(forms()[0], form);
+    assert.match(view.text(), /You Are Offline\. Nothing Was (Sent|Saved)\. Your Text Is Still Here/);
+    await view.close();
+  });
+}
+
+// ── Joining ─────────────────────────────────────────────────────────────────
+test('Go To The Game goes to the game that was joined', async () => {
+  for (const [query, status, to] of [[{ code: 'ABC123' }, 'approved', '/hub/commander/home-games/r1'], [{ code: 'ABC123', fromBoard: '1' }, 'approved', '/home-game/ABC123'],
+    [{ code: 'ABC123' }, 'pending', '/hub/commander/home-games']]) {
+    const env = world({ server: ({ url }) => (url ? { status: 200, body: { success: true, status, group: { id: 'r1', name: 'Fixture Room' } } } : { status: 200, body: {} }) });
+    const page = load('pages/hub/commander/home-games/join.js', env);
+    Object.assign(env.router.query, query);
+    const view = await mount(page.default, {}, env);
+    const go = view.button(status === 'pending' ? 'View The Game' : 'Go To The Game');
+    assert.ok(go, view.text());
+    await view.do(() => go.props.onClick());
+    assert.deepEqual(env.pushed, [to], JSON.stringify(query));
+    await view.close();
+  }
+});
+
+// ── The public page and the board ───────────────────────────────────────────
+const between = (source, start, end) => { const from = source.indexOf(start); return source.slice(from, source.indexOf(end, from)); };
+
+test('a game date is the same day for a reader in any zone', async () => {
+  const body = between(sourceOf('pages/hub/home-games/[slug].js'), 'function formatDate(', '\nfunction formatTime(');
+  const zone = process.env.TZ;
+  try {
+    for (const TZ of ['America/Los_Angeles', 'UTC', 'Europe/London', 'Asia/Tokyo']) {
+      process.env.TZ = TZ;
+      assert.equal(new Function(body + ';return formatDate("2026-07-09")')(), 'Thu, Jul 9', TZ);
+    }
+  } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
+});
+
+test('the public page asks for the age confirmation before a seat request and shows a refusal as itself', () => {
+  const page = sourceOf('pages/hub/home-games/[slug].js');
+  const request = between(page, 'const submitSeatRequest = async', 'const isOwnerViewing');
+  assert.ok(request.indexOf('ensurePlayerAge(supabase, ageConfirmed)') > 0);
+  assert.ok(request.indexOf('ensurePlayerAge(') < request.indexOf('/request-seat`'), 'before the request is sent');
+  assert.match(between(page, 'htmlFor="hgs-seat-request-note"', 'onClick={submitSeatRequest}'), /<AgeConfirmation checked=\{ageConfirmed\}/);
+  const vouch = between(page, 'const handleVouchToggle', 'const handleJoinGroup');
+  assert.match(vouch, /isNoAnswer\(err\) \? 'Network Error\. Resyncing State\.\.\.' : err\.message/);
+  assert.match(page, /memberRow\?\.status === 'approved' && memberRow\.role === 'admin'/);
+  assert.match(page, /\{\(isOwnerViewing \|\| isCoHost\) && \(\s*<Link href=\{`\/hub\/home-games\/\$\{page\.slug\}\/dashboard`\}/);
+});
+
+test('the board counts guests in the seats left and writes times the way people do', async () => {
+  const env = world();
+  const source = sourceOf('pages/home-game/[code].js');
+  const card = between(source, 'function UpcomingGameCard(', '\nfunction ') || between(source, 'function UpcomingGameCard(', '\nexport ');
+  assert.match(card, /game\.rsvp_seats \?\? game\.rsvp_yes \?\? 0/);
+  assert.match(card, /Math\.max\(0, game\.max_players/);
+  assert.match(source, /wallClock\(game\.start_time\)/);
+  assert.match(source, /wallClock\(group\.typical_time\)/);
+  assert.equal(load('src/lib/home-games/tonightCard.mjs', env).wallClock('19:00:00'), '7:00 PM');
+});
+
+test('a waitlisted player and one who said no are told different things about picking a seat', () => {
+  const { rpcErrorResponse, mapRpcError, ...rest } = load('src/lib/home-games/rpcErrors.mjs', world());
+  const answer = Object.values({ rpcErrorResponse, mapRpcError, ...rest }).find(item => typeof item === 'function');
+  const words = hint => JSON.stringify(answer({ message: 'WAITLISTED_CANNOT_SELF_SEAT', code: 'P0001', hint }));
+  assert.match(words('no'), /You Are Marked Not Coming/);
+  assert.doesNotMatch(words('waitlist'), /You Are Marked Not Coming/);
+});
