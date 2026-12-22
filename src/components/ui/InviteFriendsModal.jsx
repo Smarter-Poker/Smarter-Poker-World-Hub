@@ -54,6 +54,13 @@ export default function InviteFriendsModal({
         setCanNativeShare(typeof navigator !== 'undefined' && !!navigator.share);
     }, []);
 
+    useEffect(() => {
+        if (!isOpen) {
+            setQ('');
+            onSearch('');
+        }
+    }, [isOpen]);
+
     // Fetch player number on open — skipped when customUrl is provided
     useEffect(() => {
         if (!isOpen || !user?.id || customUrl) return;
@@ -555,8 +562,19 @@ export default function InviteFriendsModal({
                         padding: 12
                     }}>
                         <input
+                            type="search"
+                            autoComplete="off"
+                            spellCheck={false}
                             value={q}
                             onChange={e => { setQ(e.target.value); onSearch(e.target.value); }}
+                            onKeyDown={e => {
+                                if (e.key === 'Escape' && q) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setQ('');
+                                    onSearch('');
+                                }
+                            }}
                             placeholder=" Search..."
                             style={{
                                 width: '100%',
@@ -565,7 +583,7 @@ export default function InviteFriendsModal({
                                 border: 'none',
                                 background: 'rgba(255,255,255,0.1)',
                                 color: 'white',
-                                fontSize: 13,
+                                fontSize: 16,
                                 outline: 'none',
                                 marginBottom: 12,
                                 boxSizing: 'border-box'

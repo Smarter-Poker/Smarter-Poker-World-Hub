@@ -301,6 +301,14 @@ export default function SocialPagesHub({ initialPages = [] }) {
 
     const [search, setSearch] = useState('');
     const [searchInput, setSearchInput] = useState('');
+    const prevSocialPagesTabRef = useRef(tab);
+    useEffect(() => {
+        if (prevSocialPagesTabRef.current !== tab) {
+            prevSocialPagesTabRef.current = tab;
+            setSearch('');
+            setSearchInput('');
+        }
+    }, [tab]);
     const [followingIds, setFollowingIds] = useState(new Set());
     const [followLoading, setFollowLoading] = useState(new Set());
     const [waitlistModalClub, setWaitlistModalClub] = useState(null);
@@ -679,9 +687,12 @@ export default function SocialPagesHub({ initialPages = [] }) {
                                 type="text" placeholder="Search Pages..."
                                 aria-label="Search social pages"
                                 value={searchInput} onChange={e => setSearchInput(e.target.value)}
+                                autoComplete="off"
+                                spellCheck={false}
+                                onKeyDown={(e) => { if (e.key === 'Escape' && (searchInput)) { e.preventDefault(); e.stopPropagation(); setSearchInput(''); } }}
                                 style={{
                                     width: '100%', padding: '10px 42px 10px 40px', borderRadius: 20,
-                                    border: `1px solid ${C.border}`, fontSize: 15, fontFamily: 'inherit',
+                                    border: `1px solid ${C.border}`, fontSize: 16, fontFamily: 'inherit',
                                     background: C.bg, color: C.text, outline: 'none', boxSizing: 'border-box',
                                 }}
                             />

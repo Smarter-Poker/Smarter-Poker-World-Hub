@@ -28,13 +28,16 @@ export function SearchBar({
                     type="text"
                     value={value}
                     onChange={e => { onChange(e.target.value); onSearchUser?.(e.target.value); }}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && (value)) { e.preventDefault(); e.stopPropagation(); onChange(''); onSearchUser?.(''); } }}
                     placeholder={composing ? "Type A Name To Start Chatting..." : "Search Messenger"}
                     style={{
                         flex: 1,
                         border: 'none',
                         background: 'transparent',
                         padding: '10px 0',
-                        fontSize: 15,
+                        fontSize: 16,
                         outline: 'none',
                         color: C.inputText,
                         caretColor: C.inputText,

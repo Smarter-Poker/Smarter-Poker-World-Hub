@@ -98,6 +98,9 @@ export default function PlayerNotes({ userId }) {
                 placeholder="Search Players..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                 style={styles.searchInput}
             />
 
@@ -611,7 +614,7 @@ const styles = {
         border: '2px solid rgba(255, 255, 255, 0.1)',
         borderRadius: 10,
         color: '#fff',
-        fontSize: 14,
+        fontSize: 16,
         marginBottom: 16,
         outline: 'none',
         boxSizing: 'border-box',

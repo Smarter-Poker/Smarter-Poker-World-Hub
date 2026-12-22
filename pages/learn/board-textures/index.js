@@ -243,6 +243,9 @@ export default function BoardTexturesIndexPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
               placeholder="Filter By Board (A-7-2r, Monotone, Paired)..."
               aria-label="Filter Flop Board Textures"
               style={styles.searchInput}
@@ -484,7 +487,7 @@ const styles = {
     border: '1px solid #2b4663',
     background: '#071321',
     color: '#f2f7ff',
-    fontSize: 13.5,
+    fontSize: 16,
     minWidth: 260,
   },
   cardGrid: {

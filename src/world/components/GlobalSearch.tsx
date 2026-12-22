@@ -144,7 +144,7 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
     useEffect(() => {
         if (!isOpen) return;
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape' && !e.defaultPrevented) onClose();
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
@@ -206,12 +206,18 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                     <input
                         ref={inputRef}
                         type="text"
+                        autoComplete="off"
+                        spellCheck={false}
                         value={query}
                         onChange={e => setQuery(e.target.value)}
                         onKeyDown={e => {
                             if (e.key === 'Enter' && results.length > 0) {
                                 e.preventDefault();
                                 navigateToResult(results[0]);
+                            } else if (e.key === 'Escape' && query) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setQuery('');
                             }
                         }}
                         placeholder="Search Hub, Training Games, Tools..."

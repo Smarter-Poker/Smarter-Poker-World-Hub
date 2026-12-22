@@ -438,6 +438,9 @@ export default function LeafletLocationPicker({ value, onChange, approximateOnly
             placeholder="Search for a city, address, or landmark..."
             value={searchInput}
             onChange={e => setSearchInput(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (searchInput)) { e.preventDefault(); e.stopPropagation(); setSearchInput(''); } }}
           />
         </span>
         {searching && (

@@ -1669,7 +1669,7 @@ export default function CoachingWorkspace({
           <div id="progress-evidence" className={styles.evidenceGrid}>
             <div className={styles.searchBar}>
               <Search size={18} aria-hidden="true" />
-              <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search Hands, Leaks, Goals, Or Evidence" aria-label="Search Coaching Workspace" />
+              <input value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }} placeholder="Search Hands, Leaks, Goals, Or Evidence" aria-label="Search Coaching Workspace" />
             </div>
 
             <aside className={styles.panel}>

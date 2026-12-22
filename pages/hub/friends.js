@@ -402,11 +402,20 @@ function FriendsPage() {
     const [followers, setFollowers] = useState([]);
     const [suggestions, setSuggestions] = useState([]);
 
-    // Search state
+    // Search state — reset when switching internal sub-tabs
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [isSearching, setIsSearching] = useState(false);
     const [searchFilter, setSearchFilter] = useState('all'); // 'all' | 'friends' | 'non-friends'
+    const prevFriendsTabRef = useRef(activeTab);
+    useEffect(() => {
+        if (prevFriendsTabRef.current !== activeTab) {
+            prevFriendsTabRef.current = activeTab;
+            setSearchQuery('');
+            setSearchResults([]);
+            setIsSearching(false);
+        }
+    }, [activeTab]);
 
     // ID sets for quick lookup
     const [friendIds, setFriendIds] = useState(new Set());
@@ -1244,6 +1253,9 @@ function FriendsPage() {
                             placeholder="Search Name Or Username"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
+                            autoComplete="off"
+                            spellCheck={false}
+                            onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                             style={{
                                 flex: 1,
                                 background: 'transparent',

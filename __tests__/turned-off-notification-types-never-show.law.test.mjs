@@ -158,6 +158,7 @@ async function route(file, state) {
         enrichClubJoinNotices: (await import('../src/lib/notifications/clubJoinNotice.mjs')).enrichClubJoinNotices,
         resolveNotificationRoute: () => '/hub',
         FEED_VISIBLE_TYPE_OR_FILTER, ...turnedOff,
+        ...(await import('../src/lib/notifications/operationalCopy.mjs')),
     };
     const context = vm.createContext({ process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'fixture-not-a-credential' } }, console: { warn() {}, error() {} } });
     const mod = new vm.SourceTextModule(read(file), { context });

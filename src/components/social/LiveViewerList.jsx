@@ -31,7 +31,11 @@ export function LiveViewerList({ streamId, viewerCount, isOpen, onClose, current
     const [failedAvatars, setFailedAvatars] = useState({});
 
     useEffect(() => {
-        if (!isOpen || !streamId) return;
+        if (!isOpen) {
+            setSearch('');
+            return;
+        }
+        if (!streamId) return;
         // BUG FIX (L3): mounted flag prevents stale setState if isOpen toggles
         // false while the two-step query is still in-flight.
         let mounted = true;
@@ -278,6 +282,9 @@ export function LiveViewerList({ streamId, viewerCount, isOpen, onClose, current
                         type="text"
                         value={search}
                         onChange={e => setSearch(e.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }}
                         placeholder="Search viewers and contacts..."
                         aria-label="Search viewers"
                         style={{

@@ -1528,7 +1528,12 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
   const [lang, setLang] = usePersistedState('sp-commander-league-lang', 'en');
   const [persistedTab, setPersistedTab] = usePersistedState('sp-filters-commander-league-detail', 'standings');
   const [pickedThisVisit, setPickedThisVisit] = useState(false);
-  const setActiveTab = (tab) => { setPickedThisVisit(true); setPersistedTab(tab); };
+  const setActiveTab = (tab) => {
+    setPickedThisVisit(true);
+    setPersistedTab(tab);
+    setStandingsSearchInput('');
+    setStandingsQuery('');
+  };
   const t = (label) => translateLeagueUi(label, lang);
 
   // Get current user ID from Supabase session (set by useEffect below)
@@ -2185,9 +2190,12 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
                       type="text"
                       value={standingsSearchInput}
                       onChange={(e) => setStandingsSearchInput(e.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onKeyDown={(e) => { if (e.key === 'Escape' && (standingsSearchInput)) { e.preventDefault(); e.stopPropagation(); setStandingsSearchInput(''); } }}
                       placeholder={`${t('Search Standings')}...`}
                       aria-label={t('Search Standings')}
-                      className="w-full h-11 rounded-lg bg-[#0D192E] border border-[#445E77] pl-9 pr-3 text-sm text-white placeholder-[#8FA6BE] focus:outline-none focus:border-[#22D3EE]"
+                      className="w-full h-11 rounded-lg bg-[#0D192E] border border-[#445E77] pl-9 pr-3 text-base text-white placeholder-[#8FA6BE] focus:outline-none focus:border-[#22D3EE]"
                     />
                   </div>
                   <button

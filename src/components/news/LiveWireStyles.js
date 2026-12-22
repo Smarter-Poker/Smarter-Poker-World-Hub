@@ -992,6 +992,7 @@ export default function LiveWireStyles() {
 
                 .live-wire .news-search-input {
                     min-height: 44px;
+                    font-size: 16px;
                 }
 
                 .live-wire .source-chip {

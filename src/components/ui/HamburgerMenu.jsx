@@ -324,7 +324,10 @@ function HamburgerMenuContent({
   const [childDialogOpen, setChildDialogOpen] = useState(false);
 
   useEffect(() => { setLocalUser(getAuthUser()); }, []);
-  useEffect(() => { if (isOpen) setEverOpened(true); }, [isOpen]);
+  useEffect(() => {
+    if (isOpen) setEverOpened(true);
+    else setQuery('');
+  }, [isOpen]);
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('sp:world-command-menu-state', {
@@ -1507,8 +1510,17 @@ function HamburgerMenuContent({
               <input
                 ref={searchInputRef}
                 type="search"
+                autoComplete="off"
+                spellCheck={false}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && query) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setQuery('');
+                  }
+                }}
                 placeholder="Search menu"
                 aria-label="Search menu"
                 style={{

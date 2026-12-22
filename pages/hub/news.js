@@ -343,9 +343,17 @@ function NewsHub() {
     const navActiveSection = NAV_SECTION_TABS.includes(activeSection) ? activeSection : 'news';
     const setActiveTab = (val) => {
         setActiveTabState(val);
+        setSearchQuery('');
         const { topic: _topic, ...restQuery } = router.query;
         router.replace({ pathname: router.pathname, query: val === 'all' ? restQuery : { ...restQuery, topic: val } }, undefined, { shallow: true });
     };
+    const prevNewsSectionRef = useRef(activeSection);
+    useEffect(() => {
+        if (prevNewsSectionRef.current !== activeSection) {
+            prevNewsSectionRef.current = activeSection;
+            setSearchQuery('');
+        }
+    }, [activeSection]);
     const sectionTabRefs = useRef({});
 
     // Keep the visible section, persisted preference, and address bar in sync.
@@ -1796,6 +1804,8 @@ function NewsHub() {
                                     <Search className="search-leading-icon" size={14} aria-hidden="true" />
                                     <input
                                         type="text"
+                                        autoComplete="off"
+                                        spellCheck={false}
                                         className="news-search-input"
                                         placeholder="Search articles..."
                                         value={searchQuery}
@@ -1808,6 +1818,16 @@ function NewsHub() {
                                         onFocus={() => setSearchFocused(true)}
                                         onBlur={() => setTimeout(() => { setSearchFocused(false); setActiveSuggestionIdx(-1); }, 200)}
                                         onKeyDown={(e) => {
+                                            if (e.key === 'Escape') {
+                                                if (searchQuery) {
+                                                    e.preventDefault();
+                                                    e.stopPropagation();
+                                                    setSearchQuery('');
+                                                }
+                                                setSearchFocused(false);
+                                                setActiveSuggestionIdx(-1);
+                                                return;
+                                            }
                                             if (!searchSuggestions.length) return;
                                             if (e.key === 'ArrowDown') {
                                                 e.preventDefault();
@@ -1819,9 +1839,6 @@ function NewsHub() {
                                                 e.preventDefault();
                                                 openArticle(searchSuggestions[activeSuggestionIdx]);
                                                 setSearchQuery('');
-                                                setActiveSuggestionIdx(-1);
-                                            } else if (e.key === 'Escape') {
-                                                setSearchFocused(false);
                                                 setActiveSuggestionIdx(-1);
                                             }
                                         }}
@@ -3152,7 +3169,7 @@ function NewsHub() {
                         border: 1px solid rgba(255, 255, 255, 0.12);
                         border-radius: 10px;
                         color: #E4E6EB;
-                        font-size: 13px;
+                        font-size: 16px;
                         font-family: inherit;
                         outline: none;
                         transition: border-color 0.2s, box-shadow 0.2s;

@@ -216,6 +216,9 @@ export default function PokerTravelCorridorsIndexPage() {
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
             placeholder="Filter By City, Airport Code, Or Venue (Parx, Cherokee, WinStar, Borgata)..."
             aria-label="Filter Live Poker Travel Corridors"
             style={styles.searchInput}
@@ -521,7 +524,7 @@ const styles = {
     border: '1px solid #2b4663',
     background: '#050811',
     color: '#f8fafc',
-    fontSize: 14,
+    fontSize: 16,
     boxSizing: 'border-box',
   },
   h2: { fontSize: 22, fontWeight: 800, color: '#f8fafc', margin: '0 0 16px 0' },

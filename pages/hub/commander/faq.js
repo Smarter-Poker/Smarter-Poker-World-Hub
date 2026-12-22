@@ -428,7 +428,10 @@ export default function PlayerFAQPage() {
                 placeholder="Search Questions..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="cmd-input w-full pl-10 h-9 text-sm"
+                autoComplete="off"
+                spellCheck={false}
+                onKeyDown={(e) => { if (e.key === 'Escape' && (searchTerm)) { e.preventDefault(); e.stopPropagation(); setSearchTerm(''); } }}
+                className="cmd-input w-full pl-10 h-9 text-base"
               />
             </div>
           </div>

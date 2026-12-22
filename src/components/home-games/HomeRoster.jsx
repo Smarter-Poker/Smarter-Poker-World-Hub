@@ -148,7 +148,7 @@ function Roster({groupId}) {
         <GuestImport people={people} onImport={names=>run('import',{people:names})}/>
         <small>{people.length} Players · {people.filter(p=>p.claimant).length} Claim Requests · {list.zone}</small>
         <button type="button" aria-pressed={claims} onClick={()=>{setClaims(!claims);setSelected('');}}>Claim Requests Only<span>{claims?'On':'Off'}</span></button>
-        <label>Find By Name Or Tag<input type="search" value={search} onChange={e=>{setSelected('');setSearch(e.target.value);}}/></label>
+        <label>Find By Name Or Tag<input type="search" value={search} onChange={e=>{setSelected('');setSearch(e.target.value);}} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSelected('');setSearch(''); } }}/></label>
         <label>Player
           <select value={person?.id || ''} onChange={e=>{setSelected(e.target.value);setNotice('');}}>
             <option value="">{filtered.length?'Choose A Player':'No Matching Players'}</option>

@@ -224,7 +224,11 @@ export default function TrainingPage() {
 
   const [filters, setFilters] = useState(DEFAULT_LOBBY_FILTERS);
   const selectTab = (nextTab) => {
-    if (nextTab === 'games') setFilters(DEFAULT_LOBBY_FILTERS);
+    if (nextTab === 'games') {
+      setFilters(DEFAULT_LOBBY_FILTERS);
+    } else {
+      setFilters((prev) => (prev.query ? { ...prev, query: '' } : prev));
+    }
     const query = { ...router.query, tab: nextTab };
     setFragment('');
     void router.push({ pathname: '/hub/training', query }, undefined, { shallow: true });
@@ -2296,7 +2300,7 @@ function GlobalStyle() {
       .sp-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
       .sp-search { position: relative; flex: 1; min-width: 220px; }
       .sp-search > svg { position: absolute; top: 50%; left: 14px; transform: translateY(-50%); color: var(--sp-ink-2); }
-      .sp-search input { width: 100%; min-height: 44px; background: rgba(255,255,255,0.04); border: 1px solid var(--sp-line); border-radius: var(--sp-r-md); padding: 10px 14px 10px 40px; color: var(--sp-ink-0); font-size: 14px; outline: none; transition: border-color .15s, background .15s; }
+      .sp-search input { width: 100%; min-height: 44px; background: rgba(255,255,255,0.04); border: 1px solid var(--sp-line); border-radius: var(--sp-r-md); padding: 10px 14px 10px 40px; color: var(--sp-ink-0); font-size: 16px; outline: none; transition: border-color .15s, background .15s; }
       .sp-search input::placeholder { color: var(--sp-ink-3); }
       .sp-search input:focus { border-color: var(--sp-primary); background: rgba(0,212,255,0.04); }
 
@@ -2534,7 +2538,7 @@ function GlobalStyle() {
       .sp-grade-card .sp-progress, .sp-card-progress .sp-progress { height: 6px; padding: 0; border: 0; box-shadow: none; background: rgba(97,185,222,.14); }
 
       .sp-toolbar { margin: 0 0 12px; }
-      .sp-search input { min-height: 52px; color: #f3fbff; font-size: 15px; }
+      .sp-search input { min-height: 52px; color: #f3fbff; font-size: 16px; }
       .sp-cat-chips { gap: 7px; padding: 0 0 18px; }
       .sp-cat-chip {
         /* 44px, the global touch floor. This later theme block was 42 and

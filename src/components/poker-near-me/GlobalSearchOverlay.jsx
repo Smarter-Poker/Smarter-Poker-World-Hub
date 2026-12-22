@@ -804,6 +804,48 @@ export default function GlobalSearchOverlay({
     return acquireScrollLock('PokerNearMeGlobalSearch');
   }, [isOpen]);
 
+  // Clear ephemeral search text & results when overlay closes (!isOpen) or restores from bfcache
+  useEffect(() => {
+    if (!isOpen) {
+      savedSearchRef.current = null;
+      setLocalQuery('');
+      setPhase('input');
+      setVenueResults([]);
+      setTourResults([]);
+      setSeriesResults([]);
+      setDailyResults(null);
+      setCitySuggestions([]);
+      setSelectedIndex(-1);
+      setDetailItem(null);
+      setNlIntent(null);
+      setSearchError(false);
+      setNameMatchFallback(false);
+      setIsLoading(false);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onPageShow = (event) => {
+      if (event?.persisted) {
+        savedSearchRef.current = null;
+        setLocalQuery('');
+        onSearchChange?.('');
+        setPhase('input');
+        setVenueResults([]);
+        setTourResults([]);
+        setSeriesResults([]);
+        setDailyResults(null);
+        setCitySuggestions([]);
+        setSelectedIndex(-1);
+        setDetailItem(null);
+        setNlIntent(null);
+      }
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, [onSearchChange]);
+
   // Mobile phase 3: the phone back gesture closes the search instead of
   // leaving the page. The overlay stays full-screen on purpose (the input is
   // pinned under the status bar, above the keyboard); a bottom sheet would
@@ -1431,6 +1473,29 @@ export default function GlobalSearchOverlay({
   }, [phase, localQuery, recentSearches, citySuggestions, venueResults, tourResults, seriesResults]);
 
   const handleKeyDown = useCallback((e) => {
+    if (e.key === 'Escape' && localQuery.length > 0 && !detailItem) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (abortControllerRef.current) abortControllerRef.current.abort();
+      ++submitSeqRef.current;
+      savedSearchRef.current = null;
+      setLocalQuery('');
+      onSearchChange?.('');
+      setPhase('input');
+      setVenueResults([]);
+      setTourResults([]);
+      setSeriesResults([]);
+      setDailyResults(null);
+      setCitySuggestions([]);
+      setSelectedIndex(-1);
+      setNlIntent(null);
+      setSearchError(false);
+      setNameMatchFallback(false);
+      setIsLoading(false);
+      return;
+    }
+
     const items = getSelectableItems();
     if (items.length === 0) return;
 
@@ -1451,7 +1516,7 @@ export default function GlobalSearchOverlay({
         }
       }
     }
-  }, [getSelectableItems, selectedIndex, phase, handleSuggestionClick, openDetail]);
+  }, [localQuery, detailItem, onSearchChange, getSelectableItems, selectedIndex, phase, handleSuggestionClick, openDetail]);
 
   // Suggestion lists refresh asynchronously (debounced venue fetch, in-memory rematch) —
   // drop the highlight so Enter can never activate an item the user never arrowed to.

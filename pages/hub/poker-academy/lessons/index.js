@@ -180,6 +180,9 @@ export default function PublicLessonsIndex({ groups = [], seo, jsonLd, firstLess
               aria-label="Search Beginner Poker Lessons"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
               placeholder="Search Topics (Hand Rankings, Blinds, Chips, Raises, Position...)"
               style={{
                 width: '100%',

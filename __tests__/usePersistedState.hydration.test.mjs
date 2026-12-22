@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import * as searchInputHardening from '../src/lib/searchInputHardening.mjs';
 
 const require = createRequire(import.meta.url);
 const React = require('react');
@@ -27,6 +28,7 @@ function loadUsePersistedState() {
   new Function('require', 'module', 'exports', transpiled)(
     (name) => {
       if (name === 'react') return React;
+      if (name === '../lib/searchInputHardening.mjs') return searchInputHardening;
       throw new Error(`Unexpected import in usePersistedState: ${name}`);
     },
     mod,
