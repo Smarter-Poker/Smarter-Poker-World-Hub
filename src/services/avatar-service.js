@@ -22,7 +22,11 @@ export function normalizeAvatarUrl(url) {
  */
 
 import supabase from '../lib/supabase';
-import { getAll, getByTier, getAvatarById } from '../data/AVATAR_LIBRARY';
+
+// The preset catalogue (34 KB) is loaded when a preset is actually looked up.
+// This service is in the static graph of pages/_app.js, so importing the
+// catalogue at the top put it on every page (AVATAR-CATALOGUE-ON-DEMAND-1).
+const loadCatalogue = () => import('../data/AVATAR_LIBRARY');
 
 // Kept inline (instead of importing resolveAvatarDisplay) so pages/_app.js ->
 // AvatarContext -> avatar-service does not add a module to the static shell graph.
@@ -61,8 +65,9 @@ function isLegacyLetterAvatarSvg(url) {
  * `free_shark` / `vip_wolf` id scheme (old DB rows + unlock_free_avatars RPC)
  * alongside the current `free-animal-001` library ids.
  */
-export function resolvePresetAvatar(avatarId) {
+export async function resolvePresetAvatar(avatarId) {
     if (!avatarId) return null;
+    const { getAll, getAvatarById } = await loadCatalogue();
 
     const entry = getAvatarById(avatarId);
     if (entry) return entry;
@@ -112,7 +117,7 @@ export async function getUserAvatar(userId) {
 
         // Return formatted avatar
         if (data.avatar_type === 'preset') {
-            const avatarData = resolvePresetAvatar(data.preset_avatar_id);
+            const avatarData = await resolvePresetAvatar(data.preset_avatar_id);
             return {
                 type: 'preset',
                 // Normalize legacy ids (free_shark) to the library id so
@@ -167,7 +172,7 @@ export async function setPresetAvatar(userId, avatarId, opts = {}) {
             throw new Error('This avatar is VIP-only. Upgrade to VIP to unlock it!');
         }
 
-        const entry = resolvePresetAvatar(avatarId);
+        const entry = await resolvePresetAvatar(avatarId);
         const imageUrl = normalizeAvatarUrl(entry?.image || null);
         const scope = opts.scope || 'arena';
         
@@ -451,7 +456,7 @@ export async function isAvatarUnlocked(userId, avatarId, isVip = false) {
     try {
         // FREE-tier library avatars are always unlocked
         // (supports both current `free-...` ids and legacy `free_...` ids)
-        const entry = resolvePresetAvatar(avatarId);
+        const entry = await resolvePresetAvatar(avatarId);
         if (entry?.tier === 'FREE' || String(avatarId).startsWith('free')) {
             return true;
         }
@@ -497,6 +502,7 @@ export async function getAvailableAvatars(userId, tierFilter = 'all', isVip = fa
         }
 
         // Get all avatars from library
+        const { getAll, getByTier } = await loadCatalogue();
         let avatars = tierFilter === 'all' ? getAll() : getByTier(tierFilter);
 
         // Mark locked status: FREE avatars are always unlocked; VIP avatars are
