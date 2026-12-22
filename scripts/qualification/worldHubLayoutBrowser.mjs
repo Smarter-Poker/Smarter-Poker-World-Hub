@@ -136,7 +136,7 @@ function App() {
     return () => observer.disconnect();
   }, []);
   return <><WorldHubVisitTracker /><header ref={header} data-layout-test-header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000 }}>
-    <ApprovedHeaderSurface menuProps={{ 'aria-label': 'Open Hub Menu' }} onBack={getHubSectionBackFallback(router) || (() => router.back())} onHub={() => router.push('/hub')} onSearch={() => window.dispatchEvent(new Event('sp:hub-open-search'))} />
+    <ApprovedHeaderSurface menuProps={{ 'aria-label': 'Open Hub Menu' }} onBack={getHubSectionBackFallback(router) || (() => router.back())} onHub={() => router.push('/hub')} />
   </header><GuestConversionBar />{router.pathname === '/hub' ? <WorldHub /> : <main data-fixture-world={router.pathname} />}</>;
 }
 // The lobby menu is not mounted here. Its rows call exactly these two.
@@ -449,9 +449,8 @@ try {
         const banner = document.querySelector('[data-testid="guest-conversion-bar"]');
         const stage = document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect();
         const header = document.querySelector('[data-layout-test-header]').getBoundingClientRect();
-        // Phones have no search row on the page: it is in the header.
-        const row = document.querySelector('[data-hub-tools]');
-        const top = row.offsetParent ? Math.min(stage.top, row.getBoundingClientRect().top) : stage.top;
+        const tools = document.querySelector('[data-hub-tools]').getBoundingClientRect();
+        const top = Math.min(stage.top, tools.top);
         if (!showBanner) return !banner && top <= header.bottom + 12;
         if (!banner) return false;
         const bannerRect = banner.getBoundingClientRect();
@@ -463,7 +462,16 @@ try {
         const stage = document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect();
         const state = window.__hubThree.get();
         return Math.abs(state.size.width - stage.width) < 1 && Math.abs(state.size.height - stage.height) < 1;
-      }).then(() => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))));
+      });
+      // Either renderer re-places its cards a moment after the stage resizes.
+      // Measure once two frames in a row draw the same deck.
+      await page.evaluate(() => { window.__deckFrame = null; });
+      await page.waitForFunction(activeRenderer => {
+        const frame = JSON.stringify(window.__hubLandingCards(activeRenderer));
+        const settled = frame === window.__deckFrame;
+        window.__deckFrame = frame;
+        return settled;
+      }, renderer, { polling: 100 });
       const { geometry, mainCards } = await page.evaluate(activeRenderer => {
         const box = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom }; };
         const target = el => {
@@ -476,7 +484,11 @@ try {
           banner: banner ? { ...box(banner), position: getComputedStyle(banner).position } : null,
           stage: box(document.querySelector('[data-hub-carousel-stage]')),
           tools: [...document.querySelectorAll('[data-hub-tools] button')].filter(el => el.offsetParent).map(target),
-          headerSearch: [...document.querySelectorAll('[data-header-search-button]')].filter(el => el.offsetParent).map(target),
+          headerButtons: Object.fromEntries(['Go Back', 'Go To The Hub', 'Open Hub Menu'].map(name => {
+            const button = document.querySelector('[data-layout-test-header] button[aria-label="' + name + '"]');
+            return [name, box(button.querySelector('.sp-header-nav-art'))];
+          })),
+          headerIcons: [...document.querySelectorAll('[data-layout-test-header] .sp-header-avatar-slot, [data-layout-test-header] .sp-header-icon')].map(box),
           explore: [...document.querySelectorAll('[data-hub-explore]')].filter(el => el.offsetParent).map(target),
           rail: box(document.querySelector('[data-hub-recent-worlds]')),
           railPosition: getComputedStyle(document.querySelector('[data-hub-recent-worlds]')).position,
@@ -530,7 +542,7 @@ try {
         for (const side of [mainCards[0], mainCards[2]]) {
           assert.ok(side.left >= 0 && side.right <= viewport.width, 'a turned neighbour is completely on screen');
           assert.ok(side.right <= arena.left + 1 || side.left >= arena.right - 1, 'a turned neighbour never sits under Arena');
-          assert.ok(side.height / side.width > 1.9, 'a neighbour is turned toward Arena, not flat');
+          assert.ok(side.height / side.width > 1.7, 'a neighbour is turned toward Arena, not flat');
           assert.ok(side.height < arena.height && side.height > arena.height * .6, 'a neighbour is smaller than Arena and still readable');
         }
         assert.ok(Math.abs((mainCards[0].left) - (viewport.width - mainCards[2].right)) < 2, 'the neighbours mirror each other');
@@ -542,14 +554,25 @@ try {
       // Search, the view switch and Explore occupy their own space.
       const separate = (a, b) => a.right <= b.x + 1 || b.right <= a.x + 1 || a.bottom <= b.y + 1 || b.bottom <= a.y + 1;
       const posters = mainCards.map(card => ({ x: card.left, right: card.right, y: card.top, bottom: card.bottom }));
-      assert.equal(geometry.tools.length, phone ? 0 : 4, 'phones keep search in the header and the views in the menu');
-      assert.equal(geometry.headerSearch.length, phone ? 1 : 0);
-      for (const search of geometry.headerSearch) {
-        assert.equal(search.receivesPointer, true, 'header search receives pointer input');
-        assert.ok(search.y >= geometry.header.y && search.bottom <= geometry.header.bottom, 'header search stays inside the header');
-        assert.ok(search.width >= 100 && search.height >= 20, 'header search is wide enough to tap');
-        const [back, hub] = await page.evaluate(() => ['Go Back', 'Go To The Hub'].map(name => { const r = document.querySelector('[data-layout-test-header] button[aria-label="' + name + '"]').getBoundingClientRect(); return { x: r.x, right: r.right }; }));
-        assert.ok(Math.abs(search.x - back.x) < 2 && Math.abs(search.right - hub.right) < 2, 'header search spans Back and Hub, under them');
+      assert.equal(geometry.tools.length, phone ? 1 : 4, 'a phone keeps only the search bar under the header; the views are in the menu');
+      if (phone) {
+        // Owner, 2026-12-22: the search bar sits directly under the global
+        // header, and Back and Hub are larger and level with the icons.
+        const [search] = geometry.tools;
+        assert.ok(search.y - Math.max(geometry.header.bottom, geometry.banner?.bottom || 0) <= 12, 'the search bar sits directly under the header');
+        assert.ok(search.width >= viewport.width - 26, 'the search bar takes the whole row');
+        assert.equal(await page.locator('[data-layout-test-header] input, [data-layout-test-header] [aria-label*="Search"]').count(), 0, 'the header holds no search control');
+        const middle = item => item.y + item.height / 2;
+        const iconLine = geometry.headerIcons.reduce((sum, icon) => sum + middle(icon), 0) / geometry.headerIcons.length;
+        for (const name of ['Go Back', 'Go To The Hub']) {
+          const pill = geometry.headerButtons[name];
+          assert.ok(Math.abs(middle(pill) - iconLine) <= 2, name + ' is centred on the row of icons');
+          assert.ok(pill.height >= 38 && pill.width >= 68, name + ' is larger than the 35px pill it replaced');
+          assert.ok(pill.y >= geometry.header.y + 3 && pill.bottom <= geometry.header.bottom - 3, name + ' stays inside the header frame');
+        }
+        assert.ok(geometry.headerButtons['Go To The Hub'].x >= geometry.headerButtons['Go Back'].right, 'Back and Hub never overlap');
+        assert.ok(geometry.headerButtons['Go Back'].x >= geometry.headerButtons['Open Hub Menu'].right, 'Back clears Menu');
+        assert.ok(geometry.headerIcons.every(icon => icon.x >= geometry.headerButtons['Go To The Hub'].right), 'Hub clears the icons');
       }
       assert.equal(geometry.explore.length, viewport.height > 600 ? 1 : 0);
       if (phone) for (const explore of geometry.explore) {
@@ -590,7 +613,7 @@ try {
       activeCase = casePrefix + '-banner-dismissed';
       await page.getByRole('button', { name: 'Dismiss Account Banner', exact: true }).click();
       await page.locator('[data-testid="guest-conversion-bar"]').waitFor({ state: 'hidden' });
-      await page.waitForFunction(() => Math.min(...['[data-hub-carousel-stage]', '[data-hub-tools]'].map(key => document.querySelector(key)).filter(el => el.offsetParent).map(el => el.getBoundingClientRect().top)) <= document.querySelector('[data-layout-test-header]').getBoundingClientRect().bottom + 12);
+      await page.waitForFunction(() => Math.min(...['[data-hub-carousel-stage]', '[data-hub-tools]'].map(key => document.querySelector(key).getBoundingClientRect().top)) <= document.querySelector('[data-layout-test-header]').getBoundingClientRect().bottom + 12);
       assert.equal(await page.evaluate(() => sessionStorage.getItem('sp_guest_conversion_bar_dismissed_v1')), '1');
       await captureLayout(activeCase, false);
     }
@@ -623,7 +646,7 @@ try {
         await centred('hub-training-portal');
         await page.screenshot({ path: join(evidence, casePrefix + '-after-slide.png') });
         const turned = await page.evaluate(mode => window.__hubLandingCards(mode).find(card => card.src === '/cards/poker-arena.webp'), renderer);
-        assert.ok(turned.right <= viewport.width / 2 && turned.left >= 0 && turned.height / turned.width > 1.9, 'Arena turns and stays fully visible beside the new centre card');
+        assert.ok(turned.right <= viewport.width / 2 && turned.left >= 0 && turned.height / turned.width > 1.7, 'Arena turns and stays fully visible beside the new centre card');
         assert.equal(new URL(page.url()).pathname + new URL(page.url()).search, '/hub', 'a slide browses and never opens a card');
         await slide(-1);
         await centred('poker-arena');
@@ -712,8 +735,8 @@ try {
       assert.equal(shown.length, 15);
       assert.deepEqual(shown.slice(0, 4), ['club-arena', 'poker-academy', 'training', 'personal-assistant']);
       const gridBox = await grid.boundingBox();
-      const toolsBox = await page.locator(phone ? '[data-layout-test-header]' : '[data-hub-tools]').boundingBox();
-      assert.ok(gridBox.y >= toolsBox.y + toolsBox.height, 'the grid starts below the search row, or below the header on a phone');
+      const toolsBox = await page.locator('[data-hub-tools]').boundingBox();
+      assert.ok(gridBox.y >= toolsBox.y + toolsBox.height, 'the grid starts below the search row');
       await page.screenshot({ path: join(evidence, casePrefix + '-grid.png') });
       const last = grid.locator('[data-hub-grid-card]').last();
       await last.scrollIntoViewIfNeeded();

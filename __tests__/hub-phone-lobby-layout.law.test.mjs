@@ -2,8 +2,10 @@
  * LAW: THE PHONE LOBBY (Dan, 2026-12-22).
  *
  * Dan, on the World Hub lobby on mobile:
- *   - "the search bar could be under the 'back and hub buttons' in the header
- *     and can 'expand when clicked' to search"
+ *   - "put the search bar below the global header, this is the only place a
+ *     search bar should be directly under the global header is on the world
+ *     hub page" and "make the back and hub pill buttons the larger and
+ *     centered to the 4 icons to the right"
  *   - "the two separate views should exist in the hamburger menu, not on the
  *     main page. remove it and put it there"
  *   - "the Poker arena is the main card, the other two cards that 'aren't in
@@ -80,13 +82,9 @@ test('both carousel renderers place phone cards from the same numbers', () => {
     assert.match(read('src/world/WorldHub.tsx'), /window\.innerWidth < 768/);
 });
 
-test('phones have no arrows, no counter and no search row on the page', () => {
+test('phones have no arrows and no counter', () => {
     const carousel = phoneRules(read('src/world/HubCardNavigation.module.css'));
     assert.match(carousel, /\.controls\s*\{\s*display: none;/);
-    const tools = phoneRules(read('src/world/HubTools.module.css'));
-    assert.match(tools, /\.tools\s*\{\s*display: none;/);
-    const layout = phoneRules(read('src/world/WorldHubLayout.module.css'));
-    assert.match(layout, /--hub-tools-space: 0px;/);
 });
 
 test('Explore All Features is the last thing on a phone, under the recent row', () => {
@@ -98,16 +96,33 @@ test('Explore All Features is the last thing on a phone, under the recent row', 
     assert.ok(hub.indexOf('<RecentWorldCards') < hub.indexOf('<ExploreButton onClick'), 'the button follows the recent row in the page');
 });
 
-test('search sits in the header under Back and Hub, on phones, and opens the lobby search', () => {
-    const surface = read('src/components/ui/ApprovedHeaderSurface.jsx');
-    assert.match(surface, /\{onSearch && \(\s*<button[^>]*sp-header-search[^>]*onClick=\{onSearch\}[^>]*aria-label="Search Smarter\.Poker"/);
-    assert.ok(surface.indexOf('sp-header-nav-art--hub') < surface.indexOf('sp-header-search'), 'it follows Back and Hub in the left group');
-    const skin = read('src/components/ui/approvedHeaderSkin.js');
-    assert.match(skin, /\.sp-header-frame \.sp-header-search \{ display: none; \}/, 'wider screens keep the page search row');
-    assert.match(phoneRules(skin), /button\.sp-header-search \{\s*grid-column: 2 \/ 4;\s*grid-row: 1;\s*align-self: end;/);
-    assert.match(read('src/components/ui/UniversalHeader.js'), /onSearch=\{onSearchClick\}/);
-    assert.match(read('pages/hub/index.js'), /onSearchClick=\{\(\) => window\.dispatchEvent\(new Event\('sp:hub-open-search'\)\)\}/);
-    assert.match(read('src/world/WorldHub.tsx'), /addEventListener\('sp:hub-open-search', search\)/);
+test('the search bar sits directly under the global header, never inside it', () => {
+    // Dan, 2026-12-22, on a first version that put search in the header: "No I
+    // don't like it... put the search bar below the global header, this is the
+    // only place a search bar should be directly under the global header is on
+    // the world hub page."
+    for (const file of ['src/components/ui/ApprovedHeaderSurface.jsx', 'src/components/ui/approvedHeaderSkin.js', 'src/components/ui/UniversalHeader.js']) {
+        assert.doesNotMatch(read(file), /sp-header-search|onSearch/, file + ' holds no search control');
+    }
+    const tools = phoneRules(read('src/world/HubTools.module.css'));
+    assert.match(tools, /\.tools\s*\{\s*grid-template-columns: minmax\(0, 1fr\);/, 'the search bar takes the whole row');
+    assert.match(tools, /\.views\s*\{\s*display: none;/, 'the view buttons are in the menu, not beside search');
+    assert.match(read('src/world/WorldHubLayout.module.css'), /--hub-tools-top: calc\(var\(--sp-header-height[^;]*\+ 8px\);/, 'the row starts right under the header');
+    assert.doesNotMatch(phoneRules(read('src/world/WorldHubLayout.module.css')), /--hub-tools-space/, 'a phone keeps the row reserved');
+});
+
+test('on a phone Back and Hub are larger and sit level with the icons beside them', () => {
+    // Dan, 2026-12-22: "make the back and hub pill buttons the larger and
+    // centered to the 4 icons to the right."
+    const skin = phoneRules(read('src/components/ui/approvedHeaderSkin.js').replace(/@media \(max-width: 599px\)/g, '@media (max-width: 767px)'));
+    assert.match(skin, /\.sp-header-frame\[data-header-theme='cobalt'\] \{ grid-template-columns: minmax\(0, 13fr\) 0 minmax\(0, 12fr\); \}/, 'the hidden wordmark gives its room to the left group');
+    assert.match(skin, /\.sp-header-left \{ grid-template-columns: \.52fr 1fr 1\.075fr;/);
+    for (const [name, ratio] of [['back', '398'], ['hub', '428']]) {
+        assert.match(skin, new RegExp(`nav-art--${name} \\{ max-width: min\\(100%, calc\\(\\(var\\(--sp-header-surface-height\\) - 28px\\) \\* ${ratio} / 223\\)\\); \\}`));
+    }
+    // Every header button reserves the same caption band, so art centred in
+    // what is left shares one centre line with the icons.
+    assert.match(skin, /\[data-header-theme='cobalt'\] \.sp-header-button \{ padding-bottom: 15px; \}/);
 });
 
 test('the view choice is in the lobby menu and nowhere else that reuses that menu', () => {

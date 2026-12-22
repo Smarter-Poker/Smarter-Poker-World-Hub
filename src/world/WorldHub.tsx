@@ -359,17 +359,12 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
     const [explained, setExplained] = useState(null);
     const stopExplaining = () => { setExplaining(false); setExplained(null); };
 
-    // On phones search sits in the global header and the view choice and
-    // What's This? sit in the menu (owner, 2026-12-22), outside this component.
+    // On phones the view choice and What's This? are rows in the lobby menu
+    // (owner, 2026-12-22), which sits outside this component.
     useEffect(() => {
-        const search = () => setIsSearchOpen(true);
         const explain = () => setExplaining(true);
-        window.addEventListener('sp:hub-open-search', search);
         window.addEventListener('sp:hub-explain', explain);
-        return () => {
-            window.removeEventListener('sp:hub-open-search', search);
-            window.removeEventListener('sp:hub-explain', explain);
-        };
+        return () => window.removeEventListener('sp:hub-explain', explain);
     }, []);
 
     // A link or menu row can open the directory at one part, such as display.
@@ -751,7 +746,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
             </HubErrorBoundary>
 
 
-            <div className={styles.shell} data-hub-world-shell data-upcoming={!!nextNight} data-hub-explain-bar={explaining || undefined} style={{
+            <div className={styles.shell} data-hub-world-shell data-upcoming={!!nextNight} style={{
                 '--hub-guest-banner-height': `${guestBannerHeight}px`,
                 position: 'fixed',
                 top: 0,

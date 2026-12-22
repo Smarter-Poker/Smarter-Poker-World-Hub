@@ -147,11 +147,20 @@
     }
 }
 
-/* Phones (owner, 2026-12-22): search is in the global header, the view choice
-   is in the menu, and Explore All Features is the last thing on the page. */
+/* Phones (owner, 2026-12-22): the search bar keeps its row directly under the
+   global header and takes all of it, the view choice is in the menu, and
+   Explore All Features is the last thing on the page. */
 @media (max-width: 767px) {
     .tools {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .views {
         display: none;
+    }
+
+    .search i {
+        display: inline;
     }
 
     .placed {

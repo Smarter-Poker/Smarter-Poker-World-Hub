@@ -11,7 +11,6 @@ export default function ApprovedHeaderSurface({
   menuProps,
   onBack,
   onHub,
-  onSearch,
   onProfile,
   onWallet,
   onVip,
@@ -36,7 +35,7 @@ export default function ApprovedHeaderSurface({
         <link key={name} rel="preload" as="image" href={asset.avif} type="image/avif" fetchpriority="high" />
       ))}
       <style dangerouslySetInnerHTML={{ __html: approvedHeaderCss }} />
-      <div className="sp-header-frame" data-header-theme={isHub ? 'cobalt' : 'chrome'} data-membership={isVip ? 'vip' : 'standard'} data-header-search={onSearch ? 'true' : undefined}>
+      <div className="sp-header-frame" data-header-theme={isHub ? 'cobalt' : 'chrome'} data-membership={isVip ? 'vip' : 'standard'}>
         <div className="sp-header-left">
           <button type="button" data-compact="true" className={buttonClass('menu')} {...menuProps} onClick={menuProps?.onClick}>
             <span className="sp-header-nav-art sp-header-nav-art--menu" aria-hidden="true" />
@@ -48,16 +47,6 @@ export default function ApprovedHeaderSurface({
           <button type="button" data-compact="true" className={buttonClass('hub')} onClick={onHub} aria-label="Go To The Hub">
             <span className="sp-header-nav-art sp-header-nav-art--hub" aria-hidden="true" />
           </button>
-          {/* The lobby's search sits under Back and Hub (owner, 2026-12-22)
-              and opens the page's own search. Only a page that has one passes it. */}
-          {onSearch && (
-            <button type="button" className={`${prefix}__search sp-header-search`} onClick={onSearch} aria-label="Search Smarter.Poker" aria-haspopup="dialog" data-header-search-button>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7" /><path d="M21 21l-5-5" />
-              </svg>
-              <span>Search</span>
-            </button>
-          )}
         </div>
         <div className="sp-header-brand" role="img" aria-label="Smarter.Poker">
           <span className="sp-header-brand-art" aria-hidden="true" />

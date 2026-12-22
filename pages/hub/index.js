@@ -248,7 +248,6 @@ export default function HubPage() {
                 hideLeftIcon
                 onBackClick={getHubSectionBackFallback(router)}
                 onMenuClick={() => setMenuOpen(true)}
-                onSearchClick={() => window.dispatchEvent(new Event('sp:hub-open-search'))}
             />
             <HamburgerMenu
                 isOpen={menuOpen}

@@ -391,7 +391,6 @@ export function useGlobalHeaderSlot(header, isMounted) {
 export default function UniversalHeader({
   onMenuClick, // Callback for hamburger menu click
   onBackClick, // Override for back navigation
-  onSearchClick, // Lobby only: shows the header search control
   commandMenuOpen,
   onCommandMenuOpenChange,
   commandMenuItems = [],
@@ -1249,7 +1248,6 @@ export default function UniversalHeader({
           }}
           onBack={onBackClick || handleBack}
           onHub={() => router.push('/hub')}
-          onSearch={onSearchClick}
           onProfile={goToProfile}
           onWallet={() => setIsWalletOpen(true)}
           onVip={() => router.push('/hub/vip-membership')}
