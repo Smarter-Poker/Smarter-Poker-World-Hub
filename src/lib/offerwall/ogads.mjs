@@ -43,17 +43,33 @@ export function ogadsOfferRequestUrl({ env, userId, ip, userAgent, lang }) {
   return url.toString();
 }
 
+/** OGAds sends payout as a decimal string. Also accept a dollar sign or a nested amount. */
+export function ogadsPayoutUsd(offer) {
+  if (!offer || typeof offer !== 'object') return null;
+  const raw = offer.payout;
+  const nested = raw && typeof raw === 'object'
+    ? (raw.amount ?? raw.usd ?? raw.value ?? raw.payout)
+    : raw;
+  const text = String(nested ?? '').trim().replace(/[$,\s]/g, '');
+  if (!text) return null;
+  const amount = Number(text);
+  return Number.isFinite(amount) ? amount : null;
+}
+
 export function normalizeOgadsOffer(offer, share = 1) {
   if (!offer || typeof offer !== 'object') return null;
   const link = String(offer.link || offer.url || '').trim();
   if (!link) return null;
-  const payout = Number(offer.payout);
-  const diamonds = Number.isFinite(payout) ? diamondsFromUsd(payout, share) : 0;
+  const payout = ogadsPayoutUsd(offer);
+  // A zero publisher payout cannot credit Diamonds. Hide it instead of showing 0.
+  if (payout === null || payout <= 0) return null;
+  const diamonds = diamondsFromUsd(payout, share);
+  if (diamonds <= 0) return null;
   return {
     id: String(offer.offerid || offer.offer_id || offer.id || link),
     name: String(offer.name_short || offer.name || 'Offer'),
     description: String(offer.adcopy || offer.description || ''),
-    payoutUsd: Number.isFinite(payout) ? payout : 0,
+    payoutUsd: payout,
     diamonds,
     picture: String(offer.picture || offer.icon || ''),
     link,
