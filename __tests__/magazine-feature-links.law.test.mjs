@@ -342,7 +342,7 @@ test('FL B4: the compile attaches granted stories only, and a failed read leaves
 
     const src = read('src/lib/magazine/magazineCompiler.mjs');
     assert.match(src, /const printableStories = await loadPrintablePlayerStories\(client, period\);/);
-    assert.match(src, /const builtManifest = attachPlayerStoriesToManifest\(buildMagazineManifestFromVault\(\{[\s\S]*?\}\), printableStories\);/);
+    assert.match(src, /const unsponsoredManifest = attachPlayerStoriesToManifest\(buildMagazineManifestFromVault\(\{[\s\S]*?\}\), printableStories\);\s*\/\/[^\n]*\n\s*const builtManifest = withSponsorPlacements\(unsponsoredManifest,/);
     assert.match(src, /runMagazineQualityGate\(builtManifest, \{/, 'the gate checks the issue with its stories');
 });
 
