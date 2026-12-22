@@ -637,6 +637,10 @@ jobs:
       - name: Verify Unlimited Arena Player Invites
         run: node --test __tests__/arena-invites-postgres.test.mjs
 
+      - name: A Trivia Review Queue Alarm Waits For The Queue
+        # Alert 459468: questions that had just arrived were reported as waiting 48 h.
+        run: node --test __tests__/trivia-review-queue-alarm-postgres.test.mjs
+
       - name: Messenger Statement And Invoice Browser Components
         env:
           CHROME_BIN: /usr/bin/google-chrome
