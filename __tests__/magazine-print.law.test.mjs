@@ -210,3 +210,23 @@ test('OWN 3: every production compile reads printable text, and the daily refres
     const noKey = await O.runOwnWordsDesk(sb, { period: '2026-12', apiKey: '', writer });
     assert.deepEqual(noKey.errors, ['writer key missing'], 'a missing key is a failed run, so the owner hears about it');
 });
+
+test('OWN 4: a re-harvest keeps our own retelling, and print drops it once the outlet story changes', async () => {
+    const { mergePreservedFlags } = await import('../src/lib/magazine/vaultHarvester.mjs');
+    const { sourceFingerprint, currentOurWords } = await import('../src/lib/magazine/ownWords.mjs');
+    const row = {
+        section: 'news_brief',
+        source_type: 'poker_news',
+        source_id: 'story-1',
+        headline: 'A Final Table In Las Vegas',
+        body_text: 'The outlet wrote this story about a final table in Las Vegas last night.',
+        metadata_json: {},
+    };
+    const ourWords = { source: sourceFingerprint(row), headline: 'Las Vegas Crowns A Champion', deck: 'Our own retelling of the night.' };
+    const prev = { ...row, metadata_json: { ourWords } };
+    const merged = mergePreservedFlags({ ...row, metadata_json: {} }, new Map([['poker_news::story-1', prev]]));
+    assert.deepEqual(merged.metadata_json.ourWords, ourWords, 'the harvest kept the banked retelling');
+    assert.ok(currentOurWords(merged), 'unchanged outlet story: the retelling prints');
+    const changed = mergePreservedFlags({ ...row, body_text: 'The outlet rewrote the whole story with new facts.', metadata_json: {} }, new Map([['poker_news::story-1', prev]]));
+    assert.equal(currentOurWords(changed), null, 'changed outlet story: the old retelling never prints');
+});

@@ -566,6 +566,9 @@ export function mergePreservedFlags(candidateRow, existingMap) {
         // A re-harvest keeps the write-ups the desks banked on the row; each
         // desk re-checks its own against the row's current source before print.
         ...(prevMeta.strategyDesk && candMeta.strategyDesk == null ? { strategyDesk: prevMeta.strategyDesk } : {}),
+        // Our own retelling of an outlet story (ownWords.mjs); currentOurWords drops it
+        // at print when the outlet's story has changed since it was written.
+        ...(prevMeta.ourWords && candMeta.ourWords == null ? { ourWords: prevMeta.ourWords } : {}),
     };
 
     return {
