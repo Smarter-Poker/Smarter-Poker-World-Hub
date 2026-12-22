@@ -16,6 +16,7 @@ import {
   ipAllowed,
   lootablyHash,
   offerwallGgSignature,
+  rapidoreachHashMatches,
   rapidoreachOfferHash,
   rapidoreachTxnHash,
   rapidoreachUid,
@@ -681,7 +682,8 @@ export const OFFERWALL_PROVIDERS = [
         currency: q(query, 'currencyAmt'),
         share,
       });
-      const reversal = status === 'R' || num(q(query, 'currencyAmt')) < 0 || num(q(query, 'amt')) < 0;
+      const reversal = status === 'R' || status === 'REVERSAL';
+      const credit = status === 'C' || status === 'CREDIT';
       const screenout = status === 'F' || status === 'P';
       const test = q(query, 'test') === '1' || transactionId.startsWith('TEST-');
       const allow = [
@@ -692,14 +694,14 @@ export const OFFERWALL_PROVIDERS = [
         '75.119.139.251',
         '89.250.70.73',
       ];
-      const hashesOk = safeEqual(q(query, 'offerHash'), rapidoreachOfferHash(transactionId, env.RAPIDOREACH_APP_KEY))
-        && safeEqual(q(query, 'txnHash'), rapidoreachTxnHash(transactionId, env.RAPIDOREACH_SECRET));
+      const hashesOk = rapidoreachHashMatches(q(query, 'offerHash'), rapidoreachOfferHash(transactionId, env.RAPIDOREACH_APP_KEY))
+        && rapidoreachHashMatches(q(query, 'txnHash'), rapidoreachTxnHash(transactionId, env.RAPIDOREACH_SECRET));
       return {
-        userId: rapidoreachInternalUserId(q(query, 'endUserId'), env.RAPIDOREACH_APP_ID),
+        userId: rapidoreachInternalUserId(q(query, 'endUserId', 'userId'), env.RAPIDOREACH_APP_ID),
         transactionId,
         referenceId: transactionId,
-        kind: reversal ? 'reversal' : screenout ? 'screenout' : 'credit',
-        diamonds: reversal ? -Math.abs(diamonds) : screenout ? 0 : diamonds,
+        kind: reversal ? 'reversal' : credit ? 'credit' : screenout ? 'screenout' : 'pending',
+        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
         payoutUsd: num(q(query, 'amt')),
         test,
         fraudFlags: reconcileFlags([], q(query, 'amt'), q(query, 'currencyAmt'), share),

@@ -99,6 +99,13 @@ export function createMemoryLedger() {
   };
 }
 
+export function rapidoreachPostbackStatus(result) {
+  const status = result?.status;
+  if (!result || status === 'db_error') return 500;
+  if (result.ok === false || status === 'unknown_user' || status === 'invalid' || status === 'invalid_kind') return 422;
+  return 200;
+}
+
 export async function settleWithDatabase(supabase, event, env = process.env) {
   const userId = stableOfferwallUserId(event.userId);
   if (!userId) return { ok: false, status: 'unknown_user', diamonds: 0 };

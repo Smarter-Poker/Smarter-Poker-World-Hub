@@ -14,15 +14,6 @@
   "buildCommand": "npm run build:vercel",
   "headers": [
     {
-      "source": "/((?!embed(?:/|$)).*)",
-      "headers": [
-        {
-          "key": "X-Frame-Options",
-          "value": "SAMEORIGIN"
-        }
-      ]
-    },
-    {
       "source": "/(.*)",
       "headers": [
         {

@@ -11,6 +11,7 @@ import {
   lootablyHash,
   offerwallGgSignature,
   theoremReachHash,
+  clientIp,
   rapidoreachOfferHash,
   rapidoreachTxnHash,
   rapidoreachUid,
@@ -21,7 +22,7 @@ import {
   toroxPostbackHash,
 } from '../src/lib/offerwall/crypto.mjs';
 import { enabledProviders, getProvider } from '../src/lib/offerwall/providers.mjs';
-import { createMemoryLedger } from '../src/lib/offerwall/settle.mjs';
+import { createMemoryLedger, rapidoreachPostbackStatus } from '../src/lib/offerwall/settle.mjs';
 import { currencyDisagreesWithUsd, diamondsFromUsd, readShare } from '../src/lib/offerwall/money.mjs';
 
 const USER = '8cc877ee-af19-488d-b28d-216fb866b996';
@@ -377,6 +378,60 @@ test('RapidoReach verifies both documented hashes and ignores a test callback', 
     ip: '75.119.139.250',
   });
   assert.equal(bad.verified, false);
+
+  const wallUrl = provider.buildWallUrl({ userId: USER, env });
+  assert.match(wallUrl, /^https:\/\/www\.rapidoreach\.com\/ofw\/\?userId=/);
+  assert.equal(wallUrl.includes(appKey), false);
+  assert.equal(decodeURIComponent(new URL(wallUrl).searchParams.get('userId')), rapidoreachUid(internal, appId, appKey));
+
+  const fullUid = provider.parse({
+    query: { ...query, endUserId: rapidoreachUid(internal, appId, appKey) },
+    env,
+    ip: '75.119.139.250',
+  });
+  assert.equal(fullUid.userId, USER);
+  assert.equal(fullUid.verified, true);
+
+  const upper = provider.parse({
+    query: {
+      ...query,
+      offerHash: query.offerHash.toUpperCase(),
+      txnHash: query.txnHash.toUpperCase(),
+      status: 'credit',
+    },
+    env,
+    ip: '62.171.147.161',
+  });
+  assert.equal(upper.verified, true);
+  assert.equal(upper.kind, 'credit');
+
+  const wordReversal = provider.parse({
+    query: { ...query, status: 'reversal' },
+    env,
+    ip: '89.250.70.73',
+  });
+  assert.equal(wordReversal.kind, 'reversal');
+
+  const unknownStatus = provider.parse({
+    query: { ...query, status: 'Z' },
+    env,
+    ip: '75.119.139.250',
+  });
+  assert.equal(unknownStatus.kind, 'pending');
+  assert.equal(unknownStatus.diamonds, 0);
+
+  const wrongIp = provider.parse({ query, env, ip: '192.0.2.8' });
+  assert.equal(wrongIp.verified, false);
+
+  assert.equal(clientIp({ headers: { 'x-vercel-forwarded-for': '75.119.139.250' } }), '75.119.139.250');
+  assert.equal(clientIp({ headers: { 'x-real-ip': '161.97.78.55', 'x-forwarded-for': '192.0.2.8, 161.97.78.55' } }), '161.97.78.55');
+  assert.equal(clientIp({ headers: { 'x-forwarded-for': '192.0.2.8, 173.212.227.149' } }), '173.212.227.149');
+
+  assert.equal(rapidoreachPostbackStatus({ ok: true, status: 'credited' }), 200);
+  assert.equal(rapidoreachPostbackStatus({ ok: true, status: 'duplicate' }), 200);
+  assert.equal(rapidoreachPostbackStatus({ ok: true, status: 'test' }), 200);
+  assert.equal(rapidoreachPostbackStatus({ ok: true, status: 'unknown_user' }), 422);
+  assert.equal(rapidoreachPostbackStatus({ ok: false, status: 'db_error' }), 500);
 });
 
 test('RewardTym signs sorted JSON, credits publisher USD, and reverses once', async () => {

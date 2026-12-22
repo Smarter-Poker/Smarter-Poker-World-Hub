@@ -172,6 +172,14 @@ export function timewallHash(userId, revenue, secret) {
 }
 
 export function clientIp(req) {
+  // Vercel sets x-vercel-forwarded-for and x-real-ip to the real client.
+  // The leftmost x-forwarded-for value can be supplied by the caller, so the
+  // rightmost hop is the one Vercel appended.
+  const vercelForwarded = req?.headers?.['x-vercel-forwarded-for'];
+  if (typeof vercelForwarded === 'string' && vercelForwarded.trim()) {
+    const parts = vercelForwarded.split(',').map((part) => part.trim()).filter(Boolean);
+    return parts[0] || '';
+  }
   const realIp = req?.headers?.['x-real-ip'];
   if (typeof realIp === 'string' && realIp.trim()) return realIp.trim();
   const forwarded = req?.headers?.['x-forwarded-for'];
@@ -180,6 +188,12 @@ export function clientIp(req) {
     return parts[parts.length - 1] || '';
   }
   return req?.socket?.remoteAddress || '';
+}
+
+export function rapidoreachHashMatches(received, expected) {
+  const left = String(received || '').trim().toLowerCase();
+  const right = String(expected || '').trim().toLowerCase();
+  return safeEqual(left, right);
 }
 
 export function ipAllowed(ip, allowlist) {
