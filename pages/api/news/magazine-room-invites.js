@@ -36,9 +36,12 @@ async function getSupabase(req) {
     return _supabase;
 }
 
-function rateLimited(req, res, max) {
+const READ_CAP = { max: 30, windowMs: 60_000, scope: 'magazine-room-invites' };
+const WRITE_CAP = { max: 10, windowMs: 60_000, scope: 'magazine-room-invites' };
+
+function rateLimited(req, res) {
     if (typeof req?._rateLimitFn === 'function') return !req._rateLimitFn(req, res);
-    return !applyRateLimit(req, res, { max, windowMs: 60_000, scope: 'magazine-room-invites' });
+    return !applyRateLimit(req, res, req.method === 'GET' ? READ_CAP : WRITE_CAP);
 }
 
 async function claimSend(sb, recipient, adminUserId) {
@@ -135,7 +138,7 @@ export default async function handler(req, res) {
         res.setHeader('Allow', 'GET, POST');
         return res.status(405).json({ success: false, error: 'Method Not Allowed.' });
     }
-    if (rateLimited(req, res, req.method === 'GET' ? 30 : 10)) return;
+    if (rateLimited(req, res)) return;
 
     const sb = await getSupabase(req);
     try {

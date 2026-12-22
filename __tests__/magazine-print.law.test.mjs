@@ -186,7 +186,9 @@ test('OWN 3: every production compile reads printable text, and the daily refres
     assert.match(api, /ownWords = await desk\(sb, \{ period, limit: 48 \}\);/);
     for (const dir of ['src', 'pages', 'scripts']) {
         const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : /\.(m?js|jsx?|tsx?)$/.test(e.name) ? [`${d}/${e.name}`] : []));
-        for (const f of walk(dir)) {
+        const files = walk(dir);
+        assert.ok(files.length > 20, `expected the ${dir} tree, found ${files.length} files`);
+        for (const f of files) {
             const src = read(f);
             if (!src.includes('buildMagazineManifestFromVault(')) continue;
             if (f === 'src/lib/magazine/magazineCompiler.mjs') continue;

@@ -47,9 +47,12 @@ async function currentUser(req) {
     return getServerUser(req);
 }
 
-function rateLimited(req, res, max) {
+const READ_CAP = { max: 60, windowMs: 60_000, scope: 'magazine-story-consent' };
+const WRITE_CAP = { max: 20, windowMs: 60_000, scope: 'magazine-story-consent' };
+
+function rateLimited(req, res) {
     if (typeof req?._rateLimitFn === 'function') return !req._rateLimitFn(req, res);
-    return !applyRateLimit(req, res, { max, windowMs: 60_000, scope: 'magazine-story-consent' });
+    return !applyRateLimit(req, res, req.method === 'GET' ? READ_CAP : WRITE_CAP);
 }
 
 export default async function handler(req, res) {
@@ -59,7 +62,7 @@ export default async function handler(req, res) {
         res.setHeader('Allow', 'GET, POST');
         return res.status(405).json({ success: false, error: 'Method Not Allowed.' });
     }
-    if (rateLimited(req, res, req.method === 'GET' ? 60 : 20)) return;
+    if (rateLimited(req, res)) return;
 
     try {
         const user = await currentUser(req);

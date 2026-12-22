@@ -47,9 +47,12 @@ async function notify(sb, req, args) {
     return notifyUser(sb, args);
 }
 
-function rateLimited(req, res, max) {
+const READ_CAP = { max: 20, windowMs: 60_000, scope: 'magazine-player-stories' };
+const WRITE_CAP = { max: 10, windowMs: 60_000, scope: 'magazine-player-stories' };
+
+function rateLimited(req, res) {
     if (typeof req?._rateLimitFn === 'function') return !req._rateLimitFn(req, res);
-    return !applyRateLimit(req, res, { max, windowMs: 60_000, scope: 'magazine-player-stories' });
+    return !applyRateLimit(req, res, req.method === 'GET' ? READ_CAP : WRITE_CAP);
 }
 
 export default async function handler(req, res) {
@@ -59,7 +62,7 @@ export default async function handler(req, res) {
         res.setHeader('Allow', 'GET, POST');
         return res.status(405).json({ success: false, error: 'Method Not Allowed.' });
     }
-    if (rateLimited(req, res, req.method === 'GET' ? 20 : 10)) return;
+    if (rateLimited(req, res)) return;
 
     const sb = await getSupabase(req);
     try {

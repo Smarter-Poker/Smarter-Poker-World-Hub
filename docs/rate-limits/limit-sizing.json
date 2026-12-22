@@ -738,8 +738,20 @@
     "pages/api/news/magazine-pdf.js": {
       "mode === 'write' ? LIMITS.write : LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending or reading by hand; generic LIMITS.write 30 a minute, LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/news/magazine-player-stories.js": {
+      "req.method === 'GET' ? READ_CAP : WRITE_CAP": "Sized for one staff member on the newsletter admin page reading or sending player permission requests by hand; typed caps 20 reads and 10 writes a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/news/magazine-room-invites.js": {
+      "req.method === 'GET' ? READ_CAP : WRITE_CAP": "Sized for one staff member on the newsletter admin page reading or sending room invites by hand; typed caps 30 reads and 10 writes a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/news/magazine-rooms.js": {
       "mode === 'write' ? LIMITS.write : LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending or reading by hand; generic LIMITS.write 30 a minute, LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/news/magazine-sponsors.js": {
+      "req.method === 'GET' ? READ_CAP : WRITE_CAP": "Sized for one staff member on the newsletter admin page listing, drafting, approving or withdrawing sponsor pages by hand; typed caps 30 reads and 10 writes a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/news/magazine-story-consent.js": {
+      "req.method === 'GET' ? READ_CAP : WRITE_CAP": "Sized for one signed-in player on the magazine permission page reading their story requests and answering them by hand; typed caps 60 reads and 20 writes a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/news/magazine-vault.js": {
       "mode === 'write' ? LIMITS.write : LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending or reading by hand; generic LIMITS.write 30 a minute, LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
