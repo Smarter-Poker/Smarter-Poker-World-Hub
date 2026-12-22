@@ -41,8 +41,19 @@ test('Phase 65: all 6 Wave 1 routes are wired across rewrites, sitemaps, llms.tx
   const aiFacts = read('pages/api/ai/facts.js');
   const liveAudit = read('scripts/seo/run-full-live-audit.mjs');
 
+  const compareWildcardIdx = nextConfig.indexOf("source: '/compare/:slug.md'");
+  assert.ok(compareWildcardIdx > -1, 'next.config.js missing /compare/:slug.md wildcard');
+
   for (const g of AI_FANOUT_WAVE1_LIST) {
-    assert.ok(nextConfig.includes(`'${g.canonical}.md'`), `next.config.js missing ${g.canonical}.md`);
+    const mdNeedle = `source: '${g.canonical}.md'`;
+    const mdIdx = nextConfig.indexOf(mdNeedle);
+    assert.ok(mdIdx > -1, `next.config.js missing ${g.canonical}.md`);
+    if (g.canonical.startsWith('/compare/')) {
+      assert.ok(
+        mdIdx < compareWildcardIdx,
+        `next.config.js rewrite ${g.canonical}.md (idx ${mdIdx}) MUST appear before /compare/:slug.md (idx ${compareWildcardIdx}) or it gets shadowed with HTTP 404`
+      );
+    }
     assert.ok(sitemapBuilders.includes(g.canonical), `sitemapBuilders missing ${g.canonical}`);
     assert.ok(htmlSitemap.includes(g.canonical), `pages/sitemap.js missing ${g.canonical}`);
     assert.ok(llmsTxt.includes(`https://smarter.poker${g.canonical}`), `llms.txt missing ${g.canonical}`);
