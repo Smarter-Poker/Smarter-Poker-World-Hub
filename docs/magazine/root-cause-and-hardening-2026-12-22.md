@@ -19,6 +19,7 @@ Each row: what was wrong, why it happened, the fix at the root, and the law that
 | 13 | Sponsor pages did not exist | Ad pages were fixed house ads | Approved placements replace only their own page, tracked redirect, admin approval, gate checks | Sponsor laws |
 | 14 | The magazine's print design was sent to every page of the site | `magazine-print.css` (44 KB) was imported by `_app`, and growing it pushed the site over its CSS budget | The sheet is imported only by the pages that render magazine markup | site-wide-payload-budget (users law and scope law) |
 | 15 | The new permission page had no site header | New hub pages must either draw the shared header or be listed for the app root to draw it, and this page did neither | Listed for the app root header | global-header-approved (page inventory) |
+| 16 | The Club Champion request said "more than any other player" when others had cashed just as often | The pick breaks a tie on cashes by prize chips so it is stable, but the words were written for a sole leader. Found on the first real December pick (four players on 3 cashes) | The pick records how many players are level and whether the champion leads them on prize chips, and the request and story say "tied for the most" and claim a prize lead only when it is true | LAW 3b in magazine-rooms-players.law.test.mjs (fails on the old wording) |
 
 ## Process Lessons
 
