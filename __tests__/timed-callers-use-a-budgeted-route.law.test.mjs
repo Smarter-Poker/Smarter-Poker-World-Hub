@@ -82,6 +82,11 @@ const ALLOWED = {
     'pages/api/store/diamond-transactions.js': { cap: READ, worst: 20, how: 'one extra first-page read when a balance change lands during a read; bounded by balance changes, a purchase or gift every 3 s at the very most' },
     'pages/api/sandbox/[...path].js': { cap: READ, worst: 4, how: 'reads only: each panel (leaderboard, session stats twice, macro analysis) at most once a minute (useThrottledRefresh). The drill write, coach-result, has its own computed cap in src/lib/sandbox/quickDrillBudget.mjs' },
 
+    'pages/api/home-games/tables/index.js': { cap: READ, worst: 7, how: 'seat picker asks again every 10 s only while its last refresh got no answer (GET tables)' },
+    'pages/api/home-games/album.js': { cap: READ, worst: 7, how: 'private album asks again every 10 s only while its last refresh got no answer (the list action, a read)' },
+    'pages/api/commander/home-games/groups/[id].js': { cap: READ, worst: 7, how: 'room page asks again every 10 s only while its last refresh got no answer' },
+    'pages/api/commander/home-games/[id]/posts.js': { cap: READ, worst: 7, how: 'room page asks again every 10 s only while its last refresh got no answer' },
+
     // ── debounces and delayed one-shots ──
     'pages/api/calls/cancel.js': { cap: WRITE, worst: 2, how: 'one cancel when a ring times out (CALL_RING_TIMEOUT_MS); the timer is a ring timeout, not a debounce' },
     'pages/api/messenger/insert-missed-call-notification.js': { cap: WRITE, worst: 2, how: 'one notice when a ring times out' },
