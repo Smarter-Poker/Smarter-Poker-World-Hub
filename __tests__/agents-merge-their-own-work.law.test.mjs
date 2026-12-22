@@ -3,6 +3,7 @@
 // This law removes only the separate-session dependency, not security testing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { sharedRunTestFiles } from './helpers/shared-run.mjs';
 import { existsSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +21,7 @@ test('the obsolete reviewer module and mandatory session approval are absent', (
   assert.doesNotMatch(read('.github/pull_request_template.md'), /Independent security review:\s*ACCEPT/);
   assert.doesNotMatch(read('.github/workflows/build-safety-gate.yml'), /independent-security-review\.test\.mjs/);
   assert.match(read('.github/workflows/build-safety-gate.yml'), /node --test __tests__\/agents-merge-their-own-work\.law\.test\.mjs/);
-  assert.match(read('__tests__/_test-guards-exist.test.mjs'), /import '\.\/agents-merge-their-own-work\.law\.test\.mjs';/);
+  assert.ok(sharedRunTestFiles().includes('agents-merge-their-own-work.law.test.mjs'), 'the shared run (_test-guards-exist) imports this law by discovery');
 });
 
 test('sensitive money, auth, migration and CI paths still refuse missing or placeholder review, and accept a filled author review without external session evidence', () => {

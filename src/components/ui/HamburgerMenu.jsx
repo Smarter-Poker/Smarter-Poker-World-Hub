@@ -1336,7 +1336,7 @@ function HamburgerMenuContent({
   const searching = !!(searchResults && query.trim());
   const pageGuide = guideForPage(router?.pathname);
   const watchLabel = isHubHome
-    ? (router.query?.section === 'training' ? 'Training' : router.query?.section === 'media' ? 'Social' : 'World Hub')
+    ? (!router?.query?.section ? 'World Hub' : null)
     : pageGuide?.title;
   const showInstall = !searching || 'install the web app iphone android watch tutorial geeves home screen safari chrome'.includes(query.trim().toLowerCase());
   const showWatch = watchLabel && (!searching ||
@@ -2019,7 +2019,7 @@ function HamburgerMenuContent({
             kept mounted (hidden) during search so they never refetch. */}
         {everOpened && (
           <div className={isPokerNearMeMenu ? 'sp-command-assist' : undefined} style={{ display: searching ? 'none' : 'block' }}>
-            <GeevesMenuWidget />
+            <GeevesMenuWidget onNavigate={onClose} />
             <div className={isPokerNearMeMenu ? 'sp-command-report-bug' : undefined} style={{ padding: '8px 16px' }}>
               <ReportBugWidget onOpenChange={setChildDialogOpen} />
             </div>

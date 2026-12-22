@@ -123,6 +123,8 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
             offer: query?.offer,
             utmCampaign: query?.utm_campaign,
             utmContent: query?.utm_content,
+            utmSource: query?.utm_source,
+            fbclid: query?.fbclid,
         });
     } catch {
         clickedOffer = null;

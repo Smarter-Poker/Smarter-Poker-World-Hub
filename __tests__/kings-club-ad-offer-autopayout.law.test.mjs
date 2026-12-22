@@ -77,11 +77,32 @@ test('offer classifier normalizes explicit tags and matches live Meta ad names a
     inferKingsClubAdOfferFromCampaign({ adName: 'New Leads Ad - Nightly 35K Trailer v6' }),
     'ticket35',
   );
-  // Generic ads without an explicit offer tag fail closed to null
+  // Generic / bounty Facebook ads default to chips25 when identified as Facebook/Meta traffic (Dan 2026-12-21),
+  // while bare adName without isMetaLead still lets club_invite_ad_offer_map overrides win first.
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ adName: 'New Leads Ad - Lightning Ad 1 v10', isMetaLead: true }),
+    'chips25',
+  );
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ adName: 'Deposit Players Mystery Bounty', isMetaLead: true }),
+    'chips25',
+  );
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ utmSource: 'fb', utmCampaign: '120249420838370539' }),
+    'chips25',
+  );
   assert.equal(
     inferKingsClubAdOfferFromCampaign({ adName: 'New Leads Ad - Lightning Ad 1 v10' }),
     null,
   );
+  // Non-Facebook unknown campaigns still fail closed to null
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ utmCampaign: 'random_organic_promo' }),
+    null,
+  );
+  // clubJoinBenefits only labels ticket35 as Tournament Ticket; chips25 & default rows show Promo Chips
+  const benefitsSrc = readRepo('src/lib/notifications/clubJoinBenefits.mjs');
+  assert.match(benefitsSrc, /row\.offer_type === 'ticket35' \? 'Tournament Ticket' : 'Promo Chips'/);
   assert.equal(describeKingsClubAdOffer('ticket35')?.expiryDays, 30);
 });
 

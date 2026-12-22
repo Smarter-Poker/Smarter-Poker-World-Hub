@@ -1,0 +1,25 @@
+.library { padding: 24px 20px 0; scroll-margin-top: 80px; }
+.library h2 { margin: 0 0 14px; color: #f2f7ff; font-size: 22px; font-weight: 700; }
+.library ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.library button {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    min-height: 62px;
+    padding: 6px 12px;
+    border: 4px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 fill / 4px stretch;
+    background: none;
+    color: #f2f7ff;
+    text-align: left;
+    cursor: pointer;
+}
+
+.library .lead { border-width: 5px; border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 fill / 5px stretch; background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba); }
+.library b { display: block; font-size: 16px; line-height: 1.2; }
+.library small { display: block; margin-top: 2px; color: #cfe2f4; font-size: 13.5px; line-height: 1.3; }
+.library button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.library button:disabled { cursor: progress; opacity: .75; }

@@ -42,14 +42,12 @@ async function request({ session = { user }, method = 'POST', body = { world: 'p
   return { res, calls };
 }
 
-test('Only the live verified account and requested world reach the service RPC', async () => {
-  for (const world of ['poker', 'training', 'media']) {
-    for (const admitted of [true, false]) {
-      const { res, calls } = await request({ body: { world }, answer: { data: admitted } });
-      assert.equal(res.statusCode, 200);
-      assert.deepEqual(res.body, { admitted });
-      assert.deepEqual(calls, [['claim_hub_tutorial', { p_user_id: user.id, p_world: world }]]);
-    }
+test('Only the live verified account and poker world reach the service RPC', async () => {
+  for (const admitted of [true, false]) {
+    const { res, calls } = await request({ body: { world: 'poker' }, answer: { data: admitted } });
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body, { admitted });
+    assert.deepEqual(calls, [['claim_hub_tutorial', { p_user_id: user.id, p_world: 'poker' }]]);
   }
 });
 
@@ -58,7 +56,8 @@ test('Guests, revoked sessions, cross-player input, throttling and invalid world
     [{ method: 'GET' }, 405], [{ allowed: false }, 429], [{ session: {} }, 401],
     [{ session: { user, error: 'revoked' } }, 401], [{ session: { status: 503 } }, 503],
     [{ session: { user: { ...user, role: 'anon' } } }, 401],
-    [{ body: { world: 'media', userId: randomUUID() } }, 400], [{ body: null }, 400],
+    [{ body: { world: 'training' } }, 400], [{ body: { world: 'media' } }, 400],
+    [{ body: { world: 'poker', userId: randomUUID() } }, 400], [{ body: null }, 400],
     [{ body: { world: '__proto__' } }, 400], [{ body: { world: ['poker'] } }, 400],
   ]) {
     const { res, calls } = await request(options);

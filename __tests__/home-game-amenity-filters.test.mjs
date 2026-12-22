@@ -46,10 +46,15 @@ test('toggling keeps a clean comma-separated string', () => {
 
 test('the directory filters with the predicate and offers pressed chips with a clear control', () => {
     const src = fs.readFileSync(new URL('../src/components/home-games/NightDirectory.jsx', import.meta.url), 'utf8');
-    assert.match(src, /import \{ matchesListingChoices, selectedKeys, toggleKey \} from '\.\.\/\.\.\/lib\/home-games\/amenityFilters\.mjs'/);
+    assert.match(src, /import \{ selectedKeys, toggleKey \} from '\.\.\/\.\.\/lib\/home-games\/amenityFilters\.mjs'/);
+    // 2026-12-22: browseGames moved to savedSearchMatch.mjs, the one matcher the
+    // directory and the saved search alerts share; the directory re-exports it.
+    assert.match(src, /import \{ listingFields, browseGames, [^}]*\} from '\.\.\/\.\.\/lib\/home-games\/savedSearchMatch\.mjs'/);
+    const matcher = fs.readFileSync(new URL('../src/lib/home-games/savedSearchMatch.mjs', import.meta.url), 'utf8');
+    assert.match(matcher, /import \{ matchesListingChoices \} from '\.\/amenityFilters\.mjs'/);
     // Since 2026-12-17 the server's answer (serverIds) wins; the predicate is the fallback.
-    assert.match(src, /\|\| \(prefs\.serverIds \? !prefs\.serverIds\.has\(String\(row\.id\)\) : !matchesListingChoices\(row\.amenities, prefs\)\)/);
-    assert.doesNotMatch(src, /row\.amenities\?\.includes\(prefs\.(?:amenity|style)\)/, 'no single-value comparison is left');
+    assert.match(matcher, /\|\| \(prefs\.serverIds \? !prefs\.serverIds\.has\(String\(row\.id\)\) : !matchesListingChoices\(row\.amenities, prefs\)\)/);
+    assert.doesNotMatch(src + matcher, /row\.amenities\?\.includes\(prefs\.(?:amenity|style)\)/, 'no single-value comparison is left');
     assert.match(src, /chips\('amenity', 'Amenities'/);
     assert.match(src, /chips\('style', 'Atmosphere And Games'/);
     assert.match(src, /role="group" aria-label=\{label\}/);

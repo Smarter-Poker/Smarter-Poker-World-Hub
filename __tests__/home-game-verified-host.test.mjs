@@ -22,9 +22,12 @@ test('the phone link stays on this site', () => {
 });
 
 test('both public APIs and every listing surface carry the badge', () => {
-  assert.match(read('pages/api/public/home-games/discover.js'), /host_verified: verifiedHosts\.has\(String\(g\.id\)\)/);
+  // 2026-12-22: discovery's core moved to discoverServer.mjs; the route answers with it.
+  assert.match(read('pages/api/public/home-games/discover.js'), /await discoverHomeGames\(getSupabase, req\.query\)/);
+  assert.match(read('src/lib/home-games/discoverServer.mjs'), /host_verified: verifiedHosts\.has\(String\(g\.id\)\)/);
   assert.match(read('pages/api/public/home-games/[slug].js'), /host_verified: verifiedHosts\.has\(String\(group\.id\)\)/);
-  assert.match(read('src/components/home-games/NightDirectory.jsx'), /host_verified: g\.host_verified === true/);
+  assert.match(read('src/lib/home-games/savedSearchMatch.mjs'), /host_verified: g\.host_verified === true/);
+  assert.match(read('src/components/home-games/NightDirectory.jsx'), /export \{ listingFields, browseGames \};/);
   assert.match(read('src/components/home-games/NightDirectory.jsx'), /<VerifiedHostBadge row=\{v\} \/>/);
   assert.match(read('pages/hub/home-games/[slug].js'), /<VerifiedHostBadge row=\{group\} size="large" \/>/);
   assert.doesNotMatch(read('src/components/home-games/VerifiedHostBadge.jsx'), /Not Verified|Unverified/, 'an unverified host is never marked');
@@ -39,7 +42,7 @@ test('host setup asks for a verified phone before a public listing and routes th
 // REGRESSION (2026-12-18): the APIs read group.host_verified, a field nothing
 // ever selected, so no host could have shown a badge.
 test('the APIs ask the database who is verified', async () => {
-  for (const p of ['pages/api/public/home-games/discover.js', 'pages/api/public/home-games/[slug].js']) assert.match(read(p), /await readVerifiedHosts\(supabase, /);
+  for (const p of ['src/lib/home-games/discoverServer.mjs', 'pages/api/public/home-games/[slug].js']) assert.match(read(p), /await readVerifiedHosts\(supabase, /);
   const calls = [];
   const db = { rpc: async (name, args) => { calls.push([name, args.p_groups.length]); return { data: Object.fromEntries(args.p_groups.map((id) => [id, id === 'g7'])), error: null }; } };
   const ids = Array.from({ length: 250 }, (_, i) => 'g' + i);

@@ -27,6 +27,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sharedRunTestFiles } from './helpers/shared-run.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -144,9 +145,8 @@ test('no route or middleware writes the header back by hand', () => {
 });
 
 test('this law is registered where the required check runs it', () => {
-  const registry = read('__tests__/_test-guards-exist.test.mjs');
   assert.ok(
-    registry.includes("import './the-shipped-next-is-patched-and-unadvertised.law.test.mjs';"),
+    sharedRunTestFiles().includes('the-shipped-next-is-patched-and-unadvertised.law.test.mjs'),
     'the law must be imported by __tests__/_test-guards-exist.test.mjs, which build-safety-gate CHECK 8 executes',
   );
   const gate = read('.github/workflows/build-safety-gate.yml');

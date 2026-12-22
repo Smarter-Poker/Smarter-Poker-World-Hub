@@ -88,8 +88,12 @@ export default async function handler(req, res) {
 
       const ip = getClientIp(req);
 
-      // Rate limit check
-      if (isRateLimited(ip)) {
+      // A write is counted once, by applyRateLimit above (2026-12-21). This
+      // per-address counter used to count it a second time, at 10 a minute on
+      // the leftmost forwarded address, so it refused first: people sharing
+      // one network were refused at 10 while the shared limiter allowed 30,
+      // and a made-up forwarded header walked past it. It now counts reads only.
+      if (req.method === 'GET' && isRateLimited(ip)) {
           return res.status(429).json({ error: 'Too many requests' });
       }
 

@@ -198,3 +198,34 @@
         --card-width: min(320px, 70cqw, calc((100cqh - 16px) * 0.666667));
     }
 }
+
+/* Same measurements as .root, without taking swipes away from the canvas. */
+.overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    container-type: size;
+    pointer-events: none;
+}
+
+.overlay .controls > * {
+    pointer-events: auto;
+}
+
+/* Explore All Features shares this row on phones with browser bars. */
+@media (min-height: 601px) and (max-height: 759px) and (max-width: 767px) {
+    .controls {
+        left: 12px;
+        gap: 14px;
+        transform: none;
+    }
+}
+
+/* Landscape phones keep the hub tools in the upper left corner. */
+@media (max-height: 600px) and (min-width: 700px) {
+    .controls {
+        top: auto;
+        bottom: 6px;
+        transform: none;
+    }
+}

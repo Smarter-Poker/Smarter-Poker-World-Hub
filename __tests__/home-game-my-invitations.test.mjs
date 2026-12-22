@@ -32,7 +32,7 @@ test('titles and details', () => {
 
 test('My Poker Nights shows the invitations from hg_my_nights', () => {
   const page = readFileSync(new URL('../pages/hub/my-poker-nights.js', import.meta.url), 'utf8');
-  assert.match(page, /const \{events,rooms,invitations,error,refresh\}=usePokerNights\(userId\)/);
+  assert.match(page, /const \{events,rooms,invitations,error,offline,refresh\}=usePokerNights\(userId\)/);
   assert.match(page, /<Invitations list=\{invitations\} refresh=\{refresh\}\/>/);
   assert.match(page, /supabase\.rpc\('hg_lineup_action',request\)/);
   const hook = readFileSync(new URL('../src/components/home-games/usePokerNights.js', import.meta.url), 'utf8');

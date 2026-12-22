@@ -92,6 +92,12 @@ test('Ctrl/Cmd+K uses the latest query, resets on close, and activates each owne
     '../../lib/authUtils': { getAuthUser: () => null },
     '../../lib/commander/openClubCommander': { openClubCommander: () => opened.push('commander') },
     '../../stores/pageOverlayStore': { openPageOverlay: (name, { url }) => opened.push([name, url]) },
+    '../../lib/supabase': { supabase: null },
+    '../../hooks/useModalHistory': { useModalHistory() {} },
+    '../../hooks/useHubDisplay': { useHubDisplay: () => ({ display: { language: 'en', text: 'normal' }, words: null, change() {} }) },
+    './HubDisplayPanel': { __esModule: true, default: () => null },
+    './HubTrouble': { __esModule: true, default: () => null },
+    './HubDirectory.module.css': new Proxy({}, { get: (_, key) => key }),
   });
   let closed = 0;
   const overlay = isOpen => React.createElement(SearchOverlay, { isOpen, onClose: () => closed++ });
@@ -190,8 +196,47 @@ test('the real Hub drawer links to Arena, opens the wallet and retains non-Hub m
   const [walletButton] = search('wallet');
   act(() => walletButton.props.onClick());
   assert.equal(wallet, 1);
+  router.query = { section: 'training' };
+  act(() => tree.update(view()));
+  assert.equal(
+    tree.root.findAll(node => node.type === 'button' && node.props['aria-label']?.startsWith('Watch Tutorial')).length,
+    0,
+    'Training overview tutorial is removed from the Hub lobby drawer'
+  );
+  router.query = { section: 'media' };
+  act(() => tree.update(view()));
+  assert.equal(
+    tree.root.findAll(node => node.type === 'button' && node.props['aria-label']?.startsWith('Watch Tutorial')).length,
+    0,
+    'Social Media overview tutorial is removed from the Hub lobby drawer'
+  );
+  delete router.query;
   router.pathname = router.asPath = '/hub/help';
   act(() => tree.update(view()));
   assert.equal(search('cashier').length, 0);
   assert.equal(search('messenger')[0].props.href, '/hub/messenger');
+});
+
+test('the Hub capitalizing stylesheet never rewrites text marked verbatim, so iPhone stays iPhone', () => {
+  const app = readFileSync(new URL('../pages/_app.js', import.meta.url), 'utf8');
+  const exempt = app.match(/Protect user inputs[\s\S]*?\{\s*text-transform: none !important;/)[0];
+  assert.match(exempt, /\.capitalize-world \[data-pa-verbatim\],/);
+  assert.match(exempt, /\.capitalize-world \[data-pa-verbatim\] \*/);
+  assert.match(read('components/ui/InstallTutorialRow.jsx'), /data-pa-verbatim=\{phone === 'iPhone'/);
+});
+
+test('the directory lists every destination once with art, and search keeps the same rows', async () => {
+  const { browseHubDirectory } = await import('../src/lib/hub/search.mjs');
+  const groups = browseHubDirectory();
+  const rows = groups.flatMap(group => group.items);
+  assert.equal(rows.length, HUB_DESTINATIONS.length);
+  assert.equal(new Set(rows.map(row => row.id)).size, rows.length);
+  const art = new Set(cards.map(card => card.id));
+  for (const row of rows) {
+    assert.ok(art.has(row.card), row.label + ' has no artwork');
+    assert.ok(row.subtitle, row.label + ' has no description');
+    assert.ok(row.route || row.action, row.label + ' goes nowhere');
+  }
+  assert.deepEqual(searchHubOverlay('Trivia')[0], rows.find(row => row.id === 'hub-trivia'));
+  assert.ok(!browseHubDirectory(['trivia']).flatMap(group => group.items).some(row => row.id === 'hub-trivia'));
 });

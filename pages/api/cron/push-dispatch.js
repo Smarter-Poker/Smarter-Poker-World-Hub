@@ -1,6 +1,7 @@
 import { deliverClubJoinEmails } from '../../../src/lib/push/clubJoinEmail.mjs';
 import { deliverWeeklyRakebackEmails } from '../../../src/lib/email/weeklyRakeback.mjs';
 import { deliverHomeGameAlertEmails } from '../../../src/lib/push/homeGameEmail.mjs';
+import { sweepSavedSearchAlerts } from '../../../src/lib/home-games/savedSearchAlerts.mjs';
 import { mayDeliverNotification } from '../../../src/lib/notifications/deliveryPolicy.mjs';
 /**
  * ===========================================================================
@@ -264,10 +265,14 @@ async function handler(req, res) {
     //  - the operational checks for the internal alert fleet (seat claim
     //    failures, Home Game push failure rate, stuck games). They write
     //    operational_alert_events only; they never text or message the owner.
+    //  - saved search alerts (2026-12-22): at most twenty due searches whose
+    //    owner opted in are checked against public discovery, inside a three
+    //    second budget. The sweep never rejects; the catch is the second lock.
     // A Home Games failure never blocks unrelated pushes.
-    [stats.homeEmails, stats.joinEmails] = await Promise.all([
+    [stats.homeEmails, stats.joinEmails, stats.homeSavedSearches] = await Promise.all([
         deliverHomeGameAlertEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 })),
         deliverClubJoinEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 })),
+        sweepSavedSearchAlerts(supabase).catch(() => ({ failed: 1 })),
     ]);
     try {
         const { data, error } = await supabase.rpc('hg_fatigue_summaries');

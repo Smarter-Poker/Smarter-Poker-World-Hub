@@ -2671,6 +2671,30 @@
       "sha256": "43a990d4b45c0ccea1dd6a93a3705588e6bfae550b9c425ceebbdc249eec6bda",
       "installedVersion": "20261221122249",
       "installedName": "wave9_lead_pipeline_offer_inference"
+    },
+    {
+      "path": "supabase/migrations/20261222020553_hub_tutorial_waits_until_seen.sql",
+      "sha256": "e8303d9564348ab218fa352b2fe79b8db0c70361cb85fe4ca83bd7ef8bf4fd79",
+      "installedVersion": "20261222020553",
+      "installedName": "hub_tutorial_waits_until_seen"
+    },
+    {
+      "path": "supabase/migrations/20261222041251_hub_navigation_daily_counts.sql",
+      "sha256": "06a73685eeebaf4740ddb2818ddae6c62c4794be5c96dca519af9baf706a02ee",
+      "installedVersion": "20261222041251",
+      "installedName": "hub_navigation_daily_counts"
+    },
+    {
+      "path": "supabase/migrations/20261222011757_home_game_saved_searches_schema.sql",
+      "sha256": "859f4450b545914ea9d2758b56cf4e74f652f05d7fed44375c34159a48f7c60f",
+      "installedVersion": "20261222011757",
+      "installedName": "home_game_saved_searches_schema"
+    },
+    {
+      "path": "supabase/migrations/20261222012124_home_game_saved_search_alerts.sql",
+      "sha256": "aea29139fd01b9c7b94f4a108395eea4a783b9a3b4820fe0de717651b5a04509",
+      "installedVersion": "20261222012124",
+      "installedName": "home_game_saved_search_alerts"
     }
   ]
 }

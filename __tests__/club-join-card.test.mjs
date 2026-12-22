@@ -8,7 +8,7 @@ const player = id(1), viewer = id(2), ticket = id(3);
 const joined = { id: id(4), type:'club_invite_joined', actor_id: player, user_id: viewer,
     data: {club_id: club, referee_id: player, inviter_id: viewer, membership_status:'active'} };
 const queue = {id:ticket, user_id:player, club_id:club, inviter_id:viewer, invite_code:'ABC', ticket_status:'pending',
-    utm_source:'Referral', utm_campaign:'Friday Night', risk_level:'private' };
+    offer_type:'ticket35', utm_source:'Referral', utm_campaign:'Friday Night', risk_level:'private' };
 function db({ admin=true, fail='', tickets=[queue], issued=[], context={} }={}) {
     const calls = [];
     const tables = {
@@ -166,6 +166,10 @@ test('the current join renders the exact player, ticket and welcome links. Compl
     assert.ok(html.includes('welcomeNotice='+joined.id));
     assert.ok(html.includes('?ticket='+ticket+'#kings-club-tickets'));
     assert.ok(html.includes('Tournament Ticket') && html.includes('Pending'));
+    const promoHtml = render(await one(db({tickets:[{...queue, offer_type:null}]})));
+    assert.ok(promoHtml.includes('Promo Chips') && !promoHtml.includes('Tournament Ticket'));
+    const chipsHtml = render(await one(db({tickets:[{...queue, offer_type:'chips25'}]})));
+    assert.ok(chipsHtml.includes('Promo Chips') && !chipsHtml.includes('Tournament Ticket'));
     const sent=render({...active,welcomed:true});
     assert.ok(!sent.includes('Send Welcome') && sent.includes('Already Welcomed'));
     assert.ok(!render(await one(db({admin:false}))).includes('Open Ticket Queue'));

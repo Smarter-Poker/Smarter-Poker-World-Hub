@@ -11,18 +11,23 @@ const require = createRequire(import.meta.url);
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 const file = new URL('../src/world/HubCardNavigation.jsx', import.meta.url);
-const source = ts.transpileModule(readFileSync(file, 'utf8'), {
-    compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-}).outputText;
-const module = { exports: {} };
-vm.runInNewContext(source, {
-    module,
-    exports: module.exports,
-    require: name => name.endsWith('.module.css')
-        ? { __esModule: true, default: new Proxy({}, { get: (_, property) => property }) }
-        : createRequire(file)(name),
-});
-const { HubCardNavigation } = module.exports;
+function loadComponent(url) {
+    const source = ts.transpileModule(readFileSync(url, 'utf8'), {
+        compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
+    }).outputText;
+    const module = { exports: {} };
+    vm.runInNewContext(source, {
+        // Classic JSX, so a component file that needs no React import still renders.
+        React, module,
+        exports: module.exports,
+        require: name => name.endsWith('.module.css')
+            ? { __esModule: true, default: new Proxy({}, { get: (_, property) => property }) }
+            : name === './HubCarouselControls' ? loadComponent(new URL(name + '.jsx', url))
+                : createRequire(url)(name),
+    });
+    return module.exports;
+}
+const { HubCardNavigation } = loadComponent(file);
 const entryCards = orderWorldHubCards([
     ['news', 'Breaking News'], ['training', 'Training Games'], ['club-arena', 'Poker Arena'],
     ['social-media', 'Social Media'], ['bankroll-manager', 'Bankroll Manager'],
