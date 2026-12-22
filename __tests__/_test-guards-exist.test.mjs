@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import './vip-money-integrity-deadlock-and-alert-hardening.law.test.mjs';
+import './money-commerce-promo-iap-alert-suite.law.test.mjs';
 import './kings-club-ad-offer-autopayout.law.test.mjs';
 import './wave10-delivery-onetap-step2-hardening.law.test.mjs';
 import './email-verify-code-route.test.mjs';
