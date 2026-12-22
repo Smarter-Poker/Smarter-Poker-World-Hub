@@ -2077,10 +2077,10 @@ const nextConfig = {
       { source: '/rss.xml', destination: '/feed.xml', permanent: true },
       // Legacy Club Arena "Analyze with Jarvis" links point at /hub/jarvis;
       // route them cleanly into Personal Assistant Leak Finder (preserving query params).
-      { source: '/hub/jarvis', destination: '/hub/personal-assistant/leaks', permanent: false },
+      // `:path*` also matches the bare path, so neither needs a second rule.
+      // Vercel refuses a deployment above 2048 routes in total.
       { source: '/hub/jarvis/:path*', destination: '/hub/personal-assistant/leaks', permanent: false },
       // Legacy /hub/sandbox links route cleanly to the Personal Assistant Sandbox boundary.
-      { source: '/hub/sandbox', destination: '/hub/personal-assistant/sandbox', permanent: false },
       { source: '/hub/sandbox/:path*', destination: '/hub/personal-assistant/sandbox', permanent: false },
       // Retired Club JAQK page IDs still occur in previously shared posts.
       // Keep those backlinks on the same club's current social identity.
@@ -4764,14 +4764,6 @@ const nextConfig = {
         {
           source: '/legal/official-rules.md',
           destination: '/api/hub-tool-markdown?path=/legal/official-rules',
-        },
-        {
-          source: '/hub/home-games/in.md',
-          destination: '/api/hub-tool-markdown?path=/hub/home-games/in',
-        },
-        {
-          source: '/hub/home-games/near-me.md',
-          destination: '/api/hub-tool-markdown?path=/hub/home-games/near-me',
         },
         {
           source: '/hub/home-games/in/:state/:city.md',
