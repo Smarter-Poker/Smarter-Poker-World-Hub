@@ -1819,7 +1819,9 @@ jobs:
             npm install --no-save --no-audit --no-fund --ignore-scripts sharp@0.34 \
               || echo "::warning::could not install sharp; the avatar guard will say so and fail"
           fi
-          node --experimental-vm-modules --test \
+          # Node leaves one processor idle, which on a two-processor runner meant
+          # one file at a time: 12 minutes for this step alone (2026-12-22).
+          node --experimental-vm-modules --test --test-concurrency="$(nproc)" \
             __tests__/_test-guards-exist.test.mjs \
             __tests__/auth-routes-exist.test.mjs \
             __tests__/meta-oauth-pixel-hardening.law.test.mjs \
