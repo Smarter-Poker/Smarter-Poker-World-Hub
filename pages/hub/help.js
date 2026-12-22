@@ -10,6 +10,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
+import HubTrouble from '../../src/world/components/HubTrouble';
 import TutorialLibrary from '../../src/components/help/TutorialLibrary';
 import BusinessHubGuide from '../../src/components/help/BusinessHubGuide';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
@@ -194,6 +195,7 @@ export default function HelpPage() {
                 </section>
 
                 <TutorialLibrary />
+                <div style={{ padding: '0 20px' }}><HubTrouble source="help" /></div>
 
                 <BusinessHubGuide />
 

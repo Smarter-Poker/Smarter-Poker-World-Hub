@@ -1,6 +1,7 @@
 // Adapt the directory to the existing drawer and Ctrl/Cmd+K presentations.
 // Action results are commands, never guessed URLs such as /hub/club-commander.
 import { HUB_DESTINATIONS, getHubDestination, matchHubDestination, searchHubDestinations } from './navigation.mjs';
+import { HUB_TASKS } from './tasks.mjs';
 import { isAccountSettingsHref } from '../../config/fallbackMenuSafety.mjs';
 
 const byHref = new Map(HUB_DESTINATIONS.filter(d => d.href).map(d => [d.href, d]));
@@ -97,7 +98,19 @@ export function browseHubDirectory(hiddenIds = []) {
   return [...groups].map(([category, items]) => ({ category, items }));
 }
 
-export function searchHubOverlay(query, hiddenIds = [], cards = [], games = []) {
+const plain = text => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Tasks whose title holds every word typed, in English or the chosen language. */
+export function searchHubTasks(query, words = null) {
+  const typed = plain(typeof query === 'string' ? query : '').split(/[^\p{L}\p{N}]+/u).filter(word => word.length > 2);
+  if (!typed.length) return [];
+  return HUB_TASKS.filter(task => {
+    const title = plain(task.label + ' ' + (words?.tasks[task.id]?.[0] ?? ''));
+    return typed.every(word => title.includes(word));
+  });
+}
+
+export function searchHubOverlay(query, hiddenIds = [], cards = [], games = [], words = null) {
   const q = typeof query === 'string' ? query.trim().toLowerCase() : '';
   if (!q || q.length > 256) return [];
   const hidden = new Set(hiddenIds);
@@ -113,6 +126,10 @@ export function searchHubOverlay(query, hiddenIds = [], cards = [], games = []) 
     if (card && [card.id, card.label, card.description].some(text => matches(text, q))) {
       add(getHubDestination(card.id));
     }
+  }
+  // A player reading another language can type the words they see.
+  if (words && q.length > 2) {
+    for (const entry of HUB_DESTINATIONS) if (plain(words.about[entry.id] ?? '').includes(plain(q))) add(entry);
   }
   if (matches('News & Strategy', q)) add(getHubDestination('news'));
 

@@ -513,7 +513,7 @@ try {
       // Search, the view switch and Explore occupy their own space.
       const separate = (a, b) => a.right <= b.x + 1 || b.right <= a.x + 1 || a.bottom <= b.y + 1 || b.bottom <= a.y + 1;
       const posters = mainCards.map(card => ({ x: card.left, right: card.right, y: card.top, bottom: card.bottom }));
-      assert.equal(geometry.tools.length, 3);
+      assert.equal(geometry.tools.length, 4);
       assert.equal(geometry.explore.length, viewport.height > 600 ? 1 : 0);
       for (const control of [...geometry.tools, ...geometry.explore]) {
         assert.ok(control.width >= 44 && control.height >= 44, 'hub tools keep full touch targets');
@@ -568,7 +568,7 @@ try {
       const directory = page.getByRole('dialog', { name: 'Explore All Features' });
       await press(page.locator('[data-hub-explore]'));
       await directory.waitFor();
-      assert.equal(await directory.getByRole('heading', { level: 3 }).count(), 11, 'favorites and all ten categories are listed');
+      assert.equal(await directory.getByRole('heading', { level: 3 }).count(), 13, 'favorites, steps, display and all ten categories are listed');
       assert.ok(await directory.locator('[data-directory-item]').count() >= 77, 'every destination is listed');
       await page.screenshot({ path: join(evidence, casePrefix + '-directory.png') });
       const portrait = await directory.locator('header img').boundingBox();
@@ -588,8 +588,8 @@ try {
       await page.screenshot({ path: join(evidence, casePrefix + '-favorites.png') });
       await press(directory.getByRole('button', { name: 'My Account', exact: true }));
       await page.waitForFunction(() => {
-        const headings = [...document.querySelectorAll('[data-hub-directory-list] h3')];
-        const box = headings.at(-1).getBoundingClientRect();
+        const heading = [...document.querySelectorAll('[data-hub-directory-list] h3')].find(node => node.textContent === 'My Account');
+        const box = heading.getBoundingClientRect();
         return box.top < innerHeight && box.bottom > 0;
       });
       // The phone Back gesture closes the directory and keeps the Hub.
@@ -653,6 +653,53 @@ try {
       assert.ok(Math.abs(await grid.evaluate(el => el.scrollTop) - scrolled) < 4, 'Back keeps the place in the grid');
       await page.reload();
       await grid.waitFor();
+      // What's This? explains a card, never opens it, until the player says Open.
+      await press(page.getByRole('button', { name: "What's This?" }));
+      await press(grid.locator('[data-hub-grid-card="bankroll-manager"]'));
+      const explained = page.locator('[data-hub-explained]');
+      await explained.getByText('Track Your Sessions And Results').waitFor();
+      assert.equal(new URL(page.url()).pathname, '/hub');
+      const explainedBox = await explained.boundingBox();
+      assert.ok(explainedBox.x >= 0 && explainedBox.x + explainedBox.width <= viewport.width && explainedBox.y + explainedBox.height <= viewport.height, 'the explanation fits the screen');
+      await page.screenshot({ path: join(evidence, casePrefix + '-whats-this.png') });
+      await press(explained.getByRole('button', { name: 'Open', exact: true }));
+      await page.waitForURL(url => url.pathname === '/hub/bankroll-manager');
+      await page.goBack();
+      await grid.waitFor();
+      await press(page.getByRole('button', { name: "What's This?" }));
+      await page.keyboard.press('Escape');
+      await page.locator('[data-hub-explaining]').waitFor({ state: 'detached' });
+
+      // Steps, languages, text size and the simple Hub.
+      await press(page.getByRole('button', { name: 'Search Smarter.Poker' }));
+      await field.fill('join a club');
+      await press(directory.locator('[data-hub-task="join-a-club"] summary'));
+      await directory.getByText('Type The Club Code You Were Sent.').waitFor();
+      await page.screenshot({ path: join(evidence, casePrefix + '-steps.png') });
+      await field.fill('');
+      await press(directory.locator('[data-hub-trouble] summary'));
+      await press(directory.getByRole('button', { name: 'I Cannot Find A Feature' }));
+      await directory.getByText('Type What You Want To Do In The Search Box').waitFor();
+      const display = directory.locator('[data-hub-display-panel]');
+      await press(display.getByRole('button', { name: 'Largest' }));
+      await press(display.getByRole('button', { name: 'Español' }));
+      await directory.getByRole('heading', { name: '¿Qué estás buscando?' }).waitFor();
+      assert.equal(await directory.getAttribute('lang'), 'es');
+      assert.ok(await directory.locator('[data-hub-directory-list]').evaluate(el => el.scrollWidth - el.clientWidth) <= 1, 'the largest text never scrolls sideways');
+      await page.screenshot({ path: join(evidence, casePrefix + '-spanish-largest.png') });
+      await press(display.getByRole('switch', { name: /Hub sencillo/ }));
+      await press(directory.getByRole('button', { name: 'Cerrar', exact: true }));
+      await directory.waitFor({ state: 'detached' });
+      await page.locator('[data-hub-grid="simple"]').getByText('Registra tus sesiones y resultados').waitFor();
+      await page.screenshot({ path: join(evidence, casePrefix + '-simple.png') });
+      await page.goto(new URL('/hub?panel=display', page.url()).href);
+      await display.waitFor();
+      assert.equal(new URL(page.url()).search, '', 'the address is cleaned so Back cannot reopen it');
+      await press(display.getByRole('button', { name: 'English' }));
+      await press(display.getByRole('button', { name: 'Normal' }));
+      await press(directory.getByRole('button', { name: 'Close', exact: true }));
+      await directory.waitFor({ state: 'detached' });
+      results.push({ case: activeCase, scenario: 'explanations, steps, languages, largest text and the simple Hub', status: 'passed' });
       await press(page.getByRole('button', { name: 'Carousel View' }));
       await page.locator('[data-hub-section="home"]').waitFor();
       await page.evaluate(() => { localStorage.clear(); sessionStorage.setItem('sp_guest_conversion_bar_dismissed_v1', '1'); });
