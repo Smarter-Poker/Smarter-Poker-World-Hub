@@ -45,6 +45,38 @@ export default async function handler(req, res) {
 
     const offer = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
     if (!offer) {
+      // Also surface pending Facebook/ad promo offers waiting on phone verification so
+      // half-verified signups see a 1-tap "Verify Phone To Unlock Your 25 Free Chips" banner.
+      const [{ data: promoOffer }, { data: prof }] = await Promise.all([
+        supabase
+          .from('club_invite_promo_offers')
+          .select('id, offer_type, amount, invite_code, status')
+          .eq('user_id', user.id)
+          .eq('status', 'pending')
+          .maybeSingle(),
+        supabase
+          .from('profiles')
+          .select('phone_verified')
+          .eq('id', user.id)
+          .maybeSingle(),
+      ]);
+      if (promoOffer && prof?.phone_verified !== true) {
+        const promoChips = Number(promoOffer.amount || (promoOffer.offer_type === 'ticket35' ? 35 : 25));
+        const promoCode = String(promoOffer.invite_code || 'ZG9YGMZ');
+        return res.status(200).json({
+          success: true,
+          hasOffer: true,
+          requiresPhoneVerify: true,
+          offerType: promoOffer.offer_type || 'chips25',
+          offerId: promoOffer.id,
+          chips: promoChips,
+          clubName: 'KINGS CLUB',
+          clubCode: 25450,
+          clubLobbyUrl: '/hub/club-arena/clubs/a41434bb-8d0c-400a-8f0d-e8b3d65afed4?welcome=chips',
+          inviteCode: promoCode,
+          claimUrl: '/hub/verify-phone',
+        });
+      }
       return res.status(200).json({ success: true, hasOffer: false });
     }
 

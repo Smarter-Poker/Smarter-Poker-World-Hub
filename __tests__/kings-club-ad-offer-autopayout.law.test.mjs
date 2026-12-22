@@ -252,7 +252,7 @@ test('attemptKingsClubAdOfferAutoPayout invokes RPC, sends player confirmation, 
   assert.equal(emails.length, 1);
   assert.match(emails[0].subject, /35 Free KINGS CLUB Tournament Ticket/);
   assert.deepEqual(ownerNotices, []);
-  assert.equal(rpcCalls.length, 1);
+  assert.deepEqual(rpcCalls.map((c) => c.name), ['fn_claim_kings_club_ad_offer', 'fn_get_or_create_conversation']);
 
   const sweep = await runKingsClubAdOfferSweep(fakeDb, { limit: 25 });
   assert.equal(sweep.expiredCount, 2);
@@ -956,4 +956,63 @@ test('LAW: Promo funnel hardening — auth email sync, Welcome Promo copy, alrea
   const healthSignupSrc = readRepo('pages/api/health/signup.js');
   assert.match(healthSignupSrc, /pendingPhoneVerify24h/);
   assert.match(healthSignupSrc, /walletLowWarning/);
+
+  // 5. V3 funnel upgrades: in-app phone-verify unlock banner, 1-click Join Card admin buttons,
+  //    idempotent KingFish welcome Messenger DM, and hashed-PII Lookalike seed export.
+  const myOfferSrc = readRepo('pages/api/club-arena/my-pending-chip-offer.js');
+  assert.match(myOfferSrc, /requiresPhoneVerify: true/);
+  assert.match(myOfferSrc, /claimUrl: '\/hub\/verify-phone'/);
+
+  const bannerSrc = readRepo('src/components/seo/KingsClubOfferBanner.jsx');
+  assert.match(bannerSrc, /Verify Phone To Unlock/);
+  assert.match(bannerSrc, /Verify Phone & Unlock/);
+
+  const joinActionsSrc = readRepo('src/components/notifications/JoinNoticeActions.jsx');
+  assert.match(joinActionsSrc, /\/api\/admin\/host-ticket-action/);
+  assert.match(joinActionsSrc, /Mark Already Paid/);
+
+  const { openKingFishWelcomeThread, buildHighIntentLookalikeSeed } = await import('../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+  let insertedMsg = null;
+  const dmMock = {
+    async rpc(name) {
+      assert.equal(name, 'fn_get_or_create_conversation');
+      return { data: { success: true, conversation_id: 'conv-1', created: true }, error: null };
+    },
+    from(table) {
+      assert.equal(table, 'social_messages');
+      return {
+        select() { return this; },
+        eq() { return this; },
+        limit: async () => ({ data: [] }),
+        insert: async (row) => { insertedMsg = row; return { error: null }; },
+      };
+    },
+  };
+  const dmRes = await openKingFishWelcomeThread(dmMock, { userId: 'player-1', offerType: 'chips25', offerSource: 'facebook_welcome_default' });
+  assert.equal(dmRes.sent, true);
+  assert.match(insertedMsg?.content || '', /25 Free Welcome Promo Chips/);
+
+  const seedMock = {
+    from(table) {
+      if (table === 'club_invite_promo_offers') {
+        return {
+          select() { return this; },
+          eq() { return this; },
+          order() { return this; },
+          limit: async () => ({
+            data: [{ user_id: 'u-1', offer_type: 'chips25', email_sha256: 'ehash', phone_sha256: 'phash', claimed_at: '2026-12-22T01:00:00Z' }],
+          }),
+        };
+      }
+      return {
+        select() { return this; },
+        in() { return this; },
+        gte: async () => ({ data: [{ id: 'u-1', total_hands_played: 25 }] }),
+      };
+    },
+  };
+  const seed = await buildHighIntentLookalikeSeed(seedMock, { minHands: 10 });
+  assert.equal(seed.length, 1);
+  assert.equal(seed[0].email_sha256, 'ehash');
+  assert.equal(seed[0].hands_played, 25);
 });
