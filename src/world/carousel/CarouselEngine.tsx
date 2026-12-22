@@ -11,6 +11,7 @@ import { Group } from 'three';
 import { POKER_IQ_ORBS, OrbConfig } from '../../orbs/manifest/registry';
 import { openingCardIndex } from '../hubReturnPosition.mjs';
 import { getPortalFrameUrl } from '../portalFrame.js';
+import { PORTAL_PERSPECTIVE, portalDeck, portalPose } from '../portalDeck.mjs';
 import { ArenaPortalFrame, OrbCore } from './OrbCore';
 
 
@@ -40,6 +41,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
     const lastX = useRef(0);
     const velocityX = useRef(0);
     const lastTime = useRef(0);
+    const draggedCards = useRef(0);
 
     // Intro animation disabled - cards appear immediately
     const [introProgress, setIntroProgress] = useState(1);
@@ -84,7 +86,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
         return () => { stepRef.current = null; };
     }, [stepRef]);
 
-    const { size, gl, viewport } = useThree();
+    const { size, gl, viewport, camera } = useThree();
 
     // Attach native touch/mouse handlers to canvas for reliable mobile swipe
     useEffect(() => {
@@ -97,6 +99,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
             lastX.current = clientX;
             lastTime.current = Date.now();
             velocityX.current = 0;
+            draggedCards.current = 0;
             canvas.style.cursor = 'grabbing';
         };
 
@@ -115,6 +118,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
             // Sensitivity scales with screen width for consistent feel
             const sensitivity = 0.003 * (1000 / size.width);
             const scrollDelta = -deltaX * sensitivity;
+            draggedCards.current += scrollDelta;
 
             setScrollPosition(prev => prev + scrollDelta);
             setTargetPosition(prev => prev + scrollDelta);
@@ -127,6 +131,15 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
             if (!isDragging.current) return;
             isDragging.current = false;
             canvas.style.cursor = 'default';
+
+            // On a phone the home entrances snap exactly one card per slide
+            // (owner, 2026-12-22). Momentum on three cards could spin back to the start.
+            if (portalLayout && isMobile) {
+                const dragged = draggedCards.current;
+                const step = Math.abs(dragged) > 0.12 ? Math.sign(dragged) : 0;
+                setTargetPosition(prev => Math.round(prev - dragged) + step);
+                return;
+            }
 
             // Apply momentum based on velocity
             const absVelocity = Math.abs(velocityX.current);
@@ -186,7 +199,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
             canvas.removeEventListener('touchend', onTouchEnd);
             canvas.removeEventListener('touchcancel', onTouchEnd);
         };
-    }, [gl.domElement, size.width]);
+    }, [gl.domElement, size.width, portalLayout, isMobile]);
 
     // Track index changes and notify parent
     useEffect(() => {
@@ -235,8 +248,10 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
 
     // Fit the complete 2:3 art inside the area between the unchanged header
     // and recent row. Use the same pixel limits as the DOM carousel fallback.
+    // Phones have no arrow row (owner, 2026-12-22), so the art takes that space.
     const compactStage = size.height <= 240;
-    const availableCardHeight = size.height - (compactStage ? 16 : 80);
+    const noArrowRow = compactStage || isMobile;
+    const availableCardHeight = size.height - (noArrowRow ? 16 : 80);
     const cardWidth = portalLayout ? Math.max(1, Math.min(
         isMobile ? 320 : 440,
         size.width * (isMobile ? 0.70 : 0.30),
@@ -251,13 +266,37 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
     const minScale = maxScale * 0.4375;
     const spacing = maxScale * (portalLayout ? 1.05 : isMobile ? 0.5625 : 0.6875);
     // Lift the art clear of the lower arrow bar, exactly as the DOM carousel does.
-    const verticalOffset = compactStage ? 0 : 32 * viewport.height / Math.max(size.height, 1);
+    const verticalOffset = noArrowRow ? 0 : 32 * viewport.height / Math.max(size.height, 1);
+    // Phones turn the home neighbours toward Arena, exactly as the DOM carousel
+    // does. Squeezing each card's depth gives this camera the same gentle
+    // perspective as the stylesheet's, so both renderers land on the same pixels.
+    const unitsPerPixel = viewport.width / Math.max(size.width, 1);
+    const deck = portalLayout && isMobile ? portalDeck(size.width, size.height) : null;
+    const depthSqueeze = deck ? camera.position.z / unitsPerPixel / PORTAL_PERSPECTIVE : 1;
 
     return (
         <group ref={groupRef} position={[0, verticalOffset, 0]}>
             {visibleOrbs.map(({ config, offset }) => {
                 const absOffset = Math.abs(offset);
                 const frameUrl = getPortalFrameUrl(allOrbs, portalLayout, config.id);
+                const select = {
+                    onClick: (e) => { e.stopPropagation(); handleOrbClick(config.id); },
+                    onPointerEnter: () => { gl.domElement.style.cursor = 'pointer'; },
+                    onPointerLeave: () => { if (!isDragging.current) gl.domElement.style.cursor = 'default'; },
+                };
+                if (deck) {
+                    const pose = portalPose(deck, offset, size.width);
+                    return (
+                        <group key={config.id} position={[pose.x * unitsPerPixel, 0, 0]} {...select}>
+                            <group scale={[1, 1, depthSqueeze]}>
+                                <group rotation={[0, pose.angle, 0]} scale={deck.card * pose.scale * unitsPerPixel}>
+                                    <OrbCore stationary imageUrl={config.imageUrl} scale={config.scale} />
+                                    {frameUrl && <ArenaPortalFrame imageUrl={frameUrl} />}
+                                </group>
+                            </group>
+                        </group>
+                    );
+                }
 
                 // SINGLE SMOOTH FORMULA - Consistent spacing throughout rotation
                 // No jumps, no overlap, completely fluid
@@ -286,18 +325,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, returnCardId, on
                         ]}
                         scale={(portalLayout ? maxScale : scale) * (0.1 + introProgress * 0.9)}
                         rotation={[0, (1 - introProgress) * Math.PI * 2, 0]}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            handleOrbClick(config.id);
-                        }}
-                        onPointerEnter={() => {
-                            gl.domElement.style.cursor = 'pointer';
-                        }}
-                        onPointerLeave={() => {
-                            if (!isDragging.current) {
-                                gl.domElement.style.cursor = 'default';
-                            }
-                        }}
+                        {...select}
                     >
                         <OrbCore
                             stationary={portalLayout}
