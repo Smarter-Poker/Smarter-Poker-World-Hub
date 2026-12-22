@@ -295,6 +295,17 @@ export default function DailyTournamentFilterHubPage({
   const jsonLd = [
     {
       '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: cfg.heading,
+      description: cfg.description,
+      url: pageUrl,
+      datePublished: '2026-01-01',
+      dateModified: updatedDate || new Date().toISOString().slice(0, 10),
+      inLanguage: 'en-US',
+      isAccessibleForFree: true,
+    },
+    {
+      '@context': 'https://schema.org',
       '@type': 'ItemList',
       name: cfg.heading,
       url: pageUrl,
@@ -356,6 +367,16 @@ export default function DailyTournamentFilterHubPage({
           <p style={{ fontSize: 15, lineHeight: 1.6, color: '#cbd5e1', margin: '0 0 16px' }}>
             {cfg.lead}
           </p>
+          {events[0] && (
+            <div style={{ background: '#06101f', border: '1px solid rgba(52, 211, 153, 0.4)', padding: '10px 14px', marginBottom: 16, fontSize: 13.5, color: '#e2e8f0' }}>
+              <strong style={{ color: '#34d399' }}>Updated Today ({updatedDate}):</strong>{' '}
+              Top Featured Event:{' '}
+              <Link href={`/hub/venues/${events[0].venueId}`} style={{ color: '#00d4ff', fontWeight: 800, textDecoration: 'none' }}>
+                {events[0].buyIn > 0 ? `$${events[0].buyIn} ` : ''}{events[0].tournamentName} At {events[0].venueName}
+              </Link>
+              {events[0].guaranteed > 0 ? ` ($${events[0].guaranteed.toLocaleString()} GTD)` : ''}
+            </div>
+          )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
             <div style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.2)', padding: '10px 14px' }}>
               <div style={{ fontSize: 20, fontWeight: 800, color: '#00d4ff' }}>{totalMatched.toLocaleString()}</div>

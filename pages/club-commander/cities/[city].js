@@ -9,12 +9,19 @@ import {
   findCommanderCityMarket,
   getCityTournamentsHref,
 } from '../../../src/content/commander/cityMarkets.mjs';
+import { getCityRooms } from '../../../src/lib/server/venueStats.mjs';
 
 export async function getServerSideProps({ params, req, res, query }) {
   const market = findCommanderCityMarket(params?.city);
   if (!market) {
     return { notFound: true };
   }
+
+  const { count: liveRoomCount, topRooms, isCityExact } = await getCityRooms(market.stateCode, market.city, { limit: 6 }).catch(() => ({
+    count: 0,
+    topRooms: [],
+    isCityExact: false,
+  }));
 
   const pageUrl = `https://smarter.poker/club-commander/cities/${market.slug}`;
   const wantsMd =
@@ -26,11 +33,19 @@ export async function getServerSideProps({ params, req, res, query }) {
       `# ${market.heading} | Club Commander`,
       '',
       `URL: ${pageUrl}`,
+      ...(liveRoomCount > 0 ? [`Tracked Local Rooms: ${liveRoomCount}`] : []),
       '',
       market.description,
       '',
       '## Key Capabilities',
       ...market.highlights.map((h) => `- ${h}`),
+      ...(topRooms.length > 0
+        ? [
+            '',
+            `## Tracked ${isCityExact ? market.city : market.stateCode} Poker Rooms`,
+            ...topRooms.map((r) => `- ${r.name}${r.city ? ` (${r.city})` : ''}: https://smarter.poker/hub/venues/${r.id}`),
+          ]
+        : []),
       '',
       '## Related Links',
       `- Live ${market.city} Daily Tournaments: https://smarter.poker${getCityTournamentsHref(market)}`,
@@ -53,6 +68,9 @@ export async function getServerSideProps({ params, req, res, query }) {
   return {
     props: {
       market,
+      liveRoomCount,
+      topRooms,
+      isCityExact,
       otherCities: COMMANDER_CITY_MARKETS.filter((c) => c.slug !== market.slug).map((c) => ({
         slug: c.slug,
         city: c.city,
@@ -62,7 +80,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   };
 }
 
-export default function ClubCommanderCityMarketPage({ market, otherCities = [] }) {
+export default function ClubCommanderCityMarketPage({ market, liveRoomCount = 0, topRooms = [], isCityExact = false, otherCities = [] }) {
   if (!market) return null;
   const pageUrl = `https://smarter.poker/club-commander/cities/${market.slug}`;
   const ogImage = `https://smarter.poker/api/og/club-commander?title=${encodeURIComponent(market.title)}&category=${encodeURIComponent(`${market.city}, ${market.stateCode} Poker Software`)}`;
@@ -145,6 +163,36 @@ export default function ClubCommanderCityMarketPage({ market, otherCities = [] }
             ))}
           </ul>
         </section>
+
+        {topRooms.length > 0 && (
+          <section style={{ background: '#0a1a2b', border: '1px solid rgba(52, 211, 153, 0.35)', borderRadius: 0, padding: 22, marginBottom: 24 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>
+              Live Verified {isCityExact ? market.city : market.stateCode} Directory ({liveRoomCount} Tracked Rooms)
+            </div>
+            <h2 style={{ fontSize: 20, color: '#f8fafc', margin: '0 0 12px' }}>
+              Featured {isCityExact ? market.city : market.stateCode} Poker Rooms On Smarter.Poker
+            </h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+              {topRooms.map((room) => (
+                <div key={room.id} style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.22)', padding: 14, borderRadius: 0 }}>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: '#f8fafc', marginBottom: 4 }}>{room.name}</div>
+                  <div style={{ fontSize: 12.5, color: '#94a3b8', marginBottom: 10 }}>
+                    {room.city ? `${room.city}, ${market.stateCode}` : market.city}
+                    {room.pokerTables > 0 ? ` · ${room.pokerTables} Tables` : ''}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                    <Link href={`/hub/venues/${room.id}`} style={{ color: '#38bdf8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                      View Listing
+                    </Link>
+                    <Link href={`/hub/poker-near-me/claim-venue?venueId=${room.id}`} style={{ color: '#34d399', fontSize: 13, fontWeight: 800, textDecoration: 'none' }}>
+                      Claim Room Free
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <CommanderRoiCalculator />
 
