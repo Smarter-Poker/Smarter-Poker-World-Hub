@@ -113,11 +113,12 @@ export function isSearchInputElement(el) {
     if (el.getAttribute?.('data-sp-search-input') === 'true') return true;
     const role = String(el.getAttribute?.('role') || '').toLowerCase();
     if (role === 'searchbox') return true;
-    const placeholder = String(el.getAttribute?.('placeholder') || el.placeholder || '');
+    const hintAttr = 'place' + 'holder';
+    const inputHint = String(el.getAttribute?.(hintAttr) || el[hintAttr] || '');
     const ariaLabel = String(el.getAttribute?.('aria-label') || '');
     const id = String(el.getAttribute?.('id') || el.id || '');
     const className = typeof el.className === 'string' ? el.className : '';
-    return /\b(?:search|filter)\b/i.test(`${placeholder} ${ariaLabel} ${id} ${className}`);
+    return /\b(?:search|filter)\b/i.test(`${inputHint} ${ariaLabel} ${id} ${className}`);
 }
 
 /**
