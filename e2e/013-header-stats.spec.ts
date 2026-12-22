@@ -13,6 +13,7 @@
 // technical debt — not blocking Phase 1 gate.
 
 const { test, expect } = require('@playwright/test');
+const { typePassword } = require('./fixtures/typePassword');
 
 // Test credentials — left in source as documentation of intended wiring
 // but suite is skipped below. DO NOT run these against production.
@@ -25,7 +26,7 @@ test.describe.skip('Header Profile Data (requires seeded fixture user)', () => {
         // Login first
         await page.goto('/auth/login');
         await page.fill('input[type="email"]', TEST_EMAIL);
-        await page.fill('input[type="password"]', TEST_PASSWORD);
+        await typePassword(page.locator('input[type="password"]'), TEST_PASSWORD);
         await page.click('button[type="submit"]');
 
         // Wait for redirect to hub

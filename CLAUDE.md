@@ -905,9 +905,10 @@ GitHub's environment to execute:
   `__tests__/academy-nightly-diagnosis.test.mjs`.
 
 - `hub-live-check.yml` — every four hours at :41 UTC, opens the published World
-  Hub signed in as the platform service account, read-only, and raises one
-  GitHub issue labelled `hub-live` while it fails. It needs a browser and the
-  test-account secrets, which Open Claw does not hold. Added 2026-12-22 (owner:
+  Hub signed in as the isolated player `vip-menu@probe.smarter.poker` (no
+  password; one minted session), read-only, and raises one GitHub issue
+  labelled `hub-live` while it fails. It needs a browser and issue access,
+  which Open Claw does not hold. Added 2026-12-22 (owner:
   alert if the Hub, search or the tour breaks). Pinned by
   `__tests__/hub-my-games.test.mjs`.
 - `home-games-live-check.yml` — daily 19:23 UTC (13:23 Central standard),

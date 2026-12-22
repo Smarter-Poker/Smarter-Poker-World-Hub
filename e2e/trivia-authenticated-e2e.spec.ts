@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { typePassword } from './fixtures/typePassword';
 
 /**
  * Trivia Waves H-K conversion, offline, distribution and authenticated checks.
@@ -163,7 +164,7 @@ test.describe('Trivia Waves H-K Conversion, Group Quiz, Overlay & Auth E2E', () 
 
     await page.goto('/auth/login?redirect=/hub/trivia', { waitUntil: 'domcontentloaded' });
     await page.fill('input[type="email"]', email);
-    await page.fill('input[type="password"]', password);
+    await typePassword(page.locator('input[type="password"]'), password);
     await page.click('button[type="submit"]');
     await page.waitForURL(/\/hub\/trivia/, { timeout: 20000 });
 
