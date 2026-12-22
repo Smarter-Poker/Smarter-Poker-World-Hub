@@ -1226,7 +1226,7 @@ export const MENU_CONFIGS = {
     'help': (user, state, handlers) => ({
         menuItems: [
             createMenuItem.section('Help Center'),
-            createMenuItem.navigation('FAQ', '/hub/help', MenuIcons.help),
+            createMenuItem.navigation('FAQ', '/hub/help#faq', MenuIcons.help),
             // '#contact' used to resolve to nothing: pages/hub/help.js declared no
             // id attributes at all, so this opened the FAQ at the top —
             // indistinguishable from the FAQ row above it. help.js now carries

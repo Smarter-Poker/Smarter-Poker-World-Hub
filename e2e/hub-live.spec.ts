@@ -61,3 +61,14 @@ test('an ordinary account cannot read or change hub switches or reports', async 
   });
   for (const status of statuses) expect([401, 403]).toContain(status);
 });
+
+test('search is one tap from the menu on another page, and Help is short', async ({ page }) => {
+  await page.goto('/hub/help');
+  await expect(page.locator('[data-help-part]')).toHaveCount(4);
+  await page.getByRole('button', { name: /menu/i }).first().click();
+  await page.locator('[data-search-everywhere]').click();
+  const directory = page.locator('[data-hub-directory]');
+  await directory.getByRole('searchbox').fill('bankroll');
+  await directory.locator('[data-directory-item="hub-bankroll-manager"]').first().click();
+  await expect(page).toHaveURL(/bankroll-manager/, { timeout: 45_000 });
+});

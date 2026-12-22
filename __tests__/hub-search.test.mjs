@@ -22,7 +22,8 @@ function load(path, dependencies = {}) {
   });
   const exports = {};
   vm.runInThisContext('(function(exports, require) {' + outputText + '\n})', { filename: path })(
-    exports, id => Object.hasOwn(dependencies, id) ? dependencies[id] : require(id));
+    exports, id => Object.hasOwn(dependencies, id) ? dependencies[id]
+      : ['./HubLookingFor', './SearchEverywhereRow'].includes(id) ? { __esModule: true, default: () => null } : require(id));
   return exports;
 }
 

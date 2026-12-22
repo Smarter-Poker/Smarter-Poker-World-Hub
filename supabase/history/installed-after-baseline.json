@@ -2695,6 +2695,12 @@
       "sha256": "aea29139fd01b9c7b94f4a108395eea4a783b9a3b4820fe0de717651b5a04509",
       "installedVersion": "20261222012124",
       "installedName": "home_game_saved_search_alerts"
+    },
+    {
+      "path": "supabase/migrations/20261222153926_hub_looking_for.sql",
+      "sha256": "bcb508cdb35b032ecbc537e89b94531beca270a8820fa5e5aeb04d295dd88931",
+      "installedVersion": "20261222153926",
+      "installedName": "hub_looking_for"
     }
   ]
 }

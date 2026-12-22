@@ -36,6 +36,7 @@ import { RecentWorldCards } from './RecentWorldCards';
 import { useHubGames } from '../hooks/useHubGames';
 import { useHubSwitches } from '../hooks/useHubSwitches';
 import { gamesStrip } from '../lib/hub/myGames.mjs';
+import { OPEN_SEARCH } from '../lib/hub/openSearch.mjs';
 import { hubNightCard } from '../lib/home-games/tonightCard.mjs';
 import { HubTools, ExploreButton } from './HubTools';
 import { HubCardGrid } from './HubCardGrid';
@@ -345,7 +346,13 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
     // ═══════════════════════════════════════════════════════════════════════
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [openPanel, setOpenPanel] = useState<string | null>(null);
-    const closeSearch = useCallback(() => { setIsSearchOpen(false); setOpenPanel(null); }, []);
+    const [startQuery, setStartQuery] = useState('');
+    const closeSearch = useCallback(() => { setIsSearchOpen(false); setOpenPanel(null); setStartQuery(''); }, []);
+    useEffect(() => {
+        const open = (event: Event) => { setStartQuery((event as CustomEvent).detail?.query || ''); setIsSearchOpen(true); };
+        window.addEventListener(OPEN_SEARCH, open);
+        return () => window.removeEventListener(OPEN_SEARCH, open);
+    }, []);
     // Read after mount so the server and first client render agree.
     const [savedView, setHubView] = useState('carousel');
     const isOn = useHubSwitches();
@@ -369,8 +376,8 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
     const requestedPanel = router.isReady ? router.query?.panel : undefined;
     useEffect(() => {
         if (!router.isReady) return;
-        if (requestedPanel === 'display') {
-            pendingPanel = 'display';
+        if (requestedPanel === 'display' || requestedPanel === 'search') {
+            pendingPanel = requestedPanel;
             const { panel, ...query } = router.query;
             router.replace({ pathname: '/hub', query }, undefined, { shallow: true, scroll: false });
             return;
@@ -378,7 +385,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
         // Open from the cleaned address itself, not from the replace promise: on
         // a first load Next is still settling and that promise can outlive us.
         if (!pendingPanel) return;
-        setOpenPanel(pendingPanel);
+        setOpenPanel(pendingPanel === 'search' ? null : pendingPanel);
         setIsSearchOpen(true);
         pendingPanel = null;
     }, [router.isReady, requestedPanel]);
@@ -1052,7 +1059,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
                 OVERLAYS — Search, Live Help (highest z-index)
                 ═══════════════════════════════════════════════════════════════ */}
                 <HubErrorBoundary name="Search Overlay" fallback={<></>}>
-                    <SearchOverlay isOpen={isSearchOpen} onClose={closeSearch} panel={openPanel} onExplain={() => setExplaining(true)} />
+                    <SearchOverlay isOpen={isSearchOpen} onClose={closeSearch} panel={openPanel} startQuery={startQuery} onExplain={() => setExplaining(true)} />
                 </HubErrorBoundary>
 
                 {/* Live Help Panel - DISABLED per user request (no Jarvis/Geeves popups)

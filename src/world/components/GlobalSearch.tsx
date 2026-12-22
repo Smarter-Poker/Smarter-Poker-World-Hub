@@ -28,6 +28,7 @@ import { useHubDisplay } from '../../hooks/useHubDisplay';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import { guideForPage, watchGuide } from '../../tutorials/pageGuideRoutes.mjs';
 import HubDisplayPanel from './HubDisplayPanel';
+import HubLookingFor from './HubLookingFor';
 import HubTrouble from './HubTrouble';
 import styles from './HubDirectory.module.css';
 
@@ -47,6 +48,8 @@ interface SearchOverlayProps {
     /** Open already scrolled to one part, such as the display settings. */
     panel?: string | null;
     onExplain?: () => void;
+    /** Words the player already typed somewhere else, such as the menu. */
+    startQuery?: string;
 }
 
 const HUB_CARDS = [TOKE_TRACKER_ORB, COMMANDER_ORB, ...POKER_IQ_ORBS];
@@ -74,7 +77,7 @@ const Glass = () => (
     </svg>
 );
 
-export function SearchOverlay({ isOpen, onClose, panel = null, onExplain }: SearchOverlayProps) {
+export function SearchOverlay({ isOpen, onClose, panel = null, onExplain, startQuery = '' }: SearchOverlayProps) {
     const router = useRouter();
     const [query, setQuery] = useState('');
     const dialog = useRef<HTMLDialogElement>(null);
@@ -170,13 +173,14 @@ export function SearchOverlay({ isOpen, onClose, panel = null, onExplain }: Sear
             return;
         }
         selecting.current = false;
+        if (startQuery) setQuery(startQuery);
         const element = dialog.current;
         // The native dialog owns focus, Escape and the page behind it.
         if (element && !element.open) element.showModal();
         // Do not raise a phone keyboard over the list the player came to browse.
         if (window.matchMedia?.('(pointer: fine)').matches) inputRef.current?.focus();
         if (panel) showPart('#hub-directory-' + panel);
-    }, [isOpen, panel]);
+    }, [isOpen, panel, startQuery]);
 
     if (!isOpen) return null;
 
@@ -288,6 +292,7 @@ export function SearchOverlay({ isOpen, onClose, panel = null, onExplain }: Sear
                             <p>{t('another')}</p>
                             <button type="button" onClick={() => setQuery('')}>{t('everything')}</button>
                             <button type="button" onClick={() => leave(() => { rememberHelpOrigin('/hub/help'); router.push('/hub/help'); })}>{t('help')}</button>
+                            <HubLookingFor key={query.trim()} words={words} start={query.trim()} />
                             <HubTrouble words={words} source="search" />
                         </div>
                     )}

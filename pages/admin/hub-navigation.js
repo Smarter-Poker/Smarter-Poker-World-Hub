@@ -94,6 +94,11 @@ export default function HubNavigationReport() {
       {data && <>
         <Switches />
         <Ranking title="Where Players Say They Are Stuck" rows={data.trouble} />
+        <section className={styles.panel}>
+          <h2>What Players Were Looking For</h2>
+          <p>Sent By Choice After A Search Found Nothing. No Account Is Attached.</p>
+          {data.notes?.length ? <ul>{data.notes.map((note, index) => <li key={index}>{note.words} <small>{note.day}</small></li>)}</ul> : <p>Nothing Sent Yet.</p>}
+        </section>
         <Ranking title="Most Opened Features" rows={data.opened} />
         <Ranking title="How They Got There" rows={data.sources.map(row => ({ ...row, name: SOURCES[row.name] || row.name }))} />
         <Ranking title="Steps Players Asked For" rows={data.tasks} />

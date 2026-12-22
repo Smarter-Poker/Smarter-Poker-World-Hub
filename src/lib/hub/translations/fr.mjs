@@ -171,4 +171,9 @@ new-0|Entraînez-vous à une vraie table contre l’ordinateur
 new-1|Suivez des étapes simples pour les questions les plus fréquentes
 new-2|Touchez n’importe quoi sur votre Hub pour savoir à quoi il sert
 new-3|Choisissez langue, taille du texte et un Hub plus simple
+lookTitle|Que cherchiez-vous ?
+lookHint|Dites-le en quelques mots. N'indiquez ni nom ni information personnelle.
+lookSend|Envoyer
+lookThanks|Merci. Nous lisons chaque message.
+lookFailed|L'envoi a échoué. Veuillez réessayer.
 `);

@@ -32,11 +32,12 @@
  * popup shows the feed rather than a second copy of the app's chrome.
  */
 
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
 import FullScreenPageOverlay from './FullScreenPageOverlay';
 import { usePageOverlayStore } from '../../stores/pageOverlayStore';
+import { OPEN_SEARCH, hubOwnsSearch } from '../../lib/hub/openSearch.mjs';
 
 /**
  * NOTIFICATIONS RENDERS NATIVELY, NOT IN A FRAME (2026-09-02).
@@ -60,6 +61,9 @@ const HubNotificationsFeed = dynamic(
   { ssr: false }
 );
 
+// Search reaches every page, and costs a page nothing until it is asked for.
+const SearchOverlay = dynamic(() => import('../../world/components/GlobalSearch'), { ssr: false });
+
 export default function GlobalPageOverlay() {
   const router = useRouter();
   const overlayPage = usePageOverlayStore((s) => s.overlayPage);
@@ -67,6 +71,15 @@ export default function GlobalPageOverlay() {
   const overlayTitle = usePageOverlayStore((s) => s.overlayTitle);
   const closeOverlay = usePageOverlayStore((s) => s.closeOverlay);
   const setNotifClearedCount = usePageOverlayStore((s) => s.setNotifClearedCount);
+  const [search, setSearch] = useState(/** @type {{query: string}|null} */ (null));
+  const closeSearch = useCallback(() => setSearch(null), []);
+  useEffect(() => {
+    const open = (event) => {
+      if (!hubOwnsSearch(window.location.pathname)) setSearch({ query: event.detail?.query || '' });
+    };
+    window.addEventListener(OPEN_SEARCH, open);
+    return () => window.removeEventListener(OPEN_SEARCH, open);
+  }, []);
 
   // Opening the feed preserves the current page. Following a notification
   // must reveal its destination once navigation succeeds, including invoice
@@ -113,7 +126,8 @@ export default function GlobalPageOverlay() {
     [setNotifClearedCount]
   );
 
-  return (
+  return (<>
+    {search && <SearchOverlay isOpen onClose={closeSearch} startQuery={search.query} />}
     <FullScreenPageOverlay
       isOpen={!!overlayPage}
       onClose={closeOverlay}
@@ -125,5 +139,5 @@ export default function GlobalPageOverlay() {
         <HubNotificationsFeed embedded onNotifCleared={handleNotifCleared} />
       ) : null}
     </FullScreenPageOverlay>
-  );
+  </>);
 }

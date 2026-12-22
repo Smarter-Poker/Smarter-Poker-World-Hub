@@ -171,4 +171,9 @@ new-0|Practica en una mesa real contra la computadora
 new-1|Sigue pasos sencillos para lo que más preguntan los jugadores
 new-2|Toca cualquier cosa en tu Hub para saber qué hace
 new-3|Elige tu idioma, el tamaño del texto y un Hub más sencillo
+lookTitle|¿Qué estabas buscando?
+lookHint|Cuéntanos en pocas palabras. No incluyas nombres ni datos personales.
+lookSend|Enviar
+lookThanks|Gracias. Leemos todos los mensajes.
+lookFailed|No se pudo enviar. Inténtalo de nuevo.
 `);
