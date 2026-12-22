@@ -323,6 +323,9 @@ export default function PlayerHomeGamesHub() {
                   placeholder="Search By City, Game Type, Or Host..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                   className="cmd-input pl-12"
                 />
               </div>

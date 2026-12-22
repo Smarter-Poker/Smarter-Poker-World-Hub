@@ -365,12 +365,15 @@ function ClubPagesView({
             placeholder="Search Clubs & Rooms..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (searchInput)) { e.preventDefault(); e.stopPropagation(); setSearchInput(''); } }}
             style={{
               width: '100%',
               padding: '10px 36px 10px 14px',
               border: '1px solid #CCD0D5',
               borderRadius: 20,
-              fontSize: 14,
+              fontSize: 16,
               background: '#F0F2F5',
               color: C.text,
               outline: 'none',

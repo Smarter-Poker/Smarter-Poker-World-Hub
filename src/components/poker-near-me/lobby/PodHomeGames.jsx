@@ -325,6 +325,8 @@ export default function PodHomeGames({
               value={hgSearch}
               autoComplete="off"
               onChange={(e) => setFilters(prev => ({ ...prev, hgSearch: e.target.value }))}
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (hgSearch)) { e.preventDefault(); e.stopPropagation(); setFilters(prev => ({ ...prev, hgSearch: '' })); } }}
             />
           </LobbyPodField>
           <LobbyPodField label="State" icon="filter">

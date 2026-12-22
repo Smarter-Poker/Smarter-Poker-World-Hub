@@ -41,6 +41,13 @@ const GiphyPicker = ({ onSelect, onClose, compact = false, onPaste }) => {
     const [loadingMore, setLoadingMore] = useState(false);
     const [error, setError] = useState('');
     const [tab, setTab] = useState('gif');
+    const prevGiphyTabRef = useRef(tab);
+    useEffect(() => {
+        if (prevGiphyTabRef.current !== tab) {
+            prevGiphyTabRef.current = tab;
+            setQuery('');
+        }
+    }, [tab]);
     const [hasMore, setHasMore] = useState(true);
     const searchTimerRef = useRef(null);
     const focusTimerRef = useRef(null);
@@ -295,6 +302,8 @@ const GiphyPicker = ({ onSelect, onClose, compact = false, onPaste }) => {
                     type="search"
                     value={query}
                     onChange={event => handleSearch(event.target.value)}
+                    spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); handleSearch(''); } }}
                     placeholder={`Search ${tabLabel}`}
                     autoComplete="off"
                 />

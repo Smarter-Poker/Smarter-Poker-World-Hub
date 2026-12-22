@@ -22,7 +22,8 @@ import { authedFetch, ensureAuthReady, getAuthUser } from '../../../src/lib/auth
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import { acquireScrollLock } from '../../../src/lib/scrollLock';
 import supabase from '../../../src/lib/supabase';
-import { broadcastSync } from '../../../src/lib/broadcastSync';
+import { broadcastSync, BROADCAST_TAB_ID } from '../../../src/lib/broadcastSync';
+import { createWalletSyncEnvelope } from '../../../src/lib/walletBalanceAuthority.mjs';
 import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../../../src/lib/store/vipSignupPromo.mjs';
 import { VIP_MONTHLY_PURCHASE_PATH } from '../../../src/lib/store/vipIntroPrompt.mjs';
 
@@ -464,7 +465,16 @@ export default function VipManagePage() {
         // balance. Ask each consumer to read back its own authoritative data.
         void loadMembership();
         if (verified || payload.status === 'pending' || payload.status === 'reversed') {
-          broadcastSync('smarter_poker_diamond_sync', 'refresh');
+          broadcastSync(
+            'smarter_poker_diamond_sync',
+            typeof createWalletSyncEnvelope === 'function'
+              ? createWalletSyncEnvelope({
+                  userId: expectedAccountId || null,
+                  action: 'vip_membership_manage',
+                  tabId: typeof BROADCAST_TAB_ID !== 'undefined' ? BROADCAST_TAB_ID : null,
+                })
+              : 'refresh'
+          );
           broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
           window.dispatchEvent(new CustomEvent('diamond-balance-refresh'));
           window.dispatchEvent(new CustomEvent('vip-status-changed'));

@@ -91,14 +91,29 @@ export default function DealerVaultPage() {
     }, [loadGigs]);
     useEffect(() => () => { if (rtTimerRef.current) clearTimeout(rtTimerRef.current); }, []);
 
-    // Supabase Real-time Sync for Cross-Device Support
+    // Supabase Real-time Sync for Cross-Device Support (self-healing reconnect)
     useEffect(() => {
         if (!userId) return;
-        const channel = supabase
-            .channel(`toke-vault-sync-${userId}`)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'toke_gigs', filter: `user_id=eq.${userId}` }, debouncedLoadGigs)
-            .subscribe();
-        return () => supabase.removeChannel(channel);
+        let disposed = false;
+        let sub = null;
+        import('../../../src/lib/walletRealtimeResilience.mjs')
+            .then(({ subscribeResilientRealtimeChannel }) => {
+                if (disposed) return;
+                sub = subscribeResilientRealtimeChannel({
+                    supabase,
+                    isPrivate: true,
+                    onReconnect: debouncedLoadGigs,
+                    createChannel: (instanceSuffix) =>
+                        supabase
+                            .channel(`toke-vault-sync-${userId}-${instanceSuffix}`)
+                            .on('postgres_changes', { event: '*', schema: 'public', table: 'toke_gigs', filter: `user_id=eq.${userId}` }, debouncedLoadGigs),
+                });
+            })
+            .catch(() => {});
+        return () => {
+            disposed = true;
+            if (sub) sub.dispose();
+        };
     }, [userId, debouncedLoadGigs]);
 
     const { prefs: tokePrefs, handlers: prefHandlers } = useTokePrefs(userId);

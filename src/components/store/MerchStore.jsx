@@ -39,7 +39,8 @@ import { MERCHANDISE } from '../../data/diamondStoreData';
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
 import { showStoreToast } from './StoreToast';
 import useDiamondBalance from '../../hooks/useDiamondBalance';
-import { broadcastSync } from '../../lib/broadcastSync';
+import { broadcastSync, BROADCAST_TAB_ID } from '../../lib/broadcastSync';
+import { createWalletSyncEnvelope } from '../../lib/walletBalanceAuthority.mjs';
 import { busEmit } from '../../engine/EventBus';
 import { captureStoreEvent } from '../../lib/store/storeAnalytics';
 import {
@@ -668,6 +669,13 @@ export default function MerchStore({
   const [isOperator, setIsOperator] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const prevMerchCategoryRef = useRef(categoryFilter);
+  useEffect(() => {
+    if (prevMerchCategoryRef.current !== categoryFilter) {
+      prevMerchCategoryRef.current = categoryFilter;
+      setSearchQuery('');
+    }
+  }, [categoryFilter]);
   const [sortMode, setSortMode] = useState('featured');
   const [visibleLimit, setVisibleLimit] = useState(MERCH_PAGE_SIZE);
   const mountedRef = useRef(true);
@@ -1500,8 +1508,14 @@ export default function MerchStore({
 
         if (!replayed) busEmit.diamondsSpent(spent, 'Merch Store Purchase');
         setBalance(verifiedPurchase.newBalance);
-        broadcastSync('smarter_poker_diamond_sync', 'refresh');
-        broadcastSync('smarter_poker_chips_sync', 'refresh');
+        const envelope = createWalletSyncEnvelope({
+          userId: expectedAccountId || user?.id || null,
+          balance: verifiedPurchase.newBalance,
+          action: 'merch_store_purchase',
+          tabId: BROADCAST_TAB_ID,
+        });
+        broadcastSync('smarter_poker_diamond_sync', envelope);
+        broadcastSync('smarter_poker_chips_sync', envelope);
         if (mountedRef.current) setPendingDiamondPurchase(null);
         // Stock may have moved: pull the catalog again.
         if (mountedRef.current) setReloadToken((t) => t + 1);
@@ -1598,6 +1612,9 @@ export default function MerchStore({
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                 placeholder="Search Marketplace Gear"
                 aria-label="Search Marketplace Gear"
                 className={merchStyles.searchInput}

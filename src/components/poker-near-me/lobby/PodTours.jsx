@@ -53,6 +53,8 @@ export default function PodTours({
               value={tourSearch}
               autoComplete="off"
               onChange={(e) => setFilters(prev => ({ ...prev, tourSearch: e.target.value }))}
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (tourSearch)) { e.preventDefault(); e.stopPropagation(); setFilters(prev => ({ ...prev, tourSearch: '' })); } }}
             />
           </LobbyPodField>
           <LobbyPodField label="State" icon="filter">

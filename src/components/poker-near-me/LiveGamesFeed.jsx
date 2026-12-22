@@ -1365,6 +1365,9 @@ function LiveGamesFeed({
                         type="search"
                         value={searchQuery}
                         onChange={(e) => handleSearchInput(e.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); handleSearchInput(''); } }}
                         onFocus={() => { if (searchSuggestions.length > 0) setShowSuggestions(true); }}
                         onBlur={() => { setTimeout(() => setShowSuggestions(false), 150); }}
                         placeholder="Search Venues..."

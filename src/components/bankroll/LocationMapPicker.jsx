@@ -187,12 +187,16 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
         if (e.key === 'Enter') {
             e.preventDefault();
             handleSearch();
+        } else if (e.key === 'Escape' && searchQuery) {
+            e.preventDefault();
+            e.stopPropagation();
+            setSearchQuery('');
         }
     };
 
     useEffect(() => {
         const onKeyDown = (e) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape' && !e.defaultPrevented) onClose();
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
@@ -226,6 +230,8 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
                 <div style={styles.searchRow}>
                     <input
                         type="text"
+                        autoComplete="off"
+                        spellCheck={false}
                         aria-label="Search Address Or Place"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
@@ -332,7 +338,7 @@ const styles = {
     searchInput: {
         flex: 1,
         padding: '10px 14px',
-        fontSize: 14,
+        fontSize: 16,
         background: 'rgba(255,255,255,0.15)',
         border: '2px solid rgba(255,255,255,0.15)',
         borderRadius: 10,

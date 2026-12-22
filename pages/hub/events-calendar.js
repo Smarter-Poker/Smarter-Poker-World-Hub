@@ -1321,6 +1321,9 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                 placeholder="Search"
                 value={searchInput}
                 onChange={e => handleSearchInput(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                onKeyDown={(e) => { if (e.key === 'Escape' && (searchInput)) { e.preventDefault(); e.stopPropagation(); handleSearchInput(''); } }}
                 className="ec-search-input"
                 id="ec-search-input"
               />

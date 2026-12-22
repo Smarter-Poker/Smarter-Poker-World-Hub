@@ -86,6 +86,9 @@ export default function SessionNotesPage() {
   const [selectedTags, setSelectedTags] = useState([]);
   const [recentAccuracy, setRecentAccuracy] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  useEffect(() => {
+    setSearchTerm('');
+  }, [tab]);
   const [fetchError, setFetchError] = useState(null);
 
   useEffect(() => {
@@ -469,6 +472,9 @@ export default function SessionNotesPage() {
                 <input
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onKeyDown={(e) => { if (e.key === 'Escape' && (searchTerm)) { e.preventDefault(); e.stopPropagation(); setSearchTerm(''); } }}
                   placeholder="Search notes..."
                   aria-label="Search Notes"
                   className={st.input}

@@ -47,14 +47,29 @@ export default function TokeAnalyticsPage() {
     }, [refreshData]);
     useEffect(() => () => { if (rtTimerRef.current) clearTimeout(rtTimerRef.current); }, []);
 
-    // Supabase Real-time Sync for Cross-Device Support
+    // Supabase Real-time Sync for Cross-Device Support (self-healing reconnect)
     useEffect(() => {
         if (!userId) return;
-        const channel = supabase
-            .channel(`toke-analytics-sync-${userId}`)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'toke_gigs', filter: `user_id=eq.${userId}` }, debouncedRefresh)
-            .subscribe();
-        return () => supabase.removeChannel(channel);
+        let disposed = false;
+        let sub = null;
+        import('../../../src/lib/walletRealtimeResilience.mjs')
+            .then(({ subscribeResilientRealtimeChannel }) => {
+                if (disposed) return;
+                sub = subscribeResilientRealtimeChannel({
+                    supabase,
+                    isPrivate: true,
+                    onReconnect: debouncedRefresh,
+                    createChannel: (instanceSuffix) =>
+                        supabase
+                            .channel(`toke-analytics-sync-${userId}-${instanceSuffix}`)
+                            .on('postgres_changes', { event: '*', schema: 'public', table: 'toke_gigs', filter: `user_id=eq.${userId}` }, debouncedRefresh),
+                });
+            })
+            .catch(() => {});
+        return () => {
+            disposed = true;
+            if (sub) sub.dispose();
+        };
     }, [userId, debouncedRefresh]);
 
     const { prefs: tokePrefs, handlers: prefHandlers } = useTokePrefs(userId);

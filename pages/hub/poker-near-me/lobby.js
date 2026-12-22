@@ -123,6 +123,11 @@ const GameTrendsDashboard = dynamic(() => import('../../../src/components/poker-
 const DailyTournamentsPanel = dynamic(() => import('../../../src/components/poker-near-me/DailyTournamentsPanel'), { ssr: false });
 const VenueGameAlerts = dynamic(() => import('../../../src/components/poker-near-me/VenueGameAlerts'), { ssr: false });
 const GeofenceAlertBanner = dynamic(() => import('../../../src/components/poker-near-me/GeofenceAlertBanner'), { ssr: false });
+import {
+  sanitizePersistedFilterObject,
+  parseSanitizedPersistedFilters,
+} from '../../../src/lib/searchInputHardening.mjs';
+
 const GlobalSearchOverlay = dynamic(() => import('../../../src/components/poker-near-me/GlobalSearchOverlay'), { ssr: false });
 const PodVenueSearchEngine = dynamic(() => import('../../../src/components/poker-near-me/lobby/PodVenueSearchEngine'), { ssr: false });
 const PodHomeGames = dynamic(() => import('../../../src/components/poker-near-me/lobby/PodHomeGames'), { ssr: false });
@@ -189,10 +194,11 @@ export default function PokerNearMeLobby() {
             let parsed = {};
             try {
                 const savedStr = localStorage.getItem('poker-near-me-search-filters');
-                parsed = savedStr ? JSON.parse(savedStr) : {};
+                parsed = savedStr ? parseSanitizedPersistedFilters(savedStr, {}) : {};
             } catch (_parseErr) { console.warn('[App] Handled exception:', _parseErr?.message || _parseErr); }
             parsed.radius = 50;
-            localStorage.setItem('poker-near-me-search-filters', JSON.stringify(parsed));
+            const safeParsed = sanitizePersistedFilterObject(parsed);
+            localStorage.setItem('poker-near-me-search-filters', JSON.stringify(safeParsed));
             // Force Lobby's default pod memory to 50mi immediately
             setFilters(prev => ({ ...prev, nmRadius: '50' }));
             sessionStorage.setItem('pnm-radius-set-this-session', 'true');
@@ -626,6 +632,44 @@ export default function PokerNearMeLobby() {
   const loadMore = useCallback(() => {
     fetchVenues(searchQuery, page + 1, true);
   }, [fetchVenues, searchQuery, page]);
+
+  // Reset searchQuery on browser bfcache restore (pageshow persisted) & pod tab switches
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onPageShow = (event) => {
+      if (event?.persisted) {
+        setSearchQuery('');
+        setShowGlobalSearch(false);
+      }
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
+
+  const prevActivePodRef = useRef(activePod);
+  useEffect(() => {
+    if (prevActivePodRef.current !== activePod) {
+      prevActivePodRef.current = activePod;
+      if (hasHydratedRef.current && !showGlobalSearch) {
+        setSearchQuery('');
+      }
+    }
+  }, [activePod, showGlobalSearch]);
+
+  const closeGlobalSearchOverlay = useCallback(() => {
+    setShowGlobalSearch(false);
+    setSearchQuery('');
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.has('q') || sp.has('pnm_planning')) {
+        sp.delete('q');
+        sp.delete('pnm_planning');
+        const qs = sp.toString();
+        const cleanUrl = window.location.pathname + (qs ? `?${qs}` : '');
+        window.history.replaceState(null, '', cleanUrl);
+      }
+    }
+  }, []);
 
   // ─── Fetch tours (traveling tours from poker_tours API) ───
   const fetchTours = useCallback(async () => {
@@ -3033,7 +3077,7 @@ export default function PokerNearMeLobby() {
            Location = null. Fuzzy match across all content types. */}
       <GlobalSearchOverlay
         isOpen={showGlobalSearch}
-        onClose={() => setShowGlobalSearch(false)}
+        onClose={closeGlobalSearchOverlay}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         allTours={tours}
@@ -3048,17 +3092,17 @@ export default function PokerNearMeLobby() {
         cachedFetch={cachedFetch}
         locationLabel={preferences?.lastLocationCity && preferences?.lastLocationState ? `${preferences.lastLocationCity}, ${preferences.lastLocationState}` : ''}
         onVenueClick={(venue) => {
-          setShowGlobalSearch(false);
+          closeGlobalSearchOverlay();
           // Open the venue detail panel/page
           const url = '/hub/venues/' + venue.id;
           router.push(url);
         }}
         onTourClick={(tour) => {
-          setShowGlobalSearch(false);
+          closeGlobalSearchOverlay();
           router.push('/hub/poker-near-me/tours');
         }}
         onSeriesClick={(s) => {
-          setShowGlobalSearch(false);
+          closeGlobalSearchOverlay();
           router.push('/hub/poker-near-me/series');
         }}
       />

@@ -208,6 +208,9 @@ export default function MyPlaybookPage() {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }}
               placeholder="Search plays..."
               aria-label="Search saved plays"
               className={st.input}

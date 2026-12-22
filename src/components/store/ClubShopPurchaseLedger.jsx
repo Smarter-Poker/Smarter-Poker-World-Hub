@@ -94,7 +94,7 @@ const inputStyle = {
   border: '3px solid transparent',
   borderImage: "url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch",
   color: '#f2f7ff',
-  fontSize: 14,
+  fontSize: 16,
 };
 
 const emptyStyle = {
@@ -192,6 +192,9 @@ export function ClubShopPurchaseLedgerView({
           aria-label="Search Purchases By Item Or Member"
           value={query}
           onChange={(event) => onQueryChange?.(event.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); onQueryChange?.(''); } }}
           placeholder="Search Item Or Member"
           maxLength={80}
           style={inputStyle}

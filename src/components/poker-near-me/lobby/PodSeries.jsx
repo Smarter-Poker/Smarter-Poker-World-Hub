@@ -49,6 +49,8 @@ export default function PodSeries({
               value={seriesSearch}
               autoComplete="off"
               onChange={(e) => setFilters(prev => ({ ...prev, seriesSearch: e.target.value }))}
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (seriesSearch)) { e.preventDefault(); e.stopPropagation(); setFilters(prev => ({ ...prev, seriesSearch: '' })); } }}
             />
           </LobbyPodField>
           <LobbyPodField label="State" icon="filter">

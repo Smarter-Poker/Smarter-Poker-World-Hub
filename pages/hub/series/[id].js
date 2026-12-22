@@ -1791,7 +1791,10 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                   placeholder="Search Events..."
                   value={eventSearch}
                   onChange={e => setEventSearch(e.target.value)}
-                  style={{ flex: '1 1 200px', minHeight: 40, padding: '8px 12px', background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(148,163,184,0.28)', color: '#f8fafc', fontSize: 13 }}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onKeyDown={(e) => { if (e.key === 'Escape' && (eventSearch)) { e.preventDefault(); e.stopPropagation(); setEventSearch(''); } }}
+                  style={{ flex: '1 1 200px', minHeight: 40, padding: '8px 12px', background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(148,163,184,0.28)', color: '#f8fafc', fontSize: 16 }}
                 />
                 {eventGames.length > 1 && (
                   <select
