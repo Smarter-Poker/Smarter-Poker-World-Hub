@@ -3,7 +3,7 @@
 // transient failure is retried quietly before anybody is told. Only a failure
 // that survives every attempt reaches the player. A refusal (4xx) is final at
 // once: retrying a 403 or a 400 cannot change the answer.
-import { createReadReceiptPace, READ_RECEIPT_WINDOW_MS } from './messenger/readReceiptBudget.mjs';
+import { createReadReceiptPace } from './messenger/readReceiptBudget.mjs';
 
 export const READ_RETRY_DELAYS_MS = Object.freeze([800, 2500]);
 
@@ -17,12 +17,24 @@ export function isRetryableReadFailure(error) {
 // this file, and the server counts them together (MSGR-READ-RECEIPT-PACE-1).
 const tabPace = createReadReceiptPace();
 
-// A refused receipt waits for the time the server named, never less: a retry
-// inside the refused minute can only be refused again. A refusal that names no
-// time waits out a whole window.
-function refusedWaitMs(error) {
-    const named = Number(error?.retryAfterMs);
-    return named > 0 ? named : READ_RECEIPT_WINDOW_MS + 1_000;
+// REFUSED-RETRIES-WAIT-FOR-THE-SERVER-1 (2026-12-21): a refusal (429) was
+// retried 800 ms and 2.5 s later, inside the 60-second window the server had
+// just refused, so both retries were refused as well. A refusal now waits the
+// time the server named (`retryAfter` seconds or `retryAfterMs` on the error;
+// a whole limiter window when it named none) and is never retried when that
+// wait is longer than a minute.
+const LONGEST_REFUSAL_WAIT_MS = 61_000;
+const UNNAMED_REFUSAL_WAIT_MS = 60_000;
+
+/** Milliseconds a refused (429) receipt waits before it is sent again, or null when it must not be. */
+export function refusalWaitMs(error) {
+    if (Number(error?.status) !== 429) return 0;
+    const named = Number.isFinite(Number(error?.retryAfterMs)) && Number(error.retryAfterMs) > 0
+        ? Number(error.retryAfterMs)
+        : (error?.retryAfter !== undefined && error?.retryAfter !== null && Number.isFinite(Number(error.retryAfter)) ? Number(error.retryAfter) * 1000 : null);
+    if (named === null) return UNNAMED_REFUSAL_WAIT_MS;
+    if (named > LONGEST_REFUSAL_WAIT_MS) return null;
+    return Math.max(1_000, Math.ceil(named));
 }
 
 /**
@@ -54,8 +66,9 @@ export async function persistReadWithRetry(attempt, {
             return { ok: true, value: await attempt(), attempts: index + 1 };
         } catch (error) {
             lastError = error;
-            if (!isRetryableReadFailure(error)) break;
-            if (Number(error?.status) === 429) pace.close(refusedWaitMs(error));
+            const refusal = refusalWaitMs(error);
+            if (!isRetryableReadFailure(error) || refusal === null) break;
+            if (refusal > 0) pace.close(refusal);
         }
     }
     return { ok: false, abandoned: false, error: lastError };

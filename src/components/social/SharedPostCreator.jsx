@@ -1599,7 +1599,10 @@ export function SharedPostCreator({
         try {
           const token = getAccessToken();
           if (!token) throw new Error('Authentication required - please refresh and try again.');
-          const res = await fetch('/api/social/pages/posts', {
+          // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: a refusal (429) waits the time the
+          // server named and sends the same post again; the composer keeps it.
+          const { sendKeptWrite, keptWriteFailure } = await import('../../lib/refusedRequest.mjs');
+          const res = await sendKeptWrite('/api/social/pages/posts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({
@@ -1615,6 +1618,7 @@ export function SharedPostCreator({
               ...(mentions && mentions.length > 0 ? { mentions } : {}),
             }),
           });
+          if (res.status === 429) throw new Error(await keptWriteFailure(res, 'Could not post to home group'));
           const json = await res.json();
           ok = json.success;
         } catch (e) {

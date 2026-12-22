@@ -21,6 +21,8 @@
 import * as signupAlias from '../src/lib/signupAlias.mjs';
 // 2026-12-21: paced routes and their pages read one budget file (src/lib/requestPace/pacedRouteBudget.mjs).
 import * as pacedRouteBudget from '../src/lib/requestPace/pacedRouteBudget.mjs';
+// PROMO-CHECK-LOCKOUT-1: the promo check holds a refusal in one small module the page imports.
+import * as promoCheckLockout from '../src/lib/promo/promoCheckLockout.mjs';
 // These tests type a new alias and wait 430 ms for its check. Since 2026-12-21 a
 // second check within 600 ms of the last one waits for that gap, so here the timer
 // keeps only the page's own delay; the gap itself is proven against the real
@@ -193,7 +195,7 @@ test('install availability events cannot bypass account-age gating in the mounte
         clearTimeout: id => timers.delete(id),
         fetch: async () => ({}),
         require: name => {
-                if (name.endsWith('/pacedRouteBudget.mjs')) return signupPace;
+                if (name.endsWith('/pacedRouteBudget.mjs')) return signupPace; if (name.endsWith('/promoCheckLockout.mjs')) return promoCheckLockout;
             if (name === 'react' || name === 'react/jsx-runtime') return require(name);
             if (name === 'next/router') return { useRouter: () => ({ pathname: route }) };
             if (name.endsWith('/supabase')) return { supabase: { auth: {
@@ -271,7 +273,7 @@ test('the verification screen passes the fresh six digits to Auth and renders re
         module, exports: module.exports, console: { log() {}, warn() {} },
         window: { location: { replace: path => redirects.push(path) } },
         require: name => {
-                if (name.endsWith('/pacedRouteBudget.mjs')) return signupPace;
+                if (name.endsWith('/pacedRouteBudget.mjs')) return signupPace; if (name.endsWith('/promoCheckLockout.mjs')) return promoCheckLockout;
             if (name === 'react') return { ...React, useEffect: () => {}, useState: initial => React.useState(
                 initial === 'info' ? 'email_pending' : initial?.firstName === '' ? { ...initial, email: ' Signup@Example.Invalid ', pokerAlias: 'Test Player' } : initial
             ) };
@@ -377,7 +379,7 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
                 return { ok: true, json: async () => ({ available: pokerAlias !== 'TakenName' }) };
             },
             require: name => {
-                if (name.endsWith('/pacedRouteBudget.mjs')) return signupPace;
+                if (name.endsWith('/pacedRouteBudget.mjs')) return signupPace; if (name.endsWith('/promoCheckLockout.mjs')) return promoCheckLockout;
                 if (name === 'react') return { ...React,
                     useEffect: (effect, deps) => React.useEffect(effect.name === 'checkAliasAfterEdit' ? effect : () => {}, deps),
                     useState: initial => React.useState(initial?.firstName === '' ? {
@@ -584,7 +586,7 @@ test('social Profile Details only persists an authenticated caller’s validated
     vm.runInNewContext(ts.transpileModule(read('pages/api/profile/signup-details.js'), {
         compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
     }).outputText, { module, exports: module.exports, require: name => {
-                if (name.endsWith('/pacedRouteBudget.mjs')) return signupPace;
+                if (name.endsWith('/pacedRouteBudget.mjs')) return signupPace; if (name.endsWith('/promoCheckLockout.mjs')) return promoCheckLockout;
         if (name.endsWith('/supabaseAdmin')) return { getSupabaseAdmin: () => db };
         if (name.endsWith('/apiRateLimit')) return { applyRateLimit: () => true, LIMITS: {} };
         if (name.endsWith('/serverAuth')) return { getServerUserWithFallback: async () => ({ user: authenticated ? { id } : null, status: authStatus }) };

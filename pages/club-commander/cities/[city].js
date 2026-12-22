@@ -7,6 +7,7 @@ import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterSchedule
 import {
   COMMANDER_CITY_MARKETS,
   findCommanderCityMarket,
+  getCityTournamentsHref,
 } from '../../../src/content/commander/cityMarkets.mjs';
 
 export async function getServerSideProps({ params, req, res, query }) {
@@ -32,7 +33,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       ...market.highlights.map((h) => `- ${h}`),
       '',
       '## Related Links',
-      `- Live ${market.city} Daily Tournaments: https://smarter.poker/daily-tournaments/${market.stateSlug}/${market.slug}`,
+      `- Live ${market.city} Daily Tournaments: https://smarter.poker${getCityTournamentsHref(market)}`,
       `- ${market.stateCode} State Poker Software: https://smarter.poker/club-commander/states/${market.stateSlug}`,
       '- Claim Your Poker Room Free: https://smarter.poker/hub/poker-near-me/claim-venue',
     ].join('\n');
@@ -125,7 +126,7 @@ export default function ClubCommanderCityMarketPage({ market, otherCities = [] }
             <Link href="/hub/poker-near-me/claim-venue" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#00d4ff', color: '#04101d', fontWeight: 800, fontSize: 14, textDecoration: 'none', borderRadius: 0 }}>
               Claim Your {market.city} Room Free
             </Link>
-            <Link href={`/daily-tournaments/${market.stateSlug}/${market.slug}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.5)', fontWeight: 800, fontSize: 14, textDecoration: 'none', borderRadius: 0 }}>
+            <Link href={getCityTournamentsHref(market)} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.5)', fontWeight: 800, fontSize: 14, textDecoration: 'none', borderRadius: 0 }}>
               Live {market.city} Tournaments
             </Link>
             <Link href="/club-commander/room-audit" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#34d399', border: '1px solid rgba(52, 211, 153, 0.45)', fontWeight: 800, fontSize: 14, textDecoration: 'none', borderRadius: 0 }}>
