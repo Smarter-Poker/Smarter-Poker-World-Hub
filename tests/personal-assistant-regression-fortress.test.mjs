@@ -499,8 +499,8 @@ test('Fortress [UTC Week Boundaries]: leaderboards use UTC Monday boundaries acr
 
 test('Fortress [Routing, AEO & UI Wiring]: zero dead /hub/sandbox or /hub/jarvis routes, fresh auth tokens, and clean PA UI', () => {
   const nextCfg = read('next.config.js');
-  assert.match(nextCfg, /source:\s*['"]\/hub\/jarvis['"][\s\S]*destination:\s*['"]\/hub\/personal-assistant\/leaks['"]/);
-  assert.match(nextCfg, /source:\s*['"]\/hub\/sandbox['"][\s\S]*destination:\s*['"]\/hub\/personal-assistant\/sandbox['"]/);
+  assert.match(nextCfg, /source:\s*['"]\/hub\/jarvis\/:path\*['"][\s\S]*destination:\s*['"]\/hub\/personal-assistant\/leaks['"]/);
+  assert.match(nextCfg, /source:\s*['"]\/hub\/sandbox\/:path\*['"][\s\S]*destination:\s*['"]\/hub\/personal-assistant\/sandbox['"]/);
 
   const md = read('src/lib/seo/markdownIngestion.mjs');
   assert.equal(md.includes('https://smarter.poker/hub/sandbox)'), false, 'markdownIngestion must never publish dead 404 /hub/sandbox URL');
