@@ -286,8 +286,78 @@ export function extendBoxToBleed(x, y, w, h, bleed = PRESS_BLEED_IN) {
     return [nx, ny, nw, nh];
 }
 
+/**
+ * Press photo rules (Dan, 2026-12-22). A photo goes to the printer only when
+ * we may print it (its rights are 'owned' or 'licensed') and it is sharp at
+ * PRESS_MIN_DPI in the box it fills. Anything else is replaced by our own
+ * vector house art, which is sharp at any size, and the page prints no outlet
+ * credit or caption for a photo it no longer shows. Every decision is kept in
+ * the press preflight report.
+ */
+export const PRESS_MIN_DPI = 300;
+const PRESS_CLEARED_RIGHTS = new Set(['owned', 'licensed']);
+export const PRESS_HOUSE_ART = Object.freeze({ houseArt: true, reason: 'rights', width: 0, height: 0 });
+
+export function pressPhotoCleared(page) {
+    return PRESS_CLEARED_RIGHTS.has(String(page?.imageRights || ''));
+}
+
+/** Dots per inch a photo prints at when it covers a w x h inch box. Pure. */
+export function effectivePhotoDpi(img, w, h) {
+    const iw = Number(img?.width || 0);
+    const ih = Number(img?.height || 0);
+    if (!(iw > 0 && ih > 0 && w > 0 && h > 0)) return 0;
+    const drawW = Math.max(w, h * (iw / ih));
+    return iw / drawW;
+}
+
+/** RGB 0-255 to CMYK 0-1, for the press edition's vector colour. Pure. */
+export function rgbToCmyk(r, g, b) {
+    const rr = Math.min(255, Math.max(0, Number(r) || 0)) / 255;
+    const gg = Math.min(255, Math.max(0, Number(g) || 0)) / 255;
+    const bb = Math.min(255, Math.max(0, Number(b) || 0)) / 255;
+    const k = 1 - Math.max(rr, gg, bb);
+    if (k >= 1) return [0, 0, 0, 1];
+    const round = (v) => Math.round(v * 1000) / 1000;
+    return [round((1 - rr - k) / (1 - k)), round((1 - gg - k) / (1 - k)), round((1 - bb - k) / (1 - k)), round(k)];
+}
+
+/** Our own art in place of a photo: navy field, fine ice rules and the wordmark. All vector. */
+function drawPressHouseArt(doc, x, y, w, h) {
+    doc.saveGraphicsState();
+    doc.setFillColor(9, 24, 40);
+    doc.rect(x, y, w, h, 'F');
+    doc.rect(x, y, w, h, null);
+    doc.clip();
+    doc.discardPath();
+    doc.setDrawColor(40, 92, 140);
+    doc.setLineWidth(0.012);
+    for (let i = -h; i < w; i += 0.22) doc.line(x + i, y + h, x + i + h, y);
+    doc.setDrawColor(116, 223, 255);
+    doc.setLineWidth(0.02);
+    doc.line(x, y + h * 0.5, x + w, y + h * 0.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(Math.max(14, Math.min(54, w * 6.2)));
+    doc.setTextColor(134, 218, 255);
+    doc.text('SMARTER.POKER', x + w / 2, y + h * 0.5 - 0.12, { align: 'center' });
+    doc.restoreGraphicsState();
+}
+
+function notePressPhoto(doc, entry) {
+    if (Array.isArray(doc.__pressReport)) doc.__pressReport.push({ page: (doc.__pressPage ?? -1) + 1, ...entry });
+}
+
 function drawPhotoCover(doc, img, x, y, w, h) {
     if (doc.__smarterPress) [x, y, w, h] = extendBoxToBleed(x, y, w, h);
+    if (doc.__smarterPress) {
+        const dpi = img?.houseArt ? 0 : effectivePhotoDpi(img, w, h);
+        if (img?.houseArt || dpi < PRESS_MIN_DPI) {
+            notePressPhoto(doc, { decision: 'house_art', reason: img?.houseArt ? img.reason || 'rights' : 'resolution', dpi: Math.round(dpi) });
+            drawPressHouseArt(doc, x, y, w, h);
+            return 'art';
+        }
+        notePressPhoto(doc, { decision: 'photo', dpi: Math.round(dpi) });
+    }
     const imgAspect = img.width / img.height;
     const boxAspect = w / h;
     let drawW = w;
@@ -305,6 +375,7 @@ function drawPhotoCover(doc, img, x, y, w, h) {
     doc.discardPath();
     doc.addImage(img.dataUri, 'JPEG', dx, dy, drawW, drawH, undefined, 'MEDIUM');
     doc.restoreGraphicsState();
+    return 'photo';
 }
 
 async function fetchAllowlistedJpegDataUri(rawUrl, fetchImpl = fetch) {
@@ -1326,8 +1397,10 @@ function drawBodyParagraphsToFit(doc, paragraphs, y, reserveIn = 0) {
 
 /** A photo band with its caption and credit under it. Returns the y below it. */
 function drawPagePhotoBand(doc, page, photo, y, heightIn, darkPage) {
-    drawPhotoCover(doc, photo, MARGIN_X, y, CONTENT_W, heightIn);
+    const drawn = drawPhotoCover(doc, photo, MARGIN_X, y, CONTENT_W, heightIn);
     let below = y + heightIn;
+    // House art in place of a photo carries no caption or outlet credit.
+    if (drawn === 'art') return below + 0.08;
     const caption = toPdfSafeText(page?.imageCaption);
     const credit = toPdfSafeText(page?.imageCredit);
     const line = [caption, credit ? `Photo: ${credit}` : ''].filter(Boolean).join(' ');
@@ -1630,6 +1703,13 @@ export async function buildMagazineIssuePdfBuffer(
     });
     if (press) {
         doc.__smarterPress = true;
+        doc.__pressReport = [];
+        // Vector colour goes to the printer as CMYK. (Photos stay RGB JPEG; the
+        // preflight report says so.)
+        for (const fn of ['setFillColor', 'setDrawColor', 'setTextColor']) {
+            const raw = doc[fn].bind(doc);
+            doc[fn] = (...a) => (a.length === 3 && a.every((n) => typeof n === 'number') ? raw(...rgbToCmyk(...a)) : raw(...a));
+        }
         // Fills that touch a trim edge run out to the bleed edge.
         const rawRect = doc.rect.bind(doc);
         doc.rect = (x, y, w, h, style) => {
@@ -1652,10 +1732,15 @@ export async function buildMagazineIssuePdfBuffer(
         if (idx > 0) {
             doc.addPage([sheetW, sheetH], 'portrait');
         }
-        if (press) beginPressPage(doc, sheetH);
+        if (press) {
+            beginPressPage(doc, sheetH);
+            doc.__pressPage = idx;
+        }
         const kind = String(page?.kind || 'cover_feature');
         if (kind === 'front_cover' || idx === 0) {
-            renderFrontCoverPdfPage(doc, page, normalized, coverPhoto);
+            // The press cover is a cleared, sharp photo or our own art, never an empty box.
+            const pressCover = coverPhoto && pressPhotoCleared(page) ? coverPhoto : PRESS_HOUSE_ART;
+            renderFrontCoverPdfPage(doc, page, normalized, press ? pressCover : coverPhoto);
         } else if (kind === 'back_cover') {
             renderBackCoverPdfPage(doc, page, normalized);
         } else if (kind === 'toc_left' || kind === 'toc_right') {
@@ -1674,11 +1759,29 @@ export async function buildMagazineIssuePdfBuffer(
             const photoUrl = pdfPagePhotoUrl(page);
             const photo = photoUrl && !printedPhotoUrls.has(photoUrl) ? pagePhotos.get(photoUrl) || null : null;
             if (photo) printedPhotoUrls.add(photoUrl);
-            renderItemsOrFeaturePdfPage(doc, page, normalized, photo);
+            renderItemsOrFeaturePdfPage(doc, page, normalized, press && photo && !pressPhotoCleared(page) ? PRESS_HOUSE_ART : photo);
         }
         if (press) endPressPage(doc, { pageIndex: idx, pageCount: pages.length, normalized });
     });
 
     const arrayBuffer = doc.output('arraybuffer');
-    return Buffer.from(arrayBuffer);
+    const out = Buffer.from(arrayBuffer);
+    if (press) out.pressReport = summarizePressReport(doc.__pressReport || []);
+    return out;
+}
+
+/** The press preflight: what printed as a photo, what became house art and why. Pure. */
+export function summarizePressReport(entries = []) {
+    const list = Array.isArray(entries) ? entries : [];
+    const count = (fn) => list.filter(fn).length;
+    return {
+        photos: count((e) => e.decision === 'photo'),
+        houseArt: count((e) => e.decision === 'house_art'),
+        heldForRights: count((e) => e.decision === 'house_art' && e.reason === 'rights'),
+        heldForResolution: count((e) => e.decision === 'house_art' && e.reason === 'resolution'),
+        minDpi: PRESS_MIN_DPI,
+        vectorColor: 'cmyk',
+        photoColor: 'rgb',
+        pages: list,
+    };
 }

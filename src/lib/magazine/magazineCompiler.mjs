@@ -14,6 +14,7 @@
  *   - Zero duplicate paragraphs across pp. 12-17 and zero duplicate items/venues.
  *   - Monotonic `issue_number` assignment in `public.magazine_issues` with `23505` conflict retry.
  */
+import { printableVaultItems } from './ownWords.mjs';
 import { buildPromoSignupUrl } from '../promoCampaigns/promoSignupToken.mjs';
 import { isCompetitorSponsoredPost, normalizeEditorialTitle } from '../newsletter/editorialCleaners.mjs';
 import { appendMagazineQrUtm } from '../newsletter/utmAttribution.mjs';
@@ -2244,11 +2245,14 @@ export async function compileMonthlyMagazineIssue(
             nowMs,
         };
 
+        // The compiler reads printable text only: an outlet's story carries our
+        // own retelling, or its facts without the outlet's sentences (ownWords).
+        // The gate below audits against the raw rows, so a copied run is caught.
         const builtManifest = buildMagazineManifestFromVault({
             issueNumber,
             volumeNumber,
             issuePeriod: period,
-            vaultItems,
+            vaultItems: printableVaultItems(vaultItems),
             overrides: effectiveOverrides,
         });
         // Every compile runs the quality gate (MAG LAW 36): copy is fitted to the

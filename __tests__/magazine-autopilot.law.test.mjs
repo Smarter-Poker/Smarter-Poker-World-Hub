@@ -187,6 +187,7 @@ test('AUTO 4: the daily refresh rebuilds only an in-progress month, as a private
     const compiled = [];
     const deps = {
         runFeatureWire: async () => ({ banked: 2 }),
+        runOwnWordsDesk: async () => ({ retold: 0, errors: [] }),
         compileMonthlyMagazineIssue: async (_sb, opts) => {
             compiled.push(opts);
             return { issue: { status: opts.status }, qualityGate: { passed: true } };

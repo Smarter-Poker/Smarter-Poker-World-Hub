@@ -18,6 +18,7 @@
  *
  * Pure module: no database, no network, safe to import anywhere.
  */
+import { copiedRunFrom, isThirdPartyText, wordRuns } from './ownWords.mjs';
 import {
     MAGAZINE_PAGE_KINDS,
     MAGAZINE_SITE_URL,
@@ -648,6 +649,19 @@ export function facingPageNumber(pageNumber) {
     return n % 2 === 0 ? n + 1 : n - 1;
 }
 
+
+/** Every line of text a page prints, for the copied-words check. Pure. */
+export function pagePrintedText(page) {
+    if (!page || typeof page !== 'object') return '';
+    const parts = [page.headline, page.subheadline, page.deck, page.kicker, page.pullQuote, page.imageCaption];
+    for (const para of Array.isArray(page.paragraphs) ? page.paragraphs : []) parts.push(para);
+    for (const it of Array.isArray(page.items) ? page.items : []) {
+        if (!it || typeof it !== 'object') continue;
+        parts.push(it.headline, it.title, it.summary, it.deck, it.subheadline, it.body, it.caption);
+        for (const para of Array.isArray(it.paragraphs) ? it.paragraphs : []) parts.push(para);
+    }
+    return parts.filter((x) => typeof x === 'string' && x.trim()).join('\n');
+}
 /**
  * Reports what is still wrong with an issue. `blocking` stops publishing;
  * `warnings` go to the editor for the final check.
@@ -673,6 +687,22 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
     // the Hand Of The Month labeled hypothetical with a valid answer key, and
     // New On Smarter.Poker with enough shipped features traced to merged PRs.
     for (const problem of auditHouseSections(pages)) block(problem.pageNumber, problem.code, problem.message);
+
+    // Someone else's writing (2026-12-22): no page carries a run of
+    // COPIED_RUN_WORDS or more words copied from an outlet's story, its
+    // headline, summary or article text. The compiler prints our own retelling
+    // (ownWords); this catches any path that printed theirs.
+    const outletRuns = new Set();
+    for (const v of vault) {
+        if (!isThirdPartyText(v)) continue;
+        for (const run of wordRuns(`${str(v.headline)}\n${str(v.deck || v.summary)}\n${str(v.body_text)}`)) outletRuns.add(run);
+    }
+    if (outletRuns.size) {
+        pages.forEach((p, i) => {
+            const copied = copiedRunFrom(outletRuns, pagePrintedText(p));
+            if (copied) block(i + 1, 'copied_text', `Page ${i + 1} prints an outlet's own words ("${copied}"). Print our retelling instead.`);
+        });
+    }
 
     // Cover.
     if (isMagazineFallbackImageUrl(manifest?.coverImageUrl)) block(1, 'cover_art', 'The cover has no real picture.');

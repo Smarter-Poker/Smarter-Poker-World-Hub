@@ -805,6 +805,8 @@ export function normalizeIssueManifest(raw = {}, fallbackIssue = {}) {
               imageCredit: stripMagazineDashes(p?.imageCredit || ''),
               // Pixel width of the page photo, so the renderer can keep a small photo sharp (benchmark rule 17).
               imageWidth: Number.isFinite(Number(p?.imageWidth)) && Number(p.imageWidth) > 0 ? Math.round(Number(p.imageWidth)) : 0,
+              // Print rights of the page photo ('owned', 'licensed' or 'third_party'); kept so the press edition can honour them.
+              imageRights: ['owned', 'licensed', 'third_party'].includes(p?.imageRights) ? p.imageRights : '',
               kicker: stripMagazineDashes(p?.kicker || ''),
               standingsLabels:
                   p?.standingsLabels && typeof p.standingsLabels === 'object'

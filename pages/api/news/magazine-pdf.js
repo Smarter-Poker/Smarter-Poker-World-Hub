@@ -251,6 +251,18 @@ export default async function handler(req, res) {
             press: wantsPress,
         });
 
+        // The press preflight (2026-12-22): ?press=1&preflight=1 answers what the
+        // printer would get, page by page, instead of the file; every press file
+        // carries the counts in a header.
+        if (wantsPress && pdfBuffer.pressReport) {
+            const r = pdfBuffer.pressReport;
+            res.setHeader('X-Press-Preflight', `photos=${r.photos}; house-art=${r.houseArt}; held-for-rights=${r.heldForRights}; held-for-resolution=${r.heldForResolution}; min-dpi=${r.minDpi}; vector=${r.vectorColor}; photos-color=${r.photoColor}`);
+            if (['1', 'true', 'yes'].includes(safeQ(req.query?.preflight).toLowerCase())) {
+                res.setHeader('Cache-Control', 'private, no-store');
+                return res.status(200).json({ success: true, issue: safeSlug, bytes: pdfBuffer.byteLength, preflight: r });
+            }
+        }
+
         const storagePath = `${manifest.issuePeriod}/smarter-poker-magazine-${safeSlug}.pdf`;
         let uploadedPublicUrl = null;
 

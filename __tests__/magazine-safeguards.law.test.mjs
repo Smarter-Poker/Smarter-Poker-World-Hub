@@ -59,6 +59,7 @@ test('SAFE 1: a refresh that did not do its work is a failure, and GitHub failur
     assert.equal(W.dailyRefreshFailure({ featureWire: { errors: [] }, liveDraft: { reason: 'left alone: review' } }), '', 'a month in review is left alone on purpose');
     assert.match(W.dailyRefreshFailure({ featureWire: { errors: ['writer key missing'] }, liveDraft: {} }), /writer key missing/);
     assert.match(W.dailyRefreshFailure({ featureWire: { errors: [] }, liveDraft: { reason: 'rebuild failed: boom' } }), /rebuild failed/);
+    assert.match(W.dailyRefreshFailure({ featureWire: { errors: [] }, ownWords: { errors: ['writer key missing'] }, liveDraft: {} }), /own words: writer key missing/, 'a stalled own-words desk is a failed refresh');
     assert.equal(W.monthlyReleaseFailure({ published: true }), '');
     assert.match(W.monthlyReleaseFailure({ blockedByQualityGate: true, qualityGate: { passed: false, blocking: [{ code: 'cover_art', message: 'Cover has no photo' }] } }), /quality gate \(1 blocking: Cover has no photo\)/);
     assert.match(W.monthlyReleaseFailure({ editorialLocked: true }), /locked/);

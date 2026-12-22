@@ -417,7 +417,7 @@ export function mergeReleaseNotes(registry = [], banked = []) {
     return out;
 }
 
-async function callWriter({ system, user, apiKey, fetchImpl }) {
+export async function callWriter({ system, user, apiKey, fetchImpl }) {
     const res = await fetchImpl('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },

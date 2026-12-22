@@ -60,8 +60,10 @@ function periodLabel(period) {
 export function dailyRefreshFailure(result) {
     const wireErrors = Array.isArray(result?.featureWire?.errors) ? result.featureWire.errors.filter(Boolean) : [];
     const reason = String(result?.liveDraft?.reason || '');
+    const deskErrors = Array.isArray(result?.ownWords?.errors) ? result.ownWords.errors.filter(Boolean) : [];
     const parts = [];
     if (wireErrors.length) parts.push(`feature wire: ${wireErrors.slice(0, 3).join('; ')}`);
+    if (deskErrors.length) parts.push(`own words: ${deskErrors.slice(0, 2).join('; ')}`);
     if (/^rebuild failed/i.test(reason)) parts.push(reason);
     return parts.join(' | ').slice(0, 480);
 }
