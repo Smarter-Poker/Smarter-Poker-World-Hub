@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { typePassword } from './fixtures/typePassword';
 import * as path from 'path';
 
 test.describe('Diamond Wallet Premium Visual & Functional Verification', () => {
@@ -17,7 +18,7 @@ test.describe('Diamond Wallet Premium Visual & Functional Verification', () => {
     const testUserEmail = process.env.TEST_USER_EMAIL;
     if (!testUserEmail) throw new Error('TEST_USER_EMAIL is not set - refusing to guess an account');
     await page.fill('input[type="email"]', testUserEmail);
-    await page.fill('input[type="password"]', testUserPassword);
+    await typePassword(page.locator('input[type="password"]'), testUserPassword);
     await page.click('button[type="submit"]');
 
     // 3. Wait for hub page load

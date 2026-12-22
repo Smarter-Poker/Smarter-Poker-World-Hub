@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Signed in as the platform service account, on the published site. It opens
+// Signed in as an isolated ordinary player, on the published site. It opens
 // and reads; it never joins, registers, buys, saves or spends a first visit.
 const WRITES = /\/api\/(hub\/(navigation|claim-tutorial)|admin\/|club-arena\/|store\/|wallet\/)/;
 
