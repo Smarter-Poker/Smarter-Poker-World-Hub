@@ -18,7 +18,7 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return res.status(405).end();
   }
-  if (!applyRateLimit(req, res, { max: 60, windowMs: 60000, scope: 'hub-navigation' })) return;
+  if (!applyRateLimit(req, res, { max: 600, windowMs: 60000, scope: 'hub-navigation', sampled: true })) return;
   const { kind, target, source } = req.body && typeof req.body === 'object' ? req.body : {};
   if (!validCount(kind, target, source)) return res.status(400).end();
   // Tests and previews share the live database key. Only the live site counts.
