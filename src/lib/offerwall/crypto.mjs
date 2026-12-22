@@ -135,6 +135,32 @@ export function offerwallGgSignature({ userId, transactionId, currencyAmount, se
   return hmacHex('sha256', secret, `${userId}:${transactionId}:${currencyAmount}`);
 }
 
+/**
+ * RewardTym: HMAC-SHA256 hex over JSON of every field except signature.
+ * Keys are sorted alphabetically and null or undefined fields are omitted.
+ * The hex digest is compared case-insensitively.
+ */
+export function rewardtymCanonicalJson(fields) {
+  const sorted = {};
+  for (const key of Object.keys(fields || {}).sort()) {
+    if (key === 'signature') continue;
+    const value = fields[key];
+    if (value === null || value === undefined) continue;
+    sorted[key] = value;
+  }
+  return JSON.stringify(sorted);
+}
+
+export function rewardtymSignature(fields, secret) {
+  return hmacHex('sha256', secret, rewardtymCanonicalJson(fields));
+}
+
+export function rewardtymSignatureValid(fields, signature, secret) {
+  const received = String(signature || '').trim().toLowerCase();
+  if (!received || !secret) return false;
+  return safeEqual(rewardtymSignature(fields, secret), received);
+}
+
 /** inBrain: MD5(PanelistId + RewardId + callback secret). */
 export function inbrainSignature(panelistId, rewardId, secret) {
   return md5Hex(`${panelistId}${rewardId}${secret}`);

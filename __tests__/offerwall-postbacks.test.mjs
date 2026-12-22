@@ -14,6 +14,9 @@ import {
   rapidoreachOfferHash,
   rapidoreachTxnHash,
   rapidoreachUid,
+  rewardtymCanonicalJson,
+  rewardtymSignature,
+  rewardtymSignatureValid,
   tapresearchCallbackValid,
   toroxPostbackHash,
 } from '../src/lib/offerwall/crypto.mjs';
@@ -374,4 +377,122 @@ test('RapidoReach verifies both documented hashes and ignores a test callback', 
     ip: '75.119.139.250',
   });
   assert.equal(bad.verified, false);
+});
+
+test('RewardTym signs sorted JSON, credits publisher USD, and reverses once', async () => {
+  const secret = 'rewardtym-fixture-secret';
+  const partnerId = 'rewardtym-fixture-partner';
+  const fields = {
+    event_name: 'level_complete',
+    user_id: USER,
+    lt_campaign_id: 'camp-1',
+    campaign_name: 'Fixture Campaign',
+    lt_milestone_id: null,
+    level_number: 2,
+    total_levels: 4,
+    level_status: 'completed',
+    is_campaign_completed: false,
+    status: 'approved',
+    reason_code: null,
+    payout_amount: 100,
+    currency_name: 'Diamonds',
+    payout_usd: 1,
+    publisher_payout_usd: 1,
+    conversion_id: 'rt-conv-1',
+    country: 'US',
+    device: 'ios',
+    click_id: 'click-1',
+    ip: '192.0.2.10',
+    timestamp: 1797969900,
+  };
+  const canonical = rewardtymCanonicalJson(fields);
+  assert.equal(canonical.includes('lt_milestone_id'), false);
+  assert.equal(canonical.includes('reason_code'), false);
+  assert.equal(canonical.startsWith('{"campaign_name"'), true);
+  const signature = rewardtymSignature(fields, secret);
+  assert.equal(signature, createHmac('sha256', secret).update(canonical).digest('hex'));
+  assert.equal(rewardtymSignatureValid(fields, signature.toUpperCase(), secret), true);
+  assert.equal(rewardtymSignatureValid(fields, '', secret), false);
+  assert.equal(rewardtymSignatureValid({ ...fields, publisher_payout_usd: 2 }, signature, secret), false);
+
+  assert.equal(enabledProviders({ REWARDTYM_PARTNER_ID: partnerId }).some((provider) => provider.id === 'rewardtym'), false);
+  assert.equal(enabledProviders({ REWARDTYM_WEBHOOK_SECRET: secret }).some((provider) => provider.id === 'rewardtym'), false);
+  const enabled = enabledProviders({ REWARDTYM_PARTNER_ID: partnerId, REWARDTYM_WEBHOOK_SECRET: secret });
+  assert.equal(enabled.some((provider) => provider.id === 'rewardtym'), true);
+
+  const provider = getProvider('rewardtym');
+  assert.equal(
+    provider.buildWallUrl({ userId: USER, env: { REWARDTYM_PARTNER_ID: partnerId } }),
+    `https://rewardtym.online/offerwall?partnerid=${partnerId}&userid=${USER}`,
+  );
+  assert.deepEqual(provider.frameHosts, ['https://rewardtym.online']);
+
+  const env = { REWARDTYM_PARTNER_ID: partnerId, REWARDTYM_WEBHOOK_SECRET: secret };
+  const credit = provider.parse({ body: { ...fields, signature }, env });
+  assert.equal(credit.verified, true);
+  assert.equal(credit.kind, 'credit');
+  assert.equal(credit.transactionId, 'rt-conv-1');
+  assert.equal(credit.userId, USER);
+  assert.equal(credit.diamonds, 100);
+  assert.deepEqual(credit.fraudFlags, []);
+
+  // GET values are strings, and omitted null fields stay out of the signed JSON.
+  const getFields = Object.fromEntries(
+    Object.entries(fields)
+      .filter(([, value]) => value !== null)
+      .map(([key, value]) => [key, String(value)]),
+  );
+  const getSignature = rewardtymSignature(getFields, secret);
+  const getEvent = provider.parse({
+    query: { ...getFields, signature: getSignature.toUpperCase() },
+    env,
+  });
+  assert.equal(getEvent.verified, true);
+  assert.equal(getEvent.kind, 'credit');
+  assert.equal(getEvent.diamonds, 100);
+
+  const mismatch = provider.parse({
+    body: { ...fields, payout_amount: 40, signature: rewardtymSignature({ ...fields, payout_amount: 40 }, secret) },
+    env,
+  });
+  assert.equal(mismatch.verified, true);
+  assert.deepEqual(mismatch.fraudFlags, ['currency_usd_mismatch']);
+
+  const pending = provider.parse({
+    body: { ...fields, status: 'pending', signature: rewardtymSignature({ ...fields, status: 'pending' }, secret) },
+    env,
+  });
+  assert.equal(pending.kind, 'pending');
+  assert.equal(pending.diamonds, 0);
+
+  const rejected = provider.parse({
+    body: { ...fields, status: 'rejected', signature: rewardtymSignature({ ...fields, status: 'rejected' }, secret) },
+    env,
+  });
+  assert.equal(rejected.kind, 'pending');
+  assert.equal(rejected.diamonds, 0);
+
+  const reversedFields = { ...fields, status: 'reversed' };
+  const reversal = provider.parse({
+    body: { ...reversedFields, signature: rewardtymSignature(reversedFields, secret) },
+    env,
+  });
+  assert.equal(reversal.verified, true);
+  assert.equal(reversal.kind, 'reversal');
+  assert.equal(reversal.diamonds, -100);
+
+  const missing = provider.parse({ body: { ...fields }, env });
+  assert.equal(missing.verified, false);
+
+  const ledger = createMemoryLedger();
+  const knownUsers = new Set([USER]);
+  const first = await ledger.settle({ ...credit, provider: 'rewardtym', knownUsers, day: '2026-12-22', dailyCap: 5000 });
+  const retry = await ledger.settle({ ...credit, provider: 'rewardtym', knownUsers, day: '2026-12-22', dailyCap: 5000 });
+  const debit = await ledger.settle({ ...reversal, provider: 'rewardtym', knownUsers, day: '2026-12-22', dailyCap: 5000 });
+  const debitAgain = await ledger.settle({ ...reversal, provider: 'rewardtym', knownUsers, day: '2026-12-22', dailyCap: 5000 });
+  assert.equal(first.diamonds, 100);
+  assert.equal(retry.duplicate, true);
+  assert.equal(debit.diamonds, -100);
+  assert.equal(debitAgain.duplicate, true);
+  assert.equal(ledger.balances.get(USER), 0);
 });

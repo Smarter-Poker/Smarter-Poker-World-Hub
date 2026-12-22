@@ -1116,7 +1116,7 @@ const nextConfig = {
     // Frames: self + YouTube embeds + Meta Pixel hidden POST-fallback iframe
     // (9 live report-only hits on 2026-12-12).
     const frameSrcDirective =
-      "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com https://web.bitlabs.ai https://offerwall.ayet.io https://offers.cpx-research.com https://theoremreach.com https://api.adgem.com https://wall.lootably.com https://offerwall.gg https://wall.torox.io https://wall.adgaterewards.com https://wall.revenueuniverse.com https://rewards.monlix.com https://www.inbrain.ai https://surveys.inbrain.ai https://timewall.io https://www.timewall.io https://surveys.primesurveys.com https://www.tapresearch.com https://www.rapidoreach.com";
+      "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com https://web.bitlabs.ai https://offerwall.ayet.io https://offers.cpx-research.com https://theoremreach.com https://api.adgem.com https://wall.lootably.com https://offerwall.gg https://wall.torox.io https://wall.adgaterewards.com https://wall.revenueuniverse.com https://rewards.monlix.com https://www.inbrain.ai https://surveys.inbrain.ai https://timewall.io https://www.timewall.io https://surveys.primesurveys.com https://www.tapresearch.com https://www.rapidoreach.com https://rewardtym.online";
     // Form submissions: self only, plus Meta Pixel's exact /tr beacon endpoint.
     // Verified in fbevents.js (2026-12-12): for payloads over ~2 KB, Meta Pixel
     // constructs a hidden <form method="post" action="https://www.facebook.com/tr/">

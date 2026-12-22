@@ -19,6 +19,7 @@ import {
   rapidoreachOfferHash,
   rapidoreachTxnHash,
   rapidoreachUid,
+  rewardtymSignatureValid,
   safeEqual,
   tapresearchCallbackValid,
   theoremReachCallbackValid,
@@ -707,7 +708,48 @@ export const OFFERWALL_PROVIDERS = [
       };
     },
   },
+  {
+    id: 'rewardtym',
+    name: 'RewardTym',
+    category: 'offers',
+    requiredEnv: ['REWARDTYM_PARTNER_ID', 'REWARDTYM_WEBHOOK_SECRET'],
+    frameHosts: ['https://rewardtym.online'],
+    successBody: 'OK',
+    postbackUrl: 'https://smarter.poker/api/offerwall/rewardtym',
+    buildWallUrl({ userId, env }) {
+      return `https://rewardtym.online/offerwall?partnerid=${encodeURIComponent(env.REWARDTYM_PARTNER_ID)}&userid=${encodeURIComponent(userId)}`;
+    },
+    parse({ query, body, env }) {
+      const fields = rewardtymFields(query, body);
+      const status = String(fields.status ?? '').trim().toLowerCase();
+      const share = readShare(env, 'rewardtym');
+      const publisherUsd = fields.publisher_payout_usd;
+      const diamonds = diamondsFromUsd(publisherUsd, share);
+      const reversal = status === 'reversed';
+      const credit = status === 'approved';
+      return {
+        userId: String(fields.user_id ?? ''),
+        transactionId: String(fields.conversion_id ?? ''),
+        referenceId: String(fields.conversion_id ?? ''),
+        kind: reversal ? 'reversal' : credit ? 'credit' : 'pending',
+        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
+        payoutUsd: num(publisherUsd),
+        test: false,
+        fraudFlags: reconcileFlags([], publisherUsd, fields.payout_amount, share),
+        verified: rewardtymSignatureValid(fields, fields.signature, env.REWARDTYM_WEBHOOK_SECRET),
+      };
+    },
+  },
 ];
+
+function rewardtymFields(query, body) {
+  const source = body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).length
+    ? body
+    : query;
+  const fields = { ...(source || {}) };
+  delete fields.provider;
+  return fields;
+}
 
 function rapidoreachInternalUserId(raw, appId) {
   const value = String(raw || '');

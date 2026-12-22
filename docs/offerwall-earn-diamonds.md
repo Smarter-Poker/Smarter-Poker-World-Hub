@@ -28,6 +28,7 @@ In-app navigation is described in [docs/offerwall-in-app-policy.md](offerwall-in
 | Prime Surveys | `https://smarter.poker/api/offerwall/primesurveys?user_id={user_id}&transaction_id={transaction_id}&payout={payout}&status={status}&secret={secret}` |
 | TapResearch | `https://smarter.poker/api/offerwall/tapresearch` |
 | RapidoReach | `https://smarter.poker/api/offerwall/rapidoreach` |
+| RewardTym | `https://smarter.poker/api/offerwall/rewardtym` |
 
 Enable reversal callbacks in each dashboard. AdGem must use postbacks v3 (signed POST).
 
@@ -57,10 +58,13 @@ Providers:
 - Prime Surveys: `PRIME_SURVEYS_APP_KEY`, `PRIME_SURVEYS_POSTBACK_SECRET`
 - TapResearch: `TAPRESEARCH_API_TOKEN`, `TAPRESEARCH_SECRET`, `TAPRESEARCH_WALL_URL` (the dashboard hosted link; `{userId}` is replaced, or `uid` is added)
 - RapidoReach: `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, `RAPIDOREACH_SECRET`
+- RewardTym: `REWARDTYM_PARTNER_ID`, `REWARDTYM_WEBHOOK_SECRET`
 
 TapResearch sends a GET with `api_token`, `cpid`, `tid`, `uid`, `payout_amount`, `payout_currency`, `payout_type`, `revenue`, and a trailing `sig`. `sig` is HMAC-MD5 of the percent-decoded query string before `sig`, keyed with `TAPRESEARCH_SECRET`. Credit uses `cpid`, and `revenue` is publisher USD.
 
 RapidoReach sends a GET with `transactionId`, `endUserId`, `status`, `currencyAmt`, `amt`, `offerHash`, `txnHash`, and `test`. `offerHash` is MD5 of `transactionId + RAPIDOREACH_APP_KEY`. `txnHash` is MD5 of `transactionId + RAPIDOREACH_SECRET`. Status `C` credits, `R` reverses, and `F` or `P` records a screenout. `test=1` or a `TEST-` transaction id does not credit. The wall UID uses a hyphen-free user id because RapidoReach splits the UID on hyphens.
+
+RewardTym sends a POST JSON body, and the same fields are accepted as GET query params: `event_name`, `user_id`, `lt_campaign_id`, `campaign_name`, `lt_milestone_id`, `level_number`, `total_levels`, `level_status`, `is_campaign_completed`, `status`, `reason_code`, `payout_amount`, `currency_name`, `payout_usd`, `publisher_payout_usd`, `conversion_id`, `country`, `device`, `click_id`, `ip`, `timestamp`, and `signature`. `signature` is HMAC-SHA256 hex of the JSON object of every other field, with keys sorted alphabetically and null fields omitted, keyed with `REWARDTYM_WEBHOOK_SECRET`. The hex compare ignores case. Credit only `status=approved`, using `publisher_payout_usd`. `status=reversed` reverses the earlier credit. `conversion_id` is the idempotency key. `pending` and `rejected` are recorded and do not credit. A `payout_amount` that disagrees with `publisher_payout_usd` is flagged `currency_usd_mismatch`. The wall is `https://rewardtym.online/offerwall?partnerid=...&userid=...` and the card stays hidden until both env vars are set.
 
 ## Not integrated
 
