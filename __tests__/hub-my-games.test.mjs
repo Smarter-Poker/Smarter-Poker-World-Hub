@@ -116,3 +116,28 @@ test('a signed-out visitor has no games and no crash', () => {
     assert.match(readFileSync(new URL('../src/hooks/useHubGames.js', import.meta.url), 'utf8'), /return state && state\.userId === userId/);
   });
 });
+
+test('the live check reads, never writes, and its alert says what failed', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  const flow = read('.github/workflows/hub-live-check.yml');
+  assert.match(read('.github/workflows/build-safety-gate.yml'), / hub-live-check /);
+  assert.match(read('CLAUDE.md'), /`hub-live-check\.yml` — every four hours/);
+  assert.doesNotMatch(flow, /SERVICE_ROLE|contents: write/);
+  assert.match(read('e2e/hub-live.spec.ts'), /method\(\) !== 'GET' && WRITES\.test/);
+  const { reasons } = await import('../scripts/ci/hub-live-reason.mjs');
+  assert.match(reasons({}), /not a pass/);
+  assert.equal(reasons({ suites: [{ suites: [{ specs: [{ title: 'search opens', tests: [{ projectName: 'hub-live-phone', results: [{ status: 'timedOut', error: { message: 'no button\nstack' } }] }] }] }] }] }),
+    '- search opens (hub-live-phone): no button');
+});
+
+test('a slow phone starts in the grid, and a view the player picked always wins', async () => {
+  const { readHubView } = await import('../src/world/hubViewPreference.mjs');
+  const saved = value => ({ getItem: () => value });
+  for (const nav of [{ deviceMemory: 2 }, { deviceMemory: 0.5 }, { connection: { saveData: true } }, { connection: { effectiveType: 'slow-2g' } }]) {
+    assert.equal(readHubView(saved(null), nav), 'grid');
+    assert.equal(readHubView(saved('carousel'), nav), 'carousel');
+  }
+  for (const nav of [undefined, {}, { deviceMemory: 4 }, { connection: { effectiveType: '4g' } }]) assert.equal(readHubView(saved(null), nav), 'carousel');
+  assert.equal(readHubView({ getItem() { throw new Error('blocked'); } }, {}), 'carousel');
+});

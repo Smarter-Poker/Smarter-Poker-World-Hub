@@ -6,8 +6,18 @@ const clean = view => VIEWS.includes(view) ? view : 'carousel';
 export const HUB_VIEW_CHANGED = 'sp:hub-view-changed';
 const SCROLL = 'sp:hub-grid-scroll:';
 
-export function readHubView(storage = globalThis.window?.localStorage) {
-    try { return clean(storage?.getItem(KEY)); } catch { return 'carousel'; }
+// The 3D cards ask more of a phone than anything else on the Hub. Where the
+// browser itself reports little memory, or the player asked to save data, the
+// same cards open as a plain grid. A view the player picked always wins.
+export function slowDevice(nav = globalThis.window?.navigator) {
+    return (nav?.deviceMemory > 0 && nav.deviceMemory <= 2) || nav?.connection?.saveData === true
+        || /(^|-)2g$/.test(nav?.connection?.effectiveType || '');
+}
+
+export function readHubView(storage = globalThis.window?.localStorage, nav = globalThis.window?.navigator) {
+    let saved = null;
+    try { saved = storage?.getItem(KEY); } catch { /* No storage: this device decides. */ }
+    return saved == null && slowDevice(nav) ? 'grid' : clean(saved);
 }
 
 export function saveHubView(view, storage = globalThis.window?.localStorage) {
