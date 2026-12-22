@@ -1415,8 +1415,8 @@ function StrategyColumnLayout({ page, issueMeta, mode }) {
                 </div>
                 <p className="spm-caption spm-caption--note">
                     {picked
-                        ? `You picked ${picked}. Turn the page for the solver verdict.`
-                        : cleanText(rest.join(' '), 'Lock in your answer, then turn the page for the solver verdict.')}
+                        ? `You picked ${picked}. Turn the page for the verdict.`
+                        : cleanText(rest.join(' '), 'Lock in your answer, then turn the page for the verdict.')}
                 </p>
                 <div className="spm-push" data-spm-optional="3">
                     <QrBlock page={page} mode={mode} />
@@ -1429,7 +1429,7 @@ function StrategyColumnLayout({ page, issueMeta, mode }) {
     const analysis = paragraphs.filter((p) => p !== takeaway);
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section="The Strategy Lab">
-            <SectionHead kicker={`Solver Verdict • ${labLabel}`} headline={page?.headline} size="md" deck={page?.subheadline} />
+            <SectionHead kicker={`${cleanText(spot.verdictLabel, 'Solver Verdict')} • ${labLabel}`} headline={page?.headline} size="md" deck={page?.subheadline} />
             <div className="spm-verdict spm-verdict-fill">
                 <div>
                     {solverPct != null ? <div className="spm-bignum">{`${solverPct}%`}</div> : null}
