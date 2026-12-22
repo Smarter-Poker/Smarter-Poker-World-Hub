@@ -154,6 +154,9 @@ export default async function handler(req, res) {
               if (mirrored.mirrored && mirrored.url) {
                   return mirrored.url;
               }
+              // The reason only, never the signed URL: a photo that stays on
+              // Meta's expiring link must not fail in silence.
+              console.warn('[ensure-profile] Meta avatar not mirrored:', mirrored.reason);
           }
           return rawUrl;
       };
