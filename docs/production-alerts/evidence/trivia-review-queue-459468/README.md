@@ -1,6 +1,6 @@
 # 459468: "26 questions await review; no review recorded in 48 h" was a false alarm
 
-Read from production on 2026-12-22, 23:10-23:25 UTC. Read-only; nothing was installed or probed.
+Read from production on 2026-12-22, between 23:10 and 23:18 UTC. Read-only; nothing was installed or probed.
 
 | time (UTC) | fact | source |
 | --- | --- | --- |
