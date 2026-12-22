@@ -10,7 +10,8 @@
  */
 import { isRealHumanSignup } from '../acquisition/ownerNewUserAlert.mjs';
 
-export const JOIN_CLUB_REMINDER = 'join_first_club';
+export const JOIN_CLUB_REMINDER = 'welcome_back_club_nudge';
+// The type both apps already know (Bonuses switch). Its older sender is retired.
 const DAY = 86_400_000;
 const PAGE = 100;
 
