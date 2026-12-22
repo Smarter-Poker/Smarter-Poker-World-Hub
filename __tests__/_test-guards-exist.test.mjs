@@ -78,6 +78,15 @@ const OUTSIDE_TESTS_DIR = [
 const loadingEverySuite = (async () => {
     for (const specifier of [...OUTSIDE_TESTS_DIR, ...sharedRunTestFiles().map((file) => `./${file}`)]) {
         await import(specifier);
+        // Runs right after this file's own cases. A fake browser left on
+        // globalThis makes a later server-render test believe it is in a
+        // browser, and which test that breaks depends only on file order
+        // (2026-12-22). Named here, then removed so one leak is one failure.
+        test(`${specifier} leaves no browser window behind`, () => {
+            const leaked = typeof globalThis.window;
+            delete globalThis.window;
+            assert.equal(leaked, 'undefined', `${specifier} set globalThis.window and did not remove it; restore it with t.after()`);
+        });
     }
 })();
 test('the shared run imports every discovered test file before any test runs', () => loadingEverySuite);

@@ -90,6 +90,7 @@ import { signupBirthMonthError, socialProfileValues, US_STATES } from '../../src
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { AI_OPPONENTS_SHORT } from '../../src/config/aiOpponentsDisclosure.mjs';
 import { PROMO_CODE_CHECK, SIGNUP_ALIAS_CHECK, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
+import { createPromoCheckLockout } from '../../src/lib/promo/promoCheckLockout.mjs';
 
 // Where a player with no club invite continues after the welcome package offer.
 const CLUB_LOBBY_PATH = '/hub/club-arena/';
@@ -817,6 +818,11 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const [promoChecking, setPromoChecking] = useState(false);
   const [promoError, setPromoError] = useState('');
   const [promoDetails, setPromoDetails] = useState(null);
+  // PROMO-CHECK-LOCKOUT-1: a refused check (429) holds every further check for the
+  // wait the server named; `promoRecheck` checks the current code once it ends.
+  const promoLockoutRef = useRef(null);
+  if (!promoLockoutRef.current) promoLockoutRef.current = createPromoCheckLockout();
+  const [promoRecheck, setPromoRecheck] = useState(0);
 
   const [redditOffer, setRedditOffer] = useState(false);
   const [arenaInviteOffer, setArenaInviteOffer] = useState(false);
@@ -1231,6 +1237,17 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       return;
     }
     if (formData.promoCode.length < 3) return;
+    const lockout = promoLockoutRef.current;
+    let reopen = null;
+    // Check the code in the field once the refusal ends; never while it holds.
+    const reopenWhenAllowed = () => {
+      reopen = setTimeout(() => { if (active) setPromoRecheck((n) => n + 1); }, lockout.remainingMs());
+    };
+    if (lockout.isLocked()) {
+      setPromoError(lockout.message());
+      reopenWhenAllowed();
+      return () => { active = false; clearTimeout(reopen); };
+    }
     const timeout = pacedTimeout(PROMO_CODE_CHECK, async () => {
       setPromoChecking(true);
       try {
@@ -1239,14 +1256,20 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         if (res.status >= 500) throw new Error('Promo Lookup Unavailable');
         const result = await res.json();
         if (!active) return;
+        if (res.status === 429) {
+          // Not a verdict on the code: say how long to wait and hold further checks.
+          setPromoError(lockout.refuse(res, result));
+          reopenWhenAllowed();
+          return;
+        }
         setPromoValid(Boolean(res.ok && result.valid));
         if (res.ok && result.valid) setPromoDetails(result);
         else setPromoError(result.error || 'Invalid Promo Code');
       } catch { if (active) setPromoError('Your Promo Code Could Not Be Checked. Please Try Again.'); }
       finally { if (active) setPromoChecking(false); }
     }, 600);
-    return () => { active = false; clearTimeout(timeout); };
-  }, [formData.promoCode]);
+    return () => { active = false; clearTimeout(timeout); clearTimeout(reopen); };
+  }, [formData.promoCode, promoRecheck]);
 
   // Validate email format
   const isValidEmail = (email) => {
