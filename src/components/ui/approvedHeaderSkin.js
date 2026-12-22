@@ -306,11 +306,15 @@ export const approvedHeaderCss = `
   /* Owner (2026-12-21): hide the squeezed Smarter.Poker wordmark on mobile
      and raise Back/Hub to sit even with Menu and the right-side icons. */
   [data-header-theme='cobalt'] .sp-header-brand { display: none; }
-  [data-header-theme='cobalt'] .sp-header-left { grid-template-columns: .7fr 1fr 1.075fr; gap: 2px; }
+  /* Owner (2026-12-22): Back and Hub larger, centred on the row of icons to
+     their right. The wordmark is hidden here, so its track closes and the
+     left group takes the room; Menu gives up width it was not using. */
+  .sp-header-frame[data-header-theme='cobalt'] { grid-template-columns: minmax(0, 13fr) 0 minmax(0, 12fr); }
+  [data-header-theme='cobalt'] .sp-header-left { grid-template-columns: .52fr 1fr 1.075fr; gap: 2px; }
   [data-header-theme='cobalt'] .sp-header-actions { grid-template-columns: minmax(32px, 1fr) minmax(31px, 1.08fr) 1fr 1fr; }
   [data-header-theme='cobalt'] .sp-header-button { padding-bottom: 15px; }
-  [data-header-theme='cobalt'] .sp-header-nav-art--back { max-width: min(100%, calc((var(--sp-header-surface-height) - 32px) * 398 / 223)); }
-  [data-header-theme='cobalt'] .sp-header-nav-art--hub { max-width: min(100%, calc((var(--sp-header-surface-height) - 32px) * 428 / 223)); }
+  [data-header-theme='cobalt'] .sp-header-nav-art--back { max-width: min(100%, calc((var(--sp-header-surface-height) - 28px) * 398 / 223)); }
+  [data-header-theme='cobalt'] .sp-header-nav-art--hub { max-width: min(100%, calc((var(--sp-header-surface-height) - 28px) * 428 / 223)); }
   /* The narrowest VIP Inbox is 26px. Linux system-ui made 99+ wider
      than its slot. Use the caption's compact type and keep all digits. */
   [data-header-theme='cobalt'] .sp-header-badge {

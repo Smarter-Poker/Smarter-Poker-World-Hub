@@ -743,6 +743,15 @@ export async function attemptKingsClubAdOfferAutoPayout(
       }
     } catch { /* celebration push never blocks payout */ }
 
+    // Direct KingFish welcome Messenger thread (best-effort, strictly once per player)
+    try {
+      await openKingFishWelcomeThread(supabase, {
+        userId,
+        offerType,
+        offerSource: resolved.offerSource || null,
+      });
+    } catch { /* welcome DM never blocks payout */ }
+
   } else if (status === 'already_claimed') {
     // Reconcile club_invite_ticket_queue immediately so admin join cards never stay stuck on Pending.
     try {
@@ -1522,4 +1531,91 @@ export async function runKingsClubAdOfferSweep(
   }
 
   return out;
+}
+
+/**
+ * Best-effort 1-to-1 welcome Messenger thread from KingFish (OWNER_USER_ID) when
+ * a Facebook player's promo offer auto-issues, giving them a direct reload thread.
+ * Idempotent: skips if KingFish has already messaged the player in that conversation.
+ */
+export async function openKingFishWelcomeThread(
+  supabase,
+  { userId, offerType = 'chips25', offerSource = null } = {},
+) {
+  if (!supabase || !userId || userId === OWNER_USER_ID || typeof supabase.rpc !== 'function') {
+    return { sent: false, reason: 'unavailable' };
+  }
+  const { data: convRes, error: convErr } = await supabase.rpc('fn_get_or_create_conversation', {
+    p_user_id: OWNER_USER_ID,
+    p_other_user_id: userId,
+    p_context_entity_id: null,
+    p_context_entity_type: null,
+  });
+  const convId = convRes?.conversation_id || null;
+  if (convErr || !convId) return { sent: false, reason: 'no_conversation' };
+
+  const { data: prior } = await supabase
+    .from('social_messages')
+    .select('id')
+    .eq('conversation_id', convId)
+    .eq('sender_id', OWNER_USER_ID)
+    .limit(1);
+  if (Array.isArray(prior) && prior.length > 0) {
+    return { sent: false, reason: 'already_messaged', conversationId: convId };
+  }
+
+  const rewardCopy = offerType === 'ticket35'
+    ? '35 Free Tournament Ticket is ready in Cashier -> Tickets'
+    : `${chips25OfferLabel(offerSource)} are live in your wallet`;
+  const content = `Welcome to KINGS CLUB! Your ${rewardCopy}. Reply here anytime if you need help finding a table or want a reload. - Dan (KingFish)`;
+  const { error: msgErr } = await supabase.from('social_messages').insert({
+    conversation_id: convId,
+    sender_id: OWNER_USER_ID,
+    content,
+  });
+  if (msgErr) return { sent: false, reason: 'insert_failed' };
+  return { sent: true, conversationId: convId };
+}
+
+/**
+ * Build a hashed-PII Meta Lookalike Audience seed of high-intent Facebook players
+ * who received their auto-issued promo and played at least `minHands` real hands.
+ * Returns only SHA-256 hashes (zero plaintext PII).
+ */
+export async function buildHighIntentLookalikeSeed(
+  supabase,
+  { minHands = 10, limit = 500 } = {},
+) {
+  if (!supabase || typeof supabase.from !== 'function') return [];
+  const cap = Math.max(1, Math.min(Number(limit) || 500, 1000));
+  const { data: offers } = await supabase
+    .from('club_invite_promo_offers')
+    .select('user_id, offer_type, email_sha256, phone_sha256, claimed_at')
+    .eq('status', 'auto_issued')
+    .order('claimed_at', { ascending: false })
+    .limit(cap);
+  if (!Array.isArray(offers) || offers.length === 0) return [];
+
+  const uids = [...new Set(offers.map((o) => o.user_id).filter(Boolean))];
+  const handsByUid = new Map();
+  for (let i = 0; i < uids.length; i += 100) {
+    const batch = uids.slice(i, i + 100);
+    const { data: profs } = await supabase
+      .from('profiles')
+      .select('id, total_hands_played')
+      .in('id', batch)
+      .gte('total_hands_played', minHands);
+    for (const p of profs || []) {
+      if (p?.id) handsByUid.set(p.id, Number(p.total_hands_played || 0));
+    }
+  }
+  return offers
+    .filter((o) => handsByUid.has(o.user_id) && (o.email_sha256 || o.phone_sha256))
+    .map((o) => ({
+      email_sha256: o.email_sha256 || null,
+      phone_sha256: o.phone_sha256 || null,
+      offer_type: o.offer_type,
+      hands_played: handsByUid.get(o.user_id),
+      claimed_at: o.claimed_at || null,
+    }));
 }

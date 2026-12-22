@@ -123,6 +123,7 @@ import { useRouter } from 'next/router';
 import { getHubSectionBackFallback } from ${JSON.stringify(join(root, 'src/orbs/manifest/hubCardSections.js'))};
 import WorldHub from ${JSON.stringify(join(root, 'src/world/WorldHub.tsx'))};
 import WorldHubVisitTracker from ${JSON.stringify(join(root, 'src/world/WorldHubVisitTracker.jsx'))};
+import { saveHubView } from ${JSON.stringify(join(root, 'src/world/hubViewPreference.mjs'))};
 import ApprovedHeaderSurface from ${JSON.stringify(join(root, 'src/components/ui/ApprovedHeaderSurface.jsx'))};
 import GuestConversionBar from ${JSON.stringify(join(root, 'src/components/seo/GuestConversionBar.jsx'))};
 ${cssImports}
@@ -138,6 +139,8 @@ function App() {
     <ApprovedHeaderSurface menuProps={{ 'aria-label': 'Open Hub Menu' }} onBack={getHubSectionBackFallback(router) || (() => router.back())} onHub={() => router.push('/hub')} />
   </header>{!localStorage.getItem('fixture:member') && <GuestConversionBar />}{router.pathname === '/hub' ? <WorldHub /> : <main data-fixture-world={router.pathname} />}</>;
 }
+// The lobby menu is not mounted here. Its rows call exactly these two.
+window.__hubMenu = { view: saveHubView, explain: () => window.dispatchEvent(new Event('sp:hub-explain')) };
 window.__hubProjectedCards = () => {
   const state = window.__hubThree?.get() || window.__hubThree;
   if (!state) return [];
@@ -556,6 +559,22 @@ try {
         const bannerRect = banner.getBoundingClientRect();
         return Math.abs(bannerRect.top - header.bottom) <= 2 && top >= bannerRect.bottom;
       }, expectBanner);
+      // The canvas learns of a stage resize a moment after the page does.
+      // Measure the drawn cards only once it has caught up.
+      if (renderer === 'webgl') await page.waitForFunction(() => {
+        const stage = document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect();
+        const state = window.__hubThree.get();
+        return Math.abs(state.size.width - stage.width) < 1 && Math.abs(state.size.height - stage.height) < 1;
+      });
+      // Either renderer re-places its cards a moment after the stage resizes.
+      // Measure once two frames in a row draw the same deck.
+      await page.evaluate(() => { window.__deckFrame = null; });
+      await page.waitForFunction(activeRenderer => {
+        const frame = JSON.stringify(window.__hubLandingCards(activeRenderer));
+        const settled = frame === window.__deckFrame;
+        window.__deckFrame = frame;
+        return settled;
+      }, renderer, { polling: 100 });
       const { geometry, mainCards } = await page.evaluate(activeRenderer => {
         const box = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom }; };
         const target = el => {
@@ -567,13 +586,18 @@ try {
           header: box(document.querySelector('[data-layout-test-header]')),
           banner: banner ? { ...box(banner), position: getComputedStyle(banner).position } : null,
           stage: box(document.querySelector('[data-hub-carousel-stage]')),
-          tools: [...document.querySelectorAll('[data-hub-tools] button')].map(target),
+          tools: [...document.querySelectorAll('[data-hub-tools] button')].filter(el => el.offsetParent).map(target),
+          headerButtons: Object.fromEntries(['Go Back', 'Go To The Hub', 'Open Hub Menu'].map(name => {
+            const button = document.querySelector('[data-layout-test-header] button[aria-label="' + name + '"]');
+            return [name, box(button.querySelector('.sp-header-nav-art'))];
+          })),
+          headerIcons: [...document.querySelectorAll('[data-layout-test-header] .sp-header-avatar-slot, [data-layout-test-header] .sp-header-icon')].map(box),
           explore: [...document.querySelectorAll('[data-hub-explore]')].filter(el => el.offsetParent).map(target),
           rail: box(document.querySelector('[data-hub-recent-worlds]')),
           railPosition: getComputedStyle(document.querySelector('[data-hub-recent-worlds]')).position,
           headingSize: getComputedStyle(document.querySelector('[data-hub-recent-worlds] h2')).fontSize,
           cards: [...document.querySelectorAll('[data-hub-recent-worlds] img')].map(img => ({ ...box(img), src: img.getAttribute('src'), fit: getComputedStyle(img).objectFit })),
-          controls: [...document.querySelectorAll('[data-hub-carousel-stage] button[aria-label="Previous world"], [data-hub-carousel-stage] button[aria-label="Next world"]')].map(button => {
+          controls: [...document.querySelectorAll('[data-hub-carousel-stage] button[aria-label="Previous world"], [data-hub-carousel-stage] button[aria-label="Next world"]')].filter(el => el.offsetParent).map(button => {
             const bounds = box(button);
             return { ...bounds, receivesPointer: button.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)) };
           }),
@@ -606,10 +630,25 @@ try {
       }
       assert.deepEqual(mainCards.map(card => card.src.split('/').pop().replace('.webp','')), initial);
       const arena = mainCards[1];
+      const phone = viewport.width < 768;
       for (const card of mainCards) {
-        assert.ok(Math.abs(card.width / arena.width - 1) < .05, 'three equal-width entrances');
-        assert.ok(Math.abs(card.height / arena.height - 1) < .05, 'three equal-height entrances');
+        if (!phone) {
+          assert.ok(Math.abs(card.width / arena.width - 1) < .05, 'three equal-width entrances');
+          assert.ok(Math.abs(card.height / arena.height - 1) < .05, 'three equal-height entrances');
+        }
         assert.ok(card.top >= geometry.stage.y - 1 && card.bottom <= geometry.stage.bottom + 1, 'complete entrance height stays inside the stage');
+      }
+      if (phone) {
+        // Owner, 2026-12-22: Arena is the main card; its neighbours are turned
+        // toward it and completely visible.
+        assert.ok(Math.abs(arena.height / arena.width - 1.5) < .02, 'Arena faces the player at its full 2:3');
+        for (const side of [mainCards[0], mainCards[2]]) {
+          assert.ok(side.left >= 0 && side.right <= viewport.width, 'a turned neighbour is completely on screen');
+          assert.ok(side.right <= arena.left + 1 || side.left >= arena.right - 1, 'a turned neighbour never sits under Arena');
+          assert.ok(side.height / side.width > 1.7, 'a neighbour is turned toward Arena, not flat');
+          assert.ok(side.height < arena.height && side.height > arena.height * .6, 'a neighbour is smaller than Arena and still readable');
+        }
+        assert.ok(Math.abs((mainCards[0].left) - (viewport.width - mainCards[2].right)) < 2, 'the neighbours mirror each other');
       }
       assert.ok(Math.abs(arena.cx - viewport.width / 2) < 3, 'Arena is centered');
       assert.ok(arena.top >= Math.max(geometry.header.bottom, geometry.banner?.bottom || 0), 'Arena clears both the original header and guest banner');
@@ -618,8 +657,31 @@ try {
       // Search, the view switch and Explore occupy their own space.
       const separate = (a, b) => a.right <= b.x + 1 || b.right <= a.x + 1 || a.bottom <= b.y + 1 || b.bottom <= a.y + 1;
       const posters = mainCards.map(card => ({ x: card.left, right: card.right, y: card.top, bottom: card.bottom }));
-      assert.equal(geometry.tools.length, 4);
+      assert.equal(geometry.tools.length, phone ? 1 : 4, 'a phone keeps only the search bar under the header; the views are in the menu');
+      if (phone) {
+        // Owner, 2026-12-22: the search bar sits directly under the global
+        // header, and Back and Hub are larger and level with the icons.
+        const [search] = geometry.tools;
+        assert.ok(search.y - Math.max(geometry.header.bottom, geometry.banner?.bottom || 0) <= 12, 'the search bar sits directly under the header');
+        assert.ok(search.width >= viewport.width - 26, 'the search bar takes the whole row');
+        assert.equal(await page.locator('[data-layout-test-header] input, [data-layout-test-header] [aria-label*="Search"]').count(), 0, 'the header holds no search control');
+        const middle = item => item.y + item.height / 2;
+        const iconLine = geometry.headerIcons.reduce((sum, icon) => sum + middle(icon), 0) / geometry.headerIcons.length;
+        for (const name of ['Go Back', 'Go To The Hub']) {
+          const pill = geometry.headerButtons[name];
+          assert.ok(Math.abs(middle(pill) - iconLine) <= 2, name + ' is centred on the row of icons');
+          assert.ok(pill.height >= 38 && pill.width >= 68, name + ' is larger than the 35px pill it replaced');
+          assert.ok(pill.y >= geometry.header.y + 3 && pill.bottom <= geometry.header.bottom - 3, name + ' stays inside the header frame');
+        }
+        assert.ok(geometry.headerButtons['Go To The Hub'].x >= geometry.headerButtons['Go Back'].right, 'Back and Hub never overlap');
+        assert.ok(geometry.headerButtons['Go Back'].x >= geometry.headerButtons['Open Hub Menu'].right, 'Back clears Menu');
+        assert.ok(geometry.headerIcons.every(icon => icon.x >= geometry.headerButtons['Go To The Hub'].right), 'Hub clears the icons');
+      }
       assert.equal(geometry.explore.length, viewport.height > 600 ? 1 : 0);
+      if (phone) for (const explore of geometry.explore) {
+        assert.ok(explore.y >= geometry.rail.bottom, 'on a phone Explore All Features sits under the recent row');
+        assert.ok(explore.bottom <= viewport.height - 10, 'Explore All Features clears the bottom edge');
+      }
       for (const control of [...geometry.tools, ...geometry.explore]) {
         assert.ok(control.width >= 44 && control.height >= 44, 'hub tools keep full touch targets');
         assert.ok(control.x >= 0 && control.right <= viewport.width, 'hub tools stay on screen');
@@ -628,7 +690,7 @@ try {
         for (const other of [geometry.rail, ...posters, ...geometry.controls]) assert.ok(separate(control, other), 'hub tools never cover a card, an arrow or the recent row');
       }
       {
-        assert.equal(geometry.controls.length, 2, 'both arrow controls are available in either renderer');
+        assert.equal(geometry.controls.length, phone ? 0 : 2, 'wide screens keep both arrows in either renderer; phones have none');
         for (const control of geometry.controls) {
           assert.ok(control.width >= 44 && control.height >= 44, 'fallback arrows retain their 44px targets');
           assert.equal(control.receivesPointer, true, 'fallback arrows receive pointer input above the cards');
@@ -663,12 +725,42 @@ try {
       // Arrows, grid and directory with the player's own input type.
       activeCase = casePrefix + '-find-anything';
       const press = locator => (viewport.width === 390 ? locator.tap() : locator.click());
-      const position = page.locator('[data-hub-carousel-stage] [role="status"]').first();
-      assert.match(await position.textContent(), /Poker Arena,\s*1 \/ 3/);
-      await press(page.getByRole('button', { name: 'Next world' }));
-      await page.waitForFunction(() => /2 \/ 3/.test(document.querySelector('[data-hub-carousel-stage] [role="status"]').textContent));
-      await press(page.getByRole('button', { name: 'Previous world' }));
-      await page.waitForFunction(() => /1 \/ 3/.test(document.querySelector('[data-hub-carousel-stage] [role="status"]').textContent));
+      const phone = viewport.width < 768;
+      if (phone) {
+        // No arrows and no counter. A slide snaps the next card to the centre
+        // and turns the one that left; a slide back restores Arena.
+        const centred = name => page.waitForFunction(({ mode, name }) => {
+          const cards = window.__hubLandingCards(mode);
+          const card = cards.find(card => card.src === '/cards/' + name + '.webp');
+          return cards.length === 3 && card && Math.abs(card.cx - innerWidth / 2) < 3 && Math.abs(card.height / card.width - 1.5) < .02;
+        }, { mode: renderer, name });
+        const slide = async direction => {
+          const box = await page.locator('[data-hub-carousel-stage]').boundingBox();
+          const y = box.y + box.height / 2;
+          const from = viewport.width / 2 + direction * 70;
+          await page.mouse.move(from, y);
+          await page.mouse.down();
+          for (let step = 1; step <= 7; step++) await page.mouse.move(from - direction * step * 20, y);
+          await page.mouse.up();
+        };
+        assert.equal(await page.locator('[data-hub-carousel-stage] [role="status"]').evaluateAll(nodes => nodes.filter(node => node.offsetParent).length), 0, 'no 1 / 3 counter on a phone');
+        await centred('poker-arena');
+        await slide(1);
+        await centred('hub-training-portal');
+        await page.screenshot({ path: join(evidence, casePrefix + '-after-slide.png') });
+        const turned = await page.evaluate(mode => window.__hubLandingCards(mode).find(card => card.src === '/cards/poker-arena.webp'), renderer);
+        assert.ok(turned.right <= viewport.width / 2 && turned.left >= 0 && turned.height / turned.width > 1.7, 'Arena turns and stays fully visible beside the new centre card');
+        assert.equal(new URL(page.url()).pathname + new URL(page.url()).search, '/hub', 'a slide browses and never opens a card');
+        await slide(-1);
+        await centred('poker-arena');
+      } else {
+        const position = page.locator('[data-hub-carousel-stage] [role="status"]').first();
+        assert.match(await position.textContent(), /Poker Arena,\s*1 \/ 3/);
+        await press(page.getByRole('button', { name: 'Next world' }));
+        await page.waitForFunction(() => /2 \/ 3/.test(document.querySelector('[data-hub-carousel-stage] [role="status"]').textContent));
+        await press(page.getByRole('button', { name: 'Previous world' }));
+        await page.waitForFunction(() => /1 \/ 3/.test(document.querySelector('[data-hub-carousel-stage] [role="status"]').textContent));
+      }
 
       const directory = page.getByRole('dialog', { name: 'Explore All Features' });
       await press(page.locator('[data-hub-explore]'));
@@ -736,7 +828,10 @@ try {
       await press(directory.getByRole('button', { name: 'Close', exact: true }));
       await directory.waitFor({ state: 'detached' });
 
-      await press(page.getByRole('button', { name: 'Grid View' }));
+      // On a phone the views and What's This? are rows in the lobby menu.
+      const chooseView = (view, label) => phone ? page.evaluate(view => window.__hubMenu.view(view), view) : press(page.getByRole('button', { name: label }));
+      const explain = () => phone ? page.evaluate(() => window.__hubMenu.explain()) : press(page.getByRole('button', { name: "What's This?" }));
+      await chooseView('grid', 'Grid View');
       const grid = page.locator('[data-hub-grid]');
       await grid.waitFor();
       const shown = await grid.locator('[data-hub-grid-card]').evaluateAll(nodes => nodes.map(node => node.dataset.hubGridCard));
@@ -759,7 +854,7 @@ try {
       await page.reload();
       await grid.waitFor();
       // What's This? explains a card, never opens it, until the player says Open.
-      await press(page.getByRole('button', { name: "What's This?" }));
+      await explain();
       await press(grid.locator('[data-hub-grid-card="bankroll-manager"]'));
       const explained = page.locator('[data-hub-explained]');
       await explained.getByText('Track Your Sessions And Results').waitFor();
@@ -771,7 +866,7 @@ try {
       await page.waitForURL(url => url.pathname === '/hub/bankroll-manager');
       await page.goBack();
       await grid.waitFor();
-      await press(page.getByRole('button', { name: "What's This?" }));
+      await explain();
       await page.keyboard.press('Escape');
       await page.locator('[data-hub-explaining]').waitFor({ state: 'detached' });
 
@@ -805,7 +900,7 @@ try {
       await press(directory.getByRole('button', { name: 'Close', exact: true }));
       await directory.waitFor({ state: 'detached' });
       results.push({ case: activeCase, scenario: 'explanations, steps, languages, largest text and the simple Hub', status: 'passed' });
-      await press(page.getByRole('button', { name: 'Carousel View' }));
+      await chooseView('carousel', 'Carousel View');
       await page.locator('[data-hub-section="home"]').waitFor();
       await page.evaluate(() => { localStorage.clear(); sessionStorage.setItem('sp_guest_conversion_bar_dismissed_v1', '1'); });
       await page.reload();
@@ -831,6 +926,12 @@ try {
         training: ['training', 'personal-assistant', 'poker-tools', 'bankroll-manager', 'poker-academy', 'preflop-charts', 'toke-tracker', 'club-commander', 'poker-near-me'],
       };
       const stage = page.locator('[data-hub-carousel-stage]');
+      // Wide screens have an arrow; a phone moves the focused deck with its keys.
+      const nextCard = async scope => {
+        if (!phone) return scope.getByRole('button', { name: 'Next world', exact: true }).click();
+        await scope.locator('[data-hub-card][data-active="true"]').focus();
+        await page.keyboard.press('ArrowRight');
+      };
       const homeStageTop = (await stage.boundingBox()).y;
       const header = page.locator('[data-layout-test-header]');
       const openCard = async (id, imageName = id) => {
@@ -935,7 +1036,7 @@ try {
           if (renderer === 'fallback') {
             activeCase = casePrefix + '-return-swiped-card';
             const marketplace = group.locator('[data-hub-card="marketplace"][data-active="true"]');
-            await group.getByRole('button', { name: 'Next world', exact: true }).click();
+            await nextCard(group);
             await marketplace.waitFor();
             await header.getByRole('button', { name: 'Go To The Hub', exact: true }).click();
             await page.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
@@ -977,7 +1078,7 @@ try {
       }
       if (renderer === 'fallback') {
         activeCase = casePrefix + '-same-page-hub';
-        await stage.getByRole('button', { name: 'Next world', exact: true }).click();
+        await nextCard(stage);
         await stage.locator('[data-hub-card="hub-training-portal"][data-active="true"]').waitFor();
         await header.getByRole('button', { name: 'Go To The Hub', exact: true }).click();
         await stage.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
@@ -1015,9 +1116,9 @@ try {
     }
     await context.close();
   }
-  // In a narrow, short stage, outer cards may pass behind the navigation arrows.
-  // Test actual hit testing and clicks so stacking order cannot strand navigation.
-  activeCase = 'fallback-375x470-compact-hit-targets';
+  // A narrow, short stage. Phones have no arrows (owner, 2026-12-22), so the
+  // three entrances must fit by themselves and still move by key and by tap.
+  activeCase = 'fallback-375x470-compact-phone-deck';
   const compactContext = await browser.newContext({ viewport: { width: 375, height: 470 }, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
   await compactContext.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   await compactContext.addInitScript(() => {
@@ -1037,44 +1138,45 @@ try {
     return banner && stage.top >= banner.bottom && stage.height < 240;
   });
   // Under reduced motion the global stylesheet gives every element a 0.01ms
-  // transition, so when the short-stage container query moves the arrows
-  // beside the art their old box stays painted until the next animation
-  // frame. A loaded CI runner can stretch that frame past a measurement, so
-  // read the arrows only once no transition is pending and two consecutive
-  // frames agree, and read them again before each tap: a coordinate taken
-  // from a stale frame lands on a card instead of the arrow.
-  const settledCompactControls = () => compactPage.evaluate(() => { window.__compactArrowFrame = null; }).then(() => compactPage.waitForFunction(() => {
+  // transition, and a loaded CI runner can stretch a frame past a measurement.
+  // Read the deck only once nothing is transitioning and two frames agree.
+  const settledCompactDeck = () => compactPage.evaluate(() => { window.__compactDeckFrame = null; }).then(() => compactPage.waitForFunction(() => {
     const nav = document.querySelector('[data-hub-card-navigation]');
-    const controls = [...nav.querySelectorAll('button[aria-label="Previous world"], button[aria-label="Next world"]')].map(button => {
-      const bounds = button.getBoundingClientRect();
-      const x = bounds.x + bounds.width / 2;
-      const y = bounds.y + bounds.height / 2;
-      return { label: button.getAttribute('aria-label'), x, y, width: bounds.width, height: bounds.height, receivesPointer: button.contains(document.elementFromPoint(x, y)) };
-    });
-    // Polled once per animation frame: settled means nothing is still
-    // transitioning and this frame matches the one before it.
-    const frame = JSON.stringify(controls);
-    const settled = frame === window.__compactArrowFrame && nav.getAnimations({ subtree: true }).every(animation => animation.playState === 'finished');
-    window.__compactArrowFrame = frame;
-    return settled && controls;
+    const stage = document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect();
+    const deck = {
+      stage: { top: stage.top, bottom: stage.bottom },
+      arrows: [...nav.querySelectorAll('button[aria-label="Previous world"], button[aria-label="Next world"]')].filter(button => button.offsetParent).length,
+      cards: window.__hubLandingCards('fallback').map(card => {
+        const x = card.cx;
+        const y = (card.top + card.bottom) / 2;
+        const hit = document.elementFromPoint(x, y)?.closest('[data-hub-card]');
+        return { ...card, x, y, receivesPointer: Boolean(hit) && new URL(hit.querySelector('img').src).pathname === card.src };
+      }),
+    };
+    const frame = JSON.stringify(deck);
+    const settled = frame === window.__compactDeckFrame && nav.getAnimations({ subtree: true }).every(animation => animation.playState === 'finished');
+    window.__compactDeckFrame = frame;
+    return settled && deck;
   })).then(handle => handle.jsonValue());
-  const compactControls = await settledCompactControls();
-  assert.equal(compactControls.length, 2);
-  for (const control of compactControls) {
-    assert.ok(control.width >= 44 && control.height >= 44, 'compact arrows retain full touch targets');
-    assert.equal(control.receivesPointer, true, 'compact arrows receive pointer input above outer cards');
+  const compactDeck = await settledCompactDeck();
+  assert.equal(compactDeck.arrows, 0, 'a phone shows no arrows, even on a short stage');
+  assert.deepEqual(compactDeck.cards.map(card => card.src.split('/').pop().replace('.webp', '')), initial);
+  for (const card of compactDeck.cards) {
+    assert.ok(card.left >= 0 && card.right <= 375, 'every compact entrance is completely on screen');
+    assert.ok(card.top >= compactDeck.stage.top - 1 && card.bottom <= compactDeck.stage.bottom + 1, 'every compact entrance stays inside the short stage');
+    assert.equal(card.receivesPointer, true, 'every compact entrance receives its own tap');
   }
-  const next = compactControls.find(control => control.label === 'Next world');
-  await compactPage.mouse.click(next.x, next.y);
+  await compactPage.locator('[data-hub-card="club-arena"]').focus();
+  await compactPage.keyboard.press('ArrowRight');
   await compactPage.locator('[data-hub-card="hub-training-portal"][data-active="true"]').waitFor();
-  const returnControls = await settledCompactControls();
-  const previous = returnControls.find(control => control.label === 'Previous world');
-  assert.equal(previous.receivesPointer, true, 'the Previous arrow still receives pointer input after advancing');
-  await compactPage.mouse.click(previous.x, previous.y);
+  await compactPage.keyboard.press('ArrowLeft');
   await compactPage.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
+  const training = (await settledCompactDeck()).cards[2];
+  await compactPage.touchscreen.tap(training.x, training.y);
+  await compactPage.waitForURL(url => url.pathname === '/hub' && url.searchParams.get('section') === 'training');
   assert.deepEqual(compactErrors, []);
   await compactPage.screenshot({ path: join(evidence, `${activeCase}.png`) });
-  results.push({ case: activeCase, controls: compactControls, scenario: 'both compact arrow centers receive pointer input and advance or return the active card', status: 'passed' });
+  results.push({ case: activeCase, deck: compactDeck, scenario: 'a short phone stage has no arrows, shows all three entrances whole, moves by key and opens a turned neighbour with one tap', status: 'passed' });
   await compactContext.close();
 
   // Regression guard (client_crash_log #3579, alert 455590, 2026-12-11):
