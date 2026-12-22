@@ -22,6 +22,11 @@ export function guideForPage(path) {
   const [id, title] = routes.get(path) || [];
   return id ? { id, title } : null;
 }
+// One entry per guide, for lists. Two routes may teach the same lesson.
+export const PAGE_GUIDES = Object.freeze([
+  ...new Map([...routes.values()].map(([id, title]) => [id, { id, title }])).values(),
+  { id: 'club-commander', title: 'Club Commander' },
+]);
 export const WATCH_GUIDE = 'sp:watch-page-guide';
 export function watchGuide(id) {
   window.dispatchEvent(new CustomEvent(WATCH_GUIDE, { detail: id }));

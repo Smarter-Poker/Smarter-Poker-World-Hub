@@ -92,6 +92,7 @@ test('Ctrl/Cmd+K uses the latest query, resets on close, and activates each owne
     '../../lib/authUtils': { getAuthUser: () => null },
     '../../lib/commander/openClubCommander': { openClubCommander: () => opened.push('commander') },
     '../../stores/pageOverlayStore': { openPageOverlay: (name, { url }) => opened.push([name, url]) },
+    '../../lib/supabase': { supabase: null },
     '../../hooks/useModalHistory': { useModalHistory() {} },
     './HubDirectory.module.css': new Proxy({}, { get: (_, key) => key }),
   });

@@ -568,9 +568,24 @@ try {
       const directory = page.getByRole('dialog', { name: 'Explore All Features' });
       await press(page.locator('[data-hub-explore]'));
       await directory.waitFor();
-      assert.equal(await directory.getByRole('heading', { level: 3 }).count(), 10, 'all ten categories are listed');
+      assert.equal(await directory.getByRole('heading', { level: 3 }).count(), 11, 'favorites and all ten categories are listed');
       assert.ok(await directory.locator('[data-directory-item]').count() >= 77, 'every destination is listed');
       await page.screenshot({ path: join(evidence, casePrefix + '-directory.png') });
+      const portrait = await directory.locator('header img').boundingBox();
+      assert.ok(Math.abs(portrait.width - portrait.height) < 1, 'the Geeves portrait stays round');
+      // Favorites and the checklist use only this device in the guest fixture.
+      await directory.getByText('1 Of 8 Done').waitFor();
+      await press(directory.locator('[data-hub-checklist] summary'));
+      assert.equal(await directory.locator('[data-hub-checklist] li').count(), 8);
+      await page.screenshot({ path: join(evidence, casePrefix + '-checklist.png') });
+      await press(directory.getByRole('button', { name: 'Hide This List' }));
+      await directory.locator('[data-hub-checklist]').waitFor({ state: 'detached' });
+      await press(directory.getByRole('button', { name: 'Add Favorites' }));
+      await press(directory.getByRole('button', { name: 'Add Trivia To My Favorites' }));
+      const favorites = directory.locator('section[aria-labelledby="hub-directory-favorites"]');
+      await favorites.locator('[data-directory-item="hub-trivia"]').waitFor();
+      await press(favorites.getByRole('button', { name: 'Done' }));
+      await page.screenshot({ path: join(evidence, casePrefix + '-favorites.png') });
       await press(directory.getByRole('button', { name: 'My Account', exact: true }));
       await page.waitForFunction(() => {
         const headings = [...document.querySelectorAll('[data-hub-directory-list] h3')];
@@ -609,6 +624,12 @@ try {
       await page.goBack();
       await page.locator('[data-hub-section="home"]').waitFor();
       assert.equal(await directory.count(), 0, 'Back returns to the Hub, not to a stale directory');
+      await press(page.getByRole('button', { name: 'Search Smarter.Poker' }));
+      await directory.locator('section[aria-labelledby="hub-directory-recent"] [data-directory-item="hub-news"]').waitFor();
+      assert.equal(await favorites.locator('[data-directory-item="hub-trivia"]').count(), 1, 'favorites survive leaving the Hub');
+      assert.equal(await directory.locator('[data-hub-checklist]').count(), 0, 'a hidden checklist stays hidden');
+      await press(directory.getByRole('button', { name: 'Close', exact: true }));
+      await directory.waitFor({ state: 'detached' });
 
       await press(page.getByRole('button', { name: 'Grid View' }));
       const grid = page.locator('[data-hub-grid]');
