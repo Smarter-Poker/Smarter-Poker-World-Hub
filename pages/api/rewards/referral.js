@@ -1,5 +1,5 @@
 /**
- * REFERRAL REWARD - paid when the new player confirms their email (2026-10-17)
+ * REFERRAL REWARD - paid once the new player is a verified member (2026-12-22)
  * ═══════════════════════════════════════════════════════════════════════════
  * Dan, 2026-10-17: "YES PAY OUT DIAMONDS FOR ALL REFERRALS".
  *
@@ -9,10 +9,13 @@
  *   referral_referee   -> 100 diamonds to the new player
  * Amounts come from the catalog inside award_diamonds_v2, never from here.
  * The referrer is read from the new account's own sign-up record, never from
- * this request body, and the only condition is a confirmed email.
+ * this request body. The referral is recorded at the email confirmation and
+ * paid once the new player has verified phone and email and joined the KINGS
+ * CLUB (owner, 2026-12-22; Club Arena migration 20261222202526). Until then the
+ * answer is ok with reason waiting_phone, waiting_email or waiting_join and
+ * zero awarded, which is final here: the database pays on the last of the three.
  *
- * The database already settles the referral the moment the email is
- * confirmed (a trigger on auth.users). This endpoint is the second live door:
+ * The database settles the referral itself on each of those events. This endpoint is the second live door:
  * the sign-up page calls it right after verification, so a settlement the
  * trigger could not complete is finished by the player's own next step. Both
  * doors share award_diamonds_v2's reference ids, so a referral is paid once.
