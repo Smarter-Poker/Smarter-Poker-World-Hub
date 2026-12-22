@@ -1708,6 +1708,8 @@ import './world-hub-perf-and-crash-hardening.law.test.mjs';
 import './invite-signup-branding.test.mjs';
 // 2026-12-20: per-recipient messenger sends are paced, never duplicated, and reported honestly.
 import './share-and-invite-sends-are-paced.law.test.mjs';
+import './crowd-rehearsal-busy-evening.law.test.mjs';
+import './home-games-join-fits-a-shared-room.law.test.mjs';
 import './refused-writes-are-kept-and-sent.law.test.mjs';
 // 2026-12-21: the messenger browser harnesses find the page's suffixed conversation channel.
 import './messenger-harness-matches-the-page-channel.law.test.mjs';
