@@ -798,6 +798,24 @@ test('saved searches: a radius search says what is stored before it is stored', 
   await noSidewaysScroll(page, 'saved searches after the opt-out');
 });
 
+// 2026-12-22: the account returns a saved value with its keys in another order,
+// and the banner compared the text of the two, so it never appeared.
+test('saved searches: a new match is announced on the screen and Mark Seen reaches the account', async ({ browser, baseURL }) => {
+  room.savedSearches.set(ANA.id, [{ id: '66666666-6666-4666-8666-666666666667', name: 'Everywhere', seen: [], alerts: false, hasLocation: false, alertedAt: null,
+    value: { filters: { radius: 'Any', gameType: 'all', format: 'all', selectedState: 'all' }, search: '', sortBy: 'default', prefs: {} } }]);
+  const page = await open(browser, baseURL!, ANA, '/hub/home-games');
+  await page.route('**/api/public/home-games/discover?**', (route) => route.fulfill({ json: { success: true, count: 1, pagination: { has_more: false, next_offset: null },
+    groups: [{ id: GROUP_ID, slug: PUBLIC_SLUG, name: 'Fixture Home Game', city: 'Austin', state: 'TX', next_game_date: '2030-01-04', next_game_time: '19:00:00',
+      next_game_zone: 'America/Chicago', next_game_seats_left: 2, amenities: [] }] } }));
+  await page.reload();
+  const banner = page.getByRole('status').filter({ hasText: '1 New Or Updated Matches' });
+  await expect(banner).toBeVisible();
+  await noSidewaysScroll(page, 'saved search banner');
+  await banner.getByRole('button', { name: called('Mark Seen') }).click();
+  await expect(banner).toHaveCount(0);
+  expect(room.savedSearches.get(ANA.id)![0].seen).toEqual([GROUP_ID + ':2030-01-04:19:00:00:true']);
+});
+
 test('nearby home games: navigation and location labels stay inside the chrome', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, null, '/hub/home-games/near-me');
   await page.evaluate(() => document.fonts.ready);

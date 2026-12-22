@@ -6,7 +6,7 @@ import { selectedKeys, toggleKey } from '../../lib/home-games/amenityFilters.mjs
 // What a search asks discovery for, which games match it and how a match is
 // fingerprinted are defined once, for this screen and for the server's saved
 // search alerts alike.
-import { listingFields, browseGames, matchFingerprints, alertBlocker, searchUsesLocation, SAVED_SEARCH_LIMIT, SAVED_SEARCH_NAME_MAX } from '../../lib/home-games/savedSearchMatch.mjs';
+import { listingFields, browseGames, matchFingerprints, sameSavedValue, alertBlocker, searchUsesLocation, SAVED_SEARCH_LIMIT, SAVED_SEARCH_NAME_MAX } from '../../lib/home-games/savedSearchMatch.mjs';
 import { listSavedSearches, saveSearch, removeSavedSearch, markSavedSearchSeen, setSavedSearchAlerts, importDeviceSearches, savedSearchError } from '../../lib/home-games/savedSearchStore.mjs';
 import { pausedMessage } from '../../lib/home-games/featureSwitches.mjs';
 import { LobbyPodAction, LobbyPodPanel, LobbyPodField } from '../poker-near-me/lobby/LobbyPodConsole';
@@ -193,6 +193,8 @@ export function SavedHomeSearch({ userId, value, rows, loading, restore, locatio
   const [saved, setSaved] = useState([]);
   const [paused, setPaused] = useState(false);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [name, setName] = useState('');
@@ -206,6 +208,7 @@ export function SavedHomeSearch({ userId, value, rows, loading, restore, locatio
   useEffect(() => {
     let stale = false;
     setReady(false);
+    setFailed(false);
     async function load() {
       try {
         const { supabase } = await import('../../lib/supabase');
@@ -225,12 +228,12 @@ export function SavedHomeSearch({ userId, value, rows, loading, restore, locatio
         show(result, message);
         setReady(true);
       } catch (error) {
-        if (!stale) setNote(savedSearchError(error));
+        if (!stale) { setNote(savedSearchError(error)); setFailed(true); }
       }
     }
     void load();
     return () => { stale = true; };
-  }, [userId]);
+  }, [userId, attempt]);
   // One request at a time; the screen shows what the account stored, or says why not.
   async function run(work, message) {
     if (busy || !ready) return false;
@@ -254,7 +257,7 @@ export function SavedHomeSearch({ userId, value, rows, loading, restore, locatio
     setName(target.name);
   }, [ready, openId, opened, saved]);
   const events = matchFingerprints(rows);
-  const current = saved.find(s => JSON.stringify(s.value) === JSON.stringify(value));
+  const current = saved.find(s => sameSavedValue(s.value, value));
   const known = new Set(current?.seen);
   const changes = current && !loading ? events.filter(e => !known.has(e)).length : 0;
   function setAlerts(search, on) {
@@ -308,6 +311,7 @@ export function SavedHomeSearch({ userId, value, rows, loading, restore, locatio
         void run(db => saveSearch(db, wanted, value, events), 'Saved Searches Updated On Your Account.').then(ok => { if (ok) setName(''); });
       }}>{saved.some(s => s.name === name.trim()) ? 'Update Search' : 'Save Search'}</LobbyPodAction>
       {note && <p role="status">{note}</p>}
+      {failed && <LobbyPodAction onClick={() => { setNote(''); setAttempt(n => n + 1); }}>Try Again</LobbyPodAction>}
     </details>
     {changes > 0 && <div role="status">{changes} New Or Updated Matches
       <LobbyPodAction disabled={busy} onClick={() => { void run(db => markSavedSearchSeen(db, current.id, events), ''); }}>Mark Seen</LobbyPodAction>

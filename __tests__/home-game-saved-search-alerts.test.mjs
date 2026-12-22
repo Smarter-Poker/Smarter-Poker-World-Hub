@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { sweepSavedSearchAlerts, readListedGroups, SWEEP_CLAIM_LIMIT, SWEEP_BUDGET_MS, SWEEP_MAX_PAGES } from '../src/lib/home-games/savedSearchAlerts.mjs';
+import { sweepSavedSearchAlerts, readListedGroups, SWEEP_CLAIM_LIMIT, SWEEP_BUDGET_MS, SWEEP_MAX_PAGES, SWEEP_MAX_FRESH } from '../src/lib/home-games/savedSearchAlerts.mjs';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const HOUR = 3600000;
@@ -53,6 +53,8 @@ function database({ searches = [], groups = [], games = [], rsvps = [], members 
       state.claims += 1;
       if (state.paused) return { data: [], error: null };
       const due = state.searches.filter((s) => s.alerts && (s.checkedAt == null || s.checkedAt < state.clock - 30 * 60000))
+        // As installed: ORDER BY checked_at NULLS FIRST, id.
+        .sort((a, b) => (a.checkedAt ?? -1) - (b.checkedAt ?? -1) || a.id.localeCompare(b.id, 'en', { numeric: true }))
         .slice(0, Math.min(Math.max(args.p_limit, 1), 50));
       // One statement: the stamp and the token are set as the rows are taken.
       return { data: due.map((s) => { s.checkedAt = state.clock; s.claim = 'claim-' + state.claims + '-' + s.id;
@@ -91,14 +93,14 @@ test('the bounds are the ones the dispatcher is promised', () => {
 
 test('a search with alerts off is never claimed, checked or alerted', async () => {
   const { db, state } = database({ ...listed(), searches: [{ alerts: false }] });
-  assert.deepEqual(await sweep(db, state), { paused: false, claimed: 0, checked: 0, alerted: 0, failed: 0, skipped: 0 });
+  assert.deepEqual(await sweep(db, state), { paused: false, claimed: 0, checked: 0, alerted: 0, failed: 0 });
   assert.equal(state.notifications.length, 0);
   assert.equal(state.finishes.length, 0);
 });
 
 test('a new listed game with an open seat is alerted once, through real discovery, and never again', async () => {
   const { db, state } = database({ ...listed(), searches: [{}] });
-  assert.deepEqual(await sweep(db, state), { paused: false, claimed: 1, checked: 1, alerted: 1, failed: 0, skipped: 0 });
+  assert.deepEqual(await sweep(db, state), { paused: false, claimed: 1, checked: 1, alerted: 1, failed: 0 });
   // Only the Illinois game matches the saved state filter; the sweep sends ids and fingerprints, nothing else.
   assert.deepEqual(state.finishes[0].p_fresh, [{ group: 'g1', fp: `g1:${future(3)}:19:00:00:true` }]);
   assert.deepEqual(Object.keys(state.finishes[0]).sort(), ['p_claim', 'p_fresh', 'p_id']);
@@ -106,7 +108,7 @@ test('a new listed game with an open seat is alerted once, through real discover
   // Inside 30 minutes it is not due; after it, nothing is new.
   assert.equal((await sweep(db, state)).claimed, 0);
   state.clock += 31 * 60000;
-  assert.deepEqual(await sweep(db, state), { paused: false, claimed: 1, checked: 1, alerted: 0, failed: 0, skipped: 0 });
+  assert.deepEqual(await sweep(db, state), { paused: false, claimed: 1, checked: 1, alerted: 0, failed: 0 });
   assert.deepEqual(state.finishes[1].p_fresh, [], 'the announced game is not sent again');
   assert.equal(state.notifications.length, 1);
 });
@@ -143,7 +145,7 @@ test('the first check after an opt-in is a silent baseline', async () => {
 
 test('paused: nothing is claimed and nothing is sent', async () => {
   const { db, state } = database({ ...listed(), searches: [{}], paused: true });
-  assert.deepEqual(await sweep(db, state), { paused: true, claimed: 0, checked: 0, alerted: 0, failed: 0, skipped: 0 });
+  assert.deepEqual(await sweep(db, state), { paused: true, claimed: 0, checked: 0, alerted: 0, failed: 0 });
   assert.equal(state.claims, 0, 'the sweep stops before the claim');
   assert.equal(state.notifications.length, 0);
   state.paused = false;
@@ -170,7 +172,7 @@ test('a discovery failure leaves the fingerprints untouched and never throws out
   assert.equal((await sweep(db, state)).alerted, 2);
   // Neither a refused claim, a refused switch read nor a thrown database call escapes.
   state.clock += 31 * 60000; state.failRpc = 'hg_claim_saved_search_alerts';
-  assert.deepEqual(await sweep(db, state), { paused: false, claimed: 0, checked: 0, alerted: 0, failed: 1, skipped: 0 });
+  assert.deepEqual(await sweep(db, state), { paused: false, claimed: 0, checked: 0, alerted: 0, failed: 1 });
   state.failRpc = 'hg_finish_saved_search_alert';
   assert.equal((await sweep(db, state)).failed, 2);
   assert.equal((await sweepSavedSearchAlerts({ from() { throw new Error('no database'); }, rpc() { throw new Error('no database'); } })).failed, 1);
@@ -193,11 +195,12 @@ test('the work is bounded: twenty searches a run, a hard time budget, and a slow
   const many = database({ ...listed(), searches: Array.from({ length: 30 }, (_, i) => ({ user: 'u' + i })) });
   const stats = await sweep(many.db, many.state);
   assert.deepEqual([stats.claimed, stats.checked], [20, 20]);
-  // The budget is already spent after the first check: the rest are skipped and due again later.
+  // The budget is already spent after the first check: the rest are not claimed, so they are first in line next minute.
   const slow = database({ ...listed(), searches: [{}, { user: 'bob' }, { user: 'cat' }] });
   let ticks = 0;
-  const spent = await sweepSavedSearchAlerts(slow.db, { clock: () => slow.state.clock + (ticks++ > 2 ? 60000 : 0), budgetMs: 1000 });
-  assert.deepEqual([spent.claimed, spent.checked, spent.skipped], [3, 1, 2]);
+  const spent = await sweepSavedSearchAlerts(slow.db, { clock: () => slow.state.clock + (ticks++ > 1 ? 60000 : 0), budgetMs: 1000 });
+  assert.deepEqual([spent.claimed, spent.checked], [1, 1]);
+  assert.deepEqual(slow.state.searches.map((s) => s.checkedAt === null), [false, true, true], 'an unreached search is not stamped as checked');
   // A check that never answers is abandoned at the budget.
   const hung = database({ ...listed(), searches: [{}] });
   const started = Date.now();
@@ -205,6 +208,53 @@ test('the work is bounded: twenty searches a run, a hard time budget, and a slow
   assert.deepEqual([out.claimed, out.checked, out.failed], [1, 0, 1]);
   assert.ok(Date.now() - started < 2000);
   assert.equal(hung.state.notifications.length, 0);
+});
+
+test('more searches than one run can check are all checked: none is starved', async () => {
+  // Until 2026-12-22 a run claimed twenty at once and the twelve it had no time
+  // for lost the same race every 30 minutes, for ever.
+  for (const cost of [400, 900, 1400]) {
+    const { db, state } = database({ searches: Array.from({ length: 20 }, (_, i) => ({ user: 'u' + i })) });
+    const checks = new Map();
+    const start = state.clock;
+    const finish = db.rpc;
+    db.rpc = async (name, args) => { if (name === 'hg_finish_saved_search_alert') checks.set(args.p_id, (checks.get(args.p_id) || 0) + 1); return finish(name, args); };
+    for (let minute = 0; minute < 180; minute += 1) {
+      state.clock = start + minute * 60000;
+      const stats = await sweep(db, state, { discover: async () => { state.clock += cost; return { status: 200, body: { success: true, groups: [], pagination: { has_more: false } } }; } });
+      assert.equal(stats.failed, 0);
+      assert.ok(state.clock - (start + minute * 60000) <= SWEEP_BUDGET_MS, 'the minute is never held longer than the budget');
+    }
+    assert.equal(checks.size, 20, cost + ' ms a check: every search was checked');
+    assert.ok(Math.min(...checks.values()) >= 4 && Math.max(...checks.values()) - Math.min(...checks.values()) <= 1, 'and equally often');
+  }
+});
+
+test('the silent first check marks as many listed games as the database takes', async () => {
+  assert.equal(SWEEP_MAX_FRESH, 100, 'hg_finish_saved_search_alert refuses more than 100');
+  const sql = read('supabase/migrations/20261222012124_home_game_saved_search_alerts.sql');
+  assert.match(sql, /jsonb_array_length\(p_fresh\) > 100/);
+  const ids = Array.from({ length: 90 }, (_, i) => 'g' + i);
+  const { db, state } = database({ searches: [{ baselined: false }], groups: ids.map((id) => ({ id, name: id })), games: ids.map((id) => ({ id: 'e' + id, group_id: id, scheduled_date: future(3) })) });
+  await sweep(db, state);
+  assert.equal(state.searches[0].seen.length, 90);
+  state.clock += 31 * 60000;
+  await sweep(db, state);
+  assert.equal(state.notifications.length, 0, 'a game listed before the opt-in is never announced as new');
+});
+
+test('a game that already started is never announced, and does not hide the real next one', async () => {
+  // Tonight's game began an hour ago, nobody pressed Start, and a player just
+  // withdrew: its open seat is not news. Next week's game is.
+  const at = new Date(Date.now() - HOUR);
+  const [date, time] = [at.toISOString().slice(0, 10), at.toISOString().slice(11, 19)];
+  const tonight = { id: 'e0', group_id: 'g1', scheduled_date: date, start_time: time, timezone: 'UTC' };
+  const alone = database({ groups: [listed().groups[0]], games: [tonight], searches: [{}] });
+  assert.equal((await sweep(alone.db, alone.state)).alerted, 0);
+  assert.deepEqual(alone.state.finishes[0].p_fresh, []);
+  const both = database({ groups: [listed().groups[0]], games: [tonight, { id: 'e1', group_id: 'g1', scheduled_date: future(7) }], searches: [{}] });
+  assert.equal((await sweep(both.db, both.state)).alerted, 1);
+  assert.deepEqual(both.state.finishes[0].p_fresh.map((f) => f.fp), [`g1:${future(7)}:19:00:00:true`]);
 });
 
 test('a radius search is checked from its coarse point only', async () => {
