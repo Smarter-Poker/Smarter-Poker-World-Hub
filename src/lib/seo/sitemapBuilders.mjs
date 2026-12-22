@@ -14,6 +14,11 @@
  */
 
 import { serviceRoleKeyOrNull } from '../server/serviceRoleKey.js';
+import { createClient } from '@supabase/supabase-js';
+import {
+  POKER_NEWS_ARCHIVE_TTL_MS,
+  readThroughPokerNewsCache,
+} from '../news/pokerNewsCache.mjs';
 import { POKER_DISCOVERY_SITEMAP_ROUTES } from '../poker-near-me/sitemapRoutes.js';
 import { GLOSSARY_TERMS, glossaryTermPath } from '../../content/glossary/terms.js';
 import { isTriviaPvpReleased } from '../trivia/pvpReleaseControl.mjs';
@@ -679,8 +684,7 @@ export async function buildWireEditionUrls(wireCampaignRows) {
       const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
       if (url && key) {
         try {
-          const { createClient } = await import('@supabase/supabase-js');
-          const client = createClient(url, key);
+          const client = getSitemapNewsServerClient(url, key);
           const { data, error } = await client
             .from('newsletter_campaigns')
             .select('id, subject, status, completed_at, created_at, article_ids')
@@ -919,8 +923,7 @@ export async function buildHomeGameUrls() {
   if (!url || !key) return [];
 
   try {
-    const { createClient } = await import('@supabase/supabase-js');
-    const supabase = createClient(url, key);
+    const supabase = getSitemapNewsServerClient(url, key);
     const { data, error } = await supabase
       .from('social_pages')
       .select('slug, location_state, location_city, linked_entity_id')
@@ -1005,12 +1008,10 @@ export async function buildPokerVenueUrls() {
   const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
   try {
     const [
-      { createClient },
       { buildSnapshotVenueDirectory, fetchVenueDirectoryResilient },
       { buildPokerVenueSitemapUrls },
       snapshotModule,
     ] = await Promise.all([
-      import('@supabase/supabase-js'),
       import('../poker-near-me/venueDirectoryServer.js'),
       import('../poker-near-me/sitemapRoutes.js'),
       import('../../../data/poker-venue-directory-snapshot.json', { with: { type: 'json' } }),
@@ -1021,7 +1022,7 @@ export async function buildPokerVenueUrls() {
     const params = { limit: 1000 };
     const directory = url && key
       ? await fetchVenueDirectoryResilient({
-          supabase: createClient(url, key),
+          supabase: getSitemapNewsServerClient(url, key),
           params,
           fallbackVenues,
           fallbackMetadata,
@@ -1086,8 +1087,7 @@ export async function buildPokerEventDetailUrls() {
   if (!url || !key) return Array.from(urls.values());
 
   try {
-    const { createClient } = await import('@supabase/supabase-js');
-    const supabase = createClient(url, key);
+    const supabase = getSitemapNewsServerClient(url, key);
     const results = await Promise.allSettled([
       fetchAllSitemapRows({
         supabase,
@@ -1216,6 +1216,20 @@ export const LEARN_EVIDENCE_LASTMOD = latestEvidenceDate([
  * Fetch published poker_news articles for /sitemap-news.xml.
  * Supports passing a pre-fetched row array or Supabase client for deterministic testing.
  */
+let _sitemapNewsClient = null;
+let _sitemapNewsClientKey = '';
+
+function getSitemapNewsServerClient(url, key) {
+  const clientKey = `${url}|${key}`;
+  if (!_sitemapNewsClient || _sitemapNewsClientKey !== clientKey) {
+    _sitemapNewsClient = createClient(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    _sitemapNewsClientKey = clientKey;
+  }
+  return _sitemapNewsClient;
+}
+
 export async function buildNewsArticleUrls(supabaseOrRows = null, { limit = 1000 } = {}) {
   let rows = Array.isArray(supabaseOrRows) ? supabaseOrRows : null;
   if (!rows) {
@@ -1226,16 +1240,27 @@ export async function buildNewsArticleUrls(supabaseOrRows = null, { limit = 1000
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
         const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
         if (!url || !key) return [];
-        const { createClient } = await import('@supabase/supabase-js');
-        client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+        client = getSitemapNewsServerClient(url, key);
       }
-      const { data, error } = await client
-        .from('poker_news')
-        .select('id, title, published_at, updated_at')
-        .eq('is_published', true)
-        .order('published_at', { ascending: false })
-        .limit(limit);
-      if (!error && Array.isArray(data)) rows = data;
+      const fetchRows = async () => {
+        const { data, error } = await client
+          .from('poker_news')
+          .select('id, title, published_at, updated_at')
+          .eq('is_published', true)
+          .order('published_at', { ascending: false })
+          .limit(limit);
+        if (error) throw error;
+        return Array.isArray(data) ? data : [];
+      };
+      rows = sb
+        ? await fetchRows()
+        : await readThroughPokerNewsCache(
+            client,
+            `sitemap-news:${limit}`,
+            POKER_NEWS_ARCHIVE_TTL_MS,
+            fetchRows,
+            { shouldCache: (list) => Array.isArray(list) && list.length > 0 }
+          );
     } catch (err) {
       console.warn('[sitemap-news] poker_news fetch failed:', err.message);
       return [];

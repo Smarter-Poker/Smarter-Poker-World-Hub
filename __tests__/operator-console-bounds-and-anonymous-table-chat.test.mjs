@@ -60,6 +60,7 @@ async function fundClub(amount) {
     '../../../src/lib/horses/dbErrors.js',
     '../../../src/lib/horses/floorAdmin.js',
     '../../../src/lib/horses/mintCaps.js',
+    '../../../src/lib/messenger/clubMetadataCache.mjs',
   ];
   const route = await loadRoute('pages/api/horses/floor-admin.js', {
     doubles: {

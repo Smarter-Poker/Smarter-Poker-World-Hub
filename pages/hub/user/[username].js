@@ -2680,7 +2680,7 @@ export default function UserProfilePage() {
           user
             ? supabase
                 .from('friendships')
-                .select('friend_id', { count: 'exact' })
+                .select('friend_id')
                 .eq('user_id', socialId)
                 .eq('status', 'accepted')
                 .limit(20)
@@ -2689,7 +2689,7 @@ export default function UserProfilePage() {
           user
             ? supabase
                 .from('friendships')
-                .select('user_id', { count: 'exact' })
+                .select('user_id')
                 .eq('friend_id', socialId)
                 .eq('status', 'accepted')
                 .limit(20)
@@ -3272,8 +3272,41 @@ export default function UserProfilePage() {
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'social_follows' },
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'social_follows',
+          filter: `follower_id=eq.${realtimeId}`,
+        },
         handleRealtimeUpdate
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'social_follows',
+          filter: `following_id=eq.${realtimeId}`,
+        },
+        handleRealtimeUpdate
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'social_follows' },
+        (payload) => {
+          const oldRow = payload?.old || {};
+          if (
+            oldRow.follower_id &&
+            oldRow.following_id &&
+            oldRow.follower_id !== realtimeId &&
+            oldRow.following_id !== realtimeId &&
+            oldRow.follower_id !== profile.id &&
+            oldRow.following_id !== profile.id
+          ) {
+            return;
+          }
+          handleRealtimeUpdate();
+        }
       )
       .on(
         'postgres_changes',
@@ -3298,12 +3331,28 @@ export default function UserProfilePage() {
       .on(
         'postgres_changes',
         { event: 'DELETE', schema: 'public', table: 'friendships' },
-        handleRealtimeUpdate
+        (payload) => {
+          const oldRow = payload?.old || {};
+          if (
+            oldRow.user_id &&
+            oldRow.friend_id &&
+            oldRow.user_id !== realtimeId &&
+            oldRow.friend_id !== realtimeId &&
+            oldRow.user_id !== profile.id &&
+            oldRow.friend_id !== profile.id &&
+            oldRow.user_id !== myUserId &&
+            oldRow.friend_id !== myUserId
+          ) {
+            return;
+          }
+          handleRealtimeUpdate();
+        }
       )
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'social_likes' },
         (payload) => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
           // Skip own likes — already handled by optimistic UI in handleLike
           if (payload.new && payload.new.post_id && payload.new.user_id !== myUserId) {
             eventBus.emit(
@@ -3318,6 +3367,7 @@ export default function UserProfilePage() {
         'postgres_changes',
         { event: 'DELETE', schema: 'public', table: 'social_likes' },
         (payload) => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
           // Skip own unlikes — already handled by optimistic UI in handleLike
           if (payload.old && payload.old.post_id && payload.old.user_id !== myUserId) {
             eventBus.emit(
@@ -3332,6 +3382,7 @@ export default function UserProfilePage() {
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'social_comments' },
         (payload) => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
           // Skip own comments — already handled by optimistic UI in submitComment
           // NOTE: social_comments uses 'author_id', NOT 'user_id'
           if (payload.new && payload.new.post_id && payload.new.author_id !== myUserId) {
@@ -3347,6 +3398,7 @@ export default function UserProfilePage() {
         'postgres_changes',
         { event: 'DELETE', schema: 'public', table: 'social_comments' },
         (payload) => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
           if (payload.old && payload.old.post_id && payload.old.author_id !== myUserId) {
             eventBus.emit(
               'SOCIAL_COMMENT_UPDATE',

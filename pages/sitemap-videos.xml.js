@@ -24,6 +24,7 @@ import { VIDEO_ROW_FIELDS, normaliseVideoRow, videoSitemapEntry } from '../src/l
 import { getVideoChannel } from '../src/lib/videoLibraryCards';
 import { sendSitemapXmlResponse, escapeXml } from '../src/lib/seo/sitemapBuilders.mjs';
 import { listAllAcademyClips } from '../src/content/academy/videoSchema.js';
+import { registerVideoLibraryCatalogCacheInvalidator } from '../src/lib/videoLibraryCatalogCache.mjs';
 
 function buildAcademyFirstPartyVideoEntries(origin = 'https://smarter.poker') {
     const clips = listAllAcademyClips(origin);
@@ -116,12 +117,58 @@ ${catalogEntries}
 </urlset>`;
 }
 
+const VIDEO_SITEMAP_CACHE_TTL_MS = 60_000;
+let _videoSitemapCachedXml = null;
+let _videoSitemapExpiresAt = 0;
+let _videoSitemapInFlight = null;
+let _videoSitemapGeneration = 0;
+
+export function invalidateVideoSitemapCache() {
+    _videoSitemapGeneration += 1;
+    _videoSitemapCachedXml = null;
+    _videoSitemapExpiresAt = 0;
+    _videoSitemapInFlight = null;
+}
+
+registerVideoLibraryCatalogCacheInvalidator(invalidateVideoSitemapCache);
+
+async function getVideoSitemapXmlCoalesced() {
+    const now = Date.now();
+    if (_videoSitemapCachedXml && _videoSitemapExpiresAt > now) {
+        return _videoSitemapCachedXml;
+    }
+    if (_videoSitemapInFlight && _videoSitemapInFlight.generation === _videoSitemapGeneration) {
+        return _videoSitemapInFlight.promise;
+    }
+    const startGen = _videoSitemapGeneration;
+    const flight = {
+        generation: startGen,
+        promise: (async () => {
+            const videos = await fetchPokerVideos();
+            const xml = buildVideoSitemapXml(videos);
+            if (_videoSitemapGeneration === startGen) {
+                _videoSitemapCachedXml = xml;
+                _videoSitemapExpiresAt = Date.now() + VIDEO_SITEMAP_CACHE_TTL_MS;
+            }
+            return xml;
+        })(),
+    };
+    _videoSitemapInFlight = flight;
+    try {
+        return await flight.promise;
+    } finally {
+        if (_videoSitemapInFlight === flight) {
+            _videoSitemapInFlight = null;
+        }
+    }
+}
+
 export async function getServerSideProps({ req, res }) {
     try {
-        const videos = await fetchPokerVideos();
+        const xml = await getVideoSitemapXmlCoalesced();
         res.setHeader('Content-Type', 'text/xml');
         res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400');
-        sendSitemapXmlResponse(req, res, buildVideoSitemapXml(videos), {
+        sendSitemapXmlResponse(req, res, xml, {
             cacheControl: 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400',
         });
         return { props: {} };

@@ -14,6 +14,7 @@ import { enumOf, money2dp, text, uuid } from '../../../src/lib/horses/validate.j
 import { auditOperatorAction } from '../../../src/lib/horses/operatorAudit.js';
 import { approvalPendingResponse, markApprovalExecuted, requireApproval, requiresApproval } from '../../../src/lib/horses/approvals.js';
 import { mapDbError } from '../../../src/lib/horses/dbErrors.js';
+import { invalidateMessengerClubMetadataCache } from '../../../src/lib/messenger/clubMetadataCache.mjs';
 import { MINT_SINGLE_OPERATION_CAPS } from '../../../src/lib/horses/mintCaps.js';
 import {
   FLOOR_ADMIN_CONTROL_MANIFEST,
@@ -595,6 +596,7 @@ async function setClubStatus(db, op, req, body) {
     .eq('id', clubId).eq('status', beforeResult.data.status).select('id, name, status').maybeSingle();
   if (result.error) throw mapDbError(result.error, 'That Club', { route: 'horses.floor-admin' });
   if (!result.data) throw new ApiError(409, 'That Club Changed. Reload Before Trying Again', 'club_changed');
+  invalidateMessengerClubMetadataCache(clubId);
   const audit = await auditOperatorAction(op, req, {
     action: 'club.set_status', targetType: 'club', targetId: clubId,
     before: { status: beforeResult.data.status, name: beforeResult.data.name },
