@@ -151,7 +151,7 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET, HEAD');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
-  if (!applyRateLimit(req, res, { max: 40, windowMs: 60_000, keyPrefix: 'pnm-calendar-feed' })) {
+  if (!applyRateLimit(req, res, { max: 40, windowMs: 60_000, scope: 'pnm-calendar-feed' })) {
     return;
   }
 

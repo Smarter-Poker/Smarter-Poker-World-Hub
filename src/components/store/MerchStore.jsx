@@ -68,6 +68,7 @@ import {
   classifyMerchDiamondPurchaseRefusal,
   normalizeVerifiedMerchDiamondPurchase,
 } from '../../lib/store/verifiedCommerceResponse.mjs';
+import { describeRefusal, isGenericRefusalBody } from '../../lib/refusedRequest.mjs';
 
 // ── Economy constants (mirror of the server) ──────────────────────────────
 // 1 diamond = $0.01 → 100 diamonds per USD. purchase-with-diamonds.js uses the
@@ -339,6 +340,10 @@ function errorCodeOf(data) {
 }
 
 function errorMessageOf(data, status) {
+  // First: the limiter's own body says "Too many requests", and that raw text (REFUSAL-RAW-TEXT-1)
+  // was shown because it was read before any wording here (2026-12-22). A
+  // reason the route wrote itself (a daily diamond limit) is still kept.
+  if (status === 429 && isGenericRefusalBody(data)) return describeRefusal({ status }, data).message;
   const raw = data?.error;
   if (typeof raw === 'object' && raw) {
     if (raw.message) return String(raw.message);
@@ -351,7 +356,6 @@ function errorMessageOf(data, status) {
   }
   if (typeof data?.message === 'string' && data.message) return data.message;
   if (status === 401) return 'Your Session Expired. Please Sign In Again.';
-  if (status === 429) return 'Too Many Requests. Please Wait A Moment And Try Again.';
   if (status === 503) return 'Payments Are Temporarily Unavailable. Please Try Again Later.';
   return `Request Failed (${status})`;
 }
