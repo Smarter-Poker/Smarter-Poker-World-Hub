@@ -31,6 +31,7 @@ function Community({groupId,userId,manage}) {
   const [error,setError]=useState('');
   const [offline,setOffline]=useState(false);
   const [filter,setFilter]=useState('');
+  useEffect(() => { setFilter(''); }, [tab]);
   const [time,setTime]=useState(Date.now);
   const [rulesOpen,setRulesOpen]=useState(false);
   const mounted=useRef(false);
@@ -176,7 +177,7 @@ function Community({groupId,userId,manage}) {
       </>}
       {tab==='people' && <>
         {!manage && <PrivateAlbum groupId={groupId} people/>}
-        <label>Find A Member<input type="search" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
+        <label>Find A Member<input type="search" value={filter} onChange={e=>setFilter(e.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (filter)) { e.preventDefault(); e.stopPropagation(); setFilter(''); } }}/></label>
         {!people.length && <p>No Matching Members</p>}
         {people.map((p,i)=><article key={p.id || i}>
           <h3>{p.name || 'Player'}{p.mine?' (You)':''}{p.friend?' · Friend':''}</h3>

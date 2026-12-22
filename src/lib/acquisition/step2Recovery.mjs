@@ -58,19 +58,21 @@ export function isEligibleForStep2Recovery(user, nowMs = Date.now()) {
   const ageMs = nowMs - createdMs;
   if (ageMs < MIN_AGE_MS || ageMs > MAX_AGE_MS) return false;
 
-  const referral = appMeta.signup_referral && typeof appMeta.signup_referral === 'object' ? appMeta.signup_referral : null;
-  const hasClubInvite = Boolean(
-    (referral?.kind === 'club' && referral?.code)
-    || (typeof userMeta.club_invite_code === 'string' && userMeta.club_invite_code.trim())
-  );
-  return hasClubInvite;
+  // Recover ALL real OAuth Step-2 abandoners (club-invited, player-referred,
+  // and direct/organic Google or Facebook signups).
+  return true;
 }
 
 export function buildStep2RecoveryEmail(user) {
   const appMeta = user?.app_metadata || {};
   const userMeta = user?.user_metadata || {};
-  const referral = appMeta.signup_referral || {};
-  const clubName = String(referral.clubName || 'KINGS CLUB').trim();
+  const referral = appMeta.signup_referral && typeof appMeta.signup_referral === 'object' ? appMeta.signup_referral : {};
+  const hasClubInvite = Boolean(
+    (referral?.kind === 'club' && referral?.code)
+    || (typeof userMeta.club_invite_code === 'string' && userMeta.club_invite_code.trim())
+  );
+  const hasPlayerReferral = !hasClubInvite && Boolean(referral?.kind === 'player' && referral?.code);
+  const clubName = hasClubInvite ? String(referral.clubName || 'KINGS CLUB').trim() : 'Smarter.Poker';
   const hostName = String(referral.inviterName || referral.alias || 'Your Host').trim();
   const rawName = String(userMeta.first_name || userMeta.given_name || userMeta.full_name || userMeta.name || '').trim();
   const firstName = rawName.split(/\s+/)[0] || '';
@@ -78,20 +80,26 @@ export function buildStep2RecoveryEmail(user) {
   const resumeParams = new URLSearchParams({ profile: 'social' });
   if (inviteCode) resumeParams.set('signup_referral', inviteCode);
   const resumeUrl = `https://smarter.poker/auth/signup?${resumeParams.toString()}`;
-  const isKings = String(referral.clubNumber || '') === '25450' || /^kings\s+club$/i.test(clubName);
+  const isKings = hasClubInvite && (String(referral.clubNumber || '') === '25450' || /^kings\s+club$/i.test(clubName));
 
-  const subject = isKings
-    ? `Finish Joining ${clubName} — Pick Your Poker Name & Avatar`
-    : `Finish Joining ${clubName} On Smarter.Poker`;
+  const subject = hasClubInvite
+    ? (isKings
+      ? `Finish Joining ${clubName} — Pick Your Poker Name & Avatar`
+      : `Finish Joining ${clubName} On Smarter.Poker`)
+    : 'Finish Your Smarter.Poker Account — Pick Your Poker Name & Avatar';
   const greeting = firstName ? `Hey ${firstName},` : 'Hey there,';
-  const promise = isKings
-    ? `Your ${clubName} spot with ${hostName} is waiting. Pick your Poker Alias and Avatar in 15 seconds to join ${clubName} and get your username for your tournament ticket.`
-    : `Your ${clubName} invite from ${hostName} is waiting. Pick your Poker Alias and Avatar in 15 seconds to finish joining the club.`;
+  const promise = hasClubInvite
+    ? (isKings
+      ? `Your ${clubName} spot with ${hostName} is waiting. Pick your Poker Alias and Avatar in 15 seconds to join ${clubName} and get your username for your tournament ticket.`
+      : `Your ${clubName} invite from ${hostName} is waiting. Pick your Poker Alias and Avatar in 15 seconds to finish joining the club.`)
+    : hasPlayerReferral
+      ? `Your referral from ${hostName} is waiting. Pick your Poker Alias and Avatar in 15 seconds to finish your free Smarter.Poker account and claim your welcome bonus.`
+      : 'You are one step away! Pick your Poker Alias and Avatar in 15 seconds to finish your free Smarter.Poker account, unlock 500 Free Diamonds on phone verify, and start playing.';
 
   const text = `${greeting}\n\n${promise}\n\nFinish your setup here:\n${resumeUrl}\n\n— Smarter.Poker`;
   const html = [
     '<div style="font-family:Inter,Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;background:#0a1220;color:#eef6ff;border:1px solid #2b4663;border-radius:12px;">',
-    `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#f6c95b;">Smarter.Poker · ${escapeHtml(clubName)}</p>`,
+    `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#f6c95b;">${hasClubInvite ? `Smarter.Poker · ${escapeHtml(clubName)}` : 'Smarter.Poker'}</p>`,
     `<h2 style="margin:0 0 12px;font-size:20px;color:#ffffff;">${escapeHtml(greeting)}</h2>`,
     `<p style="margin:0 0 18px;font-size:15px;line-height:1.55;color:#dbe7f3;">${escapeHtml(promise)}</p>`,
     `<p style="margin:0 0 18px;"><a href="${escapeHtml(resumeUrl)}" style="display:inline-block;padding:12px 22px;background:#f6c95b;color:#0a1220;font-weight:800;text-decoration:none;border-radius:8px;">Pick Poker Name &amp; Avatar</a></p>`,
@@ -139,12 +147,41 @@ export async function runStep2AbandonmentRecovery(
         return;
       }
       const msg = buildStep2RecoveryEmail(user);
-      await sendEmail({ to: email, subject: msg.subject, text: msg.text, html: msg.html });
+      const sendRes = await sendEmail({
+        to: email,
+        subject: msg.subject,
+        text: msg.text,
+        html: msg.html,
+        idempotencyKey: `step2-recovery:${user.id}`,
+      });
+      if (sendRes && sendRes.ok === false) {
+        // Delivery adapter returned explicit failure (never threw): roll back the
+        // marker so the next hourly sweep can retry instead of burning the nudge.
+        summary.errors += 1;
+        log(`[step2-recovery] send failed for ${user.id}: ${sendRes.error || 'unknown_error'}`);
+        try {
+          await sb.auth.admin.updateUserById(user.id, {
+            user_metadata: {
+              ...(user.user_metadata || {}),
+              step2_recovery_email_sent_at: null,
+            },
+          });
+        } catch { /* non-blocking rollback */ }
+        return;
+      }
       summary.sent += 1;
       log(`[step2-recovery] sent to ${user.id} (${msg.clubName})`);
     } catch (err) {
       summary.errors += 1;
       log(`[step2-recovery] error for ${user.id}: ${err?.message || err}`);
+      try {
+        await sb.auth.admin.updateUserById(user.id, {
+          user_metadata: {
+            ...(user.user_metadata || {}),
+            step2_recovery_email_sent_at: null,
+          },
+        });
+      } catch { /* non-blocking rollback */ }
     }
   };
 

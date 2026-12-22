@@ -781,6 +781,9 @@ function PokerToolsDirectoryPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
               placeholder="Filter By Name, Formula, ICM, PLO Wrap, Geometric 3e, Shot Clock, Late-Reg, Rake..."
             />
           </div>

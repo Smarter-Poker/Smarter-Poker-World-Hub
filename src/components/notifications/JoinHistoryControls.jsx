@@ -245,7 +245,7 @@ export default function JoinHistoryControls({ filter, query, compact, grouped, u
                         <input type="search" maxLength={80} pattern="[^*]*" title="Search Without An Asterisk"
                             style={{ ...control, flex:'1 1 136px', fontSize:16, fontWeight:400, cursor:'text' }}
                             placeholder={inbox?'Search Title Or Message':'Player Or Club At Join'} aria-label={inbox?'Search Title Or Message':'Player Or Club At Join'} value={text}
-                            onChange={e => setText(e.target.value)} />
+                            onChange={e => setText(e.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (text)) { e.preventDefault(); e.stopPropagation(); setText(''); } }} />
                         <button style={control} type="submit">Search</button>
                         {query && <button style={control} type="button" onClick={() => { setText(''); update(filter, '',clubId); }}>Clear</button>}
                     </form>

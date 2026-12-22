@@ -1,6 +1,7 @@
 import { useSignInOpening } from '../../src/world/components/CinematicIntro';
 import AuthEntryChoices from '../../src/components/auth/AuthEntryChoices';
 import BridgeAuthShell from '../../src/components/landing/BridgeAuthShell';
+import { linkedSignupReferral } from '../../src/lib/signupReferralEntry.mjs';
 import { beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    ACCESS NODE — CANONICAL SIGN-IN PAGE
@@ -59,6 +60,7 @@ import {
   googleBlockedInAppMessage,
   shouldPromoteFacebookAuth,
 } from '../../src/lib/auth/inAppBrowser.mjs';
+import { buildEscapeSignupUrl, buildAndroidChromeIntentUrl } from '../../src/lib/signupEscapeUrl.mjs';
 import { firstTouchMetadata } from '../../src/lib/acquisition/firstTouch.mjs';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
@@ -104,10 +106,12 @@ function navigateWithFreshAuth(destination, router) {
 export async function getServerSideProps({ req, res, query }) {
   try {
     const binding = await import('../../src/lib/signupReferralBinding');
-    const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
     let referral = await binding.readOrPromoteSignupReferral(req, res);
-    if (!referral && typeof rawInvite === 'string' && rawInvite.trim()) {
-      referral = await binding.bindSignupReferral(req, res, rawInvite.trim(), 'club');
+    // Every form a shared link takes, not only ?invite= (2026-12-22): Club
+    // Arena sends a signed-out friend here with the shared path as ?redirect=.
+    const linked = referral ? null : linkedSignupReferral(query);
+    if (linked && !linked.maybePromo) {
+      referral = await binding.bindSignupReferral(req, res, linked.code, linked.kind);
     }
     if (referral?.kind === 'club') {
       const enriched = typeof binding.enrichClubReferralHost === 'function'
@@ -626,15 +630,29 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
     isFacebookIAB: false,
     isMessengerIAB: false,
     isInstagramIAB: false,
+    isAndroid: false,
+    isIOS: false,
     googleBlocked: false,
     appName: null,
   });
   const [promoteFacebook, setPromoteFacebook] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
 
+  const resolveEscapeLoginUrl = () => {
+    if (typeof window === 'undefined') return '';
+    const rawInv = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
+    const rawOffer = Array.isArray(router.query?.offer) ? router.query.offer[0] : router.query?.offer;
+    return typeof buildEscapeSignupUrl === 'function'
+      ? buildEscapeSignupUrl(window.location.href, {
+          inviteCode: loginClubReferral?.code || (typeof rawInv === 'string' ? rawInv : '') || '',
+          offer: typeof rawOffer === 'string' ? rawOffer : '',
+        })
+      : window.location.href;
+  };
+
   const handleCopyLoginLink = async () => {
     if (typeof window === 'undefined') return;
-    const href = window.location.href;
+    const href = resolveEscapeLoginUrl();
     let copied = false;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -892,6 +910,46 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
                 {`Sign In To Save Your ${triviaHandoff.score}/${triviaHandoff.total} Poker Quiz Score And Claim Today's Daily Challenge`}
               </div>
             ) : null}
+            {iabInfo?.isMetaIAB && (() => {
+              const escapeUrl = resolveEscapeLoginUrl();
+              const androidChromeHref = iabInfo.isAndroid && typeof buildAndroidChromeIntentUrl === 'function'
+                ? buildAndroidChromeIntentUrl(escapeUrl)
+                : '';
+              return (
+                <div
+                  className="bridge-feedback"
+                  data-testid="login-iab-escape-banner"
+                  role="status"
+                  style={{ marginBottom: 14, display: 'grid', gap: 6 }}
+                >
+                  <span>
+                    {iabInfo.isAndroid
+                      ? `Inside ${iabInfo.appName || 'This App'}? Sign In Right Here With Email, Magic Link, Or Facebook Below. Prefer Google? Open In Chrome.`
+                      : `Inside ${iabInfo.appName || 'This App'}? Sign In Right Here With Email, Magic Link, Or Facebook Below. Prefer Google? Tap (⋯) And Choose "Open In External Browser" (Safari).`}
+                  </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                    {androidChromeHref && (
+                      <a
+                        href={androidChromeHref}
+                        className="bridge-link"
+                        data-testid="login-iab-open-chrome-btn"
+                        style={{ fontWeight: 700 }}
+                      >
+                        Open In Chrome
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className="bridge-link"
+                      data-testid="login-iab-copy-link-btn"
+                      onClick={handleCopyLoginLink}
+                    >
+                      {linkCopied ? 'Link Copied' : 'Copy Sign-In Link'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
             <form onSubmit={mode === 'login' ? handleLogin : handleSignup} autoComplete="on">
               {(error || message) && (
                 <div className="bridge-feedback" role={error ? 'alert' : 'status'}>
@@ -1005,27 +1063,61 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
                     <span aria-hidden="true" className="bridge-provider-mark" />
                     {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
                   </button>
-                  <button
-                    type="button"
-                    className="bridge-provider bridge-google"
-                    onClick={() => handleOAuthSignIn('google')}
-                    disabled={!!oauthLoading || isLoading}
-                  >
-                    <span aria-hidden="true" className="bridge-provider-mark" />
-                    {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-                  </button>
+                  {!iabInfo?.googleBlocked ? (
+                    <button
+                      type="button"
+                      className="bridge-provider bridge-google"
+                      onClick={() => handleOAuthSignIn('google')}
+                      disabled={!!oauthLoading || isLoading}
+                    >
+                      <span aria-hidden="true" className="bridge-provider-mark" />
+                      {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                    </button>
+                  ) : (
+                    <p
+                      className="bridge-foot"
+                      data-testid="login-iab-google-hidden"
+                      style={{ margin: '4px 0 0', textAlign: 'left', fontSize: '0.82rem' }}
+                    >
+                      Google Sign-In Is Disabled Inside {iabInfo.appName || 'In-App'} Browsers. Use Email, Magic Link, Or Facebook Above, Or{' '}
+                      <button
+                        type="button"
+                        className="bridge-link"
+                        onClick={handleCopyLoginLink}
+                      >
+                        {linkCopied ? 'Link Copied For Safari / Chrome' : 'Copy Link For Safari Or Chrome'}
+                      </button>
+                    </p>
+                  )}
                 </>
               ) : (
                 <>
-                  <button
-                    type="button"
-                    className="bridge-provider bridge-google"
-                    onClick={() => handleOAuthSignIn('google')}
-                    disabled={!!oauthLoading || isLoading}
-                  >
-                    <span aria-hidden="true" className="bridge-provider-mark" />
-                    {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-                  </button>
+                  {!iabInfo?.googleBlocked ? (
+                    <button
+                      type="button"
+                      className="bridge-provider bridge-google"
+                      onClick={() => handleOAuthSignIn('google')}
+                      disabled={!!oauthLoading || isLoading}
+                    >
+                      <span aria-hidden="true" className="bridge-provider-mark" />
+                      {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                    </button>
+                  ) : (
+                    <p
+                      className="bridge-foot"
+                      data-testid="login-iab-google-hidden"
+                      style={{ margin: '4px 0 0', textAlign: 'left', fontSize: '0.82rem' }}
+                    >
+                      Google Sign-In Is Disabled Inside {iabInfo.appName || 'In-App'} Browsers. Use Email, Magic Link, Or Facebook Above, Or{' '}
+                      <button
+                        type="button"
+                        className="bridge-link"
+                        onClick={handleCopyLoginLink}
+                      >
+                        {linkCopied ? 'Link Copied For Safari / Chrome' : 'Copy Link For Safari Or Chrome'}
+                      </button>
+                    </p>
+                  )}
                   <button
                     type="button"
                     className="bridge-provider bridge-facebook"

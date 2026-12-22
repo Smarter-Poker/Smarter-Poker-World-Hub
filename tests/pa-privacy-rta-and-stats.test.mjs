@@ -21,6 +21,7 @@ import { executeSingleHandAudit } from '../src/lib/personal-assistant/handAuditR
 import { normalizeUserLeakRow, leakTypeTitle } from '../src/lib/personal-assistant/leakRecord.js';
 import { sealDrillBatch, openDrillBatch } from '../src/lib/personal-assistant/drillTelemetry.js';
 import * as handHistoryForViewer from '../src/lib/club-arena/handHistoryForViewer.mjs';
+import * as quickDrillBudget from '../src/lib/sandbox/quickDrillBudget.mjs';
 
 let buildCoachingSnapshot = ({ liveTable = null, decisions = [] } = {}) => {
   const liveStateKnown = Boolean(liveTable) && typeof liveTable === 'object';
@@ -75,6 +76,8 @@ function compileRoute(relPath, deps = {}) {
     // The anonymous-hand viewer rule is pure and always runs for real: a
     // route under test must not be able to skip it through a mock.
     if (name.endsWith('club-arena/handHistoryForViewer.mjs')) return handHistoryForViewer;
+    // The drill routes' caps are plain numbers; a route under test gets the real ones.
+    if (name.endsWith('sandbox/quickDrillBudget.mjs')) return quickDrillBudget;
     throw new Error(`Unmocked dependency in compileRoute(${relPath}): ${name}`);
   }, module, module.exports);
   return module.exports;

@@ -10,6 +10,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAvatar } from '../../contexts/AvatarContext';
 import useVIPGate from '../../hooks/useVIPGate';
 import VIPGateModal from '../ui/VIPGateModal';
+import { sendKeptWrite } from '../../lib/refusedRequest.mjs';
 
 const T = {
     bg: '#0a0a0a',
@@ -95,7 +96,7 @@ export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
         setSaving(true);
         try {
             const token = getAccessToken();
-            const res = await fetch('/api/poker/player-notes', {
+            const res = await sendKeptWrite('/api/poker/player-notes', { // REFUSED-WRITES-ARE-KEPT-AND-SENT-1
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

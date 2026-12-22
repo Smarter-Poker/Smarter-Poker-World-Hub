@@ -1,3 +1,5 @@
+import { cashierDirections } from './hubDirections.js';
+
 /* ═══════════════════════════════════════════════════════════════════════════
    GEEVES KB — Club Arena Admin Panel (All Modals)
    Source-verified against pages/hub/club-arena/admin.js (1878 lines)
@@ -182,7 +184,7 @@ export const CLUB_ARENA_PAGES_ENTRIES = [
         id: 'ca-cashier-1', category: 'Club Arena',
         keywords: ['club cashier', 'cashier club arena', 'chip balance', 'buy chips', 'club cashier page'],
         patterns: ['what is the club cashier', 'how do I check my chip balance', 'how do I buy chips for a club'],
-        answer: '**Club Cashier** is where players manage their chip balance in a specific club.\n\n**Access:** Club Arena > Club > Cashier\n\n**Features:**\n- View your current chip balance in this club\n- Request chips from your agent (sends a request for the agent to distribute)\n- Submit cashout requests\n- View transaction history (chips received, chips played, rake paid)\n\nNote: Each club has its own separate chip balance - chips don\'t transfer between clubs unless a union admin moves them.',
-        followUps: ['How do cashout requests work?', 'How do I request chips from my agent?'],
+        answer: cashierDirections,
+        followUps: ['Where Is My Diamond Wallet?', 'How Do I Join A Club?'],
     },
 ];

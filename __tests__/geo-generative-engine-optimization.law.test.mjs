@@ -32,6 +32,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { MCP_TOOLS } from '../src/lib/mcp/mcpServer.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -202,7 +203,7 @@ test('GEO LAW 5: Canonical Entity Facts Registry (/.well-known/ai-facts.json, /a
   const staticFacts = JSON.parse(read('public/.well-known/ai-facts.json'));
   const entity = staticFacts.entity || staticFacts;
   assert.equal(entity.calculatorsCount, 52, 'ai-facts.json must declare calculatorsCount === 52');
-  assert.equal(entity.mcpToolsCount, 70, 'ai-facts.json must declare mcpToolsCount === 70');
+  assert.equal(entity.mcpToolsCount, MCP_TOOLS.length, `ai-facts.json must declare mcpToolsCount === ${MCP_TOOLS.length}`);
   assert.equal(entity.streamerCommandsCount, 44, 'ai-facts.json must declare streamerCommandsCount === 44');
   assert.equal(entity.primaryDoi, '10.5281/zenodo.24115647', 'ai-facts.json must declare primaryDoi');
   assert.ok(
@@ -217,7 +218,7 @@ test('GEO LAW 5: Canonical Entity Facts Registry (/.well-known/ai-facts.json, /a
   assert.equal(res.statusCode, 200);
   const apiEntity = res.body.entity || res.body;
   assert.equal(apiEntity.calculatorsCount, 52);
-  assert.equal(apiEntity.mcpToolsCount, 70);
+  assert.equal(apiEntity.mcpToolsCount, MCP_TOOLS.length);
   assert.equal(apiEntity.streamerCommandsCount, 44);
 });
 
@@ -248,7 +249,7 @@ test('GEO LAW 6: Machine-Readable GEO Endpoints (rag-chunks, geo-directory.geojs
   assert.equal(freshRes.statusCode, 200);
   const freshPayload = freshRes.body || JSON.parse(freshRes.rawSent);
   assert.equal(freshPayload.counts.calculatorsCount, 52);
-  assert.equal(freshPayload.counts.mcpToolsCount, 70);
+  assert.equal(freshPayload.counts.mcpToolsCount, MCP_TOOLS.length);
   assert.equal(freshPayload.counts.streamerCommandsCount, 44);
 
   // 4. /api/datasets/citation (.bib and .ris)
@@ -274,7 +275,7 @@ test('GEO LAW 6: Machine-Readable GEO Endpoints (rag-chunks, geo-directory.geojs
 
 test('GEO LAW 7: Multi-Spot Batch Solver, Natural-Language Question Solver, 70 MCP Tools & 44 Streamer/Discord Commands', async () => {
   const { MCP_TOOLS, MCP_PROMPTS, MCP_RESOURCE_TEMPLATES, executeMcpTool } = await import('../src/lib/mcp/mcpServer.mjs');
-  assert.equal(MCP_TOOLS.length, 73);
+  assert.equal(MCP_TOOLS.length, 74);
   assert.equal(MCP_PROMPTS.length, 14);
   assert.equal(MCP_RESOURCE_TEMPLATES.length, 24);
 

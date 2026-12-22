@@ -15,7 +15,8 @@ import {
   Lightbulb,
   ChevronDown
 } from 'lucide-react';
-import { getAccessToken } from '../../../../src/lib/authUtils';
+import { safeCopyToClipboard } from '../../../../src/lib/clipboard';
+import { getAccessToken, useRequireAuth } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 
 function CardDisplay({ cards, size = 'md' }) {
@@ -40,7 +41,7 @@ function CardDisplay({ cards, size = 'md' }) {
   }
 
   return (
-    <div className="flex gap-1">
+    <div className="flex flex-wrap gap-1">
       {cards.map((card, idx) => (
         <span
           key={idx}
@@ -129,74 +130,83 @@ export default function HandDetailPage() {
   const router = useRouter();
   const { handId } = router.query;
 
+  const { checking, user } = useRequireAuth(router.asPath);
+  return <Hand key={JSON.stringify([handId, user?.id])} handId={handId} ready={router.isReady && !checking} />;
+}
+
+function Hand({ handId, ready }) {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [hand, setHand] = useState(null);
+  const [retry, setRetry] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
+  const [analysis, setAnalysis] = useState('');
+  const [shareResult, setShareResult] = useState('');
 
   useEffect(() => {
-    if (!router.isReady) return;
-
-    if (handId) {
-      fetchHand();
-    }
-  }, [router.isReady, handId]);
-
-  async function fetchHand(signal) {
-    setLoading(true);
-    try {
-      const token = getAccessToken();
-      const res = await fetch(`/api/commander/hands/${handId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const data = await res.json();
-      if (data.success) {
-        setHand(data.data?.hand);
+    if (!ready || !handId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/commander/hands/${handId}`, {
+          headers: { Authorization: `Bearer ${getAccessToken()}` }, signal,
+        });
+        const data = await res.json();
+        if (!signal.aborted) setHand(res.ok && data?.success === true ? data.data?.hand : null);
+      } catch {
+        if (!signal.aborted) setHand(null);
+      } finally {
+        if (!signal.aborted) setLoading(false);
       }
-    } catch (err) {
-      console.warn('Fetch failed:', err);
-      setHand(null);
-    } finally {
-      setLoading(false);
     }
-  }
+    load();
+    return () => controller.abort();
+  }, [handId, ready, retry]);
 
-  async function handleAnalyze(signal) {
+  async function handleAnalyze() {
+    if (analyzing) return;
+    const origin = router.asPath;
     setAnalyzing(true);
+    setAnalysis('');
     try {
-      const token = getAccessToken();
       const res = await fetch(`/api/commander/hands/${handId}/analyze`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        }
+        headers: { Authorization: `Bearer ${getAccessToken()}` },
       });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const data = await res.json();
-      if (data.success && data.data?.redirect_url) {
-        router.push(data.data.redirect_url);
+      if (!res.ok || data?.success !== true || data.error) throw new Error();
+      if (origin !== router.asPath) return;
+      const result = data.data;
+      if (result?.redirect_url) {
+        const url = new URL(result.redirect_url, window.location.origin);
+        if (url.origin !== window.location.origin || !url.pathname.startsWith('/hub/')) throw new Error();
+        if (!await router.push(url.pathname + url.search + url.hash)) throw new Error();
+      } else {
+        const text = typeof result === 'string' ? result : result?.analysis || result?.summary;
+        if (typeof text !== 'string' || !text.trim()) throw new Error();
+        setAnalysis(text);
       }
-    } catch (err) {
-      setLoading(false);
-      console.warn('Analysis failed:', err);
-      // Demo redirect
-      router.push(`/hub/godmode?hand=${handId}`);
+    } catch {
+      setAnalysis('Analysis Unavailable. Please Try Again Later.');
     } finally {
       setAnalyzing(false);
     }
   }
 
-  async function handleShare(signal) {
+  async function handleShare() {
+    const url = new URL(window.location.pathname, window.location.origin).href;
+    setShareResult('');
     if (navigator.share) {
       try {
-        await navigator.share({
-          title: `Hand #${hand?.hand_number}`,
-          text: `Check out this ${hand?.winning_hand || 'hand'} from my session!`,
-          url: window.location.href
-        });
-      } catch (err) { console.warn('[App] Handled exception:', err?.message || err); }
+        await navigator.share({ title: `Hand #${hand.hand_number}`, url });
+        return;
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+      }
     }
+    setShareResult(await safeCopyToClipboard(url) ? 'Hand Link Copied' : `Copy This Link ${url}`);
   }
 
   if (loading) {
@@ -216,7 +226,9 @@ export default function HandDetailPage() {
           </div>
         </header>
         <main className="max-w-lg mx-auto px-4 py-12 text-center">
-          <p className="text-[#9FB3C8]">Hand Not Found</p>
+          <p className="text-[#9FB3C8]">Hand Unavailable</p>
+          <button className="cmd-btn min-h-11" onClick={() => setRetry(value => value + 1)}>Try Again</button>
+          <button className="cmd-btn min-h-11" onClick={() => router.push('/hub/commander/hand-history')}>Hand History</button>
         </main>
       </div>
     );
@@ -257,8 +269,8 @@ export default function HandDetailPage() {
                 </div>
               </div>
               <button
-                onClick={handleShare}
-                className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
+                onClick={handleShare} aria-label="Share Hand"
+                className="min-h-11 min-w-11 grid place-items-center p-2 hover:bg-[#132240] rounded-lg transition-colors"
               >
                 <Share2 className="w-5 h-5 text-[#9FB3C8]" />
               </button>
@@ -267,6 +279,7 @@ export default function HandDetailPage() {
         </header>
 
         <main className="max-w-2xl mx-auto px-4 py-6 space-y-4">
+          {shareResult && <p role="status" className="break-all select-all">{shareResult}</p>}
           {/* Result Card */}
           <div className={`rounded-xl p-4 ${hand.profit >= 0 ? 'bg-[#10B981]/10 border border-[#10B981]/20' : 'bg-[#EF4444]/10 border border-[#EF4444]/20'
             }`}>
@@ -274,7 +287,7 @@ export default function HandDetailPage() {
               <div>
                 <p className="text-sm text-[#9FB3C8]">{hand.game_type}</p>
                 <p className={`text-2xl font-bold ${hand.profit >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
-                  {hand.profit >= 0 ? '+' : ''}${Math.abs(hand.profit)}
+                  {hand.profit >= 0 ? '+' : '-'}${Math.abs(hand.profit)}
                 </p>
                 {hand.winning_hand && (
                   <p className="text-sm text-white mt-1">{hand.winning_hand}</p>
@@ -355,6 +368,7 @@ export default function HandDetailPage() {
             </p>
           </div>
 
+          {analysis && <p role="status" className="cmd-panel p-4 whitespace-pre-wrap break-words">{analysis}</p>}
           {/* Metadata */}
           <div className="flex items-center justify-center gap-4 text-xs text-[#8FA6BE] pt-4">
             <span className="flex items-center gap-1">

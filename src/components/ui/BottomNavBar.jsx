@@ -582,6 +582,8 @@ const parseLocation = (value) => {
  * click is intercepted.
  */
 const NOTIFICATIONS_HREF = '/hub/notifications';
+const isClubArenaHref = (href) =>
+  typeof href === 'string' && (href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(href));
 
 const openAsOverlayIfNotifications = (href) => (event) => {
   if (href !== NOTIFICATIONS_HREF) return;
@@ -825,11 +827,13 @@ function ArtworkBottomNav({ footer, activeHref, warm, hidden = false, armed = fa
           const widthPercent = (segmentWidth / displayBounds.width) * 100;
           const active = item.href === activeHref;
 
+          const HitTag = isClubArenaHref(item.href) ? 'a' : Link;
+          const hitExtraProps = isClubArenaHref(item.href) ? {} : { prefetch: false };
           return (
-            <Link
+            <HitTag
               key={item.href}
               href={item.href}
-              prefetch={false}
+              {...hitExtraProps}
               className="bn-artwork-hit-zone"
               data-footer-control={index + 1}
               data-footer-destination={item.href}
@@ -903,6 +907,7 @@ function BottomNavBar({ config = null, theme = 'auto', noSafeArea = false }) {
 
   const warm = useCallback(
     (href) => {
+      if (isClubArenaHref(href)) return;
       try {
         // router.prefetch is async; a warm-up cancelled by navigation must
         // not become an unhandled rejection.
@@ -978,11 +983,13 @@ function BottomNavBar({ config = null, theme = 'auto', noSafeArea = false }) {
             ? `${item.title || item.label}, ${count} unread notification${count === 1 ? '' : 's'}`
             : item.title || item.label;
 
+        const TabTag = isClubArenaHref(item.href) ? 'a' : Link;
+        const tabExtraProps = isClubArenaHref(item.href) ? {} : { prefetch: false };
         return (
-          <Link
+          <TabTag
             key={item.href}
             href={item.href}
-            prefetch={false}
+            {...tabExtraProps}
             className="bn-tab"
             data-footer-destination={item.href}
             aria-label={ariaLabel}
@@ -1044,7 +1051,7 @@ function BottomNavBar({ config = null, theme = 'auto', noSafeArea = false }) {
               </span>
             )}
             <span className="bn-label">{item.label}</span>
-          </Link>
+          </TabTag>
         );
       })}
 

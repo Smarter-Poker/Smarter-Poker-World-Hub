@@ -429,6 +429,9 @@ function MessengerPage() {
     // New enhanced features
     const [messageSearchQuery, setMessageSearchQuery] = useState('');
     const [showMessageSearch, setShowMessageSearch] = useState(false);
+    useEffect(() => {
+        if (!showMessageSearch) setMessageSearchQuery('');
+    }, [showMessageSearch]);
     const [totalUnreadCount, setTotalUnreadCount] = useState(0);
     const [onlineUsers, setOnlineUsers] = useState(new Set());
     const [friends, setFriends] = useState([]); // Friends list for quick access
@@ -1739,10 +1742,11 @@ function MessengerPage() {
                 let receipt = null;
                 try { receipt = await readResponse.json(); } catch { /* unreadable body is a failed receipt */ }
                 if (!readResponse.ok || receipt?.success !== true) {
-                    throw Object.assign(new Error(receipt?.error || 'Read Status Could Not Be Saved'), { status: readResponse.status || (readResponse.ok ? 200 : 0) });
+                    // The wait a refusal names travels with the error (messengerReadRetry waits it out).
+                    throw Object.assign(new Error(receipt?.error || 'Read Status Could Not Be Saved'), { status: readResponse.status || (readResponse.ok ? 200 : 0), retryAfter: readResponse.headers?.get?.('Retry-After') ?? receipt?.retryAfter });
                 }
                 return receipt;
-            }, { stillWanted: () => current() && document.visibilityState !== 'hidden' });
+            }, { conversationId, stillWanted: () => current() && document.visibilityState !== 'hidden' });
             if (!saved.ok) {
                 if (!saved.abandoned) {
                     console.warn('[Messenger] Read persistence failed:', saved.error?.status || '', saved.error?.message || saved.error);
@@ -3917,6 +3921,9 @@ function MessengerPage() {
                                                     onChange={e => {
                                                         setMessageSearchQuery(e.target.value);
                                                     }}
+                                                    autoComplete="off"
+                                                    spellCheck={false}
+                                                    onKeyDown={(e) => { if (e.key === 'Escape' && (messageSearchQuery)) { e.preventDefault(); e.stopPropagation(); setMessageSearchQuery(''); } }}
                                                     placeholder="Search In This Conversation..."
                                                     style={{
                                                         flex: 1,
@@ -3924,7 +3931,7 @@ function MessengerPage() {
                                                         background: 'transparent',
                                                         color: C.text,
                                                         padding: '8px 0',
-                                                        fontSize: 14,
+                                                        fontSize: 16,
                                                         outline: 'none',
                                                     }}
                                                 />

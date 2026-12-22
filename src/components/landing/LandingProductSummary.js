@@ -283,6 +283,9 @@ export const LANDING_GUIDES = [
   },
 ];
 
+const isClubArenaHref = (href) =>
+  typeof href === 'string' && (href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(href));
+
 export default function LandingProductSummary() {
   return (
     <section style={styles.section} aria-labelledby="landing-summary-heading">
@@ -299,9 +302,15 @@ export default function LandingProductSummary() {
         {LANDING_PRODUCTS.map((product) => (
           <article key={product.id} style={styles.card}>
             <h2 style={styles.h2}>
-              <Link href={product.href} style={styles.cardLink}>
-                {product.name}
-              </Link>
+              {isClubArenaHref(product.href) ? (
+                <a href={product.href} style={styles.cardLink}>
+                  {product.name}
+                </a>
+              ) : (
+                <Link href={product.href} style={styles.cardLink}>
+                  {product.name}
+                </Link>
+              )}
             </h2>
             <p style={styles.summary}>{product.summary}</p>
           </article>

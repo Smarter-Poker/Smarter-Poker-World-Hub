@@ -38,12 +38,12 @@ import SignupWelcome from '../../src/components/auth/SignupWelcome';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { trackMetaOnce, trackMetaActivation } from '../../src/lib/meta/pixel';
-import { hasPrefillParams, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
+import { hasPrefillParams, readPrefillPhone, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 import { resolveClubInvitePromo } from '../../src/lib/clubInvitePromo.mjs';
 import { inferKingsClubAdOfferFromCampaign, normalizeKingsClubAdOffer } from '../../src/lib/acquisition/kingsClubAdOffers.mjs';
 import { SIGNUP_AVATAR_OPTIONS, sanitizeSignupAvatarUrl } from '../../src/lib/signupAvatars.mjs';
 import { buildPokerAliasSuggestions } from '../../src/lib/pokerAliasSuggestions.mjs';
-import { buildEscapeSignupUrl } from '../../src/lib/signupEscapeUrl.mjs';
+import { buildEscapeSignupUrl, buildAndroidChromeIntentUrl } from '../../src/lib/signupEscapeUrl.mjs';
 import {
   FACEBOOK_OAUTH_SCOPES,
   detectInAppBrowser,
@@ -90,6 +90,7 @@ import { signupBirthMonthError, socialProfileValues, US_STATES } from '../../src
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { AI_OPPONENTS_SHORT } from '../../src/config/aiOpponentsDisclosure.mjs';
 import { PROMO_CODE_CHECK, SIGNUP_ALIAS_CHECK, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
+import { createPromoCheckLockout } from '../../src/lib/promo/promoCheckLockout.mjs';
 
 // Where a player with no club invite continues after the welcome package offer.
 const CLUB_LOBBY_PATH = '/hub/club-arena/';
@@ -408,18 +409,26 @@ export async function getServerSideProps({ req, res, query }) {
   const initialPrefill = takePrefillCookie(req, res);
   const initialGeo = extractServerGeo(req);
   try {
+    const { ensureDeviceIdCookie } = await import('../../src/lib/acquisition/deviceIdCookie.mjs');
+    ensureDeviceIdCookie(req, res);
+  } catch { /* non-blocking device cookie */ }
+  try {
     const binding = await import('../../src/lib/signupReferralBinding');
-    const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
     const requestedOffer = inferKingsClubAdOfferFromCampaign({
       offer: query?.offer || initialPrefill?.offer,
       utmCampaign: query?.utm_campaign,
       utmContent: query?.utm_content,
+      utmSource: query?.utm_source,
+      fbclid: query?.fbclid,
     });
     let referral = await binding.readOrPromoteSignupReferral(req, res);
-    if (!referral && typeof rawInvite === 'string' && rawInvite.trim()) {
-      referral = await binding.bindSignupReferral(req, res, rawInvite.trim(), 'club');
+    // The server binds every form a shared link takes, so a referral no longer
+    // depends on the browser's follow-up request finishing (2026-12-22).
+    const linked = referral ? null : linkedSignupReferral(query);
+    if (linked && !linked.maybePromo) {
+      referral = await binding.bindSignupReferral(req, res, linked.code, linked.kind);
     }
-    if (referral?.kind === 'club' && requestedOffer && !referral.adOffer && typeof binding.upgradeSignupReferralOffer === 'function') {
+    if (referral?.kind === 'club' && (requestedOffer || initialPrefill?.adId || initialPrefill?.formId) && typeof binding.upgradeSignupReferralOffer === 'function') {
       referral = binding.upgradeSignupReferralOffer(req, res, {
         adOffer: requestedOffer,
         adId: initialPrefill?.adId || null,
@@ -613,6 +622,13 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             invite_code: clubReferral.code,
             club_name: clubDisplayName,
           });
+          if (clubReferral.adOffer) {
+            trackMetaActivation('OfferViewed', {
+              offer_type: clubReferral.adOffer,
+              invite_code: clubReferral.code,
+              club_name: clubDisplayName,
+            });
+          }
         }
         if (typeof capture === 'function') capture('invite_signup_viewed', baseProps);
       } catch { /* analytics never blocks signup */ }
@@ -683,18 +699,82 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     }
   };
 
+  const resolveEscapeSignupUrl = () => {
+    if (typeof window === 'undefined') return '';
+    const offerParam = matchedRouteBOffer
+      || (Array.isArray(router.query?.offer) ? router.query.offer[0] : router.query?.offer)
+      || '';
+    return typeof buildEscapeSignupUrl === 'function'
+      ? buildEscapeSignupUrl(window.location.href, {
+          inviteCode: clubReferral?.code || '',
+          offer: typeof offerParam === 'string' ? offerParam : '',
+        })
+      : window.location.href;
+  };
+
   const handleCopySignupLink = async () => {
+    if (typeof window === 'undefined') return;
+    const escapeUrl = resolveEscapeSignupUrl();
+    let copied = false;
     try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText && typeof window !== 'undefined') {
-        const escapeUrl = typeof buildEscapeSignupUrl === 'function'
-          ? buildEscapeSignupUrl(window.location.href, { inviteCode: clubReferral?.code || '' })
-          : window.location.href;
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(escapeUrl);
-        setLinkCopied(true);
-        setTimeout(() => setLinkCopied(false), 3500);
+        copied = true;
       }
     } catch {
-      /* clipboard permission denied inside webview */
+      copied = false;
+    }
+    if (!copied && typeof document !== 'undefined' && document.body) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = escapeUrl;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      if (typeof sendInviteFunnelBeacon === 'function') {
+        sendInviteFunnelBeacon('iab_copy_link_tap', iabInfo?.appName || 'iab');
+      }
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 3500);
+    }
+  };
+
+  // Inside Facebook/Instagram/Messenger in-app browsers, Google OAuth is
+  // hard-blocked with 403 disallowed_useragent. Route visitors directly to
+  // Phone Autofill (when available) or the Email/Password form right below.
+  const handleFocusEmailOrPhoneSignup = ({ skipBeacon = false } = {}) => {
+    if (!skipBeacon && typeof sendInviteFunnelBeacon === 'function') {
+      sendInviteFunnelBeacon('oauth_tap', 'email');
+    }
+    if (typeof document === 'undefined') return;
+    const preferredIds = [];
+    if (clubReferral && !prefillApplied) preferredIds.push('signup-route-b-phone');
+    if (prefillApplied && formData.firstName && formData.email) preferredIds.push('signup-password');
+    preferredIds.push('signup-first-name', 'signup-email');
+    for (const targetId of preferredIds) {
+      const el = document.getElementById(targetId);
+      if (el && typeof el.focus === 'function') {
+        try {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch {
+          /* scrollIntoView optional */
+        }
+        el.focus();
+        return;
+      }
+    }
+    if (firstFieldRef?.current && typeof firstFieldRef.current.focus === 'function') {
+      firstFieldRef.current.focus();
     }
   };
 
@@ -742,6 +822,11 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const [promoChecking, setPromoChecking] = useState(false);
   const [promoError, setPromoError] = useState('');
   const [promoDetails, setPromoDetails] = useState(null);
+  // PROMO-CHECK-LOCKOUT-1: a refused check (429) holds every further check for the
+  // wait the server named; `promoRecheck` checks the current code once it ends.
+  const promoLockoutRef = useRef(null);
+  if (!promoLockoutRef.current) promoLockoutRef.current = createPromoCheckLockout();
+  const [promoRecheck, setPromoRecheck] = useState(0);
 
   const [redditOffer, setRedditOffer] = useState(false);
   const [arenaInviteOffer, setArenaInviteOffer] = useState(false);
@@ -911,6 +996,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             city: formData.city || undefined,
             state: formData.outsideUs ? undefined : (formData.state || undefined),
             country: formData.outsideUs ? (formData.country || undefined) : 'US',
+            phone: initialPrefill?.phone || (typeof readPrefillPhone === 'function' ? readPrefillPhone() : '') || undefined,
+            leadId: initialPrefill?.leadgenId || undefined,
             authMethod: 'oauth',
             accessToken: token,
             posthog: false,
@@ -1154,6 +1241,17 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       return;
     }
     if (formData.promoCode.length < 3) return;
+    const lockout = promoLockoutRef.current;
+    let reopen = null;
+    // Check the code in the field once the refusal ends; never while it holds.
+    const reopenWhenAllowed = () => {
+      reopen = setTimeout(() => { if (active) setPromoRecheck((n) => n + 1); }, lockout.remainingMs());
+    };
+    if (lockout.isLocked()) {
+      setPromoError(lockout.message());
+      reopenWhenAllowed();
+      return () => { active = false; clearTimeout(reopen); };
+    }
     const timeout = pacedTimeout(PROMO_CODE_CHECK, async () => {
       setPromoChecking(true);
       try {
@@ -1162,14 +1260,20 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         if (res.status >= 500) throw new Error('Promo Lookup Unavailable');
         const result = await res.json();
         if (!active) return;
+        if (res.status === 429) {
+          // Not a verdict on the code: say how long to wait and hold further checks.
+          setPromoError(lockout.refuse(res, result));
+          reopenWhenAllowed();
+          return;
+        }
         setPromoValid(Boolean(res.ok && result.valid));
         if (res.ok && result.valid) setPromoDetails(result);
         else setPromoError(result.error || 'Invalid Promo Code');
       } catch { if (active) setPromoError('Your Promo Code Could Not Be Checked. Please Try Again.'); }
       finally { if (active) setPromoChecking(false); }
     }, 600);
-    return () => { active = false; clearTimeout(timeout); };
-  }, [formData.promoCode]);
+    return () => { active = false; clearTimeout(timeout); clearTimeout(reopen); };
+  }, [formData.promoCode, promoRecheck]);
 
   // Validate email format
   const isValidEmail = (email) => {
@@ -1182,6 +1286,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     isFacebookIAB: false,
     isMessengerIAB: false,
     isInstagramIAB: false,
+    isAndroid: false,
+    isIOS: false,
     googleBlocked: false,
     appName: null,
   });
@@ -1223,6 +1329,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       if (typeof sendInviteFunnelBeacon === 'function') sendInviteFunnelBeacon('oauth_blocked_iab', 'google');
       setError(googleBlockedInAppMessage(iabInfo));
       setErrorDetail('');
+      handleFocusEmailOrPhoneSignup({ skipBeacon: true });
       return;
     }
     /* ── www -> apex, and the PKCE code_verifier scope ─────────────────────
@@ -1654,6 +1761,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               city: formData.city || undefined,
               state: formData.outsideUs ? undefined : (formData.state || undefined),
               country: formData.outsideUs ? (formData.country || undefined) : 'US',
+              phone: initialPrefill?.phone || (typeof readPrefillPhone === 'function' ? readPrefillPhone() : '') || undefined,
+              leadId: initialPrefill?.leadgenId || undefined,
               authMethod: 'email',
               accessToken: authData?.session?.access_token,
               posthog: false,
@@ -1713,6 +1822,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               city: formData.city || undefined,
               state: formData.outsideUs ? undefined : (formData.state || undefined),
               country: formData.outsideUs ? (formData.country || undefined) : 'US',
+              phone: initialPrefill?.phone || (typeof readPrefillPhone === 'function' ? readPrefillPhone() : '') || undefined,
+              leadId: initialPrefill?.leadgenId || undefined,
               authMethod: 'email',
               accessToken: session?.access_token,
               posthog: false,
@@ -1822,6 +1933,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           city: formData.city || undefined,
           state: formData.outsideUs ? undefined : (formData.state || undefined),
           country: formData.outsideUs ? (formData.country || undefined) : 'US',
+          phone: initialPrefill?.phone || (typeof readPrefillPhone === 'function' ? readPrefillPhone() : '') || undefined,
+          leadId: initialPrefill?.leadgenId || undefined,
           authMethod: 'email',
           accessToken: verifyData?.session?.access_token,
           posthog: false,
@@ -2475,34 +2588,59 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               <strong>{campaignCopy.eyebrow}:</strong> {campaignCopy.detail}
             </p>
           )}
-          {formStep === 1 && iabInfo?.isMetaIAB && (
-            <>
-              <div className="club-invite-iab-banner" data-testid="signup-iab-escape-banner" role="status">
-                <span>
-                  Opening Inside {iabInfo.appName || 'This App'}? Tap The Menu (⋯) And Choose Open In Safari Or Chrome For 1-Tap Google Sign-In.
-                </span>
-                <button
-                  type="button"
-                  className="bridge-link"
-                  data-testid="signup-iab-copy-link-btn"
-                  onClick={handleCopySignupLink}
-                >
-                  {linkCopied ? 'Link Copied' : 'Copy Signup Link'}
-                </button>
-              </div>
-              <p className="bridge-foot" data-testid="signup-iab-returning-shortcut" style={{ marginTop: 0, marginBottom: 10 }}>
-                Already Have An Account?{' '}
-                <button
-                  type="button"
-                  className="bridge-link"
-                  disabled={Boolean(oauthLoading) || loading}
-                  onClick={() => handleOAuthSignIn('facebook')}
-                >
-                  Sign In With Facebook In One Tap
-                </button>
-              </p>
-            </>
-          )}
+          {formStep === 1 && iabInfo?.isMetaIAB && (() => {
+            const escapeUrl = resolveEscapeSignupUrl();
+            const androidChromeHref = iabInfo.isAndroid && typeof buildAndroidChromeIntentUrl === 'function'
+              ? buildAndroidChromeIntentUrl(escapeUrl)
+              : '';
+            return (
+              <>
+                <div className="club-invite-iab-banner" data-testid="signup-iab-escape-banner" role="status">
+                  <span>
+                    {iabInfo.isAndroid
+                      ? `Inside ${iabInfo.appName || 'This App'}? Sign Up Right Here With Facebook, Email, Or Phone Below. Prefer Google? Open In Chrome.`
+                      : `Inside ${iabInfo.appName || 'This App'}? Sign Up Right Here With Facebook, Email, Or Phone Below. Prefer Google? Tap (⋯) And Choose "Open In External Browser" (Safari).`}
+                  </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                    {androidChromeHref && (
+                      <a
+                        href={androidChromeHref}
+                        className="bridge-link"
+                        data-testid="signup-iab-open-chrome-btn"
+                        style={{ fontWeight: 700 }}
+                        onClick={() => {
+                          if (typeof sendInviteFunnelBeacon === 'function') {
+                            sendInviteFunnelBeacon('iab_open_chrome_tap', iabInfo.appName || 'android_iab');
+                          }
+                        }}
+                      >
+                        Open In Chrome
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className="bridge-link"
+                      data-testid="signup-iab-copy-link-btn"
+                      onClick={handleCopySignupLink}
+                    >
+                      {linkCopied ? 'Link Copied' : 'Copy Signup Link'}
+                    </button>
+                  </div>
+                </div>
+                <p className="bridge-foot" data-testid="signup-iab-returning-shortcut" style={{ marginTop: 0, marginBottom: 10 }}>
+                  Already Have An Account?{' '}
+                  <button
+                    type="button"
+                    className="bridge-link"
+                    disabled={Boolean(oauthLoading) || loading}
+                    onClick={() => handleOAuthSignIn('facebook')}
+                  >
+                    Sign In With Facebook In One Tap
+                  </button>
+                </p>
+              </>
+            );
+          })()}
           {router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
           {infoNotice && <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-info-notice">{infoNotice}</p>}
           {prefillApplied && formStep === 1 && (
@@ -2520,33 +2658,68 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                       <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
                         onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'facebook'); handleOAuthSignIn('facebook'); }}>
                         <span className="bridge-provider-mark" aria-hidden="true" />
-                        {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+                        {oauthLoading === 'facebook'
+                          ? 'Connecting To Facebook…'
+                          : iabInfo?.googleBlocked
+                            ? `Continue With Facebook (Fastest In ${iabInfo.appName || 'App'})`
+                            : 'Continue With Facebook'}
                       </button>
-                      <button
-                        type="button"
-                        className={`bridge-provider bridge-google${iabInfo?.googleBlocked ? ' is-iab-demoted' : ''}`}
-                        disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
-                        onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}
-                      >
-                        <span className="bridge-provider-mark" aria-hidden="true" />
-                        {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-                      </button>
-                      {iabInfo?.googleBlocked && (
-                        <p className="signup-iab-google-note" data-testid="signup-iab-google-demoted">
-                          Google Sign-In Requires Safari Or Chrome. Use Facebook Above, Email Below, Or{' '}
-                          <button type="button" className="bridge-link" onClick={handleCopySignupLink}>
-                            {linkCopied ? 'Link Copied' : 'Copy Link'}
+                      {!iabInfo?.googleBlocked ? (
+                        <button
+                          type="button"
+                          className="bridge-provider bridge-google"
+                          disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                          onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}
+                        >
+                          <span className="bridge-provider-mark" aria-hidden="true" />
+                          {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="bridge-provider bridge-email-fast"
+                            data-testid="signup-iab-email-phone-cta"
+                            disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                            onClick={() => handleFocusEmailOrPhoneSignup()}
+                          >
+                            {clubReferral && !prefillApplied
+                              ? 'Continue With Phone Or Email (Fastest Here)'
+                              : 'Continue With Email (Works Right Here)'}
                           </button>
-                        </p>
+                          <p className="signup-iab-google-note" data-testid="signup-iab-google-demoted">
+                            Google Sign-In (Requires Safari / Chrome) Is Disabled Inside {iabInfo.appName || 'In-App'} Browsers. Use Facebook Or Email/Phone Above, Or{' '}
+                            <button
+                              type="button"
+                              className="bridge-link"
+                              data-testid="signup-iab-google-copy-fallback"
+                              onClick={handleCopySignupLink}
+                            >
+                              {linkCopied ? 'Link Copied For Safari / Chrome' : 'Copy Link For Safari Or Chrome'}
+                            </button>
+                          </p>
+                        </>
                       )}
                     </>
                   ) : (
                     <>
-                      <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
-                        onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}>
-                        <span className="bridge-provider-mark" aria-hidden="true" />
-                        {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-                      </button>
+                      {!iabInfo?.googleBlocked ? (
+                        <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                          onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}>
+                          <span className="bridge-provider-mark" aria-hidden="true" />
+                          {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="bridge-provider bridge-email-fast"
+                          data-testid="signup-iab-email-phone-cta"
+                          disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                          onClick={() => handleFocusEmailOrPhoneSignup()}
+                        >
+                          Continue With Email (Works Right Here)
+                        </button>
+                      )}
                       <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
                         onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'facebook'); handleOAuthSignIn('facebook'); }}>
                         <span className="bridge-provider-mark" aria-hidden="true" />
@@ -2806,6 +2979,14 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               border: 1px solid rgba(0, 212, 255, 0.36); cursor: pointer;
             }
             .signup-alias-pill:hover { background: rgba(0, 212, 255, 0.24); }
+            .bridge-email-fast {
+              background: linear-gradient(180deg, rgba(16, 48, 78, 0.96), rgba(9, 28, 48, 0.96));
+              border: 1px solid rgba(56, 189, 248, 0.55);
+              color: #e6f6ff;
+            }
+            .bridge-email-fast:hover {
+              border-color: rgba(125, 211, 252, 0.85);
+            }
             .bridge-google.is-iab-demoted { opacity: 0.65; }
             .signup-iab-google-note {
               margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4;

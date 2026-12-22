@@ -64,7 +64,13 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
             }
         }
         writePrefillCookie(res, query, undefined, decrypted);
-        res.setHeader('Cache-Control', 'private, no-store');
+        if (!bot) {
+        try {
+            const { ensureDeviceIdCookie } = await import('../../src/lib/acquisition/deviceIdCookie.mjs');
+            ensureDeviceIdCookie(req, res);
+        } catch { /* non-blocking device cookie stamp */ }
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
         return { redirect: { destination: `/i/${code}${searchWithoutPrefill(query, ['code'])}`, permanent: false } };
     }
     const existing = parseInviteCookieValue(readCookie(req.headers.cookie, CLUB_INVITE_COOKIE));
@@ -117,6 +123,8 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
             offer: query?.offer,
             utmCampaign: query?.utm_campaign,
             utmContent: query?.utm_content,
+            utmSource: query?.utm_source,
+            fbclid: query?.fbclid,
         });
     } catch {
         clickedOffer = null;
@@ -149,6 +157,12 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
                 `${CLUB_INVITE_COOKIE}=${encodeURIComponent(inviteCookieValue(referral.code, referral.firstSeen))}; Max-Age=${Math.ceil((referral.firstSeen + CLUB_INVITE_TTL_MS - Date.now()) / 1000)}; Path=/; SameSite=Lax; Secure`,
             ]
         );
+    }
+    if (!bot) {
+        try {
+            const { ensureDeviceIdCookie } = await import('../../src/lib/acquisition/deviceIdCookie.mjs');
+            ensureDeviceIdCookie(req, res);
+        } catch { /* non-blocking device cookie stamp */ }
     }
     res.setHeader('Cache-Control', 'private, no-store');
 

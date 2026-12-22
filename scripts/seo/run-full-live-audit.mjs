@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+/**
+ * Unified Post-Deploy Full Live SEO/AEO Regression Audit
+ * Runs:
+ *  1. Live Sitemap Zero-Redirect Canary (scripts/seo/verify-sitemap-zero-redirects.mjs)
+ *  2. Phase 59 Club Commander Interactive & B2B Growth Routes + .md Mirrors
+ *  3. /api/ai/facts Verification (25 cityMarkets + Phase 59 URLs)
+ *  4. /api/mcp 74-Tool Smoke Check (get_club_commander_info)
+ */
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { COMMANDER_CITY_MARKETS, getCityTournamentsHref } from '../../src/content/commander/cityMarkets.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const BASE_URL = (process.env.SITE_URL || 'https://smarter.poker').replace(/\/$/, '');
+
+const PHASE59_PROBES = [
+  { path: '/club-commander/demo', type: 'text/html' },
+  { path: '/club-commander/demo.md', type: 'text/markdown' },
+  { path: '/club-commander/templates', type: 'text/html' },
+  { path: '/club-commander/templates.md', type: 'text/markdown' },
+  { path: '/club-commander/badges', type: 'text/html' },
+  { path: '/club-commander/badges.md', type: 'text/markdown' },
+  { path: '/club-commander/compare', type: 'text/html' },
+  { path: '/club-commander/compare.md', type: 'text/markdown' },
+  { path: '/club-commander/cities/phoenix', type: 'text/html' },
+  { path: '/club-commander/cities/chicago', type: 'text/html' },
+  { path: '/club-commander/cities/seattle', type: 'text/html' },
+  { path: '/club-commander/startup-cost-calculator', type: 'text/html' },
+  { path: '/club-commander/startup-cost-calculator.md', type: 'text/markdown' },
+  { path: '/club-commander/hardware-guide', type: 'text/html' },
+  { path: '/club-commander/hardware-guide.md', type: 'text/markdown' },
+  { path: '/club-commander/qr-posters', type: 'text/html' },
+  { path: '/club-commander/qr-posters.md', type: 'text/markdown' },
+  { path: '/club-commander/api-docs', type: 'text/html' },
+  { path: '/club-commander/api-docs.md', type: 'text/markdown' },
+  { path: '/club-commander/global/toronto', type: 'text/html' },
+  { path: '/club-commander/global/toronto.md', type: 'text/markdown' },
+  { path: '/club-commander/global/london', type: 'text/html' },
+  { path: '/api/datasets/us-poker-rooms-2027?format=csv', type: 'text/csv' },
+  { path: '/api/datasets/us-poker-rooms-2027?format=json', type: 'application/json' },
+  { path: '/poker-rooms/near-airport', type: 'text/html' },
+  { path: '/poker-rooms/near-airport.md', type: 'text/markdown' },
+  { path: '/poker-rooms/near-airport/las', type: 'text/html' },
+  { path: '/poker-rooms/near-airport/las.md', type: 'text/markdown' },
+  { path: '/poker-rooms/near-airport/dfw', type: 'text/html' },
+  { path: '/poker-rooms/24-hour', type: 'text/html' },
+  { path: '/poker-rooms/24-hour.md', type: 'text/markdown' },
+  { path: '/poker-rooms/texas-time-rake-clubs', type: 'text/html' },
+  { path: '/poker-rooms/texas-time-rake-clubs.md', type: 'text/markdown' },
+];
+
+async function main() {
+  // 1. Zero-redirect sitemap canary
+  execFileSync(process.execPath, [path.join(__dirname, 'verify-sitemap-zero-redirects.mjs')], {
+    stdio: 'inherit',
+    env: { ...process.env, SITE_URL: BASE_URL },
+  });
+
+  // 2. Phase 59 HTML & Markdown routes
+  for (const probe of PHASE59_PROBES) {
+    const url = `${BASE_URL}${probe.path}`;
+    const res = await fetch(url, { redirect: 'manual' });
+    const ct = res.headers.get('content-type') || '';
+    if (res.status !== 200 || !ct.includes(probe.type)) {
+      console.error(`[full-live-audit] FAIL ${url}: status=${res.status} content-type=${ct}`);
+      process.exit(1);
+    }
+  }
+  console.log(`[full-live-audit] Club Commander Growth & Open Data Routes: ${PHASE59_PROBES.length}/${PHASE59_PROBES.length} HTTP 200`);
+
+  // 2b. Verify every Club Commander city market's outbound daily-tournaments link returns HTTP 200
+  const cityLinks = [...new Set(COMMANDER_CITY_MARKETS.map((m) => getCityTournamentsHref(m)))];
+  for (const href of cityLinks) {
+    const r = await fetch(`${BASE_URL}${href}`, { redirect: 'manual' });
+    if (r.status !== 200) {
+      console.error(`[full-live-audit] FAIL city outbound link ${href}: status=${r.status}`);
+      process.exit(1);
+    }
+  }
+  console.log(`[full-live-audit] Club Commander City Outbound Tournament Links: ${cityLinks.length}/${cityLinks.length} HTTP 200`);
+
+  // 3. /api/ai/facts verification
+  const factsRes = await fetch(`${BASE_URL}/api/ai/facts`);
+  if (!factsRes.ok) {
+    console.error(`[full-live-audit] FAIL /api/ai/facts: status=${factsRes.status}`);
+    process.exit(1);
+  }
+  const facts = await factsRes.json();
+  const cityCount = facts?.clubCommander?.cityMarkets?.length || 0;
+  const intlCount = facts?.clubCommander?.internationalCityMarkets?.length || 0;
+  if (cityCount < 25 || intlCount < 8 || !facts?.clubCommander?.demoUrl || !facts?.clubCommander?.badgesUrl) {
+    console.error(`[full-live-audit] FAIL /api/ai/facts: cityMarkets=${cityCount}, intl=${intlCount}`);
+    process.exit(1);
+  }
+
+  // 4. /api/mcp smoke test + tool count parity
+  const mcpListRes = await fetch(`${BASE_URL}/api/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+  });
+  const mcpList = await mcpListRes.json();
+  const actualMcpCount = mcpList?.result?.tools?.length || 0;
+  if (facts.mcpToolsCount !== actualMcpCount) {
+    console.error(`[full-live-audit] FAIL MCP count drift: facts=${facts.mcpToolsCount} vs live=${actualMcpCount}`);
+    process.exit(1);
+  }
+  console.log(`[full-live-audit] /api/ai/facts: OK (cityMarkets=${cityCount}, intl=${intlCount}, mcpToolsCount=${facts.mcpToolsCount})`);
+  const mcpRes = await fetch(`${BASE_URL}/api/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'get_club_commander_info', arguments: { tables: 14, tv_screens: 4 } },
+    }),
+  });
+  if (!mcpRes.ok) {
+    console.error(`[full-live-audit] FAIL /api/mcp: status=${mcpRes.status}`);
+    process.exit(1);
+  }
+  const mcpJson = await mcpRes.json();
+  if (mcpJson?.error || !mcpJson?.result) {
+    console.error('[full-live-audit] FAIL /api/mcp tools/call:', JSON.stringify(mcpJson));
+    process.exit(1);
+  }
+  console.log('[full-live-audit] /api/mcp get_club_commander_info: OK');
+  console.log('[full-live-audit] ALL CHECKS PASSED (100%)');
+}
+
+main().catch((err) => {
+  console.error('[full-live-audit] ERROR:', err);
+  process.exit(1);
+});

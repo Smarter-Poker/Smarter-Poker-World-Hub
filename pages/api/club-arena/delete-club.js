@@ -11,6 +11,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { invalidateMessengerClubMetadataCache } from '../../../src/lib/messenger/clubMetadataCache.mjs';
 const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
 const { logAudit, extractIP } = require('../../../src/lib/club-arena/auditLogger');
 
@@ -232,6 +233,10 @@ export default async function handler(req, res) {
       // 6. Delete club
       const { error: deleteErr } = await getSupabase().from('clubs').delete().eq('id', clubId);
       if (deleteErr) throw deleteErr;
+      invalidateMessengerClubMetadataCache([
+        clubId,
+        ...(removedPages || []).map((p) => p?.id),
+      ]);
 
       return res.status(200).json({
         success: true,

@@ -21,6 +21,8 @@
 //
 // Nothing here changes how a hand is played: these are limiter arguments.
 
+import { mostCallsInWindow } from '../requestPace/windowCeiling.mjs';
+
 export const TABLE_REQUEST_WINDOW_MS = 60_000;
 
 /** One presence heartbeat per open table (src/hooks/useTableConnection.js). */
@@ -29,7 +31,7 @@ export const TABLE_HEARTBEAT_MS = 10_000;
 /** The most tables one person can have open (src/hooks/useMultiTable.js). */
 export const MAX_OPEN_TABLES = 4;
 
-const perWindow = everyMs => Math.ceil(TABLE_REQUEST_WINDOW_MS / everyMs);
+const perWindow = everyMs => mostCallsInWindow(everyMs, TABLE_REQUEST_WINDOW_MS);
 
 /** Timer heartbeats from every open table in one window. */
 export const HEARTBEAT_CEILING = MAX_OPEN_TABLES * perWindow(TABLE_HEARTBEAT_MS);

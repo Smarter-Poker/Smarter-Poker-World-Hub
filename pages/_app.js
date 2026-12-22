@@ -111,7 +111,12 @@ const rajdhani = Rajdhani({
   variable: '--font-rajdhani',
   display: 'swap',
   preload: false,
-  adjustFontFallback: true,
+  // The stand-in faces are declared by hand in styles/smarterdesign.css
+  // (RAJDHANI-FALLBACK-METRICS-1): the automatic one matches only the regular
+  // weight and only where Arial is installed, so bold headings re-wrapped
+  // when the web font arrived.
+  adjustFontFallback: false,
+  fallback: ['Rajdhani Fallback Arial', 'Rajdhani Fallback Roboto'],
 });
 
 const robotoCondensed = Roboto_Condensed({
@@ -184,11 +189,11 @@ const SmarterEngagedConversionPrompt = dynamic(
   { ssr: false, loading: () => null }
 );
 const KingsClubOfferBanner = dynamic(() => import('../src/components/seo/KingsClubOfferBanner'), { ssr: false });
-const KingsClubAdOfferBanner = dynamic(() => import('../src/components/acquisition/KingsClubAdOfferBanner'), { ssr: false });
 const SmarterMobileStickyCta = dynamic(() => import('../src/components/seo/SmarterMobileStickyCta'), { ssr: false });
 const SmarterStarterChecklistBanner = dynamic(() => import('../src/components/seo/SmarterStarterChecklistBanner'), { ssr: false });
 import { forMembers } from '../src/components/ui/MembersOnDemand';
 const SmarterUnlockedWelcomeBanner = forMembers(() => import('../src/components/seo/SmarterUnlockedWelcomeBanner'));
+const KingsClubAdOfferBanner = forMembers(() => import('../src/components/acquisition/KingsClubAdOfferBanner'));
 import WorldCopyPolicy from '../src/components/ui/WorldCopyPolicy';
 import BottomNavBar, { BottomNavSpacer } from '../src/components/ui/BottomNavBar';
 const ActivePokerSeatLink = dynamic(() => import('../src/components/ui/ActivePokerSeatLink'), {
@@ -514,8 +519,16 @@ if (typeof window !== 'undefined') {
   import('../src/lib/requestRunawayGuard.mjs')
     .then((guard) => { stopRunawayRequest = guard.stopRunawayRequest; })
     .catch(() => { /* the page works without the guard */ });
+  // REFUSED-REQUESTS-READ-PLAINLY-EVERYWHERE-1: the limiter's generic refusal
+  // is given its plain sentence here, once, for every plain fetch of one of
+  // our routes. Loaded after the page starts for the same reason as the guard;
+  // until it arrives an answer is returned exactly as before.
+  let plainRefusals = null;
+  import('../src/lib/refusedRequest.mjs')
+    .then((refusals) => { plainRefusals = refusals.plainRefusals; })
+    .catch(() => { /* the page works without it */ });
   window.fetch = function patchedFetch(input, init) {
-    const runaway = stopRunawayRequest ? stopRunawayRequest(input, init) : null; if (runaway) return runaway;
+    const runaway = stopRunawayRequest ? stopRunawayRequest(input, init) : null; if (runaway) return plainRefusals ? plainRefusals(input, runaway, window.location.origin) : runaway;
     // Determine the URL from the input
     let url = '';
     if (typeof input === 'string') {
@@ -570,7 +583,8 @@ if (typeof window !== 'undefined') {
       }
     }
 
-    return _originalFetch.call(window, input, init);
+    const sent = _originalFetch.call(window, input, init);
+    return plainRefusals ? plainRefusals(input, sent, window.location.origin) : sent;
   };
   console.log('[ANTIGRAVITY] Global auth fetch interceptor installed');
 }
@@ -1030,6 +1044,20 @@ const MessengerDockHost = dynamic(() => import('../src/components/messenger/Mess
 
 export default function App({ Component, pageProps }) {
   useEffect(() => installSingleFieldFocus(document), []);
+  useEffect(() => {
+    let cleanup = null;
+    let cancelled = false;
+    import('../src/lib/searchInputHardening.mjs')
+      .then((m) => {
+        if (cancelled) return;
+        cleanup = m.installGlobalSearchInputHardening(document, window);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      if (typeof cleanup === 'function') cleanup();
+    };
+  }, []);
   // One global header store per app instance (per request on the server).
   const [globalHeaderStore] = useState(createGlobalHeaderStore);
   const router = useRouter();
@@ -1346,7 +1374,9 @@ export default function App({ Component, pageProps }) {
               .capitalize-world select, 
               .capitalize-world [contenteditable="true"], 
               .capitalize-world .no-capitalize,
-              .capitalize-world .no-capitalize * {
+              .capitalize-world .no-capitalize *,
+              .capitalize-world [data-pa-verbatim],
+              .capitalize-world [data-pa-verbatim] * {
                 text-transform: none !important;
               }
             `,

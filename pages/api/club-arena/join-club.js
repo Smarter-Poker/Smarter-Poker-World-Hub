@@ -227,10 +227,19 @@ export default async function handler(req, res) {
           // Fires immediately if the player already verified BOTH phone and email before joining.
           if (Number(codeNum) === 25450 || String(club.id) === 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4') {
             try {
-              const { attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+              const [{ attemptKingsClubAdOfferAutoPayout }, { readDeviceIdFromRequest }] = await Promise.all([
+                import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs'),
+                import('../../../src/lib/acquisition/deviceIdCookie.mjs'),
+              ]);
+              const fwd = req.headers?.['x-forwarded-for'];
+              const clientIp = typeof fwd === 'string' && fwd.trim()
+                ? fwd.split(',')[0].trim()
+                : String(req.socket?.remoteAddress || '').trim();
               await attemptKingsClubAdOfferAutoPayout(getSupabase(), {
                 userId: user.id,
                 email: user.email || '',
+                deviceId: readDeviceIdFromRequest(req),
+                clientIp,
               });
             } catch (adOfferErr) {
               console.warn('[join-club] Kings Club ad offer auto-payout skipped:', adOfferErr?.message || adOfferErr);

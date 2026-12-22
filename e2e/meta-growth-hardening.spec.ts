@@ -63,19 +63,20 @@ test.describe('Meta IAB Auth UX, Verified Pixel 1146750628163022, WebView Guard 
     const emailInput = page.locator('input[type="email"]').first();
     await expect(emailInput).toHaveValue('leadtest@example.com');
 
-    // 4. Clicking Continue With Google inside Facebook IAB stays on /auth/signup and shows inline WebView guard + Copy Link button
-    await providers.locator('button.bridge-google').click();
+    // 4. Inside Facebook IAB, dead-end Google button is hidden and visitors are routed straight to Email/Phone with Copy Link fallback
+    await expect(providers.locator('button.bridge-google')).toHaveCount(0);
+    const emailPhoneCta = page.getByTestId('signup-iab-email-phone-cta');
+    await expect(emailPhoneCta).toBeVisible();
+    await emailPhoneCta.click();
     expect(page.url()).toContain('/auth/signup');
-    const alert = page.locator('[role="alert"]').first();
-    await expect(alert).toBeVisible();
-    await expect(alert).toContainText(/Google Sign-In Is Blocked/i);
-    await expect(page.getByTestId('copy-signup-link-btn')).toBeVisible();
+    await expect(page.getByTestId('signup-iab-google-demoted')).toBeVisible();
+    await expect(page.getByTestId('signup-iab-google-copy-fallback')).toBeVisible();
 
     expect(pageErrors).toEqual([]);
     await context.close();
   });
 
-  test('Facebook IAB on /auth/login promotes Facebook first and guards Google WebView 403 with Copy Link fallback', async ({ browser, baseURL }) => {
+  test('Facebook IAB on /auth/login promotes Facebook first and hides Google WebView 403 with Copy Link fallback', async ({ browser, baseURL }) => {
     const context = await browser.newContext({
       baseURL,
       userAgent: FB_IAB_UA,
@@ -94,13 +95,10 @@ test.describe('Meta IAB Auth UX, Verified Pixel 1146750628163022, WebView Guard 
     const providers = page.locator('.bridge-providers');
     await expect(providers).toHaveAttribute('data-facebook-first', 'true');
     await expect(providers.locator('button.bridge-provider').first()).toContainText('Continue With Facebook');
-
-    await providers.locator('button.bridge-google').click();
+    await expect(providers.locator('button.bridge-google')).toHaveCount(0);
     expect(page.url()).toContain('/auth/login');
-    const alert = page.locator('[role="alert"]').first();
-    await expect(alert).toBeVisible();
-    await expect(alert).toContainText(/Google Sign-In Is Blocked/i);
-    await expect(page.getByTestId('copy-login-link-btn')).toBeVisible();
+    await expect(page.getByTestId('login-iab-google-hidden')).toBeVisible();
+    await expect(page.getByTestId('login-iab-copy-link-btn')).toBeVisible();
 
     expect(pageErrors).toEqual([]);
     await context.close();

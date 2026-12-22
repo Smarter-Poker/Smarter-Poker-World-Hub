@@ -40,6 +40,7 @@ import {
     summarizeClientAuthErrors,
     summarizeSmsOtpDelivery,
     summarizeFunnelByBrowser,
+    filterActiveProbeHeartbeats,
 } from '../../../src/lib/acquisition/metaLeadPipelineSummary.mjs';
 import { loadRecentSignupAttribution, loadRealHumanSignupActivity } from '../../../src/lib/acquisition/attributionSummary.mjs';
 import { loadSeoFunnelRollup } from '../../../src/lib/acquisition/seoFunnelRollup.mjs';
@@ -257,7 +258,7 @@ async function handler(req, res) {
             };
             const safeOffersQuery = () => {
                 try {
-                    let q = adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at');
+                    let q = adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at, sms_error');
                     if (typeof q?.order === 'function') q = q.order('created_at', { ascending: false });
                     return safePromise(q.limit(2000), { data: [] });
                 } catch {
@@ -368,7 +369,7 @@ async function handler(req, res) {
             const safeAdOfferSuiteQuery = async () => {
                 try {
                     const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-                    const [offersQ, settingsQ, unionQ] = await Promise.all([
+                    const [offersQ, settingsQ, unionQ, mapQ] = await Promise.all([
                         safePromise(
                             adm
                                 .from('club_invite_promo_offers')
@@ -399,14 +400,23 @@ async function handler(req, res) {
                                 .maybeSingle(),
                             { data: null },
                         ),
+                        safePromise(
+                            adm
+                                .from('club_invite_ad_offer_map')
+                                .select('ad_or_campaign_id, offer_type, label, created_at')
+                                .order('created_at', { ascending: false })
+                                .limit(50),
+                            { data: [] },
+                        ),
                     ]);
                     return {
                         offers: Array.isArray(offersQ?.data) ? offersQ.data : [],
                         settings: Array.isArray(settingsQ?.data) ? settingsQ.data : [],
                         promoWalletBalance: unionQ?.data?.promo_wallet != null ? Number(unionQ.data.promo_wallet) : null,
+                        adOfferMap: Array.isArray(mapQ?.data) ? mapQ.data : [],
                     };
                 } catch {
-                    return { offers: [], settings: [], promoWalletBalance: null };
+                    return { offers: [], settings: [], promoWalletBalance: null, adOfferMap: [] };
                 }
             };
 
@@ -479,6 +489,7 @@ async function handler(req, res) {
                 emails_sent: offerRows.filter((r) => Boolean(r.email_sent_at)).length,
                 email_errors: offerRows.filter((r) => Boolean(r.email_error)).length,
                 sms_sent: offerRows.filter((r) => Boolean(r.sms_sent_at)).length,
+                sms_errors: offerRows.filter((r) => Boolean(r.sms_error) && r.sms_error !== 'no_phone').length,
             };
             if (selectedTicket && (ticketsRes?.error || !Array.isArray(ticketsRes?.data))) {
                 return res.status(503).json({ error: 'Ticket Lookup Unavailable' });
@@ -592,6 +603,7 @@ async function handler(req, res) {
                 manualReview,
                 autoIssuedTotal,
                 expiredTotal,
+                adOfferMap: Array.isArray(adOfferSuite?.adOfferMap) ? adOfferSuite.adOfferMap : [],
             };
             const adOfferRoi = [...roiMap.values()]
                 .sort((a, b) => b.autoPaid - a.autoPaid || b.signups - a.signups)
@@ -656,7 +668,9 @@ async function handler(req, res) {
             const basePayload = {
                 section,
                 health: mergedHealth,
-                heartbeats: Array.isArray(heartbeatsRes?.data) ? heartbeatsRes.data : [],
+                heartbeats: typeof filterActiveProbeHeartbeats === 'function'
+                    ? filterActiveProbeHeartbeats(Array.isArray(heartbeatsRes?.data) ? heartbeatsRes.data : [])
+                    : (Array.isArray(heartbeatsRes?.data) ? heartbeatsRes.data : []),
                 errors: Array.isArray(errorsRes?.data) ? errorsRes.data : [],
                 error: healthRes?.error?.message || null,
                 generatedAt: new Date().toISOString(),
@@ -703,7 +717,9 @@ async function handler(req, res) {
         ]);
         return res.status(200).json({
             health: healthRes?.data || null,
-            heartbeats: Array.isArray(heartbeatsRes?.data) ? heartbeatsRes.data : [],
+            heartbeats: typeof filterActiveProbeHeartbeats === 'function'
+                ? filterActiveProbeHeartbeats(Array.isArray(heartbeatsRes?.data) ? heartbeatsRes.data : [])
+                : (Array.isArray(heartbeatsRes?.data) ? heartbeatsRes.data : []),
             error: healthRes?.error?.message || null,
             generatedAt: new Date().toISOString(),
             dataSources: buildDataSourcesStatus(process.env),

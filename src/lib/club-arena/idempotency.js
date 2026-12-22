@@ -75,7 +75,10 @@ function checkIdempotency(req, res) {
     // TTL. A retry with the same key replayed "Purchase failed" even though the
     // original request had committed. Client errors (4xx) ARE cached: those are
     // deterministic answers ("already own this", "sold out") worth replaying.
-    if (status < 500) {
+    // REFUSED-WRITES-ARE-KEPT-AND-SENT-1 (2026-12-21): a refusal (429) is not a
+    // deterministic answer either. It means "not yet": caching it replayed the
+    // refusal for five minutes to the same message sent again after the wait.
+    if (status < 500 && status !== 429) {
       cacheResponse(req, status, body);
     } else {
       try { cache.delete(key); } catch (_e) { /* best effort */ }

@@ -25,7 +25,7 @@ function load(path, dependencies, globals = {}) {
     } });
     return mod.exports.default;
 }
-const rateLimit = { applyRateLimit: () => true, LIMITS:{} };
+const rateLimit = { applyRateLimit: () => true, verifiedAccountId: () => null, LIMITS:{} };
 function response() { return { headers:{}, setHeader(k,v){this.headers[k]=v;}, status(n){this.code=n;return this;}, json(value){this.body=value;} }; }
 
 test('known referrer aliases and checked legacy club returns retain one canonical owner', () => {

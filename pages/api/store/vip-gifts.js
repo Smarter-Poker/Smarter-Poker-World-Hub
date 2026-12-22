@@ -1,4 +1,5 @@
 import { settleVipGift } from '../../../src/lib/store/vipGiftStripe';
+import { resolvePaidStripeCheckoutAlerts } from '../../../src/lib/store/vipPromoAwards.mjs';
 import Stripe from 'stripe';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -193,6 +194,11 @@ export default async function handler(req, res) {
     }
     if (session.status === 'complete' && session.payment_status === 'paid') {
       await settleVipGift(database(), session);
+      try {
+        await resolvePaidStripeCheckoutAlerts({
+          checkoutKeys: [`vip_gift:${gift.id}`, `session:${session.id}`],
+        });
+      } catch { /* SQL settle_vip_gift_atomic also resolves open checkout alerts */ }
       const read = await database().from('vip_gifts').select(VIP_GIFT_PUBLIC_SELECT).eq('id', gift.id).eq('sender_id', user.id).maybeSingle();
       if (read.error || !read.data) throw read.error || new Error('Gift receipt unavailable');
       return res.status(200).json({ success: true, accountId: user.id, gift: publicGift(read.data, user.id) });

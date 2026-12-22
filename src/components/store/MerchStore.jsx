@@ -39,7 +39,8 @@ import { MERCHANDISE } from '../../data/diamondStoreData';
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
 import { showStoreToast } from './StoreToast';
 import useDiamondBalance from '../../hooks/useDiamondBalance';
-import { broadcastSync } from '../../lib/broadcastSync';
+import { broadcastSync, BROADCAST_TAB_ID } from '../../lib/broadcastSync';
+import { createWalletSyncEnvelope } from '../../lib/walletBalanceAuthority.mjs';
 import { busEmit } from '../../engine/EventBus';
 import { captureStoreEvent } from '../../lib/store/storeAnalytics';
 import {
@@ -67,6 +68,7 @@ import {
   classifyMerchDiamondPurchaseRefusal,
   normalizeVerifiedMerchDiamondPurchase,
 } from '../../lib/store/verifiedCommerceResponse.mjs';
+import { describeRefusal, isGenericRefusalBody } from '../../lib/refusedRequest.mjs';
 
 // ── Economy constants (mirror of the server) ──────────────────────────────
 // 1 diamond = $0.01 → 100 diamonds per USD. purchase-with-diamonds.js uses the
@@ -338,6 +340,10 @@ function errorCodeOf(data) {
 }
 
 function errorMessageOf(data, status) {
+  // First: the limiter's own body says "Too many requests", and that raw text (REFUSAL-RAW-TEXT-1)
+  // was shown because it was read before any wording here (2026-12-22). A
+  // reason the route wrote itself (a daily diamond limit) is still kept.
+  if (status === 429 && isGenericRefusalBody(data)) return describeRefusal({ status }, data).message;
   const raw = data?.error;
   if (typeof raw === 'object' && raw) {
     if (raw.message) return String(raw.message);
@@ -350,7 +356,6 @@ function errorMessageOf(data, status) {
   }
   if (typeof data?.message === 'string' && data.message) return data.message;
   if (status === 401) return 'Your Session Expired. Please Sign In Again.';
-  if (status === 429) return 'Too Many Requests. Please Wait A Moment And Try Again.';
   if (status === 503) return 'Payments Are Temporarily Unavailable. Please Try Again Later.';
   return `Request Failed (${status})`;
 }
@@ -668,6 +673,13 @@ export default function MerchStore({
   const [isOperator, setIsOperator] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const prevMerchCategoryRef = useRef(categoryFilter);
+  useEffect(() => {
+    if (prevMerchCategoryRef.current !== categoryFilter) {
+      prevMerchCategoryRef.current = categoryFilter;
+      setSearchQuery('');
+    }
+  }, [categoryFilter]);
   const [sortMode, setSortMode] = useState('featured');
   const [visibleLimit, setVisibleLimit] = useState(MERCH_PAGE_SIZE);
   const mountedRef = useRef(true);
@@ -1500,8 +1512,14 @@ export default function MerchStore({
 
         if (!replayed) busEmit.diamondsSpent(spent, 'Merch Store Purchase');
         setBalance(verifiedPurchase.newBalance);
-        broadcastSync('smarter_poker_diamond_sync', 'refresh');
-        broadcastSync('smarter_poker_chips_sync', 'refresh');
+        const envelope = createWalletSyncEnvelope({
+          userId: expectedAccountId || user?.id || null,
+          balance: verifiedPurchase.newBalance,
+          action: 'merch_store_purchase',
+          tabId: BROADCAST_TAB_ID,
+        });
+        broadcastSync('smarter_poker_diamond_sync', envelope);
+        broadcastSync('smarter_poker_chips_sync', envelope);
         if (mountedRef.current) setPendingDiamondPurchase(null);
         // Stock may have moved: pull the catalog again.
         if (mountedRef.current) setReloadToken((t) => t + 1);
@@ -1598,6 +1616,9 @@ export default function MerchStore({
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                 placeholder="Search Marketplace Gear"
                 aria-label="Search Marketplace Gear"
                 className={merchStyles.searchInput}

@@ -9,6 +9,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { renderVanguardFallbackImage } from '../../../src/lib/newsletter/emailImageProxy.mjs';
 import { removeNewsPicture, storyIdFrom } from '../../../src/lib/news/removePicture.mjs';
+import { invalidatePokerNewsCache } from '../../../src/lib/news/pokerNewsCache.mjs';
 import { requireNewsletterAdmin } from './operations';
 
 export default async function handler(req, res) {
@@ -30,6 +31,9 @@ export default async function handler(req, res) {
 
         const artwork = await renderVanguardFallbackImage('hero');
         const { status, ...result } = await removeNewsPicture({ supabase, storyId, reason, adminId: admin.id, artwork });
+        if (status === 200) {
+            invalidatePokerNewsCache();
+        }
         console.log('[news/remove-picture]', JSON.stringify({ storyId, adminId: admin.id, status, stories: result.stories, feedPosts: result.feedPosts }));
         return res.status(status).json({ success: status === 200, ...result });
     } catch (error) {

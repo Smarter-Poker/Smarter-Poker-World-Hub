@@ -324,6 +324,9 @@ export default function StopScheduleModal({ stop, tourCode, tourName, tourColor,
                 placeholder="Search events..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }}
                 id="ssm-event-search"
               />
             </div>

@@ -207,11 +207,11 @@ test('a route that wrote its own reason keeps it; only the limiter generic text 
 
 test('describeRefusal: a response or an error becomes { refused, waitMs, message }', () => {
     const fromResponse = describeRefusal(refusal(20), { error: 'Too many requests', retryAfter: 20 });
-    assert.deepEqual(fromResponse, { refused: true, waitMs: 20_000, message: 'Slow Down A Moment. Try Again In 20 Seconds.' });
+    assert.deepEqual(fromResponse, { refused: true, waitMs: 20_000, statedMs: 20_000, message: 'Slow Down A Moment. Try Again In 20 Seconds.' });
 
     const error = Object.assign(new Error('HTTP 429'), { status: 429, retryAfter: 1 });
     const fromError = describeRefusal(error, null, { retrying: true });
-    assert.deepEqual(fromError, { refused: true, waitMs: 1_000, message: 'Slow Down A Moment. Retrying In 1 Second.' });
+    assert.deepEqual(fromError, { refused: true, waitMs: 1_000, statedMs: 1_000, message: 'Slow Down A Moment. Retrying In 1 Second.' });
 
     assert.deepEqual(describeRefusal(served()), { refused: false, waitMs: 0, message: '' });
     assert.deepEqual(describeRefusal(new Error('offline')), { refused: false, waitMs: 0, message: '' });
@@ -251,4 +251,39 @@ test('wiring: authedFetch (both twins) sends through the refusal-aware wrapper, 
     assert.match(container, /onRefusalNotice\(/);
     assert.match(container, /toast\.info\(message/);
     assert.match(read('pages/_app.js'), /<ToastContainer \/>/, 'the presenter is mounted for every page');
+});
+
+// ── An hourly or daily cap (bug reports, email codes, newsletter, geocode) ──
+// The wording used to be cut to 61 seconds whatever the server said, so a
+// person refused for an hour read "Try Again In 61 Seconds", and a read was
+// sent again after a minute only to be refused again.
+
+test('a long wait is worded in minutes or hours, never as 61 seconds', () => {
+    const hour = describeRefusal(refusal(3600), { error: 'Too many requests', retryAfter: 3600 });
+    assert.equal(hour.message, 'Slow Down A Moment. Try Again In About 60 Minutes.');
+    assert.equal(hour.statedMs, 3_600_000);
+    assert.ok(hour.waitMs <= 61_000, 'the wait used for scheduling stays bounded');
+    assertPlain(hour.message);
+
+    assert.equal(refusalMessage(12 * 3600 * 1000), 'Slow Down A Moment. Try Again In About 12 Hours.');
+    assert.equal(refusalMessage(15 * 60 * 1000), 'Slow Down A Moment. Try Again In About 15 Minutes.');
+    assert.equal(refusalMessage(60_000), 'Slow Down A Moment. Try Again In 60 Seconds.');
+    assert.equal(refusalMessage(1_000), 'Slow Down A Moment. Try Again In 1 Second.');
+
+    const retrying = describeRefusal(refusal(3600), null, { retrying: true });
+    assert.ok(!/Retrying/.test(retrying.message), 'nothing retries an hour-long wait, so it is never worded as retrying');
+});
+
+test('a read refused for an hour is not sent again after a minute; the page gets the real wait at once', async () => {
+    const h = harness([() => refusal(3600)]);
+    const notices = [];
+    const authed = createRefusalAwareFetch(h.sender, { ...h.clock, notify: (n) => notices.push(n) });
+    const response = await authed('/api/geocode/lookup', { method: 'GET' });
+    assert.equal(h.calls.length, 1, 'sent once');
+    assert.equal(notices.length, 0, 'no "retrying" notice');
+    assert.equal(response.status, 429);
+    const body = await response.json();
+    assert.equal(body.error, 'Slow Down A Moment. Try Again In About 60 Minutes.');
+    assert.equal(body.retryAfter, 3600, 'the server\'s own number is kept');
+    assert.equal(body.refused, true);
 });

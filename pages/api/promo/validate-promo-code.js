@@ -1,9 +1,9 @@
 // Validate a promo code — used by signup form for real-time checking
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, applyDurableRateLimit, durableCallerKey } from '../../../src/lib/apiRateLimit';
-import { PROMO_CODE_CHECK } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
-import { promoCheckLimit } from '../../../src/lib/promo/promoGuessLimits.mjs';
+import { applyRateLimit, applyDurableRateLimit, durableCallerKey, verifiedAccountId } from '../../../src/lib/apiRateLimit';
+import { PROMO_CODE_CHECK, countedCaller } from '../../../src/lib/requestPace/pacedRouteBudget.mjs';
+import { promoCheckLimit, promoGuessingAllowed, countPromoWrongGuess } from '../../../src/lib/promo/promoGuessLimits.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 let _supabase = null;
@@ -16,10 +16,19 @@ function getSupabase() {
     return _supabase;
 }
 
+function refuseGuessing(res, outcome) {
+    if (outcome.unreadable) {
+        return res.status(503).json({ valid: false, error: 'Request protection is temporarily unavailable' });
+    }
+    res.setHeader('Retry-After', String(outcome.retryAfter));
+    return res.status(429).json({ valid: false, error: 'Too Many Wrong Codes From This Network. Try Again In A Few Minutes.', retryAfter: outcome.retryAfter });
+}
+
 export default async function handler(req, res) {
   try {
     if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
-      if (!applyRateLimit(req, res, PROMO_CODE_CHECK.limit)) return;
+      const caller = countedCaller(req, PROMO_CODE_CHECK, verifiedAccountId(req));
+      if (!applyRateLimit(caller.request, res, caller.limit)) return;
     }
 
       if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -33,7 +42,11 @@ export default async function handler(req, res) {
           // Signed out, and the answer says whether a code exists and what it
           // pays: every check is counted per network address in the database
           // BEFORE the lookup (2026-12-20, src/lib/promo/promoGuessLimits.mjs).
-          if (!(await applyDurableRateLimit(getSupabase(), res, promoCheckLimit(durableCallerKey(req))))) return;
+          const callerKey = durableCallerKey(req);
+          if (!(await applyDurableRateLimit(getSupabase(), res, promoCheckLimit(callerKey)))) return;
+          // A locked-out address learns nothing, not even about a real code.
+          const guessing = await promoGuessingAllowed(getSupabase(), callerKey);
+          if (!guessing.ok) return refuseGuessing(res, guessing);
 
           const { data, error } = await getSupabase()
               .from('promo_codes')
@@ -41,7 +54,14 @@ export default async function handler(req, res) {
               .eq('code', code.toUpperCase().trim())
               .maybeSingle();
 
-          if (error || !data) {
+          if (error) {
+              return res.status(503).json({ valid: false, error: 'Promo codes cannot be checked right now' });
+          }
+          if (!data) {
+              // Only a code that does not exist is a guess, and it is answered
+              // only once it is counted inside the allowance.
+              const counted = await countPromoWrongGuess(getSupabase(), callerKey);
+              if (!counted.ok) return refuseGuessing(res, counted);
               return res.status(404).json({ valid: false, error: 'Invalid promo code' });
           }
 

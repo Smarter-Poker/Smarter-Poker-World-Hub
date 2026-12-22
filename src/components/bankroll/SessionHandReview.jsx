@@ -181,6 +181,9 @@ export default function SessionHandReview({ userId, displayEUR = false }) {
                     aria-label="Search Hands"
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                     placeholder="Search Hands..."
                     style={styles.searchInput}
                 />
@@ -408,7 +411,7 @@ const styles = {
         border: `2px solid ${METAL.mid}`,
         borderRadius: 8,
         fontFamily: "'Rajdhani', sans-serif",
-        fontSize: 14,
+        fontSize: 16,
         color: '#fff',
         boxSizing: 'border-box',
     },

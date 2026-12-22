@@ -396,7 +396,7 @@ function GameCard({ game, stateSlug }) {
           {game.city && (
             <Link
               href={`/hub/home-games/in/${stateSlug}/${cityTitleToSlug(game.city)}`}
-              className="hover:text-[#C4B5FD] underline decoration-dotted"
+              className="hover:text-[#86DAFF] underline decoration-dotted"
             >
               {game.city}
             </Link>
@@ -408,13 +408,13 @@ function GameCard({ game, stateSlug }) {
               <span className="px-2 py-0.5 rounded bg-[#1E293B] text-xs text-white font-medium">{String(game.default_game_type).toUpperCase()}</span>
             )}
             {stakes && (
-              <span className="px-2 py-0.5 rounded bg-[#1E293B] text-xs text-[#C4B5FD]">{stakes}</span>
+              <span className="px-2 py-0.5 rounded bg-[#1E293B] text-xs text-[#86DAFF]">{stakes}</span>
             )}
             {freq && (
               <span className="px-2 py-0.5 rounded bg-[#1E293B] text-xs text-[#94A3B8]">{freq}</span>
             )}
           </div>
-          <div className="text-xs text-[#64748B] pt-1">
+          <div className="text-xs text-[#AFC6DF] pt-1">
             {game.member_count > 0 && <>{game.member_count} member{game.member_count === 1 ? '' : 's'}</>}
             {game.member_count > 0 && game.follower_count > 0 && <> • </>}
             {game.follower_count > 0 && <>{game.follower_count} follower{game.follower_count === 1 ? '' : 's'}</>}
@@ -584,7 +584,7 @@ export default function HomeGamesByState({
       >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-24">
           {/* Breadcrumbs */}
-          <nav aria-label="Breadcrumb" className="text-xs text-[#64748B] mb-6 flex items-center gap-2 flex-wrap">
+          <nav aria-label="Breadcrumb" className="text-xs text-[#AFC6DF] mb-6 flex items-center gap-2 flex-wrap">
             <Link href="/" className="hover:text-white transition-colors">Home</Link>
             <span>/</span>
             <Link href="/hub/home-games" className="hover:text-white transition-colors">Home Games</Link>
@@ -597,7 +597,7 @@ export default function HomeGamesByState({
           {/* Hero */}
           <header className="mb-8">
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
-              Poker Home Games In <span className="text-[#C4B5FD]">{stateName}</span>
+              Poker Home Games In <span className="text-[#86DAFF]">{stateName}</span>
             </h1>
             <p className="text-base text-[#94A3B8] mt-3 max-w-2xl">
               {directoryUnavailable ? (
@@ -654,7 +654,7 @@ export default function HomeGamesByState({
                     <>
                       <h2 className="text-white font-semibold">Directory Data Could Not Be Verified</h2>
                       <p className="text-[#94A3B8] mt-2">No Listings Have Been Removed. Please Retry In A Moment.</p>
-                      <Link href={`/hub/home-games/in/${stateSlug}`} className="inline-flex mt-4 text-[#C4B5FD] underline hover:text-white">
+                      <Link href={`/hub/home-games/in/${stateSlug}`} className="inline-flex mt-4 text-[#86DAFF] underline hover:text-white">
                         Retry {stateName}
                       </Link>
                     </>
@@ -679,10 +679,10 @@ export default function HomeGamesByState({
                       <li key={c.slug}>
                         <Link
                           href={`/hub/home-games/in/${stateSlug}/${c.slug}`}
-                          className="flex items-baseline justify-between py-1 hover:text-[#C4B5FD] transition-colors"
+                          className="flex items-baseline justify-between py-1 hover:text-[#86DAFF] transition-colors"
                         >
                           <span>{c.name}</span>
-                          <span className="text-xs text-[#64748B]">{c.count}</span>
+                          <span className="text-xs text-[#AFC6DF]">{c.count}</span>
                         </Link>
                       </li>
                     ))}
@@ -703,17 +703,17 @@ export default function HomeGamesByState({
                     <li key={n.code}>
                       <Link
                         href={`/hub/home-games/in/${n.slug}`}
-                        className="flex items-baseline justify-between py-1 hover:text-[#C4B5FD] transition-colors"
+                        className="flex items-baseline justify-between py-1 hover:text-[#86DAFF] transition-colors"
                       >
                         <span>{n.name}</span>
-                        <span className="text-xs text-[#64748B]">{n.count}</span>
+                        <span className="text-xs text-[#AFC6DF]">{n.count}</span>
                       </Link>
                     </li>
                   ))}
                   <li>
                     <Link
                       href="/hub/home-games/in"
-                      className="block py-1 text-[#C4B5FD] hover:text-white transition-colors"
+                      className="block py-1 text-[#86DAFF] hover:text-white transition-colors"
                     >
                       View All States →
                     </Link>
@@ -729,7 +729,7 @@ export default function HomeGamesByState({
                   <li>
                     <Link
                       href="/tools/blind-structure-calculator"
-                      className="block py-1 text-[#C4B5FD] hover:text-white transition-colors"
+                      className="block py-1 text-[#86DAFF] hover:text-white transition-colors"
                     >
                       Blind Structure Calculator →
                     </Link>
@@ -737,7 +737,7 @@ export default function HomeGamesByState({
                   <li>
                     <Link
                       href="/tools/side-pot-calculator"
-                      className="block py-1 text-[#C4B5FD] hover:text-white transition-colors"
+                      className="block py-1 text-[#86DAFF] hover:text-white transition-colors"
                     >
                       Side Pot Calculator →
                     </Link>

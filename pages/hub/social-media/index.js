@@ -81,6 +81,15 @@ const ActiveWaitlistPill = dynamic(
 // pulled livekit-client - a 527 KB WebRTC chunk - onto every feed load.
 import * as LiveStreamService from '../../../src/services/liveStreamReads';
 import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
+import { notificationMessageText } from '../../../src/lib/notificationMessageText.mjs';
+import {
+  enforceNotificationTitleCase,
+  formatNotificationDisplayText,
+} from '../../../src/lib/notifications/operationalCopy.mjs';
+import {
+  ACTIVE_OPERATIONAL_ALERT_REFRESH_MS,
+  unresolvedOwnerOperationalAlertIds,
+} from '../../../src/lib/notifications/operationalResolution.mjs';
 import { persistMarkAllNotificationsRead } from '../../../src/lib/notificationReads.mjs';
 import {
   LONG_PRESS_MS,
@@ -3910,6 +3919,24 @@ function SocialMediaPage() {
   const [isPosting, setIsPosting] = useState(false);
   const [deletePostId, setDeletePostId] = useState(null);
   const [notifications, setNotifications] = useState([]);
+  const notificationsSnapshotRef = useRef([]);
+  notificationsSnapshotRef.current = notifications;
+  const locallyReadIdsRef = useRef(new Set());
+  const markedInOpenCycleRef = useRef(new Set());
+  const NOTIF_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const applyLocalNotificationReads = useCallback((rows) => {
+    if (!Array.isArray(rows)) return [];
+    if (locallyReadIdsRef.current.size === 0) return rows;
+    return rows.map((row) =>
+      row?.id && locallyReadIdsRef.current.has(row.id)
+        ? { ...row, read: true, is_read: true }
+        : row
+    );
+  }, []);
+  useEffect(() => {
+    locallyReadIdsRef.current.clear();
+    markedInOpenCycleRef.current.clear();
+  }, [user?.id]);
   // A type the player turned off is not received (Dan, 2026-12-17): its rows
   // are left out of the drawer and the unread badge, never painted "Muted".
   const shownNotifications = notifications.filter((n) => !isNotificationTypeTurnedOff(n, mutedNotifKeys));
@@ -3957,6 +3984,13 @@ function SocialMediaPage() {
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [globalSearchResults, setGlobalSearchResults] = useState({ users: [], posts: [] });
   const [globalSearchLoading, setGlobalSearchLoading] = useState(false);
+  useEffect(() => {
+    if (!showGlobalSearch) {
+      setGlobalSearchQuery('');
+      setGlobalSearchResults({ users: [], posts: [] });
+      setGlobalSearchLoading(false);
+    }
+  }, [showGlobalSearch]);
   const searchTimeout = useRef(null);
   const globalSearchTimeout = useRef(null);
   // Stable ref to always-fresh loadFeed — prevents stale closure in BroadcastChannel/Realtime listeners
@@ -4679,11 +4713,11 @@ function SocialMediaPage() {
           async (payload) => {
             const n = payload.new;
             if (!n || !isVisibleNotification(n, user.id)) return;
-            // Enrich with actor profile
+            // Enrich with actor profile (validated UUID only so non-UUID actor tags never 400 PostgREST)
             let actorProfile = null;
             const actorId =
               n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id;
-            if (actorId) {
+            if (actorId && NOTIF_UUID_RE.test(String(actorId))) {
               try {
                 const { data: prof } = await supabase
                   .from('profiles')
@@ -4696,19 +4730,41 @@ function SocialMediaPage() {
               }
             }
             if (cancelled) return;
-            const displayName = n.data?.actor_name || n.data?.sender_name || n.title || 'Someone';
-            const normalizedRead = n.read === true || n.is_read === true;
+            const isOwnerAlert = n.type === 'system' && n.data?.source === 'owner-real-alert';
+            const formattedTitle = typeof n.title === 'string'
+              ? enforceNotificationTitleCase(formatNotificationDisplayText(n.title, n.type, n.data))
+              : n.title;
+            const formattedMessage = typeof n.message === 'string'
+              ? enforceNotificationTitleCase(formatNotificationDisplayText(n.message, n.type, n.data))
+              : n.message;
+            const displayNameRaw = n.data?.actor_name || n.data?.sender_name || n.title || 'Someone';
+            const formattedActorFallback = enforceNotificationTitleCase(
+              formatNotificationDisplayText(displayNameRaw, n.type, n.data)
+            );
+            const normalizedRead =
+              n.read === true || n.is_read === true || locallyReadIdsRef.current.has(n.id);
             setNotifications((prev) => {
               // Deduplicate — skip if this notification ID is already in the list
               if (prev.some((existing) => existing.id === n.id)) return prev;
+              const insertedRow = {
+                ...n,
+                title: formattedTitle,
+                message: formattedMessage,
+                read: normalizedRead,
+                is_read: normalizedRead,
+                actor_avatar_url: actorProfile?.avatar_url || n.data?.actor_avatar || null,
+                actor_name:
+                  actorProfile?.username ||
+                  (actorProfile?.display_name
+                    ? enforceNotificationTitleCase(actorProfile.display_name)
+                    : formattedActorFallback),
+                actor_username: actorProfile?.username || null,
+                ...(isOwnerAlert ? { operationalResolution: { status: 'open' } } : {}),
+              };
               return [
                 {
-                  ...n,
-                  read: normalizedRead,
-                  is_read: normalizedRead,
-                  actor_avatar_url: actorProfile?.avatar_url || n.data?.actor_avatar || null,
-                  actor_name: actorProfile?.username || actorProfile?.display_name || displayName,
-                  actor_username: actorProfile?.username || null,
+                  ...insertedRow,
+                  link: resolveNotificationRoute(insertedRow),
                 },
                 ...prev,
               ];
@@ -4730,11 +4786,25 @@ function SocialMediaPage() {
               setNotifications((prev) => prev.filter((item) => item.id !== updated.id));
               return;
             }
-            const isReadNow = updated.read === true || updated.is_read === true;
+            const isReadNow =
+              updated.read === true ||
+              updated.is_read === true ||
+              locallyReadIdsRef.current.has(updated.id);
             setNotifications((prev) =>
-              prev.map((item) =>
-                item.id === updated.id ? { ...item, read: isReadNow, is_read: isReadNow } : item
-              )
+              prev.map((item) => {
+                if (item.id !== updated.id) return item;
+                const mergedData =
+                  updated.data && typeof updated.data === 'object'
+                    ? { ...(item.data && typeof item.data === 'object' ? item.data : {}), ...updated.data }
+                    : (updated.data ?? item.data);
+                const nextRow = {
+                  ...item,
+                  read: isReadNow,
+                  is_read: isReadNow,
+                  data: mergedData,
+                };
+                return { ...nextRow, link: resolveNotificationRoute(nextRow) };
+              })
             );
           }
         )
@@ -5010,9 +5080,27 @@ function SocialMediaPage() {
               console.warn('[App] Handled promise rejection:', e?.message || e);
             }),
 
-            // 2. Load & enrich notifications
+            // 2. Load & enrich notifications (prefer /api/notifications/feed for full server parity)
             (async () => {
               try {
+                try {
+                  const token = await getAccessToken();
+                  if (token) {
+                    const feedResp = await fetch('/api/notifications/feed?limit=50', {
+                      headers: { Authorization: `Bearer ${token}` },
+                      credentials: 'include',
+                    });
+                    if (feedResp.ok) {
+                      const feedJson = await feedResp.json();
+                      if (feedJson?.success && Array.isArray(feedJson.notifications)) {
+                        setNotifications(applyLocalNotificationReads(feedJson.notifications));
+                        return;
+                      }
+                    }
+                  }
+                } catch (_) {
+                  // Fall back to direct Supabase read below if feed endpoint is unreachable.
+                }
                 const { data: notifs, error: notifsError } = await supabase
                   .from('notifications')
                   .select('*')
@@ -5035,7 +5123,7 @@ function SocialMediaPage() {
                             n.actor_id ||
                             n.data?.sender_id
                         )
-                        .filter(Boolean)
+                        .filter((id) => typeof id === 'string' && NOTIF_UUID_RE.test(id))
                     ),
                   ];
                   // Actors are looked up by id only. There is no lookup by
@@ -5055,26 +5143,41 @@ function SocialMediaPage() {
                     profileById[p.id] = p;
                   });
 
+                  const SOCIAL_VERB = /^(commented|liked|replied|mentioned|shared|posted|started|sent|accepted|added|followed|invited|is\s+now|wants)/i;
                   const enrichedNotifs = visibleNotifs.map((n) => {
                     const actorId =
                       n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id;
                     const profile = actorId ? profileById[actorId] : null;
+                    const personFromTitle = (() => {
+                      if (typeof n.title !== 'string') return null;
+                      const m = n.title.match(/^([A-Za-z][A-Za-z'\u2019-]*\s+[A-Za-z][A-Za-z'\u2019-]*)\s+(.*)$/);
+                      return m && SOCIAL_VERB.test(m[2]) ? m[1] : null;
+                    })();
                     const dispName =
                       n.data?.actor_name ||
                       n.data?.sender_name ||
-                      n.title?.match(/^([A-Za-z]+\s+[A-Za-z]+)/)?.[1] ||
+                      personFromTitle ||
                       n.title;
                     const normalizedRead = n.read === true || n.is_read === true;
+                    const rawActorName = profile?.username || profile?.display_name || dispName;
                     return {
                       ...n,
                       read: normalizedRead,
                       is_read: normalizedRead,
+                      title: typeof n.title === 'string'
+                        ? enforceNotificationTitleCase(formatNotificationDisplayText(n.title, n.type, n.data))
+                        : n.title,
+                      message: typeof n.message === 'string'
+                        ? enforceNotificationTitleCase(formatNotificationDisplayText(n.message, n.type, n.data))
+                        : n.message,
                       actor_avatar_url: profile?.avatar_url || n.data?.actor_avatar || null,
-                      actor_name: profile?.username || profile?.display_name || dispName,
+                      actor_name: profile?.username
+                        ? profile.username
+                        : enforceNotificationTitleCase(formatNotificationDisplayText(rawActorName, n.type, n.data)),
                       actor_username: profile?.username || null,
                     };
                   });
-                  setNotifications(enrichedNotifs);
+                  setNotifications(applyLocalNotificationReads(enrichedNotifs));
                 }
               } catch (e) {
                 console.warn('[Social] Notification load error:', e);
@@ -5307,11 +5410,29 @@ function SocialMediaPage() {
     }
   }, [user?.id, router.isReady, router.query.createPage, router.query.ref, router.query.viewPage, router.query.stream, router.query.post, router.query.reel]);
 
-  //  REFRESH NOTIFICATIONS when modal opens — always show latest data
+  //  REFRESH NOTIFICATIONS when modal opens — always show latest server-enriched data
   useEffect(() => {
     if (!showNotifications || !user) return;
     (async () => {
       try {
+        try {
+          const token = await getAccessToken();
+          if (token) {
+            const feedResp = await fetch('/api/notifications/feed?limit=50', {
+              headers: { Authorization: `Bearer ${token}` },
+              credentials: 'include',
+            });
+            if (feedResp.ok) {
+              const feedJson = await feedResp.json();
+              if (feedJson?.success && Array.isArray(feedJson.notifications)) {
+                setNotifications(applyLocalNotificationReads(feedJson.notifications));
+                return;
+              }
+            }
+          }
+        } catch (_) {
+          // Fall back to direct Supabase read below if feed endpoint is unreachable.
+        }
         const { data: notifs, error } = await supabase
           .from('notifications')
           .select('*')
@@ -5335,7 +5456,7 @@ function SocialMediaPage() {
               .map(
                 (n) => n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id
               )
-              .filter(Boolean)
+              .filter((id) => typeof id === 'string' && NOTIF_UUID_RE.test(id))
           ),
         ];
         let profileById = {};
@@ -5349,52 +5470,143 @@ function SocialMediaPage() {
             profileById[p.id] = p;
           });
         }
+        const SOCIAL_VERB = /^(commented|liked|replied|mentioned|shared|posted|started|sent|accepted|added|followed|invited|is\s+now|wants)/i;
         const enriched = visibleNotifs.map((n) => {
           const actorId =
             n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id;
           const profile = actorId ? profileById[actorId] : null;
+          const personFromTitle = (() => {
+            if (typeof n.title !== 'string') return null;
+            const m = n.title.match(/^([A-Za-z][A-Za-z'\u2019-]*\s+[A-Za-z][A-Za-z'\u2019-]*)\s+(.*)$/);
+            return m && SOCIAL_VERB.test(m[2]) ? m[1] : null;
+          })();
           const displayName =
             n.data?.actor_name ||
             n.data?.sender_name ||
-            n.title?.match(/^([A-Za-z]+\s+[A-Za-z]+)/)?.[1] ||
+            personFromTitle ||
             n.title;
           const normalizedRead = n.read === true || n.is_read === true;
+          const rawActorName = profile?.username || profile?.display_name || displayName;
           return {
             ...n,
             read: normalizedRead,
             is_read: normalizedRead,
+            title: typeof n.title === 'string'
+              ? enforceNotificationTitleCase(formatNotificationDisplayText(n.title, n.type, n.data))
+              : n.title,
+            message: typeof n.message === 'string'
+              ? enforceNotificationTitleCase(formatNotificationDisplayText(n.message, n.type, n.data))
+              : n.message,
             actor_avatar_url: profile?.avatar_url || n.data?.actor_avatar || null,
-            actor_name: profile?.username || profile?.display_name || displayName,
+            actor_name: profile?.username
+              ? profile.username
+              : enforceNotificationTitleCase(formatNotificationDisplayText(rawActorName, n.type, n.data)),
             actor_username: profile?.username || null,
           };
         });
-        setNotifications(enriched);
+        setNotifications(applyLocalNotificationReads(enriched));
       } catch (e) {
         console.warn('[Social] Notification refresh failed:', e);
       }
     })();
-  }, [showNotifications, user]);
+  }, [showNotifications, user, applyLocalNotificationReads]);
+
+  // Bounded 15s revalidation of open/unknown owner operational alerts while drawer is open
+  useEffect(() => {
+    if (!showNotifications || !user?.id) return undefined;
+    let cancelled = false;
+    const refreshOpenOperationalAlerts = async () => {
+      if (cancelled) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const pendingIds = unresolvedOwnerOperationalAlertIds(
+        notificationsSnapshotRef.current,
+        user.id
+      );
+      if (!pendingIds.length) return;
+      try {
+        const token = await getAccessToken();
+        if (!token || cancelled) return;
+        const resp = await fetch(`/api/notifications/feed?ids=${pendingIds.join(',')}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          credentials: 'include',
+        });
+        if (!resp.ok || cancelled) return;
+        const json = await resp.json();
+        if (!json?.success || !Array.isArray(json.notifications) || cancelled) return;
+        const byId = new Map(json.notifications.map((row) => [row.id, row]));
+        setNotifications((prev) =>
+          prev.map((item) => {
+            const updated = byId.get(item.id);
+            if (!updated) return item;
+            const nextUnknownCount =
+              updated.operationalResolution?.status === 'unknown'
+                ? (item._unknownPollCount || 0) + 1
+                : 0;
+            const isRead =
+              item.read === true ||
+              item.is_read === true ||
+              locallyReadIdsRef.current.has(item.id) ||
+              updated.read === true ||
+              updated.is_read === true;
+            return {
+              ...item,
+              ...updated,
+              read: isRead,
+              is_read: isRead,
+              ...(nextUnknownCount > 0
+                ? { _unknownPollCount: nextUnknownCount }
+                : { _unknownPollCount: undefined }),
+            };
+          })
+        );
+      } catch (_) {
+        // Silent background poll: transient failure must never disrupt the drawer.
+      }
+    };
+    const intervalId = window.setInterval(
+      refreshOpenOperationalAlerts,
+      ACTIVE_OPERATIONAL_ALERT_REFRESH_MS
+    );
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [showNotifications, user?.id]);
 
   //  AUTO-MARK NOTIFICATIONS AS READ when dropdown opens
-  // BUG-04 FIX: Guard against unnecessary re-fires when notifications arrive while dropdown is open
+  // BUG-04 FIX: Track per-ID reads so feed refresh cannot clobber optimistic/confirmed reads,
+  // while newly loaded unreads arriving during the open cycle are still marked read once.
   const markReadFiredRef = useRef(false);
   useEffect(() => {
-    // Reset the guard when dropdown closes
+    // Reset the cycle guard when dropdown closes
     if (!showNotifications) {
       markReadFiredRef.current = false;
+      markedInOpenCycleRef.current.clear();
       return;
     }
     if (!user || notifications.length === 0) return;
-    const unreadIds = notifications.filter((n) => !(n.read || n.is_read)).map((n) => n.id);
-    if (unreadIds.length === 0) return; // Nothing to mark — skip entirely
-    if (markReadFiredRef.current) return; // Already fired this open cycle
+    const unreadIds = notifications
+      .filter((n) => !(n.read || n.is_read) && !markedInOpenCycleRef.current.has(n.id))
+      .map((n) => n.id);
+    if (unreadIds.length === 0) return; // Nothing new to mark — skip entirely
     markReadFiredRef.current = true;
+    unreadIds.forEach((id) => {
+      markedInOpenCycleRef.current.add(id);
+      locallyReadIdsRef.current.add(id);
+    });
     // BUG-25 FIX: Was marking read directly via Supabase client (bypassed server cache).
     // Now uses mark-read API so server-side feed cache is invalidated on write.
     (async () => {
       try {
         const accessToken = getAccessToken();
-        if (!accessToken) return;
+        if (!accessToken) {
+          unreadIds.forEach((id) => {
+            markedInOpenCycleRef.current.delete(id);
+            locallyReadIdsRef.current.delete(id);
+          });
+          return;
+        }
         const res = await fetch('/api/notifications/mark-read', {
           method: 'POST',
           headers: {
@@ -5421,11 +5633,15 @@ function SocialMediaPage() {
         busEmit.dataMutated('notifications');
       } catch (e) {
         markReadFiredRef.current = false;
+        unreadIds.forEach((id) => {
+          markedInOpenCycleRef.current.delete(id);
+          locallyReadIdsRef.current.delete(id);
+        });
         console.warn('[Social] Notification mark-read failed:', e);
         toast.error('Could Not Mark Notifications Read. Please Try Again.');
       }
     })();
-  }, [showNotifications, notifications.length, user]);
+  }, [showNotifications, notifications, user]);
 
   const loadFeed = async (offset = 0, append = false) => {
     // Always keep ref up-to-date so BroadcastChannel listeners get the fresh closure
@@ -5864,7 +6080,9 @@ function SocialMediaPage() {
           );
 
         const token = getAccessToken();
-        const res = await fetch('/api/social/pages/posts', {
+        // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: kept and sent again after a refusal (429).
+        const { sendKeptWrite, keptWriteFailure } = await import('../../../src/lib/refusedRequest.mjs');
+        const res = await sendKeptWrite('/api/social/pages/posts', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -5898,7 +6116,7 @@ function SocialMediaPage() {
               : {}),
           }),
         });
-        if (!res.ok) throw new Error(`Request failed (${res.status})`);
+        if (!res.ok) throw new Error(await keptWriteFailure(res, `Request failed (${res.status})`));
         const json = await res.json();
         if (!json.success) throw new Error(json.error || 'Failed to post as club');
 
@@ -7611,6 +7829,9 @@ function SocialMediaPage() {
                   type="text"
                   value={globalSearchQuery}
                   onChange={(e) => handleGlobalSearch(e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onKeyDown={(e) => { if (e.key === 'Escape' && (globalSearchQuery)) { e.preventDefault(); e.stopPropagation(); handleGlobalSearch(''); } }}
                   placeholder="Search Smarter.Poker..."
                   autoFocus
                   style={{
@@ -7852,6 +8073,7 @@ function SocialMediaPage() {
                               return;
                             }
                             await persistMarkAllNotificationsRead(token);
+                            unreadIds.forEach((id) => locallyReadIdsRef.current.add(id));
                             setNotifications((prev) => prev.map((n) => ({ ...n, read: true, is_read: true })));
                             try {
                               localStorage.setItem('sp-notif-count', '0');
@@ -8077,9 +8299,10 @@ function SocialMediaPage() {
                             // Like/comment/mention → deep-link to the specific post.
                             // Live → open the stream viewer directly.
                             // Friend request / other → actor profile.
-                            if (n.type === 'live') {
-                              // Try to open stream viewer directly
-                              const streamId = n.data?.stream_id || n.link?.split('stream=')[1];
+                            if (n.type === 'live' || n.type === 'live_started' || n.type === 'live_now') {
+                              // Try to open stream viewer directly; fall back to /hub/lives when no stream_id is present
+                              const streamId =
+                                n.data?.stream_id || n.data?.streamId || n.link?.split('stream=')[1];
                               if (streamId) {
                                 (async () => {
                                   try {
@@ -8093,6 +8316,8 @@ function SocialMediaPage() {
                                     toast.info('This stream is no longer available');
                                   }
                                 })();
+                              } else {
+                                router.push('/hub/lives');
                               }
                             } else {
                               // ONE resolver, shared with /api/notifications/feed
@@ -8110,6 +8335,13 @@ function SocialMediaPage() {
                               if (target) {
                                 if (target.startsWith('http://') || target.startsWith('https://')) {
                                   window.open(target, '_blank', 'noopener,noreferrer');
+                                } else if (
+                                  target === '/hub/club-arena' ||
+                                  target.startsWith('/hub/club-arena/') ||
+                                  target.startsWith('/hub/club-arena?') ||
+                                  target.startsWith('/hub/club-arena#')
+                                ) {
+                                  window.location.assign(target);
                                 } else {
                                   router.push(target);
                                 }
@@ -8172,9 +8404,13 @@ function SocialMediaPage() {
                           <div style={{ flex: 1 }}>
                             <div style={{ fontSize: 15, color: C.text, lineHeight: 1.4 }}>
                               <span style={{ fontWeight: 700 }}>
-                                {n.actor_name || n.data?.actor_name || n.title}
+                                {formatNotificationDisplayText(
+                                  n.actor_name || n.data?.actor_name || n.title,
+                                  n.type,
+                                  n.data
+                                )}
                               </span>{' '}
-                              {n.message}
+                              {notificationMessageText(n)}
                             </div>
                             <div
                               style={{
@@ -8188,6 +8424,11 @@ function SocialMediaPage() {
                               }}
                             >
                               <span>{timeAgo(n.created_at)}</span>
+                              {n.operationalResolution && n.operationalResolution.status !== 'resolved' && (
+                                <span style={{ color: C.textSec }}>
+                                  · {n.operationalResolution.status === 'open' ? 'Open' : 'Status Unavailable'}
+                                </span>
+                              )}
                             </div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, marginTop: 4 }}>

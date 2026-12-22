@@ -15,6 +15,8 @@
 // cap follows; __tests__/messenger-autosave-is-never-throttled.law.test.mjs
 // fails if any client timer stops matching these numbers.
 
+import { mostCallsInWindow } from '../requestPace/windowCeiling.mjs';
+
 // The fastest any surface saves. Club Arena's app carries its own copy of the
 // floating dock, which calls this server and still saves a draft 600 ms after
 // each pause and the reading position 400 ms after each scroll. Both World
@@ -38,9 +40,11 @@ export const PEER_REREAD_DELAY_MS = 750;
 export const CONTINUITY_WINDOW_MS = 60_000;
 
 // The most automatic saves one composer can produce in a window: a save can
-// only fire after its delay has passed with no newer edit.
-export const AUTOSAVE_CEILING = Math.ceil(CONTINUITY_WINDOW_MS / DRAFT_SAVE_DELAY_MS)
-    + Math.ceil(CONTINUITY_WINDOW_MS / POSITION_SAVE_DELAY_MS);
+// only fire after its delay has passed with no newer edit. A window is closed
+// at both ends, so saves exactly one delay apart fit window / delay + 1 times
+// (windowCeiling.mjs; this was Math.ceil until 2026-12-21, one short each).
+export const AUTOSAVE_CEILING = mostCallsInWindow(DRAFT_SAVE_DELAY_MS, CONTINUITY_WINDOW_MS)
+    + mostCallsInWindow(POSITION_SAVE_DELAY_MS, CONTINUITY_WINDOW_MS);
 
 // Saves a person makes by hand in the same window: pin, save a message,
 // cancel a reply, and the draft clear after a sent message when the send

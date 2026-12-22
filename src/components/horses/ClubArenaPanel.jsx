@@ -1712,6 +1712,9 @@ export default function ClubArenaPanel({
                         <input
                           type="search" value={caUserSearch}
                           onChange={(e) => setCaUserSearch(e.target.value)}
+                          autoComplete="off"
+                          spellCheck={false}
+                          onKeyDown={(e) => { if (e.key === 'Escape' && (caUserSearch)) { e.preventDefault(); e.stopPropagation(); setCaUserSearch(''); } }}
                           placeholder="Search By Name, Username, Email Or Player Number"
                           className={styles.searchInput}
                           style={{ flex: 1, minWidth: 240 }}

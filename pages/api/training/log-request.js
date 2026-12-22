@@ -18,6 +18,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { isProductionRuntime } from '../../../src/lib/isProductionRuntime.mjs';
 import { applyRateLimit, LIMITS, durableCallerKey, durableRateLimitAllows } from '../../../src/lib/apiRateLimit';
 import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 
@@ -92,6 +93,11 @@ export default async function handler(req, res) {
         if (!ref || !vid) {
             return res.status(400).json({ error: 'ref and vid are required' });
         }
+
+        // Only the production site keeps this event. A CI build or a preview
+        // holds the same database key; it answers as it does for an event
+        // that was not written.
+        if (!isProductionRuntime(process.env)) return res.status(200).json({ ok: true, recorded: false });
 
         // Identity from verified JWT only — never from the request body
         let userId = null;

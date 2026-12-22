@@ -204,6 +204,193 @@ export const COMMANDER_PAGES = [
       },
     ],
   },
+  {
+    slug: 'pricing',
+    category: 'Comparison',
+    title: 'Poker Room Software Pricing',
+    heading: 'Club Commander Poker Room Software Pricing & Hardware ROI',
+    description:
+      'Compare Club Commander Cloud Poker Room Software Pricing Against Legacy Proprietary Hardware Systems. Free Venue Listing Claims, Free Website Embeds, And Zero Server Lock-In.',
+    lead:
+      'Stop Paying Thousands Upfront For Proprietary On-Premise Servers And Locked TV Display Boxes. Club Commander Deploys On Standard Tablets And Smart TVs In Minutes.',
+    comparisonRows: [
+      { feature: 'Venue Directory Claim & Live Schedule', commander: 'Free On Smarter.Poker', competitor: 'Paid Enterprise Tier Only' },
+      { feature: 'Proprietary Server Hardware', commander: '$0 (100% Cloud Browser)', competitor: '$5,000+ Upfront Server CapEx' },
+      { feature: 'Floor TV Display Hardware', commander: 'Any Smart TV Or Browser Stick', competitor: 'Proprietary Display Boxes Per Screen' },
+      { feature: 'Website Waitlist & Schedule Embeds', commander: 'Free Zero-Cookie Iframes', competitor: 'Custom Dev Or Add-On Fees' },
+      { feature: 'Onboarding Speed', commander: 'Same-Day Self-Service Setup', competitor: 'Multi-Week Hardware Lead Time' },
+    ],
+    bullets: [
+      'Free Self-Service Venue Claiming And Live Daily Schedule Publishing Across Smarter.Poker.',
+      'Zero Proprietary On-Premise Server Costs Or Specialized TV Display Hardware.',
+      'Transparent Scalable Plans For Home Games, Charity Rooms, Social Clubs, And Full Casino Floors.',
+      'Instant Website Waitlist And Tournament Schedule Embeds Included At Zero Extra Cost.',
+    ],
+    faqs: [
+      {
+        q: 'Does Club Commander Offer A Free Tier For Clubs And Venues?',
+        a: 'Yes. Venues Can Claim Their Smarter.Poker Listing, Publish Daily Tournament Schedules, And Embed Live Website Widgets Free, With Self-Service Floor Operations Ready Immediately.',
+      },
+      {
+        q: 'Why Does Club Commander Cost Less Than Legacy Casino Poker Systems?',
+        a: 'Because Club Commander Runs 100% In Standard Cloud Browsers, Tablets, And Smart TVs, Eliminating Proprietary Server Racks, Specialized TV Boxes, And On-Site Hardware Maintenance.',
+      },
+    ],
+  },
+  {
+    slug: 'charity-and-social-clubs',
+    category: 'Feature',
+    title: 'Charity & Social Poker Software',
+    heading: 'Poker Room Management Software For Charity Rooms & Social Clubs',
+    description:
+      'Cloud Poker Room Software Built For Texas Social Poker Clubs, Charity Poker Rooms, And Private Cardrooms. Manage Waitlists, Tournament Clocks, Member Check-Ins, And TV Displays.',
+    lead:
+      'Purpose-Built Cloud Operations For Texas Card Houses, Michigan And Illinois Charity Poker Rooms, Florida Cardrooms, And Member-Driven Social Poker Clubs.',
+    bullets: [
+      'Launch Full Cash Game Waitlists And Tournament Clocks On Existing iPads And Smart TVs.',
+      'Member Check-In, Seat-Ready Notifications, And Floor TV Waitlist Boards With Zero Server Racks.',
+      'Publish Daily Tournaments, Guarantees, And Active Cash Games Directly To Smarter.Poker Local Players.',
+      'Embed Live Waitlists And Tournament Schedules Directly On Your Club Website Free.',
+    ],
+    faqs: [
+      {
+        q: 'Can Texas Social Poker Clubs And Charity Rooms Use Club Commander?',
+        a: 'Yes. Club Commander Is Designed For Social Poker Clubs, Charity Poker Rooms, And Independent Cardrooms That Need Fast Cloud Waitlists, Tournament Clocks, And TV Displays Without Casino Hardware Budgets.',
+      },
+      {
+        q: 'How Quickly Can A Charity Room Or Social Club Go Live?',
+        a: 'Most Rooms Claim Their Venue Listing, Configure Games And Blind Structures, And Launch Live Floor TV Displays In Under 30 Minutes Using Existing Tablets And Smart TVs.',
+      },
+    ],
+  },
+  {
+    slug: 'migrate-from-bravo-poker-live',
+    category: 'Comparison',
+    title: 'Migrate From Bravo Poker Live',
+    heading: 'Zero-Downtime Migration From Bravo Poker Live To Club Commander',
+    description:
+      'Switch Your Casino Or Cardroom From Bravo Poker Live To Club Commander Cloud Poker Room Software Without Hardware Downtime Or Lost Player Waitlists.',
+    lead:
+      'Retire Legacy On-Premise Windows Servers And Proprietary TV Boxes In One Afternoon. Run Club Commander In Parallel On Existing Tablets And Smart TVs Before Cutover.',
+    comparisonRows: [
+      { feature: 'Parallel Shadow Testing', commander: 'Run Free In Browser Alongside Bravo', competitor: 'Locked To On-Premise Server' },
+      { feature: 'Floor TV Cutover', commander: 'Switch HDMI Input Or Smart TV URL', competitor: 'Proprietary Display Box Hardware' },
+      { feature: 'Player Discovery Transition', commander: 'Instant Live Feed On Smarter.Poker', competitor: 'App-Only Closed Directory' },
+      { feature: 'Room Website Widget', commander: 'Free Zero-Cookie Iframe Embed', competitor: 'No Built-In Public Embed' },
+    ],
+    howToSteps: [
+      { name: 'Claim Your Venue On Smarter.Poker', text: 'Verify Your Cardroom Listing Free And Import Active Cash Stakes And Daily Tournament Schedules.' },
+      { name: 'Configure Floor Tablets And Smart TV URLs', text: 'Open Club Commander On Existing Podium Tablets And Point Lobby TVs To Your Live Cloud Display URLs.' },
+      { name: 'Run A Parallel Shift With Floor Staff', text: 'Mirror Active Waitlists And One Daily Tournament Clock Alongside Bravo To Train Brushes In Under 30 Minutes.' },
+      { name: 'Cut Over And Embed Live Feeds On Your Website', text: 'Switch Live Floor Operations To Club Commander And Paste Your Free Zero-Cookie Waitlist Embed On Your Room Website.' },
+    ],
+    bullets: [
+      'Zero Proprietary Server Procurement Or Multi-Week Hardware Installation Delays.',
+      'Train Floor Brushes And Tournament Directors In One Shift Using Intuitive Tablet Controls.',
+      'Preserve Every Daily Tournament Schedule And Active Game Mix Inside Your Verified Venue Page.',
+      'Eliminate Ongoing Proprietary TV Display Box Replacements With Standard Smart TV Browsers.',
+    ],
+    faqs: [
+      {
+        q: 'Can We Test Club Commander Before Turning Off Bravo Poker Live?',
+        a: 'Yes. Because Club Commander Runs In Any Cloud Browser, Your Floor Team Can Shadow-Test Waitlists, Tournament Clocks, And TV Displays Before Switching Over.',
+      },
+      {
+        q: 'How Long Does A Full Cardroom Migration Take?',
+        a: 'Most Rooms Complete Game Setup, Blind Structure Entry, Staff Walkthrough, And TV Display Cutover Within One To Two Operating Days.',
+      },
+    ],
+  },
+  {
+    slug: 'migrate-from-pokeratlas-tablecaptain',
+    category: 'Comparison',
+    title: 'Migrate From TableCaptain',
+    heading: 'Migrate From PokerAtlas TableCaptain To Club Commander',
+    description:
+      'Step-By-Step Migration Guide For Poker Rooms Moving From PokerAtlas TableCaptain To Club Commander Cloud Waitlists, Tournament Clocks, And Free Website Embeds.',
+    lead:
+      'Upgrade To Unified Cloud Poker Operations Connected Directly To Smarter.Poker Venue Discovery, Free Website Embeds, And Modern Browser Floor Displays.',
+    comparisonRows: [
+      { feature: 'Cloud Architecture', commander: '100% Browser & Tablet Native', competitor: 'Mixed Legacy Floor Setup' },
+      { feature: 'Website Waitlist & Schedule Embeds', commander: 'Free Zero-Cookie Iframes Included', competitor: 'Paid Add-On Or Custom Integration' },
+      { feature: 'AI & Search Discovery Feeds', commander: 'Built-In JSON-LD, Markdown & MCP', competitor: 'Standard Directory Listing Only' },
+      { feature: 'Setup Lead Time', commander: 'Same-Day Self-Service Activation', competitor: 'Scheduled Hardware & Onboarding' },
+    ],
+    howToSteps: [
+      { name: 'Audit Your Current Venue Profile', text: 'Run The Free Club Commander Room Audit To Verify Your Active Games, Daily Tournaments, And Claim Status.' },
+      { name: 'Load Blind Structures And Cash Stakes', text: 'Configure Your Room Cash Games, High-Hand Timers, And Daily Tournament Structures In Cloud Settings.' },
+      { name: 'Launch Floor TV Displays And Check-In Kiosks', text: 'Open Your Live Waitlist And Tournament Clock URLs On Any Smart TV Or Lobby Tablet.' },
+      { name: 'Publish Free Live Embeds On Your Website', text: 'Replace Static PDF Schedules With Auto-Updating Club Commander Waitlist And Tournament Iframes.' },
+    ],
+    bullets: [
+      'Keep Your Existing Tablets And Lobby TVs With Zero New Proprietary Hardware.',
+      'Unify Live Waitlists, Tournament Director Clocks, Comps, And Public SEO Discovery In One Platform.',
+      'Automatic Attribution Backlinks And Structured Venue Schema Drive Direct Local Player Traffic.',
+      'Transparent Pricing With Free Venue Claiming And Free Website Embeds.',
+    ],
+    faqs: [
+      {
+        q: 'Will We Lose Our Daily Tournament Visibility When Switching From TableCaptain?',
+        a: 'No. Your Daily Tournaments, Guarantees, And Live Cash Tables Publish Directly To Smarter.Poker Search Pages, State Hubs, And Your Own Website Embeds.',
+      },
+      {
+        q: 'Does Club Commander Support Both Cash Waitlists And Tournament Clocks?',
+        a: 'Yes. Both Cash Game Waitlists And Multi-Table Tournament Clocks Run From One Unified Cloud Console.',
+      },
+    ],
+  },
+  {
+    slug: 'dealer-management-software',
+    category: 'Feature',
+    title: 'Poker Dealer Shift Software',
+    heading: 'Poker Room Dealer Rotation, Push & Floor Shift Software',
+    description:
+      'Manage Poker Dealer Down Rotations, Table Open And Close Sequences, Floor Break Tracking, And Shift Handovers In Real Time With Club Commander.',
+    lead:
+      'Eliminate Paper Dealer Strings And Missed Pushes. Coordinate Active Tables, Dealer Breaks, And Floor Manager Shift Notes From One Live Tablet View.',
+    bullets: [
+      'Track Active Table Assignments, 30-Minute Down Rotations, And Upcoming Dealer Breaks Live.',
+      'Coordinate Table Openings, Must-Move Feeds, And Breakdowns Directly Alongside Waitlists.',
+      'Maintain Clean Digital Shift Handover Logs Between Day, Swing, And Graveyard Floor Supervisors.',
+      'Zero Extra Hardware Required: Runs On Existing Podium Tablets And Floor Desktops.',
+    ],
+    faqs: [
+      {
+        q: 'Can Floor Supervisors Manage Dealer Rotations From A Tablet?',
+        a: 'Yes. Club Commander Runs In Any Modern Tablet Browser So Floor Staff Can Track Tables, Pushes, And Waitlists While Walking The Room.',
+      },
+      {
+        q: 'Does Dealer Shift Tracking Connect To Active Cash Tables?',
+        a: 'Yes. Opening Or Closing A Cash Table Immediately Updates Active Table Counts, Waitlist Routing, And Floor Operations.',
+      },
+    ],
+  },
+  {
+    slug: 'home-game-and-league-software',
+    category: 'Feature',
+    title: 'Poker League & Home Game App',
+    heading: 'Free Poker League & Home Game Waitlist And Clock Software',
+    description:
+      'Run Private Poker Home Games, Bar Poker Leagues, And Club Series Free With Club Commander Cloud Blind Clocks, Seat Reservations, And Live Mobile Alerts.',
+    lead:
+      'Bring Casino-Grade Tournament Clocks, Seat Reservations, Waitlist Management, And TV Displays To Your Weekly Home Game Or Bar Poker League 100% Free.',
+    bullets: [
+      '100% Free Self-Service Tier Built Specifically For Home Games, Private Clubs, And Bar Leagues.',
+      'Broadcast Professional Tournament Blind Clocks And Payouts On Any Living Room Or Venue Smart TV.',
+      'Manage RSVPs, Seat Caps, Waitlist Alternates, And Automated Seat-Open Alerts From Mobile.',
+      'Publish Private Or Public League Schedules Without Spreadsheets Or Group-Text Chaos.',
+    ],
+    faqs: [
+      {
+        q: 'Is Club Commander Free For Home Games And Poker Leagues?',
+        a: 'Yes. Home Games And Social Poker Leagues Can Use Club Commander Waitlists, Seat Reservations, And TV Tournament Clocks Free.',
+      },
+      {
+        q: 'Can Players View The Tournament Clock On Their Phones?',
+        a: 'Yes. Every Tournament Clock Can Be Broadcast On A Smart TV And Viewed Live From Players Mobile Browsers.',
+      },
+    ],
+  },
 ];
 
 export function findCommanderPage(slug) {

@@ -9,16 +9,43 @@ export const LONG_PRESS_MOVE_PX = 10;
  * 2026-12-17), so these are listed only in the Turned Off manager, where each
  * can be turned back on.
  */
+const OPS_KIND_RE = /^[a-z][a-z0-9_]{0,39}$/;
+const OPS_KIND_LABELS = {
+    hand_delay: 'Delay Between Hands',
+    migrations: 'Migrations Not Installed',
+};
+
+function labelForOpsKind(kind) {
+    const known = OPS_KIND_LABELS[kind];
+    if (known) return `Ops Alerts: ${known}`;
+    const human = String(kind)
+        .split('_')
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+    return `Ops Alerts: ${human || kind}`;
+}
+
 export function listTurnedOffNotificationTargets(mutedKeys) {
     if (!mutedKeys) return [];
     const keySet = mutedKeys instanceof Set ? mutedKeys : new Set(mutedKeys);
     if (keySet.size === 0) return [];
-    return PUSH_TYPES.filter((t) => keySet.has(t.key)).map((t) => ({
+    const standardTargets = PUSH_TYPES.filter((t) => keySet.has(t.key)).map((t) => ({
         key: t.key,
         label: t.label,
         desc: t.desc,
         group: t.group,
     }));
+    const opsTargets = [...keySet]
+        .filter((k) => typeof k === 'string' && OPS_PREF_KEY_RE.test(k))
+        .sort()
+        .map((key) => ({
+            key,
+            label: labelForOpsKind(key.slice(4)),
+            desc: 'Owner operational alert category',
+            group: 'Rewards and Account',
+        }));
+    return [...standardTargets, ...opsTargets];
 }
 
 /** Former name, kept so older imports keep working. */
@@ -43,6 +70,21 @@ export function isNotificationTypeTurnedOff(notification, turnedOffKeys) {
  */
 export function resolveNotificationMuteTarget(notification) {
     if (!notification || typeof notification !== 'object') return null;
+    const data = notification.data;
+    if (
+        data &&
+        typeof data === 'object' &&
+        data.source === 'owner-real-alert' &&
+        typeof data.kind === 'string' &&
+        OPS_KIND_RE.test(data.kind)
+    ) {
+        return {
+            key: `ops_${data.kind}`,
+            label: labelForOpsKind(data.kind),
+            desc: 'Owner operational alert category',
+            group: 'Rewards and Account',
+        };
+    }
     const info = getPushTypeInfo(notification.type);
     if (!info) return null;
     return {

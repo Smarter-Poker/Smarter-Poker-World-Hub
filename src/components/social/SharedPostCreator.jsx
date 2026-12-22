@@ -15,6 +15,7 @@ import { SharedAvatar as Avatar } from './SharedAvatar';
 import PokerCardPicker from './PokerCardPicker';
 import PokerCardText from './PokerCardText';
 import { normalizePokerCardMarkup } from '../../lib/pokerCardMarkup';
+import { createPostDraftSaver } from '../../lib/social/postDraftSaver.mjs';
 import {
   MAX_MEDIA,
   compressImage,
@@ -210,7 +211,9 @@ export function SharedPostCreator({
   const inputRef = useRef(null);
   const mentionTimeout = useRef(null);
   const linkTimeout = useRef(null);
-  const draftTimeout = useRef(null);
+  const draftAccountRef = useRef(null);
+  draftAccountRef.current = user?.id || null;
+  const [postDraft] = useState(() => createPostDraftSaver({ accountId: () => draftAccountRef.current }));
   const _submittingRef = useRef(false); // local double-submit guard
   const mountedRef = useRef(true); // guards setState after unmount
   const compressionRef = useRef({}); // { [blobUrl]: { controller, promise, result } }
@@ -328,6 +331,18 @@ export function SharedPostCreator({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showIdentityPicker]);
 
+  // What was just typed is saved before the page goes away, not two seconds later.
+  useEffect(() => {
+    const save = () => postDraft.flush();
+    const onHidden = () => document.visibilityState === 'hidden' && save();
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      window.removeEventListener('pagehide', save);
+      document.removeEventListener('visibilitychange', onHidden);
+    };
+  }, [postDraft]);
+
   // Restore draft from localStorage on mount
   useEffect(() => {
     try {
@@ -399,7 +414,8 @@ export function SharedPostCreator({
     return () => {
       if (mentionTimeout.current) clearTimeout(mentionTimeout.current);
       if (linkTimeout.current) clearTimeout(linkTimeout.current);
-      if (draftTimeout.current) clearTimeout(draftTimeout.current);
+      // Runs before a replacement composer mounts and reads the draft.
+      postDraft.flush();
       // NOTE: Do NOT unsubscribe bgUpload here. The listener must stay alive
       // so onComplete fires and triggers the DB insert.
       // Cleanup happens via bgUpload.abort() when a new upload starts.
@@ -847,16 +863,7 @@ export function SharedPostCreator({
     const value = e.target.value;
     const pos = e.target.selectionStart;
 
-    // Debounced draft save to localStorage
-    if (draftTimeout.current) clearTimeout(draftTimeout.current);
-    draftTimeout.current = setTimeout(() => {
-      try {
-        if (value.trim()) localStorage.setItem('sp-post-draft', value);
-        else localStorage.removeItem('sp-post-draft');
-      } catch (e) {
-        console.warn('[App] Handled exception:', e);
-      }
-    }, 2000);
+    postDraft.schedule(value);
 
     // 🔗 AUTO-DETECT URLs - SmarterPoker-style: remove URL and show preview card
     // ONLY trigger when URL is followed by a space (user finished typing the URL)
@@ -1011,6 +1018,8 @@ export function SharedPostCreator({
   const handlePost = async () => {
     if (isPosting || _submittingRef.current) return; // Double-submit guard
     _submittingRef.current = true;
+    // Saved now, so no save is left waiting to bring this text back after it posts.
+    postDraft.flush();
     // A long video upload moves to the background and empties the composer
     // (onBackground below), but the post does not exist until onPost says so.
     // Its text and cards wait in sp-post-pending-draft meanwhile, and if the
@@ -1599,7 +1608,10 @@ export function SharedPostCreator({
         try {
           const token = getAccessToken();
           if (!token) throw new Error('Authentication required - please refresh and try again.');
-          const res = await fetch('/api/social/pages/posts', {
+          // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: a refusal (429) waits the time the
+          // server named and sends the same post again; the composer keeps it.
+          const { sendKeptWrite, keptWriteFailure } = await import('../../lib/refusedRequest.mjs');
+          const res = await sendKeptWrite('/api/social/pages/posts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({
@@ -1615,6 +1627,7 @@ export function SharedPostCreator({
               ...(mentions && mentions.length > 0 ? { mentions } : {}),
             }),
           });
+          if (res.status === 429) throw new Error(await keptWriteFailure(res, 'Could not post to home group'));
           const json = await res.json();
           ok = json.success;
         } catch (e) {

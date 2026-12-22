@@ -93,7 +93,7 @@ export default function TrainingFiltersSheet({
           <label className={styles.filterLabel} htmlFor="training-sheet-search">Search Games</label>
           <div className={styles.searchWell}>
             <Search size={21} aria-hidden="true" />
-            <input id="training-sheet-search" type="search" value={filters.query} placeholder="Push/Fold, ICM, 3-Bet, River, Tilt" onChange={(event) => onUpdateFilters({ query: event.target.value })} />
+            <input id="training-sheet-search" type="search" value={filters.query} placeholder="Push/Fold, ICM, 3-Bet, River, Tilt" onChange={(event) => onUpdateFilters({ query: event.target.value })} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (filters.query)) { e.preventDefault(); e.stopPropagation(); onUpdateFilters({ query: '' }); } }} />
           </div>
         </div>
         <fieldset className={styles.filterGroup}>

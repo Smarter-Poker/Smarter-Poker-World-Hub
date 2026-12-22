@@ -53,7 +53,14 @@ export async function exportRoster(db, group) {
 export async function myDataExport(db) {
   const { data, error } = await db.rpc('hg_my_data_export');
   if (error) throw error;
-  return JSON.stringify(data ?? {}, null, 2);
+  // Saved searches are the player's data too (2026-12-22). They are read
+  // through their own function, so the installed export is not replaced; a
+  // list this cannot read is an error, never a file that silently leaves it out.
+  const saved = await db.rpc('hg_my_saved_searches');
+  if (saved.error || !Array.isArray(saved.data?.searches)) throw saved.error || new Error('Unreadable Saved Searches');
+  const savedSearches = saved.data.searches.map((s) => ({ name: s.name, search: s.value, alerts: s.alerts === true,
+    approximateLocationStored: s.hasLocation === true, lastAlertAt: s.alertedAt ?? null }));
+  return JSON.stringify({ ...(data ?? {}), savedSearches }, null, 2);
 }
 
 export function fileName(base, ext, now = new Date()) {

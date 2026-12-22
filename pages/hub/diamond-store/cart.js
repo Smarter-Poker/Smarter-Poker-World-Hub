@@ -38,6 +38,8 @@ import {
 import { getVerifiedCheckoutAuthorization } from '../../../src/lib/store/checkoutAuthorization';
 import { leaveForCheckout } from '../../../src/lib/store/leaveForCheckout.mjs';
 import { broadcastSync } from '../../../src/lib/broadcastSync';
+import { subscribeResilientRealtimeChannel } from '../../../src/lib/walletRealtimeResilience.mjs';
+import { recordWalletBalanceMutation } from '../../../src/lib/walletBalanceAuthority.mjs';
 import { marketplaceCopy } from '../../../src/lib/store/marketplaceCopy';
 import { formatUsd } from '../../../src/lib/store/formatStoreMoney.mjs';
 import { boundedCommerceFetch } from '../../../src/lib/store/boundedCommerceFetch';
@@ -46,6 +48,7 @@ import {
   classifyMerchDiamondPurchaseRefusal,
   normalizeVerifiedMerchDiamondPurchase,
 } from '../../../src/lib/store/verifiedCommerceResponse.mjs';
+import { describeRefusal, isGenericRefusalBody } from '../../../src/lib/refusedRequest.mjs';
 
 function AccountPanel({ title, primaryAction = null, children }) {
   return (
@@ -127,12 +130,15 @@ function resolveReviewedCartMedia(item) {
 }
 
 const checkoutErrorMessage = (data, status) => {
+  // First: the limiter's own body says "Too many requests", and that raw text
+  // was shown because it was read before any wording here (2026-12-22). A
+  // reason the route wrote itself (a daily diamond limit) is still kept.
+  if (status === 429 && isGenericRefusalBody(data)) return describeRefusal({ status }, data, { lead: 'Too Many Checkout Attempts.' }).message;
   if (typeof data?.error?.message === 'string') return data.error.message;
   if (typeof data?.error === 'string') return data.error;
   if (typeof data?.message === 'string') return data.message;
   if (status === 401) return 'Your Session Expired. Please Sign In Again.';
   if (status === 409) return 'This Checkout Is Already Being Finalized. Try Again In A Moment.';
-  if (status === 429) return 'Too Many Checkout Attempts. Wait A Moment And Try Again.';
   return `Checkout Could Not Start (${status})`;
 };
 
@@ -278,35 +284,38 @@ export default function ShoppingCart() {
       if (cartLoadRequestRef.current === requestId) cartLoadRequestRef.current += 1;
     };
   }, [authChecking, cartOwnerId, setCartOwner, user?.id]);
-  // Realtime subscription: live updates
+  // Realtime subscription: live updates with bounded backoff & wake recovery
   useEffect(() => {
     if (!user?.id) return;
-    const _ch = supabase
-      .channel(`dcart:${user?.id}`)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${user?.id}` },
-        () => {
-          const requestId = ++cartLoadRequestRef.current;
-          loadCart(undefined, user.id, requestId);
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'user_preferences',
-          filter: `user_id=eq.${user?.id}`,
-        },
-        () => {
-          const requestId = ++cartLoadRequestRef.current;
-          loadCart(undefined, user.id, requestId);
-        }
-      )
-      .subscribe();
+    const triggerCartReload = () => {
+      const requestId = ++cartLoadRequestRef.current;
+      loadCart(undefined, user.id, requestId);
+    };
+    const sub = subscribeResilientRealtimeChannel({
+      supabase,
+      isPrivate: true,
+      onReconnect: triggerCartReload,
+      createChannel: (instanceSuffix) =>
+        supabase
+          .channel(`dcart:${user?.id}:${instanceSuffix}`)
+          .on(
+            'postgres_changes',
+            { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${user?.id}` },
+            triggerCartReload
+          )
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'user_preferences',
+              filter: `user_id=eq.${user?.id}`,
+            },
+            triggerCartReload
+          ),
+    });
     return () => {
-      supabase.removeChannel(_ch);
+      sub.dispose();
     };
   }, [user?.id]);
 
@@ -1242,6 +1251,7 @@ export default function ShoppingCart() {
             'Order Was Placed And Your Balance Was Updated, But Secure Purchase Recovery Could Not Be Cleared. Do Not Submit This Purchase Again.'
           );
         }
+        recordWalletBalanceMutation(expectedAccountId, newBalance);
         if (!replayed) busEmit.diamondsSpent(spent, 'Diamond Store Purchase');
         setDiamondBalance(newBalance);
         window.dispatchEvent(

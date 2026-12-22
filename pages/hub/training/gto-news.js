@@ -512,6 +512,9 @@ export default function GtoNewsPage() {
               className={s.input}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }}
               aria-label="Search GTO news articles"
               placeholder="Search Articles..."
             />

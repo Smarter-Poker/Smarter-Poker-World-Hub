@@ -235,7 +235,8 @@ function PostCard({ post, user, onLike, onComment, onDelete, onPin, onEdit, onDe
         if (!content) return;
         try {
             const token = getAccessToken();
-            const res = await fetch('/api/social/pages/posts', {
+            // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: the edit stays open until it is stored.
+            const res = await sendKeptWrite('/api/social/pages/posts', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
                 body: JSON.stringify({ id: post.id, content }),
@@ -1067,6 +1068,18 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
     const [inviteLoading, setInviteLoading] = useState(false);
     const [invitedIds, setInvitedIds] = useState(new Set());
     const [inviteSearch, setInviteSearch] = useState('');
+    const prevSocialPageTabRef = useRef(activeTab);
+    useEffect(() => {
+        if (prevSocialPageTabRef.current !== activeTab) {
+            prevSocialPageTabRef.current = activeTab;
+            setMemberSearch('');
+        }
+    }, [activeTab]);
+    useEffect(() => {
+        if (!showInviteModal) {
+            setInviteSearch('');
+        }
+    }, [showInviteModal]);
 
     // Reviews (#1)
     const [reviews, setReviews] = useState([]);
@@ -1534,11 +1547,17 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         setSubmittingReview(true);
         try {
             const token = getAccessToken();
-            const res = await fetch('/api/social/pages/reviews', {
+            // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: kept and sent again after a refusal.
+            const res = await sendKeptWrite('/api/social/pages/reviews', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
                 body: JSON.stringify({ page_id: page.id, overall_rating: reviewRating, title: reviewTitle, content: reviewContent }),
             });
+            if (res.status === 429) {
+                toast.error(await keptWriteFailure(res, 'Failed to submit review. Please try again.'));
+                setSubmittingReview(false);
+                return;
+            }
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             if (json.success) {
@@ -1880,7 +1899,9 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         setPosting(true);
         try {
             const token = getAccessToken();
-            const res = await fetch('/api/social/pages/posts', {
+            // REFUSED-WRITES-ARE-KEPT-AND-SENT-1: the composer keeps the post until it
+            // is stored; a refusal (429) waits the named time and sends it again.
+            const res = await sendKeptWrite('/api/social/pages/posts', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1905,6 +1926,11 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                     ...(mentions && mentions.length > 0 ? { mentions } : {}) // Pass mentions if needed by API
                 }),
             });
+            if (res.status === 429) {
+                toast.error(await keptWriteFailure(res, 'Post failed - try again'));
+                setPosting(false);
+                return false;
+            }
             if (!res.ok) throw new Error(`Request failed (${res.status})`);
             const json = await res.json();
             if (json.success) {
@@ -2979,10 +3005,13 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                     {/* Member Search */}
                                     <input
                                         type="text" value={memberSearch} onChange={e => setMemberSearch(e.target.value)}
+                                        autoComplete="off"
+                                        spellCheck={false}
+                                        onKeyDown={(e) => { if (e.key === 'Escape' && (memberSearch)) { e.preventDefault(); e.stopPropagation(); setMemberSearch(''); } }}
                                         placeholder="Search members..."
                                         style={{
                                             width: '100%', padding: '8px 12px', borderRadius: 20,
-                                            border: `1px solid ${C.border}`, fontSize: 13,
+                                            border: `1px solid ${C.border}`, fontSize: 16,
                                             fontFamily: 'inherit', outline: 'none', background: C.bg,
                                             marginBottom: 12, boxSizing: 'border-box',
                                         }}
@@ -3802,10 +3831,13 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                               <input
                                   type="text" value={inviteSearch}
                                   onChange={e => setInviteSearch(e.target.value)}
+                                  autoComplete="off"
+                                  spellCheck={false}
+                                  onKeyDown={(e) => { if (e.key === 'Escape' && (inviteSearch)) { e.preventDefault(); e.stopPropagation(); setInviteSearch(''); } }}
                                   placeholder="Search friends..."
                                   style={{
                                       width: '100%', padding: '8px 12px', borderRadius: 20,
-                                      border: `1px solid ${C.border}`, fontSize: 13,
+                                      border: `1px solid ${C.border}`, fontSize: 16,
                                       fontFamily: 'inherit', outline: 'none', background: C.bg,
                                       boxSizing: 'border-box',
                                   }}
@@ -4169,6 +4201,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
 import { createClient as _spgssCreateClient } from '@supabase/supabase-js';
 import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
 import { spKeyActivate } from '../../../src/lib/keyboardActivate';
+import { sendKeptWrite, keptWriteFailure } from '../../../src/lib/refusedRequest.mjs';
 
 let _spgssSupabase = null;
 function _spgssGetSupabase() {

@@ -1,6 +1,20 @@
 import { enrichMessengerClubRelationships } from './messengerClubRelationships.mjs';
 import { invoiceWeekLabel } from './invoiceDisplay.mjs';
 import { compareConversations, conversationHasCounterpart } from './messengerOrganization.mjs';
+import {
+    MESSENGER_CLUB_METADATA_TTL_MS,
+    MESSENGER_CLUB_METADATA_MAX_ENTRIES,
+    loadCachedMessengerClubAndPageMetadata,
+    invalidateMessengerClubMetadataCache,
+    clearMessengerClubMetadataCacheForTests,
+} from './messenger/clubMetadataCache.mjs';
+
+export {
+    MESSENGER_CLUB_METADATA_TTL_MS,
+    MESSENGER_CLUB_METADATA_MAX_ENTRIES,
+    invalidateMessengerClubMetadataCache,
+    clearMessengerClubMetadataCacheForTests,
+};
 // Server-side workspace selection. A page identity or URL is never membership.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ADMIN_ROLES = new Set(['owner', 'co_owner', 'admin']);
@@ -70,15 +84,22 @@ async function byIds(db, table, columns, field, ids) {
     return result;
 }
 
+export async function getCachedMessengerClubMetadata(db, clubIds) {
+    return loadCachedMessengerClubAndPageMetadata(db, clubIds, {
+        fetchClubsByIds: (missingIds) => byIds(db, 'clubs', 'id,name,avatar_url,owner_id', 'id', missingIds),
+        fetchSocialPagesByClubIds: (missingIds) =>
+            byIds(db, 'social_pages', 'id,name,avatar_url,linked_entity_id,linked_entity_type', 'linked_entity_id', missingIds),
+    });
+}
+
 export async function getMessengerClubs(db, userId) {
     const memberships = await pages(() => db.from('club_members')
         .select('club_id,role').eq('user_id', userId).eq('is_active', true)
         .eq('membership_lifecycle_status', 'active').in('status', ['active', 'approved']), 'club_id');
-    const ids = memberships.map(m => m.club_id);
+    const ids = [...new Set(memberships.map(m => m.club_id))];
     if (!ids.length) return [];
-    const clubs = await byIds(db, 'clubs', 'id,name,avatar_url,owner_id', 'id', ids);
-    const socialPages = (await byIds(db, 'social_pages', 'id,name,avatar_url,linked_entity_id,linked_entity_type', 'linked_entity_id', ids))
-        .filter(p => p.linked_entity_type === 'club');
+    const { clubsById, socialPagesByClubId } = await getCachedMessengerClubMetadata(db, ids);
+    const clubs = ids.map(id => clubsById.get(id)).filter(Boolean);
     const agentClubIds = memberships.filter(m => AGENT_ROLES.has(m.role)).map(m => m.club_id);
     let activeAgentClubs = null;
     if (agentClubIds.length) {
@@ -107,7 +128,7 @@ export async function getMessengerClubs(db, userId) {
             || (AGENT_ROLES.has(role) && (activeAgentClubs === null || activeAgentClubs.has(club.id)));
         return {
             id: club.id, name: club.name, avatar_url: club.avatar_url,
-            pageId: socialPages.find(p => p.linked_entity_id === club.id)?.id || null,
+            pageId: socialPagesByClubId.get(club.id)?.id || null,
             canManage: isOwner || ADMIN_ROLES.has(role),
             canAccessNoticeBoard: canAccessNoticeBoard && STAFF_ROLES.has(role),
             role,

@@ -334,7 +334,7 @@ body.world-poker-near-me .lobby-search-input {
   min-height: 44px !important;
   padding: 9px 12px 9px 43px !important;
   color: var(--pnm-command-frost) !important;
-  font-size: 14px !important;
+  font-size: 16px !important;
 }
 
 body.world-poker-near-me .lobby-search-input > span {
@@ -380,7 +380,7 @@ body.world-poker-near-me .tours-search-bar-input {
   background: transparent !important;
   box-shadow: none !important;
   color: var(--pnm-command-frost) !important;
-  font-size: 14px !important;
+  font-size: 16px !important;
 }
 
 body.world-poker-near-me :is(.tours-search-bar-input, .dt-search-input, .ec-search-input, .hg-search-input)::placeholder {
@@ -450,7 +450,7 @@ body.world-poker-near-me .dt-search-input {
   background: #04080d !important;
   box-shadow: var(--pnm-command-inset), 0 16px 34px rgba(0, 0, 0, 0.38) !important;
   color: var(--pnm-command-frost) !important;
-  font-size: 14px !important;
+  font-size: 16px !important;
 }
 
 body.world-poker-near-me .ec-search-wrap {
@@ -469,7 +469,7 @@ body.world-poker-near-me .ec-search-input {
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
-  font-size: 14px !important;
+  font-size: 16px !important;
 }
 
 body.world-poker-near-me .hg-search-form {
@@ -1147,40 +1147,6 @@ body.world-poker-near-me [data-pnm-home-games='true'] .cmd-home-games-tabs > but
   font-size: 12px !important;
 }
 
-/* Manage Group owns a six-way tab bank immediately after its sticky header. */
-body.world-poker-near-me [data-pnm-home-games='true'] .cmd-header-bar + div {
-  padding: 8px !important;
-  border-bottom: 1px solid var(--pnm-command-edge) !important;
-  background: #04080d !important;
-}
-
-body.world-poker-near-me [data-pnm-home-games='true'] .cmd-header-bar + div > div > div {
-  display: grid !important;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 1px !important;
-  padding: 1px;
-  overflow: hidden;
-  border: 1px solid var(--pnm-command-edge);
-  border-radius: 3px;
-  background: var(--pnm-command-seam);
-  box-shadow: var(--pnm-command-inset);
-}
-
-body.world-poker-near-me [data-pnm-home-games='true'] .cmd-header-bar + div > div > div > button {
-  min-width: 0;
-  min-height: 44px;
-  margin: 0;
-  padding: 6px 7px !important;
-  justify-content: center;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: #060b10 !important;
-  box-shadow: none !important;
-  font-size: 12px !important;
-  line-height: 1.15;
-  text-align: center;
-}
-
 body.world-poker-near-me [data-pnm-home-games='true'] :is(.cmd-btn, .cmd-input) {
   min-height: 44px !important;
   border-width: 1px !important;
@@ -1369,10 +1335,6 @@ body.world-poker-near-me [data-pnm-home-games='true'] > div.fixed:first-of-type 
   body.world-poker-near-me [data-pnm-home-games='true'] .cmd-header-full {
     width: calc(100% - 16px);
     margin-top: 8px;
-  }
-
-  body.world-poker-near-me [data-pnm-home-games='true'] .cmd-header-bar + div > div > div {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

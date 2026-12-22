@@ -36,6 +36,8 @@ export function operatorError(body, status) {
   if (body && body.requestId) err.requestId = body.requestId;
   if (body && body.requiresMfa === true) err.requiresMfa = true;
   if (status) err.status = status;
+  // A volume refusal names its wait in seconds; a paced sender reads it.
+  if (status === 429 && body && Number.isFinite(Number(body.retryAfter))) err.retryAfter = Number(body.retryAfter);
   return err;
 }
 

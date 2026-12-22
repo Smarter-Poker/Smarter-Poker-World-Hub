@@ -884,12 +884,19 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       }
     };
     
-    window.addEventListener('storage', updateFollowState);
+    // STORAGE-LISTENERS-NAME-THEIR-KEYS-1: a browser sends `storage` for every key
+    // any other tab saves (a table or the messenger saves several times a
+    // second). Only the followed list, or a cleared store, is about this page;
+    // anything else used to re-ask /api/poker/series through mutate() each time.
+    const onStorage = (event) => {
+      if (event.key === null || event.key === 'followed-series') updateFollowState();
+    };
+    window.addEventListener('storage', onStorage);
     eventBus.on('series:favorite', handleBusAction);
     eventBus.on('series:unfavorite', handleBusAction);
 
     return () => {
-      window.removeEventListener('storage', updateFollowState);
+      window.removeEventListener('storage', onStorage);
       eventBus.off('series:favorite', handleBusAction);
       eventBus.off('series:unfavorite', handleBusAction);
     };
@@ -1791,7 +1798,10 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                   placeholder="Search Events..."
                   value={eventSearch}
                   onChange={e => setEventSearch(e.target.value)}
-                  style={{ flex: '1 1 200px', minHeight: 40, padding: '8px 12px', background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(148,163,184,0.28)', color: '#f8fafc', fontSize: 13 }}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onKeyDown={(e) => { if (e.key === 'Escape' && (eventSearch)) { e.preventDefault(); e.stopPropagation(); setEventSearch(''); } }}
+                  style={{ flex: '1 1 200px', minHeight: 40, padding: '8px 12px', background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(148,163,184,0.28)', color: '#f8fafc', fontSize: 16 }}
                 />
                 {eventGames.length > 1 && (
                   <select

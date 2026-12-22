@@ -2,7 +2,8 @@ import test from 'node:test';
 import { authorizedAlert } from '../src/lib/operationalAlerts.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { enqueueOperationalPush, ALERT_OWNER_ID } from '../src/lib/push/operational-push-routing.mjs';
+import { enqueueOperationalPush, ALERT_OWNER_ID, isOwnerOperationalPush } from '../src/lib/push/operational-push-routing.mjs';
+import { formatNotificationDisplayText } from '../src/lib/notifications/operationalCopy.mjs';
 
 const ordinary = '00000000-0000-4000-8000-000000000002';
 const queuedUser = '00000000-0000-4000-8000-000000000003';
@@ -20,6 +21,7 @@ function endpoint(enqueuePush, overrides = {}) {
     getServerUserWithFallback: async () => ({ user: null }),
     applyRateLimit: () => true, LIMITS: { write: {} }, reportApiError: () => {},
     enqueuePush, isPushConfigured: () => true, LEGACY_PREF_COLUMNS: [], authorizedAlert,
+    isOwnerOperationalPush, formatNotificationDisplayText,
     process: { env: { ADMIN_ROUTE_SECRET: 'fixture-admin' } },
     ...overrides,
   };

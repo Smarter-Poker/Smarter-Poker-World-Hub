@@ -1268,6 +1268,9 @@ export default function UniversalPokerSearchPage() {
               type="search"
               value={query}
               onChange={(e) => handleQueryChange(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); handleQueryChange(''); } }}
               placeholder="Search ICM, AA Vs KK, Showdown Order, PLO, Las Vegas, WSOP, Rake..."
               style={styles.searchInput}
             />
@@ -1357,16 +1360,22 @@ export default function UniversalPokerSearchPage() {
             </div>
 
             <div style={styles.cardGrid}>
-              {displayItems.map((item) => (
-                <Link key={item.href} href={item.href} style={styles.resultCard}>
+              {displayItems.map((item) => {
+                const ItemTag =
+                  item.href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(item.href)
+                    ? 'a'
+                    : Link;
+                return (
+                <ItemTag key={item.href} href={item.href} style={styles.resultCard}>
                   <div style={styles.cardMetaRow}>
                     <span style={styles.itemBadge}>{item.badge}</span>
                     <span style={styles.itemPath}>{item.href}</span>
                   </div>
                   <h3 style={styles.h3}>{item.title}</h3>
                   <p style={styles.itemSummary}>{item.summary}</p>
-                </Link>
-              ))}
+                </ItemTag>
+                );
+              })}
             </div>
 
             {hiddenCount > 0 && (
@@ -1523,7 +1532,7 @@ const styles = {
     borderRadius: '6px',
     padding: '13px 16px',
     color: '#f8fafc',
-    fontSize: '15px',
+    fontSize: '16px',
     boxSizing: 'border-box',
   },
   categoryPills: {

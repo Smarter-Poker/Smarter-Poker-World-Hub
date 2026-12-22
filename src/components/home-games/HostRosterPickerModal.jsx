@@ -24,7 +24,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { X, UserPlus, Search, Loader2, Check, Phone } from 'lucide-react';
-import toast from 'react-hot-toast';
+import toast from '../../stores/toastStore';
 import { getAccessToken } from '../../lib/authUtils';
 import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 import useAccessibleDialog from '../../hooks/useAccessibleDialog';
@@ -268,9 +268,12 @@ export default function HostRosterPickerModal({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }}
               placeholder="Search Roster…"
               aria-label="Search Roster"
-              className="w-full pl-9 pr-3 py-2 bg-black/30 border border-white/10 rounded-lg text-sm placeholder:text-white/30 focus:outline-none focus:border-indigo-400/60"
+              className="w-full pl-9 pr-3 py-2 bg-black/30 border border-white/10 rounded-lg text-base placeholder:text-white/30 focus:outline-none focus:border-indigo-400/60"
             />
           </div>
           <button

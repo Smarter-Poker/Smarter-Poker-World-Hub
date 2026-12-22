@@ -9,6 +9,7 @@
  *   node scripts/qualification/worldHubLayoutBrowser.mjs
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { readFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -64,7 +65,9 @@ function navigate(method, input, as, options = {}) {
   return Promise.resolve(true);
 }
 router.push = (...args) => navigate('pushState', ...args);
-router.replace = (...args) => navigate('replaceState', ...args);
+// On a real first load the promise from replace can go unanswered. The Hub must
+// follow the address itself, so this one never answers (live defect, 2026-12-22).
+router.replace = (...args) => { navigate('replaceState', ...args); return new Promise(() => {}); };
 router.back = () => history.back();
 window.addEventListener('popstate', () => { syncLocation(); events.emit('routeChangeComplete', router.asPath, { shallow: true }); });
 syncLocation();
@@ -79,7 +82,7 @@ export default router;
 const fixtureModules = {
   router: routerSource,
   avatar: `const guest = { user: null, initializing: false, avatar: null, showWelcomeModal: false, dismissWelcomeModal() {} }; export const useAvatar = () => guest;`,
-  auth: `export const getAuthUser = () => null; export const getAccessToken = () => null;`,
+  auth: `export const getAuthUserId = () => null; export const getAuthUser = () => null; export const getAccessToken = () => null;`,
   supabase: `export const supabase = {};`,
   commander: `export const openClubCommander = () => { window.__commanderLaunched = true; };`,
   cinematic: `export const useCinematicIntro = () => ({ showIntro: false, introComplete: true, CinematicIntroComponent: null });`,
@@ -88,7 +91,7 @@ const fixtureModules = {
   help: `const help = { setIsOpen() {} }; export const useLiveHelp = () => help;`,
   welcome: `export default function NewUserWelcomeModal() { return null; }`,
   streak: `export function StreakPopup() { return null; }`,
-  search: `export function SearchOverlay() { return null; }`,
+  pageOverlay: `export const openPageOverlay = (name) => { window.__pageOverlay = name; };`,
   guestPrompt: `export default function OptionalGuestPrompt() { return null; }`,
   quickSignup: `export const openQuickSignup = () => {};`,
   fiber: `
@@ -105,7 +108,7 @@ const replacements = [
   [/\/components\/CinematicIntro$/, 'cinematic'], [/\/components\/LaunchPad$/, 'launch'],
   [/\/components\/ReturnBurst$/, 'burst'], [/\/components\/Geeves(?:\/useLiveHelp)?$/, 'help'],
   [/\/gates\/NewUserWelcomeModal$/, 'welcome'], [/\/components\/StreakPopup$/, 'streak'],
-  [/\/components\/GlobalSearch$/, 'search'], [/^@react-three\/fiber$/, 'fiber'],
+  [/\/stores\/pageOverlayStore$/, 'pageOverlay'], [/^@react-three\/fiber$/, 'fiber'],
   [/^\.\/(SmarterGoogleOneTap|ReturningGuestSyncPill)$/, 'guestPrompt'],
   [/^\.\/(SmarterQuickSignupSheet|quickSignup)$/, 'quickSignup'],
 ];
@@ -120,6 +123,7 @@ import { useRouter } from 'next/router';
 import { getHubSectionBackFallback } from ${JSON.stringify(join(root, 'src/orbs/manifest/hubCardSections.js'))};
 import WorldHub from ${JSON.stringify(join(root, 'src/world/WorldHub.tsx'))};
 import WorldHubVisitTracker from ${JSON.stringify(join(root, 'src/world/WorldHubVisitTracker.jsx'))};
+import { saveHubView } from ${JSON.stringify(join(root, 'src/world/hubViewPreference.mjs'))};
 import ApprovedHeaderSurface from ${JSON.stringify(join(root, 'src/components/ui/ApprovedHeaderSurface.jsx'))};
 import GuestConversionBar from ${JSON.stringify(join(root, 'src/components/seo/GuestConversionBar.jsx'))};
 ${cssImports}
@@ -135,6 +139,8 @@ function App() {
     <ApprovedHeaderSurface menuProps={{ 'aria-label': 'Open Hub Menu' }} onBack={getHubSectionBackFallback(router) || (() => router.back())} onHub={() => router.push('/hub')} />
   </header><GuestConversionBar />{router.pathname === '/hub' ? <WorldHub /> : <main data-fixture-world={router.pathname} />}</>;
 }
+// The lobby menu is not mounted here. Its rows call exactly these two.
+window.__hubMenu = { view: saveHubView, explain: () => window.dispatchEvent(new Event('sp:hub-explain')) };
 window.__hubProjectedCards = () => {
   const state = window.__hubThree?.get() || window.__hubThree;
   if (!state) return [];
@@ -209,18 +215,29 @@ async function checkLandingFrames(page, renderer) {
     { name: 'bottom', x: 15, y: height - 6, width: width - 30, height: 6 },
     { name: 'interior', x: width / 4, y: height / 4, width: width / 2, height: height / 2 },
   ];
+  // Only Media borrows the Arena bevel. Training's approved Geeves poster
+  // includes its own blue rim. Compare all four edges to the original artwork.
+  const poster = await readFile(join(root, 'public/cards/hub-training-portal.webp'));
+  const digest = createHash('sha256').update(poster).digest('hex');
+  assert.equal(digest, '4a95a6dd5064711218c4f4c937f552e0cc8d5e60078c26b88727ec99aea0d994');
+  const url = cards[2].src + '?v=' + digest.slice(0, 12);
+  assert.ok(await page.evaluate(path => performance.getEntriesByName(new URL(path, location.href).href).length, url),
+    'Training fetches the approved version, bypassing stale cached posters');
+  const training = await sharp(poster).resize(width, height).blur(2).removeAlpha().raw().toBuffer();
   const arena = images[1];
   for (const index of [0, 2]) {
     for (const region of regions) {
+      const nativeFrame = index === 2 && region.name !== 'interior';
+      const reference = nativeFrame ? training : arena;
       let sum = 0;
       for (let y = region.y; y < region.y + region.height; y++) {
         for (let x = region.x; x < region.x + region.width; x++) {
           const offset = (y * width + x) * 3;
-          for (let c = 0; c < 3; c++) sum += Math.abs(images[index][offset + c] - arena[offset + c]);
+          for (let c = 0; c < 3; c++) sum += Math.abs(images[index][offset + c] - reference[offset + c]);
         }
       }
       const difference = sum / (region.width * region.height * 3);
-      const message = cards[index].src + ' ' + region.name + ' difference from Arena: ' + difference;
+      const message = cards[index].src + ' ' + region.name + ' difference from ' + (nativeFrame ? 'Training' : 'Arena') + ': ' + difference;
       if (region.name === 'interior') assert.ok(difference > 12, message);
       else assert.ok(difference < 20, message);
     }
@@ -255,8 +272,8 @@ try {
       });
     }}],
   });
-  const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/bundle.css"></head><body><div id="__next"></div><script src="/bundle.js"></script></body></html>';
-  const mime = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/bundle.css"></head><body><div id="__next"></div><script src="/bundle.js"></script></body></html>';
+  const mime = { '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
   server = createServer(async (req, res) => {
     try {
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
@@ -272,6 +289,114 @@ try {
   const origin = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--enable-unsafe-swiftshader'] });
   const results = [];
+  // Exercise the same host script and event used by Watch Tutorial. No wager,
+  // signup or admission RPC. Assert the control stays fixed across scenes.
+  for (const width of [390, 1440]) {
+    activeCase = 'watch-tutorial-' + width;
+    const context = await browser.newContext({
+      viewport: { width, height: width === 390 ? 844 : 900 }, hasTouch: width === 390,
+      reducedMotion: 'reduce', serviceWorkers: 'block',
+    });
+    const page = await context.newPage();
+    lastPage = page;
+    const attempted = [];
+    await context.route('**/*', route => {
+      const request = route.request();
+      if (request.method() !== 'GET') attempted.push(request.method());
+      return new URL(request.url()).origin === origin && request.method() === 'GET'
+        ? route.continue() : route.abort();
+    });
+    await page.goto(origin + '/hub');
+    const card = page.locator('[data-hub-section="home"]');
+    await card.waitFor();
+    await page.evaluate(() => window.dispatchEvent(new Event('sp:watch-world-tutorial')));
+    const tour = page.getByRole('dialog', { name: 'Poker Arena Tutorial' });
+    const skip = tour.getByRole('button', { name: 'Skip Tour' });
+    await skip.waitFor({ timeout: 10000 });
+    const anchor = await skip.boundingBox();
+    assert.ok(anchor.y > page.viewportSize().height - 65);
+    async function step(name, label) {
+      await page.locator('dialog[data-scene="' + name + '"]').waitFor({ timeout: 5000 });
+      assert.deepEqual(await skip.boundingBox(), anchor);
+      await tour.locator('section img').first().evaluate(el => el.decode());
+      const button = tour.getByRole('button', { name: label, exact: true });
+      if (width === 390) await button.tap();
+      else await button.click();
+    }
+    await step('welcome', 'Next Step');
+    await step('arenaGuide', 'Tap Poker Arena');
+    await step('kings', 'Tap Your Club');
+    await step('firstLobby', 'Tap Game Lobby');
+    await step('chooseCash', 'Tap Cash Games');
+    await step('classic', 'Next Step');
+    await step('lightning', 'Next Step');
+    await step('pickCash', 'Tap NLH Classic · 1/2');
+    if (width === 390) {
+      await step('joinCash', 'View Game To Watch');
+      await step('openSeat', 'Tap The Plus To Sit');
+    } else await step('joinCash', 'Tap Join Game');
+    await tour.locator('input[type=range]').fill('250');
+    await step('buyDemo', 'Buy Chips');
+    assert.equal(await tour.locator('#stack').textContent(), '250');
+    await step('cashResult', 'Next Step');
+    await step('toMtt', 'Tap Tournaments');
+    await step('chooseMtt', 'Open Daily Main Event');
+    await step('registerDemo', 'Tap Register');
+    await step('verifyDemo', 'Tap Confirm');
+    await step('registeredDemo', 'Skip Tour');
+    await page.getByRole('button', { name: /Replay/ }).click();
+    await step('welcome', 'Skip Tour');
+    await page.locator('[data-first-table]').waitFor({ state: 'detached', timeout: 5000 });
+    assert.ok(await card.isVisible());
+    // A route change while permission is resolving must release the
+    // pending owner without allowing a stale response to reopen its dialog.
+    const race = await page.evaluate(async () => {
+      const controller = new AbortController();
+      let signalStart;
+      const started = new Promise(resolve => { signalStart = resolve; });
+      let allow;
+      const first = window.SmarterFirstTable.open({ signal: controller.signal, claim: () => {
+        signalStart();
+        return new Promise(resolve => { allow = resolve; });
+      } });
+      await started;
+      controller.abort();
+      const second = await window.SmarterFirstTable.open({ club: true });
+      allow(true);
+      return [await first, second];
+    });
+    assert.deepEqual(race, [false, true]);
+    await step('welcome', 'Next Step');
+    await step('arrived', 'Skip Tour');
+    // Exactly one input per target. Every step must open its successor,
+    // including the swipe lesson where a single tap is also supported.
+    const guides = JSON.parse(await readFile(join(root, 'src/tutorials/pageGuides.json'), 'utf8'));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    for (const [id, lesson] of Object.entries(guides)) {
+      activeCase = 'one-tap-' + id + '-' + width;
+      assert.equal(await page.evaluate(lesson => window.SmarterFirstTable.open({ lesson }), lesson), true);
+      const dialog = page.getByRole('dialog', { name: lesson.title + ' Tutorial', exact: true });
+      for (const [i, action] of lesson.steps.entries()) {
+        const button = dialog.getByRole('button', { name: action.label, exact: true });
+        await button.waitFor({ timeout: 3000 });
+        assert.equal(await dialog.getAttribute('data-scene'), '../lessons/' + action.key);
+        if (i === 0 && id === 'training') {
+          const ring = dialog.locator('#hand span');
+          await ring.waitFor({ timeout: 5000 });
+          assert.deepEqual(await ring.evaluate(el => el.getAnimations().map(a => a.effect.getTiming().iterations)), [1]);
+        }
+        if (width === 390) await button.tap();
+        else await button.click();
+      }
+      await page.locator('#again').waitFor({ timeout: 1500 });
+    }
+    activeCase = 'watch-tutorial-' + width;
+    assert.equal(page.url(), origin + '/hub');
+    assert.deepEqual(attempted, []);
+    results.push({ case: activeCase, status: 'passed' });
+    await context.close();
+  }
+
   const defaults = ['personal-assistant', 'news', 'poker-near-me', 'video-library'];
   const initial = ['hub-media-portal', 'poker-arena', 'hub-training-portal'];
   const viewports = [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1440, height: 900 }, { width: 844, height: 390 }];
@@ -324,23 +449,52 @@ try {
         const banner = document.querySelector('[data-testid="guest-conversion-bar"]');
         const stage = document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect();
         const header = document.querySelector('[data-layout-test-header]').getBoundingClientRect();
-        if (!showBanner) return !banner && stage.top <= header.bottom + 12;
+        const tools = document.querySelector('[data-hub-tools]').getBoundingClientRect();
+        const top = Math.min(stage.top, tools.top);
+        if (!showBanner) return !banner && top <= header.bottom + 12;
         if (!banner) return false;
         const bannerRect = banner.getBoundingClientRect();
-        return Math.abs(bannerRect.top - header.bottom) <= 2 && stage.top >= bannerRect.bottom;
+        return Math.abs(bannerRect.top - header.bottom) <= 2 && top >= bannerRect.bottom;
       }, expectBanner);
+      // The canvas learns of a stage resize a moment after the page does.
+      // Measure the drawn cards only once it has caught up.
+      if (renderer === 'webgl') await page.waitForFunction(() => {
+        const stage = document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect();
+        const state = window.__hubThree.get();
+        return Math.abs(state.size.width - stage.width) < 1 && Math.abs(state.size.height - stage.height) < 1;
+      });
+      // Either renderer re-places its cards a moment after the stage resizes.
+      // Measure once two frames in a row draw the same deck.
+      await page.evaluate(() => { window.__deckFrame = null; });
+      await page.waitForFunction(activeRenderer => {
+        const frame = JSON.stringify(window.__hubLandingCards(activeRenderer));
+        const settled = frame === window.__deckFrame;
+        window.__deckFrame = frame;
+        return settled;
+      }, renderer, { polling: 100 });
       const { geometry, mainCards } = await page.evaluate(activeRenderer => {
         const box = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom }; };
+        const target = el => {
+          const r = box(el);
+          return { ...r, receivesPointer: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) };
+        };
         const banner = document.querySelector('[data-testid="guest-conversion-bar"]');
         const geometry = {
           header: box(document.querySelector('[data-layout-test-header]')),
           banner: banner ? { ...box(banner), position: getComputedStyle(banner).position } : null,
           stage: box(document.querySelector('[data-hub-carousel-stage]')),
+          tools: [...document.querySelectorAll('[data-hub-tools] button')].filter(el => el.offsetParent).map(target),
+          headerButtons: Object.fromEntries(['Go Back', 'Go To The Hub', 'Open Hub Menu'].map(name => {
+            const button = document.querySelector('[data-layout-test-header] button[aria-label="' + name + '"]');
+            return [name, box(button.querySelector('.sp-header-nav-art'))];
+          })),
+          headerIcons: [...document.querySelectorAll('[data-layout-test-header] .sp-header-avatar-slot, [data-layout-test-header] .sp-header-icon')].map(box),
+          explore: [...document.querySelectorAll('[data-hub-explore]')].filter(el => el.offsetParent).map(target),
           rail: box(document.querySelector('[data-hub-recent-worlds]')),
           railPosition: getComputedStyle(document.querySelector('[data-hub-recent-worlds]')).position,
           headingSize: getComputedStyle(document.querySelector('[data-hub-recent-worlds] h2')).fontSize,
           cards: [...document.querySelectorAll('[data-hub-recent-worlds] img')].map(img => ({ ...box(img), src: img.getAttribute('src'), fit: getComputedStyle(img).objectFit })),
-          controls: [...document.querySelectorAll('[data-hub-card-navigation] button[aria-label="Previous world"], [data-hub-card-navigation] button[aria-label="Next world"]')].map(button => {
+          controls: [...document.querySelectorAll('[data-hub-carousel-stage] button[aria-label="Previous world"], [data-hub-carousel-stage] button[aria-label="Next world"]')].filter(el => el.offsetParent).map(button => {
             const bounds = box(button);
             return { ...bounds, receivesPointer: button.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)) };
           }),
@@ -373,17 +527,67 @@ try {
       }
       assert.deepEqual(mainCards.map(card => card.src.split('/').pop().replace('.webp','')), initial);
       const arena = mainCards[1];
+      const phone = viewport.width < 768;
       for (const card of mainCards) {
-        assert.ok(Math.abs(card.width / arena.width - 1) < .05, 'three equal-width entrances');
-        assert.ok(Math.abs(card.height / arena.height - 1) < .05, 'three equal-height entrances');
+        if (!phone) {
+          assert.ok(Math.abs(card.width / arena.width - 1) < .05, 'three equal-width entrances');
+          assert.ok(Math.abs(card.height / arena.height - 1) < .05, 'three equal-height entrances');
+        }
         assert.ok(card.top >= geometry.stage.y - 1 && card.bottom <= geometry.stage.bottom + 1, 'complete entrance height stays inside the stage');
+      }
+      if (phone) {
+        // Owner, 2026-12-22: Arena is the main card; its neighbours are turned
+        // toward it and completely visible.
+        assert.ok(Math.abs(arena.height / arena.width - 1.5) < .02, 'Arena faces the player at its full 2:3');
+        for (const side of [mainCards[0], mainCards[2]]) {
+          assert.ok(side.left >= 0 && side.right <= viewport.width, 'a turned neighbour is completely on screen');
+          assert.ok(side.right <= arena.left + 1 || side.left >= arena.right - 1, 'a turned neighbour never sits under Arena');
+          assert.ok(side.height / side.width > 1.7, 'a neighbour is turned toward Arena, not flat');
+          assert.ok(side.height < arena.height && side.height > arena.height * .6, 'a neighbour is smaller than Arena and still readable');
+        }
+        assert.ok(Math.abs((mainCards[0].left) - (viewport.width - mainCards[2].right)) < 2, 'the neighbours mirror each other');
       }
       assert.ok(Math.abs(arena.cx - viewport.width / 2) < 3, 'Arena is centered');
       assert.ok(arena.top >= Math.max(geometry.header.bottom, geometry.banner?.bottom || 0), 'Arena clears both the original header and guest banner');
       assert.ok(arena.width > geometry.cards[0].width, 'main card remains larger than recents');
       assert.ok(mainCards[0].right > 20 && mainCards[2].left < viewport.width - 20, 'both neighboring cards remain visible');
-      if (renderer === 'fallback') {
-        assert.equal(geometry.controls.length, 2, 'both fallback arrow controls remain available');
+      // Search, the view switch and Explore occupy their own space.
+      const separate = (a, b) => a.right <= b.x + 1 || b.right <= a.x + 1 || a.bottom <= b.y + 1 || b.bottom <= a.y + 1;
+      const posters = mainCards.map(card => ({ x: card.left, right: card.right, y: card.top, bottom: card.bottom }));
+      assert.equal(geometry.tools.length, phone ? 1 : 4, 'a phone keeps only the search bar under the header; the views are in the menu');
+      if (phone) {
+        // Owner, 2026-12-22: the search bar sits directly under the global
+        // header, and Back and Hub are larger and level with the icons.
+        const [search] = geometry.tools;
+        assert.ok(search.y - Math.max(geometry.header.bottom, geometry.banner?.bottom || 0) <= 12, 'the search bar sits directly under the header');
+        assert.ok(search.width >= viewport.width - 26, 'the search bar takes the whole row');
+        assert.equal(await page.locator('[data-layout-test-header] input, [data-layout-test-header] [aria-label*="Search"]').count(), 0, 'the header holds no search control');
+        const middle = item => item.y + item.height / 2;
+        const iconLine = geometry.headerIcons.reduce((sum, icon) => sum + middle(icon), 0) / geometry.headerIcons.length;
+        for (const name of ['Go Back', 'Go To The Hub']) {
+          const pill = geometry.headerButtons[name];
+          assert.ok(Math.abs(middle(pill) - iconLine) <= 2, name + ' is centred on the row of icons');
+          assert.ok(pill.height >= 38 && pill.width >= 68, name + ' is larger than the 35px pill it replaced');
+          assert.ok(pill.y >= geometry.header.y + 3 && pill.bottom <= geometry.header.bottom - 3, name + ' stays inside the header frame');
+        }
+        assert.ok(geometry.headerButtons['Go To The Hub'].x >= geometry.headerButtons['Go Back'].right, 'Back and Hub never overlap');
+        assert.ok(geometry.headerButtons['Go Back'].x >= geometry.headerButtons['Open Hub Menu'].right, 'Back clears Menu');
+        assert.ok(geometry.headerIcons.every(icon => icon.x >= geometry.headerButtons['Go To The Hub'].right), 'Hub clears the icons');
+      }
+      assert.equal(geometry.explore.length, viewport.height > 600 ? 1 : 0);
+      if (phone) for (const explore of geometry.explore) {
+        assert.ok(explore.y >= geometry.rail.bottom, 'on a phone Explore All Features sits under the recent row');
+        assert.ok(explore.bottom <= viewport.height - 10, 'Explore All Features clears the bottom edge');
+      }
+      for (const control of [...geometry.tools, ...geometry.explore]) {
+        assert.ok(control.width >= 44 && control.height >= 44, 'hub tools keep full touch targets');
+        assert.ok(control.x >= 0 && control.right <= viewport.width, 'hub tools stay on screen');
+        assert.equal(control.receivesPointer, true, 'hub tools receive pointer input');
+        assert.ok(control.y >= Math.max(geometry.header.bottom, geometry.banner?.bottom || 0), 'hub tools clear the header and guest banner');
+        for (const other of [geometry.rail, ...posters, ...geometry.controls]) assert.ok(separate(control, other), 'hub tools never cover a card, an arrow or the recent row');
+      }
+      {
+        assert.equal(geometry.controls.length, phone ? 0 : 2, 'wide screens keep both arrows in either renderer; phones have none');
         for (const control of geometry.controls) {
           assert.ok(control.width >= 44 && control.height >= 44, 'fallback arrows retain their 44px targets');
           assert.equal(control.receivesPointer, true, 'fallback arrows receive pointer input above the cards');
@@ -409,12 +613,206 @@ try {
       activeCase = casePrefix + '-banner-dismissed';
       await page.getByRole('button', { name: 'Dismiss Account Banner', exact: true }).click();
       await page.locator('[data-testid="guest-conversion-bar"]').waitFor({ state: 'hidden' });
-      await page.waitForFunction(() => document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect().top <= document.querySelector('[data-layout-test-header]').getBoundingClientRect().bottom + 12);
+      await page.waitForFunction(() => Math.min(...['[data-hub-carousel-stage]', '[data-hub-tools]'].map(key => document.querySelector(key).getBoundingClientRect().top)) <= document.querySelector('[data-layout-test-header]').getBoundingClientRect().bottom + 12);
       assert.equal(await page.evaluate(() => sessionStorage.getItem('sp_guest_conversion_bar_dismissed_v1')), '1');
       await captureLayout(activeCase, false);
     }
 
     if ((viewport.width === 390 || viewport.width === 1440) && !bannerVisible) {
+      // Arrows, grid and directory with the player's own input type.
+      activeCase = casePrefix + '-find-anything';
+      const press = locator => (viewport.width === 390 ? locator.tap() : locator.click());
+      const phone = viewport.width < 768;
+      if (phone) {
+        // No arrows and no counter. A slide snaps the next card to the centre
+        // and turns the one that left; a slide back restores Arena.
+        const centred = name => page.waitForFunction(({ mode, name }) => {
+          const cards = window.__hubLandingCards(mode);
+          const card = cards.find(card => card.src === '/cards/' + name + '.webp');
+          return cards.length === 3 && card && Math.abs(card.cx - innerWidth / 2) < 3 && Math.abs(card.height / card.width - 1.5) < .02;
+        }, { mode: renderer, name });
+        const slide = async direction => {
+          const box = await page.locator('[data-hub-carousel-stage]').boundingBox();
+          const y = box.y + box.height / 2;
+          const from = viewport.width / 2 + direction * 70;
+          await page.mouse.move(from, y);
+          await page.mouse.down();
+          for (let step = 1; step <= 7; step++) await page.mouse.move(from - direction * step * 20, y);
+          await page.mouse.up();
+        };
+        assert.equal(await page.locator('[data-hub-carousel-stage] [role="status"]').evaluateAll(nodes => nodes.filter(node => node.offsetParent).length), 0, 'no 1 / 3 counter on a phone');
+        await centred('poker-arena');
+        await slide(1);
+        await centred('hub-training-portal');
+        await page.screenshot({ path: join(evidence, casePrefix + '-after-slide.png') });
+        const turned = await page.evaluate(mode => window.__hubLandingCards(mode).find(card => card.src === '/cards/poker-arena.webp'), renderer);
+        assert.ok(turned.right <= viewport.width / 2 && turned.left >= 0 && turned.height / turned.width > 1.7, 'Arena turns and stays fully visible beside the new centre card');
+        assert.equal(new URL(page.url()).pathname + new URL(page.url()).search, '/hub', 'a slide browses and never opens a card');
+        await slide(-1);
+        await centred('poker-arena');
+      } else {
+        const position = page.locator('[data-hub-carousel-stage] [role="status"]').first();
+        assert.match(await position.textContent(), /Poker Arena,\s*1 \/ 3/);
+        await press(page.getByRole('button', { name: 'Next world' }));
+        await page.waitForFunction(() => /2 \/ 3/.test(document.querySelector('[data-hub-carousel-stage] [role="status"]').textContent));
+        await press(page.getByRole('button', { name: 'Previous world' }));
+        await page.waitForFunction(() => /1 \/ 3/.test(document.querySelector('[data-hub-carousel-stage] [role="status"]').textContent));
+      }
+
+      const directory = page.getByRole('dialog', { name: 'Explore All Features' });
+      await press(page.locator('[data-hub-explore]'));
+      await directory.waitFor();
+      assert.equal(await directory.getByRole('heading', { level: 3 }).count(), 13, 'favorites, steps, display and all ten categories are listed');
+      assert.ok(await directory.locator('[data-directory-item]').count() >= 77, 'every destination is listed');
+      await page.screenshot({ path: join(evidence, casePrefix + '-directory.png') });
+      const portrait = await directory.locator('header img').boundingBox();
+      assert.ok(Math.abs(portrait.width - portrait.height) < 1, 'the Geeves portrait stays round');
+      // Favorites and the checklist use only this device in the guest fixture.
+      await directory.getByText('1 Of 8 Done').waitFor();
+      await press(directory.locator('[data-hub-checklist] summary'));
+      assert.equal(await directory.locator('[data-hub-checklist] li').count(), 8);
+      await page.screenshot({ path: join(evidence, casePrefix + '-checklist.png') });
+      await press(directory.getByRole('button', { name: 'Hide This List' }));
+      await directory.locator('[data-hub-checklist]').waitFor({ state: 'detached' });
+      await press(directory.getByRole('button', { name: 'Add Favorites' }));
+      await press(directory.getByRole('button', { name: 'Add Trivia To My Favorites' }));
+      const favorites = directory.locator('section[aria-labelledby="hub-directory-favorites"]');
+      await favorites.locator('[data-directory-item="hub-trivia"]').waitFor();
+      await press(favorites.getByRole('button', { name: 'Done' }));
+      await page.screenshot({ path: join(evidence, casePrefix + '-favorites.png') });
+      await press(directory.getByRole('button', { name: 'My Account', exact: true }));
+      await page.waitForFunction(() => {
+        const heading = [...document.querySelectorAll('[data-hub-directory-list] h3')].find(node => node.textContent === 'My Account');
+        const box = heading.getBoundingClientRect();
+        return box.top < innerHeight && box.bottom > 0;
+      });
+      // The phone Back gesture closes the directory and keeps the Hub.
+      await page.goBack();
+      await directory.waitFor({ state: 'detached' });
+      assert.equal(new URL(page.url()).pathname, '/hub');
+      await press(page.getByRole('button', { name: 'Search Smarter.Poker' }));
+      const field = directory.getByRole('searchbox', { name: 'Search Smarter.Poker' });
+      for (const [words, first] of [['triva', 'Trivia'], ['join a club', 'Join A Club'], ['find a casino', 'Poker Near Me'], ['cashier', 'Cashier'], ['messages', 'Messenger']]) {
+        await field.fill(words);
+        assert.equal(await directory.locator('[data-directory-item] b').first().textContent(), first, words);
+      }
+      await field.fill('zzzzqqq');
+      await directory.getByText('Nothing Matched That').waitFor();
+      await field.press('Escape');
+      assert.equal(await field.inputValue(), '');
+      assert.ok(await directory.isVisible(), 'the first Escape clears the words');
+      await field.press('Escape');
+      await directory.waitFor({ state: 'detached' });
+      await press(page.getByRole('button', { name: 'Search Smarter.Poker' }));
+      await field.fill('news');
+      const overflow = await directory.evaluate(el => el.scrollWidth - el.clientWidth);
+      assert.ok(overflow <= 1, 'the directory never scrolls sideways');
+      await page.evaluate(() => { window.__guide = null; window.addEventListener('sp:watch-page-guide', event => { window.__guide = event.detail; }, { once: true }); });
+      await press(directory.getByRole('button', { name: 'Show Me How News Works', exact: true }));
+      await page.waitForFunction(() => window.__guide === 'news');
+      await directory.waitFor({ state: 'detached' });
+      await press(page.getByRole('button', { name: 'Search Smarter.Poker' }));
+      await field.fill('news');
+      await press(directory.locator('[data-directory-item="hub-news"]'));
+      await page.waitForURL(url => url.pathname === '/hub/news');
+      await page.goBack();
+      await page.locator('[data-hub-section="home"]').waitFor();
+      assert.equal(await directory.count(), 0, 'Back returns to the Hub, not to a stale directory');
+      await press(page.getByRole('button', { name: 'Search Smarter.Poker' }));
+      await directory.locator('section[aria-labelledby="hub-directory-recent"] [data-directory-item="hub-news"]').waitFor();
+      assert.equal(await favorites.locator('[data-directory-item="hub-trivia"]').count(), 1, 'favorites survive leaving the Hub');
+      assert.equal(await directory.locator('[data-hub-checklist]').count(), 0, 'a hidden checklist stays hidden');
+      await press(directory.getByRole('button', { name: 'Close', exact: true }));
+      await directory.waitFor({ state: 'detached' });
+
+      // On a phone the views and What's This? are rows in the lobby menu.
+      const chooseView = (view, label) => phone ? page.evaluate(view => window.__hubMenu.view(view), view) : press(page.getByRole('button', { name: label }));
+      const explain = () => phone ? page.evaluate(() => window.__hubMenu.explain()) : press(page.getByRole('button', { name: "What's This?" }));
+      await chooseView('grid', 'Grid View');
+      const grid = page.locator('[data-hub-grid]');
+      await grid.waitFor();
+      const shown = await grid.locator('[data-hub-grid-card]').evaluateAll(nodes => nodes.map(node => node.dataset.hubGridCard));
+      assert.equal(shown.length, 15);
+      assert.deepEqual(shown.slice(0, 4), ['club-arena', 'poker-academy', 'training', 'personal-assistant']);
+      const gridBox = await grid.boundingBox();
+      const toolsBox = await page.locator('[data-hub-tools]').boundingBox();
+      assert.ok(gridBox.y >= toolsBox.y + toolsBox.height, 'the grid starts below the search row');
+      await page.screenshot({ path: join(evidence, casePrefix + '-grid.png') });
+      const last = grid.locator('[data-hub-grid-card]').last();
+      await last.scrollIntoViewIfNeeded();
+      const scrolled = await grid.evaluate(el => el.scrollTop);
+      assert.ok(scrolled > 0);
+      const target = grid.locator('[data-hub-grid-card="marketplace"]');
+      await press(target);
+      await page.waitForURL(url => url.pathname === '/hub/marketplace');
+      await page.goBack();
+      await grid.waitFor();
+      assert.ok(Math.abs(await grid.evaluate(el => el.scrollTop) - scrolled) < 4, 'Back keeps the place in the grid');
+      await page.reload();
+      await grid.waitFor();
+      // What's This? explains a card, never opens it, until the player says Open.
+      await explain();
+      await press(grid.locator('[data-hub-grid-card="bankroll-manager"]'));
+      const explained = page.locator('[data-hub-explained]');
+      await explained.getByText('Track Your Sessions And Results').waitFor();
+      assert.equal(new URL(page.url()).pathname, '/hub');
+      const explainedBox = await explained.boundingBox();
+      assert.ok(explainedBox.x >= 0 && explainedBox.x + explainedBox.width <= viewport.width && explainedBox.y + explainedBox.height <= viewport.height, 'the explanation fits the screen');
+      await page.screenshot({ path: join(evidence, casePrefix + '-whats-this.png') });
+      await press(explained.getByRole('button', { name: 'Open', exact: true }));
+      await page.waitForURL(url => url.pathname === '/hub/bankroll-manager');
+      await page.goBack();
+      await grid.waitFor();
+      await explain();
+      await page.keyboard.press('Escape');
+      await page.locator('[data-hub-explaining]').waitFor({ state: 'detached' });
+
+      // Steps, languages, text size and the simple Hub.
+      await press(page.getByRole('button', { name: 'Search Smarter.Poker' }));
+      await field.fill('join a club');
+      await press(directory.locator('[data-hub-task="join-a-club"] summary'));
+      await directory.getByText('Type The Club Code You Were Sent.').waitFor();
+      await page.screenshot({ path: join(evidence, casePrefix + '-steps.png') });
+      await field.fill('');
+      await press(directory.locator('[data-hub-trouble] summary'));
+      await press(directory.getByRole('button', { name: 'I Cannot Find A Feature' }));
+      await directory.getByText('Type What You Want To Do In The Search Box').waitFor();
+      const display = directory.locator('[data-hub-display-panel]');
+      await press(display.getByRole('button', { name: 'Largest' }));
+      await press(display.getByRole('button', { name: 'Español' }));
+      await directory.getByRole('heading', { name: '¿Qué estás buscando?' }).waitFor();
+      assert.equal(await directory.getAttribute('lang'), 'es');
+      assert.ok(await directory.locator('[data-hub-directory-list]').evaluate(el => el.scrollWidth - el.clientWidth) <= 1, 'the largest text never scrolls sideways');
+      await page.screenshot({ path: join(evidence, casePrefix + '-spanish-largest.png') });
+      await press(display.getByRole('switch', { name: /Hub sencillo/ }));
+      await press(directory.getByRole('button', { name: 'Cerrar', exact: true }));
+      await directory.waitFor({ state: 'detached' });
+      await page.locator('[data-hub-grid="simple"]').getByText('Registra tus sesiones y resultados').waitFor();
+      await page.screenshot({ path: join(evidence, casePrefix + '-simple.png') });
+      await page.goto(new URL('/hub?panel=display', page.url()).href);
+      await display.waitFor();
+      assert.equal(new URL(page.url()).search, '', 'the address is cleaned so Back cannot reopen it');
+      await press(display.getByRole('button', { name: 'English' }));
+      await press(display.getByRole('button', { name: 'Normal' }));
+      await press(directory.getByRole('button', { name: 'Close', exact: true }));
+      await directory.waitFor({ state: 'detached' });
+      results.push({ case: activeCase, scenario: 'explanations, steps, languages, largest text and the simple Hub', status: 'passed' });
+      await chooseView('carousel', 'Carousel View');
+      await page.locator('[data-hub-section="home"]').waitFor();
+      await page.evaluate(() => { localStorage.clear(); sessionStorage.setItem('sp_guest_conversion_bar_dismissed_v1', '1'); });
+      await page.reload();
+      await recent.waitFor();
+      if (renderer === 'webgl') await page.waitForFunction(() => window.__hubProjectedCards().length === 3);
+      // The header publishes its height after the first paint. Measure motion
+      // only once two frames, a quarter second apart, agree on the stage.
+      await page.waitForFunction(async () => {
+        const read = () => JSON.stringify(document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect());
+        const before = read();
+        await new Promise(done => setTimeout(done, 250));
+        return before === read() && [...document.images].every(image => image.complete);
+      });
+      assert.deepEqual(errors, []);
+      results.push({ case: activeCase, scenario: 'arrows, directory, search, guides, grid, Back and remembered view', status: 'passed' });
       activeCase = casePrefix + '-stationary-landing';
       await checkStationaryLanding(page, renderer);
       if (viewport.width === 1440) await checkLandingFrames(page, renderer);
@@ -425,6 +823,12 @@ try {
         training: ['training', 'personal-assistant', 'poker-tools', 'bankroll-manager', 'poker-academy', 'preflop-charts', 'toke-tracker', 'club-commander', 'poker-near-me'],
       };
       const stage = page.locator('[data-hub-carousel-stage]');
+      // Wide screens have an arrow; a phone moves the focused deck with its keys.
+      const nextCard = async scope => {
+        if (!phone) return scope.getByRole('button', { name: 'Next world', exact: true }).click();
+        await scope.locator('[data-hub-card][data-active="true"]').focus();
+        await page.keyboard.press('ArrowRight');
+      };
       const homeStageTop = (await stage.boundingBox()).y;
       const header = page.locator('[data-layout-test-header]');
       const openCard = async (id, imageName = id) => {
@@ -462,6 +866,16 @@ try {
           const options = group.getByRole('navigation', { name: 'World Hub destinations' }).getByRole('button');
           assert.deepEqual(await options.allTextContents(), expectedLabels);
         }
+        assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), defaults, 'a group visit does not enter the original recent row');
+        activeCase = casePrefix + '-reload-' + section;
+        await page.reload();
+        await group.waitFor();
+        activeCase = casePrefix + '-open-' + ids[0];
+        await openCard(ids[0]);
+        await page.waitForURL(url => url.pathname === '/hub/' + ids[0]);
+        await page.goBack();
+        await group.waitFor();
+        assert.equal(await recent.locator('[data-world-id]').first().getAttribute('data-world-id'), ids[0]);
         if (section === 'training') {
           activeCase = casePrefix + '-training-neighbors';
           const renderedWindow = async center => {
@@ -481,20 +895,53 @@ try {
           // Click the visible part of the first right neighbor outside the center card.
           const assistant = opening[3];
           const x = (Math.max(opening[2].right, assistant.left) + Math.min(viewport.width, assistant.right)) / 2;
-          await page.mouse.click(x, (assistant.top + assistant.bottom) / 2);
+          const y = (assistant.top + assistant.bottom) / 2;
+          if (viewport.width === 390) await page.touchscreen.tap(x, y);
+          else await page.mouse.click(x, y);
+          await page.waitForURL(url => url.pathname === '/hub/personal-assistant');
+          await page.goBack();
+          await group.waitFor();
           const afterMove = await renderedWindow('personal-assistant');
           assert.deepEqual(afterMove.map(card => card.id), ['poker-near-me', 'training', 'personal-assistant', 'poker-tools', 'bankroll-manager']);
+          results.push({ case: activeCase, scenario: 'one tap opens a side card and one Back centres that card', status: 'passed' });
         }
-        assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), defaults, 'a group visit does not enter the original recent row');
-        activeCase = casePrefix + '-reload-' + section;
-        await page.reload();
-        await group.waitFor();
-        activeCase = casePrefix + '-open-' + ids[0];
-        await openCard(ids[0]);
-        await page.waitForURL(url => url.pathname === '/hub/' + ids[0]);
-        await page.goBack();
-        await group.waitFor();
-        assert.equal(await recent.locator('[data-world-id]').first().getAttribute('data-world-id'), ids[0]);
+        if (section === 'media') {
+          activeCase = casePrefix + '-return-trivia';
+          const waitForTrivia = () => page.waitForFunction(mode =>
+            window.__hubLandingCards(mode).some(card => card.src === '/cards/trivia.webp' && Math.abs(card.cx - innerWidth / 2) < 3),
+          renderer);
+          if (renderer === 'webgl') {
+            await group.getByRole('navigation', { name: 'World Hub destinations' }).getByRole('button', { name: 'Trivia', exact: true }).focus();
+            await page.keyboard.press('Enter');
+          } else {
+            await group.locator('[data-hub-card="social-media"][data-active="true"]').focus();
+            await page.keyboard.press('ArrowLeft');
+            await page.keyboard.press('ArrowLeft');
+            await waitForTrivia();
+            await openCard('trivia');
+          }
+          await page.waitForURL(url => url.pathname === '/hub/trivia');
+          await header.getByRole('button', { name: 'Go Back', exact: true }).click();
+          await group.waitFor();
+          await waitForTrivia();
+          await page.goForward();
+          await page.waitForURL(url => url.pathname === '/hub/trivia');
+          await page.goBack();
+          await group.waitFor();
+          await waitForTrivia();
+          results.push({ case: activeCase, scenario: 'header Back and browser Forward/Back each restore the Trivia card in one step', status: 'passed' });
+          if (renderer === 'fallback') {
+            activeCase = casePrefix + '-return-swiped-card';
+            const marketplace = group.locator('[data-hub-card="marketplace"][data-active="true"]');
+            await nextCard(group);
+            await marketplace.waitFor();
+            await header.getByRole('button', { name: 'Go To The Hub', exact: true }).click();
+            await page.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
+            await page.goBack();
+            await marketplace.waitFor();
+            results.push({ case: activeCase, scenario: 'Hub opens Arena and one Back restores the deck even without opening a destination', status: 'passed' });
+          }
+        }
         await header.getByRole('button', { name: 'Go Back', exact: true }).click();
         await page.locator('[data-hub-section="home"]').waitFor();
         await page.evaluate(() => localStorage.removeItem('hub-vanguard-recent-worlds:v1:guest'));
@@ -525,6 +972,14 @@ try {
         await freshPage.waitForURL(url => url.pathname === '/hub' && !url.searchParams.has('section'));
         await freshPage.locator('[data-hub-section="home"]').waitFor();
         await freshPage.close();
+      }
+      if (renderer === 'fallback') {
+        activeCase = casePrefix + '-same-page-hub';
+        await nextCard(stage);
+        await stage.locator('[data-hub-card="hub-training-portal"][data-active="true"]').waitFor();
+        await header.getByRole('button', { name: 'Go To The Hub', exact: true }).click();
+        await stage.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
+        results.push({ case: activeCase, scenario: 'Hub recentres Arena even on the Hub landing page', status: 'passed' });
       }
       activeCase = casePrefix + '-direct-arena';
       await openCard('club-arena', 'poker-arena');
@@ -558,9 +1013,9 @@ try {
     }
     await context.close();
   }
-  // In a narrow, short stage, outer cards may pass behind the navigation arrows.
-  // Test actual hit testing and clicks so stacking order cannot strand navigation.
-  activeCase = 'fallback-375x470-compact-hit-targets';
+  // A narrow, short stage. Phones have no arrows (owner, 2026-12-22), so the
+  // three entrances must fit by themselves and still move by key and by tap.
+  activeCase = 'fallback-375x470-compact-phone-deck';
   const compactContext = await browser.newContext({ viewport: { width: 375, height: 470 }, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
   await compactContext.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   await compactContext.addInitScript(() => {
@@ -580,44 +1035,45 @@ try {
     return banner && stage.top >= banner.bottom && stage.height < 240;
   });
   // Under reduced motion the global stylesheet gives every element a 0.01ms
-  // transition, so when the short-stage container query moves the arrows
-  // beside the art their old box stays painted until the next animation
-  // frame. A loaded CI runner can stretch that frame past a measurement, so
-  // read the arrows only once no transition is pending and two consecutive
-  // frames agree, and read them again before each tap: a coordinate taken
-  // from a stale frame lands on a card instead of the arrow.
-  const settledCompactControls = () => compactPage.evaluate(() => { window.__compactArrowFrame = null; }).then(() => compactPage.waitForFunction(() => {
+  // transition, and a loaded CI runner can stretch a frame past a measurement.
+  // Read the deck only once nothing is transitioning and two frames agree.
+  const settledCompactDeck = () => compactPage.evaluate(() => { window.__compactDeckFrame = null; }).then(() => compactPage.waitForFunction(() => {
     const nav = document.querySelector('[data-hub-card-navigation]');
-    const controls = [...nav.querySelectorAll('button[aria-label="Previous world"], button[aria-label="Next world"]')].map(button => {
-      const bounds = button.getBoundingClientRect();
-      const x = bounds.x + bounds.width / 2;
-      const y = bounds.y + bounds.height / 2;
-      return { label: button.getAttribute('aria-label'), x, y, width: bounds.width, height: bounds.height, receivesPointer: button.contains(document.elementFromPoint(x, y)) };
-    });
-    // Polled once per animation frame: settled means nothing is still
-    // transitioning and this frame matches the one before it.
-    const frame = JSON.stringify(controls);
-    const settled = frame === window.__compactArrowFrame && nav.getAnimations({ subtree: true }).every(animation => animation.playState === 'finished');
-    window.__compactArrowFrame = frame;
-    return settled && controls;
+    const stage = document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect();
+    const deck = {
+      stage: { top: stage.top, bottom: stage.bottom },
+      arrows: [...nav.querySelectorAll('button[aria-label="Previous world"], button[aria-label="Next world"]')].filter(button => button.offsetParent).length,
+      cards: window.__hubLandingCards('fallback').map(card => {
+        const x = card.cx;
+        const y = (card.top + card.bottom) / 2;
+        const hit = document.elementFromPoint(x, y)?.closest('[data-hub-card]');
+        return { ...card, x, y, receivesPointer: Boolean(hit) && new URL(hit.querySelector('img').src).pathname === card.src };
+      }),
+    };
+    const frame = JSON.stringify(deck);
+    const settled = frame === window.__compactDeckFrame && nav.getAnimations({ subtree: true }).every(animation => animation.playState === 'finished');
+    window.__compactDeckFrame = frame;
+    return settled && deck;
   })).then(handle => handle.jsonValue());
-  const compactControls = await settledCompactControls();
-  assert.equal(compactControls.length, 2);
-  for (const control of compactControls) {
-    assert.ok(control.width >= 44 && control.height >= 44, 'compact arrows retain full touch targets');
-    assert.equal(control.receivesPointer, true, 'compact arrows receive pointer input above outer cards');
+  const compactDeck = await settledCompactDeck();
+  assert.equal(compactDeck.arrows, 0, 'a phone shows no arrows, even on a short stage');
+  assert.deepEqual(compactDeck.cards.map(card => card.src.split('/').pop().replace('.webp', '')), initial);
+  for (const card of compactDeck.cards) {
+    assert.ok(card.left >= 0 && card.right <= 375, 'every compact entrance is completely on screen');
+    assert.ok(card.top >= compactDeck.stage.top - 1 && card.bottom <= compactDeck.stage.bottom + 1, 'every compact entrance stays inside the short stage');
+    assert.equal(card.receivesPointer, true, 'every compact entrance receives its own tap');
   }
-  const next = compactControls.find(control => control.label === 'Next world');
-  await compactPage.mouse.click(next.x, next.y);
+  await compactPage.locator('[data-hub-card="club-arena"]').focus();
+  await compactPage.keyboard.press('ArrowRight');
   await compactPage.locator('[data-hub-card="hub-training-portal"][data-active="true"]').waitFor();
-  const returnControls = await settledCompactControls();
-  const previous = returnControls.find(control => control.label === 'Previous world');
-  assert.equal(previous.receivesPointer, true, 'the Previous arrow still receives pointer input after advancing');
-  await compactPage.mouse.click(previous.x, previous.y);
+  await compactPage.keyboard.press('ArrowLeft');
   await compactPage.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
+  const training = (await settledCompactDeck()).cards[2];
+  await compactPage.touchscreen.tap(training.x, training.y);
+  await compactPage.waitForURL(url => url.pathname === '/hub' && url.searchParams.get('section') === 'training');
   assert.deepEqual(compactErrors, []);
   await compactPage.screenshot({ path: join(evidence, `${activeCase}.png`) });
-  results.push({ case: activeCase, controls: compactControls, scenario: 'both compact arrow centers receive pointer input and advance or return the active card', status: 'passed' });
+  results.push({ case: activeCase, deck: compactDeck, scenario: 'a short phone stage has no arrows, shows all three entrances whole, moves by key and opens a turned neighbour with one tap', status: 'passed' });
   await compactContext.close();
 
   // Regression guard (client_crash_log #3579, alert 455590, 2026-12-11):

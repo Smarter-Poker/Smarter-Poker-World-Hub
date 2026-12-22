@@ -498,6 +498,20 @@ export default function CityDailyTournamentsPage({
           </section>
         ) : null}
 
+        <section style={{ marginTop: 28 }}>
+          <h2 style={{ fontSize: 19, fontWeight: 800, color: '#ffffff', marginBottom: 12 }}>
+            National Daily Tournament Filters
+          </h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <Link href="/daily-tournaments/tonight" style={{ background: '#0f172a', border: '1px solid #1e293b', color: '#38bdf8', padding: '8px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Poker Tournaments Tonight</Link>
+            <Link href="/daily-tournaments/under-100" style={{ background: '#0f172a', border: '1px solid #1e293b', color: '#38bdf8', padding: '8px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Under $100 Tournaments</Link>
+            <Link href="/daily-tournaments/plo" style={{ background: '#0f172a', border: '1px solid #1e293b', color: '#38bdf8', padding: '8px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Daily PLO Tournaments</Link>
+            <Link href="/daily-tournaments/guaranteed" style={{ background: '#0f172a', border: '1px solid #1e293b', color: '#38bdf8', padding: '8px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Guaranteed Tournaments</Link>
+            <Link href="/daily-tournaments/seniors" style={{ background: '#0f172a', border: '1px solid #1e293b', color: '#38bdf8', padding: '8px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Senior Tournaments (50+)</Link>
+            <Link href="/club-commander" style={{ background: '#0f172a', border: '1px solid #1e293b', color: '#34d399', padding: '8px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Club Commander Room Software</Link>
+          </div>
+        </section>
+
         <SmarterScheduleEmbedBox
           embedUrl={`https://smarter.poker/embed/daily-tournaments?state=${stateMeta.code}&city=${encodeURIComponent(citySlug)}`}
           label={`Embed Live ${cityName}, ${stateMeta.code} Daily Poker Tournaments On Your Site`}

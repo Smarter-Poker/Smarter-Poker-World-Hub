@@ -50,6 +50,7 @@ export default async function handler(req, res) {
       events,
       complete: coverage.complete,
       gaps: coverage.gaps,
+      denials: coverage.denials ?? {},
       endpoints: coverage.endpoints,
       coverage_alerts: coverageAlerts || { attempted: 0, recorded: 0 },
     });

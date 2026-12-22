@@ -5,8 +5,10 @@ const topBottomPixels = 34;
 const horizontalInset = sidePixels / 1024;
 const verticalInset = topBottomPixels / 1536;
 
-export function getPortalFrameUrl(orbs, portalLayout) {
-    return portalLayout ? orbs.find(orb => orb.id === 'club-arena')?.imageUrl : undefined;
+export function getPortalFrameUrl(orbs, portalLayout, cardId) {
+    // Media borrows Arena's bevel. Training has its own painted blue rim.
+    if (!portalLayout || cardId !== 'hub-media-portal') return undefined;
+    return orbs.find(orb => orb.id === 'club-arena')?.imageUrl;
 }
 
 export const portalFrameBorder = {

@@ -1,3 +1,5 @@
+import { joinDirections, cashierDirections } from './hubDirections.js';
+
 /* ═══════════════════════════════════════════════════════════════════════════
    CLUB ARENA, BANKROLL MANAGER, TOKE TRACKER, POKER NEAR ME, MEMORY GAMES
    Massively expanded from original ~26 entries to 70+ comprehensive entries.
@@ -6,10 +8,10 @@
 export const CLUB_ARENA_ENTRIES = [
     {
         id: 'ca-1', category: 'Club Arena',
-        keywords: ['club arena', 'online poker', 'poker club', 'join club', 'play online', 'club games', 'what is club arena'],
-        patterns: ['what is club arena', 'how do i join a club', 'how to play online poker', 'how does club arena work', 'what can i do in club arena'],
-        answer: '**Club Arena** is the online poker room ecosystem inside Smarter.Poker.\n\n**Full Feature Set:**\n- **Lobby** - Browse all available clubs and open games\n- **My Clubs** - Quick access to clubs you\'re a member of\n- **Cash Games** - Join ring games at your stakes of choice\n- **Tournaments** - Club-hosted and platform-wide events\n- **Hand Histories** - Review and replay every hand\n- **Player Stats** - Detailed performance analytics\n- **Leaderboard** - Club and platform rankings\n- **Cashier** - Deposit/withdraw chip balance\n- **Messages** - In-club chat and announcements\n- **Players** - See who is online\n- **Marketplace** - Club items and merchandise\n- **Agent Dashboard** - For referring players (earn commissions)\n- **Union Dashboard** - Cross-club coordination\n\n**Getting Started:**\n1. Hub > Club Arena Orb\n2. Browse clubs in the Lobby\n3. Request membership (or accept an invite)\n4. Deposit chips to your balance\n5. Join a game!',
-        followUps: ['How do I create my own club?', 'What is the union system?', 'How do I deposit chips?']
+        keywords: ['club arena', 'poker arena', 'online poker', 'poker club', 'join club', 'play online', 'club games', 'what is club arena'],
+        patterns: ['what is club arena', 'what is poker arena', 'how do i join a club', 'how to play online poker', 'how does club arena work', 'what can i do in club arena'],
+        answer: 'Poker Arena Is Where You Play Online With A Club. ' + joinDirections,
+        followUps: ['Where Is The Cashier?', 'Where Is My Wallet?']
     },
     {
         id: 'ca-2', category: 'Club Arena',
@@ -29,8 +31,8 @@ export const CLUB_ARENA_ENTRIES = [
         id: 'ca-4', category: 'Club Arena',
         keywords: ['club cashier', 'deposit', 'withdraw', 'club balance', 'chips', 'buy chips', 'add chips', 'chip balance'],
         patterns: ['how do i deposit to a club', 'how does the cashier work', 'how to get chips in club arena', 'how do i add chips to my balance'],
-        answer: '**Club Cashier** manages your chip balance for playing.\n\n**Depositing Chips:**\n1. Club Arena > Cashier > Deposit\n2. Select the amount from available options\n3. Confirm the transaction\n4. Chips are instantly credited to your balance\n\n**Withdrawing Chips:**\n1. Cashier > Withdraw\n2. Enter amount (must be above minimum withdrawal)\n3. Confirm - processed within 24-48 hours depending on the club\'s payment schedule\n\n**Key Rules:**\n- Each club has its own chip economy (balances are per-club)\n- Minimum deposit and withdrawal amounts are set by the club admin\n- Transaction history viewable under Cashier > History\n- Balance shown in real-time on the main cashier screen\n\n**Security:** All transactions are logged and protected by Supabase RLS (Row Level Security).',
-        followUps: ['Are chips transferable between clubs?', 'How do I see my transaction history?', 'What if my deposit is not showing?']
+        answer: cashierDirections,
+        followUps: ['Where Is My Diamond Wallet?', 'How Do I Join A Club?']
     },
     {
         id: 'ca-5', category: 'Club Arena',

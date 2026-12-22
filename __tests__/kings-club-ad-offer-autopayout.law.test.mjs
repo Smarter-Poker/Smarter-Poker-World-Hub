@@ -77,11 +77,32 @@ test('offer classifier normalizes explicit tags and matches live Meta ad names a
     inferKingsClubAdOfferFromCampaign({ adName: 'New Leads Ad - Nightly 35K Trailer v6' }),
     'ticket35',
   );
-  // Generic ads without an explicit offer tag fail closed to null
+  // Generic / bounty Facebook ads default to chips25 when identified as Facebook/Meta traffic (Dan 2026-12-21),
+  // while bare adName without isMetaLead still lets club_invite_ad_offer_map overrides win first.
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ adName: 'New Leads Ad - Lightning Ad 1 v10', isMetaLead: true }),
+    'chips25',
+  );
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ adName: 'Deposit Players Mystery Bounty', isMetaLead: true }),
+    'chips25',
+  );
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ utmSource: 'fb', utmCampaign: '120249420838370539' }),
+    'chips25',
+  );
   assert.equal(
     inferKingsClubAdOfferFromCampaign({ adName: 'New Leads Ad - Lightning Ad 1 v10' }),
     null,
   );
+  // Non-Facebook unknown campaigns still fail closed to null
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ utmCampaign: 'random_organic_promo' }),
+    null,
+  );
+  // clubJoinBenefits only labels ticket35 as Tournament Ticket; chips25 & default rows show Promo Chips
+  const benefitsSrc = readRepo('src/lib/notifications/clubJoinBenefits.mjs');
+  assert.match(benefitsSrc, /row\.offer_type === 'ticket35' \? 'Tournament Ticket' : 'Promo Chips'/);
   assert.equal(describeKingsClubAdOffer('ticket35')?.expiryDays, 30);
 });
 
@@ -115,6 +136,7 @@ test('resolveClubInvitePromo dynamically tailors Kings Club copy for chips25, ti
     clubName: 'KINGS CLUB',
     inviterName: 'Dan Bekavac',
     alias: 'KingFish',
+    playerNumber: '1',
   };
   const chips = resolveClubInvitePromo({ ...base, adOffer: 'chips25' });
   assert.equal(chips.adOffer, 'chips25');
@@ -230,7 +252,7 @@ test('attemptKingsClubAdOfferAutoPayout invokes RPC, sends player confirmation, 
   assert.equal(emails.length, 1);
   assert.match(emails[0].subject, /35 Free KINGS CLUB Tournament Ticket/);
   assert.deepEqual(ownerNotices, []);
-  assert.equal(rpcCalls.length, 1);
+  assert.deepEqual(rpcCalls.map((c) => c.name), ['fn_claim_kings_club_ad_offer', 'fn_get_or_create_conversation']);
 
   const sweep = await runKingsClubAdOfferSweep(fakeDb, { limit: 25 });
   assert.equal(sweep.expiredCount, 2);
@@ -561,4 +583,436 @@ test('SUITE HARDENING: 6-digit email code crypto, in-page verification, CAPI Off
   assert.match(readRepo('pages/api/admin/auth-health-data.js'), /\.from\('union_wallets'\)\s*\.select\('promo_wallet'\)/);
   assert.match(readRepo('pages/admin/signup-health.js'), /ad-offer-health-controls/);
   assert.match(readRepo('pages/admin/signup-health.js'), /ad-offer-roi-table/);
+});
+
+test('V2 SUITE: Google 1-step OAuth, signed sp_did device cookie, iOS QuickType OTP, zero-cost VoIP, bounce SMS, ActivatedPlayer CAPI, Admin Mapper, Digest & Health', async () => {
+  const {
+    ensureDeviceIdCookie,
+    readDeviceIdFromRequest,
+    verifySignedDeviceToken,
+    isVerifiedGoogleOAuthUser,
+  } = await import('../src/lib/acquisition/deviceIdCookie.mjs');
+  const { sendEmailVerification } = await import('../src/lib/email/sendEmailVerification.mjs');
+  const { META_ACTIVATION_EVENTS } = await import('../src/lib/meta/conversionsApi.mjs');
+
+  // 1. Signed sp_did cookie mint, verify, and tamper rejection
+  const headers = {};
+  const mockRes = {
+    setHeader(k, v) { headers[k.toLowerCase()] = v; },
+    getHeader(k) { return headers[k.toLowerCase()]; },
+  };
+  const mintedId = ensureDeviceIdCookie({ headers: {} }, mockRes, { secret: 'v2-test-secret', secure: true });
+  assert.match(mintedId, /^[0-9a-f-]{36}$/);
+  const cookieHeader = headers['set-cookie'][0].split(';')[0];
+  assert.match(headers['set-cookie'][0], /HttpOnly/);
+  assert.equal(readDeviceIdFromRequest({ headers: { cookie: cookieHeader } }, { secret: 'v2-test-secret' }), mintedId);
+  assert.equal(verifySignedDeviceToken(`${mintedId}.000000000000000000000000`, { secret: 'v2-test-secret' }), null);
+
+  // 2. isVerifiedGoogleOAuthUser accepts ONLY verified non-disposable Google OAuth accounts
+  assert.equal(isVerifiedGoogleOAuthUser({
+    email: 'pokerpro@gmail.com',
+    app_metadata: { provider: 'google' },
+    email_confirmed_at: '2026-12-21T00:00:00Z',
+    identities: [{ provider: 'google', identity_data: { email_verified: true } }],
+  }), true);
+  assert.equal(isVerifiedGoogleOAuthUser({
+    email: 'fbuser@gmail.com',
+    app_metadata: { provider: 'facebook' },
+    email_confirmed_at: '2026-12-21T00:00:00Z',
+    identities: [{ provider: 'facebook', identity_data: { email_verified: true } }],
+  }), false);
+  assert.equal(isVerifiedGoogleOAuthUser({
+    email: 'emailuser@gmail.com',
+    app_metadata: { provider: 'email' },
+    email_confirmed_at: '2026-12-21T00:00:00Z',
+  }), false);
+  assert.equal(isVerifiedGoogleOAuthUser({
+    email: 'burner@mailinator.com',
+    app_metadata: { provider: 'google' },
+    email_confirmed_at: '2026-12-21T00:00:00Z',
+  }), false);
+
+  // 3. iOS QuickType OTP AutoFill first line
+  const capturedEmails = [];
+  await sendEmailVerification({
+    userId: '22222222-2222-4222-8222-222222222222',
+    email: 'ios@gmail.com',
+    adOffer: 'ticket35',
+    emailCode: '654321',
+    secret: 'v2-email-secret',
+    send: async (m) => { capturedEmails.push(m); return { ok: true }; },
+  });
+  assert.equal(capturedEmails.length, 1);
+  assert.ok(capturedEmails[0].text.startsWith('Your Smarter.Poker code is: 654321'));
+
+  // 4. ActivatedPlayer is registered in META_ACTIVATION_EVENTS
+  assert.equal(META_ACTIVATION_EVENTS.has('ActivatedPlayer'), true);
+
+  // 5. Celebration push + 2-step ticket35 instructions
+  const pushed = [];
+  const emailMsg = buildAutoPayoutConfirmationEmail({ offerType: 'ticket35', username: 'Grinder' });
+  assert.match(emailMsg.text, /Tap Redeem in KINGS CLUB Cashier/);
+  assert.match(emailMsg.text, /Nightly 35K/);
+
+  const pushDb = {
+    from(table) {
+      const chain = {
+        select() { return chain; },
+        eq() { return chain; },
+        in() { return chain; },
+        gte() { return chain; },
+        order() { return chain; },
+        limit() { return chain; },
+        upsert: async () => ({ error: null }),
+        update() { return chain; },
+        async maybeSingle() {
+          if (table === 'club_invite_promo_offers') return { data: { offer_type: 'chips25', invite_code: 'ZG9YGMZ', status: 'pending' }, error: null };
+          if (table === 'profiles') return { data: { username: 'Grinder', phone: '+15551234567' }, error: null };
+          return { data: null, error: null };
+        },
+        then(resolve) { return resolve({ data: [], error: null }); },
+      };
+      return chain;
+    },
+    async rpc(name) {
+      if (name === 'fn_claim_kings_club_ad_offer') {
+        return { data: { success: true, status: 'auto_issued', offer_type: 'chips25', amount: 25 }, error: null };
+      }
+      return { data: null, error: null };
+    },
+  };
+  await attemptKingsClubAdOfferAutoPayout(pushDb, {
+    userId: '33333333-3333-4333-8333-333333333333',
+    explicitOffer: 'chips25',
+    email: 'grinder@gmail.com',
+    sendEmail: async () => ({ ok: true }),
+    sendCapi: async () => ({ sent: true }),
+    notifyPlayer: async (_sb, payload) => { pushed.push(payload); },
+  });
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0].type, 'kings_club_ad_offer_unlocked');
+
+  // 6. v2 SQL migration lineage SHA-256 parity
+  const v2SqlRel = 'supabase/migrations/20261221121922_kings_club_ad_offer_v2_seed_and_backfill.sql';
+  const v2Sql = readRepo(v2SqlRel);
+  assert.match(v2Sql, /activated_capi_sent_at/);
+  assert.match(v2Sql, /120249378908160539/);
+  const installedHistory = JSON.parse(readRepo('supabase/history/installed-after-baseline.json'));
+  const v2Entry = (installedHistory.files || []).find((f) => f.path === v2SqlRel);
+  assert.ok(v2Entry, `${v2SqlRel} must be recorded in supabase/history/installed-after-baseline.json`);
+  const actualHash = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, v2SqlRel))).digest('hex');
+  assert.equal(v2Entry.sha256, actualHash);
+
+  // 7. V2 route & UI wiring checks
+  assert.match(readRepo('pages/i/[code].js'), /ensureDeviceIdCookie/);
+  assert.match(readRepo('pages/auth/signup.js'), /ensureDeviceIdCookie/);
+  assert.match(readRepo('pages/auth/signup.js'), /OfferViewed/);
+  assert.match(readRepo('pages/hub/verify-phone.js'), /OfferPendingEmail/);
+  assert.match(readRepo('pages/hub/verify-phone.js'), /Share KINGS CLUB With A Poker Friend/);
+  assert.match(readRepo('pages/api/sms/send-otp.js'), /checkSmsDestination/);
+  assert.match(readRepo('pages/api/sms/verify-otp.js'), /isVerifiedGoogleOAuthUser/);
+  assert.match(readRepo('pages/api/sms/verify-otp.js'), /readDeviceIdFromRequest/);
+  assert.match(readRepo('pages/api/profile/signup-details.js'), /isVerifiedGoogleOAuthUser/);
+  assert.match(readRepo('pages/api/email/verify.js'), /readDeviceIdFromRequest/);
+  assert.match(readRepo('pages/api/club-arena/join-club.js'), /readDeviceIdFromRequest/);
+  assert.match(readRepo('pages/api/internal/lead-prefill-link.js'), /club_invite_ad_offer_map/);
+  assert.match(readRepo('pages/api/admin/host-ticket-action.js'), /upsert_ad_offer_map/);
+  assert.match(readRepo('pages/api/admin/auth-health-data.js'), /adOfferMap/);
+  assert.match(readRepo('pages/admin/signup-health.js'), /ad-offer-id-mapper/);
+  assert.match(readRepo('pages/api/health/signup.js'), /adOfferAutoPayout/);
+  assert.match(readRepo('src/lib/dailyDigest/assemble.mjs'), /kings_club_ad_offers/);
+  assert.match(readRepo('src/lib/dailyDigest/render.mjs'), /KINGS CLUB Ad Offers/);
+  assert.match(readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx'), /Pick Poker Alias/);
+});
+
+test('POST-DEPLOY HARDENING: cron bulk-email array adapter, zero-cost carrier fallback, queue missing-row backfill, meta-leads & Route B ad_offer_map, and Google 1-step verify-phone unlock screen', async () => {
+  const { lookupLeadPrefillByPhone } = await import('../src/lib/meta/leadPhoneMatch.mjs');
+
+  // 1. Cron signup-welcome-back.js normalizes `to` into an array for sendBulkEmail (never silently drops string `to`)
+  const cronSrc = readRepo('pages/api/cron/signup-welcome-back.js');
+  assert.match(cronSrc, /sendAdOfferBulkEmail[\s\S]*?Array\.isArray\(opts\.to\)/);
+
+  // 2. Route B phone lookup falls back to club_invite_ad_offer_map when intake offer_type/ad_name lack keywords
+  const routeBDb = {
+    from(table) {
+      const chain = {
+        select() { return chain; },
+        eq() { return chain; },
+        gte() { return chain; },
+        in() { return chain; },
+        order() { return chain; },
+        limit() { return chain; },
+        async maybeSingle() {
+          if (table === 'meta_lead_ads_intake') {
+            return {
+              data: {
+                leadgen_id: 'lead-map-1',
+                first_name: 'Alex',
+                encrypted_prefill: null,
+                offer_type: null,
+                ad_name: 'New Leads Ad - Lightning Ad 1 v10',
+                ad_id: '120249378908160539',
+                form_id: null,
+              },
+              error: null,
+            };
+          }
+          return { data: null, error: null };
+        },
+        then(resolve) {
+          if (table === 'club_invite_ad_offer_map') {
+            return resolve({ data: [{ offer_type: 'ticket35' }], error: null });
+          }
+          return resolve({ data: [], error: null });
+        },
+      };
+      return chain;
+    },
+  };
+  const routeBHit = await lookupLeadPrefillByPhone(routeBDb, {
+    phone: '3125551234',
+    openTokenFn: () => null,
+  });
+  assert.equal(routeBHit.matched, true);
+  assert.equal(routeBHit.offerType, 'ticket35');
+
+  // 3. Meta Leads webhook falls back to club_invite_ad_offer_map
+  assert.match(readRepo('pages/api/webhooks/meta-leads.js'), /club_invite_ad_offer_map/);
+
+  // 4. verify-phone.js shows unlocked celebration card for Google 1-step auto_issued AND never bounces off after 2s
+  const vpSrc = readRepo('pages/hub/verify-phone.js');
+  assert.match(vpSrc, /data\.adOffer\?\.success[\s\S]*?setEmailOfferUnlocked\(/);
+  assert.match(vpSrc, /stage !== 'done' \|\| needsReview \|\| waitingEmailForAdOffer \|\| emailOfferUnlocked/);
+
+  // 5. send-otp.js stamps sp_did cookie lazily; kingsClubAdOfferPayout.mjs computes zero-cost carrier fallback & backfills missing queue rows
+  assert.match(readRepo('pages/api/sms/send-otp.js'), /ensureDeviceIdCookie/);
+  const payoutSrc = readRepo('src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+  assert.match(payoutSrc, /checkSmsDestination/);
+  assert.match(payoutSrc, /Auto-Reconciled From Midway Union Promo Wallet/);
+  assert.match(readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx'), /data\.autoUnlocked/);
+
+  // 6. _app.js gates KingsClubAdOfferBanner with forMembers() so signed-out mobile routes never pay its JS chunk
+  assert.match(
+    readRepo('pages/_app.js'),
+    /const KingsClubAdOfferBanner = forMembers\(\(\) => import\('\.\.\/src\/components\/acquisition\/KingsClubAdOfferBanner'\)\)/,
+  );
+});
+
+test('LAW: Meta/WebView IAB visitors never see a dead-end clickable Google button on signup, login, or quick-signup sheet', () => {
+  const signup = readRepo('pages/auth/signup.js');
+  // Every Google provider button on /auth/signup is strictly gated behind !iabInfo?.googleBlocked
+  const signupGoogleButtons = signup.match(/className="bridge-provider bridge-google"/g) || [];
+  assert.equal(signupGoogleButtons.length, 2, 'signup.js has two provider-order branches for Google');
+  const signupGatedGoogle = signup.match(/\{!iabInfo\?\.googleBlocked \? \(\s*<button[\s\S]*?bridge-google/g) || [];
+  assert.equal(
+    signupGatedGoogle.length,
+    2,
+    'both Google button branches on signup.js MUST be hidden when iabInfo.googleBlocked is true',
+  );
+  // IAB visitors get a direct Email/Phone CTA that focuses Route B Phone or Email/Password right in-page
+  assert.match(signup, /data-testid="signup-iab-email-phone-cta"/);
+  assert.match(signup, /handleFocusEmailOrPhoneSignup/);
+  assert.match(signup, /signup-route-b-phone/);
+  // Defense-in-depth: even programmatic Google calls inside IAB focus the Email/Phone form
+  assert.match(signup, /oauth_blocked_iab[\s\S]*?handleFocusEmailOrPhoneSignup\(\{ skipBeacon: true \}\)/);
+
+  const login = readRepo('pages/auth/login.js');
+  const loginGoogleButtons = login.match(/className="bridge-provider bridge-google"/g) || [];
+  assert.equal(loginGoogleButtons.length, 2);
+  const loginGatedGoogle = login.match(/\{!iabInfo\?\.googleBlocked \? \(\s*<button[\s\S]*?bridge-google/g) || [];
+  assert.equal(
+    loginGatedGoogle.length,
+    2,
+    'both Google button branches on login.js MUST be hidden when iabInfo.googleBlocked is true',
+  );
+  assert.match(login, /data-testid="login-iab-google-hidden"/);
+
+  const sheet = readRepo('src/components/seo/SmarterQuickSignupSheet.jsx');
+  const sheetGoogleButtons = sheet.match(/data-testid="quick-signup-google-btn"/g) || [];
+  assert.equal(sheetGoogleButtons.length, 2);
+  const sheetGatedGoogle = sheet.match(/\{!iabInfo\?\.googleBlocked \? \(\s*<button[\s\S]*?quick-signup-google-btn/g) || [];
+  assert.equal(
+    sheetGatedGoogle.length,
+    2,
+    'both Google button branches on SmarterQuickSignupSheet MUST be hidden when iabInfo.googleBlocked is true',
+  );
+  assert.match(sheet, /data-testid="quick-signup-iab-google-hidden"/);
+});
+
+test('LAW: Meta lead ad_name tagging cannot drop to NULL across webhook, prefill-link, hourly sync RPC, and installed migrations', () => {
+  // 1. meta-leads webhook fetches Graph whenever !fieldData || !adName, falls back to club_invite_ad_offer_map.label,
+  //    and backfills ad_id / form_id / ad_name / offer_type on existing rows.
+  const webhook = readRepo('pages/api/webhooks/meta-leads.js');
+  assert.match(webhook, /if \(\(!fieldData \|\| !adName\) && graphToken\)/);
+  assert.match(webhook, /\.select\('offer_type, label'\)/);
+  assert.match(webhook, /if \(!adName && typeof mapped\[0\]\.label === 'string'/);
+  assert.match(webhook, /if \(adId && !existing\.ad_id\) backfillPatch\.ad_id = adId/);
+  assert.match(webhook, /if \(formId && !existing\.form_id\) backfillPatch\.form_id = formId/);
+
+  // 2. lead-prefill-link falls back to club_invite_ad_offer_map.label when adName is omitted
+  const prefill = readRepo('pages/api/internal/lead-prefill-link.js');
+  assert.match(prefill, /\.select\('offer_type, label'\)/);
+  assert.match(prefill, /if \(!adName && typeof mapped\[0\]\.label === 'string'/);
+
+  // 3. Hourly cron calls fn_sync_meta_lead_intake_ad_names() so out-of-order lead_contacts / intake rows self-heal
+  const cron = readRepo('pages/api/cron/signup-welcome-back.js');
+  assert.match(cron, /sb\.rpc\('fn_sync_meta_lead_intake_ad_names'\)/);
+
+  // 4. Both installed SQL migrations exist, enforce SECURITY DEFINER + service_role ACL, and match installed-after-baseline.json
+  const hist = JSON.parse(readRepo('supabase/history/installed-after-baseline.json'));
+  const byPath = new Map((hist.files || []).map((f) => [f.path, f]));
+  const expected = [
+    'supabase/migrations/20261221160901_meta_lead_ad_name_sync_rpcs.sql',
+    'supabase/migrations/20261221160937_meta_lead_intake_ad_name_backfill_and_sync_rpc.sql',
+  ];
+  for (const rel of expected) {
+    const sql = readRepo(rel);
+    assert.doesNotMatch(sql, /CREATE\s+OR\s+REPLACE\s+FUNCTION/i, `${rel} must use plain CREATE FUNCTION`);
+    assert.match(sql, /SECURITY DEFINER/);
+    assert.match(sql, /REVOKE ALL ON FUNCTION/);
+    const rec = byPath.get(rel);
+    assert.ok(rec, `${rel} must be recorded in supabase/history/installed-after-baseline.json`);
+    const actualSha = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, rel))).digest('hex');
+    assert.equal(rec.sha256, actualSha, `${rel} sha256 must match installed-after-baseline.json`);
+  }
+  const syncSql = readRepo(expected[1]);
+  assert.match(syncSql, /CREATE FUNCTION public\.fn_sync_meta_lead_intake_ad_names\(\)/);
+  assert.match(syncSql, /FROM smarter_private\.lead_contacts lc/);
+  assert.match(syncSql, /FROM public\.club_invite_ad_offer_map aom/);
+  assert.match(syncSql, /GRANT EXECUTE ON FUNCTION public\.fn_sync_meta_lead_intake_ad_names\(\) TO service_role/);
+});
+
+test('LAW: Promo funnel hardening — auth email sync, Welcome Promo copy, already_claimed queue reconciliation, low-wallet canary, cross-email lead link, and ad_offer_map auto-seed', async () => {
+  const {
+    chips25OfferLabel,
+    syncEmailVerifiedFromAuth,
+    buildAutoPayoutConfirmationEmail,
+    MIDWAY_PROMO_WALLET_WARN_THRESHOLD,
+  } = await import('../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+
+  // 1. Tailored Welcome Promo vs Bankroll Builder copy
+  assert.equal(chips25OfferLabel('facebook_welcome_default'), '25 Free Welcome Promo Chips');
+  assert.equal(chips25OfferLabel('meta_lead_intake'), '25 Free Bankroll Builder Chips');
+  assert.equal(chips25OfferLabel(null), '25 Free Bankroll Builder Chips');
+  const welcomeEmail = buildAutoPayoutConfirmationEmail({
+    offerType: 'chips25',
+    offerSource: 'facebook_welcome_default',
+    username: 'Black5sMatter',
+  });
+  assert.match(welcomeEmail.subject, /25 Free Welcome Promo Chips/);
+  assert.match(welcomeEmail.html, /25 Free Welcome Promo Chips/);
+  const bankrollEmail = buildAutoPayoutConfirmationEmail({
+    offerType: 'chips25',
+    offerSource: 'meta_lead_intake',
+    username: 'PlayerOne',
+  });
+  assert.match(bankrollEmail.subject, /25 Free Bankroll Builder Chips/);
+
+  // 2. syncEmailVerifiedFromAuth repairs profiles.email_verified when auth.users.email_confirmed_at is set
+  let syncedPatch = null;
+  const mockSb = {
+    auth: {
+      admin: {
+        async getUserById() {
+          return { data: { user: { id: 'u-1', email_confirmed_at: '2026-12-22T01:00:00Z' } } };
+        },
+      },
+    },
+    from(table) {
+      assert.equal(table, 'profiles');
+      return {
+        update(patch) {
+          syncedPatch = patch;
+          return { eq() { return { neq: async () => ({ error: null }) }; } };
+        },
+      };
+    },
+  };
+  assert.equal(await syncEmailVerifiedFromAuth(mockSb, 'u-1', { profileEmailVerified: false }), true);
+  assert.equal(syncedPatch?.email_verified, true);
+
+  // 3. Structural invariants in kingsClubAdOfferPayout.mjs & meta-leads.js
+  const payoutSrc = readRepo('src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+  assert.match(payoutSrc, /await syncEmailVerifiedFromAuth\(supabase, userId\)/);
+  assert.match(payoutSrc, /status === 'already_claimed'[\s\S]*?club_invite_ticket_queue/);
+  assert.match(payoutSrc, /\.in\('status', \['auto_issued', 'already_claimed'\]\)/);
+  assert.match(payoutSrc, /MidwayUnionPromoWalletLow/);
+  assert.equal(MIDWAY_PROMO_WALLET_WARN_THRESHOLD, 10000);
+  assert.match(payoutSrc, /update\(\{ matched_user_id: userId, matched_at:/);
+
+  const webhookSrc = readRepo('pages/api/webhooks/meta-leads.js');
+  assert.match(webhookSrc, /club_invite_ad_offer_map'\)\.upsert\([\s\S]*?ignoreDuplicates: true/);
+
+  // 4. V2 funnel upgrades: 15-min verify nudge, FirstHandPlayed CAPI, 7d dormant chips25 nudge,
+  //    low-chip reload prompt, verify-phone instant lobby redirect, and /api/health/signup metrics.
+  assert.match(payoutSrc, /const nudgeMinMs = 15 \* 60 \* 1000;/);
+  assert.match(payoutSrc, /eventName: 'FirstHandPlayed'/);
+  assert.match(payoutSrc, /kc-chips25-dormant-7d:/);
+  assert.match(payoutSrc, /type: 'kings_club_reload_ready'/);
+
+  const verifyPhoneSrc = readRepo('pages/hub/verify-phone.js');
+  assert.match(verifyPhoneSrc, /else if \(emailOfferUnlocked\?\.playUrl\) window\.location\.replace\(emailOfferUnlocked\.playUrl\)/);
+
+  const healthSignupSrc = readRepo('pages/api/health/signup.js');
+  assert.match(healthSignupSrc, /pendingPhoneVerify24h/);
+  assert.match(healthSignupSrc, /walletLowWarning/);
+
+  // 5. V3 funnel upgrades: in-app phone-verify unlock banner, 1-click Join Card admin buttons,
+  //    idempotent KingFish welcome Messenger DM, and hashed-PII Lookalike seed export.
+  const myOfferSrc = readRepo('pages/api/club-arena/my-pending-chip-offer.js');
+  assert.match(myOfferSrc, /requiresPhoneVerify: true/);
+  assert.match(myOfferSrc, /claimUrl: '\/hub\/verify-phone'/);
+
+  const bannerSrc = readRepo('src/components/seo/KingsClubOfferBanner.jsx');
+  assert.match(bannerSrc, /Verify Phone To Unlock/);
+  assert.match(bannerSrc, /Verify Phone & Unlock/);
+
+  const joinActionsSrc = readRepo('src/components/notifications/JoinNoticeActions.jsx');
+  assert.match(joinActionsSrc, /\/api\/admin\/host-ticket-action/);
+  assert.match(joinActionsSrc, /Mark Already Paid/);
+
+  const { openKingFishWelcomeThread, buildHighIntentLookalikeSeed } = await import('../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+  let insertedMsg = null;
+  const dmMock = {
+    async rpc(name) {
+      assert.equal(name, 'fn_get_or_create_conversation');
+      return { data: { success: true, conversation_id: 'conv-1', created: true }, error: null };
+    },
+    from(table) {
+      assert.equal(table, 'social_messages');
+      return {
+        select() { return this; },
+        eq() { return this; },
+        limit: async () => ({ data: [] }),
+        insert: async (row) => { insertedMsg = row; return { error: null }; },
+      };
+    },
+  };
+  const dmRes = await openKingFishWelcomeThread(dmMock, { userId: 'player-1', offerType: 'chips25', offerSource: 'facebook_welcome_default' });
+  assert.equal(dmRes.sent, true);
+  assert.match(insertedMsg?.content || '', /25 Free Welcome Promo Chips/);
+
+  const seedMock = {
+    from(table) {
+      if (table === 'club_invite_promo_offers') {
+        return {
+          select() { return this; },
+          eq() { return this; },
+          order() { return this; },
+          limit: async () => ({
+            data: [{ user_id: 'u-1', offer_type: 'chips25', email_sha256: 'ehash', phone_sha256: 'phash', claimed_at: '2026-12-22T01:00:00Z' }],
+          }),
+        };
+      }
+      return {
+        select() { return this; },
+        in() { return this; },
+        gte: async () => ({ data: [{ id: 'u-1', total_hands_played: 25 }] }),
+      };
+    },
+  };
+  const seed = await buildHighIntentLookalikeSeed(seedMock, { minHands: 10 });
+  assert.equal(seed.length, 1);
+  assert.equal(seed[0].email_sha256, 'ehash');
+  assert.equal(seed[0].hands_played, 25);
 });

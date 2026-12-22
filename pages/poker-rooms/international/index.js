@@ -233,6 +233,9 @@ export default function InternationalPokerGuidesIndexPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
               placeholder="Filter By City, Country, Series (EPT, WSOPE)..."
               aria-label="Filter International Poker Guides"
               style={styles.searchInput}
@@ -467,7 +470,7 @@ const styles = {
     border: '1px solid #2b4663',
     background: '#050811',
     color: '#f8fafc',
-    fontSize: 13.5,
+    fontSize: 16,
     minWidth: 0,
     width: 'min(280px, 100%)',
     maxWidth: '100%',

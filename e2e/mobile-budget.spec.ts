@@ -290,12 +290,11 @@ for (const route of ROUTES) {
         const rect = el.getBoundingClientRect();
         const frame = el.closest('.sp-header-frame')!;
         const frameRect = frame.getBoundingClientRect();
-        const brandRect = frame.querySelector('.sp-header-brand')!.getBoundingClientRect();
         return {
           name: el.getAttribute('aria-label'), width: rect.width, height: rect.height,
           left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
           centerY: rect.top + rect.height / 2,
-          brandCenterY: brandRect.top + brandRect.height / 2,
+          frameCenterY: frameRect.top + frameRect.height / 2,
           frameTop: frameRect.top, frameBottom: frameRect.bottom,
         };
       });
@@ -337,7 +336,7 @@ for (const route of ROUTES) {
       expect(target.right, `${route} header ${target.name} right edge`).toBeLessThanOrEqual(375);
       expect(target.top, `${route} header ${target.name} top edge`).toBeGreaterThanOrEqual(target.frameTop);
       expect(target.bottom, `${route} header ${target.name} bottom edge`).toBeLessThanOrEqual(target.frameBottom);
-      expect(Math.abs(target.centerY - target.brandCenterY), `${route} header ${target.name} moved to a second row`).toBeLessThan(1);
+      expect(Math.abs(target.centerY - target.frameCenterY), `${route} header ${target.name} moved to a second row`).toBeLessThan(1);
       if (index > 0) {
         expect(metrics.headerTargets[index - 1].right, `${route} adjacent header targets overlap`).toBeLessThanOrEqual(target.left + 0.5);
       }
@@ -364,12 +363,17 @@ for (const route of ROUTES) {
 
 // The approved presentation is shared by two live header owners. Exercise its
 // actual React markup in both membership states without a synthetic login.
-test('approved header has readable caption-free controls in one row at phone and desktop widths', async ({ page, baseURL }) => {
+test('approved header keeps labels, badges and artwork inside one row at phone and desktop widths', async ({ page, baseURL }) => {
   // Two membership states at every phone size and on both sides of the
   // compact-target and former stacking breakpoints, with a capture for each.
   test.setTimeout(90_000);
   const noop = () => undefined;
-  for (const width of [320, 360, 375, 390, 430, 498, 599, 600, 768, 840, 841, 896, 1280, 1440]) {
+  // Start at the server origin. Some WebKit builds reject the image
+  // requests from about:blank despite a base tag in the document.
+  const fixture = new URL('/__header_geometry__', baseURL || process.env.NEXT_PUBLIC_BASE_URL || 'http://127.0.0.1:3000').href;
+  await page.route(fixture, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+  await page.goto(fixture);
+  for (const width of [320, 360, 375, 390, 430, 498, 599, 600, 768, 810, 840, 841, 896, 1280, 1440, 1920, 2560]) {
     await page.setViewportSize({ width, height: 500 });
     for (const isVip of [false, true]) {
       const markup = renderToStaticMarkup(React.createElement(ApprovedHeaderSurface, {
@@ -377,12 +381,16 @@ test('approved header has readable caption-free controls in one row at phone and
         onBack: noop, onHub: noop, onProfile: noop, onWallet: noop,
         onVip: noop, onMessages: noop, onNotifications: noop,
         avatarSrc: '/images/global-header/header-default-avatar-192.62d36efb33.png',
-        isVip, unreadCount: 0, notificationCount: 0,
+        isVip, unreadCount: 100, notificationCount: 100,
       }));
       await page.setContent(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><base href="${baseURL || process.env.NEXT_PUBLIC_BASE_URL || 'http://127.0.0.1:3000'}"><style>body{margin:0;background:#000}</style></head><body>${markup}</body></html>`, { waitUntil: 'networkidle' });
+      await page.locator('.sp-header-avatar').evaluate((image: HTMLImageElement) => image.decode());
       const actions = page.locator('.sp-header-actions');
       await expect(actions.locator('button')).toHaveCount(isVip ? 5 : 4);
-      await expect(actions).toHaveText('');
+      const names = isVip ? [width < 600 ? 'Me' : 'Profile', 'Wallet', 'VIP'] : ['Profile', 'Wallet'];
+      await expect(page.locator('.sp-header-caption:visible, .sp-header-short-name:visible'))
+        .toHaveText(['Menu', ...names, 'Inbox', 'Alerts']);
+      await expect(actions.locator('.sp-header-badge')).toHaveText(['99+', '99+']);
       const geometry = await page.locator('.sp-header-frame').evaluate((frame) => {
         const bounds = (element: Element) => {
           const rect = element.getBoundingClientRect();
@@ -397,21 +405,34 @@ test('approved header has readable caption-free controls in one row at phone and
         const photo = avatar.getBoundingClientRect();
         const buttons = Array.from(frame.querySelectorAll('button')).map((button) => {
           const art = button.querySelector('.sp-header-nav-art, .sp-header-avatar-slot, .sp-header-icon')!;
-          return { ...bounds(button), name: button.getAttribute('aria-label'), art: bounds(art) };
+          const text = Array.from(button.querySelectorAll('.sp-header-caption, .sp-header-short-name, .sp-header-badge'))
+            .map(node => ({ ...bounds(node), badge: node.classList.contains('sp-header-badge'), text: node.textContent }))
+            .filter(box => box.width > 0);
+          return { ...bounds(button), name: button.getAttribute('aria-label'), art: bounds(art), text };
         });
         return {
-          ...rect, brand, avatarBorder: getComputedStyle(avatar).borderTopWidth,
+          ...rect, brand, wordmark: bounds(frame.querySelector('.sp-header-brand-art')!), avatarBorder: getComputedStyle(avatar).borderTopWidth,
           photoWidth: photo.width, photoHeight: photo.height, buttons,
           overflow: document.documentElement.scrollWidth - window.innerWidth,
         };
       });
       const state = `${width}px ${isVip ? 'VIP' : 'standard'}`;
       expect(geometry.width).toBe(width);
+      expect(Math.abs(geometry.height - Math.min(112, Math.max(68, width * 0.084)))).toBeLessThan(1);
+      if (width < 600) {
+        // Owner (2026-12-21): hide the middle Smarter.Poker wordmark on mobile.
+        expect(geometry.brand.width, `${state} wordmark must be hidden on mobile`).toBe(0);
+        expect(geometry.brand.height, `${state} wordmark must be hidden on mobile`).toBe(0);
+      } else {
+        expect(Math.abs((geometry.brand.left + geometry.brand.right) / 2 - width / 2)).toBeLessThan(1);
+        expect(geometry.wordmark.top, state).toBeGreaterThanOrEqual(geometry.brand.top - 0.5);
+        expect(geometry.wordmark.bottom, state).toBeLessThanOrEqual(geometry.brand.bottom + 0.5);
+        expect(Math.abs(geometry.brand.centerY - geometry.centerY), `${state} wordmark is vertically off-center`).toBeLessThan(1);
+      }
       expect(geometry.overflow, `${state} header causes sideways scrolling`).toBe(0);
       expect(geometry.avatarBorder).toBe('1px');
       expect(Math.abs(geometry.photoWidth - geometry.photoHeight)).toBeLessThan(0.5);
       expect(geometry.buttons).toHaveLength(isVip ? 8 : 7);
-      expect(Math.abs(geometry.brand.centerY - geometry.centerY), `${state} wordmark is vertically off-center`).toBeLessThan(1);
       for (const button of geometry.buttons) {
         expect(button.width, `${state} ${button.name} target width`).toBeGreaterThanOrEqual(width < 600 ? 24 : 44);
         expect(button.height, `${state} ${button.name} target height`).toBeGreaterThanOrEqual(44);
@@ -419,7 +440,18 @@ test('approved header has readable caption-free controls in one row at phone and
         expect(button.right, `${state} ${button.name} right edge`).toBeLessThanOrEqual(geometry.right);
         expect(button.top, `${state} ${button.name} top edge`).toBeGreaterThanOrEqual(geometry.top);
         expect(button.bottom, `${state} ${button.name} bottom edge`).toBeLessThanOrEqual(geometry.bottom);
-        expect(Math.abs(button.centerY - geometry.brand.centerY), `${state} ${button.name} moved to a second row`).toBeLessThan(1);
+        expect(Math.abs(button.centerY - geometry.centerY), `${state} ${button.name} moved to a second row`).toBeLessThan(1);
+        for (const text of button.text) {
+          const key = state + ' ' + button.name + ' ' + text.text;
+          expect(text.left, key + ' left edge').toBeGreaterThanOrEqual(button.left - 0.5);
+          expect(text.right, key + ' right edge').toBeLessThanOrEqual(button.right + 0.5);
+          expect(text.top, key + ' top edge').toBeGreaterThanOrEqual(button.top - 0.5);
+          expect(text.bottom, key + ' bottom edge').toBeLessThanOrEqual(button.bottom + 0.5);
+          if (!text.badge) {
+            expect(button.name).toContain(text.text);
+            expect(text.top, key + ' overlaps artwork').toBeGreaterThanOrEqual(button.art.bottom - 0.5);
+          }
+        }
         expect(button.art.width, `${state} ${button.name} artwork disappeared`).toBeGreaterThan(0);
         expect(button.art.height, `${state} ${button.name} artwork disappeared`).toBeGreaterThan(0);
         expect(button.art.left, `${state} ${button.name} artwork escapes its target`).toBeGreaterThanOrEqual(button.left - 0.5);
@@ -427,9 +459,17 @@ test('approved header has readable caption-free controls in one row at phone and
         expect(button.art.top, `${state} ${button.name} artwork escapes its target`).toBeGreaterThanOrEqual(button.top - 0.5);
         expect(button.art.bottom, `${state} ${button.name} artwork escapes its target`).toBeLessThanOrEqual(button.bottom + 0.5);
       }
-      // Keep the wordmark between the left controls and the profile too;
-      // checking buttons alone could miss a logo painted underneath them.
-      const orderedRegions = [...geometry.buttons.slice(0, 3), geometry.brand, ...geometry.buttons.slice(3)];
+      if (width < 600) {
+        // Owner (2026-12-21): Back and Hub must sit vertically even with the right-side icons on mobile.
+        const rightIconCenterY = geometry.buttons[3].art.centerY;
+        expect(Math.abs(geometry.buttons[1].art.centerY - rightIconCenterY), `${state} Back button vertically misaligned with right icons`).toBeLessThan(1.5);
+        expect(Math.abs(geometry.buttons[2].art.centerY - rightIconCenterY), `${state} Hub button vertically misaligned with right icons`).toBeLessThan(1.5);
+      }
+      // Keep the wordmark between the left controls and the profile on desktop;
+      // on mobile the wordmark is hidden so check button ordering directly.
+      const orderedRegions = width < 600
+        ? geometry.buttons
+        : [...geometry.buttons.slice(0, 3), geometry.brand, ...geometry.buttons.slice(3)];
       for (let index = 1; index < orderedRegions.length; index += 1) {
         expect(orderedRegions[index - 1].right, `${state} adjacent header controls or wordmark overlap`).toBeLessThanOrEqual(orderedRegions[index].left + 0.5);
       }

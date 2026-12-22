@@ -3,6 +3,7 @@ import { useAvatar } from '../contexts/AvatarContext';
 import {
   EMPTY_RECENT_WORLD_VISITS,
   readRecentWorldVisits,
+  recentWorldHeading,
   recordRecentWorldVisit,
   selectRecentWorldCards,
   subscribeRecentWorldVisits,
@@ -24,5 +25,6 @@ export function useRecentWorldVisits(availableIds) {
     [userId]
   );
 
-  return { cardIds: selectRecentWorldCards(recentIds, availableIds), recordVisit };
+  const cardIds = selectRecentWorldCards(recentIds, availableIds);
+  return { cardIds, heading: recentWorldHeading(cardIds, recentIds), recordVisit };
 }

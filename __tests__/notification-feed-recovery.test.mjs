@@ -80,6 +80,7 @@ async function fixture(file = 'pages/api/notifications/feed.js') {
     FEED_VISIBLE_TYPE_OR_FILTER,
     // 2026-12-17: turned-off notification types are left out in SQL (src/lib/notifications/turnedOff.mjs).
     ...(await import('../src/lib/notifications/turnedOff.mjs')),
+    ...(await import('../src/lib/notifications/operationalCopy.mjs')),
     // 2026-12-21: get-header-stats takes its cap from the budget its page also reads.
     ...(await import('../src/lib/requestPace/pacedRouteBudget.mjs')),
   };

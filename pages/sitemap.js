@@ -48,6 +48,94 @@ const CORE_HUB_LINKS = [
   { href: '/hub/club-arena', label: 'Poker Arena Private Online Clubs' },
   { href: '/hub/club-arena/help', label: 'Poker Arena Help Center' },
   { href: '/features/club-commander', label: 'Club Commander For Poker Room Operators' },
+  { href: '/club-commander', label: 'Club Commander Poker Room Software Hub' },
+  { href: '/club-commander/waitlist-software', label: 'Club Commander Waitlist Software' },
+  { href: '/club-commander/tournament-director-clock', label: 'Club Commander Tournament Clock Software' },
+  { href: '/club-commander/poker-room-displays', label: 'Club Commander TV Displays & Kiosks' },
+  { href: '/club-commander/comps-and-promotions', label: 'Club Commander Comps & High Hands' },
+  { href: '/club-commander/charity-and-social-clubs', label: 'Club Commander For Charity & Social Poker Clubs' },
+  { href: '/club-commander/pricing', label: 'Club Commander Software Pricing & Hardware ROI' },
+  { href: '/club-commander/vs-bravo-poker-live', label: 'Club Commander Vs. Bravo Poker Live' },
+  { href: '/club-commander/vs-pokeratlas-tablecaptain', label: 'Club Commander Vs. PokerAtlas TableCaptain' },
+  { href: '/club-commander/embeds', label: 'Club Commander Free Poker Room Website Embeds' },
+  { href: '/club-commander/room-audit', label: 'Club Commander Free Poker Room Discoverability Audit' },
+  { href: '/club-commander/blind-structures', label: 'Free Printable Poker Tournament Blind Structure Sheets' },
+  { href: '/club-commander/payout-structures', label: 'Free Printable Poker Tournament Payout Structures' },
+  { href: '/club-commander/2027-cardroom-benchmark', label: '2027 U.S. Cardroom Operations & Waitlist Benchmark Report' },
+  { href: '/club-commander/international', label: 'International & Canadian Poker Room Management Software' },
+  { href: '/club-commander/demo', label: 'Club Commander Live Interactive Browser Demo' },
+  { href: '/club-commander/templates', label: 'Free Printable Poker Room Operator Templates & Checklists' },
+  { href: '/club-commander/badges', label: 'Free Verified Poker Room & Club Commander Website Badges' },
+  { href: '/club-commander/compare', label: 'Club Commander Vs. Bravo & TableCaptain Comparison Matrix' },
+  { href: '/club-commander/startup-cost-calculator', label: 'Poker Room & Social Club Startup Cost Calculator' },
+  { href: '/club-commander/hardware-guide', label: 'Club Commander Tablet & Smart TV Hardware Guide' },
+  { href: '/club-commander/qr-posters', label: 'Free Print-Ready Poker Room Waitlist QR Posters' },
+  { href: '/club-commander/api-docs', label: 'Club Commander Enterprise API & Open Dataset Docs' },
+  { href: '/club-commander/global/toronto', label: 'Toronto & Ontario Poker Room Software' },
+  { href: '/club-commander/global/montreal', label: 'Montreal & Quebec Poker Room Software' },
+  { href: '/club-commander/global/calgary', label: 'Calgary & Alberta Poker Room Software' },
+  { href: '/club-commander/global/vancouver', label: 'Vancouver & BC Poker Room Software' },
+  { href: '/club-commander/global/london', label: 'London & UK Casino Poker Room Software' },
+  { href: '/club-commander/global/manchester', label: 'Manchester & Northern UK Poker Software' },
+  { href: '/club-commander/global/dublin', label: 'Dublin & Ireland Poker Club Software' },
+  { href: '/club-commander/global/sydney', label: 'Sydney & Australia Poker Room Software' },
+  { href: '/poker-rooms/near-airport', label: 'Poker Rooms Near Major U.S. Airports (12 Hubs)' },
+  { href: '/poker-rooms/near-airport/las', label: 'Poker Rooms Near Las Vegas Airport (LAS)' },
+  { href: '/poker-rooms/near-airport/lax', label: 'Poker Cardrooms Near Los Angeles Airport (LAX)' },
+  { href: '/poker-rooms/near-airport/dfw', label: 'Texas Poker Clubs Near DFW Airport' },
+  { href: '/poker-rooms/near-airport/aus', label: 'Poker Clubs Near Austin Airport (AUS)' },
+  { href: '/poker-rooms/near-airport/iah', label: 'Houston Poker Clubs Near IAH Airport' },
+  { href: '/poker-rooms/near-airport/mia', label: 'Poker Rooms Near Miami Airport (MIA)' },
+  { href: '/poker-rooms/near-airport/fll', label: 'Poker Rooms Near Fort Lauderdale Airport (FLL)' },
+  { href: '/poker-rooms/near-airport/tpa', label: 'Poker Rooms Near Tampa Airport (TPA)' },
+  { href: '/poker-rooms/near-airport/phx', label: 'Poker Rooms Near Phoenix Airport (PHX)' },
+  { href: '/poker-rooms/near-airport/ord', label: 'Poker Rooms Near Chicago O Hare Airport (ORD)' },
+  { href: '/poker-rooms/near-airport/dtw', label: 'Poker Rooms Near Detroit Airport (DTW)' },
+  { href: '/poker-rooms/near-airport/phl', label: 'Poker Rooms Near Philadelphia Airport (PHL)' },
+  { href: '/poker-rooms/24-hour', label: '24-Hour & Late-Night U.S. Poker Rooms' },
+  { href: '/poker-rooms/texas-time-rake-clubs', label: 'Texas Hourly Seat-Fee & No-Rake Poker Clubs' },
+  { href: '/club-commander/migrate-from-bravo-poker-live', label: 'Migrate From Bravo Poker Live To Club Commander' },
+  { href: '/club-commander/migrate-from-pokeratlas-tablecaptain', label: 'Migrate From PokerAtlas TableCaptain To Club Commander' },
+  { href: '/club-commander/dealer-management-software', label: 'Club Commander Dealer Shift & Rotation Software' },
+  { href: '/club-commander/home-game-and-league-software', label: 'Club Commander Free Poker League & Home Game Software' },
+  { href: '/club-commander/states/texas', label: 'Texas Poker Club Management Software' },
+  { href: '/club-commander/states/florida', label: 'Florida Cardroom Management Software' },
+  { href: '/club-commander/states/california', label: 'California Cardroom Management Software' },
+  { href: '/club-commander/states/nevada', label: 'Nevada & Las Vegas Poker Room Software' },
+  { href: '/club-commander/cities/las-vegas', label: 'Las Vegas Casino Poker Room Software' },
+  { href: '/club-commander/cities/austin', label: 'Austin Social Poker Club Software' },
+  { href: '/club-commander/cities/houston', label: 'Houston Card House & Poker Club Software' },
+  { href: '/club-commander/cities/los-angeles', label: 'Los Angeles Cardroom Operations Software' },
+  { href: '/club-commander/cities/miami', label: 'Miami & South Florida Poker Room Software' },
+  { href: '/club-commander/cities/tampa', label: 'Tampa Bay Cardroom Management Software' },
+  { href: '/club-commander/cities/dallas', label: 'Dallas-Fort Worth Poker Club Software' },
+  { href: '/club-commander/cities/san-antonio', label: 'San Antonio Card House Software' },
+  { href: '/club-commander/cities/detroit', label: 'Detroit Casino & Charity Poker Software' },
+  { href: '/club-commander/cities/atlantic-city', label: 'Atlantic City Casino Poker Room Software' },
+  { href: '/club-commander/states/arizona', label: 'Arizona & Phoenix Poker Room Software' },
+  { href: '/club-commander/states/washington', label: 'Washington Cardroom Management Software' },
+  { href: '/club-commander/states/oregon', label: 'Oregon & Portland Poker Club Software' },
+  { href: '/club-commander/cities/phoenix', label: 'Phoenix Casino Poker Room Software' },
+  { href: '/club-commander/cities/san-diego', label: 'San Diego Cardroom Operations Software' },
+  { href: '/club-commander/cities/bay-area', label: 'Bay Area & San Jose Cardroom Software' },
+  { href: '/club-commander/cities/orlando', label: 'Orlando Poker Room Management Software' },
+  { href: '/club-commander/cities/jacksonville', label: 'Jacksonville Cardroom Operations Software' },
+  { href: '/club-commander/cities/chicago', label: 'Chicago Charity Poker Room Software' },
+  { href: '/club-commander/cities/philadelphia', label: 'Philadelphia Casino Poker Room Software' },
+  { href: '/club-commander/cities/pittsburgh', label: 'Pittsburgh Poker Room Management Software' },
+  { href: '/club-commander/cities/columbus', label: 'Columbus Social Poker Club Software' },
+  { href: '/club-commander/cities/cleveland', label: 'Cleveland Poker Room Operations Software' },
+  { href: '/club-commander/cities/cincinnati', label: 'Cincinnati Tri-State Poker Room Software' },
+  { href: '/club-commander/cities/oklahoma-city', label: 'Oklahoma City Casino Poker Software' },
+  { href: '/club-commander/cities/tulsa', label: 'Tulsa Casino Poker Room Software' },
+  { href: '/club-commander/cities/seattle', label: 'Seattle Cardroom Operations Software' },
+  { href: '/club-commander/cities/portland', label: 'Portland Social Poker Club Software' },
+  { href: '/es/club-commander', label: 'Club Commander En Espanol (Salas De Poker)' },
+  { href: '/pt/club-commander', label: 'Club Commander Em Portugues (Clubes De Poker)' },
+  { href: '/daily-tournaments/tonight', label: 'Poker Tournaments Tonight Near Me' },
+  { href: '/daily-tournaments/plo', label: 'Daily PLO Poker Tournaments' },
+  { href: '/daily-tournaments/guaranteed', label: 'Guaranteed Daily Poker Tournaments' },
+  { href: '/daily-tournaments/seniors', label: 'Senior Poker Tournaments (50+)' },
   { href: '/hub/commander', label: 'Club Commander For Players' },
   { href: '/hub/commander/faq', label: 'Club Commander FAQ' },
   { href: '/hub/commander/venues', label: 'Live Poker Rooms' },
@@ -214,6 +302,9 @@ export async function getStaticProps() {
   };
 }
 
+const isClubArenaHref = (href) =>
+  typeof href === 'string' && (href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(href));
+
 function SitemapSection({ title, items }) {
   return (
     <section style={{ marginBottom: 32, padding: 22, background: '#0d1f33', border: '1px solid #2b4663', borderRadius: 0 }}>
@@ -232,9 +323,15 @@ function SitemapSection({ title, items }) {
       >
         {items.map((item) => (
           <li key={item.href} style={{ fontSize: 13.5, lineHeight: 1.5 }}>
-            <Link prefetch={false} href={item.href} style={{ color: '#38bdf8', textDecoration: 'none' }}>
-              {item.label}
-            </Link>
+            {isClubArenaHref(item.href) ? (
+              <a href={item.href} style={{ color: '#38bdf8', textDecoration: 'none' }}>
+                {item.label}
+              </a>
+            ) : (
+              <Link prefetch={false} href={item.href} style={{ color: '#38bdf8', textDecoration: 'none' }}>
+                {item.label}
+              </Link>
+            )}
           </li>
         ))}
       </ul>

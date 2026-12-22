@@ -72,12 +72,12 @@ export default async function handler(req, res) {
       }
 
       const ip = getClientIp(req);
-      const throttled = isRateLimited(ip);
-
-      // Writes still get a hard 429 - that is the actual abuse surface.
-      if (throttled && req.method !== 'GET') {
-          return res.status(429).json({ error: 'Too many requests' });
-      }
+      // A write is counted once, by applyRateLimit above (2026-12-21). This
+      // per-address counter used to count it a second time, at 10 a minute on
+      // the leftmost forwarded address, so it refused first: people sharing
+      // one network were refused at 10 while the shared limiter allowed 30,
+      // and a made-up forwarded header walked past it. It now counts reads only.
+      const throttled = req.method === 'GET' && isRateLimited(ip);
 
       // GET must NOT 429. This limiter is keyed on x-forwarded-for at
       // 10 req/min, and every Club Arena page load calls this endpoint - so

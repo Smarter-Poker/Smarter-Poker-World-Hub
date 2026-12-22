@@ -1,10 +1,11 @@
+import layout from '../../../../../src/components/home-games/HomeGameManagement.module.css';
 import HomeAnnouncement from '../../../../../src/components/home-games/HomeAnnouncement';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import { ArrowLeft, Users, Shield, ShieldAlert, BadgeInfo, MessageSquare, Megaphone, Loader2, UserX } from 'lucide-react';
 import { useRequireAuth, getAccessToken } from '../../../../../src/lib/authUtils';
-import { toast } from 'react-hot-toast';
+import { toast } from '../../../../../src/stores/toastStore';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
 import CasinoActionDialog from '../../../../../src/components/poker-near-me/CasinoActionDialog';
 
@@ -37,8 +38,15 @@ function normalizeRosterMember(row) {
 export default function HomeGameRosterPage() {
   const router = useRouter();
   const { id } = router.query;
-  const { checking } = useRequireAuth(`/hub/commander/home-games/${id}/roster`);
+  const { user, checking } = useRequireAuth(`/hub/commander/home-games/${id}/roster`);
   
+  return <Roster key={JSON.stringify([id, user?.id])} id={id} checking={checking} viewerId={user?.id} />;
+}
+
+function Roster({ id, checking, viewerId }) {
+  const router = useRouter();
+  const read = useRef(null);
+  const [loadError, setLoadError] = useState(false);
   const [group, setGroup] = useState(null);
   const [roster, setRoster] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -48,25 +56,27 @@ export default function HomeGameRosterPage() {
 
   const fetchRoster = useCallback(async () => {
     if (!id) return;
+    read.current?.abort();
+    const controller = new AbortController();
+    read.current = controller;
+    setLoading(true);
+    setLoadError(false);
     try {
       const token = getAccessToken();
       const headers = { Authorization: `Bearer ${token}` };
 
-      // Load group to ensure admin/host check
-      const groupRes = await fetch(`/api/commander/home-games/groups/${id}`, { headers });
+      const options = { headers, signal: controller.signal };
+      const groupRes = await fetch(`/api/commander/home-games/groups/${id}`, options);
       const groupData = await groupRes.json();
-      const g = groupData.group || groupData.data?.group;
-      
-      setGroup(g);
+      const g = groupData?.group || groupData?.data?.group;
+      if (!groupRes.ok || groupData?.error || groupData?.success === false || g?.id !== id) throw new Error('Group Unavailable');
 
-      // Note: host_id check below is best-effort client-side - the roster API
-      // enforces admin/host ownership server-side and returns 403 if not authorized.
-
-      const res = await fetch(`/api/commander/home-games/groups/${id}/roster`, { headers });
-      if (!res.ok) throw new Error('Not Authorized');
-      
+      // The roster endpoint authorizes access independently of the public group.
+      const res = await fetch(`/api/commander/home-games/groups/${id}/roster`, options);
       const data = await res.json();
-      if (data.success) {
+      if (!res.ok || data?.success !== true || data.error || !Array.isArray(data.roster)) throw new Error('Roster Unavailable');
+      if (!controller.signal.aborted) {
+        setGroup(g);
         // Sort roster
         const roleWeight = { owner: 4, host: 4, admin: 3, core: 2, member: 1, follower: 0 };
         const sorted = (data.roster || []).map(normalizeRosterMember).sort((a, b) => {
@@ -82,25 +92,24 @@ export default function HomeGameRosterPage() {
         setRoster(sorted);
       }
     } catch (err) {
-      toast.error('Failed To Load Roster Or Access Denied');
-      router.push(`/hub/commander/home-games/${id}`);
+      if (!controller.signal.aborted) setLoadError(true);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [id, router]);
+  }, [id]);
 
   useEffect(() => {
-    if (router.isReady && !checking) {
-      // BUG FIX #21: Removed window.supabaseUser bail - this caused the page
-      // to silently get stuck in a loading state if supabaseUser wasn't hydrated
-      // before router.isReady fired. All actual auth is enforced server-side
-      // (the roster API returns 403 if caller isn't admin/host). Safe to proceed.
-      fetchRoster();
-    }
+    if (router.isReady && !checking) fetchRoster();
+    return () => read.current?.abort();
   }, [router.isReady, checking, fetchRoster]);
 
+  const dmBusy = useRef(false);
+  const [messaging, setMessaging] = useState(false);
   async function handleStartDm(targetUserId) {
-    if (!targetUserId) return;
+    if (!targetUserId || targetUserId === viewerId || dmBusy.current) return;
+    dmBusy.current = true;
+    setMessaging(true);
+    const origin = router.asPath;
     try {
       const token = await getAccessToken();
       const res = await fetch(`/api/commander/home-games/groups/${id}/dm-player`, {
@@ -118,13 +127,18 @@ export default function HomeGameRosterPage() {
         body: JSON.stringify({ target_user_id: targetUserId })
       });
       const data = await res.json();
-      if (data.success && data.dm_url) {
-        router.push(data.dm_url);
-      } else {
-        toast.error(data.error?.message || data.error || 'Failed To Start Message');
+      if (router.asPath !== origin) return;
+      if (!res.ok || data?.success !== true || data.error || typeof data.dm_url !== 'string' ||
+          !/^\/hub\/messenger\?conversation=[^&?#\s]+$/.test(data.dm_url)) {
+        toast.error(typeof data?.error === 'string' ? data.error : 'Failed To Start Message');
+        return;
       }
-    } catch (err) {
+      await router.push(data.dm_url);
+    } catch {
       toast.error('Failed To Start Message');
+    } finally {
+      dmBusy.current = false;
+      setMessaging(false);
     }
   }
 
@@ -141,16 +155,17 @@ export default function HomeGameRosterPage() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ member_id: normalizedMemberId })
       });
-      if (res.ok) {
+      const data = await res.json();
+      if (res.ok && data?.success === true && !data.error) {
         toast.success('Player Removed');
-        fetchRoster();
       } else {
-        const data = await res.json().catch(() => null);
-        toast.error(data?.error?.message || data?.error || 'Failed To Remove Player');
+        toast.error(typeof data?.error === 'string' ? data.error : 'Removal Unconfirmed. Check The Roster.');
       }
-    } catch (err) {
-      toast.error('Failed To Remove Player');
+    } catch {
+      toast.error('Removal Unconfirmed. Check The Roster.');
     }
+    // Read back even after a lost acknowledgement. Never replay a deletion.
+    if (!read.current?.signal.aborted) await fetchRoster();
   }
 
   function requestRemove(memberId, displayName) {
@@ -176,6 +191,20 @@ export default function HomeGameRosterPage() {
     );
   }
 
+  if (loadError) {
+    return (
+      <CommanderPageShell>
+        <main className="cmd-page p-4">
+          <section className="cmd-panel p-4 grid gap-3">
+            <h1 role="alert" className="text-lg font-bold">Could Not Load Roster</h1>
+            <button className="cmd-btn cmd-btn-primary min-h-11" onClick={fetchRoster}>Try Again</button>
+            <button className="cmd-btn min-h-11" onClick={() => router.push(`/hub/commander/home-games/${id}`)}>Back To Group</button>
+          </section>
+        </main>
+      </CommanderPageShell>
+    );
+  }
+
   return (
     <CommanderPageShell>
     <>
@@ -187,7 +216,7 @@ export default function HomeGameRosterPage() {
             <span>Back</span>
           </button>
         </div>
-        <header className="cmd-header-bar sticky top-0 z-40">
+        <header className="cmd-header-bar hg-group-header sticky top-0 z-40">
           <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div>
@@ -196,32 +225,33 @@ export default function HomeGameRosterPage() {
               </div>
             </div>
             <button
+              aria-label="Announce"
               onClick={() => setShowAnnounce(true)}
               className="cmd-btn cmd-btn-primary px-4 py-2 flex items-center gap-2"
             >
               <Megaphone className="w-4 h-4" />
-              <span className="hidden sm:inline">Announce</span>
+              <span>Announce</span>
             </button>
           </div>
         </header>
 
         <main className="max-w-6xl mx-auto px-4 py-6">
-          <div className="cmd-panel overflow-x-auto">
-            <table className="w-full min-w-[800px] text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[#445E77] text-sm text-[#9FB3C8]">
-                  <th className="p-4 font-medium">Player</th>
-                  <th className="p-4 font-medium">Badge</th>
-                  <th className="p-4 font-medium">Status</th>
-                  <th className="p-4 font-medium">Last Attended</th>
-                  <th className="p-4 font-medium text-center">Notifications</th>
-                  <th className="p-4 font-medium text-right">Actions</th>
+          <div className={`cmd-panel ${layout.roster}`}>
+            <table role="table" aria-label="Group Roster" className="w-full text-left border-collapse">
+              <thead role="rowgroup">
+                <tr role="row" className="border-b border-[#445E77] text-sm text-[#9FB3C8]">
+                  <th role="columnheader" className="p-4 font-medium">Player</th>
+                  <th role="columnheader" className="p-4 font-medium">Badge</th>
+                  <th role="columnheader" className="p-4 font-medium">Status</th>
+                  <th role="columnheader" className="p-4 font-medium">Last Attended</th>
+                  <th role="columnheader" className="p-4 font-medium text-center">Notifications</th>
+                  <th role="columnheader" className="p-4 font-medium text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#445E77]">
+              <tbody role="rowgroup" className="divide-y divide-[#445E77]">
                 {roster.map(p => (
-                  <tr key={p.user_id || p.member_id} className={`hover:bg-[#132240]/50 transition-colors ${p.status === 'banned' ? 'opacity-50' : ''}`}>
-                    <td className="p-4">
+                  <tr role="row" key={p.user_id || p.member_id} className={`hover:bg-[#132240]/50 transition-colors ${p.status === 'banned' ? 'opacity-50' : ''}`}>
+                    <td role="cell" data-label="Player" className="p-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full bg-[#1A2C4D] flex items-center justify-center overflow-hidden shrink-0">
                           {p.avatar_url ? (
@@ -230,35 +260,35 @@ export default function HomeGameRosterPage() {
                             <Users className="w-5 h-5 text-[#9FB3C8]" />
                           )}
                         </div>
-                        <span className="font-medium text-white whitespace-nowrap">{p.display_name || 'Member'}</span>
+                        <span className="font-medium text-white min-w-0">{p.display_name || 'Member'}</span>
                       </div>
                     </td>
-                    <td className="p-4">
+                    <td role="cell" data-label="Badge" className="p-4">
                       {['owner', 'host'].includes(p.role?.toLowerCase()) && <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded bg-[#22D3EE]/10 text-[#22D3EE]"><Shield className="w-3 h-3" /> Host</span>}
                       {p.role?.toLowerCase() === 'admin' && <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded bg-[#22D3EE]/10 text-[#22D3EE]"><ShieldAlert className="w-3 h-3" /> Admin</span>}
                       {p.role?.toLowerCase() === 'core' && <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded bg-[#5AA9FF]/10 text-[#5AA9FF]">Core</span>}
                       {['member', 'follower'].includes(p.role?.toLowerCase()) && <span className="text-sm text-[#9FB3C8] capitalize">{p.role}</span>}
                     </td>
-                    <td className="p-4 capitalize">
+                    <td role="cell" data-label="Status" className="p-4 capitalize">
                       {p.status === 'banned' ? <span className="text-[#EF4444] font-medium border border-[#EF4444]/30 px-2 py-1 rounded">Banned</span> : <span className="text-[#86DAFF]">{p.status}</span>}
                     </td>
-                    <td className="p-4 text-sm text-[#BAC5D6]">
+                    <td role="cell" data-label="Last Attended" className="p-4 text-sm text-[#BAC5D6]">
                       {p.last_attended_date ? new Date(p.last_attended_date).toLocaleDateString() : 'Never'}
                     </td>
-                    <td className="p-4 text-center">
+                    <td role="cell" data-label="Notifications" className="p-4 text-center">
                       <span className={`text-xs px-2 py-1 rounded ${p.notifications_enabled !== false ? 'bg-[#86DAFF]/10 text-[#86DAFF]' : 'bg-[#EF4444]/10 text-[#EF4444]'}`}>
                         {p.notifications_enabled !== false ? 'ON' : 'OFF'}
                       </span>
                     </td>
-                    <td className="p-4">
+                    <td role="cell" data-label="Actions" className="p-4">
                       <div className="flex justify-end gap-2">
-                        {p.user_id && (
-                          <button onClick={() => handleStartDm(p.user_id)} className="p-2 bg-[#1A2C4D] rounded text-[#22D3EE] hover:bg-[#2A416F] transition-colors" title="Message">
+                        {p.user_id && p.user_id !== viewerId && (
+                          <button disabled={messaging || removing} onClick={() => handleStartDm(p.user_id)} className="p-2 bg-[#1A2C4D] rounded text-[#22D3EE] hover:bg-[#2A416F] transition-colors" title="Message" aria-label={`Message ${p.display_name || 'Member'}`}>
                             <MessageSquare className="w-4 h-4" />
                           </button>
                         )}
-                        {p.can_remove && p.member_id && (
-                          <button onClick={() => requestRemove(p.member_id, p.display_name)} className="p-2 bg-[#1A2C4D] rounded text-[#EF4444] hover:bg-[#EF4444]/20 transition-colors" title="Remove">
+                        {p.can_remove && p.member_id && p.user_id !== viewerId && (
+                          <button disabled={messaging || removing} onClick={() => requestRemove(p.member_id, p.display_name)} className="p-2 bg-[#1A2C4D] rounded text-[#EF4444] hover:bg-[#EF4444]/20 transition-colors" title="Remove" aria-label={`Remove ${p.display_name || 'Member'}`}>
                             <UserX className="w-4 h-4" />
                           </button>
                         )}
@@ -267,8 +297,8 @@ export default function HomeGameRosterPage() {
                   </tr>
                 ))}
                 {roster.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="p-8 text-center text-[#9FB3C8]">No Players In Roster</td>
+                  <tr role="row">
+                    <td role="cell" colSpan={6} className="p-8 text-center text-[#9FB3C8]">No Players In Roster</td>
                   </tr>
                 )}
               </tbody>

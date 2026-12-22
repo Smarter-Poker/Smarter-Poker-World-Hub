@@ -72,7 +72,12 @@ import {
 // God-Mode Stack
 import supabase from '../../src/lib/supabase';
 import useTrainingBus from '../../src/hooks/useTrainingBus';
-import { broadcastSync, listenBroadcast } from '../../src/lib/broadcastSync';
+import { broadcastSync, listenBroadcast, BROADCAST_TAB_ID } from '../../src/lib/broadcastSync';
+import { subscribeResilientRealtimeChannel } from '../../src/lib/walletRealtimeResilience.mjs';
+import {
+  createWalletSyncEnvelope,
+  evaluateWalletSyncMessage,
+} from '../../src/lib/walletBalanceAuthority.mjs';
 import {
   ensureAuthReady,
   getAccessToken,
@@ -888,6 +893,7 @@ export default function DiamondStorePage({
   // is easy to miss entirely. `pending` also carries the idempotency key so a
   // double-tap on Confirm reuses one key instead of minting a second purchase.
   const [pendingSpend, setPendingSpend] = useState(null);
+  const [pendingBankrollChallengeVip, setPendingBankrollChallengeVip] = useState(null);
   const [vipDiamondRecovery, setVipDiamondRecovery] = useState(EMPTY_COMMERCE_RECOVERY);
   const [diamondMultiplier, setDiamondMultiplier] = useState(1.0);
   const [checkoutReturn, setCheckoutReturn] = useState(null);
@@ -920,6 +926,8 @@ export default function DiamondStorePage({
   const [changeCard, setChangeCard] = useState(null);
   const recoverVipRef = useRef(null);
   const stopVerification = useRef(null);
+  const vipConfirmedSessionRef = useRef(null);
+  const vipConfirmInFlightRef = useRef(null);
   const vipCardAttemptRef = useRef(0);
   const vipCardAbortRef = useRef(null);
   const vipDiamondAttemptRef = useRef(0);
@@ -1041,6 +1049,7 @@ export default function DiamondStorePage({
     }
     setFoundCheckout(previous => previous?.owner === committedStoreAccountId ? previous : null);
     setPendingSpend(null);
+    setPendingBankrollChallengeVip(null);
     setVipDiamondRecovery(EMPTY_COMMERCE_RECOVERY);
   }, [authInitializing, committedStoreAccountId, contextUser, setStoreProcessing]);
 
@@ -1079,6 +1088,14 @@ export default function DiamondStorePage({
   const [clubShopSubTab, setClubShopSubTab] = useState('store');
   const [clubShopClubId, setClubShopClubId] = useState(null);
   const [clubShopRole, setClubShopRole] = useState('player');
+  const prevClubShopTabKeyRef = useRef(`${activeTab}|store`);
+  useEffect(() => {
+    const nextKey = `${activeTab}|${clubShopSubTab}`;
+    if (prevClubShopTabKeyRef.current !== nextKey) {
+      prevClubShopTabKeyRef.current = nextKey;
+      setClubShopSearch('');
+    }
+  }, [activeTab, clubShopSubTab]);
   const [clubShopSuccess, setClubShopSuccess] = useState(null);
   const [clubShopSortMode, setClubShopSortMode] = useState('newest');
   // On a statically optimized wrapper route the query is EMPTY for the first
@@ -1133,9 +1150,14 @@ export default function DiamondStorePage({
   const clubShopAdminActionAttemptRef = useRef(0);
   const clubShopSuccessTimerRef = useRef(null);
   const pendingSpendDialogRef = useRef(null);
+  const pendingBankrollChallengeDialogRef = useRef(null);
   const clubShopDialogRef = useRef(null);
   const clubShopDeleteDialogRef = useRef(null);
   const dismissPendingSpend = useCallback(() => setPendingSpend(null), []);
+  const dismissPendingBankrollChallengeVip = useCallback(
+    () => setPendingBankrollChallengeVip(null),
+    []
+  );
   const dismissClubShopDialog = useCallback(() => setClubShopBuyTarget(null), []);
   const dismissClubShopDeleteDialog = useCallback(() => {
     if (!clubShopAdminActionRef.current) setClubShopDeleteTarget(null);
@@ -1313,6 +1335,12 @@ export default function DiamondStorePage({
   }, [committedStoreAccountId, routeClubId, router.isReady, setClubShopAdminAction]);
 
   useDialogFocus(!!pendingSpend, pendingSpendDialogRef, dismissPendingSpend, isProcessing);
+  useDialogFocus(
+    !!pendingBankrollChallengeVip,
+    pendingBankrollChallengeDialogRef,
+    dismissPendingBankrollChallengeVip,
+    isProcessing
+  );
   useDialogFocus(!!clubShopBuyTarget, clubShopDialogRef, dismissClubShopDialog, clubShopProcessing);
   useDialogFocus(
     !!clubShopDeleteTarget,
@@ -1349,6 +1377,110 @@ export default function DiamondStorePage({
     // /hub/club-shop, which resolves a DIFFERENT club.
     router.replace(withLegacyTabQuery(TAB_ROUTES[tab], router.query));
   }, [router.isReady, initialTab, router.query]);
+
+  // Synchronous VIP return confirmation: when a member returns to the VIP tab
+  // with a fresh Stripe session_id (or a recovered VIP receipt session), confirm
+  // and project the subscription + rewards immediately so UI activation does not
+  // wait on webhook delivery lag.
+  const vipIntroRefresh = vipIntro.refresh;
+  useEffect(() => {
+    if (!router.isReady || activeTab !== 'vip') return undefined;
+    const rawSuccess = Array.isArray(router.query.success)
+      ? router.query.success[0]
+      : router.query.success;
+    const candidateSession = recoveredVipId
+      || (!lookupOwnsReturn && rawSuccess === 'true' ? returnSession : null);
+    if (typeof candidateSession !== 'string' || !STRIPE_CHECKOUT_SESSION_ID_RE.test(candidateSession)) {
+      return undefined;
+    }
+    if (vipConfirmedSessionRef.current === candidateSession) return undefined;
+    if (vipConfirmInFlightRef.current === candidateSession) return undefined;
+
+    const expectedAccountId = user?.id || getAuthUser()?.id || null;
+    if (!expectedAccountId || (user?.id && expectedAccountId !== user.id)) return undefined;
+
+    vipConfirmInFlightRef.current = candidateSession;
+    let cancelled = false;
+    let freezeRetryTimer = null;
+    const controller = new AbortController();
+
+    const runConfirm = async (attempt = 0) => {
+      try {
+        const verifiedAuth = await getVerifiedCheckoutAuthorization(expectedAccountId, {
+          signal: controller.signal,
+        }).catch(() => null);
+        const bearerToken = verifiedAuth?.accessToken || getAccessToken();
+        if (!bearerToken || cancelled || controller.signal.aborted) return;
+
+        const response = await boundedCommerceFetch(
+          '/api/store/vip/confirm-checkout',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${bearerToken}`,
+            },
+            body: JSON.stringify({ sessionId: candidateSession }),
+            signal: controller.signal,
+          },
+          CHECKOUT_STATUS_REQUEST_TIMEOUT_MS
+        );
+        const body = await response.json().catch(() => null);
+        if (cancelled || controller.signal.aborted) return;
+        if (response.status === 503 && body?.deferred && attempt === 0) {
+          const retryHeader = Number(response.headers?.get?.('Retry-After'));
+          const retryDelayMs = Number.isFinite(retryHeader) && retryHeader > 0
+            ? Math.min(retryHeader * 1000, 15000)
+            : 5000;
+          freezeRetryTimer = window.setTimeout(() => {
+            if (!cancelled && !controller.signal.aborted) runConfirm(1);
+          }, retryDelayMs);
+          return;
+        }
+        if (response.status === 400 || response.status === 404) {
+          vipConfirmedSessionRef.current = candidateSession;
+          return;
+        }
+        if (!response.ok || !body?.success || !body.confirmed) return;
+        if (getAuthUser()?.id !== expectedAccountId) return;
+        vipConfirmedSessionRef.current = candidateSession;
+        broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
+        try { window.dispatchEvent(new CustomEvent('vip-status-changed')); } catch (_) { /* no window */ }
+        vipIntroRefresh();
+        setCheckoutVerificationAttempt((prev) => prev + 1);
+      } catch (_) {
+        // Non-fatal: the checkout-status verification poll and Stripe webhook
+        // continue independently if synchronous confirmation is unavailable.
+      } finally {
+        if (vipConfirmInFlightRef.current === candidateSession && !freezeRetryTimer) {
+          vipConfirmInFlightRef.current = null;
+        }
+      }
+    };
+
+    runConfirm(0);
+
+    return () => {
+      cancelled = true;
+      if (freezeRetryTimer) {
+        window.clearTimeout(freezeRetryTimer);
+        freezeRetryTimer = null;
+      }
+      if (vipConfirmInFlightRef.current === candidateSession) {
+        vipConfirmInFlightRef.current = null;
+      }
+      controller.abort();
+    };
+  }, [
+    activeTab,
+    lookupOwnsReturn,
+    recoveredVipId,
+    returnSession,
+    router.isReady,
+    router.query.success,
+    user?.id,
+    vipIntroRefresh,
+  ]);
 
   // A Stripe return URL is only a transport signal. `success=true` is never
   // trusted on its own: the server retrieves the session from Stripe, verifies
@@ -1408,9 +1540,9 @@ export default function DiamondStorePage({
     // Remove the transport parameters before any network work so a Stripe
     // session reference never lingers in copied URLs, analytics, or referrers.
     clearCheckoutTransport();
-    const token = getAccessToken();
     const expectedAccountId = getAuthUser()?.id || null;
-    if (!token || !expectedAccountId || expectedAccountId !== user?.id) {
+    const initialToken = getAccessToken();
+    if (!expectedAccountId || expectedAccountId !== user?.id) {
       setCheckoutReturn({
         status: 'failed',
         sessionId: rawSession,
@@ -1421,7 +1553,25 @@ export default function DiamondStorePage({
 
     (async () => {
       try {
+        let token = initialToken;
+        if (!token && typeof getVerifiedCheckoutAuthorization === 'function') {
+          const verifiedAuth = await getVerifiedCheckoutAuthorization(expectedAccountId, {
+            signal: controller.signal,
+          }).catch(() => null);
+          token = verifiedAuth?.accessToken || null;
+        }
+        if (!token) {
+          if (!cancelled && !controller.signal.aborted) {
+            setCheckoutReturn({
+              status: 'failed',
+              sessionId: rawSession,
+              message: 'Sign In To Verify This Checkout And View Its Receipt.',
+            });
+          }
+          return;
+        }
         let pendingWasReported = false;
+        let refreshedAfter401 = false;
 
         for (let attempt = 0; attempt < CHECKOUT_STATUS_RETRY_DELAYS.length; attempt += 1) {
           const delay = CHECKOUT_STATUS_RETRY_DELAYS[attempt];
@@ -1473,6 +1623,21 @@ export default function DiamondStorePage({
           }
 
           const body = await response.json().catch(() => null);
+          if (
+            response.status === 401 &&
+            !refreshedAfter401 &&
+            typeof getVerifiedCheckoutAuthorization === 'function'
+          ) {
+            refreshedAfter401 = true;
+            const verifiedAuth = await getVerifiedCheckoutAuthorization(expectedAccountId, {
+              signal: controller.signal,
+            }).catch(() => null);
+            if (verifiedAuth?.accessToken) {
+              token = verifiedAuth.accessToken;
+              attempt -= 1;
+              continue;
+            }
+          }
           if (!response.ok || !body?.success) {
             throw new Error(body?.error || 'Could Not Verify Checkout Status.');
           }
@@ -1512,7 +1677,15 @@ export default function DiamondStorePage({
                 },
               })
             );
-            broadcastSync('smarter_poker_diamond_sync', 'refresh');
+            broadcastSync(
+              'smarter_poker_diamond_sync',
+              createWalletSyncEnvelope({
+                userId: receipt.accountId,
+                balance: verifiedWalletBalance,
+                action: 'checkout_status',
+                tabId: BROADCAST_TAB_ID,
+              })
+            );
           }
           const isTerminal = status === 'complete' || status === 'failed' || status === 'refunded';
           const recoveryRetired =
@@ -1766,21 +1939,51 @@ export default function DiamondStorePage({
     const refresh = () => refreshStoreProfile(() => cancelled);
     // Realtime omits private balance fields. Treat its row as an invalidation
     // so delayed payloads cannot mix an old VIP tier with a new balance.
-    const channel = supabase
-      .channel(`dstore:${committedStoreAccountId}`)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${committedStoreAccountId}` },
-        (payload) => {
-          if (payload.new?.id === committedStoreAccountId) return refresh();
-        }
-      )
-      .subscribe();
-    const cleanup = listenBroadcast('smarter_poker_diamond_sync', refresh);
+    const sub =
+      typeof subscribeResilientRealtimeChannel === 'function'
+        ? subscribeResilientRealtimeChannel({
+            supabase,
+            isPrivate: true,
+            onReconnect: refresh,
+            createChannel: (instanceSuffix) =>
+              supabase
+                .channel(`dstore:${committedStoreAccountId}:${instanceSuffix}`)
+                .on(
+                  'postgres_changes',
+                  { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${committedStoreAccountId}` },
+                  (payload) => {
+                    if (payload.new?.id === committedStoreAccountId) return refresh();
+                  }
+                ),
+          })
+        : (() => {
+            const ch = supabase
+              .channel(`dstore:${committedStoreAccountId}`)
+              .on(
+                'postgres_changes',
+                { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${committedStoreAccountId}` },
+                (payload) => {
+                  if (payload.new?.id === committedStoreAccountId) return refresh();
+                }
+              )
+              .subscribe();
+            return { dispose: () => supabase.removeChannel(ch) };
+          })();
+    const handleDiamondBroadcast =
+      typeof evaluateWalletSyncMessage === 'function'
+        ? (msg) => {
+            const decision = evaluateWalletSyncMessage(msg, {
+              activeUserId: committedStoreAccountId,
+              currentTabId: typeof BROADCAST_TAB_ID !== 'undefined' ? BROADCAST_TAB_ID : null,
+            });
+            if (decision.accept) refresh();
+          }
+        : refresh;
+    const cleanup = listenBroadcast('smarter_poker_diamond_sync', handleDiamondBroadcast);
     return () => {
       cancelled = true;
       cleanup();
-      supabase.removeChannel(channel);
+      sub.dispose();
     };
   }, [committedStoreAccountId, refreshStoreProfile]);
 
@@ -2103,6 +2306,36 @@ export default function DiamondStorePage({
       return;
     }
 
+    /* Active 25 To 1,000 Bankroll Challenge players MUST be notified and
+       explicitly accept the 1,000 -> 1,500 target increase before accepting
+       the $1 First Month VIP promo (Dan, 2026-12-21). */
+    const isIntroMonthly =
+      !plan?.oneTime && plan?.interval === 'month' && vipIntro.eligible === true;
+    if (
+      isIntroMonthly &&
+      vipIntro.bankrollChallenge?.requiresTargetIncreaseConfirmation === true
+    ) {
+      const authUser = getAuthUser();
+      if (
+        !authUser?.id ||
+        authUser.id !== committedStoreAccountId ||
+        activeStoreAccountRef.current !== authUser.id
+      ) {
+        router.push(
+          vipSignInHref(
+            plan.id,
+            vipProduct ? vipProductPath(vipProduct.plan, vipProduct.gift) : null
+          )
+        );
+        return;
+      }
+      setPendingBankrollChallengeVip({
+        owner: authUser.id,
+        plan,
+      });
+      return;
+    }
+
     await startStripeCheckout(plan);
   };
 
@@ -2295,7 +2528,15 @@ export default function DiamondStorePage({
             : current
         );
         broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
-        broadcastSync('smarter_poker_diamond_sync', 'refresh');
+        broadcastSync(
+          'smarter_poker_diamond_sync',
+          createWalletSyncEnvelope({
+            userId: expectedAccountId,
+            balance: verifiedPurchase.newBalance,
+            action: 'vip_diamond_purchase',
+            tabId: BROADCAST_TAB_ID,
+          })
+        );
         return true;
       }
       showStoreToast(
@@ -2347,8 +2588,9 @@ export default function DiamondStorePage({
   };
 
   /** Stripe Checkout for recurring and one-time card plans. */
-  const startStripeCheckout = async (plan, resume = null) => {
-    if (processingRef.current) return;
+  const startStripeCheckout = async (plan, resume = null, options = null) => {
+    if (processingRef.current) return false;
+    const bankrollChallengeAccepted = options?.bankrollChallengeAccepted === true;
     // Only the plan key is sent; the server resolves the Stripe price ID from
     // its own env config, so the price is never client-controlled.
     const authUser = getAuthUser();
@@ -2435,6 +2677,9 @@ export default function DiamondStorePage({
           ...(resume ? { 'X-VIP-Resume-Session': resume.sessionId } : {}),
           ...(introReviewed && changeCard?.owner === expectedAccountId &&
             changeCard.request === checkoutRequestId ? { 'X-VIP-Change-Card': checkoutRequestId } : {}),
+          ...(introReviewed && bankrollChallengeAccepted
+            ? { 'X-VIP-Bankroll-Challenge-1500': checkoutRequestId }
+            : {}),
         },
         signal: controller.signal,
         body: JSON.stringify({
@@ -2483,8 +2728,9 @@ export default function DiamondStorePage({
       if (!leaveForCheckout(checkoutSession.url)) {
         throw new Error('The Checkout Page Could Not Be Opened. Please Try Again.');
       }
+      return true;
     } catch (error) {
-      if (!attemptIsCurrent() || error?.name === 'AbortError') return;
+      if (!attemptIsCurrent() || error?.name === 'AbortError') return false;
       if (checkoutRequestReplacementRequired(error) && checkoutRequestId) {
         /* An expired Stripe session is definitive: no payment can settle under
            this request anymore. Release only that durable identity so the next
@@ -2497,7 +2743,15 @@ export default function DiamondStorePage({
       }
       if (error?.code === 'VIP_INTRO_CHANGE_PAYMENT' && introReviewed) {
         setChangeCard({ owner: expectedAccountId, request: checkoutRequestId });
-        return;
+        return false;
+      }
+      if (
+        error?.code === 'BANKROLL_CHALLENGE_VIP_CONFIRMATION_REQUIRED' &&
+        introReviewed
+      ) {
+        vipIntro.refresh();
+        setPendingBankrollChallengeVip({ owner: expectedAccountId, plan });
+        return false;
       }
       if (resume) setFoundCheckout({ owner: expectedAccountId, state: 'unknown' });
       if (['VIP_COMEBACK_OFFER_AVAILABLE', 'VIP_INTRO_OFFER_USED', 'VIP_INTRO_OFFER_AVAILABLE', 'OFFER_CONFIRMATION_MISMATCH'].includes(String(error?.code || ''))) {
@@ -2985,7 +3239,15 @@ export default function DiamondStorePage({
       setClubDiamondBalance(verifiedPurchase.newBalance);
       // The Club Shop spends the platform diamond wallet, so notify the same
       // cross-tab channel as every other diamond purchase.
-      broadcastSync('smarter_poker_diamond_sync', 'refresh');
+      broadcastSync(
+        'smarter_poker_diamond_sync',
+        createWalletSyncEnvelope({
+          userId: expectedAccountId,
+          balance: verifiedPurchase.newBalance,
+          action: 'club_shop_purchase',
+          tabId: BROADCAST_TAB_ID,
+        })
+      );
       setClubShopBuyTarget(null);
       clubShopLoadingRef.current = false;
       loadClubShop(true);
@@ -3536,42 +3798,52 @@ export default function DiamondStorePage({
   // ═══ Club Shop: Real-time Supabase subscriptions ═══
   useEffect(() => {
     if (!clubShopClubId) return;
-    const channelKey = `dstore-club-shop-${clubShopClubId}`;
-    const channel = supabase
-      .channel(channelKey)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'club_shop_items',
-          filter: `club_id=eq.${clubShopClubId}`,
-        },
-        () => {
-          clubShopLoadingRef.current = false;
-          loadClubShop(true);
-          if (clubShopAdminLoaded) loadClubShopAdmin();
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'club_shop_purchases',
-          filter: `club_id=eq.${clubShopClubId}`,
-        },
-        () => {
-          clubShopLoadingRef.current = false;
-          loadClubShop(true);
-          if (clubShopAdminLoaded) loadClubShopAdmin();
-        }
-      )
-      .subscribe((status) => {
+    const triggerReload = () => {
+      clubShopLoadingRef.current = false;
+      loadClubShop(true);
+      if (clubShopAdminLoaded) loadClubShopAdmin();
+    };
+    const sub = subscribeResilientRealtimeChannel({
+      supabase,
+      isPrivate: true,
+      onReconnect: triggerReload,
+      onStatus: (status) => {
         if (status === 'CHANNEL_ERROR') console.warn('[Club Shop] Realtime channel error');
-      });
+      },
+      createChannel: (instanceSuffix) =>
+        supabase
+          .channel(`dstore-club-shop-${clubShopClubId}-${instanceSuffix}`)
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'club_shop_items',
+              filter: `club_id=eq.${clubShopClubId}`,
+            },
+            () => {
+              clubShopLoadingRef.current = false;
+              loadClubShop(true);
+              if (clubShopAdminLoaded) loadClubShopAdmin();
+            }
+          )
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'club_shop_purchases',
+              filter: `club_id=eq.${clubShopClubId}`,
+            },
+            () => {
+              clubShopLoadingRef.current = false;
+              loadClubShop(true);
+              if (clubShopAdminLoaded) loadClubShopAdmin();
+            }
+          ),
+    });
     return () => {
-      supabase.removeChannel(channel);
+      sub.dispose();
     };
   }, [clubShopClubId, loadClubShop, clubShopAdminLoaded, loadClubShopAdmin]);
 
@@ -3582,12 +3854,22 @@ export default function DiamondStorePage({
       clubShopLoadingRef.current = false;
       loadClubShop(true);
     };
+    const handleDiamondSync = (msg) => {
+      if (committedStoreAccountId) {
+        const decision = evaluateWalletSyncMessage(msg, {
+          activeUserId: committedStoreAccountId,
+          currentTabId: BROADCAST_TAB_ID,
+        });
+        if (!decision.accept) return;
+      }
+      refresh();
+    };
     const unsubs = [
       listenBroadcast('BALANCE_UPDATED', refresh),
-      listenBroadcast('smarter_poker_diamond_sync', refresh),
+      listenBroadcast('smarter_poker_diamond_sync', handleDiamondSync),
     ];
     return () => unsubs.forEach((u) => u());
-  }, [clubShopClubId, loadClubShop]);
+  }, [clubShopClubId, committedStoreAccountId, loadClubShop]);
 
   // ═══ Club Shop: Visibility refresh (tab re-focus) ═══
   useEffect(() => {
@@ -4045,6 +4327,16 @@ export default function DiamondStorePage({
                           {VIP_SIGNUP_PROMO_COPY.paymentLimit} {VIP_SIGNUP_PROMO_COPY.offerChipsNote}
                         </p>
                       )}
+                      {selectedVipIntro &&
+                        vipIntro.bankrollChallenge?.requiresTargetIncreaseConfirmation === true && (
+                          <p
+                            className={vipStyles.termsNote}
+                            role="status"
+                            data-vip-bankroll-challenge-notice=""
+                          >
+                            {VIP_SIGNUP_PROMO_COPY.bankrollChallengeNotice}
+                          </p>
+                        )}
                       {warnSavedCard && <p className={vipStyles.termsNote} role="alert">
                         {VIP_SIGNUP_PROMO_COPY.changeCard}
                       </p>}
@@ -4108,6 +4400,119 @@ export default function DiamondStorePage({
                     </nav>
                   </section>}
                   {(!vipProduct || vipProduct.gift) && <VipGifts key={`${committedStoreAccountId || 'guest'}:${vipProduct?.plan || 'all'}`} accountId={committedStoreAccountId} productPlan={vipProduct?.plan} />}
+
+                  {pendingBankrollChallengeVip &&
+                    pendingBankrollChallengeVip.owner === committedStoreAccountId && (
+                      <div
+                        onClick={() => !isProcessing && setPendingBankrollChallengeVip(null)}
+                        className={shellStyles.dialogBackdrop}
+                        style={{
+                          position: 'fixed',
+                          inset: 0,
+                          background: 'rgba(4, 13, 24, 0.82)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          padding:
+                            'max(20px, env(safe-area-inset-top, 0px)) 20px max(20px, env(safe-area-inset-bottom, 0px))',
+                          zIndex: 10120,
+                        }}
+                      >
+                        <div
+                          ref={pendingBankrollChallengeDialogRef}
+                          role="dialog"
+                          aria-modal="true"
+                          aria-labelledby="vip-bankroll-challenge-dialog-title"
+                          aria-describedby="vip-bankroll-challenge-dialog-description"
+                          data-vip-bankroll-challenge-dialog=""
+                          tabIndex={-1}
+                          onClick={(e) => e.stopPropagation()}
+                          className={`${shellStyles.dialogPanel} ${vipStyles.spendDialog}`}
+                          style={{
+                            ...SD_PANEL,
+                            padding: '22px 20px',
+                            maxWidth: 440,
+                            width: '100%',
+                          }}
+                        >
+                          <h4
+                            id="vip-bankroll-challenge-dialog-title"
+                            style={{ margin: 0, fontSize: 17, fontWeight: 700, color: SD_TEXT }}
+                          >
+                            {VIP_SIGNUP_PROMO_COPY.bankrollChallengeTitle}
+                          </h4>
+                          <p
+                            id="vip-bankroll-challenge-dialog-description"
+                            style={{
+                              margin: '10px 0 0',
+                              fontSize: 14,
+                              lineHeight: 1.6,
+                              color: SD_SILVER,
+                            }}
+                          >
+                            {VIP_SIGNUP_PROMO_COPY.bankrollChallengeDetail}
+                          </p>
+                          <div
+                            style={{
+                              margin: '14px 0 18px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              fontSize: 18,
+                              fontWeight: 700,
+                              color: SD_CYAN,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            1,000 To 1,500 Chips Target
+                          </div>
+                          <div className={shellStyles.dialogActions}>
+                            <button
+                              type="button"
+                              className={shellStyles.dialogSecondaryAction}
+                              disabled={isProcessing}
+                              onClick={() => setPendingBankrollChallengeVip(null)}
+                              style={{
+                                ...styles.paintedSecondaryAction,
+                                ...SD_CONTROL,
+                                flex: 1,
+                                padding: '11px 8px',
+                                fontSize: 14,
+                                fontWeight: 600,
+                                cursor: isProcessing ? 'not-allowed' : 'pointer',
+                              }}
+                            >
+                              {VIP_SIGNUP_PROMO_COPY.bankrollChallengeCancelCta}
+                            </button>
+                            <button
+                              type="button"
+                              className={shellStyles.dialogPrimaryAction}
+                              disabled={isProcessing}
+                              onClick={async () => {
+                                const targetPlan = pendingBankrollChallengeVip.plan;
+                                const started = await startStripeCheckout(targetPlan, null, {
+                                  bankrollChallengeAccepted: true,
+                                });
+                                if (started) setPendingBankrollChallengeVip(null);
+                              }}
+                              style={{
+                                ...styles.paintedPrimaryAction,
+                                ...SD_ACTIVE,
+                                flex: 1.4,
+                                padding: '11px 8px',
+                                fontSize: 14,
+                                fontWeight: 700,
+                                cursor: isProcessing ? 'wait' : 'pointer',
+                              }}
+                            >
+                              {isProcessing
+                                ? 'Processing...'
+                                : VIP_SIGNUP_PROMO_COPY.bankrollChallengeAcceptCta}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
                   {pendingSpend && (
                     <div
@@ -5323,11 +5728,14 @@ export default function DiamondStorePage({
                               placeholder="Search Items..."
                               value={clubShopSearch}
                               onChange={(e) => setClubShopSearch(e.target.value)}
+                              autoComplete="off"
+                              spellCheck={false}
+                              onKeyDown={(e) => { if (e.key === 'Escape' && (clubShopSearch)) { e.preventDefault(); e.stopPropagation(); setClubShopSearch(''); } }}
                               style={{
                                 flex: 1,
                                 padding: '10px 16px',
                                 ...SD_CONTROL,
-                                fontSize: 14,
+                                fontSize: 16,
                                 boxSizing: 'border-box',
                               }}
                             />

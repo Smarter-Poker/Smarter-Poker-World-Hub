@@ -23,7 +23,6 @@ import {
   ArrowRight,
   CheckCircle2,
   Gamepad2,
-  Lock,
 } from 'lucide-react';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
@@ -68,7 +67,6 @@ import {
   loadPhaseLessons,
 } from '../../../../../src/content/academy/phases/loadPhaseLessons';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
-import CourseSeoGeoAeoSection from '../../../../../src/components/training/academy/CourseSeoGeoAeoSection';
 import { academyCourseOrder, academyTestOutHref } from '../../../../../src/lib/academy/courseOrder.mjs';
 import { normalizeReaderPage, readerPageSuffix } from '../../../../../src/lib/academy/readerPage.mjs';
 import AcademyReaderHeader from '../../../../../src/components/training/academy/AcademyReaderHeader';
@@ -84,6 +82,7 @@ import { useHaptics } from '../../../../../src/hooks/useHaptics';
 // Loaded on demand for lab mode and the closed Course Menu dialog so initial
 // lesson pages stay well inside their First-Load JS bundle budget.
 const AcademyShellHeader = dynamic(() => import('../../../../../src/components/training/academy/AcademyShellHeader'));
+const CourseSeoGeoAeoSection = dynamic(() => import('../../../../../src/components/training/academy/CourseSeoGeoAeoSection'));
 const AcademyCourseQuizReward = dynamic(
   () => import('../../../../../src/components/training/academy/AcademyCourseQuizReward'),
   { ssr: false }
@@ -684,6 +683,7 @@ export default function AcademyCoursePlayerPage({
   const goalTrack = progress?.enrollment?.goalTrack || 'live_cash';
   const showTrainingLink = href => href !== '/hub/training?category=MTT'
     || hasTournamentDrills;
+  const isClubArenaHref = href => typeof href === 'string' && (href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(href));
   const phase5Coaching = PHASE5_GOAL_TRACK_COACHING[goalTrack] || PHASE5_GOAL_TRACK_COACHING.live_cash;
   const phase5CourseNote = phase?.number === 5 ? getGoalTrackPhase5Note(goalTrack, course.id) : null;
   const courseQuizId = course.quizId || course.id;
@@ -1061,11 +1061,15 @@ export default function AcademyCoursePlayerPage({
                   ))}
                   {phase.number === 5 && <div>
                     <strong>{phase5Coaching.headline}</strong><p>{phase5Coaching.detail}</p>
-                    {showTrainingLink(phase5Coaching.ctaHref) && <Link href={phase5Coaching.ctaHref}>{phase5Coaching.ctaLabel}</Link>}
+                    {showTrainingLink(phase5Coaching.ctaHref) && (phase5Coaching.externalAnchor || isClubArenaHref(phase5Coaching.ctaHref)
+                      ? <a href={phase5Coaching.ctaHref}>{phase5Coaching.ctaLabel}</a>
+                      : <Link href={phase5Coaching.ctaHref}>{phase5Coaching.ctaLabel}</Link>)}
                   </div>}
                   {phase5CourseNote && <div data-goal-track-course-note={phase5CourseNote.courseId}>
                     <strong>{phase5CourseNote.headline}</strong><p>{phase5CourseNote.callout}</p>
-                    {showTrainingLink(phase5CourseNote.actionHref) && <Link href={phase5CourseNote.actionHref}>{phase5CourseNote.actionLabel}</Link>}
+                    {showTrainingLink(phase5CourseNote.actionHref) && (phase5CourseNote.externalAnchor || isClubArenaHref(phase5CourseNote.actionHref)
+                      ? <a href={phase5CourseNote.actionHref}>{phase5CourseNote.actionLabel}</a>
+                      : <Link href={phase5CourseNote.actionHref}>{phase5CourseNote.actionLabel}</Link>)}
                     {phase5CourseNote.courseId === 'course-5-4' && <Link href="/hub/training/academy/first-session-card">Print Your First Session Card</Link>}
                   </div>}
                 </div>

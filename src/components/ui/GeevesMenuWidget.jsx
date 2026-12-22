@@ -8,6 +8,11 @@
 import React, { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { useRouter } from 'next/router';
 import { busEmit } from '../../engine/EventBus';
+import { matchHubDestination } from '../../lib/hub/navigation.mjs';
+import { openHubAction } from '../../lib/hub/search.mjs';
+import { openClubCommander } from '../../lib/commander/openClubCommander';
+import { openPageOverlay } from '../../stores/pageOverlayStore';
+import { guideForPage, watchGuide } from '../../tutorials/pageGuideRoutes.mjs';
 
 // ─── Auth helper (SSR-safe) ───
 function getAuthToken() {
@@ -25,7 +30,15 @@ function getAuthToken() {
     return null;
 }
 
-export default function GeevesMenuWidget() {
+// The same directory Geeves answers from. Asking about a place offers the place.
+function destinationActions(question) {
+    const place = matchHubDestination(question);
+    if (!place || place.id === 'hub') return null;
+    const guide = place.id === 'club-commander' ? { id: 'club-commander' } : guideForPage(place.href?.split('?')[0]);
+    return { place, guide };
+}
+
+export default function GeevesMenuWidget({ onNavigate }) {
     const [isExpanded, setIsExpanded] = useState(false);
     const [messages, setMessages] = useState([]);
     const [input, setInput] = useState('');
@@ -97,7 +110,8 @@ export default function GeevesMenuWidget() {
             setMessages(prev => [...prev, {
                 id: Date.now() + 1,
                 content: data.response || data.message || data.reply || data.answer || 'I had trouble with that. Try again!',
-                isUser: false
+                isUser: false,
+                offer: destinationActions(text),
             }]);
         } catch (err) {
             if (!mountedRef.current || err.name === 'AbortError') return;
@@ -155,10 +169,23 @@ export default function GeevesMenuWidget() {
             'What is equity realization?',
         ];
         // Default
-        return ['What is GTO?', 'Help with bankroll', 'How to use this app?'];
+        return ['Where Do I Join A Club?', 'Where Is Poker Academy?', 'Where Are My Chips?'];
     }, [router?.asPath]);
 
     const quickQuestions = getQuickQuestions();
+
+    const goTo = (place) => {
+        onNavigate?.();
+        if (place.action) openHubAction(place.action, { openClubCommander, openPageOverlay });
+        // Poker Arena is a separate application and needs a full page load.
+        else if (/^\/hub\/club-arena(?:[/?]|$)/.test(place.href)) window.location.href = place.href;
+        else router.push(place.href);
+    };
+    const actionStyle = {
+        minHeight: 44, padding: '0 14px', borderRadius: 8, border: '1px solid #72bbff',
+        background: 'linear-gradient(#1675df, #0848aa 52%, #063581)', color: '#fff',
+        fontSize: 14, fontWeight: 700, cursor: 'pointer',
+    };
 
     // Direct send for quick questions (avoids stale closure from useCallback on input)
     const sendQuickQuestion = useCallback(async (text) => {
@@ -193,7 +220,8 @@ export default function GeevesMenuWidget() {
             setMessages(prev => [...prev, {
                 id: Date.now() + 1,
                 content: data.response || data.message || 'I had trouble with that. Try again!',
-                isUser: false
+                isUser: false,
+                offer: destinationActions(text),
             }]);
         } catch (err) {
             if (!mountedRef.current || err.name === 'AbortError') return;
@@ -359,6 +387,14 @@ export default function GeevesMenuWidget() {
                             }}
                         >
                             {msg.content}
+                            {msg.offer && (
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                                    <button type="button" style={actionStyle} onClick={() => goTo(msg.offer.place)}>Take Me There</button>
+                                    {msg.offer.guide && (
+                                        <button type="button" style={actionStyle} onClick={() => { onNavigate?.(); watchGuide(msg.offer.guide.id); }}>Show Me How</button>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     ))}
 

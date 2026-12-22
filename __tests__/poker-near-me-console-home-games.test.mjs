@@ -9,6 +9,9 @@ import vm from 'node:vm';
 import { publishPlannedHomeGameTournaments, submitHomeGameOccurrence } from '../src/lib/home-games/tournamentPublication.mjs';
 import { homeGameSocialWriteAccess } from '../src/lib/home-games/socialPrivacyServer.mjs';
 import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-22: the page's discovery request, row adapter and directory filters are the
+// shared matcher (also used by the saved search alerts); the page fixture runs the real one.
+import * as savedSearchMatch from '../src/lib/home-games/savedSearchMatch.mjs';
 // 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
 // these suites run as a configured server.
 const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
@@ -52,6 +55,9 @@ const HOST_BUTTON = 'src/components/poker-near-me/HostHomeGameButton.jsx';
 const HOME_GAME_CONSOLE_CSS = 'src/components/poker-near-me/PokerNearMeHomeGameConsole.module.css';
 const HOME_GAME_DIRECTORY_CSS = 'src/styles/worlds/poker-near-me-home-games-directory.css';
 const DISCOVER_API = 'pages/api/public/home-games/discover.js';
+// 2026-12-22: the route answers with this core; the saved search alert sweep calls it in-process.
+const DISCOVER_CORE = 'src/lib/home-games/discoverServer.mjs';
+const MATCHER = 'src/lib/home-games/savedSearchMatch.mjs';
 
 function homeGamesLocationFixture(saved = {}) {
   const React = nodeRequire('react');
@@ -79,6 +85,7 @@ function homeGamesLocationFixture(saved = {}) {
       if (specifier === 'next/router') return { useRouter: () => ({ push() {}, back() {} }) };
       if (specifier === 'next/dynamic') return () => props => React.createElement('fixture-map', props);
       if (specifier.endsWith('/NightDirectory')) return { useNightDirectory: () => ({matches:[],controls:null}) };
+      if (specifier.endsWith('/savedSearchMatch.mjs')) return savedSearchMatch;
       if (specifier.endsWith('/AvatarContext')) return { useAvatar: () => ({ user: null }) };
       if (specifier.endsWith('/authUtils')) return { getAccessToken: () => null };
       if (specifier.endsWith('/hubPageSchema')) return { hubProductSchema: () => ({}) };
@@ -493,8 +500,8 @@ test('every Home Games route renders exactly one main landmark in every state', 
   const expected = new Map([
     [LEGACY_INVITE, 4],
     [CMD_DETAIL, 3],
-    [CMD_MANAGE, 3],
-    [CMD_ROSTER, 2],
+    [CMD_MANAGE, 4], // Loading, unavailable access check, denied, and the console.
+    [CMD_ROSTER, 3], // Loading, failed access/read with retry, and the authorized roster.
   ]);
   for (const file of [
     PUBLIC_INDEX, NEAR_ME, GEO_INDEX, GEO_STATE, GEO_CITY,
@@ -605,17 +612,26 @@ test('the public directory and its companion states load painted route-owned chr
 
 test('the public directory pages every result and keeps its distance promises', () => {
   const index = read(PUBLIC_INDEX);
-  const api = read(DISCOVER_API);
+  const route = read(DISCOVER_API);
+  const api = read(DISCOVER_CORE);
+  const matcher = read(MATCHER);
 
-  assert.match(index, /while \(hasMore && pageCount < 501\)/, 'the directory consumes every API page');
+  assert.match(index, /while \(hasMore && pageCount < DISCOVERY_MAX_PAGES\)/, 'the directory consumes every API page');
+  assert.equal(savedSearchMatch.DISCOVERY_MAX_PAGES, 501);
   assert.match(index, /params\.set\('offset', String\(offset\)\)/);
   assert.match(index, /json\?\.pagination\?\.has_more === true/);
-  assert.match(index, /Math\.min\(Number\(filters\.radius\) \|\| 100, 500\)/);
-  assert.doesNotMatch(index, /Math\.min\(Number\(filters\.radius\)[^)]*, 150\)/);
-  assert.match(index, /filters\.radius !== 'Any'/, 'Any is nationwide rather than a hidden 150-mile radius');
+  // The request itself is built once, in the matcher the page and the alerts share.
+  assert.match(index, /new URLSearchParams\(discoveryParams\(\{ filters, search: searchQuery \}, userLocation\)\)/);
+  assert.match(matcher, /Math\.min\(Number\(filters\.radius\) \|\| 100, 500\)/);
+  assert.doesNotMatch(index + matcher, /Math\.min\(Number\(filters\.radius\)[^)]*, 150\)/);
+  assert.match(matcher, /radius !== 'Any'/, 'Any is nationwide rather than a hidden 150-mile radius');
+  assert.deepEqual(savedSearchMatch.discoveryParams({ search: '', filters: { radius: 'Any', selectedState: 'all' } }, { lat: 1, lng: 2 }), { limit: '100' });
+  assert.deepEqual(savedSearchMatch.discoveryParams({ search: '', filters: { radius: 900, selectedState: 'all' } }, { lat: 1, lng: 2 }),
+    { limit: '100', lat: '1', lng: '2', radius_miles: '500' });
   assert.match(index, /Object\.keys\(US_STATES_BY_CODE\)\.sort\(\)/, 'every state remains selectable');
 
-  assert.match(api, /const rawOffset = safeQ\(req\.query\.offset\)/);
+  assert.match(route, /await discoverHomeGames\(getSupabase, req\.query\)/);
+  assert.match(api, /const rawOffset = safeQ\(params\.offset\)/);
   assert.match(api, /\.range\(offset, offset \+ limit\)/, 'non-GPS queries expose stable paging');
   assert.match(api, /\.order\('id', \{ ascending: true \}\)/, 'equal member counts have a stable tiebreaker');
   assert.match(api, /has_more: hasMore/);
@@ -707,6 +723,7 @@ test('GPS discovery behavior pages and returns more than 500 in-radius groups', 
       if (specifier.endsWith('/publicScheduleServer.mjs')) return nodeRequire('../src/lib/home-games/publicScheduleServer.mjs');
       if (specifier.endsWith('/listingOptions.mjs')) return nodeRequire('../src/lib/home-games/listingOptions.mjs');
       if (specifier.endsWith('/hostVerification.mjs')) return nodeRequire('../src/lib/home-games/hostVerification.mjs');
+      if (specifier.endsWith('/discoverServer.mjs')) return nodeRequire('../src/lib/home-games/discoverServer.mjs');
       throw new Error(`Unexpected import in discover handler: ${specifier}`);
     },
     console,

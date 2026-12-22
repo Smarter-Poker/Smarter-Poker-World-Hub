@@ -82,7 +82,9 @@ async function reportBug(body, { signedIn = false } = {}) {
   const route = await loadWithDynamicImports(await routeSource('pages/api/live-help/report-bug.js'), 'pages/api/live-help/report-bug.js', {
     serverAuth: { getServerUserWithFallback: async () => (signedIn ? { user: { id: USER, email: 'player@example.com' }, error: null } : { user: null, error: null }) },
     supabaseServerClient: { createClient: () => db },
-    apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {} } },
+    // The durable report cap has its own law (bug-reports-are-counted-across-servers); here it lets every report through.
+    apiRateLimit: { applyRateLimit: () => true, applyDurableRateLimit: async () => true, durableCallerKey: () => 'a:test', LIMITS: { write: {} } },
+    crossServerCaps: { bugReportLimit: () => ({ key: 'bug-report:test', max: 10, windowSeconds: 3600 }) },
     apiErrorHandler: { reportApiError() {} },
     ...mailStubs(sent),
   }, { SUPABASE_SERVICE_ROLE_KEY: 'test-only', NEXT_PUBLIC_SUPABASE_URL: 'https://db.invalid' });

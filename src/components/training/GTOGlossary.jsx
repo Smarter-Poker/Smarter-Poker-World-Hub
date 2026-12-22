@@ -49,9 +49,9 @@ function GTOGlossary() {
       <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#06b6d4' }}>GTO Glossary</h3>
 
-        <input type="text" placeholder="Search terms..." value={search} onChange={e => setSearch(e.target.value)} style={{
+        <input type="text" placeholder="Search terms..." value={search} onChange={e => setSearch(e.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }} style={{
           width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)',
-          background: 'rgba(255,255,255,0.04)', color: '#fff', fontSize: 13, marginBottom: 12, outline: 'none', boxSizing: 'border-box',
+          background: 'rgba(255,255,255,0.04)', color: '#fff', fontSize: 16, marginBottom: 12, outline: 'none', boxSizing: 'border-box',
         }} />
 
         <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>

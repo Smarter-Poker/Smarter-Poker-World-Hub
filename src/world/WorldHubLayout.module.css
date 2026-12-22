@@ -5,13 +5,18 @@
     --hub-recent-heading-height: 16px;
     --hub-recent-heading-gap: 12px;
     --hub-recent-clearance: 24px;
+    --hub-tools-space: 56px;
+    --hub-explore-space: 56px;
+    --hub-tools-top: calc(var(--sp-header-height, var(--sp-hub-header-reserve, 68px)) + var(--hub-guest-banner-height, 0px) + 8px);
+    --hub-stage-top: calc(var(--hub-tools-top) + var(--hub-tools-space));
+    --hub-stage-bottom: calc(var(--hub-recent-bottom) + var(--hub-recent-card-width) * 1.5 + var(--hub-recent-heading-height) + var(--hub-recent-heading-gap) + var(--hub-recent-clearance) + var(--hub-upcoming-space, 0px) + var(--hub-explore-space));
 }
 
 .carouselStage {
     position: absolute;
-    top: calc(var(--sp-header-height, clamp(58px, 10.2vw, 168px)) + var(--hub-guest-banner-height, 0px) + 8px);
+    top: var(--hub-stage-top);
     right: 0;
-    bottom: calc(var(--hub-recent-bottom) + var(--hub-recent-card-width) * 1.5 + var(--hub-recent-heading-height) + var(--hub-recent-heading-gap) + var(--hub-recent-clearance) + var(--hub-upcoming-space, 0px));
+    bottom: var(--hub-stage-bottom);
     left: 0;
     z-index: 5;
     overflow: hidden;
@@ -91,6 +96,15 @@
     }
 }
 
+/* Explore All Features moves into the arrow row; see HubTools.module.css. */
+@media (max-height: 759px) {
+    .shell { --hub-explore-space: 0px; }
+}
+
+@media (max-height: 600px) and (min-width: 700px) {
+    .shell { --hub-tools-space: 0px; }
+}
+
 @media (max-height: 600px) {
     .shell {
         --hub-recent-card-width: min(72px, 12dvh);
@@ -98,6 +112,18 @@
         --hub-recent-heading-gap: 8px;
         --hub-recent-clearance: 12px;
     }
+}
+
+@media (max-width: 767px) {
+    .shell {
+        --hub-explore-space: 0px;
+        --hub-explore-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        --hub-recent-bottom: calc(var(--hub-explore-bottom) + 56px);
+    }
+}
+
+@media (max-width: 767px) and (max-height: 600px) {
+    .shell { --hub-recent-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

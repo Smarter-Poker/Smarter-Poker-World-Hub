@@ -11,18 +11,23 @@ const require = createRequire(import.meta.url);
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 const file = new URL('../src/world/HubCardNavigation.jsx', import.meta.url);
-const source = ts.transpileModule(readFileSync(file, 'utf8'), {
-    compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-}).outputText;
-const module = { exports: {} };
-vm.runInNewContext(source, {
-    module,
-    exports: module.exports,
-    require: name => name.endsWith('.module.css')
-        ? { __esModule: true, default: new Proxy({}, { get: (_, property) => property }) }
-        : createRequire(file)(name),
-});
-const { HubCardNavigation } = module.exports;
+function loadComponent(url) {
+    const source = ts.transpileModule(readFileSync(url, 'utf8'), {
+        compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
+    }).outputText;
+    const module = { exports: {} };
+    vm.runInNewContext(source, {
+        // Classic JSX, so a component file that needs no React import still renders.
+        React, module,
+        exports: module.exports,
+        require: name => name.endsWith('.module.css')
+            ? { __esModule: true, default: new Proxy({}, { get: (_, property) => property }) }
+            : name === './HubCarouselControls' ? loadComponent(new URL(name + '.jsx', url))
+                : createRequire(url)(name),
+    });
+    return module.exports;
+}
+const { HubCardNavigation } = loadComponent(file);
 const entryCards = orderWorldHubCards([
     ['news', 'Breaking News'], ['training', 'Training Games'], ['club-arena', 'Poker Arena'],
     ['social-media', 'Social Media'], ['bankroll-manager', 'Bankroll Manager'],
@@ -110,8 +115,7 @@ test('keyboard and arrow controls wrap, keep focus on the active card, and activ
     assert.equal(currentCard(tree).props['data-hub-card'], 'club-arena');
     const side = cardButtons(tree).find(node => node.props['data-hub-card'] === 'bankroll-manager');
     act(() => side.props.onClick());
-    assert.equal(currentCard(tree).props['data-hub-card'], 'bankroll-manager');
-    assert.equal(selected.length, 1, 'a side-card click centers it before navigation');
+    assert.deepEqual(selected, ['social-media', 'bankroll-manager'], 'one side-card tap opens the exact destination once');
 });
 
 test('touch swipes rotate without opening a world, and a canceled swipe leaves the next tap usable', t => {

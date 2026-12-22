@@ -1,0 +1,182 @@
+/* One reserved row. The stage starts below it, so nothing here can cover art. */
+.tools {
+    position: absolute;
+    top: var(--hub-tools-top);
+    left: 50%;
+    z-index: 11;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    width: min(760px, calc(100vw - 24px));
+    height: 48px;
+    transform: translateX(-50%);
+}
+
+.search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    height: 48px;
+    padding: 0 12px;
+    border: 6px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 21 fill / 8px stretch;
+    background: transparent;
+    color: #bdd0e2;
+    font: 500 16px/1.2 Inter, system-ui, sans-serif;
+    text-align: left;
+    cursor: pointer;
+}
+
+.search span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.search i { font-style: normal; }
+
+/* A whole word beats a clipped name beside four full-size buttons. */
+@media (max-width: 430px) {
+    .search i { display: none; }
+}
+
+.views {
+    display: flex;
+    gap: 2px;
+    padding: 1px;
+    border: 1px solid #3b78b8;
+    border-radius: 10px;
+    background: #020a16;
+}
+
+.views button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: #bdd0e2;
+    cursor: pointer;
+}
+
+.views button[aria-pressed='true'],
+.explore {
+    background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
+    color: #fff;
+}
+
+.explore {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 5px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 fill / 5px stretch;
+    font: 700 16px/1.1 Inter, system-ui, sans-serif;
+    cursor: pointer;
+}
+
+.placed {
+    position: absolute;
+    bottom: calc(var(--hub-stage-bottom) - 50px);
+    left: 50%;
+    z-index: 11;
+    width: min(340px, calc(100vw - 24px));
+    transform: translateX(-50%);
+}
+
+.inGrid {
+    display: block;
+    width: min(340px, 100%);
+    margin: 20px auto 0;
+}
+
+.tools button:focus-visible,
+.explore:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+}
+
+/* Phones with browser bars: share the arrow row instead of shrinking the art. */
+@media (max-height: 759px) {
+    .placed {
+        bottom: calc(var(--hub-stage-bottom) + 8px);
+        left: calc(50% + 100px);
+        width: 190px;
+        transform: none;
+    }
+}
+
+@media (max-height: 759px) and (max-width: 767px) {
+    .placed {
+        left: auto;
+        right: 12px;
+        width: calc(100vw - 204px);
+        max-width: 230px;
+        padding: 0;
+        font-size: 14px;
+        white-space: nowrap;
+    }
+}
+
+/* Very short stages keep only the search bar, which opens the same directory. */
+@media (max-height: 600px) {
+    .placed {
+        display: none;
+    }
+}
+
+/* Landscape phones: the side margin is free, the height is not. */
+@media (max-height: 600px) and (min-width: 700px) {
+    .tools {
+        left: 12px;
+        width: auto;
+        transform: none;
+    }
+
+    .search {
+        width: 48px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    .search span {
+        display: none;
+    }
+}
+
+/* Phones (owner, 2026-12-22): the search bar keeps its row directly under the
+   global header and takes all of it, the view choice is in the menu, and
+   Explore All Features is the last thing on the page. */
+@media (max-width: 767px) {
+    .tools {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .views {
+        display: none;
+    }
+
+    .search i {
+        display: inline;
+    }
+
+    .placed {
+        bottom: var(--hub-explore-bottom);
+        left: 50%;
+        right: auto;
+        width: min(340px, calc(100vw - 24px));
+        max-width: none;
+        padding: 0 14px;
+        font-size: 16px;
+        transform: translateX(-50%);
+    }
+}
+
+@media (max-width: 767px) and (max-height: 600px) {
+    .placed {
+        display: none;
+    }
+}

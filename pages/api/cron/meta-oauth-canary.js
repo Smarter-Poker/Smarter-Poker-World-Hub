@@ -14,7 +14,7 @@ import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { runMetaOAuthCanary } from '../../../src/lib/meta/oauthCanary.mjs';
-import { alertEventKey, recordOperationalAlerts } from '../../../src/lib/operationalAlerts.mjs';
+import { alertEventKey, openFiringAlertIdsBySource, recordOperationalAlerts } from '../../../src/lib/operationalAlerts.mjs';
 import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
 
 const PROBE_NAME = 'meta-oauth-canary';
@@ -46,8 +46,11 @@ async function handler(req, res) {
   // Supabase recently (within 6h). Alerts the configured ops recipient if silent.
   if (supabase && typeof supabase.rpc === 'function') {
     try {
-      const { data: leadHealth } = await supabase.rpc('fn_service_lead_pipeline_health');
-      if (leadHealth && typeof leadHealth === 'object') {
+      const { data: leadHealth, error: lhErr } = await supabase.rpc('fn_service_lead_pipeline_health');
+      if (lhErr) {
+        report.warnings.push(`lead_pipeline_health_rpc_error:${lhErr.code || 'err'}`);
+        console.warn('[meta-oauth-canary] fn_service_lead_pipeline_health error:', lhErr.message);
+      } else if (leadHealth && typeof leadHealth === 'object') {
         report.checks.leadPipeline = leadHealth;
         const lastUsed = leadHealth.watcher_last_used_at ? new Date(leadHealth.watcher_last_used_at).getTime() : 0;
         const ageMs = lastUsed ? Date.now() - lastUsed : Infinity;
@@ -57,16 +60,20 @@ async function handler(req, res) {
           const dayBucket = new Date().toISOString().slice(0, 10);
           const alertRecipient = String(
             process.env.LEAD_WATCHER_ALERT_EMAIL ||
+            process.env.OPS_ALERT_EMAIL ||
             process.env.OWNER_SIGNUP_ALERT_EMAIL ||
             DEFAULT_ALERT_EMAIL
           ).trim();
-          await sendTransactionalEmail({
+          const mailRes = await sendTransactionalEmail({
             to: alertRecipient,
             subject: `Smarter.Poker Lead Watcher Offline Warning (${hrs}h silent)`,
             text: `The Mac Studio Lead Watcher has not synced with Supabase for ${hrs} hours (last seen: ${leadHealth.watcher_last_used_at || 'never'}). Check the Mac Studio or run: bash ~/.smarter-poker/lead-watcher/install.sh`,
             html: `<p>The Mac Studio Lead Watcher has not synced with Supabase for <strong>${hrs} hours</strong> (last seen: ${leadHealth.watcher_last_used_at || 'never'}).</p><p>Check that the Mac Studio is awake and online, or run <code>bash ~/.smarter-poker/lead-watcher/install.sh</code>.</p>`,
             idempotencyKey: `lead-watcher-offline-${dayBucket}`,
-          }).catch(() => {});
+          }).catch((e) => ({ ok: false, error: e?.message || 'send_threw' }));
+          if (!mailRes?.ok) {
+            console.warn('[meta-oauth-canary] offline alert email failed:', mailRes?.error || 'unknown');
+          }
         }
       }
     } catch (err) {
@@ -118,6 +125,35 @@ async function handler(req, res) {
       ]);
     } catch (alertErr) {
       console.warn('[meta-oauth-canary] operational alert dispatch failed:', alertErr?.message || alertErr);
+    }
+  } else {
+    try {
+      const openIds = await openFiringAlertIdsBySource({
+        source: PROBE_NAME,
+        alertname: 'MetaOAuthCanaryFailed',
+      });
+      if (openIds.length > 0) {
+        const dayBucket = new Date().toISOString().slice(0, 10);
+        await recordOperationalAlerts([
+          {
+            source: PROBE_NAME,
+            event_key: `${PROBE_NAME}:resolved:${dayBucket}`,
+            alertname: 'MetaOAuthCanaryFailed',
+            status: 'resolved',
+            severity: 'info',
+            payload: {
+              resolves_event_ids: openIds,
+              resolved_at: new Date().toISOString(),
+              graphApiVersion: report.graphApiVersion,
+              checks: report.checks,
+              summary: 'Meta OAuth canary & Lead Watcher health verified clean.',
+              runbook: 'docs/ops/meta-facebook-login-and-pixel.md',
+            },
+          },
+        ]);
+      }
+    } catch (resolveErr) {
+      console.warn('[meta-oauth-canary] operational alert resolution failed:', resolveErr?.message || resolveErr);
     }
   }
 

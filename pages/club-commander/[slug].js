@@ -3,6 +3,8 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
+import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
+import CommanderEmbedBuilder from '../../src/components/commander/CommanderEmbedBuilder';
 import {
   COMMANDER_PAGES,
   COMMANDER_SITE_URL,
@@ -78,6 +80,11 @@ export default function ClubCommanderDetailPage({ slug }) {
       operatingSystem: 'Web, iOS, Android, Smart TV',
       url: pageUrl,
       description: page.description,
+      featureList: page.bullets,
+      speakable: {
+        '@type': 'SpeakableSpecification',
+        cssSelector: ['h1', '#commander-capabilities', '#commander-page-faq'],
+      },
       provider: {
         '@type': 'Organization',
         name: 'Smarter.Poker',
@@ -102,6 +109,22 @@ export default function ClubCommanderDetailPage({ slug }) {
         { '@type': 'ListItem', position: 3, name: page.title, item: pageUrl },
       ],
     },
+    ...(Array.isArray(page.howToSteps) && page.howToSteps.length > 0
+      ? [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'HowTo',
+            name: page.heading,
+            description: page.description,
+            step: page.howToSteps.map((s, idx) => ({
+              '@type': 'HowToStep',
+              position: idx + 1,
+              name: s.name,
+              text: s.text,
+            })),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -111,7 +134,7 @@ export default function ClubCommanderDetailPage({ slug }) {
         description={page.description}
         canonical={`/club-commander/${page.slug}`}
         markdownUrl={`${pageUrl}.md`}
-        ogImage={`/api/og/tool-card?tool=venues&title=${encodeURIComponent(page.title)}`}
+        ogImage={`/api/og/club-commander?title=${encodeURIComponent(page.title)}&category=${encodeURIComponent(`Club Commander ${page.category}`)}`}
         jsonLd={jsonLd}
       />
       <UniversalHeader />
@@ -208,6 +231,24 @@ export default function ClubCommanderDetailPage({ slug }) {
             ))}
           </ul>
         </section>
+
+        {Array.isArray(page.howToSteps) && page.howToSteps.length > 0 ? (
+          <section aria-labelledby="commander-howto" style={{ background: '#0a1a2b', border: '1px solid rgba(52, 211, 153, 0.35)', padding: 22, marginBottom: 24 }}>
+            <h2 id="commander-howto" style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>
+              Step-By-Step Migration Playbook
+            </h2>
+            <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.75, color: '#cbd5e1', fontSize: 14.5 }}>
+              {page.howToSteps.map((s) => (
+                <li key={s.name} style={{ marginBottom: 10 }}>
+                  <strong style={{ color: '#f8fafc' }}>{s.name}:</strong> {s.text}
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
+
+        {page.slug === 'pricing' ? <CommanderRoiCalculator /> : null}
+        {page.slug === 'embeds' ? <CommanderEmbedBuilder /> : null}
 
         <SmarterScheduleEmbedBox
           label="Embed Live Club Commander Floor & Tournament Schedules Free"

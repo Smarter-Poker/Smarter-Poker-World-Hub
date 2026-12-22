@@ -65,6 +65,9 @@ export function buildPokerVenueSitemapUrls(venues = []) {
     if (!id || !name || EXCLUDED_VENUE_TYPES.has(venueType)) continue;
     if (venue?.is_active === false || venue?.is_suppressed === true) continue;
     if (venue?.is_social_page === true || id.startsWith('sp-')) continue;
+    // Never emit merged/aliased venue IDs that 301-redirect to canonical_venue_id.
+    const canonicalVenueId = venue?.canonical_venue_id != null ? String(venue.canonical_venue_id).trim() : '';
+    if (canonicalVenueId && canonicalVenueId !== id) continue;
 
     const lastmod = venueLastmod(venue);
     if (!venueIds.has(id)) {

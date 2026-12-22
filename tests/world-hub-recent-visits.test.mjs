@@ -10,6 +10,7 @@ import {
   readRecentWorldVisits,
   recordRecentWorldVisit,
   resolveRecentWorldCardId,
+  recentWorldHeading,
   selectRecentWorldCards,
   subscribeRecentWorldVisits,
   subscribeWorldHubRouteVisits,
@@ -73,6 +74,16 @@ test('default fill follows real recency and never duplicates a recently visited 
   assert.deepEqual(selectRecentWorldCards(['poker-tools', 'news', 'personal-assistant']), [
     'poker-tools', 'news', 'personal-assistant', 'poker-near-me',
   ]);
+});
+
+test('the row is only called Recently Visited when every card was visited', () => {
+  const heading = (visits, available) => recentWorldHeading(selectRecentWorldCards(visits, available), visits);
+  assert.equal(heading([]), 'Start Here');
+  assert.equal(heading(['news']), 'Recent And Suggested');
+  assert.equal(heading(['news', 'training', 'trivia', 'poker-tools']), 'Recently Visited');
+  // Unknown or unavailable history is not a visit to any card shown.
+  assert.equal(heading(['club-arena']), 'Start Here');
+  assert.equal(heading(['trivia'], RECENT_WORLD_CARD_IDS.filter((id) => id !== 'trivia')), 'Start Here');
 });
 
 test('unavailable cards are filtered before default fill and Arena can never appear', () => {

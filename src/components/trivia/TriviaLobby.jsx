@@ -305,6 +305,13 @@ export default function TriviaLobby({
   const router = useRouter();
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const prevTriviaFilterRef = useRef(activeFilter);
+  useEffect(() => {
+    if (prevTriviaFilterRef.current !== activeFilter) {
+      prevTriviaFilterRef.current = activeFilter;
+      setSearchQuery('');
+    }
+  }, [activeFilter]);
   const [helpOpen, setHelpOpen] = useState(false);
   const searchInputRef = useRef(null);
   const routingRef = useRef(false);
@@ -878,6 +885,8 @@ export default function TriviaLobby({
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
+            spellCheck={false}
+            onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
             placeholder={`Search ${TRIVIA_LOBBY_CARDS.length} Games`}
             aria-controls="trivia-game-grid"
             autoComplete="off"

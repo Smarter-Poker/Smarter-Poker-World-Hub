@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'react-hot-toast';
+import { toast } from '../../stores/toastStore';
 import { getAccessToken } from '../../lib/authUtils';
 import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import { supabase } from '../../lib/supabase';

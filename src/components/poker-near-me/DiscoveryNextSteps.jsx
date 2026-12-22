@@ -16,11 +16,17 @@ export default function DiscoveryNextSteps({ kind = 'cash', context = 'empty', t
     <nav className={styles.body} aria-label={heading} data-pnm-next-steps={context}>
       <p className={styles.copy}><strong>{heading}</strong></p>
       <div className={styles.actions}>
-        {links.map((link) => (
-          <Link key={link.href} href={link.href} className={styles.button} prefetch={false}>
-            {link.label}
-          </Link>
-        ))}
+        {links.map((link) =>
+          link.href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(link.href) ? (
+            <a key={link.href} href={link.href} className={styles.button}>
+              {link.label}
+            </a>
+          ) : (
+            <Link key={link.href} href={link.href} className={styles.button} prefetch={false}>
+              {link.label}
+            </Link>
+          )
+        )}
       </div>
     </nav>
   );

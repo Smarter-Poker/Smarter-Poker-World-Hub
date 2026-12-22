@@ -73,7 +73,7 @@ export default function BrowseSearch({ value, onChange, onSearch, inputRef, sugg
         inputRef.current?.focus();
     };
     return <form ref={rootRef} className={`vl-search-wrap vl-browse-search${hidden ? ' is-scroll-hidden' : ''}`} data-tutorial="search" role="search" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) { setFocused(false); setOpen(false); setActive(-1); } }} onSubmit={event => { event.preventDefault(); submit(value); }}>
-        <input ref={inputRef} type="search" role="combobox" aria-label="Search The Poker Video Library" aria-keyshortcuts="/" aria-autocomplete="list" aria-expanded={open && options.length > 0} aria-controls={`${id}-options`} aria-activedescendant={open && active >= 0 && active < options.length ? `${id}-option-${active}` : undefined} placeholder={placeholder} value={value} maxLength={80}
+        <input ref={inputRef} type="search" autoComplete="off" spellCheck={false} role="combobox" aria-label="Search The Poker Video Library" aria-keyshortcuts="/" aria-autocomplete="list" aria-expanded={open && options.length > 0} aria-controls={`${id}-options`} aria-activedescendant={open && active >= 0 && active < options.length ? `${id}-option-${active}` : undefined} placeholder={placeholder} value={value} maxLength={80}
             onChange={event => { onChange(event.target.value); setOpen(true); }}
             onFocus={() => { setFocused(true); setHidden(false); setOpen(true); }}
             onBlur={event => { if (!event.currentTarget.form?.contains(event.relatedTarget)) { setFocused(false); setOpen(false); setActive(-1); } }}
@@ -83,7 +83,7 @@ export default function BrowseSearch({ value, onChange, onSearch, inputRef, sugg
                     event.preventDefault(); setOpen(true);
                     setActive(previous => event.key === 'ArrowDown' ? (previous + 1) % options.length : (previous <= 0 ? options.length - 1 : previous - 1));
                 } else if (event.key === 'Enter' && open && active >= 0 && active < options.length) { event.preventDefault(); submit(options[active].text); }
-                else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setOpen(false); setActive(-1); }
+                else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (value) onChange(''); setOpen(false); setActive(-1); }
             }} />
         {value ? <button type="button" className="vl-search-clear" aria-label="Clear Video Search" onClick={() => { onChange(''); setOpen(true); inputRef.current?.focus(); }}>Clear</button> : <kbd className="vl-search-shortcut" aria-hidden="true">/</kbd>}
         <button type="submit" className="vl-search-submit" aria-label="Submit Video Search">Search</button>

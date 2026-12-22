@@ -83,6 +83,8 @@ test('the public page', async ({ browser, baseURL }) => {
       const dialog = page.getByRole('dialog');
       await buttons(dialog, ['Request a Seat', 'Close'], 'the seat request');
       await noSidewaysScroll(page, 'the seat request');
+      await dialog.getByRole('button', { name: called('Close') }).click();
+      await expect(dialog).toHaveCount(0);
     }
     await context!.close();
   }
@@ -146,6 +148,8 @@ test('the host manage page', async ({ browser, baseURL }) => {
     await usable(tab, `the manage page tab ${name}`);
     await tab.click();
     await expect(main).not.toHaveText('');
+    // Do not measure the loading placeholder in place of a lazy tab.
+    await expect(main.getByRole('status').filter({ hasText: /^Loading/ })).toHaveCount(0, { timeout: 15000 });
     await noSidewaysScroll(page, `the manage page, ${name}`);
     if (name === 'Upcoming Games') {
       await buttons(page, ['Manage RSVPs'], 'the manage page');
@@ -154,6 +158,7 @@ test('the host manage page', async ({ browser, baseURL }) => {
       await expect(main.getByText(day, { exact: true })).toBeVisible();
       await expect(main.getByText('7:00 PM', { exact: true })).toBeVisible();
     }
+    if (name === 'Game Planner') await expect(main.getByText('House Rules And Welcome')).toBeVisible();
     if (name === 'Tournaments') await buttons(page, ['Add Tournament', 'Schedule A Tournament'], 'the manage page');
   }
   await page.getByRole('button', { name: called('Schedule Game') }).first().click();
@@ -229,4 +234,590 @@ test('the host guide', async ({ browser, baseURL }) => {
   await expect(page.getByRole('heading', { name: called('Common Questions') })).toBeVisible();
   await noSidewaysScroll(page, 'the host guide');
   for (const name of ['Host A Game', 'Find Home Games By State']) await usable(page.getByRole('main').getByRole('link', { name: called(name) }), `the host guide: ${name}`);
+});
+
+// Exercise all nine host calls through their actual lazy tabs. Keep the writes
+// in the private room, including both destructive confirmations and Messenger.
+const managePath = `/hub/commander/home-games/${GROUP_ID}/manage`;
+const hostApi = '/api/commander/home-games';
+const groupApi = `${hostApi}/groups/${GROUP_ID}`;
+const memberId = '88888888-8888-4888-8888-888888888888';
+const otherGame = '77777777-7777-4777-8777-777777777777';
+
+async function hostPhone(browser: import('@playwright/test').Browser, baseURL: string) {
+  context = await browser.newContext({ viewport: { width: WIDTH, height: 720 }, serviceWorkers: 'block', reducedMotion: 'reduce', timezoneId: 'America/Chicago' });
+  return room.attach(context, HOST, baseURL);
+}
+
+test('host actions: settings save, member approval, removal, message and group deletion', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const writes: unknown[] = [];
+  let status = 'pending';
+  const member = () => ({ id: memberId, user_id: ANA.id, profiles: { display_name: ANA.name }, role: 'member', status, joined_at: room.date });
+  await page.route(`**${groupApi}**`, async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.slice(groupApi.length);
+    const method = request.method();
+    if (method === 'GET') {
+      if (path !== '/members') return route.fallback();
+      return route.fulfill({ json: { members: status === 'removed' ? [] : [member()] } });
+    }
+    writes.push([method, path, request.postDataJSON()]);
+    if (method === 'PUT' && path === '/members') {
+      status = 'approved';
+      return route.fulfill({ json: { member: member() } });
+    }
+    if (method === 'DELETE' && path === '/members') status = 'removed';
+    if (path === '/dm-player') {
+      // A rejection must leave the host on the same screen even with a URL.
+      return route.fulfill({ status: 403, json: { success: true, dm_url: '/hub/messenger?conversation=blocked', error: 'Message Refused' } });
+    }
+    if (method === 'PATCH') return route.fulfill({ json: { success: true, group: { id: GROUP_ID, name: 'Friday Club' } } });
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(managePath + '?tab=members');
+  const button = (name: string) => page.getByRole('button', { name: called(name) });
+  await usable(button('Approve ' + ANA.name), 'approve the pending player');
+  await button('Approve ' + ANA.name).click();
+  await expect(button('Remove ' + ANA.name)).toBeVisible();
+  await button('Message ' + ANA.name).click();
+  await expect(page.getByText('Message Refused').first()).toBeVisible();
+  await button('Remove ' + ANA.name).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: called('Remove Member') }).click();
+  await expect(button('Message ' + ANA.name)).toHaveCount(0);
+  await button('Settings').click();
+  const name = page.getByLabel('Group Name', { exact: true });
+  await name.fill('Friday Club ');
+  await name.blur();
+  await expect(name).toHaveValue('Friday Club');
+  await noSidewaysScroll(page, 'host settings');
+  await button('Delete Group').click();
+  expect(writes).toHaveLength(4);
+  await dialog.getByRole('button', { name: called('Delete Group') }).click();
+  await expect(page).toHaveURL(/\/hub\/commander\/home-games$/);
+  expect(writes).toEqual([
+    ['PUT', '/members', { member_id: memberId, action: 'approve' }],
+    ['POST', '/dm-player', { target_user_id: ANA.id }],
+    ['DELETE', '/members', { member_id: memberId }],
+    ['PATCH', '', { name: 'Friday Club ' }],
+    ['DELETE', '', null],
+  ]);
+});
+
+test('host actions: schedule a game, retry an unreadable RSVP list, approve and delete', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const game = { id: GAME_ID, group_id: GROUP_ID, title: 'Sunday Cash', scheduled_date: room.date, start_time: '19:00', max_players: 9, format: 'cash' };
+  let exists = false;
+  let reads = 0;
+  let reply = 'pending';
+  const writes: unknown[] = [];
+  await page.route(`**${hostApi}/**`, async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.slice(hostApi.length);
+    const method = request.method();
+    if (method !== 'GET') writes.push([method, path, request.postDataJSON()]);
+    if (method === 'POST' && path === '/events') {
+      exists = true;
+      return route.fulfill({ status: 201, json: { event: game } });
+    }
+    if (method === 'DELETE' && path === '/events/' + GAME_ID) {
+      exists = false;
+      return route.fulfill({ json: { success: true } });
+    }
+    if (path === '/events') return route.fulfill({ json: { events: exists ? [game] : [] } });
+    if (path === '/rsvps/' + memberId && method === 'PATCH') {
+      reply = request.postDataJSON().status;
+      return route.fulfill({ json: { success: true } });
+    }
+    if (path === '/events/' + GAME_ID + '/rsvp') {
+      if (++reads === 1) return route.fulfill({ json: { error: 'Unavailable' } });
+      return route.fulfill({ json: { rsvps: [{ id: memberId, user_id: ANA.id, player_name: ANA.name, status: reply }] } });
+    }
+    return route.fallback();
+  });
+  await page.goto(managePath + '?tab=constructor');
+  await expect(page.getByText('No Games Scheduled')).toBeVisible();
+  await page.getByRole('button', { name: called('Schedule A Game') }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Game Name').fill(game.title);
+  await dialog.getByLabel('Date', { exact: true }).fill(room.date);
+  await usable(dialog.getByLabel(/^Time /), 'room time');
+  await dialog.getByRole('button', { name: called('Schedule Game') }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: called('Manage RSVPs') }).click();
+  await expect(page.getByText('Could Not Load RSVPs')).toBeVisible();
+  await page.getByRole('alert').getByText('Try Again').click();
+  await usable(page.getByTitle('Approve', { exact: true }), 'host approval');
+  await noSidewaysScroll(page, 'populated RSVP manager');
+  await page.getByTitle('Approve', { exact: true }).click();
+  await expect(page.getByTitle('Remove', { exact: true })).toBeVisible();
+  expect(reads).toBe(3);
+  await page.getByRole('button', { name: /^Delete Game Scheduled For/i }).click();
+  expect(writes).toHaveLength(2);
+  await dialog.getByRole('button', { name: called('Delete Game') }).click();
+  await expect(page.getByText('No Games Scheduled')).toBeVisible();
+  expect(writes).toEqual([
+    ['POST', '/events', expect.objectContaining({ group_id: GROUP_ID, title: game.title, scheduled_date: room.date, start_time: '19:00' })],
+    ['PATCH', '/rsvps/' + memberId, { status: 'yes' }],
+    ['DELETE', '/events/' + GAME_ID, null],
+  ]);
+});
+
+test('host actions: switching games retires a slow RSVP read', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const events = [GAME_ID, otherGame].map((id, index) => ({
+    id, group_id: GROUP_ID, title: 'Game ' + index, scheduled_date: room.date, start_time: index ? '21:00' : '19:00', max_players: 9, format: 'cash',
+  }));
+  await page.route(`**${hostApi}/events?**`, route => route.fulfill({ json: { events } }));
+  let release!: () => void;
+  const firstRead = new Promise<void>(resolve => { release = resolve; });
+  let answered = false;
+  await page.route(`**${hostApi}/events/*/rsvp`, async route => {
+    const first = route.request().url().includes(GAME_ID);
+    if (first) await firstRead;
+    const player = first ? ANA : BEN;
+    await route.fulfill({ json: { rsvps: [{ id: player.id, player_name: player.name, status: 'pending' }] } });
+    if (first) answered = true;
+  });
+  await page.goto(managePath);
+  const buttons = page.getByRole('button', { name: called('Manage RSVPs') });
+  await expect(buttons).toHaveCount(2);
+  const started = page.waitForRequest(`**/events/${GAME_ID}/rsvp`);
+  try {
+    await buttons.first().click();
+    await started;
+    await buttons.click();
+    await expect(page.getByRole('region', { name: 'Event RSVPs' })).toContainText(BEN.name);
+  } finally { release(); }
+  await expect.poll(() => answered).toBe(true);
+  await expect(page.getByRole('region', { name: 'Event RSVPs' })).not.toContainText(ANA.name);
+  await expect(page.getByRole('region', { name: 'Event RSVPs' })).toContainText(BEN.name);
+});
+
+test('host actions: roster values, message and remove fit without a horizontal scroller', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const display = 'LongestPlayerAliasOnTheSmallestPhone';
+  await page.route(`**${groupApi}/roster`, route => route.fulfill({ json: { success: true, roster: [
+    { member_id: memberId, display_name: display, role: 'member', user_id: ANA.id, can_remove: true, status: 'approved', notifications_enabled: false },
+  ] } }));
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}/roster`);
+  const table = page.getByRole('table', { name: 'Group Roster' });
+  await expect(table).toContainText(display);
+  await expect(table).toContainText('OFF');
+  await noSidewaysScroll(page, 'the roster');
+  await buttons(table, ['Message ' + display, 'Remove ' + display], 'the roster');
+  for (const width of [WIDTH, 390, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 760 });
+    const clipped = await table.evaluate(el => [el.parentElement!, el, ...el.querySelectorAll('td, th, button')].some(node =>
+      node.scrollWidth > node.clientWidth + 1 || node.getBoundingClientRect().right > innerWidth + 1));
+    expect(clipped, 'roster at ' + width).toBe(false);
+  }
+});
+
+test('host actions: unavailable group data never unlocks management', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  await page.route(`**${groupApi}`, route => route.fulfill({ status: 403, json: { success: false } }));
+  await page.goto(managePath + '?tab=events&action=schedule');
+  await expect(page.getByText('Could Not Verify Group Access')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Manage Group Sections' })).toHaveCount(0);
+  await page.unroute(`**${groupApi}`);
+  await page.getByRole('button', { name: called('Try Again') }).click();
+  await expect(page.getByRole('dialog').getByLabel('Date', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: called('Tournaments') }).click();
+  await page.getByRole('button', { name: called('Add Tournament') }).click();
+  const editor = page.getByRole('dialog');
+  await usable(editor.getByRole('button', { name: called('Close Tournament Editor') }), 'tournament editor close');
+  await noSidewaysScroll(page, 'tournament editor');
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+});
+
+test('host actions: an approved message opens the returned conversation without sending', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const target = '/hub/messenger?conversation=' + memberId;
+  const calls: unknown[] = [];
+  await page.route(`**${groupApi}/dm-player`, route => {
+    calls.push(route.request().postDataJSON());
+    return route.fulfill({ json: { success: true, dm_url: target } });
+  });
+  await page.goto(managePath + '?tab=members');
+  await page.getByRole('button', { name: called('Message ' + ANA.name) }).click();
+  await expect(page).toHaveURL(new URL(target, baseURL).href);
+  expect(calls).toEqual([{ target_user_id: ANA.id }]);
+});
+
+test('home games navigation: find a game, open the code dialog and return from group sharing', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games');
+  const tabs = page.locator('.cmd-home-games-tabs');
+  for (const name of ['Discover', 'Calendar', 'My Games']) {
+    const button = tabs.getByRole('button', { name: called(name) });
+    await usable(button, name);
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(tabs.locator('[aria-pressed=true]')).toHaveCount(1);
+    await noSidewaysScroll(page, name);
+  }
+  const join = page.getByRole('button', { name: called('Join By Code') }).first();
+  await join.click();
+  const dialog = page.getByRole('dialog');
+  const code = dialog.getByLabel('Invite Or Club Code');
+  await code.fill('fixture1');
+  await expect(code).toHaveValue('FIXTURE1');
+  await noSidewaysScroll(page, 'join by code');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}`);
+  const share = page.getByRole('button', { name: 'Share Home Game' });
+  await usable(share, 'share this game');
+  await share.click();
+  await expect(dialog).toContainText('FIXTURE1');
+  await buttons(dialog, ['Copy Club Code', 'Close Share Dialog'], 'share');
+  await noSidewaysScroll(page, 'group sharing');
+  await dialog.getByRole('button', { name: 'Close Share Dialog' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Manage Home Game' }).click();
+  await page.waitForURL(`**/hub/commander/home-games/${GROUP_ID}/manage`);
+  await expect(page.getByRole('navigation', { name: 'Manage Group Sections' })).toBeVisible();
+});
+
+test('home games navigation: all public host dashboard sections fit at phone width', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, HOST, `/hub/home-games/${PUBLIC_SLUG}/dashboard`);
+  const tabs = page.getByRole('tablist', { name: 'Host Dashboard Sections' }).getByRole('tab');
+  await expect(tabs).toHaveCount(4);
+  for (const tab of await tabs.all()) {
+    const name = await tab.innerText();
+    await usable(tab, 'host dashboard ' + name);
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tabpanel')).not.toBeEmpty();
+    if (name === 'Members') await expect(page.getByRole('tabpanel')).toContainText(ANA.name);
+    await noSidewaysScroll(page, 'host dashboard ' + name);
+  }
+});
+test('host actions: retry the roster, refuse bad messages and confirm membership removal from a fresh read', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  let reads = 0, messages = 0, deletes = 0;
+  await page.route(`**${groupApi}/roster`, route => route.fulfill({ json: ++reads === 1 ? { success: false } : { success: true, roster: [
+    { user_id: HOST.id, display_name: HOST.name, role: 'owner' },
+    ...(deletes < 2 ? [{ member_id: memberId, display_name: ANA.name, role: 'member', user_id: ANA.id, can_remove: true }] : []),
+  ] } }));
+  await page.route(`**${groupApi}/dm-player`, route => {
+    expect(route.request().postDataJSON().target_user_id).toBe(ANA.id);
+    messages++;
+    return route.fulfill({ json: { success: true, dm_url: '/wrong-destination' } });
+  });
+  await page.route(`**${groupApi}/members`, route => {
+    expect(route.request().method()).toBe('DELETE');
+    expect(route.request().postDataJSON().member_id).toBe(memberId);
+    return route.fulfill({ json: { success: ++deletes === 2 } });
+  });
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}/roster`);
+  await expect(page.getByRole('alert').filter({ hasText: 'Could Not Load Roster' })).toBeVisible();
+  const button = (name: string) => page.getByRole('button', { name: called(name) });
+  await button('Try Again').click();
+  const message = button('Message ' + ANA.name);
+  await expect(message).toBeVisible();
+  await expect(button('Message ' + HOST.name)).toHaveCount(0);
+  await message.evaluate((el: HTMLButtonElement) => { el.click(); el.click(); });
+  await expect.poll(() => messages).toBe(1);
+  await expect(message).toBeEnabled();
+  await expect(page).toHaveURL(/\/roster$/);
+  for (let i = 0; i < 2; i++) {
+    await button('Remove ' + ANA.name).click();
+    await page.getByRole('dialog').getByRole('button', { name: called('Remove Player') }).click();
+    await expect.poll(() => reads).toBe(i + 3);
+    await expect(page.getByRole('table')).toBeVisible();
+  }
+  await expect(message).toHaveCount(0);
+  expect(messages).toBe(1);
+  expect(deletes).toBe(2);
+});
+
+test('player controls: redeem only the selected venue and exact amount, even on double tap', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const posts: any[] = [];
+  let reads = 0;
+  await page.route('**/api/commander/comps/balances', route => route.fulfill({ json: ++reads === 1 ? { success: false } : { success: true, data: {
+    balance: 50, balances: [{ venue_id: 123, current_balance: 30, poker_venues: { name: 'North' } }, { venue_id: 124, current_balance: 20, poker_venues: { name: 'South' } }],
+  } } }));
+  await page.route('**/api/commander/comps/rates', route => route.abort());
+  await page.route('**/api/commander/comps/redeem', route => {
+    posts.push(route.request().postDataJSON());
+    if (posts.length === 1) return route.fulfill({ status: 403, json: { success: false, error: 'Balance Frozen' } });
+    if (posts.length === 2) return route.fulfill({ json: { success: true } });
+    return route.abort();
+  });
+  await page.goto('/hub/commander/rewards');
+  await page.getByRole('button', { name: called('Try Again') }).click();
+  const food = page.getByRole('button', { name: /food/i });
+  await food.click();
+  const amount = page.getByLabel('Redemption Amount');
+  const redeem = page.getByRole('button', { name: /^redeem$/i });
+  await page.getByLabel('Reward Venue').selectOption('124');
+  for (const invalid of ['25', '1.009', '0']) {
+    await amount.fill(invalid);
+    await expect(redeem).toBeDisabled();
+  }
+  await amount.fill('19.99');
+  await noSidewaysScroll(page, 'redemption');
+  await usable(page.getByRole('button', { name: called('Cancel') }), 'cancel redemption');
+  await redeem.click();
+  await expect(page.getByText('Balance Frozen')).toBeVisible();
+  await redeem.evaluate((el: HTMLButtonElement) => { el.click(); el.click(); });
+  await expect(page.getByText(/Redeemed \$19.99/)).toBeVisible();
+  expect(posts).toHaveLength(2);
+  expect(posts[1]).toMatchObject({ venue_id: 124, player_id: HOST.id, amount: 19.99, redemption_type: 'food' });
+  await food.click();
+  await page.getByLabel('Reward Venue').selectOption('123');
+  await amount.fill('10');
+  await redeem.click();
+  await expect(page.getByText(/Redemption Unconfirmed/)).toBeVisible();
+  await expect(redeem).toHaveCount(0);
+  expect(posts).toHaveLength(3);
+});
+
+test('player controls: switch real leaderboard results at phone width and use named settings switches', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  await page.route('**/api/commander/leaderboards/active*', route => route.fulfill({ json: { success: true, data: { leaderboards: [
+    { id: 1, name: 'Weekly Hours', period_type: 'weekly', leaderboard_type: 'hours_played', status: 'active', entries: [{ id: 1, rank: 1, score: 32, hours_played: 32, profiles: { display_name: 'NorthPlayer' } }] },
+    { id: 2, name: 'Monthly Points', period_type: 'monthly', leaderboard_type: 'tournament_points', status: 'active', entries: [{ id: 2, rank: 1, score: 96, points_earned: 96, profiles: { display_name: 'SouthPlayer' } }] },
+  ] } } }));
+  await page.goto('/hub/commander/leaderboard/3706');
+  await expect(page.getByText('NorthPlayer').first()).toBeVisible();
+  await page.getByRole('button', { name: /Monthly Points/i }).click();
+  await expect(page.getByText('SouthPlayer').first()).toBeVisible();
+  await expect(page.getByText('NorthPlayer')).toHaveCount(0);
+  await noSidewaysScroll(page, 'board controls');
+  await page.getByRole('combobox', { name: called('Period') }).selectOption('weekly');
+  await expect(page.getByText('NorthPlayer').first()).toBeVisible();
+  let saves = 0;
+  await page.route('**/api/commander/profile', route => {
+    if (route.request().method() === 'PATCH') {
+      expect(route.request().postDataJSON().settings).toMatchObject({ notifications_waitlist: false, existing: 'kept' });
+      return route.fulfill({ json: { success: ++saves === 2, data: { updated: saves === 2 } } });
+    }
+    return route.fulfill({ json: { success: true, data: { profile: { id: HOST.id, settings: { existing: 'kept', notifications_waitlist: true } } } } });
+  });
+  await page.goto('/hub/commander/profile/settings');
+  const toggle = page.getByRole('switch', { name: called('Waitlist Updates') });
+  await usable(toggle, 'Waitlist Updates');
+  const checked = await toggle.getAttribute('aria-checked');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', String(checked !== 'true'));
+  const save = page.getByRole('button', { name: called('Save Settings') });
+  await save.click();
+  await expect(page.getByText(/Save Unconfirmed/)).toBeVisible();
+  await save.click();
+  await expect(page.getByText('Settings Saved')).toBeVisible();
+});
+
+test('player controls: hand share fallback and analysis respond without demo navigation', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { (window as any).copied = text; } } });
+  });
+  await page.route('**/api/commander/hands/42', route => route.fulfill({ json: { success: true, data: { hand: { hand_number: 42, profit: -12, pot_size: 55, board: ['Ah', 'Ks', 'Qd', '2c', '4s'], created_at: room.date } } } }));
+  let count = 0;
+  await page.route('**/api/commander/hands/42/analyze', route => ++count === 1
+    ? route.fulfill({ status: 503, json: { success: false } })
+    : route.fulfill({ json: { success: true, data: { analysis: 'Check the river' } } }));
+  const path = '/hub/commander/hand-history/42';
+  await page.goto(path + '?private=1');
+  await page.getByRole('button', { name: called('Share Hand') }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).copied)).toBe(new URL(path, baseURL).href);
+  const analysis = page.getByRole('button', { name: /Analyze With GodMode/i });
+  await expect(page.getByText('-$12', { exact: true })).toBeVisible();
+  await analysis.click();
+  await expect(page.getByText(/Analysis Unavailable/)).toBeVisible();
+  await analysis.click();
+  await expect(page.getByText('Check the river')).toBeVisible();
+  await noSidewaysScroll(page, 'hand actions');
+});
+
+test('player controls: upcoming and live tabs match real tournament states', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const tournaments = ['scheduled', 'registration', 'paused', 'running', 'final_table'].map((status, i) => ({
+    id: 'event-' + i, name: 'Game ' + i, status, scheduled_start: room.date, guaranteed_pool: 100, poker_venues: { name: 'North' },
+  }));
+  let registered = false;
+  await page.route('**/api/commander/tournaments?*', route => route.fulfill({ json: { success: true, data: { tournaments } } }));
+  await page.route('**/api/commander/tournaments/my', route => route.fulfill({ json: { success: true, data: {
+    registrations: registered ? [{ tournament_id: 'event-1', status: 'registered' }] : [],
+  } } }));
+  await page.route('**/api/commander/tournaments/event-1/entries', route => {
+    registered = true;
+    return route.fulfill({ json: { success: true, data: { entry: { status: 'registered' } } } });
+  });
+  await page.goto('/hub/commander/tournaments');
+  const button = (name: string) => page.getByRole('button', { name: called(name) });
+  await button('Live Now').click();
+  await expect(button('View Live')).toHaveCount(3);
+  await noSidewaysScroll(page, 'live events');
+  await button('Upcoming').click();
+  await expect(page.getByText('Game 0')).toBeVisible();
+  await expect(button('View Live')).toHaveCount(0);
+  await button('Register Now').click();
+  await expect(page.getByText(/Successfully Registered For Game 1/i)).toBeVisible();
+  await button('My Tournaments').click();
+  await expect(page.getByRole('heading', { name: called('Game 1') })).toBeVisible();
+  await expect(page.getByText('Game 0')).toHaveCount(0);
+});
+
+test('host actions: a seat request reflects the server waitlist and can be withdrawn', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const replies: string[] = [];
+  await page.route(`**/events/${GAME_ID}/rsvp`, async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const { response } = route.request().postDataJSON();
+    replies.push(response);
+    return route.fulfill({ json: { rsvp: { response: response === 'yes' ? 'waitlist' : 'no' } } });
+  });
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}`);
+  const join = page.getByRole('button', { name: called("I'm In") }).first();
+  await join.click();
+  await expect(page.getByText('Waitlisted', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: called('Cancel') }).first().click();
+  await expect(join).toBeVisible();
+  expect(replies).toEqual(['yes', 'no']);
+});
+
+for (const tool of ['home-game-director', 'home-game-kit']) {
+  test(`home game tools: ${tool} reports clipboard and storage results accurately`, async ({ browser, baseURL }) => {
+    const page = await open(browser, baseURL!, null, '/tools/' + tool);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+        writeText: async () => { throw new Error('Access denied'); },
+      } });
+      document.execCommand = () => false;
+      const save = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'sp_saved_spots_v1') throw new Error('Storage full');
+        return save.call(this, key, value);
+      };
+    });
+    const link = page.getByRole('button', { name: called('Copy Shareable Scenario Link') });
+    const manual = page.locator('label[role=status] textarea[readonly]');
+    await link.first().click();
+    await expect(manual.first()).toHaveValue(new RegExp('/tools/' + tool));
+    await page.getByRole('button', { name: /Copy Reddit . Discord Markdown/i }).click();
+    await expect(manual.first()).toHaveValue(/Interactive Solver Link:/);
+    if (tool === 'home-game-kit') {
+      await link.last().click();
+      await expect(manual.last()).toHaveValue(/home-game-kit[?].*preset=/);
+    }
+    await page.getByTestId('calculator-share-cta-' + tool).click();
+    await expect(page.locator('label[role=status] input[readonly]')).toHaveValue(/utm_campaign=calc_spot/);
+    await page.getByRole('button', { name: called('Pin Spot To Favorites') }).click();
+    await expect(page.getByText(/Could not update saved spots/i)).toBeVisible();
+    await expect(page.getByText(/Pinned To Favorites!/i)).toHaveCount(0);
+    await page.evaluate(() => {
+      (navigator.clipboard as any).writeText = async (text: string) => { (window as any).copied = text; };
+    });
+    await link.first().click();
+    await expect(page.getByRole('button', { name: /Copied Scenario Link!/i })).toBeVisible();
+    expect(await page.evaluate(() => (window as any).copied)).toContain('/tools/' + tool);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(WIDTH);
+  });
+}
+
+// 2026-12-22: saved searches live on the account and can alert. At 320 pixels
+// a player saves a search, turns its alert on, reads what a radius search
+// stores before anything is stored, and finds the same search after a reload.
+test('saved searches: save to the account, opt in to alerts and read the location notice', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, ANA, '/hub/home-games');
+  await page.evaluate((user) => localStorage.setItem('pnm.home.saved.v1.' + user, JSON.stringify([{ name: 'From This Phone',
+    value: { search: '', sortBy: 'default', prefs: {}, filters: { radius: 'Any', gameType: 'all', format: 'all', selectedState: 'TX' } }, events: [] }])), ANA.id);
+  await page.reload();
+  const panel = page.locator('details').filter({ has: page.getByText(/^Saved Searches \(/) });
+  const summary = panel.locator('summary');
+  await expect(summary).toHaveText('Saved Searches (1)');
+  await summary.click();
+  await expect(panel).toContainText('Searches Are Saved To Your Account And Follow You To Every Device.');
+  await expect(panel).toContainText('Searches From This Device Were Moved To Your Account.');
+  expect(await page.evaluate((user) => localStorage.getItem('pnm.home.saved.v1.' + user), ANA.id), 'the device copy is gone').toBeNull();
+  // Save the search on the screen.
+  await panel.getByLabel('Search Name').fill('Anywhere Tonight');
+  await usable(panel.getByRole('button', { name: called('Save Search') }), 'save search');
+  await panel.getByRole('button', { name: called('Save Search') }).click();
+  await expect(summary).toHaveText('Saved Searches (2)');
+  await expect(panel).toContainText('Saved Searches Updated On Your Account.');
+  await buttons(panel, ['Anywhere Tonight', 'Remove Anywhere Tonight', 'From This Phone'], 'saved searches');
+  // A state search is alerted at once.
+  const stateSwitch = panel.getByRole('switch', { name: 'Alert Me About New Matches For From This Phone' });
+  await expect(stateSwitch).not.toBeChecked();
+  await usable(panel.locator('label').filter({ hasText: 'Alert Me About New Matches' }).last(), 'alert switch');
+  // The switch shows what the account stored, so it turns once the account answers.
+  await stateSwitch.click();
+  await expect(stateSwitch).toBeChecked();
+  await expect(panel).toContainText('You Will Be Alerted About New Matches With An Open Seat.');
+  await noSidewaysScroll(page, 'saved searches');
+  // The staff pause is said on the screen; saving still works.
+  room.savedSearchAlertsPaused = true;
+  await page.reload();
+  await summary.click();
+  await expect(panel).toContainText('Saved Search Alerts Is Paused Right Now. Try Again Later.');
+  await expect(panel.getByRole('switch', { name: 'Alert Me About New Matches For Anywhere Tonight' })).toBeDisabled();
+  await expect(panel.getByRole('switch', { name: 'Alert Me About New Matches For From This Phone' }), 'the account kept the opt-in').toBeChecked();
+  await noSidewaysScroll(page, 'saved searches while paused');
+  expect(room.savedSearches.get(ANA.id)!.map((s) => [s.name, s.alerts])).toEqual([['Anywhere Tonight', false], ['From This Phone', true]]);
+});
+
+test('saved searches: a radius search says what is stored before it is stored', async ({ browser, baseURL }) => {
+  room.savedSearches.set(ANA.id, [{ id: '66666666-6666-4666-8666-666666666666', name: 'Near Me', seen: [], alerts: false, hasLocation: false, alertedAt: null,
+    value: { search: '', sortBy: 'default', prefs: {}, filters: { radius: 25, gameType: 'all', format: 'all', selectedState: 'all' } } }]);
+  const page = await open(browser, baseURL!, ANA, '/hub/home-games');
+  const panel = page.locator('details').filter({ has: page.getByText(/^Saved Searches \(/) });
+  await panel.locator('summary').click();
+  const nearSwitch = panel.getByRole('switch', { name: 'Alert Me About New Matches For Near Me' });
+  // No location on this phone: the switch explains itself and stores nothing.
+  await nearSwitch.click();
+  await expect(panel).toContainText('Enable Location To Alert On A Radius Search. A State Or City Search Can Be Alerted Without Location.');
+  await expect(nearSwitch).not.toBeChecked();
+  // With a location the notice comes first.
+  await page.evaluate(() => { localStorage.setItem('sp-user-gps', JSON.stringify({ lat: 30.267153, lng: -97.743057, time: Date.now(), label: 'Austin, TX' }));
+    window.dispatchEvent(new Event('sp_user_gps_updated')); });
+  await nearSwitch.click();
+  const notice = panel.getByRole('group', { name: 'Approximate Location For Alerts' });
+  await expect(notice).toContainText('An Approximate Location, Rounded To About One Mile, Will Be Stored With This Search. It Is Deleted When You Turn Alerts Off Or Remove The Search.');
+  expect(room.savedSearches.get(ANA.id)![0].alerts, 'nothing is stored before the player confirms').toBe(false);
+  await buttons(notice, ['Store Approximate Location And Alert Me', 'Cancel'], 'location notice');
+  await noSidewaysScroll(page, 'location notice');
+  await notice.getByRole('button', { name: called('Store Approximate Location And Alert Me') }).click();
+  await expect(nearSwitch).toBeChecked();
+  await expect(panel).toContainText('Alerts For This Search Use An Approximate Location Stored With It. Turning Alerts Off Deletes It.');
+  expect(room.savedSearches.get(ANA.id)![0]).toMatchObject({ alerts: true, hasLocation: true });
+  await nearSwitch.click();
+  await expect(nearSwitch).not.toBeChecked();
+  await expect(panel).toContainText('Alerts Are Off For This Search And Its Approximate Location Was Deleted.');
+  expect(room.savedSearches.get(ANA.id)![0]).toMatchObject({ alerts: false, hasLocation: false });
+  await noSidewaysScroll(page, 'saved searches after the opt-out');
+});
+
+test('nearby home games: navigation and location labels stay inside the chrome', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, null, '/hub/home-games/near-me');
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 820 });
+    for (const control of [
+      page.locator('a[href="/hub/home-games/in"]').filter({ hasText: /^Home Games$/i }).first(),
+      page.getByRole('link', { name: called('Host A Game') }).first(),
+      page.getByRole('button', { name: called('Use My Location') }),
+    ]) {
+      await expect(control).toBeVisible();
+      const fits = await control.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth &&
+          el.scrollWidth <= el.clientWidth + 1 && [...el.children].every(child => {
+            const box = child.getBoundingClientRect();
+            return box.left >= rect.left && box.right <= rect.right;
+          });
+      });
+      expect(fits, await control.innerText() + ' at ' + width).toBe(true);
+    }
+  }
 });

@@ -18,6 +18,9 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { getOwnerOnlyHiddenCardIds } from '../../config/ownerOnlyHubCards';
+import { openClubCommander } from '../../lib/commander/openClubCommander';
+import { hubFavorite, mergeHubMenuResults, openHubAction } from '../../lib/hub/search.mjs';
 import { rememberHelpOrigin } from '../../lib/guides/helpContext.mjs';
 import { X, Search, ChevronRight, ChevronDown, Star, Clock, WifiOff, Pencil, Menu } from 'lucide-react';
 import { useActiveIdentity } from '../../contexts/ActiveIdentityContext';
@@ -25,6 +28,7 @@ import { useAvatar } from '../../contexts/AvatarContext';
 import { getAuthUser, clearAuth } from '../../lib/authUtils';
 import { T } from '../sandbox/paTokens';
 import { homeGamePageUrl } from '../../lib/home-games/urls';
+import { applyWorldMenuDeck, getMenuConfigForPath, MenuIcons } from '../../config/hamburgerMenus';
 import { getWorldMenuStyleVariables, resolveWorldMenu } from '../../config/worldMenuNavigation';
 
 /**
@@ -44,7 +48,8 @@ export const NOTIFICATIONS_MENU_ROW = Object.freeze({
   icon: MenuIcons.bell,
 });
 import { openPageOverlay } from '../../stores/pageOverlayStore';
-import { applyWorldMenuDeck, getMenuConfigForPath, MenuIcons } from '../../config/hamburgerMenus';
+import { guideForPage, watchGuide } from '../../tutorials/pageGuideRoutes.mjs';
+import { watchWorldTour } from '../../tutorials/useWorldTour';
 import { getTutorialForPath, requestPageTutorial } from '../../tutorials';
 import { usePush } from '../../contexts/PushContext';
 import * as pushClient from '../../lib/push-client';
@@ -63,6 +68,7 @@ import {
 import WorldCommandMenuBoundary from './WorldCommandMenuBoundary';
 import { releaseMediaStreamOnLogout } from '../../lib/mediaStreamSingleton';
 import { isAcademyRoute } from '../../lib/academy/academyHeaderSettings.mjs';
+import InstallTutorialRow from './InstallTutorialRow';
 import VipSignupMenuRow from './VipSignupMenuRow';
 
 const InviteFriendsModal = dynamic(() => import('./InviteFriendsModal'), { ssr: false });
@@ -318,7 +324,10 @@ function HamburgerMenuContent({
   const [childDialogOpen, setChildDialogOpen] = useState(false);
 
   useEffect(() => { setLocalUser(getAuthUser()); }, []);
-  useEffect(() => { if (isOpen) setEverOpened(true); }, [isOpen]);
+  useEffect(() => {
+    if (isOpen) setEverOpened(true);
+    else setQuery('');
+  }, [isOpen]);
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('sp:world-command-menu-state', {
@@ -754,6 +763,7 @@ function HamburgerMenuContent({
     setRecents(next);
   }, []);
 
+  const isHubHome = router?.pathname === '/hub';
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return null;
@@ -773,13 +783,15 @@ function HamburgerMenuContent({
       if (!ACTIONABLE.has(item?.type)) return;
       if (`${labelOf(item)} ${item?.description || ''}`.toLowerCase().includes(q)) out.push({ item, index });
     });
-    return out;
-  }, [query, menuItems]);
+    if (!isHubHome) return out;
+    return mergeHubMenuResults(q, out, getOwnerOnlyHiddenCardIds(activeUser?.id),
+      action => openHubAction(action, { openClubCommander, openPageOverlay }));
+  }, [query, menuItems, isHubHome, activeUser?.id]);
 
   const favItems = useMemo(
     () => favs.filter((href) => !isAccountSettingsHref(href))
-      .map((href) => linkables.find((l) => l.href === href)).filter(Boolean),
-    [favs, linkables],
+      .map((href) => linkables.find((l) => l.href === href) || (isHubHome && hubFavorite(href))).filter(Boolean),
+    [favs, linkables, isHubHome],
   );
 
   const recentItems = useMemo(
@@ -1246,6 +1258,15 @@ function HamburgerMenuContent({
     }
     // Page tutorials (Dan 2026-09-03) are hidden by default, here: one row
     // above Log Out on every route that has a tour in src/tutorials.
+    if (router?.pathname === '/hub' && router.query?.section === 'training') {
+      links.unshift({
+        id: 'commander-tutorial',
+        label: 'Club Commander Tutorial',
+        action: true,
+        onClick: () => { onClose?.(); watchGuide('club-commander'); },
+        icon: MenuIcons.help,
+      });
+    }
     const pageTutorial = getTutorialForPath(router?.asPath || router?.pathname || '');
     if (pageTutorial && !links.some((i) => matchesId(i, 'page-tutorial'))) {
       links.unshift({
@@ -1313,6 +1334,13 @@ function HamburgerMenuContent({
   }, [shortcuts, ownedPages]);
 
   const searching = !!(searchResults && query.trim());
+  const pageGuide = guideForPage(router?.pathname);
+  const watchLabel = isHubHome
+    ? (!router?.query?.section ? 'World Hub' : null)
+    : pageGuide?.title;
+  const showInstall = !searching || 'install the web app iphone android watch tutorial geeves home screen safari chrome'.includes(query.trim().toLowerCase());
+  const showWatch = watchLabel && (!searching ||
+    ('watch tutorial replay tour geeves ' + watchLabel).toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
     <>
@@ -1482,8 +1510,17 @@ function HamburgerMenuContent({
               <input
                 ref={searchInputRef}
                 type="search"
+                autoComplete="off"
+                spellCheck={false}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && query) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setQuery('');
+                  }
+                }}
                 placeholder="Search menu"
                 aria-label="Search menu"
                 style={{
@@ -1515,9 +1552,37 @@ function HamburgerMenuContent({
           </div>
         )}
 
+        {showWatch && (
+          <button
+            type="button"
+            aria-label={'Watch Tutorial · ' + watchLabel + ' With Geeves'}
+            onClick={() => { onClose?.(); if (pageGuide) watchGuide(pageGuide.id); else watchWorldTour(); }}
+            style={{
+              display: 'flex', width: 'calc(100% - 24px)', alignItems: 'center', flexShrink: 0,
+              margin: '6px 12px 10px', padding: '8px 14px', minHeight: 64, boxSizing: 'border-box',
+              textAlign: 'left', font: 'inherit', cursor: 'pointer', gap: 14,
+              color: '#fff', border: '2px solid #96daff', borderRadius: 10,
+              background: 'linear-gradient(155deg,#094fa3,#031836 80%)',
+              boxShadow: 'inset 0 0 16px #126ec8,0 0 10px #0663cb99',
+            }}
+          >
+            <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
+              <circle cx="16" cy="16" r="15" fill="none" stroke="#96daff" strokeWidth="1.5" />
+              <path d="M12 9L24 16L12 23Z" fill="white" />
+            </svg>
+            <span style={{ flex: 1, fontSize: 18, fontWeight: 750 }}>
+              Watch Tutorial
+              <small style={{ display: 'block', color: '#bde5ff', fontSize: 13, marginTop: 3 }}>
+                {watchLabel} · With Geeves
+              </small>
+            </span>
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>
+        )}
+        {showInstall && <InstallTutorialRow onClose={onClose} />}
         {searching ? (
           <div style={{ flex: 1 }}>
-            {searchResults.length === 0 ? (
+            {searchResults.length === 0 && !showWatch && !showInstall ? (
               <div style={{ padding: '24px 16px', textAlign: 'center', color: colors.textSec, fontSize: 14, lineHeight: 1.45 }}>
                 <div style={{ fontSize: 16, fontWeight: 700, color: colors.text, marginBottom: 6 }}>
                   No Matches
@@ -1954,7 +2019,7 @@ function HamburgerMenuContent({
             kept mounted (hidden) during search so they never refetch. */}
         {everOpened && (
           <div className={isPokerNearMeMenu ? 'sp-command-assist' : undefined} style={{ display: searching ? 'none' : 'block' }}>
-            <GeevesMenuWidget />
+            <GeevesMenuWidget onNavigate={onClose} />
             <div className={isPokerNearMeMenu ? 'sp-command-report-bug' : undefined} style={{ padding: '8px 16px' }}>
               <ReportBugWidget onOpenChange={setChildDialogOpen} />
             </div>

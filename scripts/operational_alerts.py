@@ -20,6 +20,7 @@ differs from this module.
 """
 import hashlib
 import json
+import urllib.parse
 import urllib.request
 
 
@@ -119,4 +120,52 @@ def resolve_local_runtime_alert(
         'p_status': 'resolved',
         'p_severity': 'info',
         'p_payload': body,
+    }, opener=opener)
+
+
+def resolve_scraper_alerts(
+    source, batch_id, summary, supabase_url, service_key, opener=None,
+):
+    """Resolve open firing ScraperFailure alerts for source after a clean run."""
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError('source is required')
+    if not service_key or not supabase_url:
+        return None
+    query = urllib.parse.urlencode({
+        'select': 'id,event_key',
+        'source': 'eq.' + source.strip(),
+        'alertname': 'eq.ScraperFailure',
+        'status': 'eq.firing',
+        'investigation_status': 'in.(new,investigating)',
+        'limit': '50',
+    })
+    lookup = urllib.request.Request(
+        supabase_url.rstrip('/') + '/rest/v1/operational_alert_events?' + query,
+        method='GET',
+        headers={'apikey': service_key, 'Authorization': 'Bearer ' + service_key},
+    )
+    with (opener or urllib.request.urlopen)(lookup, timeout=15) as response:
+        rows = json.load(response)
+    if not isinstance(rows, list) or not rows:
+        return None
+    open_ids = [
+        int(row['id']) for row in rows
+        if isinstance(row, dict) and isinstance(row.get('id'), int) and not isinstance(row.get('id'), bool) and row['id'] > 0
+    ]
+    if not open_ids:
+        return None
+    first_key = str((rows[0] or {}).get('event_key') or (source.strip() + ':scraper_failure'))
+    base_key = first_key[:-9] if first_key.endswith(':resolved') else first_key
+    return deliver(supabase_url, service_key, {
+        'p_source': source.strip(),
+        'p_event_key': base_key + ':resolved',
+        'p_alertname': 'ScraperFailure',
+        'p_status': 'resolved',
+        'p_severity': 'info',
+        'p_payload': {
+            'resolves': base_key,
+            'resolves_event_ids': open_ids,
+            'batch_id': batch_id,
+            'message': summary,
+        },
     }, opener=opener)

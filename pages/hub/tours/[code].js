@@ -399,6 +399,9 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('schedule');
   const [eventFilter, setEventFilter] = useState('');
+  useEffect(() => {
+    setEventFilter('');
+  }, [activeTab]);
   const [gameFilter, setGameFilter] = useState('all');
   const [buyinFilter, setBuyinFilter] = useState('all');
   const [gtdOnly, setGtdOnly] = useState(false);
@@ -1052,6 +1055,9 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                           aria-label="Search Tour Events"
                           value={eventFilter}
                           onChange={e => setEventFilter(e.target.value)}
+                          autoComplete="off"
+                          spellCheck={false}
+                          onKeyDown={(e) => { if (e.key === 'Escape' && (eventFilter)) { e.preventDefault(); e.stopPropagation(); setEventFilter(''); } }}
                           id="event-search-input"
                         />
                         <select

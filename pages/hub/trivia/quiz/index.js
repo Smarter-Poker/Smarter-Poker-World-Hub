@@ -453,6 +453,9 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                 type="search"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
+                                autoComplete="off"
+                                spellCheck={false}
+                                onKeyDown={(e) => { if (e.key === 'Escape' && (searchQuery)) { e.preventDefault(); e.stopPropagation(); setSearchQuery(''); } }}
                                 placeholder={`Search ${topics.length} poker topics (ICM, GTO, overbets, bomb pots)...`}
                                 data-quiz-library-search="true"
                                 style={{
@@ -463,7 +466,7 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                     border: '1px solid #445e77',
                                     background: '#050607',
                                     color: '#f2f7ff',
-                                    fontSize: 14,
+                                    fontSize: 16,
                                 }}
                             />
                             <a

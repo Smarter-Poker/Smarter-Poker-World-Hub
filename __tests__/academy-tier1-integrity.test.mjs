@@ -253,7 +253,7 @@ test('2b. telemetry endpoint skips Supabase writes for synthetic requests while 
   const prodHandler = createAcademyTelemetryHandler({
     supabase: mockDb,
     rateLimitFn: () => true,
-    env: {},
+    env: { VERCEL_ENV: 'production' },
   });
   const prodRes = makeRes();
   await prodHandler(
@@ -299,9 +299,24 @@ test('2b. telemetry endpoint skips Supabase writes for synthetic requests while 
   );
   assert.equal(piiRes.statusCode, 400);
 
+  // A preview deployment is not CI and not loopback, and it holds the real key: it stores nothing.
+  for (const env of [{ VERCEL_ENV: 'preview' }, { VERCEL_ENV: 'development' }, {}]) {
+    const previewRes = makeRes();
+    await createAcademyTelemetryHandler({ supabase: mockDb, rateLimitFn: () => true, env })(
+      { method: 'POST', headers: { host: 'world-hub-git-branch.vercel.app' }, body: { eventType: 'lesson_view', lessonId: 'lesson-1-1-1' } },
+      previewRes,
+    );
+    assert.equal(previewRes.statusCode, 200);
+    assert.deepEqual(previewRes.body, { success: true, recorded: true, persisted: false });
+  }
+  assert.equal(inserted.length, 1, 'only the production site stores a funnel row');
+
   // Existing unit-test ergonomics: injecting deps.supabase without deps.env still works under process.env.CI=true.
+  // The row is stored only on the production site, so this block says it is one.
   const prevCi = process.env.CI;
+  const prevVercelEnv = process.env.VERCEL_ENV;
   process.env.CI = 'true';
+  process.env.VERCEL_ENV = 'production';
   try {
     const unitTestHandler = createAcademyTelemetryHandler({
       supabase: mockDb,
@@ -318,6 +333,8 @@ test('2b. telemetry endpoint skips Supabase writes for synthetic requests while 
   } finally {
     if (prevCi === undefined) delete process.env.CI;
     else process.env.CI = prevCi;
+    if (prevVercelEnv === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = prevVercelEnv;
   }
 });
 

@@ -3021,7 +3021,7 @@ export default function NewsletterOperations() {
                         <div><p className={styles.eyebrow}>Audience Control</p><h2>Subscribers</h2></div>
                         <form onSubmit={searchSubscribers} className={styles.search}>
                             <OperatorGlyph kind="search" size={15} />
-                            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search Email Or Phone" aria-label="Search Subscriber Email" />
+                            <input value={search} onChange={(e) => setSearch(e.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === 'Escape' && (search)) { e.preventDefault(); e.stopPropagation(); setSearch(''); } }} placeholder="Search Email Or Phone" aria-label="Search Subscriber Email" />
                             <button type="submit">Find</button>
                         </form>
                     </div>

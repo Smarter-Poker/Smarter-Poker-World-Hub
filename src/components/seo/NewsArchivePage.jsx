@@ -148,6 +148,9 @@ export default function NewsArchivePage({
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && (query)) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }}
                     placeholder="Filter Stories By Headline, Tour, Or Source..."
                     className="archive-search-input"
                   />

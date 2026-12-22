@@ -19,8 +19,8 @@ const HamburgerMenu = dynamic(() => import('../../../../src/components/ui/Hambur
 
 export async function getServerSideProps({ res }) {
     try {
-        const { loadVideoLibraryChannels } = await import('../../../../src/lib/server/videoLibraryChannels');
-        const payload = await loadVideoLibraryChannels({ limit: 50 });
+        const { resolveVideoLibraryChannel } = await import('../../../../src/lib/server/videoLibraryChannels');
+        const payload = await resolveVideoLibraryChannel('');
         res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
         return {
             props: {

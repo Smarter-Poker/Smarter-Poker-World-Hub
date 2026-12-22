@@ -288,6 +288,9 @@ const FEATURE_SEMANTIC_MESH = {
   },
 };
 
+const isClubArenaHref = (href) =>
+  typeof href === 'string' && (href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(href));
+
 export default function FeatureLanderLayout({
   title,
   metaTitle,
@@ -431,9 +434,15 @@ export default function FeatureLanderLayout({
             <h1 style={styles.h1}>{title}</h1>
             <p style={styles.lead}>{description}</p>
             <div style={styles.ctaGroup}>
-              <Link href={primaryCtaHref} style={styles.primaryBtn}>
-                {primaryCtaText}
-              </Link>
+              {isClubArenaHref(primaryCtaHref) ? (
+                <a href={primaryCtaHref} style={styles.primaryBtn}>
+                  {primaryCtaText}
+                </a>
+              ) : (
+                <Link href={primaryCtaHref} style={styles.primaryBtn}>
+                  {primaryCtaText}
+                </Link>
+              )}
               <Link href={signupHref} style={styles.signupBtn}>
                 Create Free Account
               </Link>
@@ -555,11 +564,17 @@ export default function FeatureLanderLayout({
                     {l.label}
                   </Link>
                 ))}
-                {(FEATURE_SEMANTIC_MESH[canonical].tools || []).map((t) => (
-                  <Link key={t.href} href={t.href} style={styles.footerLink}>
-                    {t.label}
-                  </Link>
-                ))}
+                {(FEATURE_SEMANTIC_MESH[canonical].tools || []).map((t) =>
+                  isClubArenaHref(t.href) ? (
+                    <a key={t.href} href={t.href} style={styles.footerLink}>
+                      {t.label}
+                    </a>
+                  ) : (
+                    <Link key={t.href} href={t.href} style={styles.footerLink}>
+                      {t.label}
+                    </Link>
+                  )
+                )}
                 {FEATURE_SEMANTIC_MESH[canonical].glossary.map((g) => (
                   <Link key={g.href} href={g.href} style={styles.footerLink}>
                     {g.label} Definition

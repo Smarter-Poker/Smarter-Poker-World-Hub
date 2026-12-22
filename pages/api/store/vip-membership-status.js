@@ -79,7 +79,7 @@ export default async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Authorization required' });
     }
 
-    const [profileResult, subscriptionResult, settlingResult, history, past] = await Promise.all([
+    const [profileResult, subscriptionResult, settlingResult, history, past, challengeResult] = await Promise.all([
       getSupabase()
         .from('profiles')
         .select('is_vip, vip_tier, vip_expires_at, phone_verified, created_at, stripe_customer_id')
@@ -111,6 +111,17 @@ export default async function handler(req, res) {
         .select('stripe_subscription_id, stripe_customer_id')
         .eq('user_id', user.id).eq('status', 'canceled').order('created_at', { ascending: false })
         .limit(1).maybeSingle() : undefined,
+      /* Active 25 To 1,000 Bankroll Challenge check (Dan, 2026-12-21): notify
+         and require player confirmation before accepting the $1 VIP promo,
+         which raises their challenge payout target from 1,000 to 1,500 chips. */
+      Promise.resolve(
+        getSupabase()
+          .from('ca_bankroll_challenge_entries')
+          .select('status, target_amount, bonus_amount')
+          .eq('user_id', user.id)
+          .eq('status', 'active')
+          .maybeSingle()
+      ).catch(() => ({ data: null, error: null })),
     ]);
 
     if (profileResult.error) {
@@ -176,6 +187,21 @@ export default async function handler(req, res) {
           ? { eligible: null, reason: 'eligibility_unknown' }
           : await resolveVipComebackOffer(getSupabase(), user);
     const checkoutOpensAt = termBlocksCard === true ? profile.vip_expires_at : null;
+    const activeChallenge = !challengeResult?.error && challengeResult?.data?.status === 'active'
+      ? challengeResult.data
+      : null;
+    const challengeTarget = Number(activeChallenge?.target_amount);
+    const bankrollChallenge = activeChallenge && (challengeTarget === 1000 || challengeTarget === 1500)
+      ? {
+          active: true,
+          requiresTargetIncreaseConfirmation: challengeTarget === 1000 && introDecision.eligible === true,
+          currentTarget: challengeTarget,
+          newTarget: 1500,
+          bonusAmount: Number(activeChallenge.bonus_amount) || 2500,
+          promoDiamonds: 500,
+          promoChips: 25,
+        }
+      : null;
 
     /* The phone verification offer (500 Diamonds, never VIP, since
        2026-12-17), shown BEFORE any VIP or Diamond prompt to an account that
@@ -224,6 +250,7 @@ export default async function handler(req, res) {
         eligible: introDecision.eligible,
         reason: introDecision.reason,
         checkoutOpensAt,
+        bankrollChallenge,
       },
       comebackOffer: {
         eligible: comebackDecision.eligible,

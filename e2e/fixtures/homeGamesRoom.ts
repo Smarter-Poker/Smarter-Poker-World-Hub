@@ -51,6 +51,10 @@ export class HomeGamesRoom {
   changes: Change[] = [];
   /** A change the server applied but whose answer never reached the phone. */
   loseNextAnswer = false;
+  /** Saved searches per account, as the database functions keep them. */
+  savedSearches = new Map<string, { id: string; name: string; value: any; seen: string[]; alerts: boolean; hasLocation: boolean; alertedAt: null }[]>();
+  /** The staff switch for saved search alerts. */
+  savedSearchAlertsPaused = false;
   private links = new Map<BrowserContext, Link>();
   private publicApi: Server | null = null;
 
@@ -186,9 +190,43 @@ export class HomeGamesRoom {
     if (name === 'hg_game_desk') return this.desk(viewer, args.p_game);
     if (name === 'hg_my_nights') return this.nights(viewer);
     if (name === 'hg_continuity') return { until: null, source: null, matchingLayouts: 0, prior: `${this.date}T19:00:00`, canMove: true, away: 0 };
-    if (name === 'hg_planner') return { success: true, templates: {} };
+    if (name === 'hg_planner') return {
+      success: true, templates: {}, visits: 1, links: [], messages: [], helpers: [], venues: {}, active: true,
+      staff: viewer === HOST.id, owner: viewer === HOST.id,
+      games: [{ id: GAME_ID, title: 'Friday Night Holdem', scheduled_date: this.date, status: 'scheduled' }],
+    };
     if (name === 'rpc_hg_list_tournaments') return [];
+    if (name === 'hg_my_saved_searches' || name === 'hg_save_search' || name === 'hg_import_saved_searches' || name === 'hg_remove_saved_search'
+      || name === 'hg_mark_saved_search_seen' || name === 'hg_set_saved_search_alerts') return this.saved(viewer, name, args);
     return null;
+  }
+
+  /** The saved search functions: every call answers with the account's whole list. */
+  private saved(viewer: string, name: string, args: any) {
+    const list = this.savedSearches.get(viewer) || [];
+    this.savedSearches.set(viewer, list);
+    const radius = (value: any) => value?.filters?.radius != null && value.filters.radius !== '' && value.filters.radius !== 'Any';
+    let imported: number | undefined;
+    if (name === 'hg_save_search') {
+      const old = list.find((s) => s.name === args.p_name);
+      if (old) Object.assign(old, { value: args.p_value, seen: args.p_seen });
+      else list.unshift({ id: randomUUID(), name: args.p_name, value: args.p_value, seen: args.p_seen, alerts: false, hasLocation: false, alertedAt: null });
+    }
+    if (name === 'hg_import_saved_searches') {
+      imported = 0;
+      for (const item of args.p_items) if (list.length < 8 && !list.some((s) => s.name === item.name)) {
+        list.push({ id: randomUUID(), name: item.name, value: item.value, seen: item.events, alerts: false, hasLocation: false, alertedAt: null });
+        imported += 1;
+      }
+    }
+    if (name === 'hg_remove_saved_search') list.splice(0, list.length, ...list.filter((s) => s.id !== args.p_id));
+    const target = list.find((s) => s.id === args.p_id);
+    if (name === 'hg_mark_saved_search_seen' && target) target.seen = [...new Set([...args.p_seen, ...target.seen])];
+    if (name === 'hg_set_saved_search_alerts' && target) {
+      target.alerts = args.p_on === true;
+      target.hasLocation = target.alerts && radius(target.value) && args.p_lat != null;
+    }
+    return { limit: 8, alertsPaused: this.savedSearchAlertsPaused, searches: list, ...(imported == null ? {} : { imported }) };
   }
 
   private async answer(link: Link, route: Route, origin: string) {
@@ -220,6 +258,7 @@ export class HomeGamesRoom {
         ? { success: true, reservationId: this.seatOf(link.person!)!.id } : { success: false, error: (r.body as any).message, message: 'That Seat Was Taken' });
     }
     if (url.origin === origin && path.startsWith('/api/commander/')) {
+      if (path === '/api/commander/home-games/groups' && request.method() === 'GET') return json({ groups: [this.group()] });
       if (path === `/api/commander/home-games/groups/${GROUP_ID}`) return json({ success: true, group: this.group() });
       if (path === `/api/commander/home-games/groups/${GROUP_ID}/members`) {
         return json({ success: true, members: PEOPLE.map((p) => ({ id: 'm-' + p.id, user_id: p.id, status: 'approved', role: p.id === HOST.id ? 'owner' : 'member', joined_at: '2026-01-01T00:00:00Z', profiles: { display_name: p.name, avatar_url: null } })) });
@@ -228,6 +267,9 @@ export class HomeGamesRoom {
         return json({ success: true, events: [{ id: GAME_ID, group_id: GROUP_ID, title: 'Friday Night Holdem', scheduled_date: this.date, start_time: '19:00:00', status: 'scheduled', format: 'cash', game_type: 'nlhe', stakes: '$1/$2', max_players: 9, rsvp_yes: 3 }] });
       }
       return json({ success: true, data: { transactions: [] } });
+    }
+    if (url.origin === origin && path === '/api/public/home-games/' + PUBLIC_SLUG) {
+      return json({ success: true, data: { group: { id: GROUP_ID } } });
     }
     if (url.origin === origin && path.startsWith('/api/')) return json({ success: true, data: [], groups: [], notifications: [], count: 0 });
     // The public page is rendered on the server from its own API, whose address
@@ -291,10 +333,12 @@ export class HomeGamesRoom {
     const link: Link = { context, person, offline: false, dead: false, sockets: new Set(), board: 0 };
     this.links.set(context, link);
     await context.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => this.socket(link, ws));
-    if (person) await context.addInitScript(({ session }) => {
+    if (person) await context.addInitScript(({ session, origin }) => {
+      // A map, share iframe or blocked navigation has no fixture session.
+      if (location.origin !== origin || window.top !== window) return;
       localStorage.setItem('smarter-poker-auth', JSON.stringify(session));
       localStorage.setItem(`sp_firstrun_notif_v2_${session.user.id}`, String(Date.now()));
-    }, { session: sessionOf(person) });
+    }, { session: sessionOf(person), origin: new URL(baseURL).origin });
     await context.route('**/*', (route) => this.answer(link, route, new URL(baseURL).origin));
     return context.newPage();
   }

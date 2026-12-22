@@ -49,16 +49,44 @@ export default async function handler(req, res) {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const rawCode = typeof body.inviteCode === 'string' ? body.inviteCode.trim().toUpperCase() : DEFAULT_INVITE_CODE;
   const inviteCode = INVITE_CODE_RE.test(rawCode) ? rawCode : DEFAULT_INVITE_CODE;
-  const adName = typeof body.adName === 'string' && body.adName.trim() ? body.adName.trim().slice(0, 160) : null;
+  let adName = typeof body.adName === 'string' && body.adName.trim() ? body.adName.trim().slice(0, 160) : null;
   const formName = typeof body.formName === 'string' && body.formName.trim() ? body.formName.trim().slice(0, 160) : null;
   const adIdTop = typeof body.adId === 'string' && body.adId.trim() ? body.adId.trim().slice(0, 64) : null;
   const formIdTop = typeof body.formId === 'string' && body.formId.trim() ? body.formId.trim().slice(0, 64) : null;
-  const offerType = inferKingsClubAdOfferFromCampaign({
+  let offerType = inferKingsClubAdOfferFromCampaign({
     offer: body.offer || body.offerType,
     adName: adName || '',
     formName: formName || '',
     utmCampaign: typeof body.utmCampaign === 'string' ? body.utmCampaign : '',
   });
+  if ((!offerType || !adName) && (adIdTop || formIdTop)) {
+    try {
+      const lookupKeys = [adIdTop, formIdTop].filter(Boolean);
+      const { data: mapped } = await supabase
+        .from('club_invite_ad_offer_map')
+        .select('offer_type, label')
+        .in('ad_or_campaign_id', lookupKeys.slice(0, 4))
+        .limit(1);
+      if (Array.isArray(mapped) && mapped[0]) {
+        if (!offerType && mapped[0].offer_type) {
+          offerType = inferKingsClubAdOfferFromCampaign({ offer: mapped[0].offer_type }) || null;
+        }
+        if (!adName && typeof mapped[0].label === 'string' && mapped[0].label.trim()) {
+          adName = mapped[0].label.trim().slice(0, 160);
+        }
+      }
+    } catch { /* non-blocking map fallback */ }
+  }
+  // Every Meta Lead Ad defaults to 25 Promo Chips unless explicitly classified as ticket35 (Dan 2026-12-21).
+  if (!offerType) {
+    offerType = 'chips25';
+  }
+
+  const rawLeadCandidateTop = body.leadgenId ?? body.leadgen_id ?? body.leadId;
+  const rawLeadIdTop = (typeof rawLeadCandidateTop === 'string' || typeof rawLeadCandidateTop === 'number')
+    ? String(rawLeadCandidateTop).trim()
+    : '';
+  const validLeadIdTop = /^[0-9]{5,32}$/.test(rawLeadIdTop) ? rawLeadIdTop : '';
 
   const token = sealPrefillToken({
     firstName: typeof body.firstName === 'string' ? body.firstName : undefined,
@@ -69,6 +97,7 @@ export default async function handler(req, res) {
     offer: offerType || undefined,
     adId: adIdTop || undefined,
     formId: formIdTop || undefined,
+    leadgenId: validLeadIdTop || undefined,
   });
 
   if (!token) {
@@ -102,13 +131,13 @@ export default async function handler(req, res) {
 
     let targetLeadRow = null;
     if (phoneSha256 || emailSha256) {
-      if (rawLeadId && /^[0-9]{6,32}$/.test(rawLeadId)) {
+      if (rawLeadId && /^[0-9]{5,32}$/.test(rawLeadId)) {
         const { data: existing } = await supabase
           .from('meta_lead_ads_intake')
           .select('leadgen_id, matched_user_id, followup_24h_email_id, followup_72h_email_id')
           .eq('leadgen_id', rawLeadId)
           .maybeSingle();
-        await supabase.from('meta_lead_ads_intake').upsert({
+        const { error: upsErr } = await supabase.from('meta_lead_ads_intake').upsert({
           leadgen_id: rawLeadId,
           ...(emailSha256 ? { email_sha256: emailSha256 } : {}),
           ...(phoneSha256 ? { phone_sha256: phoneSha256 } : {}),
@@ -121,6 +150,7 @@ export default async function handler(req, res) {
           encrypted_prefill: token,
           ...(firstName ? { first_name: firstName.slice(0, 64) } : {}),
         }, { onConflict: 'leadgen_id' });
+        if (upsErr) console.warn('[lead-prefill-link] meta_lead_ads_intake upsert failed:', upsErr.message);
         targetLeadRow = existing || { leadgen_id: rawLeadId, matched_user_id: null, followup_24h_email_id: null, followup_72h_email_id: null };
       } else if (emailSha256) {
         const { data: latest } = await supabase
@@ -131,7 +161,7 @@ export default async function handler(req, res) {
           .limit(1)
           .maybeSingle();
         if (latest?.leadgen_id) {
-          await supabase.from('meta_lead_ads_intake').update({
+          const { data: updRows, error: updErr } = await supabase.from('meta_lead_ads_intake').update({
             ...(phoneSha256 ? { phone_sha256: phoneSha256 } : {}),
             ...(adId ? { ad_id: adId } : {}),
             ...(adgroupId ? { adgroup_id: adgroupId } : {}),
@@ -140,18 +170,35 @@ export default async function handler(req, res) {
             ...(adName ? { ad_name: adName } : {}),
             ...(offerType ? { offer_type: offerType } : {}),
             encrypted_prefill: token,
-          }).eq('leadgen_id', latest.leadgen_id);
+          }).eq('leadgen_id', latest.leadgen_id).select('leadgen_id');
+          if (updErr || !updRows?.length) {
+            console.warn('[lead-prefill-link] meta_lead_ads_intake update failed:', updErr?.message || 'no_rows');
+          }
           targetLeadRow = latest;
         }
       }
     }
 
-    if (
+    let followupEligible = Boolean(
       body.skipFollowups !== true
       && cleanEmail
       && targetLeadRow?.leadgen_id
       && !targetLeadRow.matched_user_id
-    ) {
+    );
+    if (followupEligible && typeof supabase.rpc === 'function') {
+      const { data: elig, error: eligErr } = await supabase.rpc('fn_service_lead_followup_eligible', {
+        p_lead_id: targetLeadRow.leadgen_id,
+        p_email: cleanEmail,
+      });
+      if (eligErr || !elig || elig.eligible !== true) {
+        followupEligible = false;
+        if (eligErr) {
+          console.warn('[lead-prefill-link] fn_service_lead_followup_eligible failed (fail-closed):', eligErr.message);
+        }
+      }
+    }
+
+    if (followupEligible) {
       const nowMs = Date.now();
       const fuPatch = {};
       if (!targetLeadRow.followup_24h_email_id) {
@@ -213,10 +260,14 @@ export default async function handler(req, res) {
         }
       }
       if (Object.keys(fuPatch).length > 0) {
-        await supabase
+        const { data: fuRows, error: fuErr } = await supabase
           .from('meta_lead_ads_intake')
           .update(fuPatch)
-          .eq('leadgen_id', targetLeadRow.leadgen_id);
+          .eq('leadgen_id', targetLeadRow.leadgen_id)
+          .select('leadgen_id');
+        if (fuErr || !fuRows?.length) {
+          console.warn('[lead-prefill-link] follow-up ID persistence failed:', fuErr?.message || 'no_rows');
+        }
       }
     }
   } catch (err) {

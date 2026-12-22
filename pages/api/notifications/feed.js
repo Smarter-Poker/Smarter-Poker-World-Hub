@@ -16,6 +16,10 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { enrichOperationalResolution } from '../../../src/lib/notifications/operationalResolution.mjs';
+import {
+    enforceNotificationTitleCase,
+    formatNotificationDisplayText,
+} from '../../../src/lib/notifications/operationalCopy.mjs';
 import { enrichClubJoinNotices } from '../../../src/lib/notifications/clubJoinNotice.mjs';
 import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
@@ -48,68 +52,11 @@ import { callerSupabase } from '../../../src/lib/server/callerSupabase';
  *     hyphens and slashes get their own capital ('win-loss' -> 'Win-Loss',
  *     'club/union' -> 'Club/Union') instead of only the first fragment.
  */
+const formatOperationalFeedText = formatNotificationDisplayText;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function enforceTitleCase(str) {
-    if (!str) return '';
-    return String(str)
-        .split(' ')
-        .map((word) => {
-            if (!word) return word;
-            // Already an acronym / deliberately capitalised. Leave it alone.
-            const letters = word.replace(/[^A-Za-z]/g, '');
-            if (letters.length >= 2 && letters === letters.toUpperCase()) return word;
-            // Capitalise each alphanumeric/alphabetic run: handles hyphens, slashes, dots.
-            //   1. A run containing a digit (`p95`, `v2`, `a224b68ae`) is a name/identifier,
-            //      not an English word — leave it untouched (matches worker/index.js).
-            //   2. A run directly after an apostrophe (`week's`, `don't`) or an inline
-            //      parenthetical plural suffix (`subscription(s)`) is not a new word.
-            return word.toLowerCase().replace(/[A-Za-z0-9]+/g, (run, offset, full) => {
-                if (/[0-9]/.test(run)) return run;
-                const prev = offset > 0 ? full[offset - 1] : '';
-                if (prev === "'" || prev === '\u2019') return run;
-                if (prev === '(' && offset >= 2 && /[A-Za-z0-9]/.test(full[offset - 2])) return run;
-                return run.charAt(0).toUpperCase() + run.slice(1);
-            });
-        })
-        .join(' ');
-}
-
-const OPERATIONAL_COPY_TYPES = new Set([
-    'system', 'club_security', 'page_completion_nudge', 'weekly_wire_published',
-    'monthly_magazine_published', 'engine_break_failed', 'engine_break_recovered',
-    'estate_digest', 'admin_test', 'self_test', 'diagnostic', 'financial_digest',
-    'weekly_payout_report', 'weekly_horse_promo_report', 'weekly_settlement_summary',
-    'financial_incident', 'financial_incident_resolved', 'financial_attestation',
-    'guarantee_bank_short', 'guarantee_bank_recovered',
-]);
-
-function formatOperationalFeedText(text, type, data) {
-    if (typeof text !== 'string' || !text || !text.includes('_')) return text ?? '';
-    const t = typeof type === 'string' ? type.trim().toLowerCase() : '';
-    const src = typeof data?.source === 'string' ? data.source.trim() : '';
-    const isOperational = OPERATIONAL_COPY_TYPES.has(t) ||
-        src === 'owner-real-alert' ||
-        src === 'owner-route-reader-silence' ||
-        (typeof data?.alert === 'string' && data.alert.trim().length > 0) ||
-        (typeof data?.alertname === 'string' && data.alertname.trim().length > 0);
-    if (!isOperational) return text;
-    return text.replace(/[^\s()[\]{}<>"',;:!?]+/g, (word) => {
-        if (word.includes('/') || word.includes('://') || word.startsWith('@')) return word;
-        const trailingDotsMatch = /\.+$/.exec(word);
-        const trailingDots = trailingDotsMatch ? trailingDotsMatch[0] : '';
-        const core = trailingDots ? word.slice(0, -trailingDots.length) : word;
-        if (!/^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+$/.test(core)) return word;
-        let parts = core.split('_').filter(Boolean);
-        if (parts.length < 2) return word;
-        if (parts[0]?.toLowerCase() === 'fn' && parts.length >= 3) {
-            const second = parts[1]?.toLowerCase();
-            parts = (second === 'ca' || second === 'sp') && parts.length >= 4 ? parts.slice(2) : parts.slice(1);
-        }
-        const seg = (s) => (s && s === s.toLowerCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-        if (parts[0]?.toLowerCase() === 'all' && parts[1]?.toLowerCase() === 'in') {
-            return ['All-In', ...parts.slice(2).map(seg)].join(' ') + trailingDots;
-        }
-        return parts.map(seg).join(' ') + trailingDots;
-    });
+    return enforceNotificationTitleCase(str);
 }
 
 // ── Server-side in-memory TTL cache (retired — always fresh) ─────────────────
@@ -349,7 +296,7 @@ export default async function handler(req, res) {
                     // BUG-FIX: Also check liker_id and commenter_id from legacy triggers
                     return n.actor_id || n.data?.actor_id || n.data?.sender_id || n.data?.friend_id || n.data?.liker_id || n.data?.commenter_id;
                 })
-                .filter(Boolean)
+                .filter(id => typeof id === 'string' && UUID_RE.test(id))
         )];
 
         // BUG-FIX: Old regex /^([A-Za-z]+\s+[A-Za-z]+)/ required TWO words,
@@ -475,7 +422,7 @@ export default async function handler(req, res) {
 
             // A poker alias is case-sensitive. Do not substitute an old signup
             // display name or title-case a player's chosen spelling.
-            const isJoin = (n.type === 'club_invite_joined' || n.type === 'member_joined') && n.data?.club_id;
+            const isJoin = (n.type === 'club_invite_joined' || n.type === 'member_joined') && (n.data?.club_id || n.data?.clubId) && !n.data?.group_id;
             const displayName = isJoin && profile?.username
                 ? profile.username
                 : enforceTitleCase(formatOperationalFeedText(displayNameRaw, n.type, n.data));
@@ -504,7 +451,7 @@ export default async function handler(req, res) {
             const row = {
                 ...n,
                 read: n.read === true || n.is_read === true,
-                title: typeof n.title === 'string' ? formatOperationalFeedText(n.title, n.type, n.data) : '',
+                title: typeof n.title === 'string' ? enforceTitleCase(formatOperationalFeedText(n.title, n.type, n.data)) : '',
                 message,
                 actor_avatar_url: profile?.avatar_url || null,
                 actor_name: displayName,

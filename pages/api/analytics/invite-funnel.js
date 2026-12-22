@@ -15,6 +15,7 @@ import {
   readMetaCookiesFromRequest,
 } from '../../../src/lib/meta/capiServer.mjs';
 import { encodeFunnelBrowserSessionHash } from '../../../src/lib/acquisition/metaLeadPipelineSummary.mjs';
+import { isProductionRuntime } from '../../../src/lib/isProductionRuntime.mjs';
 
 const ALLOWED_STEPS = new Set([
   'click',
@@ -46,7 +47,9 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Allow', 'POST');
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
-  if (!applyRateLimit(req, res, LIMITS.write)) return;
+  // A beacon the page never waits on, counted by address: a room signing up from
+  // one invite is sampled past the cap, never refused (RATELIMIT-SAMPLED-1).
+  if (!applyRateLimit(req, res, { ...LIMITS.write, sampled: true })) return;
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const code = normalizeInviteCode(body.inviteCode);
@@ -68,7 +71,11 @@ export default async function handler(req, res) {
     : null;
   const sessionHash = encodeFunnelBrowserSessionHash(req.headers['user-agent'], rawHash);
 
-  const supabase = getMetaServiceSupabase();
+  // Only the production site keeps funnel events. CI builds and preview
+  // deployments hold the same database key, so their browser tests were being
+  // counted as invite clicks. They get the answer a server with no database
+  // already gives.
+  const supabase = isProductionRuntime(process.env) ? getMetaServiceSupabase() : null;
   if (!supabase) {
     return res.status(200).json({ ok: true, recorded: false });
   }
