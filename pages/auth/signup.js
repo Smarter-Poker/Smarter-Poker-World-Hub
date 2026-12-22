@@ -418,6 +418,8 @@ export async function getServerSideProps({ req, res, query }) {
       offer: query?.offer || initialPrefill?.offer,
       utmCampaign: query?.utm_campaign,
       utmContent: query?.utm_content,
+      utmSource: query?.utm_source,
+      fbclid: query?.fbclid,
     });
     let referral = await binding.readOrPromoteSignupReferral(req, res);
     if (!referral && typeof rawInvite === 'string' && rawInvite.trim()) {

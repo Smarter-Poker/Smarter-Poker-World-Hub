@@ -28,6 +28,7 @@ import {
   KINGS_CLUB_AD_OFFER_DAILY_CAP,
   describeKingsClubAdOffer,
   inferKingsClubAdOfferFromCampaign,
+  isFacebookAcquisitionSource,
   normalizeKingsClubAdOffer,
 } from './kingsClubAdOffers.mjs';
 
@@ -173,6 +174,9 @@ export async function resolveUserKingsClubAdOffer(
   let formId = null;
   let resolvedCampaign = cleanShort(utmCampaign, 120) || null;
   let resolvedContent = cleanShort(utmContent, 120) || null;
+  let resolvedSource = null;
+  let resolvedFbclid = null;
+  let matchedMetaLead = false;
   let offerSource = offerType ? 'explicit_param' : null;
   let resolvedEmail = cleanShort(email, 254);
 
@@ -187,6 +191,8 @@ export async function resolveUserKingsClubAdOffer(
         formId = cleanShort(appRef?.formId || u.user_metadata?.club_invite_form_id, 64) || formId;
         resolvedCampaign = cleanShort(u.user_metadata?.acquisition_utm_campaign || resolvedCampaign, 120) || null;
         resolvedContent = cleanShort(u.user_metadata?.acquisition_utm_content || resolvedContent, 120) || null;
+        resolvedSource = cleanShort(u.user_metadata?.acquisition_utm_source || u.user_metadata?.utm_source, 64) || resolvedSource;
+        resolvedFbclid = cleanShort(u.user_metadata?.acquisition_fbclid || u.user_metadata?.fbclid, 120) || resolvedFbclid;
         const metaOffer = normalizeKingsClubAdOffer(appRef?.adOffer || u.user_metadata?.club_invite_offer);
         if (metaOffer) {
           offerType = metaOffer;
@@ -211,11 +217,12 @@ export async function resolveUserKingsClubAdOffer(
     try {
       const { data: qRow } = await supabase
         .from('club_invite_ticket_queue')
-        .select('offer_type, invite_code, utm_campaign, utm_content')
+        .select('offer_type, invite_code, utm_source, utm_campaign, utm_content')
         .eq('user_id', userId)
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (qRow?.utm_source && !resolvedSource) resolvedSource = cleanShort(qRow.utm_source, 64) || null;
       if (qRow?.utm_campaign && !resolvedCampaign) resolvedCampaign = cleanShort(qRow.utm_campaign, 120) || null;
       if (qRow?.utm_content && !resolvedContent) resolvedContent = cleanShort(qRow.utm_content, 120) || null;
       const qOffer = normalizeKingsClubAdOffer(qRow?.offer_type)
@@ -266,6 +273,7 @@ export async function resolveUserKingsClubAdOffer(
       }
 
       if (leadRow) {
+        matchedMetaLead = true;
         adId = cleanShort(leadRow.ad_id, 64) || adId;
         formId = cleanShort(leadRow.form_id, 64) || formId;
         const inferredLead = normalizeKingsClubAdOffer(leadRow.offer_type)
@@ -293,6 +301,21 @@ export async function resolveUserKingsClubAdOffer(
       adId = adId || mapHit.adId;
       offerSource = 'ad_offer_map';
     }
+  }
+
+  // Every Facebook / Meta signup that did not explicitly match ticket35 defaults
+  // to 25 Free Promo Chips (Welcome Promo / Bankroll Builder, Dan 2026-12-21).
+  if (
+    !offerType
+    && (
+      matchedMetaLead
+      || Boolean(adId)
+      || Boolean(formId)
+      || isFacebookAcquisitionSource({ utmSource: resolvedSource, fbclid: resolvedFbclid })
+    )
+  ) {
+    offerType = 'chips25';
+    offerSource = 'facebook_welcome_default';
   }
 
   if (!offerType) return null;
