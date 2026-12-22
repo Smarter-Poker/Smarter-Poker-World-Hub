@@ -107,6 +107,23 @@ export function inviteCookieValue(code, firstSeen) {
     return `${code}.${Math.floor(firstSeen)}`;
 }
 
+/**
+ * SERVER ONLY. A shared table, tournament or Lightning link names its sender
+ * as ?i=<club code>; the landing page keeps that code in the attribution
+ * cookie so signup credits the sender whichever way the friend gets there.
+ * First link wins, and a preview crawler carries nothing. One function for
+ * /t, /g and /l: /t had no copy of this and lost every sender (2026-12-22).
+ */
+export function keepSharedInvite(req, res, rawCode) {
+    const code = normalizeInviteCode(rawCode);
+    if (!code || isLinkPreviewBot(req?.headers?.['user-agent'])) return;
+    if (isInviteFresh(parseInviteCookieValue(readCookie(req?.headers?.cookie, CLUB_INVITE_COOKIE)))) return;
+    res.setHeader(
+        'Set-Cookie',
+        `${CLUB_INVITE_COOKIE}=${encodeURIComponent(inviteCookieValue(code, Date.now()))}; Max-Age=${Math.floor(CLUB_INVITE_TTL_MS / 1000)}; Path=/; SameSite=Lax; Secure`
+    );
+}
+
 export function isInviteFresh(invite, now = Date.now()) {
     return !!invite && now - invite.firstSeen < CLUB_INVITE_TTL_MS && invite.firstSeen <= now + 60_000;
 }
