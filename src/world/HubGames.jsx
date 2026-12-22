@@ -3,7 +3,7 @@ import styles from './HubGames.module.css';
 
 const Half = ({ item, target }) => (
     <a href={item.href} className="sp-no-press" onClick={() => countNavigation('open', target, 'games')}>
-        <strong>{item.title}</strong><span>{item.detail}</span>
+        <strong>{item.title}</strong><span>{item.detail.replace(/ (Seats?|List Open)$/, '')}<i>{item.detail.match(/ (Seats?|List Open)$/)?.[0]}</i></span>
     </a>
 );
 

@@ -316,6 +316,7 @@ try {
     const stage = page.locator('[data-hub-section="home"]');
     await page.goto(origin + '/hub');
     await page.locator('[data-hub-games=club]').waitFor({ state: 'attached' });
+    await page.evaluate(() => document.fonts.ready);
     const short = height <= 440;
     assert.equal(await strip.isVisible(), !short);
     if (!short) {
@@ -334,7 +335,7 @@ try {
       }
       assert.deepEqual(await strip.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
         ['/hub/club-arena/clubs/c1', '/hub/club-arena/tournaments/f1']);
-      assert.ok(await strip.locator('strong, span').evaluateAll(all => all.every(el => el.scrollWidth <= el.clientWidth + 1)), 'nothing on the strip is cut off');
+      assert.deepEqual(await strip.locator('strong, span').evaluateAll(all => all.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent + ': ' + el.scrollWidth + ' in ' + el.clientWidth)), [], 'nothing on the strip is cut off at ' + width);
       await page.screenshot({ path: join(evidence, activeCase + '.png') });
       games = null;
       await page.reload();
