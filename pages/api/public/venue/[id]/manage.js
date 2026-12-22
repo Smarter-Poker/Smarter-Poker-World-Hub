@@ -56,6 +56,8 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     // Only GET reaches this point: every other method was answered above.
 
+      // Reads had no limit at all; a manager's page reads this once per open.
+      if (!applyRateLimit(req, res, LIMITS.read)) return;
       const id = contributionId(req.query.id);
       const session = await contributionSession(req, res);
       if (!session) return;

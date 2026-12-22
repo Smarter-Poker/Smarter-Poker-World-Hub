@@ -854,7 +854,7 @@
       "{ key: `hand-reader-vision:day:${user.id}`, max: 60, windowSeconds: 86400 }": "Sized for one signed-in member (counted by account in the database) reaching a database-counted allowance by hand; typed cap { max: 60, windowSeconds: 86400 }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/poker/calendar-feed.js": {
-      "{ max: 40, windowMs: 60_000, keyPrefix: 'pnm-calendar-feed' }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap { max: 40, windowMs: 60_000, keyPrefix: 'pnm-calendar-feed' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+      "{ max: 40, windowMs: 60_000, scope: 'pnm-calendar-feed' }": "Sized for one address of calendar apps refreshing a subscription, 40 fetches a minute, on this feed's own counter; one app refreshes a subscription every few minutes at most"
     },
     "pages/api/poker/checkins.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
@@ -1106,6 +1106,7 @@
       "LIMITS.read": "Sized for signed-out visitors and link previews (counted by address) reading; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/public/venue/[id]/manage.js": {
+      "LIMITS.read": "Sized for one signed-in venue manager opening the manage page by hand, one read per open; generic LIMITS.read 120 a minute",
       "LIMITS.write": "Sized for signed-out visitors and link previews (counted by address) saving or sending; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
     "pages/api/public/venue/[id]/photos.js": {

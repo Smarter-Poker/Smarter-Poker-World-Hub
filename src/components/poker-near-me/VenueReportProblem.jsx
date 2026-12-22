@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getAccessToken } from '../../lib/authUtils';
 import { VENUE_REPORT_FIELDS, VENUE_REPORT_DETAILS_MAX } from '../../lib/poker-near-me/venueReports.mjs';
 import styles from './VenueCommunity.module.css';
+import { describeRefusal } from '../../lib/refusedRequest.mjs';
 
 export default function VenueReportProblem({ venueId, venueName, initialField = 'other', tournament = null, onClose }) {
   const [field, setField] = useState(initialField);
@@ -45,7 +46,7 @@ export default function VenueReportProblem({ venueId, venueName, initialField = 
       if (res.ok && json.success) {
         setState({ status: 'sent', message: json.reference ? 'Thanks. Report ' + json.reference + ' Was Sent To Our Team.' : 'Thanks. Your Report Was Sent To Our Team.' });
       } else if (res.status === 429) {
-        setState({ status: 'error', message: 'Too Many Reports. Please Try Again Later.' });
+        setState({ status: 'error', message: describeRefusal(res, json, { lead: 'Too Many Reports.' }).message });
       } else {
         setState({ status: 'error', message: json.error || 'Report Could Not Be Sent. Please Try Again.' });
       }

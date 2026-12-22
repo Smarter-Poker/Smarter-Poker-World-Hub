@@ -48,6 +48,7 @@ import {
   classifyMerchDiamondPurchaseRefusal,
   normalizeVerifiedMerchDiamondPurchase,
 } from '../../../src/lib/store/verifiedCommerceResponse.mjs';
+import { describeRefusal, isGenericRefusalBody } from '../../../src/lib/refusedRequest.mjs';
 
 function AccountPanel({ title, primaryAction = null, children }) {
   return (
@@ -129,12 +130,15 @@ function resolveReviewedCartMedia(item) {
 }
 
 const checkoutErrorMessage = (data, status) => {
+  // First: the limiter's own body says "Too many requests", and that raw text
+  // was shown because it was read before any wording here (2026-12-22). A
+  // reason the route wrote itself (a daily diamond limit) is still kept.
+  if (status === 429 && isGenericRefusalBody(data)) return describeRefusal({ status }, data, { lead: 'Too Many Checkout Attempts.' }).message;
   if (typeof data?.error?.message === 'string') return data.error.message;
   if (typeof data?.error === 'string') return data.error;
   if (typeof data?.message === 'string') return data.message;
   if (status === 401) return 'Your Session Expired. Please Sign In Again.';
   if (status === 409) return 'This Checkout Is Already Being Finalized. Try Again In A Moment.';
-  if (status === 429) return 'Too Many Checkout Attempts. Wait A Moment And Try Again.';
   return `Checkout Could Not Start (${status})`;
 };
 

@@ -47,6 +47,12 @@ const GENERIC_REFUSAL_MAX_BYTES = 4096;
 // Built from its parts: the Training surface inventory flags a bare api-path literal as an unresolved route reference.
 const OWN_ROUTE_PREFIX = `/${'api'}/`;
 
+/** True when a refusal body holds only the limiter's own generic text, not a reason a route wrote. */
+export function isGenericRefusalBody(payload) {
+    const texts = [payload?.error?.message, payload?.error, payload?.message].filter(text => typeof text === 'string' && text.trim());
+    return texts.every(text => GENERIC_REFUSAL_DETAIL.test(text));
+}
+
 function wholeSeconds(waitMs) {
     return Math.max(1, Math.ceil((Number(waitMs) || 0) / 1000));
 }
