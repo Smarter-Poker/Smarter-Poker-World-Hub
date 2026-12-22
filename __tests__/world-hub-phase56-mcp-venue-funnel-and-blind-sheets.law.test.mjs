@@ -39,7 +39,10 @@ test('Phase 56 Venue B2B Funnel & Printable Blind Sheets Fortress: VenueOwnerCla
   assert.match(sheetsSrc, /res\.setHeader\('Vary',\s*'Accept'\)/);
   assert.ok(!/[\u2014\u2013]/.test(sheetsSrc), 'blind-structures.js must have zero em/en dashes');
 
-  assert.ok(read('next.config.js').includes("'/club-commander/blind-structures.md'"));
+  assert.ok(
+    read('next.config.js').includes("'/club-commander/blind-structures.md'") ||
+      read('next.config.js').includes("'/club-commander/:slug.md'")
+  );
   assert.ok(read('src/lib/seo/sitemapBuilders.mjs').includes("'/club-commander/blind-structures'"));
   assert.ok(read('pages/sitemap.js').includes("'/club-commander/blind-structures'"));
   assert.ok(read('public/llms.txt').includes('/club-commander/blind-structures'));

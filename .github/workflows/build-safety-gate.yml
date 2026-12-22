@@ -322,6 +322,9 @@ jobs:
           __tests__/home-games-relay-signs-the-caller.law.test.mjs
           __tests__/home-games-join-fits-a-shared-room.law.test.mjs
           __tests__/home-game-schedule-refresh.test.mjs
+          __tests__/home-game-loaders-keep-verified-data.law.test.mjs
+          __tests__/home-game-player-pages.test.mjs
+          __tests__/home-game-follow-notice.test.mjs
           __tests__/home-game-preferred-seat.test.mjs
           __tests__/home-game-amenity-filters.test.mjs
           __tests__/home-game-open-seats-nearby.test.mjs
@@ -336,6 +339,9 @@ jobs:
           __tests__/home-game-saved-search-match.test.mjs
           __tests__/home-game-saved-search-alerts.test.mjs
           __tests__/home-game-saved-search-screen.test.mjs
+          __tests__/home-game-room-camera-page.test.mjs
+          __tests__/home-game-next-game.test.mjs
+          __tests__/home-game-push-expiry.test.mjs
           __tests__/home-game-trust-terms.test.mjs
           __tests__/home-game-trust-messages.test.mjs
           __tests__/home-games-state-rules-draft.test.mjs
@@ -363,6 +369,7 @@ jobs:
           __tests__/home-game-daily-digest.test.mjs
           __tests__/home-game-diagnostics.test.mjs
           __tests__/home-game-health-insights.test.mjs
+          __tests__/home-game-host-console.test.mjs
           __tests__/home-game-host-help.test.mjs
           __tests__/home-game-listing-options.test.mjs
           __tests__/home-game-manage-split.test.mjs
@@ -809,6 +816,8 @@ jobs:
               node --test __tests__/home-game-report-inbox-postgres.test.mjs
               node --test __tests__/home-game-feature-switches-postgres.test.mjs
               node --test __tests__/home-game-saved-searches-postgres.test.mjs
+              node --test __tests__/home-game-direct-write-guard-postgres.test.mjs
+              node --test __tests__/home-game-evening-dates-postgres.test.mjs
 
           - name: Poker Near Me Contributions PostgreSQL 17 Contract
             env:

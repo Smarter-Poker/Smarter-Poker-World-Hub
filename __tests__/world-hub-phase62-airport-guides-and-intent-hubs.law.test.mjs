@@ -43,10 +43,8 @@ test('Phase 62: airport guides and 24-hour/Texas hubs are wired across rewrites,
   const liveAudit = read('scripts/seo/run-full-live-audit.mjs');
 
   for (const rw of [
-    "'/poker-rooms/near-airport.md'",
+    "'/poker-rooms/:guide(near-airport|24-hour|texas-time-rake-clubs).md'",
     "'/poker-rooms/near-airport/:code.md'",
-    "'/poker-rooms/24-hour.md'",
-    "'/poker-rooms/texas-time-rake-clubs.md'",
   ]) {
     assert.ok(nextConfig.includes(rw), `next.config.js missing rewrite ${rw}`);
   }

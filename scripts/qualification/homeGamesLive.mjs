@@ -15,7 +15,10 @@
  *      (the read-only 'inspect' action: no camera, no stream, no alert);
  *   5. the player withdraws;
  *   6. both boards show Seat 5 open again;
- *   7. the host cancels the game (always attempted, also after a failure).
+ *   7. the host cancels the game (always attempted, also after a failure);
+ *   8. the player saves an Illinois search, turns its alerts on, and the
+ *      server's own minute sweep finishes a check of it (a first check is
+ *      silent, so nobody is notified). The search is always removed.
  * It holds only the publishable key and the two minted sessions, never the
  * service credential. Nothing here moves a chip or a diamond, and the group is
  * private and unlisted, so no real player sees it.
@@ -37,6 +40,7 @@ import { pathToFileURL } from 'node:url';
 export const SITE_ORIGIN = 'https://smarter.poker';
 export const AUTH_ORIGIN = 'https://kuklfnapbkmacvwxktbh.supabase.co';
 export const QA_SEAT = 5;
+export const QA_SEARCH = 'Release Check';
 
 /** Tomorrow's date in Chicago, YYYY-MM-DD: always a future game, never today. */
 export function tomorrowInChicago(now = new Date()) {
@@ -168,6 +172,39 @@ export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, l
         cancelled = true;
       } catch (error) {
         failure = failure || error;
+      }
+    }
+  }
+  if (!failure) {
+    let searchId = null;
+    const searches = async (name, args) => {
+      const { data, error } = await playerDb.rpc(name, args);
+      if (error) throw new Error(`${name} refused: ${error.message}`);
+      return data;
+    };
+    try {
+      await step('the saved search sweep checks the player\'s search', async () => {
+        const saved = await searches('hg_save_search', { p_name: QA_SEARCH, p_value: {
+          search: '', sortBy: 'default', prefs: {},
+          filters: { radius: 'Any', gameType: 'all', format: 'all', selectedState: 'IL' },
+        }, p_seen: [] });
+        searchId = saved?.searches?.find((s) => s.name === QA_SEARCH)?.id;
+        assert.ok(searchId, 'the saved search did not come back');
+        if (saved.alertsPaused) return { paused: true };
+        await searches('hg_set_saved_search_alerts', { p_id: searchId, p_on: true });
+        for (let i = 0; i < 36; i += 1) {
+          const now = await searches('hg_my_saved_searches');
+          if (now.searches.find((s) => s.id === searchId)?.checked === true) return { checked: true };
+          await new Promise((r) => setTimeout(r, sleepMs * 5));
+        }
+        throw new Error('the minute sweep did not finish a check within three minutes');
+      });
+    } catch (error) {
+      failure = error;
+    } finally {
+      if (searchId) {
+        try { await step('player removes the search', async () => { await searches('hg_remove_saved_search', { p_id: searchId }); }); }
+        catch (error) { failure = failure || error; }
       }
     }
   }

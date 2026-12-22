@@ -63,9 +63,9 @@ test('Phase 48 Law 3: /daily-tournaments/under-100 ships SSR, ?format=md rewrite
   assert.match(pageSrc, /data-testid="under-100-tournaments-list"/);
 
   const cfg = fs.readFileSync(path.join(ROOT, 'next.config.js'), 'utf8');
-  const underIdx = cfg.indexOf("source: '/daily-tournaments/under-100.md'");
+  const underIdx = cfg.indexOf("source: '/daily-tournaments/:filter(under-100|");
   const stateIdx = cfg.indexOf("source: '/daily-tournaments/:state.md'");
-  assert.ok(underIdx > 0 && stateIdx > 0 && underIdx < stateIdx, 'under-100.md rewrite must precede :state.md');
+  assert.ok(underIdx > 0 && stateIdx > 0 && underIdx < stateIdx, 'under-100.md filter rewrite must precede :state.md');
 
   const sm = fs.readFileSync(path.join(ROOT, 'src/lib/seo/sitemapBuilders.mjs'), 'utf8');
   assert.match(sm, /path:\s*'\/daily-tournaments\/under-100'/);

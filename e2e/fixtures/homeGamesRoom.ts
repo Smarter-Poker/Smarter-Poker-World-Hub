@@ -14,6 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { asJsonb } from '../../__tests__/helpers/jsonb.mjs';
 import type { BrowserContext, Page, Route, WebSocketRoute } from '@playwright/test';
 
 export const GROUP_ID = '22222222-2222-4222-8222-222222222222';
@@ -196,6 +197,7 @@ export class HomeGamesRoom {
       games: [{ id: GAME_ID, title: 'Friday Night Holdem', scheduled_date: this.date, status: 'scheduled' }],
     };
     if (name === 'rpc_hg_list_tournaments') return [];
+    if (name === 'hg_group_savers') return { total: 3, savers: [{ user_id: ANA.id, display_name: ANA.name, avatar_url: null, created_at: '2026-01-01T00:00:00Z' }] };
     if (name === 'hg_my_saved_searches' || name === 'hg_save_search' || name === 'hg_import_saved_searches' || name === 'hg_remove_saved_search'
       || name === 'hg_mark_saved_search_seen' || name === 'hg_set_saved_search_alerts') return this.saved(viewer, name, args);
     return null;
@@ -226,7 +228,8 @@ export class HomeGamesRoom {
       target.alerts = args.p_on === true;
       target.hasLocation = target.alerts && radius(target.value) && args.p_lat != null;
     }
-    return { limit: 8, alertsPaused: this.savedSearchAlertsPaused, searches: list, ...(imported == null ? {} : { imported }) };
+    // Key order as jsonb returns it, not as the page sent it.
+    return { limit: 8, alertsPaused: this.savedSearchAlertsPaused, searches: list.map((s) => ({ ...s, value: asJsonb(s.value) })), ...(imported == null ? {} : { imported }) };
   }
 
   private async answer(link: Link, route: Route, origin: string) {

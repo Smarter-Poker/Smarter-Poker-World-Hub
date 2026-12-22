@@ -41,6 +41,9 @@ export function mapRpcError(err) {
     case 'GAME_NOT_ACTIVE':
       return { status: 409, error: errName, message: 'This Game Has Been Cancelled Or Has Already Finished.' };
     case 'WAITLISTED_CANNOT_SELF_SEAT':
+      // One code, two situations, told apart by the hint: the host's waiting
+      // list, or this player's own "no" (Not Coming, or a seat they released).
+      if (err?.hint === 'no') return { status: 409, error: errName, message: 'You Are Marked Not Coming. Tap Coming First, Then Pick Your Seat.' };
       return { status: 403, error: errName, message: 'The Host Has You On The Waitlist - They Will Seat You When A Spot Opens.' };
     case 'TABLE_STATE_CHANGED':
       return { status: 409, error: errName, message: 'The Table Changed State Just Now - Refresh To See The Latest.' };

@@ -621,15 +621,6 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                 const rsvpTaken = g.next_game_rsvp_yes != null
                   ? Number(g.next_game_rsvp_yes)
                   : (maxSeats && seatsLeft != null ? Math.max(0, maxSeats - seatsLeft) : null);
-                const icsParams = new URLSearchParams({
-                  type: 'home_game',
-                  id: String(g.next_game_id || g.id || ''),
-                  title: g.next_game_title || g.name || 'Home Game',
-                  city: g.city || '',
-                  state: g.state || '',
-                });
-                if (g.next_game_date) icsParams.set('date', String(g.next_game_date).slice(0, 10));
-                if (g.next_game_time || g.typical_time) icsParams.set('time', String(g.next_game_time || g.typical_time));
 
                 return (
                   <PokerNearMePanelShell key={g.id} className="block">
@@ -724,8 +715,9 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                         >
                           RSVP In Commander
                         </Link>
-                        <a
-                          href={`/api/social/calendar-ics?${icsParams.toString()}`}
+                        {/* The calendar file reads the group's next game itself. No dated game, no button. */}
+                        {g.next_game_date && <a
+                          href={`/api/social/calendar-ics?type=home_game&id=${encodeURIComponent(String(g.id))}`}
                           style={{
                             padding: '4px 10px',
                             borderRadius: 8,
@@ -738,7 +730,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                           }}
                         >
                           Add To Calendar (.ICS)
-                        </a>
+                        </a>}
                       </div>
                     </div>
                   </PokerNearMePanelShell>

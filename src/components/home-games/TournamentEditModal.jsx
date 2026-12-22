@@ -21,6 +21,7 @@
 import { useEffect, useState } from 'react';
 import { X, Trophy } from 'lucide-react';
 import useAccessibleDialog from '../../hooks/useAccessibleDialog';
+import { hostErrorMessage } from '../../lib/home-games/hostErrors.mjs';
 
 const STRUCTURES = [
   { value: 'standard', label: 'Standard' },
@@ -160,12 +161,14 @@ export default function TournamentEditModal({
           p_tournament_id:  tournament.id,
           p_name:           form.name.trim().slice(0, 120),
           p_buy_in:         Math.max(0, Math.floor(buyIn)),
-          p_starting_stack: startingStack == null ? null : Math.max(0, Math.floor(startingStack)),
+          // NULL means "leave as it is" to this function, so an emptied field
+          // changed nothing. 0 clears the stack and '' the description.
+          p_starting_stack: startingStack == null ? 0 : Math.max(0, Math.floor(startingStack)),
           p_structure:      form.structure,
           p_scheduled_date: form.scheduled_date,
           p_scheduled_time: timeStr,
           p_entries_cap:    entriesCap == null ? null : Math.max(2, Math.floor(entriesCap)),
-          p_description:    form.description || null,
+          p_description:    form.description.trim(),
           p_clear_entries_cap: entriesCap == null,
         }));
       }
@@ -173,7 +176,7 @@ export default function TournamentEditModal({
       if (err) throw err;
       onSaved && onSaved(result);
     } catch (ex) {
-      setError(ex?.message || 'Failed To Save Tournament');
+      setError(hostErrorMessage(ex, 'Failed To Save Tournament'));
     } finally {
       setSubmitting(false);
     }

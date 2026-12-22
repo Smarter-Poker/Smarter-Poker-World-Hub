@@ -4,6 +4,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import { bufferedCamera, cameraConstraints, readFloor } from '../src/lib/roomCameraMedia.mjs';
 import { getAuthUserId, getFreshAccessToken } from '../src/lib/authUtils';
+import { createThrottleGate, retryAfterMs } from '../src/lib/retryAfter.mjs';
 
 async function request(scope, action, consent = false) {
   const controller = new AbortController();
@@ -21,16 +22,35 @@ async function request(scope, action, consent = false) {
   } finally { clearTimeout(timer); }
 }
 
+// What a failed request means for the page. Read the status, never the words:
+// the Sign In link once depended on the message's capitals and vanished when
+// the copy was title-cased. An answer the server never gave (no status), 408,
+// 429 and 5xx may pass, so status checks go on; 401 and 403 are decisions.
+function failureOf(err) {
+  return {
+    signIn: err.status === 401,
+    retry: err.retry === true || !err.status || err.status === 408 || err.status === 429 || err.status >= 500,
+  };
+}
+
 async function send(scope, action, consent, signal) {
   const token = await getFreshAccessToken();
-  if (!token) throw new Error('Sign In To Smarter.Poker To Open This Room.');
+  // An account still stored here with no fresh token may only be a failed
+  // refresh. Offer the sign-in, and keep checking.
+  if (!token) throw Object.assign(new Error('Sign In To Smarter.Poker To Open This Room.'),
+    { status: 401, retry: Boolean(getAuthUserId()) });
   const response = await fetch('/api/live/room-camera', {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify({ ...scope, action, consent }),
   });
   const result = await response.json();
-  if (!response.ok) throw Object.assign(new Error(result.error || 'Could Not Open The Camera.'), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(result.error || 'Could Not Open The Camera.'), {
+    status: response.status,
+    // A refused check counts against the same allowance, so the next one waits
+    // as long as the server said.
+    waitMs: response.status === 429 ? retryAfterMs(response, result) : 0,
+  });
   return result;
 }
 
@@ -58,6 +78,8 @@ function Camera({ group, venue, mode }) {
   const [minutes, setMinutes] = useState(120);
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
+  const [failure, setFailure] = useState(null);
+  const [checks] = useState(() => createThrottleGate());
   const [state, setState] = useState('Loading');
   const [consent, setConsent] = useState(false);
   const [front, setFront] = useState(false);
@@ -101,9 +123,11 @@ function Camera({ group, venue, mode }) {
     old.room?.disconnect();
   }
 
-  function stop(message = '') {
+  function stop(message = '', err = null) {
     close();
     setError(message);
+    checks.close(err?.waitMs);
+    setFailure(err && failureOf(err));
     setConsent(false);
     setPaused(false);
     setBackup(false);
@@ -125,13 +149,14 @@ function Camera({ group, venue, mode }) {
     const current = session.current;
     setState('Loading');
     setError('');
+    setFailure(null);
     try {
       const next = await request(scope, 'inspect');
       if (current !== session.current) return;
       setInfo(next);
       setState(next.live ? 'Camera Live' : 'Camera Off');
     } catch (err) {
-      if (current === session.current) { setInfo(null); stop(err.message); }
+      if (current === session.current) { setInfo(null); stop(err.message, err); }
     }
   }
 
@@ -198,8 +223,37 @@ function Camera({ group, venue, mode }) {
       // A network failure clears sensitive details. Coming online can
       // re-open status only, never resume video or turn the camera on.
       if (state !== 'Stopped') return;
-      window.addEventListener('online', inspect);
-      return () => window.removeEventListener('online', inspect);
+      const online = () => { if (checks.isOpen()) inspect(); };
+      window.addEventListener('online', online);
+      // One failed check must not end the checks: a wall TV has nobody there to
+      // press Refresh. Private details stay cleared until a check succeeds.
+      const current = session.current;
+      let disposed = false;
+      let pending = false;
+      async function recheck() {
+        if (pending || disposed || document.hidden || !checks.isOpen() || current !== session.current) return;
+        pending = true;
+        try {
+          const next = await request(scope, 'inspect');
+          if (disposed || current !== session.current) return;
+          setFailure(null);
+          setError('');
+          setInfo(next);
+          setState(next.live ? 'Camera Live' : 'Camera Off');
+        } catch (err) {
+          if (!disposed && current === session.current) {
+            checks.close(err.waitMs);
+            setError(err.message);
+            setFailure(failureOf(err));
+          }
+        } finally { pending = false; }
+      }
+      const timer = failure?.retry ? window.setInterval(recheck, 8000) : null;
+      return () => {
+        disposed = true;
+        if (timer) window.clearInterval(timer);
+        window.removeEventListener('online', online);
+      };
     }
     const current = session.current;
     let disposed = false;
@@ -224,12 +278,13 @@ function Camera({ group, venue, mode }) {
         } else {
           setInfo(next);
           setError('');
+          setFailure(null);
           setState(next.live ? 'Camera Live' : 'Camera Off');
         }
       } catch (err) {
         if (!disposed && current === session.current && authority === current.authority) {
           setInfo(null);
-          stop(err.message);
+          stop(err.message, err);
         }
       } finally { pending = false; }
     }
@@ -243,7 +298,7 @@ function Camera({ group, venue, mode }) {
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('online', resume);
     };
-  }, [observeIdle, active, idle]);
+  }, [observeIdle, active, idle, failure?.retry]);
 
   function permit(current, allowed) {
     if (!Array.isArray(allowed)) throw new Error('Could Not Verify The Approved Audience.');
@@ -466,6 +521,15 @@ function Camera({ group, venue, mode }) {
         if (person === room.localParticipant) setQuality(String(level));
       });
       room.on(RoomEvent.Disconnected, () => stop('Connection ended.'));
+      // The SDK unwinds a full reconnect by reporting every track unsubscribed
+      // and every participant gone, all before it says Reconnecting. Decide once
+      // that event has had its turn: a reconnect is not a camera that stopped.
+      function cameraGone() {
+        setTimeout(() => {
+          if (current !== session.current || current.recovering) return;
+          if (!current.feeds.size || !room.remoteParticipants.has('camera')) stop('Camera Stopped.');
+        }, 0);
+      }
       function recovering() {
         if (current !== session.current) return;
         current.authority = {};
@@ -499,6 +563,8 @@ function Camera({ group, venue, mode }) {
           if (current === session.current) stop('Camera access could not be restored.');
           return;
         }
+        // Back in the room and the camera is not: it stopped while we were away.
+        if (!publish && !room.remoteParticipants.has('camera')) return stop('Camera Stopped.');
         if (!publish && !current.attached && current.feeds.size) {
           choose(current, current.feeds.keys().next().value);
           clearTimeout(current.recoveryTimer);
@@ -527,17 +593,16 @@ function Camera({ group, venue, mode }) {
           for (const [index, item] of current.feeds) {
             if (item.track === track) current.feeds.delete(index);
           }
-          if (!current.feeds.size && current.recovering) {
+          if (!current.feeds.size) {
             current.attached?.detach(video.current);
             current.attached = null;
-            return;
+            return cameraGone();
           }
-          if (!current.feeds.size) return stop('Camera stopped.');
           setAngles([...current.feeds.keys()]);
           if (current.attached === track) choose(current, current.feeds.keys().next().value);
         });
         room.on(RoomEvent.ParticipantDisconnected, p => {
-          if (p.identity === 'camera') stop('Camera stopped.');
+          if (p.identity === 'camera') cameraGone();
         });
       }
       await room.connect(auth.url, auth.token);
@@ -564,7 +629,7 @@ function Camera({ group, venue, mode }) {
         if (group) notify(current, true);
       } else if (!room.remoteParticipants.has('camera')) stop('Camera Stopped.');
     } catch (err) {
-      if (current === session.current) stop(err.message || 'Could Not Connect.');
+      if (current === session.current) stop(err.message || 'Could Not Connect.', err);
     }
   }
 
@@ -650,7 +715,7 @@ function Camera({ group, venue, mode }) {
       </p>}
       {observeIdle && <p className="text-sm text-sky-100">Camera Status Updates Automatically While This Page Is Open.</p>}
       {error && <p role="alert">{error}</p>}
-      {error.startsWith('Sign in') && <a className="block underline text-sky-200" href={`/auth/login?redirect=${encodeURIComponent('/room-live?' + (group ? 'group=' + encodeURIComponent(group) : 'venue=' + encodeURIComponent(venue)))}`}>Sign In To Watch</a>}
+      {failure?.signIn && <a className="block underline text-sky-200" href={`/auth/login?redirect=${encodeURIComponent('/room-live?' + (group ? 'group=' + encodeURIComponent(group) : 'venue=' + encodeURIComponent(venue)))}`}>Sign In To Watch</a>}
       {group && info?.host && !tv && !remote && <a href={'/hub/commander/home-games/' + encodeURIComponent(group) + '/manage?tab=members'}
         target="_blank" rel="noopener noreferrer" className={button}>Manage Viewer Approvals</a>}
       {group && !info && error === 'You Do Not Have Access To This Camera Action.' &&

@@ -59,7 +59,10 @@ test('Phase 60: 4 operator tools and 8 international hubs are wired across rewri
   for (const slug of PHASE60_TOOLS) {
     const src = read(`pages/club-commander/${slug}.js`);
     assert.ok(src.includes('text/markdown'), `${slug}.js missing markdown mirror`);
-    assert.ok(nextConfig.includes(`'/club-commander/${slug}.md'`), `Missing ${slug}.md rewrite`);
+    assert.ok(
+      nextConfig.includes(`'/club-commander/${slug}.md'`) || nextConfig.includes("'/club-commander/:slug.md'"),
+      `Missing ${slug}.md rewrite`
+    );
     assert.ok(sitemapBuilders.includes(`/club-commander/${slug}`), `Missing ${slug} in sitemapBuilders`);
     assert.ok(htmlSitemap.includes(`/club-commander/${slug}`), `Missing ${slug} in pages/sitemap.js`);
     assert.ok(hubIndex.includes(`/club-commander/${slug}`), `Missing ${slug} in hub index`);

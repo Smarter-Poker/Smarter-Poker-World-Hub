@@ -144,6 +144,26 @@ test('a player offline sees the honest state, queues nothing, and recovers the l
   await sameDocument(ana);
 });
 
+test('a player with bars but no service keeps the lineup, is told it may have changed, and it corrects itself', async ({ browser, baseURL }) => {
+  const room = new HomeGamesRoom();
+  room.reserve(ANA, 2);
+  const ana = await player(browser, room, ANA, baseURL!);
+  await expect(seat(ana, 2)).toHaveAccessibleName(/^Seat 2, Your Seat/i);
+
+  // The browser still says it is online; the next read gets no answer.
+  room.loseService(ana);
+  room.signal();
+  await expect(lineup(ana).getByText('Showing What Was Last Verified, It May Have Changed.', { exact: false })).toBeVisible();
+  await expect(seat(ana, 2)).toHaveAccessibleName(/^Seat 2, Your Seat/i);
+  await expect(ana.getByText('Schedule Unavailable', { exact: false })).toHaveCount(0);
+
+  room.elsewhere(HOST, 'move', { reservation: room.seatOf(ANA)!.id, table: TABLE_ID, seat: 8 });
+  room.serviceReturns(ana);
+  await expect(seat(ana, 8)).toHaveAccessibleName(/^Seat 8, Your Seat/i, { timeout: 25_000 });
+  await expect(lineup(ana).getByText('It May Have Changed', { exact: false })).toHaveCount(0);
+  await sameDocument(ana);
+});
+
 // Locking the phone: the browser reports the page hidden. Playwright has no
 // API for it, so the two properties the components read are replaced.
 const hide = (page: Page, hidden: boolean) => page.evaluate((value) => {

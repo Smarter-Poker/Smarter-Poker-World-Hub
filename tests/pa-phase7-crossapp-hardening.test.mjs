@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import pathMatch from 'next/dist/shared/lib/router/utils/path-match.js';
 import { normalizeLaunchFormat } from '../src/lib/training/customTrainingLaunchContract.mjs';
 
+const { getPathMatch } = pathMatch;
 const ROOT = process.cwd();
 const read = (relPath) => fs.readFileSync(path.join(ROOT, relPath), 'utf8');
 
@@ -106,22 +108,23 @@ test('P2-10: MCP server emits ?autoLaunch= and hamburgerMenus renames misleading
   assert.match(menusSrc, /createMenuItem\.navigation\('Scenario Archive',\s*'\/hub\/personal-assistant\/sandbox'/);
 });
 
-test('P2-7: next.config.js includes wildcard legacy redirects for /hub/jarvis/:path* and /hub/sandbox/:path*', () => {
+test('P2-7: every legacy /hub/jarvis and /hub/sandbox link, bare or deeper, still lands in the Personal Assistant', () => {
+  // One `:path*` rule each. It also matches the bare path, checked here with
+  // Next's own matcher, so a second exact rule would only spend one of the
+  // 2048 routes Vercel allows a deployment.
   const nextConfigSrc = read('next.config.js');
-  assert.match(
-    nextConfigSrc,
-    /\{\s*source:\s*'\/hub\/jarvis',\s*destination:\s*'\/hub\/personal-assistant\/leaks',\s*permanent:\s*false\s*\}/,
-  );
-  assert.match(
-    nextConfigSrc,
-    /\{\s*source:\s*'\/hub\/jarvis\/:path\*',\s*destination:\s*'\/hub\/personal-assistant\/leaks',\s*permanent:\s*false\s*\}/,
-  );
-  assert.match(
-    nextConfigSrc,
-    /\{\s*source:\s*'\/hub\/sandbox',\s*destination:\s*'\/hub\/personal-assistant\/sandbox',\s*permanent:\s*false\s*\}/,
-  );
-  assert.match(
-    nextConfigSrc,
-    /\{\s*source:\s*'\/hub\/sandbox\/:path\*',\s*destination:\s*'\/hub\/personal-assistant\/sandbox',\s*permanent:\s*false\s*\}/,
-  );
+  for (const [from, to] of [
+    ['/hub/jarvis', '/hub/personal-assistant/leaks'],
+    ['/hub/sandbox', '/hub/personal-assistant/sandbox'],
+  ]) {
+    assert.ok(
+      nextConfigSrc.includes(`{ source: '${from}/:path*', destination: '${to}', permanent: false }`),
+      `${from} redirects to ${to}`,
+    );
+    const match = getPathMatch(`${from}/:path*`, { strict: true, removeUnnamedParams: true });
+    for (const link of [from, `${from}/old`, `${from}/old/deeper`]) {
+      assert.ok(match(link), `${link} is redirected`);
+    }
+    assert.equal(match(`${from}-other`), false, 'a different page is left alone');
+  }
 });

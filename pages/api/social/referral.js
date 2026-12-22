@@ -223,6 +223,8 @@ export default async function handler(req, res) {
                 return res.status(200).json({
                     success: true,
                     bonusAwarded: Number(settled.referee?.awarded || 0),
+                    // waiting_phone, waiting_email or waiting_join: recorded, and paid when that is done.
+                    reason: settled.reason || null,
                     referrerUsername: referrer.username,
                 });
             } catch (err) {
