@@ -9,6 +9,7 @@ import { requireAuth } from '../../../src/lib/rewards/auth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { enabledProviders, stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
 import { readDailyCap } from '../../../src/lib/offerwall/money.mjs';
+import { loadOgadsOffers } from '../../../src/lib/offerwall/ogads.mjs';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -32,6 +33,19 @@ export default async function handler(req, res) {
   const walls = [];
   for (const provider of enabledProviders(process.env)) {
     try {
+      if (provider.kind === 'native') {
+        const offers = provider.id === 'ogads'
+          ? await loadOgadsOffers({ req, userId: stableId, env: process.env })
+          : [];
+        walls.push({
+          id: provider.id,
+          name: provider.name,
+          category: provider.category,
+          kind: 'native',
+          offers,
+        });
+        continue;
+      }
       const wallUrl = await provider.buildWallUrl({ userId: stableId, env: process.env });
       if (!wallUrl) continue;
       walls.push({

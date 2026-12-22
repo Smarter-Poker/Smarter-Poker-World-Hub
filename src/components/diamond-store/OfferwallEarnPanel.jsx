@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import supabase from '../../lib/supabase';
+import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
 
 const panelStyle = {
   display: 'grid',
@@ -28,9 +29,37 @@ const activeButtonStyle = {
   color: '#f4f8ff',
 };
 
+const offerRowStyle = {
+  display: 'grid',
+  gridTemplateColumns: '56px 1fr auto',
+  gap: 12,
+  alignItems: 'center',
+  width: '100%',
+  minHeight: 72,
+  padding: 10,
+  borderRadius: 8,
+  border: '1px solid rgba(134, 218, 255, 0.28)',
+  background: 'rgba(8, 20, 40, 0.72)',
+  color: '#f2f7ff',
+  textAlign: 'left',
+  cursor: 'pointer',
+};
+
+function frameOfferUrl(raw) {
+  try {
+    const url = new URL(String(raw || ''));
+    if (url.protocol === 'http:') url.protocol = 'https:';
+    if (url.protocol !== 'https:') return '';
+    return url.toString();
+  } catch {
+    return '';
+  }
+}
+
 export default function OfferwallEarnPanel() {
   const [state, setState] = useState({ status: 'loading', walls: [], dailyCap: 0, error: '' });
   const [activeId, setActiveId] = useState('');
+  const [openOffer, setOpenOffer] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,6 +110,22 @@ export default function OfferwallEarnPanel() {
   }
 
   const active = state.walls.find((wall) => wall.id === activeId) || state.walls[0];
+  const native = active.kind === 'native';
+  const offers = Array.isArray(active.offers) ? active.offers : [];
+
+  function openNativeOffer(offer) {
+    const outbound = offerwallOutboundPath(offer.link);
+    if (outbound) {
+      window.location.assign(outbound);
+      return;
+    }
+    const framed = frameOfferUrl(offer.link);
+    if (!framed) {
+      window.location.assign(`/api/offerwall/out?u=${encodeURIComponent(offer.link || '')}`);
+      return;
+    }
+    setOpenOffer({ ...offer, frameUrl: framed });
+  }
 
   return (
     <div style={panelStyle}>
@@ -96,7 +141,10 @@ export default function OfferwallEarnPanel() {
             type="button"
             role="tab"
             aria-selected={wall.id === active.id}
-            onClick={() => setActiveId(wall.id)}
+            onClick={() => {
+              setActiveId(wall.id);
+              setOpenOffer(null);
+            }}
             style={wall.id === active.id ? activeButtonStyle : buttonStyle}
           >
             {wall.name}
@@ -111,14 +159,78 @@ export default function OfferwallEarnPanel() {
           origin starts go through that handler, which redirects only to the
           store allowlist and otherwise returns the player to the wall. The
           native webview must apply the same allowlist itself. */}
-      <iframe
-        title={`${active.name} Offer Wall`}
-        src={active.wallUrl}
-        style={{ width: '100%', minHeight: 720, border: 0, background: '#06101f' }}
-        allow="clipboard-write"
-        sandbox="allow-scripts allow-forms allow-same-origin"
-        referrerPolicy="no-referrer"
-      />
+      {native ? (
+        openOffer ? (
+          <div style={{ display: 'grid', gap: 8 }}>
+            <button type="button" style={buttonStyle} onClick={() => setOpenOffer(null)}>
+              Back To Offers
+            </button>
+            <iframe
+              title={`${openOffer.name} Offer`}
+              src={openOffer.frameUrl}
+              style={{ width: '100%', minHeight: 720, border: 0, background: '#06101f' }}
+              allow="clipboard-write"
+              sandbox="allow-scripts allow-forms allow-same-origin"
+              referrerPolicy="no-referrer"
+            />
+          </div>
+        ) : offers.length === 0 ? (
+          <p style={{ color: '#bdd0e2', margin: 0 }}>No OGAds Offers Are Available Right Now.</p>
+        ) : (
+          <div style={{ display: 'grid', gap: 8 }}>
+            {offers.map((offer) => (
+              <button
+                key={offer.id}
+                type="button"
+                style={offerRowStyle}
+                onClick={() => openNativeOffer(offer)}
+              >
+                {offer.picture ? (
+                  <img
+                    src={offer.picture}
+                    alt=""
+                    width={56}
+                    height={56}
+                    style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 8, background: '#0b1a30' }}
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 56,
+                      height: 56,
+                      borderRadius: 8,
+                      display: 'grid',
+                      placeItems: 'center',
+                      background: '#0b1a30',
+                      color: '#86daff',
+                      fontWeight: 700,
+                    }}
+                  >
+                    {(offer.name || 'O').slice(0, 1)}
+                  </span>
+                )}
+                <span>
+                  <strong style={{ display: 'block', color: '#f4f8ff' }}>{offer.name}</strong>
+                  <span style={{ display: 'block', color: '#bdd0e2', marginTop: 4 }}>{offer.description}</span>
+                </span>
+                <span style={{ color: '#86daff', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                  {offer.diamonds} Diamonds
+                </span>
+              </button>
+            ))}
+          </div>
+        )
+      ) : (
+        <iframe
+          title={`${active.name} Offer Wall`}
+          src={active.wallUrl}
+          style={{ width: '100%', minHeight: 720, border: 0, background: '#06101f' }}
+          allow="clipboard-write"
+          sandbox="allow-scripts allow-forms allow-same-origin"
+          referrerPolicy="no-referrer"
+        />
+      )}
     </div>
   );
 }
