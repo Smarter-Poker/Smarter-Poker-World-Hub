@@ -17,6 +17,7 @@
  */
 import crypto from 'crypto';
 import dns from 'dns';
+import { invalidatePokerNewsCache } from '../news/pokerNewsCache.mjs';
 import { DEFAULT_POSTAL_ADDRESS, normalizeDeliverableEmail, normalizeExplicitTestEmail } from '../promoCampaigns/dispatch.mjs';
 import { buildPromoSignupUrl } from '../promoCampaigns/promoSignupToken.mjs';
 import {
@@ -1125,7 +1126,8 @@ export async function curateWeeklyWireEdition(
                     }
                     if (Object.keys(dbPatch).length > 0) {
                         try {
-                            await sb.from('poker_news').update(dbPatch).eq('id', article.id);
+                            const { error: newsPatchErr } = await sb.from('poker_news').update(dbPatch).eq('id', article.id);
+                            if (!newsPatchErr) invalidatePokerNewsCache();
                         } catch {
                             /* non-fatal cache write */
                         }

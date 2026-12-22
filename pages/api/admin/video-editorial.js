@@ -75,6 +75,7 @@ async function handler(req,res) {
         if (!UUID.test(candidateId) || !Number.isInteger(version) || !['approve','reject'].includes(action)) return res.status(400).json({error:'Valid candidate, version, and review action required'});
         const result=await c.admin.rpc('fn_review_video_reel_candidate',{p_candidate_id:candidateId,p_actor_id:user.id,p_action:action,p_expected_version:version,p_reason:req.body?.reason||null});
         if (result.error) return res.status(result.error.message?.includes('version conflict')?409:400).json({error:result.error.message});
+        invalidateVideoLibraryCatalogCache();
         return res.status(200).json({candidate:result.data});
       }
       const id=String(req.body?.video_id||''), action=String(req.body?.action||''), version=Number(req.body?.version);

@@ -55,6 +55,8 @@ import {
     stripMagazineDashes,
 } from './magazineSchema.mjs';
 import { IMAGE_VAULT_FALLBACK_URL } from './imageVault.mjs';
+import { RELEASE_NOTE_SOURCE_TYPE, mergeReleaseNotes, releaseNotesFromVault } from './featureWire.mjs';
+import { RELEASE_NOTES } from './releaseNotesRegistry.mjs';
 import { finalizeMagazineIssueManifest } from './magazineArtDirection.mjs';
 import { HAND_OF_MONTH_SOURCE_TYPE, buildHandOfMonthSpot } from './handOfTheMonth.mjs';
 import { hasWeakHeadline, runMagazineQualityGate } from './magazineQualityGate.mjs';
@@ -766,7 +768,8 @@ export function buildMagazineManifestFromVault({
         : '';
 
     // Platform Highlights (pp. 18-19) - deduplicated by normalized headline
-    const vaultPlatform = bySection('platform_highlight').map((item) => {
+    // Release notes banked by the feature wire print on the New On pages, not here.
+    const vaultPlatform = bySection('platform_highlight').filter((item) => item.source_type !== RELEASE_NOTE_SOURCE_TYPE).map((item) => {
         const meta = readItemMeta(item);
         const headline = stripMagazineDashes(item.headline);
         return {
@@ -1776,7 +1779,14 @@ export function buildMagazineManifestFromVault({
         // spot and the question on the left, the answer on the right.
         ...buildHandOfTheMonthPages({ hand: situationalHand, siteOrigin, startPage: 38 }),
         // pp. 40-41: New On Smarter.Poker, what shipped this month (release notes registry).
-        ...buildNewOnSmarterPokerPages({ period, monthName, siteOrigin, startPage: 40 }),
+        // The registry plus the notes the daily feature wire banked in the vault.
+        ...buildNewOnSmarterPokerPages({
+            period,
+            monthName,
+            siteOrigin,
+            startPage: 40,
+            notes: mergeReleaseNotes(RELEASE_NOTES, releaseNotesFromVault(activeItems)),
+        }),
         // pp. 42-43: live_series_radar (2 pages)
         {
             pageNumber: 42,

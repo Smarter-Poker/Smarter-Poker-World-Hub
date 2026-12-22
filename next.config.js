@@ -4908,6 +4908,30 @@ const nextConfig = {
           destination: '/club-commander/api-docs?format=md',
         },
         {
+          source: '/club-commander/best-poker-room-management-software.md',
+          destination: '/club-commander/best-poker-room-management-software?format=md',
+        },
+        {
+          source: '/club-commander/vs-lynx-poker.md',
+          destination: '/club-commander/vs-lynx-poker?format=md',
+        },
+        {
+          source: '/club-commander/vs-the-tournament-director.md',
+          destination: '/club-commander/vs-the-tournament-director?format=md',
+        },
+        {
+          source: '/compare/best-poker-home-game-apps.md',
+          destination: '/compare/best-poker-home-game-apps?format=md',
+        },
+        {
+          source: '/compare/smarter-poker-vs-chips-of-fury.md',
+          destination: '/compare/smarter-poker-vs-chips-of-fury?format=md',
+        },
+        {
+          source: '/compare/smarter-poker-vs-pokerrrr-2.md',
+          destination: '/compare/smarter-poker-vs-pokerrrr-2?format=md',
+        },
+        {
           source: '/club-commander/global/:city.md',
           destination: '/club-commander/global/:city?format=md',
         },
