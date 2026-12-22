@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 
 const AIRPORT_HUBS = [
   { code: 'las', iata: 'LAS', city: 'Las Vegas', stateCode: 'NV', airportName: 'Harry Reid International Airport', heading: 'Closest Poker Rooms To Las Vegas Airport (LAS)' },
@@ -135,6 +136,9 @@ export default function AirportPokerIndexPage() {
               <p style={{ fontSize: 13.5, color: '#cbd5e1', margin: 0, lineHeight: 1.55 }}>{a.airportName}</p>
             </Link>
           ))}
+        </div>
+        <div style={{ marginTop: 28 }}>
+          <SmarterAccountUnlockGate surface="poker-rooms-near-airport" />
         </div>
       </main>
     </div>

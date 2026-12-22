@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import {
   AIRPORT_POKER_GUIDES,
   findAirportPokerGuide,
@@ -163,6 +164,9 @@ export default function AirportPokerGuidePage({ guide, otherAirports = [] }) {
             ))}
           </div>
         </section>
+        <div style={{ marginTop: 28 }}>
+          <SmarterAccountUnlockGate surface={`poker-rooms-near-airport-${guide.code}`} />
+        </div>
       </main>
     </div>
   );

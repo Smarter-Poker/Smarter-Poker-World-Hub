@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 
 const PAGE_URL = 'https://smarter.poker/poker-rooms/24-hour';
 const PAGE_TITLE = '24-Hour Poker Rooms Near Me (U.S.)';
@@ -123,6 +124,9 @@ export default function TwentyFourHourPokerRoomsPage() {
           <Link href="/club-commander" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.45)', fontWeight: 700, textDecoration: 'none' }}>
             Run A 24-Hour Room? Explore Club Commander
           </Link>
+        </div>
+        <div style={{ marginTop: 28 }}>
+          <SmarterAccountUnlockGate surface="poker-rooms-24-hour" />
         </div>
       </main>
     </div>

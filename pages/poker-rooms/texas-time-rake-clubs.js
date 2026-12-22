@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 
 const PAGE_URL = 'https://smarter.poker/poker-rooms/texas-time-rake-clubs';
 const PAGE_TITLE = 'Texas Time-Rake & No-Rake Poker Clubs';
@@ -130,6 +131,9 @@ export default function TexasTimeRakeClubsPage() {
           <Link href="/club-commander/states/texas" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#06101f', color: '#34d399', border: '1px solid rgba(52, 211, 153, 0.45)', fontWeight: 800, textDecoration: 'none' }}>
             Own A Texas Club? Explore Club Commander TX
           </Link>
+        </div>
+        <div style={{ marginTop: 28 }}>
+          <SmarterAccountUnlockGate surface="poker-rooms-texas-time-rake-clubs" />
         </div>
       </main>
     </div>
