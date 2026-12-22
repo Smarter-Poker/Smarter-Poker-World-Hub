@@ -927,6 +927,7 @@ export default function DiamondStorePage({
   const recoverVipRef = useRef(null);
   const stopVerification = useRef(null);
   const vipConfirmedSessionRef = useRef(null);
+  const vipConfirmInFlightRef = useRef(null);
   const vipCardAttemptRef = useRef(0);
   const vipCardAbortRef = useRef(null);
   const vipDiamondAttemptRef = useRef(0);
@@ -1378,66 +1379,107 @@ export default function DiamondStorePage({
   }, [router.isReady, initialTab, router.query]);
 
   // Synchronous VIP return confirmation: when a member returns to the VIP tab
-  // with a fresh Stripe session_id, confirm and project the subscription +
-  // rewards immediately so UI activation does not wait on webhook delivery lag.
+  // with a fresh Stripe session_id (or a recovered VIP receipt session), confirm
+  // and project the subscription + rewards immediately so UI activation does not
+  // wait on webhook delivery lag.
+  const vipIntroRefresh = vipIntro.refresh;
   useEffect(() => {
-    if (!router.isReady || activeTab !== 'vip' || lookupOwnsReturn) return undefined;
+    if (!router.isReady || activeTab !== 'vip') return undefined;
     const rawSuccess = Array.isArray(router.query.success)
       ? router.query.success[0]
       : router.query.success;
-    if (rawSuccess !== 'true' || typeof returnSession !== 'string') return undefined;
-    if (!STRIPE_CHECKOUT_SESSION_ID_RE.test(returnSession)) return undefined;
-    if (vipConfirmedSessionRef.current === returnSession) return undefined;
+    const candidateSession = recoveredVipId
+      || (!lookupOwnsReturn && rawSuccess === 'true' ? returnSession : null);
+    if (typeof candidateSession !== 'string' || !STRIPE_CHECKOUT_SESSION_ID_RE.test(candidateSession)) {
+      return undefined;
+    }
+    if (vipConfirmedSessionRef.current === candidateSession) return undefined;
+    if (vipConfirmInFlightRef.current === candidateSession) return undefined;
 
-    const token = getAccessToken();
-    const expectedAccountId = getAuthUser()?.id || null;
-    if (!token || !expectedAccountId || expectedAccountId !== user?.id) return undefined;
+    const expectedAccountId = user?.id || getAuthUser()?.id || null;
+    if (!expectedAccountId || (user?.id && expectedAccountId !== user.id)) return undefined;
 
-    vipConfirmedSessionRef.current = returnSession;
+    vipConfirmInFlightRef.current = candidateSession;
     let cancelled = false;
+    let freezeRetryTimer = null;
     const controller = new AbortController();
 
-    (async () => {
+    const runConfirm = async (attempt = 0) => {
       try {
+        const verifiedAuth = await getVerifiedCheckoutAuthorization(expectedAccountId, {
+          signal: controller.signal,
+        }).catch(() => null);
+        const bearerToken = verifiedAuth?.accessToken || getAccessToken();
+        if (!bearerToken || cancelled || controller.signal.aborted) return;
+
         const response = await boundedCommerceFetch(
           '/api/store/vip/confirm-checkout',
           {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
+              Authorization: `Bearer ${bearerToken}`,
             },
-            body: JSON.stringify({ sessionId: returnSession }),
+            body: JSON.stringify({ sessionId: candidateSession }),
             signal: controller.signal,
           },
           CHECKOUT_STATUS_REQUEST_TIMEOUT_MS
         );
         const body = await response.json().catch(() => null);
         if (cancelled || controller.signal.aborted) return;
+        if (response.status === 503 && body?.deferred && attempt === 0) {
+          const retryHeader = Number(response.headers?.get?.('Retry-After'));
+          const retryDelayMs = Number.isFinite(retryHeader) && retryHeader > 0
+            ? Math.min(retryHeader * 1000, 15000)
+            : 5000;
+          freezeRetryTimer = window.setTimeout(() => {
+            if (!cancelled && !controller.signal.aborted) runConfirm(1);
+          }, retryDelayMs);
+          return;
+        }
+        if (response.status === 400 || response.status === 404) {
+          vipConfirmedSessionRef.current = candidateSession;
+          return;
+        }
         if (!response.ok || !body?.success || !body.confirmed) return;
         if (getAuthUser()?.id !== expectedAccountId) return;
+        vipConfirmedSessionRef.current = candidateSession;
         broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
         try { window.dispatchEvent(new CustomEvent('vip-status-changed')); } catch (_) { /* no window */ }
-        vipIntro.refresh();
-        setCheckoutVerificationAttempt((attempt) => attempt + 1);
+        vipIntroRefresh();
+        setCheckoutVerificationAttempt((prev) => prev + 1);
       } catch (_) {
         // Non-fatal: the checkout-status verification poll and Stripe webhook
         // continue independently if synchronous confirmation is unavailable.
+      } finally {
+        if (vipConfirmInFlightRef.current === candidateSession && !freezeRetryTimer) {
+          vipConfirmInFlightRef.current = null;
+        }
       }
-    })();
+    };
+
+    runConfirm(0);
 
     return () => {
       cancelled = true;
+      if (freezeRetryTimer) {
+        window.clearTimeout(freezeRetryTimer);
+        freezeRetryTimer = null;
+      }
+      if (vipConfirmInFlightRef.current === candidateSession) {
+        vipConfirmInFlightRef.current = null;
+      }
       controller.abort();
     };
   }, [
     activeTab,
     lookupOwnsReturn,
+    recoveredVipId,
     returnSession,
     router.isReady,
     router.query.success,
     user?.id,
-    vipIntro,
+    vipIntroRefresh,
   ]);
 
   // A Stripe return URL is only a transport signal. `success=true` is never
@@ -1498,9 +1540,9 @@ export default function DiamondStorePage({
     // Remove the transport parameters before any network work so a Stripe
     // session reference never lingers in copied URLs, analytics, or referrers.
     clearCheckoutTransport();
-    const token = getAccessToken();
     const expectedAccountId = getAuthUser()?.id || null;
-    if (!token || !expectedAccountId || expectedAccountId !== user?.id) {
+    const initialToken = getAccessToken();
+    if (!expectedAccountId || expectedAccountId !== user?.id) {
       setCheckoutReturn({
         status: 'failed',
         sessionId: rawSession,
@@ -1511,6 +1553,20 @@ export default function DiamondStorePage({
 
     (async () => {
       try {
+        const verifiedAuth = await getVerifiedCheckoutAuthorization(expectedAccountId, {
+          signal: controller.signal,
+        }).catch(() => null);
+        const token = verifiedAuth?.accessToken || initialToken;
+        if (!token) {
+          if (!cancelled && !controller.signal.aborted) {
+            setCheckoutReturn({
+              status: 'failed',
+              sessionId: rawSession,
+              message: 'Sign In To Verify This Checkout And View Its Receipt.',
+            });
+          }
+          return;
+        }
         let pendingWasReported = false;
 
         for (let attempt = 0; attempt < CHECKOUT_STATUS_RETRY_DELAYS.length; attempt += 1) {

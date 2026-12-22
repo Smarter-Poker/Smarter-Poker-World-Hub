@@ -14,7 +14,7 @@ import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { runMetaOAuthCanary } from '../../../src/lib/meta/oauthCanary.mjs';
-import { alertEventKey, recordOperationalAlerts } from '../../../src/lib/operationalAlerts.mjs';
+import { alertEventKey, openFiringAlertIdsBySource, recordOperationalAlerts } from '../../../src/lib/operationalAlerts.mjs';
 import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
 
 const PROBE_NAME = 'meta-oauth-canary';
@@ -125,6 +125,35 @@ async function handler(req, res) {
       ]);
     } catch (alertErr) {
       console.warn('[meta-oauth-canary] operational alert dispatch failed:', alertErr?.message || alertErr);
+    }
+  } else {
+    try {
+      const openIds = await openFiringAlertIdsBySource({
+        source: PROBE_NAME,
+        alertname: 'MetaOAuthCanaryFailed',
+      });
+      if (openIds.length > 0) {
+        const dayBucket = new Date().toISOString().slice(0, 10);
+        await recordOperationalAlerts([
+          {
+            source: PROBE_NAME,
+            event_key: `${PROBE_NAME}:resolved:${dayBucket}`,
+            alertname: 'MetaOAuthCanaryFailed',
+            status: 'resolved',
+            severity: 'info',
+            payload: {
+              resolves_event_ids: openIds,
+              resolved_at: new Date().toISOString(),
+              graphApiVersion: report.graphApiVersion,
+              checks: report.checks,
+              summary: 'Meta OAuth canary & Lead Watcher health verified clean.',
+              runbook: 'docs/ops/meta-facebook-login-and-pixel.md',
+            },
+          },
+        ]);
+      }
+    } catch (resolveErr) {
+      console.warn('[meta-oauth-canary] operational alert resolution failed:', resolveErr?.message || resolveErr);
     }
   }
 
