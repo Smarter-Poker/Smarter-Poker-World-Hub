@@ -36,7 +36,7 @@ test('UniversalHeader updates liveNotificationCount on EventType.NOTIFICATIONS_R
 test('the real header fetch wrapper cannot resurrect a read badge after invalidation', async () => {
     const header = read('src/components/ui/UniversalHeader.js');
     const wrapper = header.slice(header.indexOf('const HEADER_SINGLEFLIGHT_PATHS'), header.indexOf('\ninstallHeaderFetchSingleflight();'));
-    const source = read('src/lib/headerStats.js').replace('export default getHeaderStats;', '').replaceAll('export function ', 'function ');
+    const source = read('src/lib/headerStats.js').replace('export default getHeaderStats;', '').replaceAll('export function ', 'function ').replaceAll('export const ', 'const ');
     const storage = { getItem: () => JSON.stringify({user:{id:'member'}}) };
     const pending = [];
     const win = { location:{origin:'https://fixture.invalid'}, fetch: () => new Promise(resolve => pending.push(n => resolve(Response.json({success:true,notificationCount:n})))) };

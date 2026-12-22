@@ -47,7 +47,9 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Allow', 'POST');
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
-  if (!applyRateLimit(req, res, LIMITS.write)) return;
+  // A beacon the page never waits on, counted by address: a room signing up from
+  // one invite is sampled past the cap, never refused (RATELIMIT-SAMPLED-1).
+  if (!applyRateLimit(req, res, { ...LIMITS.write, sampled: true })) return;
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const code = normalizeInviteCode(body.inviteCode);

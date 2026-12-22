@@ -127,6 +127,7 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null, r
       applyDeterministicEnginePatches: (engine) => engine,
     },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
+    '../../../src/lib/training/answerRecordingBudget.mjs': { QUESTION_DELIVERY_LIMIT: {} },
     '../../../src/utils/trainingApiUtils': {
       sanitizeParam: (value) => String(value || ''),
       withTiming() {},

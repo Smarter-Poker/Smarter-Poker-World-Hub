@@ -21,7 +21,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 import { rateLimit, verifiedAccountId, installSigningKeys, resetSigningKeysForTest, resetRateLimitCountsForTest } from '../src/lib/apiRateLimit.js';
-import { VENUE_SEARCH, CLUB_FLOOR_REFRESH, SIGNED_OUT_ROOM_PEOPLE, countedCaller } from '../src/lib/requestPace/pacedRouteBudget.mjs';
+import { VENUE_SEARCH, CLUB_FLOOR_REFRESH, SIGNUP_ALIAS_CHECK, SIGNED_OUT_ROOM_PEOPLE, countedCaller } from '../src/lib/requestPace/pacedRouteBudget.mjs';
 import { REELS_TELEMETRY_CAPS, REELS_TELEMETRY_LIMIT, REELS_TELEMETRY_ROOM_PEOPLE } from '../src/lib/reelsDeliveryContract.mjs';
 import { mostCallsInWindow } from '../src/lib/requestPace/windowCeiling.mjs';
 import { FLASHCARD_TIMED_SAVE_CEILING, FLASHCARD_SAVE_MIN_INTERVAL_MS, FLASHCARD_SAVE_WINDOW_MS } from '../src/lib/training/snapshotSaveCoalescer.mjs';
@@ -32,6 +32,7 @@ const START = Date.UTC(2027, 0, 11, 15, 0, 0); // passed in, never the wall cloc
 const ROUTES = [
     { name: 'Poker Near Me venue search', caps: VENUE_SEARCH, budget: 'VENUE_SEARCH', file: 'pages/api/poker/venues.js', url: '/api/poker/venues' },
     { name: 'public club floor read', caps: CLUB_FLOOR_REFRESH, budget: 'CLUB_FLOOR_REFRESH', file: 'pages/api/public/venue/[id].js', url: '/api/public/venue/77' },
+    { name: 'poker alias check at sign-up', caps: SIGNUP_ALIAS_CHECK, budget: 'SIGNUP_ALIAS_CHECK', file: 'pages/api/profile/signup-alias.js', url: '/api/profile/signup-alias' },
     { name: 'reels telemetry', caps: REELS_TELEMETRY_CAPS, budget: 'REELS_TELEMETRY_CAPS', file: 'pages/api/reels/delivery-metrics.js', url: '/api/reels/delivery-metrics' },
 ];
 

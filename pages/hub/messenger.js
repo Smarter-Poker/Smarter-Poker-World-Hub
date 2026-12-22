@@ -1742,10 +1742,10 @@ function MessengerPage() {
                 let receipt = null;
                 try { receipt = await readResponse.json(); } catch { /* unreadable body is a failed receipt */ }
                 if (!readResponse.ok || receipt?.success !== true) {
-                    throw Object.assign(new Error(receipt?.error || 'Read Status Could Not Be Saved'), { status: readResponse.status || (readResponse.ok ? 200 : 0) });
+                    throw Object.assign(new Error(receipt?.error || 'Read Status Could Not Be Saved'), { status: readResponse.status || (readResponse.ok ? 200 : 0), retryAfterMs: Number(receipt?.retryAfter) * 1000 });
                 }
                 return receipt;
-            }, { stillWanted: () => current() && document.visibilityState !== 'hidden' });
+            }, { conversationId, stillWanted: () => current() && document.visibilityState !== 'hidden' });
             if (!saved.ok) {
                 if (!saved.abandoned) {
                     console.warn('[Messenger] Read persistence failed:', saved.error?.status || '', saved.error?.message || saved.error);
