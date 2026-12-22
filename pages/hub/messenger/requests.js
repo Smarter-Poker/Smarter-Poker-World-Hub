@@ -48,6 +48,15 @@ export default function MessageRequests() {
             }
             gateRef.current.request();
         };
+        const onRequestConversationDelta = (payload) => {
+            if (
+                (payload?.eventType === 'UPDATE' && payload.new?.is_request !== true && payload.old?.is_request !== true) ||
+                (payload?.eventType === 'INSERT' && payload.new?.is_request === false)
+            ) {
+                return;
+            }
+            onRequestDelta();
+        };
         const _ch = supabase
             .channel(`msg-req:${user.id}`)
             .on(
@@ -68,7 +77,7 @@ export default function MessageRequests() {
                     table: 'social_conversations',
                     filter: 'is_request=eq.true',
                 },
-                onRequestDelta
+                onRequestConversationDelta
             )
             .subscribe();
         let wasHidden = documentIsHidden();

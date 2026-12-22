@@ -160,9 +160,9 @@ describe('LAW: Wave 5 World Hub Cache Coherency, Sargability, Realtime Filtering
     assert.ok(!sitemapBuildersSrc.includes("import('@supabase/supabase-js')"));
   });
 
-  it('LAW 5: eliminates unfiltered global club_notice_board, social_conversations, and social_follows Realtime subscriptions and unused friendships exact counts', () => {
+  it('LAW 5: scopes social_conversations, social_conversation_participants, and social_follows Realtime subscriptions and removes unused friendships exact counts while preserving live notice-board badge updates', () => {
     const unreadSrc = read('src/hooks/useUnreadCount.jsx');
-    assert.ok(!unreadSrc.includes("table: 'club_notice_board'"));
+    assert.ok(unreadSrc.includes("table: 'club_notice_board'"));
 
     const requestsSrc = read('pages/hub/messenger/requests.js');
     assert.ok(requestsSrc.includes("table: 'social_conversation_participants'"));
@@ -188,8 +188,9 @@ describe('LAW: Wave 5 World Hub Cache Coherency, Sargability, Realtime Filtering
     assert.ok(venuesSrc.includes('if (matchedCount === null && offset === 0 && returnedLen < maxResults)'));
 
     const headerStatsSrc = read('pages/api/user/get-header-stats.js');
-    assert.ok(headerStatsSrc.includes('const turnedOffPromise = loadTurnedOffKeys(sb, userId);'));
-    assert.ok(!headerStatsSrc.includes('const turnedOffKeys = await loadTurnedOffKeys(sb, userId);'));
+    const promiseAllIdx = headerStatsSrc.indexOf('await Promise.all([');
+    const headerTurnedOffIdx = headerStatsSrc.indexOf('const turnedOffKeys = await loadTurnedOffKeys(sb, userId);');
+    assert.ok(promiseAllIdx > -1 && headerTurnedOffIdx > promiseAllIdx, 'loadTurnedOffKeys must run concurrently inside Promise.all');
 
     const unreadCountSrc = read('pages/api/notifications/unread-count.js');
     assert.ok(unreadCountSrc.includes('const turnedOffPromise = loadTurnedOffKeys(sb, uid);'));

@@ -59,27 +59,22 @@ export default async function handler(req, res) {
       try {
           // Use a single client reference so all queries share the same connection pool slot
           const sb = getSupabase();
-          const callerSb = callerSupabase(req);
-          // Start notification-preference lookup concurrently with profile, page_followers,
-          // and messenger unread summary instead of awaiting it sequentially first.
-          const turnedOffPromise = loadTurnedOffKeys(sb, userId);
 
           // BUG-12 FIX: Run ALL queries in parallel instead of sequential waterfall.
           // BUG-29 FIX: Capture single 'sb' reference — prevents re-resolving module singleton
           //             on each getSupabase() call inside Promise.all.
-          const [turnedOffKeys, profileResult, socialCountResult, followResult, messengerSummary] = await Promise.all([
-              turnedOffPromise,
+          const [profileResult, socialCountResult, followResult, messengerSummary] = await Promise.all([
               // 1. Profile
               sb.from('profiles')
                   .select('username, full_name, avatar_url, arena_avatar_url, use_avatar_as_profile_pic, diamonds, is_vip, vip_expires_at, is_admin')
                   .eq('id', userId)
                   .maybeSingle(),
-              // 2. Unread social notifications count (awaits turnedOffPromise concurrently with 1, 3, 4).
+              // 2. Unread social notifications count (runs loadTurnedOffKeys concurrently inside Promise.all with 1, 3, 4).
               (async () => {
-                  const keys = await turnedOffPromise;
-                  return withTurnedOffFilters(callerSb.from('personal_notifications')
+                  const turnedOffKeys = await loadTurnedOffKeys(sb, userId);
+                  return withTurnedOffFilters(callerSupabase(req).from('personal_notifications')
                       .select('*', { count: 'exact', head: true })
-                      .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, keys)
+                      .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys)
                       .not('read', 'is', true)
                       .not('is_read', 'is', true);
               })(),
