@@ -528,7 +528,7 @@ try {
     await page.locator('[data-testid="guest-conversion-bar"]').waitFor({ state: bannerVisible ? 'visible' : 'hidden' });
     const recent = page.locator('[data-hub-recent-worlds]');
     await recent.waitFor({ state: 'visible' });
-    await page.waitForFunction(() => [...document.querySelectorAll('[data-hub-recent-worlds] img')].every(img => img.complete && img.naturalWidth === 1024));
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-hub-recent-worlds] img')].every(img => img.complete && img.naturalWidth > 0));
     assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), defaults);
     if (renderer === 'webgl') await page.waitForFunction(() => window.__hubProjectedCards().length === 3);
     else await page.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();

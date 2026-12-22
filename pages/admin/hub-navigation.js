@@ -94,6 +94,7 @@ export default function HubNavigationReport() {
       {data && <>
         <Switches />
         <Ranking title="Where Players Say They Are Stuck" rows={data.trouble} />
+        <Ranking title="Where New Players Leave The First Tour" note={data.tour.finished.toLocaleString() + ' Finished It. This Is The Last Step Everyone Else Saw.'} rows={data.tour.left} />
         <section className={styles.panel}>
           <h2>What Players Were Looking For</h2>
           <p>Sent By Choice After A Search Found Nothing. No Account Is Attached.</p>
