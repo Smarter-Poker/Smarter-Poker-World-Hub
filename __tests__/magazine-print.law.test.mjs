@@ -8,6 +8,10 @@
  *            at 300 dpi in its box; anything else becomes our own vector art,
  *            with no outlet credit or caption, and the preflight says why.
  *   PRINT 3  The press edition's vector colour is CMYK.
+ *   PRINT 4  The press edition embeds every font it draws with (Liberation,
+ *            OFL, metric-compatible with Helvetica, Times and Courier); a
+ *            missing font file stops the press build; the reader PDF keeps
+ *            jsPDF's standard fonts.
  *
  * Why it broke: the vault kept no rights at all, so an outlet's photo and our
  * own art looked the same to the printer; the press PDF printed whatever web
@@ -229,4 +233,118 @@ test('OWN 4: a re-harvest keeps our own retelling, and print drops it once the o
     assert.ok(currentOurWords(merged), 'unchanged outlet story: the retelling prints');
     const changed = mergePreservedFlags({ ...row, body_text: 'The outlet rewrote the whole story with new facts.', metadata_json: {} }, new Map([['poker_news::story-1', prev]]));
     assert.equal(currentOurWords(changed), null, 'changed outlet story: the old retelling never prints');
+});
+
+// PRINT 4 (2026-12-22). Why it broke: the press PDF drew every word in jsPDF's
+// standard fonts (helvetica, times, courier), which are never embedded, and
+// jsPDF also wrote all 14 standard font dictionaries into the file; a
+// commercial printer rejects or flags a PDF with unembedded fonts.
+test('PRINT 4: the press edition embeds every font it draws with; the reader PDF is unchanged', async (t) => {
+    const P = await import('../src/lib/magazine/magazinePdfBuilder.mjs');
+    const src = read('src/lib/magazine/magazinePdfBuilder.mjs');
+
+    // The font files ship with their licence.
+    const files = Object.values(P.PRESS_FONT_FILES).map((f) => f.file);
+    assert.equal(new Set(files).size, files.length);
+    for (const file of files) {
+        const bytes = fs.readFileSync(path.join(root, 'fonts', 'press', file));
+        assert.ok(bytes.length > 100_000, `${file} is the whole font`);
+        assert.equal(bytes.readUInt32BE(0), 0x00010000, `${file} is TrueType`);
+        // Literal path: a partial path becomes a tracer wildcard on the prefix.
+        assert.ok(src.includes(`path.join(process.cwd(), 'fonts', 'press', '${file}')`), `${file} is read from a literal path`);
+    }
+    const ofl = read('fonts/press/OFL.txt');
+    assert.match(ofl, /SIL OPEN FONT LICENSE Version 1\.1/);
+    assert.match(ofl, /Reserved Font Name Liberation/);
+
+    // next.config traces the folder into the route, and no exclude strips it.
+    const nextConfig = read('next.config.js');
+    const includes = nextConfig.slice(nextConfig.indexOf('outputFileTracingIncludes: {'), nextConfig.indexOf('experimental: {'));
+    assert.match(includes, /'pages\/api\/news\/magazine-pdf': \['fonts\/press\/\*\*\/\*'\]/);
+    const excludes = nextConfig.slice(nextConfig.indexOf('outputFileTracingExcludes: {'), nextConfig.indexOf('outputFileTracingIncludes: {'));
+    assert.doesNotMatch(excludes, /fonts\//);
+
+    // Every family/style the builder draws with has an embedded press font.
+    const calls = [...src.matchAll(/\.setFont\(\s*'([a-z]+)'\s*,\s*'([a-z]+)'\s*\)/g)].map((m) => `${m[1]}:${m[2]}`);
+    const allCalls = (src.match(/\bdoc\.setFont\(/g) || []).length;
+    assert.ok(calls.length >= 90, `found ${calls.length} setFont calls`);
+    assert.equal(calls.length, allCalls, 'every doc.setFont names its family and style literally, so this law sees it');
+    for (const key of new Set(calls)) {
+        const [family, style] = key.split(':');
+        assert.ok(P.pressFontFor(family, style), `setFont('${family}', '${style}') has an embedded press font`);
+    }
+    assert.equal(P.pressFontFor('courier', 'bold'), null, 'a style that is not shipped is not faked');
+
+    // Press mode routes setFont to the embedded fonts; an unlisted one throws.
+    const fonts = P.loadPressFontsBase64();
+    const log = { vfs: [], add: [], set: [] };
+    const fake = {
+        addFileToVFS: (name, b64) => log.vfs.push([name, b64.length]),
+        addFont: (...a) => log.add.push(a),
+        setFont(...a) { log.set.push(a); return this; },
+    };
+    P.installPressFonts(fake, fonts);
+    assert.deepEqual(log.vfs.map((v) => v[0]).sort(), [...files].sort());
+    assert.ok(log.vfs.every((v) => v[1] > 100_000));
+    assert.ok(log.add.every((a) => a[2] === 'normal' && a[3] === 'Identity-H'), 'Identity-H TrueType, embedded as a subset');
+    assert.deepEqual(log.set[0], ['LiberationSans-Regular', 'normal'], 'jsPDF\u2019s default helvetica is replaced before anything is drawn');
+    for (const key of new Set(calls)) {
+        const [family, style] = key.split(':');
+        fake.setFont(family, style);
+        const [name] = log.set.at(-1);
+        assert.match(name, /^Liberation(Sans|Serif|Mono)-/, `${key} draws in ${name}`);
+    }
+    fake.setFont('courier', 'normal');
+    assert.deepEqual(log.set.at(-1), ['LiberationMono-Regular', 'normal']);
+    fake.setFont('times', 'bolditalic');
+    assert.deepEqual(log.set.at(-1), ['LiberationSerif-BoldItalic', 'normal']);
+    assert.throws(() => fake.setFont('symbol', 'normal'), (e) => e.code === 'PRESS_FONTS_MISSING');
+    assert.throws(() => fake.setFont('courier', 'bold'), (e) => e.code === 'PRESS_FONTS_MISSING');
+
+    // A font that cannot be read stops the press build, loudly.
+    assert.throws(
+        () => P.loadPressFontsBase64({ cache: false, readFile: () => { throw new Error('ENOENT'); } }),
+        (e) => e.code === 'PRESS_FONTS_MISSING' && e.pressReport.fontsEmbedded === false && /not built with unembedded fonts/.test(e.message)
+    );
+    assert.equal(P.summarizePressReport([]).fontsEmbedded, false, 'embedded only when the built file proves it');
+    assert.equal(P.summarizePressReport([], { fontsEmbedded: true }).fontsEmbedded, true);
+    assert.equal(P.pdfFontsAllEmbedded('/FontDescriptor /FontFile2 9 0 R /BaseFont /LiberationSans'), true);
+    assert.equal(P.pdfFontsAllEmbedded('/FontFile2 9 0 R /BaseFont /Helvetica /Subtype /Type1'), false);
+    assert.equal(P.pdfFontsAllEmbedded('/BaseFont /LiberationSans'), false, 'no font program, not embedded');
+
+    // Wiring: fonts load before drawing, only press installs them, and the
+    // built file is checked before it leaves.
+    assert.match(src, /const pressFonts = press \? loadPressFontsBase64\(\) : null;/);
+    assert.match(src, /\.\.\.\(press \? \{ putOnlyUsedFonts: true \} : \{\}\),/, 'the reader PDF keeps jsPDF\u2019s defaults');
+    assert.match(src, /if \(press\) \{\n        doc\.__smarterPress = true;\n        doc\.__pressReport = \[\];\n        installPressFonts\(doc, pressFonts\);/);
+    assert.equal((src.match(/installPressFonts\(doc, pressFonts\)/g) || []).length, 1);
+    assert.match(src, /const fontsEmbedded = pdfFontsAllEmbedded\(out\);[\s\S]{0,200}if \(!fontsEmbedded\) \{/);
+    const route = read('pages/api/news/magazine-pdf.js');
+    assert.match(route, /fonts-embedded=\$\{r\.fontsEmbedded === true\}/);
+    assert.match(route, /if \(err\?\.code === 'PRESS_FONTS_MISSING'\) \{[\s\S]{0,200}'X-Press-Preflight', 'fonts-embedded=false'/);
+
+    const hasJspdf = await import('jspdf').then(() => true, () => false);
+    if (!hasJspdf) {
+        t.skip('jspdf is not installed here; CI builds both files');
+        return;
+    }
+    const pages = Array.from({ length: 4 }, (_, i) => ({
+        pageNumber: i + 1,
+        kind: i === 0 ? 'front_cover' : i === 3 ? 'back_cover' : 'cover_feature',
+        headline: `Page ${i + 1}`,
+        paragraphs: ['A short paragraph about the event.'],
+    }));
+    const manifest = { slug: '2026-11', title: 'Test', pageCount: 4, pages };
+    const press = await P.buildMagazineIssuePdfBuffer(manifest, { embedImages: false, press: true });
+    const pressText = press.toString('latin1');
+    assert.match(pressText, /\/FontFile2 \d+ 0 R/, 'the press file carries the font programs');
+    assert.doesNotMatch(pressText, /\/BaseFont \/(Helvetica|Times|Courier)/, 'no standard font in the press file');
+    assert.doesNotMatch(pressText, /\/Subtype \/Type1\b/);
+    assert.match(pressText, /\/BaseFont \/LiberationSans/);
+    assert.equal(press.pressReport.fontsEmbedded, true);
+    const reader = await P.buildMagazineIssuePdfBuffer(manifest, { embedImages: false });
+    const readerText = reader.toString('latin1');
+    assert.match(readerText, /\/BaseFont \/Helvetica/, 'the reader PDF is unchanged');
+    assert.doesNotMatch(readerText, /\/FontFile2/);
+    assert.equal(reader.pressReport, undefined);
 });

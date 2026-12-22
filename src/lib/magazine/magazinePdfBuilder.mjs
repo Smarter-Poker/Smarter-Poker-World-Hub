@@ -14,6 +14,8 @@
  *   - Zero em/en dashes and zero `$` currency symbols on Club Arena / Kings Club chip prizes.
  *   - Pure vector QR codes drawn module-by-module via `doc.rect(...)` on every page.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import QRCodeCore from 'qrcode/lib/core/qrcode.js';
 import {
     MAGAZINE_MASTHEAD,
@@ -322,6 +324,113 @@ export function rgbToCmyk(r, g, b) {
     if (k >= 1) return [0, 0, 0, 1];
     const round = (v) => Math.round(v * 1000) / 1000;
     return [round((1 - rr - k) / (1 - k)), round((1 - gg - k) / (1 - k)), round((1 - bb - k) / (1 - k)), round(k)];
+}
+
+/**
+ * PRESS FONTS ARE EMBEDDED (2026-12-22). jsPDF's standard fonts (helvetica,
+ * times, courier) are never embedded in the file, and commercial printers
+ * reject or flag a PDF whose fonts are not embedded. The press edition draws
+ * every word in the Liberation fonts (SIL OFL 1.1, fonts/press/OFL.txt), which
+ * are metric-compatible with Helvetica, Times and Courier, so no line moves;
+ * jsPDF embeds the glyphs it used as a TrueType subset (/FontFile2).
+ *
+ * Only the family/style pairs the builder draws with are shipped. A pair that
+ * is not listed, or a file that cannot be read, stops the press build: the
+ * press file is never sent out with an unembedded font. The reader PDF keeps
+ * jsPDF's standard fonts and is untouched.
+ *
+ * THE PATHS ARE LITERALS ON PURPOSE: the build tracer (@vercel/nft) reads a
+ * path handed to a file read; a known prefix with an unknown rest becomes a
+ * wildcard on the prefix (see CLIP_FONT_SOURCE in render-hand-clips.js), so
+ * each file is named in full. next.config.js also traces fonts/press into the
+ * magazine-pdf route.
+ */
+export const PRESS_FONTS_DIR = 'fonts/press';
+export const PRESS_FONT_FILES = Object.freeze({
+    'helvetica:normal': Object.freeze({ file: 'LiberationSans-Regular.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationSans-Regular.ttf') }),
+    'helvetica:bold': Object.freeze({ file: 'LiberationSans-Bold.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationSans-Bold.ttf') }),
+    'helvetica:italic': Object.freeze({ file: 'LiberationSans-Italic.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationSans-Italic.ttf') }),
+    'times:normal': Object.freeze({ file: 'LiberationSerif-Regular.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationSerif-Regular.ttf') }),
+    'times:bold': Object.freeze({ file: 'LiberationSerif-Bold.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationSerif-Bold.ttf') }),
+    'times:bolditalic': Object.freeze({ file: 'LiberationSerif-BoldItalic.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationSerif-BoldItalic.ttf') }),
+    'courier:normal': Object.freeze({ file: 'LiberationMono-Regular.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationMono-Regular.ttf') }),
+});
+
+/** The embedded press font for a jsPDF family and style, or null. Pure. */
+export function pressFontFor(family, style = 'normal') {
+    const f = String(family || '').toLowerCase();
+    const s = String(style || 'normal').toLowerCase().replace(/[\s-]/g, '') || 'normal';
+    const key = `${f}:${s === 'regular' ? 'normal' : s === 'italicbold' ? 'bolditalic' : s}`;
+    return PRESS_FONT_FILES[key] || null;
+}
+
+let pressFontCache = null;
+
+/**
+ * Reads every press font once per process and keeps it as base64. Throws
+ * (code PRESS_FONTS_MISSING, err.pressReport.fontsEmbedded false) when any
+ * file cannot be read, so the press file is never built without them.
+ */
+export function loadPressFontsBase64({ readFile = fs.readFileSync, cache = true } = {}) {
+    if (cache && pressFontCache) return pressFontCache;
+    const out = {};
+    const missing = [];
+    for (const { file, path: p } of Object.values(PRESS_FONT_FILES)) {
+        try {
+            const bytes = readFile(p);
+            if (!bytes || bytes.length < 1024) throw new Error('empty file');
+            out[file] = Buffer.from(bytes).toString('base64');
+        } catch (err) {
+            missing.push(`${file} (${err && err.message ? err.message : err})`);
+        }
+    }
+    if (missing.length) {
+        const err = new Error(
+            `Press fonts missing from ${PRESS_FONTS_DIR}: ${missing.join(', ')}. The press PDF is not built with unembedded fonts.`
+        );
+        err.code = 'PRESS_FONTS_MISSING';
+        err.pressReport = { fontsEmbedded: false, missingFonts: missing };
+        throw err;
+    }
+    if (cache) pressFontCache = out;
+    return out;
+}
+
+/**
+ * Registers the press fonts with a jsPDF document and routes every setFont
+ * to them (the same way press mode wraps the colour setters). An unlisted
+ * family or style throws instead of drawing an unembedded font.
+ */
+export function installPressFonts(doc, fontsBase64) {
+    for (const { file } of Object.values(PRESS_FONT_FILES)) {
+        doc.addFileToVFS(file, fontsBase64[file]);
+        // Each file is its own family under its PostScript name, so the PDF
+        // names it /LiberationSans-Bold and so on.
+        doc.addFont(file, file.replace(/\.ttf$/, ''), 'normal', 'Identity-H');
+    }
+    const rawSetFont = doc.setFont.bind(doc);
+    doc.setFont = (family, style, weight) => {
+        const bold = weight === 'bold' || Number(weight) >= 600;
+        const font = pressFontFor(family, bold ? (/italic/i.test(String(style || '')) ? 'bolditalic' : 'bold') : style);
+        if (!font) {
+            const err = new Error(`Press font not embedded for setFont('${family}', '${style || 'normal'}'): add it to PRESS_FONT_FILES and ${PRESS_FONTS_DIR}.`);
+            err.code = 'PRESS_FONTS_MISSING';
+            err.pressReport = { fontsEmbedded: false, missingFonts: [`${family}:${style || 'normal'}`] };
+            throw err;
+        }
+        return rawSetFont(font.file.replace(/\.ttf$/, ''), 'normal');
+    };
+    // jsPDF starts on helvetica; anything drawn before the first setFont is embedded too.
+    doc.setFont('helvetica', 'normal');
+}
+
+/**
+ * True when a built PDF embeds TrueType font programs and names no
+ * unembedded standard font. Pure (reads the bytes only).
+ */
+export function pdfFontsAllEmbedded(buf) {
+    const s = Buffer.isBuffer(buf) ? buf.toString('latin1') : String(buf || '');
+    return /\/FontFile2 \d+ 0 R/.test(s) && !/\/Subtype \/Type1\b/.test(s) && !/\/BaseFont \/(Helvetica|Times|Courier|Symbol|ZapfDingbats)\b/.test(s);
 }
 
 /** Our own art in place of a photo: navy field, fine ice rules and the wordmark. All vector. */
@@ -1850,6 +1959,9 @@ export async function buildMagazineIssuePdfBuffer(
         [pages[0]?.masterImageUrl, pages[0]?.imageUrl, normalized.coverImageUrl].filter(Boolean)
     );
 
+    // The press fonts are read before anything is drawn: a missing file stops
+    // the press build here, loudly (PRESS_FONTS_MISSING).
+    const pressFonts = press ? loadPressFontsBase64() : null;
     const { jsPDF } = await import('jspdf');
     const sheetW = press ? PAGE_W + 2 * PRESS_OFFSET_IN : PAGE_W;
     const sheetH = press ? PAGE_H + 2 * PRESS_OFFSET_IN : PAGE_H;
@@ -1858,10 +1970,14 @@ export async function buildMagazineIssuePdfBuffer(
         unit: 'in',
         format: [sheetW, sheetH],
         compress: true,
+        // Press only: jsPDF otherwise writes all 14 standard (unembedded) font
+        // dictionaries into every file, used or not.
+        ...(press ? { putOnlyUsedFonts: true } : {}),
     });
     if (press) {
         doc.__smarterPress = true;
         doc.__pressReport = [];
+        installPressFonts(doc, pressFonts);
         // Vector colour goes to the printer as CMYK. (Photos stay RGB JPEG; the
         // preflight report says so.)
         for (const fn of ['setFillColor', 'setDrawColor', 'setTextColor']) {
@@ -1928,12 +2044,22 @@ export async function buildMagazineIssuePdfBuffer(
 
     const arrayBuffer = doc.output('arraybuffer');
     const out = Buffer.from(arrayBuffer);
-    if (press) out.pressReport = summarizePressReport(doc.__pressReport || []);
+    if (press) {
+        const fontsEmbedded = pdfFontsAllEmbedded(out);
+        const report = summarizePressReport(doc.__pressReport || [], { fontsEmbedded });
+        if (!fontsEmbedded) {
+            const err = new Error('Press PDF names a font that is not embedded; the press file is not sent out.');
+            err.code = 'PRESS_FONTS_MISSING';
+            err.pressReport = report;
+            throw err;
+        }
+        out.pressReport = report;
+    }
     return out;
 }
 
 /** The press preflight: what printed as a photo, what became house art and why. Pure. */
-export function summarizePressReport(entries = []) {
+export function summarizePressReport(entries = [], { fontsEmbedded = false } = {}) {
     const list = Array.isArray(entries) ? entries : [];
     const count = (fn) => list.filter(fn).length;
     return {
@@ -1944,6 +2070,7 @@ export function summarizePressReport(entries = []) {
         minDpi: PRESS_MIN_DPI,
         vectorColor: 'cmyk',
         photoColor: 'rgb',
+        fontsEmbedded: fontsEmbedded === true,
         pages: list,
     };
 }

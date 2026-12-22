@@ -261,7 +261,7 @@ export default async function handler(req, res) {
         // carries the counts in a header.
         if (wantsPress && pdfBuffer.pressReport) {
             const r = pdfBuffer.pressReport;
-            res.setHeader('X-Press-Preflight', `photos=${r.photos}; house-art=${r.houseArt}; held-for-rights=${r.heldForRights}; held-for-resolution=${r.heldForResolution}; min-dpi=${r.minDpi}; vector=${r.vectorColor}; photos-color=${r.photoColor}`);
+            res.setHeader('X-Press-Preflight', `photos=${r.photos}; house-art=${r.houseArt}; held-for-rights=${r.heldForRights}; held-for-resolution=${r.heldForResolution}; min-dpi=${r.minDpi}; vector=${r.vectorColor}; photos-color=${r.photoColor}; fonts-embedded=${r.fontsEmbedded === true}`);
             if (['1', 'true', 'yes'].includes(safeQ(req.query?.preflight).toLowerCase())) {
                 res.setHeader('Cache-Control', 'private, no-store');
                 return res.status(200).json({ success: true, issue: safeSlug, bytes: pdfBuffer.byteLength, preflight: r });
@@ -343,6 +343,17 @@ export default async function handler(req, res) {
         return res.json({ success: true, bytes: pdfBuffer.byteLength });
     } catch (err) {
         reportApiError(err, req);
+        // A press file whose fonts cannot be embedded is refused, never sent
+        // with unembedded fonts (magazinePdfBuilder PRESS_FONT_FILES).
+        if (err?.code === 'PRESS_FONTS_MISSING') {
+            res.setHeader('Cache-Control', 'private, no-store');
+            res.setHeader('X-Press-Preflight', 'fonts-embedded=false');
+            return res.status(500).json({
+                success: false,
+                error: 'Press Fonts Not Embedded: Press PDF Not Built',
+                preflight: { fontsEmbedded: false, missingFonts: (err.pressReport?.missingFonts || []).map((m) => String(m).split(' ')[0]) },
+            });
+        }
         return res.status(500).json({
             success: false,
             error: 'Unable To Generate Smarter.Poker Magazine PDF',
