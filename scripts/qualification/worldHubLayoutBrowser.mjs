@@ -561,6 +561,28 @@ try {
         const [search] = geometry.tools;
         assert.ok(search.y - Math.max(geometry.header.bottom, geometry.banner?.bottom || 0) <= 12, 'the search bar sits directly under the header');
         assert.ok(search.width >= viewport.width - 26, 'the search bar takes the whole row');
+        // Owner, 2026-12-22: icons only, a shorter header, words centred in
+        // the search bar, and one frame on header, search and Explore.
+        assert.ok(geometry.header.height <= 57, 'the header gave up the height its words used');
+        const look = await page.evaluate(() => {
+          const words = document.createRange();
+          const bar = document.querySelector('[data-hub-tools] button');
+          words.selectNodeContents(bar.querySelector('span'));
+          const text = words.getBoundingClientRect();
+          const box = bar.getBoundingClientRect();
+          return {
+            offset: (text.left + text.right) / 2 - (box.left + box.right) / 2,
+            headerText: document.querySelector('[data-layout-test-header] .sp-header-frame').innerText.trim(),
+            frames: ['[data-layout-test-header] .sp-header-frame', '[data-hub-tools] button', '[data-hub-explore]'].map(key => {
+              const style = getComputedStyle(document.querySelector(key));
+              return [style.borderImageSource, style.borderImageWidth, style.borderTopWidth].join(' ');
+            }),
+          };
+        });
+        assert.ok(Math.abs(look.offset) <= 1, 'Search Smarter.Poker is centred in its bar');
+        assert.match(look.headerText, /^[\d+\s]*$/, 'the header shows no words, only unread counts');
+        assert.equal(new Set(look.frames).size, 1, 'header, search and Explore wear one frame: ' + look.frames.join(' | '));
+        for (const explore of geometry.explore) assert.ok(Math.abs(explore.width - search.width) < 1 && Math.abs(explore.height - search.height) < 1, 'Explore is the size of the search bar');
         assert.equal(await page.locator('[data-layout-test-header] input, [data-layout-test-header] [aria-label*="Search"]').count(), 0, 'the header holds no search control');
         const middle = item => item.y + item.height / 2;
         const iconLine = geometry.headerIcons.reduce((sum, icon) => sum + middle(icon), 0) / geometry.headerIcons.length;

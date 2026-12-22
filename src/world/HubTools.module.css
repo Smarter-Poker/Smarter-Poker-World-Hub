@@ -12,20 +12,33 @@
     transform: translateX(-50%);
 }
 
-.search {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
+/* One frame for the header, the search bar and Explore All Features (owner,
+   2026-12-22). The header draws the same art in approvedHeaderSkin.js. */
+.search,
+.explore {
     height: 48px;
-    padding: 0 12px;
     border: 6px solid transparent;
     border-image: url('/images/smarterdesign/chrome-readout.webp') 21 fill / 8px stretch;
     background: transparent;
-    color: #bdd0e2;
     font: 500 16px/1.2 Inter, system-ui, sans-serif;
-    text-align: left;
+    text-align: center;
     cursor: pointer;
+}
+
+/* The glass is pinned left, so the words centre on the bar itself. */
+.search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 38px;
+    color: #bdd0e2;
+}
+
+.search svg {
+    position: absolute;
+    left: 12px;
 }
 
 .search span {
@@ -63,19 +76,15 @@
     cursor: pointer;
 }
 
-.views button[aria-pressed='true'],
-.explore {
+.views button[aria-pressed='true'] {
     background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
     color: #fff;
 }
 
 .explore {
-    min-height: 44px;
     padding: 0 14px;
-    border: 5px solid transparent;
-    border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 fill / 5px stretch;
-    font: 700 16px/1.1 Inter, system-ui, sans-serif;
-    cursor: pointer;
+    color: #fff;
+    font-weight: 600;
 }
 
 .placed {
@@ -139,7 +148,10 @@
     .search {
         width: 48px;
         padding: 0;
-        justify-content: center;
+    }
+
+    .search svg {
+        position: static;
     }
 
     .search span {
@@ -167,7 +179,7 @@
         bottom: var(--hub-explore-bottom);
         left: 50%;
         right: auto;
-        width: min(340px, calc(100vw - 24px));
+        width: calc(100vw - 24px);
         max-width: none;
         padding: 0 14px;
         font-size: 16px;
