@@ -880,3 +880,65 @@ test('LAW: Meta lead ad_name tagging cannot drop to NULL across webhook, prefill
   assert.match(syncSql, /FROM public\.club_invite_ad_offer_map aom/);
   assert.match(syncSql, /GRANT EXECUTE ON FUNCTION public\.fn_sync_meta_lead_intake_ad_names\(\) TO service_role/);
 });
+
+test('LAW: Promo funnel hardening — auth email sync, Welcome Promo copy, already_claimed queue reconciliation, low-wallet canary, cross-email lead link, and ad_offer_map auto-seed', async () => {
+  const {
+    chips25OfferLabel,
+    syncEmailVerifiedFromAuth,
+    buildAutoPayoutConfirmationEmail,
+    MIDWAY_PROMO_WALLET_WARN_THRESHOLD,
+  } = await import('../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+
+  // 1. Tailored Welcome Promo vs Bankroll Builder copy
+  assert.equal(chips25OfferLabel('facebook_welcome_default'), '25 Free Welcome Promo Chips');
+  assert.equal(chips25OfferLabel('meta_lead_intake'), '25 Free Bankroll Builder Chips');
+  assert.equal(chips25OfferLabel(null), '25 Free Bankroll Builder Chips');
+  const welcomeEmail = buildAutoPayoutConfirmationEmail({
+    offerType: 'chips25',
+    offerSource: 'facebook_welcome_default',
+    username: 'Black5sMatter',
+  });
+  assert.match(welcomeEmail.subject, /25 Free Welcome Promo Chips/);
+  assert.match(welcomeEmail.html, /25 Free Welcome Promo Chips/);
+  const bankrollEmail = buildAutoPayoutConfirmationEmail({
+    offerType: 'chips25',
+    offerSource: 'meta_lead_intake',
+    username: 'PlayerOne',
+  });
+  assert.match(bankrollEmail.subject, /25 Free Bankroll Builder Chips/);
+
+  // 2. syncEmailVerifiedFromAuth repairs profiles.email_verified when auth.users.email_confirmed_at is set
+  let syncedPatch = null;
+  const mockSb = {
+    auth: {
+      admin: {
+        async getUserById() {
+          return { data: { user: { id: 'u-1', email_confirmed_at: '2026-12-22T01:00:00Z' } } };
+        },
+      },
+    },
+    from(table) {
+      assert.equal(table, 'profiles');
+      return {
+        update(patch) {
+          syncedPatch = patch;
+          return { eq() { return { neq: async () => ({ error: null }) }; } };
+        },
+      };
+    },
+  };
+  assert.equal(await syncEmailVerifiedFromAuth(mockSb, 'u-1', { profileEmailVerified: false }), true);
+  assert.equal(syncedPatch?.email_verified, true);
+
+  // 3. Structural invariants in kingsClubAdOfferPayout.mjs & meta-leads.js
+  const payoutSrc = readRepo('src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+  assert.match(payoutSrc, /await syncEmailVerifiedFromAuth\(supabase, userId\)/);
+  assert.match(payoutSrc, /status === 'already_claimed'[\s\S]*?club_invite_ticket_queue/);
+  assert.match(payoutSrc, /\.in\('status', \['auto_issued', 'already_claimed'\]\)/);
+  assert.match(payoutSrc, /MidwayUnionPromoWalletLow/);
+  assert.equal(MIDWAY_PROMO_WALLET_WARN_THRESHOLD, 10000);
+  assert.match(payoutSrc, /update\(\{ matched_user_id: userId, matched_at:/);
+
+  const webhookSrc = readRepo('pages/api/webhooks/meta-leads.js');
+  assert.match(webhookSrc, /club_invite_ad_offer_map'\)\.upsert\([\s\S]*?ignoreDuplicates: true/);
+});
