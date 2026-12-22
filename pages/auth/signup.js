@@ -414,15 +414,19 @@ export async function getServerSideProps({ req, res, query }) {
   } catch { /* non-blocking device cookie */ }
   try {
     const binding = await import('../../src/lib/signupReferralBinding');
-    const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
     const requestedOffer = inferKingsClubAdOfferFromCampaign({
       offer: query?.offer || initialPrefill?.offer,
       utmCampaign: query?.utm_campaign,
       utmContent: query?.utm_content,
+      utmSource: query?.utm_source,
+      fbclid: query?.fbclid,
     });
     let referral = await binding.readOrPromoteSignupReferral(req, res);
-    if (!referral && typeof rawInvite === 'string' && rawInvite.trim()) {
-      referral = await binding.bindSignupReferral(req, res, rawInvite.trim(), 'club');
+    // The server binds every form a shared link takes, so a referral no longer
+    // depends on the browser's follow-up request finishing (2026-12-22).
+    const linked = referral ? null : linkedSignupReferral(query);
+    if (linked && !linked.maybePromo) {
+      referral = await binding.bindSignupReferral(req, res, linked.code, linked.kind);
     }
     if (referral?.kind === 'club' && (requestedOffer || initialPrefill?.adId || initialPrefill?.formId) && typeof binding.upgradeSignupReferralOffer === 'function') {
       referral = binding.upgradeSignupReferralOffer(req, res, {

@@ -19,6 +19,7 @@ import * as deviceReceipt from '../src/lib/push/device-receipt.js';
 import * as pushDigest from '../src/lib/push/push-digest.mjs';
 import * as pushActions from '../src/lib/push/push-actions.mjs';
 import * as deliveryPolicy from '../src/lib/notifications/deliveryPolicy.mjs';
+import * as operationalCopy from '../src/lib/notifications/operationalCopy.mjs';
 
 function load(path, modules) {
     const source = readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -168,6 +169,7 @@ function dispatchFixture({ quiet }) {
         '../../../src/lib/push/satellite-award-messages.mjs': { dispatchSatelliteAwardMessages: async () => ({ sent: 0, skipped: 0, deferred: 0 }) },
         '../../../src/lib/email/weeklyRakeback.mjs': { deliverWeeklyRakebackEmails: async () => ({ sent: 0, unconfirmed: 0 }) },
         '../../../src/lib/push/homeGameEmail.mjs': { deliverHomeGameAlertEmails: async () => ({ sent: 0, unconfirmed: 0 }) },
+        '../../../src/lib/home-games/savedSearchAlerts.mjs': { sweepSavedSearchAlerts: async () => ({ paused: false, claimed: 0, checked: 0, alerted: 0, failed: 0, skipped: 0 }) },
         '../../../src/lib/push/clubJoinEmail.mjs': { deliverClubJoinEmails: async () => ({ sent: 0, unconfirmed: 0 }) },
         '../../../src/lib/notifications/deliveryPolicy.mjs': deliveryPolicy,
         '../../../src/lib/supabaseServerClient': { createClient: () => db },
@@ -188,6 +190,7 @@ function dispatchFixture({ quiet }) {
         '../../../src/lib/push/sms-backup.mjs': { dispatchNoticeSmsBackups: async () => ({ candidates: 0 }) },
         '../../../src/lib/push/push-digest.mjs': pushDigest,
         '../../../src/lib/push/push-actions.mjs': pushActions,
+        '../../../src/lib/notifications/operationalCopy.mjs': operationalCopy,
     });
     const run = async () => {
         state.slot = false;

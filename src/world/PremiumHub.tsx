@@ -308,7 +308,11 @@ export default function PremiumHub() {
 
     const handleCardClick = (index: number, route: string) => {
         if (activeCard === index) {
-            router.push(route);
+            if (route === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(route)) {
+                window.location.assign(route);
+            } else {
+                router.push(route);
+            }
         } else {
             setActiveCard(index);
         }

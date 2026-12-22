@@ -725,6 +725,79 @@ for (const tool of ['home-game-director', 'home-game-kit']) {
   });
 }
 
+// 2026-12-22: saved searches live on the account and can alert. At 320 pixels
+// a player saves a search, turns its alert on, reads what a radius search
+// stores before anything is stored, and finds the same search after a reload.
+test('saved searches: save to the account, opt in to alerts and read the location notice', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, ANA, '/hub/home-games');
+  await page.evaluate((user) => localStorage.setItem('pnm.home.saved.v1.' + user, JSON.stringify([{ name: 'From This Phone',
+    value: { search: '', sortBy: 'default', prefs: {}, filters: { radius: 'Any', gameType: 'all', format: 'all', selectedState: 'TX' } }, events: [] }])), ANA.id);
+  await page.reload();
+  const panel = page.locator('details').filter({ has: page.getByText(/^Saved Searches \(/) });
+  const summary = panel.locator('summary');
+  await expect(summary).toHaveText('Saved Searches (1)');
+  await summary.click();
+  await expect(panel).toContainText('Searches Are Saved To Your Account And Follow You To Every Device.');
+  await expect(panel).toContainText('Searches From This Device Were Moved To Your Account.');
+  expect(await page.evaluate((user) => localStorage.getItem('pnm.home.saved.v1.' + user), ANA.id), 'the device copy is gone').toBeNull();
+  // Save the search on the screen.
+  await panel.getByLabel('Search Name').fill('Anywhere Tonight');
+  await usable(panel.getByRole('button', { name: called('Save Search') }), 'save search');
+  await panel.getByRole('button', { name: called('Save Search') }).click();
+  await expect(summary).toHaveText('Saved Searches (2)');
+  await expect(panel).toContainText('Saved Searches Updated On Your Account.');
+  await buttons(panel, ['Anywhere Tonight', 'Remove Anywhere Tonight', 'From This Phone'], 'saved searches');
+  // A state search is alerted at once.
+  const stateSwitch = panel.getByRole('switch', { name: 'Alert Me About New Matches For From This Phone' });
+  await expect(stateSwitch).not.toBeChecked();
+  await usable(panel.locator('label').filter({ hasText: 'Alert Me About New Matches' }).last(), 'alert switch');
+  // The switch shows what the account stored, so it turns once the account answers.
+  await stateSwitch.click();
+  await expect(stateSwitch).toBeChecked();
+  await expect(panel).toContainText('You Will Be Alerted About New Matches With An Open Seat.');
+  await noSidewaysScroll(page, 'saved searches');
+  // The staff pause is said on the screen; saving still works.
+  room.savedSearchAlertsPaused = true;
+  await page.reload();
+  await summary.click();
+  await expect(panel).toContainText('Saved Search Alerts Is Paused Right Now. Try Again Later.');
+  await expect(panel.getByRole('switch', { name: 'Alert Me About New Matches For Anywhere Tonight' })).toBeDisabled();
+  await expect(panel.getByRole('switch', { name: 'Alert Me About New Matches For From This Phone' }), 'the account kept the opt-in').toBeChecked();
+  await noSidewaysScroll(page, 'saved searches while paused');
+  expect(room.savedSearches.get(ANA.id)!.map((s) => [s.name, s.alerts])).toEqual([['Anywhere Tonight', false], ['From This Phone', true]]);
+});
+
+test('saved searches: a radius search says what is stored before it is stored', async ({ browser, baseURL }) => {
+  room.savedSearches.set(ANA.id, [{ id: '66666666-6666-4666-8666-666666666666', name: 'Near Me', seen: [], alerts: false, hasLocation: false, alertedAt: null,
+    value: { search: '', sortBy: 'default', prefs: {}, filters: { radius: 25, gameType: 'all', format: 'all', selectedState: 'all' } } }]);
+  const page = await open(browser, baseURL!, ANA, '/hub/home-games');
+  const panel = page.locator('details').filter({ has: page.getByText(/^Saved Searches \(/) });
+  await panel.locator('summary').click();
+  const nearSwitch = panel.getByRole('switch', { name: 'Alert Me About New Matches For Near Me' });
+  // No location on this phone: the switch explains itself and stores nothing.
+  await nearSwitch.click();
+  await expect(panel).toContainText('Enable Location To Alert On A Radius Search. A State Or City Search Can Be Alerted Without Location.');
+  await expect(nearSwitch).not.toBeChecked();
+  // With a location the notice comes first.
+  await page.evaluate(() => { localStorage.setItem('sp-user-gps', JSON.stringify({ lat: 30.267153, lng: -97.743057, time: Date.now(), label: 'Austin, TX' }));
+    window.dispatchEvent(new Event('sp_user_gps_updated')); });
+  await nearSwitch.click();
+  const notice = panel.getByRole('group', { name: 'Approximate Location For Alerts' });
+  await expect(notice).toContainText('An Approximate Location, Rounded To About One Mile, Will Be Stored With This Search. It Is Deleted When You Turn Alerts Off Or Remove The Search.');
+  expect(room.savedSearches.get(ANA.id)![0].alerts, 'nothing is stored before the player confirms').toBe(false);
+  await buttons(notice, ['Store Approximate Location And Alert Me', 'Cancel'], 'location notice');
+  await noSidewaysScroll(page, 'location notice');
+  await notice.getByRole('button', { name: called('Store Approximate Location And Alert Me') }).click();
+  await expect(nearSwitch).toBeChecked();
+  await expect(panel).toContainText('Alerts For This Search Use An Approximate Location Stored With It. Turning Alerts Off Deletes It.');
+  expect(room.savedSearches.get(ANA.id)![0]).toMatchObject({ alerts: true, hasLocation: true });
+  await nearSwitch.click();
+  await expect(nearSwitch).not.toBeChecked();
+  await expect(panel).toContainText('Alerts Are Off For This Search And Its Approximate Location Was Deleted.');
+  expect(room.savedSearches.get(ANA.id)![0]).toMatchObject({ alerts: false, hasLocation: false });
+  await noSidewaysScroll(page, 'saved searches after the opt-out');
+});
+
 test('nearby home games: navigation and location labels stay inside the chrome', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, null, '/hub/home-games/near-me');
   await page.evaluate(() => document.fonts.ready);

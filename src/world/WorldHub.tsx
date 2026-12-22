@@ -275,6 +275,9 @@ function ProfileOrbInline({ onClick, size = 48, avatarUrl }: ProfileOrbInlinePro
 // ─────────────────────────────────────────────────────────────────────────────
 // 🌍 POKERBROS WORLD HUB — MAIN EXPORT
 // ─────────────────────────────────────────────────────────────────────────────
+// Outlives a remount between asking for a panel and the address being cleaned.
+let pendingPanel: string | null = null;
+
 export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }: { tutorialReady?: boolean; onOpenCardCustomizer?: () => void } = {}) {
     // Get store actions for navigation
     const selectOrb = useWorldStore((state) => state.selectOrb);
@@ -357,15 +360,22 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
 
     // A link or menu row can open the directory at one part, such as display.
     // The address is cleaned first, so Back never opens it a second time.
-    const requestedPanel = router.isReady && router.query?.panel === 'display';
+    const requestedPanel = router.isReady ? router.query?.panel : undefined;
     useEffect(() => {
-        if (!requestedPanel) return;
-        const { panel, ...query } = router.query;
-        router.replace({ pathname: '/hub', query }, undefined, { shallow: true, scroll: false }).then(() => {
-            setOpenPanel('display');
-            setIsSearchOpen(true);
-        });
-    }, [requestedPanel]);
+        if (!router.isReady) return;
+        if (requestedPanel === 'display') {
+            pendingPanel = 'display';
+            const { panel, ...query } = router.query;
+            router.replace({ pathname: '/hub', query }, undefined, { shallow: true, scroll: false });
+            return;
+        }
+        // Open from the cleaned address itself, not from the replace promise: on
+        // a first load Next is still settling and that promise can outlive us.
+        if (!pendingPanel) return;
+        setOpenPanel(pendingPanel);
+        setIsSearchOpen(true);
+        pendingPanel = null;
+    }, [router.isReady, requestedPanel]);
     const carouselStep = useRef<((direction: number) => void) | null>(null);
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -606,7 +616,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
     // Save a stable ID instead of a position. A late preference load can
     // remove the card or shift its index while the deck is already mounted.
     const accountId = avatarUser?.id ?? null;
-    useWorldTour(section || 'poker', accountId, router.isReady && tutorialReady && introComplete && router.query?.guide !== 'club-commander');
+    useWorldTour(!section ? 'poker' : null, accountId, !section && router.isReady && tutorialReady && introComplete && router.query?.guide !== 'club-commander');
     const entry = useMemo(() => ({
         id: hubReturnCard(section, accountId),
     }), [section, accountId, homeReset]);

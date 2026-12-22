@@ -96,7 +96,7 @@ export default async function handler(req, res) {
                         .maybeSingle(),
                     sb
                         .from('club_invite_promo_offers')
-                        .select('status, claimed_at')
+                        .select('status, offer_source, hold_reason, claimed_at')
                         .gte('created_at', since24h)
                         .limit(200),
                 ]);
@@ -105,6 +105,11 @@ export default async function handler(req, res) {
                     if (r?.key) sm[r.key] = Number(r.value);
                 }
                 const rows = Array.isArray(offersRes?.data) ? offersRes.data : [];
+                const promoWalletChips = unionRes?.data?.promo_wallet != null ? Math.floor(Number(unionRes.data.promo_wallet)) : null;
+                const pendingRows = rows.filter((r) => r.status === 'pending');
+                const pendingPhoneVerify24h = pendingRows.filter(
+                    (r) => !r.hold_reason || r.hold_reason === 'waiting_phone_verification' || r.hold_reason === 'waiting_phone_and_email',
+                ).length;
                 return {
                     available: true,
                     pausedAll: Number(sm.kings_club_ad_offer_paused_all || 0) >= 1,
@@ -112,9 +117,11 @@ export default async function handler(req, res) {
                     pausedTicket35: Number(sm.kings_club_ad_offer_paused_ticket35 || 0) >= 1,
                     dailyCap: Number.isFinite(sm.kings_club_ad_offer_daily_cap) ? sm.kings_club_ad_offer_daily_cap : 50,
                     promoWalletFloor: Number.isFinite(sm.kings_club_ad_offer_min_promo_wallet) ? sm.kings_club_ad_offer_min_promo_wallet : 5000,
-                    promoWalletChips: unionRes?.data?.promo_wallet != null ? Math.floor(Number(unionRes.data.promo_wallet)) : null,
+                    promoWalletChips,
+                    walletLowWarning: promoWalletChips !== null && promoWalletChips < 10000,
                     paidLast24h: rows.filter((r) => r.status === 'auto_issued').length,
-                    pendingLast24h: rows.filter((r) => r.status === 'pending').length,
+                    pendingLast24h: pendingRows.length,
+                    pendingPhoneVerify24h,
                     manualReviewLast24h: rows.filter((r) => r.status === 'manual_review').length,
                 };
             } catch {

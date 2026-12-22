@@ -1,5 +1,5 @@
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { loadVideoLibraryChannels } from '../../../src/lib/server/videoLibraryChannels';
+import { resolveVideoLibraryChannel } from '../../../src/lib/server/videoLibraryChannels';
 import { checkLiveChannels, LIVE_CACHE_MS } from '../../../src/lib/videoLibraryLive.mjs';
 
 export const config = { maxDuration: 45 };
@@ -16,7 +16,7 @@ export default async function handler(req, res) {
         const prior = cache.get(key);
         if (prior && prior.expires > Date.now()) return res.status(200).json({ success: true, ...await prior.result });
         const result = (async () => {
-            const payload = await loadVideoLibraryChannels({ channelId, limit: 1 });
+            const payload = await resolveVideoLibraryChannel(channelId);
             if (channelId && !payload.channel) { const error = new Error('Channel Not Found'); error.status = 404; throw error; }
             const channels = channelId ? [payload.channel] : payload.channels.filter(channel => channel.legacyIds.length > 0 && channel.topic === 'poker');
             return checkLiveChannels(channels);

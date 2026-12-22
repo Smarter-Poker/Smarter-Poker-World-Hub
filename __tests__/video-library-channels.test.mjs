@@ -22,7 +22,7 @@ const rate={applyRateLimit:()=>true,LIMITS:{read:{},write:{}}};
 function followHandler({user={id:owner},channel={id},rpcData={following:true,notificationsEnabled:true},record={source_id:id,notifications_enabled:true}}={}){
  const calls=[];
  const query={select(){return this;},eq(){return this;},async maybeSingle(){return{data:record};}};
- const fn=handler('pages/api/video-library/channel-follow.js',{...rate,createClient:()=>({rpc:async(name,args)=>{calls.push({name,args});return{data:rpcData};},from:()=>query}),getServerUserWithFallback:async()=>({user}),channelServerClient:()=>({}),loadVideoLibraryChannels:async()=>({channel}),process:{env:{NEXT_PUBLIC_SUPABASE_URL:'local-only',NEXT_PUBLIC_SUPABASE_ANON_KEY:'local-only'}}});
+ const fn=handler('pages/api/video-library/channel-follow.js',{...rate,createClient:()=>({rpc:async(name,args)=>{calls.push({name,args});return{data:rpcData};},from:()=>query}),getServerUserWithFallback:async()=>({user}),channelServerClient:()=>({}),resolveVideoLibraryChannel:async()=>({channel}),process:{env:{NEXT_PUBLIC_SUPABASE_URL:'local-only',NEXT_PUBLIC_SUPABASE_ANON_KEY:'local-only'}}});
  return{fn,calls};
 }
 

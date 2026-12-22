@@ -40,6 +40,15 @@ const PHASE59_PROBES = [
   { path: '/club-commander/global/london', type: 'text/html' },
   { path: '/api/datasets/us-poker-rooms-2027?format=csv', type: 'text/csv' },
   { path: '/api/datasets/us-poker-rooms-2027?format=json', type: 'application/json' },
+  { path: '/poker-rooms/near-airport', type: 'text/html' },
+  { path: '/poker-rooms/near-airport.md', type: 'text/markdown' },
+  { path: '/poker-rooms/near-airport/las', type: 'text/html' },
+  { path: '/poker-rooms/near-airport/las.md', type: 'text/markdown' },
+  { path: '/poker-rooms/near-airport/dfw', type: 'text/html' },
+  { path: '/poker-rooms/24-hour', type: 'text/html' },
+  { path: '/poker-rooms/24-hour.md', type: 'text/markdown' },
+  { path: '/poker-rooms/texas-time-rake-clubs', type: 'text/html' },
+  { path: '/poker-rooms/texas-time-rake-clubs.md', type: 'text/markdown' },
 ];
 
 async function main() {

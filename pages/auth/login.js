@@ -1,6 +1,7 @@
 import { useSignInOpening } from '../../src/world/components/CinematicIntro';
 import AuthEntryChoices from '../../src/components/auth/AuthEntryChoices';
 import BridgeAuthShell from '../../src/components/landing/BridgeAuthShell';
+import { linkedSignupReferral } from '../../src/lib/signupReferralEntry.mjs';
 import { beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    ACCESS NODE — CANONICAL SIGN-IN PAGE
@@ -105,10 +106,12 @@ function navigateWithFreshAuth(destination, router) {
 export async function getServerSideProps({ req, res, query }) {
   try {
     const binding = await import('../../src/lib/signupReferralBinding');
-    const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
     let referral = await binding.readOrPromoteSignupReferral(req, res);
-    if (!referral && typeof rawInvite === 'string' && rawInvite.trim()) {
-      referral = await binding.bindSignupReferral(req, res, rawInvite.trim(), 'club');
+    // Every form a shared link takes, not only ?invite= (2026-12-22): Club
+    // Arena sends a signed-out friend here with the shared path as ?redirect=.
+    const linked = referral ? null : linkedSignupReferral(query);
+    if (linked && !linked.maybePromo) {
+      referral = await binding.bindSignupReferral(req, res, linked.code, linked.kind);
     }
     if (referral?.kind === 'club') {
       const enriched = typeof binding.enrichClubReferralHost === 'function'

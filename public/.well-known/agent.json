@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "name": "Smarter.Poker Quantitative Poker & GTO Intelligence Agent",
-  "description": "Zero-auth autonomous poker mathematics, Malmuth-Harville ICM/PKO Bounty & Chop solver, Pro Spot Lab 52-card runout shift matrix, 107 free GTO training drills, 169-hand GTO preflop range engine, PLO4/PLO5/PLO6/PLO8 wrap equity, 52 interactive calculators, 70 MCP tools, 44 streamer bot commands, 520+ live cardroom directory, bilingual ES/PT hubs, and TDA floor rules agent.",
+  "description": "Zero-auth autonomous poker mathematics, Malmuth-Harville ICM/PKO Bounty & Chop solver, Pro Spot Lab 52-card runout shift matrix, 107 free GTO training drills, 169-hand GTO preflop range engine, PLO4/PLO5/PLO6/PLO8 wrap equity, 52 interactive calculators, 74 MCP tools, 44 streamer bot commands, 520+ live cardroom directory, bilingual ES/PT hubs, and TDA floor rules agent.",
   "version": "2.2.0",
   "packageVersion": "1.0.8",
   "url": "https://smarter.poker/api/mcp",
@@ -19,7 +19,7 @@
     "streaming": false,
     "pushNotifications": false,
     "stateTransitionHistory": false,
-    "mcpTools": 70,
+    "mcpTools": 74,
     "mcpPrompts": 14,
     "mcpResources": 24,
     "interactiveCalculators": 52,

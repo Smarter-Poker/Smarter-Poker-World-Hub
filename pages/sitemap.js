@@ -79,6 +79,21 @@ const CORE_HUB_LINKS = [
   { href: '/club-commander/global/manchester', label: 'Manchester & Northern UK Poker Software' },
   { href: '/club-commander/global/dublin', label: 'Dublin & Ireland Poker Club Software' },
   { href: '/club-commander/global/sydney', label: 'Sydney & Australia Poker Room Software' },
+  { href: '/poker-rooms/near-airport', label: 'Poker Rooms Near Major U.S. Airports (12 Hubs)' },
+  { href: '/poker-rooms/near-airport/las', label: 'Poker Rooms Near Las Vegas Airport (LAS)' },
+  { href: '/poker-rooms/near-airport/lax', label: 'Poker Cardrooms Near Los Angeles Airport (LAX)' },
+  { href: '/poker-rooms/near-airport/dfw', label: 'Texas Poker Clubs Near DFW Airport' },
+  { href: '/poker-rooms/near-airport/aus', label: 'Poker Clubs Near Austin Airport (AUS)' },
+  { href: '/poker-rooms/near-airport/iah', label: 'Houston Poker Clubs Near IAH Airport' },
+  { href: '/poker-rooms/near-airport/mia', label: 'Poker Rooms Near Miami Airport (MIA)' },
+  { href: '/poker-rooms/near-airport/fll', label: 'Poker Rooms Near Fort Lauderdale Airport (FLL)' },
+  { href: '/poker-rooms/near-airport/tpa', label: 'Poker Rooms Near Tampa Airport (TPA)' },
+  { href: '/poker-rooms/near-airport/phx', label: 'Poker Rooms Near Phoenix Airport (PHX)' },
+  { href: '/poker-rooms/near-airport/ord', label: 'Poker Rooms Near Chicago O Hare Airport (ORD)' },
+  { href: '/poker-rooms/near-airport/dtw', label: 'Poker Rooms Near Detroit Airport (DTW)' },
+  { href: '/poker-rooms/near-airport/phl', label: 'Poker Rooms Near Philadelphia Airport (PHL)' },
+  { href: '/poker-rooms/24-hour', label: '24-Hour & Late-Night U.S. Poker Rooms' },
+  { href: '/poker-rooms/texas-time-rake-clubs', label: 'Texas Hourly Seat-Fee & No-Rake Poker Clubs' },
   { href: '/club-commander/migrate-from-bravo-poker-live', label: 'Migrate From Bravo Poker Live To Club Commander' },
   { href: '/club-commander/migrate-from-pokeratlas-tablecaptain', label: 'Migrate From PokerAtlas TableCaptain To Club Commander' },
   { href: '/club-commander/dealer-management-software', label: 'Club Commander Dealer Shift & Rotation Software' },
@@ -287,6 +302,9 @@ export async function getStaticProps() {
   };
 }
 
+const isClubArenaHref = (href) =>
+  typeof href === 'string' && (href === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(href));
+
 function SitemapSection({ title, items }) {
   return (
     <section style={{ marginBottom: 32, padding: 22, background: '#0d1f33', border: '1px solid #2b4663', borderRadius: 0 }}>
@@ -305,9 +323,15 @@ function SitemapSection({ title, items }) {
       >
         {items.map((item) => (
           <li key={item.href} style={{ fontSize: 13.5, lineHeight: 1.5 }}>
-            <Link prefetch={false} href={item.href} style={{ color: '#38bdf8', textDecoration: 'none' }}>
-              {item.label}
-            </Link>
+            {isClubArenaHref(item.href) ? (
+              <a href={item.href} style={{ color: '#38bdf8', textDecoration: 'none' }}>
+                {item.label}
+              </a>
+            ) : (
+              <Link prefetch={false} href={item.href} style={{ color: '#38bdf8', textDecoration: 'none' }}>
+                {item.label}
+              </Link>
+            )}
           </li>
         ))}
       </ul>

@@ -77,11 +77,32 @@ test('offer classifier normalizes explicit tags and matches live Meta ad names a
     inferKingsClubAdOfferFromCampaign({ adName: 'New Leads Ad - Nightly 35K Trailer v6' }),
     'ticket35',
   );
-  // Generic ads without an explicit offer tag fail closed to null
+  // Generic / bounty Facebook ads default to chips25 when identified as Facebook/Meta traffic (Dan 2026-12-21),
+  // while bare adName without isMetaLead still lets club_invite_ad_offer_map overrides win first.
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ adName: 'New Leads Ad - Lightning Ad 1 v10', isMetaLead: true }),
+    'chips25',
+  );
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ adName: 'Deposit Players Mystery Bounty', isMetaLead: true }),
+    'chips25',
+  );
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ utmSource: 'fb', utmCampaign: '120249420838370539' }),
+    'chips25',
+  );
   assert.equal(
     inferKingsClubAdOfferFromCampaign({ adName: 'New Leads Ad - Lightning Ad 1 v10' }),
     null,
   );
+  // Non-Facebook unknown campaigns still fail closed to null
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ utmCampaign: 'random_organic_promo' }),
+    null,
+  );
+  // clubJoinBenefits only labels ticket35 as Tournament Ticket; chips25 & default rows show Promo Chips
+  const benefitsSrc = readRepo('src/lib/notifications/clubJoinBenefits.mjs');
+  assert.match(benefitsSrc, /row\.offer_type === 'ticket35' \? 'Tournament Ticket' : 'Promo Chips'/);
   assert.equal(describeKingsClubAdOffer('ticket35')?.expiryDays, 30);
 });
 
@@ -115,6 +136,7 @@ test('resolveClubInvitePromo dynamically tailors Kings Club copy for chips25, ti
     clubName: 'KINGS CLUB',
     inviterName: 'Dan Bekavac',
     alias: 'KingFish',
+    playerNumber: '1',
   };
   const chips = resolveClubInvitePromo({ ...base, adOffer: 'chips25' });
   assert.equal(chips.adOffer, 'chips25');
@@ -858,4 +880,80 @@ test('LAW: Meta lead ad_name tagging cannot drop to NULL across webhook, prefill
   assert.match(syncSql, /FROM smarter_private\.lead_contacts lc/);
   assert.match(syncSql, /FROM public\.club_invite_ad_offer_map aom/);
   assert.match(syncSql, /GRANT EXECUTE ON FUNCTION public\.fn_sync_meta_lead_intake_ad_names\(\) TO service_role/);
+});
+
+test('LAW: Promo funnel hardening — auth email sync, Welcome Promo copy, already_claimed queue reconciliation, low-wallet canary, cross-email lead link, and ad_offer_map auto-seed', async () => {
+  const {
+    chips25OfferLabel,
+    syncEmailVerifiedFromAuth,
+    buildAutoPayoutConfirmationEmail,
+    MIDWAY_PROMO_WALLET_WARN_THRESHOLD,
+  } = await import('../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+
+  // 1. Tailored Welcome Promo vs Bankroll Builder copy
+  assert.equal(chips25OfferLabel('facebook_welcome_default'), '25 Free Welcome Promo Chips');
+  assert.equal(chips25OfferLabel('meta_lead_intake'), '25 Free Bankroll Builder Chips');
+  assert.equal(chips25OfferLabel(null), '25 Free Bankroll Builder Chips');
+  const welcomeEmail = buildAutoPayoutConfirmationEmail({
+    offerType: 'chips25',
+    offerSource: 'facebook_welcome_default',
+    username: 'Black5sMatter',
+  });
+  assert.match(welcomeEmail.subject, /25 Free Welcome Promo Chips/);
+  assert.match(welcomeEmail.html, /25 Free Welcome Promo Chips/);
+  const bankrollEmail = buildAutoPayoutConfirmationEmail({
+    offerType: 'chips25',
+    offerSource: 'meta_lead_intake',
+    username: 'PlayerOne',
+  });
+  assert.match(bankrollEmail.subject, /25 Free Bankroll Builder Chips/);
+
+  // 2. syncEmailVerifiedFromAuth repairs profiles.email_verified when auth.users.email_confirmed_at is set
+  let syncedPatch = null;
+  const mockSb = {
+    auth: {
+      admin: {
+        async getUserById() {
+          return { data: { user: { id: 'u-1', email_confirmed_at: '2026-12-22T01:00:00Z' } } };
+        },
+      },
+    },
+    from(table) {
+      assert.equal(table, 'profiles');
+      return {
+        update(patch) {
+          syncedPatch = patch;
+          return { eq() { return { neq: async () => ({ error: null }) }; } };
+        },
+      };
+    },
+  };
+  assert.equal(await syncEmailVerifiedFromAuth(mockSb, 'u-1', { profileEmailVerified: false }), true);
+  assert.equal(syncedPatch?.email_verified, true);
+
+  // 3. Structural invariants in kingsClubAdOfferPayout.mjs & meta-leads.js
+  const payoutSrc = readRepo('src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+  assert.match(payoutSrc, /await syncEmailVerifiedFromAuth\(supabase, userId\)/);
+  assert.match(payoutSrc, /status === 'already_claimed'[\s\S]*?club_invite_ticket_queue/);
+  assert.match(payoutSrc, /\.in\('status', \['auto_issued', 'already_claimed'\]\)/);
+  assert.match(payoutSrc, /MidwayUnionPromoWalletLow/);
+  assert.equal(MIDWAY_PROMO_WALLET_WARN_THRESHOLD, 10000);
+  assert.match(payoutSrc, /update\(\{ matched_user_id: userId, matched_at:/);
+
+  const webhookSrc = readRepo('pages/api/webhooks/meta-leads.js');
+  assert.match(webhookSrc, /club_invite_ad_offer_map'\)\.upsert\([\s\S]*?ignoreDuplicates: true/);
+
+  // 4. V2 funnel upgrades: 15-min verify nudge, FirstHandPlayed CAPI, 7d dormant chips25 nudge,
+  //    low-chip reload prompt, verify-phone instant lobby redirect, and /api/health/signup metrics.
+  assert.match(payoutSrc, /const nudgeMinMs = 15 \* 60 \* 1000;/);
+  assert.match(payoutSrc, /eventName: 'FirstHandPlayed'/);
+  assert.match(payoutSrc, /kc-chips25-dormant-7d:/);
+  assert.match(payoutSrc, /type: 'kings_club_reload_ready'/);
+
+  const verifyPhoneSrc = readRepo('pages/hub/verify-phone.js');
+  assert.match(verifyPhoneSrc, /else if \(emailOfferUnlocked\?\.playUrl\) window\.location\.replace\(emailOfferUnlocked\.playUrl\)/);
+
+  const healthSignupSrc = readRepo('pages/api/health/signup.js');
+  assert.match(healthSignupSrc, /pendingPhoneVerify24h/);
+  assert.match(healthSignupSrc, /walletLowWarning/);
 });

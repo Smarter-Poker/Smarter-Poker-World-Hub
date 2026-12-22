@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildFcmMessage } from '../src/lib/push/fcm.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WORKER = fs.readFileSync(path.join(ROOT, 'worker/index.js'), 'utf8');
@@ -185,4 +186,82 @@ test('neither worker contains a lookbehind', () => {
     const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     assert.ok(!/\(\?<[=!]/.test(code), `${name} contains a lookbehind`);
   }
+});
+
+test('WH-P4-5: URLs, relative /paths, multi-label hostnames, UUIDs, and commit/sha hex digests survive both workers untouched', () => {
+  const other = loadToTitleCase(PUSH_WORKER, 'public/push/sw.js');
+  const cases = [
+    [
+      'inspect https://smarter.poker/hub/club-arena/table/abcdefab?shape=all_in_showdown now',
+      'Inspect https://smarter.poker/hub/club-arena/table/abcdefab?shape=all_in_showdown Now',
+    ],
+    [
+      'open /hub/club-arena/clubs/abcdefab or route=/hub/club-arena/cashier',
+      'Open /hub/club-arena/clubs/abcdefab Or Route=/hub/club-arena/cashier',
+    ],
+    [
+      'host accounts.hetzner.com and ca-static.smarter.poker unreachable',
+      'Host accounts.hetzner.com And ca-static.smarter.poker Unreachable',
+    ],
+    [
+      'incident 8872bb9d-7986-4151-a8e8-614843ea790a resolved',
+      'Incident 8872bb9d-7986-4151-a8e8-614843ea790a Resolved',
+    ],
+    [
+      'deployed [commit abcdefab] [sha deadbeefcafe] to main',
+      'Deployed [Commit abcdefab] [Sha deadbeefcafe] To Main',
+    ],
+    [
+      'commit abcdefab failed and sha deadbeefcafe deployed',
+      'Commit abcdefab Failed And Sha deadbeefcafe Deployed',
+    ],
+  ];
+
+  for (const [input, expected] of cases) {
+    assert.equal(toTitleCase(input), expected, `worker/index.js mangled: ${input}`);
+    assert.equal(other(input), expected, `public/push/sw.js mangled: ${input}`);
+  }
+});
+
+test('WH-P4-5: FCM, push-dispatch, and notifications/send format operational telemetry copy while preserving owner-routing metadata matching', () => {
+  const fcmOperational = buildFcmMessage('fcm-token-1', {
+    title: 'unintended delay in fn_ca_hand_gap_watch',
+    body: 'tournament all_in_showdown ran smarter_private.reconcile_club_balances(uuid) at https://smarter.poker/hub/club-arena?shape=all_in_showdown',
+    event: 'system',
+    data: { source: 'owner-real-alert', kind: 'hand_delay' },
+  });
+  assert.equal(
+    fcmOperational.message.notification.title,
+    'Unintended Delay In Hand Gap Watch'
+  );
+  assert.equal(
+    fcmOperational.message.notification.body,
+    'Tournament All-In Showdown Ran Reconcile Club Balances (Uuid) At https://smarter.poker/hub/club-arena?shape=all_in_showdown'
+  );
+
+  // Non-operational player copy keeps underscores in player handles untouched.
+  const fcmSocial = buildFcmMessage('fcm-token-1', {
+    title: 'A_100% Sent A Friend Request',
+    body: 'A_100% wants to connect with you',
+    event: 'friend_request',
+    data: {},
+  });
+  assert.equal(fcmSocial.message.notification.title, 'A_100% Sent A Friend Request');
+  assert.equal(fcmSocial.message.notification.body, 'A_100% wants to connect with you');
+
+  // push-dispatch.js MUST run routeOperationalPushRows BEFORE formatting payload.title / payload.body
+  // so operational-push-metadata raw title/body lookup against public.notifications never misses.
+  const dispatchSrc = fs.readFileSync(path.join(ROOT, 'pages/api/cron/push-dispatch.js'), 'utf8');
+  const routeIdx = dispatchSrc.indexOf('routeOperationalPushRows(');
+  const formatTitleIdx = dispatchSrc.indexOf('formatNotificationDisplayText(row.title, row.event, row.data)');
+  const formatBodyIdx = dispatchSrc.indexOf('formatNotificationDisplayText(row.body, row.event, row.data)');
+  assert.ok(routeIdx > 0, 'routeOperationalPushRows missing in push-dispatch.js');
+  assert.ok(formatTitleIdx > routeIdx && formatBodyIdx > routeIdx,
+    'push-dispatch.js must format operational copy AFTER routeOperationalPushRows metadata matching');
+
+  // pages/api/notifications/send.js formats non-routed operational pushes while keeping owner-routed raw for outbox matching.
+  const sendSrc = fs.readFileSync(path.join(ROOT, 'pages/api/notifications/send.js'), 'utf8');
+  assert.match(sendSrc, /const keepRawForOwnerRouting = isOwnerOperationalPush\(/);
+  assert.match(sendSrc, /keepRawForOwnerRouting\s*\?\s*rawTitle\s*:\s*formatNotificationDisplayText\(rawTitle,\s*resolvedEvent,\s*data\)/);
+  assert.match(sendSrc, /keepRawForOwnerRouting\s*\?\s*message\s*:\s*formatNotificationDisplayText\(message,\s*resolvedEvent,\s*data\)/);
 });

@@ -19,13 +19,22 @@ import { makeScratchDir, postgresEnv } from './helpers/postgres-scratch.mjs';
 import {
   PAID_CHECKOUT_UNCONFIRMED_ALERT,
   VIP_WEBHOOK_ALERT_SOURCE,
+  VIP_WEBHOOK_UNCONFIRMED_ALERT,
   canCoalesceSettledVipWebhookBurst,
   extractPaidNonVipStripeCheckout,
+  isDisputeFavorableClosure,
   isPaidStripeCheckoutAlreadySettled,
   isPlatformFreezeVipDeferral,
   reconcileWonVipPromoDispute,
   resolvePaidStripeCheckoutAlerts,
+  resolvePaidVipWebhookAlerts,
 } from '../src/lib/store/vipPromoAwards.mjs';
+import { commanderEventSummary } from '../src/lib/commanderBilling.mjs';
+import { reverseVipGift } from '../src/lib/store/vipGiftStripe.js';
+import {
+  attemptKingsClubAdOfferAutoPayout,
+  runKingsClubAdOfferSweep,
+} from '../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MIGRATIONS_DIR = join(ROOT, 'supabase', 'migrations');
@@ -1222,6 +1231,75 @@ test('estate-wide PL/pgSQL subtransaction concurrency & lock-order law across ha
     assert.ok(profLockIdx > 0 && childLockIdx > profLockIdx, `${fnName} must lock public.profiles before ${childTable}`);
   }
 
+  // Phase 3 unified SQL hardening checks (20261222143556 + 20261222144131)
+  const migPhase3Alerts = stripRollbackComment(
+    readFileSync(
+      join(MIGRATIONS_DIR, findMigration(/^\d{14}_classify_and_resolve_all_remaining_operational_alert_sources\.sql$/)),
+      'utf8'
+    )
+  );
+  for (const requiredSource of [
+    'worldhub.revenuecat-webhook',
+    'kings-club-ad-offers',
+    'meta-oauth-canary',
+    'charity-scraper',
+    'tour-scraper',
+    'local.tour-scraper-runtime',
+    'club-arena.heads-up-rematch-certification',
+    'promo-leak-watch',
+    'HostVolumeNotMounted',
+    'HostEnvCredentialRejected',
+    'sp-daily-digest',
+    'owner-operational-push',
+    'owner-operational-notifications',
+  ]) {
+    assert.ok(
+      migPhase3Alerts.includes(`'${requiredSource}'`),
+      `Phase 3 alert classification migration must classify ${requiredSource}`
+    );
+  }
+
+  const migPhase3Money = stripRollbackComment(
+    readFileSync(
+      join(MIGRATIONS_DIR, findMigration(/^\d{14}_unify_signup_bonus_iap_dispute_gift_and_subxact_hardening\.sql$/)),
+      'utf8'
+    )
+  );
+  for (const [fnName, childTable] of [
+    ['fn_ca_signup_bonus', 'PERFORM public.fn_club_membership_lock(p_user_id)'],
+    ['fn_sp_vip_signup_promo_claim_chips', 'FROM public.vip_signup_promo_awards a WHERE a.user_id = p_user_id FOR UPDATE'],
+    ['fn_ca_bankroll_challenge_pay_bonus', 'FROM public.ca_bankroll_challenge_entries'],
+    ['fn_iap_settle_event', 'INSERT INTO public.vip_subscriptions'],
+    ['fn_diamond_purchase_dispute', 'FROM public.diamond_purchases WHERE id = p_purchase_id FOR UPDATE'],
+    ['reverse_vip_gift_atomic', 'FROM public.vip_gifts WHERE id = p_gift FOR UPDATE'],
+    ['return_vip_gift_atomic', 'FROM public.vip_gifts WHERE id = p_gift FOR UPDATE'],
+    ['fn_growth_apply_play_grant', 'FROM public.growth_play_chip_grants'],
+  ]) {
+    const start = migPhase3Money.indexOf(`FUNCTION public.${fnName}(`);
+    assert.ok(start !== -1, `Expected ${fnName} in Phase 3 money hardening migration`);
+    const body = migPhase3Money.slice(start, migPhase3Money.indexOf('$function$;', start));
+    const profLockIdx = body.search(/FROM\s+public\.profiles\b[\s\S]{0,140}\bFOR\s+(?:NO\s+KEY\s+)?UPDATE\b/);
+    const childLockIdx = body.indexOf(childTable);
+    assert.ok(profLockIdx > 0 && childLockIdx > profLockIdx, `${fnName} must lock public.profiles before ${childTable}`);
+  }
+  for (const fnName of [
+    'fn_ca_consume_purchase_lots',
+    'fn_ca_diamond_incident',
+    'fn_award_daily_mission_milestones',
+    'fn_ca_commerce_execute_approved_refunds',
+    'fn_sp_announcement_award_run',
+    'fn_ca_kingfish_signup_bonus_on_event',
+    'fn_ca_signup_bonus_on_member',
+    'fn_bankroll_challenge_my_status',
+    'fn_ca_bankroll_challenge_on_diamonds',
+    'fn_ca_bankroll_challenge_on_ledger',
+  ]) {
+    const start = migPhase3Money.indexOf(`FUNCTION public.${fnName}(`);
+    assert.ok(start !== -1, `Expected ${fnName} in Phase 3 money hardening migration`);
+    const body = migPhase3Money.slice(start, migPhase3Money.indexOf('$function$;', start));
+    assert.match(body, /40P01[\s\S]*40001[\s\S]*55P03[\s\S]*57014[\s\S]*RAISE\s*;/);
+  }
+
   // Forward corpus guard (Item 13): any post-20261221190000 migration defining a money/promo/commerce/ledger
   // function with EXCEPTION WHEN OTHERS must re-raise transient concurrency SQLSTATEs (40P01, 40001, 55P03, 57014).
   const postCutoffFiles = migrationFiles.filter((f) => /^\d{14}_/.test(f) && f >= '20261221190000');
@@ -1410,9 +1488,260 @@ test('JS webhook burst coalescing, freeze hold-down, won-dispute symmetry, non-V
   const confirmRouteSrc = readFileSync(join(ROOT, 'pages/api/store/vip/confirm-checkout.js'), 'utf8');
   const stripeRouteSrc = readFileSync(join(ROOT, 'pages/api/store/webhooks/stripe.js'), 'utf8');
   const storePageSrc = readFileSync(join(ROOT, 'pages/hub/diamond-store.js'), 'utf8');
+  const vipGiftsUiSrc = readFileSync(join(ROOT, 'src/components/store/VipGifts.jsx'), 'utf8');
   assert.match(confirmRouteSrc, /confirmVerifiedVipCheckoutSession/);
+  assert.match(confirmRouteSrc, /status\(400\)[\s\S]*not_vip_subscription_session/);
+  assert.match(confirmRouteSrc, /status\(202\)/);
   assert.doesNotMatch(confirmRouteSrc, /apply_vip_subscription_projection/);
   assert.match(stripeRouteSrc, /export async function confirmVerifiedVipCheckoutSession/);
   assert.match(stripeRouteSrc, /Retry-After[\s\S]{0,40}120/);
   assert.match(storePageSrc, /\/api\/store\/vip\/confirm-checkout/);
+  assert.match(storePageSrc, /getVerifiedCheckoutAuthorization/);
+  assert.match(storePageSrc, /vipConfirmInFlightRef/);
+  assert.match(vipGiftsUiSrc, /params\.get\(['"]gift['"]\)/);
+
+  // 6. Phase 3: Stripe 2026-01-28.clover raw webhook payload compatibility
+  settledFlag = true;
+  const cloverInvoiceEvent = {
+    id: 'evt_CloverInv1',
+    type: 'invoice.payment_succeeded',
+    data: {
+      object: {
+        id: 'in_Burst1',
+        customer: 'cus_Burst1',
+        livemode: false,
+        status: 'paid',
+        amount_paid: 1999,
+        metadata: {}, // Clover sets empty top-level metadata while parent.subscription_details carries it!
+        parent: {
+          type: 'subscription_details',
+          subscription_details: {
+            subscription: 'sub_Burst1',
+            metadata: { type: 'subscription', vip_tier: 'monthly' },
+          },
+        },
+        lines: {
+          has_more: false,
+          data: [
+            {
+              period: { start: startSec, end: endSec },
+              parent: {
+                type: 'subscription_item_details',
+                subscription_item_details: { subscription: 'sub_Burst1', proration: false },
+              },
+            },
+          ],
+        },
+      },
+    },
+  };
+  const coalescedCloverInv = await canCoalesceSettledVipWebhookBurst(mockDb, cloverInvoiceEvent);
+  assert.equal(coalescedCloverInv?.coalesced, true, 'Clover invoice.payment_succeeded without invoice.paid boolean must coalesce when settled');
+
+  const cloverSubEvent = {
+    id: 'evt_CloverSub1',
+    type: 'customer.subscription.updated',
+    data: {
+      object: {
+        id: 'sub_Burst1',
+        customer: 'cus_Burst1',
+        latest_invoice: 'in_Burst1',
+        livemode: false,
+        status: 'active',
+        cancel_at_period_end: false,
+        items: {
+          data: [{ current_period_start: startSec, current_period_end: endSec }],
+        },
+        metadata: { type: 'subscription', vip_tier: 'monthly' },
+      },
+    },
+  };
+  const coalescedCloverSub = await canCoalesceSettledVipWebhookBurst(mockDb, cloverSubEvent);
+  assert.equal(coalescedCloverSub?.coalesced, true, 'Clover single-item subscription with items.data[0].current_period_* must coalesce');
+
+  // Clover Commander renewal extraction + stripe_webhook_events settlement check + commanderEventSummary
+  const cloverCmdEvent = {
+    id: 'evt_CmdRenew1',
+    type: 'invoice.payment_succeeded',
+    data: {
+      object: {
+        id: 'in_CmdRenew1',
+        object: 'invoice',
+        customer: 'cus_Cmd1',
+        status: 'paid',
+        amount_paid: 9900,
+        metadata: {},
+        parent: {
+          type: 'subscription_details',
+          subscription_details: {
+            subscription: 'sub_Cmd1',
+            metadata: { app: 'club_commander', venue_id: 'venue_42', tier: 'pro' },
+          },
+        },
+        lines: { data: [{ metadata: {} }] },
+      },
+    },
+  };
+  const cmdDesc = extractPaidNonVipStripeCheckout(cloverCmdEvent);
+  assert.equal(cmdDesc?.product, 'commander');
+  assert.equal(cmdDesc?.eventId, 'evt_CmdRenew1');
+  assert.equal(
+    await isPaidStripeCheckoutAlreadySettled(
+      {
+        from(table) {
+          assert.equal(table, 'stripe_webhook_events', 'Commander settlement check must read stripe_webhook_events, never pre-existing active commander_subscriptions');
+          return {
+            select() { return this; },
+            eq() { return this; },
+            async maybeSingle() { return { data: { processing_status: 'processing' }, error: null }; },
+          };
+        },
+      },
+      cmdDesc
+    ),
+    false
+  );
+  const cmdSummary = commanderEventSummary(cloverCmdEvent);
+  assert.equal(cmdSummary.invoice?.subscription_id, 'sub_Cmd1');
+  const cmdSubSummary = commanderEventSummary({
+    id: 'evt_CmdSub1',
+    type: 'customer.subscription.updated',
+    data: {
+      object: {
+        id: 'sub_Cmd1',
+        object: 'subscription',
+        status: 'active',
+        customer: 'cus_Cmd1',
+        metadata: { app: 'club_commander', venue_id: '42', tier: 'charity' },
+        items: { data: [{ current_period_end: endSec, price: { unit_amount: 19900 } }] },
+      },
+    },
+  });
+  assert.equal(cmdSubSummary.subscription?.current_period_end, new Date(endSec * 1000).toISOString());
+
+  // 7. Phase 3: resolvePaidVipWebhookAlerts closes both invoiceId and eventId open alerts in one :resolved twin
+  const vipResolvedTwins = [];
+  await resolvePaidVipWebhookAlerts({
+    invoiceId: 'in_NonPromoYearly1',
+    eventId: 'evt_EarlyFail1',
+    findOpen: async ({ value }) => (value === 'in_NonPromoYearly1' ? [701] : value === 'evt_EarlyFail1' ? [702] : []),
+    record: async (alerts) => {
+      vipResolvedTwins.push(...alerts);
+      return [800];
+    },
+  });
+  assert.equal(vipResolvedTwins.length, 1);
+  assert.equal(vipResolvedTwins[0].alertname, VIP_WEBHOOK_UNCONFIRMED_ALERT);
+  assert.deepEqual(vipResolvedTwins[0].payload.resolves_event_ids, [701, 702]);
+
+  // 8. Phase 3: favorable dispute closures (won, warning_closed, prevented) never revoke paid gifts or promos
+  assert.equal(isDisputeFavorableClosure('won'), true);
+  assert.equal(isDisputeFavorableClosure('warning_closed'), true);
+  assert.equal(isDisputeFavorableClosure('prevented'), true);
+  assert.equal(isDisputeFavorableClosure('lost'), false);
+
+  assert.equal(
+    await reconcileWonVipPromoDispute(
+      disputeDb,
+      { reviewStatus: 'warning_closed', invoiceId: 'in_WarnWin1', subscriptionId: 'sub_Win1', chargeId: 'ch_Win1' },
+      'charge.dispute.closed'
+    ),
+    true
+  );
+
+  const giftReversalCalls = [];
+  const giftDisputeDb = {
+    from() {
+      return {
+        select() { return this; },
+        eq() { return this; },
+        async maybeSingle() {
+          return {
+            data: { id: '30000000-0000-0000-0000-000000000003', amount: 1999, method: 'card', status: 'disputed' },
+            error: null,
+          };
+        },
+      };
+    },
+    async rpc(name, args) {
+      giftReversalCalls.push({ name, args });
+      return { data: { success: true }, error: null };
+    },
+  };
+  await reverseVipGift(
+    giftDisputeDb,
+    null,
+    { id: 'dp_Warn1', payment_intent: 'pi_Gift1', amount: 1999, status: 'warning_closed' },
+    'charge.dispute.closed'
+  );
+  assert.equal(giftReversalCalls[0]?.args?.p_dispute, 'won', 'warning_closed dispute on VIP Gift must restore available status as won, never lost');
+
+  // 9. Phase 3: Kings Club Ad Offer paused breaker & :resolved twins
+  const kcRpcCalls = [];
+  const kcDb = {
+    from(table) {
+      return {
+        select() { return this; },
+        eq() { return this; },
+        in() { return this; },
+        is() { return this; },
+        not() { return this; },
+        gt() { return this; },
+        lte() { return this; },
+        gte() { return this; },
+        order() { return this; },
+        limit() {
+          if (table === 'operational_alert_events') {
+            return Promise.resolve({ data: [{ id: 551, event_key: 'midway_promo_wallet_low:2026-12-22' }], error: null });
+          }
+          if (table === 'sp_digest_settings') {
+            return Promise.resolve({ data: [], error: null });
+          }
+          return Promise.resolve({ data: [], error: null });
+        },
+        then(resolve) {
+          if (table === 'sp_digest_settings') return resolve({ data: [], error: null });
+          return resolve({ data: [], error: null });
+        },
+        async maybeSingle() {
+          if (table === 'union_wallets') return { data: { promo_wallet: 25000 }, error: null };
+          return { data: { phone: '+13125550101', email_verified: true }, error: null };
+        },
+      };
+    },
+    auth: { admin: { async getUserById() { return { data: { user: { email_confirmed_at: '2026-12-22T00:00:00Z' } } }; } } },
+    async rpc(name, args) {
+      kcRpcCalls.push({ name, args });
+      if (name === 'fn_claim_kings_club_ad_offer') {
+        return { data: { success: false, status: 'manual_review', reason: 'offer_paused', offer_type: 'chips25', amount: 0 }, error: null };
+      }
+      return { data: 1, error: null };
+    },
+  };
+  await attemptKingsClubAdOfferAutoPayout(kcDb, {
+    userId: '40000000-0000-0000-0000-000000000004',
+    explicitOffer: 'chips25',
+  });
+  assert.ok(
+    kcRpcCalls.some(
+      (c) =>
+        c.name === 'fn_record_operational_alert' &&
+        c.args?.p_alertname === 'KingsClubAdOfferNeedsReview' &&
+        String(c.args?.p_event_key || '').startsWith('kc_ad_offer_breaker:paused:')
+    ),
+    'manual_review + offer_paused must record KingsClubAdOfferNeedsReview'
+  );
+
+  kcRpcCalls.length = 0;
+  await runKingsClubAdOfferSweep(kcDb, { nowMs: Date.parse('2026-12-22T08:00:00Z') });
+  assert.ok(
+    kcRpcCalls.some(
+      (c) =>
+        c.name === 'fn_record_operational_alert' &&
+        c.args?.p_status === 'resolved' &&
+        Array.isArray(c.args?.p_payload?.resolves_event_ids) &&
+        c.args.p_payload.resolves_event_ids.includes(551)
+    ),
+    'Healthy sweep must emit :resolved operational alert twins for open Kings Club firing rows'
+  );
 });

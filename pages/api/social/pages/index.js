@@ -779,7 +779,7 @@ export default async function handler(req, res) {
           // Verify ownership and get existing data for change detection
           const { data: existing } = await getSupabase()
               .from('social_pages')
-              .select('owner_id, name, slug, avatar_url, cover_url, description, location_city, location_state, page_type, metadata')
+              .select('owner_id, name, slug, avatar_url, cover_url, description, location_city, location_state, page_type, metadata, linked_entity_id')
               .eq('id', id)
               .maybeSingle();
 
@@ -840,7 +840,7 @@ export default async function handler(req, res) {
               console.warn('[SocialPages] Update error:', error);
               return res.status(500).json({ success: false, error: 'Failed to update page' });
           }
-          invalidateMessengerClubMetadataCache([id, data?.id, data?.linked_entity_id]);
+          invalidateMessengerClubMetadataCache([id, data?.id, data?.linked_entity_id, existing?.linked_entity_id]);
 
           // Auto-post for profile changes (non-blocking, fire-and-forget)
           const baseUrl = process.env.NEXT_PUBLIC_BASE_URL
@@ -948,7 +948,7 @@ export default async function handler(req, res) {
           // Verify ownership via JWT user
           const { data: existing } = await getSupabase()
               .from('social_pages')
-              .select('owner_id, slug')
+              .select('owner_id, slug, linked_entity_id')
               .eq('id', id)
               .maybeSingle();
 

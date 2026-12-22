@@ -15,8 +15,17 @@ test('each tool calls its RPC with the contract parameters', async () => {
   d = db({ members: [{ name: 'Ann', games: 3 }] }); assert.equal(await exportRoster(d, 'g'), 'name,games\r\nAnn,3\r\n');
   assert.deepEqual(d.calls[0], ['hg_host_roster_export', { p_group: 'g' }]);
   await assert.rejects(exportRoster(db({ people: [] }), 'g'), /Unreadable/, 'an unknown shape is never an empty file');
-  d = db({ groups: [] }); assert.match(await myDataExport(d), /"groups"/);
-  assert.deepEqual(d.calls[0], ['hg_my_data_export', undefined]);
+  // 2026-12-22: the download also carries the player's saved searches, read
+  // through their own function. A list this cannot read is an error.
+  const answers = { hg_my_data_export: { groups: [] }, hg_my_saved_searches: { searches: [{ id: 's1', name: 'Friday Nearby',
+    value: { search: '', sortBy: 'default', filters: { radius: 25 }, prefs: {} }, seen: ['x'], alerts: true, hasLocation: true, alertedAt: null }] } };
+  d = { calls: [], rpc: async (n, a) => { d.calls.push([n, a]); return { data: answers[n], error: null }; } };
+  const exported = JSON.parse(await myDataExport(d));
+  assert.deepEqual(exported.groups, []);
+  assert.deepEqual(exported.savedSearches, [{ name: 'Friday Nearby', search: answers.hg_my_saved_searches.searches[0].value,
+    alerts: true, approximateLocationStored: true, lastAlertAt: null }]);
+  assert.deepEqual(d.calls, [['hg_my_data_export', undefined], ['hg_my_saved_searches', undefined]]);
+  await assert.rejects(myDataExport(db({ groups: [] })), /Unreadable Saved Searches/, 'the export never silently leaves the searches out');
 });
 
 test('a spreadsheet never runs a cell as a formula', () => {

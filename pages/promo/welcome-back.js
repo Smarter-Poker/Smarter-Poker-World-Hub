@@ -265,7 +265,7 @@ export default function WelcomeBackOfferPage() {
                             <p style={{ margin: '0 0 18px 0', color: '#d6e3f0', fontSize: '14px', lineHeight: 1.55 }}>
                                 25 Free Chips In Kings Club And 500 Free Diamonds Have Been Credited To Your Account.
                             </p>
-                            <Link
+                            <a
                                 href={clubHref}
                                 style={{
                                     display: 'inline-block',
@@ -282,7 +282,7 @@ export default function WelcomeBackOfferPage() {
                                 }}
                             >
                                 Enter Kings Club Now
-                            </Link>
+                            </a>
                         </div>
                     ) : statusInfo && statusInfo.eligible === false ? (
                         <div

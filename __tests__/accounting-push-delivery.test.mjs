@@ -11,6 +11,7 @@ import * as pushActions from '../src/lib/push/push-actions.mjs';
 import { buildFcmMessage } from '../src/lib/push/fcm.js';
 import * as deliveryPolicy from '../src/lib/notifications/deliveryPolicy.mjs';
 import * as accountingDisplay from '../src/lib/push/accounting-display.mjs';
+import * as operationalCopy from '../src/lib/notifications/operationalCopy.mjs';
 import { ALERT_OWNER_ID, routeOperationalPushRows, routeQueuedOperationalPushes } from '../src/lib/push/operational-push-routing.mjs';
 
 function load(path, modules) {
@@ -88,6 +89,7 @@ function fixture(count = 1, recipientId = 'recipient') {
         '../../../src/lib/push/satellite-award-messages.mjs': { dispatchSatelliteAwardMessages: async () => ({ sent: 0, skipped: 0, deferred: 0 }) },
         '../../../src/lib/email/weeklyRakeback.mjs': { deliverWeeklyRakebackEmails: async () => ({ sent: 0, unconfirmed: 0 }) },
         '../../../src/lib/push/homeGameEmail.mjs': { deliverHomeGameAlertEmails: async () => ({ sent: 0, unconfirmed: 0 }) },
+        '../../../src/lib/home-games/savedSearchAlerts.mjs': { sweepSavedSearchAlerts: async () => ({ paused: false, claimed: 0, checked: 0, alerted: 0, failed: 0, skipped: 0 }) },
         '../../../src/lib/push/clubJoinEmail.mjs': { deliverClubJoinEmails: async () => ({ sent: 0, unconfirmed: 0 }) },
         '../../../src/lib/notifications/deliveryPolicy.mjs': deliveryPolicy,
         '../../../src/lib/supabaseServerClient': { createClient: () => db },
@@ -113,6 +115,7 @@ function fixture(count = 1, recipientId = 'recipient') {
         '../../../src/lib/push/sms-backup.mjs': { dispatchNoticeSmsBackups: async () => ({ candidates: 0 }) },
         '../../../src/lib/push/push-digest.mjs': pushDigest,
         '../../../src/lib/push/push-actions.mjs': pushActions,
+        '../../../src/lib/notifications/operationalCopy.mjs': operationalCopy,
     });
     const run = async () => {
         const res = { code: 0, body: null, status(n) { this.code = n; return this; }, json(body) { this.body = body; return this; } };

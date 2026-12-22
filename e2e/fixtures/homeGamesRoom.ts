@@ -51,6 +51,10 @@ export class HomeGamesRoom {
   changes: Change[] = [];
   /** A change the server applied but whose answer never reached the phone. */
   loseNextAnswer = false;
+  /** Saved searches per account, as the database functions keep them. */
+  savedSearches = new Map<string, { id: string; name: string; value: any; seen: string[]; alerts: boolean; hasLocation: boolean; alertedAt: null }[]>();
+  /** The staff switch for saved search alerts. */
+  savedSearchAlertsPaused = false;
   private links = new Map<BrowserContext, Link>();
   private publicApi: Server | null = null;
 
@@ -192,7 +196,37 @@ export class HomeGamesRoom {
       games: [{ id: GAME_ID, title: 'Friday Night Holdem', scheduled_date: this.date, status: 'scheduled' }],
     };
     if (name === 'rpc_hg_list_tournaments') return [];
+    if (name === 'hg_my_saved_searches' || name === 'hg_save_search' || name === 'hg_import_saved_searches' || name === 'hg_remove_saved_search'
+      || name === 'hg_mark_saved_search_seen' || name === 'hg_set_saved_search_alerts') return this.saved(viewer, name, args);
     return null;
+  }
+
+  /** The saved search functions: every call answers with the account's whole list. */
+  private saved(viewer: string, name: string, args: any) {
+    const list = this.savedSearches.get(viewer) || [];
+    this.savedSearches.set(viewer, list);
+    const radius = (value: any) => value?.filters?.radius != null && value.filters.radius !== '' && value.filters.radius !== 'Any';
+    let imported: number | undefined;
+    if (name === 'hg_save_search') {
+      const old = list.find((s) => s.name === args.p_name);
+      if (old) Object.assign(old, { value: args.p_value, seen: args.p_seen });
+      else list.unshift({ id: randomUUID(), name: args.p_name, value: args.p_value, seen: args.p_seen, alerts: false, hasLocation: false, alertedAt: null });
+    }
+    if (name === 'hg_import_saved_searches') {
+      imported = 0;
+      for (const item of args.p_items) if (list.length < 8 && !list.some((s) => s.name === item.name)) {
+        list.push({ id: randomUUID(), name: item.name, value: item.value, seen: item.events, alerts: false, hasLocation: false, alertedAt: null });
+        imported += 1;
+      }
+    }
+    if (name === 'hg_remove_saved_search') list.splice(0, list.length, ...list.filter((s) => s.id !== args.p_id));
+    const target = list.find((s) => s.id === args.p_id);
+    if (name === 'hg_mark_saved_search_seen' && target) target.seen = [...new Set([...args.p_seen, ...target.seen])];
+    if (name === 'hg_set_saved_search_alerts' && target) {
+      target.alerts = args.p_on === true;
+      target.hasLocation = target.alerts && radius(target.value) && args.p_lat != null;
+    }
+    return { limit: 8, alertsPaused: this.savedSearchAlertsPaused, searches: list, ...(imported == null ? {} : { imported }) };
   }
 
   private async answer(link: Link, route: Route, origin: string) {

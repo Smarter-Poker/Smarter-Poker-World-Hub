@@ -77,6 +77,10 @@ export default async function handler(req, res) {
       }
     } catch { /* non-blocking map fallback */ }
   }
+  // Every Meta Lead Ad defaults to 25 Promo Chips unless explicitly classified as ticket35 (Dan 2026-12-21).
+  if (!offerType) {
+    offerType = 'chips25';
+  }
 
   const rawLeadCandidateTop = body.leadgenId ?? body.leadgen_id ?? body.leadId;
   const rawLeadIdTop = (typeof rawLeadCandidateTop === 'string' || typeof rawLeadCandidateTop === 'number')

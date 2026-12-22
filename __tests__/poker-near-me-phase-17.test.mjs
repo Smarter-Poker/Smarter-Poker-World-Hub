@@ -481,8 +481,11 @@ test('home game night filters combine with privacy-scoped enrichment on every pa
   const text = await source('src/components/home-games/NightDirectory.jsx');
   const helpers = text.slice(text.indexOf('export async function nightDetails'), text.indexOf('export function useNightDirectory'));
   // browseGames filters amenities and styles through the shared multi-select predicate.
-  const { matchesListingChoices } = await import('../src/lib/home-games/amenityFilters.mjs');
-  const { browseGames, nightDetails } = new Function('idBatches','matchesListingChoices',helpers.replaceAll('export ', '') + ';return {browseGames,nightDetails}')(idBatches,matchesListingChoices);
+  // 2026-12-22: it lives in the matcher the directory and the saved search alerts
+  // share, and the directory re-exports it; this runs the real one.
+  const { browseGames } = await import('../src/lib/home-games/savedSearchMatch.mjs');
+  assert.match(text, /export \{ listingFields, browseGames \};/);
+  const { nightDetails } = new Function('idBatches',helpers.replaceAll('export ', '') + ';return {nightDetails}')(idBatches);
   const rows = Array.from({ length: 101 }, (_, i) => ({ id: 'g' + i, distance_mi: i }));
   Object.assign(rows[100], { variant: 'plo', stakes: '5/10', format: 'cash', requires_approval: false,
     frequency: 'weekly', page_verified: true, next_game_date: '2027-01-03', next_game_time: '18:00:00',

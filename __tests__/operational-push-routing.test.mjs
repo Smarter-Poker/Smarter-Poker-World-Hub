@@ -1,4 +1,5 @@
 import { mayDeliverNotification, isRoutedToProductionAlerts } from '../src/lib/notifications/deliveryPolicy.mjs';
+import { formatNotificationDisplayText } from '../src/lib/notifications/operationalCopy.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -101,9 +102,10 @@ function recorder(options = {}) {
 // Load the actual entrypoint body, replacing only external imports. This
 // executes its branching/ordering, not a copied routing implementation.
 function entrypoint(path, exported, dependencies) {
-  dependencies = { mayDeliverNotification, isRoutedToProductionAlerts,
+  dependencies = { mayDeliverNotification, isRoutedToProductionAlerts, formatNotificationDisplayText,
     deliverWeeklyRakebackEmails: async () => ({ sent: 0, unconfirmed: 0 }),
     deliverHomeGameAlertEmails: async () => ({ sent: 0, unconfirmed: 0 }),
+    sweepSavedSearchAlerts: async () => ({ paused: false, claimed: 0, checked: 0, alerted: 0, failed: 0, skipped: 0 }),
     deliverClubJoinEmails: async () => ({ sent: 0, unconfirmed: 0 }),
     dispatchSatelliteAwardMessages: async () => ({ sent: 0, skipped: 0, deferred: 0 }),
     dispatchNoticeSmsBackups: async () => ({ candidates: 0 }),

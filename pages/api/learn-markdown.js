@@ -1,4 +1,5 @@
 import { getLesson, LEARN_CATEGORIES, CATEGORY_INTROS, LESSONS } from '../../src/content/learn/lessons.js';
+import { renderPlayerGuideMarkdown } from '../../src/content/learn/playerGuides.mjs';
 import { categoryAnchor, learnCategoryPath, lessonPath } from '../../src/lib/learn/learnSite.js';
 import {
   getStartingHand,
@@ -93,6 +94,14 @@ export default function handler(req, res) {
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.setHeader('Vary', 'Accept');
     return res.status(200).send(md);
+  }
+
+  const guide = renderPlayerGuideMarkdown(String(slug));
+  if (guide) {
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Vary', 'Accept');
+    return res.status(200).send(guide);
   }
 
   const lesson = getLesson(String(slug));

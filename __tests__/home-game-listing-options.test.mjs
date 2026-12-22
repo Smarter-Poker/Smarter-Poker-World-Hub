@@ -47,9 +47,13 @@ test('the editor, the directory and discover read the one module', () => {
   assert.doesNotMatch(read('src/components/home-games/HomeListing.jsx'), /parking: 'Parking'/);
   const dir = read('src/components/home-games/NightDirectory.jsx');
   assert.match(dir, /from '\.\.\/\.\.\/lib\/home-games\/listingOptions\.mjs'/);
-  assert.match(dir, /prefs\.serverIds \? !prefs\.serverIds\.has\(String\(row\.id\)\) : !matchesListingChoices/);
-  const api = read('pages/api/public/home-games/discover.js');
-  assert.match(api, /parseListingFilters\(\{ amenities: req\.query\.amenities, styles: req\.query\.styles \}\)/);
+  // 2026-12-22: browseGames lives in the matcher the directory and the saved
+  // search alerts share; discovery's core lives in discoverServer.mjs, which
+  // the route answers with and the alert sweep calls in-process.
+  assert.match(read('src/lib/home-games/savedSearchMatch.mjs'), /prefs\.serverIds \? !prefs\.serverIds\.has\(String\(row\.id\)\) : !matchesListingChoices/);
+  assert.match(read('pages/api/public/home-games/discover.js'), /await discoverHomeGames\(getSupabase, req\.query\)/);
+  const api = read('src/lib/home-games/discoverServer.mjs');
+  assert.match(api, /parseListingFilters\(\{ amenities: params\.amenities, styles: params\.styles \}\)/);
   assert.match(api, /const amenities = LISTING_KEYS/);
   assert.doesNotMatch(api, /'parking', 'food'/);
   assert.match(read('src/components/poker-near-me/lobby/PodHomeGames.jsx'), /useNightDirectory\(podHomeGames, userId, undefined, discoverQuery\)/);

@@ -799,12 +799,16 @@ export default function VerifyPhonePage() {
                 : VIP_MONTHLY_PURCHASE_PATH;
             window.location.assign(vipUrl);
         }
+        else if (emailOfferUnlocked?.playUrl) window.location.replace(emailOfferUnlocked.playUrl);
+        else if (result?.adOffer?.success && (result.adOffer.status === 'auto_issued' || result.adOffer.status === 'already_issued')) {
+            window.location.replace(result.adOffer.playUrl || '/hub/club-arena/?welcome=chips');
+        }
         else if (wheelPath) window.location.replace(wheelPath);
         else if (nextPath && nextPath.startsWith('/hub/club-arena/invite/')) window.location.replace(nextPath);
         else if (promoChips > 0) window.location.replace('/hub/club-arena/?welcome=chips');
         else if (nextPath) window.location.replace(nextPath);
         else router.replace(fromRewards ? '/hub/new-player-rewards' : '/hub');
-    }, [router, nextPath, promoChips, choice, wheelPath, fromRewards]);
+    }, [router, nextPath, promoChips, choice, wheelPath, fromRewards, emailOfferUnlocked, result]);
 
     const adOfferResult = result?.adOffer || null;
     const waitingEmailForAdOffer = Boolean(

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getAuthUser } from '../authUtils';
 import { getVerifiedCheckoutAuthorization } from './checkoutAuthorization';
 import { parseVipIntroCatalogOffer, parseVipIntroOfferStatus, vipIntroPromptCopy, vipIntroPromptState } from './vipIntroPrompt.mjs';
@@ -149,7 +149,33 @@ export function useVipIntroOffer(accountId, { enabled = true, sync = false } = {
   const menuOffer = current ? state.menuOffer : null;
   const checkoutOpensAt = current ? state.checkoutOpensAt : null;
   const bankrollChallenge = current ? state.bankrollChallenge : null;
-  return { eligible, reason, bankrollChallenge, phoneOffer, menuOffer, checkoutOpensAt, loaded: current, publicOffer, display: accountId ? eligible === true : publicOffer === true, refresh };
+  const display = accountId ? eligible === true : publicOffer === true;
+  return useMemo(
+    () => ({
+      eligible,
+      reason,
+      bankrollChallenge,
+      phoneOffer,
+      menuOffer,
+      checkoutOpensAt,
+      loaded: current,
+      publicOffer,
+      display,
+      refresh,
+    }),
+    [
+      eligible,
+      reason,
+      bankrollChallenge,
+      phoneOffer,
+      menuOffer,
+      checkoutOpensAt,
+      current,
+      publicOffer,
+      display,
+      refresh,
+    ]
+  );
 }
 
 /**

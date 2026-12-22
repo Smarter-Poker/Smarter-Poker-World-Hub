@@ -247,6 +247,9 @@
 .task[open] summary::after { content: '\2212'; }
 .task summary:focus-visible, .task a:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
 .task ol { display: grid; gap: 8px; margin: 0; padding: 2px 16px 0 38px; color: #e2edf8; font: 400 16px/1.35 Inter, system-ui, sans-serif; }
+/* The site resets every list; these steps are an order, so keep the numbers. */
+.directory .task ol { list-style: decimal; }
+.directory .task ol li { display: list-item; list-style: inherit; }
 .task div { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 14px; }
 .task div button { min-height: 44px; padding: 0 18px; border: 1px solid #bde5ff; border-radius: 8px; background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba); color: #fff; font: 700 16px/1.1 Inter, system-ui, sans-serif; }
 .task a { display: inline-flex; align-items: center; min-height: 44px; color: #86daff; font: 650 15px/1.2 Inter, system-ui, sans-serif; }

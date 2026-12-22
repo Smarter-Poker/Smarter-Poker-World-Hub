@@ -2683,6 +2683,30 @@
       "sha256": "06a73685eeebaf4740ddb2818ddae6c62c4794be5c96dca519af9baf706a02ee",
       "installedVersion": "20261222041251",
       "installedName": "hub_navigation_daily_counts"
+    },
+    {
+      "path": "supabase/migrations/20261222011757_home_game_saved_searches_schema.sql",
+      "sha256": "859f4450b545914ea9d2758b56cf4e74f652f05d7fed44375c34159a48f7c60f",
+      "installedVersion": "20261222011757",
+      "installedName": "home_game_saved_searches_schema"
+    },
+    {
+      "path": "supabase/migrations/20261222012124_home_game_saved_search_alerts.sql",
+      "sha256": "aea29139fd01b9c7b94f4a108395eea4a783b9a3b4820fe0de717651b5a04509",
+      "installedVersion": "20261222012124",
+      "installedName": "home_game_saved_search_alerts"
+    },
+    {
+      "path": "supabase/migrations/20261222143556_classify_and_resolve_all_remaining_operational_alert_sources.sql",
+      "sha256": "e346f0734ec2784ccbe0bb1ae1621c3356683d772a0a55725cd0ffedf36b921a",
+      "installedVersion": "20261222143556",
+      "installedName": "classify_and_resolve_all_remaining_operational_alert_sources"
+    },
+    {
+      "path": "supabase/migrations/20261222144131_unify_signup_bonus_iap_dispute_gift_and_subxact_hardening.sql",
+      "sha256": "2225c53127e89d84d5fed9f0421898cb2c52f0594a4b2c4406ed9e695df1dab1",
+      "installedVersion": "20261222144131",
+      "installedName": "unify_signup_bonus_iap_dispute_gift_and_subxact_hardening"
     }
   ]
 }

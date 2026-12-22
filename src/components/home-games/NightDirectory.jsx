@@ -2,35 +2,16 @@ import VerifiedHostBadge from './VerifiedHostBadge';
 import { idBatches } from '../../lib/inBatches.mjs';
 import { LISTING_AMENITIES as listingAmenities, LISTING_STYLES as listingStyles, listingFilterParams } from '../../lib/home-games/listingOptions.mjs';
 import React, { useEffect, useState } from 'react';
-import { playerSchedule } from '../../lib/home-games/playerSchedule.mjs';
-import { matchesListingChoices, selectedKeys, toggleKey } from '../../lib/home-games/amenityFilters.mjs';
+import { selectedKeys, toggleKey } from '../../lib/home-games/amenityFilters.mjs';
+// What a search asks discovery for, which games match it and how a match is
+// fingerprinted are defined once, for this screen and for the server's saved
+// search alerts alike.
+import { listingFields, browseGames, matchFingerprints, alertBlocker, searchUsesLocation, SAVED_SEARCH_LIMIT, SAVED_SEARCH_NAME_MAX } from '../../lib/home-games/savedSearchMatch.mjs';
+import { listSavedSearches, saveSearch, removeSavedSearch, markSavedSearchSeen, setSavedSearchAlerts, importDeviceSearches, savedSearchError } from '../../lib/home-games/savedSearchStore.mjs';
+import { pausedMessage } from '../../lib/home-games/featureSwitches.mjs';
 import { LobbyPodAction, LobbyPodPanel, LobbyPodField } from '../poker-near-me/lobby/LobbyPodConsole';
 
-export function listingFields(g) {
-  return {
-    page_verified: g.page_verified,
-    host_verified: g.host_verified === true,
-    amenities: g.amenities || [],
-    confirmed: g.host_confirmed,
-    welcoming: g.new_players_welcome,
-    requires_approval: g.requires_approval,
-    frequency: g.frequency,
-    variant: g.next_game_type || g.default_game_type,
-    stakes: g.next_game_stakes || g.default_stakes,
-    format: g.next_game_format,
-    next_game_format: g.next_game_format,
-    next_game_structure: g.next_game_structure,
-    next_game_starting_stack: g.next_game_starting_stack,
-    next_game_time: g.next_game_time,
-    next_game_zone: g.next_game_zone,
-    next_game_date: g.next_game_date || null,
-    start: g.next_game_date ? playerSchedule([{ status: 'scheduled', scheduled_date: g.next_game_date,
-      start_time: g.next_game_time, timezone: g.next_game_zone }])[0].start : null,
-    next_game_title: g.next_game_title || null,
-    next_game_seats_left: g.next_game_rsvp_closed ? null : g.next_game_seats_left ?? null,
-    distance_mi: g.distance_miles ?? null,
-  };
-}
+export { listingFields, browseGames };
 
 // Only public venue-shaped rows go to the shared map. Personal results stay
 // in this mounted pod, bound to both the caller and this particular search.
@@ -45,41 +26,6 @@ export async function nightDetails(client, rows) {
     }
   }
   return details;
-}
-
-export function browseGames(rows, details, prefs, now = Date.now()) {
-  const games = [];
-  for (const row of rows) {
-    const personal = details[row.id];
-    const live = personal?.live === true;
-    const friends = personal?.friends || 0;
-    const soon = row.start != null && row.start >= now && row.start <= now + 3 * 3600000;
-    const recurring = ['daily', 'weekly', 'biweekly', 'monthly'].includes(row.frequency);
-    const day = row.next_game_date ? new Date(row.next_game_date + 'T12:00Z').getUTCDay() : -1;
-    if ((prefs.day && Number(prefs.day) !== day)
-      || (prefs.start && (!row.next_game_time || row.next_game_time.slice(0, 5) < prefs.start))
-      || (prefs.format && prefs.format !== row.format)
-      || (prefs.variant && row.variant !== prefs.variant)
-      || (prefs.stakes && row.stakes !== prefs.stakes)
-      || (prefs.inviteOnly && !row.amenities?.includes('invite_only'))
-      || (prefs.invite && !row.amenities?.includes('invite'))
-      || (prefs.serverIds ? !prefs.serverIds.has(String(row.id)) : !matchesListingChoices(row.amenities, prefs))
-      || (prefs.welcoming && !row.welcoming) || (prefs.confirmed && !row.confirmed)
-      || (prefs.entry === 'instant' && row.requires_approval !== false)
-      || (prefs.entry === 'approval' && !row.requires_approval)
-      || (prefs.open && !(row.next_game_seats_left > 0))
-      || (prefs.now && !live) || (prefs.soon && !soon) || (prefs.verified && !row.page_verified)
-      || (prefs.recurring && !recurring) || (prefs.friends && !friends)) continue;
-    const rank = (friends ? 16 : 0) + (live ? 8 : 0) + (soon ? 4 : 0)
-      + (row.next_game_seats_left > 0 ? 2 : 0) + (row.page_verified ? 1 : 0);
-    games.push({ row, live, friends, soon, recurring, rank, member: personal?.member });
-  }
-  return games.sort((a, b) => {
-    if (prefs.sort === 'preserve') return 0;
-    if (prefs.sort === 'start') return (a.row.start ?? Infinity) - (b.row.start ?? Infinity);
-    if (prefs.sort !== 'distance' && a.rank !== b.rank) return b.rank - a.rank;
-    return (a.row.distance_mi ?? Infinity) - (b.row.distance_mi ?? Infinity);
-  });
 }
 
 // Amenity and style choices are applied by the discover API (amenities=ALL,
@@ -236,59 +182,135 @@ export function NightBadges({ game, onCamera, compact = false }) {
   );
 }
 
-// Searches stay on the signed-in player's device. Store filter choices and
-// public event fingerprints only, never location fixes or friend identities.
-export function SavedHomeSearch({ userId, value, rows, loading, restore }) {
-  const key = 'pnm.home.saved.v1.' + userId;
+// Searches are saved to the signed-in player's account, so they follow the
+// player to every device and the server can alert on them. A search stores
+// filter choices and public event fingerprints only, never friend identities.
+// No location is stored with a search, with one exception the player opts in
+// to on this screen: alerts for a radius search keep a coarse point (two
+// decimals), deleted when alerts are turned off or the search is removed.
+// Searches a device kept before 2026-12-22 are moved to the account once.
+export function SavedHomeSearch({ userId, value, rows, loading, restore, location = null, openId = null }) {
   const [saved, setSaved] = useState([]);
+  const [paused, setPaused] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [name, setName] = useState('');
+  const [asking, setAsking] = useState(null);
+  const [opened, setOpened] = useState(null);
+  const show = (result, message) => {
+    setSaved(result.searches);
+    setPaused(result.alertsPaused);
+    if (message != null) setNote(message);
+  };
   useEffect(() => {
+    let stale = false;
+    setReady(false);
+    async function load() {
+      try {
+        const { supabase } = await import('../../lib/supabase');
+        const { getAuthUserId } = await import('../../lib/authUtils');
+        if (stale) return;
+        if (getAuthUserId() !== userId) throw new Error('Session Changed');
+        let result = await listSavedSearches(supabase);
+        let message = '';
+        try {
+          const moved = await importDeviceSearches(supabase, localStorage, userId);
+          if (moved) {
+            result = moved;
+            if (moved.imported > 0) message = 'Searches From This Device Were Moved To Your Account.';
+          }
+        } catch { message = 'Searches On This Device Could Not Be Moved Yet. They Will Be Tried Again.'; }
+        if (stale || getAuthUserId() !== userId) return;
+        show(result, message);
+        setReady(true);
+      } catch (error) {
+        if (!stale) setNote(savedSearchError(error));
+      }
+    }
+    void load();
+    return () => { stale = true; };
+  }, [userId]);
+  // One request at a time; the screen shows what the account stored, or says why not.
+  async function run(work, message) {
+    if (busy || !ready) return false;
+    setBusy(true);
     try {
-      const stored = JSON.parse(localStorage.getItem(key) || '[]');
-      if (!Array.isArray(stored)) throw new Error('Invalid Searches');
-      const entries = stored.filter(({ name, value, events } = {}) => typeof name === 'string'
-        && typeof value?.search === 'string' && typeof value.sortBy === 'string'
-        && ['gameType', 'selectedState', 'format'].every(k => typeof value.filters?.[k] === 'string')
-        && ['string', 'number'].includes(typeof value.filters.radius)
-        && value.prefs && typeof value.prefs === 'object' && !Array.isArray(value.prefs)
-        && Object.values(value.prefs).every(v => ['string', 'boolean'].includes(typeof v))
-        && Array.isArray(events) && events.every(v => typeof v === 'string'));
-      setSaved(entries.slice(0, 8));
-    } catch { setNote('Saved Searches Are Unavailable On This Device.'); }
-  }, [key]);
-  function write(list) {
-    try {
-      localStorage.setItem(key, JSON.stringify(list));
-      setSaved(list);
-      setNote('Saved Searches Updated On This Device.');
-      setName('');
-    } catch { setNote('Could Not Update Device Storage.'); }
+      const { supabase } = await import('../../lib/supabase');
+      show(await work(supabase), message);
+      return true;
+    } catch (error) {
+      setNote(savedSearchError(error));
+      return false;
+    } finally { setBusy(false); }
   }
-  const events = rows.map(row => [row.id, row.next_game_date, row.next_game_time, row.next_game_seats_left > 0].join(':'));
+  // An alert that covers several games links here with the search to open.
+  useEffect(() => {
+    if (!ready || !openId || opened === openId) return;
+    setOpened(openId);
+    const target = saved.find(s => s.id === openId);
+    if (!target) { setNote('That Search Is No Longer Saved.'); return; }
+    restore(target.value);
+    setName(target.name);
+  }, [ready, openId, opened, saved]);
+  const events = matchFingerprints(rows);
   const current = saved.find(s => JSON.stringify(s.value) === JSON.stringify(value));
-  const known = new Set(current?.events);
+  const known = new Set(current?.seen);
   const changes = current && !loading ? events.filter(e => !known.has(e)).length : 0;
+  function setAlerts(search, on) {
+    setAsking(null);
+    if (!on) {
+      void run(db => setSavedSearchAlerts(db, search, false, null),
+        search.hasLocation ? 'Alerts Are Off For This Search And Its Approximate Location Was Deleted.' : 'Alerts Are Off For This Search.');
+      return;
+    }
+    const blocker = alertBlocker(search.value, location);
+    if (blocker === 'personal') { setNote('Friends Attending And Playing Now Filters Cannot Be Alerted. Remove Them From The Search First.'); return; }
+    if (blocker === 'location') { setNote('Enable Location To Alert On A Radius Search. A State Or City Search Can Be Alerted Without Location.'); return; }
+    if (blocker) { setNote('That Search Cannot Be Alerted.'); return; }
+    // A radius search needs a rough location: say so before anything is stored.
+    if (searchUsesLocation(search.value)) { setNote(''); setAsking(search.id); return; }
+    void run(db => setSavedSearchAlerts(db, search, true, null), 'You Will Be Alerted About New Matches With An Open Seat.');
+  }
   return <LobbyPodPanel as="div">
     <details>
       <summary className="cursor-pointer py-3 font-semibold">Saved Searches ({saved.length})</summary>
-      <p>Open A Search To Check For New Games, Changed Starts And Seat Availability. Searches Stay On This Device.</p>
-      {saved.map(s => <div className="pnm-lobby-pod__actions py-1" key={s.name}>
-        <LobbyPodAction onClick={() => { restore(s.value); setName(s.name); setNote(''); }}>{s.name}</LobbyPodAction>
-        <LobbyPodAction variant="secondary" aria-label={'Remove ' + s.name} onClick={() => write(saved.filter(a => a !== s))}>Remove</LobbyPodAction>
+      <p>Open A Search To Check For New Games, Changed Starts And Seat Availability. Searches Are Saved To Your Account And Follow You To Every Device. Alerts Follow Your New Home Games Notification Setting.</p>
+      {paused && <p role="status">{pausedMessage('saved_search_alerts')}</p>}
+      {saved.map(s => <div className="py-1" key={s.id}>
+        <div className="pnm-lobby-pod__actions">
+          <LobbyPodAction onClick={() => { restore(s.value); setName(s.name); setNote(''); }}>{s.name}</LobbyPodAction>
+          <LobbyPodAction variant="secondary" disabled={busy} aria-label={'Remove ' + s.name}
+            onClick={() => { setAsking(null); void run(db => removeSavedSearch(db, s.id), 'Saved Searches Updated On Your Account.'); }}>Remove</LobbyPodAction>
+        </div>
+        <label className="flex min-h-[44px] items-center gap-2">
+          <input type="checkbox" role="switch" checked={s.alerts} disabled={busy || !ready || (paused && !s.alerts)}
+            aria-label={'Alert Me About New Matches For ' + s.name}
+            onChange={e => setAlerts(s, e.target.checked)} />
+          <span>Alert Me About New Matches</span>
+        </label>
+        {s.alerts && s.hasLocation && <p>Alerts For This Search Use An Approximate Location Stored With It. Turning Alerts Off Deletes It.</p>}
+        {asking === s.id && <div role="group" aria-label="Approximate Location For Alerts">
+          <p>This Search Uses A Radius. To Alert You, An Approximate Location, Rounded To About One Mile, Will Be Stored With This Search. It Is Deleted When You Turn Alerts Off Or Remove The Search.</p>
+          <div className="pnm-lobby-pod__actions">
+            <LobbyPodAction disabled={busy} onClick={() => { setAsking(null);
+              void run(db => setSavedSearchAlerts(db, s, true, location), 'You Will Be Alerted About New Matches With An Open Seat.'); }}>Store Approximate Location And Alert Me</LobbyPodAction>
+            <LobbyPodAction variant="secondary" onClick={() => setAsking(null)}>Cancel</LobbyPodAction>
+          </div>
+        </div>}
       </div>)}
       <LobbyPodField label="Search Name" icon="search">
-        <input maxLength={40} value={name} onChange={e => setName(e.target.value)} />
+        <input maxLength={SAVED_SEARCH_NAME_MAX} value={name} onChange={e => setName(e.target.value)} />
       </LobbyPodField>
-      <LobbyPodAction disabled={loading || !name.trim()} onClick={() => {
-        const others = saved.filter(s => s.name !== name.trim());
-        if (others.length >= 8) { setNote('Remove A Search Before Saving Another.'); return; }
-        write([{ name: name.trim(), value, events }, ...others]);
+      <LobbyPodAction disabled={loading || busy || !ready || !name.trim()} onClick={() => {
+        const wanted = name.trim();
+        if (!saved.some(s => s.name === wanted) && saved.length >= SAVED_SEARCH_LIMIT) { setNote('Remove A Search Before Saving Another.'); return; }
+        void run(db => saveSearch(db, wanted, value, events), 'Saved Searches Updated On Your Account.').then(ok => { if (ok) setName(''); });
       }}>{saved.some(s => s.name === name.trim()) ? 'Update Search' : 'Save Search'}</LobbyPodAction>
       {note && <p role="status">{note}</p>}
     </details>
     {changes > 0 && <div role="status">{changes} New Or Updated Matches
-      <LobbyPodAction onClick={() => write(saved.map(s => s === current ? { ...s, events } : s))}>Mark Seen</LobbyPodAction>
+      <LobbyPodAction disabled={busy} onClick={() => { void run(db => markSavedSearchSeen(db, current.id, events), ''); }}>Mark Seen</LobbyPodAction>
     </div>}
   </LobbyPodPanel>;
 }

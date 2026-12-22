@@ -5,7 +5,21 @@ const ALLOWED_TYPES = new Set(['cash', 'tournament', 'slots', 'sports']);
 
 const responseCache = new Map();
 const inFlightRequests = new Map();
+const dependentInvalidators = new Set();
 let cacheGeneration = 0;
+
+export function getVideoLibraryCatalogCacheGeneration() {
+    return cacheGeneration;
+}
+
+export function registerVideoLibraryCatalogCacheInvalidator(fn) {
+    if (typeof fn === 'function') {
+        dependentInvalidators.add(fn);
+    }
+    return () => {
+        dependentInvalidators.delete(fn);
+    };
+}
 
 function deepCloneCatalogValue(value) {
     if (value === null || typeof value !== 'object') return value;
@@ -130,6 +144,13 @@ export function invalidateVideoLibraryCatalogCache() {
     cacheGeneration += 1;
     responseCache.clear();
     inFlightRequests.clear();
+    for (const fn of dependentInvalidators) {
+        try {
+            fn();
+        } catch {
+            // Best-effort clear of dependent L1 video caches
+        }
+    }
 }
 
 export function getVideoLibraryCatalogCacheSize() {

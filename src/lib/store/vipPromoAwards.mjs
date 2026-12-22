@@ -391,47 +391,48 @@ export async function resolvePaidVipWebhookAlerts({
 
   try {
     const ids = new Set();
-    if (validInvoice) {
-      const byInvoice = await findOpen({
-        source: VIP_WEBHOOK_ALERT_SOURCE,
-        alertname: VIP_WEBHOOK_UNCONFIRMED_ALERT,
-        field: 'invoice_id',
-        value: validInvoice,
-      });
-      for (const id of byInvoice) ids.add(id);
-    }
-    if (validEvent) {
-      const byEvent = await findOpen({
-        source: VIP_WEBHOOK_ALERT_SOURCE,
-        alertname: VIP_WEBHOOK_UNCONFIRMED_ALERT,
-        field: 'event_id',
-        value: validEvent,
-      });
-      for (const id of byEvent) ids.add(id);
-    }
-    const openIds = [...ids].sort((a, b) => a - b);
+    const openByInvoice = validInvoice
+      ? await findOpen({
+          source: VIP_WEBHOOK_ALERT_SOURCE,
+          alertname: VIP_WEBHOOK_UNCONFIRMED_ALERT,
+          field: 'invoice_id',
+          value: validInvoice,
+        })
+      : [];
+    const openByEvent = validEvent
+      ? await findOpen({
+          source: VIP_WEBHOOK_ALERT_SOURCE,
+          alertname: VIP_WEBHOOK_UNCONFIRMED_ALERT,
+          field: 'event_id',
+          value: validEvent,
+        })
+      : [];
+    const openIds = [...new Set([...openByInvoice, ...openByEvent])].sort((a, b) => a - b);
     if (!openIds.length) return [];
 
+    const paymentKey = validInvoice || validEvent;
     const firingKey = alertEventKey({
       source: VIP_WEBHOOK_ALERT_SOURCE,
       alertname: VIP_WEBHOOK_UNCONFIRMED_ALERT,
-      payment: validInvoice || validEvent,
+      payment: paymentKey,
     });
-    return await record([{
-      source: VIP_WEBHOOK_ALERT_SOURCE,
-      alertname: VIP_WEBHOOK_UNCONFIRMED_ALERT,
-      severity: 'info',
-      status: 'resolved',
-      event_key: `${firingKey}:resolved`,
-      payload: {
-        ...(validInvoice ? { invoice_id: validInvoice } : {}),
-        ...(validEvent ? { resolved_by_event_id: validEvent } : {}),
-        resolves: firingKey,
-        resolves_event_ids: openIds,
-        resolved_at: new Date(nowMs).toISOString(),
-        summary: `VIP payment ${validInvoice || validEvent} membership and reward receipts verified settled.`,
+    return await record([
+      {
+        source: VIP_WEBHOOK_ALERT_SOURCE,
+        alertname: VIP_WEBHOOK_UNCONFIRMED_ALERT,
+        severity: 'info',
+        status: 'resolved',
+        event_key: `${firingKey}:resolved`,
+        payload: {
+          ...(validInvoice ? { invoice_id: validInvoice } : {}),
+          ...(validEvent ? { resolved_by_event_id: validEvent } : {}),
+          resolves: firingKey,
+          resolves_event_ids: openIds,
+          resolved_at: new Date(nowMs).toISOString(),
+          summary: `VIP payment ${paymentKey} membership and reward receipts verified settled.`,
+        },
       },
-    }]);
+    ]);
   } catch (err) {
     log('[vip-promo] failed to record VIP operational alert resolution:', err?.message || err);
     return [];
@@ -524,10 +525,14 @@ export async function recordVipPromoReversal(supabase, stripe, chargeRef, event,
   return data;
 }
 
+export function isDisputeFavorableClosure(status) {
+  return ['won', 'warning_closed', 'prevented'].includes(String(status || ''));
+}
+
 export async function reconcileWonVipPromoDispute(supabase, reversal, eventType) {
   if (eventType !== 'charge.dispute.closed') return false;
   if (!reversal || typeof reversal !== 'object') return false;
-  if (!['won', 'warning_closed', 'prevented'].includes(reversal.reviewStatus)) return false;
+  if (!isDisputeFavorableClosure(reversal.reviewStatus)) return false;
   if (!reversal.invoiceId || !reversal.subscriptionId || !reversal.chargeId) return false;
   if (typeof supabase?.rpc !== 'function') return false;
   const { data, error } = await supabase.rpc('fn_sp_vip_promo_payment_reversed', {
@@ -555,27 +560,46 @@ export async function canCoalesceSettledVipWebhookBurst(supabase, event) {
 
   if (type === 'customer.subscription.created' || type === 'customer.subscription.updated') {
     if (obj.status !== 'active' || typeof obj.cancel_at_period_end !== 'boolean') return null;
-    if (obj.metadata?.venue_id || obj.metadata?.plan_switch_request_id) return null;
+    if (obj.metadata?.venue_id || obj.metadata?.commander_tier || obj.metadata?.app === 'club_commander'
+        || obj.metadata?.app === 'club_commander_member_plan' || obj.metadata?.plan_switch_request_id) {
+      return null;
+    }
     subscriptionId = objectId(obj);
     customerId = objectId(obj.customer);
     invoiceId = objectId(obj.latest_invoice);
-    if (!Number.isSafeInteger(obj.current_period_start) || !Number.isSafeInteger(obj.current_period_end)) return null;
-    expectedPeriodStartMs = obj.current_period_start * 1000;
-    expectedPeriodEndMs = obj.current_period_end * 1000;
+    const singleItem = Array.isArray(obj.items?.data) && obj.items.data.length === 1 ? obj.items.data[0] : null;
+    const periodStart = Number.isSafeInteger(obj.current_period_start)
+      ? obj.current_period_start
+      : singleItem?.current_period_start;
+    const periodEnd = Number.isSafeInteger(obj.current_period_end)
+      ? obj.current_period_end
+      : singleItem?.current_period_end;
+    if (!Number.isSafeInteger(periodStart) || !Number.isSafeInteger(periodEnd)) return null;
+    expectedPeriodStartMs = periodStart * 1000;
+    expectedPeriodEndMs = periodEnd * 1000;
     expectedCancelAtPeriodEnd = obj.cancel_at_period_end;
   } else if (type === 'invoice.payment_succeeded') {
-    if (obj.status !== 'paid' || obj.paid !== true || !Number.isSafeInteger(obj.amount_paid) || obj.amount_paid <= 0) {
+    if (obj.status !== 'paid' || obj.paid === false || !Number.isSafeInteger(obj.amount_paid) || obj.amount_paid <= 0) {
       return null;
     }
-    const meta = obj.parent?.subscription_details?.metadata || obj.subscription_details?.metadata;
-    if (meta?.venue_id || meta?.plan_switch_request_id) return null;
-    subscriptionId = objectId(obj.subscription || obj.parent?.subscription_details?.subscription);
+    const meta = {
+      ...(obj.subscription_details?.metadata || {}),
+      ...(obj.parent?.subscription_details?.metadata || {}),
+      ...(obj.metadata || {}),
+    };
+    if (meta.venue_id || meta.commander_tier || meta.app === 'club_commander'
+        || meta.app === 'club_commander_member_plan' || meta.plan_switch_request_id) {
+      return null;
+    }
+    subscriptionId = objectId(obj.subscription || obj.parent?.subscription_details?.subscription || obj.subscription_details?.subscription);
     customerId = objectId(obj.customer);
     invoiceId = objectId(obj);
     const lines = obj.lines?.data;
     if (obj.lines?.has_more !== false || !Array.isArray(lines) || lines.length !== 1) return null;
     const line = lines[0];
-    if (line?.type !== 'subscription' || line.proration !== false) return null;
+    const isStandardSubscriptionLine = (line?.type === 'subscription' && line.proration === false)
+      || (line?.parent?.type === 'subscription_item_details' && line.parent.subscription_item_details?.proration === false);
+    if (!isStandardSubscriptionLine) return null;
     if (!Number.isSafeInteger(line.period?.start) || !Number.isSafeInteger(line.period?.end)) return null;
     expectedPeriodStartMs = line.period.start * 1000;
     expectedPeriodEndMs = line.period.end * 1000;
@@ -633,32 +657,44 @@ export function extractPaidNonVipStripeCheckout(event) {
   const type = event?.type;
   const obj = event?.data?.object;
   if (!obj) return null;
+  const eventId = typeof event?.id === 'string' && event.id ? event.id : null;
 
-  const meta = obj.metadata
-    || obj.parent?.subscription_details?.metadata
-    || obj.subscription_details?.metadata
-    || {};
+  const meta = {
+    ...(obj.lines?.data?.[0]?.metadata || {}),
+    ...(obj.subscription_details?.metadata || {}),
+    ...(obj.parent?.subscription_details?.metadata || {}),
+    ...(obj.metadata || {}),
+  };
 
-  const isCommander = Boolean(meta?.venue_id || meta?.commander_tier || meta?.product === 'club_commander');
+  const isCommander = Boolean(
+    meta?.venue_id
+    || meta?.commander_tier
+    || meta?.product === 'club_commander'
+    || meta?.app === 'club_commander'
+    || meta?.app === 'club_commander_member_plan'
+  );
   if (isCommander) {
     const isPaidCheckout = (type === 'checkout.session.completed' || type === 'checkout.session.async_payment_succeeded')
       && obj.payment_status === 'paid'
       && Number.isSafeInteger(obj.amount_total)
       && obj.amount_total > 0;
     const isPaidInvoice = type === 'invoice.payment_succeeded'
-      && obj.paid === true
+      && (obj.paid === true || obj.status === 'paid')
+      && obj.paid !== false
       && Number.isSafeInteger(obj.amount_paid)
       && obj.amount_paid > 0;
     if (!isPaidCheckout && !isPaidInvoice) return null;
-    const subId = objectId(obj.subscription || obj.parent?.subscription_details?.subscription);
+    const subId = objectId(obj.subscription || obj.parent?.subscription_details?.subscription || obj.subscription_details?.subscription);
     const invId = type === 'invoice.payment_succeeded' ? objectId(obj) : objectId(obj.invoice);
     const sessId = isPaidCheckout ? objectId(obj) : null;
-    const primaryKey = subId ? `commander:${subId}` : invId ? `commander:${invId}` : sessId ? `commander:${sessId}` : null;
+    const primaryKey = invId ? `commander:${invId}` : sessId ? `commander:${sessId}` : subId ? `commander:${subId}` : null;
     if (!primaryKey) return null;
     const keys = [primaryKey];
+    if (subId && primaryKey !== `commander:${subId}`) keys.push(`commander:${subId}`);
     if (sessId) keys.push(`session:${sessId}`);
     return {
       product: 'commander',
+      eventId,
       primaryKey,
       keys: [...new Set(keys)],
       subscriptionId: subId || null,
@@ -679,6 +715,7 @@ export function extractPaidNonVipStripeCheckout(event) {
   if (productType === 'diamonds' && meta.purchase_id) {
     return {
       product: 'diamonds',
+      eventId,
       recordId: meta.purchase_id,
       primaryKey: `diamond:${meta.purchase_id}`,
       keys: [`diamond:${meta.purchase_id}`, ...(sessionId ? [`session:${sessionId}`] : [])],
@@ -689,6 +726,7 @@ export function extractPaidNonVipStripeCheckout(event) {
   if (productType === 'vip_lifetime' && meta.purchase_id) {
     return {
       product: 'vip_lifetime',
+      eventId,
       recordId: meta.purchase_id,
       primaryKey: `vip_lifetime:${meta.purchase_id}`,
       keys: [`vip_lifetime:${meta.purchase_id}`, ...(sessionId ? [`session:${sessionId}`] : [])],
@@ -699,6 +737,7 @@ export function extractPaidNonVipStripeCheckout(event) {
   if (productType === 'vip_gift' && meta.gift_id) {
     return {
       product: 'vip_gift',
+      eventId,
       recordId: meta.gift_id,
       primaryKey: `vip_gift:${meta.gift_id}`,
       keys: [`vip_gift:${meta.gift_id}`, ...(sessionId ? [`session:${sessionId}`] : [])],
@@ -709,6 +748,7 @@ export function extractPaidNonVipStripeCheckout(event) {
   if (productType === 'merchandise' && meta.order_id) {
     return {
       product: 'merchandise',
+      eventId,
       recordId: meta.order_id,
       primaryKey: `merchandise:${meta.order_id}`,
       keys: [`merchandise:${meta.order_id}`, ...(sessionId ? [`session:${sessionId}`] : [])],
@@ -754,13 +794,14 @@ export async function isPaidStripeCheckoutAlreadySettled(supabase, descriptor) {
         .maybeSingle();
       return !error && ['paid', 'processing', 'shipped', 'delivered', 'refunded'].includes(data?.status);
     }
-    if (descriptor.product === 'commander' && descriptor.subscriptionId) {
+    if (descriptor.product === 'commander') {
+      if (!descriptor.eventId) return false;
       const { data, error } = await supabase
-        .from('commander_subscriptions')
-        .select('status')
-        .eq('stripe_subscription_id', descriptor.subscriptionId)
+        .from('stripe_webhook_events')
+        .select('processing_status')
+        .eq('event_id', descriptor.eventId)
         .maybeSingle();
-      return !error && ['active', 'trialing'].includes(data?.status);
+      return !error && data?.processing_status === 'done';
     }
     return false;
   } catch {

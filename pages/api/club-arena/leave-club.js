@@ -416,7 +416,7 @@ export default async function handler(req, res) {
         pushRecipients.push(member.agent_id);
       }
 
-      fetch(`${baseUrl}/api/notifications/send`, {
+      await fetch(`${baseUrl}/api/notifications/send`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

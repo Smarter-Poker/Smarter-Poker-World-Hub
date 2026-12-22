@@ -2,6 +2,8 @@ import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { invalidateVideoLibraryCatalogCache } from '../../../src/lib/videoLibraryCatalogCache.mjs';
+import { invalidateVideoLibraryChannelRegistryCache } from '../../../src/lib/server/videoLibraryChannels';
 const { isVideoAdminProfile } = require('../../../lib/videoAdminAuthorization');
 
 const TOPICS = new Set(['poker', 'casino_slots', 'sports']);
@@ -138,6 +140,8 @@ async function handler(req, res) {
       };
       const result = await connection.admin.from('content_sources').insert(row).select(SOURCE_COLUMNS).maybeSingle();
       if (result.error) return res.status(400).json({ error: result.error.message });
+      invalidateVideoLibraryChannelRegistryCache();
+      invalidateVideoLibraryCatalogCache();
       return res.status(201).json({ source: result.data });
     }
 
@@ -153,6 +157,8 @@ async function handler(req, res) {
       const result = await connection.admin.from('content_sources').update(patch).eq('id', id).select(SOURCE_COLUMNS).maybeSingle();
       if (result.error) return res.status(400).json({ error: result.error.message });
       if (!result.data) return res.status(404).json({ error: 'Source not found' });
+      invalidateVideoLibraryChannelRegistryCache();
+      invalidateVideoLibraryCatalogCache();
       return res.status(200).json({ source: result.data });
     }
 

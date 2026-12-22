@@ -44,6 +44,10 @@ test('every switch has a reader that pauses its feature', () => {
     // The database refuses (FEATURE_PAUSED); the screens say which feature.
     new_groups: [[allSql, "hg_feature_on('new_groups')"], ['pages/hub/commander/home-games/create.js', "pausedMessage('new_groups')"]],
     joins: [[allSql, "hg_feature_on('joins')"], ['pages/hub/home-games/[slug].js', "pausedMessage('joins')"]],
+    // The database claims nothing and its alert gate refuses; the sweep stops first; the screen says so.
+    saved_search_alerts: [[allSql, "hg_feature_on('saved_search_alerts')"],
+      ['src/lib/home-games/savedSearchAlerts.mjs', "featureOn(db, 'saved_search_alerts')"],
+      ['src/components/home-games/NightDirectory.jsx', "pausedMessage('saved_search_alerts')"]],
   };
   assert.deepEqual(Object.keys(readers).sort(), Object.keys(FEATURE_SWITCHES).sort(), 'a new switch needs a reader here');
   for (const [key, list] of Object.entries(readers)) {

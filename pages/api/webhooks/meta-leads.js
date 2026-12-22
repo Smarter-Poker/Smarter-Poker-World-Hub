@@ -144,6 +144,10 @@ export default async function handler(req, res) {
         }
       } catch { /* non-blocking ad_offer_map fallback */ }
     }
+    // Every Meta Lead Ad defaults to 25 Promo Chips unless explicitly classified as ticket35 (Dan 2026-12-21).
+    if (!offerType) {
+      offerType = 'chips25';
+    }
     const prefillToken = sealPrefillToken({
       firstName,
       lastName,
@@ -209,6 +213,21 @@ export default async function handler(req, res) {
           first_name: firstName || null,
         });
         if (insErr) console.warn('[meta-leads] meta_lead_ads_intake insert failed:', insErr.message);
+      }
+
+      // Auto-register newly seen Facebook ads in club_invite_ad_offer_map (ignoreDuplicates
+      // preserves any explicit admin override such as ticket35).
+      if (adId && offerType) {
+        try {
+          await supabase.from('club_invite_ad_offer_map').upsert(
+            {
+              ad_or_campaign_id: String(adId).trim().slice(0, 120),
+              offer_type: offerType,
+              label: adName ? String(adName).trim().slice(0, 120) : null,
+            },
+            { onConflict: 'ad_or_campaign_id', ignoreDuplicates: true },
+          );
+        } catch { /* non-blocking ad map registration */ }
       }
 
       // Cross-system atomic welcome claim shared with the Mac Lead Watcher so

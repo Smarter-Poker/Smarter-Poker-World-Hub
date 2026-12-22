@@ -1336,7 +1336,7 @@ function HamburgerMenuContent({
   const searching = !!(searchResults && query.trim());
   const pageGuide = guideForPage(router?.pathname);
   const watchLabel = isHubHome
-    ? (router.query?.section === 'training' ? 'Training' : router.query?.section === 'media' ? 'Social' : 'World Hub')
+    ? (!router?.query?.section ? 'World Hub' : null)
     : pageGuide?.title;
   const showInstall = !searching || 'install the web app iphone android watch tutorial geeves home screen safari chrome'.includes(query.trim().toLowerCase());
   const showWatch = watchLabel && (!searching ||
