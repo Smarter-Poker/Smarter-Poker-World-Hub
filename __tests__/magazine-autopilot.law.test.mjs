@@ -176,9 +176,11 @@ test('AUTO 3: the Live Edition board is the past seven days and the next seven, 
 
 test('AUTO 4: the daily refresh rebuilds only an in-progress month, as a private draft, and never publishes', async () => {
     const api = read('pages/api/news/magazine.js');
-    const block = api.slice(api.indexOf("if (action === 'daily_refresh')"));
-    assert.match(block.slice(0, 600), /auth\.kind !== 'cron' && auth\.kind !== 'admin'/);
-    assert.match(block.slice(0, 600), /published: false/);
+    const start = api.indexOf("if (action === 'daily_refresh')");
+    const block = api.slice(start, api.indexOf("if (action === 'monthly_release')", start));
+    assert.match(block, /auth\.kind !== 'cron' && auth\.kind !== 'admin'/);
+    assert.match(block, /published: false/);
+    assert.doesNotMatch(block, /publishCompiledIssue|sendEmail/, 'the daily refresh never publishes or emails');
 
     const { runDailyMagazineRefresh } = await import('../pages/api/news/magazine.js');
     const sbWith = (rows) => ({ from: () => ({ select: () => ({ eq: () => ({ limit: async () => ({ data: rows }) }) }) }) });
