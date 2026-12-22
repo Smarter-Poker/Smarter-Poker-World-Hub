@@ -2713,6 +2713,30 @@
       "sha256": "38ef2d97fec4eab51a5b7b88ec65e7916d2d85bc0eed882e6fb313e0318ca5f0",
       "installedVersion": "20261222161145",
       "installedName": "rate_limit_refusals_name_the_player"
+    },
+    {
+      "path": "supabase/migrations/20261222072903_home_game_direct_write_guard.sql",
+      "sha256": "3ed4b5bc5c21574ab1c3d2d962746760be55334a89497b388209e7deb4808e21",
+      "installedVersion": "20261222072903",
+      "installedName": "home_game_direct_write_guard"
+    },
+    {
+      "path": "supabase/migrations/20261222073411_home_game_evening_dates_savers_live_sender.sql",
+      "sha256": "a2775526b8b74c7561d196ad20de01560b6fef00015541f402e236ec17791a9f",
+      "installedVersion": "20261222073411",
+      "installedName": "home_game_evening_dates_savers_live_sender"
+    },
+    {
+      "path": "supabase/migrations/20261222081000_home_game_saved_search_checked.sql",
+      "sha256": "63148435eb214885a2bfee33d6283e1af2d0f2950a9cc24d9959382f35d0eb3d",
+      "installedVersion": "20261222081000",
+      "installedName": "home_game_saved_search_checked"
+    },
+    {
+      "path": "supabase/migrations/20261222142808_home_game_saved_search_large_first_check.sql",
+      "sha256": "52036a7cad9a47b69014952bf5e45d63a483a13630a7af520bd24f647bccc9bf",
+      "installedVersion": "20261222142808",
+      "installedName": "home_game_saved_search_large_first_check"
     }
   ]
 }
