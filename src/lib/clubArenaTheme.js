@@ -22,8 +22,11 @@
  * public/hub/table-theme/{tables,backgrounds} because the Arena bundle's own
  * asset URLs are content-hashed and change every build. If Arena adds a skin,
  * add it here and copy the file. Unknown ids fall back exactly the way Arena
- * falls back: classic_green felt, midnight background, classic_blue back.
+ * falls back: ARENA_DEFAULT_SKIN_ID felt, midnight background, classic_blue back.
  */
+
+/** The house table (owner ruling 2026-12-21). Must match Arena DEFAULT_TABLE_SKIN_ID. */
+export const ARENA_DEFAULT_SKIN_ID = 'classic_black';
 
 const SKIN_BASE = '/hub/table-theme/tables';
 const BG_BASE = '/hub/table-theme/backgrounds';
@@ -31,6 +34,8 @@ const CARD_BACK_BASE = '/hub/club-arena/cards/backs/table';
 
 /** Canonical skin ids -> file names (aliases included, mirroring Arena). */
 const SKIN_FILES = {
+  classic_black: 'skin_classic_black-opt-v1.webp',
+  'classic-black': 'skin_classic_black-opt-v1.webp',
   classic_green: 'skin_classic_green-opt-v1.webp',
   'classic-green': 'skin_classic_green-opt-v1.webp',
   'green-casino': 'skin_classic_green-opt-v1.webp',
@@ -59,7 +64,7 @@ const SKIN_FILES = {
 
 /** Theme-preset ids -> the skin they bundle (Arena THEME_PRESET_CATALOG). */
 const PRESET_SKINS = {
-  'default-dark': 'classic_green',
+  'default-dark': ARENA_DEFAULT_SKIN_ID,
   'classic-brown': 'carbon_red',
   'neon-blue': 'ice_cavern',
   'rustic-wood': 'golden_sand',
@@ -257,6 +262,7 @@ const CARD_BACK_IDS = [
 
 /** Loading/failure fallback gradients per skin (Arena FELT_META thumbnails). */
 const FELT_GRADIENTS = {
+  classic_black: 'linear-gradient(135deg, #2a2a2e 55%, #0c0c0e)',
   classic_green: 'linear-gradient(135deg, #0f9d63, #0a3d24)',
   carbon_red: 'linear-gradient(135deg, #232326 55%, #b3221f)',
   ocean_blue: 'linear-gradient(135deg, #1a4a7a, #0a243d)',
@@ -275,6 +281,7 @@ const FELT_GRADIENTS = {
 
 /** Clean catalog of Club Arena table skins for customizer pickers. */
 export const CLUB_ARENA_SKINS = [
+  { id: 'classic_black', label: 'Classic Black', swatch: '#232326' },
   { id: 'classic_green', label: 'Classic Green', swatch: '#0f9d63' },
   { id: 'ocean_blue', label: 'Ocean Blue', swatch: '#1a4a7a' },
   { id: 'crimson', label: 'Crimson', swatch: '#7a1a3a' },
@@ -336,8 +343,14 @@ export const CLUB_ARENA_DEALER_BUTTONS = [
   { id: 'ocean-pearl', label: 'Ocean Pearl', ...DEALER_BUTTON_STYLES['ocean-pearl'] },
 ];
 
-/** Curated 8-skin catalog for Felt Lab's 1-tap Theme Picker. */
+/** Curated 9-skin catalog for Felt Lab's 1-tap Theme Picker. */
 export const ARENA_SKIN_CATALOG = Object.freeze([
+  Object.freeze({
+    id: 'classic_black',
+    label: 'Classic Black',
+    feltUrl: `${SKIN_BASE}/${SKIN_FILES.classic_black}`,
+    gradient: FELT_GRADIENTS.classic_black,
+  }),
   Object.freeze({
     id: 'classic_green',
     label: 'Classic Green',
@@ -443,24 +456,24 @@ export const ARENA_BACKGROUND_REPEAT = 'no-repeat, no-repeat, no-repeat, repeat,
 export const ARENA_BACKDROP_COLOR = '#0a1020';
 
 function canonicalSkinId(id) {
-  if (!id) return 'classic_green';
+  if (!id) return ARENA_DEFAULT_SKIN_ID;
   if (SKIN_FILES[id]) {
     // Resolve alias to the canonical id that names the same file.
     const file = SKIN_FILES[id];
     const canonical = Object.keys(FELT_GRADIENTS).find((k) => SKIN_FILES[k] === file);
-    return canonical || 'classic_green';
+    return canonical || ARENA_DEFAULT_SKIN_ID;
   }
   const viaPreset = PRESET_SKINS[id];
-  return viaPreset || 'classic_green';
+  return viaPreset || ARENA_DEFAULT_SKIN_ID;
 }
 
 export function resolveArenaSkinUrl(tableId, themeId) {
   const id = canonicalSkinId(tableId || themeId);
-  return `${SKIN_BASE}/${SKIN_FILES[id] || SKIN_FILES.classic_green}`;
+  return `${SKIN_BASE}/${SKIN_FILES[id] || SKIN_FILES[ARENA_DEFAULT_SKIN_ID]}`;
 }
 
 export function resolveArenaFeltGradient(tableId, themeId) {
-  return FELT_GRADIENTS[canonicalSkinId(tableId || themeId)] || FELT_GRADIENTS.classic_green;
+  return FELT_GRADIENTS[canonicalSkinId(tableId || themeId)] || FELT_GRADIENTS[ARENA_DEFAULT_SKIN_ID];
 }
 
 /** Full felt background value: the real skin artwork over a gradient floor. */

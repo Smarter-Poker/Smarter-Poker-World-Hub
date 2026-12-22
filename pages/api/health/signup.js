@@ -128,7 +128,63 @@ export default async function handler(req, res) {
                 return { available: false };
             }
         };
-        const [viewRes, attributionRes, seoFunnelRes, adOfferAutoPayout] = await Promise.all([
+        const safeMetaAcquisitionProof = async () => {
+            try {
+                const since7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+                const [capiRes, intakeRes, fbErrRes] = await Promise.all([
+                    sb
+                        .from('meta_conversion_receipts')
+                        .select('event_name, dedupe_key, meta_sent')
+                        .gte('created_at', since7d)
+                        .limit(1000),
+                    sb
+                        .from('meta_lead_ads_intake')
+                        .select('matched_user_id')
+                        .gte('created_at', since7d)
+                        .limit(1000),
+                    sb
+                        .from('signup_errors')
+                        .select('error_msg')
+                        .gte('occurred_at', since7d)
+                        .ilike('error_msg', '%app not active%')
+                        .limit(50),
+                ]);
+                const capiRows = Array.isArray(capiRes?.data) ? capiRes.data : [];
+                const intakeRows = Array.isArray(intakeRes?.data) ? intakeRes.data : [];
+                let capiDelivered7d = 0;
+                let capiFailed7d = 0;
+                let crmQualified7d = 0;
+                let crmConverted7d = 0;
+                for (const r of capiRows) {
+                    if (r?.meta_sent === true) {
+                        capiDelivered7d += 1;
+                        if (r.dedupe_key === 'crm_qualified') crmQualified7d += 1;
+                        if (r.dedupe_key === 'crm_converted') crmConverted7d += 1;
+                    } else {
+                        capiFailed7d += 1;
+                    }
+                }
+                const leads7d = intakeRows.length;
+                const matchedSignups7d = intakeRows.filter((r) => Boolean(r?.matched_user_id)).length;
+                return {
+                    available: true,
+                    windowDays: 7,
+                    facebookAppId: '838993589254717',
+                    capiTokenConfigured: Boolean(String(process.env.META_CAPI_TOKEN || '').trim()),
+                    capiDelivered7d,
+                    capiFailed7d,
+                    crmQualified7d,
+                    crmConverted7d,
+                    leads7d,
+                    matchedSignups7d,
+                    leadMatchRatePct: leads7d > 0 ? Math.round((matchedSignups7d / leads7d) * 100) : 0,
+                    facebookAppNotActiveErrors7d: Array.isArray(fbErrRes?.data) ? fbErrRes.data.length : 0,
+                };
+            } catch {
+                return { available: false };
+            }
+        };
+        const [viewRes, attributionRes, seoFunnelRes, adOfferAutoPayout, metaAcquisition] = await Promise.all([
             sb.from('signup_health_view').select('*').maybeSingle(),
             loadRecentSignupAttribution(sb, { windowDays: 7, maxPages: 10, timeoutMs: 2500 })
                 .catch(() => ({ available: false, truncated: false, window_days: 7, ...summarizeSignupAttribution([]) })),
@@ -137,6 +193,7 @@ export default async function handler(req, res) {
                 : Promise.resolve(unavailableSeoFunnel('unconfigured', 7)))
                 .catch(() => unavailableSeoFunnel('fetch_error', 7)),
             safeAdOfferHealth(),
+            safeMetaAcquisitionProof(),
         ]);
         const { data, error } = viewRes;
 
@@ -227,6 +284,12 @@ export default async function handler(req, res) {
                 ? evaluateAuthDoors({ env: process.env, attribution: attributionRes })
                 : null,
             adOfferAutoPayout,
+            metaAcquisition: metaAcquisition?.available
+                ? {
+                    ...metaAcquisition,
+                    facebookSignups7d: Number(attributionRes?.by_provider?.facebook || 0),
+                }
+                : metaAcquisition,
             latency_ms: Date.now() - start,
             version: (process.env.VERCEL_GIT_COMMIT_SHA || process.env.BUILD_COMMIT_SHA || 'local').substring(0, 8),
         });

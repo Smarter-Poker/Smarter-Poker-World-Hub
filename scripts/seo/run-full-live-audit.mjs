@@ -49,6 +49,14 @@ const PHASE59_PROBES = [
   { path: '/poker-rooms/24-hour.md', type: 'text/markdown' },
   { path: '/poker-rooms/texas-time-rake-clubs', type: 'text/html' },
   { path: '/poker-rooms/texas-time-rake-clubs.md', type: 'text/markdown' },
+  { path: '/club-commander/best-poker-room-management-software', type: 'text/html' },
+  { path: '/club-commander/best-poker-room-management-software.md', type: 'text/markdown' },
+  { path: '/club-commander/vs-lynx-poker', type: 'text/html' },
+  { path: '/club-commander/vs-the-tournament-director', type: 'text/html' },
+  { path: '/compare/best-poker-home-game-apps', type: 'text/html' },
+  { path: '/compare/best-poker-home-game-apps.md', type: 'text/markdown' },
+  { path: '/compare/smarter-poker-vs-chips-of-fury', type: 'text/html' },
+  { path: '/compare/smarter-poker-vs-pokerrrr-2', type: 'text/html' },
 ];
 
 async function main() {

@@ -30,6 +30,10 @@ npm run dev        # Start local dev server
 npm run build      # Production Next.js build
 ```
 
+## Offerwall Earn Diamonds
+
+Partner survey walls, offerwalls, and playtime walls can credit diamonds from the Smarter Rewards Earn Diamonds tab. Setup, postback URLs, and env var names are in [docs/offerwall-earn-diamonds.md](docs/offerwall-earn-diamonds.md). Walls stay hidden until their keys are set.
+
 ## CI/CD Pipeline
 
 All deployments are gated by the **Build Safety Gate** workflow:

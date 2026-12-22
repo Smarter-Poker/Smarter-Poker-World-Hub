@@ -50,6 +50,7 @@ import {
     readCachedArenaAvatar,
     fetchClubArenaAvatarFromSupabase,
     onClubArenaThemeChange,
+  ARENA_DEFAULT_SKIN_ID,
 } from '../../../lib/clubArenaTheme';
 import { formatTrainingQuestionPrompt } from '../../../lib/training/formatQuestionPrompt.mjs';
 import { exactQuestionCards, recordedSeatStackBb, roundCompletion, trainingCardImage } from '../../../lib/training/questionPresentation.mjs';
@@ -9458,7 +9459,7 @@ function UniversalDynamicTable({
                     className="sp-club-gto-table"
                     data-training-table="true"
                     data-training-table-shape={playerCount <= 6 ? 'small-ring' : 'full-ring'}
-                    data-club-arena-saved-table={arenaTheme?.tableId || 'classic_green'}
+                    data-club-arena-saved-table={arenaTheme?.tableId || ARENA_DEFAULT_SKIN_ID}
                     style={{
                         ...styles.basicTable,
                         ...clubTableBox,
@@ -11752,7 +11753,7 @@ const styles = {
         maxWidth: 605,
         aspectRatio: '605 / 1000',
         borderRadius: 0,
-        background: 'transparent url("/hub/table-theme/tables/skin_classic_green-opt-v1.webp") center / 100% 100% no-repeat',
+        background: 'transparent url("/hub/table-theme/tables/skin_classic_black-opt-v1.webp") center / 100% 100% no-repeat',
         // OUTER GOLD RING of the racetrack rail. The rail reads as two
         // concentric BRIGHT gold hoops with a black channel between them: this
         // border is hoop one, `feltSurface`'s ring is hoop two. Both hoops carry

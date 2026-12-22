@@ -442,7 +442,7 @@ test('buildClubArenaFirstTwentyHref (and alias buildDiamondArenaFirstTwentyHref)
       });
       assert.equal(restarted.handsPlayed, 0);
       assert.deepEqual(restarted.completedHandIds, []);
-      assert.equal(restarted.tableId, 'classic_green');
+      assert.equal(restarted.tableId, 'classic_black');
       assert.equal(restarted.buttonId, 'classic-white');
     }
   );

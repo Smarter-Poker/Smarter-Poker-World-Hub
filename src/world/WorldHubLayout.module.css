@@ -207,6 +207,7 @@
 }
 
 .shell[data-upcoming=true] { --hub-upcoming-space: 66px }
+@media (max-height: 719px) { .shell[data-upcoming=true] { --hub-recent-clearance: 10px } }
 .upcoming {
     display:grid; grid-template-columns:auto minmax(0,1fr); align-content:center; gap:4px 10px;
     max-width:min(480px,calc(100vw - 24px)); height:56px; margin:0 auto 10px; padding:0 8px; border:1px solid #829fbc; border-radius:12px;

@@ -596,6 +596,19 @@ export async function readSafePostWindow(offset, limit, options = {}) {
     return { posts, hasMore: true, nextOffset: rawOffset, partial: true };
 }
 
+let _feedServiceClient = null;
+let _feedServiceClientKey = '';
+async function getFeedServiceClient() {
+    const { createClient } = await import('../../../src/lib/supabaseServerClient');
+    const { url: su, key: sk } = getSupaConfig();
+    const ck = `${su}|${sk}`;
+    if (!_feedServiceClient || _feedServiceClientKey !== ck) {
+        _feedServiceClient = createClient(su, sk);
+        _feedServiceClientKey = ck;
+    }
+    return _feedServiceClient;
+}
+
 export default async function handler(req, res) {
     // Apply privacy headers before every early return, including method and
     // validation errors.
@@ -645,9 +658,7 @@ export default async function handler(req, res) {
             ? (async () => {
                 try {
                     const { getServerUserWithFallback } = await import('../../../src/lib/serverAuth');
-                    const { createClient } = await import('../../../src/lib/supabaseServerClient');
-                    const { url: au, key: ak } = getSupaConfig();
-                    const authClient = createClient(au, ak);
+                    const authClient = await getFeedServiceClient();
                     const { user: authUser } = await getServerUserWithFallback(req, authClient);
                     return authUser?.id || null;
                 } catch (e) {
@@ -685,9 +696,7 @@ export default async function handler(req, res) {
                     });
                     const pageRows = await supaFetch(`/social_pages?${pageParams}`);
                     const byId = new Map((pageRows || []).filter(r => r?.id).map(r => [r.id, r]));
-                    const { createClient } = await import('../../../src/lib/supabaseServerClient');
-                    const { url: su, key: sk } = getSupaConfig();
-                    const sb = createClient(su, sk);
+                    const sb = await getFeedServiceClient();
                     const snapshots = await fetchLiveSnapshotsForPages(sb, pageRows || []);
                     return { byId, snapshots };
                 } catch (e) {

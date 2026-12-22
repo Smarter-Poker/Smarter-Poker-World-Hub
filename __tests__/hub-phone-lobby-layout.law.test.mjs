@@ -118,11 +118,20 @@ test('on a phone Back and Hub are larger and sit level with the icons beside the
     assert.match(skin, /\.sp-header-frame\[data-header-theme='cobalt'\] \{ grid-template-columns: minmax\(0, 13fr\) 0 minmax\(0, 12fr\); \}/, 'the hidden wordmark gives its room to the left group');
     assert.match(skin, /\.sp-header-left \{ grid-template-columns: \.52fr 1fr 1\.075fr;/);
     for (const [name, ratio] of [['back', '398'], ['hub', '428']]) {
-        assert.match(skin, new RegExp(`nav-art--${name} \\{ max-width: min\\(100%, calc\\(\\(var\\(--sp-header-surface-height\\) - 28px\\) \\* ${ratio} / 223\\)\\); \\}`));
+        assert.match(skin, new RegExp(`nav-art--${name} \\{ max-width: min\\(100%, calc\\(\\(var\\(--sp-header-surface-height\\) - 16px\\) \\* ${ratio} / 223\\)\\); \\}`));
     }
-    // Every header button reserves the same caption band, so art centred in
-    // what is left shares one centre line with the icons.
-    assert.match(skin, /\[data-header-theme='cobalt'\] \.sp-header-button \{ padding-bottom: 15px; \}/);
+    // No button holds room for words, so all the art shares one centre line.
+    assert.doesNotMatch(skin, /\.sp-header-button \{[^}]*padding-bottom/);
+});
+
+test('the search words are centred on the bar and Explore matches it', () => {
+    // Dan, 2026-12-22: "CENTER THE WORDS SEARCH SMARTER.POKER IN THE SPACE
+    // PROVIDED" and match Explore All Features to the header and search.
+    const tools = read('src/world/HubTools.module.css');
+    assert.match(tools, /\.search svg \{\s*position: absolute;\s*left: 12px;/, 'the glass takes no room from the words');
+    assert.match(tools, /\.search \{\s*position: relative;\s*display: flex;\s*align-items: center;\s*justify-content: center;/);
+    assert.match(phoneRules(tools), /\.placed\s*\{[^}]*width: calc\(100vw - 24px\);/, 'Explore is as wide as the search bar');
+    assert.doesNotMatch(tools, /chrome-active/);
 });
 
 test('the view choice is in the lobby menu and nowhere else that reuses that menu', () => {
@@ -133,5 +142,23 @@ test('the view choice is in the lobby menu and nowhere else that reuses that men
     assert.match(menus, /\.\.\.\(state\?\.hubView && typeof handlers\?\.setHubView === 'function'/);
     const page = read('pages/hub/index.js');
     assert.match(page, /setHubView: saveHubView/);
-    assert.match(page, /phoneUnverified: phonePromptEligible === true, hubView \}/);
+    assert.match(page, /phoneUnverified: phonePromptEligible === true, hubView: isOn\('views'\) && hubView \}/);
+});
+
+test('switching off the views or What\'s This? removes its menu row and leaves the other', async () => {
+    const page = read('pages/hub/index.js');
+    assert.match(page, /hubView: isOn\('views'\) && hubView \}/);
+    assert.match(page, /explainHub: isOn\('whats-this'\) && /);
+    const menus = read('src/config/hamburgerMenus.js');
+    const start = menus.indexOf('...(state?.hubView && typeof handlers?.setHubView');
+    const block = menus.slice(start, menus.indexOf("createMenuItem.action('Customize My Hub'"));
+    const rows = new Function('state', 'handlers', 'createMenuItem', 'MenuIcons', 'return [' + block + '];');
+    const item = kind => (label, action, icon, active, enabled, extra) => extra?.id ?? kind;
+    const shown = (hubView, explainHub) => rows({ hubView }, { setHubView() {}, explainHub }, { action: item('action'), section: item('section'), divider: item('divider') }, {});
+    const views = ['section', 'hub-view-carousel', 'hub-view-grid'];
+    assert.deepEqual(shown('grid', () => {}), [...views, 'hub-whats-this', 'divider']);
+    assert.deepEqual(shown(false, () => {}), ['hub-whats-this', 'divider']);
+    assert.deepEqual(shown('grid', false), [...views, 'divider']);
+    assert.deepEqual(shown(false, false), []);
+    assert.deepEqual(shown(undefined, undefined), [], 'other pages that reuse this menu are unchanged');
 });
