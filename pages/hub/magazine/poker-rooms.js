@@ -240,7 +240,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                 city: payload.city,
                 state: payload.state,
                 matchedVenueSlug: body?.matchedVenueSlug || null,
-                venueId: body?.subscription?.venue_id || null,
+                venueId: body?.subscription?.poker_venue_id || null,
             });
         } catch {
             setErrorMessage('Network Error Submitting Your Request. Please Check Your Connection And Try Again.');
