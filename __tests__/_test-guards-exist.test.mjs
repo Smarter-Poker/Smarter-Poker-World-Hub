@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url';
+import './search-input-reset-and-ux-hardening.law.test.mjs';
+import './wallet-realtime-and-balance-authority.law.test.mjs';
 import './vip-money-integrity-deadlock-and-alert-hardening.law.test.mjs';
 import './kings-club-ad-offer-autopayout.law.test.mjs';
 import './wave10-delivery-onetap-step2-hardening.law.test.mjs';
