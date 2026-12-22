@@ -28,6 +28,11 @@ BEGIN
   IF to_regprocedure('public.fn_offerwall_settle(text,text,text,uuid,text,integer,numeric,integer,jsonb,jsonb)') IS NULL THEN
     RAISE EXCEPTION 'pre-flight failed: public.fn_offerwall_settle is missing';
   END IF;
+  -- Body installed by 20261222174945, read back before this replacement.
+  IF md5(pg_get_functiondef('public.fn_offerwall_settle(text,text,text,uuid,text,integer,numeric,integer,jsonb,jsonb)'::regprocedure))
+     IS DISTINCT FROM 'f2429a623f6f3614e06ced3425cfd538' THEN
+    RAISE EXCEPTION 'pre-flight failed: fn_offerwall_settle changed since it was read';
+  END IF;
 END
 $pre$;
 

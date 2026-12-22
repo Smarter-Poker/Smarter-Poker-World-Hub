@@ -318,21 +318,25 @@ export const OFFERWALL_PROVIDERS = [
     id: 'offerwallgg',
     name: 'Offerwall.GG',
     category: 'offers',
-    requiredEnv: ['OFFERWALLGG_PUBLIC_KEY', 'OFFERWALLGG_SECRET_KEY'],
+    requiredEnv: ['OFFERWALLGG_PUBLIC_KEY', 'OFFERWALLGG_SECRET_KEY', 'OFFERWALLGG_PLACEMENT_ID'],
     frameHosts: ['https://offerwall.gg'],
     successBody: 'OK',
     postbackUrl: 'https://smarter.poker/api/offerwall/offerwallgg?user={userId}&tx={transactionId}&amount={currencyAmount}&status={status}&test={test}&sig={signature}',
     buildWallUrl({ userId, env }) {
+      // Docs: https://offerwall.gg/wall/{publicKey}?userId={userId}. The
+      // placement id gates the card; the public key is what the wall URL uses.
       return `https://offerwall.gg/wall/${encodeURIComponent(env.OFFERWALLGG_PUBLIC_KEY)}?userId=${encodeURIComponent(userId)}`;
     },
-    parse({ query, env }) {
-      // Placement 10149 sends these names. Amount is already Diamonds at
-      // 100 per USD, and the signature covers user:tx:amount.
-      const userId = q(query, 'user');
-      const transactionId = q(query, 'tx');
-      const amount = q(query, 'amount');
-      const status = q(query, 'status');
-      const reversal = status === 'reversed' || num(amount) < 0;
+    parse({ query, body, env }) {
+      const fields = offerwallGgFields(query, body);
+      // Placement callbacks use the short names. The full names are accepted too.
+      // Amount is already Diamonds at 100 per USD. Signature covers user:tx:amount.
+      const userId = q(fields, 'user', 'userId');
+      const transactionId = q(fields, 'tx', 'transactionId');
+      const amount = q(fields, 'amount', 'currencyAmount');
+      const status = q(fields, 'status').toLowerCase();
+      const reversal = status === 'reversed';
+      const credit = status === 'credited';
       const share = readShare(env, 'offerwallgg');
       const diamonds = diamondsFromProviderCurrency(amount, share);
       const expected = offerwallGgSignature({
@@ -341,16 +345,17 @@ export const OFFERWALL_PROVIDERS = [
         currencyAmount: amount,
         secret: env.OFFERWALLGG_SECRET_KEY,
       });
+      const received = q(fields, 'sig', 'signature').toLowerCase();
       return {
         userId,
         transactionId,
         referenceId: transactionId,
-        kind: reversal ? 'reversal' : 'credit',
-        diamonds: reversal ? -Math.abs(diamonds) : diamonds,
-        payoutUsd: num(amount) / 100,
-        test: q(query, 'test') === '1',
+        kind: reversal ? 'reversal' : credit ? 'credit' : 'pending',
+        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
+        payoutUsd: num(q(fields, 'payoutUsd')) || num(amount) / 100,
+        test: q(fields, 'test') === '1',
         fraudFlags: [],
-        verified: Boolean(q(query, 'sig')) && safeEqual(expected, q(query, 'sig')),
+        verified: Boolean(received) && safeEqual(expected, received),
       };
     },
   },
@@ -787,6 +792,15 @@ export const OFFERWALL_PROVIDERS = [
     },
   },
 ];
+
+function offerwallGgFields(query, body) {
+  const source = body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).length
+    ? { ...(query || {}), ...body }
+    : query;
+  const fields = { ...(source || {}) };
+  delete fields.provider;
+  return fields;
+}
 
 function admantumFields(query, body) {
   const source = body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).length

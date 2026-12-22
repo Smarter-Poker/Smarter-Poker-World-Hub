@@ -256,12 +256,37 @@ test('Offerwall.GG reads the placement query names, credits Diamonds, and ignore
       transactionId: 'tx-gg',
       currencyAmount: amount,
       status: 'credited',
-      signature: sig,
+      signature: sig.toUpperCase(),
     },
     env: { OFFERWALLGG_SECRET_KEY: secret },
   });
-  assert.equal(aliasOnly.verified, false);
-  assert.equal(aliasOnly.userId, '');
+  assert.equal(aliasOnly.verified, true);
+  assert.equal(aliasOnly.userId, USER);
+  assert.equal(aliasOnly.transactionId, 'tx-gg');
+  assert.equal(aliasOnly.diamonds, 1750);
+
+  const posted = provider.parse({
+    query: {},
+    body: { user: USER, tx: 'tx-gg', amount, status: 'credited', test: '0', sig },
+    env: { OFFERWALLGG_SECRET_KEY: secret },
+  });
+  assert.equal(posted.verified, true);
+  assert.equal(posted.kind, 'credit');
+
+  assert.equal(enabledProviders({
+    OFFERWALLGG_PUBLIC_KEY: 'gg-fixture-public',
+    OFFERWALLGG_SECRET_KEY: secret,
+  }).some((item) => item.id === 'offerwallgg'), false);
+  assert.equal(enabledProviders({
+    OFFERWALLGG_PUBLIC_KEY: 'gg-fixture-public',
+    OFFERWALLGG_SECRET_KEY: secret,
+    OFFERWALLGG_PLACEMENT_ID: '10149',
+  }).some((item) => item.id === 'offerwallgg'), true);
+  assert.equal(
+    provider.buildWallUrl({ userId: USER, env: { OFFERWALLGG_PUBLIC_KEY: 'gg-fixture-public' } }),
+    `https://offerwall.gg/wall/gg-fixture-public?userId=${USER}`,
+  );
+  assert.equal(provider.successBody, 'OK');
 });
 
 test('BitLabs reconciliation is parsed as a reversal of the referenced transaction', () => {

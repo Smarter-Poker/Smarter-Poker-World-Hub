@@ -49,7 +49,7 @@ Providers:
 - TheoremReach: `THEOREMREACH_API_KEY`, `THEOREMREACH_SECRET`
 - AdGem: `ADGEM_APP_ID`, `ADGEM_POSTBACK_KEY`, optional `ADGEM_POSTBACK_IPS`
 - Lootably: `LOOTABLY_PLACEMENT_ID`, `LOOTABLY_POSTBACK_SECRET`
-- Offerwall.GG: `OFFERWALLGG_PUBLIC_KEY`, `OFFERWALLGG_SECRET_KEY`
+- Offerwall.GG: `OFFERWALLGG_PUBLIC_KEY`, `OFFERWALLGG_SECRET_KEY`, `OFFERWALLGG_PLACEMENT_ID`
 - Torox: `TOROX_PLACEMENT_ID`, `TOROX_APP_TOKEN`
 - AdGate Media: `ADGATE_WALL_CODE`, optional `ADGATE_POSTBACK_IPS`
 - RevU: `REVU_WALL_ID`, `REVU_POSTBACK_IPS`
@@ -69,6 +69,8 @@ RapidoReach sends a GET with `transactionId`, `endUserId`, `status`, `currencyAm
 RewardTym sends a POST JSON body, and the same fields are accepted as GET query params: `event_name`, `user_id`, `lt_campaign_id`, `campaign_name`, `lt_milestone_id`, `level_number`, `total_levels`, `level_status`, `is_campaign_completed`, `status`, `reason_code`, `payout_amount`, `currency_name`, `payout_usd`, `publisher_payout_usd`, `conversion_id`, `country`, `device`, `click_id`, `ip`, `timestamp`, and `signature`. `signature` is HMAC-SHA256 hex of the JSON object of every other field, with keys sorted alphabetically and null fields omitted, keyed with `REWARDTYM_WEBHOOK_SECRET`. The hex compare ignores case. Credit only `status=approved`, using `publisher_payout_usd`. `status=reversed` reverses the earlier credit. `conversion_id` is the idempotency key. `pending` and `rejected` are recorded and do not credit. A `payout_amount` that disagrees with `publisher_payout_usd` is flagged `currency_usd_mismatch`. The wall is `https://rewardtym.online/offerwall?partnerid=...&userid=...` and the card stays hidden until both env vars are set.
 
 AdMantum sends a POST. The same fields are accepted from the body or the query: `user_id`, `amount`, `payout`, `transaction_id`, `status`, `offer_id`, and `hash`. `hash` is MD5 of `user_id + offer_id + amount + ADMANTUM_SECRET_KEY` with no separators. The hex compare ignores case. Status `1` credits `payout` at 100 diamonds per dollar, or `amount` when `payout` is missing. Status `0` reverses the earlier credit for that user and offer. The reversal has its own `transaction_id`, and a repeated `transaction_id` does not pay or debit twice. The response body is `OK`. The wall is `https://www.admantum.com/offers?appid=...&uid=...` and the card stays hidden until both env vars are set.
+
+Offerwall.GG accepts GET and POST. The placement URL uses `user`, `tx`, `amount`, `status`, `test`, and `sig`. The full names `userId`, `transactionId`, `currencyAmount`, `payoutUsd`, and `signature` are accepted too. `sig` is HMAC-SHA256 of `userId:transactionId:currencyAmount`, keyed with `OFFERWALLGG_SECRET_KEY`, compared in constant time and without regard to hex case. `amount` is already Diamonds. Fractional amounts are floored, and the daily cap still applies. Status `credited` credits. Status `reversed` debits, and the amount arrives negative. `test=1` returns `OK` and does not credit. A repeated `(transactionId, status)` does not pay or debit twice. The wall is `https://offerwall.gg/wall/{publicKey}?userId=...`. The card stays hidden until `OFFERWALLGG_PUBLIC_KEY`, `OFFERWALLGG_SECRET_KEY`, and `OFFERWALLGG_PLACEMENT_ID` are set. Domain verification is the meta tag in the document head and `public/offerwall.txt`. `/offerwall.txt` is on the geo allow list, and `www` redirects to the apex with the same path.
 
 ## Not integrated
 
