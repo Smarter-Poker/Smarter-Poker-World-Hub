@@ -41,6 +41,7 @@ import { HubWhatsThis } from './HubWhatsThis';
 import { useHubDisplay } from '../hooks/useHubDisplay';
 import { HUB_VIEW_CHANGED, readHubView, saveHubView } from './hubViewPreference.mjs';
 import NightlyHubCountdown from '../components/trivia/NightlyHubCountdown';
+import HubFirstMatchFreeBadge from '../components/trivia/HubFirstMatchFreeBadge';
 import styles from './WorldHubLayout.module.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -905,6 +906,11 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
                 )}
                 <HubErrorBoundary name="Nightly Countdown Plate" fallback={<></>}>
                     <NightlyHubCountdown active={centredCardId === 'trivia'} />
+                </HubErrorBoundary>
+                {/* First Match Free (2026-12-22): above the centred Trivia card, only
+                    for a signed-in account the server's PvP quote says is eligible. */}
+                <HubErrorBoundary name="First Match Free Badge" fallback={<></>}>
+                    <HubFirstMatchFreeBadge active={centredCardId === 'trivia'} accountKey={accountId} />
                 </HubErrorBoundary>
                 </div>
 

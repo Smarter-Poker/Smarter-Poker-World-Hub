@@ -1854,6 +1854,7 @@ jobs:
             __tests__/trivia-health-reads-the-pool-once.law.test.mjs \
             __tests__/trivia-solo-runs-settle-on-their-answers.test.mjs \
             __tests__/trivia-free-entry-one-per-identity.law.test.mjs \
+            __tests__/trivia-hub-first-match-free-badge.law.test.mjs \
             __tests__/trivia-tournament-horse-answers-on-their-plan.law.test.mjs \
             __tests__/trivia-economy-audit-finishes.law.test.mjs \
             __tests__/cron-health-failure-alert-wiring.test.mjs \
