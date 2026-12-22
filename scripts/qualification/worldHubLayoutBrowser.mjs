@@ -348,7 +348,10 @@ try {
       const recent = await page.locator('#hub-recent-worlds-heading').boundingBox();
       assert.ok(box.y + box.height <= recent.y, 'the strip stays above the recent cards');
       const explore = await page.locator('[data-hub-explore]').first().boundingBox();
-      if (explore) {
+      if (explore && width < 768) {
+        const cards = await page.locator('[data-hub-recent-worlds]').boundingBox();
+        assert.ok(explore.y >= cards.y + cards.height, 'on a phone Explore All stays under the recent row');
+      } else if (explore) {
         assert.ok(explore.y + explore.height <= box.y, 'Explore All stays above the strip');
         await page.waitForFunction(() => window.__hubLandingCards('webgl').length === 3);
         const art = await page.evaluate(() => window.__hubLandingCards('webgl'));
@@ -368,7 +371,9 @@ try {
         await page.getByRole('searchbox').fill('');
         await checkAccessible(page, 'the directory');
         await page.getByRole('button', { name: 'Close' }).click();
-        await page.getByRole('button', { name: "What's This?" }).click();
+        // On a phone this is a row in the lobby menu, outside this fixture.
+        if (width < 768) await page.evaluate(() => window.dispatchEvent(new Event('sp:hub-explain')));
+        else await page.getByRole('button', { name: "What's This?" }).click();
         await checkAccessible(page, "What's This?");
       }
       games = null;

@@ -121,9 +121,10 @@
     }
 }
 
-/* With the games strip taking a row, a small phone has no free row left for
-   this button: it would sit on the cards. Search opens the same directory. */
-@media (max-height: 719px) {
+/* With the games strip taking a row, a short wide window has no free row left
+   for this button: it would sit on the cards. Search opens the same directory.
+   Phones keep it: theirs is the last thing on the page. */
+@media (max-height: 719px) and (min-width: 768px) {
     [data-upcoming='true'] .placed {
         display: none;
     }
