@@ -249,8 +249,8 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
                         faqs={LIVE_FAQS}
                         helpContent={
                             <p>
-                                The Live Edition is this month&rsquo;s issue as it is being made. Every story, final table and new Smarter.Poker feature lands
-                                here first, and the finished issue prints on the 1st.
+                                The Live Edition Is This Month’s Issue As It Is Being Made. Every Story, Final Table And New Smarter.Poker Feature Lands
+                                Here First, And The Finished Issue Prints On The 1st.
                             </p>
                         }
                     >
