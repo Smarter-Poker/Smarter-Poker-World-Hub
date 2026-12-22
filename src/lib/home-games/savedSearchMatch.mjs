@@ -30,6 +30,22 @@ export function validSavedValue(value) {
     && Object.values(value.prefs).every(v => ['string', 'boolean'].includes(typeof v));
 }
 
+/**
+ * Whether two saved values ask for the same thing. The account stores a value
+ * as jsonb, which does not keep key order, a radius read from the address bar is
+ * a string while the select sets a number, and a night filter switched on and
+ * off again is false or empty rather than absent. None of those is a different
+ * search, so compare what is asked, never the text of the object.
+ */
+export function sameSavedValue(a, b) {
+  if (!validSavedValue(a) || !validSavedValue(b)) return false;
+  const radius = v => (searchUsesLocation(v) ? String(v.filters.radius) : 'Any');
+  const night = v => Object.keys(v.prefs).filter(k => v.prefs[k]).sort().map(k => [k, v.prefs[k]]);
+  return a.search === b.search && a.sortBy === b.sortBy && radius(a) === radius(b)
+    && ['gameType', 'selectedState', 'format'].every(k => a.filters[k] === b.filters[k])
+    && JSON.stringify(night(a)) === JSON.stringify(night(b));
+}
+
 export function validSavedName(name) {
   return typeof name === 'string' && name.trim().length > 0 && name.trim().length <= SAVED_SEARCH_NAME_MAX;
 }

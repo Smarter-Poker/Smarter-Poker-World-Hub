@@ -5,6 +5,15 @@
  * GET /api/social/calendar-ics?type=tournament&id=<uuid>
  * GET /api/social/calendar-ics?title=...&date=YYYY-MM-DD&time=19:00&city=...&state=...
  *
+ * TIME: a home game's stored date and time are the room's own wall clock, so
+ * they become an instant only through the room's zone. A listing sent by title
+ * has no zone: its time is written as a floating time (no Z), which a calendar
+ * shows exactly as printed. A wall clock is never stamped as UTC, and an event
+ * without a real date is refused, never given an invented one.
+ *
+ * A home_game id may be a game or a group; a group means its next game. No
+ * upcoming game, or a cancelled or draft one, is a 404.
+ *
  * PRIVACY: Never leaks private/unapproved home-game street addresses or gate codes!
  * Home games ALWAYS emit "City, State (Exact Address Revealed After Host Approval)"
  * in the ICS LOCATION field.
@@ -13,6 +22,8 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { gameStart } from '../../../src/lib/home-games/playerSchedule.mjs';
+import { readNextHomeGames } from '../../../src/lib/home-games/publicScheduleServer.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -47,13 +58,15 @@ export function buildIcsDocument({
   description = '',
   location = '',
   startDate,
+  floating = false,
   durationHours = 4,
   url = 'https://smarter.poker',
   now = new Date(),
 }) {
-  const start = startDate instanceof Date && !Number.isNaN(startDate.getTime())
-    ? startDate
-    : new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  if (!(startDate instanceof Date) || Number.isNaN(startDate.getTime())) throw new Error('Calendar Event Has No Start');
+  const start = startDate;
+  // A floating time carries its wall clock in the UTC fields and drops the Z.
+  const stamp = (d) => (floating ? formatIcsUtcStamp(d).slice(0, -1) : formatIcsUtcStamp(d));
   const end = new Date(start.getTime() + Math.max(1, Number(durationHours) || 4) * 60 * 60 * 1000);
 
   const lines = [
@@ -65,8 +78,8 @@ export function buildIcsDocument({
     'BEGIN:VEVENT',
     `UID:${escapeIcsText(uid || `sp-${Date.now()}@smarter.poker`)}`,
     `DTSTAMP:${formatIcsUtcStamp(now)}`,
-    `DTSTART:${formatIcsUtcStamp(start)}`,
-    `DTEND:${formatIcsUtcStamp(end)}`,
+    `DTSTART:${stamp(start)}`,
+    `DTEND:${stamp(end)}`,
     `SUMMARY:${escapeIcsText(title || 'Smarter.Poker Live Event')}`,
     `DESCRIPTION:${escapeIcsText(description)}`,
     `LOCATION:${escapeIcsText(location)}`,
@@ -77,15 +90,17 @@ export function buildIcsDocument({
   return `${lines.join('\r\n')}\r\n`;
 }
 
-function parseStartDate(dateStr, timeStr) {
+// A listing's printed date and time, held in the UTC fields for a floating stamp.
+function parseWallClock(dateStr, timeStr) {
   if (!dateStr) return null;
   const isoDay = String(dateStr).slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDay)) {
-    const parsed = new Date(dateStr);
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
+    return null;
   }
-  const timeMatch = String(timeStr || '19:00').match(/(\d{1,2}):(\d{2})/);
-  const hh = timeMatch ? String(Math.min(23, parseInt(timeMatch[1], 10))).padStart(2, '0') : '19';
+  const timeMatch = String(timeStr || '19:00').match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?/i);
+  let hour = timeMatch ? Math.min(23, parseInt(timeMatch[1], 10)) : 19;
+  if (timeMatch?.[3]) hour = (hour % 12) + (timeMatch[3].toLowerCase() === 'pm' ? 12 : 0);
+  const hh = String(hour).padStart(2, '0');
   const mm = timeMatch ? String(Math.min(59, parseInt(timeMatch[2], 10))).padStart(2, '0') : '00';
   const d = new Date(`${isoDay}T${hh}:${mm}:00Z`);
   return Number.isNaN(d.getTime()) ? null : d;
@@ -106,53 +121,51 @@ export default async function handler(req, res) {
     let eventTitle = safeQ(req.query.title).trim().slice(0, 140);
     let eventDesc = safeQ(req.query.description).trim().slice(0, 500);
     let eventLocation = '';
-    let startDate = parseStartDate(safeQ(req.query.date), safeQ(req.query.time));
+    let startDate = null;
+    let floating = false;
     let eventUrl = 'https://smarter.poker/hub/poker-near-me/lobby';
     let uid = `sp-event-${id || Date.now()}@smarter.poker`;
     let filename = 'smarter-poker-event.ics';
 
     if (type === 'home_game' && id) {
       const sb = getSupabase();
-      const { data: hg } = await sb
+      const { data: event, error: eventError } = await sb
         .from('commander_home_games')
-        .select('id, group_id, title, scheduled_date, start_time, game_type, stakes, max_players, status')
+        .select('id, group_id, title, scheduled_date, start_time, timezone, game_type, stakes, status')
         .eq('id', id)
         .maybeSingle();
+      if (eventError && eventError.code !== '22P02') throw eventError; // 22P02: not an id at all
 
-      let grp = null;
-      if (hg?.group_id) {
-        const { data: gRow } = await sb
-          .from('commander_home_groups')
-          .select('id, name, city, state, is_active, is_private, default_game_type, default_stakes')
-          .eq('id', hg.group_id)
-          .maybeSingle();
-        grp = gRow;
-      } else {
-        // Allow group UUID directly when linking from a home-group card
-        const { data: gRow } = await sb
-          .from('commander_home_groups')
-          .select('id, name, city, state, is_active, is_private, default_game_type, default_stakes, typical_time')
-          .eq('id', id)
-          .maybeSingle();
-        grp = gRow;
-      }
+      // A home-group card links with the group's own id.
+      const { data: grp, error: groupError } = await sb
+        .from('commander_home_groups')
+        .select('id, name, city, state, timezone, is_active, is_private, default_game_type, default_stakes')
+        .eq('id', event ? event.group_id : id)
+        .maybeSingle();
+      if (groupError && groupError.code !== '22P02') throw groupError;
 
       if (!grp || grp.is_active === false || grp.is_private === true) {
         return res.status(404).json({ success: false, error: 'Public home game not found' });
       }
+      const hg = event || (await readNextHomeGames(sb, [grp], { select: 'title, game_type, stakes' })).get(String(grp.id));
+      const startsAt = hg && ['scheduled', 'confirmed', 'in_progress', 'completed'].includes(hg.status)
+        ? gameStart(hg, grp.timezone) : null;
+      if (startsAt == null) {
+        return res.status(404).json({ success: false, error: 'No Scheduled Game To Add To A Calendar' });
+      }
 
-      const stakes = hg?.stakes || grp.default_stakes || '';
-      const gameType = (hg?.game_type || grp.default_game_type || 'NLH').toUpperCase();
-      eventTitle = hg?.title || `${grp.name} - ${gameType} ${stakes}`.trim();
+      const stakes = hg.stakes || grp.default_stakes || '';
+      const gameType = (hg.game_type || grp.default_game_type || 'NLH').toUpperCase();
+      eventTitle = hg.title || `${grp.name} - ${gameType} ${stakes}`.trim();
       const cityState = [grp.city, grp.state].filter(Boolean).join(', ');
       // Privacy shield: NEVER emit street address or gate code in a public .ics export
       eventLocation = cityState
         ? `${cityState} (Exact Address Revealed After Host Approval)`
         : 'Exact Address Revealed After Host Approval';
       eventDesc = `Commander Home Game hosted by ${grp.name}. Stakes: ${stakes || 'TBD'} (${gameType}). Exact address is revealed after host RSVP approval on Smarter.Poker.`;
-      startDate = parseStartDate(hg?.scheduled_date || safeQ(req.query.date), hg?.start_time || grp.typical_time || '19:00');
+      startDate = new Date(startsAt);
       eventUrl = `https://smarter.poker/hub/commander/home-games/${encodeURIComponent(grp.id)}`;
-      uid = `sp-homegame-${hg?.id || grp.id}@smarter.poker`;
+      uid = `sp-homegame-${hg.id}@smarter.poker`;
       filename = `home-game-${String(grp.id).slice(0, 8)}.ics`;
     } else if (type === 'tournament' && id) {
       const sb = getSupabase();
@@ -162,7 +175,7 @@ export default async function handler(req, res) {
         .eq('id', id)
         .maybeSingle();
 
-      if (!tourney) {
+      if (!tourney || !tourney.scheduled_start || tourney.status === 'cancelled') {
         return res.status(404).json({ success: false, error: 'Tournament not found' });
       }
       let venue = null;
@@ -182,13 +195,16 @@ export default async function handler(req, res) {
       const buyinTxt = tourney.buyin_amount ? `Buy-In: $${tourney.buyin_amount}. ` : '';
       const gtdTxt = tourney.guaranteed_pool ? `Guaranteed: $${Number(tourney.guaranteed_pool).toLocaleString()}. ` : '';
       eventDesc = `${buyinTxt}${gtdTxt}Listed on Smarter.Poker.`;
-      startDate = tourney.scheduled_start ? new Date(tourney.scheduled_start) : startDate;
+      startDate = new Date(tourney.scheduled_start);
       eventUrl = venue?.id
         ? `https://smarter.poker/hub/venues/${encodeURIComponent(String(venue.id))}`
         : 'https://smarter.poker/hub/poker-near-me/lobby';
       uid = `sp-tournament-${tourney.id}@smarter.poker`;
       filename = `tournament-${String(tourney.id).slice(0, 8)}.ics`;
     } else {
+      startDate = parseWallClock(safeQ(req.query.date), safeQ(req.query.time));
+      floating = true;
+      if (!startDate) return res.status(400).json({ success: false, error: 'A Calendar Event Needs A Date' });
       const city = safeQ(req.query.city).trim().slice(0, 80);
       const state = safeQ(req.query.state).trim().slice(0, 32);
       const isHomeGame = type === 'home_game' || safeQ(req.query.home_game) === 'true';
@@ -206,6 +222,7 @@ export default async function handler(req, res) {
       description: eventDesc,
       location: eventLocation,
       startDate,
+      floating,
       url: eventUrl,
     });
 

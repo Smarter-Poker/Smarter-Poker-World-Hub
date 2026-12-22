@@ -36,6 +36,8 @@ import {
   fetchCommanderLiveBridge,
 } from '../src/lib/poker-near-me/commanderBridge.mjs';
 import { loadSurface } from './social-poker-card-harness.mjs';
+import * as playerSchedule from '../src/lib/home-games/playerSchedule.mjs';
+import * as publicSchedule from '../src/lib/home-games/publicScheduleServer.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -416,7 +418,7 @@ test('/api/social/calendar-ics emits valid RFC 5545 calendar data and never leak
       { id: 'hg-ev-9', group_id: 'hg-grp-9', title: 'Saturday Deepstack', scheduled_date: '2026-12-12', start_time: '19:30', game_type: 'NLH', stakes: '1/3', max_players: 9, status: 'confirmed' },
     ],
     commander_home_groups: [
-      { id: 'hg-grp-9', name: 'Oak Park Poker', city: 'Oak Park', state: 'IL', is_active: true, is_private: false, default_game_type: 'NLH', default_stakes: '1/3', address: '999 Secret Street', gate_code: '#1234' },
+      { id: 'hg-grp-9', name: 'Oak Park Poker', city: 'Oak Park', state: 'IL', timezone: 'America/Chicago', is_active: true, is_private: false, default_game_type: 'NLH', default_stakes: '1/3', address: '999 Secret Street', gate_code: '#1234' },
     ],
   });
   const { module } = loadSurface('pages/api/social/calendar-ics.js', {
@@ -424,6 +426,8 @@ test('/api/social/calendar-ics emits valid RFC 5545 calendar data and never leak
       'src/lib/supabaseServerClient.js': { createClient: () => supabase },
       'src/lib/apiRateLimit.js': { applyRateLimit: () => true, LIMITS: { read: {} } },
       'src/lib/apiErrorHandler.js': { reportApiError: () => {} },
+      'src/lib/home-games/playerSchedule.mjs': playerSchedule,
+      'src/lib/home-games/publicScheduleServer.mjs': publicSchedule,
     },
   });
 
@@ -436,6 +440,7 @@ test('/api/social/calendar-ics emits valid RFC 5545 calendar data and never leak
   assert.ok(res.text.includes('BEGIN:VEVENT'));
   assert.ok(res.text.includes('END:VEVENT'));
   assert.ok(res.text.includes('END:VCALENDAR'));
+  assert.ok(res.text.includes('DTSTART:20261213T013000Z'), '7:30 PM in Oak Park, not 7:30 PM UTC');
   assert.ok(res.text.includes('Exact Address Revealed After Host Approval'));
   assert.ok(!res.text.includes('999 Secret Street'));
   assert.ok(!res.text.includes('#1234'));

@@ -47,6 +47,7 @@ import TournamentList from '../../../src/components/home-games/TournamentList';
 import AgeConfirmation from '../../../src/components/home-games/AgeConfirmation';
 import ReportHomeGame from '../../../src/components/home-games/ReportHomeGame';
 import { ensurePlayerAge } from '../../../src/lib/home-games/terms.mjs';
+import { isNoAnswer } from '../../../src/lib/home-games/keepLastRead.mjs';
 import { trustErrorCode, trustErrorMessage } from '../../../src/lib/home-games/trustMessages.mjs';
 import { pausedMessage } from '../../../src/lib/home-games/featureSwitches.mjs';
 import PokerCardText from '../../../src/components/social/PokerCardText';
@@ -159,7 +160,9 @@ function formatSchedule(group) {
 
 function formatDate(dateStr) {
   if (!dateStr) return '';
-  const d = new Date(dateStr + 'T00:00:00');
+  // Parsed and shown in UTC. Without the Z this was the viewer's own midnight,
+  // so in London every summer game showed the day before.
+  const d = new Date(String(dateStr).slice(0, 10) + 'T00:00:00Z');
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
@@ -390,6 +393,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
   // Seat-picker modal state (phase 41 — replaces old yes/maybe/no request-seat flow)
   const [seatEvent, setSeatEvent] = useState(null);        // event object when picker is open
   const [currentUserId, setCurrentUserId] = useState(null);
+  const [isCoHost, setIsCoHost] = useState(false); // An approved admin of this group
 
   // Non-member seat request. The live seat grid is member-gated, so visitors
   // arriving from search (the entire audience of this page) get the
@@ -454,12 +458,13 @@ export default function PublicHomeGamePage({ data, serverError }) {
         // Correct table is 'commander_home_members'.
         const { data: memberRow } = await supabase
           .from('commander_home_members')
-          .select('status')
+          .select('status, role')
           .eq('group_id', groupIdForMemberCheck)
           .eq('user_id', currentUserId)
           .maybeSingle();
         if (!cancelled) {
           setMemberStatus(memberRow?.status || 'none');
+          setIsCoHost(memberRow?.status === 'approved' && memberRow.role === 'admin');
         }
       } catch { /* ignore */ }
     })();
@@ -550,7 +555,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       });
       const json = await resp.json().catch(() => ({}));
       if (!resp.ok || !json.success) {
-        throw new Error(json.error || 'Follow Action Failed');
+        throw Object.assign(new Error(typeof json.error === 'string' ? json.error : 'Follow Action Failed'), { status: resp.ok ? 502 : resp.status });
       }
       // The server's answer is authoritative for the state and the count.
       if (typeof json.is_following === 'boolean') setIsFollowing(json.is_following);
@@ -558,7 +563,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       if (typeof json.follower_count === 'number') setFollowerCount(json.follower_count);
     } catch (err) {
       console.warn('[App] Handled exception:', err?.message || err);
-      toast.error('Failed To Update Follow Status. Resyncing State...');
+      toast.error(isNoAnswer(err) ? 'Failed To Update Follow Status. Resyncing State...' : err.message);
       // Authoritative state resynchronization
       try {
         const token = await getAccessToken();
@@ -606,7 +611,9 @@ export default function PublicHomeGamePage({ data, serverError }) {
         headers: { Authorization: `Bearer ${token}` },
       });
       const json = await resp.json().catch(() => ({}));
-      if (!resp.ok || !json.success) throw new Error(json.error || 'Vouch Action Failed');
+      if (!resp.ok || !json.success) {
+        throw Object.assign(new Error(typeof json.error === 'string' ? json.error : 'Vouch Action Failed'), { status: resp.ok ? 502 : resp.status });
+      }
       if (typeof json.vouch_count === 'number') setVouchCount(json.vouch_count);
       // Refresh vouchers list for the modal
       const listResp = await fetch(`/api/public/home-games/${encodedSlug}/vouch`, { headers: { Authorization: `Bearer ${token}` } });
@@ -616,7 +623,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
       }
     } catch (err) {
       console.warn('Vouch error:', err);
-      toast.error('Network Error. Resyncing State...');
+      // A refusal has a reason the player can act on; only silence is the network.
+      toast.error(isNoAnswer(err) ? 'Network Error. Resyncing State...' : err.message);
       try {
         const listResp = await fetch(`/api/public/home-games/${encodedSlug}/vouch`, { headers: { Authorization: `Bearer ${token}` } });
         if (listResp.ok) {
@@ -1148,6 +1156,16 @@ export default function PublicHomeGamePage({ data, serverError }) {
     }
     seatRequestLockRef.current = true;
     setSeatRequestBusy(true);
+    // The request also asks for membership, which the database refuses without
+    // the player age confirmation, so ask for it here as Join Group does.
+    try {
+      await ensurePlayerAge(supabase, ageConfirmed);
+    } catch (ageError) {
+      toast.error(trustErrorMessage(ageError) || 'Confirm Your Age Before Requesting A Seat.');
+      seatRequestLockRef.current = false;
+      setSeatRequestBusy(false);
+      return;
+    }
     try {
       const note = seatRequestNote.trim().slice(0, 500);
       const rawGuestLimit = Number(seatEvent.guest_limit);
@@ -1179,7 +1197,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       );
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Could Not Send Your Seat Request.');
+        throw new Error(trustErrorMessage(json) || (typeof json.error === 'string' && json.error) || 'Could Not Send Your Seat Request.');
       }
       const response = json.data?.rsvp?.response || 'yes';
       const membership = json.data?.membership?.status || 'pending';
@@ -1362,8 +1380,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
           <div className="hgs-cta-row">
             {/* Host Dashboard had no entry point anywhere in the app — a host
                 could only reach their own dashboard by typing the /dashboard
-                suffix. Owners get it as the primary action on their own page. */}
-            {isOwnerViewing && (
+                suffix. Owners and co-hosts get it as the primary action. */}
+            {(isOwnerViewing || isCoHost) && (
               <Link href={`/hub/home-games/${page.slug}/dashboard`} className="hgs-primary-btn">
                 Host Dashboard
               </Link>
@@ -1932,6 +1950,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                     rows={3}
                     placeholder="Anything The Host Should Know?"
                   />
+                  <AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} />
                   <button
                     type="button"
                     className="hgs-primary-btn hgs-full"

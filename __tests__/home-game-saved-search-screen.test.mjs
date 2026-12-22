@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { asJsonb } from './helpers/jsonb.mjs';
 import * as matcher from '../src/lib/home-games/savedSearchMatch.mjs';
 import * as store from '../src/lib/home-games/savedSearchStore.mjs';
 import * as switches from '../src/lib/home-games/featureSwitches.mjs';
@@ -23,7 +24,7 @@ const row = (over = {}) => ({ id: 's1', name: 'Illinois Games', value: value(), 
 // A database double that answers each function the way the installed ones do.
 function account(initial = [], { paused = false } = {}) {
   const state = { searches: initial.map((s) => ({ ...s })), paused, calls: [], fail: null };
-  const list = (extra = {}) => ({ data: { limit: 8, alertsPaused: state.paused, searches: state.searches.map((s) => ({ ...s })), ...extra }, error: null });
+  const list = (extra = {}) => ({ data: { limit: 8, alertsPaused: state.paused, searches: state.searches.map((s) => ({ ...s, value: asJsonb(s.value) })), ...extra }, error: null });
   const refuse = (message, code = 'P0001') => ({ data: null, error: { code, message } });
   return { state, db: { rpc: async (name, args) => {
     state.calls.push([name, args]);
@@ -220,6 +221,37 @@ test('saving, updating at the limit, removing and Mark Seen all go to the accoun
   await ui.type('Another'); await ui.press('Save Search');
   assert.match(ui.text(), /Saved Searches Are Unavailable Right Now\. Try Again\./);
   assert.match(ui.text(), /Saved Searches \(1\)/);
+  ui.unmount();
+});
+
+test('the banner follows the search on the screen, whatever order the account returns its keys in', async () => {
+  // The object the page builds, key for key (pages/hub/home-games.js).
+  const onScreen = { filters: { radius: '25', gameType: 'all', format: 'all', selectedState: 'all' }, search: '', sortBy: 'default', prefs: { open: false } };
+  const rows = [{ id: 'g1', next_game_date: '2027-01-08', next_game_time: '19:00:00', next_game_seats_left: 2 }];
+  const ui = screen({ searches: [row({ id: 's2', name: 'Near Me', value: radiusValue })], props: { value: onScreen, rows } });
+  await ui.mount();
+  assert.match(ui.text(), /1 New Or Updated Matches/);
+  await ui.update({ value: { ...onScreen, search: 'Joliet' }, rows });
+  assert.doesNotMatch(ui.text(), /New Or Updated Matches/, 'another search is not this one');
+  ui.unmount();
+});
+
+test('a first load that failed offers a Try Again that works', async () => {
+  const ui = screen({ searches: [row()] });
+  ui.state.fail = 'hg_my_saved_searches';
+  await ui.mount();
+  assert.match(ui.text(), /Saved Searches Are Unavailable Right Now\. Try Again\./);
+  assert.ok(ui.button('Try Again'), 'the words come with a button');
+  await ui.press('Try Again');
+  assert.ok(ui.button('Try Again'), 'still down: still offered');
+  ui.state.fail = null;
+  await ui.press('Try Again');
+  assert.match(ui.text(), /Saved Searches \(1\)/);
+  assert.equal(ui.button('Try Again'), undefined);
+  assert.doesNotMatch(ui.text(), /Unavailable/);
+  await ui.type('Weekend');
+  await ui.press('Save Search');
+  assert.match(ui.text(), /Saved Searches \(2\)/, 'the controls work again');
   ui.unmount();
 });
 

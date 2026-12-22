@@ -14,8 +14,10 @@
  *    5. Surface host-only affordances (seat-member, add-table)
  *
  *  Error model:
- *    Any 4xx/5xx from the API is shown as a toast and the component refetches
- *    to get back into a known-good state. No stale client-side state.
+ *    A refused action is shown as a toast and the component refetches to get
+ *    back into a known-good state. A background refetch that gets no answer
+ *    keeps the seats it last verified, says they may have changed and tries
+ *    again; a refusal (signed out, not a member) clears them.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Loader2, Plus, RefreshCw } from 'lucide-react';
@@ -25,6 +27,7 @@ import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import { getAccessToken } from '../../lib/authUtils';
 import { supabase } from '../../lib/supabase';
 import { claimIntent, sendClaim } from '../../lib/home-games/seatClaim.mjs';
+import { MAY_HAVE_CHANGED, isNoAnswer } from '../../lib/home-games/keepLastRead.mjs';
 
 function authHeaders() {
   const token = getAccessToken();
@@ -91,11 +94,15 @@ export default function HomeGamesSeatReservation({
   const [error, setError]             = useState(null);
   const [busy, setBusy]               = useState(null);
   const [refreshing, setRefreshing]   = useState(false);
+  const [stale, setStale]             = useState(false);
   const [startPrompt, setStartPrompt] = useState(null);
   const channelsRef                   = useRef([]);
 
   // ────────────────────────────── data load ───────────────────────────────
   const generation = useRef(0);
+  // The account and game whose seats are on the screen: only those may be kept.
+  const verified = useRef(null);
+  const viewing = `${currentUserId || ''}:${gameId}`;
   const load = useCallback(async (silent = false) => {
     if (!gameId) return;
     const seq = ++generation.current;
@@ -105,9 +112,14 @@ export default function HomeGamesSeatReservation({
       const body = await jsonFetch(`/api/home-games/tables?gameId=${encodeURIComponent(gameId)}`);
       if (seq !== generation.current) return;
       setTables(body.data?.tables || []);
+      verified.current = viewing;
+      setStale(false);
       setError(null);
     } catch (e) {
       if (seq !== generation.current) return;
+      if (silent && verified.current === viewing && isNoAnswer(e)) { setStale(true); return; }
+      verified.current = null;
+      setStale(false);
       if (e.code === 'AUTH_REQUIRED' || e.status === 401) {
         setError({ code: 'AUTH_REQUIRED',
                    message: 'Sign In To See Who\'s Playing.' });
@@ -123,9 +135,15 @@ export default function HomeGamesSeatReservation({
         setRefreshing(false);
       }
     }
-  }, [gameId]);
+  }, [gameId, viewing]);
 
   useEffect(() => { load(); return () => { generation.current++; }; }, [load]);
+  // No event says service is back when the browser never reported it gone.
+  useEffect(() => {
+    if (!stale) return;
+    const id = setInterval(() => { if (!document.hidden && navigator.onLine) load(true); }, 10000);
+    return () => clearInterval(id);
+  }, [stale, load]);
 
   // ─────────────────────────── realtime subscribe ─────────────────────────
   // audit F-28: this effect used to depend on `tables.length`. A delete
@@ -351,6 +369,7 @@ export default function HomeGamesSeatReservation({
 
   return (
     <div className="space-y-6">
+      {stale && <p role="status" className="text-sm text-[#86daff]">{MAY_HAVE_CHANGED}</p>}
       {refreshing && (
         <div className="text-[10px] uppercase tracking-widest text-[#22D3EE]/70
                         flex items-center gap-1 justify-end">

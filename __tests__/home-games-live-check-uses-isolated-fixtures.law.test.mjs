@@ -63,8 +63,9 @@ test('helpers read the board and pick a future date', () => {
   assert.equal(tomorrowInChicago(new Date('2026-12-18T07:30:00Z')), '2026-12-19');
 });
 
-function harness({ claimStatus = 201, alert = true } = {}) {
+function harness({ claimStatus = 201, alert = true, swept = true } = {}) {
   const calls = [];
+  let search = null;
   let mine = false;
   global.fetch = async (url, init) => {
     const route = url.replace('https://smarter.poker', '');
@@ -83,8 +84,16 @@ function harness({ claimStatus = 201, alert = true } = {}) {
       const q = { select: () => q, contains: () => q, limit: async () => ({ data: mine && alert ? [{ id: 'n-1' }] : [], error: null }) };
       return q;
     },
-    rpc: async () => {
+    rpc: async (name, args) => {
       const who = opts.global.headers.Authorization;
+      if (name.startsWith('hg_') && name.includes('search')) {
+        calls.push(name);
+        assert.ok(who.endsWith('player'), 'only the player holds a search');
+        if (name === 'hg_save_search') search = { id: 's-1', name: args.p_name, alerts: false, checked: false };
+        if (name === 'hg_set_saved_search_alerts') search = { ...search, alerts: args.p_on, checked: swept };
+        if (name === 'hg_remove_saved_search') search = null;
+        return { data: { limit: 8, alertsPaused: false, searches: search ? [search] : [] }, error: null };
+      }
       const seats = mine ? [{ seat: QA_SEAT, mine: who.endsWith('player') ? 'r-1' : null }] : [];
       return { data: { events: [{ id: 'game-1', tables: [{ id: 'table-1', seats }] }] }, error: null };
     },
@@ -98,7 +107,8 @@ test('a full night passes and cancels the game', async () => {
   const report = await runHomeGamesLiveCheck({ sessions: h.sessions, createClient: h.createClient, anonKey: 'anon', sleepMs: 1 });
   assert.equal(report.ok, true, JSON.stringify(report));
   assert.equal(report.cancelled, true);
-  assert.equal(h.calls.at(-1), 'DELETE /api/commander/home-games/events/game-1');
+  assert.ok(h.calls.includes('DELETE /api/commander/home-games/events/game-1'));
+  assert.equal(h.calls.at(-1), 'hg_remove_saved_search');
   assert.ok(report.steps.some((s) => s.name === 'the player\'s Seat Reserved alert arrives' && s.ok));
   assert.ok(h.calls.includes('POST /api/live/room-camera'));
 });
@@ -128,4 +138,12 @@ test('the fake board has the shape the installed hg_board returns', () => {
   const bodies = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().map((f) => readFileSync(new URL(f, dir), 'utf8')).filter((sql) => /FUNCTION public\.hg_board\(/.test(sql));
   assert.ok(bodies.length > 0, 'hg_board was found');
   assert.match(bodies.at(-1), /'mine',\s*CASE WHEN r\.user_id=viewer[^\n]*THEN r\.id END/);
+});
+
+test('a sweep that never checks the search fails, and the search is still removed', async () => {
+  const h = harness({ swept: false });
+  const report = await runHomeGamesLiveCheck({ sessions: h.sessions, createClient: h.createClient, anonKey: 'anon', sleepMs: 0.01 });
+  assert.equal(report.ok, false);
+  assert.match(report.failure, /did not finish a check/);
+  assert.equal(h.calls.at(-1), 'hg_remove_saved_search');
 });

@@ -87,3 +87,27 @@ test('no new Home Games migration introduces a foreign fallback and the installe
   // wildcard exclusions by date, directory, function or migration name.
   assert.deepEqual(offenders, Array(4).fill(inherited + ": UTC in coalesce(nullif(e.timezone,''),nullif(g.timezone,''),'UTC')"), 'use the group zone (commander_home_groups.timezone is NOT NULL) or the canonical default only');
 });
+
+// LAW (2026-12-22): the database runs in UTC, so CURRENT_DATE is already
+// tomorrow from 6 PM Central. Six Home Games functions compared a game's date
+// with it: a host could not add a game for tonight, and tonight's tournament
+// vanished from members' lists every evening. "Today" is
+// (now() AT TIME ZONE <the game's or group's zone>)::date. A window padded by
+// whole days (current_date-1, retention) is not a claim about tonight.
+// The repair itself is the one file that must name what it removes.
+const eveningRepair = /_home_game_evening_dates_savers_live_sender\.sql$/;
+test('no Home Games migration takes today from the database clock', () => {
+  const names = readdirSync(dir).filter((n) => /^\d{14}_.*\.sql$/.test(n) && n.slice(0, 14) > BASELINE);
+  assert.equal(names.filter((n) => eveningRepair.test(n)).length, 1, 'the repair is in place');
+  const offenders = names.filter((name) => {
+    if (eveningRepair.test(name)) return false;
+    const sql = readFileSync(new URL(name, dir), 'utf8').replace(/^\s*--.*$/gm, '');
+    return isHomeGames(name, sql) && /scheduled_date\s*(?:<=?|>=?|=|BETWEEN)\s*(?:current_date|now\(\)::date)\s*(?![-+\s])/i.test(sql);
+  });
+  assert.deepEqual(offenders, [], "use today in the game's own time zone");
+});
+
+test("the tournament card shows the host's own date, never a UTC reading of it", () => {
+  const card = readFileSync(new URL('../src/components/home-games/TournamentList.jsx', import.meta.url), 'utf8');
+  assert.match(card, /formatDate\(t\.scheduled_date \|\| t\.scheduled_at_iso\)/);
+});

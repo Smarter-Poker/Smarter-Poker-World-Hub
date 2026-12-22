@@ -164,7 +164,7 @@ export default function JoinHomeGame() {
       const outcome = homeGameJoinOutcome(data);
       setState(outcome.state);
       setMessage(outcome.message);
-      if(outcome.state==='pending' && data?.group?.id) setJoinedGroup(data.group.id);
+      if(['pending','joined'].includes(outcome.state) && data?.group?.id) setJoinedGroup(data.group.id);
       if (data?.group?.slug) setSlug(data.group.slug);
       return outcome;
       });
@@ -197,9 +197,12 @@ export default function JoinHomeGame() {
     return ()=>{current=false;};
   },[state,joinedGroup]);
 
+  // A new member goes to the game itself: back to the board they came from, or
+  // to the room. Without the room's id "Go To The Game" opened the directory.
+  const board = router.query.fromBoard==='1' && rawCode ? '/home-game/'+encodeURIComponent(rawCode) : '';
   const goToGroup = () =>
-    router.push(joinedGroup ? (state==='joined'?'/hub/commander/home-games/'+encodeURIComponent(joinedGroup):'/hub/commander/home-games') :
-      router.query.fromBoard==='1' && rawCode?'/home-game/'+encodeURIComponent(rawCode):slug ? `/hub/home-games/${slug}` : '/hub/home-games');
+    router.push(state==='joined' && board ? board : joinedGroup ? (state==='joined'?'/hub/commander/home-games/'+encodeURIComponent(joinedGroup):'/hub/commander/home-games') :
+      board ? board : slug ? `/hub/home-games/${slug}` : '/hub/home-games');
 
   return (
     <CommanderPageShell>
