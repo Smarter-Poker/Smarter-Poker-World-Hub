@@ -4,6 +4,7 @@ import { countNavigation } from '../lib/hub/navigationCounts.mjs';
 import { displayAttributes } from '../lib/hub/display.mjs';
 import { phrase } from '../lib/hub/words.mjs';
 import { guideForPage, watchGuide } from '../tutorials/pageGuideRoutes.mjs';
+import { cardImage } from '../lib/hub/cardImage.mjs';
 import styles from './HubWhatsThis.module.css';
 
 // Header controls are shared by every page, so they are recognised here by the
@@ -59,7 +60,7 @@ export function HubWhatsThis({ picked, art, words, display, onPick, onOpen, onCl
             </div>
             {item && (
                 <section className={styles.card} aria-label={item.title} data-hub-explained={item.id}>
-                    {art && <img src={art} alt="" width={64} height={96} />}
+                    {art && <img {...cardImage(art, '64px', [96, 256])} alt="" width={64} height={96} />}
                     <div>
                         <h2>{item.title}</h2>
                         <p>{item.about}</p>

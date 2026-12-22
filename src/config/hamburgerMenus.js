@@ -366,12 +366,13 @@ export const MENU_CONFIGS = {
                     createMenuItem.section('Hub View'),
                     createMenuItem.action('Carousel View', () => handlers.setHubView('carousel'), MenuIcons.carousel, state.hubView === 'carousel', true, { id: 'hub-view-carousel' }),
                     createMenuItem.action('Grid View', () => handlers.setHubView('grid'), MenuIcons.grid, state.hubView !== 'carousel', true, { id: 'hub-view-grid' }),
-                    ...(typeof handlers?.explainHub === 'function'
-                        ? [createMenuItem.action("What's This?", () => handlers.explainHub(), MenuIcons.help, false, true, { id: 'hub-whats-this' })]
-                        : []),
-                    createMenuItem.divider(),
                 ]
                 : []),
+            // Each part has its own off switch, so neither row depends on the other.
+            ...(typeof handlers?.explainHub === 'function'
+                ? [createMenuItem.action("What's This?", () => handlers.explainHub(), MenuIcons.help, false, true, { id: 'hub-whats-this' })]
+                : []),
+            ...(state?.hubView || handlers?.explainHub ? [createMenuItem.divider()] : []),
             createMenuItem.action('Customize My Hub', () => {
                 // Preferred path: the page passes an openCardCustomizer handler
                 // (pages/hub/index.js does).
@@ -1246,7 +1247,7 @@ export const MENU_CONFIGS = {
     'help': (user, state, handlers) => ({
         menuItems: [
             createMenuItem.section('Help Center'),
-            createMenuItem.navigation('FAQ', '/hub/help', MenuIcons.help),
+            createMenuItem.navigation('FAQ', '/hub/help#faq', MenuIcons.help),
             // '#contact' used to resolve to nothing: pages/hub/help.js declared no
             // id attributes at all, so this opened the FAQ at the top —
             // indistinguishable from the FAQ row above it. help.js now carries

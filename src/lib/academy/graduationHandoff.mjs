@@ -108,7 +108,7 @@ export function prepareClubArenaGraduationHandoff({
     goalTrack,
     certificateCode,
     deckStyle,
-    tableId: arenaTheme?.tableId || 'classic_green',
+    tableId: arenaTheme?.tableId || 'classic_black',
     buttonId: arenaTheme?.buttonId || 'classic-white',
     startedAt:
       preserveActiveSession && typeof existing.startedAt === 'string' && existing.startedAt
