@@ -18,6 +18,7 @@ import {
 } from '../../lib/hub/personal.mjs';
 import { readHubPreferences, saveHubPreferences } from '../../lib/hub/preferencesSync.mjs';
 import { countNavigation } from '../../lib/hub/navigationCounts.mjs';
+import { cardImage } from '../../lib/hub/cardImage.mjs';
 import { displayAttributes } from '../../lib/hub/display.mjs';
 import { HUB_TASKS } from '../../lib/hub/tasks.mjs';
 import { LATEST_NEWS, unseenNews } from '../../lib/hub/whatsNew.mjs';
@@ -198,7 +199,7 @@ export function SearchOverlay({ isOpen, onClose, panel = null, onExplain, startQ
         return (
             <li key={item.id} className={styles.row}>
                 <button type="button" className={styles.open} data-directory-item={item.id} onClick={() => openItem(item, source)}>
-                    <img src={artwork.get(item.card || 'club-arena')} alt="" width={42} height={56} loading="lazy" />
+                    <img {...cardImage(artwork.get(item.card || 'club-arena'), '42px', [48, 96, 128])} alt="" width={42} height={56} loading="lazy" />
                     <span><b>{item.label}</b><small>{about(item)}</small></span>
                 </button>
                 {editing && items.has(id) ? (

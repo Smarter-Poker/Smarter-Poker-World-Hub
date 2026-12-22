@@ -141,3 +141,20 @@ test('a slow phone starts in the grid, and a view the player picked always wins'
   for (const nav of [undefined, {}, { deviceMemory: 4 }, { connection: { effectiveType: '4g' } }]) assert.equal(readHubView(saved(null), nav), 'carousel');
   assert.equal(readHubView({ getItem() { throw new Error('blocked'); } }, {}), 'carousel');
 });
+
+test('small pictures of the cards are small files, and every card version is allowed', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  const { cardImage } = await import('../src/lib/hub/cardImage.mjs');
+  const made = cardImage('/cards/trivia.webp?v=x1', '42px', [48, 96]);
+  assert.equal(made.srcSet, '/_next/image?url=%2Fcards%2Ftrivia.webp%3Fv%3Dx1&w=48&q=75 48w, /_next/image?url=%2Fcards%2Ftrivia.webp%3Fv%3Dx1&w=96&q=75 96w');
+  for (const other of ['https://x.y/a.webp', '/cards/../secret.webp', undefined]) assert.deepEqual(cardImage(other, '1px', [48]), { src: other });
+  const config = read('next.config.js');
+  for (const [, search] of (read('src/orbs/manifest/registry.ts') + read('src/orbs/manifest/hubCardSections.js')).matchAll(/\/cards\/[a-z0-9-]+\.webp(\?v=[a-z0-9-]+)/g)) {
+    assert.ok(config.includes("search: '" + search + "'"), search + ' must be listed in next.config.js images.localPatterns');
+  }
+  const sizes = [...config.match(/imageSizes: \[(.*?)\]/)[1].split(', '), ...config.match(/deviceSizes: \[(.*?)\]/)[1].split(', ')].map(Number);
+  for (const file of ['src/world/HubCardGrid.jsx', 'src/world/RecentWorldCards.jsx', 'src/world/HubWhatsThis.jsx', 'src/world/components/GlobalSearch.tsx']) {
+    for (const [, list] of read(file).matchAll(/cardImage\([^[]*?(\[[\d, ]+\])/g)) for (const width of JSON.parse(list)) assert.ok(sizes.includes(width), file + ' ' + width);
+  }
+});

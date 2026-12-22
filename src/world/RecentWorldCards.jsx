@@ -1,5 +1,6 @@
 import styles from './WorldHubLayout.module.css';
 import { hubNightCard } from '../lib/home-games/tonightCard.mjs';
+import { cardImage } from '../lib/hub/cardImage.mjs';
 import { HubGames } from './HubGames';
 
 /** Reuse the complete hub artwork, uniformly scaled into a fixed recent row. */
@@ -27,7 +28,7 @@ export function RecentWorldCards({ cards, heading, onOrbSelect, upcoming, games 
                         >
                             <img
                                 className={styles.recentImage}
-                                src={card.imageUrl}
+                                {...cardImage(card.imageUrl, '(max-width: 900px) 80px, 112px', [96, 256, 384])}
                                 alt={card.label}
                                 width={1024}
                                 height={1536}

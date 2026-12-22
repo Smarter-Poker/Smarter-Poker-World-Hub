@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { getHubDestination } from '../lib/hub/navigation.mjs';
 import { displayAttributes } from '../lib/hub/display.mjs';
+import { cardImage } from '../lib/hub/cardImage.mjs';
 import { ExploreButton } from './HubTools';
 import { HubGames } from './HubGames';
 import { readGridScroll, saveGridScroll } from './hubViewPreference.mjs';
@@ -28,7 +29,7 @@ export function HubCardGrid({ orbs, section = 'home', simple = false, words = nu
                     <button key={orb.id} type="button" className={simple ? styles.plain : styles.card} aria-label={orb.label} data-hub-grid-card={orb.id} onClick={() => onOrbSelect(orb.id)}>
                         {/* The name holds the place until the picture arrives over it. */}
                         {!simple && <span aria-hidden="true">{orb.label}</span>}
-                        {orb.imageUrl && <img src={orb.imageUrl} alt="" width={1024} height={1536} loading={index < 10 ? 'eager' : 'lazy'} decoding="async" draggable={false} />}
+                        {orb.imageUrl && <img {...cardImage(orb.imageUrl, simple ? '70px' : '(max-width: 700px) 32vw, 220px', simple ? [96, 256] : [256, 384, 640])} alt="" width={1024} height={1536} loading={index < 9 ? 'eager' : 'lazy'} decoding="async" draggable={false} />}
                         {simple && <span><b>{orb.label}</b><small>{words?.about[orb.id] ?? getHubDestination(orb.id)?.description ?? orb.description}</small></span>}
                     </button>
                 ))}

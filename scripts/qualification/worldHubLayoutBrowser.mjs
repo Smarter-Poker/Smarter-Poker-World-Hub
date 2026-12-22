@@ -241,6 +241,22 @@ async function checkLandingFrames(page, renderer) {
   }
 }
 
+// What a screen reader needs: names, roles, order and contrast. An automatic
+// scan is not a person using one, but it stops the common breakages coming back.
+const axeSource = await readFile(join(root, 'node_modules/axe-core/axe.min.js'), 'utf8');
+async function checkAccessible(page, name) {
+  await page.evaluate(axeSource);
+  const { checked, problems } = await page.evaluate(async () => {
+    const result = await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] });
+    return {
+      checked: result.passes.length,
+      problems: result.violations.map(item => item.id + ': ' + item.nodes.map(node => node.target.join(' ')).slice(0, 4).join(', ')),
+    };
+  });
+  assert.ok(checked > 10, name + ' was really scanned');
+  assert.deepEqual(problems, [], name + ' is accessible');
+}
+
 let server;
 let browser;
 let lastPage;
@@ -269,11 +285,13 @@ try {
       });
     }}],
   });
-  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/bundle.css"></head><body><div id="__next"></div><script src="/bundle.js"></script></body></html>';
+  const html = '<!doctype html><html lang="en"><head><title>World Hub</title><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/bundle.css"></head><body><div id="__next"></div><script src="/bundle.js"></script></body></html>';
   const mime = { '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
   server = createServer(async (req, res) => {
     try {
-      const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      let path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      // The image service resizes a picture; here the picture itself is enough.
+      if (path === '/_next/image') path = new URL(req.url, 'http://localhost').searchParams.get('url').split('?')[0];
       if (path === '/' || path.startsWith('/hub')) { res.setHeader('content-type', 'text/html'); res.end(html); return; }
       const base = path === '/bundle.js' || path === '/bundle.css' ? scratch : join(root, 'public');
       const file = resolve(base, '.' + path);
@@ -329,6 +347,7 @@ try {
       const explore = await page.locator('[data-hub-explore]').first().boundingBox();
       if (explore) {
         assert.ok(explore.y + explore.height <= box.y, 'Explore All stays above the strip');
+        await page.waitForFunction(() => window.__hubLandingCards('webgl').length === 3);
         const art = await page.evaluate(() => window.__hubLandingCards('webgl'));
         const bottom = Math.max(...art.map(card => card.bottom));
         assert.ok(art.length && explore.y >= bottom - 1, 'Explore All stays off the cards: ' + explore.y + ' against ' + bottom);
@@ -337,6 +356,18 @@ try {
         ['/hub/club-arena/clubs/c1', '/hub/club-arena/tournaments/f1']);
       assert.deepEqual(await strip.locator('strong, span').evaluateAll(all => all.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent + ': ' + el.scrollWidth + ' in ' + el.clientWidth)), [], 'nothing on the strip is cut off at ' + width);
       await page.screenshot({ path: join(evidence, activeCase + '.png') });
+      if (width === 390 && height === 844 || width === 1440) {
+        await checkAccessible(page, 'the carousel');
+        await page.getByRole('button', { name: 'Search Smarter.Poker' }).click();
+        await page.getByRole('searchbox').fill('underwater basket');
+        await page.locator('[data-hub-looking-for]').waitFor();
+        await checkAccessible(page, 'a search that found nothing');
+        await page.getByRole('searchbox').fill('');
+        await checkAccessible(page, 'the directory');
+        await page.getByRole('button', { name: 'Close' }).click();
+        await page.getByRole('button', { name: "What's This?" }).click();
+        await checkAccessible(page, "What's This?");
+      }
       games = null;
       await page.reload();
       await page.locator('[data-hub-games=arena]').waitFor();
@@ -347,6 +378,7 @@ try {
       await page.reload();
       await page.locator('[data-hub-grid=simple] [data-hub-games=seat] a[href="/hub/club-arena/table/t1"]').waitFor();
       await page.screenshot({ path: join(evidence, activeCase + '-simple.png') });
+      await checkAccessible(page, 'the simple Hub');
     }
     off = ['live-games', 'search', 'views', 'whats-this'];
     await page.reload();
