@@ -136,12 +136,11 @@ export default async function handler(req, res) {
                     phoneSha
                         ? sb
                             .from('meta_lead_ads_intake')
-                            .select('leadgen_id, first_name, matched_user_id, offer_type')
+                            .select('leadgen_id, matched_user_id, offer_type')
                             .eq('phone_sha256', phoneSha)
                             .order('created_at', { ascending: false })
                             .limit(1)
-                            .maybeSingle()
-                            .then((r) => r)
+                            .then((r) => ({ data: Array.isArray(r?.data) ? (r.data[0] || null) : null }))
                             .catch(() => ({ data: null }))
                         : Promise.resolve({ data: null }),
                     sb
