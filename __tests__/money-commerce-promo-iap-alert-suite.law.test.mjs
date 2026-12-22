@@ -1625,13 +1625,13 @@ test('JS webhook burst coalescing, freeze hold-down, won-dispute symmetry, non-V
           if (table === 'operational_alert_events') {
             return Promise.resolve({ data: [{ id: 551, event_key: 'midway_promo_wallet_low:2026-12-22' }], error: null });
           }
-          if (table === 'app_settings') {
+          if (table === 'sp_digest_settings') {
             return Promise.resolve({ data: [], error: null });
           }
           return Promise.resolve({ data: [], error: null });
         },
         then(resolve) {
-          if (table === 'app_settings') return resolve({ data: [], error: null });
+          if (table === 'sp_digest_settings') return resolve({ data: [], error: null });
           return resolve({ data: [], error: null });
         },
         async maybeSingle() {

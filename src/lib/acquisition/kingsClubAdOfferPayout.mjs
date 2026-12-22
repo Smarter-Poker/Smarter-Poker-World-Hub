@@ -1370,7 +1370,7 @@ export async function runKingsClubAdOfferSweep(
       let anyPaused = false;
       if (out.paidCount === 0) {
         const { data: pauseRows } = await supabase
-          .from('app_settings')
+          .from('sp_digest_settings')
           .select('key, value')
           .in('key', [
             'kings_club_ad_offer_paused_all',
