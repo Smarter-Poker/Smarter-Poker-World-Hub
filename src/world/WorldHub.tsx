@@ -52,7 +52,8 @@ import styles from './WorldHubLayout.module.css';
 // 📱 MOBILE DETECTION HOOK
 // ─────────────────────────────────────────────────────────────────────────────
 function useIsMobile() {
-    const [isMobile, setIsMobile] = useState(false);
+    // The Hub renders in the browser only, so the first frame already knows.
+    const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
 
     useEffect(() => {
         const checkMobile = () => {
@@ -370,6 +371,14 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
     const [explaining, setExplaining] = useState(false);
     const [explained, setExplained] = useState(null);
     const stopExplaining = () => { setExplaining(false); setExplained(null); };
+
+    // On phones the view choice and What's This? are rows in the lobby menu
+    // (owner, 2026-12-22), which sits outside this component.
+    useEffect(() => {
+        const explain = () => setExplaining(true);
+        window.addEventListener('sp:hub-explain', explain);
+        return () => window.removeEventListener('sp:hub-explain', explain);
+    }, []);
 
     // A link or menu row can open the directory at one part, such as display.
     // The address is cleaned first, so Back never opens it a second time.
