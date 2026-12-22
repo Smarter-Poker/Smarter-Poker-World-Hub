@@ -134,7 +134,7 @@ export default async function handler(req, res) {
         if (!people.some(p => p.identity === 'camera' && p.tracks.some(t => t.type === 1 && !t.muted)))
           return res.status(409).json({ error: 'Camera Video Is Not Available Yet.' });
         const { data, error } = await db.rpc('hg_live_alert', {
-          p_group_id: scope.id, p_session_id: session.slice(cameraPrefix(scope).length),
+          p_group_id: scope.id, p_session_id: session.slice(cameraPrefix(scope).length), p_publisher: user.id,
         });
         if (error || data?.success !== true) return res.status(503).json({ error: 'Live Alerts Unavailable.' });
         return res.json({ total: data.total, binding });

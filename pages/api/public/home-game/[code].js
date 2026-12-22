@@ -11,6 +11,7 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 // queries per hit.
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { canonicalPublicUrl } from '../../../../src/lib/publicOrigin.mjs';
+import { gamesAhead } from '../../../../src/lib/home-games/playerSchedule.mjs';
 import { addPublicHomeGameSeatCounts, publicHomeGamesUnavailable } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
@@ -69,6 +70,7 @@ export default async function handler(req, res) {
         .select(`
           id,
           name,
+          timezone,
           description,
           club_code,
           cover_photo_url,
@@ -159,11 +161,9 @@ export default async function handler(req, res) {
       // selecting a column that does not exist 42703s the WHOLE query and
       // silently empties the list. Confirm a column exists before adding it.
       //
-      // Timezone safety: toISOString() is UTC, so from ~5pm local onward in
-      // US timezones the UTC date is already tomorrow and tonight's game
-      // would vanish. Shift 12h west so the cutoff never runs ahead of any
-      // US local date.
-      const todayCutoff = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString().split('T')[0];
+      // Two days back is earlier than now in every zone; gamesAhead then keeps
+      // only games whose start, in the room's own zone, is still to come.
+      const todayCutoff = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString().split('T')[0];
       const { data: upcomingGames, error: upcomingErr } = await getSupabase()
         .from('commander_home_games')
         .select(`
@@ -182,7 +182,8 @@ export default async function handler(req, res) {
           max_players,
           rsvp_yes,
           rsvp_maybe,
-          status
+          status,
+          timezone
         `)
         .eq('group_id', group.id)
         .in('status', ['scheduled', 'confirmed'])
@@ -197,7 +198,7 @@ export default async function handler(req, res) {
         console.warn('[public/home-game/[code]] upcoming games query failed:', upcomingErr.message);
         throw upcomingErr;
       }
-      const upcomingGamesOut = await addPublicHomeGameSeatCounts(getSupabase(), upcomingGames || []);
+      const upcomingGamesOut = await addPublicHomeGameSeatCounts(getSupabase(), gamesAhead(upcomingGames, group.timezone));
 
       // Get recent game history (count only)
       const { count: recentGamesCount, error: recentGamesError } = await getSupabase()

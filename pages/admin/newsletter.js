@@ -16,6 +16,7 @@ import {
 } from '../../src/lib/magazine/magazineImposition.mjs';
 import styles from '../../src/components/admin/NewsletterOperations.module.css';
 import RemovePicturePanel from '../../src/components/news/RemovePicturePanel';
+import MagazineOutreachPanel from '../../src/components/admin/MagazineOutreachPanel';
 
 /**
  * Draft issue PDFs are admin-only (the PDF route checks the bearer token on ?preview=1).
@@ -2788,6 +2789,9 @@ export default function NewsletterOperations() {
                         </div>
                     </div>
                 </section>
+
+                {/* Room invites and player story requests: drafts only, every send is confirmed per room or per player. */}
+                <MagazineOutreachPanel token={token} issuePeriod={magIssuePeriod} />
 
                 <section className={styles.dispatch}>
                     <div className={styles.sectionHeading}>

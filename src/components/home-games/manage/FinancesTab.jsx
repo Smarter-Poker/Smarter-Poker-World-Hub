@@ -4,52 +4,21 @@ import { busEmit } from '../../../engine/EventBus';
 import { getAccessToken } from '../../../lib/authUtils';
 import { makeIdemKey } from './requests';
 
-// processingEscrow lives in the page: a release still in flight must keep its
+// processingEscrow lives in the page: a refund still in flight must keep its
 // buttons disabled when the host leaves this tab and comes back.
 export default function FinancesTab({
-  escrowTransactions, pendingEscrow, processingEscrow, setProcessingEscrow, fetchData, requestAction,
+  unread, escrowTransactions, pendingEscrow, processingEscrow, setProcessingEscrow, fetchData, requestAction,
 }) {
   const completedEscrow = escrowTransactions.filter(t => t.status === 'released' || t.status === 'refunded');
   const totalHeld = pendingEscrow.reduce((sum, t) => sum + (t.amount || 0), 0);
 
-  async function handleReleaseEscrow(transaction) {
-    setProcessingEscrow(transaction.id);
-    // bug-hunt-zero/B-MGR-1: idempotency on a FINANCIAL operation.
-    // A timeout-then-retry on a release that actually succeeded could
-    // double-credit the player. processingEscrow already blocks local
-    // re-entry; this defends against network-layer retries.
-    const idemKey = makeIdemKey();
-    try {
-        const token = getAccessToken();
-      const res = await fetch(`/api/commander/escrow/${transaction.id}/release`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          'X-Idempotency-Key': idemKey,
-        }
-      });
-
-      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
-      const data = await res.json();
-      if (data.success) {
-        busEmit.dataMutated('home-games');
-        fetchData();
-      } else {
-        toast.error(data.error?.message || data.error || 'Failed To Release Escrow');
-      }
-    } catch (error) {
-      console.warn('Release failed:', error);
-      toast.error(error.message || 'Release Failed');
-    } finally {
-      setProcessingEscrow(null);
-    }
-  }
-
+  // There is no Release here: only the player who paid a buy-in can release it
+  // (Commander escrow/[id]/release.js), so the button this tab used to show a
+  // host was refused every time.
   async function handleRefundEscrow(transaction) {
     setProcessingEscrow(transaction.id);
-    // bug-hunt-zero/B-MGR-2: idempotency on the matching financial op.
-    // Parity with B-MGR-1. Same retry risk, same fix.
+    // bug-hunt-zero/B-MGR-2: a retry of a refund that already went through
+    // must not refund twice.
     const idemKey = makeIdemKey();
     try {
         const token = getAccessToken();
@@ -63,13 +32,12 @@ export default function FinancesTab({
         body: JSON.stringify({ reason: 'Host initiated refund' })
       });
 
-      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         busEmit.dataMutated('home-games');
         fetchData();
       } else {
-        toast.error(data.error?.message || data.error || 'Failed To Refund Escrow');
+        toast.error(data.error?.message || (typeof data.error === 'string' ? data.error : '') || `Refund Failed (${res.status})`);
       }
     } catch (error) {
       console.warn('Refund failed:', error);
@@ -79,8 +47,18 @@ export default function FinancesTab({
     }
   }
 
+  if (unread && escrowTransactions.length === 0) {
+    return (
+      <div role="alert" className="cmd-panel p-5 flex flex-wrap items-center gap-3 text-white">
+        Could Not Load Escrow. This Does Not Mean There Is None.
+        <button type="button" className="cmd-btn cmd-btn-secondary" onClick={() => fetchData()}>Try Again</button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      {unread && <p role="status" className="cmd-panel p-3 text-sm text-[#DCEBFA]">Could Not Refresh Escrow. These Amounts May Have Changed.</p>}
       {/* Balance Overview */}
       <div className="cmd-panel p-6">
         <div className="flex items-center justify-between mb-4">
@@ -91,7 +69,7 @@ export default function FinancesTab({
           </div>
         </div>
         <p className="text-sm text-[#9FB3C8]">
-          Funds Held In Escrow For Upcoming Games. Release After Games Are Completed.
+          Buy-Ins Held In Escrow For This Group's Games.
         </p>
       </div>
 
@@ -120,29 +98,11 @@ export default function FinancesTab({
                 <div className="flex items-center gap-3">
                   <span className="font-semibold text-white">${transaction.amount}</span>
                   <div className="flex gap-2">
-                    <button
-                      onClick={() => requestAction({
-                        eyebrow: 'Escrow Control',
-                        title: `Release $${transaction.amount}?`,
-                        message: `Release These Funds To ${transaction.player_name || 'The Player'}? The server will process this as an idempotent financial action.`,
-                        confirmLabel: 'Release Funds',
-                        destructive: false,
-                        action: () => handleReleaseEscrow(transaction),
-                      })}
-                      disabled={processingEscrow === transaction.id}
-                      className="px-3 py-1.5 bg-[#0C55C0] text-white text-sm font-medium rounded-lg hover:bg-[#1981EC] transition-colors disabled:opacity-50"
-                    >
-                      {processingEscrow === transaction.id ? (
-                        <RefreshCw className="w-4 h-4 animate-spin" />
-                      ) : (
-                        'Release'
-                      )}
-                    </button>
-                    <button
+                    {transaction.can_refund ? <button
                       onClick={() => requestAction({
                         eyebrow: 'Escrow Control',
                         title: `Refund $${transaction.amount}?`,
-                        message: `Return These Funds To ${transaction.player_name || 'The Player'}? The server will process this as an idempotent financial action.`,
+                        message: `Return These Funds To ${transaction.player_name || 'The Player'}? This Cannot Be Undone.`,
                         confirmLabel: 'Refund Funds',
                         destructive: true,
                         action: () => handleRefundEscrow(transaction),
@@ -150,8 +110,8 @@ export default function FinancesTab({
                       disabled={processingEscrow === transaction.id}
                       className="px-3 py-1.5 bg-[#EF4444] text-white text-sm font-medium rounded-lg hover:bg-[#DC2626] transition-colors disabled:opacity-50"
                     >
-                      Refund
-                    </button>
+                      {processingEscrow === transaction.id ? <RefreshCw className="w-4 h-4 animate-spin" aria-label="Refunding" /> : 'Refund'}
+                    </button> : <span className="text-xs text-[#9FB3C8]">Only That Game's Host Can Refund</span>}
                   </div>
                 </div>
               </div>
@@ -215,7 +175,7 @@ export default function FinancesTab({
         <div>
           <p className="font-medium text-[#22D3EE]">How Escrow Works</p>
           <p className="text-sm text-[#22D3EE]/80 mt-1">
-            Players Deposit Buy-Ins Before The Game. After The Game Ends, Release Funds To Pay Winners Or Refund If A Player Couldn't Attend.
+            Players Deposit Buy-Ins Before The Game. The Player Who Paid Releases Their Own Buy-In. The Game's Host Can Refund It Until Then.
           </p>
         </div>
       </div>

@@ -170,7 +170,7 @@ function allCalls() {
       const file = path.relative(repoRoot, p).split(path.sep).join('/');
       if (file.startsWith('pages/api/')) continue;
       const source = readFileSync(p, 'utf8');
-      for (const c of scanHubCalls(source, contract.hub_prefix)) out.push({ ...c, file, ...classifyCall(c, file) });
+      for (const c of contract.hub_prefixes.flatMap((prefix) => scanHubCalls(source, prefix))) out.push({ ...c, file, ...classifyCall(c, file) });
     }
   }
   return out;

@@ -1,3 +1,4 @@
+import '../../../src/components/magazine/magazine-print.css';
 import { hubWebPageSchema } from '../../../src/lib/seo/hubPageSchema';
 import Head from 'next/head';
 import Link from 'next/link';

@@ -1,3 +1,4 @@
+import '../../../src/components/magazine/magazine-print.css';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -26,6 +27,7 @@ import {
 import { firstThatFits } from '../../../src/lib/seo/titleFit.js';
 import { optimizedImageUrl } from '../../../src/lib/images/optimizedSrcSet.mjs';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import NewsletterCaptureBar from '../../../src/components/news/NewsletterCaptureBar.js';
 import {
     MAGAZINE_PAGE_VIEW_DWELL_MS,
     MAGAZINE_PAGE_VIEW_EVENT,
@@ -34,6 +36,20 @@ import {
     magazinePageViewProperties,
     sendMagazineEvent,
 } from '../../../src/lib/magazine/magazineReaderMetrics.mjs';
+
+// Every issue carries its own subscribe bar (Dan, 2026-12-22): the inline bar above the unlock
+// gate owns the page's one subscribe slot, and the header's Subscribe Free button brings it into
+// view and puts the cursor in its email box.
+const MAGAZINE_ISSUE_SUBSCRIBE_ID = 'magazine-issue-subscribe';
+
+function scrollToIssueSubscribe() {
+    if (typeof document === 'undefined') return;
+    const bay = document.getElementById(MAGAZINE_ISSUE_SUBSCRIBE_ID);
+    if (!bay) return;
+    if (typeof bay.scrollIntoView === 'function') bay.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const input = bay.querySelector('input[type="email"]');
+    if (input && typeof input.focus === 'function') input.focus({ preventScroll: true });
+}
 
 // Pages already counted in this visit, as "<issue>:<view>:<page>".
 const countedMagazineViews = new Set();
@@ -184,7 +200,9 @@ export async function getServerSideProps({ params, query, res }) {
         }
 
         const chosen = publishedRows[0];
-        const manifest = normalizeIssueManifest(chosen.manifest_json || {}, chosen);
+        // A player story prints only while its permission still stands.
+        const { keepStillGrantedPlayerStories } = await import('../../../src/lib/magazine/playerStoryServer.mjs');
+        const manifest = await keepStillGrantedPlayerStories(sb, normalizeIssueManifest(chosen.manifest_json || {}, chosen));
         const safeManifest = JSON.parse(JSON.stringify(manifest));
         const maxPage = safeManifest.pages?.length || safeManifest.pageCount || 48;
         const initialPage = clampPageNumber(rawQueryPage, maxPage) || 1;
@@ -2462,6 +2480,17 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             Download PDF
                         </a>
 
+                        <button
+                            type="button"
+                            className="sd-button sd-primary"
+                            onClick={scrollToIssueSubscribe}
+                            aria-controls={MAGAZINE_ISSUE_SUBSCRIBE_ID}
+                            data-magazine-subscribe-button="capture:magazine_issue"
+                            style={{ padding: '5px 13px', fontSize: '12.5px', fontWeight: 800 }}
+                        >
+                            Subscribe Free
+                        </button>
+
                         <Link
                             href={printHref}
                             style={{
@@ -3150,6 +3179,18 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         })}
                     </main>
                 )}
+                <div
+                    id={MAGAZINE_ISSUE_SUBSCRIBE_ID}
+                    data-magazine-subscribe="capture:magazine_issue"
+                    style={{ maxWidth: '1080px', margin: '0 auto', padding: '0 20px', scrollMarginTop: '120px' }}
+                >
+                    <NewsletterCaptureBar
+                        variant="inline"
+                        alwaysVisible
+                        pathname={`/hub/magazine/${issue?.slug || ''}`}
+                        source="capture:magazine_issue"
+                    />
+                </div>
                 <div style={{ maxWidth: '1080px', margin: '28px auto 0', padding: '0 20px' }}>
                     <SmarterAccountUnlockGate
                         variant="editorial-wire"

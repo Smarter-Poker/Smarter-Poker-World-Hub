@@ -68,7 +68,7 @@ export const copyReferralLink = async (user) => {
             }
         }
         await navigator.clipboard.writeText(link);
-        await notify('success', 'Referral link copied - you earn 500 diamonds per signup.');
+        await notify('success', 'Referral link copied - you earn 500 diamonds for each friend once they verify phone and email and join the KINGS CLUB.');
     } catch (err) {
         console.warn('Copy referral link error:', err);
         await notify('error', 'Failed to copy referral link. Please try again.');

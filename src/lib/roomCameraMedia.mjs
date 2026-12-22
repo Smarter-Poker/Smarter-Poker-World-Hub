@@ -161,6 +161,18 @@ export function venueSummary(data, venueId) {
   };
 }
 
+// Only the owner may read the listing editor (hg_listing), but a co-host may run
+// the TV too. Their own calendar holds the page address, and the public
+// directory answers only for a group anyone can see. Both, or no link.
+async function publicSlug(supabase, group, userId) {
+  const [listed, nights] = await Promise.all([
+    supabase.rpc('hg_night_directory', { p_groups: [group] }),
+    supabase.rpc('get_user_home_games_calendar', { p_caller_user_id: userId }),
+  ]);
+  if (listed.error || !listed.data?.[group] || nights.error) return null;
+  return nights.data?.find(e => e.group_id === group && e.group_slug)?.group_slug || null;
+}
+
 export async function readFloor({ group, venue }, userId, tv = false) {
   if (group) {
     const { supabase } = await import('./supabase');
@@ -172,9 +184,9 @@ export async function readFloor({ group, venue }, userId, tv = false) {
     if (board.error) throw board.error;
     const summary = homeSummary(board.data, tv ? [] : calendar.data, group);
     if (tv) {
-      const listing = calendar.data;
-      const join = !calendar.error && listing?.listed === true && !listing.private && listing.slug
-        ? '/hub/home-games/' + encodeURIComponent(listing.slug) : null;
+      const slug = calendar.error ? await publicSlug(supabase, group, userId)
+        : calendar.data?.listed === true && !calendar.data.private && calendar.data.slug;
+      const join = slug ? '/hub/home-games/' + encodeURIComponent(slug) : null;
       if (!summary) return { tables: 0, open: 0, seated: 0, waiting: 0, games: [], join };
       summary.join = join;
       summary.schedule = board.data.events.slice(0, 6).map(event => [

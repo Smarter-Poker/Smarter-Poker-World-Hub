@@ -305,6 +305,7 @@ export const PAGE_SCOPED_GLOBAL_CSS = new Set([
   'src/styles/worlds/video-library.css',
   'src/styles/worlds/video-library-pages.css',
   'src/styles/worlds/trivia-console-tournaments.css',
+  'src/components/magazine/magazine-print.css',
 ]);
 
 export function isAllowedPageScopedGlobalCss(fromFile, spec, trackedSet) {

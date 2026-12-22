@@ -22,7 +22,8 @@ import ReportHomeGame from '../../../../src/components/home-games/ReportHomeGame
 import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import CasinoActionDialog from '../../../../src/components/poker-near-me/CasinoActionDialog';
-import { gameClock, gameIsPast } from '../../../../src/lib/home-games/playerSchedule.mjs';
+import { gameClock, gameIsPast, myReply, splitGames } from '../../../../src/lib/home-games/playerSchedule.mjs';
+import { MAY_HAVE_CHANGED, isNoAnswer, readFailure } from '../../../../src/lib/home-games/keepLastRead.mjs';
 import dynamic from 'next/dynamic';
 
 const HomeGameLineup = dynamic(() => import('../../../../src/components/home-games/HomeGameLineup'), {
@@ -67,7 +68,7 @@ function EventCard({ event, onRsvp, userRsvp }) {
 
       <div className="flex items-center gap-2 text-sm text-[#9FB3C8] mb-4">
         <DollarSign className="w-4 h-4" />
-        <span>{event.stakes || '$1/$2'}</span>
+        <span>{event.stakes || 'Stakes Not Set'}</span>
         <span className="text-[#8FA6BE]">|</span>
         <span>{event.game_type?.toUpperCase() || 'NLHE'}</span>
       </div>
@@ -196,7 +197,7 @@ export default function HomeGameDetailPage() {
   const [reviewsAvgRating, setReviewsAvgRating] = useState(0);
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
-  const [userReview, setUserReview] = useState(null);
+  const [reviewsSaved, setReviewsSaved] = useState([]); // Games reviewed on this visit.
   // bug-hunt-zero: in-flight guards. rsvpingRef is keyed-by-event so two
   // different events can rsvp in parallel, but the same event cannot be
   // double-clicked into a race. postingRef + reviewIdemRef + dmIdemRef
@@ -224,35 +225,88 @@ export default function HomeGameDetailPage() {
     onClose: () => setShowShareModal(false),
   });
 
-  // Fetch group data
+  // Fetch group data. Realtime events, RSVPs and posts all call this again, so
+  // only the newest read may write, and a refresh that got no answer keeps the
+  // room it already showed (keepLastRead.mjs). A refusal still clears it.
+  const reading = useRef(0);
+  const verified = useRef(null); // The account and room now on the screen.
+  const [stale, setStale] = useState(false);
+  const [unanswered, setUnanswered] = useState(false);
   const fetchGroup = useCallback(async () => {
-      const controller = new AbortController();
-      const { signal } = controller;
     if (!id) return;
-
+    const seq = ++reading.current;
+    const clear = () => {
+      verified.current = null;
+      setGroup(null);
+      setEvents([]);
+      setTournaments([]);
+      setMembers([]);
+      setUserMembership(null);
+      setPosts([]);
+      setRsvps({});
+      setStale(false);
+    };
     try {
       const user = await ensureAuthReady(supabase);
+      if (seq !== reading.current) return;
+      const key = `${id}:${user?.id || ''}`;
+      if (verified.current && verified.current !== key) {
+        clear();
+        setLoading(true);
+      }
       setCurrentUserId(user?.id ?? null);
-      const token = getAccessToken();
+      const token = user?.id ? await getFreshAccessToken() : null;
+      if (user?.id && !token && (verified.current || !navigator.onLine)) throw readFailure({}, 'Session Not Refreshed');
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const read = async (request) => {
+        const res = await request;
+        const body = await res.json().catch(() => null);
+        if (!res.ok || !body) throw Object.assign(new Error('Unreadable Answer'), { status: res.ok ? 502 : res.status });
+        return body;
+      };
 
-      const [groupRes, eventsRes, membersRes, postsRes] = await Promise.all([
-        fetch(`/api/commander/home-games/groups/${id}`, { headers }),
-        fetch(`/api/commander/home-games/events?group_id=${id}`, { headers }),
-        fetch(`/api/commander/home-games/groups/${id}/members`, { headers }),
-        fetch(`/api/commander/home-games/${id}/posts`, { headers }).catch(() => ({ ok: false }))
+      const [groupRead, eventsRead, membersRead, postsRead] = await Promise.allSettled([
+        read(fetch(`/api/commander/home-games/groups/${id}`, { headers })),
+        read(fetch(`/api/commander/home-games/events?group_id=${id}`, { headers })),
+        read(fetch(`/api/commander/home-games/groups/${id}/members`, { headers })),
+        read(fetch(`/api/commander/home-games/${id}/posts`, { headers }))
       ]);
+      if (seq !== reading.current) return;
 
-      const groupData = await groupRes.json();
-      const eventsData = await eventsRes.json();
-      const membersData = await membersRes.json();
+      if (groupRead.status === 'rejected') throw groupRead.reason;
+      const groupData = groupRead.value;
+      const room = groupData.group || groupData.data?.group;
+      if (!room) throw Object.assign(new Error('Group Not Found'), { status: 404 });
+      setGroup(room);
+      verified.current = key;
+      setUnanswered(false);
 
-      if (groupData.success || groupData.group) {
-        setGroup(groupData.group || groupData.data?.group);
+      // Each list keeps what it last showed when its own read got no answer,
+      // and empties when it was refused.
+      const lists = [
+        [eventsRead, body => {
+          const games = body.events || body.data?.events || [];
+          setEvents(games);
+          // The server now says what this player answered: stop overriding it.
+          setRsvps(prev => Object.fromEntries(Object.entries(prev).filter(
+            ([gameId]) => !games.some(game => String(game.id) === gameId && myReply(game)))));
+        }, () => setEvents([])],
+        [membersRead, body => setMembers(body.members || body.data?.members || []), () => setMembers([])],
+        [postsRead, body => setPosts((body.data?.posts || body.posts || []).filter(post => post.is_hidden !== true)), () => setPosts([])],
+      ];
+      let missed = false;
+      for (const [result, show, empty] of lists) {
+        if (result.status === 'fulfilled') show(result.value);
+        else if (isNoAnswer(result.reason)) missed = true;
+        else empty();
       }
-      if (eventsData.success || eventsData.events) {
-        setEvents(eventsData.events || eventsData.data?.events || []);
-      }
+      setStale(missed);
+      const roster = membersRead.status === 'fulfilled' ? (membersRead.value.members || membersRead.value.data?.members || []) : null;
+      // The group read carries the caller's own membership, pending included.
+      // The roster lists approved members only, so a player waiting for the
+      // host was shown the join form again.
+      if ('my_membership' in groupData) setUserMembership(groupData.my_membership || null);
+      else if (roster) setUserMembership(user?.id ? roster.find(m => m.user_id === user.id) || null : null);
 
       // Dan-fix/tournament-buildout: parallel fetch of structured tournament
       // data via SECURITY DEFINER RPC. Non-fatal if it fails - the page still
@@ -260,6 +314,7 @@ export default function HomeGameDetailPage() {
       try {
         const { data: trnData, error: trnErr } = await supabase
           .rpc('rpc_hg_list_tournaments', { p_group_id: id, p_include_past: false });
+        if (seq !== reading.current) return;
         if (!trnErr && Array.isArray(trnData)) {
           setTournaments(trnData);
         } else if (trnErr) {
@@ -274,6 +329,7 @@ export default function HomeGameDetailPage() {
           if (staffDenied) {
             const { data: pubData, error: pubErr } = await supabase
               .rpc('rpc_hg_list_public_tournaments', { p_group_id: id });
+            if (seq !== reading.current) return;
             if (!pubErr && Array.isArray(pubData)) {
               setTournaments(pubData);
             } else if (pubErr) {
@@ -286,25 +342,27 @@ export default function HomeGameDetailPage() {
       } catch (trnErr) {
         console.warn('[home-games/[id]] tournaments fetch threw:', trnErr);
       }
-      if (membersData.success || membersData.members) {
-        const roster = membersData.members || membersData.data?.members || [];
-        setMembers(roster);
-        setUserMembership(user?.id ? roster.find(m => m.user_id === user.id) : null);
-      }
-
-      // Posts/announcements
-      if (postsRes.ok) {
-        const postsData = await postsRes.json();
-        if (postsData.success) {
-          setPosts((postsData.data?.posts || postsData.posts || []).filter(post => post.is_hidden !== true));
-        }
-      }
     } catch (error) {
-      console.warn('Failed to fetch group:', error);
+      if (seq !== reading.current) return;
+      console.warn('Failed to fetch group:', error?.message || error);
+      if (!isNoAnswer(error)) {
+        setUnanswered(false);
+        clear();
+      } else if (verified.current) setStale(true);
+      else setUnanswered(true);
     } finally {
-      setLoading(false);
+      if (seq === reading.current) setLoading(false);
     }
   }, [id]);
+
+  // A read that got no answer is asked again until one arrives.
+  useEffect(() => {
+    if (!stale && !unanswered) return;
+    const again = () => { if (navigator.onLine && !document.hidden) fetchGroup(); };
+    const timer = setInterval(again, 10000);
+    window.addEventListener('online', again);
+    return () => { clearInterval(timer); window.removeEventListener('online', again); };
+  }, [stale, unanswered, fetchGroup]);
 
   useEffect(() => {
     fetchGroup();
@@ -335,64 +393,70 @@ export default function HomeGameDetailPage() {
     [events]
   );
 
+  // The old topic may still be leaving when the set of games changes, and a
+  // leaving channel cannot be subscribed again: each one gets its own topic.
+  const rsvpChannels = useRef(0);
   // Realtime listener - rsvps (v2 suffix forces reconnect for stale sessions)
   useEffect(() => {
     if (!gameIdsKey) return;
     const ch = supabase
-      .channel(`hg-rsvps-v2:group-${id}`)
+      .channel(`hg-rsvps-v2:group-${id}:${++rsvpChannels.current}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_home_rsvps', filter: `game_id=in.(${gameIdsKey})` }, (payload) => { fetchGroup(); })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [id, gameIdsKey]);
 
+  // What is next and what is over, by date in the room's own zone, whatever
+  // order the server sent. The review is for the latest game this player said
+  // yes to: the first past game of an ascending list was the oldest one ever
+  // played, which most members never attended, so every review was refused.
+  const { upcoming, past } = useMemo(() => splitGames(events), [events]);
+  const attended = past.find(e => myReply(e)?.response === 'yes') || null;
+  const reviewKey = [...new Set([...past.slice(0, 5).map(e => e.id), attended?.id].filter(Boolean))].join(',');
+
   // Fetch reviews for past events
   useEffect(() => {
-    if (events.length === 0) return;
-    const pastEvents = events.filter(e => gameIsPast(e));
-    if (pastEvents.length === 0) return;
+    if (!reviewKey) return;
+    let active = true;
 
     async function loadReviews() {
       setReviewsLoading(true);
-      try {
-        const allReviews = [];
-        let totalRating = 0;
-        let totalCount = 0;
-        // Fetch reviews for up to 5 most recent past events
-        // PERF 2026-08-24: these five requests are independent of one another
-        // and were awaited one at a time, so the reviews block cost the SUM of
-        // five round-trips. In parallel it costs the slowest one. allSettled so
-        // a single failing event no longer discards the other four's reviews.
-        const recentPast = pastEvents.slice(0, 5);
-        const settled = await Promise.allSettled(
-          recentPast.map(event =>
-            fetch(`/api/commander/home-games/events/${event.id}/reviews`)
-              .then(res => {
-                if (!res.ok) throw new Error(`Request Failed (${res.status})`);
-                return res.json();
-              })
-          )
-        );
-        for (const outcome of settled) {
-          if (outcome.status !== 'fulfilled') continue;
-          const data = outcome.value;
-          if (data.success && data.data?.reviews) {
-            allReviews.push(...data.data.reviews);
-            totalRating += data.data.average_rating * data.data.total_reviews;
-            totalCount += data.data.total_reviews;
-          }
+      // PERF 2026-08-24: these requests are independent of one another
+      // and were awaited one at a time, so the reviews block cost the SUM of
+      // five round-trips. In parallel it costs the slowest one. allSettled so
+      // a single failing event no longer discards the other four's reviews.
+      const settled = await Promise.allSettled(
+        reviewKey.split(',').map(gameId =>
+          fetch(`/api/commander/home-games/events/${gameId}/reviews`)
+            .then(res => {
+              if (!res.ok) throw new Error(`Request Failed (${res.status})`);
+              return res.json();
+            })
+            .then(body => ({ gameId, body }))
+        )
+      );
+      if (!active) return;
+      const allReviews = [];
+      let totalRating = 0;
+      let totalCount = 0;
+      for (const outcome of settled) {
+        if (outcome.status !== 'fulfilled') continue;
+        const { gameId, body: data } = outcome.value;
+        if (data.success && data.data?.reviews) {
+          allReviews.push(...data.data.reviews.map(review => ({ ...review, game_id: gameId })));
+          totalRating += data.data.average_rating * data.data.total_reviews;
+          totalCount += data.data.total_reviews;
         }
-        setEventReviews(allReviews);
-        setReviewsAvgRating(totalCount > 0 ? Math.round((totalRating / totalCount) * 10) / 10 : 0);
-      } catch (err) {
-        console.warn('Load reviews error:', err);
-      } finally {
-        setReviewsLoading(false);
       }
+      setEventReviews(allReviews);
+      setReviewsAvgRating(totalCount > 0 ? Math.round((totalRating / totalCount) * 10) / 10 : 0);
+      setReviewsLoading(false);
     }
     loadReviews();
-    // Keyed on the game id set, not the array identity - see gameIdsKey above.
-    // Without this the five review fetches re-ran on every single RSVP.
-  }, [gameIdsKey]);
+    return () => { active = false; };
+    // Keyed on the games themselves, not the array identity, so an RSVP does
+    // not re-run these fetches.
+  }, [reviewKey, reviewsSaved]);
 
   // Join group
   async function handleJoin() {
@@ -643,6 +707,28 @@ export default function HomeGameDetailPage() {
     );
   }
 
+  if (!group && unanswered) {
+    return (
+      <div className="cmd-page" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
+        <header className="cmd-header-bar">
+          <div className="max-w-lg mx-auto px-4 py-3">
+            <h1 className="text-lg font-bold text-white">Home Game Details</h1>
+          </div>
+        </header>
+        <main className="max-w-lg mx-auto px-4 py-12 text-center">
+          <Home className="w-12 h-12 text-[#8FA6BE] mx-auto mb-3" aria-hidden="true" />
+          <div role="alert">
+            <h2 className="text-xl font-semibold text-white mb-2">Could Not Load This Home Game</h2>
+            <p className="text-[#9FB3C8]">Check Your Connection And Try Again.</p>
+          </div>
+          <button type="button" onClick={() => { setLoading(true); fetchGroup(); }} className="mt-4 cmd-btn cmd-btn-primary">
+            Try Again
+          </button>
+        </main>
+      </div>
+    );
+  }
+
   if (!group) {
     return (
       <div className="cmd-page" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
@@ -676,6 +762,8 @@ export default function HomeGameDetailPage() {
   const isMember = userMembership?.status === 'approved';
   // A row that exists but is not approved still matters for the join button:
   const isPendingMember = userMembership?.status === 'pending';
+  // A co-host is an approved admin and runs the same desk as the owner.
+  const isStaff = isHost || (isMember && userMembership?.role === 'admin');
 
   return (
     <CommanderPageShell>
@@ -686,7 +774,7 @@ export default function HomeGameDetailPage() {
           const place = [group?.city, group?.state].filter(Boolean).join(', ');
           const stakes = group?.default_stakes ? ` ${group.default_stakes}` : '';
           const gameType = group?.default_game_type ? ` ${String(group.default_game_type).toUpperCase()}` : '';
-          const nextEv = Array.isArray(events) && events.length > 0 ? events[0] : null;
+          const nextEv = upcoming[0];
           const seatsTxt = nextEv?.max_players
             ? ` Next Game: ${nextEv.rsvp_seats ?? nextEv.rsvp_yes ?? 0}/${nextEv.max_players} Seats.`
             : '';
@@ -727,7 +815,7 @@ export default function HomeGameDetailPage() {
               >
                 <Share2 className="w-5 h-5 text-[#9FB3C8]" />
               </button>
-              {isHost && (
+              {isStaff && (
                 <button
                   type="button"
                   onClick={() => router.push(`/hub/commander/home-games/${id}/manage`)}
@@ -755,6 +843,7 @@ export default function HomeGameDetailPage() {
 
         {/* Main Content */}
         <main className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+          {stale && <p role="status" className="cmd-panel p-3 text-sm text-[#9FB3C8]">{MAY_HAVE_CHANGED}</p>}
           {/* Group Info */}
           <div className="cmd-panel p-6">
             <div className="flex items-start gap-4 mb-4">
@@ -776,7 +865,7 @@ export default function HomeGameDetailPage() {
               </div>
               <div className="flex items-center gap-2 text-sm text-[#9FB3C8]">
                 <DollarSign className="w-4 h-4" />
-                <span>{group.stakes || '$1/$2'}</span>
+                <span>{group.default_stakes || 'Stakes Vary'}</span>
               </div>
               <div className="flex items-center gap-2 text-sm text-[#9FB3C8]">
                 <Users className="w-4 h-4" />
@@ -784,7 +873,7 @@ export default function HomeGameDetailPage() {
               </div>
               <div className="flex items-center gap-2 text-sm text-[#9FB3C8]">
                 <Clock className="w-4 h-4" />
-                <span>{group.game_type?.toUpperCase() || 'NLHE'}</span>
+                <span>{group.default_game_type?.toUpperCase() || 'NLHE'}</span>
               </div>
             </div>
 
@@ -807,6 +896,13 @@ export default function HomeGameDetailPage() {
                   </>
                 )}
               </button>
+            )}
+
+            {isPendingMember && (
+              <div role="status" className="flex items-center gap-2 p-3 bg-[#86DAFF]/10 rounded-lg">
+                <Clock className="w-5 h-5 text-[#86DAFF]" />
+                <span className="text-[#86DAFF] font-medium">Request Sent. Waiting For Host Approval</span>
+              </div>
             )}
 
             {isMember && !isHost && (
@@ -864,7 +960,7 @@ export default function HomeGameDetailPage() {
                 tournament list above (matched by id) to avoid double-render. */}
             {(() => {
               const tournamentIds = new Set((tournaments || []).map((t) => t.id));
-              const cashEvents = (events || []).filter(
+              const cashEvents = upcoming.filter(
                 (e) => e.format !== 'tournament' && !tournamentIds.has(e.id)
               );
               if (cashEvents.length === 0) {
@@ -892,9 +988,7 @@ export default function HomeGameDetailPage() {
                         (typeof rsvps[event.id] === 'object'
                           ? rsvps[event.id]?.response
                           : rsvps[event.id])
-                        || (typeof event.user_rsvp === 'object'
-                          ? event.user_rsvp?.response
-                          : event.user_rsvp)
+                        || myReply(event)?.response
                       }
                     />
                   ))}
@@ -990,7 +1084,7 @@ export default function HomeGameDetailPage() {
                   {posts.slice(0, 5).map((post) => (
                     <div key={post.id} className="cmd-panel p-3">
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="font-medium text-white text-sm">{post.author_name || 'Member'}</span>
+                        <span className="font-medium text-white text-sm">{post.author?.display_name || post.author_name || 'Member'}</span>
                         <span className="text-xs text-[#9FB3C8]">
                           {new Date(post.created_at).toLocaleDateString()}
                         </span>
@@ -1009,23 +1103,22 @@ export default function HomeGameDetailPage() {
           )}
 
           {/* Leave a Review */}
-          {isMember && events.some(e => gameIsPast(e)) && !userReview && (
+          {isMember && attended && !reviewsSaved.includes(attended.id)
+            && !eventReviews.some(r => r.game_id === attended.id && r.reviewer_id === currentUserId) && (
             <div>
               <h3 className="font-semibold text-white mb-3 flex items-center gap-2">
                 <Star className="w-5 h-5 text-[#22D3EE]" />
                 Leave A Review
               </h3>
               <PlayerRating
-                event={events.find(e => gameIsPast(e))}
+                key={attended.id}
+                event={attended}
                 isLoading={reviewSubmitting}
-                existingReview={userReview}
                 onSubmit={async (reviewData) => {
                   setReviewSubmitting(true);
                   try {
-                    const pastEvent = events.find(e => gameIsPast(e));
-                    if (!pastEvent) return;
-                    const token = getAccessToken();
-                    const res = await fetch(`/api/commander/home-games/events/${pastEvent.id}/reviews`, {
+                    const token = await getFreshAccessToken();
+                    const res = await fetch(`/api/commander/home-games/events/${attended.id}/reviews`, {
                       method: 'POST',
                       headers: {
                         'Content-Type': 'application/json',
@@ -1046,13 +1139,15 @@ export default function HomeGameDetailPage() {
                       throw new Error(msg);
                     }
                     const data = await res.json();
-                    if (data.success) {
-                      setUserReview(reviewData);
-                      toast.success('Review Submitted');
-                    }
+                    if (!data.success) throw new Error('Failed To Submit Review');
+                    toast.success('Review Submitted');
+                    setReviewsSaved(prev => [...prev, attended.id]);
                   } catch (err) {
                     console.warn('Submit review error:', err);
                     toast.error(err && err.message ? err.message : 'Failed To Submit Review');
+                    // The form keeps the stars and the words only when it is
+                    // told that nothing was saved.
+                    throw err;
                   } finally {
                     setReviewSubmitting(false);
                   }
@@ -1108,8 +1203,8 @@ export default function HomeGameDetailPage() {
                         ))}
                       </div>
                     </div>
-                    {review.comment && (
-                      <p className="text-sm text-[#CBD5E1]">{review.comment}</p>
+                    {(review.review_text ?? review.comment) && (
+                      <p className="text-sm text-[#CBD5E1]">{review.review_text ?? review.comment}</p>
                     )}
                     <p className="text-xs text-[#9FB3C8] mt-2">
                       {new Date(review.created_at).toLocaleDateString()}
@@ -1177,12 +1272,7 @@ export default function HomeGameDetailPage() {
                 const localRsvp = rsvps[selectedRsvpEvent.id];
                 if (localRsvp && typeof localRsvp === 'object') return localRsvp;
                 if (localRsvp) return { response: localRsvp };
-                if (selectedRsvpEvent.user_rsvp && typeof selectedRsvpEvent.user_rsvp === 'object') {
-                  return selectedRsvpEvent.user_rsvp;
-                }
-                return selectedRsvpEvent.user_rsvp
-                  ? { response: selectedRsvpEvent.user_rsvp }
-                  : null;
+                return myReply(selectedRsvpEvent);
               })()}
               onSubmit={async (rsvpData) => {
                 const saved = await handleRsvp(selectedRsvpEvent, rsvpData.response, rsvpData);

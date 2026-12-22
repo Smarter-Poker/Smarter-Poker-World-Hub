@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QUEUEABLE, applyLocally, createOfflineQueue, isRefusal, lineupSender } from '../../lib/home-games/offlineQueue.mjs';
+import { MAY_HAVE_CHANGED, isNoAnswer } from '../../lib/home-games/keepLastRead.mjs';
 import { t } from '../../lib/home-games/i18n.mjs';
 import { supabase } from '../../lib/supabase';
 import Router from 'next/router';
@@ -43,6 +44,11 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
   const [offlineHost, setOfflineHost] = useState(false);
   const [waiting, setWaiting] = useState(0);
   const [replayNote, setReplayNote] = useState('');
+  // Online, but a read got no answer: the board last shown stays, says it may
+  // have changed, and is read again. Every change is still decided by the
+  // server. (Offline, a player is told to reconnect: workOffline below.)
+  const shown = useRef(null);
+  const [stale, setStale] = useState(false);
   const { locale, tr, choose } = useHomeLocale();
   // A host desk keeps working from the last verified board with its waiting
   // changes applied, also after the phone was locked or the desk was reopened
@@ -59,6 +65,8 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
       setWaiting(offlineQueue.size());
       return;
     }
+    shown.current = null;
+    setStale(false);
     setBoard(null);
     setFailure('Offline. Reconnect To Verify Your Seat. No Changes Will Be Queued.');
   }, [embedded, readOnly, offlineQueue]);
@@ -81,6 +89,8 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
       if (seq !== request.current) return;
       if (error) throw Object.assign(new Error(error.message), { code: error.code, status });
       setBoard(data);
+      shown.current = data;
+      setStale(false);
       setOfflineHost(false);
       hosting.current = embedded && !readOnly && Boolean(data?.events?.some(g => g.host));
       verified.current = hosting.current ? data : null;
@@ -91,17 +101,21 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
       if (seq === request.current) {
         // Bars on the screen but nothing gets through is offline for a host too.
         if (verified.current && !isRefusal(error)) { workOffline(); return; }
+        const unanswered = isNoAnswer(error);
+        setStale(unanswered);
+        if (unanswered && shown.current) return;
+        shown.current = null;
         setBoard(null);
         setFailure('Seat Information Is Unavailable. Refresh To Try Again.');
       }
     }
   }, [groupId, embedded, readOnly, offlineQueue, workOffline]);
-  // Back online but the first send did not get through: keep trying.
+  // Back online but the first send or read did not get through: keep trying.
   useEffect(() => {
-    if (!offlineHost) return;
+    if (!offlineHost && !stale) return;
     const id = setInterval(() => { if (navigator.onLine && !document.hidden) refresh(); }, 10000);
     return () => clearInterval(id);
-  }, [offlineHost, refresh]);
+  }, [offlineHost, stale, refresh]);
   // A cached host board holds player names: it leaves with the session.
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange?.((event) => { if (event === 'SIGNED_OUT') offlineQueue.clear(); }) || {};
@@ -132,6 +146,7 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
         request.current++;
         clearTimeout(timer);
         timer = null;
+        shown.current = null;
         setBoard(null);
         setCached(null);
       } else refresh();
@@ -189,7 +204,8 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
     </> : <>
       {offlineHost && <p role="status" className={styles.offline}>Offline · Working From This Phone · {waiting} {waiting === 1 ? 'Change' : 'Changes'} Waiting To Send</p>}
       {replayNote && <p role="status">{replayNote}</p>}
-      {!connected && !offlineHost && <p role="status">{tr('Live Updates Disconnected. Refresh For Current Seats.')}</p>}
+      {stale && <p role="status">{MAY_HAVE_CHANGED}</p>}
+      {!connected && !offlineHost && !stale && <p role="status">{tr('Live Updates Disconnected. Refresh For Current Seats.')}</p>}
       {!eventId && events.length > 0 && <select aria-label="Game Date" value={game?.id || ''} onChange={e => {
         setIntent('');
         setSelected(e.target.value);

@@ -17,6 +17,32 @@ function instant(day, time, zone) {
   return null;
 }
 
+// The instant a game starts, in its own zone or else its group's. A game saved
+// without a start time starts at 7:00 PM, as the database reads it.
+export function gameStart(event, groupZone) {
+  return instant(String(event?.scheduled_date || '').slice(0,10), event?.start_time || '19:00',
+    event?.timezone || groupZone);
+}
+
+// A group's next game: the earliest one still ahead. Yesterday's game that nobody
+// closed and tonight's game that already started are not next, whatever their
+// status says; a calendar date alone cannot tell. A game whose start cannot be
+// placed on the clock counts only once its date is ahead in every time zone.
+const startOrDay = (event, groupZone) => gameStart(event, groupZone)
+  ?? Date.parse(String(event?.scheduled_date || '').slice(0,10)+'T00:00Z')-14*3600000;
+export function nextGame(events, groupZone, now=Date.now()) {
+  let next=null, first=Infinity;
+  for (const event of events || []) {
+    const at = startOrDay(event, groupZone);
+    if (at > now && at < first) { next=event; first=at; }
+  }
+  return next;
+}
+// Every game still ahead, by the same rule, in the order given.
+export function gamesAhead(events, groupZone, now=Date.now()) {
+  return (events || []).filter(event => startOrDay(event, groupZone) > now);
+}
+
 // The date and start time a host set, for showing them back as written: the
 // room's own wall clock. scheduled_date alone must never go through new Date():
 // a bare date is midnight UTC, which in America is the evening before, so a
@@ -25,11 +51,38 @@ export function gameClock(event) {
   const time=/^\d\d:\d\d/.test(event?.start_time || '') ? event.start_time : '19:00';
   return new Date(String(event?.scheduled_date || '').slice(0,10)+'T'+time);
 }
-// Over: finished, or its start has passed and it is not being played now.
+const startOf=event=>instant(event?.scheduled_date,event?.start_time,event?.timezone || event?.commander_home_groups?.timezone)
+  ?? gameClock(event).getTime();
+// Over: finished, or its start has passed (in the room's zone) and it is not
+// being played now.
 export function gameIsPast(event, now=Date.now()) {
   if (event?.status==='completed') return true;
   if (event?.status==='in_progress') return false;
-  return gameClock(event).getTime() < now;
+  return startOf(event) < now;
+}
+
+// One group's games as a page shows them, whatever order they arrive in: the
+// next ones first, then the ones that are over, latest first. A game whose
+// start passed stays with the upcoming ones for twelve hours (the database's
+// own rule for a game that may still be running), because hosts often begin
+// without pressing Start.
+const STILL_ON=12*3600e3;
+export function splitGames(events, now=Date.now()) {
+  const over=e=>e.status==='completed' || (e.status!=='in_progress' && startOf(e)+STILL_ON<now);
+  const live=e=>Number(e.status==='in_progress');
+  const dated=(events || []).filter(e=>e?.id && e.scheduled_date && e.status!=='cancelled');
+  return {
+    upcoming:dated.filter(e=>!over(e)).sort((a,b)=>live(b)-live(a) || startOf(a)-startOf(b)),
+    past:dated.filter(over).sort((a,b)=>startOf(b)-startOf(a)),
+  };
+}
+
+// The caller's own reply to a game. The API sends {response, bringing_guests,
+// guest_names, message, ...}; it sent only the response text before.
+export function myReply(event) {
+  const reply=event?.my_rsvp;
+  if (!reply) return null;
+  return typeof reply==='string' ? {response:reply} : reply.response ? reply : null;
 }
 
 export function playerSchedule(events) {

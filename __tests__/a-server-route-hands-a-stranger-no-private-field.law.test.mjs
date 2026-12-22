@@ -59,6 +59,7 @@ const REVIEWED = {
   'pages/api/public/venue/[id].js': "not profiles: the social page's own public phone",
   'pages/api/rewards/birthday-reward.js': "SELF: the caller's own birthday",
   'pages/api/admin/host-ticket-action.js': "STAFF: withAdminSecondFactor + verified profiles.is_admin or ADMIN_ROUTE_SECRET; reads the invited player's verified phone only to send their own ticket-ready SMS reminder, never returned in response",
+  'pages/api/admin/meta-lookalike-seed.js': 'STAFF: withAdminSecondFactor + verified isAuthorizedAdminProfile or ADMIN_ROUTE_SECRET; every PII field is normalized and SHA-256 hashed server-side into Meta Customer List CSV with zero plaintext PII returned',
   'pages/api/auth/ensure-profile.js': "SELF: 403 unless the body user_id is the JWT user's",
   'pages/api/club-arena/agent-dashboard.js': 'derives only an online boolean from last_seen; the timestamp is stripped before the response',
   'pages/api/club-arena/marketplace-items.js': "SELF: the caller's own Diamond balance",

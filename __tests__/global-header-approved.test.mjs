@@ -118,8 +118,8 @@ test('World Hub keeps the opaque fixed slot, clearance and real profile selectio
   assert.doesNotMatch(header, /\{renderHeader\(/);
   assert.match(header, /approved-global-header__clearance" aria-hidden="true"/);
   assert.match(header, /ref=\{publishHeaderHeight\}/);
-  assert.equal(approvedHeaderSurfaceHeight, 'clamp(68px, 8.4vw, 112px)');
-  assert.match(approvedHeaderCss, /\.approved-global-header,\s*\.approved-global-header__clearance\s*\{\s*--approved-header-surface-height: clamp\(68px, 8\.4vw, 112px\);/);
+  assert.equal(approvedHeaderSurfaceHeight, 'clamp(56px, 7vw, 92px)');
+  assert.match(approvedHeaderCss, /\.approved-global-header,\s*\.approved-global-header__clearance\s*\{\s*--approved-header-surface-height: clamp\(56px, 7vw, 92px\);/);
   assert.match(surface, /<style dangerouslySetInnerHTML=\{\{ __html: approvedHeaderCss \}\} \/>/);
   assert.doesNotMatch(header, /--approved-header-surface-height\s*:/);
   assert.doesNotMatch(header, /^import .*from '\.\/approvedHeaderSkin';$/m);
@@ -163,7 +163,7 @@ test('Commander consumes the same surface, live portrait, entitlement and existi
 });
 
 test('one native row preserves circular portraits independently of touch targets at every width', () => {
-  assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*--sp-header-surface-height: clamp\(68px, 8\.4vw, 112px\)/);
+  assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*--sp-header-surface-height: clamp\(56px, 7vw, 92px\)/);
   assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*display: grid;[^}]*height: var\(--sp-header-surface-height\)/);
   assert.match(approvedHeaderCss, /\.sp-header-frame \.sp-header-avatar-slot\s*\{[^}]*height: auto;[^}]*aspect-ratio: 1;[^}]*border: 1px solid #c6cbd0;[^}]*border-radius: 50%;/);
   // The photo is the circle's width and square (2026-12-01): height: 100% of
@@ -223,7 +223,7 @@ const ApprovedHeaderSurface = presenterModule.exports.default;
 const textContent = (node) => typeof node === 'string' ? node : node.children.map(textContent).join('');
 
 for (const prefix of ['approved-global-header', 'cmd-approved-header']) {
-  test(`${prefix}: real presenter retains its approved labels and every action when the membership changes`, async () => {
+  test(`${prefix}: real presenter retains its spoken labels and every action when the membership changes`, async () => {
     const previousActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     let view;
@@ -259,14 +259,14 @@ for (const prefix of ['approved-global-header', 'cmd-approved-header']) {
       const hub = prefix === 'approved-global-header';
       assert.equal(view.root.findByProps({ className: 'sp-header-frame' }).props['data-header-theme'], hub ? 'cobalt' : 'chrome');
       const messaging = hub ? ['Inbox Messages', 'Alerts And Notifications'] : ['Messages', 'Notifications'];
-      assert.deepEqual(labels(), [hub ? 'My Profile (Me)' : 'My Profile', 'Diamond Wallet', 'VIP Membership Active', ...messaging]);
+      assert.deepEqual(labels(), ['My Profile', 'Diamond Wallet', 'VIP Membership Active', ...messaging]);
       assert.equal(view.root.findByProps({ className: 'sp-header-frame' }).props['data-membership'], 'vip');
       const buttons = view.root.findAllByType('button');
       assert.equal(buttons.length, 8);
-      assert.deepEqual(buttons.map(textContent), hub
-        ? ['Menu', '', '', 'ProfileMe', 'Wallet', 'VIP', '3Inbox', '99+Alerts']
-        : ['', '', '', '', '', '', '3', '99+']);
-      assert.equal(view.root.findAllByProps({ className: 'sp-header-short-name' }).length, hub ? 1 : 0);
+      // Owner, 2026-12-22: "REMOVE THE WORDS UNDER THE ICONS IN THE GLOBAL
+      // HEADER." Only the unread counts are written; each name is spoken.
+      assert.deepEqual(buttons.map(textContent), ['', '', '', '', '', '', '3', '99+']);
+      assert.ok(buttons.every(button => button.props['aria-label']), 'an icon with no words still has a spoken name');
       for (const button of buttons) {
         assert.equal(button.props.type, 'button');
         assert.ok(button.props.className.includes(`${prefix}__button`));
@@ -297,10 +297,7 @@ for (const prefix of ['approved-global-header', 'cmd-approved-header']) {
       assert.equal(view.root.findAllByProps({ className: `${prefix}__badge sp-header-badge` }).length, 0);
       assert.equal(view.root.findByType('img'), portrait, 'membership changes do not remount the live portrait');
       assert.equal(portrait.props.src, '/test-member-two.png');
-      assert.deepEqual(view.root.findAllByType('button').map(textContent), hub
-        ? ['Menu', '', '', 'Profile', 'Wallet', 'Inbox', 'Alerts']
-        : ['', '', '', '', '', '', '']);
-      assert.equal(view.root.findAllByProps({ className: 'sp-header-short-name' }).length, 0);
+      assert.deepEqual(view.root.findAllByType('button').map(textContent), ['', '', '', '', '', '', '']);
 
       await act(async () => { view.update(React.createElement(ApprovedHeaderSurface, { ...props, avatarSrc: null })); });
       assert.equal(view.root.findByType('img').props.src, '/default-avatar.png');
@@ -326,7 +323,7 @@ for (const prefix of ['approved-global-header', 'cmd-approved-header']) {
   });
 }
 
-test('all 332 Hub page modules own the shared header or inherit the app-root fallback', () => {
+test('all 333 Hub page modules own the shared header or inherit the app-root fallback', () => {
   const files = walk(join(root, 'pages/hub'));
   const filesByRoute = new Map(files.map((file) => [pageRoute(file), file]));
   const fallbackBlock = appRoot.match(
@@ -357,23 +354,30 @@ test('all 332 Hub page modules own the shared header or inherit the app-root fal
   assert.ok(filesByRoute.has('/hub/trivia/embeds'), 'the Wave K embed builder stays in the shared header inventory');
   assert.ok(filesByRoute.has('/hub/my-poker-nights'), 'My Poker Nights owns the player header');
   assert.ok(filesByRoute.has('/hub/new-player-rewards'), 'New Player Rewards stays in the shared header inventory');
-  assert.equal(files.length, 332); // Includes both reward routes, the four paginated news/video archives, /hub/poker-academy/lingo, the three Poker Academy Course 2 pages plus the first-session card (2026-12-09), the public lesson directory and lesson pages under /hub/poker-academy/lessons (2026-12-11), /hub/poker-academy/placement-test (2026-12-11), the public shared Course 1 certificate /hub/training/academy/certificate/[token] (2026-12-11), /hub/poker-academy/play-within-your-limits (2026-12-11), the Poker Academy study group page /hub/training/academy/study-group (2026-12-11), the Poker Trivia group mini-quiz page /hub/trivia/group-quiz (2026-12-12), the Organic Discovery Wave 19 programmatic GTO drill briefing page /hub/training/drills/[gameId] (2026-12-12), the Wave K embed builder /hub/trivia/embeds (2026-12-12), and the Poker Near Me <-> Club Commander existing-listing claim bridge /hub/poker-near-me/claim-venue (2026-12-15), the staff Home Game Operations page /hub/admin/home-game-operations (2026-12-17), plus the Home Game Host Guide /hub/home-games/host-guide (2026-12-18), plus the magazine Live Edition /hub/magazine/live (2026-12-21).
+  assert.equal(files.length, 333); // Includes both reward routes, the four paginated news/video archives, /hub/poker-academy/lingo, the three Poker Academy Course 2 pages plus the first-session card (2026-12-09), the public lesson directory and lesson pages under /hub/poker-academy/lessons (2026-12-11), /hub/poker-academy/placement-test (2026-12-11), the public shared Course 1 certificate /hub/training/academy/certificate/[token] (2026-12-11), /hub/poker-academy/play-within-your-limits (2026-12-11), the Poker Academy study group page /hub/training/academy/study-group (2026-12-11), the Poker Trivia group mini-quiz page /hub/trivia/group-quiz (2026-12-12), the Organic Discovery Wave 19 programmatic GTO drill briefing page /hub/training/drills/[gameId] (2026-12-12), the Wave K embed builder /hub/trivia/embeds (2026-12-12), and the Poker Near Me <-> Club Commander existing-listing claim bridge /hub/poker-near-me/claim-venue (2026-12-15), the staff Home Game Operations page /hub/admin/home-game-operations (2026-12-17), plus the Home Game Host Guide /hub/home-games/host-guide (2026-12-18), plus the magazine Live Edition /hub/magazine/live (2026-12-21), plus the player story permission page /hub/magazine/permission (2026-12-22).
   assert.deepEqual(uncovered, []);
   assert.deepEqual(duplicateHeaders, []);
   assert.match(appRoot, /!trainingPageOwnsHeader && <UniversalHeader/);
   assert.match(appRoot, /hubPageNeedsHeader && <UniversalHeader/);
 });
 
-test('both leather image formats take the cobalt Hub rim without changing Commander', () => {
-  assert.match(approvedHeaderCss, /\.sp-header-frame\[data-header-theme='cobalt'\]\s*\{\s*--sp-header-rim: linear-gradient\(168deg, #257eff, #062570 17%, #398aff 39%, #002060 68%, #1864d8 89%, #489dff\)/);
+test('the Hub header wears the search bar frame without changing Commander', () => {
+  // Owner, 2026-12-22: "MATCH THE FRAME AROUND THE GLOBAL HEADER TO MATCH THE
+  // SEARCH FRAME" and match Explore All Features to both.
+  const cobalt = approvedHeaderCss.match(/\.sp-header-frame\[data-header-theme='cobalt'\]\s*\{([\s\S]*?)\n\}/)[1];
+  const lobby = readFileSync(join(root, 'src/world/HubTools.module.css'), 'utf8').match(/\.search,\s*\.explore\s*\{([^}]*)\}/)[1];
+  assert.match(cobalt, /border-width: 6px;\s*border-image: url\('\/images\/smarterdesign\/chrome-readout\.webp'\) 21 \/ 8px stretch;/);
+  assert.match(lobby, /border: 6px solid transparent;\s*border-image: url\('\/images\/smarterdesign\/chrome-readout\.webp'\) 21 fill \/ 8px stretch;/);
+  assert.match(cobalt, /--sp-header-rim: linear-gradient\(transparent, transparent\);/, 'no second rim is painted under the frame');
   assert.match(approvedHeaderCss, /\.sp-header-frame\[data-header-theme='chrome'\]\s*\{\s*--sp-header-surface-height: clamp\(58px, 10\.2vw, 168px\);/);
   assert.match(approvedHeaderCss, /--sp-header-rim: linear-gradient\(180deg, #292929, #131313 18%, #090909 82%, #3b3b3a\)/);
   assert.equal(approvedHeaderCss.split('var(--sp-header-rim)').length - 1, 2);
 });
 
-test('mobile cobalt header hides the center wordmark and raises Back and Hub even with right icons', () => {
+test('mobile cobalt header hides the center wordmark and keeps Back and Hub even with the icons', () => {
   const mobileCobalt = approvedHeaderCss.slice(approvedHeaderCss.lastIndexOf('@media (max-width: 599px)'));
   assert.match(mobileCobalt, /\[data-header-theme='cobalt'\] \.sp-header-brand\s*\{\s*display:\s*none;\s*\}/);
-  assert.match(mobileCobalt, /\[data-header-theme='cobalt'\] \.sp-header-button\s*\{\s*padding-bottom:\s*15px;\s*\}/);
+  assert.doesNotMatch(mobileCobalt, /\.sp-header-button\s*\{[^}]*padding-bottom/, 'no room is held for words that are gone');
+  assert.doesNotMatch(approvedHeaderCss + surface, /sp-header-caption|sp-header-short-name/);
   assert.doesNotMatch(mobileCobalt, /\[data-header-theme='cobalt'\] \.approved-global-header__menu,\s*\[data-header-theme='cobalt'\] \.sp-header-actions \.sp-header-button/);
 });

@@ -435,6 +435,32 @@ export default function VerifyPhonePage() {
         }
     }, [user?.id]);
 
+    // For Kings Club / Meta Lead Ad players whose browser no longer holds the
+    // short-lived prefill cookie (e.g. switched from FB IAB to Safari/Chrome),
+    // fetch their own server-matched phone + inbox auto-verify status once.
+    useEffect(() => {
+        if (!user?.id || alreadyVerified || !pendingAdOffer?.offerType) return undefined;
+        if (typeof authedFetch !== 'function' || typeof splitStoredPhone !== 'function') return undefined;
+        if (typeof readPrefillPhone === 'function' && readPrefillPhone()) return undefined;
+        if (readPendingPhoneVerification(phoneChallengeStorage(), user.id)) return undefined;
+        let cancelled = false;
+        authedFetch('/api/email/verify-code', { method: 'GET', cache: 'no-store' })
+            .then((r) => (r && r.ok ? r.json() : null))
+            .then((info) => {
+                if (cancelled || !info?.ok) return;
+                if (info.emailVerified === true) setProfileEmailVerified(true);
+                if (info.suggestedPhone) {
+                    const split = splitStoredPhone(info.suggestedPhone);
+                    setCountryCode(split.countryCode);
+                    countryCodeRef.current = split.countryCode;
+                    setPhone((current) => current || split.localPhone);
+                    setPrefilledFromLink(true);
+                }
+            })
+            .catch(() => { /* best-effort owner phone prefill */ });
+        return () => { cancelled = true; };
+    }, [user?.id, alreadyVerified, pendingAdOffer?.offerType]);
+
     // ── WebOTP 1-tap SMS code autofill (Android Chrome / supported browsers) ──
     useEffect(() => {
         if (stage !== 'code' || typeof window === 'undefined' || typeof navigator === 'undefined') return undefined;

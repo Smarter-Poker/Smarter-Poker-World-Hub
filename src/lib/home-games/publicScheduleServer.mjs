@@ -1,4 +1,5 @@
 import { fetchAllHomeGameDirectoryRows, markHomeGameDirectoryUnavailable } from './geoDirectoryServer.mjs';
+import { nextGame } from './playerSchedule.mjs';
 
 // Shared public projection only. Placement and authorization stay in the
 // caller-scoped RSVP RPC; this never returns player identities or addresses.
@@ -20,6 +21,47 @@ export async function addPublicHomeGameSeatCounts(supabase, games) {
     seatsByGame.set(rsvp.game_id, (seatsByGame.get(rsvp.game_id) || 0) + seats);
   }
   return games.map((game) => ({ ...game, rsvp_seats: seatsByGame.get(game.id) || 0 }));
+}
+
+/**
+ * The next game of each public group, by group id: the one definition discovery,
+ * the city pages and the calendar file share. `groups` carry { id, timezone }.
+ * Reads the complete schedule before choosing, so a group with a dense schedule
+ * cannot hide another group's game. Throws when it cannot be read whole.
+ */
+export async function readNextHomeGames(supabase, groups, { select = '', now = Date.now() } = {}) {
+  const zones = new Map((groups || []).filter((g) => g?.id != null).map((g) => [String(g.id), g.timezone]));
+  const ids = [...zones.keys()];
+  // Two days back is earlier than "now" in every time zone; nextGame decides.
+  const from = new Date(now - 48 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const byGroup = new Map();
+  for (let i = 0; i < ids.length; i += 100) {
+    const result = await fetchAllHomeGameDirectoryRows((start, end) => supabase
+      .from('commander_home_games')
+      .select('id, group_id, scheduled_date, start_time, timezone, status' + (select ? ', ' + select : ''))
+      // in-list: at most 100 group ids per request
+      .in('group_id', ids.slice(i, i + 100))
+      .gte('scheduled_date', from)
+      // UNIFIED 2026-08-14: 'upcoming' is scheduled or confirmed only. A game
+      // being played is Playing Now, never the next game.
+      .in('status', ['scheduled', 'confirmed'])
+      .order('scheduled_date', { ascending: true })
+      .order('start_time', { ascending: true })
+      .order('id', { ascending: true })
+      .range(start, end));
+    if (result.error || !result.complete) throw result.error || new Error('Incomplete Upcoming Schedule');
+    for (const row of result.rows) {
+      const key = String(row.group_id);
+      if (!byGroup.has(key)) byGroup.set(key, []);
+      byGroup.get(key).push(row);
+    }
+  }
+  const next = new Map();
+  for (const [id, rows] of byGroup) {
+    const game = nextGame(rows, zones.get(id), now);
+    if (game) next.set(id, game);
+  }
+  return next;
 }
 
 export function publicHomeGamesUnavailable(res) {

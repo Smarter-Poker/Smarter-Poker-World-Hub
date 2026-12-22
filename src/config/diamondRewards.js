@@ -723,13 +723,14 @@ export const REWARDS = {
   // ─────────────────────────────────────────────────────────────────────────
   // REFERRAL: separate budget line, exempt from the daily cap. Dan,
   // 2026-10-17: "PAY OUT DIAMONDS FOR ALL REFERRALS" - every referral pays
-  // when the new player confirms their email (fn_settle_signup_referral).
+  // once the new player has verified phone and email and joined the KINGS
+  // CLUB (owner, 2026-12-22; fn_settle_signup_referral).
   // ─────────────────────────────────────────────────────────────────────────
   referral_qualified: {
     key: 'referral_qualified',
     label: 'Referral',
     description:
-      'A player you referred confirmed their email. 500 Diamonds to you, 100 Diamonds to them.',
+      'A player you referred verified their phone and email and joined the KINGS CLUB. 500 Diamonds to you, 100 Diamonds to them.',
     diamonds: 500,
     maxPerDay: null, // Preserve the existing live catalog; restoration does not roll back reward data.
     category: 'referral',
@@ -740,7 +741,7 @@ export const REWARDS = {
     gate: 'free',
     serverOnly: true,
     verifyNote:
-      'p_target_id is the referee user id. Paid by fn_settle_signup_referral when the referee confirms their email; the referrer comes from the referee\'s own sign-up record, never from a request.',
+      'p_target_id is the referee user id. Paid by fn_settle_signup_referral once the referee has verified phone and email and joined the KINGS CLUB; the referrer comes from the referee\'s own sign-up record, never from a request.',
   },
 
   referral_referee: {

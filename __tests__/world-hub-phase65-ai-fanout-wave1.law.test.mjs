@@ -41,8 +41,25 @@ test('Phase 65: all 6 Wave 1 routes are wired across rewrites, sitemaps, llms.tx
   const aiFacts = read('pages/api/ai/facts.js');
   const liveAudit = read('scripts/seo/run-full-live-audit.mjs');
 
+  const compareWildcardIdx = nextConfig.indexOf("source: '/compare/:slug.md'");
+  const compareGuidesIdx = nextConfig.indexOf("source: '/compare/:guide(");
+  const commanderWildcardIdx = nextConfig.indexOf("source: '/club-commander/:slug.md'");
+  assert.ok(compareWildcardIdx > -1, 'next.config.js missing /compare/:slug.md wildcard');
+  assert.ok(compareGuidesIdx > -1 && compareGuidesIdx < compareWildcardIdx, 'next.config.js /compare/:guide(...) MUST appear before /compare/:slug.md');
+  assert.ok(commanderWildcardIdx > -1, 'next.config.js missing /club-commander/:slug.md wildcard');
+
+  // Hardening law: keep next.config.js route entries safely under Vercel's 2048 total routes cap.
+  const totalSourceEntries = (nextConfig.match(/source:\s*['"]/g) || []).length;
+  assert.ok(
+    totalSourceEntries <= 695,
+    `next.config.js has ${totalSourceEntries} source: entries (budget <= 695 to stay under Vercel 2048 route cap)`
+  );
+
   for (const g of AI_FANOUT_WAVE1_LIST) {
-    assert.ok(nextConfig.includes(`'${g.canonical}.md'`), `next.config.js missing ${g.canonical}.md`);
+    if (g.canonical.startsWith('/compare/')) {
+      const slug = g.canonical.replace('/compare/', '');
+      assert.ok(nextConfig.includes(slug), `next.config.js /compare/:guide(...) missing ${slug}`);
+    }
     assert.ok(sitemapBuilders.includes(g.canonical), `sitemapBuilders missing ${g.canonical}`);
     assert.ok(htmlSitemap.includes(g.canonical), `pages/sitemap.js missing ${g.canonical}`);
     assert.ok(llmsTxt.includes(`https://smarter.poker${g.canonical}`), `llms.txt missing ${g.canonical}`);

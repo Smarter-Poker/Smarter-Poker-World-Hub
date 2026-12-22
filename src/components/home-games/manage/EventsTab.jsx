@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Calendar, Clock, DollarSign, Trash2, Users } from 'lucide-react';
 import { toast } from '../../../stores/toastStore';
 import { getAccessToken } from '../../../lib/authUtils';
-import { gameClock } from '../../../lib/home-games/playerSchedule.mjs';
+import { gameClock, getLocalDateKey } from '../../../lib/home-games/playerSchedule.mjs';
 import { startDirectMessage } from './requests';
 import { tabChunk } from './tabChunk';
 
@@ -118,9 +118,139 @@ export default function EventsTab({
   const cashEvents = (events || []).filter(
     (e) => e.format !== 'tournament' && !tournamentIds.has(e.id)
   );
+  // Finished, or its day has passed where the game is played and it never
+  // started. A game waiting for a late start tonight is still tonight's game.
+  const isPast = (event) => event.status === 'completed' || (event.status !== 'in_progress'
+    && String(event.scheduled_date || '').slice(0, 10) < getLocalDateKey(event.timezone || group?.timezone));
+  const upcoming = cashEvents.filter((event) => !isPast(event));
+  const past = cashEvents.filter(isPast);
+
+  const card = (event) => {
+    const eventDate = gameClock(event);
+    return (
+      <div
+        key={event.id}
+        className={`cmd-panel p-4 ${layout.event}`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="font-semibold text-white">
+              {eventDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
+            </p>
+            <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-[#9FB3C8]">
+              <span className="flex items-center gap-1">
+                <Clock className="w-4 h-4" />
+                {eventDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+              </span>
+              <span className="flex items-center gap-1">
+                <Users className="w-4 h-4" />
+                {/* B2: use server-authoritative rsvp_yes (not legacy rsvp_count) */}
+                {(event.rsvp_yes ?? event.rsvp_count) || 0}/{event.max_players}
+              </span>
+              <span className="flex items-center gap-1">
+                <DollarSign className="w-4 h-4" />
+                {event.stakes}
+              </span>
+              {(event.status === 'in_progress' || isPast(event)) && (
+                <span>{event.status === 'in_progress' ? 'In Progress' : event.status === 'completed' ? 'Completed' : 'Not Started'}</span>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                if (expandedEventId === event.id) {
+                  setExpandedEventId(null);
+                } else {
+                  setExpandedEventId(event.id);
+                  setEventRsvps([]);
+                  setReadFailed(false);
+                  setRsvpLoading(true);
+                }
+              }}
+              aria-expanded={expandedEventId === event.id}
+              className="cmd-btn cmd-btn-secondary text-xs px-3 py-1"
+            >
+              {expandedEventId === event.id ? 'Hide RSVPs' : 'Manage RSVPs'}
+            </button>
+            {/* A finished game is the group's record; the API refuses to delete it. */}
+            {event.status !== 'completed' && <button
+              type="button"
+              onClick={() => requestAction({
+                eyebrow: 'Schedule Control',
+                title: 'Delete This Scheduled Game?',
+                message: 'The Event And Its Current RSVP View Will Be Removed. This Action Cannot Be Undone.',
+                confirmLabel: 'Delete Game',
+                destructive: true,
+                action: () => handleDeleteEvent(event),
+              })}
+              aria-label={`Delete Game Scheduled For ${eventDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`}
+              className="p-2 text-[#EF4444] hover:bg-[#EF4444]/10 rounded-lg transition-colors"
+            >
+              <Trash2 className="w-5 h-5" />
+            </button>}
+          </div>
+        </div>
+        {expandedEventId === event.id && (
+          <div className="mt-4 pt-4 border-t border-[#445E77] space-y-6">
+            <HomeGameLineup embedded groupId={group.id}
+              key={`seat-res-${event.id}-${seatRefreshKey}`}
+              eventId={event.id}
+              userId={currentUserId}
+              pickerOptions={{ isHost: isGroupStaff,
+              onOpenRosterPicker: ({ tableId, seatNumber, maxSeats, occupiedSeats }) => {
+                // All four values are authoritative - resolved by
+                // HomeGamesSeatReservation from the live tables state.
+                // Previously this hardcoded maxSeats=9 + empty
+                // occupiedSeats, which broke 6-max tables and
+                // offered seats that were already taken.
+                setRosterPickerState({
+                  gameId: event.id,
+                  tableId,
+                  seatNumber: seatNumber || null,
+                  maxSeats: maxSeats || 9,
+                  occupiedSeats: occupiedSeats || new Set(),
+                });
+              },
+              onCreateTable: () => {
+                setCreateTableState({
+                  gameId: event.id,
+                  defaults: {
+                    gameType: event.game_type || 'NLH',
+                    stakes:   event.stakes || '',
+                    format:   event.format || 'cash',
+                    maxSeats: event.max_players || 9,
+                    buyinMin: event.buyin_min,
+                    buyinMax: event.buyin_max
+                  }
+                });
+              } }}
+            />
+            {readFailed ? (
+              <div role="alert" className="flex flex-wrap items-center gap-3">
+                Could Not Load RSVPs
+                <button type="button" className="cmd-btn" onClick={() => refresh(value => value + 1)}>Try Again</button>
+              </div>
+            ) : <div className={layout.rsvps} role="region" aria-label="Event RSVPs"><RSVPManager
+              rsvps={eventRsvps}
+              event={event}
+              isHost={isGroupStaff}
+              isLoading={rsvpLoading || updating}
+              onApprove={(rsvpId) => handleRsvpAction(rsvpId, 'yes')}
+              onDecline={(rsvpId) => handleRsvpAction(rsvpId, 'no')}
+              onWaitlist={(rsvpId) => handleRsvpAction(rsvpId, 'waitlist')}
+              onRemove={(rsvpId) => handleRsvpAction(rsvpId, 'removed')}
+              onSendMessage={(userId) => startDirectMessage(group.id, userId, router)}
+            /></div>}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-4">
-      {cashEvents.length === 0 ? (
+      {upcoming.length === 0 ? (
         <div className="cmd-panel p-8 text-center">
           <Calendar className="w-12 h-12 text-[#8FA6BE] mx-auto mb-3" />
           <p className="text-[#9FB3C8]">No Games Scheduled</p>
@@ -132,125 +262,14 @@ export default function EventsTab({
           </button>
         </div>
       ) : (
-        cashEvents.map((event) => {
-        const eventDate = gameClock(event);
-        return (
-          <div
-            key={event.id}
-            className={`cmd-panel p-4 ${layout.event}`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="font-semibold text-white">
-                  {eventDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
-                </p>
-                <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-[#9FB3C8]">
-                  <span className="flex items-center gap-1">
-                    <Clock className="w-4 h-4" />
-                    {eventDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Users className="w-4 h-4" />
-                    {/* B2: use server-authoritative rsvp_yes (not legacy rsvp_count) */}
-                    {(event.rsvp_yes ?? event.rsvp_count) || 0}/{event.max_players}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <DollarSign className="w-4 h-4" />
-                    {event.stakes}
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    if (expandedEventId === event.id) {
-                      setExpandedEventId(null);
-                    } else {
-                      setExpandedEventId(event.id);
-                      setEventRsvps([]);
-                      setReadFailed(false);
-                      setRsvpLoading(true);
-                    }
-                  }}
-                  aria-expanded={expandedEventId === event.id}
-                  className="cmd-btn cmd-btn-secondary text-xs px-3 py-1"
-                >
-                  {expandedEventId === event.id ? 'Hide RSVPs' : 'Manage RSVPs'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => requestAction({
-                    eyebrow: 'Schedule Control',
-                    title: 'Delete This Scheduled Game?',
-                    message: 'The Event And Its Current RSVP View Will Be Removed. This Action Cannot Be Undone.',
-                    confirmLabel: 'Delete Game',
-                    destructive: true,
-                    action: () => handleDeleteEvent(event),
-                  })}
-                  aria-label={`Delete Game Scheduled For ${eventDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`}
-                  className="p-2 text-[#EF4444] hover:bg-[#EF4444]/10 rounded-lg transition-colors"
-                >
-                  <Trash2 className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-            {expandedEventId === event.id && (
-              <div className="mt-4 pt-4 border-t border-[#445E77] space-y-6">
-                <HomeGameLineup embedded groupId={group.id}
-                  key={`seat-res-${event.id}-${seatRefreshKey}`}
-                  eventId={event.id}
-                  userId={currentUserId}
-                  pickerOptions={{ isHost: isGroupStaff,
-                  onOpenRosterPicker: ({ tableId, seatNumber, maxSeats, occupiedSeats }) => {
-                    // All four values are authoritative - resolved by
-                    // HomeGamesSeatReservation from the live tables state.
-                    // Previously this hardcoded maxSeats=9 + empty
-                    // occupiedSeats, which broke 6-max tables and
-                    // offered seats that were already taken.
-                    setRosterPickerState({
-                      gameId: event.id,
-                      tableId,
-                      seatNumber: seatNumber || null,
-                      maxSeats: maxSeats || 9,
-                      occupiedSeats: occupiedSeats || new Set(),
-                    });
-                  },
-                  onCreateTable: () => {
-                    setCreateTableState({
-                      gameId: event.id,
-                      defaults: {
-                        gameType: event.game_type || 'NLH',
-                        stakes:   event.stakes || '',
-                        format:   event.format || 'cash',
-                        maxSeats: event.max_players || 9,
-                        buyinMin: event.buyin_min,
-                        buyinMax: event.buyin_max
-                      }
-                    });
-                  } }}
-                />
-                {readFailed ? (
-                  <div role="alert" className="flex flex-wrap items-center gap-3">
-                    Could Not Load RSVPs
-                    <button type="button" className="cmd-btn" onClick={() => refresh(value => value + 1)}>Try Again</button>
-                  </div>
-                ) : <div className={layout.rsvps} role="region" aria-label="Event RSVPs"><RSVPManager
-                  rsvps={eventRsvps}
-                  event={event}
-                  isHost={isGroupStaff}
-                  isLoading={rsvpLoading || updating}
-                  onApprove={(rsvpId) => handleRsvpAction(rsvpId, 'yes')}
-                  onDecline={(rsvpId) => handleRsvpAction(rsvpId, 'no')}
-                  onWaitlist={(rsvpId) => handleRsvpAction(rsvpId, 'waitlist')}
-                  onRemove={(rsvpId) => handleRsvpAction(rsvpId, 'removed')}
-                  onSendMessage={(userId) => startDirectMessage(group.id, userId, router)}
-                /></div>}
-              </div>
-            )}
-          </div>
-        );
-      })
-    )}
+        upcoming.map(card)
+      )}
+      {past.length > 0 && (
+        <section aria-label="Past Games" className="space-y-4">
+          <h2 className="text-lg font-bold text-white">Past Games</h2>
+          {past.map(card)}
+        </section>
+      )}
     </div>
   );
 }
