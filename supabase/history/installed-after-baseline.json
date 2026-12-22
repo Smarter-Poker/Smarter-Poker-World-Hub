@@ -2685,6 +2685,18 @@
       "installedName": "hub_navigation_daily_counts"
     },
     {
+      "path": "supabase/migrations/20261222153926_hub_looking_for.sql",
+      "sha256": "bcb508cdb35b032ecbc537e89b94531beca270a8820fa5e5aeb04d295dd88931",
+      "installedVersion": "20261222153926",
+      "installedName": "hub_looking_for"
+    },
+    {
+      "path": "supabase/migrations/20261222161333_hub_navigation_counts_the_tour.sql",
+      "sha256": "7be346bc5dc5c5702c8b4201b2f3932ee3e8f59281a16ba605a7fa0279372f36",
+      "installedVersion": "20261222161333",
+      "installedName": "hub_navigation_counts_the_tour"
+    },
+    {
       "path": "supabase/migrations/20261222011757_home_game_saved_searches_schema.sql",
       "sha256": "859f4450b545914ea9d2758b56cf4e74f652f05d7fed44375c34159a48f7c60f",
       "installedVersion": "20261222011757",
@@ -2709,16 +2721,10 @@
       "installedName": "unify_signup_bonus_iap_dispute_gift_and_subxact_hardening"
     },
     {
-      "path": "supabase/migrations/20261222153926_hub_looking_for.sql",
-      "sha256": "bcb508cdb35b032ecbc537e89b94531beca270a8820fa5e5aeb04d295dd88931",
-      "installedVersion": "20261222153926",
-      "installedName": "hub_looking_for"
-    },
-    {
-      "path": "supabase/migrations/20261222161333_hub_navigation_counts_the_tour.sql",
-      "sha256": "7be346bc5dc5c5702c8b4201b2f3932ee3e8f59281a16ba605a7fa0279372f36",
-      "installedVersion": "20261222161333",
-      "installedName": "hub_navigation_counts_the_tour"
+      "path": "supabase/migrations/20261222161145_rate_limit_refusals_name_the_player.sql",
+      "sha256": "38ef2d97fec4eab51a5b7b88ec65e7916d2d85bc0eed882e6fb313e0318ca5f0",
+      "installedVersion": "20261222161145",
+      "installedName": "rate_limit_refusals_name_the_player"
     }
   ]
 }
