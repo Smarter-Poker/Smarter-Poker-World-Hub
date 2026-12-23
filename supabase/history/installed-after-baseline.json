@@ -2839,6 +2839,12 @@
       "sha256": "73926d2569e55b44987d1ab17a842b5573cedd8fe844088dff51be614e438e37",
       "installedVersion": "20261223050454",
       "installedName": "kings_club_ad_offer_record_device_sighting"
+    },
+    {
+      "path": "supabase/migrations/20261223025000_micro_task_engine.sql",
+      "sha256": "b15809d71aa8a8e5d598053e280b304725875731e2b5e2f32e7f5e747be66552",
+      "installedVersion": "20261223024321",
+      "installedName": "micro_task_engine"
     }
   ]
 }
