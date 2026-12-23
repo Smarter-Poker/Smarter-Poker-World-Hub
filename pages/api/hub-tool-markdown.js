@@ -8,6 +8,7 @@
  * Reads directly from HUB_PAGE_SUMMARIES, SCHEMA_ROUTES, and TRAINING_LIBRARY
  * so the Markdown mirror never drifts from the server-rendered HTML copy.
  */
+import { VIP_MONTHLY_ALLOWANCES } from '../../src/data/vipMonthlyAllowances.js';
 import { VIP_MONTHLY_PRICE } from '../../src/content/product/passes.mjs';
 import { commander } from '../../src/content/product/productFacts.mjs';
 import { getHubPageSummaries } from '../../src/lib/seo/hubPageSummariesData.js';
@@ -704,7 +705,7 @@ export function renderVipCompareMarkdown() {
     '',
     '| Plan | Billing Term | Settlement Options | Core Entitlements |',
     '| :--- | :--- | :--- | :--- |',
-    '| **Monthly VIP** | 30 Days | Card | Every Training Level, Bankroll Pro, Leak Audits, Paid Trivia Rooms; 500 Throwables And 100 Rabbit Hunts A Month |',
+    `| **Monthly VIP** | 30 Days | Card | Every Training Level, Bankroll Pro, Leak Audits, Paid Trivia Rooms; ${VIP_MONTHLY_ALLOWANCES.throwables} Throwables And ${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Rabbit Hunts A Month |`,
     '| **Annual VIP** | 365 Days | Card | 365 Days Of Full VIP Access With Annual Billing Savings |',
     '| **Lifetime VIP** | Permanent (Never Expires) | One-Time Card | Permanent VIP Access, Unlimited Throwables, Rabbit Hunts, Time Banks & All Cataloged Table Skins |',
     '',
@@ -734,7 +735,7 @@ const CUSTOM_SURFACE_MARKDOWN = {
   },
   '/hub/vip-membership/monthly': {
     title: 'Smarter.Poker Monthly VIP Membership Plan',
-    lead: `Monthly VIP: ${VIP_MONTHLY_PRICE}. It Opens Every Training Level, Bankroll Pro, Leak Audits And Paid Trivia Rooms, With 500 Throwables And 100 Rabbit Hunts A Month.`,
+    lead: `Monthly VIP: ${VIP_MONTHLY_PRICE}. It Opens Every Training Level, Bankroll Pro, Leak Audits And Paid Trivia Rooms, With ${VIP_MONTHLY_ALLOWANCES.throwables} Throwables And ${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Rabbit Hunts A Month.`,
     sections: [
       {
         heading: 'Plan Specifications',
