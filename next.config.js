@@ -4553,6 +4553,10 @@ const nextConfig = {
           destination: '/api/compare-markdown?slug=:slug',
         },
         {
+          source: '/guides/:slug.md',
+          destination: '/guides/:slug?format=md',
+        },
+        {
           source: '/glossary.md',
           destination: '/api/glossary-markdown?slug=index',
         },

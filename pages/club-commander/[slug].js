@@ -5,6 +5,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
 import CommanderEmbedBuilder from '../../src/components/commander/CommanderEmbedBuilder';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import {
   COMMANDER_PAGES,
   COMMANDER_SITE_URL,
@@ -29,6 +30,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       '',
       `URL: ${pageUrl}`,
       '',
+      '## Quick Answer (2027)',
       page.lead,
       '',
       '## Key Capabilities',
@@ -158,6 +160,14 @@ export default function ClubCommanderDetailPage({ slug }) {
           <p style={{ fontSize: 15, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 18px', maxWidth: 840 }}>
             {page.lead}
           </p>
+          <AiQuickAnswerBox
+            label={`Quick Answer (2027) - ${page.title}`}
+            summary={`${page.lead} Club Commander Runs In Any Modern Browser On Existing Floor Tablets And Smart TVs With $0 Proprietary Hardware CapEx.`}
+            links={[
+              { label: '2027 Poker Room Software Rankings', href: '/club-commander/best-poker-room-management-software' },
+              { label: 'Try Live Interactive Demo', href: '/club-commander/demo' },
+            ]}
+          />
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <Link
               href="/hub/poker-near-me/claim-venue"
