@@ -31,6 +31,7 @@ import { execFileSync } from 'node:child_process';
 import { fuzzyMatchScore } from '../src/components/poker-near-me/pnm-utils.js';
 import * as discoverySearch from '../src/lib/poker-near-me/discoverySearch.mjs';
 import { buildLiveCashGameIndex, findLiveCashGameEntry } from '../src/lib/poker-near-me/liveCashGameData.js';
+import * as venueCount from '../src/lib/venueCount.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => process.env.PNM_SEARCH_SOURCE_REV && rel === 'src/components/poker-near-me/GlobalSearchOverlay.jsx'
@@ -523,7 +524,10 @@ test('actual lobby overlay has no voice option while pointer, keyboard search, G
     PokerNearMeConsoleIcon: ({ name }) => React.createElement('span', { 'data-icon': name }),
     PokerNearMePanelShell: ({ children, as = 'section', ...props }) => React.createElement(as, props, children),
   };
-  const componentRequire = (name) => name === 'react' ? React : name === '../PokerNearMeConsole' ? primitives : require(name);
+  const componentRequire = (name) => name === 'react' ? React
+    : name === '../PokerNearMeConsole' ? primitives
+    : name === '../../../lib/venueCount.mjs' ? venueCount
+    : require(name);
   new Function('require', 'module', 'exports', compiled)(componentRequire, module, module.exports);
   let search = 0; let gps = 0; let prevented = 0; let tree;
   const destinations = [];

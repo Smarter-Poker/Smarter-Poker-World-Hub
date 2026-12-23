@@ -41,6 +41,7 @@ const CORE_HUB_LINKS = [
   { href: '/hub/training/academy/felt-lab', label: 'The Felt Lab Interactive Practice Table' },
   { href: '/hub/preflop-charts', label: 'Interactive Preflop Charts' },
   { href: '/hub/bankroll-manager', label: 'Bankroll & Tax Manager' },
+  { href: '/hub/toke-tracker', label: 'Poker Dealer Toke Tracker' },
   { href: '/hub/video-library', label: 'Poker Video Library' },
   { href: '/hub/video-library/archive', label: 'Poker Video Library Archive (All Curated Videos)' },
   { href: '/hub/news', label: 'Live Poker News' },

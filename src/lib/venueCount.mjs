@@ -104,11 +104,30 @@ export function venueFloorLabel(n) {
   return v >= 10 ? `${venueFloor(v)}+` : String(v);
 }
 
-/** The public floor: a round number at or below the snapshot count. */
-export const VENUE_COUNT = venueFloor(VERIFIED_LISTED_VENUES);
+/**
+ * Owner instruction (2026-12-23): every user-facing total venue count is "500+".
+ * Per-state and per-game counts keep their own figures. The listed snapshot
+ * stays the exact directory total for internal reads.
+ */
+export const PUBLIC_VENUE_TOTAL = 500;
 
-/** The label every page shows when it cannot read live data, e.g. "470+". */
+/** The public floor used in "500+" claims. Never above the listed snapshot. */
+export const VENUE_COUNT = PUBLIC_VENUE_TOTAL;
+
+/** The label every page shows for the national venue total. */
 export const VENUE_COUNT_LABEL = `${VENUE_COUNT}+`;
+
+/** "500+" when the directory holds at least 500 listed rooms; otherwise the old floor. */
+export function publicVenueTotalLabel(listed) {
+  const n = Math.max(0, Math.floor(Number(listed) || 0));
+  return n >= PUBLIC_VENUE_TOTAL ? VENUE_COUNT_LABEL : venueFloorLabel(n);
+}
+
+/** 500 when the directory holds at least 500 listed rooms; otherwise the old floor. */
+export function publicVenueTotalFloor(listed) {
+  const n = Math.max(0, Math.floor(Number(listed) || 0));
+  return n >= PUBLIC_VENUE_TOTAL ? PUBLIC_VENUE_TOTAL : venueFloor(n);
+}
 
 /*
  * ── Facts about the listed set (same read, same l) ─────────────────────────
@@ -229,8 +248,8 @@ export function buildVenueStats({
     source,
     readAt,
     listed,
-    floor: venueFloor(listed),
-    label: venueFloorLabel(listed),
+    floor: publicVenueTotalFloor(listed),
+    label: publicVenueTotalLabel(listed),
     verified,
     byState: states,
     withoutState,

@@ -126,6 +126,10 @@ test('Bankroll dashboard, filters and export keep their real controls readable',
 test('Toke destinations retain readable navigation and an accessible tax sheet', async ({ page }, info) => {
   const home = '/hub/toke-tracker';
   await page.goto(home, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { level: 1, name: 'Poker Dealer Toke Tracker' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign In To Open Toke Tracker' })).toBeVisible();
+  await installBankrollSession(page);
+  await page.goto(home, { waitUntil: 'domcontentloaded' });
   let workspace = await review(page, 'Toke Tracker', 'toke-home', info);
   const returnHome = workspace.getByRole('link', { name: 'Back To Dashboard' });
   await expect(returnHome).toHaveAttribute('href', '/hub/bankroll-manager');
@@ -143,7 +147,7 @@ test('Toke destinations retain readable navigation and an accessible tax sheet',
     await expect(workspace.getByRole('link', {name:'Back To Dashboard'})).toHaveAttribute('href','/hub/bankroll-manager');
     await expect(workspace.getByRole('link', { name: title, exact: true })).toHaveAttribute('aria-current', 'page');
   }
-  // The guest workspace offers the annual tax sheet via its Taxes destination.
+  // The signed-in workspace offers the annual tax sheet via its Taxes destination.
   // The inline annual report button is reserved for ledgers with completed gigs.
   await page.goto(home + '/vault?tab=tax', { waitUntil: 'domcontentloaded' });
   const tax = page.getByRole('dialog', { name: /Annual Tax Summary/ });

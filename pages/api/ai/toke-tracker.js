@@ -23,7 +23,7 @@ export default function handler(req, res) {
     success: true,
     product: 'Smarter.Poker Dealer Toke Tracker & Shift Manager',
     requested_metric: String(metric),
-    pricing: '100% Free For Casino & Club Dealers',
+    pricing: 'Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up.',
     dealer_operations_features: {
       down_tracking: 'Independent Tracking For Cash Game Downs vs. Tournament Downs',
       toke_rate_metrics: [

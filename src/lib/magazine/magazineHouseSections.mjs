@@ -23,6 +23,7 @@
  */
 import { SITUATIONAL_HANDS } from './situationalHandsCatalog.mjs';
 import { RELEASE_NOTES } from './releaseNotesRegistry.mjs';
+import { VENUE_COUNT_LABEL } from '../venueCount.mjs';
 
 export const FEATURE_SPOTLIGHT_KIND = 'feature_spotlight';
 export const HAND_OF_THE_MONTH_KIND = 'hand_of_the_month';
@@ -184,7 +185,7 @@ export const FEATURE_SPOTLIGHTS = Object.freeze([
         headline: 'Poker Near Me: Find A Game In More Than 520 Rooms',
         deck: 'Search venues, live games, tournaments, series and home games by city or on the map, wherever you travel.',
         whatItDoes: [
-            'Poker Near Me lists more than 520 poker rooms. Its tabs cover Venues, Live games, a Map, Events, Series, Tours and Home Games, plus a Saved tab for the rooms you play most.',
+            `Poker Near Me lists ${VENUE_COUNT_LABEL} poker rooms. Its tabs cover Venues, Live games, a Map, Events, Series, Tours and Home Games, plus a Saved tab for the rooms you play most.`,
             'Turn on location to see what is closest, or search any city before a trip. The Trip Planner and Tournament Alerts help you plan around the events you want to play.',
         ],
         steps: [
@@ -194,7 +195,7 @@ export const FEATURE_SPOTLIGHTS = Object.freeze([
             { title: 'Keep Your Rooms Close', summary: 'Save the rooms you like so they wait in the Saved tab next time.' },
         ],
         facts: [
-            { label: 'Poker Rooms', value: '520+' },
+            { label: 'Poker Rooms', value: VENUE_COUNT_LABEL },
             { label: 'Tabs', value: '10' },
             { label: 'Trip Planner', value: 'Built In' },
         ],

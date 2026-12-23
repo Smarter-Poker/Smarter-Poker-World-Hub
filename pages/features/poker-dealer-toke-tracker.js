@@ -28,8 +28,8 @@ function PokerDealerTokeTrackerPage() {
       description: 'Compare Earnings And Toke Averages Across Multiple Casinos, Charity Rooms, And Poker Tour Series.',
     },
     {
-      title: '100% Free Forever',
-      description: 'Complete Down Logging, Shift Tracking, And Tax Exports With Zero Subscription Fees (Unlike DownCount $4.99/mo).',
+      title: 'Free With Diamonds Or VIP',
+      description: 'The Poker Dealer Toke Tracker Is Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up.',
     },
   ];
 
@@ -37,7 +37,7 @@ function PokerDealerTokeTrackerPage() {
     title: 'Smarter.Poker Toke Tracker vs. DownCount',
     headers: ['Feature', 'Smarter.Poker Toke Tracker', 'DownCount'],
     rows: [
-      ['Pricing', '100% Free Forever', '$4.99 / Month'],
+      ['Pricing', 'Free With Diamonds Or VIP', '$4.99 / Month'],
       ['Down-by-Down Logging', 'Real-Time Cash & Tournament Downs', 'Basic Down Tracking'],
       ['$/Down Analytics', 'Automated Real-Time Calculations', 'Limited Analytics'],
       ['Shift Scheduling', 'Calendar-Based Shift Management', 'In-App Only'],
@@ -72,7 +72,7 @@ function PokerDealerTokeTrackerPage() {
     },
     {
       question: 'Is Smarter.Poker Toke Tracker Free For Dealers?',
-      answer: 'Yes, 100% Free With Zero In-App Purchases, Zero Subscriptions, And Full Access To Every Analytics And Export Feature.',
+      answer: 'The Poker Dealer Toke Tracker Is Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up.',
     },
   ];
 
@@ -80,10 +80,10 @@ function PokerDealerTokeTrackerPage() {
     <FeatureLanderLayout
       title="Poker Dealer Toke Tracker & Shift Scheduler"
       metaTitle="Poker Dealer Toke Tracker & Shift Scheduler | Smarter.Poker"
-      description="Free Poker Dealer Toke Tracker For Casino And Club Dealers. Track Downs, Tokes, Shift Schedules, And Hourly Down Rates With Zero Subscription Fees."
+      description="Track Poker Dealer Downs, Shifts And Tip Income. Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up."
       canonical="/features/poker-dealer-toke-tracker"
       gaps={gaps}
-      badgeText="100% Free Dealer Utility"
+      badgeText="Free With Diamonds Or VIP"
       primaryCtaText="Open Toke Tracker"
       primaryCtaHref="/hub/toke-tracker"
       secondaryCtaText="View Plain-Text Spec"

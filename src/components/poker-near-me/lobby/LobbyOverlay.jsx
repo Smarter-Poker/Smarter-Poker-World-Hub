@@ -17,6 +17,7 @@
 
 import React, { useMemo } from 'react';
 import { PokerNearMeConsoleIcon } from '../PokerNearMeConsole';
+import { VENUE_COUNT_LABEL } from '../../../lib/venueCount.mjs';
 
 // Spotlight targets for src/tutorials/poker-near-me.js, keyed by hotspot id.
 const TUTORIAL_TARGETS = {
@@ -87,7 +88,7 @@ export default function LobbyOverlay({
   // Public venue count. Null while the page is still asking, a word
   // ('Unknown') when it could not find out: a missing count never prints as 0.
   const venueStatValue = useMemo(() => {
-    if (typeof venueCount === 'number') return venueCount > 0 ? venueCount : null;
+    if (typeof venueCount === 'number') return venueCount > 0 ? VENUE_COUNT_LABEL : null;
     return venueCount ?? null;
   }, [venueCount]);
 
