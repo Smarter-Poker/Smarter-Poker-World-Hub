@@ -9,7 +9,7 @@ import { launchBrowser, parseArgs, selected, settleForShot, supabaseUrl } from '
 const DAY = 24 * 3600e3;
 const at = (days) => new Date(Date.now() + days * DAY).toISOString();
 const nextMonth = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString(); };
-const PRICES = { rabbit_hunt: 5, time_bank_seconds: 5, throwable: 1 };
+const PRICES = { rabbit_hunt: 5, time_bank_seconds: 5, throwable: 1, bankroll_pro: 25, poker_near_me: 25, personal_assistant: 100, lives: 25, gto_training: 25, custom_avatar: 25 };
 
 const offer = (state) => ({ version: 1, state, regularCents: 2000, firstPeriodCents: state === 'intro' ? 100 : null, termEndsAt: null, afterTermState: null });
 const status = (membership, state) => ({

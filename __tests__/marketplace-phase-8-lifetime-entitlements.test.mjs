@@ -41,7 +41,7 @@ test('Lifetime does not claim emoji packs or player tags, which no screen delive
 test('the store has no benefit list of its own', () => {
   assert.match(catalog, /export function getVipBenefitsForPlan\(interval\) \{\s+return visibleVipWallRows\(\{ lifetime: interval === 'lifetime' \}\);/);
   assert.doesNotMatch(catalog, /VIP_BENEFITS|VIP_LIFETIME_BENEFITS/);
-  assert.match(store, /<VipWallList lifetime=\{lifetimeSelected\} \/>/);
+  assert.match(store, /<VipWallList lifetime=\{lifetimeSelected\} /);
   // The caps answer is built beside the allowances it prints; the page renders it.
   const allowances = read('src/data/vipMonthlyAllowances.js');
   assert.match(store, /a: VIP_MONTHLY_CEILINGS_ANSWER,/);

@@ -11,7 +11,8 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
-import { visibleVipWall } from '../../../src/data/vipWall';
+import { readPassCosts } from '../../../src/lib/gates/premiumPassPrices';
+import { VIP_WALL_PASS_KEYS, visibleVipWall } from '../../../src/data/vipWall';
 import { readCoveredSpend, readVipWallPrices, readVipWallUsage } from '../../../src/lib/store/vipWallUsage.mjs';
 
 export default async function handler(req, res) {
@@ -29,11 +30,14 @@ export default async function handler(req, res) {
       if (error || !user?.id) return res.status(401).json({ success: false, error: 'Sign in again' });
       userId = user.id;
     }
-    const [prices, usage, coveredSpend] = await Promise.all([
+    const [usePrices, passCosts, usage, coveredSpend] = await Promise.all([
       readVipWallPrices(db),
+      readPassCosts(db, VIP_WALL_PASS_KEYS),
       userId ? readVipWallUsage(db, userId) : null,
       userId ? readCoveredSpend(db, userId) : null,
     ]);
+    // Either read can fail without the other; what was not read is left out.
+    const prices = usePrices || passCosts ? { ...usePrices, ...passCosts } : null;
     return res.status(200).json({
       success: true,
       groups: visibleVipWall({ prices }),

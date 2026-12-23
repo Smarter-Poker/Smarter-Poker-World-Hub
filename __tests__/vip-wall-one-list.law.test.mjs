@@ -14,9 +14,10 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { DAILY_REWARD_TERMS } from '../src/config/diamondRewards.js';
+import { DAY_PASS_DIAMONDS } from '../src/content/product/passes.mjs';
 import { VIP_MONTHLY_ALLOWANCES } from '../src/data/vipMonthlyAllowances.js';
 import {
-  DAILY_WEEK, VIP_PROMPT_ROW_IDS, VIP_WALL_DAY_PASSES, VIP_WALL_GROUPS, VIP_WALL_ROWS, VIP_WALL_TRIVIA_ENTRY,
+  DAILY_WEEK, VIP_PROMPT_ROW_IDS, VIP_WALL_PASS_KEYS, VIP_WALL_GROUPS, VIP_WALL_ROWS,
   vipWallGateRowIds, vipWallHighlights, vipWallPrices, visibleVipWall, visibleVipWallRows,
 } from '../src/data/vipWall.js';
 import {
@@ -51,7 +52,7 @@ test('the page, the prompts and the store read the same rows', () => {
   assert.match(gate, /<VipWallRows ids=\{vipWallGateRowIds\(featureKey\)\}/);
   assert.doesNotMatch(gate, /gold|#ffd700|#c9a227/i);
   // Each gate opens on its own row.
-  for (const key of Object.keys(VIP_WALL_DAY_PASSES)) {
+  for (const key of VIP_WALL_PASS_KEYS) {
     const [first] = vipWallHighlights(vipWallGateRowIds(key));
     assert.equal(first.id, VIP_WALL_ROWS.find((row) => row.gate === key)?.id, key);
   }
@@ -98,12 +99,21 @@ test('allowances come from the one copy and prices from the server', () => {
   assert.deepEqual(vipWallPrices({ rabbit_hunt: -1, throwable: 'x' }), vipWallPrices(null));
 });
 
-test('the day pass and trivia prices are the ones charged', () => {
-  const gate = read('vendor/commander-shared/src/lib/gates/premiumFeatureGate.js');
-  for (const [key, cost] of Object.entries(VIP_WALL_DAY_PASSES)) {
-    assert.match(gate, new RegExp(`${key}: \\{ cost: ${cost}, [^}]*durationHours: 24 \\}`), key);
+test('a day pass shows the price the server charges for it', () => {
+  const priceOf = (key, prices) => visibleVipWallRows({ prices }).find((row) => row.id === VIP_WALL_ROWS.find((r) => r.gate === key).id).without;
+  for (const key of VIP_WALL_PASS_KEYS) {
+    // Until the server answers: the printed copy CI compares with the live catalog.
+    assert.equal(priceOf(key, null), `${DAY_PASS_DIAMONDS[key]} Diamonds A Day`, key);
+    // The catalog is re-priced, or stops selling the pass: the wall follows.
+    assert.equal(priceOf(key, { [key]: 40 }), '40 Diamonds A Day', key);
+    assert.equal(priceOf(key, { [key]: null }), 'Not Sold', key);
   }
-  assert.match(read('pages/hub/trivia/endless.js'), new RegExp(`GAME_ENTRY_COST = ${VIP_WALL_TRIVIA_ENTRY};`));
+  assert.doesNotMatch(code(WALL), /(?:bankroll_pro|poker_near_me|personal_assistant|lives|gto_training|custom_avatar):\s*\d/, 'a pass price is typed on the wall');
+  const route = code('pages/api/store/vip-wall.js');
+  assert.match(route, /readPassCosts\(db, VIP_WALL_PASS_KEYS\)/);
+  assert.match(read('src/lib/gates/premiumPassPrices.js'), /rpc\('fn_premium_pass_catalog'\)/);
+  // A plan's own page shows the wall as well, at the same live prices.
+  assert.match(read('pages/hub/diamond-store.js'), /<VipWallList lifetime=\{lifetimeSelected\} prices=\{vipWall\.wall\?\.prices\} \/>/);
 });
 
 const NOW = Date.UTC(2026, 11, 23, 18);

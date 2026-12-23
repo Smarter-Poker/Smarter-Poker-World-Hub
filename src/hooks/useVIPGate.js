@@ -45,8 +45,10 @@ export default function useVIPGate(featureKey) {
     const isVip = !isFree && access.isVip === true;
     // A pass counts only for features that sell one. For the rest the server's
     // VIP answer is the whole question, exactly as before.
-    const hasDayPass = !isFree && !isVip && Boolean(FEATURE_CONFIG[dayPassKey]) && access.status === GATE_STATUS.GRANTED;
-    const allowed = isFree || isVip || hasDayPass;
+    const hasDayPass = !isFree && !isVip && access.isTrial !== true && Boolean(FEATURE_CONFIG[dayPassKey]) && access.status === GATE_STATUS.GRANTED;
+    // The free first week opens every VIP feature, whether or not a pass is sold for it.
+    const isTrial = !isFree && access.isTrial === true && access.status === GATE_STATUS.GRANTED;
+    const allowed = isFree || isVip || isTrial || hasDayPass;
 
     // `unknown` (the server did not answer) is reported as still loading: the
     // hook keeps asking by itself, and a screen that waits on `loading` never
@@ -77,6 +79,8 @@ export default function useVIPGate(featureKey) {
         gateType,
         isVip,
         hasDayPass,
+        isTrial,
+        trialEndsAt: isTrial ? access.trialEndsAt || null : null,
         loading,
         unverified,
         retry: recheck,

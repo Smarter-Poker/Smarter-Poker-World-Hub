@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadRoute } from './helpers/route-harness.mjs';
 
-async function call({ method = 'GET', headers = {}, query = {}, user = null } = {}) {
+async function call({ method = 'GET', headers = {}, query = {}, user = null, usePrices = { rabbit_hunt: 5 }, passCosts = { lives: 30 } } = {}) {
   const asked = [];
   const route = await loadRoute('pages/api/store/vip-wall.js', {
     imports: {
@@ -15,9 +15,10 @@ async function call({ method = 'GET', headers = {}, query = {}, user = null } = 
       serverAuth: { getServerUserWithFallback: async () => (user ? { user } : { user: null, error: new Error('bad token') }) },
       apiErrorHandler: { reportApiError: () => {} },
       privateCommerceResponse: { setPrivateCommerceResponse: () => {} },
-      vipWall: { visibleVipWall: () => [] },
+      vipWall: { visibleVipWall: () => [], VIP_WALL_PASS_KEYS: ['lives'] },
+      premiumPassPrices: { readPassCosts: async () => passCosts },
       vipWallUsage: {
-        readVipWallPrices: async () => ({ rabbit_hunt: 5 }),
+        readVipWallPrices: async () => usePrices,
         readVipWallUsage: async (_db, id) => { asked.push(id); return { rabbitHunts: 1 }; },
         readCoveredSpend: async (_db, id) => { asked.push(id); return 10; },
       },
@@ -52,4 +53,11 @@ test('the figures are the verified account\'s, whatever id the request names', a
 
 test('only GET is answered', async () => {
   assert.equal((await call({ method: 'POST' })).code, 405);
+});
+
+test('the prices are the ones the database charges, and one failed read does not hide the other', async () => {
+  assert.deepEqual({ ...(await call()).body.prices }, { rabbit_hunt: 5, lives: 30 });
+  assert.deepEqual({ ...(await call({ usePrices: null })).body.prices }, { lives: 30 });
+  assert.deepEqual({ ...(await call({ passCosts: null })).body.prices }, { rabbit_hunt: 5 });
+  assert.equal((await call({ usePrices: null, passCosts: null })).body.prices, null);
 });

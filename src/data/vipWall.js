@@ -12,14 +12,15 @@
  * offline protection are not here at all: both are free for every player. To launch a perk, ship
  * it, check it in production, then flip its flag in the same change.
  *
- * Monthly allowances come from vipMonthlyAllowances.js. Per-use prices are
- * decided by public.feature_pricing: the route reads that table and passes the
- * live figures to `without`; VIP_WALL_PRICES is only the figure shown until it
- * answers. No row types either one into its sentence.
+ * Monthly allowances come from vipMonthlyAllowances.js. Prices are the ones the
+ * server charges: the route reads public.feature_pricing for a single use and
+ * fn_premium_pass_catalog for a pass, and hands both to `without`. A figure in
+ * the app is only what shows until it answers. No row types either one into its sentence.
  */
 import { VIP_MONTHLY_ALLOWANCES } from './vipMonthlyAllowances.js';
 import { VIP_SIGNUP_PROMO } from '../lib/store/vipSignupPromo.mjs';
 import { VIP_INTRO_OFFER } from '../lib/store/vipIntroOffer.mjs';
+import { DAY_PASS_DIAMONDS, TRIVIA_ENTRY_DIAMONDS } from '../content/product/passes.mjs';
 
 /** feature_pricing.diamond_cost in production, read December 23, 2026. */
 export const VIP_WALL_PRICES = Object.freeze({
@@ -28,24 +29,22 @@ export const VIP_WALL_PRICES = Object.freeze({
   throwable: 1,
 });
 
-/** The 24-hour passes sold by the Hub gate (FEATURE_CONFIG; a law compares them). */
-export const VIP_WALL_DAY_PASSES = Object.freeze({
-  bankroll_pro: 25,
-  poker_near_me: 25,
-  personal_assistant: 100,
-  lives: 25,
-  gto_training: 25,
-  custom_avatar: 25,
-});
+/**
+ * The 24-hour Hub passes. fn_premium_pass_catalog prices them and the route sends
+ * what it says; until it answers, this is the printed copy a required check
+ * compares with that catalog (scripts/check-reward-catalog-drift.mjs).
+ */
+export const VIP_WALL_PASS_KEYS = Object.freeze(
+  ['bankroll_pro', 'poker_near_me', 'personal_assistant', 'lives', 'gto_training', 'custom_avatar']
+);
 
-/** One paid trivia game (GAME_ENTRY_COST; a law compares it). */
-export const VIP_WALL_TRIVIA_ENTRY = 10;
 /** fn_use_throwable_v2: free throws a month without VIP. */
 export const FREE_THROWS_WITHOUT_VIP = 30;
 
 const count = (n) => Number(n).toLocaleString('en-US');
 const diamonds = (n) => `${count(n)} ${Number(n) === 1 ? 'Diamond' : 'Diamonds'}`;
-const dayPass = (key) => () => `${diamonds(VIP_WALL_DAY_PASSES[key])} A Day`;
+// A pass the catalog no longer sells has no price.
+const dayPass = (key) => (p) => (p[key] === null ? NOT_SOLD : `${diamonds(p[key])} A Day`);
 const NOT_SOLD = 'Not Sold';
 /** pages/api/cron/vip-stipend.js pays Lifetime VIP this each month. */
 const LIFETIME_MONTHLY_DIAMONDS = 2000;
@@ -143,7 +142,7 @@ const ROWS = [
     gate: 'personal_assistant', without: dayPass('personal_assistant') },
   { id: 'trivia', group: 'training', live: true,
     label: 'Trivia', detail: 'Every Paid Game And Hint Free',
-    without: () => `${diamonds(VIP_WALL_TRIVIA_ENTRY)} A Game` },
+    without: () => `${diamonds(TRIVIA_ENTRY_DIAMONDS)} A Game` },
 
   // ── Tools ──
   { id: 'bankroll', group: 'tools', live: true,
@@ -198,12 +197,17 @@ const ROWS = [
 
 export const VIP_WALL_ROWS = Object.freeze(ROWS.map((row) => Object.freeze(row)));
 
-/** Server prices over the fallback; anything that is not a real price is ignored. */
+/**
+ * Server prices over the fallback; anything that is not a real price is ignored.
+ * A pass the server names as null is not for sale and stays null.
+ */
 export function vipWallPrices(serverPrices) {
   const prices = { ...VIP_WALL_PRICES };
+  for (const key of VIP_WALL_PASS_KEYS) prices[key] = DAY_PASS_DIAMONDS[key];
   for (const key of Object.keys(prices)) {
     const value = serverPrices?.[key];
     if (Number.isSafeInteger(value) && value >= 0) prices[key] = value;
+    else if (value === null && VIP_WALL_PASS_KEYS.includes(key)) prices[key] = null;
   }
   return prices;
 }

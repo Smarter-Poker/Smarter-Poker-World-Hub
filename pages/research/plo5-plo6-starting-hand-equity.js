@@ -5,6 +5,7 @@
  * scripts/research/plo-starting-hands/build.mjs. The sentences are built from
  * that same file (src/lib/research/ploStartingHands.mjs); none is typed here.
  */
+import shell from '../../src/components/tools/ToolPageShell.module.css';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
@@ -142,13 +143,13 @@ export default function PloStartingHandEquityPage() {
         jsonLd={jsonLd()}
       />
       <UniversalHeader pageDepth={2} />
-      <div className="smarterdesign sd-tool-page">
-        <main id="main-content" className="sd-tool-main" style={{ maxWidth: 1020, margin: '0 auto', padding: '20px 16px 56px' }}>
+      <div className={`smarterdesign sd-tool-page ${shell.page}`}>
+        <main id="main-content" className={`sd-tool-main ${shell.main}`}>
           <nav aria-label="Breadcrumb" style={{ marginBottom: 14 }}>
             <Link href="/">Smarter.Poker</Link> / <Link href="/research">Research</Link> / <span aria-current="page">PLO5 And PLO6 Hands</span>
           </nav>
           <section className="sd-panel sd-tool-panel">
-            <h1 className="sd-tool-h1">{TITLE}</h1>
+            <h1 className={`sd-tool-h1 ${shell.h1}`}>{TITLE}</h1>
             <p className="sd-tool-lead">
               How Often Each Kind Of Five-Card And Six-Card Omaha Hand Wins, Heads-Up And Four-Way, Measured Over {data.games.plo5.deals.toLocaleString('en-US')} Deals Per Game.
             </p>

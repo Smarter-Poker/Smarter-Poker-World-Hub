@@ -33,26 +33,20 @@ function compileHandler({ profileError = null } = {}) {
     auth: {
       async getUser() { return { data: { user: { id: 'user-1' } }, error: null }; },
     },
-    from(table) {
-      assert.equal(table, 'profiles');
-      const query = {
-        select() { return query; },
-        eq() { return query; },
-        async maybeSingle() {
-          return {
-            data: { is_vip: true, vip_tier: 'lifetime', vip_expires_at: null },
-            error: profileError,
-          };
-        },
-      };
-      return query;
-    },
   };
   const positionRange = { UTG: authoredRange, BTN: authoredRange, BB: authoredRange };
   const dependencies = {
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {} } },
     '../../../src/lib/supabaseServerClient': { createClient: () => client },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
+    '../../../src/lib/gates/serverFeatureGate': {
+      async checkServerFeatureAccess(db, userId, featureKey) {
+        assert.equal(db, client);
+        assert.deepEqual([userId, featureKey], ['user-1', 'gto_training']);
+        return profileError ? { hasAccess: false, unavailable: true } : { hasAccess: true };
+      },
+      isGateUnavailable: (access) => access.unavailable === true,
+    },
     '../../../src/config/solverRanges': {
       RFI: positionRange,
       RFI_20BB: positionRange,
