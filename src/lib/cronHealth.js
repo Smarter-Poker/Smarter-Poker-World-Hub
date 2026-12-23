@@ -121,7 +121,10 @@ export function withCronHealth(cronName, handler) {
         const errorMessage = thrown
           ? String(thrown?.message || thrown).slice(0, 500)
           : code >= 400
-            ? `http_${code}`
+            // A job that knows why it failed sets res.cronFailureReason, so the
+            // alert names the cause. "http_503" alone left a Printful refusal
+            // unread for four days (alert 458796). Never put a secret in it.
+            ? [`http_${code}`, res.cronFailureReason].filter(Boolean).join(': ').slice(0, 200)
             : null;
         const metadata = await failureMetadata(client, cronName, { failed, errorMessage });
         const { error: telemetryErr } = await client
