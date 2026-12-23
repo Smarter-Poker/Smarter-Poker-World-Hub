@@ -57,7 +57,7 @@ import {
 import { renderMonthlyMagazineCoverEmail } from '../../../src/lib/magazine/magazineEmailRenderer.mjs';
 import { auditMagazineManifest } from '../../../src/lib/magazine/magazineQualityGate.mjs';
 import { DAILY_JOB, RELEASE_JOB, dailyRefreshFailure, monthlyReleaseFailure, recordMagazineRun } from '../../../src/lib/magazine/magazineWatchdog.mjs';
-import { runFeatureWire } from '../../../src/lib/magazine/featureWire.mjs';
+import { featureWireSinceDay, runFeatureWire } from '../../../src/lib/magazine/featureWire.mjs';
 import { printableVaultItems, runOwnWordsDesk } from '../../../src/lib/magazine/ownWords.mjs';
 import { runStrategyDesk } from '../../../src/lib/magazine/strategyDesk.mjs';
 import { loadWeekBoard } from '../../../src/lib/magazine/magazineWeekBoard.mjs';
@@ -554,12 +554,18 @@ async function notifyAdminsDraftReady(sb, { issue, manifest, qualityGate }) {
  * The monthly autopilot: harvest the month, compile a private `review` draft,
  * run the quality gate and tell the admins. It never publishes.
  */
-async function draftMonthlyIssue(sb, { issuePeriod, siteUrl }) {
-    await harvestMonthlyMagazineVault(sb, {
+async function draftMonthlyIssue(sb, { issuePeriod, siteUrl }, deps = {}) {
+    await (deps.harvestMonthlyMagazineVault || harvestMonthlyMagazineVault)(sb, {
         issuePeriod,
         externalBudgetMs: 18_000,
     });
-    const compiled = await compileMonthlyMagazineIssue(sb, {
+    // The month's last stories arrive after its last daily refresh (which on
+    // the 1st already works on the new month), so the release retells and
+    // writes up this month's pieces itself before it compiles. Without this a
+    // story from the last evening would print in its outlet's words and the
+    // quality gate would hold the whole issue.
+    const desks = await runIssueDesks(sb, issuePeriod, deps);
+    const compiled = await (deps.compileMonthlyMagazineIssue || compileMonthlyMagazineIssue)(sb, {
         issuePeriod,
         siteUrl,
     });
@@ -567,9 +573,25 @@ async function draftMonthlyIssue(sb, { issuePeriod, siteUrl }) {
     const isNewDraft =
         !compiled.editorialLocked && !compiled.blockedByQualityGate && compiled.issue?.status !== 'published';
     const notifiedAdmins = isNewDraft
-        ? await notifyAdminsDraftReady(sb, { issue: compiled.issue, manifest: compiled.manifest, qualityGate })
+        ? await (deps.notifyAdminsDraftReady || notifyAdminsDraftReady)(sb, { issue: compiled.issue, manifest: compiled.manifest, qualityGate })
         : 0;
-    return { ...compiled, qualityGate, notifiedAdmins };
+    return { ...compiled, qualityGate, notifiedAdmins, desks };
+}
+
+/** Own-words retellings, then Strategy Lab write-ups, for one issue month. Never throws. */
+async function runIssueDesks(sb, issuePeriod, deps = {}) {
+    const out = { ownWords: null, strategy: null };
+    try {
+        out.ownWords = await (deps.runOwnWordsDesk || runOwnWordsDesk)(sb, { period: issuePeriod, limit: 96 });
+    } catch (err) {
+        out.ownWords = { period: issuePeriod, errors: [`desk: ${String(err?.message || err).slice(0, 160)}`] };
+    }
+    try {
+        out.strategy = await (deps.runStrategyDesk || runStrategyDesk)(sb, { period: issuePeriod });
+    } catch (err) {
+        out.strategy = { period: issuePeriod, errors: [`desk: ${String(err?.message || err).slice(0, 160)}`] };
+    }
+    return out;
 }
 
 /**
@@ -587,10 +609,25 @@ async function draftMonthlyIssue(sb, { issuePeriod, siteUrl }) {
  * preview of the issue in progress is never more than half a day old. A month
  * already in review, published or finished by hand is left alone.
  */
+/** The daily job's stored run notes (cron_health_log.metadata), or {}. Never throws. */
+async function readDailyRunMeta(sb) {
+    try {
+        const { data } = await sb.from('cron_health_log').select('metadata').eq('cron_name', DAILY_JOB).maybeSingle();
+        return data?.metadata && typeof data.metadata === 'object' ? data.metadata : {};
+    } catch {
+        return {};
+    }
+}
+
 export async function runDailyMagazineRefresh(sb, { siteUrl, now = new Date() } = {}, deps = {}) {
     const wire = deps.runFeatureWire || runFeatureWire;
     const compile = deps.compileMonthlyMagazineIssue || compileMonthlyMagazineIssue;
-    const featureWire = await wire(sb, { now, registry: RELEASE_NOTES, siteUrl });
+    // Catch-up: after a failed stretch the wire reaches back to the last run
+    // that read GitHub cleanly (up to a week), so missed features still bank.
+    const readMeta = deps.readDailyRunMeta || readDailyRunMeta;
+    const meta = await readMeta(sb);
+    const sinceDay = featureWireSinceDay({ lastCleanAt: meta?.feature_wire_ok_at || meta?.last_success_at || '', now });
+    const featureWire = await wire(sb, { now, sinceDay, registry: RELEASE_NOTES, siteUrl });
     const period = currentIssuePeriod();
     // Step 2: retell this month's outlet stories in our own words before the
     // rebuild, so the draft prints our writing, never theirs.
@@ -635,7 +672,7 @@ export async function runDailyMagazineRefresh(sb, { siteUrl, now = new Date() } 
 export async function releaseMonthlyIssue(sb, { issuePeriod, siteUrl }, deps = {}) {
     const draft = deps.draftMonthlyIssue || draftMonthlyIssue;
     const publish = deps.publishCompiledIssue || publishCompiledIssue;
-    const drafted = await draft(sb, { issuePeriod, siteUrl });
+    const drafted = await draft(sb, { issuePeriod, siteUrl }, deps);
     const alreadyPublished = drafted.issue?.status === 'published';
     const passed = Boolean(drafted.qualityGate?.passed);
     if (alreadyPublished || drafted.editorialLocked || drafted.blockedByQualityGate || !passed) {
@@ -1147,7 +1184,8 @@ export default async function handler(req, res) {
                 throw err;
             }
             const failure = dailyRefreshFailure(refreshed);
-            await recordMagazineRun(sb, DAILY_JOB, { failure, startedMs });
+            const wireClean = Array.isArray(refreshed?.featureWire?.errors) && refreshed.featureWire.errors.length === 0;
+            await recordMagazineRun(sb, DAILY_JOB, { failure, startedMs, meta: wireClean ? { feature_wire_ok_at: new Date().toISOString() } : {} });
             return res.status(failure ? 500 : 200).json({ success: !failure, action: 'daily_refresh', ...refreshed, failure: failure || null, published: false });
         }
 

@@ -198,7 +198,7 @@ export const HUB_PAGE_SUMMARIES = {
   'poker-tools': {
     heading: 'About The Smarter Poker Odds Calculator',
     lead:
-      'The Smarter Poker Odds Calculator Computes Hand Equity For Texas Holdem, Omaha, PLO5, PLO6, Seven Card Stud And Razz. Set Your Hand Against Up To Six Opponents, Or Three In PLO5 And PLO6, Preflop Or On A Flop, Turn Or River, And Mark Dead Cards To Take Them Out Of The Deck. Once A Flop Is Set, Every Remaining Board Is Counted Exactly; Preflop Spots, And Stud Or Razz Hands With More Than One Card To Come, Are Estimated From 10,000 Random Deals. Split Pots Are Shared Equally. The Calculator Is Free And Needs No Account.',
+      'The Smarter Poker Odds Calculator Computes Hand Equity For Texas Holdem, Omaha, PLO5, PLO6, Seven Card Stud And Razz. It Is One Of The Only PLO5 And PLO6 Calculators On The Planet. Set Your Hand Against Up To Six Opponents, Or Three In PLO5 And PLO6, Preflop Or On A Flop, Turn Or River, And Mark Dead Cards To Take Them Out Of The Deck. Once A Flop Is Set, Every Remaining Board Is Counted Exactly; Preflop Spots, And Stud Or Razz Hands With More Than One Card To Come, Are Estimated From 10,000 Random Deals. Split Pots Are Shared Equally. The Calculator Is Free And Needs No Account.',
     links: [
       { name: 'Preflop Charts', href: '/hub/preflop-charts', text: 'Drill Opening, Three-Bet And Defending Ranges By Position.' },
       { name: 'GTO Training', href: '/hub/training', text: 'Over 100 Scenario Games With Solver-Grade Hand Analysis.' },

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import ts from 'typescript';
 import * as gate from '../src/lib/push/push-gate.js';
+import * as operationalCopy from '../src/lib/notifications/operationalCopy.mjs';
 import { allowRead } from '../scripts/ci/notification-read-live.mjs';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -15,7 +16,8 @@ function load(path,dependencies) {
 }
 const user=randomUUID(),id=randomUUID();
 const options={focus:true,reminders:5,social:30,streams:60};
-const prefs={preferences:{attention:options}};
+// Quiet hours off: these cases are about pacing, at any time of day.
+const prefs={quiet_hours_start:0,quiet_hours_end:0,preferences:{attention:options}};
 
 test('optional interruptions alone have pacing and missing decisions never grant it', async()=>{
     for (const event of ['new_message','accounting_invoice','diamond_received','security_alert','club_invite_joined','incoming_call','tournament_cash','waitlist_seat_open']) {
@@ -35,6 +37,7 @@ test('no inline transport without the processing row or during optional focus', 
     const written=[];
     const {enqueuePush}=load('src/lib/push/push-enqueue.js',{
         'deliveryPolicy.mjs':{mayDeliverNotification:()=>true,isRoutedToProductionAlerts:()=>false},
+        'operationalCopy.mjs':operationalCopy,
         'operational-push-routing.mjs':{isOwnerOperationalPush:()=>false},
         'push-gate':{...gate,loadGateContext:async()=>new Map([[user,{prefs}]])},
         'web-push':{isPushConfigured:()=>true},

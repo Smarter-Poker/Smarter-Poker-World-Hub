@@ -94,11 +94,15 @@ function writeHandledOffers(storage, map) {
     }
 }
 
+function isClubArenaPathname(pathname) {
+    return pathname === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(pathname);
+}
+
 export function tryNavigateToWaitlistOffer(row, opts = {}) {
     const win = opts.windowObj ?? (typeof window !== 'undefined' ? window : null);
     if (!win || !win.location) return false;
     const pathname = String(win.location.pathname || '');
-    if (pathname.startsWith('/hub/club-arena')) return false;
+    if (isClubArenaPathname(pathname)) return false;
     if (!row || row.read === true || row.is_read === true) return false;
 
     const tid = extractWaitlistOfferTableId(row);
@@ -162,7 +166,7 @@ export async function recoverPendingWaitlistOffer({
     if (doc && doc.visibilityState === 'hidden') return false;
     const win = windowObj ?? (typeof window !== 'undefined' ? window : null);
     if (!win || !win.location) return false;
-    if (String(win.location.pathname || '').startsWith('/hub/club-arena')) return false;
+    if (isClubArenaPathname(String(win.location.pathname || ''))) return false;
 
     if (lastCheckRef && now - (lastCheckRef.current || 0) < throttleMs) return false;
     if (lastCheckRef) lastCheckRef.current = now;

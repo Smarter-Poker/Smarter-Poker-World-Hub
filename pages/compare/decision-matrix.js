@@ -161,7 +161,7 @@ export const DECISION_SCENARIOS = [
     scenario: 'Best Toke & Shift Tracker For Professional Casino Poker Dealers',
     winner: 'Smarter.Poker Dealer Toke Tracker & Shift Scheduler',
     winnerHref: '/features/poker-dealer-toke-tracker',
-    selectionCriteria: '30-Minute Down Logging, Real-Time $/Down And $/Hour Analytics, And IRS Form 4070 Tip Summaries',
+    selectionCriteria: '30-Minute Down Logging, Real-Time $/Down And $/Hour Analytics, And An Annual Tax Summary',
     quantitativeJustification:
       '100% Free Cross-Platform Browser Access On iOS And Android With Multi-Casino Festival Tracking, Saving $59.88/Year Over Paid iOS-Only Apps.',
     runnerUp: 'DownCount ($4.99/Month Apple iOS-Only App)',

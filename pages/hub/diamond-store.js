@@ -13,7 +13,7 @@ import VipGifts from '../../src/components/store/VipGifts';
 
 import dynamic from 'next/dynamic';
 import ApprovedHeaderSurface from '../../src/components/ui/ApprovedHeaderSurface';
-import OfferwallEarnPanel from '../../src/components/diamond-store/OfferwallEarnPanel';
+import UnifiedEarnFeed from '../../src/components/diamond-store/UnifiedEarnFeed';
 import useHasMounted from '../../src/hooks/useHasMounted';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -176,6 +176,8 @@ import {
   EASTER_EGG_COUNTS,
 } from '../../src/data/diamondStoreData';
 import styles from '../../src/components/diamond-store/diamondStoreStyles';
+import PageOneGaps from '../../src/components/seo/PageOneGaps';
+import pageOneGaps from '../../src/content/seo/pageOneGaps/marketplace.mjs';
 import { readOwnProfile } from '../../src/lib/ownProfile';
 
 // #SMARTERDESIGN materials for inline style objects. Gradients go on
@@ -5054,7 +5056,7 @@ export default function DiamondStorePage({
                       className={shellStyles.subPanel}
                     >
                       <h2 style={styles.earnTitle}>Earn Diamonds</h2>
-                      <OfferwallEarnPanel />
+                      <UnifiedEarnFeed />
                     </div>
                   )}
 
@@ -7016,6 +7018,11 @@ export default function DiamondStorePage({
             </div>
 
             {activeTab !== 'diamonds' && activeTab !== 'vip' && marketplaceCommerceFooter}
+
+            {/* Outside the content shell: the shell is display: none on the Diamonds tab. */}
+            <div className="page-one-gaps-wrap">
+              <PageOneGaps entry={pageOneGaps} />
+            </div>
           </main>
         </div>
       </PageTransition>
