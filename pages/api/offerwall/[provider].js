@@ -125,24 +125,6 @@ export default async function handler(req, res) {
       diamonds: result.diamonds || event.diamonds || 0,
       title: query.offer_name || query.of_name || query.campaign_name || '',
     });
-    if (activityEvent === 'credit') {
-      await recordOfferwallActivity(supabase, {
-        userId: event.userId,
-        provider: provider.id,
-        offerId,
-        event: 'completion',
-        transactionId: event.transactionId,
-        diamonds: result.diamonds || event.diamonds || 0,
-      });
-      await recordOfferwallActivity(supabase, {
-        userId: event.userId,
-        provider: provider.id,
-        offerId,
-        event: 'payout',
-        transactionId: event.transactionId,
-        diamonds: result.diamonds || event.diamonds || 0,
-      });
-    }
   }
 
   // RapidoReach retries any non-200. Acknowledge only after the ledger write,
