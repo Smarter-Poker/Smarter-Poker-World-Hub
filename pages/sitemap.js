@@ -180,6 +180,7 @@ const CORE_HUB_LINKS = [
   { href: '/poker-rooms/guides', label: '12 US Regional Market Guides' },
   { href: '/poker-rooms/international', label: 'International Poker Destinations' },
   { href: '/research', label: 'Open Poker Industry Research & Datasets' },
+  { href: '/research/plo5-plo6-starting-hand-equity', label: 'PLO5 And PLO6 Starting Hand Equity Tables' },
   { href: '/compare', label: 'Poker Platform & Room Comparisons' },
   { href: '/compare/decision-matrix', label: 'Poker Decision & Recommendation Matrix (20 Audited Scenarios)' },
   { href: '/authors', label: 'Editorial Desks & Quantitative Research Authors' },

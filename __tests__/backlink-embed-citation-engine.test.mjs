@@ -494,7 +494,7 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
         urlPath !== '/research/benchmarks'
       ) {
         const s = urlPath.replace('/research/', '');
-        assert.ok(researchSlugs.has(s), `[${rel}] broken /research/ slug: ${clean}`);
+        assert.ok(researchSlugs.has(s) || fs.existsSync(path.join(ROOT, 'pages', 'research', `${s}.js`)), `[${rel}] broken /research/ slug: ${clean}`);
       } else if (urlPath.startsWith('/rules/') && urlPath !== '/rules') {
         const s = urlPath.replace('/rules/', '');
         assert.ok(ruleSlugs.has(s), `[${rel}] broken /rules/ slug: ${clean}`);

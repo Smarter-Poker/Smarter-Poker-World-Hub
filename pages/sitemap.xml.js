@@ -239,6 +239,7 @@ const staticPages = [
     priority: '0.78',
     changefreq: 'monthly',
   })),
+  { path: '/research/plo5-plo6-starting-hand-equity', priority: '0.85', changefreq: 'yearly' },
   { path: '/research/2027-us-live-poker-room-and-tournament-index', priority: '0.88', changefreq: 'monthly' },
   { path: '/hub/poker-academy/lessons', priority: '0.88', changefreq: 'weekly' },
   { path: '/hub/poker-academy/lessons/meet-the-cards', priority: '0.82', changefreq: 'monthly' },

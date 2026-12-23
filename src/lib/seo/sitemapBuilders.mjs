@@ -36,6 +36,7 @@ import tourSourceRegistry from '../../../data/tour-source-registry.json' with { 
 import { LESSONS, LEARN_CATEGORIES } from '../../content/learn/lessons.js';
 import { LEARN_PATH, lessonPath, learnCategoryPath } from '../learn/learnSite.js';
 import { STARTING_HANDS } from '../../content/learn/hands.js';
+import { PLO_HANDS_DATE, PLO_HANDS_PATH } from '../research/ploStartingHands.mjs';
 import { RESEARCH_REPORTS } from '../../content/research/reports.js';
 import { VIDEO_LIBRARY_PLAYERS } from '../videoLibraryPlayers.mjs';
 import { POKER_RULES, RULES_AS_OF, rulePath } from '../../content/rules/rules.js';
@@ -160,6 +161,7 @@ export const RESEARCH_PAGES = [
   { path: '/research/annual-state-of-poker-2026', priority: '0.9', changefreq: 'monthly' },
   { path: '/research/2027-us-live-poker-room-and-tournament-index', priority: '0.9', changefreq: 'monthly', lastmod: '2026-12-11' },
   { path: '/research/benchmarks', priority: '0.85', changefreq: 'monthly' },
+  { path: PLO_HANDS_PATH, priority: '0.85', changefreq: 'yearly', lastmod: PLO_HANDS_DATE },
   ...RESEARCH_REPORTS.map((r) => ({ path: `/research/${r.slug}`, priority: '0.8', changefreq: 'monthly', lastmod: r.updated })),
 ];
 

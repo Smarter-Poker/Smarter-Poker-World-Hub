@@ -4349,6 +4349,10 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/research/benchmarks',
         },
         {
+          source: '/research/plo5-plo6-starting-hand-equity.md',
+          destination: '/research/plo5-plo6-starting-hand-equity?format=md',
+        },
+        {
           source: '/research/2027-us-live-poker-room-and-tournament-index.md',
           destination: '/api/hub-tool-markdown?path=/research/2027-us-live-poker-room-and-tournament-index',
         },
