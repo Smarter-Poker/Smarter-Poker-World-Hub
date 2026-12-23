@@ -147,6 +147,7 @@ refused by its own API route (open, see below):
   EXECUTE on `deduct_diamonds` nor INSERT on `premium_feature_access` (read
   2026-12-22; the table holds one row ever). It needs a server purchase route.
   It is diamond-ledger work and was left out of this change.
+  Done 2026-12-23: `2026-12-23-a-pass-is-bought-on-the-server.md`.
 - The two vendored files carry the same change upstream in
   `Smarter-Poker/commander-shared` pull request 221. Until it merges, a vendor
   sync from upstream would undo the vendored copy (the law test here fails if

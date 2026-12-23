@@ -7,7 +7,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { checkServerFeatureAccess } from '../../../src/lib/gates/serverFeatureGate';
+import { checkServerFeatureAccess, sendGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { clientDay, exportRequest, guardBankrollRequest } from '../../../src/lib/bankroll/apiGuard.mjs';
 import { exportRow, fetchAllRows, ledgerCsv, summarizeLedger } from '../../../src/lib/bankroll/ledgerReport.mjs';
@@ -27,6 +27,7 @@ export default async function handler(req, res) {
 
       // ═══ PREMIUM GATE ═══
       const access = await checkServerFeatureAccess(getSupabase(), _authUser.id, 'bankroll_pro');
+      if (sendGateUnavailable(res, access)) return;
       if (!access.hasAccess) {
           return res.status(403).json({ success: false, error: 'Premium feature access required' });
       }

@@ -1,12 +1,13 @@
 /**
- * Survey screen-out rules for the live Earn Diamonds tab and the later
- * unified feed. Diamonds are play money with no cash value.
+ * Survey screen-out rules for Earn Diamonds and the unified feed.
+ * Diamonds are play money with no cash value.
  *
  * House consolation is 50% of the Diamonds the offer listed, floored.
  * If the listed payout is missing, consolation is 0. A provider screen-out
- * payout is credited only when the provider actually paid. The whole
- * screen-out credit counts inside the ordinary offerwall daily cap.
- * Idempotent per provider transaction id.
+ * payout is credited only when the provider actually paid. Out-of-pocket
+ * ($0-revenue) consolation respects its own daily ceiling (500/day default),
+ * while partner-paid screen-out awards are uncapped unless an explicit
+ * overall dailyCap is configured. Idempotent per provider transaction id.
  */
 
 import { diamondsFromUsd, DEFAULT_USER_SHARE } from './money.mjs';
@@ -72,7 +73,7 @@ export function consolationFromListed(listedDiamonds) {
 export function offerIdFromPostback(provider, query, body) {
   const fields = { ...(query || {}), ...(body && typeof body === 'object' ? body : {}) };
   const keys = [
-    'offerId', 'offer_id', 'of_id', 'OfferId', 'survey_id', 'surveyId',
+    'offerId', 'offer_id', 'offerid', 'of_id', 'OfferId', 'survey_id', 'surveyId',
     'lt_campaign_id', 'campaign_id', 'oid', 'v2sid',
   ];
   for (const key of keys) {
@@ -83,8 +84,17 @@ export function offerIdFromPostback(provider, query, body) {
   return '';
 }
 
-export function screenoutCredit({ listedDiamonds, providerDiamonds, providerPaid, dailyRoom }) {
-  const consolation = consolationFromListed(listedDiamonds);
+export function screenoutCredit({
+  listedDiamonds,
+  providerDiamonds,
+  providerPaid,
+  dailyRoom,
+  consolationRoom,
+}) {
+  const rawConsolation = consolationFromListed(listedDiamonds);
+  const consolation = consolationRoom === undefined || consolationRoom === null
+    ? rawConsolation
+    : Math.min(rawConsolation, Math.max(0, Math.floor(Number(consolationRoom) || 0)));
   const paid = providerPaid ? Math.max(0, Math.floor(Number(providerDiamonds) || 0)) : 0;
   const want = consolation + paid;
   const room = dailyRoom === undefined || dailyRoom === null

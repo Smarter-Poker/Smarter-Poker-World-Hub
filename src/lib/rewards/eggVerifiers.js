@@ -300,12 +300,10 @@ export function createEggContext(supabase, userId) {
  * The America/Chicago days on which this user actually hit their daily cap.
  *
  * Only transactions whose action counts toward the daily cap are summed —
- * the same JOIN award_diamonds_v2 performs. Summing every positive row would
- * count easter eggs, referral payouts and the VIP stipend toward "you hit your
- * cap", which is exactly backwards: those actions are excluded from the cap,
- * so they can never contribute to filling it. Since 20260805210000 took eggs
- * out of the cap, an unfiltered version would have handed out `daily_legend`
- * (300 ◆) to anyone who unlocked a few eggs.
+ * the same test award_diamonds_v2 performs. Summing every positive row would
+ * count referral payouts and the VIP stipend toward "you hit your cap", which is
+ * exactly backwards: those actions are outside the cap, so they can never
+ * contribute to filling it. Easter eggs count since 2026-12-23.
  *
  * @param {object} ctx
  * @returns {Promise<string[]>} YYYY-MM-DD strings
@@ -425,8 +423,11 @@ export const EGG_VERIFIERS = {
         ));
     },
 
-    /** Hit your daily cap thirty days in a row. */
-    daily_legend: async (ctx) => longestConsecutiveRun(new Set(await cappedDaysFor(ctx))) >= 30,
+    /**
+     * Hit your daily cap ten days in a row. Ten full days are the whole 30-day cap (3,000 of
+     * 300, or 6,000 of 600), so a longer run cannot happen.
+     */
+    daily_legend: async (ctx) => longestConsecutiveRun(new Set(await cappedDaysFor(ctx))) >= 10,
 
     /** Thirty straight days without missing a single daily task. */
     the_ghost: async (ctx) => longestConsecutiveRun(await ctx.dailyLoginDays()) >= 30,

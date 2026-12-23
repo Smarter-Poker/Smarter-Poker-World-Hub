@@ -39,6 +39,7 @@
 // (Node 18+) instead of @supabase/supabase-js. diamondRewards.js is pure
 // config with no imports of its own, so it loads standalone.
 import { REWARDS } from '../src/config/diamondRewards.js';
+import { DAY_PASS_DIAMONDS, PASS_HOURS } from '../src/content/product/passes.mjs';
 import { resilientFetch } from './ci/lib/resilient-fetch.mjs';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -129,6 +130,21 @@ for (const action of Object.keys(rows)) {
     }
 }
 
+// THE PASS PRICES WE PRINT ARE THE PRICES CHARGED (2026-12-23). Premium passes are
+// sold by fn_purchase_premium_pass from fn_premium_pass_catalog; no price is left in
+// the browser to compare our public copy with, so the copy is compared with the
+// function itself.
+const passes = await resilientFetch('pass-catalog', `${url.replace(/\/+$/, '')}/rest/v1/rpc/fn_premium_pass_catalog`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+});
+if (!Array.isArray(passes) || passes.length === 0) problems.push('fn_premium_pass_catalog returned no passes: nothing can be sold');
+const sold = Object.fromEntries((Array.isArray(passes) ? passes : []).map((p) => [p.feature_key, p]));
+for (const [pass, diamonds] of Object.entries(DAY_PASS_DIAMONDS)) {
+    if (sold[pass]?.diamond_cost !== diamonds || sold[pass]?.duration_hours !== PASS_HOURS) {
+        problems.push(`pass ${pass}: sold=${JSON.stringify(sold[pass] ?? null)} printed=${diamonds} for ${PASS_HOURS} hours (src/content/product/passes.mjs)`);
+    }
+}
+
 if (problems.length) {
     console.error('');
     console.error('CATALOG DRIFT — the database and src/config/diamondRewards.js disagree.');
@@ -142,5 +158,5 @@ if (problems.length) {
     process.exit(1);
 }
 
-console.log(`[catalog-drift] OK — ${Object.keys(REWARDS).length} actions match the database.`);
+console.log(`[catalog-drift] OK — ${Object.keys(REWARDS).length} actions and ${Object.keys(DAY_PASS_DIAMONDS).length} passes match the database.`);
 process.exit(0);
