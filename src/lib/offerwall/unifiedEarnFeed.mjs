@@ -85,7 +85,7 @@ export function isOfferwallGgHostedWallUrl(raw) {
 export function isHostedWallOffer(offer) {
   if (!offer || typeof offer !== 'object') return false;
   const provider = String(offer.provider || '').trim().toLowerCase();
-  if (offer.kind === 'wall' && (provider === 'admantum' || provider === 'offerwallgg' || provider === 'rewardtym')) {
+  if (offer.kind === 'wall' && (provider === 'admantum' || provider === 'offerwallgg' || provider === 'rewardtym' || provider === 'mylead')) {
     return true;
   }
   if (isOfferwallGgHostedWallUrl(offer.clickUrl)) return true;

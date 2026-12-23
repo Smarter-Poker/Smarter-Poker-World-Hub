@@ -2079,6 +2079,7 @@ jobs:
             __tests__/offerwall-feed-aggregator.test.mjs \
             __tests__/offerwall-activity-helper.test.mjs \
             __tests__/offerwall-offery-adapter.test.mjs \
+            __tests__/offerwall-mylead-adapter.test.mjs \
             __tests__/unified-earn-feed.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
             __tests__/an-oversized-raster-is-served-as-webp.law.test.mjs \

@@ -35,6 +35,7 @@ export const ADAPTER_LOAD_PATHS = Object.freeze([
   'ogads.mjs',
   'rapidoreach.mjs',
   'offery.mjs',
+  'mylead.mjs',
   'bitlabs.mjs',
   'ayet.mjs',
   'cpx.mjs',
@@ -183,10 +184,11 @@ export async function loadRegisteredOffers(ctx) {
       const offer = normalizeOffer({ ...row, provider: row?.provider || adapter.id }, env);
       if (offer) normalized.push(offer);
     }
-    // Offerwall.GG has a per-offer API. Never substitute the hosted wall iframe.
+    // Offerwall.GG and MyLead have per-offer APIs. Never substitute the hosted wall iframe.
     if (
       normalized.length === 0
       && adapter.id !== 'offerwallgg'
+      && adapter.id !== 'mylead'
       && typeof adapter.getFallbackTile === 'function'
     ) {
       const tile = await adapter.getFallbackTile({ ...ctx, env });
