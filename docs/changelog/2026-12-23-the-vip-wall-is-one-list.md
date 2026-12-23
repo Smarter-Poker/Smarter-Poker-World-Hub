@@ -25,3 +25,7 @@ state can appear until it does. The recap and usage figures are null, never zero
 either and the purchase did nothing. They are off the list, the prompts, Compare and the public catalog. Double daily
 diamonds is live: `smarter_private.daily_v1_reward_terms` version 2 pays a perfect week 270 to VIP and 135 to everyone
 else from December 24, 2026.
+
+**Prices are the server's.** Day pass prices on the wall come from `public.fn_premium_pass_catalog()` through the wall's
+route, as the gate popup's already do (#4642, #4655). A pass the catalog stops selling reads Not Sold. Until the route
+answers, the wall prints `src/content/product/passes.mjs`, which a required check compares with the live catalog.

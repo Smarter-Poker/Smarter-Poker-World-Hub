@@ -10,3 +10,7 @@
 - **City and state pages** show the games, stakes and hours on file, and nothing we do not have. Cities with nothing on file are out of search.
 
 Root causes were the same three: facts typed by hand on many pages, no link between a claim and the code that decides it, and surfaces that each decided alone. Each fix has a law test that fails on the old code.
+
+## Follow-up
+
+The PLO5 and PLO6 data page and the Spanish pages used calculator classes without loading the calculator styles, so their tables ran together. They load them now. Guard: `tool-styles-travel-with-the-page.law`. An unsupported "90% of practical GTO value" line is gone.

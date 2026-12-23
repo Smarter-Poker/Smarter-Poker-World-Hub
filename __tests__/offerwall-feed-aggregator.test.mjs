@@ -543,7 +543,7 @@ test('feed route identity comes from the session JWT, never query.userId', async
     assert.equal(res.body.userId, USER);
     assert.equal(partnerOffers(res.body).length, 1);
     assert.equal(partnerOffers(res.body)[0].provider, 'jwt-feed');
-    assert.equal(typeof res.body.dailyCap, 'number');
+    assert.ok(res.body.dailyCap === null || typeof res.body.dailyCap === 'number');
     assert.equal(Array.isArray(res.body.categories), true);
     assert.equal(Array.isArray(res.body.failures), true);
     assert.equal(res.body.offers.some((offer) => offer.provider === 'smarterpoker'), true);

@@ -8,7 +8,8 @@
  * freely but this pops up on action attempts.
  * 
  * Built from the VIP offer kit (#SMARTERDESIGN): the price for this account,
- * the wall's own rows for this feature, then the two Diamond day passes.
+ * the wall's own rows for this feature, then the two Diamond day passes at the
+ * prices the server sends with the gate's answer (`passes`).
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -139,6 +140,7 @@ export function useFeatureGate(featureKey, { enabled = true } = {}) {
             userId={userId}
             featureKey={featureKey}
             diamonds={access.diamonds}
+            passes={access.passes}
             onClose={closePopup}
             onAccessGranted={onAccessGranted}
             unverified={unverified || loading}
@@ -150,6 +152,9 @@ export function useFeatureGate(featureKey, { enabled = true } = {}) {
     return {
         hasAccess,
         isVip: access.isVip,
+        // The free first week: the features, without the membership.
+        isTrial: access.isTrial,
+        trialEndsAt: access.trialEndsAt || null,
         expiresAt: access.expiresAt || null,
         loading,
         // True when the server could not answer. Offer Try Again (`retry`).
@@ -160,21 +165,27 @@ export function useFeatureGate(featureKey, { enabled = true } = {}) {
         closePopup,
         UpgradePopup,
         ActivePassCountdown: (!access.isVip && access.expiresAt) ? (
-            <ActivePassCountdown expiresAt={access.expiresAt} label={FEATURE_CONFIG[featureKey]?.label || 'Feature'} />
+            <ActivePassCountdown expiresAt={access.expiresAt} label={access.isTrial ? 'Free Week' : FEATURE_CONFIG[featureKey]?.label || 'Feature'} />
         ) : null,
     };
 }
 
+const PRICE_UNAVAILABLE = 'Passes Are Not Available Right Now. Please Try Again.';
+
 // ═══════════════════════════════════════════════════════════════════════════
 // FEATURE GATE POPUP COMPONENT
 // ═══════════════════════════════════════════════════════════════════════════
-export default function FeatureGatePopup({ userId, featureKey, diamonds: initialDiamonds, onClose, onAccessGranted, unverified = false, checking = false, onRetry }) {
-    const config = FEATURE_CONFIG[featureKey] || { cost: 25, label: featureKey, durationHours: 24 };
-    const cost = config.cost;
+export default function FeatureGatePopup({ userId, featureKey, diamonds: initialDiamonds, passes: initialPasses = null, onClose, onAccessGranted, unverified = false, checking = false, onRetry }) {
+    const config = FEATURE_CONFIG[featureKey] || { label: featureKey, durationHours: 24 };
 
     const { isVip } = useVIP();
 
     const [diamonds, setDiamonds] = useState(initialDiamonds || 0);
+    // What the server charges. Until it says, no price is shown and nothing is sold.
+    const [fetchedPasses, setPasses] = useState(null);
+    const passes = fetchedPasses || initialPasses;
+    const cost = passes?.feature?.cost ?? null;
+    const allAccessCost = passes?.allAccess?.cost ?? null;
     const [isUnlocking, setIsUnlocking] = useState(false);
     const [isUnlockingAll, setIsUnlockingAll] = useState(false);
     const [error, setError] = useState(null);
@@ -187,6 +198,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                 const result = await checkFeatureAccess(userId, featureKey);
                 if (result.unknown) return; // no answer is not a zero balance
                 setDiamonds(result.diamonds || 0);
+                if (result.passes) setPasses(result.passes);
                 if (result.hasAccess) {
                     // They already have access now (maybe purchased elsewhere)
                     onAccessGranted?.();
@@ -223,17 +235,15 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
         };
     }, [userId, featureKey]);
 
-    // Purchase single feature access (25💎)
+    // Purchase single feature access
     const handleUnlockSingle = async () => {
         if (!userId) { setError('Please Sign In First'); return; }
+        if (cost === null) { setError(PRICE_UNAVAILABLE); return; }
         setIsUnlocking(true);
         setError(null);
 
         try {
-            const result = await purchaseFeatureAccess(
-                userId, featureKey, cost, config.durationHours,
-                `${config.label} - ${config.durationHours} Hour Access`
-            );
+            const result = await purchaseFeatureAccess(userId, featureKey);
 
             if (result.success) {
                 setSuccess(true);
@@ -251,6 +261,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                 }, 1200);
             } else {
                 setError(result.error);
+                if (result.alreadyHasAccess) onAccessGranted?.();
             }
         } catch (err) {
             console.warn('[FeatureGatePopup] Purchase single failed:', err);
@@ -259,9 +270,10 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
         setIsUnlocking(false);
     };
 
-    // Purchase daily all-access pass (150💎)
+    // Purchase daily all-access pass
     const handleUnlockAll = async () => {
         if (!userId) { setError('Please Sign In First'); return; }
+        if (allAccessCost === null) { setError(PRICE_UNAVAILABLE); return; }
         setIsUnlockingAll(true);
         setError(null);
 
@@ -284,6 +296,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                 }, 1200);
             } else {
                 setError(result.error);
+                if (result.alreadyHasAccess) onAccessGranted?.();
             }
         } catch (err) {
             console.warn('[FeatureGatePopup] Purchase all-access failed:', err);
@@ -331,10 +344,10 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                 <VipMonthlyCta accountId={userId} onNavigate={onClose} />
                 <div className={kit.dialogPair}>
                     <VipGhost onClick={handleUnlockSingle} disabled={busy} sub={`This Feature, ${config.durationHours} Hours`}>
-                        {isUnlocking ? 'Unlocking...' : `${cost} Diamonds`}
+                        {isUnlocking ? 'Unlocking...' : <><span>{cost ?? '--'}</span> Diamonds</>}
                     </VipGhost>
                     <VipGhost onClick={handleUnlockAll} disabled={busy} sub={`Every Hub Feature, ${allAccess.durationHours} Hours`}>
-                        {isUnlockingAll ? 'Unlocking...' : `${allAccess.cost} Diamonds`}
+                        {isUnlockingAll ? 'Unlocking...' : <><span>{allAccessCost ?? '--'}</span> Diamonds</>}
                     </VipGhost>
                 </div>
             </div>

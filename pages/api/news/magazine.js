@@ -12,6 +12,10 @@
  *   - Cron `GET ?action=monthly_release` -> The 1st at 9 AM Central: harvest + compile the month just
  *                                           ended, then publish it online only if the quality gate
  *                                           passes; never emails (MAG LAW 38, amended 2026-12-21).
+ *   - Cron `GET ?action=release_preflight` -> Daily in a month's last six days: runs the release's quality
+ *                                           gate on the month's draft and bells the admins with what would
+ *                                           hold it. Read-only on the issue: never publishes, emails or
+ *                                           changes its status (src/lib/magazine/releasePreflight.mjs).
  *   - `GET ?action=monthly_draft`        -> Manual: harvest + compile into a private `review` draft and
  *                                           bell the admins. It never publishes.
  *
@@ -57,6 +61,7 @@ import {
 import { renderMonthlyMagazineCoverEmail } from '../../../src/lib/magazine/magazineEmailRenderer.mjs';
 import { auditMagazineManifest } from '../../../src/lib/magazine/magazineQualityGate.mjs';
 import { DAILY_JOB, RELEASE_JOB, dailyRefreshFailure, monthlyReleaseFailure, recordMagazineRun } from '../../../src/lib/magazine/magazineWatchdog.mjs';
+import { PREFLIGHT_JOB, runReleasePreflight } from '../../../src/lib/magazine/releasePreflight.mjs';
 import { featureWireSinceDay, runFeatureWire } from '../../../src/lib/magazine/featureWire.mjs';
 import { printableVaultItems, runOwnWordsDesk } from '../../../src/lib/magazine/ownWords.mjs';
 import { runStrategyDesk } from '../../../src/lib/magazine/strategyDesk.mjs';
@@ -1219,6 +1224,27 @@ export default async function handler(req, res) {
                 published: Boolean(released.published),
                 released: Boolean(released.released),
             });
+        }
+
+        // The release early warning (Dan, 2026-12-23): in a month's last six
+        // days, once a day, the release's own quality gate runs on the month's
+        // draft and the admins are belled with what would hold it, while there
+        // is time to fix it. Read-only on the issue: it never compiles,
+        // publishes, emails or changes the issue's status. A failing draft is
+        // an answer (200); only a check that could not run answers 500.
+        if (action === 'release_preflight') {
+            if (auth.kind !== 'cron' && auth.kind !== 'admin') {
+                return res.status(403).json({ success: false, error: 'Scheduler Or Administrator Only' });
+            }
+            const startedMs = Date.now();
+            let checked;
+            try {
+                checked = await runReleasePreflight(sb, { adminRoles: ADMIN_ROLES });
+            } catch (err) {
+                await recordMagazineRun(sb, PREFLIGHT_JOB, { failure: `threw: ${String(err?.message || err).slice(0, 400)}`, startedMs });
+                throw err;
+            }
+            return res.status(200).json({ success: true, action: 'release_preflight', ...checked, published: false });
         }
 
         // The monthly autopilot drafts only. `monthly_publish` is its old name,
