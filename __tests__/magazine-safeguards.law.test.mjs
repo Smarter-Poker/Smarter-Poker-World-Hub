@@ -112,6 +112,28 @@ test('SAFE 2: the daily refresh going stale or failing pages the owner once per 
     assert.deepEqual(recorded.map((e) => [e.status, e.payload.resolves_event_ids]), [['resolved', [9]]]);
 });
 
+test('SAFE 2: a failed refresh that goes stale is not a recovery; one clean refresh closes both alerts', async () => {
+    const W = await import('../src/lib/magazine/magazineWatchdog.mjs');
+    const from = Date.parse(W.MAGAZINE_WATCH_FROM);
+    // Alert 462783, 2026-12-23: the runs at 0 and 12 hours failed, then the watch crossed 13.5 hours.
+    const failed = { cron_name: W.DAILY_JOB, last_run_at: new Date(from + 12 * 60 * MIN).toISOString(), last_status: 'error', error_message: 'writer answered 400', metadata: {} };
+    const firstOpen = [{ id: 9, payload: { subject: 'daily-refresh-failed' } }];
+    let recorded = [];
+    const record = async (ev) => { recorded = ev; };
+    await W.watchMagazine(fakeDb({ health: [failed], open: firstOpen }), { nowMs: from + 811 * MIN, record });
+    assert.deepEqual(recorded.map((e) => [e.payload.subject, e.status]), [['daily-refresh-stale', 'firing']], 'nothing is reported as back on schedule');
+
+    const bothOpen = [...firstOpen, { id: 10, payload: { subject: 'daily-refresh-stale' } }];
+    recorded = [];
+    await W.watchMagazine(fakeDb({ health: [failed], open: bothOpen }), { nowMs: from + 816 * MIN, record });
+    assert.deepEqual(recorded, [], 'both stay open while the refresh keeps failing');
+
+    const at = new Date(from + 24 * 60 * MIN).toISOString();
+    const ok = { cron_name: W.DAILY_JOB, last_run_at: at, last_status: 'success', metadata: { last_success_at: at } };
+    await W.watchMagazine(fakeDb({ health: [ok], open: bothOpen }), { nowMs: from + 25 * 60 * MIN, record });
+    assert.deepEqual(recorded.map((e) => [e.status, e.payload.resolves_event_ids]), [['resolved', [9]], ['resolved', [10]]]);
+});
+
 test('SAFE 2: the month just ended must be online after 10 AM Central on the 1st', async () => {
     const W = await import('../src/lib/magazine/magazineWatchdog.mjs');
     const daily = { cron_name: W.DAILY_JOB, last_status: 'success', metadata: { last_success_at: '2027-01-01T11:20:00Z' } };

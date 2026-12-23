@@ -167,10 +167,23 @@ export function magazineWatchConditions({ daily, release, releasedIssue, nowMs }
     return out;
 }
 
-/** One firing event per new condition, one resolved event per open alert that has cleared. Pure. */
+/**
+ * The problem an alert is about. "Failed" and "stale" are two steps of one
+ * problem: the daily refresh is not finishing. Only a clean refresh ends it.
+ */
+function problemOf(subject) {
+    return String(subject || '').startsWith('daily-refresh-') ? 'daily-refresh' : subject;
+}
+
+/**
+ * One firing event per new condition, one resolved event per open alert whose
+ * problem has cleared. A refresh that goes from failed to stale has not
+ * recovered, so its first alert stays open (alert 462783, 2026-12-23: it was
+ * closed as "back on schedule" in the same second the stale alert opened). Pure.
+ */
 export function magazineWatchEvents(conditions, openRows, nowMs) {
     const open = new Set(openRows.map((r) => r.payload?.subject));
-    const now = new Set(conditions.map((c) => c.subject));
+    const now = new Set(conditions.map((c) => problemOf(c.subject)));
     const day = new Date(nowMs).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
     const firing = conditions
         .filter((c) => !open.has(c.subject))
@@ -183,7 +196,7 @@ export function magazineWatchEvents(conditions, openRows, nowMs) {
             payload: { subject: c.subject, summary: c.title, detail: c.detail },
         }));
     const ended = openRows
-        .filter((r) => !now.has(r.payload?.subject))
+        .filter((r) => !now.has(problemOf(r.payload?.subject)))
         .map((r) => ({
             source: MAGAZINE_WATCH_SOURCE,
             event_key: `MagazineUpdateMissed:resolved:${r.id}`,
