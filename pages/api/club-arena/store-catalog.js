@@ -56,7 +56,10 @@ function getSupabase() {
   return supabase;
 }
 
-// 1 diamond = $0.01 (DIAMONDS_PER_DOLLAR = 100 in purchase-vip-with-diamonds.js)
+// 1 diamond = $0.01. `priceDiamonds` stays on each VIP plan only because the
+// published Club Arena client validates the field; no plan is sold for
+// Diamonds (diamondCheckoutReady is false on every plan: VIP is bought with
+// money only, Dan 2026-12-22).
 const DIAMONDS_PER_DOLLAR = 100;
 
 const VIP_PLANS = [
@@ -65,7 +68,7 @@ const VIP_PLANS = [
     planKey: 'monthly',
     checkoutPlan: 'vip-monthly',
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
     name: 'Monthly VIP',
     period: 'Per Month',
     priceUsd: 20,
@@ -84,7 +87,7 @@ const VIP_PLANS = [
     planKey: 'yearly',
     checkoutPlan: 'vip-yearly',
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
     name: 'Yearly VIP',
     period: 'Per Year',
     priceUsd: 200,
@@ -100,7 +103,7 @@ const VIP_PLANS = [
     checkoutPlan: 'vip-lifetime',
     oneTime: true,
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
     name: 'Lifetime VIP',
     period: 'One Payment',
     priceUsd: 500,
@@ -152,7 +155,7 @@ function verify() {
             id + ': catalog says ' + expected + ', diamondStoreData says ' + entry.price
           );
         }
-        if (entry.cardCheckoutReady !== expectedCard || entry.diamondCheckoutReady !== true) {
+        if (entry.cardCheckoutReady !== expectedCard || entry.diamondCheckoutReady !== false) {
           warnings.push(id + ': payment capability differs from the public catalog');
         }
       }

@@ -307,7 +307,7 @@ const privateProbeContracts = [
   { path: '/api/store/order-ledger' },
   { path: '/api/store/checkout-status?session_id=invalid' },
   { path: '/api/store/purchase-with-diamonds', method: 'POST' },
-  { path: '/api/store/purchase-vip-with-diamonds', method: 'POST' },
+  { path: '/api/store/purchase-vip-with-diamonds', method: 'POST', expectedStatus: 410 },
   { path: '/api/store/purchase-daily-vip', method: 'POST', expectedStatus: 410 },
   { path: '/api/store/fulfillment-operations' },
   { path: '/api/store/fulfillment-operations', method: 'POST', expectedStatus: 405 },
@@ -601,7 +601,7 @@ if (requireProductionTruth) {
           && Number(plan.priceUsd) === expected.usd
           && Number(plan.priceDiamonds) === expected.diamonds
           && plan.cardCheckoutReady === expected.card
-          && plan.diamondCheckoutReady === true;
+          && plan.diamondCheckoutReady === false;
       });
     const authorityReady = strictCatalog?.success === true
       && strictCatalog?.diamondCatalogSource === 'database'

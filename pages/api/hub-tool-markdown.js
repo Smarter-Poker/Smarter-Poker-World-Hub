@@ -696,15 +696,15 @@ export function renderVipCompareMarkdown() {
     `> Source: [Compare Smarter.Poker VIP Membership Plans](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Smarter.Poker Is A 100% Free-To-Play Online Poker Training, Live Venue Discovery, And Private Club Platform. Optional VIP Membership Plans Unlock Cosmetic Table Skins, Unlimited Throwables, Rabbit Hunts, Time Banks, And Exclusive Championship Simulation Modes Using Card Or Promotional Diamond Settlement.',
+    'Smarter.Poker Is A 100% Free-To-Play Online Poker Training, Live Venue Discovery, And Private Club Platform. Optional VIP Membership Plans Unlock Cosmetic Table Skins, Unlimited Throwables, Rabbit Hunts, Time Banks, And Exclusive Championship Simulation Modes. VIP Is Paid By Card.',
     '',
     '## VIP Membership Tiers',
     '',
     '| Plan | Billing Term | Settlement Options | Core Entitlements |',
     '| :--- | :--- | :--- | :--- |',
-    '| **Monthly VIP** | 30 Days | Card Or Diamonds (100 Diamonds Per $1) | Full VIP Access Across Training, Trivia & Cosmetics |',
-    '| **Annual VIP** | 365 Days | Card Or Diamonds | 365 Days Of Full VIP Access With Annual Billing Savings |',
-    '| **Lifetime VIP** | Permanent (Never Expires) | One-Time Card Or 50,000 Diamonds | Permanent VIP Access, Unlimited Throwables, Rabbit Hunts, Time Banks & All Cataloged Table Skins |',
+    '| **Monthly VIP** | 30 Days | Card | Full VIP Access Across Training, Trivia & Cosmetics |',
+    '| **Annual VIP** | 365 Days | Card | 365 Days Of Full VIP Access With Annual Billing Savings |',
+    '| **Lifetime VIP** | Permanent (Never Expires) | One-Time Card | Permanent VIP Access, Unlimited Throwables, Rabbit Hunts, Time Banks & All Cataloged Table Skins |',
     '',
     '## Compliance & Platform Policy',
     '- **No Real-Money Gambling**: Smarter.Poker Operates Zero Real-Money Gambling. Club Chips Are Play Credits With No Cash Value, And Diamonds Are A Promotional Rewards Currency.',
@@ -717,14 +717,14 @@ export function renderVipCompareMarkdown() {
 const CUSTOM_SURFACE_MARKDOWN = {
   '/hub/vip-membership': {
     title: 'Smarter.Poker VIP Membership Overview',
-    lead: 'Smarter.Poker Is A 100% Free-To-Play Online Poker Training, Live Venue Discovery, And Private Club Platform. Optional VIP Membership Plans Unlock Cosmetic Table Skins, Unlimited Throwables, Rabbit Hunts, Time Banks, And Exclusive Championship Simulation Modes Using Card Or Promotional Diamond Settlement.',
+    lead: 'Smarter.Poker Is A 100% Free-To-Play Online Poker Training, Live Venue Discovery, And Private Club Platform. Optional VIP Membership Plans Unlock Cosmetic Table Skins, Unlimited Throwables, Rabbit Hunts, Time Banks, And Exclusive Championship Simulation Modes. VIP Is Paid By Card.',
     sections: [
       {
         heading: 'Available VIP Membership Plans',
         bullets: [
           '**Monthly VIP (`/hub/vip-membership/monthly`)**: 30 Days Of Full VIP Access Across Training, Trivia, And Club Arena Cosmetics.',
           '**Annual VIP (`/hub/vip-membership/yearly`)**: 365 Days Of Full VIP Access With Annual Billing Savings.',
-          '**Lifetime VIP (`/hub/vip-membership/lifetime`)**: Permanent VIP Access With Zero Recurring Renewals (One-Time Card Or 50,000 Diamonds).',
+          '**Lifetime VIP (`/hub/vip-membership/lifetime`)**: Permanent VIP Access With Zero Recurring Renewals (One-Time Card Payment).',
           '**Compare All Plans (`/hub/vip-membership/compare`)**: Side-By-Side Feature Breakdown Of Free vs. Monthly, Annual, And Lifetime VIP Tiers.',
         ],
       },

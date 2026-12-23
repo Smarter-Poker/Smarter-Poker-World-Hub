@@ -1,0 +1,128 @@
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { requireAuth } from '../../../src/lib/rewards/auth';
+import {
+  attemptGate,
+  newSeed,
+  readSurveyRow,
+  sessionPayload,
+} from '../../../src/lib/playerSurvey/server.mjs';
+import { buildAttemptOrder } from '../../../src/lib/playerSurvey/questions.mjs';
+import { SURVEY_VERSION } from '../../../src/lib/playerSurvey/constants.mjs';
+
+function getDb() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co',
+    requireServiceRoleKey('player-survey/session'),
+  );
+}
+
+export default async function handler(req, res) {
+  if (!['GET', 'POST'].includes(req.method)) {
+    res.setHeader('Allow', 'GET, POST');
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+  if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
+
+  let db;
+  try {
+    db = getDb();
+  } catch (error) {
+    return sendServiceKeyMissing(res, error);
+  }
+  const userId = await requireAuth(req, res, db);
+  if (!userId) return;
+
+  try {
+    let row = await readSurveyRow(db, userId);
+    if (req.method === 'GET') {
+      if (!row) return res.status(200).json({ started: false, rewarded: false, status: 'none' });
+      const { data: attempt } = await db
+        .from('player_profile_survey_attempts')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('attempt_number', row.attempt_count)
+        .maybeSingle();
+      if (!attempt) return res.status(200).json({ started: false, rewarded: Boolean(row.rewarded_at), status: row.status });
+      return res.status(200).json({ started: true, ...sessionPayload(row, attempt), phoneVerified: null });
+    }
+
+    const consent = req.body?.consent === true;
+    if (!consent && !row?.consent_at) {
+      return res.status(400).json({ error: 'Consent is required before the survey starts.' });
+    }
+
+    const gate = attemptGate(row);
+    if (!gate.ok) {
+      return res.status(409).json({ error: gate.message || 'Survey is not available.', reason: gate.reason, retryAt: gate.retryAt || null });
+    }
+
+    const now = new Date().toISOString();
+    if (!row) {
+      const seed = newSeed();
+      const order = buildAttemptOrder(seed).map((q) => q.id);
+      const { error: insertErr } = await db.from('player_profile_survey').insert({
+        user_id: userId,
+        survey_version: SURVEY_VERSION,
+        status: 'in_progress',
+        consent_at: now,
+        started_at: now,
+        attempt_count: 1,
+      });
+      if (insertErr) throw insertErr;
+      const { data: attempt, error: attemptErr } = await db.from('player_profile_survey_attempts').insert({
+        user_id: userId,
+        attempt_number: 1,
+        survey_version: SURVEY_VERSION,
+        shuffle_seed: seed,
+        question_order: order,
+        started_at: now,
+        shown_at: { [order[0]]: now },
+      }).select('*').maybeSingle();
+      if (attemptErr) throw attemptErr;
+      row = await readSurveyRow(db, userId);
+      return res.status(200).json({ started: true, ...sessionPayload(row, attempt) });
+    }
+
+    if (row.status === 'in_progress' && row.attempt_count > 0) {
+      const { data: attempt } = await db
+        .from('player_profile_survey_attempts')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('attempt_number', row.attempt_count)
+        .maybeSingle();
+      if (attempt && !attempt.completed_at) {
+        return res.status(200).json({ started: true, ...sessionPayload(row, attempt) });
+      }
+    }
+
+    const nextAttempt = Number(row.attempt_count || 0) + 1;
+    const seed = newSeed();
+    const order = buildAttemptOrder(seed).map((q) => q.id);
+    const { data: attempt, error: attemptErr } = await db.from('player_profile_survey_attempts').insert({
+      user_id: userId,
+      attempt_number: nextAttempt,
+      survey_version: SURVEY_VERSION,
+      shuffle_seed: seed,
+      question_order: order,
+      started_at: now,
+      shown_at: { [order[0]]: now },
+    }).select('*').maybeSingle();
+    if (attemptErr) throw attemptErr;
+    const { error: updateErr } = await db.from('player_profile_survey').update({
+      status: 'in_progress',
+      attempt_count: nextAttempt,
+      started_at: now,
+      consent_at: row.consent_at || now,
+      answers: {},
+      updated_at: now,
+    }).eq('user_id', userId);
+    if (updateErr) throw updateErr;
+    row = await readSurveyRow(db, userId);
+    return res.status(200).json({ started: true, ...sessionPayload(row, attempt) });
+  } catch (error) {
+    console.warn('[player-survey/session]', error?.message || error);
+    return res.status(500).json({ error: 'Survey Could Not Be Started.' });
+  }
+}

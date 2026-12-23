@@ -53,6 +53,7 @@ import { redeemGrowthOffers } from '../../src/lib/growth/redeemGrowthOffers.mjs'
 import { attributionForNewAccount } from '../../src/lib/acquisition/firstTouch.mjs';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
+import { getSeoFunnelSessionId, trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { ACADEMY_SIGNUP_NEXT, defaultSignupNext, isBrandNewAccount, signupCameFromReferral } from '../../src/lib/signupExperience.mjs';
 import { firstTouchIsPaidTraining } from '../../src/lib/signupExperience.mjs';
 import { isNewSocialSignup } from '../../src/lib/signupProfileDetails.mjs';
@@ -546,6 +547,13 @@ export default function AuthCallback() {
                             ...(wroteAttribution || {}),
                         };
                         const ftMeta = firstTouchMetadata(window, nowMs) || {};
+                        const seoFunnelSid = getSeoFunnelSessionId();
+                        trackSeoFunnelEvent('seo_signup_completed', {
+                            user_id: user.id,
+                            auth_method: oauthProvider,
+                            seo_funnel_sid: seoFunnelSid,
+                            ...ftMeta,
+                        });
                         const rawUnlock = Array.isArray(router.query.unlock) ? router.query.unlock[0] : router.query.unlock;
                         const rawSrc = Array.isArray(router.query.src) ? router.query.src[0] : router.query.src;
                         let fallbackExpVariant = null;
