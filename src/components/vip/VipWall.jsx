@@ -229,6 +229,20 @@ function Recap({ recap, label }) {
   );
 }
 
+/**
+ * The groups in order, cut once into two columns of the nearest length. The
+ * shorter column's rows then stretch, so no hole is left beside the longer one.
+ */
+function wallColumns(groups) {
+  const weight = (list) => list.reduce((sum, group) => sum + group.rows.length + 1.4, 0);
+  let cut = 1;
+  for (let i = 1; i < groups.length; i += 1) {
+    const gap = (at) => Math.abs(weight(groups.slice(0, at)) - weight(groups.slice(at)));
+    if (gap(i) < gap(cut)) cut = i;
+  }
+  return [groups.slice(0, cut), groups.slice(cut)].filter((column) => column.length > 0);
+}
+
 /** Every live row of the wall, grouped. `off` marks a card that is switched off. */
 export function VipWallList({ lifetime = false, prices, off = false, titleId = 'vip-wall-title' }) {
   const groups = visibleVipWall({ lifetime, prices });
@@ -238,8 +252,8 @@ export function VipWallList({ lifetime = false, prices, off = false, titleId = '
         <h2 id={titleId}>{off ? 'Switched Off Until You Update Your Card' : lifetime ? 'Everything Lifetime VIP Gives You' : 'Everything The Card Gives You'}</h2>
       </div>
       <div className={styles.groups}>
-        {groups.map((group) => (
-          <div key={group.id} className={cx(styles.panel, styles.group)} data-vip-wall-group={group.id}>
+        {wallColumns(groups).map((column) => <div key={column[0].id} className={styles.column}>{column.map((group) => (
+          <div key={group.id} style={{ flexGrow: group.rows.length }} className={cx(styles.panel, styles.group)} data-vip-wall-group={group.id}>
             <div className={styles.groupHead}>
               <span className={styles.emblem} aria-hidden="true">
                 <img src={`/images/smarterdesign/headers/${group.art}.webp`} alt="" width="176" height="176" loading="lazy" decoding="async" />
@@ -259,7 +273,7 @@ export function VipWallList({ lifetime = false, prices, off = false, titleId = '
               ))}
             </ul>
           </div>
-        ))}
+        ))}</div>)}
       </div>
     </section>
   );

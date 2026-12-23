@@ -65,7 +65,7 @@ export const VIP_WALL_GROUPS = Object.freeze([
 
 /* `card: true` rows come with each paid card month, so Lifetime does not list
    them; `lifetimeOnly` is the reverse. `lifetime` is the detail when Lifetime VIP gets more. `meter` names the
-   allowance a member's own usage is shown against. */
+   allowance a member's own usage is shown against; `gate` the Hub gate a row opens. */
 const ROWS = [
   // ── Every Month ──
   { id: 'promo-chips', group: 'month', live: true, card: true,
@@ -128,13 +128,13 @@ const ROWS = [
   // ── Training ──
   { id: 'gto-training', group: 'training', live: true,
     label: 'GTO Training', detail: 'Postflop, Levels 4 To 10 And Autopilot',
-    without: dayPass('gto_training') },
+    gate: 'gto_training', without: dayPass('gto_training') },
   { id: 'preflop-charts', group: 'training', live: false,
     label: 'Preflop Charts', detail: 'Every Chart And Stack Depth', without: () => 'Starter Charts',
     waitingOn: 'The gate is built but every chart is open to everyone.' },
   { id: 'personal-assistant', group: 'training', live: true,
     label: 'Personal Assistant And Jarvis', detail: 'Hand Reader, Scenarios And Leak Finder',
-    without: dayPass('personal_assistant') },
+    gate: 'personal_assistant', without: dayPass('personal_assistant') },
   { id: 'trivia', group: 'training', live: true,
     label: 'Trivia', detail: 'Every Paid Game And Hint Free',
     without: () => `${diamonds(VIP_WALL_TRIVIA_ENTRY)} A Game` },
@@ -142,13 +142,13 @@ const ROWS = [
   // ── Tools ──
   { id: 'bankroll', group: 'tools', live: true,
     label: 'Bankroll Manager', detail: 'Analytics, Reports And Receipt Scanner',
-    without: dayPass('bankroll_pro') },
+    gate: 'bankroll_pro', without: dayPass('bankroll_pro') },
   { id: 'poker-near-me', group: 'tools', live: true,
     label: 'Poker Near Me', detail: 'Peak Hours And Venue Activity History',
-    without: dayPass('poker_near_me') },
+    gate: 'poker_near_me', without: dayPass('poker_near_me') },
   { id: 'lives', group: 'tools', live: true,
     label: 'Lives', detail: 'Go Live And Chat',
-    without: dayPass('lives') },
+    gate: 'lives', without: dayPass('lives') },
 
   // ── Rewards ──
   { id: 'daily-diamonds', group: 'rewards', live: false,
@@ -176,7 +176,7 @@ const ROWS = [
     without: () => 'Bought One By One' },
   { id: 'custom-avatar', group: 'status', live: true,
     label: 'Custom Avatars', detail: 'Avatar Builder, 5 Slots And Every VIP Avatar',
-    without: dayPass('custom_avatar') },
+    gate: 'custom_avatar', without: dayPass('custom_avatar') },
   { id: 'monthly-exclusive', group: 'status', live: false,
     label: 'Monthly Exclusive And Loyalty Frames', detail: 'Kept Forever', without: () => NOT_SOLD,
     waitingOn: 'Nothing issues them.' },
@@ -232,6 +232,12 @@ export function visibleVipWall(options) {
 export function vipWallHighlights(ids, options) {
   const rows = visibleVipWallRows(options);
   return ids.map((id) => rows.find((row) => row.id === id)).filter(Boolean);
+}
+
+/** The rows a feature's own gate shows: that feature first, then the staples. */
+export function vipWallGateRowIds(featureKey) {
+  const own = VIP_WALL_ROWS.find((row) => row.gate === featureKey);
+  return [own?.id, 'monthly-diamonds', 'rabbit-hunt'].filter(Boolean);
 }
 
 /** The four rows a general upgrade prompt shows. */

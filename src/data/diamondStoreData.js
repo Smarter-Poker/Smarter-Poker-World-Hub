@@ -330,10 +330,16 @@ export const DIAMOND_PACKAGES = [
 // were granted. So this lineup changes only what a future buyer is offered.
 //
 // CURRENT PRICES (whole dollars; the $499 / 1,999 / 19,999 / 49,900 figures
-// above are history): Monthly $20 or 2,000 Diamonds, Yearly $200 or 20,000
-// Diamonds, Lifetime $500 or 50,000 Diamonds. A first-time Card subscriber
-// pays $1 for the first month (src/lib/store/vipIntroOffer.mjs); the price
-// below stays the regular recurring $20.
+// above are history): Monthly $20, Yearly $200, Lifetime $500. A first-time
+// Card subscriber pays $1 for the first month
+// (src/lib/store/vipIntroOffer.mjs); the price below stays the regular
+// recurring $20.
+//
+// VIP IS BOUGHT WITH MONEY ONLY (Dan, 2026-12-22). No term is sold for
+// Diamonds: `diamondCheckoutReady` is false on every plan and must stay
+// false, /api/store/purchase-vip-with-diamonds answers 410, and the database
+// function behind it refuses. Everything above about a "diamond purchase" is
+// history. Pinned by __tests__/vip-is-only-ever-bought.law.test.mjs.
 export const VIP_MEMBERSHIP = {
   monthly: {
     id: 'vip-monthly',
@@ -341,7 +347,7 @@ export const VIP_MEMBERSHIP = {
     price: 20,
     interval: 'month',
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
     popular: true,
   },
   yearly: {
@@ -350,7 +356,7 @@ export const VIP_MEMBERSHIP = {
     price: 200,
     interval: 'year',
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
     savings: 40, // 2 months free
     popular: false,
   },
@@ -359,12 +365,12 @@ export const VIP_MEMBERSHIP = {
     name: 'VIP Lifetime',
     price: 500,
     interval: 'lifetime',
-    /* One payment, no renewal. Card and Diamond settlement are both
-       server-priced, account-bound, atomic and reversible through their own
+    /* One payment, no renewal. Card settlement is server-priced,
+       account-bound, atomic and reversible through its own
        provider-authoritative lifecycle. */
     oneTime: true,
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
     popular: false,
   },
 };

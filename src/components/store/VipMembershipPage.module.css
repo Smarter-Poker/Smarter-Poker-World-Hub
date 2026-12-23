@@ -125,6 +125,8 @@
   padding-top: 16px;
   border-top: 1px solid var(--vip-line);
 }
+/* The plan picker's one button, centred under the cards. */
+.checkout.pickerCheckout { grid-template-columns: minmax(0, 560px); justify-content: center; }
 /* The notes sit under the price and its actions, never between them. */
 .checkout > .termsNote { grid-column: 1 / -1; order: 1; margin-top: 0 !important; }
 .selectedTerm { display: grid; gap: 10px; min-width: 0; }

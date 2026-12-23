@@ -35,7 +35,6 @@ import {
   normalizeVerifiedCheckoutStatus,
   STRIPE_CHECKOUT_SESSION_ID_RE,
   subscriptionCheckoutOfferConfirmation,
-  vipDiamondOfferConfirmation,
 } from '../../src/lib/store/verifiedCheckoutUrl.mjs';
 import { getVerifiedCheckoutAuthorization } from '../../src/lib/store/checkoutAuthorization';
 import { useVipIntroOffer } from '../../src/lib/store/useVipIntroOffer';
@@ -45,9 +44,7 @@ import { VIP_COMEBACK_OFFER } from '../../src/lib/store/vipComebackOffer.mjs';
 import { VIP_INTRO_OFFER } from '../../src/lib/store/vipIntroOffer.mjs';
 import { vipCheckoutAnalytics } from '../../src/lib/store/vipCheckoutAnalytics.mjs';
 import {
-  classifyVipDiamondPurchaseRefusal,
   normalizeVerifiedDiamondPackages,
-  normalizeVerifiedVipDiamondPurchase,
 } from '../../src/lib/store/verifiedStoreCatalog.mjs';
 import {
   classifyClubPurchaseRefusal,
@@ -309,29 +306,6 @@ const EMPTY_DELETE_GUARD = Object.freeze({ canDelete: true, reason: null });
 const isServerEditableAdminItem = (item) =>
   CLUB_ADMIN_DELIVERABLE_CATEGORIES.includes(String(item?.category || 'Time Banks').trim());
 
-function vipDiamondPlanKey(plan) {
-  if (plan?.interval === 'lifetime') return 'lifetime';
-  if (plan?.interval === 'year') return 'yearly';
-  if (plan?.interval === 'month') return 'monthly';
-  return null;
-}
-
-function vipDiamondCommerceIntent(plan, userId) {
-  const planKey = vipDiamondPlanKey(plan);
-  const cost = Math.round(Number(plan?.price) * 100);
-  if (!planKey || !userId || !Number.isSafeInteger(cost) || cost < 0) return null;
-  return {
-    planKey,
-    cost,
-    commerceIntent: {
-      scope: `vip-${planKey}`,
-      userId,
-      paymentMethod: 'diamonds',
-      intent: { plan: planKey, cost },
-    },
-  };
-}
-
 function clubDiamondCommerceIntent(scope, item, userId, clubId) {
   const price = Number(item?.price);
   if (!scope || !item?.id || !userId || !clubId || !Number.isSafeInteger(price) || price < 0) {
@@ -389,7 +363,7 @@ export const TAB_META = {
   diamonds: {
     title: 'Diamond Store: Smarter.Poker',
     description:
-      'Buy Diamonds To Unlock Premium Features Across Smarter.Poker And Poker Arena: Time Banks, Cosmetics, Club Shop Items And VIP Day Passes. Diamonds Are Play-Money Virtual Currency With No Cash Value.',
+      'Buy Diamonds To Unlock Premium Features Across Smarter.Poker And Poker Arena: Time Banks, Cosmetics And Club Shop Items. Diamonds Are Play-Money Virtual Currency With No Cash Value.',
   },
   vip: {
     title: 'VIP Membership: Smarter.Poker',
@@ -683,7 +657,7 @@ const VIP_FAQ = [
   },
   {
     q: 'What Payment Methods Are Accepted?',
-    a: 'Monthly, Yearly, And Lifetime VIP Accept All Major Credit And Debit Cards Through Our Secure Stripe Checkout, Including Apple Pay And Google Pay Where Your Device Supports Them. Every VIP Term Also Accepts Diamonds: 2,000 Diamonds Monthly, 20,000 Yearly, Or 50,000 Lifetime.',
+    a: 'Monthly, Yearly, And Lifetime VIP Accept All Major Credit And Debit Cards Through Our Secure Stripe Checkout, Including Apple Pay And Google Pay Where Your Device Supports Them. VIP Is Bought With Money Only. Diamonds Cannot Buy VIP.',
   },
 ];
 
@@ -893,13 +867,7 @@ export default function DiamondStorePage({
   const [vipTier, setVipTier] = useState(null);
   const [vipExpiresAt, setVipExpiresAt] = useState(null);
   const [diamondBalance, setDiamondBalance] = useState(null);
-  // Replaces native confirmation dialogs on the two paths that spend diamonds. A native
-  // confirm blocks the whole tab, cannot be styled, and on iOS standalone PWAs
-  // is easy to miss entirely. `pending` also carries the idempotency key so a
-  // double-tap on Confirm reuses one key instead of minting a second purchase.
-  const [pendingSpend, setPendingSpend] = useState(null);
   const [pendingBankrollChallengeVip, setPendingBankrollChallengeVip] = useState(null);
-  const [vipDiamondRecovery, setVipDiamondRecovery] = useState(EMPTY_COMMERCE_RECOVERY);
   const [diamondMultiplier, setDiamondMultiplier] = useState(1.0);
   const [checkoutReturn, setCheckoutReturn] = useState(null);
   const [checkoutVerificationAttempt, setCheckoutVerificationAttempt] = useState(0);
@@ -935,8 +903,6 @@ export default function DiamondStorePage({
   const vipConfirmInFlightRef = useRef(null);
   const vipCardAttemptRef = useRef(0);
   const vipCardAbortRef = useRef(null);
-  const vipDiamondAttemptRef = useRef(0);
-  const vipDiamondAbortRef = useRef(null);
   const committedStoreAccountId = storeClientReady
     ? contextUser?.id || (authInitializing ? user?.id || getAuthUser()?.id || null : null)
     : null;
@@ -1036,11 +1002,7 @@ export default function DiamondStorePage({
     const invalidatedVipCardAttempt = !!vipCardAbortRef.current;
     vipCardAbortRef.current?.abort();
     vipCardAbortRef.current = null;
-    vipDiamondAttemptRef.current += 1;
-    const invalidatedVipDiamondAttempt = !!vipDiamondAbortRef.current;
-    vipDiamondAbortRef.current?.abort();
-    vipDiamondAbortRef.current = null;
-    if (invalidatedDiamondCardAttempt || invalidatedVipCardAttempt || invalidatedVipDiamondAttempt)
+    if (invalidatedDiamondCardAttempt || invalidatedVipCardAttempt)
       setStoreProcessing(false);
     const nextUser = contextUser?.id === committedStoreAccountId ? contextUser : null;
     setUser(nextUser);
@@ -1054,9 +1016,7 @@ export default function DiamondStorePage({
       setCheckoutReturn(null);
     }
     setFoundCheckout(previous => previous?.owner === committedStoreAccountId ? previous : null);
-    setPendingSpend(null);
     setPendingBankrollChallengeVip(null);
-    setVipDiamondRecovery(EMPTY_COMMERCE_RECOVERY);
   }, [authInitializing, committedStoreAccountId, contextUser, setStoreProcessing]);
 
   useEffect(
@@ -1067,9 +1027,6 @@ export default function DiamondStorePage({
       vipCardAttemptRef.current += 1;
       vipCardAbortRef.current?.abort();
       vipCardAbortRef.current = null;
-      vipDiamondAttemptRef.current += 1;
-      vipDiamondAbortRef.current?.abort();
-      vipDiamondAbortRef.current = null;
     },
     []
   );
@@ -1155,11 +1112,9 @@ export default function DiamondStorePage({
   const clubShopAdminActionRef = useRef(null);
   const clubShopAdminActionAttemptRef = useRef(0);
   const clubShopSuccessTimerRef = useRef(null);
-  const pendingSpendDialogRef = useRef(null);
   const pendingBankrollChallengeDialogRef = useRef(null);
   const clubShopDialogRef = useRef(null);
   const clubShopDeleteDialogRef = useRef(null);
-  const dismissPendingSpend = useCallback(() => setPendingSpend(null), []);
   const dismissPendingBankrollChallengeVip = useCallback(
     () => setPendingBankrollChallengeVip(null),
     []
@@ -1340,7 +1295,6 @@ export default function DiamondStorePage({
     setClubShopClubId(routeClubId || null);
   }, [committedStoreAccountId, routeClubId, router.isReady, setClubShopAdminAction]);
 
-  useDialogFocus(!!pendingSpend, pendingSpendDialogRef, dismissPendingSpend, isProcessing);
   useDialogFocus(
     !!pendingBankrollChallengeVip,
     pendingBankrollChallengeDialogRef,
@@ -2179,106 +2133,6 @@ export default function DiamondStorePage({
     }
   };
 
-  const openVipDiamondReview = (
-    plan,
-    {
-      freshAllowed = true,
-      freshBlockedMessage = 'This VIP Purchase Is Not Currently Available.',
-    } = {}
-  ) => {
-    const authUser = getAuthUser();
-    if (!authUser?.id) {
-      showStoreToast('error', 'Please Sign In To Purchase VIP.');
-      return false;
-    }
-    if (activeStoreAccountRef.current !== authUser.id) {
-      showStoreToast('error', 'Your Signed-In Account Changed. Review This Purchase Again.');
-      return false;
-    }
-    const purchaseTerms = vipDiamondCommerceIntent(plan, authUser.id);
-    if (!purchaseTerms) {
-      showStoreToast(
-        'error',
-        'The Current VIP Offer Could Not Be Verified. Review It And Try Again.'
-      );
-      return false;
-    }
-    const { planKey, cost, commerceIntent } = purchaseTerms;
-    let recovery;
-    try {
-      recovery = inspectCommerceRequestRecovery(commerceIntent);
-    } catch (error) {
-      setVipDiamondRecovery({
-        status: 'unavailable',
-        requestId: null,
-        planKey,
-        cost,
-        commerceIntent,
-        message: error?.message,
-      });
-      showStoreToast(
-        'error',
-        error?.message || 'Secure Purchase Recovery Is Unavailable. Please Try Again.'
-      );
-      return false;
-    }
-    if (recovery.status === 'terms-changed') {
-      setVipDiamondRecovery({
-        ...recovery,
-        planKey,
-        cost,
-        commerceIntent,
-        message: PROTECTED_TERMS_CHANGED_MESSAGE,
-      });
-      showStoreToast('error', PROTECTED_TERMS_CHANGED_MESSAGE);
-      return false;
-    }
-    const purchaseWasResumed = recovery.status === 'recoverable';
-    if (!purchaseWasResumed && !freshAllowed) {
-      showStoreToast('error', freshBlockedMessage);
-      return false;
-    }
-    let idempotencyKey = recovery.requestId;
-    if (!purchaseWasResumed) {
-      try {
-        idempotencyKey = getOrCreateCommerceRequestId(commerceIntent);
-      } catch (error) {
-        showStoreToast(
-          'error',
-          error?.message || 'Secure Purchase Recovery Is Unavailable. Please Try Again.'
-        );
-        return false;
-      }
-    }
-    setVipDiamondRecovery({
-      status: 'recoverable',
-      requestId: idempotencyKey,
-      planKey,
-      cost,
-      commerceIntent,
-      message: purchaseWasResumed
-        ? 'A Previous Purchase For These Exact Terms Is Protected. Verify Purchase Reuses Its Original Request ID.'
-        : null,
-    });
-    setPendingSpend({
-      kind: 'plan',
-      planKey,
-      title: purchaseWasResumed
-        ? `Verify Previous ${plan.name} Purchase`
-        : `Pay For ${plan.name} With Diamonds`,
-      cost,
-      detail: purchaseWasResumed
-        ? `This Reuses The Protected Request For ${Number(cost).toLocaleString()} Diamonds. The Server Will Return Its Original Result Without Starting A Different Purchase.`
-        : planKey === 'lifetime'
-          ? `${cost.toLocaleString()} Diamonds, Once. Your Membership Stops Having An Expiry Date Rather Than Getting A Longer One, And It Never Renews.`
-          : `${cost.toLocaleString()} Diamonds For ${planKey === 'yearly' ? '365' : '30'} Days Of VIP. This Extends Any Membership You Already Have Rather Than Replacing It.`,
-      commerceIntent,
-      idempotencyKey,
-      purchaseWasResumed,
-    });
-    return true;
-  };
-
   // Monthly and yearly use Stripe subscriptions. Lifetime uses a one-time
   // Stripe payment with its own provenance-bound refund and dispute lifecycle.
   const handleVIPSubscribe = async (requestedPlan) => {
@@ -2291,20 +2145,10 @@ export default function DiamondStorePage({
       navigator.vibrate(50);
     }
 
-    /* Capability tripwire: never open a card checkout for a term whose complete
-       settlement, refund, dispute, and cross-method lifecycle is not enabled. */
+    /* VIP is only ever bought with money (Dan, 2026-12-22). A term whose card
+       lifecycle is not enabled is refused here; there is no other way to pay. */
     if (plan?.cardCheckoutReady !== true) {
-      if (plan?.interval !== 'lifetime') {
-        showStoreToast(
-          'error',
-          'Card Checkout Is Not Verified For This VIP Plan. Please Try Again.'
-        );
-        return;
-      }
-      openVipDiamondReview(plan, {
-        freshAllowed: vipTier !== 'lifetime',
-        freshBlockedMessage: 'Lifetime VIP Already Includes Every VIP Plan.',
-      });
+      showStoreToast('error', 'Card Checkout Is Not Verified For This VIP Plan. Please Try Again.');
       return;
     }
 
@@ -2357,242 +2201,6 @@ export default function DiamondStorePage({
      order-ledger.js and diamond-liability.js still recognise the `vip_daily`
      transaction type on purpose: they read history, and history does not
      change because a product was retired. */
-
-  const runDiamondPlanPurchase = async (
-    planKey,
-    idempotencyKey,
-    commerceIntent,
-    purchaseWasResumed = false
-  ) => {
-    if (processingRef.current) return;
-    const expectedAccountId = commerceIntent?.userId || null;
-    const authUser = getAuthUser();
-    if (!expectedAccountId || !authUser?.id) {
-      showStoreToast('error', 'Please sign in to purchase VIP.');
-      return;
-    }
-    if (authUser.id !== expectedAccountId || activeStoreAccountRef.current !== expectedAccountId) {
-      setPendingSpend(null);
-      showStoreToast('error', 'Your Signed-In Account Changed. Review This Purchase Again.');
-      return false;
-    }
-    const attemptId = ++vipDiamondAttemptRef.current;
-    vipDiamondAbortRef.current?.abort();
-    const controller = new AbortController();
-    vipDiamondAbortRef.current = controller;
-    const attemptIsCurrent = () =>
-      !controller.signal.aborted &&
-      vipDiamondAttemptRef.current === attemptId &&
-      activeStoreAccountRef.current === expectedAccountId &&
-      getAuthUser()?.id === expectedAccountId;
-    setStoreProcessing(true);
-    try {
-      const authorization = await getVerifiedCheckoutAuthorization(expectedAccountId, {
-        signal: controller.signal,
-      });
-      if (!authorization || !attemptIsCurrent()) {
-        throw new Error('Your Signed-In Account Changed. Review This Purchase Again.');
-      }
-      const durableRequestId = getOrCreateCommerceRequestId(commerceIntent);
-      if (durableRequestId !== idempotencyKey) {
-        setPendingSpend((current) =>
-          current?.commerceIntent === commerceIntent
-            ? { ...current, idempotencyKey: durableRequestId }
-            : current
-        );
-        throw new Error('Secure Purchase Recovery Was Refreshed. Review And Confirm Again.');
-      }
-      setPendingSpend((current) =>
-        current?.commerceIntent === commerceIntent
-          ? { ...current, purchaseWasResumed: true }
-          : current
-      );
-      setVipDiamondRecovery({
-        status: 'recoverable',
-        requestId: durableRequestId,
-        planKey,
-        cost: commerceIntent.intent.cost,
-        commerceIntent,
-        message:
-          'A Previous Purchase For These Exact Terms Is Protected. Verify Purchase Reuses Its Original Request ID.',
-      });
-      const offerConfirmation = vipDiamondOfferConfirmation(expectedAccountId, {
-        plan: planKey,
-        cost: commerceIntent.intent.cost,
-      });
-      if (!offerConfirmation) {
-        throw new Error(
-          'The Reviewed VIP Terms Could Not Be Verified. Review This Purchase Again.'
-        );
-      }
-      captureStoreEvent('diamond_purchase_started', {
-        route: 'vip',
-        product: planKey,
-      });
-      const res = await boundedCommerceFetch('/api/store/purchase-vip-with-diamonds', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${authorization.accessToken}`,
-          'Content-Type': 'application/json',
-          'x-idempotency-key': durableRequestId,
-        },
-        signal: controller.signal,
-        body: JSON.stringify({ plan: planKey, offerConfirmation }),
-      });
-      const data = await res.json().catch(() => null);
-      const confirmedAuthorization = await getVerifiedCheckoutAuthorization(expectedAccountId, {
-        signal: controller.signal,
-      });
-      if (!confirmedAuthorization || !attemptIsCurrent()) {
-        throw new Error(
-          'Your Signed-In Account Changed. The Original Purchase Still Needs Verification.'
-        );
-      }
-      if (!res.ok) {
-        const refusal = classifyVipDiamondPurchaseRefusal(res.status, data, {
-          accountId: expectedAccountId,
-          requestId: durableRequestId,
-        });
-        // The API returns required/current on a shortfall: say the number
-        // rather than a bare failure the member cannot act on.
-        const short =
-          data?.required != null && data?.current != null
-            ? ` You Need ${Number(data.required).toLocaleString()} And Have ${Number(data.current).toLocaleString()}.`
-            : '';
-        const refusalError = new Error(
-          `${data?.error || `Request Failed (${res.status})`}.${short}`
-        );
-        refusalError.definitive = refusal.definitive;
-        refusalError.commerceRefusal = refusal;
-        throw refusalError;
-      }
-      const verifiedPurchase = normalizeVerifiedVipDiamondPurchase(data, {
-        accountId: expectedAccountId,
-        requestId: durableRequestId,
-        plan: planKey,
-        cost: commerceIntent.intent.cost,
-      });
-      if (verifiedPurchase) {
-        const purchaseRead = ++storeProfileReadRef.current;
-        let replayProfile = null;
-        let replayProfileError = null;
-        if (verifiedPurchase.idempotent) {
-          const { data: profile, error: profileError } = await readOwnProfile(supabase, 'is_vip, vip_tier, vip_expires_at, diamonds, diamond_multiplier', { expectId: expectedAccountId });
-          if (!attemptIsCurrent()) return false;
-          if (purchaseRead === storeProfileReadRef.current) replayProfile = profile;
-          replayProfileError =
-            profileError ||
-            (!profile ? new Error('Current Marketplace Profile Was Not Found.') : null);
-        }
-        const recoveryRetired = clearCommerceRequestId({
-          ...commerceIntent,
-          expectedRequestId: durableRequestId,
-        });
-        captureStoreEvent('diamond_purchase_complete', {
-          route: 'vip',
-          product: planKey,
-          diamonds_spent: verifiedPurchase.cost,
-          idempotent: verifiedPurchase.idempotent,
-          recovery_retired: recoveryRetired,
-        });
-        showStoreToast(
-          recoveryRetired && !replayProfileError ? 'success' : 'warning',
-          verifiedPurchase.historical
-            ? replayProfileError
-              ? 'Previous VIP Purchase Verified, But Current Membership Status Could Not Be Refreshed.'
-              : 'Previous VIP Purchase Verified. Its Access Period Has Ended.'
-            : verifiedPurchase.idempotent && replayProfileError
-              ? 'That Purchase Was Already Applied, But Current Membership Status Could Not Be Refreshed.'
-              : recoveryRetired
-                ? verifiedPurchase.duplicate
-                  ? 'That Purchase Was Already Applied. Your Membership Is Active.'
-                  : planKey === 'lifetime'
-                    ? 'Lifetime VIP Is Active. Your Membership Never Expires.'
-                    : `VIP Active. ${verifiedPurchase.daysAdded.toLocaleString()} Days Added.`
-                : 'VIP Was Applied And Your Balance Was Updated, But Secure Purchase Recovery Could Not Be Cleared. Do Not Submit This Purchase Again.'
-        );
-        if (verifiedPurchase.idempotent) {
-          if (replayProfile) {
-            setIsVip(!!replayProfile.is_vip);
-            setVipTier(replayProfile.vip_tier || null);
-            setVipExpiresAt(replayProfile.vip_expires_at || null);
-            if (replayProfile.diamonds != null) {
-              setDiamondBalance(Number(replayProfile.diamonds));
-            }
-            if (replayProfile.diamond_multiplier != null) {
-              setDiamondMultiplier(Number(replayProfile.diamond_multiplier));
-            }
-          }
-        } else {
-          setIsVip(true);
-          setVipTier(verifiedPurchase.tier);
-          setVipExpiresAt(verifiedPurchase.expiresAt);
-          setDiamondBalance(verifiedPurchase.newBalance);
-        }
-        setVipDiamondRecovery((current) =>
-          recoveryRetired && current.requestId === durableRequestId
-            ? EMPTY_COMMERCE_RECOVERY
-            : current
-        );
-        broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
-        broadcastSync(
-          'smarter_poker_diamond_sync',
-          createWalletSyncEnvelope({
-            userId: expectedAccountId,
-            balance: verifiedPurchase.newBalance,
-            action: 'vip_diamond_purchase',
-            tabId: BROADCAST_TAB_ID,
-          })
-        );
-        return true;
-      }
-      showStoreToast(
-        'error',
-        'Purchase Status Is Uncertain. Confirm Again To Verify The Original Purchase.'
-      );
-      return false;
-    } catch (e) {
-      if (!attemptIsCurrent()) return false;
-      const refusal = e?.commerceRefusal;
-      if (
-        e?.definitive === true &&
-        refusal?.responseIsBound === true &&
-        refusal?.code === 'OFFER_PRICE_CHANGED'
-      ) {
-        if (purchaseWasResumed) {
-          showStoreToast(
-            'warning',
-            'An Earlier VIP Purchase Is Still Protected. Verify This Same Purchase To Resolve Its Final Status Before Starting Another.'
-          );
-          return false;
-        }
-        const recoveryRetired = clearCommerceRequestId({
-          ...commerceIntent,
-          expectedRequestId: idempotencyKey,
-        });
-        if (recoveryRetired) {
-          setPendingSpend(null);
-          setVipDiamondRecovery(EMPTY_COMMERCE_RECOVERY);
-          showStoreToast('error', 'The VIP Price Changed. Reloading The Current Plans For Review.');
-          router.reload();
-        } else {
-          showStoreToast(
-            'warning',
-            'The VIP Price Changed, But Secure Purchase Recovery Could Not Be Cleared. Verify The Protected Purchase Before Trying Again.'
-          );
-        }
-        return false;
-      }
-      captureStoreEvent('diamond_purchase_failed', { route: 'vip', product: planKey });
-      showStoreToast('error', e.message);
-      return false;
-    } finally {
-      if (vipDiamondAbortRef.current === controller) {
-        vipDiamondAbortRef.current = null;
-        setStoreProcessing(false);
-      }
-    }
-  };
 
   /** Stripe Checkout for recurring and one-time card plans. */
   const startStripeCheckout = async (plan, resume = null, options = null) => {
@@ -3897,38 +3505,6 @@ export default function DiamondStorePage({
       : selectedVIP === 'vip-yearly'
         ? VIP_MEMBERSHIP.yearly
         : VIP_MEMBERSHIP.monthly;
-  useEffect(() => {
-    const purchaseTerms = vipDiamondCommerceIntent(selectedVIPPlan, committedStoreAccountId);
-    if (!purchaseTerms || selectedVIPPlan?.diamondCheckoutReady !== true) {
-      setVipDiamondRecovery(EMPTY_COMMERCE_RECOVERY);
-      return;
-    }
-    const { planKey, cost, commerceIntent } = purchaseTerms;
-    try {
-      const recovery = inspectCommerceRequestRecovery(commerceIntent);
-      setVipDiamondRecovery({
-        ...recovery,
-        planKey,
-        cost,
-        commerceIntent,
-        message:
-          recovery.status === 'terms-changed'
-            ? PROTECTED_TERMS_CHANGED_MESSAGE
-            : recovery.status === 'recoverable'
-              ? 'A Previous Purchase For These Exact Terms Is Protected. Verify Purchase Reuses Its Original Request ID Even If Your Current Balance Or VIP Status Changed.'
-              : null,
-      });
-    } catch (error) {
-      setVipDiamondRecovery({
-        status: 'unavailable',
-        requestId: null,
-        planKey,
-        cost,
-        commerceIntent,
-        message: error?.message || 'Secure Purchase Recovery Is Unavailable In This Browser.',
-      });
-    }
-  }, [committedStoreAccountId, selectedVIP, selectedVIPPlan]);
 
   useEffect(() => {
     if (!clubShopSnapshotOwned || !committedStoreAccountId || !clubShopClubId) {
@@ -4007,12 +3583,6 @@ export default function DiamondStorePage({
   const selectedComeback = selectedVIPPlan?.interval === 'month' && comebackAvailable;
   const selectedVipIntro = selectedVIPPlan?.interval === 'month' && vipIntro.display;
   const rewardsVipIntroState = vipIntro.display ? 'intro' : vipIntro.reason === VIP_INTRO_VERIFY_REASON ? 'verify' : 'regular';
-  const selectedVipHasExactRecovery =
-    vipDiamondRecovery.status === 'recoverable' &&
-    vipDiamondRecovery.planKey === vipDiamondPlanKey(selectedVIPPlan);
-  const vipRecoveryBlocksPurchase = ['terms-changed', 'terms-unavailable', 'unavailable'].includes(
-    vipDiamondRecovery.status
-  );
   const vipCardReady = selectedVIPPlan?.cardCheckoutReady === true;
   const warnSavedCard = selectedVipIntro && changeCard?.owner === committedStoreAccountId;
   const vipSubscribeLabel = warnSavedCard ? 'Continue With A Different Card' : vipCardReady
@@ -4022,9 +3592,7 @@ export default function DiamondStorePage({
         ? `Subscribe With Card: $1 First Month, Then $${formatStoreUsd(selectedVIPPlan?.price || 20)}/Month`
         : selectedComeback ? 'Subscribe With Card: $10 First Month, Then $20/Month'
         : `Subscribe With Card: $${formatStoreUsd(selectedVIPPlan?.price || 20)}/${selectedVIPPlan?.interval === 'year' ? 'Year' : 'Month'}`
-    : selectedVipHasExactRecovery
-      ? 'Verify Purchase'
-      : `Lifetime VIP Is Bought With Diamonds: ${Math.round(Number(selectedVIPPlan?.price || 0) * 100).toLocaleString()}`;
+    : 'Card Checkout Is Not Available For This Plan';
   /* Presentation only: the same label, lettered on two lines of the plate.
      The accessible name stays the full single-line label. */
   const vipSubscribeLabelParts = (() => {
@@ -4056,9 +3624,8 @@ export default function DiamondStorePage({
   const vipWallBlocked = VIP_MEMBERSHIP.monthly.cardCheckoutReady !== true || Boolean(vipTermRunningUntil) || vipTier === 'lifetime';
   const vipPrimaryBlocked =
     (Boolean(vipTermRunningUntil) && vipCardReady && !lifetimeSelected) ||
-    vipRecoveryBlocksPurchase ||
-    (vipCardReady && selectedVipHasExactRecovery) ||
-    (vipTier === 'lifetime' && (vipCardReady || !selectedVipHasExactRecovery));
+    !vipCardReady ||
+    vipTier === 'lifetime';
 
   const clubShopBuyArt = clubShopBuyTarget ? resolveClubShopProductArt(clubShopBuyTarget) : null;
 
@@ -4290,7 +3857,7 @@ export default function DiamondStorePage({
                         <p>{vipTier === 'lifetime'
                           ? 'Your Lifetime Access Never Expires. Every VIP Plan Is Already Included.'
                           : vipExpiresAt
-                            ? `Your Access Runs Until ${new Date(vipExpiresAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}. Diamond Terms Extend Your Existing Access. Manage Card Renewals Below.`
+                            ? `Your Access Runs Until ${new Date(vipExpiresAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}. Manage Card Renewals Below.`
                             : 'Your VIP Benefits Are Active. Review Your Membership Before Buying Another Term.'}</p>
                       </div>
                       <Link href="/hub/vip-membership/manage" className={vipStyles.action}>Manage My VIP</Link>
@@ -4307,8 +3874,8 @@ export default function DiamondStorePage({
 
                   {!vipProduct?.gift && !(vipWallHasCard && !vipProduct) && <section id="vip-plans" className={vipStyles.purchase} aria-labelledby="vip-plan-title">
                     <div className={vipStyles.sectionHeading}>
-                      <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month With 500 Diamonds + 25 Chips, Then $20/Month' : selectedComeback ? 'Monthly VIP: $10 First Month, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Choose Your VIP Membership'}</h2>
-                      <p>{vipProduct ? vipMembershipTerms(vipProduct.plan) : 'Monthly Flexibility, A Year Of Access, Or Lifetime Membership.'}</p>
+                      <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month With 500 Diamonds + 25 Chips, Then $20/Month' : selectedComeback ? 'Monthly VIP: $10 First Month, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Pick Monthly, Yearly Or Lifetime'}</h2>
+                      <p>{vipProduct ? vipMembershipTerms(vipProduct.plan) : 'Every Plan Opens The Same Wall.'}</p>
                     </div>
                     {!vipProduct && <>
                     <div className={vipStyles.plans} role="region" aria-label="VIP Membership Plans">
@@ -4316,13 +3883,14 @@ export default function DiamondStorePage({
                       <VIPCard plan={VIP_MEMBERSHIP.yearly} isSelected={selectedVIP === 'vip-yearly'} onSelect={setSelectedVIP} />
                       <VIPCard plan={VIP_MEMBERSHIP.lifetime} isSelected={selectedVIP === 'vip-lifetime'} onSelect={setSelectedVIP} />
                     </div>
-                    <p className={vipStyles.termsNote}><span>{vipMembershipTerms('monthly')}</span> <span>{vipMembershipTerms('yearly')}</span> <span>{vipMembershipTerms('lifetime')}</span></p>
                     <nav className={vipStyles.tools} aria-label="Individual VIP Membership Pages">
                       {Object.entries(VIP_TERMS).map(([plan, term]) => <Link key={plan} href={vipProductPath(plan)} className={vipStyles.action}>{term.label} VIP Details</Link>)}
                     </nav>
                     </>}
-                    <div className={vipStyles.checkout}>
-                      <div className={vipStyles.selectedTerm} aria-live="polite" aria-atomic="true">
+                    {/* On the VIP page the wall states the price and its terms, and each card its
+                        own; the page says neither a third time. A plan's own page has no wall offer. */}
+                    <div className={`${vipStyles.checkout} ${vipProduct ? '' : vipStyles.pickerCheckout}`}>
+                      {vipProduct && <div className={vipStyles.selectedTerm} aria-live="polite" aria-atomic="true">
                         <strong>Your Plan: {marketplaceCopy(selectedVIPPlan.name)}</strong>
                         {/* The price this account pays for the selected plan, as one readout,
                             with its renewal terms as the line under the figure. */}
@@ -4337,13 +3905,13 @@ export default function DiamondStorePage({
                         {selectedVIP === 'vip-yearly' && VIP_MEMBERSHIP.yearly.savings > 0 && (
                           <span className={vipStyles.savings}>Save ${formatStoreUsd(VIP_MEMBERSHIP.yearly.savings)} A Year Compared With Monthly.</span>
                         )}
-                      </div>
-                      {selectedVipIntro && (
+                      </div>}
+                      {vipProduct && selectedVipIntro && (
                         <p className={vipStyles.termsNote}>
                           {VIP_SIGNUP_PROMO_COPY.paymentLimit} {VIP_SIGNUP_PROMO_COPY.offerChipsNote}
                         </p>
                       )}
-                      {selectedVipIntro &&
+                      {vipProduct && selectedVipIntro &&
                         vipIntro.bankrollChallenge?.requiresTargetIncreaseConfirmation === true && (
                           <p
                             className={vipStyles.termsNote}
@@ -4370,46 +3938,9 @@ export default function DiamondStorePage({
                             ? <><span>{vipSubscribeLabelParts.main}</span><span className={vipStyles.actionSub}>{vipSubscribeLabelParts.sub}</span></>
                             : vipSubscribeLabelParts.main}
                         </button>
-                        {selectedVIPPlan && vipCardReady && (() => {
-                          const cost = Math.round(Number(selectedVIPPlan.price) * 100);
-                          const known = diamondBalance != null;
-                          const short = known ? cost - diamondBalance : 0;
-                          const canAfford = vipTier !== 'lifetime' && (!known || short <= 0);
-                          const hasExactRecovery = selectedVipHasExactRecovery;
-                          const canOpenDiamondReview = !vipRecoveryBlocksPurchase && (hasExactRecovery || canAfford);
-                          return (
-                            <>
-                              <button type="button" className={vipStyles.action}
-                                disabled={isProcessing || !canOpenDiamondReview}
-                                onClick={() => {
-                                  if (!getAuthUser()?.id) {
-                                    router.push(vipSignInHref(selectedVIP, vipProduct ? vipProductPath(vipProduct.plan) : null));
-                                    return;
-                                  }
-                                  openVipDiamondReview(selectedVIPPlan, {
-                                    freshAllowed: canAfford,
-                                    freshBlockedMessage: vipTier === 'lifetime'
-                                      ? 'Lifetime VIP Already Includes This Membership.'
-                                      : 'Your Verified Diamond Balance Cannot Fund This Purchase.',
-                                  });
-                                }}>
-                                {hasExactRecovery ? 'Verify Purchase' : `Pay With Diamonds Instead: ${Number(cost).toLocaleString()}`}
-                              </button>
-                              <p className={vipStyles.paymentNote}>{hasExactRecovery
-                                ? 'This Reuses The Protected Request For These Exact VIP Terms.'
-                                : vipTier === 'lifetime'
-                                  ? 'Lifetime VIP Already Includes This Membership.'
-                                  : !known
-                                    ? 'Sign In To Continue To Secure Checkout Or Pay With Diamonds.'
-                                    : canAfford
-                                      ? `You Have ${Number(diamondBalance).toLocaleString()} Diamonds.`
-                                      : `You Have ${Number(diamondBalance).toLocaleString()} And Need ${Number(short).toLocaleString()} More.`}</p>
-                            </>
-                          );
-                        })()}
+                        {!vipProduct && selectedVIP !== 'vip-monthly' && <p className={vipStyles.paymentNote}>{vipMembershipTerms(selectedVIPPlan.oneTime ? 'lifetime' : 'yearly')}</p>}
                       </div>
                     </div>
-                    {vipDiamondRecovery.message && <p role={vipDiamondRecovery.status === 'recoverable' ? 'status' : 'alert'} className={vipStyles.recovery}>{marketplaceCopy(vipDiamondRecovery.message)}</p>}
                     <nav aria-label="VIP Membership Tools" className={vipStyles.tools}>
                       <Link href="/hub/vip-membership/compare" className={vipStyles.action}>Compare Every VIP Plan</Link>
                       <Link href="/hub/vip-membership/manage" className={vipStyles.action}>Open VIP Command Center</Link>
@@ -4555,126 +4086,6 @@ export default function DiamondStorePage({
                       </div>
                     )}
 
-                  {pendingSpend && (
-                    <div
-                      onClick={() => !isProcessing && setPendingSpend(null)}
-                      className={shellStyles.dialogBackdrop}
-                      style={{
-                        position: 'fixed',
-                        inset: 0,
-                        background: 'rgba(4, 13, 24, 0.82)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: 'max(20px, env(safe-area-inset-top, 0px)) 20px max(20px, env(safe-area-inset-bottom, 0px))',
-                        zIndex: 10120,
-                      }}
-                    >
-                      <div
-                        ref={pendingSpendDialogRef}
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="vip-spend-dialog-title"
-                        aria-describedby="vip-spend-dialog-description"
-                        tabIndex={-1}
-                        onClick={(e) => e.stopPropagation()}
-                        className={`${shellStyles.dialogPanel} ${vipStyles.spendDialog}`}
-                        style={{
-                          ...SD_PANEL,
-                          padding: '22px 20px',
-                          maxWidth: 420,
-                          width: '100%',
-                        }}
-                      >
-                        <h4
-                          id="vip-spend-dialog-title"
-                          style={{ margin: 0, fontSize: 17, fontWeight: 700, color: SD_TEXT }}
-                        >
-                          {marketplaceCopy(pendingSpend.title)}
-                        </h4>
-                        <p
-                          id="vip-spend-dialog-description"
-                          style={{
-                            margin: '10px 0 0',
-                            fontSize: 14,
-                            lineHeight: 1.6,
-                            color: SD_SILVER,
-                          }}
-                        >
-                          {marketplaceCopy(pendingSpend.detail)}
-                        </p>
-                        <div
-                          style={{
-                            margin: '14px 0 18px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 8,
-                            fontSize: 20,
-                            fontWeight: 700,
-                            color: SD_CYAN,
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          {Number(pendingSpend.cost).toLocaleString()} Diamonds
-                        </div>
-                        <div className={shellStyles.dialogActions}>
-                          <button
-                            type="button"
-                            className={shellStyles.dialogSecondaryAction}
-                            disabled={isProcessing}
-                            onClick={() => setPendingSpend(null)}
-                            style={{
-                              ...styles.paintedSecondaryAction,
-                              ...SD_CONTROL,
-                              flex: 1,
-                              padding: '11px 0',
-                              fontSize: 15,
-                              fontWeight: 600,
-                              cursor: isProcessing ? 'not-allowed' : 'pointer',
-                            }}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            className={shellStyles.dialogPrimaryAction}
-                            disabled={isProcessing}
-                            onClick={async () => {
-                              // One kind of spend since the Daily Pass was
-                              // retired: a plan bought with diamonds.
-                              const spend = pendingSpend;
-                              const applied = await runDiamondPlanPurchase(
-                                spend.planKey,
-                                spend.idempotencyKey,
-                                spend.commerceIntent,
-                                spend.purchaseWasResumed
-                              );
-                              // Keep the same operation identity through an
-                              // ambiguous response or retryable failure.
-                              if (applied) setPendingSpend(null);
-                            }}
-                            style={{
-                              ...styles.paintedPrimaryAction,
-                              ...SD_ACTIVE,
-                              flex: 1,
-                              padding: '11px 0',
-                              fontSize: 15,
-                              fontWeight: 700,
-                              cursor: isProcessing ? 'wait' : 'pointer',
-                            }}
-                          >
-                            {isProcessing
-                              ? pendingSpend.purchaseWasResumed
-                                ? 'Verifying...'
-                                : 'Processing...'
-                              : pendingSpend.purchaseWasResumed
-                                ? 'Verify Purchase'
-                                : 'Confirm'}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  )}
 
 
                   {vipProduct && <VipWallList lifetime={lifetimeSelected} />}

@@ -378,27 +378,6 @@ export function merchandiseDiamondOfferConfirmation(accountIdValue, rawLines) {
   });
 }
 
-/** Build the exact account-bound VIP terms reviewed before a Diamond debit. */
-export function vipDiamondOfferConfirmation(accountIdValue, rawPlan) {
-  const accountId = verifiedAccountId(accountIdValue);
-  if (!accountId || !rawPlan || typeof rawPlan !== 'object' || Array.isArray(rawPlan)) return null;
-  const plan = String(rawPlan.plan || rawPlan.planKey || rawPlan.id || '')
-    .replace(/^vip-/, '')
-    .toLowerCase();
-  const cost = exactPositiveDiamondAmount(
-    rawPlan.cost ?? rawPlan.priceDiamonds ?? rawPlan.price_diamonds
-  );
-  if (!['monthly', 'yearly', 'lifetime'].includes(plan) || cost === null) return null;
-  return Object.freeze({
-    version: 1,
-    accountId,
-    type: 'vip_diamonds',
-    currency: 'diamonds',
-    plan,
-    cost,
-  });
-}
-
 export function checkoutRequestReplacementRequired(error) {
   return CHECKOUT_REQUEST_REPLACEMENT_CODES.has(String(error?.code || ''));
 }

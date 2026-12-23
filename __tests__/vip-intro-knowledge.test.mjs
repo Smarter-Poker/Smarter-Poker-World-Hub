@@ -52,8 +52,10 @@ test('the help assistants know the real VIP prices and terms', async () => {
     );
     assert.match(source, /\$200/, `${name}: yearly price`);
     assert.match(source, /\$500/, `${name}: lifetime price`);
-    assert.match(source, /2,000 Diamonds/, `${name}: diamond month`);
-    assert.match(source, /no first-month discount/i, `${name}: no diamond discount`);
+    // VIP is bought with money only (Dan, 2026-12-22): every assistant says
+    // Diamonds do not buy VIP, and none quotes a Diamond price for a term.
+    assert.match(source, /VIP cannot be bought with Diamonds|Not available\. VIP (is paid by card only|cannot be bought with Diamonds)/i, `${name}: no diamond VIP`);
+    assert.doesNotMatch(source, /Diamond-funded month|2,000 Diamonds (for|with) |a 30-day month is 2,000 Diamonds|year is 20,000 Diamonds|Lifetime is 50,000 Diamonds|Card Or 50,000 Diamonds/i, `${name}: no diamond VIP price`);
     assert.match(source, /cancel anytime/i, `${name}: cancel`);
     assert.match(source, /starts with the first full-price renewal/i, `${name}: stipend`);
     // Dan, 2026-12-14: the $1 month carries 500 Diamonds + 25 Chips, every paid
@@ -95,6 +97,7 @@ test('code comments and setup notes no longer state a retired VIP price', async 
   assert.doesNotMatch(runbook, /\$19\.99 \/ month|\$199\.99 \/ year/);
   assert.match(rewards, /VIP = \$20\/mo \(\$200\/yr, \$500 lifetime\)/);
   assert.doesNotMatch(rewards, /\$19\.99|\$199\.99|1,999/);
-  assert.match(diamonds, /\/\/ \$20 -> 2000, \$200 -> 20000, \$500 -> 50000/);
+  // The Diamond route is retired (2026-12-22) and states no Diamond price as current.
+  assert.match(diamonds, /RETIRED 2026-12-22\. VIP IS BOUGHT WITH MONEY ONLY/);
   assert.match(catalog, /CURRENT PRICES \(whole dollars/);
 });

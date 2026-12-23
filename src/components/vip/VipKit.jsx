@@ -34,7 +34,6 @@ import { SD_HEADER_HELP_ICON } from '../smarterdesign/headerHelp';
 export const VIP_SEAL_SRC = '/images/smarterdesign/headers/vip-seal.webp';
 export const VIP_CREST_SRC = '/images/smarterdesign/headers/vip-crest.webp';
 export const VIP_SCENE_SRC = '/images/smarterdesign/headers/vip-scene.webp';
-export const VIP_DIAMOND_MONTH_LINE = 'Or 2,000 Diamonds For 30 Days';
 
 const cx = (...names) => names.filter(Boolean).join(' ');
 
@@ -283,7 +282,6 @@ export function VipUpgradePrompt({
   copy = 'One Membership Across Smarter.Poker And Club Arena.',
   heading: Heading = 'h3',
   onNavigate,
-  showDiamondLine = false,
   className = '',
   children,
 }) {
@@ -311,7 +309,6 @@ export function VipUpgradePrompt({
         </div>
       </div>
       <VipIntroPrice accountId={accountId} enabled={enabled} compact />
-      {showDiamondLine && <p className={styles.diamondLine}>{VIP_DIAMOND_MONTH_LINE}</p>}
       <VipWallRows onNavigate={onNavigate} />
       <VipMonthlyCta accountId={accountId} enabled={enabled} onNavigate={onNavigate} />
       {children}
@@ -332,7 +329,7 @@ export function VipCrest({ className = '' }) {
  * One plan as one framed panel: crest and name, the price readout, the
  * Diamond route as its own line, what the plan includes, one action.
  */
-export function VipPlanPanel({ name, heading: Heading = 'h2', price, diamondLine, perks = [], action, featured = false, className = '' }) {
+export function VipPlanPanel({ name, heading: Heading = 'h2', price, perks = [], action, featured = false, className = '' }) {
   return (
     <section className={cx(styles.kit, styles.frame, styles.planPanel, featured && styles.planFeatured, className)}>
       <div className={styles.planHead}>
@@ -340,7 +337,6 @@ export function VipPlanPanel({ name, heading: Heading = 'h2', price, diamondLine
         <Heading className={styles.planName}>{name}</Heading>
       </div>
       {price}
-      {diamondLine && <p className={styles.diamondLine}>{diamondLine}</p>}
       {perks.length > 0 && (
         <ul className={styles.checks}>
           {perks.map((perk) => <li key={perk}>{perk}</li>)}

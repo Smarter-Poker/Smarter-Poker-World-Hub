@@ -171,9 +171,9 @@ const VIP_SUBSCRIPTION_PLANS = {
     label: 'Smarter.Poker VIP - Yearly',
   },
   /* LIFETIME IS NOT IN THIS TABLE ON PURPOSE.
-       Dan set it at $500 on 2026-09-05 and it is buyable today - with diamonds,
-       through /api/store/purchase-vip-with-diamonds, which the storefront
-       offers. It is absent HERE because a lifetime purchase is one payment, not
+       Dan set it at $500 on 2026-09-05. (It was once also sold for Diamonds;
+       that route is retired: VIP is bought with money only, 2026-12-22.) It
+       is absent HERE because a lifetime purchase is one payment, not
        a subscription: `mode` at the session build below is `type === 
        'subscription' ? 'subscription' : 'payment'`, prepareCheckout refuses a
        price with no `.recurring`, and handleCheckoutCompleted in
