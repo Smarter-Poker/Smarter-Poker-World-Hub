@@ -621,7 +621,7 @@ const VIP_FAQ = [
   },
   {
     q: 'What Are My Options For Getting VIP?',
-    a: 'Three Terms. Monthly Is $20 Or 2,000 Diamonds. Yearly Is $200 Or 20,000 Diamonds, Which Works Out To Roughly Two Months Free. Lifetime Is $500 Or 50,000 Diamonds And Never Expires. The Rate Is Always 100 Diamonds Per Dollar.',
+    a: 'Three Terms. Monthly Is $20 A Month. Yearly Is $200, Which Works Out To Roughly Two Months Free. Lifetime Is $500 Once And Never Expires. Every Term Is Paid By Card.',
   },
   {
     q: 'What Happens When My VIP Expires?',
@@ -3875,7 +3875,7 @@ export default function DiamondStorePage({
                   {!vipProduct?.gift && !(vipWallHasCard && !vipProduct) && <section id="vip-plans" className={vipStyles.purchase} aria-labelledby="vip-plan-title">
                     <div className={vipStyles.sectionHeading}>
                       <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month With 500 Diamonds + 25 Chips, Then $20/Month' : selectedComeback ? 'Monthly VIP: $10 First Month, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Pick Monthly, Yearly Or Lifetime'}</h2>
-                      <p>{vipProduct ? vipMembershipTerms(vipProduct.plan) : 'Every Plan Opens The Same Wall.'}</p>
+                      <p>{vipProduct ? vipMembershipTerms(vipProduct.plan) : 'Cancel Monthly Or Yearly Anytime. Lifetime Never Renews.'}</p>
                     </div>
                     {!vipProduct && <>
                     <div className={vipStyles.plans} role="region" aria-label="VIP Membership Plans">

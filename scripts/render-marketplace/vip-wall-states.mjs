@@ -56,6 +56,10 @@ for (const width of opts.widths) {
     const want = s.name.replace('-', '_');
     await page.waitForSelector(`[data-vip-wall-state="${want}"]`, { timeout: 60000 }).catch(() => problems.push(`state ${want} never appeared`));
     await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+    const file = `${opts.out}/${s.name}-${phone ? 'phone' : 'desktop'}`;
+    // The first screen as a player meets it, bars and all, then the whole page.
+    await settleForShot(page, { fullPage: false });
+    await page.screenshot({ path: `${file}-top.png` });
     await settleForShot(page);
     const overflow = await page.evaluate(() => {
       const wide = document.documentElement.clientWidth;
@@ -63,7 +67,7 @@ for (const width of opts.widths) {
         .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.right > wide + 1 || r.left < -1 || (!String(el.className).includes('srOnly') && el.children.length === 0 && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline')); })
         .slice(0, 6).map((el) => `${el.tagName}.${String(el.className).slice(0, 40)} "${(el.textContent || '').slice(0, 30)}"`);
     });
-    await page.screenshot({ path: `${opts.out}/${s.name}-${phone ? 'phone' : 'desktop'}.png`, fullPage: true, timeout: 60000 });
+    await page.screenshot({ path: `${file}.png`, fullPage: true, timeout: 60000 });
     console.log(s.name, width, problems.length ? problems : 'ok', overflow.length ? overflow : 'no overflow');
     await ctx.close();
   }

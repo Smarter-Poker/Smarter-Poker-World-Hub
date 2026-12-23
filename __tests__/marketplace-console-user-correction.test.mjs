@@ -218,7 +218,8 @@ test('VIP choices use silver crown details with live text and selected plan sema
 
   assert.match(vipSource, /className=\{styles\.vipCardCrown\} aria-hidden="true"/);
   assert.match(vipSource, /className=\{styles\.vipPlanName\}/);
-  assert.match(vipSource, /className=\{styles\.vipDiamondPrice\}/);
+  // VIP is bought with money only (2026-12-22): the card prints no Diamond price.
+  assert.doesNotMatch(vipSource, /vipDiamondPrice|Or [\s\S]{0,60}Diamonds/);
   assert.match(vipSource, /onClick=\{\(\) => onSelect\(plan\.id\)\}/);
   assert.match(vipSource, /aria-pressed=\{isSelected\}/);
   assert.doesNotMatch(vipSource, /MarketplaceConsoleVipPlanCard|<Gem|<Crown/);

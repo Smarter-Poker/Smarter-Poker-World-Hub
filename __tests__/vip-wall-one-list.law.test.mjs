@@ -16,7 +16,7 @@ import test from 'node:test';
 import { VIP_MONTHLY_ALLOWANCES } from '../src/data/vipMonthlyAllowances.js';
 import {
   VIP_PROMPT_ROW_IDS, VIP_WALL_DAY_PASSES, VIP_WALL_GROUPS, VIP_WALL_ROWS, VIP_WALL_TRIVIA_ENTRY,
-  vipWallHighlights, vipWallPrices, visibleVipWall, visibleVipWallRows,
+  vipWallGateRowIds, vipWallHighlights, vipWallPrices, visibleVipWall, visibleVipWallRows,
 } from '../src/data/vipWall.js';
 import {
   resolveVipWallState, trialDaysLeft, vipSavings, vipUsageMeters,
@@ -33,6 +33,7 @@ const SURFACES = [
   'src/components/vip/VipKit.jsx',
   'src/components/ui/VIPGateModal.js',
   'src/components/gates/OutOfDiamondsModal.jsx',
+  'src/components/gates/FeatureGatePopup.jsx',
   'src/data/diamondStoreData.js',
   'pages/hub/diamond-store.js',
 ];
@@ -45,6 +46,15 @@ test('the page, the prompts and the store read the same rows', () => {
   assert.match(read('src/data/diamondStoreData.js'), /return visibleVipWallRows\(/);
   assert.match(read('pages/hub/diamond-store.js'), /<VipWall\b/);
   assert.match(read('pages/api/store/vip-wall.js'), /groups: visibleVipWall\(\{ prices \}\)/);
+  const gate = read('src/components/gates/FeatureGatePopup.jsx');
+  assert.match(gate, /<VipWallRows ids=\{vipWallGateRowIds\(featureKey\)\}/);
+  assert.doesNotMatch(gate, /gold|#ffd700|#c9a227/i);
+  // Each gate opens on its own row.
+  for (const key of Object.keys(VIP_WALL_DAY_PASSES)) {
+    const [first] = vipWallHighlights(vipWallGateRowIds(key));
+    assert.equal(first.id, VIP_WALL_ROWS.find((row) => row.gate === key)?.id, key);
+  }
+  assert.deepEqual(vipWallGateRowIds('trivia_pvp'), ['monthly-diamonds', 'rabbit-hunt']);
   // No surface keeps its own words for a perk.
   for (const path of SURFACES) {
     assert.doesNotMatch(code(path), /VIP_BENEFITS|VIP_WALL_ROWS|(?:title|label): ['"`](?:Rabbit Hunt|Time Bank|Throwables|Offline Protection|Card Squeeze)/, path);
@@ -77,7 +87,7 @@ test('allowances come from the one copy and prices from the server', () => {
   for (const key of ['rabbitHunts', 'timeBanks', 'throwables', 'timeBankSecondsPerUse']) {
     assert.ok(source.includes(`VIP_MONTHLY_ALLOWANCES.${key}`), key);
   }
-  for (const path of [WALL, ...SURFACES.slice(0, 4), 'src/lib/store/vipWallState.mjs', 'src/lib/store/vipWallUsage.mjs']) {
+  for (const path of [WALL, ...SURFACES.slice(0, 5), 'src/lib/store/vipWallState.mjs', 'src/lib/store/vipWallUsage.mjs']) {
     assert.doesNotMatch(code(path), /['"`>]\s*(?:500|200|4,?000)\s+(?:A Month|Rabbit|Time Bank|Throwable|Left|Used)/i, path);
   }
   // A re-price in the database changes the wall with no release.
@@ -192,4 +202,17 @@ test('the renewal terms stand beside the button and the $1 is one size', () => {
   assert.match(wall, /terms: VIP_SIGNUP_PROMO_COPY\.renewalDisclosure/);
   assert.match(read('src/components/vip/VipKit.jsx'), /amount: '\$1', unit: 'First Month'[^}]*uniform: true/);
   assert.match(read('src/components/store/StoreCards.js'), /intro \|\| comeback \? styles\.vipPriceOneSize/);
+});
+
+test('nothing prices VIP in Diamonds', () => {
+  for (const path of ['pages/hub/diamond-store.js', 'pages/hub/vip-membership/compare.js', 'src/components/store/StoreCards.js',
+    'src/components/store/VipGifts.jsx', 'src/components/vip/VipKit.jsx', 'src/lib/store/vipStructuredData.mjs']) {
+    assert.doesNotMatch(code(path), /(?:20,000|50,000|\$20 Or 2,000) Diamonds|Diamonds For (?:30|365) Days|Card Or (?:With )?Diamonds|Pay With Diamonds Instead|Diamond (?:Term|Purchase Adds)/, path);
+  }
+});
+
+test('the $1 terms are said by the wall and the plan card, not by a third panel', () => {
+  const store = read('pages/hub/diamond-store.js');
+  assert.match(store, /\{vipProduct && <div className=\{vipStyles\.selectedTerm\}/);
+  assert.match(store, /\{vipProduct && selectedVipIntro && \(/);
 });

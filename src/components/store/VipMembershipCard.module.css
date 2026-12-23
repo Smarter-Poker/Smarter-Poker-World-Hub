@@ -52,21 +52,11 @@
 }
 .vipPriceRow > span { color: #f2f7ff; font: 700 19px/1.1 var(--vc-type); text-shadow: 0 2px 3px #000; }
 .vipPlanDetail { color: #bdd0e2; font: 600 13px/1.35 var(--font-inter), Arial, sans-serif; }
-.vipDiamondPrice {
-  width: 100%;
-  margin-top: 4px;
-  padding-top: 9px;
-  border-top: 1px solid #34506c;
-  color: #86daff;
-  font: 600 13px/1.3 var(--font-inter), Arial, sans-serif;
-}
 .vipSelection { display: inline-flex; align-items: center; gap: 8px; min-height: 22px; color: #bdd0e2; font: 700 13px/1 var(--vc-type); letter-spacing: 0.06em; }
 .vipSelection::before { content: ''; width: 14px; height: 14px; border: 2px solid #8fa9c0; background: #020812; }
 .vipCardSelected .vipSelection,
 .vipCardSelected .vipPlanDetail,
-.vipCardSelected .vipDiamondPrice,
 .vipCardSelected .vipOfferTag { color: #f2f7ff; }
-.vipCardSelected .vipDiamondPrice { border-top-color: #8fc4f5; }
 .vipCardSelected .vipSelection::before { border-color: #f2f7ff; background: #f2f7ff; box-shadow: inset 0 0 0 3px #07377e; }
 .vipCard:focus-visible { outline: 2px solid #9ee3ff !important; outline-offset: 3px !important; }
 .vipCard:active { transform: translateY(1px); filter: brightness(.89); }
@@ -80,8 +70,7 @@
   .vipOfferTag { grid-column: 1 / -1; justify-self: start; }
   .vipPriceRow { grid-column: 1 / -1; justify-content: flex-start; }
   .vipPriceRow strong { font-size: 52px; }
-  .vipPlanDetail, .vipDiamondPrice { grid-column: 1 / -1; }
-  .vipDiamondPrice { margin-top: 2px; }
+  .vipPlanDetail { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { .vipCard:active { transform: none; } }
 

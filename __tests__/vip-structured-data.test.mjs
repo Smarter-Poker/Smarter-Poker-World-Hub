@@ -93,7 +93,9 @@ test('server page owns the graph, escapes script text, and public terms are not 
   const gifts = read('src/components/store/VipGifts.jsx');
   assert.ok(gifts.indexOf('VIP Gift Card Prices And Terms') < gifts.indexOf('{!accountId ?'));
   assert.match(gifts, /vipGiftTerms\(key\)/);
-  assert.match(store, /vipMembershipTerms\('monthly'\)/);
+  // Each plan card states its own terms, and the picked plan states them again beside its button.
+  assert.match(store, /vipMembershipTerms\(selectedVIPPlan\.oneTime \? 'lifetime' : 'yearly'\)/);
+  assert.match(read('src/components/store/StoreCards.js'), /\/Month\. Cancel Anytime\./);
   for (const key of Object.keys(catalog)) assert.ok(vipMembershipTerms(key).length > 20);
 });
 test('regressions execute in marketplace build checks and are included in Vercel source', () => {
@@ -171,7 +173,7 @@ test('organic search copy distinguishes all six offers while preserving authorit
     assert.ok(copy.title.length < 70);
     assert.ok(copy.description.length < 200);
     assert.ok(copy.description.includes(`$${String(catalog[plan].price)}`));
-    assert.ok(copy.description.includes(Math.round(catalog[plan].price * 100).toLocaleString('en-US')));
+    assert.doesNotMatch(copy.description, /Or [\d,]+ Diamonds|Diamond Term/);
     assert.equal(copy.terms, gift ? vipGiftTerms(plan) : vipMembershipTerms(plan));
     assert.equal(copy.faqs[0].a, copy.terms);
     assert.equal(copy.faqs.length, 3);
@@ -187,7 +189,6 @@ test('organic search copy distinguishes all six offers while preserving authorit
   for (const gift of [false, true]) {
     const copy = vipProductContent(changed, 'monthly', gift);
     assert.ok(copy.description.includes('$24'));
-    assert.ok(copy.description.includes('2,400'));
     assert.equal(copy.description.includes('$19.99'), false);
   }
   assert.equal(vipProductContent(catalog, 'daily'), null);

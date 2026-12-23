@@ -49,11 +49,6 @@ export function VIPCard({ plan, isSelected, onSelect, introOffer = false, comeba
           <span>{intro || comeback ? 'First Month' : term}</span>
         </span>
         <span className={styles.vipPlanDetail}>{lifetime ? 'Never Expires. No Renewal.' : plan.interval === 'year' ? 'A Full Year Of VIP. Cancel Anytime.' : intro ? `Includes 500 Diamonds + 25 Chips. Then ${regularPrice}/Month. Cancel Anytime.` : comeback ? `Then ${regularPrice}/Month. Cancel Anytime.` : 'Flexible Monthly Access. Cancel Anytime.'}</span>
-        {/* The Diamond route is its own price for its own term, never a
-            conversion of the Card price above it. */}
-        <span className={styles.vipDiamondPrice}>
-          Or {Math.round((Number(plan.price) || 0) * 100).toLocaleString()} Diamonds {lifetime ? 'Once' : plan.interval === 'year' ? 'For 365 Days' : 'For 30 Days'}
-        </span>
       </span>
       <span className={styles.vipSelection} aria-hidden="true">{isSelected ? 'Selected' : 'Select'}</span>
     </button>

@@ -7,7 +7,7 @@ rows inside the upgrade prompts. Nothing tied them to the game, so they sold emo
 delivers, and left out the card squeeze.
 
 **Now.** `src/data/vipWall.js` is the only list. Each row has a group, a label, what VIP gets, what it costs without
-VIP, and `live`. The VIP page, the store, Compare, the upgrade prompt, the VIP gate and the out-of-diamonds prompt read
+VIP, and `live`. The VIP page, the store, Compare, the upgrade prompt, the VIP gate, the feature gate popup and the out-of-diamonds prompt read
 it, and `GET /api/store/vip-wall` serves it. A row that is not live stays in the file with the reason and cannot leave
 it. Allowances come from `src/data/vipMonthlyAllowances.js`; per-use prices come from `public.feature_pricing` at read
 time, so a re-price changes the wall without a release.
