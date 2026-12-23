@@ -172,7 +172,12 @@ export default function SmarterAccountUnlockGate({
   benefits,
   redirectPath,
   className = '',
+  // 'smarterdesign': the page's own #SmarterDesign finish (the shared chrome
+  // .sd-panel rim and .sd-button controls) so the box matches the sections
+  // around it. Opt-in per page, so a page changes only once its look is approved.
+  finish = '',
 }) {
+  const sd = finish === 'smarterdesign';
   const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
 
@@ -214,7 +219,7 @@ export default function SmarterAccountUnlockGate({
   if (signedIn) {
     return (
       <aside
-        className={`${styles.kit} ${styles.frame} ${styles.unlockBay} ${className}`}
+        className={sd ? `${styles.kit} sd-panel ${styles.sdFinish} ${styles.unlockBay} ${className}` : `${styles.kit} ${styles.frame} ${styles.unlockBay} ${className}`}
         data-smarter-unlock-gate={context}
         data-smarter-conversion-cta={context}
       >
@@ -226,7 +231,7 @@ export default function SmarterAccountUnlockGate({
               Your Smarter.Poker Account Is Signed In. Launch The Live Interactive Tool Directly Below.
             </p>
           </div>
-          <Link href={preset.unlockedHref} className={styles.ctaPrimary}>
+          <Link href={preset.unlockedHref} className={sd ? `sd-button sd-primary ${styles.sdCta}` : styles.ctaPrimary}>
             <span>{preset.unlockedLabel}</span>
           </Link>
         </div>
@@ -236,7 +241,7 @@ export default function SmarterAccountUnlockGate({
 
   return (
     <aside
-      className={`${styles.kit} ${styles.frameActive} ${styles.unlockBay} ${className}`}
+      className={sd ? `${styles.kit} sd-panel ${styles.sdFinish} ${styles.unlockBay} ${className}` : `${styles.kit} ${styles.frameActive} ${styles.unlockBay} ${className}`}
       aria-label={resolvedTitle}
       data-smarter-unlock-gate={context}
       data-smarter-conversion-cta={context}
@@ -277,12 +282,12 @@ export default function SmarterAccountUnlockGate({
           href={signupHref}
           rel="nofollow"
           onClick={handleOpenQuickSheet}
-          className={styles.ctaPrimary}
+          className={sd ? `sd-button sd-primary ${styles.sdCta}` : styles.ctaPrimary}
           data-testid={`unlock-gate-cta-${context}`}
         >
           <span>{resolvedCta}</span>
         </a>
-        <Link href={loginHref} rel="nofollow" prefetch={false} className={styles.ctaSecondary}>
+        <Link href={loginHref} rel="nofollow" prefetch={false} className={sd ? `sd-button ${styles.sdCta}` : styles.ctaSecondary}>
           <span>Sign In To Existing Account</span>
         </Link>
       </div>

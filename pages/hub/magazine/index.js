@@ -631,6 +631,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                         <SmarterAccountUnlockGate
                             variant="editorial-wire"
                             context="magazine-index"
+                            finish="smarterdesign"
                             redirectPath="/hub/magazine"
                         />
                     </div>

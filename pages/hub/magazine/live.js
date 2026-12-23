@@ -376,7 +376,7 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
                     {/* Subscribe (Dan, 2026-12-22). The inline bar carries its own chrome rim, so it sits
                         bare in the column; it owns the page's one subscribe slot and the floating bar yields. */}
                     <div data-magazine-subscribe="capture:magazine_live">
-                        <NewsletterCaptureBar variant="inline" alwaysVisible pathname="/hub/magazine/live" source="capture:magazine_live" />
+                        <NewsletterCaptureBar variant="inline" finish="smarterdesign" alwaysVisible pathname="/hub/magazine/live" source="capture:magazine_live" />
                     </div>
 
                     {latestIssue ? (
