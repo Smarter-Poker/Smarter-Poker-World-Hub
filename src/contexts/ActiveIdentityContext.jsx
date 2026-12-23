@@ -272,7 +272,7 @@ export function ActiveIdentityProvider({ children }) {
     // context updates again → forceIdentity fires again → repeat.
     const forceAppliedRef = useRef(false);
     // Which forceId the ref above was set FOR. The provider sits above
-    // <PageErrorBoundary key={router.asPath}> in _app.js, so it survives every
+    // <PageErrorBoundary key={pageInstanceKey}> in _app.js, so it survives every
     // client-side navigation — and this effect depended only on [ownedPages]
     // while reading the URL imperatively. Result: navigating in-app to
     // ?clubId=<uuid> never re-ran it. The club drawer opened (messenger.js

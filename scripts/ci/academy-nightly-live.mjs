@@ -16,9 +16,9 @@
  *   site-down         https://smarter.poker/api/health did not answer with a revision
  *   voice-broken      a recorded voice file or manifest is definitely missing or wrong
  *   voice-unknown     the voice CDN could not be read, so we could not tell
- *   secret-missing    the ACADEMY_QA_PASSWORD Actions secret is not set
- *   sign-in-refused   the secret is set but Supabase refused the sign-in
- *                     (the learner account does not exist, or the password differs)
+ *   learner-missing   the mint step left no session: the learner does not exist
+ *                     yet, or its sign-in could not be issued (see that step)
+ *   sign-in-refused   Supabase refused the minted session
  *   auth-unknown      Supabase Auth could not be reached, so we could not tell
  *   learner-unmarked  the sign-in worked but the account is not the marked learner
  *   academy-defect    the learner signed in and the Academy walk itself failed
@@ -32,7 +32,7 @@ import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { validateImmutableDeploymentUrl } from '../training-phase6-production-delivery-attestation.mjs';
 import { collectAcademy } from './training-phase6-public-certificate.mjs';
-import { ACADEMY_QA_LEARNER_EMAIL, AUTH_ORIGIN, assertAcademyQaLearner } from './academy-qa-learner.mjs';
+import { ACADEMY_QA_LEARNER_EMAIL, AUTH_ORIGIN, assertAcademyQaLearner, readMintedAcademySession } from './academy-qa-learner.mjs';
 import { checkLiveVoice } from './academy-voice-live.mjs';
 
 export const HEALTH_URL = 'https://smarter.poker/api/health';
@@ -42,7 +42,7 @@ const WORKFLOW = 'academy-nightly-live-check.yml';
 export function nightlyConfig(env) {
   assert.equal(env.GITHUB_REF, 'refs/heads/main', 'the nightly check runs from main');
   assert.match(env.SERVING_SHA || '', /^[a-f0-9]{40}$/, 'the serving revision is required');
-  for (const key of ['ACADEMY_QA_PASSWORD', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'PUBLIC_EVIDENCE']) assert.ok(env[key], `${key} required`);
+  for (const key of ['ACADEMY_QA_SESSION_FILE', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'PUBLIC_EVIDENCE']) assert.ok(env[key], `${key} required`);
   assert.equal(env.NEXT_PUBLIC_SUPABASE_URL, 'https://kuklfnapbkmacvwxktbh.supabase.co');
   return { origin: validateImmutableDeploymentUrl(env.DEPLOYMENT_URL), expectedSha: env.SERVING_SHA, verifyRecovery: false, verifyReplay: false, academy: true };
 }
@@ -76,7 +76,7 @@ export async function resolveServing(fetchImpl = fetch, { attempts = 3, waitMs =
   return { ok: false, detail };
 }
 
-/** Classifies a refused or failed password sign-in from the Supabase Auth error. */
+/** Classifies a refused or unanswered session check from the Supabase Auth error. */
 export function classifySignInError(error) {
   const status = Number(error?.status);
   const code = String(error?.code || '');
@@ -86,26 +86,22 @@ export function classifySignInError(error) {
   }
   if (code === 'email_not_confirmed') return { outcome: 'sign-in-refused', reason: 'unconfirmed', detail: 'the account exists but its email is not confirmed' };
   if (code === 'user_banned') return { outcome: 'sign-in-refused', reason: 'banned', detail: 'the account exists but is banned' };
-  if (code === 'invalid_credentials' || /invalid login credentials/i.test(message)) {
-    return { outcome: 'sign-in-refused', reason: 'credentials', detail: 'Supabase answered "invalid login credentials": the account does not exist, or its password is not the one in the secret' };
-  }
   return { outcome: 'sign-in-refused', reason: 'other', detail: `Supabase refused the sign-in (HTTP ${status}${code ? ', ' + code : ''})` };
 }
 
-/** Signs in as the learner without walking anything. Never throws. */
+/** Proves the minted session belongs to the marked learner. Never throws. */
 export async function probeLearnerSignIn(env, createClient) {
   try {
     const client = createClient(AUTH_ORIGIN, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-    const login = await client.auth.signInWithPassword({ email: ACADEMY_QA_LEARNER_EMAIL, password: env.ACADEMY_QA_PASSWORD });
-    if (login.error || !login.data?.session) return classifySignInError(login.error || { status: 0, message: 'no session' });
-    const checked = await client.auth.getUser(login.data.session.access_token);
+    const session = readMintedAcademySession(env);
+    if (!session) return { outcome: 'learner-missing' };
+    const checked = await client.auth.getUser(session.access_token);
     if (checked.error) return classifySignInError(checked.error);
     try {
       assertAcademyQaLearner(checked.data?.user);
     } catch (error) {
       return { outcome: 'learner-unmarked', detail: String(error?.message || error) };
     }
-    try { await client.auth.signOut({ scope: 'local' }); } catch { /* local only, never a person's session */ }
     return { outcome: 'signed-in' };
   } catch (error) {
     return { outcome: 'auth-unknown', detail: `the sign-in threw before Supabase answered (${error?.name || 'error'})` };
@@ -125,13 +121,13 @@ export async function diagnoseNightly(env = process.env, runtime = {}) {
   result.voice = await (runtime.checkVoice || checkLiveVoice)({ fetchImpl });
   const voiceOutcome = result.voice.status === 'failed' ? 'voice-broken' : result.voice.status === 'unknown' ? 'voice-unknown' : null;
 
-  if (!env.ACADEMY_QA_PASSWORD) {
-    result.signIn = { outcome: 'secret-missing' };
-    return finish(result, voiceOutcome || 'secret-missing');
+  if (!readMintedAcademySession(env)) {
+    result.signIn = { outcome: 'learner-missing' };
+    return finish(result, voiceOutcome || 'learner-missing');
   }
   if (!env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    result.signIn = { outcome: 'secret-missing', detail: 'NEXT_PUBLIC_SUPABASE_ANON_KEY is not available to the workflow' };
-    return finish(result, voiceOutcome || 'secret-missing');
+    result.signIn = { outcome: 'learner-missing', detail: 'NEXT_PUBLIC_SUPABASE_ANON_KEY is not available to the workflow' };
+    return finish(result, voiceOutcome || 'learner-missing');
   }
   const createClient = runtime.createClient || (await import('@supabase/supabase-js')).createClient;
   result.signIn = await probeLearnerSignIn(env, createClient);
@@ -154,17 +150,10 @@ function finish(result, outcome) {
 }
 
 const SETUP_STEPS = [
-  '1. On a trusted machine with the repository checked out and the Supabase service-role key for project `kuklfnapbkmacvwxktbh` (never paste it anywhere else), choose a new password of at least 24 characters and run once:',
-  '   ```',
-  '   ACADEMY_QA_SETUP=1 \\',
-  '   NEXT_PUBLIC_SUPABASE_URL=https://kuklfnapbkmacvwxktbh.supabase.co \\',
-  '   SUPABASE_SERVICE_ROLE_KEY=<service-role key> \\',
-  '   ACADEMY_QA_PASSWORD=<the new password> \\',
-  '   node scripts/ci/academy-qa-learner.mjs',
-  '   ```',
-  `   It creates (or, if it already exists and is marked, re-keys) the isolated learner \`${ACADEMY_QA_LEARNER_EMAIL}\` and prints \`{"status":"ready",...}\`. It refuses to touch any account that is not the marked learner.`,
-  `2. Store the same password as the Actions secret \`ACADEMY_QA_PASSWORD\`: GitHub, ${REPO}, Settings, Secrets and variables, Actions, New repository secret (or \`gh secret set ACADEMY_QA_PASSWORD --repo ${REPO}\`). The secret \`NEXT_PUBLIC_SUPABASE_ANON_KEY\` must exist too.`,
-  `3. Run the check again: Actions, Poker Academy Nightly Live Check, Run workflow on main (or \`gh workflow run ${WORKFLOW} --repo ${REPO} --ref main\`). A passing run closes this issue by itself.`,
+  '1. Open the run below and read the step "Mint a session for the test learner". It names the reason.',
+  `2. If it says learner-missing: Actions, Poker Academy Nightly Live Check, Run workflow on main with "Create The Test Learner If It Is Missing" ticked (or \`gh workflow run ${WORKFLOW} --repo ${REPO} --ref main -f identity_setup=true\`). It creates \`${ACADEMY_QA_LEARNER_EMAIL}\` once, with no password, and refuses to touch any account that is not the marked learner.`,
+  '3. If it names a missing key: the Actions secrets `SUPABASE_SERVICE_ROLE_KEY` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` must exist.',
+  '4. A passing run closes this issue by itself.',
 ];
 
 /** Plain-words explanation and fix for each outcome. */
@@ -180,13 +169,12 @@ export function explainOutcome(outcome, result = {}) {
     case 'voice-unknown':
       return { title: 'The Recorded Voice Could Not Be Checked', what: 'The Supabase storage CDN did not give an answer we can read for some voice files (network error, rate limit or a server error). Nothing was proved missing, but this is not a pass.',
         fix: ['1. Check https://status.supabase.com for a storage incident.', '2. Run this check again. If it keeps happening, the list below names the files and answers.'] };
-    case 'secret-missing':
-      return { title: 'The Academy Test Learner Is Not Set Up', what: `The Actions secret ACADEMY_QA_PASSWORD is not set${result.signIn?.detail ? ' (' + result.signIn.detail + ')' : ''}, so the check cannot sign in as the isolated test learner and did not walk the Academy. The recorded voice was still checked (see below).`, fix: SETUP_STEPS };
+    case 'learner-missing':
+      return { title: 'The Academy Test Learner Is Not Set Up', what: `No session was issued for the isolated test learner${result.signIn?.detail ? ' (' + result.signIn.detail + ')' : ''}, so the check did not walk the Academy. The recorded voice was still checked (see below).`, fix: SETUP_STEPS };
     case 'sign-in-refused':
-      return { title: 'The Academy Test Learner Could Not Sign In', what: `The secret ACADEMY_QA_PASSWORD is set, but Supabase refused the sign-in for ${ACADEMY_QA_LEARNER_EMAIL}: ${result.signIn?.detail || 'refused'}. Either the account was never created, or the secret holds a different password from the account.`,
-        fix: ['Running the setup again fixes both cases: it creates the learner if it is missing and installs the password if it exists.', ...SETUP_STEPS] };
+      return { title: 'The Academy Test Learner Could Not Sign In', what: `Supabase refused the session issued for ${ACADEMY_QA_LEARNER_EMAIL}: ${result.signIn?.detail || 'refused'}.`, fix: SETUP_STEPS };
     case 'auth-unknown':
-      return { title: 'Supabase Sign-In Could Not Be Checked', what: `Supabase Auth did not give an answer we can read (${result.signIn?.detail || 'no detail'}). The secret may be fine; we could not tell, and this is not a pass.`,
+      return { title: 'Supabase Sign-In Could Not Be Checked', what: `Supabase Auth did not give an answer we can read (${result.signIn?.detail || 'no detail'}). The learner may be fine; we could not tell, and this is not a pass.`,
         fix: ['1. Check https://status.supabase.com for an Auth incident.', '2. Run this check again.'] };
     case 'learner-unmarked':
       return { title: 'The Test Learner Account Is Not The Marked Fixture', what: `The sign-in worked, but the account is not the marked isolated learner (${result.signIn?.detail || 'not marked'}). The check refuses to write progress to it.`,

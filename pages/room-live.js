@@ -65,7 +65,9 @@ export default function RoomLive() {
   const { group, venue, mode } = router.query;
   return <>
     <Head><title>Stream The Room | Smarter.Poker</title><meta name="robots" content="noindex" /></Head>
-    {router.isReady && <Camera key={router.asPath} mode={['tv', 'camera', 'remote'].includes(mode) ? mode : undefined} group={group} venue={venue} />}
+    {/* One session per room and role. Keyed by the address, any later query or
+        #hash change would have restarted a live broadcast. */}
+    {router.isReady && <Camera key={[mode, group, venue].join('|')} mode={['tv', 'camera', 'remote'].includes(mode) ? mode : undefined} group={group} venue={venue} />}
   </>;
 }
 
