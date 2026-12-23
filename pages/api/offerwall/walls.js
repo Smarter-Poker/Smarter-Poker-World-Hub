@@ -52,7 +52,7 @@ export default async function handler(req, res) {
           id: provider.id,
           name: provider.name,
           category: provider.category,
-          error: `${provider.name} could not be opened.`,
+          error: `${provider.name} Could Not Be Opened.`,
         });
         continue;
       }
@@ -68,7 +68,7 @@ export default async function handler(req, res) {
         id: provider.id,
         name: provider.name,
         category: provider.category,
-        error: `${provider.name} could not be opened.`,
+        error: `${provider.name} Could Not Be Opened.`,
       });
     }
   }

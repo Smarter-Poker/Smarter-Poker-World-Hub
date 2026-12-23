@@ -84,7 +84,7 @@ export default function OfferwallEarnPanel() {
             status: 'error',
             walls: [],
             dailyCap: 0,
-            error: 'Offer walls could not read this sign-in. Try again.',
+            error: 'Offer Walls Could Not Read This Sign-In. Try Again.',
           });
         }
         return;
@@ -101,7 +101,7 @@ export default function OfferwallEarnPanel() {
           signal: controller.signal,
         });
         const payload = await response.json();
-        if (!response.ok) throw new Error(payload?.error || 'Offer walls could not be loaded');
+        if (!response.ok) throw new Error(payload?.error || 'Offer Walls Could Not Be Loaded');
         if (cancelled) return;
         const walls = (Array.isArray(payload.walls) ? payload.walls : []).filter((wall) => (
           wall && typeof wall.id === 'string' && wall.id
@@ -115,7 +115,7 @@ export default function OfferwallEarnPanel() {
             status: 'error',
             walls: [],
             dailyCap: 0,
-            error: timedOut ? 'Offer walls took too long to load. Try again.' : (error.message || 'Offer walls could not be loaded'),
+            error: timedOut ? 'Offer Walls Took Too Long To Load. Try Again.' : (error.message || 'Offer Walls Could Not Be Loaded'),
           });
         }
       } finally {
@@ -268,7 +268,7 @@ export default function OfferwallEarnPanel() {
           </div>
         )
       ) : frameFailed || !active.wallUrl ? (
-        <p style={{ color: '#ff8a93', margin: 0 }}>{active.name} could not be opened.</p>
+        <p style={{ color: '#ff8a93', margin: 0 }}>{active.name} Could Not Be Opened.</p>
       ) : (
         <iframe
           title={`${active.name} Offer Wall`}
