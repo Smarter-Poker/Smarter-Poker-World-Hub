@@ -104,6 +104,10 @@ function findMatchingChannel(channels, key) {
         })) || null;
 }
 
+export function getVideoLibraryChannelRegistryGeneration() {
+    return channelRegistryGeneration;
+}
+
 export function invalidateVideoLibraryChannelRegistryCache(db = null) {
     channelRegistryGeneration += 1;
     clearChannelCatalogL1Cache();
@@ -216,6 +220,8 @@ async function queryChannelCatalogPage(client, channels, channel, safeOffset, sa
 }
 
 export async function loadVideoLibraryChannels({ channelId = null, offset = 0, limit = 30, db } = {}) {
+    const genAtStart = channelRegistryGeneration;
+    const catalogGenAtStart = currentChannelCatalogGeneration();
     const key = String(channelId || '').trim();
     if (key && !CHANNEL_ID_RE.test(key) && !CHANNEL_KEY_RE.test(key)) return { channel: null, channels: [], data: [], pagination: { total: 0, hasMore: false } };
     const useCustomDb = Boolean(db);
@@ -231,39 +237,44 @@ export async function loadVideoLibraryChannels({ channelId = null, offset = 0, l
 
     const cacheKey = `${channel.id}:${safeOffset}:${safeLimit}`;
     const now = Date.now();
-    const gen = currentChannelCatalogGeneration();
+    const stillSameGen = channelRegistryGeneration === genAtStart && currentChannelCatalogGeneration() === catalogGenAtStart;
     const cached = channelCatalogCache.get(cacheKey);
     if (cached) {
-        if (cached.generation === gen && cached.expiresAt > now) {
+        if (stillSameGen && cached.generation === catalogGenAtStart && cached.expiresAt > now) {
             channelCatalogCache.delete(cacheKey);
             channelCatalogCache.set(cacheKey, cached);
             return deepCloneChannelPayload(cached.value);
         }
-        channelCatalogCache.delete(cacheKey);
+        if (!stillSameGen || cached.generation !== currentChannelCatalogGeneration() || cached.expiresAt <= now) {
+            channelCatalogCache.delete(cacheKey);
+        }
     }
 
     const existingFlight = channelCatalogInFlight.get(cacheKey);
-    if (existingFlight && existingFlight.generation === gen) {
+    if (stillSameGen && existingFlight && existingFlight.registryGeneration === genAtStart && existingFlight.generation === catalogGenAtStart) {
         const shared = await existingFlight.promise;
         return deepCloneChannelPayload(shared);
     }
 
     const flight = {
-        generation: gen,
+        registryGeneration: genAtStart,
+        generation: catalogGenAtStart,
         promise: (async () => {
             const fresh = await queryChannelCatalogPage(client, channels, channel, safeOffset, safeLimit);
             return deepCloneChannelPayload(fresh);
         })(),
     };
-    channelCatalogInFlight.set(cacheKey, flight);
+    if (stillSameGen) {
+        channelCatalogInFlight.set(cacheKey, flight);
+    }
 
     try {
         const resolved = await flight.promise;
         if (channelCatalogInFlight.get(cacheKey) === flight) {
             channelCatalogInFlight.delete(cacheKey);
         }
-        if (currentChannelCatalogGeneration() === gen) {
-            storeChannelCatalogEntry(cacheKey, resolved, Date.now(), gen);
+        if (channelRegistryGeneration === genAtStart && currentChannelCatalogGeneration() === catalogGenAtStart) {
+            storeChannelCatalogEntry(cacheKey, resolved, Date.now(), catalogGenAtStart);
         }
         return deepCloneChannelPayload(resolved);
     } catch (error) {

@@ -443,64 +443,13 @@ export default async function handler(req, res) {
               return res.status(200).json({ success: true, data: [...rows, ...withheld] });
           }
 
-          // List pages with filters (count:exact so `total` paginates —
-          // it was always null without it)
-          let query = getSupabase()
-              .from('social_pages')
-              .select('*', { count: 'exact' });
-
           const include_memberships = safeP(req.query.include_memberships) === 'true';
-
-          // Phase 15: exclude home games from generic directory, except for
-          // the verified owner listing their own pages.
-          if (!ownerView) {
-              query = query.neq('page_type', 'home_game');
-          }
-
-          // Non-public pages only in the verified owner's own listing.
-          if (!ownerView) query = query.eq('is_public', true);
-
-          // If the caller explicitly passes page_type, honor it BUT the
-          // neq('home_game') above still applies. page_type='home_game' will
-          // produce zero rows — that's intentional. Home-game consumers use
-          // /api/public/home-games/discover instead.
-          if (page_type) query = query.eq('page_type', page_type);
-          
-          if (owner_id) {
-              if (include_memberships && ownerView) {
-                  // Advanced Identity Lookup: find pages user owns OR is a member of (as player, agent, etc)
-                  try {
-                      // 1. Get clubs where user is an active member
-                      const { data: memberships } = await getSupabase()
-                          .from('club_members')
-                          .select('club_id')
-                          .eq('user_id', owner_id)
-                          .eq('status', 'active');
-                      
-                      const joinedClubIds = (memberships || []).map(m => m.club_id);
-                      
-                      if (joinedClubIds.length > 0) {
-                          // OR logic: (owner_id = userId) OR (linked_entity_type = 'club' AND linked_entity_id IN (...))
-                          query = query.or(`owner_id.eq.${owner_id},and(linked_entity_type.eq.club,linked_entity_id.in.(${joinedClubIds.join(',')}))`);
-                      } else {
-                          query = query.eq('owner_id', owner_id);
-                      }
-                  } catch (e) {
-                      console.warn('[SocialPages] Membership lookup failed:', e);
-                      query = query.eq('owner_id', owner_id);
-                  }
-              } else {
-                  query = query.eq('owner_id', owner_id);
-              }
-          }
-          
-          if (category && category !== 'all') query = query.eq('category', category);
-          if (search) query = query.ilike('name', `%${search}%`);
 
           // If followed_only, join with followers. Nobody verified follows nothing.
           if (followed_only === 'true' && !user_id) {
               return res.status(200).json({ success: true, data: [], total: 0 });
           }
+          let followedPageIds = null;
           if (followed_only === 'true' && user_id) {
               const { data: followedIds } = await getSupabase()
                   .from('social_page_followers')
@@ -508,19 +457,101 @@ export default async function handler(req, res) {
                   .eq('user_id', user_id)
                   .limit(100);
 
-              const ids = (followedIds || []).map(f => f.page_id);
-              if (ids.length === 0) {
+              followedPageIds = (followedIds || []).map(f => f.page_id);
+              if (followedPageIds.length === 0) {
                   return res.status(200).json({ success: true, data: [], total: 0 });
               }
-              query = query.in('id', ids)
-                  .limit(100);
           }
 
-          query = query
-              .order('follower_count', { ascending: false })
-              .range(offset, offset + limit - 1);
+          let joinedClubIds = [];
+          if (owner_id && include_memberships && ownerView) {
+              // Advanced Identity Lookup: find pages user owns OR is a member of (as player, agent, etc)
+              try {
+                  const { data: memberships } = await getSupabase()
+                      .from('club_members')
+                      .select('club_id')
+                      .eq('user_id', owner_id)
+                      .eq('status', 'active');
+                  joinedClubIds = (memberships || []).map(m => m.club_id);
+              } catch (e) {
+                  console.warn('[SocialPages] Membership lookup failed:', e);
+              }
+          }
 
-          const { data, error, count } = await query;
+          const buildSocialPagesListQuery = ({ exactCount = false, headOnly = false } = {}) => {
+              let q = exactCount
+                  ? getSupabase()
+                      .from('social_pages')
+                      .select(headOnly ? 'id' : '*', headOnly ? { count: 'exact', head: true } : { count: 'exact' })
+                  : getSupabase()
+                      .from('social_pages')
+                      .select('*');
+
+              // Phase 15: exclude home games from generic directory, except for
+              // the verified owner listing their own pages.
+              if (!ownerView) {
+                  q = q.neq('page_type', 'home_game');
+              }
+
+              // Non-public pages only in the verified owner's own listing.
+              if (!ownerView) q = q.eq('is_public', true);
+
+              // If the caller explicitly passes page_type, honor it BUT the
+              // neq('home_game') above still applies. page_type='home_game' will
+              // produce zero rows — that's intentional. Home-game consumers use
+              // /api/public/home-games/discover instead.
+              if (page_type) q = q.eq('page_type', page_type);
+
+              if (owner_id) {
+                  if (include_memberships && ownerView && joinedClubIds.length > 0) {
+                      // OR logic: (owner_id = userId) OR (linked_entity_type = 'club' AND linked_entity_id IN (...))
+                      q = q.or(`owner_id.eq.${owner_id},and(linked_entity_type.eq.club,linked_entity_id.in.(${joinedClubIds.join(',')}))`);
+                  } else {
+                      q = q.eq('owner_id', owner_id);
+                  }
+              }
+
+              if (category && category !== 'all') q = q.eq('category', category);
+              if (search) q = q.ilike('name', `%${search}%`);
+              if (followedPageIds) {
+                  // in-list: bounded by .limit(100) on social_page_followers above
+                  q = q.in('id', followedPageIds);
+              }
+              return q;
+          };
+
+          let data;
+          let error;
+          let count;
+          if (offset === 0) {
+              // Single-pass page-0 optimization: omit { count: 'exact' } and probe limit + 1 rows.
+              const probeRes = await buildSocialPagesListQuery({ exactCount: false })
+                  .order('follower_count', { ascending: false })
+                  .range(0, limit);
+              error = probeRes.error;
+              const rawRows = probeRes.data || [];
+              if (!error) {
+                  if (rawRows.length <= limit) {
+                      data = rawRows;
+                      count = rawRows.length;
+                  } else {
+                      data = rawRows.slice(0, limit);
+                      const countRes = await buildSocialPagesListQuery({ exactCount: true, headOnly: true });
+                      if (countRes.error) {
+                          error = countRes.error;
+                      } else {
+                          count = Number.isFinite(countRes.count) ? countRes.count : rawRows.length;
+                      }
+                  }
+              }
+          } else {
+              const pagedRes = await buildSocialPagesListQuery({ exactCount: true })
+                  .order('follower_count', { ascending: false })
+                  .range(offset, offset + limit - 1);
+              data = pagedRes.data;
+              error = pagedRes.error;
+              count = pagedRes.count;
+          }
 
           if (error) {
               console.warn('[SocialPages] List query error:', error);

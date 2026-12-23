@@ -20,7 +20,7 @@ export default {
 };
 ```
 
-2. Import the adapter in `index.mjs` and call `registerOfferwallAdapter`, or append it to `OFFERWALL_ADAPTERS`.
+2. Leave `index.mjs` alone. The registry loads `src/lib/offerwall/adapters/<id>.mjs` when that file exists. A missing file is skipped and no offers are invented.
 3. Set the env keys on Vercel project hub-vanguard. Optional `PARTNER_ENABLED=0` keeps a configured partner out of the feed.
 
 `fetchOffers` returns rows that `normalizeOffer` can read. `payoutDiamonds` is whole Diamonds. A missing or zero payout is dropped. `clickUrl` must carry our stable user subid (the Supabase auth UUID) so the existing postback can credit. If `fetchOffers` returns nothing, `getFallbackTile` may return one repeatable wall tile for a survey router with no per-offer API.

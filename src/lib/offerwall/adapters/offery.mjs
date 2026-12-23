@@ -5,7 +5,8 @@
  * Per-offer API: GET https://offery.io/api/?apiKey=<OFFERY_API_KEY>
  *   Optional query: countries, offer, device, featured, id.
  * Click URL from the API: https://offery.io/click/<apiKey>/<offerId>/USER_ID
- * Hosted wall (in-app iframe only): https://offery.io/offerwall/<apiKey>/<userId>
+ * Native API offers only. An empty, unapproved, error, or failed Offers API
+ * response hides Offery. The hosted iframe wall is never returned.
  *
  * USER_ID is documented as varchar(32). The feed user id is a 36-character
  * UUID, so this adapter sends the hyphen-free 32-character form and restores
@@ -285,6 +286,19 @@ async function hideCompletedOffers(offers, ctx) {
   return offers.filter((offer) => offer.repeatable || offer.kind === 'wall' || !completed.has(String(offer.id)));
 }
 
+function offeryPayloadUsable(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
+  const status = String(payload.status || '').trim().toLowerCase();
+  if (status && status !== 'success') return false;
+  return true;
+}
+
+function isNativeOfferyOffer(offer) {
+  if (!offer || offer.kind === 'wall') return false;
+  const clickUrl = String(offer.clickUrl || '');
+  return clickUrl !== '' && !/\/offerwall\//i.test(clickUrl);
+}
+
 async function fetchOfferyPayload(ctx) {
   const env = ctx?.env || process.env;
   const requestUrl = offeryOfferRequestUrl({ env, userAgent: ctx?.userAgent });
@@ -298,12 +312,17 @@ async function fetchOfferyPayload(ctx) {
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     });
-    if (!response.ok) {
-      throw new Error(`offery_http_${response.status}`);
+    if (!response?.ok) return null;
+    let payload;
+    try {
+      payload = await response.json();
+    } catch {
+      return null;
     }
-    const payload = await response.json();
-    if (String(payload?.status || '').toLowerCase() === 'error') return { data: [] };
+    if (!offeryPayloadUsable(payload)) return null;
     return payload;
+  } catch {
+    return null;
   } finally {
     clearTimeout(timer);
   }
@@ -415,12 +434,12 @@ const offeryAdapter = {
     const mapped = [];
     for (const row of offerRows(payload)) {
       const offer = mapOfferyAdapterOffer(row, { env, userId, share });
-      if (offer) mapped.push(offer);
+      if (offer && isNativeOfferyOffer(offer)) mapped.push(offer);
       if (mapped.length >= OFFER_LIMIT) break;
     }
     const gated = await applyQualityGate(mapped);
     const visible = await hideCompletedOffers(gated, ctx);
-    return visible.map((offer) => ({
+    return visible.filter(isNativeOfferyOffer).map((offer) => ({
       id: offer.id,
       provider: 'offery',
       title: offer.title,
