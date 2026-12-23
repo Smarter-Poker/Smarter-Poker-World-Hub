@@ -225,7 +225,10 @@ async function resolveOwnerOperationalNotificationEvent(
                         .ilike(`payload->original_notification->data->>${field}`, normalizedBankId);
                     query = applyAtOrAfterFilter(query, eventReceivedAt);
                     return Promise.resolve(
-                        query.order('last_received_at', { ascending: false, nullsFirst: false }).limit(1)
+                        query
+                            .order('last_received_at', { ascending: false, nullsFirst: false })
+                            .order('id', { ascending: false })
+                            .limit(1)
                     ).then(res => checked(res)[0]);
                 };
                 recoveryPromise = lookupByField(entityKey).then(row =>
@@ -295,7 +298,10 @@ async function resolveAlertmanagerEvent(event, { supabase, alertmanagerCache }) 
             .eq('payload->alert->>fingerprint', fingerprint);
         query = applyAtOrAfterFilter(query, eventReceivedAt);
         recoveryPromise = Promise.resolve(
-            query.order('last_received_at', { ascending: false, nullsFirst: false }).limit(1)
+            query
+                .order('last_received_at', { ascending: false, nullsFirst: false })
+                .order('id', { ascending: false })
+                .limit(1)
         ).then(res => checked(res)[0]);
         alertmanagerCache.set(cacheKey, recoveryPromise);
     }
@@ -381,6 +387,7 @@ async function resolveEngineAlertsEvent(
                     .eq('alertname', event.alertname)
                     .ilike(jsonPath, normalizedEpisode)
                     .order('last_received_at', { ascending: false, nullsFirst: false })
+                    .order('id', { ascending: false })
                     .limit(1)
             ).then(res => checked(res)[0]);
             recoveryPromise = lookupEpisode('payload->original_event->labels->>engine_alert_episode_id')
@@ -412,7 +419,10 @@ async function resolveEngineAlertsEvent(
                     .eq(jsonPath, fingerprint);
                 query = applyAtOrAfterFilter(query, eventReceivedAt);
                 return Promise.resolve(
-                    query.order('last_received_at', { ascending: false, nullsFirst: false }).limit(1)
+                    query
+                        .order('last_received_at', { ascending: false, nullsFirst: false })
+                        .order('id', { ascending: false })
+                        .limit(1)
                 ).then(res => checked(res)[0]);
             };
             fpPromise = lookupFingerprint('payload->original_event->>fingerprint')

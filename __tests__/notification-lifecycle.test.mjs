@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import ts from 'typescript';
 import * as gate from '../src/lib/push/push-gate.js';
+import * as operationalCopy from '../src/lib/notifications/operationalCopy.mjs';
 import { allowRead } from '../scripts/ci/notification-read-live.mjs';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -35,6 +36,7 @@ test('no inline transport without the processing row or during optional focus', 
     const written=[];
     const {enqueuePush}=load('src/lib/push/push-enqueue.js',{
         'deliveryPolicy.mjs':{mayDeliverNotification:()=>true,isRoutedToProductionAlerts:()=>false},
+        'operationalCopy.mjs':operationalCopy,
         'operational-push-routing.mjs':{isOwnerOperationalPush:()=>false},
         'push-gate':{...gate,loadGateContext:async()=>new Map([[user,{prefs}]])},
         'web-push':{isPushConfigured:()=>true},

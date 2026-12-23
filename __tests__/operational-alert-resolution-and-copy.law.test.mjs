@@ -77,7 +77,7 @@ function makeResolutionDb(tables, { failed = null } = {}) {
         calls,
         db: {
             from(table) {
-                const call = { table, filters: [], limit: null, orderBy: null };
+                const call = { table, filters: [], limit: null, orders: [] };
                 calls.push(call);
                 const q = {
                     select() { return q; },
@@ -146,7 +146,7 @@ function makeResolutionDb(tables, { failed = null } = {}) {
                         return q;
                     },
                     order(key, { ascending = true, nullsFirst = false } = {}) {
-                        call.orderBy = { key, ascending, nullsFirst };
+                        call.orders.push({ key, ascending, nullsFirst });
                         return q;
                     },
                     limit(value) { call.limit = value; return q; },
@@ -155,16 +155,18 @@ function makeResolutionDb(tables, { failed = null } = {}) {
                             return Promise.resolve({ data: null, error: new Error(`Refused ${table}`) }).then(onFulfilled, onRejected);
                         }
                         let rows = (tables[table] || []).filter((row) => call.filters.every((fn) => fn(row)));
-                        if (call.orderBy) {
-                            const { key, ascending, nullsFirst } = call.orderBy;
+                        if (call.orders.length > 0) {
                             rows = [...rows].sort((a, b) => {
-                                const av = a[key];
-                                const bv = b[key];
-                                if (av == null && bv == null) return 0;
-                                if (av == null) return nullsFirst ? -1 : 1;
-                                if (bv == null) return nullsFirst ? 1 : -1;
-                                if (av === bv) return 0;
-                                return (av > bv ? 1 : -1) * (ascending ? 1 : -1);
+                                for (const { key, ascending, nullsFirst } of call.orders) {
+                                    const av = a[key];
+                                    const bv = b[key];
+                                    if (av == null && bv == null) continue;
+                                    if (av == null) return nullsFirst ? -1 : 1;
+                                    if (bv == null) return nullsFirst ? 1 : -1;
+                                    if (av === bv) continue;
+                                    return (av > bv ? 1 : -1) * (ascending ? 1 : -1);
+                                }
+                                return 0;
                             });
                         }
                         rows = rows.slice(0, call.limit ?? undefined);
