@@ -11,6 +11,8 @@ import {
   filterOffersByQuality,
   iframeWallMayBeShown,
   offerPassesQualityGate,
+  offerRequiresBlockedAction,
+  qualityScore,
   qualityVisibleProviders,
   readOfferConversion,
   readOfferRating,
@@ -323,4 +325,14 @@ test('diamond share stays 100 per dollar and screen-out consolation is half the 
   assert.equal(readShare({}, 'ogads'), 1);
   assert.equal(screenoutConsolationDiamonds(125), 62);
   assert.equal(screenoutConsolationDiamonds(5), 2);
+});
+
+test('hosted wall tiles and blocked actions stay gated and qualityScore weights payout by conversion and rating', () => {
+  assert.equal(offerPassesQualityGate(passingOffer({ kind: 'wall' })), false);
+  assert.equal(offerRequiresBlockedAction(passingOffer({ name: 'Casino welcome bonus' })), true);
+  assert.equal(offerRequiresBlockedAction(passingOffer({ name: 'Puzzle Quest' })), false);
+  assert.ok(
+    qualityScore({ payoutDiamonds: 200, conversion: 0.9, rating: 5 })
+      > qualityScore({ payoutDiamonds: 20, conversion: 0.9, rating: 5 }),
+  );
 });

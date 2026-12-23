@@ -15,6 +15,7 @@
 import { ogadsAffSub4 } from '../crypto.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import {
+  ogadsCategory,
   ogadsEndpoint,
   ogadsOfferRequestUrl,
   ogadsPayoutUsd,
@@ -72,13 +73,13 @@ export function mapOgadsAdapterOffer(offer, { userId, apiKey, share = 1 } = {}) 
   const id = String(offer.offerid || offer.offer_id || offer.id || '').trim();
   if (!title || !id) return null;
   const description = String(offer.adcopy || offer.description || '').trim();
-  return {
+  const mapped = {
     id,
     provider: 'ogads',
     title,
     description,
     image: httpsImage(offer.picture || offer.icon || offer.image),
-    category: mapOfferCategory(offer.category || `${title} ${description}`),
+    category: mapOfferCategory(ogadsCategory(offer) || offer.category || `${title} ${description}`),
     payoutDiamonds,
     payoutUsd,
     estimatedMinutes: null,
@@ -87,6 +88,12 @@ export function mapOgadsAdapterOffer(offer, { userId, apiKey, share = 1 } = {}) 
     clickUrl,
     kind: 'offer',
   };
+  const rating = offer.rating ?? offer.stars ?? offer.star_rating;
+  if (rating !== undefined && rating !== null) mapped.rating = rating;
+  const conversion = offer.conversion ?? offer.conversion_rate ?? offer.cvr ?? offer.cr;
+  if (conversion !== undefined && conversion !== null) mapped.conversion = conversion;
+  if (offer.epc !== undefined && offer.epc !== null) mapped.epc = offer.epc;
+  return mapped;
 }
 
 async function fetchOgadsPayload(ctx) {

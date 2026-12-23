@@ -275,6 +275,16 @@ test('Offerwall.GG renders as native feed offers and never as the hosted wall', 
     clickUrl: 'https://example.test/casino',
     kind: 'offer',
   }), false);
+  assert.equal(keepFeedOffer({
+    id: 'offerwallgg:zerdice',
+    provider: 'offerwallgg',
+    title: 'Zerdice',
+    description: 'Advertisement. Place your bets. Play now',
+    category: 'games',
+    payoutDiamonds: 40,
+    clickUrl: 'https://offerwall.gg/wall/public-key/click/77?userId=abc',
+    kind: 'offer',
+  }), false);
   assert.match(COMPONENT, /isOfferwallGgHostedWallUrl/);
   assert.doesNotMatch(COMPONENT, /Offer Wall/);
   assert.doesNotMatch(STORE, /OfferwallEarnPanel/);

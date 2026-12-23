@@ -223,6 +223,9 @@ export function evaluateOfferQuality(offer, options = {}) {
   if (!offer || typeof offer !== 'object') {
     return { ok: false, reasons: ['missing_offer'], rating: null, conversion: null, provisional: false };
   }
+  if (offer.kind === 'wall') {
+    reasons.push('hosted_wall');
+  }
 
   const rating = readOfferRating(offer);
   const conversion = readOfferConversion(offer, options.activity);
@@ -346,4 +349,20 @@ export function qualityVisibleProviders(providers, env = process.env) {
 export function screenoutConsolationDiamonds(listedDiamonds) {
   const listed = Math.floor(Math.max(0, Number(listedDiamonds) || 0));
   return Math.floor(listed * SCREENOUT_CONSOLATION_SHARE);
+}
+
+export function offerRequiresBlockedAction(offer) {
+  if (!offer || typeof offer !== 'object') return false;
+  return requiresPayment(offer)
+    || SKETCHY_CATEGORY.test(titleText(offer))
+    || BLOCKED_CATEGORY.test(titleText(offer));
+}
+
+export function qualityScore(offer, activity) {
+  const payout = Math.max(0, Number(offer?.payoutDiamonds ?? offer?.diamonds) || 0);
+  const conversion = readOfferConversion(offer, activity);
+  const likely = conversion === null ? 1 : Math.max(0, conversion);
+  const rating = readOfferRating(offer);
+  const stars = rating === null ? 1 : Math.max(0, rating) / 5;
+  return payout * likely * stars;
 }

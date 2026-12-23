@@ -73,6 +73,7 @@ test('offers request uses the public key and user subid, never the secret', () =
   assert.equal(parsed.searchParams.get('appId'), PUBLIC_KEY);
   assert.equal(parsed.searchParams.get('userId'), USER);
   assert.equal(parsed.searchParams.get('ip'), '93.184.216.34');
+  assert.equal(parsed.searchParams.get('limit'), '200');
   assert.equal(url.includes(SECRET), false);
 });
 

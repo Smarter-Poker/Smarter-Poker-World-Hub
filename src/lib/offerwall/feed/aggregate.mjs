@@ -6,28 +6,30 @@
  * cache per user and geo for a few minutes.
  */
 
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { clientIp } from '../crypto.mjs';
 import { readDailyCap } from '../money.mjs';
+import { filterOffersByQuality } from '../qualityGate.mjs';
 import { OFFER_CATEGORIES, dedupeOffersByHighestPayout, dropUnpaidOffers } from '../adapters/contract.mjs';
 import {
+  OFFERWALL_ADAPTERS,
   enabledOfferwallAdapters,
   ensureOfferwallAdaptersLoaded,
   loadRegisteredOffers,
 } from '../adapters/index.mjs';
 
-const QUALITY_GATE_FILE = join(dirname(fileURLToPath(import.meta.url)), '../qualityGate.mjs');
 const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg']);
 
 export const OFFER_FEED_CACHE_MS = 3 * 60 * 1000;
 
 const cache = new Map();
 
+function headerText(value) {
+  if (Array.isArray(value)) return String(value[0] || '').trim();
+  return String(value || '').trim();
+}
+
 function countryOf(req) {
-  const raw = req?.headers?.['x-vercel-ip-country'];
-  const country = String(raw || '').trim().toUpperCase();
+  const country = headerText(req?.headers?.['x-vercel-ip-country']).toUpperCase();
   return /^[A-Z]{2}$/.test(country) ? country : '';
 }
 
@@ -90,16 +92,20 @@ export function pinFeaturedOffers(offers) {
   return { featured: featured[0] || null, offers: [...featured, ...rest] };
 }
 
-async function applyCuratedQualityGate(offers) {
-  if (!existsSync(QUALITY_GATE_FILE)) return offers;
+function applyCuratedQualityGate(offers) {
   try {
-    const gate = await import(pathToFileURL(QUALITY_GATE_FILE).href);
-    if (typeof gate.filterOffersByQuality !== 'function') return [];
-    return gate.filterOffersByQuality(offers);
+    return filterOffersByQuality(offers);
   } catch (error) {
     console.warn('[offerwall] quality gate failed', error?.message || error);
     return [];
   }
+}
+
+function providerCounts(offers, adapters) {
+  return adapters.map((adapter) => ({
+    id: adapter.id,
+    count: offers.filter((offer) => offer.provider === adapter.id).length,
+  }));
 }
 
 /**
@@ -132,7 +138,7 @@ export async function buildOfferFeed({ req, userId, env = process.env, now = Dat
     dedupeOffersByHighestPayout(dropUnpaidOffers(loaded.offers, env)),
   );
   const featuredKept = unpaidDropped.filter((offer) => isFeaturedPlayerSurvey(offer));
-  const gated = await applyCuratedQualityGate(
+  const gated = applyCuratedQualityGate(
     unpaidDropped.filter((offer) => !isFeaturedPlayerSurvey(offer)),
   );
   const pinned = pinFeaturedOffers(sortByHighestPayout([...featuredKept, ...gated]));
@@ -140,11 +146,13 @@ export async function buildOfferFeed({ req, userId, env = process.env, now = Dat
 
   const enabled = enabledOfferwallAdapters(env);
   const failed = new Set(loaded.failures.map((item) => item.provider));
+  const before = providerCounts(unpaidDropped, enabled);
   const providers = enabled.map((adapter) => ({
     id: adapter.id,
     name: adapter.name,
     ok: !failed.has(adapter.id),
     count: offers.filter((offer) => offer.provider === adapter.id).length,
+    countBeforeGate: before.find((row) => row.id === adapter.id)?.count || 0,
   }));
 
   const value = {
@@ -152,6 +160,8 @@ export async function buildOfferFeed({ req, userId, env = process.env, now = Dat
     offers,
     failures: loaded.failures,
     providers,
+    beforeGate: unpaidDropped.length,
+    afterGate: offers.length,
     categories: OFFER_CATEGORIES.map((item) => ({
       ...item,
       count: offers.filter((offer) => offer.category === item.id).length,
@@ -161,6 +171,16 @@ export async function buildOfferFeed({ req, userId, env = process.env, now = Dat
     generatedAt: new Date(now).toISOString(),
   };
 
-  writeOfferFeedCache(key, value, now);
+  console.info('[offerwall] feed', {
+    adapters: OFFERWALL_ADAPTERS.length,
+    enabled: enabled.length,
+    beforeGate: value.beforeGate,
+    afterGate: value.afterGate,
+    failures: loaded.failures.map((item) => item.provider),
+  });
+
+  if (OFFERWALL_ADAPTERS.length > 0) {
+    writeOfferFeedCache(key, value, now);
+  }
   return value;
 }
