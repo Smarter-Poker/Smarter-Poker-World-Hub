@@ -33,7 +33,10 @@ export const RELEASE_NOTE_SECTION = 'platform_highlight';
 /** The repositories that ship what players see on smarter.poker. */
 export const FEATURE_WIRE_REPOS = Object.freeze([
     Object.freeze({ owner: 'Smarter-Poker', repo: 'Smarter-Poker-World-Hub', key: 'smarter-poker-world-hub' }),
-    Object.freeze({ owner: 'Smarter-Poker', repo: 'Smarter-Poker-Club-Arena', key: 'smarter-poker-club-arena' }),
+    // Club Arena moved to the Smarter-Software-PIQ organisation. GitHub's search
+    // does not follow a moved repository (it answers 422), so the run also
+    // resolves each name first (resolveRepository) and heals a future move.
+    Object.freeze({ owner: 'Smarter-Software-PIQ', repo: 'Smarter-Poker-Club-Arena', key: 'smarter-poker-club-arena' }),
 ]);
 
 export const RELEASE_NOTE_AREAS = Object.freeze([
@@ -196,6 +199,35 @@ export function prefilterPullRequests(prs = []) {
 }
 
 /**
+ * The repository's current owner and name. GitHub answers a moved repository's
+ * old address with a redirect, which fetch follows, so `full_name` is where it
+ * lives now. Search does not follow moves (it answers 422), which is how the
+ * first scheduled run lost Club Arena on 2026-12-22. Any failure keeps the
+ * configured name, so this can only ever help.
+ */
+export async function resolveRepository({ owner, repo, token = '', fetchImpl = fetch } = {}) {
+    try {
+        const res = await fetchImpl(`https://api.github.com/repos/${owner}/${repo}`, {
+            headers: {
+                Accept: 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2022-11-28',
+                'User-Agent': 'smarter-poker-magazine-feature-wire',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            signal: AbortSignal.timeout(12_000),
+        });
+        if (!res || !res.ok) return { owner, repo, moved: false };
+        const json = await res.json();
+        const [o, r] = str(json?.full_name).split('/');
+        if (!o || !r || !/^[A-Za-z0-9_.-]+$/.test(o) || !/^[A-Za-z0-9_.-]+$/.test(r)) return { owner, repo, moved: false };
+        const moved = o.toLowerCase() !== str(owner).toLowerCase() || r.toLowerCase() !== str(repo).toLowerCase();
+        return { owner: o, repo: r, moved };
+    } catch {
+        return { owner, repo, moved: false };
+    }
+}
+
+/**
  * Reads the pull requests merged on or after `sinceDay` (YYYY-MM-DD) in one
  * repository through GitHub's search API. Returns [] on any failure.
  */
@@ -224,7 +256,7 @@ export async function fetchMergedPullRequests({ owner, repo, key, sinceDay, toke
             break;
         }
         if (!res || !res.ok) {
-            fail(`http ${res?.status || 'no answer'}`);
+            fail(res?.status === 422 ? 'http 422 (GitHub cannot search it: moved, renamed or private)' : `http ${res?.status || 'no answer'}`);
             break;
         }
         let json;
@@ -413,6 +445,29 @@ export function mergeReleaseNotes(registry = [], banked = []) {
     return out;
 }
 
+/**
+ * Why the writer refused, in words the run record can show: the status plus
+ * the provider's own error type and message (for example a spend limit or a
+ * retired model). The first run on 2026-12-22 recorded only "answered 400",
+ * which could not say whether the cause was ours or the account's. The text is
+ * trimmed and never carries the request or the key.
+ */
+export async function writerFailureText(res) {
+    const status = res ? res.status : 0;
+    let detail = '';
+    try {
+        const body = res && typeof res.text === 'function' ? await res.text() : '';
+        let json = null;
+        try { json = JSON.parse(body); } catch { json = null; }
+        const type = str(json?.error?.type);
+        const message = str(json?.error?.message || (json ? '' : body));
+        detail = [type, message].filter(Boolean).join(': ').replace(/sk-[A-Za-z0-9_-]+/g, '[key]').replace(/\s+/g, ' ').trim().slice(0, 140);
+    } catch {
+        detail = '';
+    }
+    return `feature wire writer answered ${status}${detail ? ` (${detail})` : ''}`;
+}
+
 export async function callWriter({ system, user, apiKey, fetchImpl }) {
     const res = await fetchImpl('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -427,8 +482,7 @@ export async function callWriter({ system, user, apiKey, fetchImpl }) {
         }),
     });
     if (!res || !res.ok) {
-        const status = res ? res.status : 0;
-        throw new Error(`feature wire writer answered ${status}`);
+        throw new Error(await writerFailureText(res));
     }
     const json = await res.json();
     return (json?.content || [])
@@ -461,11 +515,16 @@ export async function runFeatureWire(
     const since = /^\d{4}-\d{2}-\d{2}$/.test(sinceDay)
         ? sinceDay
         : new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10);
-    const summary = { since, fetched: 0, candidates: 0, unseen: 0, written: 0, banked: 0, dropped: 0, offPage: 0, notLive: 0, errors: [] };
+    const summary = { since, fetched: 0, candidates: 0, unseen: 0, written: 0, banked: 0, dropped: 0, offPage: 0, notLive: 0, moved: [], errors: [] };
 
     const fetched = [];
+    const liveRepos = [];
     for (const r of repos) {
-        const prs = await fetchMergedPullRequests({ ...r, sinceDay: since, token, fetchImpl, errors: summary.errors });
+        const where = await resolveRepository({ owner: r.owner, repo: r.repo, token, fetchImpl });
+        if (where.moved) summary.moved.push(`${r.owner}/${r.repo} is now ${where.owner}/${where.repo}`);
+        const live = { ...r, owner: where.owner, repo: where.repo };
+        liveRepos.push(live);
+        const prs = await fetchMergedPullRequests({ ...live, sinceDay: since, token, fetchImpl, errors: summary.errors });
         fetched.push(...prs);
     }
     summary.fetched = fetched.length;
@@ -497,7 +556,7 @@ export async function runFeatureWire(
     // own changed files. The player pages it changed go with it, so the
     // writer names a real page instead of guessing. A pull request whose files
     // GitHub could not list waits for the next run.
-    const repoByKey = new Map((repos || []).map((r) => [r.key, r]));
+    const repoByKey = new Map(liveRepos.map((r) => [r.key, r]));
     const visible = [];
     for (const pr of candidates) {
         const r = repoByKey.get(pr.repo);
@@ -521,7 +580,7 @@ export async function runFeatureWire(
         const { system, user } = buildFeatureWirePrompt(visible);
         raw = parseWriterJson(await callWriter({ system, user, apiKey, fetchImpl }));
     } catch (err) {
-        summary.errors.push(str(err?.message || err).slice(0, 160));
+        summary.errors.push(str(err?.message || err).slice(0, 240));
         return summary;
     }
     summary.written = raw.length;

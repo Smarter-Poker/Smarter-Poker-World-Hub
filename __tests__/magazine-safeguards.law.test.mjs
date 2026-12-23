@@ -72,7 +72,7 @@ test('SAFE 1: a refresh that did not do its work is a failure, and GitHub failur
     });
     assert.deepEqual(prs, []);
     assert.deepEqual(errors, ['github o/r: http 401'], 'a broken token is reported, not read as nothing shipped');
-    assert.match(read('src/lib/magazine/featureWire.mjs'), /fetchMergedPullRequests\(\{ \.\.\.r, sinceDay: since, token, fetchImpl, errors: summary\.errors \}\)/);
+    assert.match(read('src/lib/magazine/featureWire.mjs'), /fetchMergedPullRequests\(\{ \.\.\.live, sinceDay: since, token, fetchImpl, errors: summary\.errors \}\)/);
 
     const api = read('pages/api/news/magazine.js');
     assert.match(api, /res\.status\(failure \? 500 : 200\)\.json\(\{ success: !failure, action: 'daily_refresh'/);

@@ -226,7 +226,7 @@ export async function runOwnWordsDesk(
             const { system, user } = buildOwnWordsPrompt(group);
             stories = parseStories(await writer({ system, user, apiKey, fetchImpl }));
         } catch (err) {
-            summary.errors.push(`writer: ${str(err?.message || err).slice(0, 160)}`);
+            summary.errors.push(`writer: ${str(err?.message || err).slice(0, 240)}`);
             break;
         }
         const byId = new Map(stories.map((s) => [str(s?.id), s]));

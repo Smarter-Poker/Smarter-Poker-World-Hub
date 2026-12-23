@@ -7,6 +7,10 @@
  * Club. No email and no text: new players already get those from other steps.
  * The one-day window means a release or an outage never reaches back to older
  * accounts. Rides the hourly signup-welcome-back job.
+ *
+ * A player with push alerts on also gets it on the phone, and the job runs all
+ * night, so it goes out only from 10 AM to 8 PM Central. Every player's one-day
+ * window holds a whole one of those.
  */
 import { isRealHumanSignup } from '../acquisition/ownerNewUserAlert.mjs';
 
@@ -14,6 +18,11 @@ export const JOIN_CLUB_REMINDER = 'welcome_back_club_nudge';
 // The type both apps already know (Bonuses switch). Its older sender is retired.
 const DAY = 86_400_000;
 const PAGE = 100;
+
+export function reminderHours(now) {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' }).format(now));
+  return hour >= 10 && hour < 20;
+}
 
 async function owned(sb, table, ids, narrow = query => query) {
   const found = new Set();
@@ -26,6 +35,7 @@ async function owned(sb, table, ids, narrow = query => query) {
 }
 
 export async function runJoinClubReminder(sb, { now = Date.now(), limit = 40, deadline = Infinity } = {}) {
+  if (!reminderHours(now)) return { waiting: 'daytime' };
   const { data, error } = await sb.from('profiles').select('id,username,email,is_horse,created_at')
     .gte('created_at', new Date(now - 4 * DAY).toISOString()).lt('created_at', new Date(now - 3 * DAY).toISOString())
     .order('created_at').limit(1000);

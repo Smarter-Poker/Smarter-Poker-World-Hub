@@ -779,7 +779,7 @@ test('a failed foreground channel switch retains the mounted Reel and exposes a 
     APP_SHELL,
     /const pageErrorBoundaryKey = resolvedPath === '\/hub\/reels'[\s\S]*?\? resolvedPath[\s\S]*?: router\.asPath;/,
   );
-  assert.match(APP_SHELL, /<PageErrorBoundary key=\{pageErrorBoundaryKey\}>/);
+  assert.match(APP_SHELL, /usePageInstanceKey\(pageErrorBoundaryKey, router\.asPath\)[\s\S]*<PageErrorBoundary key=\{pageInstanceKey\} resetOn=\{router\.asPath\}>/);
   assert.match(
     REELS_PAGE,
     /<div key="reels-navigation-header"[\s\S]*?<main key="reels-viewer"/,
