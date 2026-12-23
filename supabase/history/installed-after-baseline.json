@@ -2839,6 +2839,36 @@
       "sha256": "73926d2569e55b44987d1ab17a842b5573cedd8fe844088dff51be614e438e37",
       "installedVersion": "20261223050454",
       "installedName": "kings_club_ad_offer_record_device_sighting"
+    },
+    {
+      "path": "supabase/migrations/20261223014209_player_profile_survey.sql",
+      "sha256": "8cc87641092d6286ba0a4bce07a8ed3e19bc4d51a101746c488c376a02bed9d2",
+      "installedVersion": "20261223014209",
+      "installedName": "player_profile_survey"
+    },
+    {
+      "path": "supabase/migrations/20261223014212_player_survey_admin_fn.sql",
+      "sha256": "3370cd92e82c0aeb8a76c92ac7bfcd24434cd1515fa200b8462965c5df8430e7",
+      "installedVersion": "20261223014212",
+      "installedName": "player_survey_admin_fn"
+    },
+    {
+      "path": "supabase/migrations/20261223014216_player_profile_survey_admin_read.sql",
+      "sha256": "ce9fd317762c80f55a1617b6ba18928cd636b73c9cccf4d653cbdbc3b3952ffc",
+      "installedVersion": "20261223014216",
+      "installedName": "player_profile_survey_admin_read"
+    },
+    {
+      "path": "supabase/migrations/20261223014535_player_survey_reward_1000.sql",
+      "sha256": "87cb3068a65a2b3719817f68280eb0611850ca50f541212dbeb7f7c2fe38901a",
+      "installedVersion": "20261223014535",
+      "installedName": "player_survey_reward_1000"
+    },
+    {
+      "path": "supabase/migrations/20261223020414_player_survey_explicit_access.sql",
+      "sha256": "12c9488977107217b62a1095b30a27992cf2433efff8033ffc979353ab075f4b",
+      "installedVersion": "20261223020414",
+      "installedName": "player_survey_explicit_access"
     }
   ]
 }

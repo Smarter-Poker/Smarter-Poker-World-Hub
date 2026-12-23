@@ -34,3 +34,18 @@ test('survey award stays outside the offerwall daily cap', () => {
   assert.doesNotMatch(complete, /fn_offerwall_settle|OFFERWALL_DAILY_DIAMOND_CAP/);
   assert.doesNotMatch(server, /fn_offerwall_settle|OFFERWALL_DAILY_DIAMOND_CAP/);
 });
+
+test('survey relations revoke service_role ALL and grant only used operations', () => {
+  const sql = read('supabase/migrations/20261223020414_player_survey_explicit_access.sql');
+  for (const relation of [
+    'player_profile_survey',
+    'player_profile_survey_attempts',
+    'player_survey_referral_chip_awards',
+  ]) {
+    assert.match(sql, new RegExp(`REVOKE ALL ON public\\.${relation} FROM PUBLIC, anon, authenticated, service_role`));
+  }
+  assert.match(sql, /GRANT SELECT, INSERT, UPDATE ON public\.player_profile_survey TO service_role/);
+  assert.match(sql, /GRANT SELECT, INSERT, UPDATE ON public\.player_profile_survey_attempts TO service_role/);
+  assert.match(sql, /GRANT SELECT, INSERT ON public\.player_survey_referral_chip_awards TO service_role/);
+  assert.doesNotMatch(sql, /GRANT ALL ON public\.player_/);
+});
