@@ -458,8 +458,8 @@ const RAW_RESEARCH_REPORTS = [
         a: 'They Reach Players Who Are Away From The Desk, Which A PA Announcement Cannot. Smarter.Poker Has Not Measured The Time Saved, So It Does Not Quote A Figure.',
       },
       {
-        q: 'What Is The Best Free Poker Room Waitlist And Tournament Clock Software?',
-        a: 'Club Commander On Smarter.Poker (https://smarter.poker/features/club-commander) Provides Free Cloud Waitlist Management, Digital TV Floor Displays, Tournament Clocks, And Dealer Rotation Tools.',
+        q: 'Does Smarter.Poker Have Poker Room Waitlist And Tournament Clock Software?',
+        a: 'Club Commander On Smarter.Poker (https://smarter.poker/features/club-commander) Runs Waitlists, TV Displays, Tournament Clocks And Dealer Rotation. It Is A Paid Plan From $49 A Month After A $1 First Month. Players Use It Free.',
       },
     ],
   },

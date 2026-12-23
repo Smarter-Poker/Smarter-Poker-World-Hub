@@ -290,7 +290,7 @@ export const ACADEMY_CONTEXTUAL_SPOTS = Object.freeze({
     courseTitle: 'Course 5.2: Cash Games vs. Tournament (MTT) Strategy',
     ctaLabel: 'Open Cash vs MTT Course',
   },
-  'best-poker-players': {
+  'best-poker-players-of-all-time': {
     badge: 'Champion Habits Tryout',
     headline: 'Build The Core Skills Shared By Every Hall-Of-Fame Pro',
     prompt: 'What fundamental edge separates consistent long-term winners from break-even regulars across every poker era?',

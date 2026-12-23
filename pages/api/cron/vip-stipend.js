@@ -66,6 +66,7 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import Stripe from 'stripe';
 import { hasCapturedVipPayment, fullVipPrice } from '../../../src/lib/store/vipPromoAwards.mjs';
 import { isVipIntroSubscription } from '../../../src/lib/store/vipIntroOffer.mjs';
+import { redriveOwedVipRenewalChips } from '../../../src/lib/store/vipRenewalChipRedrive.mjs';
 
 let _stripe = null;
 function getStripe() {
@@ -178,6 +179,7 @@ async function handler(req, res) {
         lifetimeAlreadyGranted: 0,
         lifetimeNotEligible: 0,
         lifetimeFailed: 0,
+        renewalChips: null, // owed 20-chip renewal awards retried this run
         expiredUsers: 0,
         expiredDiamonds: 0,
     };
@@ -361,7 +363,8 @@ async function handler(req, res) {
                 .from('profiles')
                 .select('id', { count: 'exact', head: true })
                 .eq('is_vip', true)
-                .eq('vip_tier', 'lifetime');
+                .eq('vip_tier', 'lifetime')
+                .not('is_horse', 'is', true);
             if (lifetimeCountError) {
                 return res.status(500).json({
                     success: false,
@@ -521,6 +524,9 @@ async function handler(req, res) {
                 .select('id')
                 .eq('is_vip', true)
                 .eq('vip_tier', 'lifetime')
+                // Owner ruling 2026-12-22: this grant stopped for horses. The RPC refuses them;
+                // reading them here would only make a thousand refused calls a day.
+                .not('is_horse', 'is', true)
                 .order('id', { ascending: true })
                 .range(from, to);
             if (lifetimeReadError) {
@@ -618,6 +624,24 @@ async function handler(req, res) {
                     stats.lifetimeFailed += 1;
                 }
             }
+        }
+
+        // A paid renewal whose 20 promo chips were held back (fund short,
+        // platform break, no Midway Union club yet) is tried again every day
+        // until it is paid. The database function is the authority and pays
+        // each invoice once; a failure here never fails the stipend run.
+        try {
+            stats.renewalChips = await redriveOwedVipRenewalChips(supabase, { isPastDeadline });
+            if (stats.renewalChips.truncated) stats.truncated = true;
+            if (stats.renewalChips.stillOwed > 0 || stats.renewalChips.failed > 0) {
+                console.warn(
+                    `[cron/vip-stipend] ${stats.renewalChips.stillOwed + stats.renewalChips.failed} paid VIP renewal(s) ` +
+                    'are still owed their 20 promo chips: ' + JSON.stringify(stats.renewalChips.reasons)
+                );
+            }
+        } catch (redriveError) {
+            stats.renewalChips = { error: redriveError?.message || String(redriveError) };
+            console.error('[cron/vip-stipend] owed renewal chips were not retried:', stats.renewalChips.error);
         }
 
         if (stats.notEligible > 0) {

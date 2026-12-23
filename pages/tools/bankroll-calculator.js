@@ -359,7 +359,7 @@ export default function BankrollCalculatorPage({
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Track Your Live Bankroll & Risk Of Ruin Free"
-          description="Log Cash & Tournament Sessions In Bankroll Manager, Monitor Live Variance, And Unlock 107 Free GTO Games."
+          description="Log Cash & Tournament Sessions In Bankroll Manager, Monitor Live Variance, And Try 107 GTO Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/bankroll-calculator&src=bankroll-calc"
           secondaryLabel="Sign In"

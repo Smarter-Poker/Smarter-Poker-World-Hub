@@ -527,7 +527,7 @@ function FirstTimeCasinoPokerGuidePage() {
             primaryHref="/auth/signup?redirect=%2Fpoker-rooms%2Ffirst-time-guide&src=first-time-guide"
             secondaryLabel="Sign In"
             secondaryHref="/auth/login?redirect=%2Fpoker-rooms%2Ffirst-time-guide"
-            highlights={['100% Free Account', '107 GTO Drills', `${roomLabel} Poker Rooms`]}
+            highlights={['Free Account', '107 GTO Drills', `${roomLabel} Poker Rooms`]}
           />
         </div>
 

@@ -123,7 +123,8 @@ function walk(dir, acc = []) {
  * and "win/loss" read as two words.
  */
 export function titleCaseText(text) {
-  return text.replace(/[A-Za-z][A-Za-z0-9'’]*/g, (word, offset, whole) => {
+  // A letter with an accent is part of the word: "Póker" is one word, not "P" and "ker".
+  return text.replace(/\p{Script=Latin}[\p{Script=Latin}\p{N}'’]*/gu, (word, offset, whole) => {
     // Inside an HTML entity (&nbsp;) - leave it alone.
     const before = whole.slice(Math.max(0, offset - 1), offset);
     if (before === '&') return word;

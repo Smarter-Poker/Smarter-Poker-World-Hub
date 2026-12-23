@@ -15,6 +15,8 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import CompareMiniTryout from '../../src/components/seo/CompareMiniTryout';
+import rivals from '../../src/content/compare/hubs/best-free-plo-trainers-and-calculators.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
 
 const PAGE_PATH = '/compare/best-free-plo-trainers-and-calculators';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -30,41 +32,7 @@ const OPTIONS = [
     ctaHref: '/hub/training/equity-calculator?src=compare-plo-trainers',
     ctaLabel: 'Open Free PLO Equity & Wrap Calculator',
   },
-  {
-    rank: 2,
-    name: 'PLO Mastermind (Paid)',
-    price: 'Paid Monthly Or Annual Subscription',
-    variants: 'PLO4, PLO5, MTT PLO',
-    highlight: 'Commercial Pot-Limit Omaha Video Course Library And Solver Trainer Designed For High-Volume Omaha Cash And Tournament Players Willing To Pay Ongoing Subscriptions.',
-  },
-  {
-    rank: 3,
-    name: 'PLO.com Calculator',
-    price: 'Free Basic Web Calculator',
-    variants: 'PLO4, PLO5',
-    highlight: 'Simple Browser Utility For Quick Four-Card And Five-Card Omaha Matchups Without Integrated PLO6/PLO8 Taxonomy, Wrap Out Classifiers, Or Interactive GTO Drills.',
-  },
-  {
-    rank: 4,
-    name: 'OmahaMate',
-    price: 'Freemium / Paid App Upgrades',
-    variants: 'PLO4, PLO5',
-    highlight: 'Dedicated Omaha Equity And Range Exploration App That Lacks A Unified Free Browser Platform With 52 Poker Calculators And Multi-Variant GTO Training.',
-  },
-  {
-    rank: 5,
-    name: 'PokerPro Tools',
-    price: 'Free Web Odds Simulator',
-    variants: 'Hold’em, PLO4, PLO5, PLO8, Stud',
-    highlight: 'Classic Syntax-Driven Browser Odds Engine Useful For Multi-Game Equity Runs Without Modern Visual Wrap Breakdowns Or Interactive PLO GTO Training.',
-  },
-  {
-    rank: 6,
-    name: 'HoldemCalc',
-    price: 'Free Basic Web Odds Calculator',
-    variants: 'Hold’em, PLO4',
-    highlight: 'Lightweight Hand-Vs-Hand Odds Lookup Page Without PLO5/PLO6 Support, Exact 2-Hole + 3-Board Wrap Out Breakdowns, Or Pot-Limit Bet Calculators.',
-  },
+  ...rivals.options.map((o) => ({ rank: o.rank, name: o.name, price: o.price, variants: o.focus, highlight: o.highlight })),
 ];
 
 const FAQS = [
@@ -90,7 +58,7 @@ export default function BestFreePloTrainersAndCalculatorsPage() {
         '@type': 'Article',
         '@id': `${PAGE_URL}#article`,
         headline: 'Best Free PLO Trainers & Calculators Compared (2027 Omaha Guide)',
-        description: 'Compare The Best Free PLO4, PLO5, PLO6, And PLO8 Trainers And Calculators Including Smarter.Poker, PLO Mastermind, PLO.com, OmahaMate, PokerPro Tools, And HoldemCalc.',
+        description: 'Compare The Best Free PLO4, PLO5, PLO6, And PLO8 Trainers And Calculators Including Smarter.Poker, PLO Mastermind, And Equilab Omaha.',
         url: PAGE_URL,
         mainEntityOfPage: { '@type': 'WebPage', '@id': PAGE_URL },
         inLanguage: 'en-US',
@@ -170,6 +138,7 @@ export default function BestFreePloTrainersAndCalculatorsPage() {
               </article>
             ))}
           </div>
+          <CompetitorSources checked={rivals.checked} />
         </section>
 
         <section aria-labelledby="plo-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
@@ -206,7 +175,7 @@ export default function BestFreePloTrainersAndCalculatorsPage() {
             badgeType="research"
             badgeLabel="2027 PLO Comparison"
             badgeValue="Smarter.Poker Benchmarks"
-            summary="Comparison of the best free PLO4, PLO5, PLO6, and PLO8 calculators and trainers including Smarter.Poker, PLO Mastermind, PLO.com, OmahaMate, PokerPro Tools, and HoldemCalc."
+            summary="Comparison of the best free PLO4, PLO5, PLO6, and PLO8 calculators and trainers including Smarter.Poker, PLO Mastermind, and Equilab Omaha."
             publishedYear="2026"
             slug="best-free-plo-trainers-and-calculators"
           />

@@ -1,4 +1,5 @@
 import { copySource, escapeHtml } from '../../src/lib/seo/authorityLinkGraph.mjs';
+import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Head from 'next/head';
@@ -26,12 +27,32 @@ const WIDGETS = [
   {
     id: 'odds-calculator',
     title: 'Multiway Poker Odds Calculator',
-    description: 'Real-time Texas Hold\'em equity calculator supporting 2 to 10 players, exact card pickers, dead cards, and instant simulation.',
+    description: 'Equity calculator for Hold\'em, PLO4, PLO5, PLO6, Stud and Razz with up to 7 players (4 in PLO5 and PLO6), card pickers and dead cards.',
     embedUrl: 'https://smarter.poker/tools/poker-odds-calculator?embed=true',
     landerUrl: 'https://smarter.poker/tools/poker-odds-calculator',
     height: 780,
     width: '100%',
     creditAnchor: 'Smarter.Poker Free Poker Odds Calculator',
+  },
+  {
+    id: 'plo5-odds-calculator',
+    title: 'PLO5 Odds Calculator (5-Card Omaha)',
+    description: 'One of the only PLO5 and PLO6 calculators on the planet. Opens on PLO5: pick 5 cards for up to 4 players, add a board or dead cards, and read win, tie and equity for every hand.',
+    embedUrl: 'https://smarter.poker/tools/poker-odds-calculator?embed=true&game=plo5',
+    landerUrl: 'https://smarter.poker/tools/poker-odds-calculator?game=plo5',
+    height: 900,
+    width: '100%',
+    creditAnchor: 'Smarter.Poker PLO5 Odds Calculator',
+  },
+  {
+    id: 'plo6-odds-calculator',
+    title: 'PLO6 Odds Calculator (6-Card Omaha)',
+    description: 'One of the only PLO5 and PLO6 calculators on the planet. Opens on PLO6: pick 6 cards for up to 4 players, add a board or dead cards, and read win, tie and equity for every hand.',
+    embedUrl: 'https://smarter.poker/tools/poker-odds-calculator?embed=true&game=plo6',
+    landerUrl: 'https://smarter.poker/tools/poker-odds-calculator?game=plo6',
+    height: 900,
+    width: '100%',
+    creditAnchor: 'Smarter.Poker PLO6 Odds Calculator',
   },
   {
     id: 'icm-calculator',
@@ -632,7 +653,7 @@ export const PARTNER_BADGES = [
     title: 'Powered By Club Commander Waitlist Badge',
     description: 'For card rooms running live waitlists, tournament clocks, and seat alerts with Club Commander.',
     badgeUrl: 'https://smarter.poker/api/seo/badge?type=commander',
-    targetUrl: 'https://smarter.poker/compare/best-poker-room-management-software',
+    targetUrl: 'https://smarter.poker/club-commander/best-poker-room-management-software',
     altText: 'Live Waitlist & Clocks: Powered By Club Commander',
   },
   {
@@ -1252,6 +1273,8 @@ export async function getServerSideProps({ req, res, query }) {
 
 const WIDGET_CATEGORY_MAP = {
   'odds-calculator': 'equity',
+  'plo5-odds-calculator': 'equity',
+  'plo6-odds-calculator': 'equity',
   'preflop-ranges': 'equity',
   'pot-odds-calculator': 'equity',
   'spr-calculator': 'equity',
@@ -1357,7 +1380,7 @@ function WebmasterEmbedPortal() {
 
   const getEmbedCode = (widget) => {
     const utmEmbed = cleanPartner ? `&utm_source=${encodeURIComponent(cleanPartner)}&utm_medium=embed` : '';
-    const utmLander = cleanPartner ? `?utm_source=${encodeURIComponent(cleanPartner)}&utm_medium=embed` : '';
+    const utmLander = cleanPartner ? `${widget.landerUrl.includes('?') ? '&' : '?'}utm_source=${encodeURIComponent(cleanPartner)}&utm_medium=embed` : '';
     const fullEmbedUrl = `${widget.embedUrl}${utmEmbed}`;
     const fullLanderUrl = `${widget.landerUrl}${utmLander}`;
 
@@ -1942,9 +1965,15 @@ function WebmasterEmbedPortal() {
                       <span className={r1.tag}>
                         {item.category}
                       </span>
-                      <Link href={item.replacementUrl} className={r1.inlineLink}>
-                        Live Tool &rarr;
-                      </Link>
+                      {isClubArenaHref(item.replacementUrl) ? (
+                        <a href={item.replacementUrl} className={r1.inlineLink}>
+                          Live Tool &rarr;
+                        </a>
+                      ) : (
+                        <Link href={item.replacementUrl} className={r1.inlineLink}>
+                          Live Tool &rarr;
+                        </Link>
+                      )}
                     </div>
                     <h3 className={r1.itemTitle + ' ' + r1.itemTitleSmall}>
                       {item.legacyToolName}

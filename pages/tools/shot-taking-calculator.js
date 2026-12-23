@@ -432,7 +432,7 @@ export default function ShotTakingCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Track Your Stake Move-Ups & Bankroll Thresholds Free"
-              description="Log Live Sessions In Bankroll Manager To Monitor Shot-Taking Triggers And Unlock 107 Free GTO Games."
+              description="Log Live Sessions In Bankroll Manager To Monitor Shot-Taking Triggers And Try 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/shot-taking-calculator&src=shot-taking"
               secondaryLabel="Sign In"

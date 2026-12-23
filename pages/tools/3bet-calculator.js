@@ -374,7 +374,7 @@ export default function ThreeBetCalculatorPage({
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save Your 3-Bet & 4-Bet Spots & Drill GTO Ranges Free"
-          description="Bookmark Preflop 3-Bet, Squeeze, And MDF Calculations And Practice 107 Free GTO Training Games."
+          description="Bookmark Preflop 3-Bet, Squeeze, And MDF Calculations And Practice 107 GTO Training Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/3bet-calculator&src=3bet-calc"
           secondaryLabel="Sign In"
