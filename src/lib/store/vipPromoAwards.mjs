@@ -889,6 +889,7 @@ export async function isPaidStripeCheckoutAlreadySettled(supabase, descriptor) {
 export async function resolvePaidStripeCheckoutAlerts({
   checkoutKeys = [],
   eventId = null,
+  resolution = 'settled',
   findOpen = openFiringAlertIds,
   record = recordOperationalAlerts,
   nowMs = Date.now(),
@@ -930,6 +931,9 @@ export async function resolvePaidStripeCheckoutAlerts({
         alertname: PAID_CHECKOUT_UNCONFIRMED_ALERT,
         checkout: key,
       });
+      const summary = resolution === 'refunded'
+        ? `Paid Stripe checkout ${key} refunded and reconciled.`
+        : `Paid Stripe checkout ${key} verified settled.`;
       resolutions.push({
         source: VIP_WEBHOOK_ALERT_SOURCE,
         alertname: PAID_CHECKOUT_UNCONFIRMED_ALERT,
@@ -942,7 +946,7 @@ export async function resolvePaidStripeCheckoutAlerts({
           resolves: firingKey,
           resolves_event_ids: openIds,
           resolved_at: new Date(nowMs).toISOString(),
-          summary: `Paid Stripe checkout ${key} verified settled.`,
+          summary,
         },
       });
     }

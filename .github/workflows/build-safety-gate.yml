@@ -1250,6 +1250,8 @@ jobs:
             BASE_REF="${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || 'HEAD~1' }}"
           fi
           node scripts/ci/check-migration-column-safety.mjs --base "$BASE_REF"
+          # A dropped function must be proved uncalled (Commander checkouts, 2026-12-23).
+          node scripts/ci/check-dropped-function-callers.mjs --base "$BASE_REF"
 
       # CHECK 31 (security sweep, 2026-12-10): the manual sweeps of that night
       # made permanent. 31a scans every commit this pull request adds with a
@@ -1986,6 +1988,7 @@ jobs:
             __tests__/commander-tournaments-proxy-my-checkin.test.mjs \
             scripts/ci/test-world-hub-schema-contract.mjs \
             scripts/ci/test-migration-column-safety.mjs \
+            scripts/ci/test-dropped-function-callers.mjs \
             __tests__/revenuecat-webhook.test.mjs \
             __tests__/pull-to-refresh-no-transform-at-rest.test.mjs \
             __tests__/native-app-cors.test.mjs \
@@ -2074,6 +2077,7 @@ jobs:
             __tests__/a-comparison-cites-what-it-claims.law.test.mjs \
             __tests__/search-engines-can-verify-ownership.law.test.mjs \
             __tests__/offerwall-postbacks.test.mjs \
+            __tests__/offerwall-settle-uncap-and-journal.test.mjs \
             __tests__/offerwall-screenout-consolation.test.mjs \
             __tests__/offerwall-allowed-external.test.mjs \
             __tests__/offerwall-adapter-contract.test.mjs \
@@ -2081,6 +2085,7 @@ jobs:
             __tests__/offerwall-activity-helper.test.mjs \
             __tests__/offerwall-offery-adapter.test.mjs \
             __tests__/offerwall-gemiad-adapter.test.mjs \
+            __tests__/offerwall-mylead-adapter.test.mjs \
             __tests__/unified-earn-feed.test.mjs \
             __tests__/offerwall-quality-gate.test.mjs \
             __tests__/micro-task-engine.test.mjs \

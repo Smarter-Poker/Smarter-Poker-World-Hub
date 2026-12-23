@@ -302,10 +302,9 @@ export const VIP_FEATURE_MATRIX = {
   'daily-unlock-all': {
     page: '/hub/diamond-store',
     gate: 'DIAMOND',
-    cost: 150,
     free: [],
     vip: ['24h access to ALL pay-as-you-go features'],
-    currentState: 'ACTIVE - 150 diamonds for 24h universal unlock',
+    currentState: 'ACTIVE - 24h universal unlock; the price is in fn_premium_pass_catalog',
   },
 };
 
