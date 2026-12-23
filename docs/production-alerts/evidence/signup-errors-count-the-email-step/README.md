@@ -1,7 +1,7 @@
 # The signup error alert counted Facebook's missing email as an error
 
 Alert 462842, 2026-12-23 02:17 UTC: "5 client-side signup/auth errors logged in the last 24h."
-Read from production on 2026-12-23, about 04:25 UTC.
+Read from production on 2026-12-23, about 04:10 UTC.
 
 - All 5 rows were `oauth_no_email` ("facebook returned a session with no email address"): 4 new accounts, one of them counted twice.
 - `pages/auth/callback.js` handles that case. It asks for an email and sends a confirmation link.
