@@ -519,7 +519,7 @@ export default function VerifyAcademyCertificatePage({
                   {"Put Your Graduation Skills To Work At King's Club Free Play Tables"}
                 </strong>
                 <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
-                  Apply Your Preflop Ranges, Pot Odds, And Postflop Discipline Against Live Opponents On 100% Free Play-Credit Tables In Club Arena.
+                  Apply Your Preflop Ranges, Pot Odds, And Postflop Discipline Against Live Opponents On Play-Credit Tables In Club Arena.
                 </p>
               </div>
               <a className="sd-button sd-primary"

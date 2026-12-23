@@ -10,7 +10,7 @@ import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.m
 
 const resend = new Resend(resendApiKey());
 
-import { COMMANDER_FREE_MODE, COMMANDER_FREE_TAGLINE } from '../../../src/lib/commander/tierConfig';
+import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from '../../../src/lib/commanderPlans.mjs';
 
 export default async function handler(req, res) {
   try {
@@ -38,13 +38,14 @@ export default async function handler(req, res) {
     return res.status(400).json({ success: false, error: 'Missing required fields: to, name, clubName' });
   }
 
-  // While COMMANDER_FREE_MODE is on, all tiers display as "Free".
-  // Flip the flag in tierConfig.js when pricing goes live to restore
-  // the original monthly prices.
+  // Prices come from the constants Stripe is charged from. This used to read
+  // the vendored COMMANDER_FREE_MODE, which stayed on here after pricing went
+  // live on 2026-12-07, so the email said every plan was free.
+  const monthly = (tierKey) => `$${COMMANDER_PLANS[tierKey].cents / 100}/month`;
   const tierInfo = {
-    home_game: { name: 'Home Game', price: COMMANDER_FREE_MODE ? 'Free' : '$99/month', tables: '5', staff: '3', sms: '100' },
-    charity:   { name: 'Charity',   price: COMMANDER_FREE_MODE ? 'Free' : '$199/month', tables: '15', staff: '10', sms: '500' },
-    club:      { name: 'Club',      price: COMMANDER_FREE_MODE ? 'Free' : '$399/month', tables: 'Unlimited', staff: 'Unlimited', sms: 'Unlimited' },
+    home_game: { name: 'Home Game', price: monthly('home_game'), tables: '5', staff: '3', sms: '100' },
+    charity:   { name: 'Charity',   price: monthly('charity'), tables: '15', staff: '10', sms: '500' },
+    club:      { name: 'Club',      price: monthly('club'), tables: 'Unlimited', staff: 'Unlimited', sms: 'Unlimited' },
   };
 
   const plan = tierInfo[tier] || tierInfo.charity;
@@ -82,7 +83,7 @@ export default async function handler(req, res) {
               </p>
               
               <p style="font-size: 16px; color: #3f3f46; line-height: 1.6; margin: 0 0 24px 0;">
-                Congratulations! Your <strong>${clubName}</strong> account has been created. ${COMMANDER_FREE_MODE ? `All Club Commander features are <strong>${COMMANDER_FREE_TAGLINE}</strong> - no credit card required.` : 'Your <strong>14-day free trial</strong> is now active.'}
+                Congratulations! Your <strong>${clubName}</strong> account has been created. Your first month is <strong>$${FIRST_MONTH_CENTS / 100}</strong>.
               </p>
               
               <!-- Plan Info Box -->
@@ -104,7 +105,7 @@ export default async function handler(req, res) {
                         <td style="padding: 4px 0; color: #18181b; font-size: 14px; text-align: right; font-weight: 600;">${plan.sms}/month</td>
                       </tr>
                       <tr>
-                        <td style="padding: 8px 0 0 0; color: #52525b; font-size: 14px;">After trial</td>
+                        <td style="padding: 8px 0 0 0; color: #52525b; font-size: 14px;">After The First Month</td>
                         <td style="padding: 8px 0 0 0; color: #7c3aed; font-size: 14px; text-align: right; font-weight: 700;">${plan.price}</td>
                       </tr>
                     </table>

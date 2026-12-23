@@ -172,6 +172,7 @@ import {
   EGG_CATEGORY_LABELS,
   EASTER_EGG_COUNTS,
 } from '../../src/data/diamondStoreData';
+import { VIP_MONTHLY_CEILINGS_ANSWER } from '../../src/data/vipMonthlyAllowances';
 import styles from '../../src/components/diamond-store/diamondStoreStyles';
 import PageOneGaps from '../../src/components/seo/PageOneGaps';
 import pageOneGaps from '../../src/content/seo/pageOneGaps/marketplace.mjs';
@@ -619,7 +620,7 @@ const VIP_FAQ = [
   },
   {
     q: 'What Are My Options For Getting VIP?',
-    a: 'Three Terms. Monthly Is $20 Or 2,000 Diamonds. Yearly Is $200 Or 20,000 Diamonds, Which Works Out To Roughly Two Months Free. Lifetime Is $500 Or 50,000 Diamonds And Never Expires. The Rate Is Always 100 Diamonds Per Dollar.',
+    a: 'Three Terms, All Paid By Card. Monthly Is $20, With A $1 First Month If You Have Not Subscribed Before. Yearly Is $200, Which Works Out To Roughly Two Months Free. Lifetime Is $500 And Never Expires.',
   },
   {
     q: 'What Happens When My VIP Expires?',
@@ -635,7 +636,7 @@ const VIP_FAQ = [
   },
   {
     q: 'Is Everything Truly Unlimited, Or Are There Caps?',
-    a: 'Monthly And Yearly VIP Carry Three Honest Monthly Ceilings: 100 Free Rabbit Hunts, 500 Free Throwables, And 120 Extra Time Bank Seconds. Past Those You Pay The Normal Diamond Price. Lifetime VIP Makes Those Three Digital Gameplay Benefits Unlimited, While Every Time Bank Remains A Standard 20-Second Activation With No More Than Two Per Street.',
+    a: VIP_MONTHLY_CEILINGS_ANSWER,
   },
   {
     q: 'How Much Higher Are My Diamond Earning Caps?',

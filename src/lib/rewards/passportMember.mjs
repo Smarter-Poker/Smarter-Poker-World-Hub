@@ -41,3 +41,38 @@ export function recognitionDay(item, earned, historicalDay) {
   if (item.firstDay > earned) return undefined;
   return item.firstDay === 730 ? Math.floor(earned / 365) * 365 : item.firstDay;
 }
+
+export function diamondsCopy(count) {
+  return (
+    Number(count).toLocaleString("en-US") +
+    (Number(count) === 1 ? " Diamond" : " Diamonds")
+  );
+}
+
+/**
+ * The one line a Passport surface shows about today's check-in Diamonds. Every
+ * number comes from the status response's `terms` (the reward terms in force in
+ * the database); a response without them (an older database) shows nothing.
+ */
+export function checkInLine(state) {
+  const terms = state?.terms;
+  if (!terms || !Array.isArray(terms.ladder)) return "";
+  const paid = terms.checkIn?.diamonds || 0;
+  const reason = terms.checkIn?.fundingReason;
+  const today = terms.ladder[(terms.streakDay || 1) - 1] || 0;
+  if (paid > 0) return "Check-In Diamonds Recorded · " + diamondsCopy(paid);
+  if (reason === "issuer_unavailable")
+    return "Check-In Saved · Diamond Payout Pending";
+  if (reason === "rolling_cap") return "Check-In Saved · Diamond Limit Reached";
+  if (reason && reason !== "funded")
+    return "Check-In Saved · Diamond Funding Unavailable";
+  if (terms.offer > 0)
+    return (
+      "Day " +
+      terms.streakDay +
+      " Of 7 · Check-In Pays " +
+      diamondsCopy(terms.offer)
+    );
+  if (today > 0) return "Day " + terms.streakDay + " Of 7 · Diamond Limit Reached";
+  return "";
+}

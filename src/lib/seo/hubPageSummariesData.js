@@ -400,7 +400,7 @@ export const HUB_PAGE_SUMMARIES = {
   lives: {
     heading: 'About Lives',
     lead:
-      'Lives Lists The Poker Streams Running Right Now, The Ones Scheduled Next And Recent Recordings, From Players Streaming Their Own Sessions To Tournament Coverage. Open One And It Plays Here. Watching Is Free; Likes, Chat And Sharing Need VIP Or A Diamond Day Pass, And Nothing On The Page Is A Wager.',
+      'Lives Lists The Poker Streams Running Right Now, The Ones Scheduled Next And Recent Recordings, From Players Streaming Their Own Sessions To Tournament Coverage. Open One And It Plays Here. Watching, Liking And Sharing Are Free; Going Live And Live Chat Need VIP Or A Diamond Day Pass, And Nothing On The Page Is A Wager.',
     links: [
       { name: 'Reels', href: '/hub/reels', text: 'Short Clips When There Is Nothing Live.' },
       { name: 'Video Library', href: '/hub/video-library', text: 'Recorded Strategy Content And Coverage.' },
@@ -534,7 +534,7 @@ export const HUB_PAGE_SUMMARIES = {
   'trivia-pvp': {
     heading: 'About Head To Head',
     lead:
-      'Head To Head Puts Two Players On The Same Twenty Questions With A Diamond Stake Selected Before Search. The Server Shows The Exact Stake, Rake And Possible Return Before Entry, And May Seat An AI Opponent Run By Smarter.Poker After The Stored Twenty To Forty Five Second Window. Ties And Cancelled Searches Return Diamonds Under The Published Rules.',
+      'Head To Head Puts Two Players On The Same Twenty Questions With A Diamond Stake Selected Before Search. The Server Shows The Exact Stake, Rake And Possible Return Before Entry, And Matches You With An Available Opponent At Your Chosen Stake. Ties And Cancelled Searches Return Diamonds Under The Published Rules.',
     links: [
       { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
       { name: 'Leaderboard', href: '/hub/trivia/leaderboard', text: 'Who Is Winning Matches Today, This Week And All Time.' },
@@ -543,7 +543,7 @@ export const HUB_PAGE_SUMMARIES = {
   'trivia-tournaments': {
     heading: 'About Trivia Tournaments',
     lead:
-      'Trivia Nightly Starts At Eight PM Central With Server Published Registration, Entry, Rake And Prize Pool Terms. Every Entrant Advances Through Server Timed Head To Head Rounds, And AI Opponents May Participate, With Correct Answers, Answer Time, Completion Time And Seed Resolving Ties In That Order. Results, Refunds And Diamond References Remain Available After The Event.',
+      'Trivia Nightly Starts At Eight PM Central With Server Published Registration, Entry, Rake And Prize Pool Terms. Every Entrant Advances Through Server Timed Head To Head Bracket Rounds, With Correct Answers, Answer Time, Completion Time And Seed Resolving Ties In That Exact Order. Official Results, Refunds And Diamond References Remain Available After The Event.',
     links: [
       { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
       { name: 'Events Calendar', href: '/hub/events-calendar', text: 'Live Poker Series And Festivals By Date.' },

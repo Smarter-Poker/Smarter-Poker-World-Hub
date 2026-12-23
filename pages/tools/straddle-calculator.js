@@ -511,7 +511,7 @@ function StraddleCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Straddle & Bomb Pot EV Math & Track Live Games Free"
-              description={`Bookmark Mississippi Straddle Adjustments, Find ${roomLabel} Poker Rooms, And Unlock 107 Free GTO Games.`}
+              description={`Bookmark Mississippi Straddle Adjustments, Find ${roomLabel} Poker Rooms, And Try 107 GTO Games.`}
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/straddle-calculator&src=straddle-calc"
               secondaryLabel="Sign In"

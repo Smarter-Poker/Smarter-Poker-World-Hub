@@ -14,14 +14,11 @@
  * A price change is a NEW lookup key (the amount is part of it); Stripe
  * prices are immutable and an old subscriber keeps the price they signed up at.
  */
+import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from './commanderPlans.mjs';
+
+export { COMMANDER_PLANS, FIRST_MONTH_CENTS };
 export const COMMANDER_APP = 'club_commander';
 export const COMMANDER_MEMBER_PLAN_APP = 'club_commander_member_plan';
-export const FIRST_MONTH_CENTS = 100;
-export const COMMANDER_PLANS = Object.freeze({
-    home_game: { name: 'Home Game', cents: 4900 },
-    charity: { name: 'Charity', cents: 19900 },
-    club: { name: 'Club', cents: 29900 },
-});
 const COMMANDER_ORIGIN = 'https://commander.smarter.poker';
 
 export function priceLookupKey(tier) {

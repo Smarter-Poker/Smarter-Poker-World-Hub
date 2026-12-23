@@ -383,7 +383,7 @@ export default function PotOddsCalculatorPage({
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save Pot Odds & MDF Spots & Drill GTO Math Free"
-          description="Bookmark Required Equity And Minimum Defense Calculations And Practice 107 Free GTO Training Games."
+          description="Bookmark Required Equity And Minimum Defense Calculations And Practice 107 GTO Training Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/pot-odds-calculator&src=pot-odds"
           secondaryLabel="Sign In"

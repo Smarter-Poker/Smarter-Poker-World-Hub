@@ -484,7 +484,7 @@ export default function QuizBuilderPage() {
             data-quiz-builder-advanced="true"
           >
             <summary>
-              <span>Horse Brain Spot Reference &amp; 1:1 Club Arena Launcher</span>
+              <span>GTO Spot Reference &amp; 1:1 Club Arena Launcher</span>
             </summary>
             <div className="sp-mtt-disclosure__body">
             </div>

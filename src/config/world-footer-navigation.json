@@ -36,7 +36,7 @@
       "theme": "dark",
       "accent": "#22e67a",
       "artwork": { "src": "/images/footers/world-hub/footer-training-games-v2.png", "sources": [{ "type": "image/webp", "srcSet": "/images/footers/world-hub/footer-training-games-v2-640.e4f2080787.webp 640w, /images/footers/world-hub/footer-training-games-v2-960.1bf0ec0529.webp 960w, /images/footers/world-hub/footer-training-games-v2-1280.42f1ba1384.webp 1280w, /images/footers/world-hub/footer-training-games-v2-2081.28742e5649.webp 2081w", "sizes": "100.9vw" }], "generatedSources": true, "width": 2081, "height": 755, "sha256": "c8742ca56ba1e364c0af577fe938cbfe7794539a004f2353081580a76220e3a8", "cropToContentBounds": true, "contentBounds": { "x": 8, "y": 191, "width": 2063, "height": 347 } },
-      "routePrefixes": ["/hub/training", "/hub/gto-trainer", "/hub/poker-brain", "/pokerbrain"],
+      "routePrefixes": ["/hub/training", "/hub/gto-trainer", "/pokerbrain"],
       "items": [
         { "href": "/hub/training", "label": "Library", "title": "Training Library", "icon": "graduation" },
         { "href": "/hub/training/arena/cash-001?level=1", "label": "Play", "title": "Play Training Games", "icon": "play" },

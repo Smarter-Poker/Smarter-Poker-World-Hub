@@ -4,7 +4,7 @@
  */
 import {
   buildDailyBoard, collectFinishes, rankPlayers, excludedReason, isComplete, eventTitle,
-  classify, gameLabel, isOmaha, isHoldem, HORSE_DISCLOSURE, CHIP_DISCLOSURE,
+  classify, gameLabel, isOmaha, isHoldem, RESULTS_DISCLOSURE, CHIP_DISCLOSURE,
   SCORING_VERSION, ELIGIBILITY_VERSION,
 } from './scoring.mjs';
 import { chicagoInstant, chicagoDayBounds, addDays, dateLabel, timeLabel, weekdayName } from './time.mjs';
@@ -114,14 +114,14 @@ export async function buildTop10(reader, ymd) {
   if (ok) {
     return { ...base, status: 'ok', reason: res.completeness === 'PROVISIONAL' ? `Provisional: ${p.completeness.incomplete_events.length} events still settling; these ranks cannot change` : null,
       headline: `Yesterday's ${res.board === 'top5' ? 'Top 5' : 'Top 10'}: ${first.name} Takes #1`,
-      caption: `Arena Points from ${p.totals.events} tournaments on ${label}. ${HORSE_DISCLOSURE}${hc.qualifies ? ` Best human finish: ${hc.name}, ${ordinal(hc.position)} of ${hc.field} in ${hc.event}.` : ''} #AIplayers` };
+      caption: `Arena Points from ${p.totals.events} tournaments on ${label}. ${CHIP_DISCLOSURE}` };
   }
   // Fallback: "Yesterday In Numbers"
   return { ...base, status: res.completeness === 'HELD' ? 'held' : 'fallback',
     reason: res.completeness === 'HELD' ? 'Incomplete events could still change the ranks' : `Too little evidence for a board (${p.totals.events} events, ${p.totals.scoring_players} scoring players)`,
     fallback: 'yesterday_in_numbers',
     headline: `Yesterday In Numbers: ${p.totals.events} Tournaments, ${money(p.totals.entries)} Entries`,
-    caption: `${label}: ${p.totals.events} tournaments and ${money(p.totals.entries)} entries.${p.totals.biggest_field ? ` Biggest field: ${p.totals.biggest_field.field} in ${p.totals.biggest_field.event}.` : ''} ${HORSE_DISCLOSURE}` };
+    caption: `${label}: ${p.totals.events} tournaments and ${money(p.totals.entries)} entries.${p.totals.biggest_field ? ` Biggest field: ${p.totals.biggest_field.field} in ${p.totals.biggest_field.event}.` : ''} ${CHIP_DISCLOSURE}` };
 }
 
 export function ordinal(n) {
@@ -177,9 +177,9 @@ async function featureBoard(reader, ymd, key, { avoidUserIds = [] } = {}) {
       period: { start: w.start.toISOString(), end: w.end.toISOString() },
       payload: { family: SLOTS.feature.family, kind: 'board', feature: key, title, period_label: w.label, source_read_at: src.read_at,
         scoring_version: SCORING_VERSION, eligibility_version: ELIGIBILITY_VERSION, board: size === 10 ? 'top10' : 'top5',
-        qualifying_events: evs.length, rows, avoided_user_ids: avoidUserIds, disclosures: [HORSE_DISCLOSURE, CHIP_DISCLOSURE] },
+        qualifying_events: evs.length, rows, avoided_user_ids: avoidUserIds, disclosures: [RESULTS_DISCLOSURE, CHIP_DISCLOSURE] },
       headline: ok ? `${title}: ${rows[0].name} Leads` : title,
-      caption: ok ? `${title}, Arena Points from ${evs.length} tournaments, ${w.label}. ${HORSE_DISCLOSURE} #AIplayers` : '' };
+      caption: ok ? `${title}, Arena Points from ${evs.length} tournaments, ${w.label}. ${CHIP_DISCLOSURE}` : '' };
   }
   const w = lastSevenDays(ymd);
   if (key === 'biggest_fields' || key === 'free_buy_winners') {
@@ -191,15 +191,15 @@ async function featureBoard(reader, ymd, key, { avoidUserIds = [] } = {}) {
     const items = evs.slice(0, key === 'free_buy_winners' ? 6 : 5).map((e) => {
       const p = profileOf(src, e.winner_user_id); const c = classify(p);
       return { event_id: e.id, event: eventTitle(e), ended_at: e.ended_at, field: e.field, winner_user_id: e.winner_user_id,
-        winner: p.name || p.username || 'Unknown player', horse: c.horse, staff: c.staff, avatar_url: p.avatar_url || null };
+        winner: p.name || p.username || 'Unknown player', horse: false, staff: c.staff, avatar_url: p.avatar_url || null };
     });
     const ok = evs.length >= need;
     return { ...common, status: ok ? 'ok' : 'insufficient', reason: ok ? null : `${evs.length} eligible events; ${need} needed`,
       period: { start: w.start.toISOString(), end: w.end.toISOString() },
       payload: { family: SLOTS.feature.family, kind: 'list', feature: key, title, period_label: w.label, source_read_at: src.read_at,
-        eligibility_version: ELIGIBILITY_VERSION, eligible_events: evs.length, items, disclosures: [HORSE_DISCLOSURE, CHIP_DISCLOSURE] },
+        eligibility_version: ELIGIBILITY_VERSION, eligible_events: evs.length, items, disclosures: [RESULTS_DISCLOSURE, CHIP_DISCLOSURE] },
       headline: ok ? (key === 'biggest_fields' ? `Biggest Fields: ${items[0].field} Players In ${items[0].event}` : `Free Buy Winners: ${items.length} Free Tournaments This Week`) : title,
-      caption: ok ? `${title}, ${w.label}. ${HORSE_DISCLOSURE} #AIplayers` : '' };
+      caption: ok ? `${title}, ${w.label}. ${CHIP_DISCLOSURE}` : '' };
   }
   if (key === 'nightly_spotlight') {
     const src = await reader.source(w.start.toISOString(), w.end.toISOString(), false);
@@ -208,28 +208,27 @@ async function featureBoard(reader, ymd, key, { avoidUserIds = [] } = {}) {
     const t = new Date(nightly.ended_at).getTime();
     const det = await reader.source(new Date(t - 1000).toISOString(), new Date(t + 1000).toISOString(), true);
     const top = (det.players || []).filter(([tid, , pos]) => tid === nightly.id && pos != null && pos <= 3).sort((a, b) => a[2] - b[2])
-      .map(([, uid, pos]) => { const p = profileOf(det, uid); const c = classify(p); return { rank: pos, rank_label: String(pos), user_id: uid, name: p.name || p.username, avatar_url: p.avatar_url || null, ...c, position: pos, field: nightly.field }; });
+      .map(([, uid, pos]) => { const p = profileOf(det, uid); const c = classify(p); return { rank: pos, rank_label: String(pos), user_id: uid, name: p.name || p.username, avatar_url: p.avatar_url || null, horse: false, staff: c.staff, position: pos, field: nightly.field }; });
     return { ...common, status: top.length === 3 ? 'ok' : 'insufficient', reason: top.length === 3 ? null : 'Nightly top 3 not recorded',
       period: { start: w.start.toISOString(), end: w.end.toISOString() },
       payload: { family: SLOTS.feature.family, kind: 'board', feature: key, title, event: eventTitle(nightly), event_id: nightly.id, field: nightly.field, ended_at: nightly.ended_at,
-        source_read_at: det.read_at, rows: top, board: 'podium', disclosures: [HORSE_DISCLOSURE, CHIP_DISCLOSURE] },
+        source_read_at: det.read_at, rows: top, board: 'podium', disclosures: [RESULTS_DISCLOSURE, CHIP_DISCLOSURE] },
       headline: top[0] ? `Nightly Spotlight: ${top[0].name} Wins ${eventTitle(nightly)}` : title,
-      caption: top[0] ? `${top[0].name} won ${eventTitle(nightly)}, 1st of ${nightly.field}. ${HORSE_DISCLOSURE} #AIplayers` : '' };
+      caption: top[0] ? `${top[0].name} won ${eventTitle(nightly)}, 1st of ${nightly.field}. ${CHIP_DISCLOSURE}` : '' };
   }
   // week_in_numbers: always runs
   const src = await reader.source(w.start.toISOString(), w.end.toISOString(), true);
   const daily = buildDailyBoard(src, { periodYmd: addDays(ymd, -1), periodLabel: w.label, cap: 10 });
-  const t = daily.payload.totals; const hc = daily.payload.human_callout;
+  const t = daily.payload.totals;
   const stats = [
     { label: 'Tournaments', value: t.events },
     { label: 'Entries', value: t.entries },
     { label: 'Biggest Field', value: t.biggest_field ? t.biggest_field.field : 0, detail: t.biggest_field?.event || null },
   ];
-  if (hc.qualifies) stats.push({ label: 'Best Human Finish', value: `${ordinal(hc.position)} of ${hc.field}`, detail: `${hc.name}, ${hc.event}` });
   return { ...common, status: 'ok', reason: null, period: { start: w.start.toISOString(), end: w.end.toISOString() },
-    payload: { family: SLOTS.feature.family, kind: 'stats', feature: key, title, period_label: w.label, source_read_at: src.read_at, stats, disclosures: [HORSE_DISCLOSURE, CHIP_DISCLOSURE] },
+    payload: { family: SLOTS.feature.family, kind: 'stats', feature: key, title, period_label: w.label, source_read_at: src.read_at, stats, disclosures: [RESULTS_DISCLOSURE, CHIP_DISCLOSURE] },
     headline: `Week In Numbers: ${money(t.events)} Tournaments, ${money(t.entries)} Entries`,
-    caption: `${w.label}: ${money(t.events)} tournaments, ${money(t.entries)} entries. ${HORSE_DISCLOSURE}` };
+    caption: `${w.label}: ${money(t.events)} tournaments, ${money(t.entries)} entries. ${CHIP_DISCLOSURE}` };
 }
 
 /**

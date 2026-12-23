@@ -27,7 +27,7 @@
         "rank_label": "1",
         "name": "Maximiliana Wolfeschlegelsteinhausen-Bir",
         "value": 287,
-        "horse": true,
+        "horse": false,
         "staff": false,
         "avatar": null,
         "sub": "212 prize chips"
@@ -36,7 +36,7 @@
         "rank_label": "2",
         "name": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
         "value": 251,
-        "horse": true,
+        "horse": false,
         "staff": false,
         "avatar": null,
         "sub": "96 prize chips"
@@ -45,7 +45,7 @@
         "rank_label": "3",
         "name": "Bartholomew-Alexander Featherstonehaughs",
         "value": 233,
-        "horse": true,
+        "horse": false,
         "staff": false,
         "avatar": null,
         "sub": "140 prize chips"
@@ -56,37 +56,37 @@
         "rank_label": "4",
         "name": "Maximiliana Wolfeschlegelsteinhausen-Bir",
         "value": 228,
-        "horse": true,
+        "horse": false,
         "staff": false,
         "avatar": null,
-        "sub": "1 win · 3 scoring finishes · 1,204 prize chips"
+        "sub": "1 win \u00b7 3 scoring finishes \u00b7 1,204 prize chips"
       },
       {
         "rank_label": "5",
         "name": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
         "value": 219,
-        "horse": true,
+        "horse": false,
         "staff": false,
         "avatar": null,
-        "sub": "0 wins · 4 scoring finishes · 77 prize chips"
+        "sub": "0 wins \u00b7 4 scoring finishes \u00b7 77 prize chips"
       },
       {
         "rank_label": "6",
         "name": "Bartholomew-Alexander Featherstonehaughs",
         "value": 210,
-        "horse": true,
+        "horse": false,
         "staff": false,
         "avatar": null,
-        "sub": "2 wins · 2 scoring finishes · 3,880 prize chips"
+        "sub": "2 wins \u00b7 2 scoring finishes \u00b7 3,880 prize chips"
       },
       {
         "rank_label": "7",
         "name": "Gemma Solace",
         "value": 210,
-        "horse": true,
+        "horse": false,
         "staff": false,
         "avatar": null,
-        "sub": "Tied at 210, placed on wins · 0 prize chips"
+        "sub": "Tied at 210, placed on wins \u00b7 0 prize chips"
       },
       {
         "rank_label": "8",
@@ -95,43 +95,38 @@
         "horse": false,
         "staff": false,
         "avatar": null,
-        "sub": "1 win · 1 scoring finish · 55 prize chips"
+        "sub": "1 win \u00b7 1 scoring finish \u00b7 55 prize chips"
       },
       {
         "rank_label": "9",
         "name": "Ivo Brannick",
         "value": 199,
-        "horse": true,
+        "horse": false,
         "staff": false,
         "avatar": null,
-        "sub": "0 wins · 3 scoring finishes · 640 prize chips"
+        "sub": "0 wins \u00b7 3 scoring finishes \u00b7 640 prize chips"
       },
       {
         "rank_label": "10",
         "name": "Juniper Kade",
         "value": 191,
-        "horse": true,
+        "horse": false,
         "staff": false,
         "avatar": null,
-        "sub": "0 wins · 2 scoring finishes · 18 prize chips"
+        "sub": "0 wins \u00b7 2 scoring finishes \u00b7 18 prize chips"
       }
     ],
-    "callout": {
-      "tag": "BEST HUMAN FINISH",
-      "text": "Hollis Dray · 1st of 72 · Evening Bounty (NLH)",
-      "name": "Hollis Dray",
-      "avatar": null
-    }
+    "callout": null
   },
   "footer": {
     "disclosure": [
-      "Boards include Smarter.Poker horses, our AI players.",
+      "Official Arena Tournament Results. Times Are Central.",
       "Chips are play credits with no cash value. 18+."
     ],
-    "provenance": "PRIVATE DRY RUN · SNAPSHOT FIXTURE-LONGNAMES · SYNTHETIC"
+    "provenance": "PRIVATE DRY RUN \u00b7 SNAPSHOT FIXTURE-LONGNAMES \u00b7 SYNTHETIC"
   },
   "closing": {
-    "eyebrow": "TONIGHT · 7:00 PM CT",
+    "eyebrow": "TONIGHT \u00b7 7:00 PM CT",
     "title": "NIGHTLY 20K",
     "subtitle": "20,000 CHIP GUARANTEE",
     "detail": "NO-LIMIT HOLD'EM",

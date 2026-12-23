@@ -25,6 +25,11 @@ import {
     buildOddsSpotSummary,
 } from '../../src/lib/poker/oddsPermalink';
 import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
+import {
+    ODDS_SHARE_ITERATIONS, buildOddsShareQuery, isCompleteOddsSpot, maxPlayersFor, parseOddsShareQuery,
+} from '../../src/lib/poker/oddsShareSpot.mjs';
+import { hreflangPair } from '../../src/lib/seo/spanishPairs.mjs';
+import { setGuestOfferSpot } from '../../src/lib/seo/guestOffers.mjs';
 
 export {
     parseCardListFromParam,
@@ -193,7 +198,8 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
     const router = useRouter();
     const isEmbedMode = isEmbedQuery(router.query?.embed);
     const effectiveCanonical = router.pathname === '/tools/poker-odds-calculator' ? 'https://smarter.poker/tools/poker-odds-calculator' : canonical;
-    const [game, setGame] = useState('nlhe');
+    // Read on the server render too, so ?game=plo5 paints five card slots first.
+    const [game, setGame] = useState(() => (Object.hasOwn(GAME_CONFIGS, String(router.query?.game)) ? router.query.game : 'nlhe'));
     const [hands, setHands] = useState([[], []]);
     const [board, setBoard] = useState([]);
     const [deadCards, setDeadCards] = useState([]);
@@ -228,51 +234,29 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
     /* Hydrate initial matchup from URL query parameters (?game=nlhe&h0=As,Ks&h1=Qh,Qd&board=10s,9s,2c) */
     useEffect(() => {
         if (!router.isReady) return;
-        const q = router.query || {};
-        const qGame = typeof q.game === 'string' && Object.hasOwn(GAME_CONFIGS, q.game) ? q.game : null;
-        const handKeys = Object.keys(q)
-            .filter(k => /^h\d+$/.test(k))
-            .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
-        const aliasHandKeys = Object.keys(q)
-            .filter(k => /^hand\d+$/.test(k))
-            .sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
-        const effectiveHandKeys = handKeys.length > 0 ? handKeys : aliasHandKeys;
-        if (!qGame && effectiveHandKeys.length === 0 && !q.board && !q.dead) return;
-
-        const targetGame = qGame || 'nlhe';
-        setGame(targetGame);
-        const holeLimit = GAME_CONFIGS[targetGame]?.holeCards || 2;
-        const seen = new Set();
-        const dedup = (cards, maxLen) => {
-            const list = [];
-            for (const c of cards) {
-                if (!c || seen.has(c.id)) continue;
-                seen.add(c.id);
-                list.push(c);
-                if (list.length >= maxLen) break;
-            }
-            return list;
-        };
-
-        {
-            const parsedHands = effectiveHandKeys
-                .slice(0, holeLimit === 5 || holeLimit === 6 ? 4 : 7)
-                .map(k => sortHandHighToLow(dedup(parseCardListFromParam(String(q[k] || '')), holeLimit)));
-            while (parsedHands.length < 2) parsedHands.push([]);
-            setHands(parsedHands);
-        }
-        setBoard(GAME_CONFIGS[targetGame].hasBoard ? dedup(parseCardListFromParam(q.board), 5) : []);
-        setDeadCards(dedup(parseCardListFromParam(q.dead), 52));
+        const spot = parseOddsShareQuery(router.query);
+        if (!spot) return;
+        setGame(spot.game);
+        setHands(spot.hands);
+        setBoard(spot.board);
+        setDeadCards(spot.dead);
         setSelectedSlot({ type: 'hand', playerIdx: 0 });
     }, [router.isReady, router.asPath]);
 
-    const shareUrl = useMemo(() => {
-        const params = new URLSearchParams({ game });
-        hands.forEach((hand, index) => params.set(`h${index}`, buildCardListParam(hand)));
-        if (board.length) params.set('board', buildCardListParam(board));
-        if (deadCards.length) params.set('dead', buildCardListParam(deadCards));
-        return `${effectiveCanonical}?${params}`;
-    }, [game, hands, board, deadCards, effectiveCanonical]);
+    // Always the /tools/ page: it renders per request, so a shared result gets
+    // its own preview picture. The Hub copy of this page is built once for all.
+    const shareUrl = useMemo(
+        () => `https://smarter.poker/tools/poker-odds-calculator?${buildOddsShareQuery({ game, hands, board, dead: deadCards })}`,
+        [game, hands, board, deadCards],
+    );
+
+    // The code handed out must point at /tools/: it is the only calculator route
+    // other sites are allowed to frame (next.config.js frame-ancestors). It opens
+    // on the game that is on screen now.
+    const gameLabel = game.startsWith('plo') ? game.toUpperCase() : GAME_CONFIGS[game].name;
+    const creditUrl = `https://smarter.poker/tools/poker-odds-calculator?game=${game}`;
+    const creditText = `Smarter.Poker ${gameLabel} Odds Calculator`;
+    const embedCode = `<iframe src="https://smarter.poker/tools/poker-odds-calculator?embed=true&game=${game}" width="100%" height="${config.holeCards > 4 ? 900 : 780}" frameborder="0" style="border:0;border-radius:12px;overflow:hidden;" title="${creditText}"></iframe>\n<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="${creditUrl}" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">${creditText}</a></p>`;
 
     async function copyText(text, setCopied) {
         try {
@@ -311,7 +295,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
     }, [resetAll]);
 
     /* Max players: PLO5/PLO6 = 4, everything else = 7 */
-    const maxPlayers = game === 'plo5' || game === 'plo6' ? 4 : 7;
+    const maxPlayers = maxPlayersFor(game);
 
     const addVillain = useCallback(() => {
         if (hands.length < maxPlayers) setHands(h => [...h, []]);
@@ -407,12 +391,23 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
 
     const required = config.hasBoard ? config.holeCards : 3;
     const ready = hands.length >= 2 && hands.every(h => h.length >= required);
+    // The signup offer says "Save This Hand" only while there is a whole hand,
+    // and saving it keeps this exact link.
+    useEffect(() => {
+        if (!ready) return undefined;
+        const title = `${GAME_CONFIGS[game].name}: ${hands.map(h => h.map(c => `${c.rank}${c.suit[0]}`).join(' ')).join(' Vs ')}`;
+        setGuestOfferSpot({
+            toolSlug: 'poker-odds-calculator', toolName: 'Poker Odds Calculator', spotTitle: title,
+            summaryText: title, redirectPath: shareUrl.replace('https://smarter.poker', ''),
+        });
+        return () => setGuestOfferSpot(null);
+    }, [ready, game, hands, shareUrl]);
     useEffect(() => {
         setResults(null);
         setError('');
         setCalculating(ready);
         if (!ready) return;
-        const payload = { game, hands, board, dead: deadCards, iterations: 10000 };
+        const payload = { game, hands, board, dead: deadCards, iterations: ODDS_SHARE_ITERATIONS };
         const runOnMainThread = () => {
             try {
                 setResults(calculateEquity(payload));
@@ -490,8 +485,10 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                 title={router.pathname === '/tools/poker-odds-calculator' ? "Poker Odds Calculator: Six Games" : "Multiway Equity Practice Across Six Poker Games"}
                 description={router.pathname === '/tools/poker-odds-calculator' ? "Free Poker Odds Calculator For Texas Hold'em, Omaha, PLO5, PLO6, Stud, And Razz. Calculate Real-Time Multiway Equity And Test Scenarios With Zero Account Setup." : "Compare Hands Across Six Poker Games. Change The Board And Dead Cards, Then Share The Setup With Your Study Group."}
                 canonical={effectiveCanonical}
+                hreflangAlternates={hreflangPair(router.pathname)}
                 jsonLd={schema}
-                ogImage="/api/og/tool-card?tool=odds&title=Poker+Odds+Calculator&subtitle=Multiway+Equity+For+Holdem+PLO4+PLO5+PLO6+Stud+And+Razz&statLabel=ITERATIONS&statValue=10,000+RUNS"
+                /* A link that holds a whole hand gets the picture of that result (SEOHead). */
+                ogImage={router.pathname.startsWith('/tools/') && isCompleteOddsSpot(parseOddsShareQuery(router.query)) ? undefined : "/api/og/tool-card?tool=odds&title=Poker+Odds+Calculator&subtitle=Multiway+Equity+For+Holdem+PLO4+PLO5+PLO6+Stud+And+Razz&statLabel=ITERATIONS&statValue=10,000+RUNS"}
                 markdownUrl="https://smarter.poker/tools/poker-odds-calculator.md"
             />
 
@@ -823,13 +820,13 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                     {!isEmbedMode && (
                         <SmarterConversionCta
                             eyebrow="Free Smarter.Poker Account"
-                            title="Save Hand Simulations & Unlock 107 Free GTO Training Games"
+                            title="Save Hand Simulations & Try 107 GTO Training Games"
                             description="Save Multiway Equity Spots, Track Live Cash & Tournament Sessions In Bankroll Manager, And Drill GTO Scenarios Free."
                             primaryLabel="Create Free Account"
                             primaryHref="/auth/signup?redirect=/tools/poker-odds-calculator&src=odds-calc"
                             secondaryLabel="Sign In"
                             secondaryHref="/auth/login?redirect=/tools/poker-odds-calculator"
-                            highlights={['100% Free Forever', '107 GTO Drills', 'Save Hand Spots']}
+                            highlights={['Free Account', '107 GTO Drills', 'Save Hand Spots']}
                         />
                     )}
 
@@ -875,12 +872,12 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                             <p className="odds-embed-credit__text">
                                 Powered By{' '}
                                 <a
-                                    href="https://smarter.poker/hub/poker-tools"
+                                    href={creditUrl}
                                     target="_blank"
                                     rel="noopener"
                                     className="odds-embed-credit__link"
                                 >
-                                    Smarter.Poker Free Poker Odds Calculator
+                                    {creditText}
                                 </a>
                             </p>
                         </div>
@@ -920,15 +917,14 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                             <div className="odds-embed-box">
                                 <textarea
                                     readOnly
-                                    value={`<iframe src="https://smarter.poker/hub/poker-tools?embed=true" width="100%" height="780" frameborder="0" style="border:0;border-radius:12px;overflow:hidden;" title="Smarter.Poker Odds Calculator"></iframe>\n<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="https://smarter.poker/hub/poker-tools" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">Smarter.Poker Free Poker Odds Calculator</a></p>`}
+                                    value={embedCode}
                                     className="odds-embed-textarea"
                                     aria-label="HTML Embed Code"
                                 />
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        const code = `<iframe src="https://smarter.poker/hub/poker-tools?embed=true" width="100%" height="780" frameborder="0" style="border:0;border-radius:12px;overflow:hidden;" title="Smarter.Poker Odds Calculator"></iframe>\n<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="https://smarter.poker/hub/poker-tools" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">Smarter.Poker Free Poker Odds Calculator</a></p>`;
-                                        copyText(code, setHasCopiedEmbed);
+                                        copyText(embedCode, setHasCopiedEmbed);
                                     }}
                                     className="odds-btn odds-btn--primary"
                                     style={{ width: '100%', marginTop: 10 }}

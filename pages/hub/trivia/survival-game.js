@@ -1318,6 +1318,7 @@ export default function SurvivalGamePage() {
 
     async function handleShareSurvivalResult() {
         const result = await shareResult({
+            sessionId: serverResultRef.current?.sessionId,
             mode: 'Survival',
             score: correctCount,
             total: QUESTIONS_PER_LEVEL,

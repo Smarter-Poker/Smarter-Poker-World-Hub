@@ -73,6 +73,12 @@ export default async function handler(req, res) {
         }
 
         const { data, error } = await supabase.rpc('fn_settle_signup_referral', { p_referee: refereeId });
+        try {
+            const { settleSurveyReferralChips } = await import('../../../src/lib/playerSurvey/referralChips.mjs');
+            await settleSurveyReferralChips(supabase, refereeId);
+        } catch (chipErr) {
+            console.warn('[Referral] survey chip settlement:', chipErr?.message || chipErr);
+        }
         if (error) {
             console.warn('[Referral] settlement RPC failed:', error.message || error);
             // Not final: the sign-up page keeps the referral and tries again.

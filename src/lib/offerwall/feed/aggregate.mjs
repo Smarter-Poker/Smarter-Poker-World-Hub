@@ -7,6 +7,7 @@
  */
 
 import { clientIp } from '../crypto.mjs';
+import { microTaskArtSrc } from '../microTaskArt.mjs';
 import { readDailyCap } from '../money.mjs';
 import { filterOffersByQuality } from '../qualityGate.mjs';
 import { OFFER_CATEGORIES, dedupeOffersByHighestPayout, dropUnpaidOffers } from '../adapters/contract.mjs';
@@ -17,7 +18,7 @@ import {
   loadRegisteredOffers,
 } from '../adapters/index.mjs';
 
-const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg']);
+const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg', 'gemiad']);
 
 export const OFFER_FEED_CACHE_MS = 3 * 60 * 1000;
 
@@ -33,13 +34,14 @@ function countryOf(req) {
   return /^[A-Z]{2}$/.test(country) ? country : '';
 }
 
-export function offerFeedCacheKey({ userId, ip, country, lang, userAgent }) {
+export function offerFeedCacheKey({ userId, ip, country, lang, userAgent, surveyCompleted = false }) {
   return [
     String(userId || ''),
     String(country || ''),
     String(ip || ''),
     String(lang || ''),
     String(userAgent || '').slice(0, 80),
+    surveyCompleted ? '1' : '0',
   ].join('|');
 }
 
@@ -79,6 +81,7 @@ export function dropHiddenHostedWalls(offers) {
 export function isFeaturedPlayerSurvey(offer) {
   if (!offer || typeof offer !== 'object') return false;
   if (offer.featured === true) return true;
+  if (String(offer.provider || '').trim().toLowerCase() === 'smarterpoker') return true;
   return /smarter\.?poker\s+player\s+survey/i.test(String(offer.title || ''));
 }
 
@@ -108,17 +111,49 @@ function providerCounts(offers, adapters) {
   }));
 }
 
+export function isFirstPartyOfferImage(raw) {
+  const src = String(raw || '').trim();
+  if (!src) return false;
+  if (src.startsWith('/')) return true;
+  try {
+    const url = new URL(src);
+    if (url.protocol !== 'https:') return false;
+    const host = url.hostname.toLowerCase();
+    return host === 'smarter.poker' || host.endsWith('.smarter.poker');
+  } catch {
+    return false;
+  }
+}
+
+export function withFirstPartyHeroImage(offer) {
+  if (!offer || typeof offer !== 'object') return offer;
+  const rawImage = String(offer.image || '').trim();
+  if (isFirstPartyOfferImage(rawImage)) return offer;
+  return {
+    ...offer,
+    partnerImage: rawImage,
+    image: `https://smarter.poker${microTaskArtSrc(offer, 1200)}`,
+  };
+}
+
 /**
- * @param {{ req?: object, userId: string, env?: NodeJS.ProcessEnv|Record<string, string|undefined>, now?: number }} input
+ * @param {{ req?: object, userId: string, env?: NodeJS.ProcessEnv|Record<string, string|undefined>, now?: number, surveyCompleted?: boolean }} input
  */
-export async function buildOfferFeed({ req, userId, env = process.env, now = Date.now() } = {}) {
+export async function buildOfferFeed({
+  req,
+  userId,
+  env = process.env,
+  now = Date.now(),
+  surveyCompleted = false,
+} = {}) {
   await ensureOfferwallAdaptersLoaded();
 
+  const completed = Boolean(surveyCompleted);
   const ip = clientIp(req);
   const userAgent = String(req?.headers?.['user-agent'] || '');
   const lang = String(req?.headers?.['accept-language'] || '').split(',')[0].trim();
   const country = countryOf(req);
-  const key = offerFeedCacheKey({ userId, ip, country, lang, userAgent });
+  const key = offerFeedCacheKey({ userId, ip, country, lang, userAgent, surveyCompleted: completed });
   const cached = readOfferFeedCache(key, now);
   if (cached) {
     return { ...cached, cached: true };
@@ -132,6 +167,7 @@ export async function buildOfferFeed({ req, userId, env = process.env, now = Dat
     lang,
     req,
     country,
+    surveyCompleted: completed,
   });
 
   const unpaidDropped = dropHiddenHostedWalls(
@@ -141,7 +177,9 @@ export async function buildOfferFeed({ req, userId, env = process.env, now = Dat
   const gated = applyCuratedQualityGate(
     unpaidDropped.filter((offer) => !isFeaturedPlayerSurvey(offer)),
   );
-  const pinned = pinFeaturedOffers(sortByHighestPayout([...featuredKept, ...gated]));
+  const pinned = pinFeaturedOffers(
+    sortByHighestPayout([...featuredKept, ...gated]).map((offer) => withFirstPartyHeroImage(offer)),
+  );
   const offers = pinned.offers;
 
   const enabled = enabledOfferwallAdapters(env);

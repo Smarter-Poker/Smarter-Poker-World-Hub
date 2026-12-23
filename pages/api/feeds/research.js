@@ -236,7 +236,7 @@ const AUTHORITY_WHITEPAPER_FEED_ITEMS = [
     slug: 'authors',
     url: `${SITE_URL}/authors`,
     title: 'Smarter.Poker Editorial, Quantitative Solver & Live Venue Verification Desks',
-    summary: 'Official credentials, CFR solver verification standards (<=0.05% pot exploitability), statutory audit protocols, and Zenodo DOIs for the 4 Smarter.Poker research desks.',
+    summary: 'Official credentials, solver accuracy standards (PioSOLVER solutions within 1% of the pot), statutory audit protocols, and Zenodo DOIs for the 4 Smarter.Poker research desks.',
     category: 'E-E-A-T Governance',
   },
   {
@@ -255,7 +255,9 @@ const AUTHORITY_WHITEPAPER_FEED_ITEMS = [
   },
 ];
 
-const BASE_OEMBED_CALCULATORS = OEMBED_CALCULATORS.map((w) => {
+// One feed item per page: the PLO5 and PLO6 widgets are the odds calculator
+// opened on another game, not pages of their own.
+const BASE_OEMBED_CALCULATORS = OEMBED_CALCULATORS.filter((w) => !w.landerUrl.includes('?')).map((w) => {
   const slug = w.landerUrl.replace(/^https?:\/\/[^/]+\/tools\//, '');
   const title = w.title.startsWith('Smarter.Poker') ? w.title : `Smarter.Poker ${w.title}`;
   return {

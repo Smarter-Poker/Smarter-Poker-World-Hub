@@ -15,6 +15,7 @@ import {
   getComparePage,
   pageSources,
 } from '../../../src/content/compare/pages.js';
+import mergedPages from '../../../src/lib/seo/mergedPages.js';
 
 const SITE_ORIGIN = 'https://smarter.poker';
 
@@ -86,6 +87,17 @@ export default async function handler(req, res) {
 
     if (rawSlug) {
       const page = getComparePage(rawSlug);
+      const merged = mergedPages.mergedPageFor(`/compare/${rawSlug}`);
+      if (merged) {
+        return res.status(200).json({
+          success: true,
+          slug: rawSlug,
+          title: merged.label,
+          merged_into: `${SITE_ORIGIN}${merged.to}`,
+          canonical_url: `${SITE_ORIGIN}${merged.to}`,
+          markdown_url: `${SITE_ORIGIN}${merged.to}.md`,
+        });
+      }
       if (!page) {
         return res.status(404).json({
           success: false,

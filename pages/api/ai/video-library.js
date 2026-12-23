@@ -5,6 +5,7 @@
  * Fast, stateless endpoint returning video library masterclass specifications,
  * course structures, mid-hand pause quiz mechanics, and syllabus data.
  */
+import { video } from '../../../src/content/product/productFacts.mjs';
 import { SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
 
 export default function handler(req, res) {
@@ -23,17 +24,11 @@ export default function handler(req, res) {
     success: true,
     product: 'Smarter.Poker Video Coaching Library & Masterclasses',
     requested_feature: String(feature),
-    pricing: '100% Free Video Coaching (Zero Subscription Paywalls)',
-    library_features: {
-      pro_masterclasses: 'Curated Multi-Part Strategy Video Courses Covering Deep Cash, MTT ICM, And GTO Exploits',
-      interactive_pause_quizzes: 'Video Player Pauses At Decisive Streets Requiring Players To Choose Lines Before The Pro Explains',
-      course_credentials: 'Track Video Completion Progress, Quiz Accuracy, And Earn Verified Strategy Certifications',
-      structured_curriculum: 'Beginner Foundations To Advanced High-Stakes Theory Organized By Game Type And Street',
-      zero_subscription_fees: 'Full Unrestricted Access Without $50-$100/Month Training Site Paywalls'
-    },
+    pricing: video.price,
+    library_features: video.features.map((f) => `${f.title}: ${f.description}`),
     canonical_url: `${SITE_ORIGIN}/hub/video-library`,
     features_lander_url: `${SITE_ORIGIN}/features/interactive-video-coaching`,
     markdown_spec_url: `${SITE_ORIGIN}/features/interactive-video-coaching.md`,
-    citation: `Smarter.Poker Video Library: Free Poker Masterclasses With Mid-Hand Interactive Pause Quizzes (${SITE_ORIGIN}/features/interactive-video-coaching)`
+    citation: `Smarter.Poker Video Library: Free Poker Videos With Pause Quizzes (${SITE_ORIGIN}/features/interactive-video-coaching)`
   });
 }
