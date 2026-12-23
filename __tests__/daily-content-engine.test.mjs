@@ -305,14 +305,16 @@ test('test 5: a payout written after the cutoff appears only in a revision', asy
   for (const p of await ctx.store.listPosts(ed1.id)) assert.equal(p.state, 'superseded');
 });
 
-test('test 9 (data side): every horse is marked and every results spec carries the disclosure', () => {
+test('test 9 (data side): no entry is marked as a horse and no results spec discloses horses or AI players', () => {
   const src = boardFixture(10, 12, { horses: [1, 2, 3, 4, 5] });
   const b = buildDailyBoard(src, { periodYmd: '2026-11-11', periodLabel: 'Wed, Nov 11, 2026' });
   const spec = specFor('top10', {}, { snapshot_key: 'synthetic', sha256: 'b'.repeat(64), payload: { ...b.payload, closing_frame: null } });
   const people = [...spec.board.podium, ...spec.board.rows];
   assert.equal(spec.results, true);
-  for (const r of b.payload.rows) assert.equal(people.find((p) => p.name === r.name).horse, r.horse);
-  assert.ok(spec.footer.disclosure.includes('Boards include Smarter.Poker horses, our AI players.'));
+  for (const p of people) assert.equal(p.horse, false);
+  for (const d of spec.footer.disclosure) {
+    assert.doesNotMatch(d, /horses?|AI players|AI opponents/i);
+  }
 });
 
 test('a rebuild that only re-reads the source keeps the same snapshot revision', () => {

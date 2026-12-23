@@ -15,7 +15,7 @@ const webpack = bundled.webpack || bundled.default;
 test('compiled acceptance acknowledges only the stored current revision after authentication', async (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'accept-tos-bundle-'));
   const oldKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const revision = '2026-11-16-87a8e57589a09136';
+  const revision = '2026-12-23-18f2aacce0a36ac0';
   const acceptedAt = '2026-11-16T18:00:00.123456+00:00';
   let handler;
   const state = (overrides = {}) => (globalThis.__acceptTosFixture = {
