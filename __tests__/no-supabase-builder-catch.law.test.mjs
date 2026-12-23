@@ -1029,7 +1029,7 @@ async function loadPremiumFeatureGateWithStrictSupabase(supabaseMock, busEvents 
       `const { busEmit } = globalThis[${JSON.stringify(key)}];`
     )
     .replace(
-      /import\s*\{\s*writeVipProof,\s*readVipProof,\s*clearVipProof\s*\}\s*from\s*['"]\.\/vipCache['"];?/,
+      /import\s*\{[^}]*\}\s*from\s*['"]\.\/vipCache['"];?/,
       `const { writeVipProof, readVipProof, clearVipProof } = globalThis[${JSON.stringify(key)}];`
     );
 

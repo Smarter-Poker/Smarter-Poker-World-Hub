@@ -59,6 +59,7 @@ test('actual auth subscription suppresses initialization on staff routes and res
     localStorage: { getItem: () => null },
     getAuthUser: () => null,
     setUser: noop, setIsVip: noop, setVipResolved: noop, setInitializing: noop,
+    setVipHint: noop, setVipCheckFailed: noop, vipRetryRef: { current: null },
     setShowWelcomeModal: noop, writeVipProof: noop, readVipProof: noop,
     clearVipProof: noop, invalidateHeaderStats: noop,
     busEmit: { diamondsEarned: noop },
