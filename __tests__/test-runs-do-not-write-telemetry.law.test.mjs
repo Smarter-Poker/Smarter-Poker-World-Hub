@@ -81,6 +81,7 @@ const ROUTES = [
     {
         path: 'pages/api/store/analytics-events.js',
         imports: db => ({
+            'node:crypto': nodeCrypto,
             apiRateLimit: limiter,
             supabaseServerClient: { createClient: () => db },
             privateCommerceResponse: { setPrivateCommerceResponse() {} },

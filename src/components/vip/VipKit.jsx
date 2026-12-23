@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { forwardRef, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useVipIntroPrompt } from '../../lib/store/useVipIntroOffer';
+import { useVipOfferSeen } from '../../lib/store/vipOfferSeen';
 import { VIP_MONTHLY_PURCHASE_PATH } from '../../lib/store/vipIntroPrompt.mjs';
 import {
   phoneOfferCopy,
@@ -104,6 +105,7 @@ export function vipIntroPlateProps(state) {
 /** The monthly price this account will pay, read from the status route. */
 export function VipIntroPrice({ accountId = null, enabled = true, compact = false, className = '' }) {
   const { state } = useVipIntroPrompt(accountId, { enabled });
+  useVipOfferSeen(enabled && state === 'intro');
   return <VipPricePlate {...vipIntroPlateProps(state)} state={state} compact={compact} className={className} />;
 }
 
