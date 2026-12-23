@@ -1847,6 +1847,7 @@ jobs:
             __tests__/player-waitlist-mobile-access.test.mjs \
             __tests__/hub-commander-smarterdesign.law.test.mjs \
             __tests__/gdpr-financial-refusal.test.mjs \
+            __tests__/rakeback-settle-leaves-ruled-weeks-alone.law.test.mjs \
             tests/spin-activation-route.test.mjs \
             __tests__/hub-tutorial-api.test.mjs \
             __tests__/world-tour.test.mjs \
@@ -1992,6 +1993,7 @@ jobs:
             __tests__/avatar-silhouette-bounds.test.mjs \
             __tests__/a-skipped-run-is-not-a-green-run.test.mjs \
             __tests__/the-injection-directives-stay-enforced.law.test.mjs \
+            __tests__/csp-report-names-its-script.test.mjs \
             __tests__/club-commander-and-poker-arena-are-discoverable.law.test.mjs \
             __tests__/the-live-seo-contract-reads-the-site.law.test.mjs \
             __tests__/robots-crawler-policy.law.test.mjs \
@@ -2061,6 +2063,7 @@ jobs:
             __tests__/a-comparison-cites-what-it-claims.law.test.mjs \
             __tests__/search-engines-can-verify-ownership.law.test.mjs \
             __tests__/offerwall-postbacks.test.mjs \
+            __tests__/offerwall-screenout-consolation.test.mjs \
             __tests__/offerwall-allowed-external.test.mjs \
             __tests__/offerwall-adapter-contract.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
