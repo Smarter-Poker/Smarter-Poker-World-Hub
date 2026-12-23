@@ -725,6 +725,33 @@ use the existing traceable correction path.
 
 After a PR merges, later branch commits need an owned follow-up branch and PR. Inspect the actual PR and merged files; a successful push into a closed PR proves no integration. Follow `PUBLISHING.md` through live verification. Use ordinary hooks and inspect their supported behavior; never rely on disabled autopilot or undocumented override variables.
 
+## 10.71 A POKER AVATAR IS FIRST-PARTY ART (Dan, 2026-12-22, BINDING)
+
+Dan, verbatim: "the user 'robin9719' somehow did not get an avatar picked or
+randomly assigned. That can never happen". Every new player holds a Poker
+Avatar (`profiles.arena_avatar_url`) that was picked from, or assigned from,
+our own library. A Google or Facebook sign-in picture is never a Poker Avatar:
+it stays the social profile photo (`avatar_url`) only. A player who wants their
+own photo at the table uploads it in Club Arena, which stores it with us.
+
+Three layers, do not loosen one alone: `isValidSignupAvatarUrl`
+(`src/lib/signupAvatars.mjs`) accepts `/avatars/free/*` only; Step 2 of
+`pages/auth/signup.js` offers library portraits only; and
+`fn_profiles_default_ninja_avatar` (trigger on `profiles`) replaces any Poker
+Avatar that is not a same-origin path or https on smarter.poker, a subdomain
+or this project's storage with a library portrait. A migration that redefines
+that function must carry the rule forward.
+
+Why it broke: Step 2 of social signup (#4373, 2026-12-20) added a "My Photo"
+choice that saved the raw sign-in picture URL as the table portrait when a
+player tapped it (the page itself starts on a library portrait), the
+validator accepted any https URL, and the database guard kept every https URL
+it did not think unsafe. Google's picture for an account with no photo is a
+letter on a coloured disc and Facebook's URL expires, so five players sat with
+an initial or a dead link (repaired 2026-12-23). Pinned by
+`__tests__/a-poker-avatar-is-first-party-art.law.test.mjs`; migration
+`20261223050954`.
+
 ## 10.8 A CHECK THAT NOBODY CAN SEE IS NOT A CHECK
 
 Required checks must actually execute and their results must be readable for the candidate revision. A missing or inaccessible result is unknown, not passing. Use configured Actions run/job evidence when another interface lacks check access. Historical watchdog reporting is not release authority; those retired workflows must not be reactivated. Retain the owning run and applicable result in the task checkpoint.

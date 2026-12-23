@@ -2799,6 +2799,12 @@
       "installedName": "magazine_story_consents"
     },
     {
+      "path": "supabase/migrations/20261223050954_a_poker_avatar_is_first_party_art.sql",
+      "sha256": "8b996cddf891d30b9f07d7d794fce0e0b00d5bacb0334a313179fdbd59377de8",
+      "installedVersion": "20261223050954",
+      "installedName": "a_poker_avatar_is_first_party_art"
+    },
+    {
       "path": "supabase/migrations/20261222180927_magazine_sponsor_placements.sql",
       "sha256": "c67b14d27a163aff74b82ac6b199435613acd94220c20d9730b37fe273c7c141",
       "installedVersion": "20261222180927",
