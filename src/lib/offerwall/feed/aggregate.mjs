@@ -33,13 +33,14 @@ function countryOf(req) {
   return /^[A-Z]{2}$/.test(country) ? country : '';
 }
 
-export function offerFeedCacheKey({ userId, ip, country, lang, userAgent }) {
+export function offerFeedCacheKey({ userId, ip, country, lang, userAgent, surveyCompleted = false }) {
   return [
     String(userId || ''),
     String(country || ''),
     String(ip || ''),
     String(lang || ''),
     String(userAgent || '').slice(0, 80),
+    surveyCompleted ? '1' : '0',
   ].join('|');
 }
 
@@ -79,6 +80,7 @@ export function dropHiddenHostedWalls(offers) {
 export function isFeaturedPlayerSurvey(offer) {
   if (!offer || typeof offer !== 'object') return false;
   if (offer.featured === true) return true;
+  if (String(offer.provider || '').trim().toLowerCase() === 'smarterpoker') return true;
   return /smarter\.?poker\s+player\s+survey/i.test(String(offer.title || ''));
 }
 
@@ -109,16 +111,23 @@ function providerCounts(offers, adapters) {
 }
 
 /**
- * @param {{ req?: object, userId: string, env?: NodeJS.ProcessEnv|Record<string, string|undefined>, now?: number }} input
+ * @param {{ req?: object, userId: string, env?: NodeJS.ProcessEnv|Record<string, string|undefined>, now?: number, surveyCompleted?: boolean }} input
  */
-export async function buildOfferFeed({ req, userId, env = process.env, now = Date.now() } = {}) {
+export async function buildOfferFeed({
+  req,
+  userId,
+  env = process.env,
+  now = Date.now(),
+  surveyCompleted = false,
+} = {}) {
   await ensureOfferwallAdaptersLoaded();
 
+  const completed = Boolean(surveyCompleted);
   const ip = clientIp(req);
   const userAgent = String(req?.headers?.['user-agent'] || '');
   const lang = String(req?.headers?.['accept-language'] || '').split(',')[0].trim();
   const country = countryOf(req);
-  const key = offerFeedCacheKey({ userId, ip, country, lang, userAgent });
+  const key = offerFeedCacheKey({ userId, ip, country, lang, userAgent, surveyCompleted: completed });
   const cached = readOfferFeedCache(key, now);
   if (cached) {
     return { ...cached, cached: true };
@@ -132,6 +141,7 @@ export async function buildOfferFeed({ req, userId, env = process.env, now = Dat
     lang,
     req,
     country,
+    surveyCompleted: completed,
   });
 
   const unpaidDropped = dropHiddenHostedWalls(

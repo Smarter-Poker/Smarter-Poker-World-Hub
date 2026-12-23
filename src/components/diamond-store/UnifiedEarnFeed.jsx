@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getAuthUser, getFreshAccessToken } from '../../lib/authUtils';
+import FeaturedSurveyCard from '../player-survey/FeaturedSurveyCard';
 import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
 import {
   FEED_PATH,
@@ -9,6 +10,7 @@ import {
   categoryLabel,
   isHostedWallOffer,
   isOfferwallGgHostedWallUrl,
+  isFeaturedPlayerSurvey,
   isSurveyOffer,
   minutesOf,
   providerVia,
@@ -80,7 +82,7 @@ function OfferCard({ offer, onOpen, compact }) {
           {minutes ? ` · ${Math.round(minutes)} Min` : ''}
         </span>
         {via ? <span className={styles.via}>Via {via}</span> : null}
-        {isSurveyOffer(offer) ? (
+        {isSurveyOffer(offer) && !isFeaturedPlayerSurvey(offer) ? (
           <span className={styles.disclosure}>{SURVEY_DISCLOSURE}</span>
         ) : null}
       </span>
@@ -156,7 +158,7 @@ export default function UnifiedEarnFeed() {
 
   const feed = state.feed;
   const offers = useMemo(
-    () => visibleOffers(feed, { category, sort }),
+    () => visibleOffers(feed, { category, sort }).filter((offer) => !isFeaturedPlayerSurvey(offer)),
     [feed, category, sort],
   );
   const quickWins = useMemo(
@@ -180,6 +182,10 @@ export default function UnifiedEarnFeed() {
   }, [loadMore, offers.length, visibleCount, shown.length]);
 
   function startOffer(offer) {
+    if (isFeaturedPlayerSurvey(offer)) {
+      window.location.assign('/hub/player-survey');
+      return;
+    }
     if (isHostedWallOffer(offer) || isOfferwallGgHostedWallUrl(offer?.clickUrl)) return;
     const clickUrl = offer?.clickUrl || '';
     const outbound = offerwallOutboundPath(clickUrl);
@@ -197,7 +203,12 @@ export default function UnifiedEarnFeed() {
   }
 
   if (state.status === 'loading') {
-    return <p className={styles.muted}>Loading Earn Diamonds...</p>;
+    return (
+      <div className={styles.feed}>
+        <FeaturedSurveyCard />
+        <p className={styles.muted}>Loading Earn Diamonds...</p>
+      </div>
+    );
   }
   if (state.status === 'signed_out') {
     return <p className={styles.muted}>Sign In To Complete Surveys, Offers, And Games For Diamonds.</p>;
@@ -245,6 +256,8 @@ export default function UnifiedEarnFeed() {
 
   return (
     <div className={styles.feed}>
+      <FeaturedSurveyCard />
+
       <header className={styles.header}>
         <div className={styles.capRow}>
           <p className={styles.capValue}>
@@ -375,7 +388,7 @@ export default function UnifiedEarnFeed() {
           >
             <h3>{selected.title}</h3>
             {selected.description ? <p className={styles.muted}>{selected.description}</p> : null}
-            {isSurveyOffer(selected) ? (
+            {isSurveyOffer(selected) && !isFeaturedPlayerSurvey(selected) ? (
               <p className={styles.disclosure}>{SURVEY_DISCLOSURE}</p>
             ) : null}
             {selected.steps.length > 0 ? (

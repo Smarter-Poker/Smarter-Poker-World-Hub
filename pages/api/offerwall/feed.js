@@ -30,10 +30,29 @@ export default async function handler(req, res) {
   const stableId = stableOfferwallUserId(userId);
   if (!stableId) return res.status(400).json({ error: 'Account id cannot be used with offerwalls' });
 
+  let surveyCompleted = false;
+  if (typeof supabase?.from === 'function') {
+    try {
+      const { data: surveyRow } = await supabase
+        .from('player_profile_survey')
+        .select('completed_at, rewarded_at, status, attempt_count')
+        .eq('user_id', stableId)
+        .maybeSingle();
+      surveyCompleted = Boolean(
+        surveyRow?.rewarded_at
+        || (surveyRow?.completed_at && surveyRow?.status !== 'failed')
+        || (surveyRow?.completed_at && Number(surveyRow?.attempt_count || 0) >= 2),
+      );
+    } catch {
+      surveyCompleted = false;
+    }
+  }
+
   const feed = await buildOfferFeed({
     req,
     userId: stableId,
     env: process.env,
+    surveyCompleted,
   });
 
   res.setHeader('Cache-Control', 'private, no-store');
