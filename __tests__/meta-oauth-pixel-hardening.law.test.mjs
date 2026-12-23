@@ -8,6 +8,8 @@
 import test, { describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
 import { DEFAULT_META_PIXEL_ID } from '../src/lib/meta/pixelId.mjs';
 import {
   META_ACTIVATION_EVENTS,
@@ -36,6 +38,7 @@ import {
   buildEscapeSignupUrl,
   buildAndroidChromeIntentUrl,
 } from '../src/lib/signupEscapeUrl.mjs';
+import { safeImageUrl } from '../src/lib/security/imageHosts.js';
 import { notifyOwnerOfIndependentSignup } from '../src/lib/acquisition/ownerNewUserAlert.mjs';
 
 const META_ENV_KEYS = [
@@ -164,7 +167,7 @@ describe('Law 1 & 2: Verified Meta Dataset ID & High-EMQ Conversions API', { con
     );
     assert.equal(ok.sent, true);
     assert.equal(captured.data[0].event_name, 'PhoneVerified');
-    assert.deepEqual(captured.data[0].custom_data, { welcome: true });
+    assert.deepEqual(captured.data[0].custom_data, { welcome: true, value: 10, currency: 'USD' });
   });
 
   test('splitFullName extracts firstName and lastName safely', () => {
@@ -395,6 +398,38 @@ describe('Law 5: Permanent Meta OAuth Avatar Mirroring & SSRF Defense', () => {
     assert.match(src, /mirrorOAuthAvatar/);
     assert.match(src, /isExpiringMetaAvatarUrl/);
     assert.match(src, /needsAvatarHeal/);
+  });
+
+  // CspViolationSpike 462463 (2026-12-22): sign-in stored a photo URL the
+  // enforced policy refused to draw, on every page with an avatar fallback.
+  test('both CSP headers let a page draw the Facebook photo a session carries, and nothing wider', async () => {
+    const mod = { exports: {} };
+    const requireFromRoot = createRequire(new URL('../next.config.js', import.meta.url));
+    runInNewContext(readFileSync('next.config.js', 'utf8'), {
+      module: mod,
+      require: (name) => (name === '@ducanh2912/next-pwa' ? { default: () => (c) => c } : requireFromRoot(name)),
+      __dirname: process.cwd(),
+      process,
+      console,
+    });
+    const headers = (await mod.exports.headers()).flatMap((rule) => rule.headers);
+    for (const key of ['content-security-policy', 'content-security-policy-report-only']) {
+      const imgSrcs = headers
+        .filter((h) => h.key.toLowerCase() === key)
+        .map((h) => h.value.split(';').map((d) => d.trim().split(/\s+/)).find(([name]) => name === 'img-src'))
+        .filter(Boolean);
+      assert.ok(imgSrcs.length > 0, `${key} declares img-src`);
+      for (const [, ...sources] of imgSrcs) {
+        assert.deepEqual(
+          sources.filter((s) => /fbsbx|fbcdn/.test(s)),
+          ['https://platform-lookaside.fbsbx.com', 'https://*.fbcdn.net'],
+          `${key} allows Meta's avatar host and the CDN it redirects to`,
+        );
+      }
+    }
+    // Those URLs expire, so the shared venue-photo guard still refuses them.
+    assert.equal(safeImageUrl('https://scontent-sea5-1.xx.fbcdn.net/v/photo.jpg'), null);
+    assert.equal(safeImageUrl('https://platform-lookaside.fbsbx.com/platform/profilepic/?asid=1'), null);
   });
 });
 

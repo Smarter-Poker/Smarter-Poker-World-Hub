@@ -1,0 +1,327 @@
+// The host side of Home Games (audit, 2026-12-22): the real screens, rendered
+// with their network replaced. HG_PRE=<an older checkout> runs the same cases
+// against that tree, which is how each was shown to fail before its fix.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import path from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const root = process.env.HG_PRE || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const React = require('react');
+const { act, create } = require('react-test-renderer');
+const ts = require('typescript');
+const h = React.createElement;
+
+const GROUP = '11111111-1111-4111-8111-111111111111';
+const DAY = 86400000;
+const day = (n) => new Date(Date.now() + n * DAY).toISOString().slice(0, 10);
+
+const libs = {};
+for (const name of ['hostErrors', 'hostConsole', 'playerSchedule', 'trustMessages']) {
+  const file = path.join(root, `src/lib/home-games/${name}.mjs`);
+  if (existsSync(file)) libs[name] = await import(pathToFileURL(file).href);
+}
+
+const named = (get) => new Proxy({ __esModule: true }, { get: (t, key) => (key in t ? t[key] : get(key)) });
+const nothing = () => null;
+
+/** Compile one source file with its imports answered by `modules` (matched by the end of the path). */
+function load(file, modules, globals = {}, edit = (source) => source) {
+  const code = ts.transpileModule(edit(readFileSync(path.join(root, file), 'utf8')), {
+    compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText;
+  const module = { exports: {} };
+  const answer = (name) => {
+    if (name === 'react') return React;
+    if (name === 'lucide-react') return named(() => nothing);
+    if (name.endsWith('.css')) return named((key) => String(key));
+    const key = Object.keys(modules).find((end) => name.endsWith(end));
+    if (key) return modules[key];
+    const lib = Object.keys(libs).find((end) => name.endsWith(`${end}.mjs`));
+    if (lib) return libs[lib];
+    if (name.endsWith('useAccessibleDialog')) return { __esModule: true, default: () => ({ dialogRef: null, initialFocusRef: null }) };
+    if (name.endsWith('EventBus')) return { busEmit: { dataMutated: nothing } };
+    if (name.endsWith('imageHosts.js')) return { safeImageUrl: (url) => url };
+    return named(() => nothing);
+  };
+  vm.runInNewContext(code, { module, exports: module.exports, require: answer, console: { warn: nothing, log: nothing, error: nothing },
+    React, Date, Intl, Math, Promise, URLSearchParams, AbortController, setTimeout, clearTimeout, crypto: globalThis.crypto, process, ...globals });
+  return module.exports;
+}
+
+const words = (node) => (node == null || typeof node === 'boolean' ? '' : Array.isArray(node) ? node.map(words).join('') : typeof node === 'object' ? words(node.children) : String(node));
+const text = (view) => words(view.toJSON()).replace(/\s+/g, ' ');
+const button = (view, label) => view.root.findAllByType('button').find((b) => words(b.props.children && b.children.map((c) => (typeof c === 'string' ? c : ''))).includes(label));
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+const toasts = () => { const said = []; const push = (kind) => (message) => said.push(`${kind}: ${message}`); const toast = { error: push('error'), success: push('success') }; return { said, module: { __esModule: true, default: toast, toast } }; };
+const answer = (status, body) => ({ ok: status < 300, status, json: async () => { if (body === undefined) throw new SyntaxError('Unexpected token <'); return body; } });
+
+/* ------------------------------------------------ the manage page */
+
+function managePage({ replies = {}, rpc = {} } = {}) {
+  const channels = [];
+  const tabs = {};
+  const { said, module: toastStore } = toasts();
+  const group = { id: GROUP, name: 'Friday Game', owner_id: 'host', description: 'Cash' };
+  const net = {
+    '/members': () => answer(200, { members: [{ user_id: 'host', role: 'owner', status: 'approved' }] }),
+    '/events': () => answer(200, { events: [] }),
+    '/groups/': () => answer(200, { group: { ...group } }),
+    ...replies,
+  };
+  const calls = { rpc_hg_list_tournaments: () => ({ data: [], error: null }), hg_group_savers: () => ({ data: { total: 0, savers: [] }, error: null }), ...rpc };
+  const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: null, error: null }), then: (ok) => Promise.resolve({ data: null, error: { message: 'permission denied' } }).then(ok) };
+  const supabase = {
+    rpc: async (name, args) => calls[name](args), from: () => query, removeChannel: nothing,
+    channel: () => { const c = { on: (_t, _f, fn) => { channels.push(fn); return c; }, subscribe: () => c }; return c; },
+  };
+  const chunk = (load) => { const name = /\/(\w+)['"]\)/.exec(String(load))?.[1]; const Part = (props) => { tabs[name] = props; return h('div', null, `[${name}]`); }; Part.preload = nothing; return Part; };
+  const Page = load('pages/hub/commander/home-games/[id]/manage.js', {
+    'next/router': { useRouter: () => router }, 'manage/tabChunk': { tabChunk: chunk, dialogChunk: chunk }, 'stores/toastStore': toastStore,
+    'lib/supabase': { supabase }, 'lib/authUtils': { useRequireAuth: () => ({ checking: false }), getAccessToken: () => 'token', getSafeUser: async () => ({ id: 'host' }) },
+    'commander/CommanderPageShell': { __esModule: true, default: ({ children }) => children, commanderPageLayout: nothing },
+    'poker-near-me/CasinoActionDialog': { __esModule: true, default: nothing }, 'seo/SEOHead': { __esModule: true, default: nothing },
+    'hooks/useTrainingBus': { __esModule: true, default: nothing }, 'home-games/urls': { homeGameUrl: () => '/x' },
+  }, { fetch: async (url) => net[Object.keys(net).find((part) => url.includes(part))](url) }).default;
+  const router = { isReady: true, query: { id: GROUP, tab: 'settings' }, push: nothing, reload: nothing };
+  let view;
+  return {
+    net, calls, tabs, said,
+    text: () => text(view),
+    open: async () => { await act(async () => { view = create(h(Page)); }); await settle(); return view; },
+    changed: async () => { await act(async () => { channels[0](); }); await settle(); },
+    tab: async (label) => { const b = view.root.findAllByType('button').find((x) => x.props['aria-controls'] && words(x.children.map((c) => (typeof c === 'string' ? c : c.children))).includes(label)); await act(async () => { b.props.onClick(); }); },
+  };
+}
+
+test('a refresh that gets no answer keeps the console; an answer that refuses access closes it', async () => {
+  const page = managePage();
+  await page.open();
+  assert.match(page.text(), /\[SettingsTab\]/);
+  for (const failure of [() => { throw new TypeError('Failed to fetch'); }, () => answer(503), () => answer(500, { error: 'x' })]) {
+    const good = page.net['/members'];
+    page.net['/members'] = failure;
+    await page.changed();
+    assert.match(page.text(), /\[SettingsTab\]/);
+    assert.match(page.text(), /These Details May Have Changed/);
+    page.net['/members'] = good;
+    await page.changed();
+    assert.doesNotMatch(page.text(), /May Have Changed/);
+  }
+  page.net['/groups/'] = () => answer(403, { error: 'No' });
+  page.net['/members'] = () => answer(403, { error: 'No' });
+  await page.changed();
+  assert.match(page.text(), /Could Not Verify Group Access/);
+  assert.doesNotMatch(page.text(), /\[SettingsTab\]/);
+});
+
+test('a first read that fails still says so', async () => {
+  const page = managePage({ replies: { '/events': () => answer(503) } });
+  await page.open();
+  assert.match(page.text(), /Could Not Verify Group Access/);
+});
+
+test('somebody else taking a seat does not erase what the host is typing', async () => {
+  const page = managePage();
+  await page.open();
+  await act(async () => { page.tabs.SettingsTab.setGroup((prev) => ({ ...prev, description: 'Cash And Snacks, Star' })); });
+  page.net['/groups/'] = () => answer(200, { group: { id: GROUP, name: 'Renamed By The Co-Host', owner_id: 'host', description: 'Cash' } });
+  await page.changed();
+  assert.equal(page.tabs.SettingsTab.group.description, 'Cash And Snacks, Star');
+  assert.equal(page.tabs.SettingsTab.group.name, 'Renamed By The Co-Host');
+});
+
+test('a saved field stops being a draft, so a later change by the co-host is shown', () => {
+  const { keepDraft } = libs.hostConsole;
+  const shown = { id: 1, name: 'Mine' };
+  assert.equal(keepDraft(shown, { id: 1, name: 'Mine' }, { id: 1, name: 'Theirs' }).name, 'Theirs');
+  assert.equal(keepDraft({ id: 1, contact_phone: '' }, { id: 1, contact_phone: null }, { id: 1, contact_phone: '555' }).contact_phone, '555');
+  assert.equal(keepDraft({ id: 2, name: 'Draft' }, { id: 2, name: 'x' }, { id: 1, name: 'Other Group' }).name, 'Other Group');
+});
+
+test('who saved the game comes from the staff function', async () => {
+  const savers = [{ user_id: 'a', display_name: 'Ann', avatar_url: null, created_at: '2026-12-01' }];
+  let asked;
+  const page = managePage({ rpc: { hg_group_savers: (args) => { asked = args; return { data: { total: 4, savers }, error: null }; } } });
+  await page.open();
+  assert.equal(asked?.p_group, GROUP);
+  await page.tab('Audience');
+  assert.deepEqual(JSON.parse(JSON.stringify(page.tabs.AudienceTab.audience)), { total: 4, savers });
+  page.calls.hg_group_savers = () => ({ data: null, error: { code: '42501', message: 'NOT_GROUP_STAFF' } });
+  await page.changed();
+  assert.equal(page.tabs.AudienceTab.unread, true);
+  assert.equal(page.tabs.AudienceTab.audience.total, 4, 'the last good list is kept');
+});
+
+/* ------------------------------------------------ the tabs */
+
+test('Audience counts everybody, names only members and followers, and never calls a failed read empty', () => {
+  const Tab = load('src/components/home-games/manage/AudienceTab.jsx', {}).default;
+  const show = (props) => { let v; act(() => { v = create(h(Tab, { fetchData: nothing, ...props })); }); return text(v); };
+  const ann = { user_id: 'a', display_name: 'Ann', created_at: '2026-12-01T12:00:00Z' };
+  const four = show({ audience: { total: 4, savers: [ann] }, unread: false });
+  assert.match(four, /\(4\)/);
+  assert.match(four, /Ann/);
+  assert.match(four, /And 3 Others Who Have Not Joined Or Followed/);
+  assert.match(show({ audience: { total: 2, savers: [ann] } }), /And 1 Other Who Has Not Joined/);
+  assert.match(show({ audience: { total: 2, savers: [] } }), /2 Players Who Have Not Joined/);
+  assert.doesNotMatch(show({ audience: { total: 1, savers: [ann] } }), /Not Joined/);
+  assert.match(show({ audience: { total: 0, savers: [] } }), /No Saves Yet/);
+  const failed = show({ audience: { total: 0, savers: [] }, unread: true });
+  assert.match(failed, /Could Not Load Who Saved This Game/);
+  assert.doesNotMatch(failed, /No Saves Yet/);
+});
+
+test('Home Games has no money screen, and never asks for escrow', () => {
+  // Owner, April 2026: Home Games has nothing to do with real-money
+  // transactions. It came back once because nothing said it was gone on purpose.
+  for (const file of ['pages/hub/commander/home-games/[id]/manage.js', 'pages/hub/commander/home-games/[id].js', 'pages/hub/home-games/[slug].js',
+    'pages/hub/home-games/[slug]/dashboard.js', 'pages/hub/commander/faq.js'])
+    assert.doesNotMatch(readFileSync(new URL('../' + file, import.meta.url), 'utf8'), /escrow|FinancesTab/i, file);
+  assert.equal(existsSync(new URL('../src/components/home-games/manage/FinancesTab.jsx', import.meta.url)), false);
+});
+
+test('Upcoming Games separates past ones, and a finished game has no Delete', () => {
+  const Tab = load('src/components/home-games/manage/EventsTab.jsx', { './tabChunk': { tabChunk: () => nothing } }).default;
+  const event = (id, status, n) => ({ id, status, scheduled_date: day(n), start_time: '19:00:00', max_players: 9, stakes: id, format: 'cash' });
+  let view;
+  act(() => { view = create(h(Tab, { group: { id: GROUP, timezone: 'America/Chicago' }, events: [event('next', 'scheduled', 3), event('done', 'completed', -7), event('missed', 'scheduled', -9)], tournaments: [], requestAction: nothing })); });
+  const past = view.root.findAllByType('section').find((s) => s.props['aria-label'] === 'Past Games');
+  assert.ok(past, 'past games have their own section');
+  const trash = (node) => node.findAllByType('button').filter((b) => /^Delete Game/.test(b.props['aria-label'] || ''));
+  assert.equal(trash(past).length, 1, 'only the game that never started');
+  assert.equal(trash(view.root).length, 2);
+  assert.match(text(view), /next.*Past Games.*done.*Completed.*missed.*Not Started/);
+});
+
+/* ------------------------------------------------ the forms */
+
+function tournamentEditor(props, reply = { data: {}, error: null }) {
+  const sent = [];
+  const Modal = load('src/components/home-games/TournamentEditModal.jsx', { 'lib/supabase': { supabase: { rpc: async (name, args) => { sent.push({ name, args }); return reply; } } } }).default;
+  let view;
+  act(() => { view = create(h(Modal, { open: true, groupId: GROUP, onClose: nothing, onSaved: nothing, ...props })); });
+  const type = (id, value) => act(() => { view.root.find((n) => n.props.id === id && typeof n.type === 'string').props.onChange({ target: { value } }); });
+  const save = async () => { const b = view.root.findAllByType('button').at(-1); await act(async () => { await b.props.onClick({ preventDefault: nothing }); }); await settle(); };
+  return { sent, type, save, text: () => text(view), view };
+}
+const tournament = { id: 't1', name: 'Major', buy_in: 100, starting_stack: 20000, structure: 'standard', scheduled_date: day(5), start_time: '19:00:00', description: 'Old Words' };
+const descriptionId = (view) => view.root.findAll((n) => n.type === 'textarea')[0].props.id;
+
+test('emptying the starting stack and the description clears them', async () => {
+  const editor = tournamentEditor({ mode: 'edit', tournament });
+  editor.type('tournament-editor-stack', '');
+  editor.type(descriptionId(editor.view), '');
+  await editor.save();
+  assert.equal(editor.sent[0].name, 'rpc_hg_update_tournament');
+  assert.equal(editor.sent[0].args.p_starting_stack, 0);
+  assert.equal(editor.sent[0].args.p_description, '');
+});
+
+test('a taken or past date is said in words, never as a code or a constraint', async () => {
+  for (const [error, said] of [
+    [{ code: '23505', message: 'duplicate key value violates unique constraint "uq_commander_home_games_one_active_per_group_per_date"' }, /Already Has A Game On That Date/],
+    [{ code: '22023', message: 'PAST_DATE' }, /That Date Has Passed/],
+    [{ code: 'P0001', message: 'PAST_SCHEDULED_DATE: 2020-01-01' }, /That Date Has Passed/],
+    [{ code: 'P0001', message: 'SOME_NEW_CODE' }, /Failed To Save Tournament/],
+    [{ code: '23514', message: 'new row violates check constraint "x"' }, /Failed To Save Tournament/],
+  ]) {
+    const editor = tournamentEditor({ mode: 'edit', tournament }, { data: null, error });
+    await editor.save();
+    assert.match(editor.text(), said);
+    assert.doesNotMatch(editor.text(), /uq_|[A-Z]+_[A-Z]+|violates/);
+  }
+});
+
+test('Schedule Game says a taken or past date in words', () => {
+  const { hostErrorMessage } = libs.hostErrors;
+  assert.match(hostErrorMessage({ success: false, error: 'PAST_DATE', message: null }, 'x'), /Date Has Passed/);
+  assert.match(hostErrorMessage({ code: 'DATE_CONFLICT', error: 'anything' }, 'x'), /Already Has A Game/);
+  assert.equal(hostErrorMessage({ error: 'Stakes Must Be At Most 40 Characters' }, 'x'), 'Stakes Must Be At Most 40 Characters');
+  assert.equal(hostErrorMessage({}, 'Fallback'), 'Fallback');
+  for (const file of ['manage/ScheduleEventModal.jsx', 'manage/TournamentsTab.jsx', 'TournamentEditModal.jsx', 'HostCreateTableModal.jsx']) {
+    assert.match(readFileSync(path.join(root, 'src/components/home-games', file), 'utf8'), /hostErrorMessage\(/, file);
+  }
+});
+
+test('Add A Table opens on the game being hosted and saves the choice it shows', async () => {
+  for (const [stored, shown] of [['plo', 'PLO'], ['nlhe', 'NLH'], ['plo5', 'PLO5'], ['mixed', 'MIXED'], ['tournament', 'NLH'], ['razz', 'OTHER'], [undefined, 'NLH']]) {
+    let sent;
+    const Modal = load('src/components/home-games/HostCreateTableModal.jsx', { 'stores/toastStore': toasts().module, 'lib/authUtils': { getAccessToken: () => 't' } },
+      { fetch: async (_url, init) => { sent = JSON.parse(init.body); return answer(201, { success: true }); } }).default;
+    let view;
+    act(() => { view = create(h(Modal, { gameId: 'g', defaults: { gameType: stored } })); });
+    const select = view.root.findAllByType('select').find((s) => s.props.id === 'hct-gametype');
+    const options = select.findAllByType('option').map((o) => o.props.value);
+    assert.ok(options.includes(select.props.value), `${stored} shows ${select.props.value}, which is not a choice`);
+    assert.equal(select.props.value, shown);
+    await act(async () => { await view.root.findByType('form').props.onSubmit({ preventDefault: nothing }); });
+    assert.equal(sent.gameType, shown);
+  }
+});
+
+/* ------------------------------------------------ the dashboard and the operations page */
+
+test('the host dashboard asks for upcoming games, counts who is going, and says when it could not read them', async () => {
+  const source = readFileSync(path.join(root, 'pages/hub/home-games/[slug]/dashboard.js'), 'utf8');
+  assert.doesNotMatch(source, /rsvp_count/, 'the API has no such field');
+  assert.match(source, /events\?group_id=\$\{group\.id\}&upcoming=true&limit=/);
+  let reply = () => answer(200, { events: [{ id: 'e', title: 'Friday', scheduled_date: day(2), rsvp_yes: 6 }], total: 12 });
+  const file = 'pages/hub/home-games/[slug]/dashboard.js';
+  const { OverviewTab } = load(file, { 'next/link': { __esModule: true, default: ({ children }) => h('a', null, children) } },
+    { fetch: async () => reply() }, (code) => code.replace('function OverviewTab(', 'export function OverviewTab('));
+  const open = async () => { let v; await act(async () => { v = create(h(OverviewTab, { group: { id: GROUP }, token: 't', slug: 's' })); }); await settle(); return v; };
+  const good = text(await open());
+  assert.match(good, /6 Going/);
+  assert.match(good, /12\s*Upcoming/);
+  reply = () => answer(503);
+  const view = await open();
+  assert.match(text(view), /Could Not Load Upcoming Events/);
+  assert.doesNotMatch(text(view), /Schedule Your First Game/);
+  reply = () => answer(200, { events: [], total: 0 });
+  await act(async () => { view.root.findAllByType('button').at(-1).props.onClick(); });
+  await settle();
+  assert.match(text(view), /Schedule Your First Game/);
+});
+
+test('the operations report outlives a token refresh in another tab and a failed refresh, but not a sign-out', async () => {
+  const listeners = {};
+  let local = 'admin.1';
+  let reply = () => answer(200, { home: { today: 5 } });
+  const Page = load('pages/hub/admin/home-game-operations.js', {
+    'admin/adminClientFetch': { buildAdminMfaHref: nothing, decodeJwtSub: (t) => t.split('.')[0], readLocalAccessToken: () => local, resolveFreshAccessToken: async () => local },
+    'featureSwitches.mjs': { FEATURE_SWITCHES: {} }, 'safety.mjs': { SAFETY_KINDS: {} }, 'next/head': { __esModule: true, default: nothing }, 'next/link': { __esModule: true, default: nothing },
+    'operationsReport.mjs': { OPERATIONS_SECTIONS: [{ title: 'Section', figures: [['today', 'Games Today']] }], DELIVERY_SECTIONS: [], JOURNEY_FIGURES: [], allAttentionCount: () => 0, diagnosticRows: () => [], figureText: (r, k) => String(r[k]), journeyRate: nothing },
+  }, { fetch: async () => reply(), window: { addEventListener: (n, fn) => { listeners[n] = fn; }, removeEventListener: nothing } }).default;
+  let view;
+  const open = async () => { await act(async () => { view = create(h(Page)); }); await settle(); };
+  const store = () => act(async () => { listeners.storage({ key: 'smarter-poker-auth' }); });
+  const refresh = async () => { await act(async () => { await button(view, 'Refresh').props.onClick(); }); await settle(); };
+  await open();
+  assert.match(text(view), /Games Today/);
+  local = 'admin.2';
+  await store();
+  assert.match(text(view), /Games Today/, 'the same admin, a new token');
+  for (const failure of [() => answer(503), () => { throw new TypeError('Failed to fetch'); }]) {
+    reply = failure;
+    await refresh();
+    assert.match(text(view), /Games Today/);
+    assert.match(text(view), /Could Not Refresh/);
+  }
+  reply = () => answer(403, {});
+  await refresh();
+  assert.doesNotMatch(text(view), /Games Today/);
+  reply = () => answer(200, { home: { today: 5 } });
+  for (const next of ['someone.1', null]) {
+    local = 'admin.3';
+    await open();
+    assert.match(text(view), /Games Today/);
+    local = next;
+    await store();
+    assert.doesNotMatch(text(view), /Games Today/);
+  }
+});

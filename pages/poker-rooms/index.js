@@ -16,6 +16,7 @@
  * House style: Title Case, zero em dashes.
  */
 
+import '../../src/components/magazine/magazine-print.css';
 import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';

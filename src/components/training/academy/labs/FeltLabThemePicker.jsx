@@ -4,6 +4,7 @@ import {
   ARENA_SKIN_CATALOG,
   ARENA_CONTROL_CATALOG,
   saveClubArenaThemeOverride,
+  ARENA_DEFAULT_SKIN_ID,
 } from '../../../../lib/clubArenaTheme';
 import {
   resolveAcademyDeckStyle,
@@ -34,7 +35,7 @@ const DECK_STYLE_OPTIONS = Object.freeze([
 export default function FeltLabThemePicker({ arenaTheme, onClose }) {
   const [prefs, updatePrefs] = useAcademyPrefs();
   const activeDeckStyle = resolveAcademyDeckStyle(prefs);
-  const activeTableId = arenaTheme?.tableId || 'classic_green';
+  const activeTableId = arenaTheme?.tableId || ARENA_DEFAULT_SKIN_ID;
   const activeButtonId =
     arenaTheme?.buttonId || arenaTheme?.actionControls?.themeKey || 'classic-white';
 

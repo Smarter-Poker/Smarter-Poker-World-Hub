@@ -137,14 +137,39 @@ test('the game desk', async ({ browser, baseURL }) => {
   await noSidewaysScroll(page, 'the game desk with every section open');
 });
 
+test('the review reminder lands on the form, and the stars given are the stars sent', async ({ browser, baseURL }) => {
+  const past = '77777777-7777-4777-8777-777777777777';
+  context = await browser.newContext({ viewport: { width: WIDTH, height: 640 }, serviceWorkers: 'block', reducedMotion: 'reduce', timezoneId: 'America/Chicago' });
+  const page = await room.attach(context, ANA, baseURL!);
+  await page.route('**/api/commander/home-games/events?**', route => route.fulfill({ json: { success: true, events: [
+    { id: past, group_id: GROUP_ID, host_id: HOST.id, title: 'Friday Night Holdem', scheduled_date: '2026-01-02', start_time: '19:00', status: 'completed', format: 'cash', max_players: 9, my_rsvp: { response: 'yes' } }] } }));
+  let sent: unknown;
+  await page.route('**/events/*/reviews', route => {
+    if (route.request().method() === 'POST') { sent = route.request().postDataJSON(); return route.fulfill({ status: 201, json: { success: true } }); }
+    return route.fulfill({ json: { success: true, data: { reviews: [], average_rating: 0, total_reviews: 0 } } });
+  });
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}?review=${past}`);
+  await expect(page.getByRole('heading', { name: called('Leave A Review') })).toBeInViewport();
+  for (const name of ['Overall 4 Stars', 'Game Quality 5 Stars', 'Location 1 Star']) {
+    await usable(page.getByRole('button', { name: called(name) }), name);
+    await page.getByRole('button', { name: called(name) }).click();
+  }
+  await noSidewaysScroll(page, 'the review form');
+  await page.getByRole('button', { name: called('Submit Review') }).click();
+  await expect(page.getByRole('heading', { name: called('Leave A Review') })).toHaveCount(0);
+  expect(sent).toEqual({ rating: 4, game_quality: 5, location_rating: 1 });
+});
+
 test('the host manage page', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, HOST, `/hub/commander/home-games/${GROUP_ID}/manage`);
   const main = page.getByRole('main').last();
   await expect(page.getByRole('heading', { name: called('Manage Group') })).toBeVisible();
   await usable(page.getByRole('button', { name: called('Schedule Game') }).first(), 'the manage page: Schedule Game');
-  const tabs = ['Game Night Mode', 'Upcoming Games', 'Tournaments', 'Game Planner', `Members (3)`, 'Audience', 'Finances', 'Settings'];
+  const tabs = ['Game Night Mode', 'Upcoming Games', 'Tournaments', 'Game Planner', `Members (3)`, 'Audience', 'Settings'];
   for (const name of tabs) {
-    const tab = page.getByRole('button', { name: called(name) }).or(page.getByRole('tab', { name: called(name) })).first();
+    // Audience carries its count in the name once somebody has saved the game.
+    const label = name === 'Audience' ? /^Audience/i : called(name);
+    const tab = page.getByRole('button', { name: label }).or(page.getByRole('tab', { name: label })).first();
     await usable(tab, `the manage page tab ${name}`);
     await tab.click();
     await expect(main).not.toHaveText('');
@@ -362,6 +387,32 @@ test('host actions: schedule a game, retry an unreadable RSVP list, approve and 
     ['PATCH', '/rsvps/' + memberId, { status: 'yes' }],
     ['DELETE', '/events/' + GAME_ID, null],
   ]);
+});
+
+test('host actions: a lost refresh keeps the console, and failed sections say so', async ({ browser, baseURL }) => {
+  const page = await hostPhone(browser, baseURL!);
+  const past = { id: otherGame, group_id: GROUP_ID, title: 'Last Month', scheduled_date: '2026-01-02', start_time: '19:00', status: 'completed', max_players: 9, format: 'cash' };
+  const next = { ...past, id: GAME_ID, title: 'Friday', scheduled_date: room.date, status: 'scheduled' };
+  let down = false;
+  let saversDown = true;
+  await page.route('**/rpc/hg_group_savers', route => (saversDown ? route.fulfill({ status: 503, json: { message: 'Unavailable' } }) : route.fallback()));
+  await page.route(`**${hostApi}/events?**`, route => (down ? route.abort('internetdisconnected') : route.fulfill({ json: { events: [next, past], total: 2 } })));
+  await page.goto(managePath);
+  await expect(page.getByRole('region', { name: 'Past Games' })).toContainText('Completed');
+  await expect(page.getByRole('button', { name: /^Delete Game Scheduled For/i })).toHaveCount(1);
+  await page.getByRole('button', { name: /^Audience/i }).click(); // its count is part of the name
+  await expect(page.getByText(/Could Not Load Who Saved This Game/)).toBeVisible();
+  await expect(page.getByText('No Saves Yet')).toHaveCount(0);
+  down = true;
+  await page.getByRole('alert').getByRole('button', { name: called('Try Again') }).click();
+  await expect(page.getByText(/These Details May Have Changed/)).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Manage Group Sections' })).toBeVisible();
+  await noSidewaysScroll(page, 'the host console after a lost refresh');
+  down = false;
+  saversDown = false;
+  await page.getByRole('status').getByRole('button', { name: called('Try Again') }).click();
+  await expect(page.getByText('And 2 Others Who Have Not Joined Or Followed')).toBeVisible();
+  await expect(page.getByText(/These Details May Have Changed/)).toHaveCount(0);
 });
 
 test('host actions: switching games retires a slow RSVP read', async ({ browser, baseURL }) => {
@@ -686,6 +737,40 @@ test('host actions: a seat request reflects the server waitlist and can be withd
   expect(replies).toEqual(['yes', 'no']);
 });
 
+// 2026-12-22: the page forgot the player's own reply after a reload, and
+// saving again wiped the guests and the note.
+test('the room page shows the saved reply and opens it with its guests and note', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, ANA, '/hub/my-poker-nights');
+  await page.route('**/api/commander/home-games/events?group_id=*', route => route.fulfill({ json: { events: [
+    { id: 'finished', group_id: GROUP_ID, title: 'Finished Night', scheduled_date: '2026-01-02', start_time: '19:00:00', status: 'completed', format: 'cash', max_players: 9, my_rsvp: null },
+    { id: GAME_ID, group_id: GROUP_ID, title: 'Friday Night Holdem', scheduled_date: room.date, start_time: '19:00:00', status: 'scheduled', format: 'cash', max_players: 9, allow_guests: true, guest_limit: 2,
+      my_rsvp: { response: 'yes', is_confirmed: false, seat_number: null, bringing_guests: 1, guest_names: ['Jamie'], message: 'Running Late' } },
+  ] } }));
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}`);
+  await expect(page.getByText('Going', { exact: true })).toBeVisible();
+  const details = page.getByRole('button', { name: called('Guests / Note') });
+  await expect(details, 'the finished game is not upcoming').toHaveCount(1);
+  await details.click();
+  const dialog = page.getByRole('dialog', { name: called('RSVP To Game') });
+  await expect(dialog.getByPlaceholder('Any Notes For The Host...')).toHaveValue('Running Late');
+  await expect(dialog.getByPlaceholder('Guest Names (comma Separated)')).toHaveValue('Jamie');
+  await noSidewaysScroll(page, 'saved reply');
+});
+
+test('a room that gets no answer offers a retry instead of Group Not Found', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, ANA, '/hub/my-poker-nights');
+  let down = true;
+  await page.route(`**/api/commander/home-games/groups/${GROUP_ID}`, route => (down ? route.fulfill({ status: 503, json: { error: 'Unavailable' } }) : route.fallback()));
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}`);
+  await expect(page.getByRole('heading', { name: 'Could Not Load This Home Game' })).toBeVisible();
+  await expect(page.getByText('Group Not Found')).toHaveCount(0);
+  const retry = page.getByRole('button', { name: called('Try Again') });
+  await usable(retry, 'try again');
+  down = false;
+  await retry.click();
+  await expect(page.getByRole('button', { name: 'Share Home Game' })).toBeVisible();
+});
+
 for (const tool of ['home-game-director', 'home-game-kit']) {
   test(`home game tools: ${tool} reports clipboard and storage results accurately`, async ({ browser, baseURL }) => {
     const page = await open(browser, baseURL!, null, '/tools/' + tool);
@@ -796,6 +881,24 @@ test('saved searches: a radius search says what is stored before it is stored', 
   await expect(panel).toContainText('Alerts Are Off For This Search And Its Approximate Location Was Deleted.');
   expect(room.savedSearches.get(ANA.id)![0]).toMatchObject({ alerts: false, hasLocation: false });
   await noSidewaysScroll(page, 'saved searches after the opt-out');
+});
+
+// 2026-12-22: the account returns a saved value with its keys in another order,
+// and the banner compared the text of the two, so it never appeared.
+test('saved searches: a new match is announced on the screen and Mark Seen reaches the account', async ({ browser, baseURL }) => {
+  room.savedSearches.set(ANA.id, [{ id: '66666666-6666-4666-8666-666666666667', name: 'Everywhere', seen: [], alerts: false, hasLocation: false, alertedAt: null,
+    value: { filters: { radius: 'Any', gameType: 'all', format: 'all', selectedState: 'all' }, search: '', sortBy: 'default', prefs: {} } }]);
+  const page = await open(browser, baseURL!, ANA, '/hub/home-games');
+  await page.route('**/api/public/home-games/discover?**', (route) => route.fulfill({ json: { success: true, count: 1, pagination: { has_more: false, next_offset: null },
+    groups: [{ id: GROUP_ID, slug: PUBLIC_SLUG, name: 'Fixture Home Game', city: 'Austin', state: 'TX', next_game_date: '2030-01-04', next_game_time: '19:00:00',
+      next_game_zone: 'America/Chicago', next_game_seats_left: 2, amenities: [] }] } }));
+  await page.reload();
+  const banner = page.getByRole('status').filter({ hasText: '1 New Or Updated Matches' });
+  await expect(banner).toBeVisible();
+  await noSidewaysScroll(page, 'saved search banner');
+  await banner.getByRole('button', { name: called('Mark Seen') }).click();
+  await expect(banner).toHaveCount(0);
+  expect(room.savedSearches.get(ANA.id)![0].seen).toEqual([GROUP_ID + ':2030-01-04:19:00:00:true']);
 });
 
 test('nearby home games: navigation and location labels stay inside the chrome', async ({ browser, baseURL }) => {

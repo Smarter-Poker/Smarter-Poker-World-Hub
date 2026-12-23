@@ -124,6 +124,15 @@ export default async function handler(req, res) {
                 });
                 if (error) throw new Error('Signup Could Not Be Resumed');
             }
+            // The referrer is now on the account, so record the referral now, as an
+            // email signup does. Until 2026-12-22 it was recorded only when Step 2 was
+            // finished: 6 of 46 Google and Facebook referrals were never on record.
+            // It joins nobody and pays nobody before phone, email and club are true.
+            if (referral && referral.kind !== 'arena') {
+                const { error: recordError } = await db.rpc('fn_settle_signup_referral', { p_referee: caller.id });
+                // The database records it again on the phone, the join and the next app open.
+                if (recordError) console.warn('[Referral] Not Recorded At Signup:', recordError.message || recordError);
+            }
             // Do NOT auto-join the club during action:'begin' (Dan, 2026-12-19):
             // players must pick their Poker Alias and Avatar on Step 2 before
             // joining Kings Club so no placeholder Player... handle joins or alerts the host.
@@ -206,16 +215,28 @@ export default async function handler(req, res) {
                         import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs'),
                         import('../../../src/lib/acquisition/deviceIdCookie.mjs'),
                     ]);
-                    // Verified Google OAuth accounts already proved inbox ownership to Google:
-                    // auto-stamp profiles.email_verified so Google leads unlock in 1 step on phone verify.
-                    if (isVerifiedGoogleOAuthUser(account)) {
+                    // Verified Google OAuth accounts or players arriving from a signed
+                    // email-inbox link (?p= token with emailProven: true matching account.email)
+                    // already proved inbox ownership — auto-stamp profiles.email_verified.
+                    let emailAutoVerified = isVerifiedGoogleOAuthUser(account);
+                    if (!emailAutoVerified && account.email) {
+                        try {
+                            const { readEmailProvenFromRequest, clearEmailProvenCookie } = await import('../../../src/lib/signupPrefillToken.js');
+                            const provenEmail = readEmailProvenFromRequest(req);
+                            if (provenEmail && provenEmail === String(account.email).trim().toLowerCase()) {
+                                emailAutoVerified = true;
+                                clearEmailProvenCookie(res);
+                            }
+                        } catch { /* non-blocking email-proven cookie check */ }
+                    }
+                    if (emailAutoVerified) {
                         try {
                             await db
                                 .from('profiles')
                                 .update({ email_verified: true })
                                 .eq('id', caller.id)
                                 .neq('email_verified', true);
-                        } catch { /* non-blocking Google email_verified stamp */ }
+                        } catch { /* non-blocking email_verified stamp */ }
                     }
                     const fwdHeader = req.headers?.['x-forwarded-for'];
                     const clientIp = typeof fwdHeader === 'string' && fwdHeader.trim()

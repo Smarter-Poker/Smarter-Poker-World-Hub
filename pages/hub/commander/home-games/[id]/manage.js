@@ -10,7 +10,7 @@
 import layout from '../../../../../src/components/home-games/HomeGameManagement.module.css';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
-import { ArrowLeft, Users, Calendar, Plus, Settings, Loader2, Wallet, Heart, MessageSquare, Trophy } from 'lucide-react';
+import { ArrowLeft, Users, Calendar, Plus, Settings, Loader2, Heart, MessageSquare, Trophy } from 'lucide-react';
 import { toast } from '../../../../../src/stores/toastStore';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
@@ -20,18 +20,18 @@ import { supabase } from '../../../../../src/lib/supabase';
 import { useRequireAuth, getAccessToken, getSafeUser } from '../../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../../src/hooks/useTrainingBus';
 import {homeGameUrl} from '../../../../../src/lib/home-games/urls';
+import { keepDraft, refusesAccess } from '../../../../../src/lib/home-games/hostConsole.mjs';
 
 const EventsTab = tabChunk(() => import('../../../../../src/components/home-games/manage/EventsTab'));
 const TournamentsTab = tabChunk(() => import('../../../../../src/components/home-games/manage/TournamentsTab'));
 const MembersTab = tabChunk(() => import('../../../../../src/components/home-games/manage/MembersTab'));
 const AudienceTab = tabChunk(() => import('../../../../../src/components/home-games/manage/AudienceTab'));
-const FinancesTab = tabChunk(() => import('../../../../../src/components/home-games/manage/FinancesTab'));
 const SettingsTab = tabChunk(() => import('../../../../../src/components/home-games/manage/SettingsTab'));
 // Game Night Mode and Game Planner are components other pages share already.
 const GameDesk = tabChunk(() => import('../../../../../src/components/home-games/GameDesk'));
 const HomePlanner = tabChunk(() => import('../../../../../src/components/home-games/HomePlanner'));
 const TAB_PARTS = { night: GameDesk, events: EventsTab, tournaments: TournamentsTab, planner: HomePlanner,
-  members: MembersTab, saves: AudienceTab, finances: FinancesTab, settings: SettingsTab };
+  members: MembersTab, saves: AudienceTab, settings: SettingsTab };
 
 const ScheduleEventModal = dialogChunk(() => import('../../../../../src/components/home-games/manage/ScheduleEventModal'));
 const HostRosterPickerModal = dialogChunk(() => import('../../../../../src/components/home-games/HostRosterPickerModal'));
@@ -49,17 +49,21 @@ export default function ManageHomeGamePage() {
   const [identityReady, setIdentityReady] = useState(false);
   const latestRead = useRef(0);
   const [group, setGroup] = useState(null);
+  // The console on screen could not be re-read; what it shows may be old.
+  const [stale, setStale] = useState(false);
+  // The group as last read or saved. `group` also holds unsaved typing.
+  const savedGroup = useRef(null);
   const [members, setMembers] = useState([]);
   const [events, setEvents] = useState([]);
-  const [escrowTransactions, setEscrowTransactions] = useState([]);
-  const [saves, setSaves] = useState([]); // Home Game 'Saves/Followers' tracking
+  const [audience, setAudience] = useState({ total: 0, savers: [] });
+  // Sections whose own read failed. They say so; they never read as empty.
+  const [unread, setUnread] = useState({});
   const [loading, setLoading] = useState(true);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   // Downloaded when first opened, then kept mounted so typed text survives a close.
   const scheduleOpened = useRef(false);
   if (showScheduleModal) scheduleOpened.current = true;
   const [activeTab, setActiveTab] = useState('events');
-  const [processingEscrow, setProcessingEscrow] = useState(null);
   const [deleteError, setDeleteError] = useState(null);
   const [expandedEventId, setExpandedEventId] = useState(null);
   // Dan-fix/tournament-buildout: tournament list + modal state. Loaded
@@ -125,89 +129,73 @@ export default function ManageHomeGamePage() {
       const headers = { Authorization: `Bearer ${token}` };
 
       const fo = signal ? { headers, signal } : { headers };
-      const [groupRes, membersRes, eventsRes, escrowRes] = await Promise.all([
+      const [groupRes, membersRes, eventsRes] = await Promise.all([
         fetch(`/api/commander/home-games/groups/${id}`, fo),
         fetch(`/api/commander/home-games/groups/${id}/members`, fo),
-        fetch(`/api/commander/home-games/events?group_id=${id}`, fo),
-        fetch(`/api/commander/escrow?group_id=${id}`, fo).catch(() => ({ ok: false }))
+        fetch(`/api/commander/home-games/events?group_id=${id}`, fo)
       ]);
 
-      const groupData = await groupRes.json();
-      const membersData = await membersRes.json();
-      const eventsData = await eventsRes.json();
+      if (retired()) return;
+      if (refusesAccess([groupRes, membersRes, eventsRes])) {
+        throw Object.assign(new Error('Could Not Verify Group Access'), { refused: true });
+      }
+      const [groupData, membersData, eventsData] = await Promise.all([groupRes, membersRes, eventsRes].map(r => r.json()));
 
       if (retired()) return;
-      const loadedGroup = groupData.group || groupData.data?.group;
+      const g = groupData.group || groupData.data?.group;
       const loadedMembers = membersData.members || membersData.data?.members;
       const loadedEvents = eventsData.events || eventsData.data?.events;
-      if (!groupRes.ok || loadedGroup?.id !== id || !membersRes.ok || !eventsRes.ok ||
+      if (!groupRes.ok || g?.id !== id || !membersRes.ok || !eventsRes.ok ||
           !Array.isArray(loadedMembers) || !Array.isArray(loadedEvents)) {
         throw new Error('Could Not Load Group Details');
       }
       setReadError(false);
+      setStale(false);
       setMembers(loadedMembers);
       setEvents(loadedEvents);
-      if (groupData.group || groupData.data?.group) {
-        const g = groupData.group || groupData.data.group;
-        setGroup(g);
-        // Resolve the public page slug (exists only for public groups that
-        // have an auto-created social page). Fail-silent on private groups.
-        if (g?.id) {
-          const { data: sp } = await supabase
-            .from('social_pages')
-            .select('slug')
-            .eq('linked_entity_type', 'home_group')
-            .eq('linked_entity_id', g.id)
-            .eq('page_type', 'home_game')
-            .eq('is_public', true)
-            .maybeSingle();
-          if (retired()) return;
-          if (sp?.slug) setPageSlug(sp.slug);
-          else setPageSlug(null);
-        }
+      const before = savedGroup.current;
+      if (before && before.id !== id) {
+        // Another group's rows never stand in for this one's.
+        setTournaments([]); setAudience({ total: 0, savers: [] });
       }
-      // Dan-fix/tournament-buildout: parallel SECURITY DEFINER RPC fetch.
-      // Independent of the commander events API. Non-fatal if it fails - host
-      // sees an empty tournament list and can add one to start over.
-      try {
-        const { data: trnData, error: trnErr } = await supabase
-          .rpc('rpc_hg_list_tournaments', { p_group_id: id, p_include_past: true });
-        if (retired()) return;
-        if (!trnErr && Array.isArray(trnData)) {
-          setTournaments(trnData);
-        } else if (trnErr) {
-          console.warn('[home-games/manage] tournaments fetch:', trnErr.message);
-        }
-      } catch (trnErr) {
-        console.warn('[home-games/manage] tournaments fetch threw:', trnErr);
-        setTournaments([]);
-      }
+      savedGroup.current = g;
+      setGroup(prev => keepDraft(prev, before, g));
 
-      // Escrow data (may not exist yet)
-      if (escrowRes.ok) {
-        const escrowData = await escrowRes.json();
-        if (escrowData.success) {
-          setEscrowTransactions(escrowData.data?.transactions || []);
-        }
-      }
-      // Fetch Saves Data directly via client supabase
-      const { data: savesData, error: savesError } = await supabase
-        .from('poker_near_me_favorites')
-        .select(`
-          *,
-          profiles:user_id(id, display_name, avatar_url)
-        `)
-        .eq('venue_id', id);
-        
-      if (!savesError && savesData) {
-          setSaves(savesData);
-      }
-
+      // The public page slug exists only for public groups. Tournaments and
+      // saves have reads of their own: one that fails keeps its last rows and
+      // marks its section, and never takes the console down.
+      const asked = (query) => Promise.resolve(query).catch(error => ({ data: null, error }));
+      const [page, trn, savers] = await Promise.all([
+        asked(supabase
+          .from('social_pages')
+          .select('slug')
+          .eq('linked_entity_type', 'home_group')
+          .eq('linked_entity_id', g.id)
+          .eq('page_type', 'home_game')
+          .eq('is_public', true)
+          .maybeSingle()),
+        asked(supabase.rpc('rpc_hg_list_tournaments', { p_group_id: id, p_include_past: true })),
+        asked(supabase.rpc('hg_group_savers', { p_group: id })),
+      ]);
+      if (retired()) return;
+      if (!page.error) setPageSlug(page.data?.slug || null);
+      const read = {
+        tournaments: !trn.error && Array.isArray(trn.data),
+        audience: !savers.error && Array.isArray(savers.data?.savers),
+      };
+      if (read.tournaments) setTournaments(trn.data);
+      if (read.audience) setAudience({ savers: savers.data.savers, total: Math.max(Number(savers.data.total) || 0, savers.data.savers.length) });
+      setUnread({ tournaments: !read.tournaments, audience: !read.audience });
     } catch (error) {
       if (retired()) return;
-      setReadError(true);
       console.warn('Failed to fetch data:', error);
-      toast.error(error?.message || 'Failed To Load Management Data');
+      // Every seat and member change re-reads this page. Losing the signal for
+      // one of those reads used to replace the whole console, and whatever the
+      // host was typing. Only an answer that refuses access closes it.
+      if (!error?.refused && savedGroup.current?.id === id) { setStale(true); return; }
+      savedGroup.current = null;
+      // The page itself says so and offers Try Again; a toast said it twice.
+      setReadError(true);
     } finally {
       if (!retired()) setLoading(false);
     }
@@ -248,7 +236,6 @@ export default function ManageHomeGamePage() {
     return () => { supabase.removeChannel(ch); };
   }, [id]);
 
-  const pendingEscrow = escrowTransactions.filter(t => t.status === 'pending' || t.status === 'held');
   const pendingMembers = members.filter(m => m.status === 'pending');
   // audit 2026-08-14: was `status !== 'pending'`, a negation that put BANNED
   // and DECLINED members in the approved list with full member rendering.
@@ -273,7 +260,7 @@ export default function ManageHomeGamePage() {
   // `useRequireAuth`, which proves the caller is signed in and nothing more.
   // Any authenticated user who knew (or guessed) a group UUID reached the
   // full management surface, and `isHost` was hardcoded `true` below - so
-  // the UI rendered escrow release/refund, member removal, broadcast and
+  // the UI rendered member removal, broadcast and
   // Delete Group for them.
   //
   // The upstream commander API is expected to enforce this server-side, but
@@ -390,8 +377,7 @@ export default function ManageHomeGamePage() {
                            : null },
                 { id:'planner',label:'Game Planner',icon:MessageSquare },
                 { id: 'members', label: `Members (${members.length})`, icon: Users },
-                { id: 'saves', label: 'Audience', icon: Heart, badge: saves.length > 0 ? saves.length : null },
-                { id: 'finances', label: 'Finances', icon: Wallet, badge: pendingEscrow.length > 0 ? pendingEscrow.length : null },
+                { id: 'saves', label: 'Audience', icon: Heart, badge: audience.total > 0 ? audience.total : null },
                 { id: 'settings', label: 'Settings', icon: Settings }
               ].map(({ id: tabId, label, icon: Icon, badge }) => (
                 <button
@@ -420,6 +406,12 @@ export default function ManageHomeGamePage() {
 
         {/* Content */}
         <main id="hg-host-section" className="max-w-4xl mx-auto px-4 py-4">
+          {stale && (
+            <div role="status" className="cmd-panel p-3 mb-4 flex flex-wrap items-center gap-3 text-sm text-[#DCEBFA]">
+              Could Not Refresh. These Details May Have Changed.
+              <button type="button" className="cmd-btn cmd-btn-secondary" onClick={() => fetchData()}>Try Again</button>
+            </div>
+          )}
           {activeTab === 'events' && (
             <EventsTab group={group} events={events} tournaments={tournaments} currentUserId={currentUserId}
               isGroupStaff={isGroupStaff} router={router} fetchData={fetchData} requestAction={requestAction}
@@ -430,7 +422,7 @@ export default function ManageHomeGamePage() {
               setCreateTableState={setCreateTableState} setShowScheduleModal={setShowScheduleModal} />
           )}
           {activeTab === 'tournaments' && (
-            <TournamentsTab tournaments={tournaments} currentUserId={currentUserId}
+            <TournamentsTab tournaments={tournaments} unread={unread.tournaments} currentUserId={currentUserId}
               setTournamentModal={setTournamentModal} fetchData={fetchData} />
           )}
           {activeTab==='night' && isGroupStaff && <GameDesk manage key={id+currentUserId} groupId={id} userId={currentUserId} events={events} members={members}
@@ -441,14 +433,9 @@ export default function ManageHomeGamePage() {
               currentUserId={currentUserId} isGroupStaff={isGroupStaff} router={router}
               fetchData={fetchData} requestAction={requestAction} />
           )}
-          {activeTab === 'saves' && <AudienceTab saves={saves} />}
-          {activeTab === 'finances' && (
-            <FinancesTab escrowTransactions={escrowTransactions} pendingEscrow={pendingEscrow}
-              processingEscrow={processingEscrow} setProcessingEscrow={setProcessingEscrow}
-              fetchData={fetchData} requestAction={requestAction} />
-          )}
+          {activeTab === 'saves' && <AudienceTab audience={audience} unread={unread.audience} fetchData={fetchData} />}
           {activeTab === 'settings' && (
-            <SettingsTab id={id} group={group} setGroup={setGroup} members={members} isGroupOwner={isGroupOwner}
+            <SettingsTab id={id} group={group} setGroup={setGroup} savedGroup={savedGroup} members={members} isGroupOwner={isGroupOwner}
               pageSlug={pageSlug} router={router} fetchData={fetchData} requestAction={requestAction}
               deletingGroupRef={deletingGroupRef} deleteError={deleteError} setDeleteError={setDeleteError}
               setActiveTab={setActiveTab} setBroadcastOpen={setBroadcastOpen} />

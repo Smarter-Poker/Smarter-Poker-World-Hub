@@ -1637,3 +1637,76 @@ test('invoice totals split by who owes whom reconcile to the cent with the union
     assert.match(rb, /clubs 426,919\.61 to 3 clubs; agents 4,166\.20 to 25 agents; players 320,723\.82 to 1,016 players/);
     assert.match(rb, /1,038 player rakeback accounts closed in Midway Union clubs, 22 of them owed nothing/);
 });
+
+test('Daily Update shows true $1 promo VIP revenue and VIP Signups / Renewals breakdown', async () => {
+    const { dailyUpdateRows, vipSignupsRenewalsRow } = await import('../src/lib/dailyDigest/render.mjs');
+    // 4 VIP signups on the $1 intro promo, 0 auto-renewals -> $4.00 revenue (not $80.00)
+    const promoOnly = fixture({
+        metrics: {
+            ...fixture().metrics,
+            sales: {
+                revenue_usd: 4,
+                diamond_packages: { count: 0, usd: 0 },
+                vip_new: { count: 4, usd: 4, promo_count: 4, comeback_count: 0 },
+                vip_renewals: { count: 0, usd: 0 },
+                vip_lifetime: { count: 0, usd: 0 },
+                merch: { count: 0, usd: 0 },
+                refunds_usd: 0,
+                disputes: 0,
+            },
+        },
+    });
+    const rows = dailyUpdateRows(promoOnly);
+    const byLabel = Object.fromEntries(rows.map((r) => [r[0], r]));
+    assert.deepEqual(byLabel.Revenue, ['Revenue', '$4.00', 'VIP signups $4.00']);
+    assert.deepEqual(byLabel['VIP Signups / Renewals'], [
+        'VIP Signups / Renewals',
+        '4 / 0',
+        '4 signups ($4.00; 4 $1 promo), 0 auto-renewals ($0.00)',
+    ]);
+    assert.equal(rows[0][0], 'Real Player Signups');
+    assert.equal(rows[1][0], 'Revenue');
+    assert.equal(rows[2][0], 'VIP Signups / Renewals');
+
+    // Mixed day: 2 VIP signups ($1 promo) + 3 VIP auto-renewals ($20 each) + $100 diamond package = $162.00
+    const mixed = fixture({
+        metrics: {
+            ...fixture().metrics,
+            sales: {
+                revenue_usd: 162,
+                diamond_packages: { count: 1, usd: 100 },
+                vip_new: { count: 2, usd: 2, promo_count: 2, comeback_count: 0 },
+                vip_renewals: { count: 3, usd: 60 },
+                vip_lifetime: { count: 0, usd: 0 },
+                merch: { count: 0, usd: 0 },
+                refunds_usd: 0,
+                disputes: 0,
+            },
+        },
+    });
+    const mixedRows = Object.fromEntries(dailyUpdateRows(mixed).map((r) => [r[0], r]));
+    assert.deepEqual(mixedRows.Revenue, [
+        'Revenue',
+        '$162.00',
+        'Diamond packages $100.00, VIP signups $2.00, VIP auto-renewals $60.00',
+    ]);
+    assert.deepEqual(mixedRows['VIP Signups / Renewals'], [
+        'VIP Signups / Renewals',
+        '2 / 3',
+        '2 signups ($2.00; 2 $1 promo), 3 auto-renewals ($60.00)',
+    ]);
+
+    const html = buildHtml(mixed, { email: true });
+    assert.ok(html.includes('VIP Signups / Renewals'));
+    assert.ok(html.includes('VIP Auto-Renewals'));
+    assert.ok(html.includes('3 ($60.00)'));
+    assert.ok(html.includes('2 ($2.00)'));
+
+    const text = buildText(mixed);
+    assert.match(text, /Revenue: \$162\.00  \(Diamond packages \$100\.00, VIP signups \$2\.00, VIP auto-renewals \$60\.00\)/);
+    assert.match(text, /VIP Signups \/ Renewals: 2 \/ 3  \(2 signups \(\$2\.00; 2 \$1 promo\), 3 auto-renewals \(\$60\.00\)\)/);
+
+    // Historical snapshot without vip_renewals reports n/a honestly instead of fabricating 0
+    const legacy = vipSignupsRenewalsRow({ sales: { vip_new: { count: 1, usd: 20 } } });
+    assert.deepEqual(legacy, ['VIP Signups / Renewals', '1 / n/a', '1 signup ($20.00), auto-renewals not recorded for this day']);
+});

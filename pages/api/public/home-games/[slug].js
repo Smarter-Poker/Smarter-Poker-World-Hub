@@ -17,6 +17,7 @@ import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { addPublicHomeGameSeatCounts, publicHomeGamesUnavailable } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
+import { gamesAhead } from '../../../../src/lib/home-games/playerSchedule.mjs';
 import { jitterCoord } from '../../../../src/lib/home-games/geoPrivacy.js';
 
 const LISTING_CRAWLER = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless/i;
@@ -76,7 +77,7 @@ export default async function handler(req, res) {
       .select(
         `
         id, name, description, tagline, is_private, is_active,
-        city, state, zip_code, default_game_type, default_stakes,
+        timezone, city, state, zip_code, default_game_type, default_stakes,
         typical_buyin_min, typical_buyin_max, max_players,
         typical_day, typical_time, frequency, member_count, games_hosted,
         cover_photo_url, profile_photo_url, club_code, owner_id,
@@ -173,11 +174,10 @@ export default async function handler(req, res) {
     }
 
     // 3. Upcoming games (next 10 scheduled)
-    // Timezone safety: `new Date().toISOString()` is UTC, so from ~5pm local
-    // onward in US timezones the UTC date is already tomorrow and tonight's
-    // game would disappear from the page. Shift 12h west before slicing so
-    // the cutoff never runs ahead of any US local date.
-    const today = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    // Two days back is earlier than now in every zone; gamesAhead then keeps
+    // only games whose start, in the room's own zone, is still to come. A date
+    // alone left last night's unclosed game on the page as upcoming.
+    const today = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString().slice(0, 10);
       // UNIFIED 2026-08-14: "upcoming" means status IN ('scheduled','confirmed')
       // on every public surface. This endpoint previously used
       // .neq('status','cancelled'), which also surfaced draft (unpublished),
@@ -195,7 +195,7 @@ export default async function handler(req, res) {
       // here without confirming they exist — selecting a missing column
       // 42703's the whole query, silently emptying upcoming_games.
       .select(
-        'id, title, description, game_type, stakes, format, structure, starting_stack, buyin_min, buyin_max, scheduled_date, start_time, end_time, max_players, min_players, allow_guests, guest_limit, rsvp_yes, rsvp_maybe, waitlist_count, status, food_drinks, neighborhood, approximate_lat, approximate_lng'
+        'id, title, description, game_type, stakes, format, structure, starting_stack, buyin_min, buyin_max, scheduled_date, start_time, end_time, max_players, min_players, allow_guests, guest_limit, rsvp_yes, rsvp_maybe, waitlist_count, status, food_drinks, neighborhood, approximate_lat, approximate_lng, timezone'
       )
       .eq('group_id', group.id)
       .gte('scheduled_date', today)
@@ -217,7 +217,7 @@ export default async function handler(req, res) {
     // publish a privacy-safe aggregate seat count without exposing RSVP rows.
     // Also snap/jitter every event's approximate coordinates through the shared
     // home-game geoPrivacy primitive so raw host coordinates never leak here.
-    const upcomingGamesWithSeats = await addPublicHomeGameSeatCounts(supabase, upcomingGames || []);
+    const upcomingGamesWithSeats = await addPublicHomeGameSeatCounts(supabase, gamesAhead(upcomingGames, group.timezone));
     const upcomingGamesOut = upcomingGamesWithSeats.map((ev) => {
       if (ev?.approximate_lat == null || ev?.approximate_lng == null) return ev;
       const jittered = jitterCoord(ev.id || group.id, ev.approximate_lat, ev.approximate_lng);

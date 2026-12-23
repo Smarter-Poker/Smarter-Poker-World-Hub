@@ -18,7 +18,7 @@ const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const page = read(MANAGE_PAGE);
 
 const TABS = { night: 'GameDesk', events: 'EventsTab', tournaments: 'TournamentsTab', planner: 'HomePlanner',
-  members: 'MembersTab', saves: 'AudienceTab', finances: 'FinancesTab', settings: 'SettingsTab' };
+  members: 'MembersTab', saves: 'AudienceTab', settings: 'SettingsTab' };
 const DIALOGS = ['ScheduleEventModal', 'HostRosterPickerModal', 'HostCreateTableModal', 'TournamentEditModal', 'HomeAnnouncement'];
 
 test('every tab in the bar is its own download, and so is every dialog', () => {
@@ -44,7 +44,7 @@ test('the first load stays inside its budget', () => {
     'src/components/commander/CommanderPageShell', 'src/components/home-games/HomeGameManagement.module.css',
     'src/components/home-games/manage/tabChunk',
     'src/components/poker-near-me/CasinoActionDialog', 'src/components/seo/SEOHead',
-    'src/hooks/useTrainingBus', 'src/lib/authUtils', 'src/lib/home-games/urls', 'src/lib/supabase', 'src/stores/toastStore',
+    'src/hooks/useTrainingBus', 'src/lib/authUtils', 'src/lib/home-games/hostConsole.mjs', 'src/lib/home-games/urls', 'src/lib/supabase', 'src/stores/toastStore',
   ]);
   // The site mounts ToastContainer, which listens only to the Hub store.
   for (const file of [MANAGE_PAGE, ...manageParts()]) assert.doesNotMatch(read(file), /from 'react-hot-toast'/);
@@ -60,11 +60,10 @@ test('the first load stays inside its budget', () => {
 });
 
 test('state that must survive a tab switch is held by the page', () => {
-  for (const name of ['group', 'expandedEventId', 'eventRsvps', 'processingEscrow', 'deleteError', 'activeTab']) {
+  for (const name of ['group', 'stale', 'expandedEventId', 'eventRsvps', 'deleteError', 'activeTab']) {
     assert.match(page, new RegExp(`const \\[${name}, set`), name);
   }
   assert.match(read(MANAGE_DIR + 'SettingsTab.jsx'), /onChange=\{\(e\) => setGroup\(prev => \(\{ \.\.\.prev, description: e\.target\.value \}\)\)\}/);
-  assert.doesNotMatch(read(MANAGE_DIR + 'FinancesTab.jsx'), /useState/, 'an escrow release in flight outlives the tab');
 });
 
 function loadChunk() {

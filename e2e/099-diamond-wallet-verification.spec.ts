@@ -1,28 +1,16 @@
 import { test, expect } from '@playwright/test';
+import { openHubSignedIn, passwordSession } from './fixtures/signedInSession.mjs';
 import * as path from 'path';
 
 test.describe('Diamond Wallet Premium Visual & Functional Verification', () => {
-  // Override the default storageState to ensure a fresh manual login on localhost
+  // Override the default storageState to ensure a session of its own
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test('Verify Diamond Wallet Title Case, No Focus Blue Box, and White Colors', async ({ page }) => {
     const testUserPassword = process.env.TEST_USER_PASSWORD || '';
     test.skip(!testUserPassword, 'TEST_USER_PASSWORD is required for the authenticated wallet check');
-    // 1. Navigate to the login page on localhost
-    console.log('[Test] Navigating to login...');
-    await page.goto('/login', { waitUntil: 'domcontentloaded' });
-
-    // 2. Perform authentic login
-    console.log('[Test] Performing authentication...');
-    const testUserEmail = process.env.TEST_USER_EMAIL;
-    if (!testUserEmail) throw new Error('TEST_USER_EMAIL is not set - refusing to guess an account');
-    await page.fill('input[type="email"]', testUserEmail);
-    await page.fill('input[type="password"]', testUserPassword);
-    await page.click('button[type="submit"]');
-
-    // 3. Wait for hub page load
-    console.log('[Test] Waiting for login redirection...');
-    await expect(page).toHaveURL(/.*\/hub/, { timeout: 15000 });
+    if (!process.env.TEST_USER_EMAIL) throw new Error('TEST_USER_EMAIL is not set - refusing to guess an account');
+    await openHubSignedIn(page, await passwordSession());
 
     // 4. Open the Diamond Wallet from its canonical global-header control.
     // The wallet is a modal, not a standalone /hub/wallet route.

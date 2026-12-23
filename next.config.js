@@ -24,6 +24,7 @@ const {
 } = require('./src/lib/pwa/apiCachePolicy');
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
 const { inlineScriptHashes } = require('./src/lib/security/inlineScripts');
+const { compactMarkdownRewrites } = require('./src/lib/build/markdownRewriteGroups');
 
 // The one inline script Club Arena's published HTML keeps (its prerendered
 // landing swap, which has to run before first paint). Club Arena is served on
@@ -479,8 +480,16 @@ const withPWA = require('@ducanh2912/next-pwa').default({
       {
         // Fonts and background art may be requested by a stylesheet with a
         // deployment query string. Keep their normal cache-first strategy.
+        // OUR hosts only. A picture this rule answers is fetched BY THE WORKER,
+        // so connect-src judges it, not img-src. Every third-party picture
+        // (YouTube posters, GIFs) was allowed as an image, refused as a fetch,
+        // and came back broken wherever the worker was installed (919 enforced
+        // blocks from /sw.js, 2026-12-12 to 12-22). Unmatched, the browser
+        // loads it itself under img-src. Kept self-contained: next-pwa
+        // serializes this function into sw.js, so it cannot close over a list.
         urlPattern: ({ url, sameOrigin }) =>
-          /^https:\/\/.*\.(?:png|jpg|jpeg|svg|gif|webp|avif|ico|woff|woff2|ttf|eot)$/i.test(url.href) ||
+          ((sameOrigin || /\.(?:supabase\.co|smarter\.poker)$/i.test(url.hostname)) &&
+            /^https:\/\/.*\.(?:png|jpg|jpeg|svg|gif|webp|avif|ico|woff|woff2|ttf|eot)$/i.test(url.href)) ||
           (sameOrigin && (url.pathname.startsWith('/_next/static/media/') || url.pathname === '/images/smarterdesign/chrome-readout.webp')),
         handler: 'CacheFirst',
         options: {
@@ -784,6 +793,12 @@ const nextConfig = {
       // The hand replayer's transport glyph font (fonts/hand-clip, OFL).
       'fonts/hand-clip/**/*',
     ],
+    // The magazine press edition embeds the Liberation fonts (fonts/press, OFL,
+    // metric-compatible with Helvetica, Times and Courier); a press build
+    // without them is refused. The builder names each file in full, and this
+    // include makes sure the folder ships with the route. Pinned by PRINT 4 in
+    // __tests__/magazine-print.law.test.mjs.
+    'pages/api/news/magazine-pdf': ['fonts/press/**/*'],
   },
   experimental: {
     // NOTE: cpus is a webpack-specific option; Turbopack ignores it harmlessly.
@@ -995,6 +1010,16 @@ const nextConfig = {
       })(),
     ],
     formats: ['image/avif', 'image/webp'],
+    // Any local picture without a query, as before, plus the Hub cards at their
+    // exact versions (Next refuses a local query it was not told about). A new
+    // card version is added here too; __tests__/hub-my-games.test.mjs says so.
+    localPatterns: [
+      { pathname: '/**', search: '' },
+      { pathname: '/cards/**', search: '?v=approved-v5-20261201' },
+      { pathname: '/cards/**', search: '?v=graduate-black-chips-v1' },
+      { pathname: '/cards/**', search: '?v=splash1' },
+      { pathname: '/cards/**', search: '?v=4a95a6dd5064' },
+    ],
     deviceSizes: [375, 640, 750, 828, 1080, 1200, 1920],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     // Cache optimized /_next/image responses at the edge for 30 days. Avatars,
@@ -1084,17 +1109,27 @@ const nextConfig = {
       "font-src 'self' https://fonts.gstatic.com https://commander.smarter.poker data:";
     // Meta Pixel falls back to image beacons on both www.facebook.com/tr and
     // connect.facebook.net (30 live report-only hits on 2026-12-12).
+    // Facebook sign-in photos: the session carries Meta's own URL, which every
+    // avatar fallback draws until (and unless) ensure-profile has mirrored it.
+    // platform-lookaside answers with a redirect to a regional *.fbcdn.net host
+    // and CSP checks both, so both are listed (253 enforced blocks,
+    // 2026-12-19 to 12-22). Here and not in imageHosts.js: those URLs expire,
+    // so the venue-photo guard must keep refusing them.
     const imgSrcPolicyDirective =
-      `${imgSrcDirective()} https://www.facebook.com https://connect.facebook.net https://alb.reddit.com`;
+      `${imgSrcDirective()} https://www.facebook.com https://connect.facebook.net https://platform-lookaside.fbsbx.com https://*.fbcdn.net https://alb.reddit.com`;
     // Connections: Supabase, Giphy, LiveKit, platform subdomains, PostHog,
     // Meta/Reddit pixels, HIBP k-anonymity password breach check on /auth/signup
     // (api.pwnedpasswords.com), Esri ArcGIS venue map basemap tiles
     // (server.arcgisonline.com), Club Commander Desktop's origin-locked local
     // companion print bridge (strictly IPv4 loopback http://127.0.0.1:18100,
     // single fixed port, no bare http: or LAN CIDR), and Club Arena table
-    // blob:/data: fetches.
+    // blob:/data: fetches. Google One Tap's client calls back to
+    // accounts.google.com/gsi/ (status and the FedCM config), so allowing the
+    // script alone leaves the prompt dead: 564 enforced blocks from
+    // 2026-12-21 15:23 UTC. Path-scoped to /gsi/ here, in frame-src and in
+    // style-src, as Google's CSP guide lists them.
     const connectSrcDirective =
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com https://api.pwnedpasswords.com https://server.arcgisonline.com http://127.0.0.1:18100 data: blob:";
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com https://api.pwnedpasswords.com https://server.arcgisonline.com http://127.0.0.1:18100 https://accounts.google.com/gsi/ data: blob:";
     const mediaSrcDirective = (() => {
       const cdnOrigin = getStorageCdnOrigin();
       const base = cdnOrigin
@@ -1106,7 +1141,7 @@ const nextConfig = {
     // Frames: self + YouTube embeds + Meta Pixel hidden POST-fallback iframe
     // (9 live report-only hits on 2026-12-12).
     const frameSrcDirective =
-      "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com";
+      "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com https://accounts.google.com/gsi/ https://web.bitlabs.ai https://offerwall.ayet.io https://offers.cpx-research.com https://theoremreach.com https://api.adgem.com https://wall.lootably.com https://offerwall.gg https://wall.torox.io https://wall.adgaterewards.com https://wall.revenueuniverse.com https://rewards.monlix.com https://www.inbrain.ai https://surveys.inbrain.ai https://timewall.io https://www.timewall.io https://surveys.primesurveys.com https://www.tapresearch.com https://www.rapidoreach.com https://rewardtym.online https://www.admantum.com https://admantum.com https://trkoffer.org https://www.trkoffer.org https://appcomplete.org https://www.appcomplete.org https://ogads.com https://www.ogads.com https://ogtrk.net https://*.ogtrk.net";
     // Form submissions: self only, plus Meta Pixel's exact /tr beacon endpoint.
     // Verified in fbevents.js (2026-12-12): for payloads over ~2 KB, Meta Pixel
     // constructs a hidden <form method="post" action="https://www.facebook.com/tr/">
@@ -1151,7 +1186,7 @@ const nextConfig = {
       // unpkg.com and cdn.jsdelivr.net left 2026-12-11: Leaflet's stylesheet
       // is self-hosted (public/vendor/leaflet). Google Fonts stays for Club
       // Commander's proxied pages (dashboard, tablet) and public/training-ui.
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://commander.smarter.poker",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://commander.smarter.poker https://accounts.google.com/gsi/style",
       // Fonts, images, connections, media, workers, frames, form-action:
       // shared with enforcedCsp below so Report-Only stays aligned.
       fontSrcDirective,
@@ -2051,6 +2086,15 @@ const nextConfig = {
           },
         ],
       },
+      {
+        source: '/screenshots/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
     ];
   },
 
@@ -2061,10 +2105,10 @@ const nextConfig = {
       { source: '/rss.xml', destination: '/feed.xml', permanent: true },
       // Legacy Club Arena "Analyze with Jarvis" links point at /hub/jarvis;
       // route them cleanly into Personal Assistant Leak Finder (preserving query params).
-      { source: '/hub/jarvis', destination: '/hub/personal-assistant/leaks', permanent: false },
+      // `:path*` also matches the bare path, so neither needs a second rule.
+      // Vercel refuses a deployment above 2048 routes in total.
       { source: '/hub/jarvis/:path*', destination: '/hub/personal-assistant/leaks', permanent: false },
       // Legacy /hub/sandbox links route cleanly to the Personal Assistant Sandbox boundary.
-      { source: '/hub/sandbox', destination: '/hub/personal-assistant/sandbox', permanent: false },
       { source: '/hub/sandbox/:path*', destination: '/hub/personal-assistant/sandbox', permanent: false },
       // Retired Club JAQK page IDs still occur in previously shared posts.
       // Keep those backlinks on the same club's current social identity.
@@ -4498,6 +4542,10 @@ const nextConfig = {
           destination: '/api/compare-markdown?slug=index',
         },
         {
+          source: '/compare/:guide(best-poker-home-game-apps|smarter-poker-vs-chips-of-fury|smarter-poker-vs-pokerrrr-2|best-free-gto-poker-trainers-2027|smarter-poker-vs-gto-nexus|smarter-poker-vs-live-poker-theory|smarter-poker-vs-pokerstars-learn|best-poker-trivia-and-quiz-apps|best-free-poker-bankroll-tracker-apps|best-poker-dealer-toke-tracker-apps|best-ai-poker-coaches-2027).md',
+          destination: '/compare/:guide?format=md',
+        },
+        {
           source: '/compare/:slug.md',
           destination: '/api/compare-markdown?slug=:slug',
         },
@@ -4738,14 +4786,6 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/legal/official-rules',
         },
         {
-          source: '/hub/home-games/in.md',
-          destination: '/api/hub-tool-markdown?path=/hub/home-games/in',
-        },
-        {
-          source: '/hub/home-games/near-me.md',
-          destination: '/api/hub-tool-markdown?path=/hub/home-games/near-me',
-        },
-        {
           source: '/hub/home-games/in/:state/:city.md',
           destination: '/api/hub-tool-markdown?path=/hub/home-games/in/:state/:city',
         },
@@ -4822,100 +4862,24 @@ const nextConfig = {
           destination: '/api/discovery-markdown?slug=daily-tournaments-national',
         },
         {
-          source: '/daily-tournaments/under-100.md',
-          destination: '/daily-tournaments/under-100?format=md',
-        },
-        {
-          source: '/daily-tournaments/tonight.md',
-          destination: '/daily-tournaments/tonight?format=md',
-        },
-        {
-          source: '/daily-tournaments/plo.md',
-          destination: '/daily-tournaments/plo?format=md',
-        },
-        {
-          source: '/daily-tournaments/guaranteed.md',
-          destination: '/daily-tournaments/guaranteed?format=md',
-        },
-        {
-          source: '/daily-tournaments/seniors.md',
-          destination: '/daily-tournaments/seniors?format=md',
+          source: '/daily-tournaments/:filter(under-100|tonight|plo|guaranteed|seniors).md',
+          destination: '/daily-tournaments/:filter?format=md',
         },
         {
           source: '/club-commander.md',
           destination: '/club-commander?format=md',
         },
         {
-          source: '/club-commander/room-audit.md',
-          destination: '/club-commander/room-audit?format=md',
-        },
-        {
-          source: '/club-commander/blind-structures.md',
-          destination: '/club-commander/blind-structures?format=md',
-        },
-        {
-          source: '/club-commander/payout-structures.md',
-          destination: '/club-commander/payout-structures?format=md',
-        },
-        {
-          source: '/club-commander/2027-cardroom-benchmark.md',
-          destination: '/club-commander/2027-cardroom-benchmark?format=md',
-        },
-        {
-          source: '/club-commander/international.md',
-          destination: '/club-commander/international?format=md',
-        },
-        {
-          source: '/club-commander/demo.md',
-          destination: '/club-commander/demo?format=md',
-        },
-        {
-          source: '/club-commander/templates.md',
-          destination: '/club-commander/templates?format=md',
-        },
-        {
-          source: '/club-commander/badges.md',
-          destination: '/club-commander/badges?format=md',
-        },
-        {
-          source: '/club-commander/compare.md',
-          destination: '/club-commander/compare?format=md',
-        },
-        {
-          source: '/club-commander/startup-cost-calculator.md',
-          destination: '/club-commander/startup-cost-calculator?format=md',
-        },
-        {
-          source: '/club-commander/hardware-guide.md',
-          destination: '/club-commander/hardware-guide?format=md',
-        },
-        {
-          source: '/club-commander/qr-posters.md',
-          destination: '/club-commander/qr-posters?format=md',
-        },
-        {
-          source: '/club-commander/api-docs.md',
-          destination: '/club-commander/api-docs?format=md',
-        },
-        {
           source: '/club-commander/global/:city.md',
           destination: '/club-commander/global/:city?format=md',
         },
         {
-          source: '/poker-rooms/near-airport.md',
-          destination: '/poker-rooms/near-airport?format=md',
+          source: '/poker-rooms/:guide(near-airport|24-hour|texas-time-rake-clubs).md',
+          destination: '/poker-rooms/:guide?format=md',
         },
         {
           source: '/poker-rooms/near-airport/:code.md',
           destination: '/poker-rooms/near-airport/:code?format=md',
-        },
-        {
-          source: '/poker-rooms/24-hour.md',
-          destination: '/poker-rooms/24-hour?format=md',
-        },
-        {
-          source: '/poker-rooms/texas-time-rake-clubs.md',
-          destination: '/poker-rooms/texas-time-rake-clubs?format=md',
         },
         {
           source: '/club-commander/states/:state.md',
@@ -4930,12 +4894,8 @@ const nextConfig = {
           destination: '/club-commander/:slug?format=md',
         },
         {
-          source: '/es/club-commander.md',
-          destination: '/es/club-commander?format=md',
-        },
-        {
-          source: '/pt/club-commander.md',
-          destination: '/pt/club-commander?format=md',
+          source: '/:lang(es|pt)/club-commander.md',
+          destination: '/:lang/club-commander?format=md',
         },
         {
           source: '/daily-tournaments/:state.md',
@@ -5078,7 +5038,8 @@ const nextConfig = {
       ],
       fallback: [],
     };
-    rewritesConfig.beforeFiles = withFormatMdParity(rewritesConfig.beforeFiles);
+    // Vercel allows 2048 routes in total: src/lib/build/markdownRewriteGroups.js
+    rewritesConfig.beforeFiles = compactMarkdownRewrites(withFormatMdParity(rewritesConfig.beforeFiles));
     return rewritesConfig;
   },
 };

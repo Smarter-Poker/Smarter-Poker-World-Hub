@@ -53,13 +53,13 @@
 }
 
 .top button,
-.none button {
+.none > button {
     min-width: 76px;
     min-height: 44px;
     padding: 0 16px;
-    border: 1px solid #6d93b8;
-    border-radius: 8px;
-    background: #071a33;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    background: linear-gradient(180deg, #17385f, #0a1d38 48%, #050f20 52%, #0b2444) padding-box;
     color: #fff;
     font: 650 16px/1.1 Inter, system-ui, sans-serif;
 }
@@ -95,9 +95,9 @@
     flex: none;
     min-height: 44px;
     padding: 0 14px;
-    border: 1px solid #2f6cab;
-    border-radius: 22px;
-    background: #06172e;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    background: linear-gradient(180deg, #17385f, #0a1d38 48%, #050f20 52%, #0b2444) padding-box;
     color: #f2f7ff;
     font: 600 15px/1.1 Inter, system-ui, sans-serif;
     white-space: nowrap;
@@ -185,9 +185,9 @@
 
 .checklist {
     margin-top: 12px;
-    border: 1px solid #2f6cab;
-    border-radius: 10px;
-    background: linear-gradient(160deg, #0a2f60, #03132b 70%);
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    background: linear-gradient(180deg, #0c2748, #051328 60%, #030b18) padding-box;
 }
 
 .checklist summary {
@@ -228,19 +228,31 @@
 
 .how span { white-space: nowrap; }
 
+/* The bevel is the control: it lights under the pointer and sinks when pressed. */
+.directory :is(.top, .none, .chips, .task div) button:active { filter: brightness(.82); transform: translateY(1px); }
+
 @media (hover: hover) {
+    .directory :is(.top, .none, .chips, .task div) button:hover,
+    .task summary:hover { filter: brightness(1.2); }
     .open:hover, .how:hover { background: #1264a833; }
 }
 
 .none { padding: 8px 0; color: #bdd0e2; }
-.none button { margin: 0 10px 10px 0; }
+.none > p { margin: 0 0 12px; }
+.none > button { margin: 0 10px 10px 0; }
+
+/* A mouse cannot swipe the row sideways, so wide screens show every category.
+   A phone held sideways can swipe and has no height to give them. */
+@media (min-width: 700px) and (min-height: 601px) {
+    .chips { flex-wrap: wrap; overflow-x: visible; }
+}
 
 @media (min-width: 700px) {
     .list ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .tasks > li { min-width: 0; }
-.task { border: 1px solid #2f6cab; border-radius: 8px; background: #06172e; }
+.task { border: 3px solid transparent; border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch; background: linear-gradient(180deg, #0c2748, #051328 60%, #030b18) padding-box; }
 .task summary { display: flex; align-items: center; min-height: 48px; padding: 4px 14px; font: 700 16px/1.2 Inter, system-ui, sans-serif; cursor: pointer; list-style: none; }
 .task summary::-webkit-details-marker { display: none; }
 .task summary::after { margin-left: auto; padding-left: 12px; color: #86daff; font-size: 24px; content: '+'; }
@@ -251,7 +263,7 @@
 .directory .task ol { list-style: decimal; }
 .directory .task ol li { display: list-item; list-style: inherit; }
 .task div { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 14px; }
-.task div button { min-height: 44px; padding: 0 18px; border: 1px solid #bde5ff; border-radius: 8px; background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba); color: #fff; font: 700 16px/1.1 Inter, system-ui, sans-serif; }
+.task div button { min-height: 44px; padding: 0 18px; border: 3px solid transparent; border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch; background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box; color: #fff; font: 700 16px/1.1 Inter, system-ui, sans-serif; }
 .task a { display: inline-flex; align-items: center; min-height: 44px; color: #86daff; font: 650 15px/1.2 Inter, system-ui, sans-serif; }
 
 /* The player's own display choices. */
@@ -263,7 +275,7 @@
 .directory[data-hub-still] { animation: none; }
 .directory[data-hub-contrast] { background: #000; }
 .directory[data-hub-contrast] :is(.open small, .hint, .task ol) { color: #fff; }
-.directory[data-hub-contrast] :is(.task, .checklist, .chips button) { border-color: #fff; background: #000; }
+.directory[data-hub-contrast] :is(.task, .checklist, .chips button) { border: 2px solid #fff; border-image: none; background: #000; }
 
 @media (prefers-reduced-motion: reduce) {
     .directory { animation: none; }

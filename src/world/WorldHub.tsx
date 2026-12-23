@@ -33,6 +33,11 @@ import { hubReturnCard, rememberHubCard } from './hubReturnPosition.mjs';
 import { HubCardNavigation } from './HubCardNavigation';
 import usePokerNights from '../components/home-games/usePokerNights';
 import { RecentWorldCards } from './RecentWorldCards';
+import { useHubGames } from '../hooks/useHubGames';
+import { useHubSwitches } from '../hooks/useHubSwitches';
+import { gamesStrip } from '../lib/hub/myGames.mjs';
+import { OPEN_SEARCH } from '../lib/hub/openSearch.mjs';
+import { hubNightCard } from '../lib/home-games/tonightCard.mjs';
 import { HubTools, ExploreButton } from './HubTools';
 import { HubCardGrid } from './HubCardGrid';
 import { SpatialCarouselControls } from './HubCarouselControls';
@@ -48,7 +53,8 @@ import styles from './WorldHubLayout.module.css';
 // 📱 MOBILE DETECTION HOOK
 // ─────────────────────────────────────────────────────────────────────────────
 function useIsMobile() {
-    const [isMobile, setIsMobile] = useState(false);
+    // The Hub renders in the browser only, so the first frame already knows.
+    const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
 
     useEffect(() => {
         const checkMobile = () => {
@@ -342,9 +348,17 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
     // ═══════════════════════════════════════════════════════════════════════
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [openPanel, setOpenPanel] = useState<string | null>(null);
-    const closeSearch = useCallback(() => { setIsSearchOpen(false); setOpenPanel(null); }, []);
+    const [startQuery, setStartQuery] = useState('');
+    const closeSearch = useCallback(() => { setIsSearchOpen(false); setOpenPanel(null); setStartQuery(''); }, []);
+    useEffect(() => {
+        const open = (event: Event) => { setStartQuery((event as CustomEvent).detail?.query || ''); setIsSearchOpen(true); };
+        window.addEventListener(OPEN_SEARCH, open);
+        return () => window.removeEventListener(OPEN_SEARCH, open);
+    }, []);
     // Read after mount so the server and first client render agree.
-    const [hubView, setHubView] = useState('carousel');
+    const [savedView, setHubView] = useState('carousel');
+    const isOn = useHubSwitches();
+    const hubView = isOn('views') ? savedView : 'carousel';
     useEffect(() => {
         const sync = () => setHubView(readHubView());
         sync();
@@ -359,13 +373,21 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
     const [explained, setExplained] = useState(null);
     const stopExplaining = () => { setExplaining(false); setExplained(null); };
 
+    // On phones the view choice and What's This? are rows in the lobby menu
+    // (owner, 2026-12-22), which sits outside this component.
+    useEffect(() => {
+        const explain = () => setExplaining(true);
+        window.addEventListener('sp:hub-explain', explain);
+        return () => window.removeEventListener('sp:hub-explain', explain);
+    }, []);
+
     // A link or menu row can open the directory at one part, such as display.
     // The address is cleaned first, so Back never opens it a second time.
     const requestedPanel = router.isReady ? router.query?.panel : undefined;
     useEffect(() => {
         if (!router.isReady) return;
-        if (requestedPanel === 'display') {
-            pendingPanel = 'display';
+        if (requestedPanel === 'display' || requestedPanel === 'search') {
+            pendingPanel = requestedPanel;
             const { panel, ...query } = router.query;
             router.replace({ pathname: '/hub', query }, undefined, { shallow: true, scroll: false });
             return;
@@ -373,7 +395,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
         // Open from the cleaned address itself, not from the replace promise: on
         // a first load Next is still settling and that promise can outlive us.
         if (!pendingPanel) return;
-        setOpenPanel(pendingPanel);
+        setOpenPanel(pendingPanel === 'search' ? null : pendingPanel);
         setIsSearchOpen(true);
         pendingPanel = null;
     }, [router.isReady, requestedPanel]);
@@ -481,7 +503,14 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
     const recentWorldIds = useMemo(() => recentWorldOptions.map((orb) => orb.id), [recentWorldOptions]);
     const { cardIds: recentCardIds, heading: recentHeading, recordVisit: recordRecentWorldVisit } = useRecentWorldVisits(recentWorldIds);
     const { events: nights } = usePokerNights(section ? null : avatarUser?.id, true);
-    const nextNight = nights?.[0];
+    const gamesFor = section || !isOn('live-games') ? null : avatarUser?.id;
+    const liveGames = useHubGames(gamesFor);
+    const games = gamesFor ? gamesStrip(liveGames) : null;
+    // One slot under the cards. A held seat, or a home game that is tonight or
+    // needs an answer, comes first; a later home game yields to games running now.
+    const night = nights?.[0];
+    const nightCard = night && hubNightCard(night);
+    const nextNight = night && (!games || games.kind === 'arena' || (games.kind !== 'seat' && (nightCard?.tonight || night.queue === 'offered' || night.status === 'in_progress'))) ? night : undefined;
     const recentCards = recentCardIds.map((id) => recentWorldOptions.find((orb) => orb.id === id)).filter(Boolean);
 
     // Fetch user profile data including avatar + Commander account detection via Supabase
@@ -738,7 +767,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
             </HubErrorBoundary>
 
 
-            <div className={styles.shell} data-hub-world-shell data-upcoming={!!nextNight} style={{
+            <div className={styles.shell} data-hub-world-shell data-upcoming={!!(nextNight || games)} style={{
                 '--hub-guest-banner-height': `${guestBannerHeight}px`,
                 position: 'fixed',
                 top: 0,
@@ -810,10 +839,10 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
                         onOpen={() => { const open = explained?.open; flushSync(stopExplaining); open?.(); }}
                         onClose={stopExplaining} />
                 ) : (
-                    <HubTools view={hubView} onView={chooseView} onSearch={() => setIsSearchOpen(true)} onExplain={() => setExplaining(true)} words={words} display={display} />
+                    <HubTools view={hubView} onView={isOn('views') ? chooseView : undefined} onSearch={isOn('search') ? () => setIsSearchOpen(true) : undefined} onExplain={isOn('whats-this') ? () => setExplaining(true) : undefined} words={words} display={display} />
                 )}
                 {hubView !== 'carousel' && (section ? viewOrbs : carouselOrbs).length > 0 ? (
-                    <HubCardGrid key={viewKey} section={viewKey} orbs={section ? viewOrbs : carouselOrbs} simple={hubView === 'simple'} words={words} display={display} onOrbSelect={handleOrbSelect} onExplore={() => setIsSearchOpen(true)} />
+                    <HubCardGrid key={viewKey} section={viewKey} orbs={section ? viewOrbs : carouselOrbs} simple={hubView === 'simple'} words={words} display={display} games={games} onOrbSelect={handleOrbSelect} onExplore={isOn('search') ? () => setIsSearchOpen(true) : undefined} />
                 ) : <>
                 <div
                     ref={carouselStage}
@@ -914,8 +943,8 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
                 </HubErrorBoundary>
                 </div>
 
-                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} heading={recentHeading} upcoming={nextNight} />
-                <ExploreButton onClick={() => setIsSearchOpen(true)} />
+                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} heading={recentHeading} upcoming={nextNight} games={games} />
+                {isOn('search') && <ExploreButton onClick={() => setIsSearchOpen(true)} />}
                 </>}
 
 
@@ -1045,7 +1074,7 @@ export default function WorldHub({ tutorialReady = false, onOpenCardCustomizer }
                 OVERLAYS — Search, Live Help (highest z-index)
                 ═══════════════════════════════════════════════════════════════ */}
                 <HubErrorBoundary name="Search Overlay" fallback={<></>}>
-                    <SearchOverlay isOpen={isSearchOpen} onClose={closeSearch} panel={openPanel} onExplain={() => setExplaining(true)} />
+                    <SearchOverlay isOpen={isSearchOpen} onClose={closeSearch} panel={openPanel} startQuery={startQuery} onExplain={() => setExplaining(true)} />
                 </HubErrorBoundary>
 
                 {/* Live Help Panel - DISABLED per user request (no Jarvis/Geeves popups)

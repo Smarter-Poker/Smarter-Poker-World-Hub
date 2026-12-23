@@ -66,11 +66,15 @@ function shapeEvent(body) {
   const ev = body && typeof body === 'object' && body.event && typeof body.event === 'object' ? body.event : null;
   if (!ev) return null;
   const str = (v) => (v === undefined || v === null ? undefined : String(v));
+  const aliases = Array.isArray(ev.aliases)
+    ? ev.aliases.filter((a) => a !== undefined && a !== null && String(a).trim() !== '').map((a) => String(a))
+    : undefined;
   return {
     id: str(ev.id),
     type: str(ev.type),
     app_user_id: str(ev.app_user_id),
     original_app_user_id: str(ev.original_app_user_id),
+    ...(aliases ? { aliases } : {}),
     product_id: str(ev.product_id),
     transaction_id: str(ev.transaction_id),
     original_transaction_id: str(ev.original_transaction_id),
@@ -86,12 +90,54 @@ function shapeEvent(body) {
   };
 }
 
+const BILLABLE_IAP_EVENT_TYPES = new Set([
+  'INITIAL_PURCHASE',
+  'RENEWAL',
+  'NON_RENEWING_PURCHASE',
+  'PRODUCT_CHANGE',
+  'UNCANCELLATION',
+]);
+
+function isBillableProductionIapEvent(event) {
+  if (!event || typeof event !== 'object') return false;
+  const env = String(event.environment || 'PRODUCTION').toUpperCase();
+  if (env !== 'PRODUCTION') return false;
+  const type = String(event.type || '').toUpperCase();
+  if (!BILLABLE_IAP_EVENT_TYPES.has(type)) return false;
+  if (String(event.period_type || '').toUpperCase() === 'TRIAL' && Number(event.price || 0) === 0) {
+    return false;
+  }
+  return true;
+}
+
+function hasAnonymousOnlyUserIds(event) {
+  const candidates = [
+    event?.app_user_id,
+    event?.original_app_user_id,
+    ...(Array.isArray(event?.aliases) ? event.aliases : []),
+  ]
+    .map((v) => (typeof v === 'string' ? v.trim() : ''))
+    .filter(Boolean);
+  if (!candidates.length) return false;
+  return candidates.every((id) => id.startsWith('$RCAnonymousID:'));
+}
+
 /**
  * Handle one webhook. `settle(eventJson)` is injected so the route and the
  * tests share this logic; in the route it calls the RPC with the service role.
- * Returns { status, body }.
+ * Returns { status, body, retryAfter? }.
  */
-async function handleRevenueCatWebhook({ method, authorization, timestamp, body, configuredAuth, settle, nowMs = Date.now() }) {
+async function handleRevenueCatWebhook({
+  method,
+  authorization,
+  timestamp,
+  body,
+  configuredAuth,
+  settle,
+  onSettlementAlert,
+  onSettlementResolved,
+  nowMs = Date.now(),
+}) {
   if (method !== 'POST') return { status: 405, body: { error: 'Method not allowed' } };
   if (!configuredAuth) {
     // Refusing loudly beats accepting silently: an unconfigured secret must
@@ -114,14 +160,43 @@ async function handleRevenueCatWebhook({ method, authorization, timestamp, body,
 
   const result = await settle(event);
   if (!result || result.success !== true) {
-    // unknown_user / unknown_product are terminal for THIS event: a retry
-    // cannot change them, and the database has recorded them. Anything else
-    // (a thrown error, a refused settlement) is a 500 so RevenueCat retries.
-    const terminal = result && (result.error === 'unknown_user' || result.error === 'unknown_product');
-    if (terminal) return { status: 200, body: { received: true, ...result } };
-    return { status: 500, body: { received: false, error: (result && result.error) || 'settlement_failed', result } };
+    const errCode = (result && result.error) || 'settlement_failed';
+    if (errCode === 'lease_active') {
+      return {
+        status: 409,
+        retryAfter: 5,
+        body: { received: false, error: 'lease_active', retryable: true },
+      };
+    }
+    if (errCode === 'diamond_issuance_frozen' || errCode === 'frozen') {
+      return {
+        status: 503,
+        retryAfter: 120,
+        body: { received: false, deferred: true, error: errCode },
+      };
+    }
+    // unknown_user / unknown_product / settlement_refused are terminal for THIS
+    // event: a retry cannot change them, and the database has recorded them.
+    const terminal = errCode === 'unknown_user' || errCode === 'unknown_product' || errCode === 'settlement_refused';
+    if (terminal) {
+      if (
+        typeof onSettlementAlert === 'function'
+        && isBillableProductionIapEvent(event)
+        && (errCode === 'settlement_refused' || (errCode === 'unknown_user' && !hasAnonymousOnlyUserIds(event)))
+      ) {
+        try { await onSettlementAlert(event, errCode, result); } catch { /* alert best-effort */ }
+      }
+      return { status: 200, body: { received: true, ...result } };
+    }
+    if (typeof onSettlementAlert === 'function' && isBillableProductionIapEvent(event)) {
+      try { await onSettlementAlert(event, errCode, result); } catch { /* alert best-effort */ }
+    }
+    return { status: 500, body: { received: false, error: errCode, result } };
+  }
+  if (typeof onSettlementResolved === 'function' && isBillableProductionIapEvent(event) && !result.ignored) {
+    try { await onSettlementResolved(event, result); } catch { /* resolution best-effort */ }
   }
   return { status: 200, body: { received: true, ...result } };
 }
 
-module.exports = { isAuthorized, shapeEvent, handleRevenueCatWebhook };
+module.exports = { isAuthorized, shapeEvent, isBillableProductionIapEvent, handleRevenueCatWebhook };

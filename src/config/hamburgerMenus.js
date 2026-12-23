@@ -68,7 +68,7 @@ export const copyReferralLink = async (user) => {
             }
         }
         await navigator.clipboard.writeText(link);
-        await notify('success', 'Referral link copied - you earn 500 diamonds per signup.');
+        await notify('success', 'Referral link copied - you earn 500 diamonds for each friend once they verify phone and email and join the KINGS CLUB.');
     } catch (err) {
         console.warn('Copy referral link error:', err);
         await notify('error', 'Failed to copy referral link. Please try again.');
@@ -259,7 +259,12 @@ export const MenuIcons = {
     swords: <Swords size={24} strokeWidth={2} />,
     vault: <Vault size={24} strokeWidth={2} />,
     walletCards: <WalletCards size={24} strokeWidth={2} />,
-    grid3: <Grid3X3 size={24} strokeWidth={2} />
+    grid3: <Grid3X3 size={24} strokeWidth={2} />,
+    carousel: (
+        <svg width="24" height="20" viewBox="0 0 24 20" fill="currentColor" aria-hidden="true">
+            <rect x="7" y="1" width="10" height="18" rx="2" /><rect y="4" width="5" height="12" rx="1.5" opacity=".6" /><rect x="19" y="4" width="5" height="12" rx="1.5" opacity=".6" />
+        </svg>
+    )
 };
 
 // Menu configurations for each world
@@ -352,6 +357,22 @@ export const MENU_CONFIGS = {
             createMenuItem.navigation('Daily Freerolls', '/freerolls'),
             createMenuItem.navigation('Software Comparisons', '/compare'),
             createMenuItem.divider(),
+            // The lobby's view choice (owner, 2026-12-22: "the two separate
+            // views should exist in the hamburger menu, not on the main page").
+            // Only the lobby passes hubView, so other pages that reuse this
+            // menu never show a switch that does nothing there.
+            ...(state?.hubView && typeof handlers?.setHubView === 'function'
+                ? [
+                    createMenuItem.section('Hub View'),
+                    createMenuItem.action('Carousel View', () => handlers.setHubView('carousel'), MenuIcons.carousel, state.hubView === 'carousel', true, { id: 'hub-view-carousel' }),
+                    createMenuItem.action('Grid View', () => handlers.setHubView('grid'), MenuIcons.grid, state.hubView !== 'carousel', true, { id: 'hub-view-grid' }),
+                ]
+                : []),
+            // Each part has its own off switch, so neither row depends on the other.
+            ...(typeof handlers?.explainHub === 'function'
+                ? [createMenuItem.action("What's This?", () => handlers.explainHub(), MenuIcons.help, false, true, { id: 'hub-whats-this' })]
+                : []),
+            ...(state?.hubView || handlers?.explainHub ? [createMenuItem.divider()] : []),
             createMenuItem.action('Customize My Hub', () => {
                 // Preferred path: the page passes an openCardCustomizer handler
                 // (pages/hub/index.js does).
@@ -1226,7 +1247,7 @@ export const MENU_CONFIGS = {
     'help': (user, state, handlers) => ({
         menuItems: [
             createMenuItem.section('Help Center'),
-            createMenuItem.navigation('FAQ', '/hub/help', MenuIcons.help),
+            createMenuItem.navigation('FAQ', '/hub/help#faq', MenuIcons.help),
             // '#contact' used to resolve to nothing: pages/hub/help.js declared no
             // id attributes at all, so this opened the FAQ at the top —
             // indistinguishable from the FAQ row above it. help.js now carries

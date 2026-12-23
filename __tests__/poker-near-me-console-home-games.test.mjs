@@ -335,7 +335,7 @@ test('both public profile APIs distinguish missing groups from dependency failur
     for (const failedTable of ['commander_home_groups', 'social_pages', 'commander_home_games', 'commander_home_rsvps']) {
       const tables = {
         commander_home_groups: [publicGroupFixture], social_pages: [publicPageFixture],
-        commander_home_games: [{ id: 'event-a', group_id: 'group-a', status: 'scheduled' }],
+        commander_home_games: [{ id: 'event-a', group_id: 'group-a', status: 'scheduled', scheduled_date: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10) }],
         commander_home_rsvps: [],
       };
       tables[failedTable] = { error: { message: 'Sensitive Database Detail' } };
@@ -354,7 +354,7 @@ test('both public profiles include every RSVP party when publishing guest-aware 
   ]) {
     const res = await runPublicHomeGameHandler(file, {
       commander_home_groups: [publicGroupFixture], social_pages: [publicPageFixture],
-      commander_home_games: [{ id: 'event-a', group_id: 'group-a', status: 'scheduled' }],
+      commander_home_games: [{ id: 'event-a', group_id: 'group-a', status: 'scheduled', scheduled_date: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10) }],
       commander_home_rsvps: Array.from({ length: 1_005 }, (_, index) => ({
         id: `rsvp-${index}`, game_id: 'event-a', response: 'yes', bringing_guests: 2,
       })),
@@ -380,14 +380,16 @@ test('discovery withholds unlisted groups and fails closed on publication-read e
 });
 
 test('a dense schedule cannot starve another group next-game card and seats include guests', async () => {
+  // The next game is one that is still ahead, so the dates follow today.
+  const ahead = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
   const tables = {
     commander_home_groups: [publicGroupFixture, { ...publicGroupFixture, id: 'group-b' }],
     social_pages: [publicPageFixture],
     commander_home_games: [
       ...Array.from({ length: 1_000 }, (_, index) => ({
-        id: `a-${index}`, group_id: 'group-a', status: 'scheduled', scheduled_date: '2026-11-01', max_players: 9,
+        id: `a-${index}`, group_id: 'group-a', status: 'scheduled', scheduled_date: ahead(3), max_players: 9,
       })),
-      { id: 'b-1', group_id: 'group-b', status: 'confirmed', scheduled_date: '2026-12-01', title: 'Next B', max_players: 9 },
+      { id: 'b-1', group_id: 'group-b', status: 'confirmed', scheduled_date: ahead(30), title: 'Next B', max_players: 9 },
     ],
     commander_home_rsvps: [{ id: 'rsvp-b', game_id: 'b-1', response: 'yes', bringing_guests: 3 }],
   };
@@ -499,7 +501,7 @@ test('every Home Games route renders exactly one main landmark in every state', 
   // consoles each carry their pre-content states plus the console itself.
   const expected = new Map([
     [LEGACY_INVITE, 4],
-    [CMD_DETAIL, 3],
+    [CMD_DETAIL, 4], // Loading, no answer with a retry, not found, and the room.
     [CMD_MANAGE, 4], // Loading, unavailable access check, denied, and the console.
     [CMD_ROSTER, 3], // Loading, failed access/read with retry, and the authorized roster.
   ]);

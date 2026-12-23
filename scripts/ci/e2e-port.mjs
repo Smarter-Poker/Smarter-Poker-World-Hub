@@ -27,10 +27,13 @@
  */
 
 const SLOTS = 300; // 300 * 10 = a 3000-port window above the base
-// curl rejects SIP/SIPS ports even when a local HTTP server is listening.
-// The runner-derived window previously handed one GitHub runner port 5060,
-// making its readiness probe fail before any browser contract ran.
-const CURL_RESERVED_PORTS = new Set([5060]);
+// Ports that browsers, curl or Next.js refuse even when they are free, above
+// 1024 (https://fetch.spec.whatwg.org/#port-blocking). A runner was handed 5060
+// once and 3659 on 2026-12-22; both failed a pull request that was fine.
+// __tests__/e2e-port.test.mjs holds this to the list Next.js itself ships.
+export const REFUSED_PORTS = new Set([
+  1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
+]);
 
 export function portFor(base) {
   // CA_E2E_PORT_OFFSET is the explicit override, for anyone who needs to pin
@@ -40,8 +43,8 @@ export function portFor(base) {
     const n = Number(explicit);
     if (Number.isFinite(n)) {
       const port = base + Math.trunc(n) * 10;
-      if (CURL_RESERVED_PORTS.has(port)) {
-        throw new RangeError(`E2E port ${port} is reserved and cannot be probed with curl`);
+      if (REFUSED_PORTS.has(port)) {
+        throw new RangeError(`E2E port ${port} is reserved and cannot be used`);
       }
       return port;
     }
@@ -59,7 +62,7 @@ export function portFor(base) {
     h = Math.imul(h, 16777619) >>> 0;
   }
   const safeOffsets = Array.from({ length: SLOTS }, (_, offset) => offset)
-    .filter((offset) => !CURL_RESERVED_PORTS.has(base + offset * 10));
+    .filter((offset) => !REFUSED_PORTS.has(base + offset * 10));
   return base + safeOffsets[h % safeOffsets.length] * 10;
 }
 

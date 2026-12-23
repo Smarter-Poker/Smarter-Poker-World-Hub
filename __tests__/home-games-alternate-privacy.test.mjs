@@ -603,6 +603,8 @@ test('camera issuer grants only camera video to a consenting host and read-only 
     if (fn === 'hg_live_alert') {
       assert.equal(params.p_group_id, 'group');
       assert.equal(params.p_session_id, active.split('.').at(-1));
+      // The database excludes the sender from the alert: the person filming, not always the owner.
+      assert.equal(params.p_publisher, 'host');
       alerts += 1;
       return { data: { success: true, total: 1 } };
     }

@@ -29,6 +29,7 @@ import { esc } from '../../../src/lib/dailyDigest/render.mjs';
 import { watchHetznerSilence } from '../../../src/lib/ops/hetznerSilence.mjs';
 import { watchTextChannel, TEXT_CHANNEL_RULE } from '../../../src/lib/ops/textChannel.mjs';
 import { watchScheduledJobs } from '../../../src/lib/ops/scheduledJobWatch.mjs';
+import { watchMagazine } from '../../../src/lib/magazine/magazineWatchdog.mjs';
 import { runTriviaFailover } from '../../../src/lib/ops/triviaFailoverDriver.mjs';
 import { dispatchBackupPage } from '../../../src/lib/ops/backupPageChannel.mjs';
 import { notifyTriviaChallengeAccepted } from '../../../src/lib/trivia/challengeNotifications.mjs';
@@ -74,6 +75,11 @@ async function handler(req, res) {
     // below as a failed run, which withCronHealth alerts on.
     let hetzner;
     try { hetzner = await watchHetznerSilence(sb); } catch (err) { hetzner = { error: err?.message || String(err) }; }
+
+    // The magazine's missed-update alert (2026-12-22). It writes its page rows
+    // before the scan below, so a missed refresh or release goes out this tick.
+    let magazine;
+    try { magazine = await watchMagazine(sb); } catch (err) { magazine = { error: err?.message || String(err) }; }
 
     // Unknown (an error) still tries the text: only a clear no skips it.
     let texts;
@@ -146,8 +152,8 @@ async function handler(req, res) {
 
     // A page that did not go out is a failed run: on 2026-12-18 a drill found
     // the text account had been closed for twelve days and nothing had said so.
-    const ok = !hetzner.error && !texts.error && !jobs.error && results.every((r) => r.errors.length === 0);
-    return res.status(ok ? 200 : 500).json({ ok, new: data?.new ?? 0, sent: results, hetzner, texts, jobs, triviaFailover });
+    const ok = !hetzner.error && !texts.error && !jobs.error && !magazine.error && results.every((r) => r.errors.length === 0);
+    return res.status(ok ? 200 : 500).json({ ok, new: data?.new ?? 0, sent: results, hetzner, texts, jobs, magazine, triviaFailover });
 }
 
 export default withCronHealth('critical-pager', handler);

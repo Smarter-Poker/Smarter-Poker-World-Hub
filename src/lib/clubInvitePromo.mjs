@@ -11,12 +11,26 @@
  * 25450 / "KINGS CLUB") while giving every other club accurate, branded invite
  * copy with its own name, logo, host identity, and measured club figures.
  *
+ * 2026-12-22: ticket wording is further scoped to links that actually lead to
+ * a ticket. An offer-less KINGS CLUB link promised "Your Tournament Ticket" to
+ * every signup, whoever sent it. Only the club host hands those out, so a
+ * player invited by an ordinary member (J3TheGoat inviting Ciara223) was told
+ * to text the member for a ticket nobody would issue. Now the wording shows
+ * only for an automatic ad offer or the host's own link.
+ *
  * All UI copy here follows Dan's Title Case rule and contains zero em dashes.
  */
 
 import { normalizeKingsClubAdOffer } from './acquisition/kingsClubAdOffers.mjs';
 
 export const KINGS_CLUB_NUMBER = '25450';
+/** The KINGS CLUB host (KingFish), the only inviter who issues tickets by hand. */
+export const KINGS_CLUB_HOST_PLAYER_NUMBER = '1';
+
+export function isKingsClubHostInvite(referral) {
+  return isKingsClubInvite(referral)
+    && String(referral?.playerNumber ?? '').trim() === KINGS_CLUB_HOST_PLAYER_NUMBER;
+}
 
 export function isKingsClubInvite(referral) {
   if (!referral || referral.kind !== 'club') return false;
@@ -43,8 +57,10 @@ export function formatClubHostIdentity(referral) {
 
 export function resolveClubInvitePromo(referral) {
   const { clubDisplayName, hostDisplayName, hostShortName, hostInitials } = formatClubHostIdentity(referral);
-  const hasTicketPromo = isKingsClubInvite(referral);
-  const adOffer = hasTicketPromo ? normalizeKingsClubAdOffer(referral?.adOffer) : null;
+  const adOffer = isKingsClubInvite(referral) ? normalizeKingsClubAdOffer(referral?.adOffer) : null;
+  // A ticket is promised only where one is delivered: an automatic ad offer,
+  // or the host's own link (he issues it by hand).
+  const hasTicketPromo = Boolean(adOffer) || isKingsClubHostInvite(referral);
   const figureLines = Array.isArray(referral?.figureLines)
     ? referral.figureLines.filter((line) => typeof line === 'string' && line.trim()).slice(0, 3)
     : [];

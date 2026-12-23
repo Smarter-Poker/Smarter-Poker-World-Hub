@@ -40,6 +40,8 @@ function ticketView(row, issued) {
         else if (issued.status === 'expired') status = 'Expired';
     }
     return {
+        id: row.id,
+        offerType: row.offer_type === 'ticket35' ? 'ticket35' : 'chips25',
         label: row.offer_type === 'ticket35' ? 'Tournament Ticket' : 'Promo Chips',
         status,
         firstHandPlayed: row.first_hand_played === true,

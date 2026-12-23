@@ -50,6 +50,7 @@ test('Law A: tournament-ticket copy is scoped strictly to Kings Club; other club
     clubName: 'KINGS CLUB',
     inviterName: 'Dan Bekavac',
     alias: 'KingFish',
+    playerNumber: '1',
     figureLines: ['2,400 Members', '38 Playing Now'],
   };
   assert.equal(isKingsClubInvite(kings), true);
@@ -60,6 +61,22 @@ test('Law A: tournament-ticket copy is scoped strictly to Kings Club; other club
   assert.match(kingsPromo.smsBody('AceHigh99'), /AceHigh99.*KINGS CLUB tournament ticket/);
   assert.deepEqual(kingsPromo.figureLines, ['2,400 Members', '38 Playing Now']);
   assert.match(kingsPromo.trustLine, /Free Account.*No Card Needed.*18\+.*No Real-Money Gambling/);
+
+  // 2026-12-22: a member's KINGS CLUB link promises no ticket. J3TheGoat's
+  // invitee was told to text him for one that only the host issues.
+  const member = { ...kings, inviterName: 'Jaylen Robinson', alias: 'J3TheGoat', playerNumber: '1025911' };
+  const memberPromo = resolveClubInvitePromo(member);
+  assert.equal(memberPromo.hasTicketPromo, false);
+  for (const line of [memberPromo.step1Promise, memberPromo.step1Subline, memberPromo.step2Subline,
+    memberPromo.completionTicketLine, memberPromo.smsBody('Ciara223')]) {
+    assert.doesNotMatch(line, /ticket/i);
+  }
+  assert.equal(memberPromo.smsBody('Ciara223'),
+    'Hey Jaylen, I just joined KINGS CLUB on Smarter.Poker - my username is Ciara223!');
+  for (const adOffer of ['ticket35', 'chips25']) {
+    assert.equal(resolveClubInvitePromo({ ...member, adOffer }).hasTicketPromo, true);
+  }
+  assert.equal(resolveClubInvitePromo({ ...kings, playerNumber: undefined }).hasTicketPromo, false);
 
   const otherClub = {
     kind: 'club',

@@ -19,6 +19,7 @@ import { X, Plus, Loader2 } from 'lucide-react';
 import toast from '../../stores/toastStore';
 import { getAccessToken } from '../../lib/authUtils';
 import useAccessibleDialog from '../../hooks/useAccessibleDialog';
+import { hostErrorMessage } from '../../lib/home-games/hostErrors.mjs';
 
 const GAME_TYPES = [
   { value: 'NLH',    label: "No-Limit Hold'em" },
@@ -29,6 +30,17 @@ const GAME_TYPES = [
   { value: 'STUD',   label: '7-Card Stud' },
   { value: 'OTHER',  label: 'Other' }
 ];
+
+// A game stores 'nlhe' or 'plo'; this list says 'NLH' or 'PLO'. An unmatched
+// value left the menu showing No-Limit Hold'em while the table was saved as
+// something else.
+export function tableGameType(value) {
+  const key = String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!key || ['NLHE', 'NLH', 'HOLDEM', 'TEXASHOLDEM', 'TOURNAMENT'].includes(key)) return 'NLH';
+  if (['PLO8', 'OMAHA8', 'PLOHILO', 'O8'].includes(key)) return 'PLO8';
+  if (key === 'OMAHA') return 'PLO';
+  return GAME_TYPES.some((g) => g.value === key) ? key : 'OTHER';
+}
 
 const FORMATS = [
   { value: 'cash',       label: 'Cash' },
@@ -79,7 +91,7 @@ export default function HostCreateTableModal({
   onCreated
 }) {
   const [name, setName]           = useState('');
-  const [gameType, setGameType]   = useState(defaults.gameType || 'NLH');
+  const [gameType, setGameType]   = useState(() => tableGameType(defaults.gameType));
   const [format, setFormat]       = useState(defaults.format || 'cash');
   const [stakes, setStakes]       = useState(defaults.stakes || '');
   const [maxSeats, setMaxSeats]   = useState(defaults.maxSeats || 9);
@@ -137,7 +149,7 @@ export default function HostCreateTableModal({
       onCreated?.();
       onClose?.();
     } catch (err) {
-      toast.error(err.message || 'Could Not Create Table');
+      toast.error(hostErrorMessage(err, 'Could Not Create Table'));
     } finally {
       setSaving(false);
     }

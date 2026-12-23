@@ -390,6 +390,18 @@ User logs into smarter.poker, all sub-apps share the session.
 
 ---
 
+## 10.44 A PAGE IS NOT REBUILT BY ITS OWN ADDRESS (2026-12-22)
+
+A page that changes its own URL uses `{ shallow: true }`, and a shallow change
+never remounts it. The page key in `_app.js` comes from `usePageInstanceKey`
+(`PageErrorBoundary.jsx`), never from `router.asPath`: that key destroyed the
+social page while a player typed. Do not exempt routes one at a time. Checks
+sign in with `e2e/fixtures/signedInSession.mjs`, never through the form, whose
+front door refuses automated browsers by design. Why each broke:
+`.agent/audits/2026-12-22-why-the-hub-check-the-composer-and-the-vip-proof-broke.md`.
+Pinned by `__tests__/a-page-is-not-rebuilt-by-its-own-address.law.test.mjs` and
+`__tests__/no-test-report-carries-a-password.law.test.mjs`.
+
 ## 10.45 NO WORLD HUB CARD IS HIDDEN (Dan, 2026-12-02, BINDING)
 
 Dan, verbatim: "UNHIDE TRIVIA GAMES, AND MAKE IT PUBLICALLY AVAILABLE TO EVERY
@@ -904,6 +916,13 @@ GitHub's environment to execute:
   `__tests__/academy-nightly-live-check.law.test.mjs` and
   `__tests__/academy-nightly-diagnosis.test.mjs`.
 
+- `hub-live-check.yml` — every four hours at :41 UTC, opens the published World
+  Hub signed in as the isolated player `vip-menu@probe.smarter.poker` (no
+  password; one minted session), read-only, and raises one GitHub issue
+  labelled `hub-live` while it fails. It needs a browser and issue access,
+  which Open Claw does not hold. Added 2026-12-22 (owner:
+  alert if the Hub, search or the tour breaks). Pinned by
+  `__tests__/hub-my-games.test.mjs`.
 - `home-games-live-check.yml` — daily 19:23 UTC (13:23 Central standard),
   added 2026-12-18 as the backup run of the Home Games signed-in live check
   (owner approval 2026-12-17: "YES APPROVED" to the test accounts; the

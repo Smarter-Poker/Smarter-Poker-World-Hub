@@ -641,6 +641,41 @@ export const REWARDS = {
     verifyNote: 'Server re-reads the profile columns; it does not trust a client "complete" flag.',
   },
 
+  // Installed in diamond_reward_catalog on 2026-12-23 by migration
+  // 20261223013229. Documented here so CHECK 9 matches the live row.
+  // The quality-gate feature that pays this bonus is not part of this change.
+  offerwall_profile_bonus: {
+    key: 'offerwall_profile_bonus',
+    label: 'Earn Diamonds Profile Bonus',
+    description: 'Save the optional consented Earn Diamonds profile. Paid once, ever. Diamonds have no cash value.',
+    diamonds: 25,
+    maxPerDay: 1,
+    category: 'profile',
+    countsTowardDailyCap: false,
+    lifetime: true,
+    icon: 'ClipboardList',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded by /api/offerwall/profile after a consented profile save. Reference offerwall_profile_bonus:<user>. Never claimable from the browser.',
+  },
+
+  // Installed in diamond_reward_catalog on 2026-12-23 by migration
+  // 20261223014535. Text matches PR #4593. The survey feature is not part of this change.
+  player_profile_survey: {
+    key: 'player_profile_survey',
+    label: 'Smarter.poker Player Survey',
+    description: 'Complete the first-party player survey. Paid once, ever, after a server quality check. Exempt from the daily Diamond cap and the offerwall daily cap. Diamonds have no cash value.',
+    diamonds: 1000,
+    maxPerDay: 1,
+    category: 'profile',
+    countsTowardDailyCap: false,
+    lifetime: true,
+    icon: 'ClipboardList',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded by /api/player-survey/complete after required answers, attention checks, and quality scoring. Never claimable from the browser.',
+  },
+
   profile_pic: {
     key: 'profile_pic',
     label: 'Upload A Profile Picture',
@@ -723,13 +758,14 @@ export const REWARDS = {
   // ─────────────────────────────────────────────────────────────────────────
   // REFERRAL: separate budget line, exempt from the daily cap. Dan,
   // 2026-10-17: "PAY OUT DIAMONDS FOR ALL REFERRALS" - every referral pays
-  // when the new player confirms their email (fn_settle_signup_referral).
+  // once the new player has verified phone and email and joined the KINGS
+  // CLUB (owner, 2026-12-22; fn_settle_signup_referral).
   // ─────────────────────────────────────────────────────────────────────────
   referral_qualified: {
     key: 'referral_qualified',
     label: 'Referral',
     description:
-      'A player you referred confirmed their email. 500 Diamonds to you, 100 Diamonds to them.',
+      'A player you referred verified their phone and email and joined the KINGS CLUB. 500 Diamonds to you, 100 Diamonds to them.',
     diamonds: 500,
     maxPerDay: null, // Preserve the existing live catalog; restoration does not roll back reward data.
     category: 'referral',
@@ -740,7 +776,7 @@ export const REWARDS = {
     gate: 'free',
     serverOnly: true,
     verifyNote:
-      'p_target_id is the referee user id. Paid by fn_settle_signup_referral when the referee confirms their email; the referrer comes from the referee\'s own sign-up record, never from a request.',
+      'p_target_id is the referee user id. Paid by fn_settle_signup_referral once the referee has verified phone and email and joined the KINGS CLUB; the referrer comes from the referee\'s own sign-up record, never from a request.',
   },
 
   referral_referee: {

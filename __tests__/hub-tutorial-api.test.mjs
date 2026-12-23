@@ -6,11 +6,15 @@ import { createRouteContext, loadModule, response } from './helpers/api-route-vm
 const user = { id: randomUUID(), role: 'authenticated' };
 
 async function request({ session = { user }, method = 'POST', body = { world: 'poker' },
-  allowed = true, answer = { data: true } } = {}) {
+  allowed = true, answer = { data: true }, tour = { data: null } } = {}) {
   const calls = [];
   const res = response();
   res.end = () => { res.headersSent = true; };
   const db = {
+    from: table => {
+      assert.equal(table, 'hub_feature_switches');
+      return { select: () => ({ eq: () => ({ maybeSingle: async () => tour }) }) };
+    },
     rpc: async (name, args) => {
       calls.push([name, { ...args }]);
       if (answer instanceof Error) throw answer;
@@ -74,4 +78,12 @@ test('An unavailable or inconsistent store never reports success or retries the 
     assert.equal(calls.length, 1);
     assert.equal(res.body, undefined);
   }
+});
+
+test('A switched-off tour spends nobody\'s first visit, and an unreadable switch leaves it on', async () => {
+  const off = await request({ tour: { data: { enabled: false } } });
+  assert.equal(off.res.statusCode, 503);
+  assert.deepEqual(off.calls, []);
+  const unknown = await request({ tour: { data: null, error: {} } });
+  assert.equal(unknown.res.statusCode, 200);
 });

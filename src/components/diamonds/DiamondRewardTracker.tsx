@@ -121,7 +121,7 @@ function formatAmount(r: CatalogReward): string {
 function formatNote(r: CatalogReward): string {
     if (r.key === 'daily_v1_mission') return r.description;
     if (r.key === 'referral_qualified') {
-        return `${fmt(REFERRAL.referrer)} 💎 to you + ${fmt(REFERRAL.referee)} 💎 to your friend - paid as soon as they confirm their email.`;
+        return `${fmt(REFERRAL.referrer)} 💎 to you + ${fmt(REFERRAL.referee)} 💎 to your friend - paid once they verify phone and email and join the KINGS CLUB.`;
     }
     const limit = r.lifetime
         ? 'Once, ever'
@@ -353,7 +353,7 @@ export function DiamondRewardTracker({
                             </div>
                             <div style={styles.rule}>
                                 👥 Referrals: <strong>{fmt(REFERRAL.referrer)} 💎 To You + {fmt(REFERRAL.referee)} 💎 To Your Friend</strong>,
-                                Paid As Soon As They Confirm Their Email.
+                                Paid Once They Verify Phone And Email And Join The KINGS CLUB.
                             </div>
                             <div style={styles.rule}>
                                 🥚 Hidden Achievements: <strong>Up To {fmt(EASTER_EGG_MONTHLY_CAP)} 💎/Month</strong> On

@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { getAccessToken } from '../../lib/authUtils';
 import { gameCountdown, playerSchedule } from '../../lib/home-games/playerSchedule.mjs';
 import { pinnedHouseRules } from '../../lib/home-games/houseRules.mjs';
+import { MAY_HAVE_CHANGED, isNoAnswer, readFailure } from '../../lib/home-games/keepLastRead.mjs';
 import HomePlanner from './HomePlanner';
 import styles from './HomeCommunity.module.css';
 
@@ -30,6 +31,12 @@ function Community({groupId,userId,manage}) {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [offline,setOffline]=useState(false);
+  // The last verified read stays mounted, so a half-written post, poll or
+  // photo survives a dead connection and a visit to another app. `away` hides
+  // it from the moment the page is hidden until the room answers again.
+  const [stale,setStale]=useState(false);
+  const [away,setAway]=useState(false);
+  const verified=useRef(null);
   const [filter,setFilter]=useState('');
   useEffect(() => { setFilter(''); }, [tab]);
   const [time,setTime]=useState(Date.now);
@@ -42,12 +49,18 @@ function Community({groupId,userId,manage}) {
     try {
       const reply=await supabase.rpc('hg_night',{p_group:groupId});
       if (seq!==generation.current || !mounted.current) return;
-      if (reply.error) throw reply.error;
+      if (reply.error) throw readFailure(reply);
+      verified.current=reply.data;
       setData(reply.data);
+      setStale(false);setAway(false);
       setError('');
       setTime(Date.now());
-    } catch {
+    } catch (failure) {
       if (mounted.current && seq===generation.current) {
+        setAway(false);
+        if (verified.current && isNoAnswer(failure)) { setStale(true); return; }
+        verified.current=null;
+        setStale(false);
         setData(null);
         setError('Community Unavailable. Check Your Connection And Try Again.');
       }
@@ -59,7 +72,8 @@ function Community({groupId,userId,manage}) {
     function resume(){
       generation.current++;
       setOffline(!navigator.onLine);
-      if (document.hidden || !navigator.onLine) setData(null);
+      if (document.hidden) setAway(true);
+      else if (!navigator.onLine) setAway(false);
       else if (!locked.current) read();
     }
     resume();
@@ -76,13 +90,20 @@ function Community({groupId,userId,manage}) {
   },[read]);
 
   useEffect(()=>{
+    if (!stale) return;
+    const id=setInterval(()=>{if (!document.hidden && navigator.onLine && !locked.current) read();},10000);
+    return ()=>clearInterval(id);
+  },[stale,read]);
+
+  useEffect(()=>{
     if (tab!=='schedule' || !data?.upcoming?.length) return;
     const id=setInterval(()=>setTime(Date.now()),60000);
     return ()=>clearInterval(id);
   },[tab,data]);
 
   async function act(action,payload={},form){
-    if (locked.current || !data || offline) return;
+    if (locked.current || !data) return;
+    if (!navigator.onLine) { setError('You Are Offline. Nothing Was Sent. Your Text Is Still Here.'); return; }
     if (confirmations[action] && !window.confirm(confirmations[action])) return;
     locked.current=true;
     generation.current++;
@@ -127,9 +148,10 @@ function Community({groupId,userId,manage}) {
   const rules=pinnedHouseRules(games);
   return <section aria-label="Home Game Community" className={styles.night}>
     <header><h2>{manage?'Co-Hosts And Attendance':'Game Night'}</h2><button type="button" disabled={busy||offline} onClick={read}>Refresh</button></header>
-    {offline && <p role="status">Offline. Reconnect To See Your Game.</p>}
+    {offline ? <p role="status">{data?'Offline. Showing What Was Last Verified, It May Have Changed.':'Offline. Reconnect To See Your Game.'}</p> :
+      stale && <p role="status">{MAY_HAVE_CHANGED}</p>}
     {error && <p role="alert">{error}</p>}
-    {data && <fieldset disabled={busy} aria-busy={busy}>
+    {data && <fieldset disabled={busy} aria-busy={busy} hidden={away}>
       {!manage && <nav aria-label="Group Activity">{Object.entries(titles).map(([id,label])=>
         <button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</nav>}
       {tab==='tools' && <GameDesk groupId={groupId} userId={userId}/>}

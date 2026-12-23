@@ -2,24 +2,31 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 
 import { listenToLineup } from './listenToLineup';
+import { isNoAnswer, readFailure } from '../../lib/home-games/keepLastRead.mjs';
 
 // A compact request returns only the next commitment. Do not cache player
-// details between accounts or display a stale ticket after a failed refresh.
+// details between accounts or display a stale ticket after a refused refresh.
 //
-// One exception, and only for the same account: a read that fails because the
-// phone has no connection keeps the last schedule, marked offline. Replacing it
-// with "Schedule Unavailable" unmounted the lineup inside it, so a player who
-// lost signal lost their seat and the lineup's own honest offline state
-// ("Reconnect To Verify Your Seat", "Last Verified ... May Have Changed") with
-// it (2026-12-22, e2e/home-games-live-seats.spec.ts). The page says the
-// schedule may have changed; the next online read replaces it.
+// A read that gets no answer (offline, a dead link with bars, a 5xx) keeps the
+// same account's last schedule, marked offline or stale. Replacing it with
+// "Schedule Unavailable" unmounted the lineup inside it, so a player who lost
+// signal lost their seat and the lineup's own honest offline state ("Reconnect
+// To Verify Your Seat", "Last Verified ... May Have Changed") with it
+// (2026-12-22, e2e/home-games-live-seats.spec.ts). The page says the schedule
+// may have changed; the next answered read replaces it (keepLastRead.mjs).
 const offlineNow=()=>typeof navigator!=='undefined' && navigator.onLine===false;
 export default function usePokerNights(userId, compact=false) {
   const [state,set]=useState(null);
   const current=useRef(0);
   const keepOffline=useCallback(seq=>set(prev=>{
     if (seq!==current.current) return prev;
-    if (prev?.userId===userId && prev?.compact===compact && Array.isArray(prev.events)) return prev.offline?prev:{...prev,offline:true};
+    if (prev?.userId===userId && prev?.compact===compact && Array.isArray(prev.events)) return prev.offline?prev:{...prev,offline:true,stale:undefined};
+    return {userId,compact,error:true};
+  }),[userId,compact]);
+  // Always a new object: the recheck timer below is armed by a state change.
+  const keepStale=useCallback(seq=>set(prev=>{
+    if (seq!==current.current) return prev;
+    if (prev?.userId===userId && prev?.compact===compact && Array.isArray(prev.events)) return {...prev,offline:undefined,stale:true};
     return {userId,compact,error:true};
   }),[userId,compact]);
   const refresh=useCallback(async()=>{
@@ -27,16 +34,17 @@ export default function usePokerNights(userId, compact=false) {
     if (!userId) return;
     if (offlineNow()) { keepOffline(seq); return; }
     try {
-      const {data,error}=await supabase.rpc('hg_my_nights',{p_compact:compact});
+      const {data,error,status}=await supabase.rpc('hg_my_nights',{p_compact:compact});
       if (seq!==current.current) return;
-      if (error || !Array.isArray(data?.events)) throw new Error('Schedule Unavailable');
+      if (error || !Array.isArray(data?.events)) throw readFailure({error,status},'Schedule Unavailable');
       set({userId,compact,events:data.events,rooms:data.rooms,invitations:Array.isArray(data.invitations)?data.invitations:[]});
-    } catch {
+    } catch (failure) {
       if (seq!==current.current) return;
       if (offlineNow()) keepOffline(seq);
+      else if (isNoAnswer(failure)) keepStale(seq);
       else set({userId,compact,error:true});
     }
-  },[userId,compact,keepOffline]);
+  },[userId,compact,keepOffline,keepStale]);
   useEffect(()=>{
     if (!userId) { set(null); return; }
     const update=()=>{if (!document.hidden) refresh();};

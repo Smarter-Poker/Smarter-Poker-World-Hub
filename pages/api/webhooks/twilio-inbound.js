@@ -13,6 +13,9 @@ import { sendablePhone } from '../../../src/lib/promoCampaigns/dispatch.mjs';
 
 const OPT_OUT_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT']);
 const OPT_IN_WORDS = new Set(['START', 'UNSTOP', 'YES']);
+const CARRIER_INFO_WORDS = new Set(['HELP', 'INFO']);
+const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
+const REPLY_DEDUPE_WINDOW_MS = 15 * 60 * 1000;
 
 export function twilioInboundCallbackUrl(req) {
     const explicit = (process.env.TWILIO_INBOUND_WEBHOOK_URL || '').trim();
@@ -100,6 +103,82 @@ export default async function handler(req, res) {
             }
         } catch (err) {
             console.error('[twilio-inbound]', String(err?.message || err));
+        }
+    } else if (phone && !CARRIER_INFO_WORDS.has(keyword)) {
+        // Real human SMS reply to Smarter.Poker's Twilio number (e.g. a lead
+        // asking how to claim their 25 chips or 35 ticket): route directly to
+        // the owner's in-app alert inbox (15-min deduped per handset) so no
+        // warm prospect is ever silently dropped in a void.
+        const cleanReply = String(params.Body || '').trim().replace(/\s+/g, ' ').slice(0, 240);
+        if (cleanReply) {
+            try {
+                const sb = createClient();
+                const [{ notify }, { hashPhoneForLeadMatch }] = await Promise.all([
+                    import('../../../src/lib/notify.js'),
+                    import('../../../src/lib/meta/leadPhoneMatch.mjs'),
+                ]);
+                const digits10 = phone.startsWith('+1') ? phone.slice(2) : null;
+                const candidates = digits10 ? [phone, digits10, `1${digits10}`] : [phone];
+                const phoneSha = hashPhoneForLeadMatch(phone);
+                const bucket15m = Math.floor(Date.now() / REPLY_DEDUPE_WINDOW_MS);
+                const dedupeKey = `sms_inbound_reply:${(phoneSha || phone).slice(0, 12)}:${bucket15m}`;
+                const phoneLast4 = phone.slice(-4);
+
+                const [profRes, leadRes, dupRes] = await Promise.all([
+                    sb
+                        .from('profiles')
+                        .select('id, username, display_name')
+                        // in-list: bounded to at most 3 phone representations for one handset
+                        .in('phone', candidates.slice(0, 3))
+                        .limit(5)
+                        .then((r) => r)
+                        .catch(() => ({ data: [] })),
+                    phoneSha
+                        ? sb
+                            .from('meta_lead_ads_intake')
+                            .select('leadgen_id, matched_user_id, offer_type')
+                            .eq('phone_sha256', phoneSha)
+                            .order('created_at', { ascending: false })
+                            .limit(1)
+                            .then((r) => ({ data: Array.isArray(r?.data) ? (r.data[0] || null) : null }))
+                            .catch(() => ({ data: null }))
+                        : Promise.resolve({ data: null }),
+                    sb
+                        .from('notifications')
+                        .select('id')
+                        .eq('user_id', OWNER_USER_ID)
+                        .eq('type', 'lead_sms_reply')
+                        .eq('data->>dedupe_key', dedupeKey)
+                        .limit(1)
+                        .then((r) => r)
+                        .catch(() => ({ data: [] })),
+                ]);
+
+                const alreadyAlerted = Array.isArray(dupRes?.data) && dupRes.data.length > 0;
+                if (!alreadyAlerted && typeof notify === 'function') {
+                    const prof = Array.isArray(profRes?.data) ? profRes.data[0] : null;
+                    const lead = leadRes?.data || null;
+                    const profileLabel = prof?.display_name || prof?.username || '';
+                    const senderLabel = profileLabel || (lead?.leadgen_id ? `Meta Lead ...${phoneLast4}` : `SMS ...${phoneLast4}`);
+                    await notify(sb, {
+                        userId: OWNER_USER_ID,
+                        type: 'lead_sms_reply',
+                        title: `Inbound SMS Reply From ${senderLabel}`,
+                        body: `"...${phoneLast4}": ${cleanReply}`,
+                        url: '/admin/leads',
+                        tag: dedupeKey,
+                        data: {
+                            dedupe_key: dedupeKey,
+                            phone_last4: phoneLast4,
+                            ...(lead?.leadgen_id ? { leadgen_id: lead.leadgen_id } : {}),
+                            ...(prof?.id ? { profile_id: prof.id, username: prof.username || null } : {}),
+                            source: 'twilio_inbound_reply_rescue',
+                        },
+                    });
+                }
+            } catch (err) {
+                console.warn('[twilio-inbound] human reply rescue failed:', String(err?.message || err));
+            }
         }
     }
 

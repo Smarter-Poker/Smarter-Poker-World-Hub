@@ -26,3 +26,9 @@ The database half (a join reads the referrer saved on the account itself) is a
 Club Arena migration. Pinned by
 `__tests__/every-shared-link-keeps-its-referrer.law.test.mjs`, which fails on the
 previous code and scans for any new landing page that reads a sender's code.
+
+## Follow-up the same day: ticket wording on member links
+
+J3TheGoat's invitee (Ciara223) was shown "Send This Username To Your Host For Your Tournament Ticket" and a prefilled text "ready for my KINGS CLUB tournament ticket". `resolveClubInvitePromo` showed that wording on every offer-less KINGS CLUB link, whoever sent it. Only the host issues those tickets (by hand, from the admin queue), so a member's invitee was promised something nothing delivers. The wording now shows only for an automatic ad offer or the host's own link (player number 1). Pinned in `invite-signup-funnel-polish.law.test.mjs`, Law A.
+
+Not changed: `club_invite_ticket_queue` still receives a pending row for member-link signups; that is the host's manual tool.

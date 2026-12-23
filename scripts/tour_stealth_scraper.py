@@ -653,8 +653,19 @@ def ante_up_finale_dates_pending(code: str, url: str, page: str, today: date) ->
     return bool(season_stops) and all(date.fromisoformat(s['end']) < cutoff for s in season_stops)
 
 
+def curated_stop_spans(rows: list) -> set:
+    """(start, end) of every curated stop: an editorial name for the same dates."""
+    return {
+        (str(row.get('stop_start_date') or row.get('start_date') or '')[:10],
+         str(row.get('stop_end_date') or row.get('stop_start_date')
+             or row.get('start_date') or '')[:10])
+        for row in rows if row.get('data_quality') == 'manual_research'
+    }
+
+
 def season_ended_on_known_page(page_stops: list, stored_rows: list, source_url: str,
-                               today: date) -> bool:
+                               today: date, code: str = '',
+                               diagnostics: list | None = None) -> bool:
     """A verified source page that still shows only stops we already hold from it,
     all ended, is between seasons - not a broken source (2026-11-20).
 
@@ -668,14 +679,27 @@ def season_ended_on_known_page(page_stops: list, stored_rows: list, source_url: 
     non-empty, every stop on it must have ended before the cutoff, and every one
     must match a stop already stored for this tour FROM THIS SAME SOURCE URL. A
     changed, re-laid-out or unreadable page matches nothing and stays an error.
+
+    Two cases that proof missed (2026-12-22, RGPS, alerts 458753 and 458792):
+    a stop that ended before the collector first read the page was never stored
+    under the page's wording, only as a curated row for the same dates; and a
+    tour moved to a new schedule address keeps rows recorded under the old one.
+    A curated row with the same dates counts, as it does when stops are written,
+    but at least one stop must still be held from this source itself.
     """
     if not page_stops or stored_rows is None:
         return False
     cutoff = today - timedelta(days=14)
+    here = str(source_url or '').rstrip('/')
     stored = {
         tour_stop_identity(row) for row in stored_rows
-        if str(row.get('source_url') or '').rstrip('/') == str(source_url or '').rstrip('/')
+        if here in {
+            str(row.get('source_url') or '').rstrip('/'),
+            select_schedule_url(code, str(row.get('source_url') or '')).rstrip('/'),
+        }
     }
+    curated = curated_stop_spans(stored_rows)
+    held_from_source, unknown = 0, []
     for stop in page_stops:
         try:
             ended = date.fromisoformat(str(stop.get('end'))) < cutoff
@@ -684,9 +708,29 @@ def season_ended_on_known_page(page_stops: list, stored_rows: list, source_url: 
         identity = tour_stop_identity({
             'stop_name': stop.get('stop_name'), 'stop_start_date': stop.get('start'),
         })
-        if not ended or identity not in stored:
+        if not ended:
             return False
-    return True
+        if identity in stored:
+            held_from_source += 1
+        elif (stop.get('start'), stop.get('end')) not in curated:
+            unknown.append(f"{stop.get('stop_name')} {stop.get('start')}")
+    if unknown and diagnostics is not None:
+        diagnostics.append(f"{len(unknown)} ended stop(s) on the page are not held: "
+                           f"{', '.join(unknown[:3])}")
+    return held_from_source > 0 and not unknown
+
+
+def source_error_reason(valid_page: bool, context_ok: bool, context_reason: str,
+                        parser_notes: list) -> str:
+    """Why this source failed. The identity check's reason is a failure only when
+    the check failed: 'exact_route' is how it reports a page it accepted."""
+    if parser_notes:
+        return "; ".join(parser_notes[:4])
+    if valid_page:
+        return "0 stops extracted from a verified page"
+    if not context_ok:
+        return context_reason or "page identity not verified"
+    return "empty, blocked or non-poker page"
 
 
 def run_exit_code(tours_ok: int, total_rejected: int, write_errors: int) -> int:
@@ -2076,13 +2120,15 @@ def main():
                 ) if valid_page else []
                 stored_rows = sb_get(
                     "tour_stop_events",
-                    f"?select=stop_name,stop_start_date,start_date,source_url"
+                    f"?select=stop_name,stop_start_date,stop_end_date,start_date,"
+                    f"data_quality,source_url"
                     f"&tour_code=eq.{urllib.parse.quote(code)}",
                 ) if page_stops else []
                 if stored_rows is None:
                     write_errors += 1
                 dates_pending = season_ended_on_known_page(
                     page_stops, stored_rows, final_url or url, today_utc,
+                    code, parser_notes,
                 )
                 if dates_pending:
                     log("    every stop on the source page has ended and is already held; "
@@ -2144,12 +2190,7 @@ def main():
                     # A curated (manual_research) row with the same dates is the
                     # same stop under an editorial name; an inferred copy would
                     # only show the stop twice.
-                    curated_spans = {
-                        (str(row.get('stop_start_date') or row.get('start_date') or '')[:10],
-                         str(row.get('stop_end_date') or row.get('stop_start_date')
-                             or row.get('start_date') or '')[:10])
-                        for row in existing_rows if row.get('data_quality') == 'manual_research'
-                    }
+                    curated_spans = curated_stop_spans(existing_rows)
                     corroborated = [s for s in fresh if (s['start'], s['end']) in curated_spans]
                     if corroborated:
                         fresh = [s for s in fresh if (s['start'], s['end']) not in curated_spans]
@@ -2236,7 +2277,8 @@ def main():
             err_summary = None
             if status == "error":
                 prefix = "layout_drift_suspected: " if layout_drift else ""
-                err_summary = (prefix + ("; ".join(parser_notes[:4]) or source_context_reason or "0 stops extracted"))[:400]
+                err_summary = (prefix + source_error_reason(
+                    valid_page, source_context_ok, source_context_reason, parser_notes))[:400]
             selectors = dict(prior.get("scrape_selectors") or {})
             if pending_cards:
                 selectors["pending_unlinked_cards"] = pending_cards

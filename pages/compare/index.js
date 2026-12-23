@@ -129,6 +129,54 @@ const BEST_FREE_CATEGORY_HUBS = [
     title: 'Best Live Poker Room Finders & Cardroom Apps',
     description: 'Compare Smarter.Poker Live Poker Near Me Directory, Daily Tournaments, And Side-By-Side Room Tools Against PokerAtlas And Bravo Poker Live.',
   },
+  {
+    href: '/compare/best-free-gto-poker-trainers-2027',
+    badge: '2027 GTO Buyer Guide',
+    title: 'Best Free GTO Poker Trainers Online (2027)',
+    description: 'Ranked 2027 Comparison Of Smarter.Poker 100+ GTO Training Games Against GTO Wizard Free Tier, GTO Nexus, Live Poker Theory, And TexasSolver.',
+  },
+  {
+    href: '/compare/smarter-poker-vs-gto-nexus',
+    badge: 'Head-To-Head',
+    title: 'Smarter.Poker Vs. GTO Nexus (2027)',
+    description: 'Compare Full-Stack Free GTO Training, 100-Lesson Poker Academy, And 52 Calculators Against Standalone GTO Nexus Drills.',
+  },
+  {
+    href: '/compare/smarter-poker-vs-live-poker-theory',
+    badge: 'Live Study Comparison',
+    title: 'Smarter.Poker Vs. Live Poker Theory',
+    description: 'Compare Live Cash & Tournament Training, Listed Venue Discovery, And Free W-2G Bankroll Tracking Against Live Poker Theory.',
+  },
+  {
+    href: '/compare/smarter-poker-vs-pokerstars-learn',
+    badge: 'Free Poker School',
+    title: 'Smarter.Poker Vs. PokerStars Learn',
+    description: 'Compare Interactive 6-Max Felt Lab, 52 Narrated Films, And 100 Lessons Against PokerStars Learn Introductory Articles.',
+  },
+  {
+    href: '/compare/best-poker-trivia-and-quiz-apps',
+    badge: 'Trivia & Poker IQ',
+    title: 'Best Poker Trivia & Quiz Apps (2027)',
+    description: 'Ranked 2027 Guide Comparing Smarter.Poker Multiplayer Trivia, Daily GTO Spot, And Poker IQ Test Against Poker Skill And Poker Trainer App.',
+  },
+  {
+    href: '/compare/best-free-poker-bankroll-tracker-apps',
+    badge: 'Bankroll & Taxes',
+    title: 'Best Free Poker Bankroll Trackers (2027)',
+    description: 'Ranked 2027 Guide Comparing Smarter.Poker Bankroll & W-2G Tax Ledger Against Pokerbase, Poker Bankroll Tracker (PBT), And Poker Analytics.',
+  },
+  {
+    href: '/compare/best-poker-dealer-toke-tracker-apps',
+    badge: 'Poker Dealers Hub',
+    title: 'Best Poker Dealer Toke Tracker Apps (2027)',
+    description: 'Ranked 2027 Guide Comparing Smarter.Poker Dealer Toke Tracker For Cash Downs And Tournament Pools Against Generic Tip Apps And Spreadsheets.',
+  },
+  {
+    href: '/compare/best-ai-poker-coaches-2027',
+    badge: 'AI Poker Coaching',
+    title: 'Best AI Poker Coaches & Hand Analyzers (2027)',
+    description: 'Ranked 2027 Guide Comparing Smarter.Poker Deterministic AI Coach & 74-Tool MCP Server Against GTO Wizard AI And Standalone Chatbots.',
+  },
 ];
 
 function CompareHubPage() {

@@ -6,6 +6,8 @@
  *   - `?preview=1`  -> Admin/Cron-only proofing of `review` / `accumulating` issues with `private, no-store`.
  *                      Anyone else gets the published-only behaviour: a draft stays private (404)
  *                      until an administrator publishes it.
+ *   - `?press=1`    -> The press edition: each page on a sheet with 0.125in bleed, crop marks,
+ *                      a printer's slug line and PDF TrimBox/BleedBox. Built on request.
  *   - `?refresh=1`  -> Admin/Cron-only regeneration + Supabase Storage `magazine-assets` cache update
  *
  * When `magazine_issues.pdf_url` is already populated and `?refresh=1` is not set,
@@ -26,6 +28,7 @@ import {
     isAllowedMagazineAssetImageUrl,
 } from '../../../src/lib/magazine/magazinePdfBuilder.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { keepStillGrantedPlayerStories } from '../../../src/lib/magazine/playerStoryServer.mjs';
 import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
 export const config = { maxDuration: 120 };
@@ -124,8 +127,10 @@ export default async function handler(req, res) {
     const wantsDownload = ['1', 'true', 'yes'].includes(safeQ(req.query?.download).toLowerCase());
     const wantsPreview = ['1', 'true', 'yes'].includes(safeQ(req.query?.preview).toLowerCase());
     const wantsStream = ['1', 'true', 'yes'].includes(safeQ(req.query?.stream).toLowerCase());
+    // The press edition: bleed, crop marks and trim boxes for a commercial printer.
+    const wantsPress = ['1', 'true', 'yes'].includes(safeQ(req.query?.press).toLowerCase());
 
-    if (!(await checkPdfRateLimit(req, res, wantsRefresh ? 'write' : 'read'))) {
+    if (!(await checkPdfRateLimit(req, res, wantsRefresh || wantsPress ? 'write' : 'read'))) {
         return;
     }
 
@@ -205,9 +210,13 @@ export default async function handler(req, res) {
             return res.status(404).json({ success: false, error: 'Magazine Issue Not Found' });
         }
 
-        const manifest = normalizeIssueManifest(chosen.manifest_json || {}, chosen);
+        // A player story prints only while its permission still stands. When one
+        // was withdrawn since the cached PDF was made, the cache is stale.
+        const storedManifest = normalizeIssueManifest(chosen.manifest_json || {}, chosen);
+        const manifest = await keepStillGrantedPlayerStories(sb, storedManifest);
+        const playerStoryWithdrawn = manifest.playerStories.length !== storedManifest.playerStories.length;
         const safeSlug = sanitizeFileSlug(chosen.slug || manifest.slug || manifest.issuePeriod);
-        const filename = `Smarter-Poker-Magazine-${safeSlug}.pdf`;
+        const filename = `Smarter-Poker-Magazine-${safeSlug}${wantsPress ? '-Press' : ''}.pdf`;
         const disposition = `${wantsDownload ? 'attachment' : 'inline'}; filename="${filename}"`;
 
         const isPublishedIssue = chosen.status === 'published';
@@ -218,7 +227,7 @@ export default async function handler(req, res) {
             isAllowedMagazineAssetImageUrl(existingPdfUrl) &&
             existingPdfUrl.toLowerCase().endsWith('.pdf');
 
-        if (hasValidCachedPdf && !wantsRefresh && !wantsStream) {
+        if (hasValidCachedPdf && !playerStoryWithdrawn && !wantsRefresh && !wantsStream && !wantsPress) {
             let redirectTarget = existingPdfUrl;
             if (wantsDownload) {
                 try {
@@ -244,12 +253,26 @@ export default async function handler(req, res) {
         const pdfBuffer = await buildMagazineIssuePdfBuffer(manifest, {
             embedImages: true,
             fetchImpl: typeof req?._fetchImpl === 'function' ? req._fetchImpl : fetch,
+            press: wantsPress,
         });
+
+        // The press preflight (2026-12-22): ?press=1&preflight=1 answers what the
+        // printer would get, page by page, instead of the file; every press file
+        // carries the counts in a header.
+        if (wantsPress && pdfBuffer.pressReport) {
+            const r = pdfBuffer.pressReport;
+            res.setHeader('X-Press-Preflight', `photos=${r.photos}; house-art=${r.houseArt}; held-for-rights=${r.heldForRights}; held-for-resolution=${r.heldForResolution}; min-dpi=${r.minDpi}; vector=${r.vectorColor}; photos-color=${r.photoColor}; fonts-embedded=${r.fontsEmbedded === true}`);
+            if (['1', 'true', 'yes'].includes(safeQ(req.query?.preflight).toLowerCase())) {
+                res.setHeader('Cache-Control', 'private, no-store');
+                return res.status(200).json({ success: true, issue: safeSlug, bytes: pdfBuffer.byteLength, preflight: r });
+            }
+        }
 
         const storagePath = `${manifest.issuePeriod}/smarter-poker-magazine-${safeSlug}.pdf`;
         let uploadedPublicUrl = null;
 
-        if (isPublishedIssue) {
+        // The press file is built on request and never replaces the reader PDF.
+        if (isPublishedIssue && !wantsPress) {
             try {
                 if (sb?.storage?.from) {
                     const bucket = sb.storage.from(MAGAZINE_STORAGE_BUCKET);
@@ -279,6 +302,9 @@ export default async function handler(req, res) {
                         .update({
                             pdf_url: uploadedPublicUrl,
                             pdf_storage_path: storagePath,
+                            // The stored issue drops a withdrawn story too, so the next
+                            // request serves this PDF from the cache.
+                            ...(playerStoryWithdrawn ? { manifest_json: manifest } : {}),
                             updated_at: nowIso,
                         })
                         .eq('id', chosen.id);
@@ -317,6 +343,17 @@ export default async function handler(req, res) {
         return res.json({ success: true, bytes: pdfBuffer.byteLength });
     } catch (err) {
         reportApiError(err, req);
+        // A press file whose fonts cannot be embedded is refused, never sent
+        // with unembedded fonts (magazinePdfBuilder PRESS_FONT_FILES).
+        if (err?.code === 'PRESS_FONTS_MISSING') {
+            res.setHeader('Cache-Control', 'private, no-store');
+            res.setHeader('X-Press-Preflight', 'fonts-embedded=false');
+            return res.status(500).json({
+                success: false,
+                error: 'Press Fonts Not Embedded: Press PDF Not Built',
+                preflight: { fontsEmbedded: false, missingFonts: (err.pressReport?.missingFonts || []).map((m) => String(m).split(' ')[0]) },
+            });
+        }
         return res.status(500).json({
             success: false,
             error: 'Unable To Generate Smarter.Poker Magazine PDF',

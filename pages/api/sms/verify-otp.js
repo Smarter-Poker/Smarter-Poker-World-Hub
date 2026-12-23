@@ -641,14 +641,53 @@ export default async function handler(req, res) {
                           .update({ phone_verified: true, updated_at: new Date().toISOString() })
                           .eq('user_id', authedUserId);
                   } catch { /* non-blocking queue sync */ }
+                  let matchedLeadId = '';
                   try {
-                      const { lookupAndMatchLeadId } = await import('../../../src/lib/meta/capiReceipts.mjs');
-                      await lookupAndMatchLeadId(supabase, {
+                      const {
+                          lookupAndMatchLeadId,
+                          claimMetaConversionReceipt,
+                          markMetaConversionReceiptSent,
+                      } = await import('../../../src/lib/meta/capiReceipts.mjs');
+                      matchedLeadId = await lookupAndMatchLeadId(supabase, {
                           email: authedEmail || '',
                           phone: cleanPhone || '',
                           userId: authedUserId,
                       });
-                  } catch { /* non-blocking lead phone match */ }
+                      // Phone-matched leads often used a different email on Facebook than on signup;
+                      // immediately emit CRM QualifiedLead (and ConvertedLead once dual-verified).
+                      if (matchedLeadId && /^[0-9]{6,32}$/.test(String(matchedLeadId).trim())) {
+                          const { sendMetaCrmConversion, splitFullName } = await import('../../../src/lib/meta/conversionsApi.mjs');
+                          const cleanLid = String(matchedLeadId).trim();
+                          const split = splitFullName(profile?.full_name || '');
+                          const qId = `crm_qual_${cleanLid}`;
+                          const qClaim = await claimMetaConversionReceipt(supabase, {
+                              userId: authedUserId,
+                              eventName: 'CompleteRegistration',
+                              dedupeKey: 'crm_qualified',
+                              eventId: qId,
+                              leadId: cleanLid,
+                          });
+                          if (!qClaim.duplicate) {
+                              const qRes = await sendMetaCrmConversion({
+                                  stage: 'QualifiedLead',
+                                  leadId: cleanLid,
+                                  eventId: qClaim.existingEventId || qId,
+                                  userId: authedUserId,
+                                  email: authedEmail || undefined,
+                                  phone: cleanPhone || undefined,
+                                  firstName: split.firstName || undefined,
+                                  lastName: split.lastName || undefined,
+                              });
+                              if (qRes?.sent === true) {
+                                  await markMetaConversionReceiptSent(supabase, {
+                                      userId: authedUserId,
+                                      eventName: 'CompleteRegistration',
+                                      dedupeKey: 'crm_qualified',
+                                  });
+                              }
+                          }
+                      }
+                  } catch { /* non-blocking lead phone match & CRM sync */ }
                   if (!isDisposable) {
                       try {
                           const [

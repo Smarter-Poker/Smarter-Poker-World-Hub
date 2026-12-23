@@ -28,6 +28,7 @@ import {
   fetchHomeGameGroupsInChunks,
   homeGameDirectoryUnavailable,
 } from '../../../../../src/lib/home-games/geoDirectoryServer.mjs';
+import { readNextHomeGames } from '../../../../../src/lib/home-games/publicScheduleServer.mjs';
 
 // isGroupPubliclyVisible now lives in locationUtils (audit M-4) — it was
 // copy-pasted byte-identically into three geo pages and MISSING from the
@@ -124,13 +125,22 @@ export async function getServerSideProps({ params, req, res, query }) {
       // __NEXT_DATA__ in the HTML, so selecting them published raw home
       // coordinates on a page built specifically to be crawled and cached.
       // Do not re-add them.
-      .select('id, default_game_type, default_stakes, typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time, member_count, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+      .select('id, default_game_type, default_stakes, typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time, member_count, timezone, is_active, is_private, last_activity_at, created_at, visibility_override_until')
       .in('id', ids));
     if (groupResult.error || !groupResult.complete) {
       console.warn(`[home-games/in/${stateCode}/${citySlug}] group fetch failed:`, groupResult.error?.message || 'incomplete response');
       return homeGameDirectoryUnavailable(res, unavailableProps);
     }
     groupMap = Object.fromEntries(groupResult.rows.map(g => [String(g.id), g]));
+  }
+
+  // Only the calendar button needs the schedule. A failed read hides the button
+  // rather than the directory.
+  let nextGames = new Map();
+  try {
+    nextGames = await readNextHomeGames(supabase, Object.values(groupMap).filter(isGroupPubliclyVisible));
+  } catch (error) {
+    console.warn(`[home-games/in/${stateCode}/${citySlug}] schedule read failed:`, error?.message || error);
   }
 
   const games = matching
@@ -141,6 +151,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       return {
         id: p.id,
         group_id: p.linked_entity_id || null,
+        has_next_game: nextGames.has(String(p.linked_entity_id)),
         name: p.name,
         slug: p.slug,
         description: p.description || '',
@@ -272,12 +283,12 @@ function GameCard({ game }) {
             Commander RSVP
           </Link>
         )}
-        <a
-          href={`/api/social/calendar-ics?type=home_game&id=${encodeURIComponent(String(game.group_id || game.id || ''))}&title=${encodeURIComponent(game.name || 'Home Game')}`}
+        {game.has_next_game && <a
+          href={`/api/social/calendar-ics?type=home_game&id=${encodeURIComponent(String(game.group_id))}`}
           className="px-2.5 py-1 rounded bg-[#0F172A] border border-[#334155] text-[#E2E8F0] text-xs font-semibold"
         >
           Add To Calendar (.ICS)
-        </a>
+        </a>}
       </div>
     </article>
   );

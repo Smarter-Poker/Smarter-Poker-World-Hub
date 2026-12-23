@@ -1,0 +1,2 @@
+.tile { display: grid; place-items: center; width: 42px; height: 56px; border: 1px solid #6fa9e0; border-radius: 5px; background: radial-gradient(circle at 50% 22%, #2f83dc, #0c3f88 52%, #04183a); box-shadow: inset 0 1px #b9e0ff80, inset 0 -8px 14px #020b1c99; color: #fff; }
+.tile svg { width: 26px; height: 26px; filter: drop-shadow(0 1px 2px #01091a); }

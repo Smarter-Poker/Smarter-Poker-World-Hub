@@ -19,7 +19,7 @@ const imageSet = (asset) => `image-set(url("${asset.avif}") type("image/avif"), 
 
 // The fixed World Hub shell reserves this same height before hydration.
 // Keep one row at every width, including the five-action VIP presentation.
-export const approvedHeaderSurfaceHeight = 'clamp(68px, 8.4vw, 112px)';
+export const approvedHeaderSurfaceHeight = 'clamp(56px, 7vw, 92px)';
 
 export const approvedHeaderCss = `
 /* First paint only. The shell publishes the measured height on mount. */
@@ -248,18 +248,23 @@ export const approvedHeaderCss = `
 }
 
 /* The two owners share the frame geometry and the avatar's one chrome
-   border. Only the World Hub allocates room for live action labels. */
+   border. */
 .sp-header-frame[data-header-theme='chrome'] {
   --sp-header-surface-height: clamp(58px, 10.2vw, 168px);
 }
 .sp-header-frame[data-header-theme='cobalt'] {
-  --sp-header-rim: linear-gradient(168deg, #257eff, #062570 17%, #398aff 39%, #002060 68%, #1864d8 89%, #489dff);
+  /* Owner (2026-12-22): no words under the icons, a shorter header, and the
+     same chrome frame as the lobby search bar (src/world/HubTools.module.css).
+     The frame art draws the rim, so no gradient is painted under it; the
+     radius only keeps the leather inside the cut corners. */
+  --sp-header-rim: linear-gradient(transparent, transparent);
   --sp-header-brand-track: 76fr;
-  --sp-header-icon-width: min(90%, clamp(30px, 5vw, 63px), calc(var(--sp-header-surface-height) - 32px));
-  padding: 3px 1%;
-  border-width: 4px;
-  border-radius: 15px;
-  box-shadow: inset 0 2px 9px #0009, 0 5px 24px #0008;
+  --sp-header-icon-width: min(90%, clamp(30px, 5vw, 63px), calc(var(--sp-header-surface-height) - 18px));
+  padding: 0 1%;
+  border-width: 6px;
+  border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
+  border-radius: 12px;
+  box-shadow: none;
 }
 .sp-header-frame[data-header-theme='cobalt']::before,
 .sp-header-frame[data-header-theme='cobalt']::after { display: none; }
@@ -268,14 +273,13 @@ export const approvedHeaderCss = `
   background: linear-gradient(transparent, #367dff 43%, #1b5cc8 57%, transparent);
   width: 2px;
 }
-/* A 605:115 wordmark must fit the 92px-tall max brand slot even at 4K. */
-[data-header-theme='cobalt'] .sp-header-brand-art { max-width: 480px; }
+/* A 605:115 wordmark must fit the 75px-tall max brand slot even at 4K. */
+[data-header-theme='cobalt'] .sp-header-brand-art { max-width: 390px; }
 [data-header-theme='cobalt'] .sp-header-left { grid-template-columns: .77fr 1fr 1fr; gap: 2%; padding: 0; }
 [data-header-theme='cobalt'] .sp-header-actions { gap: 1px; padding-left: 0; }
 [data-header-theme='cobalt'] .sp-header-button {
   box-sizing: border-box;
   align-content: center;
-  gap: 3px;
 }
 [data-header-theme='cobalt'] .sp-header-button:focus-visible { outline: 2px solid #8adfff; outline-offset: -2px; }
 @media (hover: hover) {
@@ -287,54 +291,34 @@ export const approvedHeaderCss = `
 [data-header-theme='cobalt'] .sp-header-nav-art--menu { width: var(--sp-header-icon-width); }
 [data-header-theme='cobalt'] .sp-header-nav-art--back,
 [data-header-theme='cobalt'] .sp-header-nav-art--hub { max-width: min(142px, calc((var(--sp-header-surface-height) - 14px) * 398 / 223)); }
-.sp-header-caption,
-.sp-header-short-name {
-  font: 680 clamp(11px, 1.28vw, 16px)/1.15 -apple-system, BlinkMacSystemFont, Arial, sans-serif;
-  color: #f4faff;
-  text-shadow: 0 1px 3px #000;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.sp-header-short-name { display: none; }
 @media (max-width: 599px) {
   .sp-header-frame[data-header-theme='cobalt'] {
     --sp-header-brand-track: 8fr;
     --sp-header-phone-room: 26px;
-    padding: 2px;
-    border-width: 3px;
+    padding: 0 2px;
   }
   /* Owner (2026-12-21): hide the squeezed Smarter.Poker wordmark on mobile
      and raise Back/Hub to sit even with Menu and the right-side icons. */
   [data-header-theme='cobalt'] .sp-header-brand { display: none; }
-  [data-header-theme='cobalt'] .sp-header-left { grid-template-columns: .7fr 1fr 1.075fr; gap: 2px; }
-  [data-header-theme='cobalt'] .sp-header-actions { grid-template-columns: minmax(32px, 1fr) minmax(31px, 1.08fr) 1fr 1fr; }
-  [data-header-theme='cobalt'] .sp-header-button { padding-bottom: 15px; }
-  [data-header-theme='cobalt'] .sp-header-nav-art--back { max-width: min(100%, calc((var(--sp-header-surface-height) - 32px) * 398 / 223)); }
-  [data-header-theme='cobalt'] .sp-header-nav-art--hub { max-width: min(100%, calc((var(--sp-header-surface-height) - 32px) * 428 / 223)); }
+  /* Owner (2026-12-22): Back and Hub larger, centred on the row of icons to
+     their right. The wordmark is hidden here, so its track closes and the
+     left group takes the room; Menu gives up width it was not using. */
+  .sp-header-frame[data-header-theme='cobalt'] { grid-template-columns: minmax(0, 13fr) 0 minmax(0, 12fr); }
+  [data-header-theme='cobalt'] .sp-header-left { grid-template-columns: .52fr 1fr 1.075fr; gap: 2px; }
+  [data-header-theme='cobalt'] .sp-header-nav-art--back { max-width: min(100%, calc((var(--sp-header-surface-height) - 16px) * 398 / 223)); }
+  [data-header-theme='cobalt'] .sp-header-nav-art--hub { max-width: min(100%, calc((var(--sp-header-surface-height) - 16px) * 428 / 223)); }
   /* The narrowest VIP Inbox is 26px. Linux system-ui made 99+ wider
-     than its slot. Use the caption's compact type and keep all digits. */
+     than its slot. Use compact type and keep all digits. */
   [data-header-theme='cobalt'] .sp-header-badge {
     right: 0;
     padding-inline: 1px;
     font: 700 10px/1 Arial, sans-serif;
     letter-spacing: -.04em;
   }
-  .sp-header-caption, .sp-header-short-name {
-    position: absolute;
-    bottom: 4px;
-    font-size: clamp(9.5px, 2.73vw, 12px);
-    letter-spacing: -.03em;
-  }
   .sp-header-frame[data-header-theme='cobalt'][data-membership='vip'] {
     --sp-header-brand-track: 8fr;
     --sp-header-phone-room: 18px;
   }
-  [data-header-theme='cobalt'][data-membership='vip'] .sp-header-actions {
-    --sp-header-icon-width: min(94%, 28px);
-    grid-template-columns: minmax(24px, .78fr) minmax(31px, 1.17fr) minmax(24px, .76fr) minmax(26px, 1fr) minmax(29px, 1fr);
-  }
-  [data-membership='vip'] .sp-header-caption { font-size: clamp(9.5px, 2.51vw, 11px); }
-  [data-membership='vip'] .approved-global-header__profile .sp-header-caption { display: none; }
-  .sp-header-short-name { display: block; font-size: 10px; }
+  [data-header-theme='cobalt'][data-membership='vip'] .sp-header-actions { --sp-header-icon-width: min(94%, 30px); }
 }
 `;

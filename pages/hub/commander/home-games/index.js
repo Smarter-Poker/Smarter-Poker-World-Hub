@@ -16,6 +16,8 @@ import { supabase } from '../../../../src/lib/supabase';
 import { usePersistedFilters } from '../../../../src/hooks/usePersistedFilters';
 import PlayerSchedule from '../../../../src/components/home-games/PlayerSchedule';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
+import { myReply } from '../../../../src/lib/home-games/playerSchedule.mjs';
+import { MAY_HAVE_CHANGED, isNoAnswer, readFailure } from '../../../../src/lib/home-games/keepLastRead.mjs';
 import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
 import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
@@ -82,50 +84,106 @@ export default function PlayerHomeGamesHub() {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  // Focus and realtime ask for the list again in the background. What this
+  // account already sees stays until the new answer arrives, and stays with a
+  // note when none does (keepLastRead.mjs); a refusal or another account clears it.
+  const shownFor = useRef(null);
+  const [stale,setStale] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     const {signal} = controller;
-    setGames([]);
-    setCalendarEvents([]);
-    setLoadError('');
-    setIsLoading(true);
+    const account = user?.id || '';
+    const clear = () => { setGames([]); setCalendarEvents([]); setStale(false); };
+    if (shownFor.current !== account) {
+      shownFor.current = null;
+      clear();
+      setLoadError('');
+      setIsLoading(true);
+    }
     async function refresh() {
       const token = await getFreshAccessToken();
       if (signal.aborted) return;
-      if (!token) { setLoadError('Sign In To View Your Games'); setIsLoading(false); return; }
+      if (!token) {
+        if (account && !navigator.onLine) throw readFailure({},'Offline');
+        clear();
+        shownFor.current = null;
+        setLoadError('Sign In To View Your Games');
+        setIsLoading(false);
+        return;
+      }
       const headers = {Authorization:'Bearer '+token};
       const load = async (path,field) => {
         const res = await fetch('/api/commander/home-games/'+path,{headers,signal,cache:'no-store'});
-        if (!res.ok) throw new Error('Read Failed');
-        const body = await res.json();
-        if (!Array.isArray(body[field])) throw new Error('Invalid Schedule');
+        const body = await res.json().catch(()=>null);
+        if (!res.ok || !Array.isArray(body?.[field])) throw Object.assign(new Error('Read Failed'),{status:res.ok ? 502 : res.status});
         return body[field];
       };
       const [groups,events] = await Promise.allSettled([
         load('groups?my_groups=true','groups'),load('events?upcoming=true','events')
       ]);
       if (signal.aborted) return;
+      const known = shownFor.current === account;
+      const failed = [groups,events].filter(read=>read.status==='rejected').map(read=>read.reason);
+      const refused = read => read.status==='rejected' && !isNoAnswer(read.reason);
       if (groups.status==='fulfilled') setGames(groups.value);
-      if (events.status==='fulfilled') setCalendarEvents(events.value);
-      if (groups.status==='rejected' || events.status==='rejected') setLoadError('Some Games Could Not Be Loaded');
+      else if (refused(groups)) setGames([]);
+      if (events.status==='fulfilled') setCalendarEvents(events.value.map(event=>{
+        const reply = myReply(event);
+        return {...event,my_rsvp:reply?.response || null,my_confirmed:event.my_confirmed ?? reply?.is_confirmed === true};
+      }));
+      else if (refused(events)) setCalendarEvents([]);
+      if (!failed.length) shownFor.current = account;
+      else if (!failed.every(isNoAnswer)) shownFor.current = null;
+      const waiting = known && failed.length > 0 && failed.every(isNoAnswer);
+      setStale(waiting);
+      setLoadError(failed.length && !waiting ? 'Some Games Could Not Be Loaded' : '');
       setIsLoading(false);
     }
-    refresh().catch(()=>{ if (!signal.aborted) { setLoadError('Unable To Load Games'); setIsLoading(false); } });
+    refresh().catch(()=>{
+      if (signal.aborted) return;
+      if (shownFor.current === account) setStale(true);
+      else setLoadError('Unable To Load Games');
+      setIsLoading(false);
+    });
     return ()=>controller.abort();
   },[user?.id,revision]);
 
   useEffect(() => {
+    if (!stale) return;
+    const timer = setInterval(()=>{ if (navigator.onLine && !document.hidden) setRevision(n=>n+1); },10000);
+    return ()=>clearInterval(timer);
+  },[stale]);
+
+  // Only this player's own rooms, and one read for a burst of changes. The two
+  // room tables had no filter, so every Home Game edited anywhere on the
+  // platform reloaded this page for everyone who had it open.
+  const channels = useRef(0); // A new topic each time: the old one may still be leaving.
+  const roomIds = games.map(game=>game.id).filter(Boolean).sort().join(',');
+  useEffect(() => {
     if (!user?.id) return;
-    const update = ()=>setRevision(n=>n+1);
-    const channel = supabase.channel('hg-schedule:'+user.id);
-    for (const table of ['commander_home_groups','commander_home_games','commander_home_members','commander_home_rsvps']) {
-      channel.on('postgres_changes',{event:'*',schema:'public',table,
-        ...(['commander_home_members','commander_home_rsvps'].includes(table) ? {filter:'user_id=eq.'+user.id} : {})},update);
+    let pending = null;
+    const update = ()=>{
+      if (pending) return;
+      pending = setTimeout(()=>{ pending = null; setRevision(n=>n+1); },250);
+    };
+    const channel = supabase.channel('hg-schedule:'+user.id+':'+(++channels.current));
+    const watch = (table,filter)=>channel.on('postgres_changes',{event:'*',schema:'public',table,filter},update);
+    watch('commander_home_members','user_id=eq.'+user.id);
+    watch('commander_home_rsvps','user_id=eq.'+user.id);
+    if (roomIds) {
+      watch('commander_home_groups','id=in.('+roomIds+')');
+      watch('commander_home_games','group_id=in.('+roomIds+')');
     }
     channel.subscribe();
     window.addEventListener('focus',update);
-    return ()=>{window.removeEventListener('focus',update);supabase.removeChannel(channel);};
-  },[user?.id]);
+    window.addEventListener('online',update);
+    return ()=>{
+      clearTimeout(pending);
+      window.removeEventListener('focus',update);
+      window.removeEventListener('online',update);
+      supabase.removeChannel(channel);
+    };
+  },[user?.id,roomIds]);
 
   useEffect(() => {
     if (activeTab !== 'discover') return;
@@ -146,20 +204,21 @@ export default function PlayerHomeGamesHub() {
         game.name?.toLowerCase().includes(query) ||
         game.city?.toLowerCase().includes(query) ||
         game.state?.toLowerCase().includes(query) ||
-        game.host_name?.toLowerCase().includes(query) ||
-        game.game_type?.toLowerCase().includes(query) ||
-        game.stakes?.toLowerCase().includes(query)
+        game.profiles?.display_name?.toLowerCase().includes(query) ||
+        game.default_game_type?.toLowerCase().includes(query) ||
+        game.default_stakes?.toLowerCase().includes(query)
       );
     }
 
     // Game type filter
     if (filters.gameType !== 'all') {
-      result = result.filter(game => game.game_type?.toLowerCase() === filters.gameType.toLowerCase());
+      result = result.filter(game => game.default_game_type?.toLowerCase() === filters.gameType.toLowerCase());
     }
 
-    // Max buyin filter
+    // Max buyin filter. These rows are groups, so the figure is the group's
+    // usual buy-in; max_buyin is not a column and let every group through.
     if (filters.maxBuyin) {
-      result = result.filter(game => !game.max_buyin || game.max_buyin <= parseInt(filters.maxBuyin));
+      result = result.filter(game => !game.typical_buyin_max || Number(game.typical_buyin_max) <= parseInt(filters.maxBuyin, 10));
     }
 
     // Days ahead filter
@@ -391,6 +450,7 @@ export default function PlayerHomeGamesHub() {
             {loadError} <button type="button" className="cmd-btn" onClick={()=>setRevision(n=>n+1)}>Retry</button>
             {!user && <a className="cmd-btn" href="/auth/login?redirect=/hub/commander/home-games">Sign In</a>}
           </div>}
+          {activeTab !== 'discover' && stale && <p role="status" className="cmd-panel p-4">{MAY_HAVE_CHANGED}</p>}
           {activeTab === 'my-games' && !isLoading && <PlayerSchedule userId={user?.id} events={calendarEvents} groups={games}/>}
           {activeTab === 'calendar' ? (
             calendarLoading ? (
@@ -493,11 +553,8 @@ export default function PlayerHomeGamesHub() {
                   key={game.id}
                   group={{
                     ...game,
-                    is_private: game.visibility === 'private',
                     // B2: prefer server member_count; rsvp_count is a different field
-                    member_count: game.member_count ?? game.rsvp_count ?? 0,
-                    default_game_type: game.game_type,
-                    default_stakes: game.stakes
+                    member_count: game.member_count ?? game.rsvp_count ?? 0
                   }}
                   onClick={() => handleJoinGame(game)}
                 />

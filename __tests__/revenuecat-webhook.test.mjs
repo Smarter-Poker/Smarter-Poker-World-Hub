@@ -63,16 +63,60 @@ test('the database receives the shaped event, strings only, and a success is 200
   assert.equal(seen.product_id, 'poker.smarter.clubarena.diamonds.micro');
 });
 
-test('terminal database answers are 200 (no retry can change them); others are 500 (retry)', async () => {
+test('terminal database answers are 200 (no retry can change them); lease_active is 409; freeze is 503; others are 500 (retry)', async () => {
   const term = await handleRevenueCatWebhook({ method: 'POST', authorization: SECRET, body: event(), configuredAuth: SECRET, settle: async () => ({ success: false, error: 'unknown_product' }) });
   assert.equal(term.status, 200);
-  const retry = await handleRevenueCatWebhook({ method: 'POST', authorization: SECRET, body: event(), configuredAuth: SECRET, settle: async () => ({ success: false, error: 'purchase_not_pending' }) });
+  const refusedAlerts = [];
+  const refused = await handleRevenueCatWebhook({
+    method: 'POST', authorization: SECRET, body: event(), configuredAuth: SECRET,
+    settle: async () => ({ success: false, error: 'settlement_refused' }),
+    onSettlementAlert: async (ev, code) => { refusedAlerts.push({ id: ev.id, code }); },
+  });
+  assert.equal(refused.status, 200);
+  assert.deepEqual(refusedAlerts, [{ id: 'evt_1', code: 'settlement_refused' }]);
+
+  const lease = await handleRevenueCatWebhook({ method: 'POST', authorization: SECRET, body: event(), configuredAuth: SECRET, settle: async () => ({ success: false, error: 'lease_active' }) });
+  assert.equal(lease.status, 409);
+  assert.equal(lease.retryAfter, 5);
+
+  const frozen = await handleRevenueCatWebhook({ method: 'POST', authorization: SECRET, body: event(), configuredAuth: SECRET, settle: async () => ({ success: false, error: 'diamond_issuance_frozen' }) });
+  assert.equal(frozen.status, 503);
+  assert.equal(frozen.retryAfter, 120);
+
+  const retryAlerts = [];
+  const retry = await handleRevenueCatWebhook({
+    method: 'POST', authorization: SECRET, body: event(), configuredAuth: SECRET,
+    settle: async () => ({ success: false, error: 'purchase_not_pending' }),
+    onSettlementAlert: async (ev, code) => { retryAlerts.push({ id: ev.id, code }); },
+  });
   assert.equal(retry.status, 500);
+  assert.deepEqual(retryAlerts, [{ id: 'evt_1', code: 'purchase_not_pending' }]);
+
+  const resolvedIds = [];
+  const ok = await handleRevenueCatWebhook({
+    method: 'POST', authorization: SECRET, body: event(), configuredAuth: SECRET,
+    settle: async () => ({ success: true, kind: 'diamonds' }),
+    onSettlementResolved: async (ev) => { resolvedIds.push(ev.id); },
+  });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(resolvedIds, ['evt_1']);
 });
 
-test('shapeEvent tolerates missing fields and anonymous ids', () => {
-  const s = shapeEvent({ event: { id: 'x', type: 'TEST', app_user_id: '$RCAnonymousID:abc' } });
+test('shapeEvent tolerates missing fields, preserves aliases, and handles anonymous ids without false alerts', async () => {
+  const s = shapeEvent({ event: { id: 'x', type: 'TEST', app_user_id: '$RCAnonymousID:abc', aliases: ['2D1CD6C3-5700-4AF9-A271-D4863FDAB20D'] } });
   assert.equal(s.app_user_id, '$RCAnonymousID:abc');
+  assert.deepEqual(s.aliases, ['2D1CD6C3-5700-4AF9-A271-D4863FDAB20D']);
   assert.equal(s.price, undefined);
   assert.equal(shapeEvent(null), null);
+
+  let anonAlerts = 0;
+  const anonOut = await handleRevenueCatWebhook({
+    method: 'POST', authorization: SECRET,
+    body: event({ app_user_id: '$RCAnonymousID:anon1', original_app_user_id: '$RCAnonymousID:anon1' }),
+    configuredAuth: SECRET,
+    settle: async () => ({ success: false, error: 'unknown_user' }),
+    onSettlementAlert: async () => { anonAlerts += 1; },
+  });
+  assert.equal(anonOut.status, 200);
+  assert.equal(anonAlerts, 0);
 });

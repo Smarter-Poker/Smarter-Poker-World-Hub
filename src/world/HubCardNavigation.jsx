@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getPortalFrameUrl, portalFrameBorder } from './portalFrame.js';
 import { openingCardIndex } from './hubReturnPosition.mjs';
+import { PORTAL_PERSPECTIVE, PORTAL_PHONE_WIDTH, portalDeck, portalPose } from './portalDeck.mjs';
 import { HubCarouselControls } from './HubCarouselControls';
 import styles from './HubCardNavigation.module.css';
 
@@ -12,12 +13,37 @@ export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange,
     const focusAfterMove = useRef(false);
     const gesture = useRef(null);
     const suppressClick = useRef(false);
+    const stageRef = useRef(null);
+    // Phones turn the home neighbours toward Arena. The poses need the stage
+    // in pixels; until it is measured the cards keep the flat stylesheet layout.
+    const [deck, setDeck] = useState(null);
+    useLayoutEffect(() => {
+        const stage = stageRef.current;
+        if (!portalLayout || typeof stage?.getBoundingClientRect !== 'function') { setDeck(null); return undefined; }
+        const measure = () => {
+            const { width, height } = stage.getBoundingClientRect();
+            setDeck(width > 0 && width < PORTAL_PHONE_WIDTH ? { ...portalDeck(width, height), width } : null);
+        };
+        measure();
+        if (typeof ResizeObserver !== 'function') return undefined;
+        const observer = new ResizeObserver(measure);
+        observer.observe(stage);
+        return () => observer.disconnect();
+    }, [portalLayout]);
     const activeIndex = Math.max(0, orbs.findIndex(orb => orb.id === activeId));
     const activeOrb = orbs[activeIndex];
 
     useEffect(() => {
         if (typeof onActiveIndexChange === 'function') onActiveIndexChange(activeIndex);
     }, [activeIndex, onActiveIndexChange]);
+
+    // Signed places from the centre card, the short way round the circle.
+    const placesFrom = (index, centre) => {
+        const places = ((index - centre) % orbs.length + orbs.length) % orbs.length;
+        return places > orbs.length / 2 ? places - orbs.length : places;
+    };
+    const shownIndex = useRef(activeIndex);
+    useEffect(() => { shownIndex.current = activeIndex; }, [activeIndex]);
 
     useEffect(() => {
         if (activeId !== (activeOrb?.id ?? null)) setActiveId(activeOrb?.id ?? null);
@@ -102,8 +128,11 @@ export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange,
             }}
         >
             <div
+                ref={stageRef}
                 className={styles.stage}
                 data-hub-portals={portalLayout || undefined}
+                data-hub-angled={deck ? 'true' : undefined}
+                style={deck ? { perspective: PORTAL_PERSPECTIVE + 'px' } : undefined}
                 data-hub-card-stage
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
@@ -111,12 +140,14 @@ export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange,
                 onPointerCancel={() => { gesture.current = null; suppressClick.current = false; }}
             >
                 {orbs.map((orb, index) => {
-                    let offset = ((index - activeIndex) % orbs.length + orbs.length) % orbs.length;
-                    if (offset > orbs.length / 2) offset -= orbs.length;
+                    const offset = placesFrom(index, activeIndex);
                     const depth = Math.abs(offset);
                     const isActive = offset === 0;
                     const isVisible = depth <= 2;
                     const frameUrl = getPortalFrameUrl(orbs, portalLayout, orb.id);
+                    const pose = deck && portalPose(deck, offset, deck.width);
+                    // A card that wraps to the far side must not sweep across the centre.
+                    const wraps = Math.abs(offset - placesFrom(index, shownIndex.current)) > 1;
                     return (
                         <button
                             key={orb.id}
@@ -135,7 +166,14 @@ export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange,
                             // The shared touch press animation replaces transform;
                             // this button uses transform for its actual hit position.
                             className={`${styles.card} sp-no-press`}
-                            style={{ '--offset': offset, '--depth': portalLayout ? 0 : depth, '--scale': portalLayout ? 1 : 1 - depth * 0.18, zIndex: 10 - depth }}
+                            style={{
+                                '--offset': offset, '--depth': portalLayout ? 0 : depth, '--scale': portalLayout ? 1 : 1 - depth * 0.18, zIndex: 10 - depth,
+                                ...(pose && {
+                                    width: deck.card,
+                                    transform: `translate(-50%, -50%) translateX(${pose.x}px) rotateY(${pose.angle}rad) scale(${pose.scale})`,
+                                    transition: wraps ? 'none' : undefined,
+                                }),
+                            }}
                             onClick={() => onOrbSelect?.(orb.id)}
                         >
                             {orb.imageUrl ? (

@@ -8,7 +8,9 @@
 // coarse location storage and deletion, the claim (bounded, skip-locked,
 // stamped), the baseline, one alert, no repeat, the 12 hour limit, the
 // player's New Home Games preference, the six-a-day cap in both directions,
-// the staff switch, members never alerted, and account deletion.
+// the staff switch, members never alerted, and account deletion. The alert is
+// followed to the phone: the notifications insert, the installed mirror into
+// push_outbox, the installed hg_alert_dispatch, and the dispatcher's own gate.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -16,18 +18,28 @@ import net from 'node:net';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
-import { searchUsesLocation, alertBlocker, validSavedValue } from '../src/lib/home-games/savedSearchMatch.mjs';
+import { gateDecision } from '../src/lib/push/push-gate.js';
+import { homeGamePushActions } from '../src/lib/push/push-actions.mjs';
+import { searchUsesLocation, alertBlocker, validSavedValue, sameSavedValue } from '../src/lib/home-games/savedSearchMatch.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const migrations = join(root, 'supabase/migrations');
 const named = (suffix) => join(migrations, readdirSync(migrations).find((f) => f.endsWith(suffix)));
 const schema = named('_home_game_saved_searches_schema.sql');
 const functions = named('_home_game_saved_search_alerts.sql');
+const checkedKey = named('_home_game_saved_search_checked.sql');
+const largeFirstCheck = named('_home_game_saved_search_large_first_check.sql');
 const switchSchema = join(migrations, '20261218015901_home_game_feature_switches_schema.sql');
 const gateSource = readFileSync(join(migrations, '20261221123546_home_game_alert_room_clock.sql'), 'utf8');
 const installedGate = gateSource.slice(gateSource.indexOf('CREATE OR REPLACE FUNCTION smarter_private.hg_filter_alert(n notifications)'),
   gateSource.indexOf('END $function$;') + 'END $function$;'.length);
 const INSTALLED_GATE_MD5 = 'b2af59b5230054171f3d42932785611f';
+
+// The path from the bell to the phone, as installed.
+const mirrorSource = readFileSync(join(root, '__tests__/fixtures/notification-push-mirror-installed.sql'), 'utf8');
+const actionsSource = readFileSync(join(migrations, '20261217031000_home_game_match_actions.sql'), 'utf8');
+const dispatchStart = actionsSource.indexOf('CREATE OR REPLACE FUNCTION public.hg_alert_dispatch(p_ids uuid[])');
+const installedDispatch = actionsSource.slice(dispatchStart, actionsSource.indexOf('END $function$;', dispatchStart) + 'END $function$;'.length);
 
 const ann = '11111111-1111-4111-8111-111111111111';
 const bob = '22222222-2222-4222-8222-222222222222';
@@ -71,9 +83,9 @@ test('saved searches live on the account and alert once, within every limit, on 
     `SELECT public.hg_save_search('${name}', ${lit(v)}, ARRAY[${seen.map((s) => `'${s}'`).join(',')}]::text[])`));
   const due = () => query(`UPDATE hg_saved_searches SET checked_at = now() - interval '31 minutes' WHERE alerts`);
   const claim = (limit = 20) => service(`SELECT coalesce(json_agg(c), '[]') FROM public.hg_claim_saved_search_alerts(${limit}) c`);
-  const finish = (c, fresh) => JSON.parse(service(
-    `SELECT public.hg_finish_saved_search_alert('${c.search_id}', '${c.claim_id}', ${lit(fresh)})`));
-  const sweep = (fresh) => { due(); const [c] = JSON.parse(claim()); assert.ok(c, 'a due search is claimed'); return finish(c, fresh); };
+  const finish = (c, fresh, more) => JSON.parse(service(
+    `SELECT public.hg_finish_saved_search_alert('${c.search_id}', '${c.claim_id}', ${lit(fresh)}${more === undefined ? '' : `, ${more}`})`));
+  const sweep = (fresh, more) => { due(); const [c] = JSON.parse(claim()); assert.ok(c, 'a due search is claimed'); return finish(c, fresh, more); };
   const alerts = (id) => JSON.parse(query(`SELECT coalesce(json_agg(json_build_object('title', title, 'message', message, 'link', link, 'data', data) ORDER BY created_at, id), '[]')
     FROM notifications WHERE user_id='${id}' AND data->>'alert_kind'='saved_search'`));
   try {
@@ -152,6 +164,21 @@ test('saved searches live on the account and alert once, within every limit, on 
          'home_game_waitlist_promoted','home_group_announcement','home_group_announcement_followed','home_game_reminder',
          'home_game_seat','home_game_live','home_game_table','home_game_late') AND NEW.data ? 'alert_kind' AND NEW.data ? 'group_id')
        EXECUTE FUNCTION smarter_private.hg_log_alert();`);
+    query(`ALTER TABLE notifications ADD COLUMN action_url text, ADD COLUMN actor_id uuid;
+      CREATE TABLE push_outbox(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), recipient_user_id uuid, title text, body text, url text, event text, tag text,
+        status text, failure_reason text, related_entity_id uuid, accounting_notification_id uuid, created_at timestamptz NOT NULL DEFAULT now());
+      CREATE TABLE accounting_invoice_deliveries(invoice_id uuid, recipient_id uuid, delivery_mode text, message_id uuid, notification_id uuid);
+      CREATE TABLE settlement_invoices(id uuid, invoice_number text, net_amount numeric, invoice_type text);
+      CREATE TABLE social_messages(id uuid, conversation_id uuid, message_type text, media_metadata jsonb);
+      CREATE TABLE social_conversation_participants(conversation_id uuid, user_id uuid);`);
+    // Audience helpers of host invitations: not on this path, but PL/pgSQL resolves their names.
+    query(`CREATE FUNCTION smarter_private.hg_repeat_member(e uuid,u uuid) RETURNS boolean LANGUAGE sql AS 'SELECT false';
+      CREATE FUNCTION smarter_private.hg_seat_invite(e uuid,u uuid) RETURNS boolean LANGUAGE sql AS 'SELECT false';
+      CREATE FUNCTION smarter_private.hg_fill_candidate(e uuid,u uuid,f boolean) RETURNS boolean LANGUAGE sql AS 'SELECT false';`);
+    query(mirrorSource);
+    query(installedDispatch);
+    query(`REVOKE ALL ON FUNCTION public.hg_alert_dispatch(uuid[]) FROM PUBLIC; GRANT EXECUTE ON FUNCTION public.hg_alert_dispatch(uuid[]) TO service_role;
+      CREATE TRIGGER trg_mirror_notification_to_push_outbox AFTER INSERT ON public.notifications FOR EACH ROW EXECUTE FUNCTION public.fn_mirror_notification_to_push_outbox();`);
     const gateMd5 = `SELECT md5(pg_get_functiondef('smarter_private.hg_filter_alert(public.notifications)'::regprocedure))`;
     assert.equal(query(gateMd5), INSTALLED_GATE_MD5, 'the scratch gate is production\'s installed body');
 
@@ -167,6 +194,8 @@ test('saved searches live on the account and alert once, within every limit, on 
       INSERT INTO commander_home_members(group_id,user_id,status,role) VALUES ('${g3}','${ann}','approved','member'),('${g1}','${bob}','approved','member');`);
     apply(schema);
     apply(functions);
+    apply(checkedKey);
+    apply(largeFirstCheck);
     const post = query(gateMd5);
     assert.notEqual(post, INSTALLED_GATE_MD5);
     assert.ok(readFileSync(functions, 'utf8').includes(`-- @live-proof: md5(pg_get_functiondef('smarter_private.hg_filter_alert(public.notifications)'::regprocedure)) = '${post}'`),
@@ -323,7 +352,23 @@ test('saved searches live on the account and alert once, within every limit, on 
 
     // ---- baseline, one alert, no repeat ------------------------------------
     query(`UPDATE hg_saved_searches SET checked_at = NULL, claim = NULL WHERE id='${state.id}'`);
+    const isChecked = () => JSON.parse(query(`SELECT smarter_private.hg_saved_search_list('${ann}')`)).searches.find((s) => s.id === state.id).checked;
+    assert.equal(isChecked(), false, 'no sweep has finished a check yet');
+    // More already matched than one check carries: the silent first check goes on.
+    const earlier = [{ group: g1, fp: `${g1}:earlier` }];
+    assert.equal(sweep(earlier, true).reason, 'baseline');
+    assert.equal(isChecked(), false, 'games are still left to mark');
+    assert.equal(alerts(ann).length, 0);
+    // It always ends: at the 500 marks a search keeps, or when nothing new was marked.
+    query(`UPDATE hg_saved_searches SET seen = ARRAY(SELECT 'm' || i FROM generate_series(1, 499) i) WHERE id='${state.id}'`);
+    sweep(earlier, true);
+    assert.equal(isChecked(), true, 'a full list of marks ends it');
+    query(`UPDATE hg_saved_searches SET seen = ARRAY['${g1}:earlier'], baselined = false WHERE id='${state.id}'`);
+    sweep(earlier, true);
+    assert.equal(isChecked(), true, 'a check that marked nothing ends it');
+    query(`UPDATE hg_saved_searches SET seen = '{}', baselined = false WHERE id='${state.id}'`);
     assert.deepEqual(sweep(fresh1), { ok: true, alerted: false, matches: 1, reason: 'baseline' });
+    assert.equal(isChecked(), true, 'the player can see the server checked it');
     assert.equal(alerts(ann).length, 0, 'turning alerts on never announces what already matched');
     const fresh2 = [{ group: g2, fp: `${g2}:2027-01-10:18:00:00:true` }];
     const sent = sweep([...fresh1, ...fresh2]);
@@ -336,6 +381,34 @@ test('saved searches live on the account and alert once, within every limit, on 
     assert.deepEqual(Object.keys(alert.data).sort(), ['alert_kind', 'count', 'groups', 'saved_search']);
     assert.ok(!('group_id' in alert.data) && !('game_id' in alert.data), 'no group_id or game_id: the membership rules never see it');
     assert.equal(query(`SELECT count(*) FROM hg_alert_log`), '0', 'nothing enters a host\'s delivery log');
+
+    // ---- to the phone -------------------------------------------------------
+    // The mirror queues exactly one push for it, and the dispatcher's own check
+    // (hg_alert_dispatch, then the preference gate) lets it through.
+    const queued = (id) => JSON.parse(query(`SELECT coalesce(json_agg(o ORDER BY o.created_at), '[]') FROM push_outbox o WHERE o.related_entity_id='${id}'`));
+    const dispatch = (...ids) => JSON.parse(service(`SELECT public.hg_alert_dispatch(ARRAY[${ids.map((id) => `'${id}'`).join(',')}]::uuid[])`));
+    const pushes = queued(sent.notification);
+    assert.equal(pushes.length, 1, 'one alert, one push');
+    const [push] = pushes;
+    assert.deepEqual([push.recipient_user_id, push.event, push.status, push.title, push.body, push.url],
+      [ann, 'home_game_new', 'pending', alert.title, alert.message, '/hub/home-games/sunday-game']);
+    assert.deepEqual(dispatch(sent.notification), { [sent.notification]: { expires: null, intent: 'saved_search' } });
+    const dispatcher = readFileSync(join(root, 'pages/api/cron/push-dispatch.js'), 'utf8');
+    const homeEvents = new RegExp(dispatcher.match(/r\.related_entity_id &&\s*\/(\^\(home_game_.*\$)\/\.test\(r\.event\)/)[1]);
+    assert.match(push.event, homeEvents, 'the dispatcher asks the database about it');
+    assert.equal(gateDecision({ prefs: { push_type_prefs: {} }, legacy: null }, push.event).allowed, true);
+    assert.equal(gateDecision({ prefs: null, legacy: { home_game_new_game_posted: false } }, push.event).allowed, false, 'the New Home Games preference stops the phone too');
+    assert.equal(homeGamePushActions({ ...push, homeIntent: 'saved_search' }), null, 'no RSVP button for a game the player has not opened');
+    // An opt-out after the alert was queued stops the push that is still waiting.
+    query(`UPDATE hg_saved_searches SET alerts=false WHERE id='${state.id}'`);
+    assert.deepEqual(dispatch(sent.notification), {}, 'turned off: not pushed');
+    query(`UPDATE hg_saved_searches SET alerts=true WHERE id='${state.id}'`);
+    query(`UPDATE commander_home_groups SET is_private=true WHERE id='${g2}'`);
+    assert.deepEqual(dispatch(sent.notification), {}, 'no longer public: not pushed');
+    query(`UPDATE commander_home_groups SET is_private=false WHERE id='${g2}'`);
+    // What PostgreSQL returns for a saved value is still the search the page holds.
+    assert.equal(sameSavedValue(list(ann).searches.find((s) => s.id === state.id).value, value()), true);
+
     // A retried or late finish with the same claim is refused.
     due(); const [again] = JSON.parse(claim());
     assert.equal(finish(again, [...fresh1, ...fresh2]).matches, 0, 'the next run finds nothing new');
@@ -402,6 +475,7 @@ test('saved searches live on the account and alert once, within every limit, on 
     query(`UPDATE hg_saved_searches SET alerted_at = NULL WHERE id='${state.id}'`);
     assert.equal(sweep([{ group: g1, fp: 'cap:2' }]).alerted, true);
     assert.deepEqual([alerts(ann).at(-1).data._push, alerts(ann).at(-1).data.hg_capped], ['in_app_only', true], 'capped: in the bell, not pushed');
+    assert.equal(query(`SELECT count(*) FROM push_outbox o JOIN notifications n ON n.id=o.related_entity_id WHERE n.data->>'hg_capped'='true'`), '0', 'and never queued for the phone');
     // Urgent group alerts are never counted, and yesterday's pushes do not count today.
     query(`DELETE FROM notifications`);
     for (let i = 0; i < 7; i += 1) groupAlert(ann, g3, 'cancelled');

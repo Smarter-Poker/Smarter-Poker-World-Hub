@@ -148,7 +148,7 @@ export default async function handler(req, res) {
     if (!offerType) {
       offerType = 'chips25';
     }
-    const prefillToken = sealPrefillToken({
+    const prefillBase = {
       firstName,
       lastName,
       fullName,
@@ -158,7 +158,14 @@ export default async function handler(req, res) {
       adId: adId || undefined,
       formId: formId || undefined,
       leadgenId: evt.leadgenId,
-    });
+    };
+    // Stored in meta_lead_ads_intake.encrypted_prefill without emailProven so
+    // Route B phone-number lookup never auto-verifies an unproven email inbox.
+    const prefillToken = sealPrefillToken(prefillBase);
+    // Minted strictly for links delivered inside the lead's own email inbox.
+    const emailPrefillToken = email
+      ? sealPrefillToken({ ...prefillBase, emailProven: true })
+      : null;
 
     let alreadyEmailed = false;
     let welcomeClaimed = false;
@@ -256,8 +263,9 @@ export default async function handler(req, res) {
     processed += 1;
 
     const targetCode = defaultInviteCode || 'ZG9YGMZ';
-    const signupUrlOverride = prefillToken
-      ? `https://smarter.poker/i/${encodeURIComponent(targetCode)}?p=${encodeURIComponent(prefillToken)}${offerType ? `&offer=${encodeURIComponent(offerType)}` : ''}`
+    const emailLinkToken = emailPrefillToken || prefillToken;
+    const signupUrlOverride = emailLinkToken
+      ? `https://smarter.poker/i/${encodeURIComponent(targetCode)}?p=${encodeURIComponent(emailLinkToken)}${offerType ? `&offer=${encodeURIComponent(offerType)}` : ''}`
       : '';
     const updatePatch = {};
 

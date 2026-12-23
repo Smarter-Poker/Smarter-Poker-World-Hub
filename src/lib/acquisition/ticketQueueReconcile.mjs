@@ -15,10 +15,9 @@
  *      - Elevated `oauth_blocked_iab` or `oauth_error` drop-offs on invite links
  */
 
-import { sendMetaEventByName, splitFullName } from '../meta/conversionsApi.mjs';
+import { sendMetaCrmConversion, sendMetaEventByName, splitFullName } from '../meta/conversionsApi.mjs';
 import { claimMetaConversionReceipt, markMetaConversionReceiptSent } from '../meta/capiReceipts.mjs';
 
-const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 const PLACEHOLDER_HANDLE_RE = /^Player[0-9a-f]{8,}$/i;
 
 export async function reconcileTicketQueueStatuses(supabase, { limit = 100, backfillDays = 14 } = {}) {
@@ -263,9 +262,13 @@ export async function evaluateSilentFunnelHealth(
   const cutoff24h = new Date(nowMs - windowHours * 60 * 60 * 1000).toISOString();
   const cutoff7d = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString();
   const issues = [];
+  // Codes this run could not check, so their absence from `issues` means nothing.
+  const unreadCodes = [];
 
   let capiTotal = 0;
   let capiSent = 0;
+  let capiCrmQualified = 0;
+  let capiCrmConverted = 0;
   let leadsUnmatchedOlder24h = 0;
   let leadsMissing24hFollowup = 0;
   let oauthTaps = 0;
@@ -278,15 +281,15 @@ export async function evaluateSilentFunnelHealth(
   if (supabase && typeof supabase.from === 'function') {
     const safeQuery = (fn) => {
       try {
-        return Promise.resolve(fn()).catch(() => ({ data: [] }));
-      } catch {
-        return Promise.resolve({ data: [] });
+        return Promise.resolve(fn()).catch((error) => ({ data: [], error }));
+      } catch (error) {
+        return Promise.resolve({ data: [], error });
       }
     };
     const [capiRes, leadsRes, funnelRes, offersRes, crashRes] = await Promise.all([
       safeQuery(() => supabase
         .from('meta_conversion_receipts')
-        .select('event_name, meta_sent')
+        .select('event_name, dedupe_key, meta_sent')
         .gte('created_at', cutoff24h)
         .limit(500)),
       safeQuery(() => supabase
@@ -316,7 +319,11 @@ export async function evaluateSilentFunnelHealth(
 
     for (const r of capiRes?.data || []) {
       capiTotal += 1;
-      if (r?.meta_sent === true) capiSent += 1;
+      if (r?.meta_sent === true) {
+        capiSent += 1;
+        if (r.dedupe_key === 'crm_qualified') capiCrmQualified += 1;
+        if (r.dedupe_key === 'crm_converted') capiCrmConverted += 1;
+      }
     }
     let usedLeadRpc = false;
     if (typeof supabase.rpc === 'function') {
@@ -345,6 +352,13 @@ export async function evaluateSilentFunnelHealth(
       else if (o?.status === 'claimed') chipOffersClaimed7d += 1;
     }
     clientAuthErrors24h = Array.isArray(crashRes?.data) ? crashRes.data.length : 0;
+
+    // A refused read counts as zero above, which is not proof that a problem ended.
+    if (capiRes?.error) unreadCodes.push('meta_capi_zero_delivery', 'meta_capi_partial_failures');
+    if (leadsRes?.error && !usedLeadRpc) unreadCodes.push('meta_lead_followups_stalled');
+    if (funnelRes?.error) unreadCodes.push('oauth_error_spike');
+    if (offersRes?.error) unreadCodes.push('chip_offers_zero_claims');
+    if (crashRes?.error) unreadCodes.push('client_auth_errors_spike');
   }
 
   if (!capiTokenConfigured) {
@@ -358,6 +372,12 @@ export async function evaluateSilentFunnelHealth(
       code: 'meta_capi_zero_delivery',
       severity: 'critical',
       message: `Meta CAPI sent 0/${capiTotal} conversion receipts in the last ${windowHours}h despite META_CAPI_TOKEN being set.`,
+    });
+  } else if (capiTotal >= 5 && (capiTotal - capiSent) >= 3) {
+    issues.push({
+      code: 'meta_capi_partial_failures',
+      severity: 'warning',
+      message: `Meta CAPI has ${capiTotal - capiSent}/${capiTotal} unsent receipts in the last ${windowHours}h (check META_CAPI_TOKEN expiry or Graph API errors).`,
     });
   }
 
@@ -397,6 +417,8 @@ export async function evaluateSilentFunnelHealth(
   let realSignups6h = null;
   let realSignups7d = null;
   let providerDrop = null;
+  let signupsRead = false;
+  let silenceChecked = false;
   if (supabase && typeof supabase.rpc === 'function') {
     try {
       const { data: rpcAct, error: rpcErr } = await supabase.rpc('fn_real_human_signup_activity', {
@@ -408,6 +430,7 @@ export async function evaluateSilentFunnelHealth(
         const users = Array.isArray(rpcAct.users) ? rpcAct.users : [];
         const cut6h = nowMs - 6 * 60 * 60 * 1000;
         const cut12h = nowMs - 12 * 60 * 60 * 1000;
+        signupsRead = true;
         realSignups7d = Number(rpcAct.counts?.new_users_7d ?? users.length);
         realSignups6h = users.filter((u) => Date.parse(u?.created_at || '') >= cut6h).length;
         const last12hUsers = users.filter((u) => Date.parse(u?.created_at || '') >= cut12h);
@@ -423,6 +446,9 @@ export async function evaluateSilentFunnelHealth(
           );
         } catch { /* default midday */ }
 
+        // Overnight silence is normal, so it is only judged in the daytime. A
+        // signup in the last 6 hours ends the silence at any hour.
+        silenceChecked = realSignups6h > 0 || (chicagoHour >= 9 && chicagoHour < 23);
         if (realSignups7d >= 10 && realSignups6h === 0 && chicagoHour >= 9 && chicagoHour < 23) {
           issues.push({
             code: 'signup_silence_6h',
@@ -449,15 +475,20 @@ export async function evaluateSilentFunnelHealth(
       }
     } catch { /* non-blocking anomaly probe */ }
   }
+  if (!silenceChecked) unreadCodes.push('signup_silence_6h');
+  if (!signupsRead) unreadCodes.push('provider_drop_facebook', 'provider_drop_google');
 
   return {
     ok: issues.length === 0,
     issues,
+    unreadCodes,
     metrics: {
       capi: {
         tokenConfigured: capiTokenConfigured,
         total24h: capiTotal,
         sent24h: capiSent,
+        crmQualified24h: capiCrmQualified,
+        crmConverted24h: capiCrmConverted,
         deliveryPct: capiTotal > 0 ? Math.round((capiSent / capiTotal) * 100) : null,
       },
       leadFollowups: {
@@ -530,6 +561,7 @@ export async function flushPendingMetaCapiReceipts(
     try {
       const res = await sendEventFn({
         eventName: row.event_name,
+        dedupeKey: row.dedupe_key,
         eventId: row.event_id,
         eventTime: createdSec,
         userId: row.user_id,
@@ -561,48 +593,184 @@ export async function flushPendingMetaCapiReceipts(
   return out;
 }
 
-export async function runTicketQueueReconcileAndAlerts(
+/**
+ * Hourly 6.5-day Meta Conversions API for CRM reconciliation (`action_source: 'system_generated'`).
+ * Ensures every matched Meta Instant Form lead — including late phone-verified matches —
+ * reports `QualifiedLead` (finished signup) and `ConvertedLead` (dual-verified or played >= 1 hand)
+ * back to Meta Leads Center / Conversion Leads optimization, idempotently per user.
+ */
+export async function syncMetaCrmLeadConversions(
   supabase,
-  { notifyFn = null, env = process.env, log = () => {} } = {},
+  { limit = 50, env = process.env, sendCrmFn = sendMetaCrmConversion, nowMs = Date.now() } = {},
 ) {
-  const reconcile = await reconcileTicketQueueStatuses(supabase);
-  const capiFlush = await flushPendingMetaCapiReceipts(supabase, { env });
-  const health = await evaluateSilentFunnelHealth(supabase, { env });
-  let alerted = false;
+  const out = { enabled: false, scanned: 0, qualifiedSent: 0, convertedSent: 0, failed: 0, lastErrorCode: null };
+  if (!String(env?.META_CAPI_TOKEN || '').trim() || !supabase || typeof supabase.from !== 'function') {
+    return out;
+  }
+  out.enabled = true;
+  const cutoffIso = new Date(nowMs - 6.5 * 24 * 60 * 60 * 1000).toISOString();
+  const capped = Math.max(1, Math.min(Number(limit) || 50, 100));
 
-  if (!health.ok && typeof notifyFn === 'function' && supabase) {
-    const dayKey = new Date().toISOString().slice(0, 10);
-    const alertTag = `funnel_health_alert:${dayKey}`;
-    let alreadyAlertedToday = false;
-    try {
-      const { data: existing } = await supabase
-        .from('notifications')
-        .select('id')
-        .eq('user_id', OWNER_USER_ID)
-        .eq('type', 'system')
-        .ilike('title', '%Funnel Health Alert%')
-        .gte('created_at', `${dayKey}T00:00:00.000Z`)
-        .limit(1);
-      if (Array.isArray(existing) && existing.length > 0) alreadyAlertedToday = true;
-    } catch { /* non-blocking dedupe lookup */ }
+  const { data: leads, error } = await supabase
+    .from('meta_lead_ads_intake')
+    .select('leadgen_id, matched_user_id, matched_at, created_at')
+    .not('matched_user_id', 'is', null)
+    .gte('created_at', cutoffIso)
+    .order('created_at', { ascending: false })
+    .limit(capped);
 
-    if (!alreadyAlertedToday) {
-      const topMessages = health.issues.map((i) => i.message).join(' | ').slice(0, 420);
-      try {
-        await notifyFn({
-          userId: OWNER_USER_ID,
-          title: `Signup Funnel Health Alert (${health.issues.length})`,
-          body: topMessages,
-          url: '/admin/signup-health',
-          tag: alertTag,
-          data: { source: 'funnel_health_monitor', issues: health.issues.map((i) => i.code) },
-        });
-        alerted = true;
-      } catch (err) {
-        log(`[funnel-health] owner notify failed: ${err?.message || err}`);
+  if (error || !Array.isArray(leads) || leads.length === 0) return out;
+  const validLeads = leads.filter((l) => l?.matched_user_id && /^[0-9]{6,32}$/.test(String(l?.leadgen_id || '').trim()));
+  if (validLeads.length === 0) return out;
+  out.scanned = validLeads.length;
+
+  const userIds = [...new Set(validLeads.map((l) => l.matched_user_id))];
+  const profMap = new Map();
+  const sentQualified = new Set();
+  const sentConverted = new Set();
+  const firstHandUsers = new Set();
+
+  for (let start = 0; start < userIds.length; start += 50) {
+    const batch = userIds.slice(start, start + 50);
+    const [profsRes, receiptsRes] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select('id, email, phone, full_name, city, state, country, phone_verified, email_verified, total_hands_played')
+        .in('id', batch)
+        .then((r) => r)
+        .catch(() => ({ data: [] })),
+      supabase
+        .from('meta_conversion_receipts')
+        .select('user_id, event_name, dedupe_key, meta_sent')
+        .in('user_id', batch)
+        .in('dedupe_key', ['crm_qualified', 'crm_converted', 'once'])
+        .then((r) => r)
+        .catch(() => ({ data: [] })),
+    ]);
+    for (const p of profsRes?.data || []) {
+      if (p?.id) profMap.set(p.id, p);
+    }
+    for (const r of receiptsRes?.data || []) {
+      if (!r?.user_id) continue;
+      if (r.dedupe_key === 'crm_qualified' && r.meta_sent === true) sentQualified.add(r.user_id);
+      if (r.dedupe_key === 'crm_converted' && r.meta_sent === true) sentConverted.add(r.user_id);
+      if (r.event_name === 'FirstHandPlayed') firstHandUsers.add(r.user_id);
+    }
+  }
+
+  for (const row of validLeads) {
+    const uid = row.matched_user_id;
+    const lid = String(row.leadgen_id).trim();
+    const prof = profMap.get(uid) || {};
+    const split = splitFullName(prof.full_name || '');
+    const eventTs = row.matched_at || row.created_at;
+    const eventSec = eventTs ? Math.floor(new Date(eventTs).getTime() / 1000) : undefined;
+
+    if (!sentQualified.has(uid)) {
+      const qEventId = `crm_qual_${lid}`;
+      const qClaim = await claimMetaConversionReceipt(supabase, {
+        userId: uid,
+        eventName: 'CompleteRegistration',
+        dedupeKey: 'crm_qualified',
+        eventId: qEventId,
+        leadId: lid,
+      });
+      if (!qClaim.duplicate) {
+        try {
+          const res = await sendCrmFn({
+            stage: 'QualifiedLead',
+            leadId: lid,
+            eventId: qClaim.existingEventId || qEventId,
+            eventTime: eventSec,
+            userId: uid,
+            email: prof.email || undefined,
+            phone: prof.phone || undefined,
+            firstName: split.firstName || undefined,
+            lastName: split.lastName || undefined,
+            city: prof.city || undefined,
+            state: prof.state || undefined,
+            country: prof.country || undefined,
+          });
+          if (res?.sent === true) {
+            await markMetaConversionReceiptSent(supabase, {
+              userId: uid,
+              eventName: 'CompleteRegistration',
+              dedupeKey: 'crm_qualified',
+            });
+            sentQualified.add(uid);
+            out.qualifiedSent += 1;
+          } else {
+            out.failed += 1;
+            if (res?.errorCode) out.lastErrorCode = res.errorCode;
+          }
+        } catch {
+          out.failed += 1;
+        }
+      }
+    }
+
+    const isConverted = Boolean(
+      (prof.phone_verified === true && prof.email_verified === true)
+      || Number(prof.total_hands_played || 0) > 0
+      || firstHandUsers.has(uid)
+    );
+    if (isConverted && !sentConverted.has(uid)) {
+      const cEventId = `crm_conv_${lid}`;
+      const cClaim = await claimMetaConversionReceipt(supabase, {
+        userId: uid,
+        eventName: 'FirstHandPlayed',
+        dedupeKey: 'crm_converted',
+        eventId: cEventId,
+        leadId: lid,
+      });
+      if (!cClaim.duplicate) {
+        try {
+          const res = await sendCrmFn({
+            stage: 'ConvertedLead',
+            leadId: lid,
+            eventId: cClaim.existingEventId || cEventId,
+            eventTime: Math.floor(nowMs / 1000),
+            userId: uid,
+            email: prof.email || undefined,
+            phone: prof.phone || undefined,
+            firstName: split.firstName || undefined,
+            lastName: split.lastName || undefined,
+            city: prof.city || undefined,
+            state: prof.state || undefined,
+            country: prof.country || undefined,
+          });
+          if (res?.sent === true) {
+            await markMetaConversionReceiptSent(supabase, {
+              userId: uid,
+              eventName: 'FirstHandPlayed',
+              dedupeKey: 'crm_converted',
+            });
+            sentConverted.add(uid);
+            out.convertedSent += 1;
+          } else {
+            out.failed += 1;
+            if (res?.errorCode) out.lastErrorCode = res.errorCode;
+          }
+        } catch {
+          out.failed += 1;
+        }
       }
     }
   }
 
-  return { reconcile, capiFlush, health, alerted };
+  return out;
+}
+
+export async function runTicketQueueReconcileAndAlerts(
+  supabase,
+  { recordHealthFn = null, env = process.env } = {},
+) {
+  const reconcile = await reconcileTicketQueueStatuses(supabase);
+  const capiFlush = await flushPendingMetaCapiReceipts(supabase, { env });
+  const crmSync = await syncMetaCrmLeadConversions(supabase, { env });
+  const health = await evaluateSilentFunnelHealth(supabase, { env });
+  // Runs when healthy too: that is what closes an alert whose problem has ended.
+  const alertsRecorded = typeof recordHealthFn === 'function' ? await recordHealthFn(health) : 0;
+
+  return { reconcile, capiFlush, crmSync, health, alertsRecorded };
 }

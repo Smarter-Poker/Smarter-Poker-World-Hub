@@ -60,6 +60,7 @@ import {
 } from '../../../src/lib/sandbox/VillainArchetypeRanges';
 import {
   getClubArenaTheme, onClubArenaThemeChange,
+  ARENA_DEFAULT_SKIN_ID,
 } from '../../../src/lib/clubArenaTheme';
 import {
   COMMON_POKER_SPOTS, formatStakeAmount,
@@ -1621,7 +1622,7 @@ export default function VirtualSandboxPage() {
   const [preflopPosts, setPreflopPosts] = useState([]);
   const [replayIndex, setReplayIndex] = useState(null);
   const [undoStack, setUndoStack] = useState([]);
-  const [tableSkinId, setTableSkinId] = useState('classic_green');
+  const [tableSkinId, setTableSkinId] = useState(ARENA_DEFAULT_SKIN_ID);
   const [roomBgId, setRoomBgId] = useState('midnight');
   const [cardBackId, setCardBackId] = useState('classic_blue');
   const [dealerButtonId, setDealerButtonId] = useState('classic-white');

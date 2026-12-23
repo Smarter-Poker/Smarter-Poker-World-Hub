@@ -12,6 +12,9 @@
 import { LIMITS } from '@smarter-poker/commander-shared/lib/apiRateLimit.js';
 export { LIMITS };
 import { noteRefusal } from './rateLimitRefusals.mjs';
+// Namespace import: route tests link a double of this module that may supply
+// only noteRefusal; a named import of a newer export would fail to link there.
+import * as refusalRecord from './rateLimitRefusals.mjs';
 
 const store = new Map();
 
@@ -285,17 +288,28 @@ export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '', sample
     const ipId = getIpIdentifier(req);
 
     const results = [];
+    const capLabel = (bucketMax) => `${max}/${windowMs}${bucketMax === max ? '' : ':address'}${sampled ? ':sampled' : ''}`;
+    // A counter that reaches 80% of its cap is noted once per window
+    // (RATELIMIT-NEAR-MISS-1): counted in memory, sent with the refusal batch,
+    // so routes one busy evening away from refusing people can be seen.
+    const comeClose = (entry, bucketMax) => {
+        const at = refusalRecord.nearMissAt?.(bucketMax) || 0;
+        if (at && entry.count === at) refusalRecord.noteNearMiss?.(req.url, capLabel(bucketMax));
+    };
     if (account) {
         // Proven account: counted by account alone (see verifiedAccountId).
         const entry = bumpBucket(`acct:${account}::${endpoint}`, now, windowMs);
+        comeClose(entry, max);
         results.push({ max, remaining: Math.max(0, max - entry.count), ok: entry.count <= max, reset: entry.reset });
     } else if (tokenId) {
         const entry = bumpBucket(`${tokenId}::${endpoint}`, now, windowMs);
+        comeClose(entry, max);
         results.push({ max, remaining: Math.max(0, max - entry.count), ok: entry.count <= max, reset: entry.reset });
     }
     if (!account) {
         const ipMax = tokenId ? max * IP_HEADROOM : max;
         const entry = bumpBucket(`${ipId}::${endpoint}`, now, windowMs);
+        comeClose(entry, ipMax);
         results.push({ max: ipMax, remaining: Math.max(0, ipMax - entry.count), ok: entry.count <= ipMax, reset: entry.reset });
     }
 
@@ -309,7 +323,9 @@ export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '', sample
         // Which page sent it and whether the caller was signed in go to the
         // refusal-source record (ids are removed from both before they are kept).
         const bearer = typeof req.headers?.authorization === 'string' && req.headers.authorization.startsWith('Bearer ');
-        noteRefusal(req.url, `${max}/${windowMs}${rep.max === max ? '' : ':address'}${sampled ? ':sampled' : ''}`, {}, { page: req.headers?.referer, signedIn: Boolean(account) || bearer });
+        noteRefusal(req.url, capLabel(rep.max), {}, { page: req.headers?.referer, signedIn: Boolean(account) || bearer, account: account && !sampled ? account : null, agent: req.headers?.['user-agent'] });
+        // `account` reaches the 14-day per-player record only when the token was
+        // PROVEN and the call is not sampled (RATELIMIT-REFUSALS-NAME-THE-PLAYER-1).
     }
 
     return {

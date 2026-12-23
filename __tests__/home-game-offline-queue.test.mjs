@@ -118,5 +118,5 @@ test('the lineup keeps the board offline only for a host desk and players still 
 test('the desk around the lineup stays open offline, or the lineup could never show it', () => {
   const desk = readFileSync(new URL('../src/components/home-games/GameDesk.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(desk, /if\(document\.hidden\|\|!navigator\.onLine\)\{setRow\(null\)/);
-  assert.match(desk, /if\(!navigator\.onLine\)\{setRow\(kept\.current\?\.game===gameId\?kept\.current\.row:null\);return;\}/);
+  assert.match(desk, /if\(!navigator\.onLine\)\{hide\(false\);setRow\(kept\.current\?\.game===gameId\?kept\.current\.row:null\);return;\}/);
 });

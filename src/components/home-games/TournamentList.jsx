@@ -45,22 +45,8 @@ function normalizeTournament(t) {
     structure: t.structure || 'standard',
     scheduled_date: t.scheduled_date,
     start_time: t.start_time,
-    // TIMEZONE (audit 2026-08-12, M-9): do NOT append 'Z' here.
-    //
-    // commander_home_games.start_time is a bare SQL TIME — the host's local
-    // wall clock, with no zone attached. Appending 'Z' declared it UTC, and
-    // formatDate() then re-rendered it in the VIEWER's zone. A tournament
-    // scheduled for Aug 15 at 00:30 displayed as "Aug 14" to every US
-    // viewer, and late-night home games are the common case, not the edge.
-    //
-    // Omitting the suffix yields a floating local time, which is what the
-    // value actually means and matches formatDate's own convention of
-    // appending T00:00:00 (local) to bare dates.
-    //
-    // The real fix is a timezone column on commander_home_groups plus
-    // Intl.DateTimeFormat({ timeZone }); until then, floating-local is
-    // correct for the overwhelmingly common case of a viewer in the same
-    // zone as the game they are looking at.
+    // The date and time are the host's wall clock. Never add a 'Z': that calls
+    // them UTC and shows a 12:30 AM game on the previous day in America.
     scheduled_at_iso: t.scheduled_at_iso
       || (t.scheduled_date && t.start_time
         ? `${t.scheduled_date}T${String(t.start_time).slice(0,8) || '00:00:00'}`
@@ -190,7 +176,7 @@ function TournamentCard({ tournament, mode, onEdit, onCancel, onView, hostHref }
       <div className="grid grid-cols-2 gap-2 mb-3">
         <div className="flex items-center gap-1.5 text-sm text-[#94A3B8]">
           <Calendar className="w-4 h-4 shrink-0" />
-          <span>{formatDate(t.scheduled_at_iso || t.scheduled_date)}</span>
+          <span>{formatDate(t.scheduled_date || t.scheduled_at_iso)}</span>
         </div>
         <div className="flex items-center gap-1.5 text-sm text-[#94A3B8]">
           <Clock className="w-4 h-4 shrink-0" />

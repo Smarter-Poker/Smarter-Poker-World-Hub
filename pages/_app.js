@@ -57,7 +57,7 @@ import '../src/styles/worlds/poker-near-me-console-menu.css';
 import '../src/styles/worlds/poker-near-me-home-games-directory.css';
 import '../src/styles/worlds/poker-near-me-smarterdesign.css';
 import '../src/styles/single-field-focus.css';
-import '../src/components/magazine/magazine-print.css';
+// magazine-print.css is imported by the pages that render magazine markup (site-wide-payload-budget).
 import { installSingleFieldFocus } from '../src/lib/singleFieldFocus.mjs';
 import {
   Orbitron,
@@ -157,6 +157,7 @@ import { TrainingSettingsProvider } from '../src/contexts/TrainingSettingsContex
 import { ActiveIdentityProvider } from '../src/contexts/ActiveIdentityContext';
 import CallProvider from '../src/components/calls/CallProvider';
 import ToastContainer from '../src/components/ui/ToastContainer';
+const SiteSearch = dynamic(() => import('../src/components/ui/SiteSearch'), { ssr: false });
 const GlobalPageOverlay = dynamic(() => import('../src/components/ui/GlobalPageOverlay'), {
   ssr: false,
   loading: () => null,
@@ -170,7 +171,7 @@ const PwaUpdatePill = dynamic(() => import('../src/components/ui/PwaUpdatePill')
   ssr: false,
   loading: () => null,
 });
-import PageErrorBoundary from '../src/components/ui/PageErrorBoundary';
+import PageErrorBoundary, { usePageInstanceKey } from '../src/components/ui/PageErrorBoundary';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
 import {
   GlobalHeaderSlot,
@@ -364,6 +365,8 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/lives',
   '/hub/magazine',
   '/hub/magazine/[issue]',
+  '/hub/magazine/live',
+  '/hub/magazine/permission',
   '/hub/magazine/poker-rooms',
   '/hub/magazine/print/[issue]',
   '/hub/magazine/table-tent',
@@ -1120,10 +1123,12 @@ export default function App({ Component, pageProps }) {
   // Auth pages strip ?authError= / ?provider= with shallow router.replace after
   // reading them; remounting <PageErrorBoundary> on that query cleanup wiped the
   // OAuth cancel notice, provider error banner, and prefilled lead inputs in 1 frame.
-  // Other routes retain the historical full-URL error-boundary reset behavior.
+  // Other routes are rebuilt by a real navigation to another URL and kept through
+  // a shallow one: usePageInstanceKey, which is why no new page belongs in this list.
   const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review' || resolvedPath === '/auth/signup' || resolvedPath === '/auth/login' || /^\/hub\/training\/academy\/phase-\d+\/course-\d+-\d+$/.test(resolvedPath)
     ? resolvedPath
     : router.asPath;
+  const pageInstanceKey = usePageInstanceKey(pageErrorBoundaryKey, router.asPath);
   // Every Poker Near Me route owns a complete SEOHead. Keeping the generic
   // social defaults mounted as a separate next/head instance causes both the
   // default and route-specific Open Graph/Twitter tags to survive SSR, leaving
@@ -1448,7 +1453,7 @@ export default function App({ Component, pageProps }) {
                                   <SmarterStarterChecklistBanner />
                                 </HubErrorBoundary>
                               )}
-                              <PageErrorBoundary key={pageErrorBoundaryKey}>
+                              <PageErrorBoundary key={pageInstanceKey} resetOn={router.asPath}>
                                 {isTrainingRoute ? (
                                   <div
                                     className="sp-training-route-shell"
@@ -1536,6 +1541,9 @@ export default function App({ Component, pageProps }) {
                                       something calls the store. */}
                                   <HubErrorBoundary name="Global Page Overlay" fallback={<></>}>
                                     <GlobalPageOverlay />
+                                  </HubErrorBoundary>
+                                  <HubErrorBoundary name="Site Search" fallback={<></>}>
+                                    <SiteSearch />
                                   </HubErrorBoundary>
                                 </>
                               )}

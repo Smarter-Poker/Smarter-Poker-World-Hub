@@ -27,7 +27,6 @@ import {
 } from '../newsletter/weeklyWireEngine.mjs';
 import {
     PLATFORM_UPDATES_CATALOG,
-    SPOT_OF_THE_WEEK_CATALOG,
     TOOL_SPOTLIGHT_CATALOG,
     TRIVIA_OF_THE_WEEK_CATALOG,
 } from '../newsletter/weeklyWireCatalog.mjs';
@@ -56,6 +55,7 @@ import {
 } from './magazineSchema.mjs';
 import { IMAGE_VAULT_FALLBACK_URL, vaultMagazineImage } from './imageVault.mjs';
 import { HAND_OF_MONTH_SOURCE_TYPE, handOfMonthFactsLine, pickHandOfTheMonth } from './handOfTheMonth.mjs';
+import { buildStrategySpotVaultRow, strategySpotsForPeriod } from './strategySpotCatalog.mjs';
 
 const DEFAULT_EXTERNAL_BUDGET_MS = 20_000;
 const MAX_ARTICLE_HTML_BYTES = 1_500_000;
@@ -399,7 +399,7 @@ async function loadExistingVaultMap(client, period) {
     return map;
 }
 
-async function upsertVaultItemsResilient(client, rows) {
+export async function upsertVaultItemsResilient(client, rows) {
     if (!Array.isArray(rows) || rows.length === 0) {
         return { upsertedCount: 0, rows: [] };
     }
@@ -538,7 +538,7 @@ async function loadSpotVotesMap(client) {
     return votesBySlug;
 }
 
-function mergePreservedFlags(candidateRow, existingMap) {
+export function mergePreservedFlags(candidateRow, existingMap) {
     const key = `${candidateRow.source_type}::${candidateRow.source_id}`;
     const prev = existingMap.get(key);
     if (!prev) return candidateRow;
@@ -563,6 +563,12 @@ function mergePreservedFlags(candidateRow, existingMap) {
         ...(prevMeta.campaignId != null && candMeta.campaignId == null
             ? { campaignId: prevMeta.campaignId }
             : {}),
+        // A re-harvest keeps the write-ups the desks banked on the row; each
+        // desk re-checks its own against the row's current source before print.
+        ...(prevMeta.strategyDesk && candMeta.strategyDesk == null ? { strategyDesk: prevMeta.strategyDesk } : {}),
+        // Our own retelling of an outlet story (ownWords.mjs); currentOurWords drops it
+        // at print when the outlet's story has changed since it was written.
+        ...(prevMeta.ourWords && candMeta.ourWords == null ? { ourWords: prevMeta.ourWords } : {}),
     };
 
     return {
@@ -1041,77 +1047,32 @@ export async function harvestMonthlyMagazineVault(
         /* non-blocking */
     }
 
-    // 4. Strategy Spots (`SPOT_OF_THE_WEEK_CATALOG`: NLH, ICM/Tournament, PLO4/PLO5) + real `[SPOT-VOTE]` tallies
+    // 4. Strategy Spots: the month's spot in each lane of the Strategy Lab
+    // pool (strategySpotCatalog.mjs), so no spot prints twice within 12
+    // months, with the real `[SPOT-VOTE]` tallies where a spot has votes.
     const spotVotesMap = await loadSpotVotesMap(client);
-    const nlhSpots = SPOT_OF_THE_WEEK_CATALOG.filter(
-        (s) => s.variant === 'nlh' && !/icm|satellite|pko/i.test(`${s.category} ${s.slug}`)
-    );
-    const icmSpots = SPOT_OF_THE_WEEK_CATALOG.filter((s) => /icm|satellite|pko/i.test(`${s.category} ${s.slug}`));
-    const ploSpots = SPOT_OF_THE_WEEK_CATALOG.filter((s) => s.variant === 'plo4' || s.variant === 'plo5');
-
-    const pickedSpots = [
-        nlhSpots[deterministicPeriodOffset(period, nlhSpots.length)],
-        icmSpots[deterministicPeriodOffset(period, icmSpots.length)],
-        ploSpots[deterministicPeriodOffset(period, ploSpots.length)],
-        nlhSpots[deterministicPeriodOffset(`${period}:b`, nlhSpots.length)],
-    ].filter(Boolean);
-
-    const seenSpotSlugs = new Set();
-    for (const spot of pickedSpots) {
-        if (!spot?.slug || seenSpotSlugs.has(spot.slug)) continue;
-        seenSpotSlugs.add(spot.slug);
-
-        const votes = spotVotesMap[spot.slug] || { A: 0, B: 0, C: 0 };
-        const totalVotes = votes.A + votes.B + votes.C;
-        const correctKey = spot.correctKey || 'A';
-        const solverAgreementPct =
-            totalVotes > 0 ? Math.round(((Number(votes[correctKey] || 0)) / totalVotes) * 100) : null;
+    for (const spot of Object.values(strategySpotsForPeriod(period))) {
         const cardImageUrl = buildSpotCardImageUrl(spot.slug, { relative: true });
-
-        const cleanSituation = stripMagazineDashes(String(spot.situation || '').replace(/\$/g, ''));
-        const cleanEv = stripMagazineDashes(String(spot.evSummary || '').replace(/\$/g, ''));
-
+        const staged = buildStrategySpotVaultRow(spot, {
+            period,
+            votes: spotVotesMap[spot.slug] || null,
+            cardImageUrl,
+            siteUrl: MAGAZINE_SITE_URL,
+        });
+        const cleanSituation = stripMagazineDashes(String(staged.summary || '').replace(/\$/g, ''));
         stagedRows.push(
             mergePreservedFlags(
                 {
-                    issue_period: period,
-                    section: 'strategy_spot',
-                    source_type: 'strategy_spot',
-                    source_id: spot.slug,
-                    headline: stripMagazineDashes(spot.title),
+                    ...staged,
+                    headline: stripMagazineDashes(staged.headline),
                     summary: cleanSituation,
-                    body_text: `${cleanSituation}\n\nSolver Verdict (${stripMagazineDashes(spot.solverFrequency)}): ${cleanEv}`,
-                    source_url: `${MAGAZINE_SITE_URL}/hub/training/hand-lab?spot=${encodeURIComponent(spot.slug)}`,
-                    original_image_url: cardImageUrl,
-                    vaulted_image_url: cardImageUrl,
-                    vaulted_master_url: cardImageUrl,
-                    vaulted_storage_path: null,
-                    image_width: 600,
-                    image_height: 240,
-                    editorial_score: 90,
-                    is_pinned: false,
-                    is_excluded: false,
+                    body_text: stripMagazineDashes(String(staged.body_text || '').replace(/\$/g, '')),
                     metadata: {
-                        slug: spot.slug,
-                        category: stripMagazineDashes(spot.category),
-                        variant: spot.variant || 'nlh',
-                        heroCards: spot.heroCards || [],
-                        boardCards: spot.boardCards || [],
-                        options: (spot.options || []).map((o) => ({
-                            key: o.key,
-                            label: stripMagazineDashes(o.label),
-                        })),
-                        correctKey,
-                        solverFrequency: stripMagazineDashes(spot.solverFrequency || ''),
-                        evSummary: cleanEv,
-                        cardImageUrl,
-                        communityVotes: {
-                            A: votes.A,
-                            B: votes.B,
-                            C: votes.C,
-                            total: totalVotes,
-                            solverAgreementPct,
-                        },
+                        ...staged.metadata,
+                        category: stripMagazineDashes(staged.metadata.category),
+                        options: staged.metadata.options.map((o) => ({ key: o.key, label: stripMagazineDashes(o.label) })),
+                        solverFrequency: stripMagazineDashes(staged.metadata.solverFrequency || ''),
+                        evSummary: stripMagazineDashes(String(staged.metadata.evSummary || '').replace(/\$/g, '')),
                     },
                 },
                 existingMap

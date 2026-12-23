@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
+import * as keepLastRead from '../src/lib/home-games/keepLastRead.mjs';
 import * as schedule from '../src/lib/home-games/playerSchedule.mjs';
 
 const require=createRequire(import.meta.url);
@@ -56,7 +57,7 @@ test('the player dashboard follows remote seat changes, expiration and recovery 
       for(const [topic,value] of channels) if(value===channel) channels.delete(topic);
     },
   };
-  const modules={'../../lib/supabase':{supabase}};
+  const modules={'../../lib/supabase':{supabase},'../../lib/home-games/keepLastRead.mjs':keepLastRead};
   modules['./listenToLineup']=component('listenToLineup.js',modules);
   const usePokerNights=component('usePokerNights.js',modules,{
     window,document,navigator:{onLine:true},Date:{now:()=>now,parse:Date.parse},
@@ -114,19 +115,22 @@ test('the player dashboard follows remote seat changes, expiration and recovery 
 // "a player offline sees the honest state"). An offline read keeps the same
 // account's last schedule, marked offline; an online failure still clears it,
 // and nothing carries across accounts.
-test('an offline read keeps the last schedule marked offline; an online failure still clears it',async()=>{
+// Online with bars but no answer is the same loss of signal: it keeps the
+// schedule too, marked stale. Only a refusal clears it.
+test('an unanswered read keeps the last schedule and says so; a refusal still clears it',async()=>{
   const window=new EventTarget(),document=new EventTarget(),navigator={onLine:true};
   const event={group_id:'room',id:'night',spot:{seat:2}};
   let fail=false,resolve,slow=false,latest,tree;
+  const refusal={data:null,error:{message:'AUTH_REQUIRED',code:'P0001'},status:400};
   const supabase={
     rpc(){
       if(slow) return new Promise(done=>{resolve=done;});
-      return fail?Promise.reject(new Error('network')):Promise.resolve({data:{rooms:[{id:'room'}],events:[event],invitations:[]}});
+      return fail==='silent'?Promise.reject(new TypeError('Failed to fetch')):fail===503?Promise.resolve({data:null,error:{message:'upstream'},status:503}):fail?Promise.resolve(refusal):Promise.resolve({data:{rooms:[{id:'room'}],events:[event],invitations:[]}});
     },
     channel(){ return {on(){return this;},subscribe(){return this;}}; },
     removeChannel(){},
   };
-  const modules={'../../lib/supabase':{supabase}};
+  const modules={'../../lib/supabase':{supabase},'../../lib/home-games/keepLastRead.mjs':keepLastRead};
   modules['./listenToLineup']=component('listenToLineup.js',modules);
   const usePokerNights=component('usePokerNights.js',modules,{
     window,document,navigator,setTimeout:()=>0,clearTimeout(){},
@@ -156,6 +160,18 @@ test('an offline read keeps the last schedule marked offline; an online failure 
   await act(async()=>{window.dispatchEvent(new Event('online'));});
   assert.equal(latest.offline,undefined);
   assert.equal(latest.events[0].spot.seat,2);
+
+  // Online, but nothing answered: kept, and marked until the next good read.
+  for(const how of ['silent',503]){
+    fail=how;
+    await act(async()=>{await latest.refresh();});
+    assert.equal(latest.error,undefined,String(how));
+    assert.equal(latest.stale,true);
+    assert.equal(latest.events[0].spot.seat,2);
+    fail=false;
+    await act(async()=>{await latest.refresh();});
+    assert.equal(latest.stale,undefined);
+  }
 
   // Online and refused: the stale ticket is still never shown.
   fail=true;

@@ -5,6 +5,7 @@
  * UI: SmarterPoker color scheme, no emojis, Inter font
  */
 import { gameClock } from '../../src/lib/home-games/playerSchedule.mjs';
+import { wallClock } from '../../src/lib/home-games/tonightCard.mjs';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -111,7 +112,7 @@ function UpcomingGameCard({ game }) {
   // cap (which may be null = unlimited). For cash games, an undefined
   // max_players is still rendered as 0 spots; preserved that behavior here.
   const isTournament = game.format === 'tournament';
-  const spotsLeft = game.max_players ? game.max_players - (game.rsvp_yes || 0) : null;
+  const spotsLeft = game.max_players ? Math.max(0, game.max_players - (game.rsvp_seats ?? game.rsvp_yes ?? 0)) : null;
   const structureMeta = isTournament
     ? (TOURNAMENT_STRUCTURE_LABELS[game.structure] || TOURNAMENT_STRUCTURE_LABELS.standard)
     : null;
@@ -168,7 +169,7 @@ function UpcomingGameCard({ game }) {
           <div className="flex flex-wrap gap-3 mt-2 text-sm text-[#6B7280]">
             <span className="flex items-center gap-1">
               <Clock className="w-4 h-4" />
-              {game.start_time}
+              {wallClock(game.start_time) || game.start_time}
             </span>
             {!isTournament && game.stakes && (
               <span className="flex items-center gap-1">
@@ -876,7 +877,7 @@ export default function HomeGamePage() {
                   {group.typical_time && (
                     <div className="flex items-center gap-2 text-sm text-[#6B7280]">
                       <Clock className="w-4 h-4" />
-                      {group.typical_time}
+                      {wallClock(group.typical_time) || group.typical_time}
                     </div>
                   )}
                 </div>

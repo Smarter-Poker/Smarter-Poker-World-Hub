@@ -14,6 +14,8 @@
  *   - Zero em/en dashes and zero `$` currency symbols on Club Arena / Kings Club chip prizes.
  *   - Pure vector QR codes drawn module-by-module via `doc.rect(...)` on every page.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import QRCodeCore from 'qrcode/lib/core/qrcode.js';
 import {
     MAGAZINE_MASTHEAD,
@@ -24,10 +26,12 @@ import {
     MAGAZINE_TRIM,
     formatChipsOnly,
     formatPeriodLabel,
+    magazinePlayerStoriesForPage,
     normalizeIssueManifest,
     stripMagazineDashes,
 } from './magazineSchema.mjs';
 import { padPagesToSignature } from './magazineImposition.mjs';
+import { MAGAZINE_ITEM_QR_IN, isMagazineFeatureLinkKind, magazineFeatureItemQrUrl } from './magazineFeatureLinks.mjs';
 
 const PAGE_W = MAGAZINE_TRIM.widthIn; // 8.375 in
 const PAGE_H = MAGAZINE_TRIM.heightIn; // 10.875 in
@@ -256,7 +260,215 @@ export async function fetchMagazinePagePhotos(pages, fetchImpl = fetch, concurre
  * Draws a photo filling the box at its own aspect ratio, cropping the overflow
  * (object-fit: cover), so nothing in the PDF is ever stretched.
  */
+/**
+ * Press edition (`press: true`): every page sits on a larger sheet with
+ * PRESS_BLEED_IN of bleed and a slug for crop marks around the trim. A fill or
+ * photo that touches a trim edge is pushed out to the bleed edge on that side,
+ * so nothing white shows if the guillotine drifts.
+ */
+export const PRESS_BLEED_IN = MAGAZINE_TRIM.bleedIn; // 0.125 in
+export const PRESS_SLUG_IN = 0.25;
+export const PRESS_OFFSET_IN = PRESS_BLEED_IN + PRESS_SLUG_IN; // trim origin on the sheet
+
+const EDGE_EPS = 0.002;
+
+export function extendBoxToBleed(x, y, w, h, bleed = PRESS_BLEED_IN) {
+    let nx = x;
+    let ny = y;
+    let nw = w;
+    let nh = h;
+    if (x <= EDGE_EPS) {
+        nx = x - bleed;
+        nw += bleed;
+    }
+    if (y <= EDGE_EPS) {
+        ny = y - bleed;
+        nh += bleed;
+    }
+    if (x + w >= PAGE_W - EDGE_EPS) nw += bleed;
+    if (y + h >= PAGE_H - EDGE_EPS) nh += bleed;
+    return [nx, ny, nw, nh];
+}
+
+/**
+ * Press photo rules (Dan, 2026-12-22). A photo goes to the printer only when
+ * we may print it (its rights are 'owned' or 'licensed') and it is sharp at
+ * PRESS_MIN_DPI in the box it fills. Anything else is replaced by our own
+ * vector house art, which is sharp at any size, and the page prints no outlet
+ * credit or caption for a photo it no longer shows. Every decision is kept in
+ * the press preflight report.
+ */
+export const PRESS_MIN_DPI = 300;
+const PRESS_CLEARED_RIGHTS = new Set(['owned', 'licensed']);
+export const PRESS_HOUSE_ART = Object.freeze({ houseArt: true, reason: 'rights', width: 0, height: 0 });
+
+export function pressPhotoCleared(page) {
+    return PRESS_CLEARED_RIGHTS.has(String(page?.imageRights || ''));
+}
+
+/** Dots per inch a photo prints at when it covers a w x h inch box. Pure. */
+export function effectivePhotoDpi(img, w, h) {
+    const iw = Number(img?.width || 0);
+    const ih = Number(img?.height || 0);
+    if (!(iw > 0 && ih > 0 && w > 0 && h > 0)) return 0;
+    const drawW = Math.max(w, h * (iw / ih));
+    return iw / drawW;
+}
+
+/** RGB 0-255 to CMYK 0-1, for the press edition's vector colour. Pure. */
+export function rgbToCmyk(r, g, b) {
+    const rr = Math.min(255, Math.max(0, Number(r) || 0)) / 255;
+    const gg = Math.min(255, Math.max(0, Number(g) || 0)) / 255;
+    const bb = Math.min(255, Math.max(0, Number(b) || 0)) / 255;
+    const k = 1 - Math.max(rr, gg, bb);
+    if (k >= 1) return [0, 0, 0, 1];
+    const round = (v) => Math.round(v * 1000) / 1000;
+    return [round((1 - rr - k) / (1 - k)), round((1 - gg - k) / (1 - k)), round((1 - bb - k) / (1 - k)), round(k)];
+}
+
+/**
+ * PRESS FONTS ARE EMBEDDED (2026-12-22). jsPDF's standard fonts (helvetica,
+ * times, courier) are never embedded in the file, and commercial printers
+ * reject or flag a PDF whose fonts are not embedded. The press edition draws
+ * every word in the Liberation fonts (SIL OFL 1.1, fonts/press/OFL.txt), which
+ * are metric-compatible with Helvetica, Times and Courier, so no line moves;
+ * jsPDF embeds the glyphs it used as a TrueType subset (/FontFile2).
+ *
+ * Only the family/style pairs the builder draws with are shipped. A pair that
+ * is not listed, or a file that cannot be read, stops the press build: the
+ * press file is never sent out with an unembedded font. The reader PDF keeps
+ * jsPDF's standard fonts and is untouched.
+ *
+ * THE PATHS ARE LITERALS ON PURPOSE: the build tracer (@vercel/nft) reads a
+ * path handed to a file read; a known prefix with an unknown rest becomes a
+ * wildcard on the prefix (see CLIP_FONT_SOURCE in render-hand-clips.js), so
+ * each file is named in full. next.config.js also traces fonts/press into the
+ * magazine-pdf route.
+ */
+export const PRESS_FONTS_DIR = 'fonts/press';
+export const PRESS_FONT_FILES = Object.freeze({
+    'helvetica:normal': Object.freeze({ file: 'LiberationSans-Regular.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationSans-Regular.ttf') }),
+    'helvetica:bold': Object.freeze({ file: 'LiberationSans-Bold.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationSans-Bold.ttf') }),
+    'helvetica:italic': Object.freeze({ file: 'LiberationSans-Italic.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationSans-Italic.ttf') }),
+    'times:normal': Object.freeze({ file: 'LiberationSerif-Regular.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationSerif-Regular.ttf') }),
+    'times:bold': Object.freeze({ file: 'LiberationSerif-Bold.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationSerif-Bold.ttf') }),
+    'times:bolditalic': Object.freeze({ file: 'LiberationSerif-BoldItalic.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationSerif-BoldItalic.ttf') }),
+    'courier:normal': Object.freeze({ file: 'LiberationMono-Regular.ttf', path: path.join(process.cwd(), 'fonts', 'press', 'LiberationMono-Regular.ttf') }),
+});
+
+/** The embedded press font for a jsPDF family and style, or null. Pure. */
+export function pressFontFor(family, style = 'normal') {
+    const f = String(family || '').toLowerCase();
+    const s = String(style || 'normal').toLowerCase().replace(/[\s-]/g, '') || 'normal';
+    const key = `${f}:${s === 'regular' ? 'normal' : s === 'italicbold' ? 'bolditalic' : s}`;
+    return PRESS_FONT_FILES[key] || null;
+}
+
+let pressFontCache = null;
+
+/**
+ * Reads every press font once per process and keeps it as base64. Throws
+ * (code PRESS_FONTS_MISSING, err.pressReport.fontsEmbedded false) when any
+ * file cannot be read, so the press file is never built without them.
+ */
+export function loadPressFontsBase64({ readFile = fs.readFileSync, cache = true } = {}) {
+    if (cache && pressFontCache) return pressFontCache;
+    const out = {};
+    const missing = [];
+    for (const { file, path: p } of Object.values(PRESS_FONT_FILES)) {
+        try {
+            const bytes = readFile(p);
+            if (!bytes || bytes.length < 1024) throw new Error('empty file');
+            out[file] = Buffer.from(bytes).toString('base64');
+        } catch (err) {
+            missing.push(`${file} (${err && err.message ? err.message : err})`);
+        }
+    }
+    if (missing.length) {
+        const err = new Error(
+            `Press fonts missing from ${PRESS_FONTS_DIR}: ${missing.join(', ')}. The press PDF is not built with unembedded fonts.`
+        );
+        err.code = 'PRESS_FONTS_MISSING';
+        err.pressReport = { fontsEmbedded: false, missingFonts: missing };
+        throw err;
+    }
+    if (cache) pressFontCache = out;
+    return out;
+}
+
+/**
+ * Registers the press fonts with a jsPDF document and routes every setFont
+ * to them (the same way press mode wraps the colour setters). An unlisted
+ * family or style throws instead of drawing an unembedded font.
+ */
+export function installPressFonts(doc, fontsBase64) {
+    for (const { file } of Object.values(PRESS_FONT_FILES)) {
+        doc.addFileToVFS(file, fontsBase64[file]);
+        // Each file is its own family under its PostScript name, so the PDF
+        // names it /LiberationSans-Bold and so on.
+        doc.addFont(file, file.replace(/\.ttf$/, ''), 'normal', 'Identity-H');
+    }
+    const rawSetFont = doc.setFont.bind(doc);
+    doc.setFont = (family, style, weight) => {
+        const bold = weight === 'bold' || Number(weight) >= 600;
+        const font = pressFontFor(family, bold ? (/italic/i.test(String(style || '')) ? 'bolditalic' : 'bold') : style);
+        if (!font) {
+            const err = new Error(`Press font not embedded for setFont('${family}', '${style || 'normal'}'): add it to PRESS_FONT_FILES and ${PRESS_FONTS_DIR}.`);
+            err.code = 'PRESS_FONTS_MISSING';
+            err.pressReport = { fontsEmbedded: false, missingFonts: [`${family}:${style || 'normal'}`] };
+            throw err;
+        }
+        return rawSetFont(font.file.replace(/\.ttf$/, ''), 'normal');
+    };
+    // jsPDF starts on helvetica; anything drawn before the first setFont is embedded too.
+    doc.setFont('helvetica', 'normal');
+}
+
+/**
+ * True when a built PDF embeds TrueType font programs and names no
+ * unembedded standard font. Pure (reads the bytes only).
+ */
+export function pdfFontsAllEmbedded(buf) {
+    const s = Buffer.isBuffer(buf) ? buf.toString('latin1') : String(buf || '');
+    return /\/FontFile2 \d+ 0 R/.test(s) && !/\/Subtype \/Type1\b/.test(s) && !/\/BaseFont \/(Helvetica|Times|Courier|Symbol|ZapfDingbats)\b/.test(s);
+}
+
+/** Our own art in place of a photo: navy field, fine ice rules and the wordmark. All vector. */
+function drawPressHouseArt(doc, x, y, w, h) {
+    doc.saveGraphicsState();
+    doc.setFillColor(9, 24, 40);
+    doc.rect(x, y, w, h, 'F');
+    doc.rect(x, y, w, h, null);
+    doc.clip();
+    doc.discardPath();
+    doc.setDrawColor(40, 92, 140);
+    doc.setLineWidth(0.012);
+    for (let i = -h; i < w; i += 0.22) doc.line(x + i, y + h, x + i + h, y);
+    doc.setDrawColor(116, 223, 255);
+    doc.setLineWidth(0.02);
+    doc.line(x, y + h * 0.5, x + w, y + h * 0.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(Math.max(14, Math.min(54, w * 6.2)));
+    doc.setTextColor(134, 218, 255);
+    doc.text('SMARTER.POKER', x + w / 2, y + h * 0.5 - 0.12, { align: 'center' });
+    doc.restoreGraphicsState();
+}
+
+function notePressPhoto(doc, entry) {
+    if (Array.isArray(doc.__pressReport)) doc.__pressReport.push({ page: (doc.__pressPage ?? -1) + 1, ...entry });
+}
+
 function drawPhotoCover(doc, img, x, y, w, h) {
+    if (doc.__smarterPress) [x, y, w, h] = extendBoxToBleed(x, y, w, h);
+    if (doc.__smarterPress) {
+        const dpi = img?.houseArt ? 0 : effectivePhotoDpi(img, w, h);
+        if (img?.houseArt || dpi < PRESS_MIN_DPI) {
+            notePressPhoto(doc, { decision: 'house_art', reason: img?.houseArt ? img.reason || 'rights' : 'resolution', dpi: Math.round(dpi) });
+            drawPressHouseArt(doc, x, y, w, h);
+            return 'art';
+        }
+        notePressPhoto(doc, { decision: 'photo', dpi: Math.round(dpi) });
+    }
     const imgAspect = img.width / img.height;
     const boxAspect = w / h;
     let drawW = w;
@@ -274,6 +486,7 @@ function drawPhotoCover(doc, img, x, y, w, h) {
     doc.discardPath();
     doc.addImage(img.dataUri, 'JPEG', dx, dy, drawW, drawH, undefined, 'MEDIUM');
     doc.restoreGraphicsState();
+    return 'photo';
 }
 
 async function fetchAllowlistedJpegDataUri(rawUrl, fetchImpl = fetch) {
@@ -333,6 +546,31 @@ function drawWrappedLines(doc, text, x, y, maxWidth, lineHeightIn, maxLines = 6)
 }
 
 /**
+ * One genuine ISO/IEC 18004 QR code as vector squares on a white tile of
+ * `size` inches (quiet zone included). Shared by the page QR badge and the
+ * per-entry QR codes on the New On Smarter.Poker pages.
+ */
+function drawVectorQrSquare(doc, url, x, y, size) {
+    setFill(doc, RGB.white);
+    doc.rect(x, y, size, size, 'F');
+
+    const qr = createIsoQrCode(url, { errorCorrectionLevel: 'M' });
+    const modCount = qr.modules.size;
+    const quiet = 3;
+    const totalMods = modCount + quiet * 2;
+    const cell = size / totalMods;
+
+    setFill(doc, RGB.obsidian);
+    for (let r = 0; r < modCount; r += 1) {
+        for (let c = 0; c < modCount; c += 1) {
+            if (qr.modules.get(r, c)) {
+                doc.rect(x + (c + quiet) * cell, y + (r + quiet) * cell, cell * 1.02, cell * 1.02, 'F');
+            }
+        }
+    }
+}
+
+/**
  * Draws a genuine ISO/IEC 18004 Reed-Solomon QR code directly as vector rectangles in jsPDF.
  */
 function drawVectorQrBadge(
@@ -357,23 +595,7 @@ function drawVectorQrBadge(
     const qrX = x + 0.08;
     const qrY = y + (height - qrBoxSize) / 2;
 
-    setFill(doc, RGB.white);
-    doc.rect(qrX, qrY, qrBoxSize, qrBoxSize, 'F');
-
-    const qr = createIsoQrCode(cleanUrl, { errorCorrectionLevel: 'M' });
-    const modCount = qr.modules.size;
-    const quiet = 3;
-    const totalMods = modCount + quiet * 2;
-    const cell = qrBoxSize / totalMods;
-
-    setFill(doc, RGB.obsidian);
-    for (let r = 0; r < modCount; r += 1) {
-        for (let c = 0; c < modCount; c += 1) {
-            if (qr.modules.get(r, c)) {
-                doc.rect(qrX + (c + quiet) * cell, qrY + (r + quiet) * cell, cell * 1.02, cell * 1.02, 'F');
-            }
-        }
-    }
+    drawVectorQrSquare(doc, cleanUrl, qrX, qrY, qrBoxSize);
 
     const textX = qrX + qrBoxSize + 0.14;
     const textMaxW = Math.max(1.5, width - (textX - x) - 0.12);
@@ -573,6 +795,68 @@ function renderFrontCoverPdfPage(doc, page, issueMeta, coverPhoto) {
         height: 0.84,
         darkSurface: true,
     });
+}
+
+/** The sponsor of a sold page (sponsorPlacements.mjs) as printable text, or ''. */
+export function pdfSponsorName(page) {
+    const s = page?.meta?.sponsor;
+    return s && typeof s === 'object' ? toPdfSafeText(s.name) : '';
+}
+
+/**
+ * A sold back cover: the sponsor's headline, copy and art, labelled as an
+ * advertisement, with its QR going to our tracked redirect. None of our own
+ * back-cover pillars print on it.
+ */
+function renderSponsoredBackCoverPdfPage(doc, page, photo = null) {
+    const sponsorName = pdfSponsorName(page);
+    setFill(doc, RGB.obsidian);
+    doc.rect(0, 0, PAGE_W, PAGE_H, 'F');
+
+    setStroke(doc, RGB.teal);
+    doc.setLineWidth(0.02);
+    doc.roundedRect(0.36, 0.36, PAGE_W - 0.72, PAGE_H - 0.72, 0.1, 0.1, 'S');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    setTextRgb(doc, RGB.teal);
+    doc.text(`ADVERTISEMENT | SPONSORED BY ${sponsorName.toUpperCase()}`, MARGIN_X + 0.12, 0.92);
+
+    doc.setFont('times', 'bold');
+    doc.setFontSize(22);
+    setTextRgb(doc, RGB.white);
+    let y = drawWrappedLines(doc, toPdfSafeText(page?.headline, sponsorName), MARGIN_X + 0.12, 1.34, CONTENT_W - 0.24, 0.32, 3);
+
+    if (photo) {
+        try {
+            drawPhotoCover(doc, photo, MARGIN_X + 0.12, y + 0.2, CONTENT_W - 0.24, 4.4);
+            y += 4.6;
+        } catch {
+            // Art that will not decode leaves the sponsor's words on their own.
+        }
+    }
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    setTextRgb(doc, RGB.slateMuted);
+    for (const para of Array.isArray(page?.paragraphs) ? page.paragraphs : []) {
+        y = drawWrappedLines(doc, toPdfSafeText(para), MARGIN_X + 0.12, y + 0.3, CONTENT_W - 0.24, 0.2, 6);
+    }
+
+    drawVectorQrBadge(doc, {
+        qrUrl: page?.qrUrl,
+        ctaLabel: page?.ctaLabel || 'Learn More',
+        x: MARGIN_X + 0.12,
+        y: PAGE_H - 1.75,
+        width: CONTENT_W - 0.24,
+        height: 0.86,
+        darkSurface: true,
+    });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    setTextRgb(doc, RGB.slateMuted);
+    doc.text(`${MAGAZINE_MASTHEAD} | ${toPdfSafeText(MAGAZINE_POSTAL_ADDRESS)}`, PAGE_W / 2, PAGE_H - 0.56, { align: 'center' });
 }
 
 function renderBackCoverPdfPage(doc, page, issueMeta) {
@@ -836,10 +1120,67 @@ function renderStandingsPdfPage(doc, page, issueMeta) {
         y += 0.44;
     });
 
+    // Player stories print only from the manifest's own granted stories, whole
+    // or not at all (a story is never cut off).
+    for (const story of magazinePlayerStoriesForPage(page, issueMeta?.playerStories)) {
+        y = drawPlayerStoryPdfBox(doc, story, y + 0.14);
+    }
+
     drawVectorQrBadge(doc, {
         qrUrl: page?.qrUrl || buildDefaultUrl(isKingsClub ? '/hub/club-arena/?join=25450' : '/hub/news'),
         ctaLabel: page?.ctaLabel || (isKingsClub ? 'Take A Seat In Kings Club 25450' : 'View Live POY Leaderboard'),
     });
+}
+
+/**
+ * A player story box: the label, the headline and the exact sentences the
+ * player agreed to. Drawn only when the whole box fits above the page QR
+ * badge; returns the next y (unchanged when nothing was drawn).
+ */
+function drawPlayerStoryPdfBox(doc, story, y) {
+    const innerW = CONTENT_W - 0.32;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.4);
+    const headLines = doc.splitTextToSize(toPdfSafeText(story?.headline), innerW);
+    doc.setFont('times', 'normal');
+    doc.setFontSize(9.4);
+    const body = (Array.isArray(story?.body) ? story.body : []).map((p) => toPdfSafeText(p)).filter(Boolean);
+    const bodyLines = body.map((p) => doc.splitTextToSize(p, innerW));
+    const headCount = Array.isArray(headLines) ? headLines.length : 1;
+    const bodyCount = bodyLines.reduce((n, l) => n + (Array.isArray(l) ? l.length : 1), 0);
+    if (!body.length || headCount > 3) return y;
+    const h = 0.34 + headCount * 0.17 + 0.06 + bodyCount * 0.155 + 0.12;
+    if (y + h > PAGE_H - 1.46) return y;
+
+    setFill(doc, RGB.paperSubtle);
+    setStroke(doc, RGB.tealInk);
+    doc.setLineWidth(0.012);
+    doc.roundedRect(MARGIN_X, y, CONTENT_W, h, 0.05, 0.05, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    setTextRgb(doc, RGB.tealInk);
+    doc.text(toPdfSafeText(story?.label, 'Player Story').toUpperCase(), MARGIN_X + 0.16, y + 0.24);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.4);
+    setTextRgb(doc, RGB.obsidian);
+    let ty = y + 0.43;
+    for (const line of Array.isArray(headLines) ? headLines : [headLines]) {
+        doc.text(String(line), MARGIN_X + 0.16, ty);
+        ty += 0.17;
+    }
+    doc.setFont('times', 'normal');
+    doc.setFontSize(9.4);
+    setTextRgb(doc, RGB.slateBody);
+    ty += 0.04;
+    for (const lines of bodyLines) {
+        for (const line of Array.isArray(lines) ? lines : [lines]) {
+            doc.text(String(line), MARGIN_X + 0.16, ty);
+            ty += 0.155;
+        }
+    }
+    return y + h;
 }
 
 function renderStrategyColumnPdfPage(doc, page, issueMeta) {
@@ -901,14 +1242,14 @@ function renderStrategyColumnPdfPage(doc, page, issueMeta) {
         doc.setFontSize(9);
         setTextRgb(doc, RGB.blue);
         doc.text(
-            `SOLVER LINE (${toPdfSafeText(spot.correctKey, 'A')}): ${toPdfSafeText(spot.solverFrequency || `${spot.solverPct || 68}% Preferred`)}`,
+            `${toPdfSafeText(spot.verdictLabel, 'Solver Line').toUpperCase()} (${toPdfSafeText(spot.correctKey, 'A')}): ${toPdfSafeText(spot.solverFrequency, `Option ${toPdfSafeText(spot.correctKey, 'A')}`)}`,
             MARGIN_X + 0.14,
             hEnd + 1.24
         );
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8.5);
         setTextRgb(doc, RGB.slateMuted);
-        drawWrappedLines(doc, toPdfSafeText(spot.evSummary), MARGIN_X + 0.14, hEnd + 1.44, CONTENT_W - 0.28, 0.14, 1);
+        drawWrappedLines(doc, toPdfSafeText(spot.writeup?.analysis?.[0] || spot.evSummary), MARGIN_X + 0.14, hEnd + 1.44, CONTENT_W - 0.28, 0.14, 1);
     } else if (Array.isArray(spot.options) && spot.options.length > 0) {
         const optLine = spot.options
             .slice(0, 3)
@@ -1295,8 +1636,10 @@ function drawBodyParagraphsToFit(doc, paragraphs, y, reserveIn = 0) {
 
 /** A photo band with its caption and credit under it. Returns the y below it. */
 function drawPagePhotoBand(doc, page, photo, y, heightIn, darkPage) {
-    drawPhotoCover(doc, photo, MARGIN_X, y, CONTENT_W, heightIn);
+    const drawn = drawPhotoCover(doc, photo, MARGIN_X, y, CONTENT_W, heightIn);
     let below = y + heightIn;
+    // House art in place of a photo carries no caption or outlet credit.
+    if (drawn === 'art') return below + 0.08;
     const caption = toPdfSafeText(page?.imageCaption);
     const credit = toPdfSafeText(page?.imageCredit);
     const line = [caption, credit ? `Photo: ${credit}` : ''].filter(Boolean).join(' ');
@@ -1321,8 +1664,12 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.2);
     setTextRgb(doc, isDarkSpread ? RGB.teal : RGB.tealInk);
-    const sectionLabel =
-        (kind === 'feature_spotlight' || kind === 'new_on_smarter_poker') && page?.kicker ? page.kicker : page?.department;
+    const sponsorName = pdfSponsorName(page);
+    const sectionLabel = sponsorName
+        ? 'Advertisement'
+        : (kind === 'feature_spotlight' || kind === 'new_on_smarter_poker') && page?.kicker
+          ? page.kicker
+          : page?.department;
     doc.text(toPdfSafeText(sectionLabel, MAGAZINE_MASTHEAD).toUpperCase(), MARGIN_X, 0.82);
 
     doc.setFont('times', 'bold');
@@ -1345,7 +1692,13 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
         y = drawWrappedLines(doc, page.subheadline, MARGIN_X, y + 0.06, CONTENT_W, 0.17, 3);
     }
 
-    if (page?.byline) {
+    if (sponsorName) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        setTextRgb(doc, isDarkSpread ? RGB.blue : RGB.blueInk);
+        doc.text(`SPONSORED BY ${sponsorName.toUpperCase()}`, MARGIN_X, y + 0.14);
+        y += 0.24;
+    } else if (page?.byline) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8.2);
         setTextRgb(doc, isDarkSpread ? RGB.blue : RGB.blueInk);
@@ -1371,12 +1724,22 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
     }
 
     if (items.length > 0 && paragraphs.length === 0) {
+        const featureLinks = isMagazineFeatureLinkKind(kind);
         for (const item of items.slice(0, 6)) {
             if (y > PAGE_H - 1.95) break;
             setFill(doc, isDarkSpread ? RGB.navyCard : RGB.paperCard);
             setStroke(doc, isDarkSpread ? RGB.navyBorder : RGB.paperBorder);
             doc.setLineWidth(0.008);
             doc.roundedRect(MARGIN_X, y, CONTENT_W, 1.02, 0.05, 0.05, 'FD');
+
+            // A New On Smarter.Poker entry prints its own QR code (0.62 in, never
+            // under 0.6 in) at the right of its card, with its short address under
+            // the text. Only a player page on smarter.poker gets one.
+            const itemQr = featureLinks ? magazineFeatureItemQrUrl(item) : '';
+            const textW = itemQr ? CONTENT_W - 0.24 - MAGAZINE_ITEM_QR_IN - 0.14 : CONTENT_W - 0.24;
+            if (itemQr) {
+                drawVectorQrSquare(doc, itemQr, MARGIN_X + CONTENT_W - 0.12 - MAGAZINE_ITEM_QR_IN, y + 0.2, MAGAZINE_ITEM_QR_IN);
+            }
 
             const badge = toPdfSafeText(
                 item?.category || item?.badge || item?.dates || [item?.city, item?.state].filter(Boolean).join(', ')
@@ -1395,7 +1758,7 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
                 item?.headline || item?.title || item?.venueName || item?.name,
                 'Smarter.Poker Highlight'
             );
-            const tEnd = drawWrappedLines(doc, itemTitle, MARGIN_X + 0.12, y + 0.43, CONTENT_W - 0.24, 0.17, 2);
+            const tEnd = drawWrappedLines(doc, itemTitle, MARGIN_X + 0.12, y + 0.43, textW, 0.17, 2);
 
             const bodyCopy = toPdfSafeText(
                 item?.summary || item?.description || item?.subheadline || item?.prizePoolLabel || ''
@@ -1404,7 +1767,15 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
                 doc.setFont('helvetica', 'normal');
                 doc.setFontSize(8.6);
                 setTextRgb(doc, isDarkSpread ? RGB.slateMuted : RGB.slateBody);
-                drawWrappedLines(doc, bodyCopy, MARGIN_X + 0.12, tEnd + 0.04, CONTENT_W - 0.24, 0.14, 2);
+                // With an address line under it, a two-line title leaves room for one line of copy.
+                const bodyLines = itemQr && tEnd > y + 0.62 ? 1 : 2;
+                drawWrappedLines(doc, bodyCopy, MARGIN_X + 0.12, tEnd + 0.04, textW, 0.14, bodyLines);
+            }
+            if (itemQr) {
+                doc.setFont('courier', 'normal');
+                doc.setFontSize(7.2);
+                setTextRgb(doc, isDarkSpread ? RGB.teal : RGB.tealInk);
+                doc.text(formatShortPdfPath(itemQr), MARGIN_X + 0.12, y + 0.94);
             }
             y += 1.12;
         }
@@ -1497,12 +1868,70 @@ function buildSynthesizedPagesWhenEmpty(normalized) {
 }
 
 /**
+ * Opens a press page: moves the drawing origin to the trim corner and records
+ * the PDF TrimBox and BleedBox printers read (in points, from the bottom left).
+ */
+function beginPressPage(doc, sheetH) {
+    const k = 72;
+    const info = typeof doc.getCurrentPageInfo === 'function' ? doc.getCurrentPageInfo() : null;
+    const ctx = info?.pageContext;
+    if (ctx) {
+        const o = PRESS_OFFSET_IN * k;
+        const b = (PRESS_OFFSET_IN - PRESS_BLEED_IN) * k;
+        ctx.trimBox = { bottomLeftX: o, bottomLeftY: o, topRightX: o + PAGE_W * k, topRightY: o + PAGE_H * k };
+        ctx.bleedBox = {
+            bottomLeftX: b,
+            bottomLeftY: b,
+            topRightX: b + (PAGE_W + 2 * PRESS_BLEED_IN) * k,
+            topRightY: b + (PAGE_H + 2 * PRESS_BLEED_IN) * k,
+        };
+    }
+    void sheetH;
+    doc.saveGraphicsState();
+    // jsPDF draws from the top of the larger sheet, so the trim sits PRESS_OFFSET_IN
+    // right and PRESS_OFFSET_IN down: x + o, and y - o in PDF (bottom-up) space.
+    doc.setCurrentTransformationMatrix(new doc.Matrix(1, 0, 0, 1, PRESS_OFFSET_IN * k, -PRESS_OFFSET_IN * k));
+}
+
+/**
+ * Closes a press page: back to sheet space, then crop marks at the four trim
+ * corners (registration black, outside the bleed) and a slug line naming the
+ * issue and page for the printer.
+ */
+function endPressPage(doc, { pageIndex, pageCount, normalized }) {
+    doc.restoreGraphicsState();
+    const o = PRESS_OFFSET_IN;
+    const gap = PRESS_BLEED_IN + 0.03;
+    const len = PRESS_SLUG_IN - 0.05;
+    doc.setDrawColor(1, 1, 1, 1); // registration: 100% of every ink
+    doc.setLineWidth(0.25 / 72);
+    const corners = [
+        [o, o, -1, -1],
+        [o + PAGE_W, o, 1, -1],
+        [o, o + PAGE_H, -1, 1],
+        [o + PAGE_W, o + PAGE_H, 1, 1],
+    ];
+    for (const [cx, cy, sx, sy] of corners) {
+        doc.line(cx + sx * gap, cy, cx + sx * (gap + len), cy);
+        doc.line(cx, cy + sy * gap, cx, cy + sy * (gap + len));
+    }
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.5);
+    doc.setTextColor(0, 0, 0, 1);
+    const label = toPdfSafeText(
+        `${MAGAZINE_MASTHEAD} ${formatPeriodLabel(normalized?.issuePeriod)} Issue ${normalized?.issueNumber || ''} . Page ${pageIndex + 1} Of ${pageCount} . Trim ${PAGE_W} x ${PAGE_H} in . Bleed ${PRESS_BLEED_IN} in`,
+        MAGAZINE_MASTHEAD
+    );
+    doc.text(label, o + 0.6, o + PAGE_H + PRESS_BLEED_IN + 0.12);
+}
+
+/**
  * Generates a commercial `8.375in x 10.875in` multi-page PDF Buffer (`%PDF-1.x`)
  * for a compiled `magazine_issues` manifest.
  */
 export async function buildMagazineIssuePdfBuffer(
     manifest = {},
-    { embedImages = true, fetchImpl = fetch } = {}
+    { embedImages = true, fetchImpl = fetch, press = false } = {}
 ) {
     const normalized = normalizeIssueManifest(manifest);
     const rawPages =
@@ -1530,13 +1959,41 @@ export async function buildMagazineIssuePdfBuffer(
         [pages[0]?.masterImageUrl, pages[0]?.imageUrl, normalized.coverImageUrl].filter(Boolean)
     );
 
+    // The press fonts are read before anything is drawn: a missing file stops
+    // the press build here, loudly (PRESS_FONTS_MISSING).
+    const pressFonts = press ? loadPressFontsBase64() : null;
     const { jsPDF } = await import('jspdf');
+    const sheetW = press ? PAGE_W + 2 * PRESS_OFFSET_IN : PAGE_W;
+    const sheetH = press ? PAGE_H + 2 * PRESS_OFFSET_IN : PAGE_H;
     const doc = new jsPDF({
         orientation: 'portrait',
         unit: 'in',
-        format: [PAGE_W, PAGE_H],
+        format: [sheetW, sheetH],
         compress: true,
+        // Press only: jsPDF otherwise writes all 14 standard (unembedded) font
+        // dictionaries into every file, used or not.
+        ...(press ? { putOnlyUsedFonts: true } : {}),
     });
+    if (press) {
+        doc.__smarterPress = true;
+        doc.__pressReport = [];
+        installPressFonts(doc, pressFonts);
+        // Vector colour goes to the printer as CMYK. (Photos stay RGB JPEG; the
+        // preflight report says so.)
+        for (const fn of ['setFillColor', 'setDrawColor', 'setTextColor']) {
+            const raw = doc[fn].bind(doc);
+            doc[fn] = (...a) => (a.length === 3 && a.every((n) => typeof n === 'number') ? raw(...rgbToCmyk(...a)) : raw(...a));
+        }
+        // Fills that touch a trim edge run out to the bleed edge.
+        const rawRect = doc.rect.bind(doc);
+        doc.rect = (x, y, w, h, style) => {
+            if (typeof style === 'string' && /F/i.test(style)) {
+                const [nx, ny, nw, nh] = extendBoxToBleed(x, y, w, h);
+                return rawRect(nx, ny, nw, nh, style);
+            }
+            return rawRect(x, y, w, h, style);
+        };
+    }
 
     doc.setProperties({
         title: toPdfSafeText(normalized.title, MAGAZINE_MASTHEAD),
@@ -1547,11 +2004,21 @@ export async function buildMagazineIssuePdfBuffer(
 
     pages.forEach((page, idx) => {
         if (idx > 0) {
-            doc.addPage([PAGE_W, PAGE_H], 'portrait');
+            doc.addPage([sheetW, sheetH], 'portrait');
+        }
+        if (press) {
+            beginPressPage(doc, sheetH);
+            doc.__pressPage = idx;
         }
         const kind = String(page?.kind || 'cover_feature');
         if (kind === 'front_cover' || idx === 0) {
-            renderFrontCoverPdfPage(doc, page, normalized, coverPhoto);
+            // The press cover is a cleared, sharp photo or our own art, never an empty box.
+            const pressCover = coverPhoto && pressPhotoCleared(page) ? coverPhoto : PRESS_HOUSE_ART;
+            renderFrontCoverPdfPage(doc, page, normalized, press ? pressCover : coverPhoto);
+        } else if (kind === 'back_cover' && pdfSponsorName(page)) {
+            const photoUrl = pdfPagePhotoUrl(page);
+            const photo = photoUrl ? pagePhotos.get(photoUrl) || null : null;
+            renderSponsoredBackCoverPdfPage(doc, page, press && photo && !pressPhotoCleared(page) ? PRESS_HOUSE_ART : photo);
         } else if (kind === 'back_cover') {
             renderBackCoverPdfPage(doc, page, normalized);
         } else if (kind === 'toc_left' || kind === 'toc_right') {
@@ -1570,10 +2037,40 @@ export async function buildMagazineIssuePdfBuffer(
             const photoUrl = pdfPagePhotoUrl(page);
             const photo = photoUrl && !printedPhotoUrls.has(photoUrl) ? pagePhotos.get(photoUrl) || null : null;
             if (photo) printedPhotoUrls.add(photoUrl);
-            renderItemsOrFeaturePdfPage(doc, page, normalized, photo);
+            renderItemsOrFeaturePdfPage(doc, page, normalized, press && photo && !pressPhotoCleared(page) ? PRESS_HOUSE_ART : photo);
         }
+        if (press) endPressPage(doc, { pageIndex: idx, pageCount: pages.length, normalized });
     });
 
     const arrayBuffer = doc.output('arraybuffer');
-    return Buffer.from(arrayBuffer);
+    const out = Buffer.from(arrayBuffer);
+    if (press) {
+        const fontsEmbedded = pdfFontsAllEmbedded(out);
+        const report = summarizePressReport(doc.__pressReport || [], { fontsEmbedded });
+        if (!fontsEmbedded) {
+            const err = new Error('Press PDF names a font that is not embedded; the press file is not sent out.');
+            err.code = 'PRESS_FONTS_MISSING';
+            err.pressReport = report;
+            throw err;
+        }
+        out.pressReport = report;
+    }
+    return out;
+}
+
+/** The press preflight: what printed as a photo, what became house art and why. Pure. */
+export function summarizePressReport(entries = [], { fontsEmbedded = false } = {}) {
+    const list = Array.isArray(entries) ? entries : [];
+    const count = (fn) => list.filter(fn).length;
+    return {
+        photos: count((e) => e.decision === 'photo'),
+        houseArt: count((e) => e.decision === 'house_art'),
+        heldForRights: count((e) => e.decision === 'house_art' && e.reason === 'rights'),
+        heldForResolution: count((e) => e.decision === 'house_art' && e.reason === 'resolution'),
+        minDpi: PRESS_MIN_DPI,
+        vectorColor: 'cmyk',
+        photoColor: 'rgb',
+        fontsEmbedded: fontsEmbedded === true,
+        pages: list,
+    };
 }

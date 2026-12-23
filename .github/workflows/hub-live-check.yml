@@ -1,0 +1,108 @@
+# Every four hours, opens the World Hub signed in as an isolated ordinary player
+# (vip-menu@probe.smarter.poker, which has no password), on a phone and a desktop:
+# the player's own games and one tap into the club, search, views, the tour,
+# the switches' access rule, and whether every tutorial still matches the page
+# it teaches. e2e/hub-live.spec.ts aborts every write it knows; it never joins,
+# registers, buys or spends a first visit.
+#
+# A failure opens (or updates) one GitHub issue labelled hub-live, which
+# Production Alerts intake reads; the next passing run closes it. It never
+# deploys, retries or repairs. Same shape as home-games-live-check.yml.
+name: Hub Live Check
+
+on:
+  # Not on every deployment: production ships dozens of times a day and this
+  # takes minutes of a hosted runner. Four hours bounds how long a break hides.
+  schedule:
+    - cron: '41 2,6,10,14,18,22 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: hub-live-check
+  cancel-in-progress: false
+
+jobs:
+  live:
+    name: Open The Hub As A Signed-In Player
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.12.0'
+          cache: npm
+
+      - name: Restore locked dependencies
+        id: nm-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install locked dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts
+
+      - run: npx playwright install --with-deps chromium
+
+      # This step alone holds the service credential. It signs in without a
+      # password and hands the browser step one session, nothing else.
+      - name: Mint a session for the isolated player
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/vip-menu-qa-identity.mjs mint-session "$RUNNER_TEMP/hub-live-session.json"
+
+      - name: Check the published World Hub as that player
+        run: npx playwright test --config=playwright.hub-live.config.ts
+        env:
+          HUB_LIVE_SESSION_FILE: ${{ runner.temp }}/hub-live-session.json
+
+      - name: Forget the session
+        if: always()
+        run: rm -f "$RUNNER_TEMP/hub-live-session.json"
+
+      - name: Keep the report, never the session
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: hub-live-${{ github.run_id }}
+          path: test-results/hub-live/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Raise or update the Hub alert
+        if: failure() && github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create hub-live --color B60205 --description "The signed-in World Hub check is failing" 2>/dev/null || true
+          reason=$(node scripts/ci/hub-live-reason.mjs test-results/hub-live/report.json)
+          title="World Hub Live Check Is Failing"
+          printf '## World Hub Signed-In Live Check Failed\n\n%s\n\nEach Hub feature can be turned off at /admin/hub-navigation while it is fixed.\n\nRun: %s\n' "$reason" "$RUN_URL" > "$RUNNER_TEMP/issue-body.md"
+          open=$(gh issue list --label hub-live --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue edit "$open" --title "$title" --body-file "$RUNNER_TEMP/issue-body.md"
+          else
+            gh issue create --title "$title" --label hub-live --body-file "$RUNNER_TEMP/issue-body.md"
+          fi
+
+      - name: Close the Hub alert after a passing run
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for n in $(gh issue list --label hub-live --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The World Hub live check passes again: $RUN_URL"
+          done

@@ -8,7 +8,7 @@
  * cookies + Lead Ads CRM lead_id lookup, and deduplicates atomically per user.
  */
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sendCompleteRegistration } from '../../../src/lib/meta/conversionsApi.mjs';
+import { sendCompleteRegistration, sendMetaCrmConversion } from '../../../src/lib/meta/conversionsApi.mjs';
 import {
   claimMetaConversionReceipt,
   enrichCapiUserData,
@@ -95,6 +95,45 @@ export default async function handler(req, res) {
       eventName: 'CompleteRegistration',
       dedupeKey: 'once',
     });
+  }
+
+  // Parallel Meta Conversions API for CRM (`action_source: 'system_generated'`):
+  // notifies Meta Leads Center / Conversion Leads that this Instant Form lead
+  // completed Smarter.Poker signup (QualifiedLead). Idempotent per user via
+  // existing `meta_conversion_receipts` PK `(user_id, 'CompleteRegistration', 'crm_qualified')`.
+  if (supabase && leadId && /^[0-9]{6,32}$/.test(String(leadId).trim())) {
+    try {
+      const crmEventId = `crm_qual_${String(leadId).trim()}`;
+      const crmClaim = await claimMetaConversionReceipt(supabase, {
+        userId: caller.userId,
+        eventName: 'CompleteRegistration',
+        dedupeKey: 'crm_qualified',
+        eventId: crmEventId,
+        leadId: String(leadId).trim(),
+      });
+      if (!crmClaim.duplicate) {
+        const crmRes = await sendMetaCrmConversion({
+          stage: 'QualifiedLead',
+          leadId: String(leadId).trim(),
+          eventId: crmClaim.existingEventId || crmEventId,
+          userId: caller.userId,
+          email: caller.email,
+          firstName: enriched.firstName,
+          lastName: enriched.lastName,
+          city: enriched.city,
+          state: enriched.state,
+          country: enriched.country,
+          phone: enriched.phone,
+        });
+        if (crmRes?.sent === true) {
+          await markMetaConversionReceiptSent(supabase, {
+            userId: caller.userId,
+            eventName: 'CompleteRegistration',
+            dedupeKey: 'crm_qualified',
+          });
+        }
+      }
+    } catch { /* non-blocking CRM Conversion Leads feedback */ }
   }
 
   // Non-blocking fallback for email/OTP club-invited signups: if the player

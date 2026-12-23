@@ -32,6 +32,7 @@ import {
     applyVipPromoAward,
     canCoalesceSettledVipWebhookBurst,
     extractPaidNonVipStripeCheckout,
+    isDisputeFavorableClosure,
     isPaidStripeCheckoutAlreadySettled,
     isPlatformFreezeVipDeferral,
     isVipInvoiceAlreadySettled,
@@ -338,11 +339,11 @@ export default async function handler(req, res) {
               }
           } else switch (event.type) {
               case 'checkout.session.completed':
-                  await handleCheckoutCompleted(event.data.object);
+                  await handleCheckoutCompleted(event.data.object, event.id);
                   break;
 
               case 'checkout.session.async_payment_succeeded':
-                  await handleCheckoutCompleted(event.data.object);
+                  await handleCheckoutCompleted(event.data.object, event.id);
                   break;
 
               case 'checkout.session.async_payment_failed':
@@ -376,7 +377,7 @@ export default async function handler(req, res) {
                       && stripeObjectId(event.data.object.customer) === stripeObjectId(current.customer)
                       && vipPaymentModeMatches(event.data.object, current)) {
                       verifiedPayment = { invoice: current, metadata: outcome.subscription.metadata };
-                      await settleProjectedVipRewards(outcome, current);
+                      await settleProjectedVipRewards(outcome, current, event.id);
                   }
                   break;
               }
@@ -396,9 +397,27 @@ export default async function handler(req, res) {
                               eventId: event.id,
                           });
                       }
+                      const rawInv = event.data?.object;
+                      if (coalescedInv.userId && Number(rawInv?.amount_paid || 0) > 0) {
+                          const dedupeId = coalescedInv.invoiceId || coalescedInv.subscriptionId;
+                          await emitStripeMetaConversion({
+                              eventName: 'Purchase',
+                              dedupeKey: dedupeId,
+                              eventId: `stripe_inv_${dedupeId}`,
+                              userId: coalescedInv.userId,
+                              email: rawInv?.customer_email,
+                              value: Number(rawInv.amount_paid) / 100,
+                              currency: rawInv?.currency || 'USD',
+                              customData: {
+                                  content_type: 'subscription_invoice',
+                                  billing_reason: rawInv?.billing_reason || 'subscription',
+                                  tier: coalescedInv.tier || 'vip',
+                              },
+                          });
+                      }
                       break;
                   }
-                  await handleInvoicePaymentSucceeded(event.data.object);
+                  await handleInvoicePaymentSucceeded(event.data.object, event.id);
                   break;
               }
 
@@ -542,15 +561,16 @@ async function alertPaidVipFailure(event, stage, verifiedPayment = null) {
     }
 }
 
-async function handleCheckoutCompleted(session) {
+async function handleCheckoutCompleted(session, eventId = null) {
     const { id, customer, metadata, mode } = session;
     if (await settleVipGift(getSupabase(), session)) {
-        if (typeof resolvePaidStripeCheckoutAlerts === 'function') {
+        if (mode === 'payment' && session.payment_status === 'paid' && typeof resolvePaidStripeCheckoutAlerts === 'function') {
             await resolvePaidStripeCheckoutAlerts({
                 checkoutKeys: [
                     ...(metadata?.gift_id ? [`vip_gift:${metadata.gift_id}`] : []),
                     ...(id ? [`session:${id}`] : []),
                 ],
+                eventId,
             });
         }
         return;
@@ -850,7 +870,7 @@ async function handleCheckoutCompleted(session) {
                 && stripeObjectId(session.customer) === stripeObjectId(initial.customer)
                 && session.currency === initial.currency && session.amount_total === initial.amount_paid
                 && vipPaymentModeMatches(session, initial)) {
-                await settleProjectedVipRewards(subOutcome, initial);
+                await settleProjectedVipRewards(subOutcome, initial, eventId);
             }
             if (subOutcome?.projected && (subOutcome.status === 'trialing' || subOutcome.status === 'active')) {
                 await emitStripeMetaConversion({
@@ -1908,11 +1928,12 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
 }
 
 async function handleInvoicePaymentSucceeded(eventInvoice) {
+    const eventId = arguments.length > 1 ? arguments[1] : null;
     const subscriptionId = eventInvoiceSubscriptionId(eventInvoice);
     if (subscriptionId) {
         const invoice = await pinnedEventInvoice(eventInvoice);
         const outcome = await handleStripeSubscriptionEvent(subscriptionId, { triggerInvoice: invoice });
-        await settleProjectedVipRewards(outcome, invoice);
+        await settleProjectedVipRewards(outcome, invoice, eventId);
         if (outcome?.projected && outcome.userId && Number(invoice?.amount_paid || 0) > 0) {
             await emitStripeMetaConversion({
                 eventName: 'Purchase',
@@ -1935,13 +1956,19 @@ async function handleInvoicePaymentSucceeded(eventInvoice) {
 // A paid Checkout, current subscription update or invoice can arrive first.
 // All use the same locked, invoice-bound payment writer and notice identities.
 // Never acknowledge a failed settlement as a successfully handled event.
-async function settleProjectedVipRewards(outcome, invoice) {
+async function settleProjectedVipRewards(outcome, invoice, eventId = null) {
     const promo = await applyVipPromoAward(getSupabase(), outcome, invoice);
     if (promo.kind) {
         console.info(`[stripe-webhook] VIP ${promo.kind} promo for ${outcome.userId}: ${promo.status}`);
-        if (typeof resolvePaidVipWebhookAlerts === 'function') {
-            await resolvePaidVipWebhookAlerts({ invoiceId: stripeObjectId(invoice) });
-        }
+    }
+    if (outcome?.projected === true
+        && outcome.status === 'active'
+        && promo?.status !== 'payment_reversed'
+        && typeof resolvePaidVipWebhookAlerts === 'function') {
+        await resolvePaidVipWebhookAlerts({
+            invoiceId: stripeObjectId(invoice),
+            eventId,
+        });
     }
     await sendVipLifecycleNotice(outcome, () => buildVipIntroConfirmationNotice({
         subscription: outcome.subscription,
@@ -2253,8 +2280,11 @@ async function emitStripeDisputeAlert({
         const currency = String(dispute?.currency || 'usd').toLowerCase().slice(0, 10);
         const reason = String(dispute?.reason || 'unknown').slice(0, 80);
         const status = String(dispute?.status || 'unknown').slice(0, 40);
-        const review = correlation === 'vip_subscription' && ['won', 'warning_closed', 'prevented'].includes(status);
-        const severity = !review && eventType === 'charge.dispute.closed' && status === 'won' ? 'info' : 'critical';
+        const favorable = typeof isDisputeFavorableClosure === 'function'
+            ? isDisputeFavorableClosure(status)
+            : ['won', 'warning_closed', 'prevented'].includes(status);
+        const review = correlation === 'vip_subscription' && favorable;
+        const severity = !review && eventType === 'charge.dispute.closed' && favorable ? 'info' : 'critical';
         const alertname = review ? 'StripeVipDisputeReview' : eventType === 'charge.dispute.created'
             ? 'StripeChargeDisputeCreated'
             : 'StripeChargeDisputeUpdated';
@@ -2313,8 +2343,13 @@ async function handleDispute(dispute, eventType) {
     if (!purchaseId) {
         const lifetimePurchaseId = await correlateLifetimePurchase(paymentIntent);
         if (lifetimePurchaseId) {
+            const favorableLifetime = typeof isDisputeFavorableClosure === 'function'
+                ? isDisputeFavorableClosure(dispute?.status)
+                : ['won', 'warning_closed', 'prevented'].includes(String(dispute?.status || ''));
             const eventName = eventType === 'charge.dispute.closed'
-                ? `dispute_closed_${dispute?.status === 'won' ? 'won' : 'lost'}`
+                ? (favorableLifetime && dispute?.status !== 'won'
+                    ? 'dispute_closed_won'
+                    : `dispute_closed_${dispute?.status === 'won' ? 'won' : 'lost'}`)
                 : eventType === 'charge.dispute.created'
                     ? 'dispute_created'
                     : 'dispute_funds_withdrawn';
@@ -2366,8 +2401,13 @@ async function handleDispute(dispute, eventType) {
     // event name so won and lost are separate rows under the idempotency key.
     // Anything that is not explicitly 'won' is treated as lost, which leaves the
     // reversal standing: the safe direction.
+    const favorableDiamond = typeof isDisputeFavorableClosure === 'function'
+        ? isDisputeFavorableClosure(dispute?.status)
+        : ['won', 'warning_closed', 'prevented'].includes(String(dispute?.status || ''));
     const eventName = eventType === 'charge.dispute.closed'
-        ? `charge.dispute.closed:${dispute?.status === 'won' ? 'won' : 'lost'}`
+        ? (favorableDiamond && dispute?.status !== 'won'
+            ? 'charge.dispute.closed:won'
+            : `charge.dispute.closed:${dispute?.status === 'won' ? 'won' : 'lost'}`)
         : eventType;
 
     const rawAmount = Number(dispute?.amount);

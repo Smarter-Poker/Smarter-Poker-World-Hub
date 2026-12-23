@@ -177,13 +177,13 @@ test('the installed concept auth transport aborts before dispatch and closes eve
   assert.doesNotMatch(JSON.stringify(report), /secret|token=|apikey=/);
 });
 
-test('concept network scope is installed before login and gameplay without changing other suites', () => {
+test('concept network scope is installed before sign-in and gameplay without changing other suites', () => {
   const auth = read('e2e/00-auth.setup.ts');
   const spec = read('e2e/training-pushfold-live.spec.ts');
   assert.match(auth, /import \{ installTrainingConceptNetworkGuard \} from '\.\/fixtures\/trainingPushfoldLiveGuard\.mjs'/);
   assert.doesNotMatch(auth, /import\('\.\/fixtures\/trainingPushfoldLiveGuard\.mjs'\)/, 'Playwright must load the mjs guard through its static transform boundary');
   const install = auth.indexOf('installTrainingConceptNetworkGuard(page.context(), { authOnly: true })');
-  assert.ok(install > 0 && install < auth.indexOf("page.goto('/login')"), 'auth must be guarded before navigation');
+  assert.ok(install > 0 && install < auth.indexOf('await openHubSignedIn(page'), 'auth must be guarded before navigation');
   assert.match(auth, /process\.env\.TRAINING_CONCEPTS_ONLY === '1'\s*\?/);
   assert.match(auth, /trainingConceptNetwork\.blockedSpend[\s\S]*?toEqual\(\[\]\)/);
   assert.match(auth, /trainingConceptNetwork\.blockedOutsideWrites[\s\S]*?toEqual\(\[\]\)/);
