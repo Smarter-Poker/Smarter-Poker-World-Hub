@@ -39,8 +39,8 @@ test('buyer guides do not call our own ranking independent, and the page says wh
 });
 
 test('video calling is called video calls, never FaceTime', () => {
-  const files = [...walk('pages'), ...walk('src'), 'public/llms.txt', 'public/llms-full.txt'];
-  const hits = files.filter((f) => !f.includes('field-guides') && /face ?time/i.test(read(f)));
+  const files = ['src/content/field-guides/bundle.json', ...walk('pages'), ...walk('src'), 'public/llms.txt', 'public/llms-full.txt'];
+  const hits = files.filter((f) => /face ?time/i.test(read(f)));
   assert.deepEqual(hits, []);
 });
 
