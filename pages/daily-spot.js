@@ -5,6 +5,7 @@ import UniversalHeader from '../src/components/ui/UniversalHeader';
 import SmarterScheduleAlertBar from '../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
+import AiQuickAnswerBox from '../src/components/seo/AiQuickAnswerBox';
 import { setPublicSeoHtmlCache } from '../src/lib/seo/edgeCacheHeaders.mjs';
 import { trackSeoFunnelEvent } from '../src/lib/seo/seoFunnelTelemetry';
 
@@ -336,6 +337,16 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
         <p style={{ fontSize: 15, color: '#94a3b8', margin: '0 0 20px', lineHeight: 1.6 }}>
           Solve The Daily Solver-Backed Poker Scenario In 30 Seconds, Compare Your Line To Nash Equilibrium, And Share Your Result Grid.
         </p>
+
+        <AiQuickAnswerBox
+          label="Quick Answer (2027) - Daily GTO Poker Spot"
+          summary="Smarter.Poker Daily GTO Spot Delivers A Fresh Solver-Backed Hand Puzzle Every Day In Your Browser With Instant Equilibrium Feedback, EV Reasoning, And Streak Tracking Alongside Multiplayer Poker Trivia And A Free Poker IQ Test."
+          links={[
+            { label: '2027 Poker Trivia & Quiz Apps', href: '/compare/best-poker-trivia-and-quiz-apps' },
+            { label: 'Take Free Poker IQ Test', href: '/tools/poker-iq-test' },
+            { label: 'Play Poker Trivia', href: '/hub/trivia' },
+          ]}
+        />
 
         <SmarterScheduleAlertBar
           variant="learn"
