@@ -1,10 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { openQuickSignup } from './quickSignup';
-import { VENUE_COUNT_LABEL } from '../../lib/venueCount.mjs';
 import { getAiWelcomeContext } from '../../lib/seo/seoExperiment';
+import {
+  announceGuestOfferAction,
+  dismissGuestOffers,
+  getActiveGuestOffer,
+  getGuestOfferSpot,
+  getGuestOfferSpotlight,
+  guestOfferForPath,
+  isGuestOfferCheckoutRoute,
+  readGuestOffersDismissed,
+  setGuestOfferReady,
+  subscribeGuestOffers,
+} from '../../lib/seo/guestOffers.mjs';
 
 const SmarterGoogleOneTap = dynamic(() => import('./SmarterGoogleOneTap'), {
   ssr: false,
@@ -14,36 +25,24 @@ const ReturningGuestSyncPill = dynamic(() => import('./ReturningGuestSyncPill'),
   ssr: false,
 });
 
-export const GUEST_BAR_DISMISSED_KEY = 'sp_guest_conversion_bar_dismissed_v1';
+const serverNull = () => null;
 
-function guestBarCopyForPath(path) {
-  if (path.startsWith('/tools')) {
-    return 'Save Custom Ranges, Compare Villain Equity & Try 107 GTO Drills';
+/** Opens the signup sheet for the offer on screen, saving the calculator's hand first. */
+export function acceptGuestOffer({ offer, spot, currentPath, unlockKey, source, title, eyebrow }) {
+  announceGuestOfferAction('clicked');
+  if (spot) {
+    import('./SmarterCalculatorSaveBar')
+      .then((m) => m.persistCalculatorSpotToGuestStorage(spot))
+      .catch(() => {});
   }
-  if (path.startsWith('/learn')) {
-    return 'Unlock Full Multi-Position Solver Matrices & Save Guides To Your Study Deck';
-  }
-  if (path.startsWith('/daily-tournaments')) {
-    return 'Save Favorite Poker Rooms, Sync Nightly Schedules & Get Guarantee Alerts Free';
-  }
-  if (path.startsWith('/poker-series/2027')) {
-    return 'Get Instant Alerts When Official 2027 Dates & Structure PDFs Drop Free';
-  }
-  if (
-    path.startsWith('/hub/venues') ||
-    path.startsWith('/hub/series') ||
-    path.startsWith('/hub/poker-near-me') ||
-    path.startsWith('/poker-rooms')
-  ) {
-    return `Save Favorite Rooms, Track Series Schedules & Follow ${VENUE_COUNT_LABEL} Poker Rooms`;
-  }
-  if (path.startsWith('/hub/video-library')) {
-    return 'Bookmark Key Hands, Follow Pro Channels & Drill Video Spots Free';
-  }
-  if (path.startsWith('/hub/training')) {
-    return 'Track Your GTO Accuracy, Leak Score & Daily Streaks With A Free Account';
-  }
-  return `Unlock Full GTO Tools, ${VENUE_COUNT_LABEL} Poker Rooms & Free Bankroll Tracking`;
+  openQuickSignup({
+    unlockKey,
+    eyebrow: eyebrow || 'Free Smarter.Poker Account',
+    title: title || offer.line,
+    subtitle: 'Free To Join. Verify Your Phone For 500 Free Diamonds.',
+    redirectPath: spot?.redirectPath || offer.redirectPath || currentPath,
+    source,
+  });
 }
 
 function normalizePath(rawPath) {
@@ -103,15 +102,6 @@ function hasStoredAuthSession() {
     return false;
   }
   return false;
-}
-
-function readDismissed() {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.sessionStorage?.getItem(GUEST_BAR_DISMISSED_KEY) === '1';
-  } catch (_) {
-    return false;
-  }
 }
 
 const STATIC_HEADER_PREFIXES = [
@@ -186,18 +176,30 @@ export default function GuestConversionBar() {
   const [dismissed, setDismissed] = useState(false);
   const [detectedHeader, setDetectedHeader] = useState(false);
   const [aiWelcome, setAiWelcome] = useState(null);
+  const active = useSyncExternalStore(subscribeGuestOffers, getActiveGuestOffer, serverNull);
+  const spotlight = useSyncExternalStore(subscribeGuestOffers, getGuestOfferSpotlight, serverNull);
+  const spot = useSyncExternalStore(subscribeGuestOffers, getGuestOfferSpot, serverNull);
 
   const rawPath = router?.asPath || router?.pathname || '/';
   const currentPath = normalizePath(rawPath);
   const routeHidden =
     isEmbedRequest(rawPath, router?.query) ||
     isGuestBarHiddenRoute(currentPath) ||
-    isGuestBarHiddenRoute(router?.pathname || '/');
+    isGuestBarHiddenRoute(router?.pathname || '/') ||
+    isGuestOfferCheckoutRoute(currentPath);
+  const barReady = !routeHidden && !signedIn && !dismissed;
+
+  // Tell the coordinator the bar is on this page. It is on screen unless a
+  // surface with priority takes over, and then this bar steps aside.
+  useEffect(() => {
+    setGuestOfferReady('guest-bar', barReady);
+    return () => setGuestOfferReady('guest-bar', false);
+  }, [barReady]);
 
   useEffect(() => {
     const syncState = () => {
       setSignedIn(hasStoredAuthSession());
-      setDismissed(readDismissed());
+      setDismissed(readGuestOffersDismissed());
       setAiWelcome(getAiWelcomeContext());
       if (typeof document !== 'undefined') {
         setDetectedHeader(Boolean(document.querySelector('.approved-global-header')));
@@ -206,7 +208,11 @@ export default function GuestConversionBar() {
     syncState();
     const timer = window.setTimeout(syncState, 250);
     window.addEventListener('storage', syncState);
+    // Closing the phone bar or the returning-visitor row closes this one too.
+    const syncDismissed = () => setDismissed(readGuestOffersDismissed());
+    const unsubscribe = subscribeGuestOffers(syncDismissed);
     return () => {
+      unsubscribe();
       window.clearTimeout(timer);
       window.removeEventListener('storage', syncState);
     };
@@ -223,7 +229,9 @@ export default function GuestConversionBar() {
         );
       }
       const oneTapPlan = shouldMountGoogleOneTapOnHiddenRoute(rawPath, router?.query);
-      if (oneTapPlan.mount) {
+      // On a sign-in page One Tap is a way to sign in, not an offer, so a
+      // dismissal elsewhere does not remove it.
+      if (oneTapPlan.mount && (oneTapPlan.authFast || !dismissed)) {
         return (
           <SmarterGoogleOneTap
             currentPath={oneTapPlan.authFast ? rawPath : currentPath}
@@ -236,44 +244,45 @@ export default function GuestConversionBar() {
     return null;
   }
 
-  const encodedRedirect = encodeURIComponent(currentPath);
-  const signupHref = `/auth/signup?redirect=${encodedRedirect}&src=guest-bar`;
-  const loginHref = `/auth/login?redirect=${encodedRedirect}`;
+  const offer = guestOfferForPath(currentPath, spot);
+  const landing = spot?.redirectPath || offer.redirectPath || currentPath;
+  const signupHref = `/auth/signup?redirect=${encodeURIComponent(landing)}&src=guest-bar`;
+  const loginHref = `/auth/login?redirect=${encodeURIComponent(currentPath)}`;
   const belowHeader = routeMountsApprovedHeader(currentPath) || detectedHeader;
+  // The phone bar is on screen: this one scrolls away with the page instead of
+  // sticking, so a phone never shows both. Same box in flow, so nothing moves.
+  const yielded = active === 'mobile-sticky';
+  const showReturning = active === 'returning-guest';
 
   const handleDismiss = () => {
-    try {
-      window.sessionStorage?.setItem(GUEST_BAR_DISMISSED_KEY, '1');
-      window.dispatchEvent(new CustomEvent('sp:guest-bar-dismissed'));
-    } catch (_) {
-      /* ignore storage restrictions */
-    }
+    dismissGuestOffers();
     setDismissed(true);
   };
 
-  const contextualCopy = aiWelcome
+  const contextualCopy = aiWelcome && offer.id === 'default'
     ? `From ${aiWelcome.label}? Run Live GTO Solvers & Save Ranges Free`
-    : guestBarCopyForPath(currentPath);
+    : offer.line;
 
   const handleSignupClick = (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
-    openQuickSignup({
-      unlockKey: 'guest-bar',
-      eyebrow: 'Free Smarter.Poker Account',
-      title: 'Create Your Free Smarter.Poker Account',
-      subtitle: contextualCopy,
-      redirectPath: currentPath,
-      source: 'guest-bar',
+    acceptGuestOffer({
+      offer,
+      spot,
+      currentPath,
+      title: contextualCopy,
+      unlockKey: spotlight ? offer.unlockKey : 'guest-bar',
+      source: spotlight ? `engaged-prompt-${spotlight}` : 'guest-bar',
     });
   };
 
   return (
     <aside
-      className={`sd-guest-bar${belowHeader ? ' sd-guest-bar--below-header' : ''}`}
+      className={`sd-guest-bar${belowHeader ? ' sd-guest-bar--below-header' : ''}${yielded ? ' sd-guest-bar--yielded' : ''}${spotlight ? ' sd-guest-bar--spotlight' : ''}`}
       aria-label="Free Smarter.Poker Account Bar"
       data-testid="guest-conversion-bar"
     >
+      {!showReturning ? (
       <div className="sd-guest-bar__inner">
         <div className="sd-guest-bar__copy">
           <span className="sd-guest-bar__brand">SMARTER.POKER</span>
@@ -285,14 +294,14 @@ export default function GuestConversionBar() {
           </span>
           {!aiWelcome ? (
             <span className="sd-guest-bar__vip" data-testid="guest-bar-vip-hook">
-              + 500 Free Diamonds
+              + 500 Free Diamonds On Phone Verify
             </span>
           ) : null}
         </div>
 
         <div className="sd-guest-bar__actions">
-          <a href={signupHref} rel="nofollow" onClick={handleSignupClick} className="sd-guest-bar__signup">
-            {aiWelcome ? 'Run Solvers Free' : 'Sign Up Free + 500 Diamonds'}
+          <a href={signupHref} rel="nofollow" onClick={handleSignupClick} className="sd-guest-bar__signup" data-testid={spotlight ? 'engaged-conversion-prompt' : 'guest-bar-signup'}>
+            {offer.cta}
           </a>
           <Link href={loginHref} rel="nofollow" prefetch={false} className="sd-guest-bar__login">
             Sign In
@@ -308,9 +317,9 @@ export default function GuestConversionBar() {
           </button>
         </div>
       </div>
+      ) : null}
 
-      <ReturningGuestSyncPill currentPath={currentPath} signedIn={signedIn} />
-      <SmarterGoogleOneTap currentPath={currentPath} signedIn={signedIn} />
+      <ReturningGuestSyncPill currentPath={currentPath} signedIn={signedIn} active={showReturning} />
       <style jsx>{`
         .sd-guest-bar {
           position: sticky;
@@ -337,6 +346,15 @@ export default function GuestConversionBar() {
             var(--sp-hub-header-reserve, 68px)
           );
           padding-top: 0;
+        }
+
+        .sd-guest-bar--yielded {
+          position: static;
+        }
+
+        .sd-guest-bar--spotlight {
+          border-bottom-color: #86daff;
+          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.58), 0 0 16px rgba(45, 157, 255, 0.45);
         }
 
         :global(body:has(.sd-guest-bar--below-header) .approved-global-header__clearance) {

@@ -46,9 +46,9 @@ test('venueLastmod prefers verification, then scrape, then update time, and reje
 
 test('venue entries carry their own lastmod and state and city entries carry the newest venue', () => {
   const urls = buildPokerVenueSitemapUrls([
-    { id: 'a', name: 'Lodge', state: 'TX', city: 'Austin', last_verified_at: '2026-09-02T00:00:00Z' },
-    { id: 'b', name: 'Bullets', state: 'TX', city: 'Austin', last_scraped_at: '2026-09-05T00:00:00Z' },
-    { id: 'c', name: 'Quiet Room', state: 'TX', city: 'Dallas' },
+    { id: 'a', name: 'Lodge', state: 'TX', city: 'Austin', games_offered: ['NLH'], last_verified_at: '2026-09-02T00:00:00Z' },
+    { id: 'b', name: 'Bullets', state: 'TX', city: 'Austin', games_offered: ['NLH'], last_scraped_at: '2026-09-05T00:00:00Z' },
+    { id: 'c', name: 'Quiet Room', state: 'TX', city: 'Dallas', games_offered: ['NLH'] },
   ]);
   const byPath = Object.fromEntries(urls.map((u) => [u.path, u]));
   assert.equal(byPath['/hub/venues/a'].lastmod, '2026-09-02T00:00:00.000Z');
@@ -61,8 +61,8 @@ test('venue entries carry their own lastmod and state and city entries carry the
 
 test('the route set is unchanged by the lastmod work', () => {
   const urls = buildPokerVenueSitemapUrls([
-    { id: 'a', name: 'Lodge', state: 'TX', city: 'Austin' },
-    { id: 'a', name: 'Lodge', state: 'TX', city: 'Austin' },
+    { id: 'a', name: 'Lodge', state: 'TX', city: 'Austin', games_offered: ['NLH'] },
+    { id: 'a', name: 'Lodge', state: 'TX', city: 'Austin', games_offered: ['NLH'] },
   ]);
   assert.deepEqual(
     urls.map((u) => u.path),

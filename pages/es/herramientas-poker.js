@@ -68,7 +68,8 @@ const CORE_TOOLS = [
 ];
 
 const FEATURED_GUIDES = [
-  { label: 'Calculadora Clasica De Probabilidades Y Pot Odds', href: `/tools/poker-odds-calculator${SRC_TAG}` },
+  { label: 'Calculadora De Probabilidades De Póker', href: '/es/calculadora-de-probabilidades-de-poker' },
+  { label: 'Registro De Propinas Para Dealers', href: '/es/registro-de-propinas-para-dealers' },
   { label: 'Calculadora De Bounties PKO Y Mystery Bounty', href: `/tools/bounty-calculator${SRC_TAG}` },
   { label: 'Calculadora De Outs Y Wraps Para Omaha PLO', href: `/tools/plo-outs-calculator${SRC_TAG}` },
   { label: 'Tabla Push/Fold 10BB Desde Boton (Equilibrio Nash)', href: `/tools/push-fold/10bb-btn-push-fold${SRC_TAG}` },

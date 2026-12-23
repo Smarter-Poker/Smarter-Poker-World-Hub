@@ -25,7 +25,6 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
-import SmarterReturningVisitorBar from '../../src/components/seo/SmarterReturningVisitorBar';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
@@ -445,10 +444,6 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
         </div>
 
         <div style={{ margin: '24px 0' }}>
-          <SmarterReturningVisitorBar
-            context="poker-rooms-hub"
-            redirectPath="/poker-rooms"
-          />
           <SmarterGeoNearYouStrip mode="poker-rooms" />
           <SmarterScheduleAlertBar
             variant="map"

@@ -6,6 +6,7 @@ import CitationBacklinkBox from '../seo/CitationBacklinkBox';
 import SmarterConversionCta from '../seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../seo/SmarterScheduleAlertBar';
+import { hreflangPair } from '../../lib/seo/spanishPairs.mjs';
 import PageOneGaps from '../seo/PageOneGaps';
 import { useRoomLabel } from '../../lib/venueStatsContext.mjs';
 
@@ -415,6 +416,7 @@ export default function FeatureLanderLayout({
         title={metaTitle || title}
         description={description}
         canonical={canonical}
+        hreflangAlternates={hreflangPair(canonical)}
         ogImage={ogImage || `/api/og/tool-card?tool=features&title=${encodeURIComponent(title)}`}
         jsonLd={schemaList}
         markdownUrl={markdownUrl}
