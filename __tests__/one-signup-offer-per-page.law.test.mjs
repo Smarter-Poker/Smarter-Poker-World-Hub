@@ -170,7 +170,10 @@ test('closing whichever offer is up closes every signup offer for the visit', as
   assert.deepEqual(page.offers(), ['mobile-sticky']);
   await page.press((n) => n.props['aria-label'] === 'Dismiss Mobile Signup Bar');
   await page.scroll(100);
-  assert.deepEqual(page.offers(), []);
+  // Google One Tap stays available after a dismissal (Phase 68A, #4616): it is
+  // Google's own sign-in prompt with its own cooldown, and still only one thing.
+  assert.deepEqual(page.offers().filter((o) => !/one-tap/.test(o)), []);
+  assert.ok(page.offers().length <= 1);
   const { win } = page;
   await page.close();
 
@@ -179,7 +182,7 @@ test('closing whichever offer is up closes every signup offer for the visit', as
   });
   await next.scroll(300);
   await next.engage();
-  assert.deepEqual(next.offers(), [], 'the next page of the visit stays quiet');
+  assert.deepEqual(next.offers().filter((o) => !/one-tap/.test(o)), [], 'the next page of the visit stays quiet');
   assert.ok(!next.events.includes('seo_engaged_prompt_shown'));
   await next.close();
 });
