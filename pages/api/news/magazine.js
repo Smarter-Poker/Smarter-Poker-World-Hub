@@ -63,6 +63,7 @@ import { runStrategyDesk } from '../../../src/lib/magazine/strategyDesk.mjs';
 import { loadWeekBoard } from '../../../src/lib/magazine/magazineWeekBoard.mjs';
 import { RELEASE_NOTES } from '../../../src/lib/magazine/releaseNotesRegistry.mjs';
 import { keepStillGrantedPlayerStories } from '../../../src/lib/magazine/playerStoryServer.mjs';
+import { resolveIssueStories, storyPath, withFrozenStorySlugs } from '../../../src/lib/magazine/magazineStoryPages.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
@@ -756,6 +757,9 @@ async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUr
 
     const nowIso = new Date().toISOString();
     const publishedAt = issue?.published_at || nowIso;
+    // Going public freezes every story's address (magazineStoryPages.mjs): a refresh of a live
+    // issue keeps the slugs it has been serving, read from the manifest that was live.
+    manifest = withFrozenStorySlugs(manifest, wasAlreadyPublished ? issue?.manifest_json || null : null);
 
     if (issue?.id) {
         const { data: updatedRows, error: pubErr } = await sb
@@ -763,6 +767,7 @@ async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUr
             .update({
                 status: 'published',
                 published_at: publishedAt,
+                manifest_json: manifest,
                 updated_at: nowIso,
             })
             .eq('id', issue.id)
@@ -782,7 +787,8 @@ async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUr
     try {
         const newsstandUrl = new URL('/hub/magazine', siteUrl);
         const publishedIssueUrl = new URL(issueRoute, siteUrl);
-        await submitToIndexNow([newsstandUrl.href, publishedIssueUrl.href]);
+        const storyUrls = resolveIssueStories(manifest).map((story) => new URL(storyPath(slug, story.slug), siteUrl).href);
+        await submitToIndexNow([newsstandUrl.href, publishedIssueUrl.href, ...storyUrls]);
     } catch {
         /* non-blocking SEO ping */
     }
