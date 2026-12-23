@@ -305,8 +305,9 @@ for (const chart of CHART_TYPES) {
     for (const filter of TIME_FILTERS) {
       await pickFromDropdown(page, current, filter);
       const region = page.getByRole('region', { name: 'Bankroll Trend' });
-      await expect(region).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
+      // The new period first, then its rows: read the other way round, 'not busy' is the old period's.
       await expect(region, 'trend subtitle did not follow the controls').toContainText(`${chart.title} · ${filter}`);
+      await expect(region).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
       const text = await region.innerText();
       const empty = HONEST_EMPTY.find((line) => text.includes(line));
       if (empty) {

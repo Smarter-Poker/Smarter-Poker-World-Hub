@@ -42,6 +42,7 @@ const SEO_SINGLE_PREFIXES = new Set([
   'freerolls',
   'guides',
   'club-commander',
+  'daily-spot',
 ]);
 const SEO_HUB_PREFIXES = new Set(['series', 'venues', 'poker-near-me']);
 export const PUBLIC_LANDING_SINGLE_PREFIXES = new Set([

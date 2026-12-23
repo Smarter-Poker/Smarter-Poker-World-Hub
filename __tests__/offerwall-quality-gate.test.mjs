@@ -336,3 +336,20 @@ test('hosted wall tiles and blocked actions stay gated and qualityScore weights 
       > qualityScore({ payoutDiamonds: 20, conversion: 0.9, rating: 5 }),
   );
 });
+
+test('ROE-8 auto quote, mortgage refi, cash advance, bank link, and $1 trial offers are excluded while free installs/signups pass', () => {
+  const roe8Offers = [
+    { name: 'Liberty Mutual', description: 'Get an auto quote.', category: 'signups' },
+    { name: 'RefiMeNow', description: 'Compare refinance rates today.', category: 'signups' },
+    { name: 'Credit Genie', description: 'Link your bank account for instant access.', category: 'signups' },
+    { name: 'Klover - Instant Cash Advance', description: 'Get a cash advance in minutes.', category: 'app-installs' },
+    { name: 'Experian', description: 'Sign up & check credit report for $1', category: 'signups' },
+  ];
+  for (const row of roe8Offers) {
+    assert.equal(offerPassesQualityGate(provisionalGame(row)), false, row.name);
+    assert.equal(offerPassesQualityGate(passingOffer(row)), false, `${row.name} (rated)`);
+    assert.equal(offerRequiresBlockedAction(provisionalGame(row)), true, `${row.name} blocked`);
+  }
+  assert.equal(offerPassesQualityGate(provisionalGame({ name: 'JustPlay', description: 'Install and play games.', category: 'app-installs' })), true);
+  assert.equal(offerPassesQualityGate(provisionalGame({ name: 'DoorDash Dasher', description: 'Sign up to deliver.', category: 'signups' })), true);
+});

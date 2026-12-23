@@ -30,8 +30,8 @@ export const MIN_ACTIVITY_STARTS = 10;
 export const SCREENOUT_CONSOLATION_SHARE = 0.5;
 
 const SKETCHY_CATEGORY = /\b(adult|xxx|porn|dating|gambling|casino|crypto|bitcoin|sweepstake|nutra|payday|loan|mlm)\b/i;
-const BLOCKED_CATEGORY = /\b(credit\s*cards?|creditcards?|deposits?|free\s*trials?|freetrials?|paid\s*trials?|gambling|casino|sportsbook|wager|shopping|purchase|cashback|loans?|insurance)\b/i;
-const PAYMENT_REQUIRED = /\b(credit\s*card|deposit|purchase|buy\s+now|subscribe|subscription|paid\s+trial|payment\s+required|requires?\s+payment|enter\s+(your\s+)?card|wager|loan|insurance\s+quote|get\s+a\s+quote)\b/i;
+const BLOCKED_CATEGORY = /\b(credit\s*cards?|creditcards?|deposits?|free\s*trials?|freetrials?|paid\s*trials?|gambling|casino|sportsbook|wager|shopping|purchase|cashback|loans?|mortgages?|refi(?:nance|nancing|menow)?|cash\s+advances?|credit\s+genie|insurance)\b/i;
+const PAYMENT_REQUIRED = /\b(credit\s*card|deposit|purchase|buy\s+now|subscribe|subscription|paid\s+trial|payment\s+required|requires?\s+payment|enter\s+(your\s+)?card|wager|loans?|mortgages?|refi(?:nance|nancing|menow)?|cash\s+advances?|credit\s+genie|link\s+your\s+bank\s+account|(?:insurance|auto|car|home|life|health)\s+quote|get\s+an?\s+(?:(?:auto|car|home|life|health|insurance)\s+)?quote|(?:check|try|trial|sign\s*up)\b[^.]{0,40}\bfor\s+\$\d+)/i;
 const SURVEY_TEXT = /\b(survey|questionnaire|poll)\b/i;
 const LOW_RISK_CATEGORY = /\b(games?|mobilegame|desktopgame|app(?:s|[\s-]?installs?)?|cpi|installs?|sign[\s-]?ups?|signup|cpa|videos?|vid|cpv|quiz(?:zes)?|ptc|paid[\s-]?to[\s-]?click)\b/i;
 

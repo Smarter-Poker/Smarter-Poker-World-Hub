@@ -658,8 +658,6 @@ export const REWARDS = {
     verifyNote: 'Awarded by /api/offerwall/profile after a consented profile save. Reference offerwall_profile_bonus:<user>. Never claimable from the browser.',
   },
 
-  // Installed in diamond_reward_catalog on 2026-12-23 by migration
-  // 20261223014535. Text matches PR #4593. The survey feature is not part of this change.
   player_profile_survey: {
     key: 'player_profile_survey',
     label: 'Smarter.poker Player Survey',

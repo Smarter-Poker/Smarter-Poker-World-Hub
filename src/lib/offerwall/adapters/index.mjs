@@ -25,6 +25,7 @@ import admantumAdapter from './admantum.mjs';
 import ogadsAdapter from './ogads.mjs';
 import rapidoreachAdapter from './rapidoreach.mjs';
 import offeryAdapter from './offery.mjs';
+import smarterpokerAdapter from './smarterpoker.mjs';
 
 const ADAPTER_DIR = dirname(fileURLToPath(import.meta.url));
 const SKIP_FILES = new Set(['index.mjs', 'contract.mjs', 'shared.mjs']);
@@ -54,6 +55,7 @@ const BUNDLED_ADAPTERS = Object.freeze([
   ogadsAdapter,
   rapidoreachAdapter,
   offeryAdapter,
+  smarterpokerAdapter,
 ]);
 
 /**
@@ -61,6 +63,7 @@ const BUNDLED_ADAPTERS = Object.freeze([
  * file exists. Adapter PRs land the file; this list is the registration door.
  */
 export const ADAPTER_LOAD_PATHS = Object.freeze([
+  'smarterpoker.mjs',
   'offerwallgg.mjs',
   'rewardtym.mjs',
   'admantum.mjs',
