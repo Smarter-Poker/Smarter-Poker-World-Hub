@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { HUB_DESTINATIONS } from '../src/lib/hub/navigation.mjs';
-import { JOIN_CLUB_REMINDER, runJoinClubReminder } from '../src/lib/hub/joinClubReminder.mjs';
+import { JOIN_CLUB_REMINDER, reminderHours, runJoinClubReminder } from '../src/lib/hub/joinClubReminder.mjs';
 import { applySiteDisplay, followSiteDisplay } from '../src/lib/hub/siteDisplay.mjs';
 import { DISPLAY_CHANGED } from '../src/lib/hub/display.mjs';
 
@@ -86,4 +86,34 @@ test('if membership or earlier reminders cannot be read, nobody is messaged', as
   }
   const many = database({ profiles: Array.from({ length: 60 }, (_, index) => person('p' + index)) });
   assert.equal((await runJoinClubReminder(many, { now, limit: 40 })).sent, 40);
+});
+
+test('the reminder never reaches a phone at night, in winter or summer', async () => {
+  const at = text => Date.parse(text);
+  for (const night of ['2026-12-23T09:17:00Z', '2026-12-23T15:59:00Z', '2026-12-24T02:00:00Z', '2026-07-02T01:00:00Z']) {
+    assert.equal(reminderHours(at(night)), false, night);
+    const db = database({ profiles: [person('new')], fail: 'profiles' });
+    assert.deepEqual(await runJoinClubReminder(db, { now: at(night) }), { waiting: 'daytime' });
+    assert.deepEqual(db.saved, []);
+  }
+  for (const day of ['2026-12-23T16:00:00Z', '2026-12-24T01:59:00Z', '2026-07-02T00:59:00Z', '2026-07-01T15:00:00Z']) assert.equal(reminderHours(at(day)), true, day);
+});
+
+// Owner, 2026-12-22: the directory's buttons, categories, steps and panels were
+// flat hairline boxes beside chrome-framed search and result rows.
+test('the Hub and its directory keep the painted chrome frame, never a flat box', () => {
+  const blocks = path => [...read(path).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(match => [match[1].trim(), match[2]]);
+  const framed = {
+    'src/world/components/HubDirectory.module.css': ['.top button,\n.none > button', '.directory .box input', '.chips button', '.row', '.checklist', '.task', '.task div button'],
+    'src/world/components/HubPanels.module.css': ['.panel, .trouble', '.choices button', '.looking', '.looking input', '.looking button', '.sent'],
+    'src/world/HubTools.module.css': ['.search,\n.explore', '.views::before', ".views button[aria-pressed='true']"],
+    'src/world/HubCardNavigation.module.css': ['.arrow'],
+    'src/world/HubCardGrid.module.css': ['.plain'],
+  };
+  for (const [path, selectors] of Object.entries(framed)) {
+    for (const selector of selectors) {
+      const rules = blocks(path).filter(([name]) => name === selector).map(([, body]) => body).join('\n');
+      assert.match(rules, /border-image: url\('\/images\/smarterdesign\/chrome-[a-z0-9-]+\.webp'\)/, path + ' ' + selector);
+    }
+  }
 });

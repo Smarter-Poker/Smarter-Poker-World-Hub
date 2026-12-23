@@ -49,18 +49,6 @@ export async function collectConsoleErrors(page: Page): Promise<string[]> {
 }
 
 /**
- * Login with test credentials via the UI
- */
-export async function loginViaUI(page: Page, email: string, password: string) {
-  await page.goto('/auth/login');
-  await page.waitForLoadState('domcontentloaded');
-  await page.fill('input[type="email"]', email);
-  await page.fill('input[type="password"]', password);
-  await page.click('button[type="submit"]');
-  await page.waitForURL(/\/(hub|home)/, { timeout: 15000 });
-}
-
-/**
  * Check API health endpoint
  */
 export async function checkAPIHealth(page: Page, endpoint: string): Promise<number> {

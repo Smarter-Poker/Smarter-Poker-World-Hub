@@ -47,6 +47,7 @@ import { runJoinClubReminder } from '../../../src/lib/hub/joinClubReminder.mjs';
 import { runKingsClubInviteOffers } from '../../../src/lib/acquisition/kingsClubInviteOffers.mjs';
 import { runStep2AbandonmentRecovery } from '../../../src/lib/acquisition/step2Recovery.mjs';
 import { runTicketQueueReconcileAndAlerts } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
+import { recordFunnelHealth } from '../../../src/lib/acquisition/funnelHealthAlerts.mjs';
 import { runKingsClubAdOfferSweep } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
 export const config = { maxDuration: 300 };
@@ -220,14 +221,12 @@ async function handler(req, res) {
 
         // Authoritative ticket-queue reconciliation + silent-failure funnel health
         // alerts (2026-12-20): syncs club_joined/phone_verified/first_hand_played and
-        // pages owner once/day if CAPI delivery or 24h lead follow-ups stall.
+        // records a production alert while CAPI delivery or 24h lead follow-ups stall.
         // Rides this existing hourly schedule (zero net-new crons). Isolated try/catch.
         let funnelReconcile = null;
         try {
             funnelReconcile = await runTicketQueueReconcileAndAlerts(sb, {
-                notifyFn: ({ userId, title, body, url, tag, data }) =>
-                    notify(sb, { userId, type: 'system', title, body, url, tag, data, withPush: true }),
-                log: (m) => console.log(m),
+                recordHealthFn: (health) => recordFunnelHealth(sb, health),
             });
         } catch (e) {
             funnelReconcile = { error: String(e?.message || e) };

@@ -2709,6 +2709,12 @@
       "installedName": "home_game_saved_search_large_first_check"
     },
     {
+      "path": "supabase/migrations/20261223000714_home_game_review_category_stars_and_reminder_link.sql",
+      "sha256": "ac3051a4ad17831518e74204b156fea65bc6a90e67e3c324aaf60821d612a0df",
+      "installedVersion": "20261223000714",
+      "installedName": "home_game_review_category_stars_and_reminder_link"
+    },
+    {
       "path": "supabase/migrations/20261222153926_hub_looking_for.sql",
       "sha256": "bcb508cdb35b032ecbc537e89b94531beca270a8820fa5e5aeb04d295dd88931",
       "installedVersion": "20261222153926",

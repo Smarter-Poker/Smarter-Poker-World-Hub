@@ -24,8 +24,8 @@ import {
   tapresearchCallbackValid,
   toroxPostbackHash,
 } from '../src/lib/offerwall/crypto.mjs';
-import { enabledProviders, getProvider } from '../src/lib/offerwall/providers.mjs';
-import { normalizeOgadsOffers, ogadsOfferRequestUrl, ogadsTransactionId } from '../src/lib/offerwall/ogads.mjs';
+import { enabledProviders, getProvider, visibleOfferwallProviders } from '../src/lib/offerwall/providers.mjs';
+import { normalizeOgadsOffers, ogadsOfferRequestUrl, ogadsPayoutUsd, ogadsTransactionId } from '../src/lib/offerwall/ogads.mjs';
 import { createMemoryLedger, rapidoreachPostbackStatus } from '../src/lib/offerwall/settle.mjs';
 import { currencyDisagreesWithUsd, diamondsFromUsd, readShare } from '../src/lib/offerwall/money.mjs';
 
@@ -408,6 +408,21 @@ test('RapidoReach verifies both documented hashes and ignores a test callback', 
   });
   assert.equal(bad.verified, false);
 
+  assert.equal(enabledProviders(env).some((item) => item.id === 'rapidoreach'), true);
+  assert.equal(visibleOfferwallProviders(env).some((item) => item.id === 'rapidoreach'), false);
+  assert.equal(visibleOfferwallProviders({ ...env, RAPIDOREACH_ENABLED: '1' }).some((item) => item.id === 'rapidoreach'), true);
+  assert.deepEqual(
+    visibleOfferwallProviders({
+      OFFERWALLGG_PUBLIC_KEY: 'pub',
+      OFFERWALLGG_SECRET_KEY: 'secret',
+      OFFERWALLGG_PLACEMENT_ID: '10149',
+      ...env,
+      REWARDTYM_PARTNER_ID: 'partner',
+      REWARDTYM_WEBHOOK_SECRET: 'hook',
+    }).map((item) => item.id),
+    ['offerwallgg', 'rewardtym'],
+  );
+
   const wallUrl = provider.buildWallUrl({ userId: USER, env });
   assert.match(wallUrl, /^https:\/\/www\.rapidoreach\.com\/ofw\/\?userId=/);
   assert.equal(wallUrl.includes(appKey), false);
@@ -704,6 +719,19 @@ test('OGAds signs aff_sub4, lists every offer, and credits payout once', async (
   assert.equal(offers.length, 2);
   assert.equal(offers[0].diamonds, 125);
   assert.equal(offers[1].link, 'https://example.com/survey');
+  assert.equal(ogadsPayoutUsd({ payout: '2.40' }), 2.4);
+  assert.equal(ogadsPayoutUsd({ payout: '$1.50' }), 1.5);
+  assert.equal(ogadsPayoutUsd({ payout: { amount: '0.75' } }), 0.75);
+  const paidOnly = normalizeOgadsOffers({
+    offers: [
+      { offerid: 1, name: 'DoorDash', payout: '0.00', link: 'https://trkoffer.org/a' },
+      { offerid: 2, name: 'Target', payout: '0.00', link: 'https://trkoffer.org/b' },
+      { offerid: 3, name: 'Paid', payout: '$2.40', link: 'https://trkoffer.org/c' },
+    ],
+  });
+  assert.equal(paidOnly.length, 1);
+  assert.equal(paidOnly[0].name, 'Paid');
+  assert.equal(paidOnly[0].diamonds, 240);
 
   const provider = getProvider('ogads');
   assert.equal(provider.successBody, '1');

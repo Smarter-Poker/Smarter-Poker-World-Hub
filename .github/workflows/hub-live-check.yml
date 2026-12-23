@@ -1,5 +1,5 @@
-# Every four hours, opens the World Hub signed in as the platform service account
-# (TEST_USER_EMAIL, never the owner's account), on a phone and a desktop:
+# Every four hours, opens the World Hub signed in as an isolated ordinary player
+# (vip-menu@probe.smarter.poker, which has no password), on a phone and a desktop:
 # the player's own games and one tap into the club, search, views, the tour,
 # the switches' access rule, and whether every tutorial still matches the page
 # it teaches. e2e/hub-live.spec.ts aborts every write it knows; it never joins,
@@ -54,11 +54,22 @@ jobs:
 
       - run: npx playwright install --with-deps chromium
 
-      - name: Check the published World Hub with the designated test account
+      # This step alone holds the service credential. It signs in without a
+      # password and hands the browser step one session, nothing else.
+      - name: Mint a session for the isolated player
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/vip-menu-qa-identity.mjs mint-session "$RUNNER_TEMP/hub-live-session.json"
+
+      - name: Check the published World Hub as that player
         run: npx playwright test --config=playwright.hub-live.config.ts
         env:
-          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          HUB_LIVE_SESSION_FILE: ${{ runner.temp }}/hub-live-session.json
+
+      - name: Forget the session
+        if: always()
+        run: rm -f "$RUNNER_TEMP/hub-live-session.json"
 
       - name: Keep the report, never the session
         if: always()
