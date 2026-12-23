@@ -37,10 +37,36 @@
 .chips,
 .sortRow,
 .quickRow,
-.actions {
+.actions,
+.filters,
+.viewToggle {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.filters {
+  align-items: end;
+}
+
+.search {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(134, 218, 255, 0.45);
+  background: rgba(8, 20, 40, 0.85);
+  color: var(--sd-white-ink, #f2f7ff);
+}
+
+.divider {
+  margin: 8px 0;
+  color: var(--sd-ice, #86daff);
+  font: 800 13px / 1.2 Arial, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .quickRow {
@@ -77,7 +103,8 @@
 .button:focus-visible,
 .card:focus-visible,
 .quickCard:focus-visible,
-.select:focus-visible {
+.select:focus-visible,
+.search:focus-visible {
   outline: 2px solid var(--sd-ice, #86daff) !important;
   outline-offset: 2px;
 }
@@ -100,7 +127,7 @@
 
 .list {
   display: grid;
-  gap: 8px;
+  gap: 12px;
 }
 
 .card,

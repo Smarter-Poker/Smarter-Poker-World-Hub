@@ -24,11 +24,29 @@ export const RELIABLE_CATEGORY_IDS = Object.freeze([
 ]);
 
 export const SORT_OPTIONS = Object.freeze([
+  { id: 'reward', label: 'Most Diamonds' },
+  { id: 'fastest', label: 'Quickest' },
   { id: 'rate', label: 'Best Diamonds Per Minute' },
-  { id: 'reward', label: 'Highest Reward' },
-  { id: 'fastest', label: 'Fastest' },
+  { id: 'success', label: 'Highest Success Rate' },
   { id: 'newest', label: 'Newest' },
 ]);
+
+export const DURATION_BUCKETS = Object.freeze([
+  { id: 'quick', label: 'Under 5 Min', max: 5 },
+  { id: 'short', label: '5 To 15 Min', min: 5, max: 15 },
+  { id: 'medium', label: '15 To 30 Min', min: 15, max: 30 },
+  { id: 'long', label: '30 Min Or More', min: 30 },
+]);
+
+export const DEVICE_FILTERS = Object.freeze([
+  { id: 'ios', label: 'iOS' },
+  { id: 'android', label: 'Android' },
+  { id: 'desktop', label: 'Desktop' },
+]);
+
+export const FEED_PREFS_KEY = 'smarter-earn-feed-prefs';
+export const FEED_FAVORITES_KEY = 'smarter-earn-feed-favorites';
+export const FEED_STARTED_KEY = 'smarter-earn-feed-started';
 
 export const FEED_CATEGORIES = OFFER_CATEGORIES;
 
@@ -158,6 +176,58 @@ function createdAtValue(offer) {
   return Number.isFinite(time) ? time : 0;
 }
 
+export function successRateOf(offer) {
+  const raw = offer?.successRate ?? offer?.conversionRate ?? offer?.completionRate ?? offer?.payoutLikelihood;
+  const amount = finiteNumber(raw);
+  if (amount === null) return 0;
+  return amount > 1 ? Math.min(100, amount) : Math.max(0, amount * 100);
+}
+
+export function durationBucketOf(offer) {
+  const minutes = minutesOf(offer);
+  if (minutes <= 0) return '';
+  if (minutes < 5) return 'quick';
+  if (minutes < 15) return 'short';
+  if (minutes < 30) return 'medium';
+  return 'long';
+}
+
+export function offerMatchesDevice(offer, device) {
+  if (!device) return true;
+  const devices = Array.isArray(offer?.devices) ? offer.devices.map((item) => String(item).toLowerCase()) : [];
+  if (!devices.length) return true;
+  if (device === 'desktop') return devices.includes('desktop') || devices.includes('web');
+  return devices.includes(device);
+}
+
+export function offerMatchesSearch(offer, query) {
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return true;
+  const hay = `${offer?.title || ''} ${offer?.description || ''} ${offer?.category || ''} ${offer?.providerName || ''} ${offer?.provider || ''}`.toLowerCase();
+  return hay.includes(needle);
+}
+
+export function hideCompletedOffers(offers, completed = []) {
+  const done = new Set(
+    (Array.isArray(completed) ? completed : [])
+      .map((row) => String(row?.id || row?.offerId || row?.offer_id || '').trim())
+      .filter(Boolean),
+  );
+  return (Array.isArray(offers) ? offers : []).filter((offer) => {
+    if (!offer) return false;
+    if (offer.repeatable) return true;
+    return !done.has(String(offer.id || ''));
+  });
+}
+
+export function offerStatus(offer, { startedIds = [], completedIds = [] } = {}) {
+  const id = String(offer?.id || '');
+  if (offer?.completed || completedIds.includes(id)) return 'Completed';
+  if (offer?.pending) return 'Pending Credit';
+  if (offer?.inProgress || startedIds.includes(id)) return 'In Progress';
+  return 'Start';
+}
+
 export function sortOffers(offers, sort = 'rate') {
   const rows = Array.isArray(offers) ? [...offers] : [];
   rows.sort((left, right) => {
@@ -172,6 +242,12 @@ export function sortOffers(offers, sort = 'rate') {
     }
     if (sort === 'newest') {
       return createdAtValue(right) - createdAtValue(left) || diamondsOf(right) - diamondsOf(left);
+    }
+    if (sort === 'success') {
+      return successRateOf(right) - successRateOf(left) || diamondsPerMinute(right) - diamondsPerMinute(left);
+    }
+    if (sort === 'rate') {
+      return diamondsPerMinute(right) - diamondsPerMinute(left) || diamondsOf(right) - diamondsOf(left);
     }
     const rank = defaultCategoryRank(left.category) - defaultCategoryRank(right.category);
     if (rank) return rank;
@@ -223,6 +299,10 @@ export function normalizeOfferRow(input, providers = []) {
     kind: input.kind === 'wall' ? 'wall' : 'offer',
     providerName: providerVia({ ...input, provider }, providers),
     pending: Boolean(input.pending),
+    completed: Boolean(input.completed),
+    inProgress: Boolean(input.inProgress || input.in_progress),
+    featured: Boolean(input.featured),
+    successRate: successRateOf(input),
     createdAt: input.createdAt || input.created_at || '',
     steps: stepsOf(input),
   };
@@ -250,9 +330,6 @@ export function readFeedPayload(payload) {
   }
   const pending = asList(source.pending).map((row) => normalizeOfferRow(row, providers)).filter(Boolean);
   const pendingIds = new Set(pending.map((offer) => offer.id));
-  const marked = offers.map((offer) => (
-    pendingIds.has(offer.id) || offer.pending ? { ...offer, pending: true } : offer
-  ));
   const completed = asList(source.completed).map((row, index) => ({
     id: String(row?.id || row?.offerId || row?.offer_id || `completed-${index}`),
     title: String(row?.title || 'Offer'),
@@ -261,6 +338,10 @@ export function readFeedPayload(payload) {
     createdAt: row?.createdAt || row?.created_at || '',
     providerName: providerVia(row, providers),
   }));
+  const visible = hideCompletedOffers(offers, completed);
+  const marked = visible.map((offer) => (
+    pendingIds.has(offer.id) || offer.pending ? { ...offer, pending: true } : offer
+  ));
   const counts = Object.fromEntries(FEED_CATEGORIES.map((item) => [item.id, 0]));
   for (const offer of marked) {
     counts[offer.category] = (counts[offer.category] || 0) + 1;
@@ -299,16 +380,50 @@ export function readFeedPayload(payload) {
   };
 }
 
-export function visibleOffers(feed, { category = '', sort = 'rate' } = {}) {
-  const offers = Array.isArray(feed?.offers) ? feed.offers : [];
-  const filtered = category ? offers.filter((offer) => offer.category === category) : offers;
+export function filterOffers(offers, {
+  category = '',
+  device = '',
+  duration = '',
+  provider = '',
+  query = '',
+} = {}) {
+  return (Array.isArray(offers) ? offers : []).filter((offer) => {
+    if (category && offer.category !== category) return false;
+    if (provider && offer.provider !== provider) return false;
+    if (duration && durationBucketOf(offer) !== duration) return false;
+    if (!offerMatchesDevice(offer, device)) return false;
+    if (!offerMatchesSearch(offer, query)) return false;
+    return true;
+  });
+}
+
+export function visibleOffers(feed, {
+  category = '',
+  sort = 'rate',
+  device = '',
+  duration = '',
+  provider = '',
+  query = '',
+} = {}) {
+  const offers = hideCompletedOffers(feed?.offers, feed?.completed);
+  const filtered = filterOffers(offers, { category, device, duration, provider, query });
   return pinFeaturedSurvey(sortOffers(filtered, sort));
 }
 
-export function quickWinOffers(feed, { category = '', sort = 'rate' } = {}) {
+export function quickWinOffers(feed, {
+  category = '',
+  sort = 'rate',
+  device = '',
+  duration = '',
+  provider = '',
+  query = '',
+} = {}) {
   const fromApi = Array.isArray(feed?.quickWins) ? feed.quickWins.filter(isQuickWin) : [];
-  const source = fromApi.length ? fromApi : (feed?.offers || []).filter(isQuickWin);
-  const filtered = category ? source.filter((offer) => offer.category === category) : source;
+  const source = hideCompletedOffers(
+    fromApi.length ? fromApi : (feed?.offers || []).filter(isQuickWin),
+    feed?.completed,
+  );
+  const filtered = filterOffers(source, { category, device, duration, provider, query });
   return sortOffers(filtered, sort);
 }
 

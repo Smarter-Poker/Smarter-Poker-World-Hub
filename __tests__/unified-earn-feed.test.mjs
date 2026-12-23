@@ -12,11 +12,22 @@ import {
   pinFeaturedSurvey,
   keepFeedOffer,
   isOfferwallGgHostedWallUrl,
+  hideCompletedOffers,
+  filterOffers,
+  successRateOf,
 } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
+import {
+  FEATURED_SURVEY_SLUG,
+  artCategoryForOffer,
+  microTaskArtSlug,
+  microTaskArtSrc,
+} from '../src/lib/offerwall/microTaskArt.mjs';
 
 const ROOT = process.cwd();
 const COMPONENT = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.jsx'), 'utf8');
 const STYLES = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.module.css'), 'utf8');
+const CARD = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.jsx'), 'utf8');
+const CARD_STYLES = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.module.css'), 'utf8');
 const STORE = readFileSync(join(ROOT, 'pages/hub/diamond-store.js'), 'utf8');
 const PANEL = readFileSync(join(ROOT, 'src/components/diamond-store/OfferwallEarnPanel.jsx'), 'utf8');
 
@@ -79,14 +90,9 @@ test('the feed client reads only /api/offerwall/feed', () => {
   assert.match(COMPONENT, /payoutDiamonds/);
 });
 
-test('default sort puts videos, installs, games, and sign-ups above surveys', () => {
+test('best Diamonds per minute ranks the fastest paying offer first', () => {
   const ranked = sortOffers(SAMPLE, 'rate');
-  const surveyIndex = ranked.findIndex((offer) => offer.category === 'surveys');
-  for (const category of ['videos', 'app-installs', 'games', 'signups']) {
-    const index = ranked.findIndex((offer) => offer.category === category);
-    assert.ok(index > -1, category);
-    assert.ok(index < surveyIndex, `${category} should rank above surveys`);
-  }
+  assert.equal(ranked[0].id, 'survey-1');
 });
 
 test('highest reward, fastest, and newest sorts ignore the default category lift', () => {
@@ -294,8 +300,49 @@ test('feed copy uses Diamonds and avoids emoji and forbidden text colors', () =>
   assert.match(COMPONENT, /Diamonds/);
   assert.doesNotMatch(COMPONENT, /\p{Extended_Pictographic}/u);
   assert.doesNotMatch(STYLES, /\p{Extended_Pictographic}/u);
-  for (const source of [COMPONENT, STYLES]) {
+  assert.doesNotMatch(CARD, /\p{Extended_Pictographic}/u);
+  assert.doesNotMatch(CARD_STYLES, /\p{Extended_Pictographic}/u);
+  for (const source of [COMPONENT, STYLES, CARD, CARD_STYLES]) {
     assert.doesNotMatch(source, /#(?:ffd700|fbbf24|f59e0b|eab308|a855f7|c084fc|d946ef|ec4899|f472b6)/i);
     assert.doesNotMatch(source, /\b(?:gold|amber|purple|violet|lavender|magenta|pink)\b/i);
   }
+});
+
+test('tournament-style cards use hero art, Diamonds, and persisted discovery controls', () => {
+  assert.match(COMPONENT, /TournamentStyleOfferCard/);
+  assert.match(COMPONENT, /FEED_PREFS_KEY/);
+  assert.match(COMPONENT, /Compact List/);
+  assert.match(COMPONENT, /Highest Success Rate|SORT_OPTIONS/);
+  assert.match(CARD, /microTaskArtSrc/);
+  assert.match(CARD, /Diamonds/);
+  assert.match(CARD_STYLES, /font-style:\s*italic|italic 900/);
+  assert.match(CARD_STYLES, /object-position:\s*left/);
+});
+
+test('hero art maps by category with a stable hash pick', () => {
+  assert.equal(microTaskArtSlug({
+    id: 'smarter:player-survey',
+    provider: 'smarter',
+    title: 'Smarter.poker Player Survey',
+    category: 'surveys',
+  }), FEATURED_SURVEY_SLUG);
+  assert.equal(artCategoryForOffer({ title: 'Verify Your Phone', category: 'other' }), 'phone-verify');
+  assert.equal(artCategoryForOffer({ title: 'Refer A Friend', category: 'other' }), 'refer');
+  const first = microTaskArtSlug({ id: 'ogads:video-9', category: 'videos', title: 'Watch' });
+  const second = microTaskArtSlug({ id: 'ogads:video-9', category: 'videos', title: 'Watch' });
+  assert.equal(first, second);
+  assert.match(microTaskArtSrc({ id: 'ogads:video-9', category: 'videos' }), /^\/images\/micro-tasks\/.+\.webp$/);
+});
+
+test('completed one-time offers stay hidden and discovery filters apply', () => {
+  const kept = hideCompletedOffers(SAMPLE, [{ id: 'video-1' }]);
+  assert.deepEqual(kept.map((offer) => offer.id), ['survey-1', 'game-1', 'install-1', 'signup-1']);
+  const filtered = filterOffers(SAMPLE, { category: 'games', query: 'level' });
+  assert.deepEqual(filtered.map((offer) => offer.id), ['game-1']);
+  assert.equal(successRateOf({ successRate: 0.42 }), 42);
+  const ranked = sortOffers([
+    { ...SAMPLE[0], successRate: 10 },
+    { ...SAMPLE[1], successRate: 90 },
+  ], 'success');
+  assert.equal(ranked[0].id, 'video-1');
 });
