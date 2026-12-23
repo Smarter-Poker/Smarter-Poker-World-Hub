@@ -152,8 +152,8 @@ Smarter.Poker provides interactive Game Theory Optimal (GTO) training drills, pr
   - Automated leak detection flagging recurring mistakes: river over-folding, small blind bleeds, over-bluffing, and 3-bet defense deficiencies.
   - Macro leak heatmaps across preflop, flop, turn, and river decision nodes.
   - Automated custom practice drills generated directly from flagged player leaks.
-  - Tilt risk monitoring, downswing resilience, and session fatigue tracking.
-- **Jarvis Tactical Intelligence**: Real-time GTO scenario evaluation providing instant feedback on hand decision lines, frequency distributions, and EV comparisons.
+  - Free To Open And Replay Hands; Live Spot Analysis And Leak Audits Need VIP Or A Personal Assistant Day Pass. For study after a session, not real-time help during a hand.
+- **Jarvis Tactical Intelligence**: Grades a reviewed decision only when it matches a solved spot, with frequencies and EV cost. Other hands stay replay only.
 - **Geeves Concierge Assistant**: Interactive live assistant assisting players with platform navigation, rule inquiries, and room management workflows.
 
 ---
@@ -242,9 +242,9 @@ An end-to-end management operating system for brick-and-mortar card rooms, poker
 
 ## 6. Social Network, WebRTC Video Calls & Video Coaching
 
-### Social Communication & FaceTime-Style Calling
+### Social Communication & Video Calling
 - **WebRTC Audio & Video Calling**: Built-in browser-based calling with zero external app downloads.
-- **FaceTime Table Calling**: Live video poker tables where friends can see facial expressions, talk in real-time, and read physical tells.
+- **Video Table Calling**: Live video poker tables where friends can see facial expressions, talk in real-time, and read physical tells.
 - **Social Messenger**: Direct messaging, group channels, screen sharing, and interactive hand replay sharing.
 - **Social Feed & Media**: Follow players, share hand replays, browse poker reels, and watch creator livestreams.
   - Social media lobby: https://smarter.poker/hub/social-media

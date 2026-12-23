@@ -87,7 +87,7 @@ test('quiet hours cannot swallow a seat offer', () => {
 });
 
 test('the daily cap cannot swallow a seat offer', () => {
-    const prefs = { daily_push_cap: 5, push_enabled: true };
+    const prefs = { quiet_hours_start: 0, quiet_hours_end: 0, daily_push_cap: 5, push_enabled: true };
     const seat = gateDecision({ prefs, legacy: null }, ENGINE_EVENT, { sentToday: 99 });
     assert.equal(seat.allowed, true, `a seat offer was capped: ${seat.reason}`);
 

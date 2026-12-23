@@ -217,10 +217,10 @@ Interactive 100% free GTO poker training platform (107 canonical training games)
 - Portuguese Free Poker Calculators & GTO Hub: https://smarter.poker/pt/ferramentas-poker (Markdown: https://smarter.poker/pt/ferramentas-poker.md)
 - Training hub: https://smarter.poker/hub/training
 
-### 4. WebRTC Messenger, Live Audio/Video & FaceTime Poker Calls
+### 4. WebRTC Messenger, Live Audio & Video Calls
 Integrated real-time social network and live communication suite for poker players and clubs.
 - Built-in WebRTC audio and video calling with zero third-party software downloads.
-- FaceTime-style live video poker tables where friends can see, read, and talk to each other.
+- Live video poker tables where friends can see, read, and talk to each other.
 - Direct messaging, group chat channels, screen sharing, and hand replay sharing.
 - Social feed, poker reels, and creator live streams.
 - Social media lobby: https://smarter.poker/hub/social-media

@@ -212,6 +212,12 @@ export default async function handler(req, res) {
                                 ticket_id: autoPayoutRes.ticketId || resolvedOffer.ticket_id,
                                 expires_at: autoPayoutRes.expiresAt || resolvedOffer.expires_at,
                             };
+                        } else if (autoPayoutRes?.status === 'declined') {
+                            resolvedOffer = {
+                                ...resolvedOffer,
+                                status: 'declined',
+                                hold_reason: autoPayoutRes.reason || resolvedOffer.hold_reason || 'duplicate_device',
+                            };
                         }
                     } catch { /* non-blocking auto-release check */ }
                 }
@@ -267,6 +273,12 @@ export default async function handler(req, res) {
                     } catch { /* non-blocking lead phone suggestion */ }
                 }
 
+                const deniedDuplicateAccount = Boolean(
+                    resolvedOffer
+                    && resolvedOffer.status === 'declined'
+                    && ['duplicate_device', 'duplicate_identity'].includes(String(resolvedOffer.hold_reason || '').toLowerCase()),
+                );
+
                 return res.status(200).json({
                     ok: true,
                     emailMasked: maskEmailAddress(currentEmail),
@@ -276,6 +288,7 @@ export default async function handler(req, res) {
                     needsClubJoin,
                     ...(suggestedPhone ? { suggestedPhone } : {}),
                     ...(autoUnlocked ? { autoUnlocked: true, adOffer: autoPayoutRes, playUrl: autoPayoutRes?.playUrl || '/hub/club-arena/' } : {}),
+                    ...(deniedDuplicateAccount ? { deniedDuplicateAccount: true } : {}),
                     offer: resolvedOffer ? {
                         offerType: resolvedOffer.offer_type,
                         status: resolvedOffer.status,

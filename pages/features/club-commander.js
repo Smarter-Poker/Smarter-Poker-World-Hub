@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/club-commander.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -80,6 +81,7 @@ function ClubCommanderFeaturePage() {
       metaTitle="Club Commander Live Poker Room Management System | Smarter.Poker"
       description="All-in-One Poker Room Management System. Live Waitlists, Tournament Clocks, Multi-Screen TV Displays, Player SMS Alerts, And Floor Operations."
       canonical="/features/club-commander"
+      gaps={gaps}
       badgeText="100% Free Poker Room Operating System"
       primaryCtaText="Launch Club Commander"
       primaryCtaHref="/hub/commander"

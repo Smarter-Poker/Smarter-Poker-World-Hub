@@ -29,7 +29,7 @@ export default function handler(req, res) {
       multi_table_tournaments: 'Custom Blind Structures, Guarantees, Re-Entries, Multi-Day Flights, And Satellite Feeder Trees',
       multi_club_unions: 'Interconnected Independent Clubs Sharing Unified Table Pools And Cross-Club Tournament Liquidity',
       cashier_hierarchy: 'Multi-Tiered Sub-Agent Management, Automated Rakeback Distribution, Credit Ledgers, And Settlement Audits',
-      webrtc_table_facetime: 'Embedded Multi-Peer Video And Spatial Audio Directly Surrounding Live Active Online Tables',
+      webrtc_table_video: 'Embedded Multi-Peer Video And Spatial Audio Directly Surrounding Live Active Online Tables',
       integrity_and_security: 'Hardware Fingerprinting, GPS And IP Proximity Enforcement, And Automated AI Collusion Detection'
     },
     canonical_url: `${SITE_ORIGIN}/hub/club-arena`,

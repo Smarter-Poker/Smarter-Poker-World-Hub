@@ -97,8 +97,9 @@ describe('LAW: Wave 5 World Hub Cache Coherency, Sargability, Realtime Filtering
 
   it('LAW 3: public profile endpoint enforces single-flight coalescing + singleton service client, and PassportProfileAccents coalesces client requests', () => {
     const publicProfileSrc = read('pages/api/profile/public.js');
-    assert.ok(publicProfileSrc.includes('const lookupUsername = username.toLowerCase();'));
-    assert.ok(publicProfileSrc.includes('const escapedUsername = escapeLikePattern(username);'));
+    assert.ok(publicProfileSrc.includes('const lookupUsername = String(username).trim().toLowerCase();'));
+    assert.ok(publicProfileSrc.includes(".eq('username', lookupUsername)"));
+    assert.ok(!publicProfileSrc.includes(".ilike('username'"));
     assert.ok(publicProfileSrc.includes('_publicProfileInFlight'));
     assert.ok(publicProfileSrc.includes('function getSupabase()'));
 

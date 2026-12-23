@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/poker-near-me.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
@@ -86,6 +87,7 @@ function PokerNearMeFeaturePage() {
       metaTitle="Live Poker Rooms and Cardroom Directory | Smarter.Poker"
       description={`Discover ${roomLabel} Legal Poker Rooms, Cardrooms, And 800+ Weekly Tournaments With Real-Time Waiting Lists, Tournament Clocks, Cash Games, And Phone Contacts.`}
       canonical="/features/poker-near-me"
+      gaps={gaps}
       badgeText={`${roomLabel} Venues & 800+ Weekly Tournaments`}
       primaryCtaText="Explore Poker Near Me"
       primaryCtaHref="/hub/poker-near-me/lobby"

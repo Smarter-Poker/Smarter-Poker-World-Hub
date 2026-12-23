@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/poker-dealer-toke-tracker.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -19,8 +20,8 @@ function PokerDealerTokeTrackerPage() {
       description: 'Manage Shift Rosters Across Card Rooms, Poker Tours, And Private Clubs With Interactive Calendar Support.',
     },
     {
-      title: 'IRS Form 4070 Tip Compliance',
-      description: 'Generate Month-End Tip Summary Statements Satisfying IRS Publication 531 And Form 4070 Employee Tip Reporting.',
+      title: 'Annual Tax Summary',
+      description: 'Total Your Tokes For The Year And Print Or Save The Summary As A PDF For Your Tax Preparer.',
     },
     {
       title: 'Card Room Comparisons',
@@ -40,7 +41,7 @@ function PokerDealerTokeTrackerPage() {
       ['Down-by-Down Logging', 'Real-Time Cash & Tournament Downs', 'Basic Down Tracking'],
       ['$/Down Analytics', 'Automated Real-Time Calculations', 'Limited Analytics'],
       ['Shift Scheduling', 'Calendar-Based Shift Management', 'In-App Only'],
-      ['IRS Form 4070 Export', 'Monthly Tax-Ready Statements', 'Manual Calculations'],
+      ['Annual Tax Summary', 'Print Or Save As PDF', 'Manual Calculations'],
       ['Device Support', 'Web, iOS, Android (Zero Download)', 'iOS & Android App Store'],
     ],
   };
@@ -56,7 +57,7 @@ function PokerDealerTokeTrackerPage() {
     },
     {
       title: 'View Daily & Monthly Totals',
-      description: 'Review Your Running Average Dollars Per Down And Export Verified Monthly Ledgers For Tip Reporting.',
+      description: 'Review Your Running Average Dollars Per Down And Print An Annual Summary At Tax Time.',
     },
   ];
 
@@ -67,7 +68,7 @@ function PokerDealerTokeTrackerPage() {
     },
     {
       question: 'How Does The Toke Tracker Help With IRS Taxes?',
-      answer: 'It Aggregates Daily Tip Income And Generates Monthly Summary Statements Conforming To IRS Publication 531 And Form 4070 Reporting Rules.',
+      answer: 'It Keeps A Dated Record Of Your Tokes And Totals Them In An Annual Summary You Can Print Or Save As A PDF. Your Monthly Tip Report To Your Employer Is Separate. The IRS Retired Form 4070 In 2024, So Use The Method Your Room Gives You.',
     },
     {
       question: 'Is Smarter.Poker Toke Tracker Free For Dealers?',
@@ -81,6 +82,7 @@ function PokerDealerTokeTrackerPage() {
       metaTitle="Poker Dealer Toke Tracker & Shift Scheduler | Smarter.Poker"
       description="Track Poker Dealer Downs, Shifts And Tip Income. Free With Diamonds Or VIP. Every Player Gets 500 Free Diamonds When They Sign Up."
       canonical="/features/poker-dealer-toke-tracker"
+      gaps={gaps}
       badgeText="Free With Diamonds Or VIP"
       primaryCtaText="Open Toke Tracker"
       primaryCtaHref="/hub/toke-tracker"
