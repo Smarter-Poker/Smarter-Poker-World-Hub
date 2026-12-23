@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
@@ -16,7 +16,9 @@ import {
   clearOfferFeedCache,
   offerFeedCacheKey,
 } from '../src/lib/offerwall/feed/aggregate.mjs';
+import { microTaskArtSrc } from '../src/lib/offerwall/microTaskArt.mjs';
 import { requireAuth } from '../src/lib/rewards/auth.js';
+import imageHosts from '../src/lib/security/imageHosts.js';
 import { fakeReq, fakeRes, loadRoute } from './helpers/admin-second-factor-harness.mjs';
 
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -207,6 +209,39 @@ test('zero or missing payouts drop, and the highest payout wins a duplicate titl
   assert.equal(partnerOffers(feed)[0].payoutDiamonds, 90);
   assert.equal(partnerOffers(feed)[0].provider, 'two');
   restoreAdapters(saved);
+});
+
+test('every offer picture is our own art, never a host the page policy refuses', async () => {
+  // Hosts refused on /hub/smarter-rewards and Kings Club Promotions, 2026-12-23.
+  const refused = [
+    'https://api.lootably.com/a.png',
+    'https://cdn.admantum.com/a.png',
+    'https://static.mylead.global/a.png',
+    '',
+  ];
+  for (const url of refused.filter(Boolean)) assert.equal(imageHosts.safeImageUrl(url), null);
+
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
+  clearOfferFeedCache();
+  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
+  registerOfferwallAdapter(adapter({
+    id: 'one',
+    envName: 'ONE_KEY',
+    offers: refused.map((image, i) => sampleOffer({ id: `p${i}`, title: `Picture Game ${i}`, image })),
+  }));
+  try {
+    const feed = await buildOfferFeed({ userId: USER, env: { ONE_KEY: '1' }, req: { headers: {} } });
+    assert.equal(partnerOffers(feed).length, refused.length);
+    for (const offer of [...feed.offers, ...(feed.featured ? [feed.featured] : [])]) {
+      assert.equal(offer.image, microTaskArtSrc(offer), offer.title);
+      assert.equal(imageHosts.safeImageUrl(offer.image), offer.image);
+      assert.equal(existsSync(new URL(`../public${offer.image}`, import.meta.url)), true, offer.image);
+    }
+  } finally {
+    restoreAdapters(saved);
+  }
 });
 
 test('a failed provider is dropped and the rest of the feed still returns', async () => {

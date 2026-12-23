@@ -9,6 +9,7 @@
 import { clientIp } from '../crypto.mjs';
 import { readDailyCap } from '../money.mjs';
 import { filterOffersByQuality } from '../qualityGate.mjs';
+import { microTaskArtSrc } from '../microTaskArt.mjs';
 import { OFFER_CATEGORIES, dedupeOffersByHighestPayout, dropUnpaidOffers } from '../adapters/contract.mjs';
 import {
   OFFERWALL_ADAPTERS,
@@ -103,6 +104,16 @@ function applyCuratedQualityGate(offers) {
   }
 }
 
+/**
+ * Every offer leaves the feed with our own card art, never the partner's
+ * picture address. Partners serve pictures from hosts we cannot list ahead of
+ * time, and the page security policy refuses an unlisted host, so a card drawn
+ * from one is a broken picture (2026-12-23, Kings Club Promotions).
+ */
+export function withFirstPartyArt(offer) {
+  return offer ? { ...offer, image: microTaskArtSrc(offer) } : offer;
+}
+
 function providerCounts(offers, adapters) {
   return adapters.map((adapter) => ({
     id: adapter.id,
@@ -152,7 +163,7 @@ export async function buildOfferFeed({
     unpaidDropped.filter((offer) => !isFeaturedPlayerSurvey(offer)),
   );
   const pinned = pinFeaturedOffers(sortByHighestPayout([...featuredKept, ...gated]));
-  const offers = pinned.offers;
+  const offers = pinned.offers.map(withFirstPartyArt);
 
   const enabled = enabledOfferwallAdapters(env);
   const failed = new Set(loaded.failures.map((item) => item.provider));
@@ -166,7 +177,7 @@ export async function buildOfferFeed({
   }));
 
   const value = {
-    featured: pinned.featured,
+    featured: withFirstPartyArt(pinned.featured),
     offers,
     failures: loaded.failures,
     providers,
