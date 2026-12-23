@@ -1381,6 +1381,21 @@ async function refundDeniedVipSubscription(subscriptionId, paymentContext, {
     }
 }
 
+// What became of a purchase's first payment: 'unpaid', 'refunded' in full, or
+// 'kept'. Anything not proven by Stripe's own invoice and charge is 'kept', so
+// money we may still hold is never waved through.
+async function initialVipPaymentState(paymentContext) {
+    const invoice = paymentContext?.invoice;
+    if (paymentContext?.error || !invoice) return 'kept';
+    if (invoice.amount_paid === 0 && invoice.paid !== true) return 'unpaid';
+    const { charge } = await withVipInvoiceCharge(stripe, invoice);
+    return invoice.amount_paid > 0
+        && charge?.refunded === true
+        && charge.amount_refunded === invoice.amount_paid
+        ? 'refunded'
+        : 'kept';
+}
+
 async function cancelDeniedVipSubscription(subscriptionId) {
     let canceled;
     try {
@@ -1672,6 +1687,27 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
         && existingClaim.intent_hash === intentHash
         && storedClaimSessionMatches;
 
+    // A purchase that never entered our ledger, has ended at Stripe and left no
+    // money with us has nothing to admit. Its owner may already be buying again,
+    // so their checkout claim names the NEW purchase: that is not a conflict
+    // (2026-12-23, alert 463068: the refunded purchase's retries failed as soon
+    // as the member started a second checkout).
+    if (!existingSubscription
+        && VIP_FIRST_SEEN_TERMINAL_STATUSES.has(status)
+        && !claimMatchesExactAdmission) {
+        const payment = await initialVipPaymentState(paymentContext);
+        if (payment === 'refunded' && typeof resolvePaidVipWebhookAlerts === 'function') {
+            await resolvePaidVipWebhookAlerts({
+                invoiceId: stripeObjectId(paymentContext.invoice),
+                outcome: 'refunded in full and its subscription cancelled.',
+            });
+        }
+        if (payment !== 'kept') {
+            console.info(`[stripe-webhook] ended VIP subscription ${subscriptionId} was ${payment}; ignored`);
+            return;
+        }
+    }
+
     if (!storedClaimSessionMatches) {
         throw new Error(
             `Stripe VIP subscription ${subscriptionId} conflicts with its claimed Checkout Session`
@@ -1807,6 +1843,12 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
             userId,
             paymentContext,
         });
+        // The first charge has not gone through. Nothing was bought yet, and
+        // Stripe sends its own events when it is paid or expires.
+        if (discounted.awaitingPayment) {
+            console.info(`[stripe-webhook] VIP subscription ${subscriptionId} awaits its first payment`);
+            return;
+        }
         if (!discounted.admit) {
             console.warn(
                 `[stripe-webhook] VIP subscription ${subscriptionId} denied: ${discounted.reason}`

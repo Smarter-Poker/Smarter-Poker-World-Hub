@@ -92,6 +92,7 @@ function harness({
   chargeFails = false,
   cancelError = null,
   canceledByAnother = false,
+  claim = null,
   amountPaid = offer === 'comeback' ? 1000 : 100,
 }) {
   const sub = subscription({ userId, offer });
@@ -100,7 +101,7 @@ function harness({
     fingerprints: fingerprints.map((row) => ({ ...row })),
     redemptions: redemptions.map((row) => ({ ...row })),
     ledger: null,
-    claim: null,
+    claim,
   };
   const rpcCalls = [];
   const mutations = [];
@@ -362,6 +363,54 @@ test('any other cancel failure still fails, so Stripe retries', async () => {
   const h = harness({ ...reusedCard, cancelError: new Error('Stripe API connection error'), canceledByAnother: true });
   await assert.rejects(h.run(), /Stripe API connection error/);
   assert.deepEqual(h.resolved, []);
+});
+
+/* The same purchase's remaining events, retried after the member had started a
+   second checkout: the claim names the new session, not the refunded one. */
+const newerClaim = { request_id: 'request-2', intent_hash: 'c'.repeat(64), state: 'open', session_id: 'cs_newer' };
+const refundedInvoice = {
+  charge: { ...paidCharge(INVOICE, 100, CUSTOMER), id: 'ch_first', refunded: true, amount_refunded: 100 },
+};
+
+test('a refunded, cancelled purchase is finished even while its owner is buying again', async () => {
+  for (const state of ['open', 'admitting']) {
+    const h = harness({ ...reusedCard, subscriptionStatus: 'canceled',
+      claim: { ...newerClaim, state }, invoiceOverrides: refundedInvoice });
+    await h.run();
+    assert.deepEqual(h.mutations, [], 'the newer checkout and Stripe are untouched');
+    assert.deepEqual(h.rpcCalls, []);
+    assert.deepEqual(h.resolved, [{
+      invoiceId: INVOICE, outcome: 'refunded in full and its subscription cancelled.',
+    }]);
+  }
+});
+
+test('a cancelled purchase whose money was not returned still fails loudly', async () => {
+  for (const charge of [
+    paidCharge(INVOICE, 100, CUSTOMER),
+    { ...refundedInvoice.charge, amount_refunded: 50 },
+  ]) {
+    const h = harness({ ...reusedCard, subscriptionStatus: 'canceled', claim: newerClaim,
+      invoiceOverrides: { charge: { ...charge, id: 'ch_first' } } });
+    await assert.rejects(h.run(), /conflicts with its claimed Checkout Session/);
+    assert.deepEqual(h.resolved, []);
+  }
+});
+
+test('a first month whose card was declined waits for payment instead of failing', async () => {
+  const unpaid = { status: 'open', paid: false, amount_paid: 0, charge: null };
+  for (const offer of ['intro', 'comeback']) {
+    const h = harness({ offer, subscriptionStatus: 'incomplete', invoiceOverrides: unpaid });
+    await h.run();
+    assert.deepEqual(h.rpcCalls, [], 'not admitted');
+    assert.deepEqual(h.mutations, [], 'not refunded, cancelled or recorded');
+  }
+  const expired = harness({ subscriptionStatus: 'incomplete_expired', claim: newerClaim,
+    invoiceOverrides: { ...unpaid, status: 'void' } });
+  await expired.run();
+  assert.deepEqual(expired.mutations, []);
+  const running = harness({ subscriptionStatus: 'past_due', invoiceOverrides: unpaid });
+  await assert.rejects(running.run(), /not paid yet/);
 });
 
 test('a charge that cannot be fetched throws so Stripe retries; nothing is admitted or denied', async () => {
