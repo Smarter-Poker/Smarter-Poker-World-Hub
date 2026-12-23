@@ -243,6 +243,7 @@ export function PrivacySection() {
                 <li><strong>Account Data:</strong> Full Name, Email Address, Phone Number, City, State</li>
                 <li><strong>Profile Data:</strong> Poker Alias, Player Number, Skill Tier</li>
                 <li><strong>Usage Data:</strong> Training Progress, Quiz Scores, XP Earned</li>
+                <li><strong>Player Survey:</strong> Optional answers you give in the Smarter.poker Player Survey, including age range, location, devices, interests, spending ranges, poker play, and contact preferences. These answers are saved to your profile to personalize offers, suggested micro tasks, and product decisions. We never sell this data. You can view and edit the answers in Settings.</li>
             </ul>
 
             <h3 style={styles.subheading}>Automatically Collected Information</h3>
@@ -257,6 +258,7 @@ export function PrivacySection() {
             <ul style={styles.list}>
                 <li>Provide And Improve Our Training Services</li>
                 <li>Personalize Your Learning Experience</li>
+                <li>Personalize Offers, Suggested Micro Tasks, And Product Decisions From Player Survey Answers</li>
                 <li>Send Account-Related Communications</li>
                 <li>Process Transactions And Maintain Records</li>
                 <li>Analyze Usage Patterns To Enhance The Platform</li>

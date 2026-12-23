@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getAuthUser, getFreshAccessToken } from '../../lib/authUtils';
 import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
 import { SCREENOUT_DISCLOSURE } from '../../lib/offerwall/screenout.mjs';
+import FeaturedSurveyCard from '../player-survey/FeaturedSurveyCard';
 
 const panelStyle = {
   display: 'grid',
@@ -136,14 +137,25 @@ export default function OfferwallEarnPanel() {
   }, [reloadKey]);
 
   if (state.status === 'loading') {
-    return <p style={{ color: '#bdd0e2' }}>Loading Offer Walls...</p>;
+    return (
+      <div style={panelStyle}>
+        <FeaturedSurveyCard />
+        <p style={{ color: '#bdd0e2' }}>Loading Offer Walls...</p>
+      </div>
+    );
   }
   if (state.status === 'signed_out') {
-    return <p style={{ color: '#bdd0e2' }}>Sign In To Complete Surveys, Offers, And Games For Diamonds.</p>;
+    return (
+      <div style={panelStyle}>
+        <FeaturedSurveyCard />
+        <p style={{ color: '#bdd0e2' }}>Sign In To Complete Surveys, Offers, And Games For Diamonds.</p>
+      </div>
+    );
   }
   if (state.status === 'error') {
     return (
       <div style={{ display: 'grid', gap: 8 }}>
+        <FeaturedSurveyCard />
         <p style={{ color: '#ff8a93', margin: 0 }}>{state.error}</p>
         <button type="button" style={buttonStyle} onClick={() => setReloadKey((value) => value + 1)}>
           Try Again
@@ -153,9 +165,12 @@ export default function OfferwallEarnPanel() {
   }
   if (state.walls.length === 0) {
     return (
-      <p style={{ color: '#bdd0e2' }}>
-        Partner Offer Walls Appear Here After Their Keys Are Configured. Diamonds Have No Cash Value.
-      </p>
+      <div style={panelStyle}>
+        <FeaturedSurveyCard />
+        <p style={{ color: '#bdd0e2' }}>
+          Partner Offer Walls Appear Here After Their Keys Are Configured. Diamonds Have No Cash Value.
+        </p>
+      </div>
     );
   }
 
@@ -179,6 +194,7 @@ export default function OfferwallEarnPanel() {
 
   return (
     <div style={panelStyle}>
+      <FeaturedSurveyCard />
       <p style={{ color: '#bdd0e2', margin: 0 }}>
         Complete A Task With A Partner Wall. The Partner Pays Smarter.Poker, And Diamonds Are Credited
         To Your Account. Diamonds Are Play Money With No Cash Value. Offerwall Earnings Are Limited To{' '}
