@@ -16,6 +16,8 @@ import {
   rapidoreachPostbackStatus,
   settleWithDatabase,
 } from '../../../src/lib/offerwall/settle.mjs';
+import { offerIdFromPostback } from '../../../src/lib/offerwall/feed/activity.mjs';
+import { stableOfferwallUserId } from '../../../src/lib/offerwall/providers.mjs';
 
 export const config = {
   api: {
@@ -106,6 +108,24 @@ export default async function handler(req, res) {
 
   if (!result.ok && result.status === 'db_error') {
     return sendProviderResult(res, provider, 500, provider.failureBody || 'Temporary failure');
+  }
+
+  const activityUser = stableOfferwallUserId(event.userId);
+  const offerId = offerIdFromPostback(provider.id, query, body);
+  const activityEvent = event.kind === 'reversal' ? 'reversal' : event.kind === 'credit' ? 'credit' : '';
+  if (activityUser && offerId && activityEvent && !event.test && result.ok !== false) {
+    const { error: activityError } = await supabase.from('offerwall_user_activity').insert({
+      user_id: activityUser,
+      provider: provider.id,
+      offer_id: offerId,
+      event: activityEvent,
+      transaction_id: event.transactionId,
+      diamonds: Math.abs(Math.trunc(result.diamonds || event.diamonds || 0)),
+      title: String(query.offer_name || query.campaign_name || query.of_name || '').slice(0, 180),
+    });
+    if (activityError && !/duplicate|unique/i.test(activityError.message || '')) {
+      console.warn('[offerwall] activity write failed', provider.id, activityError.message);
+    }
   }
 
   // RapidoReach retries any non-200. Acknowledge only after the ledger write,
