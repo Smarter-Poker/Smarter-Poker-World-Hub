@@ -25,6 +25,7 @@ import {
 import { OFFERWALL_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
 import { enabledProviders, getProvider, visibleOfferwallProviders } from '../src/lib/offerwall/providers.mjs';
 import { createMemoryLedger } from '../src/lib/offerwall/settle.mjs';
+import { isHostedWallOffer } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const API_KEY = 'gemiad-adapter-fixture-key';
@@ -301,6 +302,21 @@ test('verifyPostback credits payout, ignores reward, and reverses rejected statu
 
 test('the Micro Task Engine registry hook is a no-op until that engine is on the branch', async () => {
   assert.equal(await registerGemiadWithMicroTaskEngine(), false);
+});
+
+test('GemiAd hosted wall tiles stay out of the unified feed', () => {
+  assert.equal(isHostedWallOffer({
+    id: 'gemiad:wall',
+    provider: 'gemiad',
+    kind: 'wall',
+    clickUrl: 'https://gemiwall.com/wall?placementId=6b2b64890df2cf7b800fe6c7',
+  }), true);
+  assert.equal(isHostedWallOffer({
+    id: 'gemiad:offer-1',
+    provider: 'gemiad',
+    kind: 'offer',
+    clickUrl: `https://gemiwall.com/click/?offerId=offer-1&userId=${USER}`,
+  }), false);
 });
 
 test('https feed URL carries placement and key without using the web wall placement', () => {

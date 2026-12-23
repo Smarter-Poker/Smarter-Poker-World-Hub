@@ -13,7 +13,7 @@ import VipGifts from '../../src/components/store/VipGifts';
 
 import dynamic from 'next/dynamic';
 import ApprovedHeaderSurface from '../../src/components/ui/ApprovedHeaderSurface';
-import OfferwallEarnPanel from '../../src/components/diamond-store/OfferwallEarnPanel';
+import UnifiedEarnFeed from '../../src/components/diamond-store/UnifiedEarnFeed';
 import useHasMounted from '../../src/hooks/useHasMounted';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -5056,7 +5056,7 @@ export default function DiamondStorePage({
                       className={shellStyles.subPanel}
                     >
                       <h2 style={styles.earnTitle}>Earn Diamonds</h2>
-                      <OfferwallEarnPanel />
+                      <UnifiedEarnFeed />
                     </div>
                   )}
 
