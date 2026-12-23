@@ -220,7 +220,7 @@ test('the access route identifies the caller from the session and asks the serve
 function loadCheckFeatureAccess({ fetchImpl, storage, proofWrites }) {
     const src = read(SHARED_GATE);
     const start = src.indexOf('export const FEATURE_ACCESS_ROUTE');
-    const end = src.indexOf('/**\n * Purchase day-pass access to a premium feature');
+    const end = src.indexOf('/** The request id of a purchase nobody has answered yet');
     assert.ok(start > 0 && end > start, 'checkFeatureAccess block not found');
     const body = src.slice(start, end).replace(/^export /gm, '');
     const reads = [];

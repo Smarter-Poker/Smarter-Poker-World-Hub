@@ -236,6 +236,6 @@ test('the gate map says watching is free and the pass covers going live and chat
     assert.match(entry, /currentState: 'Watching is free\./);
 
     const gate = read('vendor/commander-shared/src/lib/gates/premiumFeatureGate.js');
-    assert.match(gate, /lives: \{ cost: 25, label: 'Go Live And Live Chat', durationHours: 24 \}/,
+    assert.match(gate, /lives: \{ label: 'Go Live And Live Chat', durationHours: 24 \}/,
         'the pass is named for what it covers, at its price');
 });

@@ -509,6 +509,13 @@ is the device's memory and is for drawing a badge a moment early, nothing more.
 A screen gate is not enforcement: a route that returns paid data or performs a
 paid action calls `checkServerFeatureAccess` itself.
 
+A pass is bought the same way: the browser sends a pass key and a request id to
+`POST /api/gates/purchase-pass`; the buyer comes from the session, the price from
+the database (`fn_premium_pass_catalog`), and the debit and the pass are one
+transaction (`fn_purchase_premium_pass`). No browser code debits Diamonds, writes
+`premium_feature_access` or holds a copy of a pass price. Pinned by
+`__tests__/a-pass-is-bought-on-the-server.law.test.mjs`.
+
 Why it broke: the 2026-03-05/06 gates (`useVIP`, `useFeatureGate`) seeded VIP
 from localStorage and let actions through while loading; the 2026-08-05 fix
 (3c81ea6c) kept the cache as a "degraded" grant when requests failed; #3735

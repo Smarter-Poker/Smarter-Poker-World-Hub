@@ -8,8 +8,9 @@
  * freely but this pops up on action attempts.
  * 
  * Design: Metallic card with two clickable panels:
- *   1. Gold: 150💎 All-Access Pass (all features, 24hrs)
- *   2. Blue: 25💎 Single Feature Access (24hrs)
+ *   1. Gold: All-Access Pass (all features, 24hrs)
+ *   2. Blue: Single Feature Access (24hrs)
+ *   Both prices come from the server with the gate's answer (`passes`).
  *   Bottom: "Want unlimited? GET VIP →" redirects to VIP membership
  * 
  * Both panels are fully clickable cards (no hover effects).
@@ -142,6 +143,7 @@ export function useFeatureGate(featureKey, { enabled = true } = {}) {
             userId={userId}
             featureKey={featureKey}
             diamonds={access.diamonds}
+            passes={access.passes}
             onClose={closePopup}
             onAccessGranted={onAccessGranted}
             unverified={unverified || loading}
@@ -168,17 +170,23 @@ export function useFeatureGate(featureKey, { enabled = true } = {}) {
     };
 }
 
+const PRICE_UNAVAILABLE = 'Passes Are Not Available Right Now. Please Try Again.';
+
 // ═══════════════════════════════════════════════════════════════════════════
 // FEATURE GATE POPUP COMPONENT — Metallic card design
 // ═══════════════════════════════════════════════════════════════════════════
-export default function FeatureGatePopup({ userId, featureKey, diamonds: initialDiamonds, onClose, onAccessGranted, unverified = false, checking = false, onRetry }) {
+export default function FeatureGatePopup({ userId, featureKey, diamonds: initialDiamonds, passes: initialPasses = null, onClose, onAccessGranted, unverified = false, checking = false, onRetry }) {
     const router = useRouter();
-    const config = FEATURE_CONFIG[featureKey] || { cost: 25, label: featureKey, durationHours: 24 };
-    const cost = config.cost;
+    const config = FEATURE_CONFIG[featureKey] || { label: featureKey, durationHours: 24 };
 
     const { isVip } = useVIP();
 
     const [diamonds, setDiamonds] = useState(initialDiamonds || 0);
+    // What the server charges. Until it says, no price is shown and nothing is sold.
+    const [fetchedPasses, setPasses] = useState(null);
+    const passes = fetchedPasses || initialPasses;
+    const cost = passes?.feature?.cost ?? null;
+    const allAccessCost = passes?.allAccess?.cost ?? null;
     const [isUnlocking, setIsUnlocking] = useState(false);
     const [isUnlockingAll, setIsUnlockingAll] = useState(false);
     const [error, setError] = useState(null);
@@ -225,6 +233,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                 const result = await checkFeatureAccess(userId, featureKey);
                 if (result.unknown) return; // no answer is not a zero balance
                 setDiamonds(result.diamonds || 0);
+                if (result.passes) setPasses(result.passes);
                 if (result.hasAccess) {
                     // They already have access now (maybe purchased elsewhere)
                     onAccessGranted?.();
@@ -261,17 +270,15 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
         };
     }, [userId, featureKey]);
 
-    // Purchase single feature access (25💎)
+    // Purchase single feature access
     const handleUnlockSingle = async () => {
         if (!userId) { setError('Please log in first'); return; }
+        if (cost === null) { setError(PRICE_UNAVAILABLE); return; }
         setIsUnlocking(true);
         setError(null);
 
         try {
-            const result = await purchaseFeatureAccess(
-                userId, featureKey, cost, config.durationHours,
-                `${config.label} - ${config.durationHours} Hour Access`
-            );
+            const result = await purchaseFeatureAccess(userId, featureKey);
 
             if (result.success) {
                 setSuccess(true);
@@ -289,6 +296,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                 }, 1200);
             } else {
                 setError(result.error);
+                if (result.alreadyHasAccess) onAccessGranted?.();
             }
         } catch (err) {
             console.warn('[FeatureGatePopup] Purchase single failed:', err);
@@ -297,9 +305,10 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
         setIsUnlocking(false);
     };
 
-    // Purchase daily all-access pass (150💎)
+    // Purchase daily all-access pass
     const handleUnlockAll = async () => {
         if (!userId) { setError('Please log in first'); return; }
+        if (allAccessCost === null) { setError(PRICE_UNAVAILABLE); return; }
         setIsUnlockingAll(true);
         setError(null);
 
@@ -322,6 +331,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                 }, 1200);
             } else {
                 setError(result.error);
+                if (result.alreadyHasAccess) onAccessGranted?.();
             }
         } catch (err) {
             console.warn('[FeatureGatePopup] Purchase all-access failed:', err);
@@ -464,7 +474,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                             role="button"
                             tabIndex={isUnlockingAll || isUnlocking || success ? -1 : 0}
                             aria-disabled={isUnlockingAll || isUnlocking || success}
-                            aria-label="Unlock all premium features for 150 diamonds"
+                            aria-label={`Unlock all premium features for ${allAccessCost ?? '--'} diamonds`}
                             onKeyDown={(event) => {
                                 if ((event.key === 'Enter' || event.key === ' ') && !isUnlockingAll && !isUnlocking && !success) {
                                     event.preventDefault();
@@ -517,7 +527,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                                     fontSize: 32, fontWeight: 900,
                                     background: 'linear-gradient(180deg, #ffffff 0%, #ffd700 100%)',
                                     WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-                                }}>150</span>
+                                }}>{allAccessCost ?? '--'}</span>
                                 <span style={{
                                     fontSize: 12, fontWeight: 600,
                                     color: 'rgba(255,255,255,0.5)', letterSpacing: '0.08em',
@@ -556,7 +566,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                             role="button"
                             tabIndex={isUnlocking || isUnlockingAll || success ? -1 : 0}
                             aria-disabled={isUnlocking || isUnlockingAll || success}
-                            aria-label={`Unlock ${config.label} for ${cost} diamonds`}
+                            aria-label={`Unlock ${config.label} for ${cost ?? '--'} diamonds`}
                             onKeyDown={(event) => {
                                 if ((event.key === 'Enter' || event.key === ' ') && !isUnlocking && !isUnlockingAll && !success) {
                                     event.preventDefault();
@@ -595,7 +605,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                                     fontSize: 32, fontWeight: 900,
                                     background: 'linear-gradient(180deg, #ffffff 0%, #2374e1 100%)',
                                     WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-                                }}>{cost}</span>
+                                }}>{cost ?? '--'}</span>
                                 <span style={{
                                     fontSize: 12, fontWeight: 600,
                                     color: 'rgba(255,255,255,0.5)', letterSpacing: '0.08em',
