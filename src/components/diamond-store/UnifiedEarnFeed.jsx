@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import supabase from '../../lib/supabase';
+import { subscribeResilientRealtimeChannel } from '../../lib/walletRealtimeResilience.mjs';
 import { getAuthUser, getFreshAccessToken } from '../../lib/authUtils';
 import FeaturedSurveyCard from '../player-survey/FeaturedSurveyCard';
 import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
@@ -6,20 +8,26 @@ import { usePersistedState } from '../../hooks/usePersistedState';
 import { handleSearchInputEscape } from '../../lib/searchInputHardening.mjs';
 import TournamentStyleOfferCard from './TournamentStyleOfferCard';
 import {
+  ACTIVITY_PATH,
+  DEFAULT_SORT_ID,
   DEVICE_FILTERS,
   DURATION_BUCKETS,
   FEED_FAVORITES_KEY,
   FEED_PATH,
   FEED_PREFS_KEY,
   FEED_STARTED_KEY,
+  LAUNCH_PATH,
+  MISSING_CLAIM_PATH,
   PAGE_SIZE,
   SORT_OPTIONS,
   SURVEY_DISCLOSURE,
+  categoryLabel,
   isFeaturedPlayerSurvey,
   isHostedWallOffer,
   isOfferwallGgHostedWallUrl,
   isSurveyOffer,
-  quickWinOffers,
+  minutesOf,
+  normalizeSortId,
   readFeedPayload,
   visibleOffers,
 } from '../../lib/offerwall/unifiedEarnFeed.mjs';
@@ -27,7 +35,8 @@ import styles from './UnifiedEarnFeed.module.css';
 
 const DEFAULT_PREFS = Object.freeze({
   category: '',
-  sort: 'rate',
+  statusTab: 'available',
+  sort: DEFAULT_SORT_ID,
   device: '',
   duration: '',
   provider: '',
@@ -47,6 +56,15 @@ function frameOfferUrl(raw) {
   }
 }
 
+function rawOfferIdOf(offer) {
+  const provider = String(offer?.provider || '').trim();
+  const id = String(offer?.offerId || offer?.id || '').trim();
+  if (provider && id.startsWith(`${provider}:`)) {
+    return id.slice(provider.length + 1);
+  }
+  return id;
+}
+
 async function readToken() {
   try {
     return await Promise.race([
@@ -58,10 +76,6 @@ async function readToken() {
   }
 }
 
-function GroupDivider({ label }) {
-  return <h3 className={styles.divider}>{label}</h3>;
-}
-
 export default function UnifiedEarnFeed() {
   const [reloadKey, setReloadKey] = useState(0);
   const [state, setState] = useState({ status: 'loading', error: '', feed: null });
@@ -70,12 +84,21 @@ export default function UnifiedEarnFeed() {
   const [startedIds, setStartedIds] = usePersistedState(FEED_STARTED_KEY, []);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState(null);
-  const [frameUrl, setFrameUrl] = useState('');
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [launching, setLaunching] = useState(false);
+  const [launchNotice, setLaunchNotice] = useState('');
+  const [activeFrame, setActiveFrame] = useState(null);
+  const [claimingId, setClaimingId] = useState('');
+  const [claimedIds, setClaimedIds] = useState([]);
+  const [claimMessage, setClaimMessage] = useState('');
+  const [creditToast, setCreditToast] = useState(null);
   const sentinelRef = useRef(null);
+  const deepLinkHandledRef = useRef(false);
 
-  const category = prefs?.category || '';
-  const sort = prefs?.sort || 'rate';
+  const statusTab = prefs?.statusTab === 'in_progress' || prefs?.statusTab === 'completed'
+    ? prefs.statusTab
+    : 'available';
+  const category = statusTab === 'available' ? (prefs?.category || '') : '';
+  const sort = normalizeSortId(prefs?.sort || DEFAULT_SORT_ID);
   const device = prefs?.device || '';
   const duration = prefs?.duration || '';
   const provider = prefs?.provider || '';
@@ -143,25 +166,141 @@ export default function UnifiedEarnFeed() {
     };
   }, [reloadKey]);
 
+  // Realtime celebration toast on diamond_transactions INSERT for offerwall credits / screenouts.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const authUser = getAuthUser();
+    const uid = String(authUser?.id || state.feed?.userId || '').trim();
+    if (!uid) return undefined;
+
+    let toastTimer = null;
+    const realtimeSub = subscribeResilientRealtimeChannel({
+      supabase,
+      isPrivate: true,
+      onReconnect: () => {},
+      createChannel: (instanceSuffix) =>
+        supabase
+          .channel(`earn-diamonds-credits-${uid}-${instanceSuffix}`)
+          .on(
+            'postgres_changes',
+            {
+              event: 'INSERT',
+              schema: 'public',
+              table: 'diamond_transactions',
+              filter: `user_id=eq.${uid}`,
+            },
+            (payload) => {
+              const row = payload?.new;
+              if (!row) return;
+              const txType = String(row.transaction_type || '').toLowerCase();
+              const amount = Number(row.amount || 0);
+              if (
+                amount > 0
+                && (
+                  txType.startsWith('offerwall_')
+                  || txType === 'player_profile_survey'
+                  || /offerwall|survey/i.test(String(row.description || ''))
+                )
+              ) {
+                setCreditToast({
+                  amount: Math.floor(amount),
+                  isScreenout: txType.includes('screenout'),
+                });
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => setCreditToast(null), 7000);
+                setReloadKey((k) => k + 1);
+                try {
+                  window.dispatchEvent(new CustomEvent('diamond-balance-refresh'));
+                } catch {
+                  // Ignore CustomEvent failure in restricted browsers.
+                }
+              }
+            },
+          ),
+    });
+
+    return () => {
+      if (toastTimer) clearTimeout(toastTimer);
+      if (realtimeSub && typeof realtimeSub.dispose === 'function') {
+        realtimeSub.dispose();
+      }
+    };
+  }, [state.feed?.userId]);
+
   const feed = state.feed;
-  const filter = { category, sort, device, duration, provider, query };
+
+  // Deep-link support: /hub/smarter-rewards?offer=<id>
+  useEffect(() => {
+    if (deepLinkHandledRef.current || !feed?.offers?.length || typeof window === 'undefined') return;
+    const requested = new URLSearchParams(window.location.search).get('offer');
+    if (!requested) return;
+    const needle = requested.trim();
+    const match = feed.offers.find(
+      (item) => item.id === needle || rawOfferIdOf(item) === needle,
+    );
+    if (match) {
+      deepLinkHandledRef.current = true;
+      setLaunchNotice('');
+      setSelected(match);
+    }
+  }, [feed]);
+
+  const filter = useMemo(
+    () => ({ category, sort, device, duration, provider, query }),
+    [category, sort, device, duration, provider, query],
+  );
   const offers = useMemo(
     () => visibleOffers(feed, filter),
-    [feed, category, sort, device, duration, provider, query],
+    [feed, filter],
   );
-  const quickWins = useMemo(
-    () => quickWinOffers(feed, filter),
-    [feed, category, sort, device, duration, provider, query],
-  );
-  const featured = offers.filter((offer) => isFeaturedPlayerSurvey(offer));
-  const featuredIds = new Set(featured.map((offer) => offer.id));
-  const quickIds = new Set(quickWins.map((offer) => offer.id));
-  const rest = offers.filter((offer) => !featuredIds.has(offer.id) && !quickIds.has(offer.id));
-  const shown = rest.slice(0, visibleCount);
+
+  // Merge server inProgress items with any locally started items not yet reflected.
+  const inProgressItems = useMemo(() => {
+    const serverRows = Array.isArray(feed?.inProgress) ? feed.inProgress : [];
+    const seen = new Set(serverRows.map((row) => row.id));
+    const completedSet = new Set((feed?.completed || []).map((row) => row.id));
+    const merged = [...serverRows];
+    for (const localId of started) {
+      if (seen.has(localId) || completedSet.has(localId)) continue;
+      const found = (feed?.offers || []).find((o) => o.id === localId);
+      if (found) {
+        merged.push({
+          id: found.id,
+          offerId: rawOfferIdOf(found),
+          provider: found.provider,
+          providerName: found.providerName,
+          title: found.title,
+          category: found.category,
+          payoutDiamonds: found.payoutDiamonds,
+          diamonds: found.payoutDiamonds,
+          estimatedMinutes: minutesOf(found),
+          startedAt: '',
+          ageHours: 0,
+          canClaimMissing: false,
+          claimSubmitted: claimedIds.includes(found.id),
+          milestones: found.milestones || [],
+          clickUrl: found.clickUrl || '',
+        });
+      }
+    }
+    return merged.map((item) => (
+      claimedIds.includes(item.id)
+        ? { ...item, claimSubmitted: true, canClaimMissing: false }
+        : item
+    ));
+  }, [feed, started, claimedIds]);
+
+  const shown = offers.slice(0, visibleCount);
   const hasFeedSurvey = Boolean(feed?.featured)
     || (feed?.offers || []).some((offer) => isFeaturedPlayerSurvey(offer));
-  const completedIds = (feed?.completed || []).map((row) => row.id);
+  const completedRows = feed?.completed || [];
+  const completedIds = completedRows.map((row) => row.id);
+  const combinedStartedIds = useMemo(
+    () => [...new Set([...started, ...inProgressItems.map((row) => row.id)])],
+    [started, inProgressItems],
+  );
   const providers = feed?.providers || [];
+  const menuCategories = feed?.menuCategories || feed?.categories || [];
 
   const loadMore = useCallback(() => {
     setVisibleCount((value) => value + PAGE_SIZE);
@@ -169,13 +308,13 @@ export default function UnifiedEarnFeed() {
 
   useEffect(() => {
     const node = sentinelRef.current;
-    if (!node || visibleCount >= rest.length) return undefined;
+    if (!node || statusTab !== 'available' || visibleCount >= offers.length) return undefined;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) loadMore();
-    }, { rootMargin: '160px' });
+    }, { rootMargin: '200px' });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [loadMore, rest.length, visibleCount, shown.length]);
+  }, [loadMore, offers.length, statusTab, visibleCount]);
 
   function toggleFavorite(id) {
     setFavorites((current) => {
@@ -184,29 +323,135 @@ export default function UnifiedEarnFeed() {
     });
   }
 
-  function startOffer(offer) {
+  async function recordOfferStart(offer) {
+    const token = await readToken();
+    if (!token || !offer?.provider) return;
+    try {
+      await fetch(ACTIVITY_PATH, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          provider: offer.provider,
+          offerId: rawOfferIdOf(offer),
+          event: 'start',
+          title: offer.title,
+          category: offer.category,
+          claimedMinutes: minutesOf(offer),
+          listedDiamonds: offer.payoutDiamonds,
+          repeatable: Boolean(offer.repeatable),
+        }),
+      });
+    } catch {
+      // Non-blocking telemetry write.
+    }
+  }
+
+  async function startOffer(offer) {
+    if (!offer) return;
+    setLaunchNotice('');
     if (isFeaturedPlayerSurvey(offer)) {
       window.location.assign('/hub/player-survey');
       return;
     }
     if (isHostedWallOffer(offer) || isOfferwallGgHostedWallUrl(offer?.clickUrl)) return;
+
     setStartedIds((current) => {
       const list = Array.isArray(current) ? current : [];
       return list.includes(offer.id) ? list : [...list, offer.id];
     });
+    void recordOfferStart(offer);
+
     const clickUrl = offer?.clickUrl || '';
-    const outbound = offerwallOutboundPath(clickUrl);
-    if (outbound) {
-      window.location.assign(outbound);
+    const directOutbound = offerwallOutboundPath(clickUrl);
+    if (directOutbound) {
+      setLaunchNotice('Store Install Opened. Keep This Checklist Open While You Complete The Steps.');
+      window.location.assign(directOutbound);
       return;
     }
+
+    setLaunching(true);
+    try {
+      const token = await readToken();
+      const params = new URLSearchParams({
+        provider: String(offer.provider || ''),
+        offerId: rawOfferIdOf(offer),
+        u: clickUrl,
+        mode: 'json',
+      });
+      const response = await fetch(`${LAUNCH_PATH}?${params.toString()}`, {
+        headers: {
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const data = await response.json().catch(() => null);
+      if (response.status === 403 && data?.code === 'chargeback_restricted') {
+        setLaunchNotice(data.error || 'Offer Launch Restricted Due To Multiple Chargeback Reversals.');
+        return;
+      }
+      if (response.ok && data?.mode === 'store' && data?.storeUrl) {
+        const storeOutbound = offerwallOutboundPath(data.storeUrl)
+          || `/api/offerwall/out?u=${encodeURIComponent(data.storeUrl)}`;
+        setLaunchNotice('Store Install Opened. Keep This Checklist Open While You Complete The Milestones.');
+        window.location.assign(storeOutbound);
+        return;
+      }
+      if (response.ok && data?.mode === 'frame' && data?.frameBlocked) {
+        setLaunchNotice(
+          'This Partner Page Blocks Embedded Framing On Web Browsers. Choose Any Other Task Or Survey From The Menu.',
+        );
+        return;
+      }
+    } catch {
+      // Fall back cleanly to internal sandboxed iframe inspection below.
+    } finally {
+      setLaunching(false);
+    }
+
     const framed = frameOfferUrl(clickUrl);
     if (!framed) {
       window.location.assign(`/api/offerwall/out?u=${encodeURIComponent(clickUrl)}`);
       return;
     }
     setSelected(null);
-    setFrameUrl(framed);
+    setActiveFrame({ url: framed, offer });
+  }
+
+  async function handleMissingClaim(item) {
+    if (!item || claimingId) return;
+    setClaimingId(item.id);
+    setClaimMessage('');
+    try {
+      const token = await readToken();
+      if (!token) throw new Error('Sign In Required To Report Missing Diamonds.');
+      const response = await fetch(MISSING_CLAIM_PATH, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          provider: item.provider,
+          offerId: item.offerId || rawOfferIdOf(item),
+          title: item.title,
+          category: item.category,
+          diamonds: item.payoutDiamonds || item.diamonds || 0,
+        }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(body?.error || 'Could Not Submit Missing Diamonds Claim.');
+      }
+      setClaimedIds((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
+      setClaimMessage(`Missing Diamonds Claim Recorded For ${item.title}.`);
+    } catch (err) {
+      setClaimMessage(err?.message || 'Could Not Submit Missing Diamonds Claim.');
+    } finally {
+      setClaimingId('');
+    }
   }
 
   function renderCard(offer) {
@@ -216,9 +461,12 @@ export default function UnifiedEarnFeed() {
         offer={offer}
         compact={view === 'list'}
         favorite={favoriteIds.includes(offer.id)}
-        startedIds={started}
+        startedIds={combinedStartedIds}
         completedIds={completedIds}
-        onOpen={setSelected}
+        onOpen={(picked) => {
+          setLaunchNotice('');
+          setSelected(picked);
+        }}
         onToggleFavorite={toggleFavorite}
       />
     );
@@ -228,12 +476,12 @@ export default function UnifiedEarnFeed() {
     return (
       <div className={styles.feed}>
         <FeaturedSurveyCard />
-        <p className={styles.muted}>Loading Earn Diamonds...</p>
+        <p className={styles.muted}>Loading Micro Tasks And Surveys...</p>
       </div>
     );
   }
   if (state.status === 'signed_out') {
-    return <p className={styles.muted}>Sign In To Complete Surveys, Offers, And Games For Diamonds.</p>;
+    return <p className={styles.muted}>Sign In To Complete Micro Tasks, Surveys, And Games For Diamonds.</p>;
   }
   if (state.status === 'error') {
     return (
@@ -246,19 +494,37 @@ export default function UnifiedEarnFeed() {
     );
   }
 
-  if (frameUrl) {
+  if (activeFrame?.url) {
+    const frameOffer = activeFrame.offer;
     return (
       <div className={styles.frameWrap}>
-        <button
-          type="button"
-          className={styles.button}
-          onClick={() => {
-            setFrameUrl('');
-            setReloadKey((value) => value + 1);
-          }}
-        >
-          Back To Offers
-        </button>
+        <div className={styles.frameBar}>
+          <button
+            type="button"
+            className={styles.button}
+            onClick={() => {
+              setActiveFrame(null);
+              setReloadKey((value) => value + 1);
+            }}
+          >
+            Back To Micro Tasks Menu
+          </button>
+          {frameOffer ? (
+            <span className={styles.diamonds}>
+              {frameOffer.title} · {frameOffer.payoutDiamonds.toLocaleString()} Diamonds
+            </span>
+          ) : null}
+        </div>
+        {Array.isArray(frameOffer?.milestones) && frameOffer.milestones.length > 0 ? (
+          <div className={styles.milestoneStrip}>
+            {frameOffer.milestones.map((m, idx) => (
+              <span key={m.id || idx} className={styles.badge}>
+                Step {idx + 1}: {m.title}
+                {m.payoutDiamonds > 0 ? ` (+${m.payoutDiamonds.toLocaleString()} Diamonds)` : ''}
+              </span>
+            ))}
+          </div>
+        ) : null}
         {/* Cross-origin limit: this page cannot read the provider iframe's
             clicks, form posts, or window.open targets. The sandbox therefore
             allows the offer to run, and withholds allow-top-navigation and
@@ -266,7 +532,7 @@ export default function UnifiedEarnFeed() {
             /api/offerwall/out, which redirects only to the store allowlist. */}
         <iframe
           title="Offer"
-          src={frameUrl}
+          src={activeFrame.url}
           className={styles.frame}
           allow="clipboard-write"
           sandbox="allow-scripts allow-forms allow-same-origin"
@@ -276,18 +542,39 @@ export default function UnifiedEarnFeed() {
     );
   }
 
+  const selectedInProgress = selected
+    ? inProgressItems.find((item) => item.id === selected.id) || null
+    : null;
+
   return (
     <div className={styles.feed}>
+      {creditToast ? (
+        <div className={styles.toast} role="status" aria-live="polite">
+          <span>
+            +{creditToast.amount.toLocaleString()} Diamonds Credited!
+            {creditToast.isScreenout ? ' (50% Screen-Out Protection)' : ''}
+          </span>
+          <button
+            type="button"
+            className={styles.toastClose}
+            onClick={() => setCreditToast(null)}
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
       <header className={styles.header}>
         <div className={styles.capRow}>
           <p className={styles.capValue}>
-            {feed.earnedToday === null
-              ? `Daily Limit ${feed.dailyCap} Diamonds`
-              : `Today ${feed.earnedToday} / ${feed.dailyCap} Diamonds`}
+            {feed.availableCount.toLocaleString()} Micro Tasks &amp; Surveys
           </p>
+          <span className={styles.guaranteeBadge}>
+            Unlimited Daily Earnings · $1 = 100 Diamonds · 50% Screen-Out Protection
+          </span>
         </div>
         <p className={styles.muted}>
-          Complete A Task And Diamonds Are Credited To Your Account. Diamonds Are Play Money With No Cash Value.
+          Sort By Highest Payout Or Shortest Time Needed. Diamonds Credit Automatically To Your Account And Have No Cash Value.
         </p>
       </header>
 
@@ -297,164 +584,229 @@ export default function UnifiedEarnFeed() {
         </p>
       ))}
 
-      <label className={styles.muted}>
-        Search
-        <input
-          className={styles.search}
-          type="search"
-          value={query}
-          placeholder="Search Offers"
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(event) => patchPrefs({ query: event.target.value })}
-          onKeyDown={(event) => handleSearchInputEscape(event, query, () => patchPrefs({ query: '' }))}
-        />
-      </label>
-
-      <div className={styles.chips} role="tablist" aria-label="Offer Categories">
+      <div className={styles.chips} role="tablist" aria-label="Micro Task Categories And Status">
         <button
           type="button"
           role="tab"
-          aria-selected={!category}
-          className={!category ? `${styles.chip} ${styles.chipActive}` : styles.chip}
-          onClick={() => patchPrefs({ category: '' })}
+          aria-selected={statusTab === 'available' && !category}
+          className={statusTab === 'available' && !category ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+          onClick={() => patchPrefs({ statusTab: 'available', category: '' })}
         >
-          All {feed.availableCount}
+          All ({feed.availableCount})
         </button>
-        {feed.categories.map((item) => (
+        {menuCategories.map((item) => (
           <button
             key={item.id}
             type="button"
             role="tab"
-            aria-selected={category === item.id}
-            className={category === item.id ? `${styles.chip} ${styles.chipActive}` : styles.chip}
-            onClick={() => patchPrefs({ category: item.id })}
+            aria-selected={statusTab === 'available' && category === item.id}
+            className={statusTab === 'available' && category === item.id ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+            onClick={() => patchPrefs({ statusTab: 'available', category: item.id })}
           >
-            {item.label} {item.count}
+            {item.label} ({item.count})
           </button>
         ))}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={statusTab === 'in_progress'}
+          className={statusTab === 'in_progress' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+          onClick={() => patchPrefs({ statusTab: 'in_progress' })}
+        >
+          In Progress ({inProgressItems.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={statusTab === 'completed'}
+          className={statusTab === 'completed' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+          onClick={() => patchPrefs({ statusTab: 'completed' })}
+        >
+          Completed ({completedRows.length})
+        </button>
       </div>
 
-      <div className={styles.filters}>
-        <label className={styles.muted}>
-          Sort
-          <select
-            className={styles.select}
-            value={sort}
-            onChange={(event) => patchPrefs({ sort: event.target.value })}
-          >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.id} value={option.id}>{option.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.muted}>
-          Device
-          <select
-            className={styles.select}
-            value={device}
-            onChange={(event) => patchPrefs({ device: event.target.value })}
-          >
-            <option value="">Any Device</option>
-            {DEVICE_FILTERS.map((option) => (
-              <option key={option.id} value={option.id}>{option.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.muted}>
-          Duration
-          <select
-            className={styles.select}
-            value={duration}
-            onChange={(event) => patchPrefs({ duration: event.target.value })}
-          >
-            <option value="">Any Duration</option>
-            {DURATION_BUCKETS.map((option) => (
-              <option key={option.id} value={option.id}>{option.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.muted}>
-          Provider
-          <select
-            className={styles.select}
-            value={provider}
-            onChange={(event) => patchPrefs({ provider: event.target.value })}
-          >
-            <option value="">Any Provider</option>
-            {providers.map((item) => (
-              <option key={item.id} value={item.id}>{item.name}</option>
-            ))}
-          </select>
-        </label>
-        <div className={styles.viewToggle} role="group" aria-label="Offer View">
-          <button
-            type="button"
-            className={view === 'card' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
-            aria-pressed={view === 'card'}
-            onClick={() => patchPrefs({ view: 'card' })}
-          >
-            Cards
-          </button>
-          <button
-            type="button"
-            className={view === 'list' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
-            aria-pressed={view === 'list'}
-            onClick={() => patchPrefs({ view: 'list' })}
-          >
-            Compact List
-          </button>
-        </div>
-      </div>
+      {statusTab === 'available' ? (
+        <>
+          <div className={styles.controlsGrid}>
+            <label className={styles.controlField}>
+              <span className={styles.controlLabel}>Search</span>
+              <input
+                className={styles.search}
+                type="search"
+                value={query}
+                placeholder="Search Micro Tasks And Surveys"
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => patchPrefs({ query: event.target.value })}
+                onKeyDown={(event) => handleSearchInputEscape(event, query, () => patchPrefs({ query: '' }))}
+              />
+            </label>
+            <label className={styles.controlField}>
+              <span className={styles.controlLabel}>Sort By</span>
+              <select
+                className={styles.select}
+                value={sort}
+                onChange={(event) => patchPrefs({ sort: event.target.value })}
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.id} value={option.id}>{option.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.controlField}>
+              <span className={styles.controlLabel}>Device</span>
+              <select
+                className={styles.select}
+                value={device}
+                onChange={(event) => patchPrefs({ device: event.target.value })}
+              >
+                <option value="">All Devices</option>
+                {DEVICE_FILTERS.map((option) => (
+                  <option key={option.id} value={option.id}>{option.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.controlField}>
+              <span className={styles.controlLabel}>Time Needed</span>
+              <select
+                className={styles.select}
+                value={duration}
+                onChange={(event) => patchPrefs({ duration: event.target.value })}
+              >
+                <option value="">Any Time</option>
+                {DURATION_BUCKETS.map((option) => (
+                  <option key={option.id} value={option.id}>{option.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.controlField}>
+              <span className={styles.controlLabel}>Partner</span>
+              <select
+                className={styles.select}
+                value={provider}
+                onChange={(event) => patchPrefs({ provider: event.target.value })}
+              >
+                <option value="">All Partners</option>
+                {providers.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+            </label>
+            <div className={styles.controlField}>
+              <span className={styles.controlLabel}>Display</span>
+              <div className={styles.viewToggle} role="group" aria-label="Offer View">
+                <button
+                  type="button"
+                  className={view === 'card' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+                  aria-pressed={view === 'card'}
+                  onClick={() => patchPrefs({ view: 'card' })}
+                >
+                  Cards
+                </button>
+                <button
+                  type="button"
+                  className={view === 'list' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+                  aria-pressed={view === 'list'}
+                  onClick={() => patchPrefs({ view: 'list' })}
+                >
+                  Compact
+                </button>
+              </div>
+            </div>
+          </div>
 
-      {featured.length > 0 ? (
-        <section aria-label="Featured">
-          <GroupDivider label="Featured" />
-          <div className={styles.list}>{featured.map(renderCard)}</div>
+          {!hasFeedSurvey && !category && !device && !duration && !provider && !query ? (
+            <FeaturedSurveyCard />
+          ) : null}
+
+          <p className={styles.resultMeta}>
+            Showing {shown.length.toLocaleString()} Of {offers.length.toLocaleString()} Matching Tasks
+          </p>
+
+          {shown.length === 0 ? (
+            <p className={styles.muted}>No Matching Micro Tasks Or Surveys Found. Try Clearing A Filter.</p>
+          ) : (
+            <div className={styles.list}>
+              {shown.map(renderCard)}
+            </div>
+          )}
+
+          {visibleCount < offers.length ? (
+            <div className={styles.loadMoreRow}>
+              <div ref={sentinelRef} className={styles.sentinel} aria-hidden="true" />
+              <button type="button" className={styles.button} onClick={loadMore}>
+                Show More ({(offers.length - visibleCount).toLocaleString()} Remaining)
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {statusTab === 'in_progress' ? (
+        <section className={styles.history} aria-label="In Progress Tasks">
+          {claimMessage ? <p className={styles.disclosure}>{claimMessage}</p> : null}
+          {inProgressItems.length === 0 ? (
+            <p className={styles.muted}>No Started Tasks Waiting On Partner Confirmation.</p>
+          ) : inProgressItems.map((item) => (
+            <div key={item.id} className={styles.statusRow}>
+              <div className={styles.statusCopy}>
+                <strong className={styles.title}>{item.title}</strong>
+                <span className={styles.meta}>
+                  {categoryLabel(item.category)} · {item.providerName || item.provider}
+                  {item.estimatedMinutes ? ` · ${Math.round(item.estimatedMinutes)} Min` : ''}
+                </span>
+                {item.payoutDiamonds > 0 ? (
+                  <span className={styles.diamonds}>{item.payoutDiamonds.toLocaleString()} Diamonds</span>
+                ) : null}
+                {Array.isArray(item.milestones) && item.milestones.length > 0 ? (
+                  <ol className={styles.steps}>
+                    {item.milestones.map((m, idx) => (
+                      <li key={m.id || idx}>
+                        {m.title}
+                        {m.payoutDiamonds > 0 ? ` (+${m.payoutDiamonds.toLocaleString()} Diamonds)` : ''}
+                      </li>
+                    ))}
+                  </ol>
+                ) : null}
+              </div>
+              <div className={styles.statusActions}>
+                {item.claimSubmitted ? (
+                  <span className={styles.badge}>Missing Claim Submitted</span>
+                ) : item.canClaimMissing ? (
+                  <button
+                    type="button"
+                    className={styles.button}
+                    disabled={claimingId === item.id}
+                    onClick={() => handleMissingClaim(item)}
+                  >
+                    {claimingId === item.id ? 'Submitting...' : 'Report Missing Diamonds'}
+                  </button>
+                ) : (
+                  <span className={styles.via}>Awaiting Partner Callback (Claim Opens At 24h)</span>
+                )}
+              </div>
+            </div>
+          ))}
         </section>
-      ) : (!hasFeedSurvey && !category && !device && !duration && !provider && !query ? (
-        <FeaturedSurveyCard />
-      ) : null)}
-
-      {quickWins.length > 0 ? (
-        <section aria-label="Quick Tasks">
-          <GroupDivider label="Quick Tasks" />
-          <div className={styles.list}>{quickWins.map(renderCard)}</div>
-        </section>
       ) : null}
 
-      {feed.pending.length > 0 ? (
-        <p className={styles.muted}>{feed.pending.length} Pending</p>
-      ) : null}
-
-      {shown.length === 0 && featured.length === 0 ? (
-        <p className={styles.muted}>No Offers Are Available Right Now.</p>
-      ) : (
-        <div className={styles.list}>
-          {shown.map(renderCard)}
-        </div>
-      )}
-
-      {visibleCount < rest.length ? (
-        <div ref={sentinelRef} className={styles.sentinel} aria-hidden="true" />
-      ) : null}
-
-      <button
-        type="button"
-        className={styles.button}
-        onClick={() => setHistoryOpen((value) => !value)}
-      >
-        Completed
-      </button>
-      {historyOpen ? (
-        <section className={styles.history} aria-label="Completed">
-          {feed.completed.length === 0 ? (
-            <p className={styles.muted}>No Completed Offers Yet.</p>
-          ) : feed.completed.map((row) => (
-            <p key={row.id} className={styles.muted}>
-              {row.title}: {row.diamonds} Diamonds
-              {row.status === 'reversed' ? ' · Reversed' : ''}
-            </p>
+      {statusTab === 'completed' ? (
+        <section className={styles.history} aria-label="Completed Tasks">
+          {completedRows.length === 0 ? (
+            <p className={styles.muted}>No Completed Tasks Yet.</p>
+          ) : completedRows.map((row) => (
+            <div key={row.id} className={styles.statusRow}>
+              <div className={styles.statusCopy}>
+                <strong className={styles.title}>{row.title}</strong>
+                <span className={styles.meta}>
+                  {row.providerName || row.provider || 'Smarter.Poker'}
+                  {row.status === 'screened_out' ? ' · 50% Screen-Out Consolation' : ''}
+                  {row.status === 'reversed' ? ' · Reversed' : ''}
+                </span>
+              </div>
+              <span className={styles.diamonds}>+{row.diamonds.toLocaleString()} Diamonds</span>
+            </div>
           ))}
         </section>
       ) : null}
@@ -474,22 +826,54 @@ export default function UnifiedEarnFeed() {
             aria-label={selected.title}
           >
             <h3>{selected.title}</h3>
+            <p className={styles.meta}>
+              {categoryLabel(selected.category)} · {selected.providerName || selected.provider} · {Math.round(minutesOf(selected))} Min
+            </p>
+            {selected.matchReason ? (
+              <p className={styles.disclosure}>{selected.matchReason}</p>
+            ) : null}
             {selected.description ? <p className={styles.muted}>{selected.description}</p> : null}
             {isSurveyOffer(selected) && !isFeaturedPlayerSurvey(selected) ? (
               <p className={styles.disclosure}>{SURVEY_DISCLOSURE}</p>
             ) : null}
-            {selected.steps.length > 0 ? (
+            {Array.isArray(selected.milestones) && selected.milestones.length > 0 ? (
+              <ol className={styles.steps}>
+                {selected.milestones.map((m, idx) => (
+                  <li key={m.id || idx}>
+                    {m.title}
+                    {m.payoutDiamonds > 0 ? ` (+${m.payoutDiamonds.toLocaleString()} Diamonds)` : ''}
+                  </li>
+                ))}
+              </ol>
+            ) : selected.steps.length > 0 ? (
               <ol className={styles.steps}>
                 {selected.steps.map((step) => <li key={step}>{step}</li>)}
               </ol>
             ) : (
               <p className={styles.muted}>Open The Offer And Finish The Listed Steps.</p>
             )}
-            <p className={styles.diamonds}>{selected.payoutDiamonds} Diamonds</p>
+            {launchNotice ? <p className={styles.disclosure}>{launchNotice}</p> : null}
+            {claimMessage ? <p className={styles.disclosure}>{claimMessage}</p> : null}
+            <p className={styles.diamonds}>{selected.payoutDiamonds.toLocaleString()} Diamonds</p>
             <div className={styles.actions}>
-              <button type="button" className={`${styles.button} ${styles.buttonPrimary}`} onClick={() => startOffer(selected)}>
-                Start
+              <button
+                type="button"
+                className={`${styles.button} ${styles.buttonPrimary}`}
+                disabled={launching}
+                onClick={() => startOffer(selected)}
+              >
+                {launching ? 'Launching...' : (combinedStartedIds.includes(selected.id) ? 'Continue Task' : 'Start Task')}
               </button>
+              {selectedInProgress?.canClaimMissing && !selectedInProgress?.claimSubmitted ? (
+                <button
+                  type="button"
+                  className={styles.button}
+                  disabled={claimingId === selected.id}
+                  onClick={() => handleMissingClaim(selectedInProgress)}
+                >
+                  {claimingId === selected.id ? 'Submitting...' : 'Report Missing Diamonds'}
+                </button>
+              ) : null}
               <button type="button" className={styles.button} onClick={() => setSelected(null)}>
                 Close
               </button>
