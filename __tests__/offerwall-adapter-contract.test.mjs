@@ -16,7 +16,18 @@ import {
   enabledOfferwallAdapters,
   loadRegisteredOffers,
   registerOfferwallAdapter,
+  resetOfferwallAdapterLoadForTests,
 } from '../src/lib/offerwall/adapters/index.mjs';
+
+function snapshotAdapters() {
+  return OFFERWALL_ADAPTERS.slice();
+}
+
+function restoreAdapters(saved) {
+  OFFERWALL_ADAPTERS.length = 0;
+  OFFERWALL_ADAPTERS.push(...saved);
+  resetOfferwallAdapterLoadForTests();
+}
 
 const USER = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
@@ -115,6 +126,9 @@ test('optional PROVIDER_ENABLED hides a configured partner', () => {
 });
 
 test('stub registry starts empty and can load a later adapter', async () => {
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
   assert.equal(OFFERWALL_ADAPTERS.length, 0);
   assert.deepEqual(enabledOfferwallAdapters({ PARTNER_API_KEY: 'k' }), []);
 
@@ -138,21 +152,25 @@ test('stub registry starts empty and can load a later adapter', async () => {
 
   assert.equal(registerOfferwallAdapter(adapter), true);
   assert.equal(registerOfferwallAdapter(adapter), false);
-  assert.equal(enabledOfferwallAdapters({}).length, 0);
-  assert.equal(enabledOfferwallAdapters({ CONTRACT_FIXTURE_KEY: 'set' }).length, 1);
+  assert.equal(enabledOfferwallAdapters({}).some((item) => item.id === 'contract-fixture'), false);
+  assert.equal(enabledOfferwallAdapters({ CONTRACT_FIXTURE_KEY: 'set' }).some((item) => item.id === 'contract-fixture'), true);
 
   const loaded = await loadRegisteredOffers({
     userId: USER,
     env: { CONTRACT_FIXTURE_KEY: 'set' },
   });
-  assert.equal(loaded.failures.length, 0);
-  assert.equal(loaded.offers.length, 1);
-  assert.equal(loaded.offers[0].provider, 'contract-fixture');
+  const fixtureOffers = loaded.offers.filter((offer) => offer.provider === 'contract-fixture');
+  assert.equal(loaded.failures.some((item) => item.provider === 'contract-fixture'), false);
+  assert.equal(fixtureOffers.length, 1);
+  assert.equal(fixtureOffers[0].provider, 'contract-fixture');
 
-  OFFERWALL_ADAPTERS.length = 0;
+  restoreAdapters(saved);
 });
 
 test('a failed provider is isolated from the rest of the feed', async () => {
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
   const failed = await isolateProvider('broken', async () => {
     throw new Error('upstream_down');
   });
@@ -188,14 +206,16 @@ test('a failed provider is isolated from the rest of the feed', async () => {
     userId: USER,
     env: { GOOD_FIXTURE_KEY: '1', BAD_FIXTURE_KEY: '1' },
   });
-  assert.equal(loaded.offers.length, 1);
-  assert.equal(loaded.offers[0].provider, 'good-fixture');
-  assert.equal(loaded.failures.length, 1);
-  assert.equal(loaded.failures[0].provider, 'bad-fixture');
-  OFFERWALL_ADAPTERS.length = 0;
+  assert.equal(loaded.offers.filter((offer) => offer.provider === 'good-fixture').length, 1);
+  assert.equal(loaded.offers.some((offer) => offer.provider === 'bad-fixture'), false);
+  assert.equal(loaded.failures.some((item) => item.provider === 'bad-fixture'), true);
+  restoreAdapters(saved);
 });
 
 test('empty fetchOffers uses the fallback wall tile', async () => {
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
   const adapter = {
     id: 'survey-fixture',
     name: 'Surveys',
@@ -221,8 +241,9 @@ test('empty fetchOffers uses the fallback wall tile', async () => {
     userId: USER,
     env: { SURVEY_FIXTURE_KEY: '1' },
   });
-  assert.equal(loaded.offers.length, 1);
-  assert.equal(loaded.offers[0].kind, 'wall');
-  assert.equal(loaded.offers[0].repeatable, true);
-  OFFERWALL_ADAPTERS.length = 0;
+  const walls = loaded.offers.filter((offer) => offer.provider === 'survey-fixture');
+  assert.equal(walls.length, 1);
+  assert.equal(walls[0].kind, 'wall');
+  assert.equal(walls[0].repeatable, true);
+  restoreAdapters(saved);
 });

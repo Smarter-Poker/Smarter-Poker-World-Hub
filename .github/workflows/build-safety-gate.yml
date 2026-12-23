@@ -641,6 +641,10 @@ jobs:
       - name: Verify Unlimited Arena Player Invites
         run: node --test __tests__/arena-invites-postgres.test.mjs
 
+      - name: A Trivia Review Queue Alarm Waits For The Queue
+        # Alert 459468: questions that had just arrived were reported as waiting 48 h.
+        run: node --test __tests__/trivia-review-queue-alarm-postgres.test.mjs
+
       - name: Messenger Statement And Invoice Browser Components
         env:
           CHROME_BIN: /usr/bin/google-chrome
@@ -2072,7 +2076,10 @@ jobs:
             __tests__/offerwall-screenout-consolation.test.mjs \
             __tests__/offerwall-allowed-external.test.mjs \
             __tests__/offerwall-adapter-contract.test.mjs \
+            __tests__/offerwall-feed-aggregator.test.mjs \
             __tests__/offerwall-activity-helper.test.mjs \
+            __tests__/offerwall-offery-adapter.test.mjs \
+            __tests__/unified-earn-feed.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
             __tests__/an-oversized-raster-is-served-as-webp.law.test.mjs \
             __tests__/the-faq-answers-its-own-questions.law.test.mjs \
@@ -2393,7 +2400,8 @@ jobs:
     # the same tree. Club Arena made the same call on 2026-08-23.
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    # Ten minutes before 2026-12-22; the leftover tests below take three to six.
+    timeout-minutes: 20
     
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -2484,6 +2492,18 @@ jobs:
           else
             echo "✓ TypeScript compilation passed — zero errors"
           fi
+
+      # Every test no workflow lists. 932 test files were run by nothing on
+      # 2026-12-22, among them the law for the referral bug. It lives in this
+      # required job because Pre-Deploy Safety Checks already runs 22 of its 30
+      # minutes, and a new job would not be a required one.
+      - name: Setup Node.js 22 for the leftover tests
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.x'
+
+      - name: Every Test No Workflow Lists
+        run: node scripts/ci/run-unlisted-tests.mjs
 
   # ═══════════════════════════════════════════════════════════════════
   # VERCEL BUILD PARITY — Cached `npm run build:vercel` pre-merge gate

@@ -854,6 +854,9 @@
     "pages/api/offerwall/activity.js": {
       "LIMITS.write": "Sized for one signed-in player recording a click or start on an Earn Diamonds offer; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/offerwall/feed.js": {
+      "LIMITS.read": "Sized for one signed-in player opening the Earn Diamonds merged offer feed; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/offerwall/walls.js": {
       "LIMITS.read": "Sized for one signed-in player opening the Earn Diamonds tab, which reads the enabled walls once; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

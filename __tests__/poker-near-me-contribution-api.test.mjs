@@ -70,6 +70,7 @@ function fixture({ user = OWNER, role = 'admin', mfa = true, error = null, throw
       [`${prefix}poker-near-me/venueContributionsServer`]: helper,
       [`${prefix}poker-near-me/venueIntegrityServer`]: integrityServer,
       [`${prefix}poker-near-me/venueIntegrityState`]: { syncVenueIntegrityState: async () => ({ synced_rows: 1 }) },
+      [`${prefix}poker-near-me/locationPages`]: { invalidatePokerVenueLocationCache() {} },
       '../../../src/lib/adminSecondFactor.js': { withAdminSecondFactor: (handler) => handler },
       [`${prefix}apiRateLimit`]: { applyRateLimit: () => true, LIMITS: {} },
       [`${prefix}apiErrorHandler`]: { reportApiError() {} },

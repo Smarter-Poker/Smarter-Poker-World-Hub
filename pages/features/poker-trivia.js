@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/poker-trivia.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -81,6 +82,7 @@ function PokerTriviaPage() {
       metaTitle="Multiplayer Poker Trivia & Brain Training Games | Smarter.Poker"
       description="Play Multiplayer Poker Trivia With 10,000+ Questions Across GTO Math, WSOP History, Hand Strategy, 10-Level Survival, 30-Second Time Attack, 3-Miss Endless, And Leaderboards."
       canonical="/features/poker-trivia"
+      gaps={gaps}
       badgeText="10,000+ Question Poker Knowledge Bank"
       primaryCtaText="Play Poker Trivia"
       primaryCtaHref="/hub/trivia"

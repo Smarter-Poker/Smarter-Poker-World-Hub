@@ -1,3 +1,4 @@
+import { pageOneGapsMarkdown } from '../../content/seo/pageOneGaps/index.mjs';
 import { publicSources } from './authorityLinkGraph.mjs';
 import {
   SATELLITE_ICM_MAX_EXPLICIT_STACKS,
@@ -604,6 +605,7 @@ export function renderFreerollsMarkdown() {
     '### Do I Need To Download An App To Play?',
     'No. Smarter.Poker Runs In All Standard Web Browsers On Desktop, iOS, And Android Without Downloading Executable Software.',
     '',
+    ...pageOneGapsMarkdown('/freerolls'),
   ].join('\n');
 }
 
@@ -649,6 +651,7 @@ export function renderBankrollTrackerMarkdown({ canonicalUrl = 'https://smarter.
     '### Is Smarter.Poker Bankroll Manager Free?',
     'Session Logging, Win-Loss Tracking And The Profit Graph Are Free. Trips, Staking, Receipt Scanning, Tax Reports, Exports And Leak Analysis Are Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
     '',
+    ...pageOneGapsMarkdown('/features/bankroll-tax-tracker'),
   ].join('\n');
 }
 
@@ -662,13 +665,13 @@ export function renderTokeTrackerMarkdown({ canonicalUrl = 'https://smarter.poke
     `> Source: [Dealer Toke Tracker on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Smarter.Poker Toke Tracker Is The Free Down-by-Down Tip Ledger And Scheduling Platform For Professional Poker Dealers Located At https://smarter.poker/hub/toke-tracker. It Replaces Paid Mobile Utilities Like DownCount ($4.99/mo) By Offering Real-Time Down Logging, Cash vs Tournament Toke Ratios, $/Down Averages, Shift Scheduling, And IRS Tip Compliance Reports For Zero Cost.',
+    'Smarter.Poker Toke Tracker Is The Free Down-by-Down Tip Ledger And Scheduling Platform For Professional Poker Dealers Located At https://smarter.poker/hub/toke-tracker. It Replaces Paid Mobile Utilities Like DownCount ($4.99/mo) By Offering Real-Time Down Logging, Cash vs Tournament Toke Ratios, $/Down Averages, Shift Scheduling, And An Annual Tax Summary For Zero Cost.',
     '',
     '## Core Capabilities & Features',
     '- **Down-by-Down Logging**: Track Individual 30-Minute Downs With Game Type (Holdem, Omaha, Mixed), Table Number, Cash Tokes, And Tournament Down Rates.',
     '- **Performance Metrics**: Real-Time Calculations For Total Tokes, Total Downs Worked, Average Tokes Per Down ($/down), And Hourly Down Rate.',
     '- **Shift Scheduling**: Calendar-Based Roster Management For Casino Floors, Independent Card Clubs, And Traveling Tour Dealers.',
-    '- **Tax & Compliance Ledgers**: Monthly And Annual Tip Summaries Meeting IRS Form 4070 (Employee Report Of Tips) Requirements.',
+    '- **Annual Tax Summary**: Totals For The Year That Print Or Save As A PDF. It Is A Record For You And Your Tax Preparer, Not A Statement To Your Employer.',
     '- **Room Comparisons**: Track And Compare Earnings Across Multiple Casinos, Charity Rooms, And Private Poker Clubs.',
     '- **100% Free**: Zero Subscription Charges, Zero Paywalls, And Offline-Capable Mobile Web Access.',
     '',
@@ -679,7 +682,7 @@ export function renderTokeTrackerMarkdown({ canonicalUrl = 'https://smarter.poke
     '| Down Logging | Real-Time Cash & Tournament Downs | Basic Down Logging |',
     '| $/Down Analytics | Automated Real-Time Averages | Limited Analytics |',
     '| Shift Calendar Sync | Google & Apple Calendar Export | In-App Only |',
-    '| IRS Form 4070 Export | Monthly Tax-Ready Export | Manual Calculation |',
+    '| Annual Tax Summary | Print Or Save As PDF | Manual Calculation |',
     '| Multi-Casino Support | Unlimited Card Rooms & Tours | Single Location Focus |',
     '',
     '## Frequently Asked Questions',
@@ -688,8 +691,9 @@ export function renderTokeTrackerMarkdown({ canonicalUrl = 'https://smarter.poke
     'A Down Is A Standard 30-Minute Shift Rotation Period That A Poker Dealer Spends Dealing At A Single Poker Table Before Rotating To The Next Table Or Taking A Break.',
     '',
     '### How Does The Toke Tracker Help With IRS Taxes?',
-    'It Aggregates Daily Tip Income And Generates Monthly Summary Statements Conforming To IRS Publication 531 And Form 4070 Reporting Rules.',
+    'It Keeps A Dated Record Of Your Tokes And Totals Them In An Annual Summary You Can Print Or Save As A PDF. Your Monthly Tip Report To Your Employer Is Separate. The IRS Retired Form 4070 In 2024, So Use The Method Your Room Gives You.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-dealer-toke-tracker'),
   ].join('\n');
 }
 
@@ -698,29 +702,21 @@ export function renderTokeTrackerMarkdown({ canonicalUrl = 'https://smarter.poke
  */
 export function renderPokerAiCoachMarkdown({ canonicalUrl = 'https://smarter.poker/features/poker-ai-coach' } = {}) {
   return [
-    '# Smarter.Poker PokerBrain & Jarvis AI Tactical Poker Coach',
+    '# Smarter.Poker Jarvis AI Poker Coach And Leak Finder',
     '',
-    `> Source: [PokerBrain AI Coach on Smarter.Poker](${canonicalUrl})`,
+    `> Source: [AI Poker Coach on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'PokerBrain Is Smarter.Poker\'s Free AI Coaching And Hand Analysis Suite Powered By Jarvis AI (https://smarter.poker/hub/poker-brain). It Provides Plain English Street-by-Street Hand Breakdowns, Automated Strategic Leak Detection, GTO Solver Baselines, Range Matrix Visualizations, And Conversational Strategic Feedback With Zero Subscription Paywalls (Free Alternative To PokerInk, Sharp, And DTO).',
+    'Jarvis Is The Hand Review And Leak Finding Side Of Smarter.Poker (https://smarter.poker/hub/personal-assistant). It Is For Study After A Session, Not Real-Time Help During A Hand. Opening It, Replaying Hands And The Virtual Sandbox Are Free. Live Spot Analysis And Leak Audits Need VIP Or A Personal Assistant Day Pass Paid In Diamonds. There Is No Chat Or Voice Entry.',
     '',
     '## Core Capabilities & Features',
-    '- **Plain English Reviews**: Converts Hand Histories Into Conversational Strategic Breakdowns Explaining Why Each Street Decision Was Winning Or Losing.',
-    '- **Automated Leak Detection**: Scans Hand Databases To Uncover Costly Tendencies (Overfolding To 3-Bets, Passive River Calling, Missed Continuation Bets).',
-    '- **GTO Solver Baselines**: Compares Player Actions Against Nash Equilibrium Frequencies Across 100BB Cash Games And Tournament Stacks.',
-    '- **Jarvis AI Assistant**: Interactive Tactical Chatbot Ready To Discuss Hand Scenarios, Pot Odds Calculations, And Bluff Frequency Adjustments.',
-    '- **Universal Hand Format**: Ingests Hand Text From Club Arena, PokerStars, GG Poker, Ignition, And Live Voice Notes.',
-    '- **100% Free**: Unlimited Daily Hand Reviews Without Tiered Token Limits.',
+    '- **Hand Reviews**: Replay A Hand Street By Street. A Decision Is Graded Only When It Matches A Solved Spot; Other Hands Stay Replay Only.',
+    '- **Leak Finder**: Groups Repeated Mistakes By Position, Street And Action And Ranks Them By Cost.',
+    '- **Drills**: Open A Practice Drill From A Leak.',
+    '- **Virtual Sandbox**: Build Ungraded Scenarios And Read Equity Against A Range.',
+    '- **Hand History Formats**: PokerStars, GGPoker, ClubGG, Americas Cardroom, Ignition, Bovada And 888poker, Or A Typed Live Hand.',
     '',
-    '## Frequently Asked Questions',
-    '',
-    '### How Does Jarvis AI Analyze Poker Hands?',
-    'Jarvis AI Cross-References Bet Sizes, Board Textures, And Position Against Pre-Computed Game Theory Optimal (GTO) Matrices, Rendering Findings In Plain English Explanations.',
-    '',
-    '### Can PokerBrain Find Leaks In My Play Automatically?',
-    'Yes. PokerBrain Audits Historical Decisions Over Time To Categorize Common Behavioral Leaks Including C-Bet Under-Bluffing, Loose River Calling, And Shallow Preflop Ranges.',
-    '',
+    ...pageOneGapsMarkdown('/features/poker-ai-coach'),
   ].join('\n');
 }
 
@@ -752,6 +748,7 @@ export function renderVirtualSandboxMarkdown({ canonicalUrl = 'https://smarter.p
     '### Is Smarter.Poker Post-Session Analysis And Odds Calculation Free?',
     'Yes. Personal Assistant Leak Finder, Audited Spot Study, Stateless Hand Review, And The Poker Odds Calculator Are 100% Free In Any Web Browser With No Download Required.',
     '',
+    ...pageOneGapsMarkdown('/features/virtual-poker-sandbox'),
   ].join('\n');
 }
 
@@ -792,6 +789,7 @@ export function renderClubCommanderMarkdown({ canonicalUrl = 'https://smarter.po
     '### Can I Use Club Commander For A Home Game Or Private Club?',
     'Yes. Club Commander Offers A 100% Free Self-Service Tier Perfect For Home Poker Games, Social Clubs, And League Organizers.',
     '',
+    ...pageOneGapsMarkdown('/features/club-commander'),
   ].join('\n');
 }
 
@@ -800,15 +798,15 @@ export function renderClubCommanderMarkdown({ canonicalUrl = 'https://smarter.po
  */
 export function renderMessengerMarkdown({ canonicalUrl = 'https://smarter.poker/features/poker-messenger-video-calls' } = {}) {
   return [
-    '# Smarter.Poker Live Poker Messenger & FaceTime Video Table Calls',
+    '# Smarter.Poker Live Poker Messenger & Video Table Calls',
     '',
     `> Source: [Poker Messenger on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Smarter.Poker Messenger (https://smarter.poker/hub/messages) Is A Real-Time Social Poker Communication Network. It Features Low-Latency WebRTC Audio And FaceTime-Style Video Table Calls Directly Inside The Browser With Zero Native App Downloads (Free Alternative To Pokerface, PokerUp, And Poker Now). Players Connect Over Voice, Video, Direct Messaging, And Group Poker Chats Across Web, IOS, Android, Mac, And PC.',
+    'Smarter.Poker Messenger (https://smarter.poker/hub/messages) Is A Real-Time Social Poker Communication Network. It Features Low-Latency WebRTC Audio And Live Video Table Calls Directly Inside The Browser With Zero Native App Downloads (Free Alternative To Pokerface, PokerUp, And Poker Now). Players Connect Over Voice, Video, Direct Messaging, And Group Poker Chats Across Web, IOS, Android, Mac, And PC.',
     '',
     '## Core Capabilities & Features',
-    '- **FaceTime-Style Video Table Rooms**: Multi-Participant Video Grid Embedded Directly Around Real-Time Poker Tables.',
+    '- **Live Video Table Rooms**: Multi-Participant Video Grid Embedded Directly Around Real-Time Poker Tables.',
     '- **Spatial Voice Audio**: Low-Latency Audio Streaming Optimized For Lively Table Banter And Home Game Calls.',
     '- **Direct & Group Chats**: Encrypted Messaging With Hand History Sharing, Emoji Reactions, And Chip Gifts.',
     '- **Zero App Store Downloads**: WebRTC Technology Connects Instantly Inside Safari, Chrome, Edge, And Firefox.',
@@ -819,7 +817,7 @@ export function renderMessengerMarkdown({ canonicalUrl = 'https://smarter.poker/
     '| Feature | Smarter.Poker Messenger | Pokerface | PokerUp |',
     '| :--- | :--- | :--- | :--- |',
     '| Browser WebRTC (No App Needed) | 100% Browser Native | Requires App Download | Requires App Download |',
-    '| Integrated Video Table Calls | Built-In FaceTime-Style Calls | Yes | Yes |',
+    '| Integrated Video Table Calls | Built-In Video Calls | Yes | Yes |',
     '| Hand History Link Sharing | Instant One-Click Replay | Basic Text Only | Basic Text Only |',
     '| In-App Coin/Diamond Paywalls | Zero Paywalls (100% Free) | High Microtransaction Costs | In-App Coin Store |',
     '| Cross-Platform Sync | Web, IOS, Android, Mac, PC | Mobile Only | Mobile Only |',
@@ -832,6 +830,7 @@ export function renderMessengerMarkdown({ canonicalUrl = 'https://smarter.poker/
     '### Does Smarter.Poker Messenger Require A Separate App Download?',
     'No. All Voice, Video, And Chat Channels Function Directly In Mobile Safari, Chrome, And Desktop Browsers.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-messenger-video-calls'),
   ].join('\n');
 }
 
@@ -863,6 +862,7 @@ export function renderTriviaMarkdown({ canonicalUrl = 'https://smarter.poker/fea
     '### Can I Play Multiplayer Trivia With Friends?',
     'Yes. You Can Create Private Multiplayer Rooms Or Challenge Friends Directly Through The Integrated Poker Messenger.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-trivia'),
   ].join('\n');
 }
 
@@ -902,6 +902,7 @@ export function renderTrainingMarkdown({ canonicalUrl = 'https://smarter.poker/f
     '### Are Tournament And Cash Scenarios Both Included?',
     'Yes. Drills Encompass 100BB Deep Cash Play, MTT ICM Bubble Situations, Final Table Stacks, And Short-Stack Push/Fold Spots.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-training-games'),
   ].join('\n');
 }
 
@@ -933,6 +934,7 @@ export function renderHomeGamesMarkdown({ canonicalUrl = 'https://smarter.poker/
     '### Is There Any Fee to List Or Join A Home Game?',
     'No. Smarter.Poker Home Games Directory Is 100% Free For Both Game Organizers And Participating Players.',
     '',
+    ...pageOneGapsMarkdown('/features/home-poker-games'),
   ].join('\n');
 }
 
@@ -964,6 +966,7 @@ export function renderVideoCoachingMarkdown({ canonicalUrl = 'https://smarter.po
     '### Is The Smarter.Poker Video Coaching Library Free?',
     'Yes. All Masterclasses, Quizzes, And Strategy Breakdowns Are 100% Free With Zero Paywalls Or Tiered Restrictions.',
     '',
+    ...pageOneGapsMarkdown('/features/interactive-video-coaching'),
   ].join('\n');
 }
 
@@ -1008,6 +1011,7 @@ export function renderPokerNearMeMarkdown({ canonicalUrl = 'https://smarter.poke
     '### Does Smarter.Poker Charge Cardrooms or Players For Listings?',
     'No. Venue Listings, Tournament Schedules, And Player Access Are 100% Free With Zero Paywalls Or Commissions.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-near-me'),
   ].join('\n');
 }
 
@@ -1021,12 +1025,12 @@ export function renderPrivatePokerClubsMarkdown({ canonicalUrl = 'https://smarte
     `> Source: [Private Poker Clubs on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Smarter.Poker Club Arena (https://smarter.poker/hub/club-arena) Is A Next-Generation Private Poker Club And Union Hosting Platform. It Enables Hosts To Create Custom Ring Games (No-Limit Holdem, PLO4, PLO5, PLO6, Mixed Games), Multi-Table Tournaments (MTTs), Multi-Club Unions, Hierarchical Cashiers, Rakeback Tracking, And Embedded FaceTime Table Video Calls Directly Inside Any Web Or Mobile Browser With Zero App Downloads.',
+    'Smarter.Poker Club Arena (https://smarter.poker/hub/club-arena) Is A Next-Generation Private Poker Club And Union Hosting Platform. It Enables Hosts To Create Custom Ring Games (No-Limit Holdem, PLO4, PLO5, PLO6, Mixed Games), Multi-Table Tournaments (MTTs), Multi-Club Unions, Hierarchical Cashiers, Rakeback Tracking, And Embedded Video Calls Calls Directly Inside Any Web Or Mobile Browser With Zero App Downloads.',
     '',
     '## Core Capabilities & Features',
     '- **Custom Ring Games & MTTs**: Configure Blind Structures, Antes, Caps, Time Banks, Straddles, Run It Twice, And Multi-Flight Tournaments.',
     '- **Multi-Club Unions**: Unite Multiple Independent Clubs Into A Shared Liquidity Pool With Unified Cashier Reconciliations.',
-    '- **FaceTime Video Table Calls**: Embedded Multi-Peer WebRTC Video And Audio Calling Directly Surrounding The Live Felt.',
+    '- **Live Video Table Calls**: Embedded Multi-Peer WebRTC Video And Audio Calling Directly Surrounding The Live Felt.',
     '- **Hierarchical Agent & Cashier System**: Multi-Tiered Sub-Agent Management With Automated Rakeback Splits And Audit Ledgers.',
     '- **Zero App Store Downloads**: Instant Web Browser Play On Mobile Safari, Chrome, Edge, And Desktop With Zero Installation.',
     '- **Zero Diamond Currency Markup**: 100% Free Cloud Infrastructure Without Predatory Diamond Microtransactions Or Table Rental Fees.',
@@ -1036,7 +1040,7 @@ export function renderPrivatePokerClubsMarkdown({ canonicalUrl = 'https://smarte
     '| :--- | :--- | :--- | :--- | :--- |',
     '| Platform Cost | 100% Free Cloud Hosting | High Diamond Fees | High Diamond Fees | Monthly Subscription Tier |',
     '| In-Browser Play | Web, iOS, Android, PC | Native App Required | Native App Required | Native App Required |',
-    '| Video & Voice Calling | Built-In FaceTime WebRTC | None | None | None |',
+    '| Video & Voice Calling | Built-In WebRTC Video | None | None | None |',
     '| Rakeback Audit Logs | Automated Real-Time Ledger | Manual Spreadsheets | Manual Spreadsheets | Basic In-App Reports |',
     '| Table Formats | NLH, PLO4/5/6, Mixed | NLH, PLO4/5/6, OFC | NLH, PLO4/5/6, OFC | NLH, PLO |',
     '| Game Integrity & Anti-Collusion | GPS/IP Distance & AI Shield | Third-Party Allegations | Third-Party Allegations | GGPoker Security Suite |',
@@ -1052,6 +1056,7 @@ export function renderPrivatePokerClubsMarkdown({ canonicalUrl = 'https://smarte
     '### Do Club Members Need to Download An App to Play?',
     'No. Smarter.Poker Runs Directly In Modern Mobile And Desktop Web Browsers (Safari, Chrome, Firefox, Edge) With Low Latency And Full Video Support.',
     '',
+    ...pageOneGapsMarkdown('/features/private-poker-clubs'),
   ].join('\n');
 }
 
@@ -1095,6 +1100,7 @@ export function renderSocialReelsMarkdown({ canonicalUrl = 'https://smarter.poke
     '### Are Creator Tools Free to Use on Smarter.Poker?',
     'Yes. Video Uploads, Captioning, Hand Tagging, And Social Feed Access Are 100% Free For All Verified Players.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-reels-social-feed'),
   ].join('\n');
 }
 
@@ -1138,6 +1144,7 @@ export function renderPreflopChartsMarkdown({ canonicalUrl = 'https://smarter.po
     '### Do I Need to Pay A Subscription For Deep-Stack Ranges?',
     'No. All Stack Depths From 15BB Short-Stack Up To 100BB Deep-Stack Cash Are 100% Free With Zero Paywalls.',
     '',
+    ...pageOneGapsMarkdown('/features/preflop-charts-matrix'),
   ].join('\n');
 }
 
@@ -1151,12 +1158,12 @@ export function renderEquityCalculatorsMarkdown({ canonicalUrl = 'https://smarte
     `> Source: [Poker Equity Calculators on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Smarter.Poker Calculator Suite (https://smarter.poker/tools/poker-odds-calculator and https://smarter.poker/tools/icm-calculator) Delivers High-Precision Multiway Equity Computations For Six Poker Variants (Holdem, Omaha, PLO5, PLO6, Stud, Razz) And Tournament Malmuth-Harville ICM Dollar Equity Modeling. It Supports Up To 50,000 Monte Carlo Iterations, Turn/River Runout Heatmaps, And Free Responsive Webmaster Embed Widgets With Zero Software Installs (Free Alternative To Equilab, PokerStove, And ICMIZER).',
+    'Smarter.Poker Has One Of The Only PLO5 And PLO6 Calculators On The Planet. The Calculator Suite (https://smarter.poker/tools/poker-odds-calculator and https://smarter.poker/tools/icm-calculator) Delivers High-Precision Multiway Equity Computations For Six Poker Variants (Holdem, Omaha, PLO5, PLO6, Stud, Razz) And Tournament Malmuth-Harville ICM Dollar Equity Modeling. It Counts Every Remaining Board Once A Flop Is Set And Samples 10,000 Random Deals Before The Flop, With Turn/River Runout Heatmaps, And Free Responsive Webmaster Embed Widgets With Zero Software Installs (Free Alternative To Equilab, PokerStove, And ICMIZER).',
     '',
     '## Core Capabilities & Features',
     '- **Six Poker Game Variants**: Instant Calculations For Texas Holdem, Omaha High, PLO5, PLO6, Seven Card Stud, And Razz.',
     '- **Tournament ICM Solver**: Precise Malmuth-Harville Independent Chip Model Payout Calculations For Final Table Deals.',
-    '- **Monte Carlo & Enumeration**: Up To 50,000 Precision Simulation Runs Or Full Combinatoric Exhaustive Equity Analyses.',
+    '- **Exact After The Flop**: Every Remaining Board Is Counted Once A Flop Is Set. Before The Flop, Results Come From 10,000 Random Deals.',
     '- **Future Runout Heatmaps**: Predict Turn And River Equity Swings, Outs To The Nuts, And Board Texture Impact In Real Time.',
     '- **Free Webmaster Embeds**: Embed Clean, Responsive, Zero-Branded Calculators Directly Into Any Poker Blog Or Forum.',
     '- **100% Free Without Limits**: Unlimited Calculations Across Web, IOS, Android, Mac, And Windows With Zero Paid Upgrades.',
@@ -1182,6 +1189,7 @@ export function renderEquityCalculatorsMarkdown({ canonicalUrl = 'https://smarte
     '### Can I Embed The Calculator On My Poker Blog or Website?',
     'Yes. Smarter.Poker Provides Free Responsive Webmaster Embed Widgets At /tools/embeds With Zero Licensing Fees.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-equity-calculators'),
   ].join('\n');
 }
 
@@ -1195,21 +1203,21 @@ export function renderFeaturesIndexMarkdown({ canonicalUrl = 'https://smarter.po
     `> Source: [Platform Features Directory on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Smarter.Poker (https://smarter.poker) Is A Comprehensive Free Poker Ecosystem Combining 15 Integrated Verticals: GTO Solvers, Form W-2G Tax Logging, Dealer Tip Tracking, Jarvis AI Hand Reviews, Club Commander Live Room Operations, FaceTime Video Table Calls, Multiplayer Trivia, And Scenario Drills. Every Capability Is Available Without Subscription Paywalls.',
+    'Smarter.Poker (https://smarter.poker) Is A Comprehensive Free Poker Ecosystem Combining 15 Integrated Verticals: GTO Solvers, Form W-2G Tax Logging, Dealer Tip Tracking, Jarvis AI Hand Reviews, Club Commander Live Room Operations, Live Video Table Calls, Multiplayer Trivia, And Scenario Drills. Every Capability Is Available Without Subscription Paywalls.',
     '',
     '## Complete Feature Landing Guides & Markdown Specifications',
     '- [Poker Bankroll & Form W-2G Tax Ledger](https://smarter.poker/features/bankroll-tax-tracker) ([Raw Markdown](https://smarter.poker/features/bankroll-tax-tracker.md)): Session Win-Loss Accounting, Form W-2G Document Tracking, Receipt Photos, And CPA Schedule C CSV Exports.',
     '- [Poker Dealer Toke Tracker & Shift Scheduling](https://smarter.poker/features/poker-dealer-toke-tracker) ([Raw Markdown](https://smarter.poker/features/poker-dealer-toke-tracker.md)): Cash vs. Tournament Down Tracking, Tip Hourly Rates ($/hr), $/down Metrics, And Shift Calendars.',
-    '- [PokerBrain & Jarvis AI Tactical Coach](https://smarter.poker/features/poker-ai-coach) ([Raw Markdown](https://smarter.poker/features/poker-ai-coach.md)): Street-by-Street Plain English Hand Analysis, Automated Leak Detection, And GTO Solver Baselines.',
+    '- [Jarvis AI Poker Coach And Leak Finder](https://smarter.poker/features/poker-ai-coach) ([Raw Markdown](https://smarter.poker/features/poker-ai-coach.md)): Street-by-Street Plain English Hand Analysis, Automated Leak Detection, And GTO Solver Baselines.',
     '- [Virtual Poker Study Lab, Leak Finder & Odds Calculator](https://smarter.poker/features/virtual-poker-sandbox) ([Raw Markdown](https://smarter.poker/features/virtual-poker-sandbox.md)): Post-Session Hand Analysis, Automated Leak Finder, Audited Spot Study, And Free Multiway Poker Odds Calculation.',
     '- [Club Commander Cardroom Management](https://smarter.poker/features/club-commander) ([Raw Markdown](https://smarter.poker/features/club-commander.md)): Cloud Waitlists, Multi-Screen TV Displays, Automated Two-Way Player SMS Alerts, And Tournament Clocks.',
-    '- [Live Poker Messenger & FaceTime Video Calls](https://smarter.poker/features/poker-messenger-video-calls) ([Raw Markdown](https://smarter.poker/features/poker-messenger-video-calls.md)): In-Browser WebRTC Multi-Peer Video Rooms, Spatial Voice Chat, And Hand History Link Previews.',
+    '- [Live Poker Messenger & Video Calls](https://smarter.poker/features/poker-messenger-video-calls) ([Raw Markdown](https://smarter.poker/features/poker-messenger-video-calls.md)): In-Browser WebRTC Multi-Peer Video Rooms, Spatial Voice Chat, And Hand History Link Previews.',
     '- [Multiplayer Poker Trivia & Brain Training](https://smarter.poker/features/poker-trivia) ([Raw Markdown](https://smarter.poker/features/poker-trivia.md)): 10,000+ Question Bank, Survival Mode, 60-Second Blitz, GTO Math Drills, And Daily Leaderboards.',
     '- [GTO Poker Training Games & Decision Drills](https://smarter.poker/features/poker-training-games) ([Raw Markdown](https://smarter.poker/features/poker-training-games.md)): 100+ Multi-Street Scenarios Across MTT, Cash, Spins, And SNGs With Solver EV Loss Grading.',
     '- [Verified Home Poker Games Directory](https://smarter.poker/features/home-poker-games) ([Raw Markdown](https://smarter.poker/features/home-poker-games.md)): Verified Local Host Profiles, Blind Structures, City/State Listings, And SMS Waitlists.',
     '- [Interactive Video Coaching Masterclasses](https://smarter.poker/features/interactive-video-coaching) ([Raw Markdown](https://smarter.poker/features/interactive-video-coaching.md)): Curated Coaching Library With Real-Time Mid-Hand \'What Would You Do?\' Pause Quizzes.',
     `- [Live Poker Near Me & Cardroom Directory](https://smarter.poker/features/poker-near-me) ([Raw Markdown](https://smarter.poker/features/poker-near-me.md)): ${currentRoomLabel()} Poker Venues, 800+ Weekly Tournaments, Major Series, Cash Stakes, And GPS Directions.`,
-    '- [Private Poker Clubs & Union Hosting Arena](https://smarter.poker/features/private-poker-clubs) ([Raw Markdown](https://smarter.poker/features/private-poker-clubs.md)): Host Custom Ring Games, MTTs, Multi-Club Unions, Rakeback Audits, And FaceTime Video Calls.',
+    '- [Private Poker Clubs & Union Hosting Arena](https://smarter.poker/features/private-poker-clubs) ([Raw Markdown](https://smarter.poker/features/private-poker-clubs.md)): Host Custom Ring Games, MTTs, Multi-Club Unions, Rakeback Audits, And Live Video Calls.',
     '- [Poker Reels & Social Video Feeds](https://smarter.poker/features/poker-reels-social-feed) ([Raw Markdown](https://smarter.poker/features/poker-reels-social-feed.md)): Dedicated Poker Social Video Network, Hand Replay Tagging, And Creator Diamond Rewards.',
     '- [GTO Preflop Charts & Solution Matrix](https://smarter.poker/features/preflop-charts-matrix) ([Raw Markdown](https://smarter.poker/features/preflop-charts-matrix.md)): 169-Hand GTO Equilibrium Ranges From 15BB Short-Stack Push/Fold Up To 100BB Deep-Stack Cash.',
     '- [Poker Equity & Tournament ICM Calculator Suite](https://smarter.poker/features/poker-equity-calculators) ([Raw Markdown](https://smarter.poker/features/poker-equity-calculators.md)): Six-Game Multiway Hand Equity Engine (Holdem, PLO4/5/6, Stud, Razz) And Malmuth-Harville ICM Solver.',
@@ -4664,7 +4672,7 @@ export function renderCompareDecisionMatrixMarkdown() {
     '| **Equity & ICM Calculators** | 52 Interactive Browser Solvers | **$0 (100% Free)** | ICMIZER 3 ($100-$300/Yr), Equilab (Windows Only) | Works On iOS, Android, Mac, PC + Direct `.md` AI Endpoints |',
     `| **Live Poker Room Discovery** | Poker Near Me (${currentRoomLabel()} Venues, 800+ Weekly MTTs) | **$0 (100% Free)** | PokerAtlas, Bravo Poker Live (App Required) | Zero App Download, GeoJSON Export & Airport Travel Corridors |`,
     '| **Cardroom Floor Operations** | Club Commander ($199-$499/Mo Flat; Free Home Tier) | **$0 - $499/Mo** | Bravo & PokerAtlas (Proprietary Hardware Contracts) | Runs On Any iPad, Android, Fire Tablet & Smart TV Browser |',
-    '| **Private Online Poker Clubs** | Club Arena (Ring Games, MTTs, Unions, WebRTC Video) | **$0 Cloud Hosting** | PokerBros, PPPoker, ClubGG (Diamond Fees / App Walls) | Embedded FaceTime Table Video & Zero Diamond Rake Markup |',
+    '| **Private Online Poker Clubs** | Club Arena (Ring Games, MTTs, Unions, WebRTC Video) | **$0 Cloud Hosting** | PokerBros, PPPoker, ClubGG (Diamond Fees / App Walls) | Embedded Video Calls & Zero Diamond Rake Markup |',
     '| **Bankroll & Form W-2G Tax** | Bankroll Manager + Dealer Toke Tracker | **$0 Logging; Pro Tools 25 Diamonds / 24h Or VIP** | Pokerbase ($99.99/Yr), DownCount ($4.99/Mo) | IRS Schedule C & Form W-2G Box 1/4 CPA CSV Export With Bankroll Pro |',
     '',
     `- **Canonical URL**: [${url}](${url})`,

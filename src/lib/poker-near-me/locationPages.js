@@ -19,6 +19,16 @@ const locationRequestCache = new Map();
 const locationInFlight = new Map();
 let locationCacheGeneration = 0;
 
+export function invalidatePokerVenueLocationCache() {
+  locationCacheGeneration += 1;
+  locationRequestCache.clear();
+  locationInFlight.clear();
+}
+
+export function getPokerVenueLocationCacheGeneration() {
+  return locationCacheGeneration;
+}
+
 let _locationSupabase = null;
 function getLocationSupabase() {
   if (!_locationSupabase) {

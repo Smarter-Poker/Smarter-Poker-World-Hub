@@ -8,7 +8,7 @@ function loadHost() {
   if (!loading.has(key)) {
     const request = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/first-table/host.js?v=3';
+      script.src = '/first-table/host.js?v=4';
       script.async = true;
       const fail = () => {
         script.remove();

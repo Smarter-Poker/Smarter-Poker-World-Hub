@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/poker-reels-social-feed.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -84,6 +85,7 @@ function PokerReelsSocialFeedPage() {
       metaTitle="Poker Reels and Social Video Feeds | Smarter.Poker"
       description="Share Short-Form Poker Video Reels, Hand Highlights, And Player Updates On A Dedicated Free Social Network Built Exclusively For Poker Players."
       canonical="/features/poker-reels-social-feed"
+      gaps={gaps}
       badgeText="Dedicated Poker Social Video Network"
       primaryCtaText="Watch Poker Reels"
       primaryCtaHref="/hub/reels"
