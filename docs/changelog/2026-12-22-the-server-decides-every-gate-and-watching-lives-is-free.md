@@ -147,8 +147,10 @@ refused by its own API route (open, see below):
   EXECUTE on `deduct_diamonds` nor INSERT on `premium_feature_access` (read
   2026-12-22; the table holds one row ever). It needs a server purchase route.
   It is diamond-ledger work and was left out of this change.
-- The same change is needed in the upstream `Smarter-Poker/commander-shared`
-  repository for the two vendored files.
+- The two vendored files carry the same change upstream in
+  `Smarter-Poker/commander-shared` pull request 221. Until it merges, a vendor
+  sync from upstream would undo the vendored copy (the law test here fails if
+  it does).
 - `/api/livekit/token` (table and room sessions, a different system from
   Lives) was not changed.
 - A header badge may now draw a moment later on page load, because the device
