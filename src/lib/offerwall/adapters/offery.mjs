@@ -17,9 +17,9 @@
  * If a screen-out signal does arrive, this adapter credits 50% of listed
  * Diamonds, floored.
  *
- * Credits still settle through /api/offerwall/offery once that provider is
- * registered. This file does not register itself. The aggregator loads
- * adapters/<id>.mjs when the file exists.
+ * Credits settle through /api/offerwall/offery. providers.mjs registers the
+ * postback parser. This adapter file does not register itself on the feed.
+ * The aggregator loads adapters/<id>.mjs when the file exists.
  *
  * Required env: OFFERY_API_KEY, OFFERY_SECRET_KEY.
  * Optional: OFFERY_ENABLED=0 hides a configured partner. RapidoReach stays off.
@@ -355,6 +355,49 @@ function isScreenout(fields) {
   return /screen[\s_-]?out|disqualif/i.test(`${field(fields, 'offer_type')} ${field(fields, 'reason')}`);
 }
 
+/**
+ * Parse an Offery S2S postback into the settle event shape used by
+ * /api/offerwall/offery. successBody must be exactly "ok".
+ */
+export function parseOfferyPostback({ query, body, env } = {}) {
+  const fields = postbackFields({ query, body });
+  const secret = offerySecretKey(env);
+  const share = readShare(env, 'offery');
+  const listed = listedDiamonds(fields, share);
+  const userId = offeryRestoreUserId(field(fields, 'subId', 'subid', 'user_id'));
+  const transactionId = field(fields, 'transId', 'transid', 'transaction_id');
+  const verified = Boolean(secret) && offerySignatureValid(fields, secret) && Boolean(userId) && Boolean(transactionId);
+  const statusRaw = field(fields, 'status');
+  const screenout = verified && isScreenout(fields);
+  const reversal = verified && !screenout && statusRaw === '2';
+  const credit = verified && !screenout && !reversal && (!statusRaw || statusRaw === '1');
+  const test = field(fields, 'debug') === '1';
+  let kind = 'pending';
+  let diamonds = 0;
+  if (screenout) {
+    kind = 'screenout';
+    diamonds = Math.floor(listed * SCREENOUT_SHARE);
+  } else if (reversal) {
+    kind = 'reversal';
+    diamonds = -Math.abs(listed);
+  } else if (credit) {
+    kind = 'credit';
+    diamonds = listed;
+  }
+  return {
+    userId,
+    transactionId,
+    referenceId: transactionId,
+    kind,
+    diamonds,
+    listedDiamonds: listed,
+    payoutUsd: Number(field(fields, 'payout')) || 0,
+    test,
+    fraudFlags: [],
+    verified: verified && kind !== 'pending',
+  };
+}
+
 const offeryAdapter = {
   id: 'offery',
   name: 'Offery',
@@ -402,45 +445,18 @@ const offeryAdapter = {
   },
 
   verifyPostback(ctx) {
-    const env = ctx?.env || process.env;
-    const secret = offerySecretKey(env);
-    const fields = postbackFields(ctx);
-    if (!secret || !offerySignatureValid(fields, secret)) {
-      return { verified: false };
-    }
-    const userId = offeryRestoreUserId(field(fields, 'subId', 'subid', 'user_id'));
-    const transactionId = field(fields, 'transId', 'transid', 'transaction_id');
-    if (!userId || !transactionId) return { verified: false };
-    const share = readShare(env, 'offery');
-    const listed = listedDiamonds(fields, share);
-    const statusRaw = field(fields, 'status');
-    if (isScreenout(fields)) {
-      return {
-        verified: true,
-        status: 'screenout',
-        userId,
-        transactionId,
-        diamonds: Math.floor(listed * SCREENOUT_SHARE),
-      };
-    }
-    if (statusRaw === '2') {
-      return {
-        verified: true,
-        status: 'reversal',
-        userId,
-        transactionId,
-        diamonds: -Math.abs(listed),
-      };
-    }
-    if (statusRaw && statusRaw !== '1') {
-      return { verified: false };
-    }
+    const event = parseOfferyPostback({
+      query: ctx?.query,
+      body: ctx?.body,
+      env: ctx?.env || process.env,
+    });
+    if (!event.verified) return { verified: false };
     return {
       verified: true,
-      status: field(fields, 'debug') === '1' ? 'test' : 'credit',
-      userId,
-      transactionId,
-      diamonds: listed,
+      status: event.test ? 'test' : event.kind,
+      userId: event.userId,
+      transactionId: event.transactionId,
+      diamonds: event.diamonds,
     };
   },
 

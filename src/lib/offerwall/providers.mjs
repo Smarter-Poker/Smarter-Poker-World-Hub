@@ -32,6 +32,7 @@ import {
 } from './crypto.mjs';
 import { currencyDisagreesWithUsd, diamondsFromProviderCurrency, diamondsFromUsd, readShare } from './money.mjs';
 import { ogadsTransactionId } from './ogads.mjs';
+import { parseOfferyPostback } from './adapters/offery.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -834,6 +835,23 @@ export const OFFERWALL_PROVIDERS = [
         fraudFlags: [],
         verified: Boolean(userId) && affiliateOk,
       };
+    },
+  },
+  {
+    id: 'offery',
+    name: 'Offery',
+    category: 'offers',
+    kind: 'native',
+    requiredEnv: ['OFFERY_API_KEY', 'OFFERY_SECRET_KEY'],
+    frameHosts: ['https://offery.io', 'https://www.offery.io'],
+    successBody: 'ok',
+    failureBody: 'error',
+    postbackUrl: 'https://smarter.poker/api/offerwall/offery',
+    buildWallUrl() {
+      return '';
+    },
+    parse({ query, body, env }) {
+      return parseOfferyPostback({ query, body, env });
     },
   },
 ];

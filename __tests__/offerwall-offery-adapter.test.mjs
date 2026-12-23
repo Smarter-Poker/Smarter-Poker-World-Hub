@@ -223,6 +223,27 @@ test('verifyPostback accepts a signed Offery callback and rejects a bad signatur
   assert.equal(good.diamonds, 125);
   assert.equal(good.status, 'credit');
 
+  const debugSig = offerySignature({
+    subId: COMPACT,
+    transId: 'XX-debug',
+    reward: '125',
+    secret: SECRET,
+  });
+  const debugEvent = offeryAdapter.verifyPostback({
+    env: ENV,
+    body: {
+      subId: COMPACT,
+      transId: 'XX-debug',
+      reward: '125',
+      payout: '1.25',
+      status: '1',
+      debug: '1',
+      signature: debugSig,
+    },
+  });
+  assert.equal(debugEvent.verified, true);
+  assert.equal(debugEvent.status, 'test');
+
   const reversal = offeryAdapter.verifyPostback({
     env: ENV,
     body: {
