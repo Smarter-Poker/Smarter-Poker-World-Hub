@@ -516,7 +516,7 @@ export default function NewsletterCaptureBar({
     };
 
     const sd = isInline && finish === 'smarterdesign';
-    const wrapClass = isInline ? styles.inlineWrap : styles.floatingWrap;
+    const wrapClass = sd ? styles.sdWrap : isInline ? styles.inlineWrap : styles.floatingWrap;
     const cardClass = sd ? `sd-panel ${styles.sdCard}` : isInline ? styles.inlineCard : styles.floatingCard;
 
     return (

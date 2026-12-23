@@ -248,6 +248,10 @@
    finish. The rim comes from the shared .sd-panel; these only set the inside.
    Ink navy, white title, silver copy, ice blue emphasis, cobalt action,
    sharp corners like the rest of this component. */
+.sdWrap {
+  width: 100%;
+  margin: 0;
+}
 .sdCard {
   width: 100%;
   box-sizing: border-box;
