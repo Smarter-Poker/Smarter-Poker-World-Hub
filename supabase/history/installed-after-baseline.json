@@ -2809,6 +2809,12 @@
       "sha256": "08bc2ac04c8cb6c14fc8e2ca4f80158e5d84e0e6afb9202cd1d77353ecccd589",
       "installedVersion": "20261223012443",
       "installedName": "offerwall_screenout_consolation"
+    },
+    {
+      "installedName": "hub_new_player_progress",
+      "installedVersion": "20261223030616",
+      "path": "supabase/migrations/20261223030616_hub_new_player_progress.sql",
+      "sha256": "e35f261fcb84a0e75bcafdb1fe8e8eadf9e51ea38999cf21a60c0aae42771fb4"
     }
   ]
 }
