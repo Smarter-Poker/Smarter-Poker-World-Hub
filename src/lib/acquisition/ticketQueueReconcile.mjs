@@ -18,7 +18,6 @@
 import { sendMetaCrmConversion, sendMetaEventByName, splitFullName } from '../meta/conversionsApi.mjs';
 import { claimMetaConversionReceipt, markMetaConversionReceiptSent } from '../meta/capiReceipts.mjs';
 
-const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 const PLACEHOLDER_HANDLE_RE = /^Player[0-9a-f]{8,}$/i;
 
 export async function reconcileTicketQueueStatuses(supabase, { limit = 100, backfillDays = 14 } = {}) {
@@ -263,6 +262,8 @@ export async function evaluateSilentFunnelHealth(
   const cutoff24h = new Date(nowMs - windowHours * 60 * 60 * 1000).toISOString();
   const cutoff7d = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString();
   const issues = [];
+  // Codes this run could not check, so their absence from `issues` means nothing.
+  const unreadCodes = [];
 
   let capiTotal = 0;
   let capiSent = 0;
@@ -280,9 +281,9 @@ export async function evaluateSilentFunnelHealth(
   if (supabase && typeof supabase.from === 'function') {
     const safeQuery = (fn) => {
       try {
-        return Promise.resolve(fn()).catch(() => ({ data: [] }));
-      } catch {
-        return Promise.resolve({ data: [] });
+        return Promise.resolve(fn()).catch((error) => ({ data: [], error }));
+      } catch (error) {
+        return Promise.resolve({ data: [], error });
       }
     };
     const [capiRes, leadsRes, funnelRes, offersRes, crashRes] = await Promise.all([
@@ -351,6 +352,13 @@ export async function evaluateSilentFunnelHealth(
       else if (o?.status === 'claimed') chipOffersClaimed7d += 1;
     }
     clientAuthErrors24h = Array.isArray(crashRes?.data) ? crashRes.data.length : 0;
+
+    // A refused read counts as zero above, which is not proof that a problem ended.
+    if (capiRes?.error) unreadCodes.push('meta_capi_zero_delivery', 'meta_capi_partial_failures');
+    if (leadsRes?.error && !usedLeadRpc) unreadCodes.push('meta_lead_followups_stalled');
+    if (funnelRes?.error) unreadCodes.push('oauth_error_spike');
+    if (offersRes?.error) unreadCodes.push('chip_offers_zero_claims');
+    if (crashRes?.error) unreadCodes.push('client_auth_errors_spike');
   }
 
   if (!capiTokenConfigured) {
@@ -409,6 +417,8 @@ export async function evaluateSilentFunnelHealth(
   let realSignups6h = null;
   let realSignups7d = null;
   let providerDrop = null;
+  let signupsRead = false;
+  let silenceChecked = false;
   if (supabase && typeof supabase.rpc === 'function') {
     try {
       const { data: rpcAct, error: rpcErr } = await supabase.rpc('fn_real_human_signup_activity', {
@@ -420,6 +430,7 @@ export async function evaluateSilentFunnelHealth(
         const users = Array.isArray(rpcAct.users) ? rpcAct.users : [];
         const cut6h = nowMs - 6 * 60 * 60 * 1000;
         const cut12h = nowMs - 12 * 60 * 60 * 1000;
+        signupsRead = true;
         realSignups7d = Number(rpcAct.counts?.new_users_7d ?? users.length);
         realSignups6h = users.filter((u) => Date.parse(u?.created_at || '') >= cut6h).length;
         const last12hUsers = users.filter((u) => Date.parse(u?.created_at || '') >= cut12h);
@@ -435,6 +446,9 @@ export async function evaluateSilentFunnelHealth(
           );
         } catch { /* default midday */ }
 
+        // Overnight silence is normal, so it is only judged in the daytime. A
+        // signup in the last 6 hours ends the silence at any hour.
+        silenceChecked = realSignups6h > 0 || (chicagoHour >= 9 && chicagoHour < 23);
         if (realSignups7d >= 10 && realSignups6h === 0 && chicagoHour >= 9 && chicagoHour < 23) {
           issues.push({
             code: 'signup_silence_6h',
@@ -461,10 +475,13 @@ export async function evaluateSilentFunnelHealth(
       }
     } catch { /* non-blocking anomaly probe */ }
   }
+  if (!silenceChecked) unreadCodes.push('signup_silence_6h');
+  if (!signupsRead) unreadCodes.push('provider_drop_facebook', 'provider_drop_google');
 
   return {
     ok: issues.length === 0,
     issues,
+    unreadCodes,
     metrics: {
       capi: {
         tokenConfigured: capiTokenConfigured,
@@ -746,47 +763,14 @@ export async function syncMetaCrmLeadConversions(
 
 export async function runTicketQueueReconcileAndAlerts(
   supabase,
-  { notifyFn = null, env = process.env, log = () => {} } = {},
+  { recordHealthFn = null, env = process.env } = {},
 ) {
   const reconcile = await reconcileTicketQueueStatuses(supabase);
   const capiFlush = await flushPendingMetaCapiReceipts(supabase, { env });
   const crmSync = await syncMetaCrmLeadConversions(supabase, { env });
   const health = await evaluateSilentFunnelHealth(supabase, { env });
-  let alerted = false;
+  // Runs when healthy too: that is what closes an alert whose problem has ended.
+  const alertsRecorded = typeof recordHealthFn === 'function' ? await recordHealthFn(health) : 0;
 
-  if (!health.ok && typeof notifyFn === 'function' && supabase) {
-    const dayKey = new Date().toISOString().slice(0, 10);
-    const alertTag = `funnel_health_alert:${dayKey}`;
-    let alreadyAlertedToday = false;
-    try {
-      const { data: existing } = await supabase
-        .from('notifications')
-        .select('id')
-        .eq('user_id', OWNER_USER_ID)
-        .eq('type', 'system')
-        .ilike('title', '%Funnel Health Alert%')
-        .gte('created_at', `${dayKey}T00:00:00.000Z`)
-        .limit(1);
-      if (Array.isArray(existing) && existing.length > 0) alreadyAlertedToday = true;
-    } catch { /* non-blocking dedupe lookup */ }
-
-    if (!alreadyAlertedToday) {
-      const topMessages = health.issues.map((i) => i.message).join(' | ').slice(0, 420);
-      try {
-        await notifyFn({
-          userId: OWNER_USER_ID,
-          title: `Signup Funnel Health Alert (${health.issues.length})`,
-          body: topMessages,
-          url: '/admin/signup-health',
-          tag: alertTag,
-          data: { source: 'funnel_health_monitor', issues: health.issues.map((i) => i.code) },
-        });
-        alerted = true;
-      } catch (err) {
-        log(`[funnel-health] owner notify failed: ${err?.message || err}`);
-      }
-    }
-  }
-
-  return { reconcile, capiFlush, crmSync, health, alerted };
+  return { reconcile, capiFlush, crmSync, health, alertsRecorded };
 }

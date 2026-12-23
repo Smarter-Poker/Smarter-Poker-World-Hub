@@ -6,8 +6,9 @@
  * event is allowed to reach that function.
  */
 
-import { readDailyCap } from './money.mjs';
+import { readDailyCap, readShare } from './money.mjs';
 import { stableOfferwallUserId } from './providers.mjs';
+import { readListedDiamonds, screenoutCredit } from './screenout.mjs';
 
 export function publicRequestUrl(req) {
   const host = req.headers['x-forwarded-host'] || req.headers.host || 'smarter.poker';
@@ -39,6 +40,7 @@ export function createMemoryLedger() {
   const rows = new Map();
   const balances = new Map();
   const daily = new Map();
+  const activity = [];
 
   function key(provider, transactionId, kind) {
     return `${provider}|${transactionId}|${kind}`;
@@ -47,17 +49,60 @@ export function createMemoryLedger() {
   return {
     rows,
     balances,
+    activity,
     async settle(event) {
       const userId = stableOfferwallUserId(event.userId);
       if (!userId || !event.knownUsers?.has(userId)) {
         return { ok: false, status: 'unknown_user', diamonds: 0 };
       }
-      if (event.kind === 'pending' || event.kind === 'screenout' || event.test) {
-        const id = key(event.provider, event.transactionId, event.kind || 'note');
+      if (event.kind === 'pending' || event.test) {
+        const id = key(event.provider, event.transactionId, event.test ? 'test' : event.kind || 'note');
         if (!rows.has(id)) {
           rows.set(id, { ...event, userId, status: event.test ? 'test' : event.kind, diamonds: 0 });
         }
         return { ok: true, status: event.test ? 'test' : event.kind, diamonds: 0, duplicate: rows.has(id) };
+      }
+      if (event.kind === 'screenout') {
+        const id = key(event.provider, event.transactionId, 'screenout');
+        if (rows.has(id)) {
+          return { ok: true, status: 'duplicate', diamonds: 0, duplicate: true };
+        }
+        const dayKey = `${userId}|${event.day}`;
+        const used = daily.get(dayKey) || 0;
+        const cap = event.dailyCap;
+        const room = cap === undefined || cap === null ? null : Math.max(0, cap - used);
+        const listedDiamonds = event.listedDiamonds ?? readListedDiamonds(event.raw?.query || event.raw?.body || {}, event.share);
+        const providerPaid = Math.max(0, event.diamonds || 0) > 0 || Math.max(0, event.payoutUsd || 0) > 0;
+        const award = screenoutCredit({
+          listedDiamonds,
+          providerDiamonds: event.diamonds,
+          providerPaid,
+          dailyRoom: room,
+        });
+        if (award.diamonds > 0) daily.set(dayKey, used + award.diamonds);
+        balances.set(userId, (balances.get(userId) || 0) + award.diamonds);
+        rows.set(id, {
+          ...event,
+          userId,
+          status: 'screened_out',
+          diamonds: award.diamonds,
+          consolation: award.consolation,
+          providerDiamonds: award.providerDiamonds,
+        });
+        activity.push({
+          userId,
+          provider: event.provider,
+          transactionId: event.transactionId,
+          event: 'screened_out',
+          diamonds: award.diamonds,
+        });
+        return {
+          ok: true,
+          status: 'screened_out',
+          diamonds: award.diamonds,
+          consolation: award.consolation,
+          provider_diamonds: award.providerDiamonds,
+        };
       }
       const id = key(event.provider, event.transactionId, event.kind);
       if (rows.has(id)) {
@@ -119,7 +164,13 @@ export async function settleWithDatabase(supabase, event, env = process.env) {
     p_payout_usd: event.payoutUsd || 0,
     p_daily_cap: readDailyCap(env),
     p_fraud_flags: event.fraudFlags || [],
-    p_raw: event.raw || {},
+    p_raw: {
+      ...(event.raw || {}),
+      listedDiamonds: event.listedDiamonds || readListedDiamonds({
+        ...((event.raw && event.raw.query) || {}),
+        ...((event.raw && event.raw.body) || {}),
+      }, readShare(env, event.provider || '')),
+    },
   });
   if (error) return { ok: false, status: 'db_error', error: error.message, diamonds: 0 };
   return data || { ok: false, status: 'db_error', diamonds: 0 };
