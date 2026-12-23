@@ -17,6 +17,8 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import CompareMiniTryout from '../../src/components/seo/CompareMiniTryout';
+import rivals from '../../src/content/compare/hubs/best-free-poker-preflop-charts-and-range-trainers.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
 
 const PAGE_PATH = '/compare/best-free-poker-preflop-charts-and-range-trainers';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -32,34 +34,7 @@ const OPTIONS = [
     ctaHref: '/hub/training/preflop-charts?src=compare-preflop-charts',
     ctaLabel: 'Open Free Preflop Charts & Range Browser',
   },
-  {
-    rank: 2,
-    name: 'FreeBetRange',
-    price: 'Free Basic Range Editor; Paid Subscription For Full Library & Trainer',
-    focus: 'Custom Preflop Range Editor & Memorization Drills',
-    highlight: 'Well-Known Web Preflop Editor Where Pre-Built Solver Libraries, Expanded Range Folders, And Unlimited Memorization Drills Require Paid Monthly Upgrades.',
-  },
-  {
-    rank: 3,
-    name: 'Preflop Wizard',
-    price: 'Freemium Mobile App With Paid Pro Tiers',
-    focus: 'Mobile Preflop Chart Viewer & Quick Quizzes',
-    highlight: 'Mobile-Focused Chart App Designed For Quick Position Checks While Locking Deeper Stack Depths And Full Custom Range Construction Behind Paid Plans.',
-  },
-  {
-    rank: 4,
-    name: 'GTO Wizard (Free Tier)',
-    price: 'Free Preflop Viewer; Paid Subscriptions For Full Practice & Postflop',
-    focus: 'Cloud Preflop Trees & Commercial GTO Trainer',
-    highlight: 'Strong Preflop Solution Reference Whose Daily Practice Caps And Postflop Study Workflows Require Ongoing Monthly Subscriptions.',
-  },
-  {
-    rank: 5,
-    name: 'Lucid Poker',
-    price: 'Paid Subscription With Limited Trial',
-    focus: 'Visual Preflop & Postflop Strategy Drills',
-    highlight: 'Commercial Visual Poker Trainer Focused On Pattern Drilling Under Paid Subscriptions Without A Free 169-Hand Reference Library Or Open Range Builder.',
-  },
+  ...rivals.options,
 ];
 
 const FAQS = [
@@ -85,7 +60,7 @@ export default function BestFreePreflopChartsAndRangeTrainersPage() {
         '@type': 'Article',
         '@id': `${PAGE_URL}#article`,
         headline: 'Best Free Poker Preflop Charts & Range Trainers Compared (2027)',
-        description: 'Compare The Best Free Poker Preflop Charts And Range Trainers Including Smarter.Poker, FreeBetRange, Preflop Wizard, GTO Wizard Free Tier, And Lucid Poker.',
+        description: 'Compare The Best Free Poker Preflop Charts And Range Trainers Including Smarter.Poker, FreeBetRange, GTO Wizard, And Lucid Poker.',
         url: PAGE_URL,
         mainEntityOfPage: { '@type': 'WebPage', '@id': PAGE_URL },
         inLanguage: 'en-US',
@@ -165,6 +140,7 @@ export default function BestFreePreflopChartsAndRangeTrainersPage() {
               </article>
             ))}
           </div>
+          <CompetitorSources checked={rivals.checked} />
         </section>
 
         <section aria-labelledby="preflop-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
@@ -200,7 +176,7 @@ export default function BestFreePreflopChartsAndRangeTrainersPage() {
             badgeType="research"
             badgeLabel="2027 Preflop Comparison"
             badgeValue="Smarter.Poker Benchmarks"
-            summary="Comparison of the best free poker preflop charts and range trainers including Smarter.Poker, FreeBetRange, Preflop Wizard, GTO Wizard Free Tier, and Lucid Poker."
+            summary="Comparison of the best free poker preflop charts and range trainers including Smarter.Poker, FreeBetRange, GTO Wizard, and Lucid Poker."
             publishedYear="2026"
             slug="best-free-poker-preflop-charts-and-range-trainers"
           />

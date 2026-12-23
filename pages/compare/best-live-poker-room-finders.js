@@ -18,6 +18,8 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import rivals from '../../src/content/compare/hubs/best-live-poker-room-finders.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
 
 const PAGE_PATH = '/compare/best-live-poker-room-finders';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -32,18 +34,7 @@ const OPTIONS = [
     ctaHref: '/hub/poker-near-me/lobby',
     ctaLabel: 'Explore Live Poker Rooms Near Me',
   },
-  {
-    rank: 2,
-    name: 'PokerAtlas',
-    price: 'Free Directory With Partner Waitlist Integrations',
-    highlight: 'Long-Running Casino Poker Room Directory Offering Table Lists And Tournament Schedules For Partner Venues.',
-  },
-  {
-    rank: 3,
-    name: 'Bravo Poker Live',
-    price: 'Free App For Participating Bravo Casinos',
-    highlight: 'Real-Time Waitlist Feeds Exclusively For Casinos Running Legacy Bravo Hardware.',
-  },
+  ...rivals.options.map((o) => ({ ...o, highlight: `${o.focus}. ${o.highlight}` })),
 ];
 
 const FAQS = [
@@ -120,7 +111,7 @@ export default function BestLivePokerRoomFindersPage() {
             Best Live Poker Room Finders &amp; Cardroom Apps
           </h1>
           <p style={{ fontSize: 16, lineHeight: 1.6, color: '#cbd5e1', margin: 0 }}>
-            Find Cash Games, Daily Tournaments, And 2027 Major Series Stops Faster. Compare Smarter.Poker Against Legacy Poker Room Apps Below.
+            Find Cash Games, Daily Tournaments, And 2027 Major Series Stops Faster. Compare Smarter.Poker With PokerAtlas And Bravo Poker Live Below.
           </p>
         </header>
 
@@ -152,6 +143,7 @@ export default function BestLivePokerRoomFindersPage() {
               </article>
             ))}
           </div>
+          <CompetitorSources checked={rivals.checked} />
         </section>
 
         <section aria-labelledby="pnm-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>

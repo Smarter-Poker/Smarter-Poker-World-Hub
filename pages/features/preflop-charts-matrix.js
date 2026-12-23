@@ -1,6 +1,7 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/preflop-charts-matrix.mjs';
+import comparison from '../../src/content/compare/tables/preflop-charts-matrix.mjs';
 import facts from '../../src/content/product/facts/preflop-charts-matrix.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
@@ -9,19 +10,6 @@ import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 function PreflopChartsMatrixPage() {
   // Product claims come from the shared facts, checked against the gates.
   const { features } = facts;
-
-  const comparison = {
-    title: 'Smarter.Poker Preflop Charts vs. Paid Training Sites',
-    headers: ['Feature', 'Smarter.Poker Charts', 'Upswing Poker', 'Jonathan Little PokerCoaching'],
-    rows: [
-      ['Pricing', facts.price, '$99/Month Subscription', '$49-$99/Month Subscription'],
-      ['No App Download Needed', 'Runs In Any Browser', 'Website Login Wall', 'Website Login Wall'],
-      ['Interactive 169 Matrix', 'Color-Coded Interactive Grid', 'PDF & Viewer Only', 'App & Web Viewer'],
-      ['Integrated AI Leak Coach', 'Hand Replay Free; Leak Audits Paid', 'None', 'None'],
-      ['Short-Stack Push-Fold', 'Push Or Fold Charts Free', 'VIP Tier Only', 'VIP Tier Only'],
-      ['Cross-Platform WebRTC', 'Web, iOS, Android, PC', 'Desktop Web Only', 'Mobile App & Web'],
-    ],
-  };
 
   const howItWorks = [
     {

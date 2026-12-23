@@ -6,6 +6,12 @@
  * Copy is Title Case with zero em/en dashes.
  */
 
+// This catalog ships to the browser, so it imports the two competitors it names and nothing else.
+import bravo from '../compare/competitors/bravo.mjs';
+import pokeratlas from '../compare/competitors/pokeratlas.mjs';
+import { competitorSources, factsOf } from '../compare/competitorSources.mjs';
+import commander from '../product/facts/club-commander.mjs';
+
 export const COMMANDER_SITE_URL = 'https://smarter.poker/club-commander';
 
 export const COMMANDER_PAGES = [
@@ -17,7 +23,7 @@ export const COMMANDER_PAGES = [
     description:
       'Manage Cash Game Waitlists, Remote Call-Ins, Table Transfers, And Automated Seat-Ready Alerts For Casinos And Cardrooms With Club Commander.',
     lead:
-      'Replace Clipboards And Legacy Waitlist Terminals With Real-Time Mobile Check-Ins, Automated Player Notifications, And Live Floor Synchronization.',
+      'Replace Clipboards And Paper Lists With Real-Time Mobile Check-Ins, Automated Player Notifications, And Live Floor Synchronization.',
     bullets: [
       'Real-Time Cash Game Waitlists By Stakes, Game Type (NLH, PLO, Mixed), And Table Capacity.',
       'One-Tap Floor Desk Check-In, Call-In Queueing, And Automated Seat-Ready SMS/Push Notifications.',
@@ -119,16 +125,16 @@ export const COMMANDER_PAGES = [
     title: 'Club Commander Vs. Bravo Poker Live (2026)',
     heading: 'Club Commander Vs. Bravo Poker Live: Poker Room Software Comparison',
     description:
-      'Compare Club Commander And Bravo Poker Live For Casino And Cardroom Poker Management: Cloud Architecture, Waitlists, Tournament Clocks, TV Displays, And Public Discovery.',
+      'Compare Club Commander And Bravo Poker Live For Casino And Cardroom Poker Management: Pricing, Waitlists, Tournaments, And Where Players Look.',
     lead:
-      'An Architectural Comparison For Poker Room Managers Evaluating Modern Cloud Poker Room Management Software Versus Legacy On-Premise Systems.',
+      'For Poker Room Managers Comparing Club Commander With Bravo Poker Live.',
+    checked: competitorSources(factsOf(bravo)),
     comparisonRows: [
-      { feature: 'Architecture', commander: '100% Cloud Web & Tablet Native', competitor: 'Legacy Casino-Floor Client/Server Architecture' },
-      { feature: 'Floor TV Displays', commander: 'Any Smart TV Or Browser Stick', competitor: 'Dedicated On-Premise Display Setup' },
-      { feature: 'Live Public Venue Discovery', commander: 'Built-In Smarter.Poker SEO, Maps & AI Feeds', competitor: 'Bravo Poker Live App Listing' },
-      { feature: 'Free Website Embeds', commander: 'Zero-Cookie Live Waitlist & Clock Iframes Included', competitor: 'Not Published As Free Open Embeds' },
-      { feature: 'Tournament Clock & Registration', commander: 'Integrated Cloud TD Clock, Reg & Payouts', competitor: 'Separate Module Configuration' },
-      { feature: 'Player Ecosystem Integration', commander: 'Connected To Smarter.Poker Academy, Tools & Near Me', competitor: 'Waitlist & Floor Tracking Focus' },
+      { feature: 'Pricing', commander: commander.price, competitor: bravo.facts.roomPrice.value },
+      { feature: 'Live Waitlist', commander: 'Players Can Add Themselves From Their Phones', competitor: bravo.facts.roomWaitlist.value },
+      { feature: 'Tournaments', commander: 'Registration And Synced Clocks', competitor: bravo.facts.roomTournaments.value },
+      { feature: 'Where Players Look', commander: 'Smarter.Poker In Any Browser', competitor: bravo.facts.platforms.value },
+      { feature: 'Hardware Needed', commander: 'Any Tablet And Smart TV Browser', competitor: bravo.facts.hardware.value },
     ],
     bullets: [
       'Zero Proprietary On-Premise Hardware Required To Launch Waitlists, Clocks, And TV Boards.',
@@ -138,7 +144,7 @@ export const COMMANDER_PAGES = [
     faqs: [
       {
         q: 'Why Do Poker Rooms Evaluate Alternatives To Bravo Poker Live?',
-        a: 'Independent Cardrooms, Social Poker Clubs, And Modern Casinos Often Seek Cloud-Native Software Without Legacy Hardware Contracts, Plus Stronger Web SEO And Embeddable Live Floor Widgets.',
+        a: 'Independent Cardrooms, Social Poker Clubs, And Modern Casinos Often Want A Published Price, A Browser On Any Tablet, And Live Floor Widgets For Their Own Website.',
       },
       {
         q: 'Can A Room Migrate Waitlists And Daily Schedules To Club Commander Quickly?',
@@ -155,12 +161,14 @@ export const COMMANDER_PAGES = [
       'Compare Club Commander And PokerAtlas TableCaptain For Poker Room Waitlists, Tournament Clocks, Floor TVs, Live Website Embeds, And Player Acquisition.',
     lead:
       'Side-By-Side Breakdown For Cardroom Operators And Tournament Directors Comparing Club Commander Against PokerAtlas TableCaptain.',
+    checked: competitorSources(factsOf(pokeratlas)),
     comparisonRows: [
-      { feature: 'Cloud Waitlist & Floor Desk', commander: 'Real-Time Browser & Tablet Floor Console', competitor: 'TableCaptain Poker Room Management System' },
-      { feature: 'Tournament Director Suite', commander: 'Synced Clocks, Reg, Payouts & Public Links', competitor: 'Tournament Management Module' },
-      { feature: 'Website Embeds & Backlinks', commander: 'Free Zero-Cookie Live Venue & Schedule Iframes', competitor: 'PokerAtlas Listing Integration' },
-      { feature: 'AI & Search Discovery (GEO/AEO)', commander: 'Full JSON-LD, Markdown Mirrors, Sitemaps & MCP Feed', competitor: 'Traditional Web Directory Pages' },
-      { feature: 'Player Training & Retention Loop', commander: 'Integrated 100-Lesson Free Academy & 52 Calculators', competitor: 'Directory & Waitlist Focus' },
+      { feature: 'Pricing', commander: commander.price, competitor: pokeratlas.facts.roomPrice.value },
+      { feature: 'Live Waitlist', commander: 'Players Can Add Themselves From Their Phones', competitor: pokeratlas.facts.roomWaitlist.value },
+      { feature: 'Tournaments', commander: 'Registration And Synced Clocks', competitor: pokeratlas.facts.roomTournaments.value },
+      { feature: 'Where Players Look', commander: 'Smarter.Poker In Any Browser', competitor: pokeratlas.facts.platforms.value },
+      { feature: 'Hardware Needed', commander: 'Any Tablet And Smart TV Browser', competitor: pokeratlas.facts.hardware.value },
+      { feature: 'Room Size', commander: 'Any Table Count', competitor: pokeratlas.facts.roomSize.value },
     ],
     bullets: [
       'Built-In Player Acquisition Through Smarter.Poker Live Schedules, State/City Guides, And AI Discovery.',
@@ -210,16 +218,15 @@ export const COMMANDER_PAGES = [
     title: 'Poker Room Software Pricing',
     heading: 'Club Commander Poker Room Software Pricing & Hardware ROI',
     description:
-      'Compare Club Commander Cloud Poker Room Software Pricing Against Legacy Proprietary Hardware Systems. Free Venue Listing Claims, Free Website Embeds, And Zero Server Lock-In.',
+      'Compare Club Commander Cloud Poker Room Software Pricing With Other Poker Room Systems. Free Venue Listing Claims, Free Website Embeds, And Zero Server Lock-In.',
     lead:
-      'Stop Paying Thousands Upfront For Proprietary On-Premise Servers And Locked TV Display Boxes. Club Commander Deploys On Standard Tablets And Smart TVs In Minutes.',
+      'See The Published Price, Then Ask Any Other Vendor For The Same In Writing. Club Commander Deploys On Standard Tablets And Smart TVs In Minutes.',
+    checked: competitorSources(factsOf(bravo, pokeratlas)),
     comparisonRows: [
-      { feature: 'Monthly Price', commander: 'Home Game $49, Charity $199, Club $299 A Month; First Month $1', competitor: 'Quoted On Request' },
-      { feature: 'Venue Directory Claim & Live Schedule', commander: 'Free On Smarter.Poker', competitor: 'Paid Enterprise Tier Only' },
-      { feature: 'Proprietary Server Hardware', commander: '$0 (100% Cloud Browser)', competitor: '$5,000+ Upfront Server CapEx' },
-      { feature: 'Floor TV Display Hardware', commander: 'Any Smart TV Or Browser Stick', competitor: 'Proprietary Display Boxes Per Screen' },
-      { feature: 'Website Waitlist & Schedule Embeds', commander: 'Free Zero-Cookie Iframes', competitor: 'Custom Dev Or Add-On Fees' },
-      { feature: 'Onboarding Speed', commander: 'Same-Day Self-Service Setup', competitor: 'Multi-Week Hardware Lead Time' },
+      { feature: 'Monthly Price', commander: commander.price, competitor: `Bravo: ${bravo.facts.roomPrice.value}. PokerAtlas: ${pokeratlas.facts.roomPrice.value}.` },
+      { feature: 'Trying It', commander: 'First Month $1', competitor: 'Ask Each Vendor' },
+      { feature: 'Floor TV Displays', commander: 'Any Smart TV Or Browser Stick', competitor: 'Ask What Screens And Boxes Are Included' },
+      { feature: 'Setup', commander: 'Same-Day Self-Service Setup', competitor: 'Ask For A Start Date In Writing' },
     ],
     bullets: [
       'Free Self-Service Venue Claiming And Live Daily Schedule Publishing Across Smarter.Poker.',
@@ -233,8 +240,8 @@ export const COMMANDER_PAGES = [
         a: 'The Floor Software Is A Paid Plan: Home Game $49, Charity $199, Club $299 A Month, And The First Month Is $1. Claiming A Listing, Publishing A Schedule And Website Embeds Are Free Without A Plan.',
       },
       {
-        q: 'Why Does Club Commander Cost Less Than Legacy Casino Poker Systems?',
-        a: 'Because Club Commander Runs 100% In Standard Cloud Browsers, Tablets, And Smart TVs, Eliminating Proprietary Server Racks, Specialized TV Boxes, And On-Site Hardware Maintenance.',
+        q: 'How Does Club Commander Compare On Cost?',
+        a: 'Our Price Is Published, And It Runs On Standard Tablets And Smart TVs. Bravo And PokerAtlas Do Not Publish A Room Price, So Ask Each For A First-Year Quote.',
       },
     ],
   },
@@ -272,12 +279,13 @@ export const COMMANDER_PAGES = [
     description:
       'Switch Your Casino Or Cardroom From Bravo Poker Live To Club Commander Cloud Poker Room Software Without Hardware Downtime Or Lost Player Waitlists.',
     lead:
-      'Retire Legacy On-Premise Windows Servers And Proprietary TV Boxes In One Afternoon. Run Club Commander In Parallel On Existing Tablets And Smart TVs Before Cutover.',
+      'Run Club Commander In Parallel On Existing Tablets And Smart TVs Before Cutover.',
+    checked: competitorSources(factsOf(bravo)),
     comparisonRows: [
-      { feature: 'Parallel Shadow Testing', commander: 'Run Free In Browser Alongside Bravo', competitor: 'Locked To On-Premise Server' },
-      { feature: 'Floor TV Cutover', commander: 'Switch HDMI Input Or Smart TV URL', competitor: 'Proprietary Display Box Hardware' },
-      { feature: 'Player Discovery Transition', commander: 'Instant Live Feed On Smarter.Poker', competitor: 'App-Only Closed Directory' },
-      { feature: 'Room Website Widget', commander: 'Free Zero-Cookie Iframe Embed', competitor: 'No Built-In Public Embed' },
+      { feature: 'Pricing', commander: commander.price, competitor: bravo.facts.roomPrice.value },
+      { feature: 'Live Waitlist', commander: 'Players Can Add Themselves From Their Phones', competitor: bravo.facts.roomWaitlist.value },
+      { feature: 'Tournaments', commander: 'Registration And Synced Clocks', competitor: bravo.facts.roomTournaments.value },
+      { feature: 'Where Players Look', commander: 'Smarter.Poker In Any Browser', competitor: bravo.facts.platforms.value },
     ],
     howToSteps: [
       { name: 'Claim Your Venue On Smarter.Poker', text: 'Verify Your Cardroom Listing Free And Import Active Cash Stakes And Daily Tournament Schedules.' },
@@ -289,7 +297,7 @@ export const COMMANDER_PAGES = [
       'Zero Proprietary Server Procurement Or Multi-Week Hardware Installation Delays.',
       'Train Floor Brushes And Tournament Directors In One Shift Using Intuitive Tablet Controls.',
       'Preserve Every Daily Tournament Schedule And Active Game Mix Inside Your Verified Venue Page.',
-      'Eliminate Ongoing Proprietary TV Display Box Replacements With Standard Smart TV Browsers.',
+      'Use Standard Smart TV Browsers For Every Floor Display.',
     ],
     faqs: [
       {
@@ -311,11 +319,12 @@ export const COMMANDER_PAGES = [
       'Step-By-Step Migration Guide For Poker Rooms Moving From PokerAtlas TableCaptain To Club Commander Cloud Waitlists, Tournament Clocks, And Free Website Embeds.',
     lead:
       'Upgrade To Unified Cloud Poker Operations Connected Directly To Smarter.Poker Venue Discovery, Free Website Embeds, And Modern Browser Floor Displays.',
+    checked: competitorSources(factsOf(pokeratlas)),
     comparisonRows: [
-      { feature: 'Cloud Architecture', commander: '100% Browser & Tablet Native', competitor: 'Mixed Legacy Floor Setup' },
-      { feature: 'Website Waitlist & Schedule Embeds', commander: 'Free Zero-Cookie Iframes Included', competitor: 'Paid Add-On Or Custom Integration' },
-      { feature: 'AI & Search Discovery Feeds', commander: 'Built-In JSON-LD, Markdown & MCP', competitor: 'Standard Directory Listing Only' },
-      { feature: 'Setup Lead Time', commander: 'Same-Day Self-Service Activation', competitor: 'Scheduled Hardware & Onboarding' },
+      { feature: 'Pricing', commander: commander.price, competitor: pokeratlas.facts.roomPrice.value },
+      { feature: 'Live Waitlist', commander: 'Players Can Add Themselves From Their Phones', competitor: pokeratlas.facts.roomWaitlist.value },
+      { feature: 'Tournaments', commander: 'Registration And Synced Clocks', competitor: pokeratlas.facts.roomTournaments.value },
+      { feature: 'Where Players Look', commander: 'Smarter.Poker In Any Browser', competitor: pokeratlas.facts.platforms.value },
     ],
     howToSteps: [
       { name: 'Audit Your Current Venue Profile', text: 'Run The Free Room Audit To Verify Your Active Games, Daily Tournaments, And Claim Status.' },

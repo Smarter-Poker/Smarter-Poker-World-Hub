@@ -135,7 +135,7 @@ async function main() {
       jsonrpc: '2.0',
       id: 1,
       method: 'tools/call',
-      params: { name: 'get_club_commander_info', arguments: { tables: 14, tv_screens: 4 } },
+      params: { name: 'get_club_commander_info', arguments: { tables: 14 } },
     }),
   });
   if (!mcpRes.ok) {

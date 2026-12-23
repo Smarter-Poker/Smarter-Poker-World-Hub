@@ -120,7 +120,7 @@ export const ALL_FEATURES = [
     href: '/features/poker-training-games',
     appHref: '/hub/training',
     mdHref: '/features/poker-training-games.md',
-    competitors: 'Alternative To DTO Poker & LearnWPT',
+    competitors: 'Alternative To DTO Poker & Fearless River (Formerly LearnWPT)',
   },
   {
     slug: 'home-poker-games',

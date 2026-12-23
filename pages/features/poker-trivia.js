@@ -10,19 +10,6 @@ function PokerTriviaPage() {
   // Product claims come from the shared facts, checked against the gates.
   const { features } = facts;
 
-  const comparison = {
-    title: 'Smarter.Poker vs. Legacy Poker Trivia Apps',
-    headers: ['Feature', 'Smarter.Poker', 'Poker Trainer', 'Mobile Quiz Apps'],
-    rows: [
-      ['Pricing', facts.price, '$4.99 / Month', 'Pay For Lives / Energy'],
-      ['Question Bank Size', '10,000+ Questions', '< 500 Questions', 'Generic Surface Questions'],
-      ['GTO Math & Odds Drills', 'ICM, Cash, Tournament And GTO Rooms', 'Basic Charts Only', 'Rules Only'],
-      ['Live Multiplayer Duels', '1v1 Battles And Friend Challenges', 'Turn-Based Only', 'Delayed Bot Matches'],
-      ['No Forced Video Ads', 'No Forced Video Ads', 'Banner Ads', '30-Second Forced Video Ads'],
-      ['Device Support', 'Web, iPhone, iPad, Android, PC', 'Mobile Only', 'Mobile Only'],
-    ],
-  };
-
   const howItWorks = [
     {
       step: '1',
@@ -70,7 +57,6 @@ function PokerTriviaPage() {
       secondaryCtaHref="/features/poker-trivia.md"
       markdownUrl="https://smarter.poker/features/poker-trivia.md"
       features={features}
-      comparison={comparison}
       howItWorks={howItWorks}
       faqs={faqs}
     />

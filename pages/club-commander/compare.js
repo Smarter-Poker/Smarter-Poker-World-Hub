@@ -2,6 +2,13 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import bravo from '../../src/content/compare/competitors/bravo.mjs';
+import pokeratlas from '../../src/content/compare/competitors/pokeratlas.mjs';
+import facts from '../../src/content/product/facts/club-commander.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
+import { competitorSources, competitorSourcesMarkdown, factsOf } from '../../src/content/compare/competitorSources.mjs';
+
+const CHECKED = competitorSources(factsOf(bravo, pokeratlas));
 
 const PAGE_URL = 'https://smarter.poker/club-commander/compare';
 const PAGE_TITLE = 'Club Commander Software Comparison';
@@ -17,59 +24,51 @@ const ROOM_TYPES = [
 
 const MATRIX_ROWS = [
   {
-    feature: 'Proprietary On-Premise Server Required',
-    commander: 'No (100% Cloud Browser)',
-    bravo: 'Yes (On-Prem Server)',
-    tablecaptain: 'Often Required',
-    manual: 'No',
+    feature: 'Pricing',
+    commander: facts.price,
+    bravo: bravo.facts.roomPrice.value,
+    tablecaptain: pokeratlas.facts.roomPrice.value,
+    manual: 'Free',
     types: ['all', 'casino', 'social', 'charity'],
   },
   {
-    feature: 'Floor Smart TV Waitlist & Clock Displays',
-    commander: 'Any Smart TV Browser ($0 Boxes)',
-    bravo: 'Proprietary Display Hardware',
-    tablecaptain: 'Dedicated Display Setup',
-    manual: 'Manual Screen Mirror',
+    feature: 'Live Waitlist',
+    commander: 'Players Can Add Themselves From Their Phones',
+    bravo: bravo.facts.roomWaitlist.value,
+    tablecaptain: pokeratlas.facts.roomWaitlist.value,
+    manual: 'Updated By Hand',
     types: ['all', 'casino', 'social', 'charity'],
   },
   {
-    feature: 'Live Mobile Waitlist & Seat Alerts',
-    commander: 'Included + Smarter.Poker Directory',
-    bravo: 'Bravo App Ecosystem',
-    tablecaptain: 'PokerAtlas App Ecosystem',
-    manual: 'None',
-    types: ['all', 'casino', 'social'],
-  },
-  {
-    feature: 'Free Zero-Cookie Website Schedule Embeds',
-    commander: 'Included Free For Every Room',
-    bravo: 'Limited / Custom',
-    tablecaptain: 'Limited',
-    manual: 'Manual Updates Only',
+    feature: 'Tournaments',
+    commander: 'Registration And Synced Clocks',
+    bravo: bravo.facts.roomTournaments.value,
+    tablecaptain: pokeratlas.facts.roomTournaments.value,
+    manual: 'Updated By Hand',
     types: ['all', 'casino', 'social', 'charity'],
   },
   {
-    feature: 'Deployment Speed For New Or Migrating Rooms',
-    commander: 'Under 30 Minutes On Existing Tablets',
-    bravo: 'Multi-Week Hardware Install',
-    tablecaptain: 'Multi-Day Setup',
-    manual: 'Immediate (No Sync)',
+    feature: 'Hardware Needed',
+    commander: 'Any Tablet And Smart TV Browser',
+    bravo: bravo.facts.hardware.value,
+    tablecaptain: pokeratlas.facts.hardware.value,
+    manual: 'Any Computer',
     types: ['all', 'casino', 'social', 'charity'],
   },
   {
-    feature: 'Charity & League Zero-CapEx Fit',
-    commander: 'Built For Instant Tablet Setup',
-    bravo: 'Enterprise Casino Pricing',
-    tablecaptain: 'Cardroom Focus',
-    manual: 'Error-Prone',
-    types: ['all', 'charity', 'social'],
+    feature: 'Where Players Look',
+    commander: 'Smarter.Poker In Any Browser',
+    bravo: bravo.facts.platforms.value,
+    tablecaptain: pokeratlas.facts.platforms.value,
+    manual: 'Nowhere Online',
+    types: ['all', 'casino', 'social', 'charity'],
   },
 ];
 
 const FAQS = [
   {
     q: 'What Is The Best Modern Alternative To Bravo Poker Live And PokerAtlas TableCaptain?',
-    a: 'Club Commander By Smarter.Poker Replaces Legacy On-Premise Servers And Proprietary TV Boxes With A 100% Cloud Browser Platform That Runs On Any Existing Floor Tablet And Smart TV.',
+    a: 'Club Commander By Smarter.Poker Runs In A Browser On The Tablets And Smart TVs You Already Have. Ask Bravo And PokerAtlas For A Quote, Then Compare The First-Year Cost.',
   },
   {
     q: 'Can Social Poker Clubs And Charity Rooms Use Club Commander Without Buying Hardware?',
@@ -93,6 +92,8 @@ export async function getServerSideProps({ req, res, query }) {
       '| Feature | Club Commander | Bravo Poker Live | PokerAtlas TableCaptain | Manual Spreadsheets |',
       '|---|---|---|---|---|',
       ...MATRIX_ROWS.map((r) => `| ${r.feature} | ${r.commander} | ${r.bravo} | ${r.tablecaptain} | ${r.manual} |`),
+      '',
+      ...competitorSourcesMarkdown(CHECKED),
       '',
       '## Deep-Dive Migration Guides',
       '- Vs. Bravo Poker Live: https://smarter.poker/club-commander/vs-bravo-poker-live',
@@ -232,6 +233,7 @@ export default function ClubCommanderComparePage() {
             </tbody>
           </table>
         </div>
+        <CompetitorSources checked={CHECKED} />
 
         <section style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 22, marginBottom: 24 }}>
           <h2 style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>Operator Comparison FAQ</h2>

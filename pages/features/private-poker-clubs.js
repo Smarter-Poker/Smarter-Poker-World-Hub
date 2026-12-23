@@ -1,6 +1,7 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/private-poker-clubs.mjs';
+import comparison from '../../src/content/compare/tables/private-poker-clubs.mjs';
 import facts from '../../src/content/product/facts/private-poker-clubs.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
@@ -9,19 +10,6 @@ import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 function PrivatePokerClubsFeaturePage() {
   // Product claims come from the shared facts, checked against the gates.
   const { features } = facts;
-
-  const comparison = {
-    title: 'Smarter.Poker vs. Legacy Private Poker Club Apps',
-    headers: ['Feature', 'Smarter.Poker Arena', 'PokerBros', 'PPPoker'],
-    rows: [
-      ['Platform Cost', facts.price, 'Costly Diamond Purchases', 'Costly Diamond Purchases'],
-      ['No App Download Needed', '100% In Any Web Browser', 'Native App Required', 'Native App Required'],
-      ['Table Video Calls', 'Voice Chat At The Table', 'None', 'None'],
-      ['Rakeback Audit Logs', 'Recorded In The Club Ledger', 'Manual Spreadsheets', 'Manual Spreadsheets'],
-      ['Integrated AI Coach', 'Hand Replay Free; Leak Audits Paid', 'None', 'None'],
-      ['Platform Availability', 'Web, iPhone, iPad, Android, PC', 'Mobile App Only', 'Mobile App Only'],
-    ],
-  };
 
   const howItWorks = [
     {

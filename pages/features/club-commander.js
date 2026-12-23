@@ -1,6 +1,7 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/club-commander.mjs';
+import comparison from '../../src/content/compare/tables/club-commander.mjs';
 import facts from '../../src/content/product/facts/club-commander.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
@@ -9,18 +10,6 @@ import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 function ClubCommanderFeaturePage() {
   // Product claims come from the shared facts, checked against the gates.
   const { features } = facts;
-
-  const comparison = {
-    title: 'Smarter.Poker Club Commander vs. Legacy Card Room Systems',
-    headers: ['Feature', 'Smarter.Poker Club Commander', 'Bravo Poker Live', 'PokerAtlas'],
-    rows: [
-      ['Modern Cloud Web UI', '100% Responsive Web & Mobile Touch', 'Legacy Windows Desktop Client', 'Mixed Legacy Web'],
-      ['Two-Way Player SMS', 'Included, With A Monthly Text Allowance', 'Requires Proprietary Hardware', 'Separate Add-On Fee'],
-      ['TV Screen Broadcasting', 'Any Smart TV Browser URL', 'Requires Proprietary Box', 'Custom Hardware Required'],
-      ['Free Tier For Home Games', facts.price, 'Enterprise Contracts Only ($$$)', 'Enterprise Contracts Only ($$$)'],
-      ['Integrated Player Solvers', 'Free Smarter.Poker Study Tools For Players', 'None', 'None'],
-    ],
-  };
 
   const howItWorks = [
     {

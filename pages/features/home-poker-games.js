@@ -10,19 +10,6 @@ function HomePokerGamesPage() {
   // Product claims come from the shared facts, checked against the gates.
   const { features } = facts;
 
-  const comparison = {
-    title: 'Smarter.Poker vs. Legacy Home Game Directories',
-    headers: ['Feature', 'Smarter.Poker', 'Meetup', 'HomePokerGames'],
-    rows: [
-      ['Pricing', facts.price, 'Monthly Organizer Fees', 'Basic Free Directory'],
-      ['Host Verification Badges', 'Phone-Confirmed Host Badge', 'Self-Reported Profiles', 'Unverified Forum Posts'],
-      ['Integrated Blind Clocks', 'Built-In Tournament Clock', 'None', 'None'],
-      ['Automated Two-Way SMS', 'App Notifications For Seats', 'Email Notifications Only', 'Email Only'],
-      ['Integrated AI Coach', 'Hand Replay Free; Leak Audits Paid', 'None', 'None'],
-      ['Platform Availability', 'Web, iPhone, iPad, Android, PC', 'Website & Mobile App', 'Desktop Website Only'],
-    ],
-  };
-
   const howItWorks = [
     {
       step: '1',
@@ -70,7 +57,6 @@ function HomePokerGamesPage() {
       secondaryCtaHref="/features/home-poker-games.md"
       markdownUrl="https://smarter.poker/features/home-poker-games.md"
       features={features}
-      comparison={comparison}
       howItWorks={howItWorks}
       faqs={faqs}
     />

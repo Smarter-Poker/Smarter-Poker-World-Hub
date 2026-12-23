@@ -1,6 +1,7 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/interactive-video-coaching.mjs';
+import comparison from '../../src/content/compare/tables/interactive-video-coaching.mjs';
 import facts from '../../src/content/product/facts/interactive-video-coaching.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
@@ -9,19 +10,6 @@ import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 function InteractiveVideoCoachingPage() {
   // Product claims come from the shared facts, checked against the gates.
   const { features } = facts;
-
-  const comparison = {
-    title: 'Smarter.Poker vs. Legacy Video Coaching Sites',
-    headers: ['Feature', 'Smarter.Poker', 'PokerCoaching.com', 'Pokercode'],
-    rows: [
-      ['Pricing', facts.price, '$99 to $149 / Month', '$89 / Month'],
-      ['Interactive Pause Quizzes', 'Your Own Marks Or Creator Chapters', 'Available On Select Videos', 'Not Available'],
-      ['Integrated GTO Solver Baseline', 'Links To Solver-Graded Training', 'Requires Premium Tier', 'Theory Centric'],
-      ['Integrated Bankroll & Hand Replay', 'In The Same Smarter.Poker Account', 'Separate Tools', 'Separate Community'],
-      ['No Credit Card Required', 'No Card Needed', 'Credit Card For Free Trial', 'Credit Card Required'],
-      ['Device Support', 'Web, iPhone, iPad, Android, PC', 'Website & Mobile App', 'Web & Mobile App'],
-    ],
-  };
 
   const howItWorks = [
     {

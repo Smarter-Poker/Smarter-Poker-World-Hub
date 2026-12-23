@@ -282,10 +282,10 @@ Smarter.Poker runs five free No-Limit Hold'em tournaments every day at 12:30 AM,
 - AI Freerolls API: https://smarter.poker/api/ai/freerolls
 
 ### 10. Free Poker Software Alternatives
-High-value, browser-based alternatives to expensive third-party poker software subscriptions and deposit-gated legacy platforms:
+Browser-based tools to set beside other poker software:
 - Software Comparison Matrix: https://smarter.poker/compare
-- Free ICMIZER Alternative (Tournament ICM Calculator): https://smarter.poker/tools/icm-calculator (100% free Malmuth-Harville equity solver vs. $100-$300/year subscriptions)
-- Free Equilab Alternative (Poker Odds Calculator): https://smarter.poker/tools/poker-odds-calculator (Multi-platform web, Mac, iOS, Android Monte Carlo simulator vs. Windows-only desktop client)
+- Free ICMIZER Alternative (Tournament ICM Calculator): https://smarter.poker/tools/icm-calculator (Free Malmuth-Harville ICM in any browser. ICMIZER lists Basic at $99.99 and Pro at $179.99 a year before tax, checked December 23, 2026)
+- Free Equilab Alternative (Poker Odds Calculator): https://smarter.poker/tools/poker-odds-calculator (Hold'em, PLO4, PLO5, PLO6, Stud and Razz in any browser. Equilab is also free, in a browser since October 2026)
 - Free PokerAtlas Alternative (Poker Near Me & Waitlist): https://smarter.poker/hub/poker-near-me/venues (520+ venues, free to browse and free for a room to be listed)
 
 ### 11. Free Interactive Poker Tools

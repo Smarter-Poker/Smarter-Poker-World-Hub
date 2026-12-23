@@ -27,7 +27,7 @@ export const COMMANDER_HUB = {
     },
     {
       q: 'Does Club Commander Require Proprietary On-Premise Servers?',
-      a: 'No. Club Commander Runs In Any Modern Browser, Tablet, Or Floor TV Display With Real-Time Cloud Sync, Eliminating Legacy On-Premise Server Maintenance.',
+      a: 'No. Club Commander Runs In Any Modern Browser, Tablet, Or Floor TV Display With Real-Time Cloud Sync, So There Is No Server To Maintain.',
     },
     {
       q: 'How Do Players See Live Waitlists And Tournaments?',
@@ -74,7 +74,7 @@ export const COMMANDER_HUB_CARDS = [
     category: 'Comparison',
     cardHeading: 'Club Commander Vs. Bravo Poker Live (2026)',
     summary:
-      'Compare Club Commander And Bravo Poker Live For Casino And Cardroom Poker Management: Cloud Architecture, Waitlists, Tournament Clocks, TV Displays, And Public Discovery.',
+      'Compare Club Commander And Bravo Poker Live For Casino And Cardroom Poker Management: Pricing, Waitlists, Tournaments, And Where Players Look.',
   },
   {
     slug: 'vs-pokeratlas-tablecaptain',
@@ -95,7 +95,7 @@ export const COMMANDER_HUB_CARDS = [
     category: 'Comparison',
     cardHeading: 'Poker Room Software Pricing & Hardware Savings',
     summary:
-      'Compare Club Commander Cloud Poker Room Pricing Against Legacy On-Premise Casino Systems With Zero Proprietary Server Hardware, Free Venue Listing Claims, And Free Website Embeds.',
+      'Compare Club Commander Cloud Poker Room Pricing With Other Poker Room Systems, Free Venue Listing Claims, And Free Website Embeds.',
   },
   {
     slug: 'charity-and-social-clubs',
@@ -109,7 +109,7 @@ export const COMMANDER_HUB_CARDS = [
     category: 'Comparison',
     cardHeading: 'Migrate From Bravo Poker Live To Club Commander',
     summary:
-      'Step-By-Step Zero-Downtime Migration Playbook To Move Your Casino Or Cardroom From Bravo Poker Live On-Premise Servers To Cloud Club Commander.',
+      'Step-By-Step Zero-Downtime Migration Playbook To Move Your Casino Or Cardroom From Bravo Poker Live To Club Commander.',
   },
   {
     slug: 'migrate-from-pokeratlas-tablecaptain',

@@ -34,6 +34,7 @@ import {
   COMPARE_PAGES,
   PLAY_CREDIT_DISCLOSURE,
   PRODUCTS,
+  RECHECKED_NOTE,
   SOURCES_NOTE,
   cellFor,
   compareJsonLd,
@@ -42,6 +43,7 @@ import {
   glossaryHref,
   pageSources,
   relatedComparisons,
+  wasRechecked,
 } from '../../src/content/compare/pages';
 import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps, VENUE_STATS_REVALIDATE_S } from '../../src/lib/server/venueStats.mjs';
@@ -420,6 +422,7 @@ function ComparePage({ slug }) {
           ) : (
             <p className="cmp-body">{SOURCES_NOTE}</p>
           )}
+          {wasRechecked(page) ? <p className="cmp-body">{RECHECKED_NOTE}</p> : null}
           <ol className="cmp-sources">
             {sources.map((source) => (
               <li key={source.key}>

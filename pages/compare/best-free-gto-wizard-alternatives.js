@@ -17,6 +17,8 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import CompareMiniTryout from '../../src/components/seo/CompareMiniTryout';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import rivals from '../../src/content/compare/hubs/best-free-gto-wizard-alternatives.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
 
 const PAGE_PATH = '/compare/best-free-gto-wizard-alternatives';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -32,48 +34,7 @@ const OPTIONS = [
     ctaHref: '/hub/training?src=compare-gto-wizard',
     ctaLabel: 'Launch Free GTO Training Hub',
   },
-  {
-    rank: 2,
-    name: 'GTO Wizard (Free Tier)',
-    price: 'Limited Daily Free Practice; Paid Monthly Subscriptions For Full Access',
-    focus: 'Cloud Solution Browser, Preflop Charts, And Hand History Analyzer',
-    highlight: 'Popular Commercial Cloud GTO Study Platform That Caps Free Daily Drills And Gates Unlimited Postflop Solving And Bulk Hand History Uploads Behind Recurring Paid Plans.',
-  },
-  {
-    rank: 3,
-    name: 'GTO Nexus',
-    price: 'Freemium Starter Tier; Paid Subscription Plans',
-    focus: 'Browser-Based Preflop & Postflop GTO Study Workspace',
-    highlight: 'Web-Based GTO Solution Viewer Offering Clean Range Browsing While Requiring Paid Memberships For Expanded Postflop Nodes And Full Training Volume.',
-  },
-  {
-    rank: 4,
-    name: 'TexasSolver (Desktop)',
-    price: 'Free Open-Source Desktop App (Windows, Mac, Linux)',
-    focus: 'Local Hold’em Postflop Solver Engine',
-    highlight: 'Open-Source Local Desktop Solver For Running Custom Postflop Trees On Your Own CPU And RAM Without Interactive Mobile Training Games Or Cloud Sync.',
-  },
-  {
-    rank: 5,
-    name: 'DTO Poker',
-    price: 'Limited Free Drills; Paid Monthly Or Annual Subscription',
-    focus: 'Mobile-First MTT & Cash GTO Quiz Trainer',
-    highlight: 'Mobile Poker Drill App Centered On Quick Decision Quizzes With Core Tournament And Cash Study Libraries Locked Behind Paid Subscription Tiers.',
-  },
-  {
-    rank: 6,
-    name: 'GTO+ (Paid Desktop)',
-    price: 'Paid One-Time Windows Desktop License',
-    focus: 'Local Windows Postflop Solver & Play-Against-Solution Mode',
-    highlight: 'Fast Local Windows Solver Valued By Desktop Grinders With High-RAM PCs Who Prefer Solving Custom Postflop Trees Locally Over Browser-Native Study.',
-  },
-  {
-    rank: 7,
-    name: 'Lucid Poker',
-    price: 'Paid Subscription With Limited Trial Access',
-    focus: 'Visual GTO Pattern Recognition Trainer',
-    highlight: 'Browser-Based Visual GTO Drill Tool Focused On Strategy Pattern Memorization Under Paid Monthly Or Annual Memberships.',
-  },
+  ...rivals.options,
 ];
 
 const FAQS = [
@@ -99,7 +60,7 @@ export default function BestFreeGtoWizardAlternativesPage() {
         '@type': 'Article',
         '@id': `${PAGE_URL}#article`,
         headline: 'Best Free GTO Wizard Alternatives Compared (2027 Guide)',
-        description: 'Compare The Best Free GTO Wizard Alternatives Including Smarter.Poker, GTO Wizard Free Tier, GTO Nexus, TexasSolver, DTO Poker, GTO+, And Lucid Poker.',
+        description: 'Compare The Best Free GTO Wizard Alternatives Including Smarter.Poker, GTO Wizard, Lucid Poker, TexasSolver, DTO Poker, And GTO+.',
         url: PAGE_URL,
         mainEntityOfPage: { '@type': 'WebPage', '@id': PAGE_URL },
         inLanguage: 'en-US',
@@ -160,7 +121,7 @@ export default function BestFreeGtoWizardAlternativesPage() {
 
         <AiQuickAnswerBox
           label="Quick Answer (2027)"
-          summary="The Best Free GTO Wizard Alternative In 2027 Is Smarter.Poker, Combining 107 Interactive GTO Training Games, Multi-Stack Preflop Ranges, Playable 6-Max Felt Lab, And 52 Free Calculators. GTO Nexus, Live Poker Theory, TexasSolver, And Wasm Postflop Are Strong Focused Alternatives."
+          summary="The Best Free GTO Wizard Alternative In 2027 Is Smarter.Poker, Combining 107 Interactive GTO Training Games, Multi-Stack Preflop Ranges, Playable 6-Max Felt Lab, And 52 Free Calculators. Lucid Poker Has A Free Plan, And TexasSolver Is Free For Personal Use."
           links={[
             { label: '2027 Free GTO Trainers Ranked', href: '/compare/best-free-gto-poker-trainers-2027' },
             { label: 'Smarter.Poker Vs. GTO Nexus', href: '/compare/smarter-poker-vs-gto-nexus' },
@@ -189,6 +150,7 @@ export default function BestFreeGtoWizardAlternativesPage() {
               </article>
             ))}
           </div>
+          <CompetitorSources checked={rivals.checked} />
         </section>
 
         <section aria-labelledby="gto-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
@@ -224,7 +186,7 @@ export default function BestFreeGtoWizardAlternativesPage() {
             badgeType="research"
             badgeLabel="2027 GTO Comparison"
             badgeValue="Smarter.Poker Benchmarks"
-            summary="Side-by-side comparison of Smarter.Poker GTO training (107 games with the first three levels free, PioSOLVER 3.8.0 V31 solutions, Pro Spot Lab) against GTO Wizard, GTO Nexus, TexasSolver, DTO Poker, GTO+, and Lucid Poker."
+            summary="Side-by-side comparison of Smarter.Poker GTO training (107 games with the first three levels free, PioSOLVER 3.8.0 V31 solutions, Pro Spot Lab) against GTO Wizard, Lucid Poker, TexasSolver, DTO Poker, and GTO+."
             publishedYear="2026"
             slug="best-free-gto-wizard-alternatives"
           />

@@ -149,8 +149,11 @@ const TWINS = {
 test('each feature page and its Markdown twin print the record', () => {
   for (const [id, render] of Object.entries(TWINS)) {
     const page = read(`pages/features/${id}.js`);
-    assert.match(page, new RegExp(`import facts from '../../src/content/product/facts/${id}\\.mjs'`), id);
-    assert.match(page, /facts\.(price|answer)/, `${id} prints its cost from the record`);
+    // The comparison table, where one exists, is its own module and also prints the price from the record.
+    const table = `src/content/compare/tables/${id}.mjs`;
+    const printed = page + (fs.existsSync(path.join(ROOT, table)) ? read(table) : '');
+    assert.match(printed, new RegExp(`import facts from '[./\\w]*product/facts/${id}\\.mjs'`), id);
+    assert.match(printed, /facts\.(price|answer)/, `${id} prints its cost from the record`);
     const md = twins[render]();
     const f = facts[id];
     assert.ok(md.includes(f.answer) || md.includes(f.price), `${id} twin states the cost`);
@@ -274,12 +277,9 @@ const CLEARED = new Set([
   'src/components/training/academy/AcademySeoGeoAeoSection.jsx',
   'src/components/training/academy/CourseSeoGeoAeoSection.jsx',
   'src/components/training/academy/FirstNightCasinoWalkthrough.jsx',
-  'src/content/compare/pages.js',
   'src/content/guides/states.js',
   'src/content/learn/playerGuides.mjs',
   'src/content/learn/playerTypes.js',
-  'src/content/seo/aiFanOutWave1Guides.mjs',
-  'src/content/seo/aiFanOutWave2Guides.mjs',
   'src/lib/mcp/mcpServer.mjs',
   'src/lib/seo/hubPageSummariesData.js',
   'src/lib/seo/markdownIngestion.mjs',

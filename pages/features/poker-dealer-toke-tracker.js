@@ -10,19 +10,6 @@ function PokerDealerTokeTrackerPage() {
   // Product claims come from the shared facts, checked against the gates.
   const { features } = facts;
 
-  const comparison = {
-    title: 'Smarter.Poker Toke Tracker vs. DownCount',
-    headers: ['Feature', 'Smarter.Poker Toke Tracker', 'DownCount'],
-    rows: [
-      ['Pricing', facts.price, '$4.99 / Month'],
-      ['Down-by-Down Logging', 'Cash And Tournament Downs', 'Basic Down Tracking'],
-      ['$/Down Analytics', 'Average Per Down And Per Hour', 'Limited Analytics'],
-      ['Shift Scheduling', 'Your Own Shift Calendar', 'In-App Only'],
-      ['Annual Tax Summary', 'Print Or Save As PDF', 'Manual Calculations'],
-      ['Device Support', 'Web, iOS, Android (Zero Download)', 'iOS & Android App Store'],
-    ],
-  };
-
   const howItWorks = [
     {
       step: '1',
@@ -70,7 +57,6 @@ function PokerDealerTokeTrackerPage() {
       secondaryCtaHref="/features/poker-dealer-toke-tracker.md"
       markdownUrl="https://smarter.poker/features/poker-dealer-toke-tracker.md"
       features={features}
-      comparison={comparison}
       howItWorks={howItWorks}
       faqs={faqs}
     />

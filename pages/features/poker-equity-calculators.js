@@ -1,7 +1,7 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/poker-equity-calculators.mjs';
-import facts from '../../src/content/product/facts/poker-equity-calculators.mjs';
+import comparison from '../../src/content/compare/tables/poker-equity-calculators.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -33,18 +33,6 @@ function PokerEquityCalculatorsPage() {
       description: 'Run As Many Calculations As You Like. There Is No Daily Limit.',
     },
   ];
-
-  const comparison = {
-    title: 'Smarter.Poker Calculators vs. Legacy Odds Tools',
-    headers: ['Feature', 'Smarter.Poker Tools', 'Equilab', 'ICMIZER 3'],
-    rows: [
-      ['Pricing', facts.price, 'Free But Windows Only', '$100-$300/Year Subscription'],
-      ['Supported Poker Variants', '6 Games (NLH, PLO4/5/6, Stud, Razz)', 'Holdem & Basic PLO', 'MTT Push-Fold Only'],
-      ['Operating Systems', 'Web, Mac, iPhone, Android, PC', 'Windows PC Desktop Only', 'Web & Desktop App'],
-      ['Tournament ICM Model', 'Built-In Malmuth-Harville', 'None', 'Dedicated ICM Suite'],
-      ['Webmaster Embed Support', 'Free Responsive Iframe', 'None', 'None'],
-    ],
-  };
 
   const howItWorks = [
     {
