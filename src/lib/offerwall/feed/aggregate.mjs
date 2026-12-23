@@ -19,7 +19,7 @@ import {
 } from '../adapters/index.mjs';
 
 const QUALITY_GATE_FILE = join(dirname(fileURLToPath(import.meta.url)), '../qualityGate.mjs');
-const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym']);
+const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg']);
 
 export const OFFER_FEED_CACHE_MS = 3 * 60 * 1000;
 
@@ -66,7 +66,7 @@ function sortByHighestPayout(offers) {
   });
 }
 
-/** AdMantum and RewardTym hosted walls stay hidden. Native AdMantum offers stay. */
+/** Hosted walls stay hidden for AdMantum, RewardTym, and Offerwall.GG. Native API offers stay. */
 export function dropHiddenHostedWalls(offers) {
   return (Array.isArray(offers) ? offers : []).filter((offer) => {
     if (offer?.kind !== 'wall') return true;

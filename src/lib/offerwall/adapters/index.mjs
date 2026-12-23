@@ -145,8 +145,9 @@ export function getOfferwallAdapter(id) {
 
 /**
  * Load normalized offers from every enabled adapter. A failed provider is
- * isolated: the rest of the feed still returns. Empty per-offer APIs may
- * contribute one fallback wall tile.
+ * isolated: the rest of the feed still returns. Empty survey-router APIs may
+ * contribute one fallback wall tile. Offerwall.GG never does: it is native
+ * API offers only.
  *
  * @param {import('./contract.mjs').OfferwallAdapterContext} ctx
  * @returns {Promise<{ offers: import('./contract.mjs').NormalizedOffer[], failures: { provider: string, error: string }[] }>}
@@ -166,7 +167,12 @@ export async function loadRegisteredOffers(ctx) {
       const offer = normalizeOffer({ ...row, provider: row?.provider || adapter.id }, env);
       if (offer) normalized.push(offer);
     }
-    if (normalized.length === 0 && typeof adapter.getFallbackTile === 'function') {
+    // Offerwall.GG has a per-offer API. Never substitute the hosted wall iframe.
+    if (
+      normalized.length === 0
+      && adapter.id !== 'offerwallgg'
+      && typeof adapter.getFallbackTile === 'function'
+    ) {
       const tile = await adapter.getFallbackTile({ ...ctx, env });
       const wall = tile ? normalizeOffer({ ...tile, provider: tile.provider || adapter.id, kind: 'wall' }, env) : null;
       if (wall) normalized.push(wall);

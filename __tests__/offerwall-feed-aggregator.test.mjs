@@ -288,6 +288,83 @@ test('AdMantum and RewardTym hosted walls stay hidden', async () => {
   restoreAdapters(saved);
 });
 
+test('Offerwall.GG is served as native API offers, never a hosted wall tile', async () => {
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
+  clearOfferFeedCache();
+  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
+  registerOfferwallAdapter({
+    id: 'offerwallgg',
+    name: 'Offerwall.GG',
+    requiredEnv: ['OFFERWALLGG_PUBLIC_KEY'],
+    async fetchOffers({ userId }) {
+      return [sampleOffer({
+        id: 'api-1',
+        title: 'Offerwall API Offer',
+        provider: 'offerwallgg',
+        payoutDiamonds: 60,
+        clickUrl: `https://offerwall.gg/wall/pub/click/api-1?userId=${userId}`,
+      })];
+    },
+    buildClickUrl: ({ userId }) => `https://offerwall.gg/wall/pub?userId=${userId}`,
+    verifyPostback: () => ({ verified: true }),
+    async getFallbackTile({ userId }) {
+      return sampleOffer({
+        id: 'wall',
+        title: 'Offerwall.GG Wall',
+        provider: 'offerwallgg',
+        kind: 'wall',
+        payoutDiamonds: 40,
+        clickUrl: `https://offerwall.gg/wall/pub?userId=${userId}`,
+      });
+    },
+  });
+
+  const feed = await buildOfferFeed({
+    userId: USER,
+    env: { OFFERWALLGG_PUBLIC_KEY: 'pub' },
+    req: { headers: {} },
+  });
+  assert.equal(feed.offers.some((offer) => offer.provider === 'offerwallgg' && offer.kind === 'wall'), false);
+  assert.equal(feed.offers.some((offer) => offer.id === 'offerwallgg:api-1'), true);
+  restoreAdapters(saved);
+});
+
+test('an empty Offerwall.GG API does not fall back to the hosted wall', async () => {
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
+  clearOfferFeedCache();
+  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
+  registerOfferwallAdapter({
+    id: 'offerwallgg',
+    name: 'Offerwall.GG',
+    requiredEnv: ['OFFERWALLGG_PUBLIC_KEY'],
+    async fetchOffers() { return []; },
+    buildClickUrl: ({ userId }) => `https://offerwall.gg/wall/pub?userId=${userId}`,
+    verifyPostback: () => ({ verified: true }),
+    async getFallbackTile({ userId }) {
+      return sampleOffer({
+        id: 'wall',
+        title: 'Offerwall.GG Wall',
+        provider: 'offerwallgg',
+        kind: 'wall',
+        payoutDiamonds: 40,
+        clickUrl: `https://offerwall.gg/wall/pub?userId=${userId}`,
+      });
+    },
+  });
+
+  const feed = await buildOfferFeed({
+    userId: USER,
+    env: { OFFERWALLGG_PUBLIC_KEY: 'pub' },
+    req: { headers: {} },
+  });
+  assert.equal(feed.offers.length, 0);
+  restoreAdapters(saved);
+});
+
 test('the featured Player Survey stays at the top of the feed', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
