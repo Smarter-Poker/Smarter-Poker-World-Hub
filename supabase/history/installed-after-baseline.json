@@ -2791,6 +2791,18 @@
       "sha256": "d97d98f401de6347e1f8945b54d7c880cb0305db71f88baaa3c90b34d3dafc24",
       "installedVersion": "20261222204116",
       "installedName": "offerwall_admantum_reversal_lookup"
+    },
+    {
+      "path": "supabase/migrations/20261223012500_offerwall_activity_screened_out.sql",
+      "sha256": "5110715cbcde762a49c2abd4b1594d70690eb9ba6817972a4b89090f99724a87",
+      "installedVersion": "20261223012436",
+      "installedName": "offerwall_activity_screened_out"
+    },
+    {
+      "path": "supabase/migrations/20261223012501_offerwall_screenout_consolation.sql",
+      "sha256": "08bc2ac04c8cb6c14fc8e2ca4f80158e5d84e0e6afb9202cd1d77353ecccd589",
+      "installedVersion": "20261223012443",
+      "installedName": "offerwall_screenout_consolation"
     }
   ]
 }
