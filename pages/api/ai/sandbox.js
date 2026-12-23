@@ -5,6 +5,7 @@
  * Fast, stateless endpoint returning virtual poker table simulation capabilities,
  * custom scenario builder specs, stack depth boundaries, and multi-street runout distributions.
  */
+import { sandbox } from '../../../src/content/product/productFacts.mjs';
 import { SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
 
 export default function handler(req, res) {
@@ -29,6 +30,7 @@ export default function handler(req, res) {
     product: 'Smarter.Poker Personal Assistant & Virtual Poker Table Sandbox',
     mode: String(mode),
     availability: 'Verified-Evidence Post-Session Analysis Boundary (Live Play And Cooldown Enforced)',
+    pricing: sandbox.price,
     sandbox_capabilities: {
       verified_evidence_boundary: 'Freeform Unaudited Spot Simulation Is Retired In Favor Of Deterministic, Solver-Verified Post-Session Analysis',
       club_arena_hand_audit: 'Audits Completed Single-Board No-Limit Hold\'em Club Arena Cash And Tournament Hands Against Certified Solver Evidence',

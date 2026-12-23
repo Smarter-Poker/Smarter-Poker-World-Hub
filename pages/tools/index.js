@@ -600,7 +600,7 @@ const TOOLS = INTERACTIVE_TOOLS;
 
 // The directory's intro (formerly its masthead): same lead, stats and calls to action.
 const DIRECTORY_LEAD =
-  '52 Free Browser-Native Poker Calculators, 13x13 GTO Preflop Ranges, ICM Solvers & Bankroll Math - Zero Paywalls.';
+  '52 Free Browser-Native Poker Calculators, 13x13 GTO Preflop Ranges, ICM Solvers & Bankroll Math. No Account Needed.';
 const DIRECTORY_STATS = [
   { label: 'Free Calculators', value: '52 Tools' },
   { label: 'Preflop Ranges', value: '169 Hands' },
@@ -946,7 +946,7 @@ function PokerToolsDirectoryPage() {
         <SmarterConversionCta
           compact
           eyebrow="Free Smarter.Poker Account"
-          title="Save Solved Spots & Unlock 107 Free GTO Training Games"
+          title="Save Solved Spots & Try 107 GTO Training Games"
           description={`Create A Free Smarter.Poker Account To Bookmark All 52 Calculators, Track Live Sessions, And Find ${roomLabel} Poker Rooms.`}
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools&src=tools-index"

@@ -196,7 +196,7 @@ export default function SmarterCalculatorSaveBar({
   toolName = 'Poker Calculator',
   eyebrow = 'Free Cloud Sync',
   title = 'Save This Spot To Your Free Smarter.Poker Account',
-  description = 'Sync Custom Calculations, Compare Multi-Position Ranges & Unlock 107 GTO Training Drills Free.',
+  description = 'Sync Custom Calculations, Compare Multi-Position Ranges & Try 107 GTO Training Drills Free.',
   ctaLabel = 'Save Free With Account',
   summaryText = '',
   spotTitle = '',
@@ -278,7 +278,7 @@ export default function SmarterCalculatorSaveBar({
       title: 'Save All Your Studied Spots Free',
       subtitle: `You Have Studied ${engagementCount} Spots This Session. Save Your Study History & Claim 500 Free Diamonds In 10 Seconds.`,
       benefits: [
-        '100% Free Forever - Zero Credit Card Required',
+        'Free Account, No Card Needed',
         'Save Every Studied Spot & Custom Range To Your Cloud Library',
         '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
       ],
@@ -313,11 +313,11 @@ export default function SmarterCalculatorSaveBar({
       eyebrow: `${toolName} Cloud Sync`,
       title: `Save Your ${toolName} Spot Free`,
       subtitle: cleanSummary
-        ? `Save "${cleanSummary.slice(0, 110)}" To Your Free Cloud Library And Unlock Unlimited Saved Spots Across Devices.`
-        : 'Create Your Free Account In 10 Seconds To Save Calculations, Sync Across Devices & Unlock 107 GTO Drills.',
+        ? `Save "${cleanSummary.slice(0, 110)}" To Your Free Cloud Library And Open It On Any Device.`
+        : 'Create Your Free Account In 10 Seconds To Save Calculations, Sync Across Devices & Try 107 GTO Drills.',
       benefits: [
-        '100% Free Forever - Zero Credit Card Required',
-        'Unlimited Saved Calculations, Ranges & Study Notes',
+        'Free Account, No Card Needed',
+        'Save Calculations, Ranges & Study Notes',
         '107 Interactive GTO Training Games & Leak Tracking',
       ],
     });

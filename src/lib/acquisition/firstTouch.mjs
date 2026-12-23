@@ -23,10 +23,13 @@
 
 export const FIRST_TOUCH_KEY = 'sp_first_touch_v1';
 export const FIRST_LANDING_KEY = 'sp_first_landing_v1';
+export const FIRST_TOUCH_COOKIE = 'sp_ft_v1';
+export const FIRST_LANDING_COOKIE = 'sp_fl_v1';
 export const UNLOCK_INTENT_KEY = 'sp_unlock_intent_v1';
 const FIELDS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
 const CLICK_IDS = ['fbclid', 'gclid', 'rdt_cid'];
 const MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+const COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 const UNLOCK_INTENT_MAX_AGE_MS = 60 * 60 * 1000;
 
 const SEO_SINGLE_PREFIXES = new Set([
@@ -380,6 +383,51 @@ export function readUnlockIntent(
   }
 }
 
+function writeFirstPartyCookie(win, name, payload) {
+  try {
+    if (!win?.document || typeof win.document.cookie !== 'string') return;
+    const encoded = encodeURIComponent(JSON.stringify(payload));
+    if (encoded.length > 1500) return;
+    const isHttps = String(win.location?.protocol || '').toLowerCase() === 'https:';
+    win.document.cookie = `${name}=${encoded}; Max-Age=${COOKIE_MAX_AGE_SECONDS}; Path=/; SameSite=Lax${isHttps ? '; Secure' : ''}`;
+  } catch (_) {
+    // Cookie writes unavailable
+  }
+}
+
+function readFirstPartyCookieJson(win, name) {
+  try {
+    const cookieStr = typeof win?.document?.cookie === 'string' ? win.document.cookie : '';
+    if (!cookieStr) return null;
+    const re = new RegExp(`(?:^|;\\s*)${name}=([^;]+)`);
+    const match = re.exec(cookieStr);
+    if (!match || !match[1]) return null;
+    const parsed = JSON.parse(decodeURIComponent(match[1]));
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function readStoredCookie(win, now) {
+  const rec = readFirstPartyCookieJson(win, FIRST_TOUCH_COOKIE);
+  if (!rec || !hasTouchSignal(rec)) return null;
+  const captured = Date.parse(rec.captured_at || '');
+  if (!Number.isFinite(captured) || now - captured > MAX_AGE_MS) return null;
+  return {
+    ...rec,
+    landing_path: sanitizeLandingPath(rec.landing_path),
+  };
+}
+
+function readStoredLandingCookie(win, now) {
+  const rec = readFirstPartyCookieJson(win, FIRST_LANDING_COOKIE);
+  if (!rec || typeof rec.landing_path !== 'string' || !rec.landing_path.startsWith('/')) return null;
+  const captured = Date.parse(rec.captured_at || '');
+  if (!Number.isFinite(captured) || now - captured > MAX_AGE_MS) return null;
+  return { landing_path: sanitizeLandingPath(rec.landing_path), captured_at: rec.captured_at };
+}
+
 /** Record the first tagged or organic/AI landing. Never overwrites an unexpired record. */
 export function recordFirstTouch(win = typeof window !== 'undefined' ? window : undefined, now = Date.now()) {
   try {
@@ -390,18 +438,23 @@ export function recordFirstTouch(win = typeof window !== 'undefined' ? window : 
     // first segment, so an invite code or username is never stored. A public
     // page seen later replaces the home page or a private first segment once,
     // because that page is what earned the signup.
-    const stored = readStoredLanding(win.localStorage, now);
+    const stored = readStoredLanding(win.localStorage, now) || readStoredLandingCookie(win, now);
     const isPublic = isPublicLandingPath(win.location.pathname);
     if (!stored || (isPublic && !isPublicLandingPath(stored.landing_path))) {
-      win.localStorage.setItem(
-        FIRST_LANDING_KEY,
-        JSON.stringify({ landing_path: sanitizeLandingPath(win.location.pathname), captured_at: new Date(now).toISOString() }),
-      );
+      const landingRec = {
+        landing_path: sanitizeLandingPath(win.location.pathname),
+        captured_at: new Date(now).toISOString(),
+      };
+      win.localStorage.setItem(FIRST_LANDING_KEY, JSON.stringify(landingRec));
+      writeFirstPartyCookie(win, FIRST_LANDING_COOKIE, landingRec);
     }
-    const existing = readStored(win.localStorage, now);
+    const existing = readStored(win.localStorage, now) || readStoredCookie(win, now);
     if (existing) return existing;
     const rec = parseFirstTouch(win.location.search, win.location.pathname, now, win.document?.referrer);
-    if (rec) win.localStorage.setItem(FIRST_TOUCH_KEY, JSON.stringify(rec));
+    if (rec) {
+      win.localStorage.setItem(FIRST_TOUCH_KEY, JSON.stringify(rec));
+      writeFirstPartyCookie(win, FIRST_TOUCH_COOKIE, rec);
+    }
     return rec;
   } catch (_) {
     return null;
@@ -449,8 +502,9 @@ export function firstTouchMetadata(win = typeof window !== 'undefined' ? window 
     const rec =
       readStored(win.localStorage, now) ||
       parseFirstTouch(win.location?.search, win.location?.pathname, now, win.document?.referrer) ||
+      readStoredCookie(win, now) ||
       readMetaAttrCookieFallback(win, now);
-    const landing = readStoredLanding(win.localStorage, now);
+    const landing = readStoredLanding(win.localStorage, now) || readStoredLandingCookie(win, now);
     const unlock = readUnlockIntent(win, now);
     const out = {};
     if (rec) {

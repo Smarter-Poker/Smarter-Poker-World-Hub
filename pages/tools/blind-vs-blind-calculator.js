@@ -438,7 +438,7 @@ export default function BlindVsBlindCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Blind-Vs-Blind Ranges & Drill SB Vs BB Free"
-              description="Bookmark Limp, Open-Raise, And 3-Bet Defense Matrices And Practice 107 Free GTO Training Games."
+              description="Bookmark Limp, Open-Raise, And 3-Bet Defense Matrices And Practice 107 GTO Training Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/blind-vs-blind-calculator&src=bvb-calc"
               secondaryLabel="Sign In"

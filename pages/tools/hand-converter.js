@@ -478,7 +478,7 @@ export default function HandConverterPage() {
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Formatted Hand Histories & Study Spots Free"
-              description="Bookmark Hand Breakdowns, Share With Study Groups, And Drill Similar Spots In 107 Free GTO Games."
+              description="Bookmark Hand Breakdowns, Share With Study Groups, And Drill Similar Spots In 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/hand-converter&src=hand-converter"
               secondaryLabel="Sign In"

@@ -363,6 +363,7 @@ test('OTC TIER 1 LAW 4: SmarterGoogleOneTap silently no-ops without client ID, l
               getAiWelcomeContext: () => ({ engine: 'chatgpt', label: 'ChatGPT' }),
             };
           }
+          if (name.endsWith('/guestOffers.mjs')) return { dismissGuestOffers: () => {} };
           if (name.endsWith('/firstTouch.mjs')) {
             return {
               recordFirstTouch: mocks.recordFirstTouch || (() => null),

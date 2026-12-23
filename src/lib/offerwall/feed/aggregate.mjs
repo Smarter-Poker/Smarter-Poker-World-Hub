@@ -7,6 +7,7 @@
  */
 
 import { clientIp } from '../crypto.mjs';
+import { microTaskArtSrc } from '../microTaskArt.mjs';
 import { readDailyCap } from '../money.mjs';
 import { filterOffersByQuality } from '../qualityGate.mjs';
 import { OFFER_CATEGORIES, dedupeOffersByHighestPayout, dropUnpaidOffers } from '../adapters/contract.mjs';
@@ -17,7 +18,7 @@ import {
   loadRegisteredOffers,
 } from '../adapters/index.mjs';
 
-const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg']);
+const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg', 'gemiad']);
 
 export const OFFER_FEED_CACHE_MS = 3 * 60 * 1000;
 
@@ -110,6 +111,31 @@ function providerCounts(offers, adapters) {
   }));
 }
 
+export function isFirstPartyOfferImage(raw) {
+  const src = String(raw || '').trim();
+  if (!src) return false;
+  if (src.startsWith('/')) return true;
+  try {
+    const url = new URL(src);
+    if (url.protocol !== 'https:') return false;
+    const host = url.hostname.toLowerCase();
+    return host === 'smarter.poker' || host.endsWith('.smarter.poker');
+  } catch {
+    return false;
+  }
+}
+
+export function withFirstPartyHeroImage(offer) {
+  if (!offer || typeof offer !== 'object') return offer;
+  const rawImage = String(offer.image || '').trim();
+  if (isFirstPartyOfferImage(rawImage)) return offer;
+  return {
+    ...offer,
+    partnerImage: rawImage,
+    image: `https://smarter.poker${microTaskArtSrc(offer, 1200)}`,
+  };
+}
+
 /**
  * @param {{ req?: object, userId: string, env?: NodeJS.ProcessEnv|Record<string, string|undefined>, now?: number, surveyCompleted?: boolean }} input
  */
@@ -151,7 +177,9 @@ export async function buildOfferFeed({
   const gated = applyCuratedQualityGate(
     unpaidDropped.filter((offer) => !isFeaturedPlayerSurvey(offer)),
   );
-  const pinned = pinFeaturedOffers(sortByHighestPayout([...featuredKept, ...gated]));
+  const pinned = pinFeaturedOffers(
+    sortByHighestPayout([...featuredKept, ...gated]).map((offer) => withFirstPartyHeroImage(offer)),
+  );
   const offers = pinned.offers;
 
   const enabled = enabledOfferwallAdapters(env);
