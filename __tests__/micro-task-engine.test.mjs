@@ -8,6 +8,7 @@ import { evaluateCatalogQuality } from '../src/lib/offerwall/engine/quality.mjs'
 import { assignOfferCategory, isFeaturedSmarterSurvey, microTaskArtSrc } from '../src/lib/offerwall/engine/art.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from '../src/lib/offerwall/engine/learn.mjs';
 import { loadAdapterModule, loadRegisteredAdapters } from '../src/lib/offerwall/engine/loadAdapters.mjs';
+import offerwallGgAdapter from '../src/lib/offerwall/adapters/offerwallgg.mjs';
 import { dedupeOffersByHighestPayout } from '../src/lib/offerwall/adapters/contract.mjs';
 import {
   OFFERWALL_ADAPTERS,
@@ -137,52 +138,58 @@ test('loadRegisteredAdapters resolves bundled adapters through ensureOfferwallAd
 });
 
 test('fetchProviderCatalog omits synthetic 8.8.8.8 IP and bot UA for Offerwall.GG when MICRO_TASK_SYNC_IP is unset', async () => {
-  const provider = MICRO_TASK_PROVIDERS.find((item) => item.id === 'offerwallgg');
-  const adapter = await loadAdapterModule('offerwallgg');
-  const env = {
-    OFFERWALLGG_PUBLIC_KEY: 'pub-key',
-    OFFERWALLGG_SECRET_KEY: 'sec-key',
-    OFFERWALLGG_PLACEMENT_ID: 'place-id',
-  };
-  const seenUrls = [];
-  await fetchProviderCatalog({
-    provider,
-    adapter,
-    env,
-    fetchImpl: async (url) => {
-      seenUrls.push(String(url));
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({ status: 'success', data: { offers: [] } }),
-      };
-    },
-  });
-  assert.equal(seenUrls.length >= 1, true);
-  for (const url of seenUrls) {
-    assert.equal(url.includes('8.8.8.8'), false, url);
-    assert.equal(url.includes('SmarterPokerMicroTaskEngine'), false, url);
-    assert.equal(new URL(url).searchParams.has('ip'), false, url);
-    assert.equal(new URL(url).searchParams.has('userAgent'), false, url);
-  }
+  const saved = OFFERWALL_ADAPTERS.slice();
+  try {
+    const provider = MICRO_TASK_PROVIDERS.find((item) => item.id === 'offerwallgg');
+    const env = {
+      OFFERWALLGG_PUBLIC_KEY: 'pub-key',
+      OFFERWALLGG_SECRET_KEY: 'sec-key',
+      OFFERWALLGG_PLACEMENT_ID: 'place-id',
+    };
+    const seenUrls = [];
+    await fetchProviderCatalog({
+      provider,
+      adapter: offerwallGgAdapter,
+      env,
+      fetchImpl: async (url) => {
+        seenUrls.push(String(url));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'success', data: { offers: [] } }),
+        };
+      },
+    });
+    assert.equal(seenUrls.length >= 1, true);
+    for (const url of seenUrls) {
+      assert.equal(url.includes('8.8.8.8'), false, url);
+      assert.equal(url.includes('SmarterPokerMicroTaskEngine'), false, url);
+      assert.equal(new URL(url).searchParams.has('ip'), false, url);
+      assert.equal(new URL(url).searchParams.has('userAgent'), false, url);
+    }
 
-  const fallbackUrls = [];
-  await fetchProviderCatalog({
-    provider,
-    adapter: null,
-    env,
-    fetchImpl: async (url) => {
-      fallbackUrls.push(String(url));
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({ data: { offers: [] } }),
-      };
-    },
-  });
-  assert.equal(fallbackUrls.length, 1);
-  assert.equal(fallbackUrls[0].includes('8.8.8.8'), false);
-  assert.equal(new URL(fallbackUrls[0]).searchParams.has('ip'), false);
+    const fallbackUrls = [];
+    await fetchProviderCatalog({
+      provider,
+      adapter: null,
+      env,
+      fetchImpl: async (url) => {
+        fallbackUrls.push(String(url));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { offers: [] } }),
+        };
+      },
+    });
+    assert.equal(fallbackUrls.length, 1);
+    assert.equal(fallbackUrls[0].includes('8.8.8.8'), false);
+    assert.equal(new URL(fallbackUrls[0]).searchParams.has('ip'), false);
+  } finally {
+    OFFERWALL_ADAPTERS.length = 0;
+    OFFERWALL_ADAPTERS.push(...saved);
+    resetOfferwallAdapterLoadForTests();
+  }
 });
 
 test('admin micro-task-health page unwraps adminFetch result shape safely', () => {

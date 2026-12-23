@@ -260,4 +260,5 @@ test('MyLead postback verifies secret/HMAC, credits idempotently, reverses, pays
   const capped = await ledger.settle({ ...bigCredit, provider: 'mylead', knownUsers, day, dailyCap });
   assert.equal(capped.diamonds, 4650);
   assert.equal(ledger.balances.get(USER), 4750);
+  clearMyleadFeedCache();
 });
