@@ -82,13 +82,11 @@
 
 .chips {
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  gap: 8px;
-  padding-bottom: 4px;
+  flex-wrap: wrap;
+  overflow-x: visible;
+  gap: 6px;
+  padding-bottom: 2px;
   max-width: 100%;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
 }
 
 .chips > * {
@@ -141,14 +139,57 @@
 
 .chip,
 .button {
-  min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 999px;
   border: 1px solid rgba(134, 218, 255, 0.45);
   background: rgba(8, 20, 40, 0.85);
   color: var(--sd-white-ink, #f2f7ff);
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.ratingRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(134, 218, 255, 0.45);
+  background: rgba(12, 42, 82, 0.42);
+}
+
+.ratingSummary {
+  color: #e0f2fe;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ratingButtons {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.ratingStarBtn {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(134, 218, 255, 0.45);
+  background: rgba(8, 20, 40, 0.85);
+  color: #64748b;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ratingStarBtnOn {
+  color: #86daff;
+  border-color: #86daff;
+  background: rgba(56, 189, 248, 0.22);
 }
 
 .viewToggle .chip {

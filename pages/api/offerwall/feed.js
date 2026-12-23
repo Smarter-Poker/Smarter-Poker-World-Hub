@@ -81,6 +81,36 @@ async function loadCatalogRows(supabase) {
   }
 }
 
+async function loadPlayerRatingRows(supabase) {
+  if (typeof supabase?.from !== 'function') return [];
+  try {
+    const query = supabase
+      .from('micro_task_player_ratings')
+      .select('offer_key, user_id, rating');
+    const limited = typeof query?.limit === 'function' ? query.limit(5000) : query;
+    const { data, error } = await limited;
+    return !error && Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+async function loadGlobalOutcomeRows(supabase) {
+  if (typeof supabase?.from !== 'function') return [];
+  try {
+    const query = supabase
+      .from('offerwall_user_activity')
+      .select('provider, offer_id, event');
+    if (typeof query?.in !== 'function') return [];
+    const filtered = query.in('event', ['credit', 'screenout', 'reversal']);
+    const limited = typeof filtered?.limit === 'function' ? filtered.limit(5000) : filtered;
+    const { data, error } = await limited;
+    return !error && Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
@@ -101,11 +131,13 @@ export default async function handler(req, res) {
   const stableId = stableOfferwallUserId(userId);
   if (!stableId) return res.status(400).json({ error: 'Account id cannot be used with offerwalls' });
 
-  const [surveyRow, ledgerRows, activityRows, catalogRows] = await Promise.all([
+  const [surveyRow, ledgerRows, activityRows, catalogRows, playerRatingRows, globalOutcomeRows] = await Promise.all([
     loadSurveyRow(supabase, stableId),
     loadLedgerRows(supabase, stableId),
     loadActivityRows(supabase, stableId),
     loadCatalogRows(supabase),
+    loadPlayerRatingRows(supabase),
+    loadGlobalOutcomeRows(supabase),
   ]);
 
   const surveyCompleted = Boolean(
@@ -123,6 +155,8 @@ export default async function handler(req, res) {
     ledgerRows,
     activityRows,
     catalogRows,
+    playerRatingRows,
+    globalOutcomeRows,
   });
 
   res.setHeader('Cache-Control', 'private, no-store');

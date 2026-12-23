@@ -2905,6 +2905,12 @@
       "sha256": "eaf004cae9a1ff29803638091a135b7ffd1905ac41ce312f8fe7178c313c9b58",
       "installedVersion": "20261223144737",
       "installedName": "offerwall_settle_journal_first_uncap_and_screenout_lookup"
+    },
+    {
+      "path": "supabase/migrations/20261223183000_micro_task_player_ratings.sql",
+      "sha256": "9adbee4564b745d86d81e5e1aed3c8d76fa8961a3bbafc4f62a20094e6d8480d",
+      "installedVersion": "20261223182207",
+      "installedName": "micro_task_player_ratings"
     }
   ]
 }

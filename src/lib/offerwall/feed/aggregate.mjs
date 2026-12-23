@@ -18,6 +18,12 @@ import { microTaskArtSrc } from '../microTaskArt.mjs';
 import { readDailyCap } from '../money.mjs';
 import { filterOffersByQuality } from '../qualityGate.mjs';
 import {
+  buildPlayerRatingSignalsMap,
+  cleanMicroTaskTitle,
+  computeMicroTaskRating,
+  describeMicroTask,
+} from '../ratings.mjs';
+import {
   OFFER_CATEGORIES,
   clickUrlCarriesUserId,
   dedupeOffersByHighestPayout,
@@ -507,6 +513,8 @@ export async function buildOfferFeed({
   ledgerRows = [],
   activityRows = [],
   catalogRows = [],
+  playerRatingRows = [],
+  globalOutcomeRows = [],
 } = {}) {
   await ensureOfferwallAdaptersLoaded();
 
@@ -587,8 +595,37 @@ export async function buildOfferFeed({
   );
 
   const clientDevice = detectClientDevice(userAgent, surveyRow);
+  const ratingSignalsMap = buildPlayerRatingSignalsMap({
+    ratingRows: playerRatingRows,
+    outcomeRows: globalOutcomeRows,
+  });
+  const userRatingsByKey = new Map();
+  for (const row of Array.isArray(playerRatingRows) ? playerRatingRows : []) {
+    if (String(row?.user_id || '').trim().toLowerCase() === String(userId || '').trim().toLowerCase()) {
+      const k = String(row?.offer_key || '').trim().toLowerCase();
+      const score = Number(row?.rating);
+      if (k && Number.isFinite(score) && score >= 1 && score <= 5) {
+        userRatingsByKey.set(k, score);
+      }
+    }
+  }
+
   const decorated = decorateRecommendations(
-    sortByHighestPayout([...featuredKept, ...gated]).map((offer) => withFirstPartyHeroImage(offer)),
+    sortByHighestPayout([...featuredKept, ...gated]).map((offer) => {
+      const withArt = withFirstPartyHeroImage(offer);
+      const key = String(withArt.id || '').trim().toLowerCase();
+      const ratingInfo = computeMicroTaskRating(withArt, ratingSignalsMap.get(key) || null);
+      const userRating = userRatingsByKey.get(key) ?? null;
+      return {
+        ...withArt,
+        title: cleanMicroTaskTitle(withArt.title),
+        description: describeMicroTask(withArt),
+        rating: ratingInfo.rating,
+        ratingCount: ratingInfo.ratingCount,
+        playerRatingsCount: ratingInfo.playerRatingsCount,
+        ...(userRating !== null ? { userRating } : {}),
+      };
+    }),
     {
       clientDevice,
       creditedCategories: history.creditedCategories,

@@ -92,6 +92,14 @@ import {
 } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 import { submitMissingDiamondsClaim } from '../src/lib/offerwall/missingClaim.mjs';
 import { buildMicroTaskPnlScorecard } from '../src/lib/offerwall/engine/pnlScorecard.mjs';
+import {
+  buildPlayerRatingSignalsMap,
+  cleanMicroTaskTitle,
+  computeMicroTaskRating,
+  describeMicroTask,
+  initialMicroTaskRatingSeed,
+} from '../src/lib/offerwall/ratings.mjs';
+import { mapOfferCategory } from '../src/lib/offerwall/adapters/contract.mjs';
 import { fakeReq, fakeRes, loadRoute } from './helpers/admin-second-factor-harness.mjs';
 
 const ROOT = process.cwd();
@@ -325,7 +333,7 @@ test('LAW 6: all 8 bidirectional sort modes are deterministic, Survey pins #1 on
   assert.equal(DEFAULT_SORT_ID, 'reward_desc');
   assert.deepEqual(
     SORT_OPTIONS.map((o) => o.id),
-    ['reward_desc', 'reward_asc', 'time_asc', 'time_desc', 'rate', 'success', 'recommended', 'newest'],
+    ['reward_desc', 'reward_asc', 'time_asc', 'time_desc', 'rating_desc', 'rate', 'success', 'recommended', 'newest'],
   );
   assert.deepEqual(
     EARN_MENU_CATEGORIES.map((c) => c.label),
@@ -739,4 +747,54 @@ test('LAW 9: catalog fallback serves <50ms when live partner fails, and Admin P&
   const gateWorkflow = readFileSync(join(ROOT, '.github/workflows/build-safety-gate.yml'), 'utf8');
   assert.match(gateWorkflow, /__tests__\/offerwall-settle-uncap-and-journal\.test\.mjs/);
   assert.match(gateWorkflow, /__tests__\/earn-diamonds-no-regression\.law\.test\.mjs/);
+});
+
+test('LAW 10: wrapping filter chips (zero horizontal scroll), single-line title over image, descriptions, and player-results rating system (7-15 initial ratings of 3.5-5.0 stars)', () => {
+  // 1. Wrapping filter pills in UnifiedEarnFeed.module.css (no horizontal scroll)
+  const feedCss = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.module.css'), 'utf8');
+  assert.match(feedCss, /\.chips\s*\{[^}]*flex-wrap:\s*wrap/s);
+  assert.doesNotMatch(feedCss, /\.chips\s*\{[^}]*overflow-x:\s*auto/s);
+
+  // 2. Single-line title over image + description below image in TournamentStyleOfferCard
+  const cardCss = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.module.css'), 'utf8');
+  assert.match(cardCss, /\.heroTitle\s*\{[^}]*white-space:\s*nowrap/s);
+  assert.match(cardCss, /\.heroTitle\s*\{[^}]*text-overflow:\s*ellipsis/s);
+  const cardJsx = readFileSync(join(ROOT, 'src/components/diamond-store/TournamentStyleOfferCard.jsx'), 'utf8');
+  assert.match(cardJsx, /styles\.ratingBadge/);
+  assert.match(cardJsx, /styles\.description/);
+
+  // 3. Clean title strips affiliate suffixes and Video Poker does not misclassify as Videos
+  assert.equal(cleanMicroTaskTitle('VIDEO POKER MASTER - ANDROID - CPI - US'), 'VIDEO POKER MASTER');
+  assert.equal(mapOfferCategory('Video Poker Master'), 'games');
+  assert.equal(mapOfferCategory('Watch Short Video Clip'), 'videos');
+
+  // 4. Every offer gets a clear non-empty description
+  const desc = describeMicroTask({
+    id: 'offerwallgg:999',
+    provider: 'offerwallgg',
+    title: 'Frogs Kitchen',
+    category: 'games',
+    payoutDiamonds: 130080,
+    estimatedMinutes: 12,
+  });
+  assert.ok(desc.length >= 25 && /Frogs Kitchen/i.test(desc));
+
+  // 5. Initial baseline is strictly 7-15 ratings of 3.5-5.0 stars each, blended with real player results
+  for (let i = 0; i < 40; i += 1) {
+    const seed = initialMicroTaskRatingSeed({ id: `offerwallgg:sample-${i}`, provider: 'offerwallgg' });
+    assert.ok(seed.seedCount >= 7 && seed.seedCount <= 15, `seedCount=${seed.seedCount}`);
+    assert.ok(seed.seedAverage >= 3.5 && seed.seedAverage <= 5.0, `seedAverage=${seed.seedAverage}`);
+  }
+  const signalsMap = buildPlayerRatingSignalsMap({
+    ratingRows: [{ offer_key: 'offerwallgg:sample-1', rating: 5.0 }],
+    outcomeRows: [
+      { provider: 'offerwallgg', offer_id: 'sample-1', event: 'credit' },
+      { provider: 'offerwallgg', offer_id: 'sample-1', event: 'screenout' },
+    ],
+  });
+  const base = initialMicroTaskRatingSeed({ id: 'offerwallgg:sample-1', provider: 'offerwallgg' });
+  const blended = computeMicroTaskRating({ id: 'offerwallgg:sample-1', provider: 'offerwallgg' }, signalsMap.get('offerwallgg:sample-1'));
+  assert.equal(blended.ratingCount, base.seedCount + 3);
+  assert.equal(blended.playerRatingsCount, 3);
+  assert.ok(blended.rating >= 3.5 && blended.rating <= 5.0);
 });
