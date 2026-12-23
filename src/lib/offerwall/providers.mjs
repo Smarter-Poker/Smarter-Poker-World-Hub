@@ -32,6 +32,9 @@ import {
 } from './crypto.mjs';
 import { currencyDisagreesWithUsd, diamondsFromProviderCurrency, diamondsFromUsd, readShare } from './money.mjs';
 import { ogadsTransactionId } from './ogads.mjs';
+import { parseOfferyPostback } from './adapters/offery.mjs';
+import { parseGemiadPostback } from './adapters/gemiad.mjs';
+import { parseMyleadPostback } from './adapters/mylead.mjs';
 import { isScreenoutSignal, readListedDiamonds } from './screenout.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -858,6 +861,57 @@ export const OFFERWALL_PROVIDERS = [
       };
     },
   },
+  {
+    id: 'offery',
+    name: 'Offery',
+    category: 'offers',
+    kind: 'native',
+    requiredEnv: ['OFFERY_API_KEY', 'OFFERY_SECRET_KEY'],
+    frameHosts: ['https://offery.io', 'https://www.offery.io'],
+    successBody: 'ok',
+    failureBody: 'error',
+    postbackUrl: 'https://smarter.poker/api/offerwall/offery',
+    buildWallUrl() {
+      return '';
+    },
+    parse({ query, body, env }) {
+      return parseOfferyPostback({ query, body, env });
+    },
+  },
+  {
+    id: 'gemiad',
+    name: 'GemiAd',
+    category: 'offers',
+    kind: 'native',
+    requiredEnv: ['GEMIAD_SECRET_KEY'],
+    frameHosts: ['https://gemiwall.com', 'https://www.gemiwall.com', 'https://api.gemiwall.com'],
+    successBody: 'Approved',
+    failureBody: 'Rejected',
+    postbackUrl: 'https://smarter.poker/api/offerwall/gemiad?userId={USER_ID}&offerId={OFFER_ID}&offerName={OFFER_NAME}&eventId={EVENT_ID}&eventName={EVENT_NAME}&payout={PAYOUT}&reward={REWARD}&txid={TXID}&status={STATUS}&ip={IPADDR}&sub1={SUB1}&sub2={SUB2}&hash={HASH}',
+    buildWallUrl() {
+      return '';
+    },
+    parse({ query, body, env, ip }) {
+      return parseGemiadPostback({ query, body, env, ip });
+    },
+  },
+  {
+    id: 'mylead',
+    name: 'MyLead',
+    category: 'offers',
+    kind: 'native',
+    requiredEnv: ['MYLEAD_POSTBACK_SECRET'],
+    frameHosts: ['https://mylead.global', 'https://www.mylead.global', 'https://api.mylead.global'],
+    successBody: 'OK',
+    failureBody: 'Invalid postback',
+    postbackUrl: 'https://smarter.poker/api/offerwall/mylead?user_id=[ml_sub1]&offer_id=[ml_sub2]&txid=[transaction_id]&payout=[payout_decimal]&payout_cents=[payout]&status=[status]&secret={MYLEAD_POSTBACK_SECRET}',
+    buildWallUrl() {
+      return '';
+    },
+    parse({ query, body, headers, env, ip }) {
+      return parseMyleadPostback({ query, body, headers, env, ip });
+    },
+  },
 ];
 
 function offerwallGgFields(query, body) {
@@ -935,7 +989,9 @@ function flagOn(value) {
  */
 export function visibleOfferwallProviders(env = process.env) {
   return enabledProviders(env).filter((provider) => (
-    provider.id !== 'rapidoreach' || flagOn(env.RAPIDOREACH_ENABLED)
+    (provider.id !== 'rapidoreach' || flagOn(env.RAPIDOREACH_ENABLED))
+    && (provider.id !== 'gemiad' || flagOn(env.GEMIAD_ENABLED))
+    && (provider.id !== 'mylead' || env.MYLEAD_ENABLED === undefined || String(env.MYLEAD_ENABLED).trim() === '' || flagOn(env.MYLEAD_ENABLED))
   ));
 }
 

@@ -7,6 +7,7 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
+import { DAY_PASS_DIAMONDS, PASS_HOURS, TRAINING_FREE_LEVELS } from '../../src/content/product/passes.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
@@ -16,17 +17,17 @@ const FEATURES_FAQS = [
   {
     question: 'Are Smarter.Poker Calculators And Training Tools Free To Use?',
     answer:
-      'Yes. All 52 Browser-Native Poker Calculators, Preflop Range Charts, Bankroll Session Logging, Live Poker Room Discovery, And Core GTO Training Modes Run Directly In The Browser With Zero Subscription Fees. Bankroll Pro Tools (Form W-2G Tax Reports, Receipt Scanning, Exports) Are Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
+      `The 52 Calculators, Preflop Opening Charts, Session Logging And Room Directory Are Free, And So Are Levels 1 To ${TRAINING_FREE_LEVELS} Of Every Training Game. Higher Training Levels And Bankroll Pro Tools Need VIP Or A ${PASS_HOURS}-Hour Pass For ${DAY_PASS_DIAMONDS.bankroll_pro} Diamonds.`,
   },
   {
     question: 'How Does Smarter.Poker Replace Paid Poker Apps?',
     answer:
-      'Smarter.Poker Consolidates 15 Verticals Into One World Hub: Bankroll Tax Tracking, Dealer Toke Tracking, Jarvis AI Hand Coaching, Virtual Poker Sandbox, Club Commander Cardroom Management, Private Poker Clubs, And Live Venue Waitlists.',
+      'One Account Opens Session Tracking, A Dealer Toke Tracker, Hand Review, Training Games, Private Clubs And The Room Directory. Each Guide On This Page Says What Is Free And What Is Not.',
   },
   {
     question: 'Can Poker Room Managers And Home Game Hosts Use Smarter.Poker?',
     answer:
-      'Yes. Club Commander Provides Live Digital Waitlists, TV Displays, SMS Seat Alerts, And Tournament Clocks For Cardrooms, While The Home Games Directory Lets Hosts Manage Public Or Private Games With Free Blind Clocks.',
+      'Yes. Club Commander Is A Paid Monthly Plan With Waitlists, Clocks, Text Alerts And TV Displays For Card Rooms. Hosting In The Home Games Directory Is Free And Includes A Tournament Clock.',
   },
 ];
 
@@ -45,57 +46,57 @@ export const ALL_FEATURES = [
     slug: 'bankroll-tax-tracker',
     title: 'Poker Bankroll & Form W-2G Tax Ledger',
     badge: 'Free Session Ledger',
-    description: 'Track Session Wins And Losses, Scan Receipts, Log Form W-2G Jackpots, And Export IRS Schedule C CSV Spreadsheets For Your Certified Public Accountant.',
+    description: 'Session Logging, Results And A Profit Graph, Plus Receipt Scanning, A W-2G Vault, Tax Reports And CSV, JSON Or PDF Exports With Bankroll Pro. Free Logging; Pro Tools With VIP Or 25 Diamonds Per 24 Hours.',
     href: '/features/bankroll-tax-tracker',
     appHref: '/hub/bankroll-manager',
     mdHref: '/features/bankroll-tax-tracker.md',
-    competitors: 'Free Alternative To Pokerbase, Poker Analytics 6 & Poker Bankroll Tracker',
+    competitors: 'Alternative To Pokerbase, Poker Analytics 6 & Poker Bankroll Tracker',
   },
   {
     slug: 'poker-dealer-toke-tracker',
     title: 'Poker Dealer Toke Tracker & Shift Scheduling',
     badge: 'Casino Dealer Suite',
-    description: 'Log Cash And Tournament Downs, Track Tip Rates ($/hr And $/down), Manage Multi-Casino Shift Calendars, And Estimate Year-End Taxes.',
+    description: 'Log Downs And Tokes, See Your Average Per Down And Per Hour, Keep A Shift Calendar, And Print An Annual Summary. Free With An Account; Document Scanning With VIP Or 25 Diamonds Per 24 Hours.',
     href: '/features/poker-dealer-toke-tracker',
     appHref: '/hub/toke-tracker',
     mdHref: '/features/poker-dealer-toke-tracker.md',
-    competitors: 'Free Alternative To DownCount & Poker Dealer Toolkit',
+    competitors: 'Alternative To DownCount & Poker Dealer Toolkit',
   },
   {
     slug: 'poker-ai-coach',
-    title: 'PokerBrain & Jarvis AI Tactical Coach',
-    badge: 'Solver-Grade AI Coach',
-    description: 'Analyze Hands In Conversational Plain English, Automatically Detect Hidden Strategic Leaks, And Practice GTO Solver Equilibrium Lines.',
+    title: 'Jarvis AI Poker Coach And Leak Finder',
+    badge: 'Review And Drill',
+    description: 'Review Finished Hands Street By Street, Find Repeated Mistakes, And Drill Them. Free To Open; Leak Audits Need VIP Or A Day Pass.',
     href: '/features/poker-ai-coach',
     appHref: '/hub/personal-assistant',
     mdHref: '/features/poker-ai-coach.md',
-    competitors: 'Free Alternative To PokerInk, Sharp Poker & DTO',
+    competitors: 'Alternative To PokerInk, Sharp Poker & DTO',
   },
   {
     slug: 'virtual-poker-sandbox',
-    title: 'Virtual Poker Table Sandbox & Runout Simulator',
-    badge: 'Interactive 3D Simulator',
-    description: 'Construct Custom Scenarios, Assign Stacks And Positions, Calculate Multiway Side Pots, And Simulate Thousands Of Turn And River Runouts.',
+    title: 'Virtual Poker Study Lab, Leak Finder & Odds Calculator',
+    badge: 'Free Sandbox',
+    description: 'Set Up Seats, Stacks, Boards And Opponent Ranges And Read The Equity, Replay Finished Hands, And Use The Free Odds Calculator. Sandbox, Hand Replay And Odds Free; Leak Audits With VIP Or 100 Diamonds Per 24 Hours.',
     href: '/features/virtual-poker-sandbox',
     appHref: '/tools/poker-odds-calculator',
     mdHref: '/features/virtual-poker-sandbox.md',
-    competitors: 'Free Alternative To PioSolver, Equilab & GTO Wizard Sandbox',
+    competitors: 'Alternative To PioSolver, Equilab & GTO Wizard Sandbox',
   },
   {
     slug: 'club-commander',
     title: 'Club Commander Live Poker Room Management',
-    badge: 'Cloud Cardroom OS',
-    description: 'Modern Cardroom Operations Featuring Live Digital Waitlists, Multi-Screen TV Displays, Automated Two-Way Player SMS Alerts, And Tournament Clocks.',
+    badge: 'First Month $1',
+    description: 'Waitlists, Tournament Clocks, TV Displays, Text Alerts And Dealer Rotation For Poker Rooms, In A Browser. Players Use It Free. Home Game $49, Charity $199, Club $299 A Month; First Month $1.',
     href: '/features/club-commander',
     appHref: '/hub/commander',
     mdHref: '/features/club-commander.md',
-    competitors: 'Free Alternative To Bravo Poker Live, TableCaptain & PokerAtlas',
+    competitors: 'Alternative To Bravo Poker Live, TableCaptain & PokerAtlas',
   },
   {
     slug: 'poker-messenger-video-calls',
-    title: 'Live Poker Messenger & FaceTime Video Table Calls',
-    badge: 'WebRTC Video & Voice',
-    description: 'Connect Over Encrypted Multi-Peer Video Table Calls, Spatial Voice Audio, Direct Messaging, And Instant Hand History Replay Links With Zero App Downloads.',
+    title: 'Live Poker Messenger & Video Calls',
+    badge: 'One-On-One Video Calls',
+    description: 'Direct And Group Messages Plus One-On-One Voice And Video Calls In A Browser, Free With An Account.',
     href: '/features/poker-messenger-video-calls',
     appHref: '/hub/messenger',
     mdHref: '/features/poker-messenger-video-calls.md',
@@ -105,27 +106,27 @@ export const ALL_FEATURES = [
     slug: 'poker-trivia',
     title: 'Multiplayer Poker Trivia & Brain Training',
     badge: '10,000+ Question Bank',
-    description: 'Sharpen Pot Odds Math, GTO Frequencies, And Poker Lore Across Survival Mode (3 Lives), 60-Second Blitz Attacks, And Global Daily Leaderboards.',
+    description: '10,000+ Questions On Math, Strategy, History And Rules, With Survival, 30-Second Time Attack, Endless And 1v1 Games. Daily, History, Rules And Pro Rooms Free; Other Rooms 10 Diamonds An Entry Or Free With VIP.',
     href: '/features/poker-trivia',
     appHref: '/hub/trivia',
     mdHref: '/features/poker-trivia.md',
-    competitors: 'Free Alternative To Poker Trainer & Generic Mobile Quizzes',
+    competitors: 'Alternative To Poker Trainer & Generic Mobile Quizzes',
   },
   {
     slug: 'poker-training-games',
     title: 'GTO Poker Training Games & Decision Drills',
-    badge: '100+ Interactive Scenarios',
-    description: 'Interactive Multi-Street Scenarios Across Multi-Table Tournaments, Deep Cash Games, Spins, And SNGs Graded With Instant Solver EV Loss Feedback.',
+    badge: '107 Training Games',
+    description: '107 Training Games Across Cash, Tournaments, Spins, Mental Game And Advanced Spots, Graded On The Server. Levels 1 To 3 Free; Higher Levels With VIP Or 25 Diamonds Per 24 Hours.',
     href: '/features/poker-training-games',
     appHref: '/hub/training',
     mdHref: '/features/poker-training-games.md',
-    competitors: 'Free Alternative To DTO Poker & LearnWPT',
+    competitors: 'Alternative To DTO Poker & Fearless River (Formerly LearnWPT)',
   },
   {
     slug: 'home-poker-games',
-    title: 'Verified Home Poker Game Directory & Host Tools',
-    badge: 'Verified Game Network',
-    description: 'Discover Safe, Vetted Home Poker Games Near You, Inspect Blind Structures And Host Reputation Badges, Or Host Games With Free Tournament Clocks.',
+    title: 'Home Poker Game Directory & Host Tools',
+    badge: 'Free To Host And Join',
+    description: 'Find Home Games By City And State, Ask For A Seat, And Host Your Own With A Waitlist And A Tournament Clock. Free For Hosts And Players.',
     href: '/features/home-poker-games',
     appHref: '/hub/home-games',
     mdHref: '/features/home-poker-games.md',
@@ -133,9 +134,9 @@ export const ALL_FEATURES = [
   },
   {
     slug: 'interactive-video-coaching',
-    title: 'Interactive Video Coaching Masterclasses & Pause Quizzes',
-    badge: 'Coaching Library With Quizzes',
-    description: 'Watch Professional Video Masterclasses With Interactive Mid-Hand Pause Quizzes Prompting Strategic Choices Before Solution Reveals.',
+    title: 'Poker Video Library & Pause Quizzes',
+    badge: 'Free To Watch',
+    description: 'Strategy Videos And Tournament Coverage Gathered From Poker Channels, With Pause Points Where You Choose Your Own Play. Free To Watch.',
     href: '/features/interactive-video-coaching',
     appHref: '/hub/video-library',
     mdHref: '/features/interactive-video-coaching.md',
@@ -155,18 +156,18 @@ export const ALL_FEATURES = [
   {
     slug: 'private-poker-clubs',
     title: 'Private Poker Clubs & Union Hosting Arena',
-    badge: 'Multi-Club Union Arena',
-    description: 'Create And Host Online Poker Clubs, Multi-Club Unions, Ring Games, And Multi-Table Tournaments With Real-Time Rakeback Tracking And WebRTC Video Calls.',
+    badge: 'Clubs And Unions',
+    description: 'Private Clubs And Unions With Cash Games, Tournaments, Agents, Rakeback Records And Table Voice Chat, In A Browser. Chips Are Play Credits With No Cash Value. Free To Create And Join; Free To Run For 30 Days, Then Paid In Diamonds.',
     href: '/features/private-poker-clubs',
     appHref: '/hub/club-arena',
     mdHref: '/features/private-poker-clubs.md',
-    competitors: 'Free Modern Alternative To PokerBros, PPPoker & ClubGG',
+    competitors: 'Modern Alternative To PokerBros, PPPoker & ClubGG',
   },
   {
     slug: 'poker-reels-social-feed',
-    title: 'Poker Reels & Social Video Feed Network',
-    badge: 'Dedicated Poker Feed',
-    description: 'Stream Short-Form Video Reels Of Hero Calls And Bad Beats, Attach Replay Links, And Earn Diamond Creator Rewards.',
+    title: 'Poker Reels & Social Video Feed',
+    badge: 'Free To Watch',
+    description: 'Short Poker Clips Plus Casino And Sports Clips From Approved Sources, With A Social Feed For Hands And Results. Free To Watch And Post.',
     href: '/features/poker-reels-social-feed',
     appHref: '/hub/reels',
     mdHref: '/features/poker-reels-social-feed.md',
@@ -174,19 +175,19 @@ export const ALL_FEATURES = [
   },
   {
     slug: 'preflop-charts-matrix',
-    title: 'GTO Preflop Charts & Range Matrix',
-    badge: '169-Hand GTO Grids',
-    description: 'Solver-Grade 169-Hand Preflop Range Matrices Across 15BB To 100BB Stack Depths With Color-Coded Mixed Action Frequencies.',
+    title: 'Preflop Charts & Range Matrix',
+    badge: '169-Hand Grids',
+    description: '6-Max Opening Ranges At 100 Big Blinds For All 169 Starting Hands, Push Or Fold Charts For Short Stacks, And Range Drills. Opening Charts Free; Vs 3-Bet And Big Blind Defense With VIP Or 25 Diamonds Per 24 Hours.',
     href: '/features/preflop-charts-matrix',
     appHref: '/hub/preflop-charts',
     mdHref: '/features/preflop-charts-matrix.md',
-    competitors: 'Free Alternative To Upswing Poker & Jonathan Little PokerCoaching',
+    competitors: 'Alternative To Upswing Poker & Jonathan Little PokerCoaching',
   },
   {
     slug: 'poker-equity-calculators',
     title: 'Poker Equity & Tournament ICM Calculator Suite',
     badge: 'Six-Game Odds Engine',
-    description: 'High-Precision Multiway Equity Engine Supporting Six Games (Holdem, PLO4/5/6, Stud, Razz) And Malmuth-Harville ICM Payout Solvers.',
+    description: 'One Of The Only PLO5 And PLO6 Calculators On The Planet. Six Games (Holdem, PLO4/5/6, Stud, Razz) Plus Malmuth-Harville ICM Payouts.',
     href: '/features/poker-equity-calculators',
     appHref: '/tools/poker-odds-calculator',
     mdHref: '/features/poker-equity-calculators.md',
@@ -197,7 +198,7 @@ export const ALL_FEATURES = [
 export const WORLD_HUB_TOOLS_DIRECTORY = [
   { name: 'Jarvis Personal Poker Assistant', href: '/hub/personal-assistant', category: 'AI Coaching & Leak Audits' },
   { name: 'Leak Finder Post-Session Audit', href: '/hub/personal-assistant/leaks', category: 'AI Coaching & Leak Audits' },
-  { name: 'Scenario Analysis Evidence Gate', href: '/hub/personal-assistant/sandbox', category: 'AI Coaching & Leak Audits' },
+  { name: 'Virtual Poker Sandbox', href: '/hub/personal-assistant/sandbox', category: 'AI Coaching & Leak Audits' },
   { name: 'Jarvis Training Insights', href: '/hub/training/jarvis', category: 'AI Coaching & Leak Audits' },
   { name: 'Hand History Upload & Solver Grader', href: '/hub/training/hand-history-upload', category: 'AI Coaching & Leak Audits' },
   { name: 'Weakness Scanner By Position & Street', href: '/hub/training/weakness-scanner', category: 'AI Coaching & Leak Audits' },
@@ -258,7 +259,7 @@ function FeaturesIndexPage() {
     '@id': 'https://smarter.poker/features#page',
     url: 'https://smarter.poker/features',
     name: 'Smarter.Poker Platform Features & Tools Directory',
-    description: 'Explore Smarter.Poker Free Platform Verticals: Form W-2G Tax Ledger, Dealer Toke Tracker, Jarvis AI Coach, Virtual Sandbox, Club Commander, FaceTime Calls, And Solvers.',
+    description: 'Every Smarter.Poker Product With What Is Free And What Needs VIP: Bankroll, Dealer Tokes, Hand Review, Training, Trivia, Clubs, Club Commander And Calculators.',
     isPartOf: {
       '@type': 'WebSite',
       '@id': 'https://smarter.poker/#website',
@@ -318,7 +319,7 @@ function FeaturesIndexPage() {
     <>
       <SEOHead
         title="Platform Features Directory"
-        description="Comprehensive Guide To Smarter.Poker Free Tools: Bankroll Tax Tracker, Dealer Tokes, Jarvis AI Coach, Club Commander, Video Calls, GTO Solvers, And Trivia."
+        description="Guide To Every Smarter.Poker Product: Bankroll, Dealer Tokes, Hand Review, Training, Trivia, Clubs, Room Software And Calculators, And What Is Free."
         canonical="/features"
         markdownUrl="https://smarter.poker/features.md"
         jsonLd={[schemas.organization, collectionSchema, faqSchemaNode, breadcrumbsSchema]}
@@ -331,7 +332,7 @@ function FeaturesIndexPage() {
             vertical="features"
             eyebrow="Platform Verticals Directory"
             title="Smarter.Poker Platform Features"
-            lead="15 Professional Poker Verticals Built For Players, Dealers, Cardroom Managers & Coaches - Zero Paywalls."
+            lead="Tools For Players, Dealers, Home Game Hosts And Card Rooms. Each Guide Says What Is Free And What Needs VIP Or A Day Pass."
             stats={[
               { label: 'Core Verticals', value: `${features.length} Modules` },
               { label: 'Free Tools', value: '52 Calcs' },
@@ -429,7 +430,7 @@ function FeaturesIndexPage() {
           badgeType="commander"
           badgeLabel="Poker Ecosystem Directory"
           badgeValue="Smarter.Poker Platform"
-          summary="Complete index of Smarter.Poker free tools: Form W-2G Tax Ledger, Dealer Toke Tracker, Jarvis AI Coach, Club Commander, and GTO Calculators."
+          summary="Complete index of Smarter.Poker tools: Bankroll and W-2G Ledger, Dealer Toke Tracker, Jarvis AI Coach, Club Commander, and GTO Calculators."
           publishedYear="2026"
           slug="smarter-poker-features-directory"
         />
@@ -450,13 +451,13 @@ function FeaturesIndexPage() {
         <div style={{ marginTop: 32 }}>
           <SmarterConversionCta
             eyebrow="Free Smarter.Poker Account"
-            title="Unlock All 15 Platform Verticals Free"
+            title="Create Your Free Account"
             description="Create Your Free Smarter.Poker Account To Save Bankroll Sessions, Track Live Poker Rooms, And Practice 107 GTO Training Games."
             primaryLabel="Create Free Account"
             primaryHref="/auth/signup?redirect=/hub&src=features-index"
             secondaryLabel="Sign In"
             secondaryHref="/auth/login?redirect=/hub"
-            highlights={['100% Free Forever', '107 GTO Drills', `${roomLabel} Poker Rooms`]}
+            highlights={['Free Account', '107 GTO Drills', `${roomLabel} Poker Rooms`]}
           />
         </div>
       </div>

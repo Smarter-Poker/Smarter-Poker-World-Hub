@@ -95,18 +95,21 @@ export default function LeaderboardPage() {
   const leaderboardsList = inPeriod.filter(board => !metric || board.leaderboard_type === metric);
   const selectedLeaderboard = leaderboardsList.find(board => board.id === boardId)
     || leaderboardsList.find(board => board.status === 'active') || leaderboardsList[0];
+  const selectedLeaderboardId = selectedLeaderboard?.id || null;
   const leaderboard = selectedLeaderboard?.entries || [];
 
   // Realtime listener - live updates for venue leaderboard
   useEffect(() => {
     if (!venueId) return;
-    const ch = supabase
-      .channel(`lb:${venueId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_checkins', filter: `venue_id=eq.${venueId}` }, () => { refreshLeaderboard(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_leaderboard_entries' }, () => { refreshLeaderboard(); })
-      .subscribe();
+    let ch = supabase
+      .channel(`lb:${venueId}:${selectedLeaderboardId || 'none'}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_checkins', filter: `venue_id=eq.${venueId}` }, () => { refreshLeaderboard(); });
+    if (selectedLeaderboardId) {
+      ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: 'commander_leaderboard_entries', filter: `leaderboard_id=eq.${selectedLeaderboardId}` }, () => { refreshLeaderboard(); });
+    }
+    ch.subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [venueId, refreshLeaderboard]);
+  }, [venueId, selectedLeaderboardId, refreshLeaderboard]);
 
   // AEO phase 3 (2026-09-18): the head used to sit below this guard.
   // The guard is true on the server, so the branch a crawler always

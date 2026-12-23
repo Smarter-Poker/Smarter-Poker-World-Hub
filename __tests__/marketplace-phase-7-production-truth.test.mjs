@@ -51,7 +51,7 @@ const vipPlans = [
     priceUsd: 20,
     priceDiamonds: 2_000,
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
   },
   {
     id: 'vip-yearly',
@@ -60,7 +60,7 @@ const vipPlans = [
     priceUsd: 200,
     priceDiamonds: 20_000,
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
   },
   {
     id: 'vip-lifetime',
@@ -69,7 +69,7 @@ const vipPlans = [
     priceUsd: 500,
     priceDiamonds: 50_000,
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
   },
 ];
 
@@ -205,6 +205,10 @@ function marketplaceServer(state) {
     if (url.pathname === '/api/store/purchase-daily-vip') {
       return privateResponse(res, 410);
     }
+    // Retired 2026-12-22: VIP is bought with money only.
+    if (url.pathname === '/api/store/purchase-vip-with-diamonds') {
+      return privateResponse(res, 410);
+    }
     if (url.pathname === '/api/store/fulfillment-operations' && req.method === 'POST') {
       return privateResponse(res, 405);
     }
@@ -265,7 +269,9 @@ test('Phase 7 publishes exact route, payment, and cross-method safety contracts'
   );
   assert.match(readinessSource, /marker === MARKETPLACE_PHASE7_SCHEMA_MARKER/);
   assert.doesNotMatch(readinessSource, /client\.rpc\('reserve_merch_order'/);
-  assert.match(catalog, /id:\s*'vip-lifetime',[\s\S]*cardCheckoutReady:\s*true,[\s\S]*diamondCheckoutReady:\s*true/);
+  // VIP is bought with money only (Dan, 2026-12-22): no plan is Diamond-ready.
+  assert.match(catalog, /id:\s*'vip-lifetime',[\s\S]*cardCheckoutReady:\s*true,[\s\S]*diamondCheckoutReady:\s*false/);
+  assert.doesNotMatch(catalog, /diamondCheckoutReady:\s*true/);
   assert.match(catalog, /cardCheckoutReady: true,[\s\S]*diamondCheckoutReady: false/);
   assert.match(merch, /payment_methods: \['card', 'diamonds'\]/);
   assert.match(merch, /const strict = req\.query\?\.strict === '1'/);
@@ -275,18 +281,11 @@ test('Phase 7 publishes exact route, payment, and cross-method safety contracts'
   assert.match(merch, /strict && payload\.some\(\(item\) => item\.has_variants && item\.variants\.length === 0\)/);
   assert.match(compare, /Stripe Checkout Verifies Monthly, Yearly, And One-Time Lifetime Payments/);
   assert.doesNotMatch(compare, /Lifetime Card Checkout Remains Safely Paused/);
-  assert.match(diamondVip, /classifyStripeSubscriptionForVip/);
-  assert.match(diamondVip, /classifyStripeCheckoutSessionForVip/);
-  assert.match(diamondVip, /code: 'ACTIVE_SUBSCRIPTION_EXISTS'/);
-  assert.match(diamondVip, /\.from\('vip_diamond_purchase_requests'\)/);
-  assert.match(diamondVip, /stripe\.subscriptions\.list/);
-  assert.match(diamondVip, /stripe\.checkout\.sessions\.list/);
-  assert.match(diamondVip, /stripeSubscriptions\?\.has_more \|\| openSessions\?\.has_more/);
-  assert.ok(
-    diamondVip.indexOf(".from('vip_diamond_purchase_requests')")
-      < diamondVip.indexOf('stripe.subscriptions.list'),
-    'durable Diamond replay must precede current Stripe eligibility'
-  );
+  // The Diamond-for-VIP route is a 410 tombstone: no Stripe read, no wallet
+  // read, no database function.
+  assert.match(diamondVip, /status: 410/);
+  assert.match(diamondVip, /code: 'VIP_IS_ONLY_BOUGHT_WITH_MONEY'/);
+  assert.doesNotMatch(diamondVip, /\.rpc\(|\.from\(|stripe\.|createClient/);
   assert.match(webhook, /async function handleStripeSubscriptionEvent/);
   assert.match(webhook, /admit_vip_subscription_checkout/);
   assert.match(webhook, /apply_vip_subscription_projection/);

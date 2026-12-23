@@ -7,40 +7,35 @@ import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiC
 const PAGE_URL = 'https://smarter.poker/club-commander/2027-cardroom-benchmark';
 const PAGE_TITLE = '2027 Cardroom Operations Benchmark';
 const PAGE_DESC =
-  '2027 U.S. Live Poker Room Operations Benchmark Comparing Cloud Browser Waitlists, Smart TV Tournament Clocks, And Zero-Cookie Website Embeds Against Legacy On-Premise Servers.';
+  '2027 U.S. Live Poker Room Operations Benchmark Covering Browser Waitlists, Smart TV Tournament Clocks, And Zero-Cookie Website Embeds.';
 
 const BENCHMARKS = [
   {
-    metric: 'Proprietary Server & TV Box Year-1 CapEx',
-    legacy: '$8,500 To $16,000+ Upfront Hardware',
+    metric: 'Special Hardware To Buy',
     cloud: '$0 Hardware Lock-In (Existing Tablets & Smart TVs)',
   },
   {
     metric: 'New Room Onboarding Lead Time',
-    legacy: '2 To 6 Weeks Shipping & On-Site Install',
     cloud: 'Under 30 Minutes Self-Service Browser Launch',
   },
   {
     metric: 'Public Web & AI Discovery Surface',
-    legacy: 'Closed Mobile App Only (No Embeds Or Schema)',
     cloud: 'Live SEO Pages, Zero-Cookie Website Embeds & MCP Feeds',
   },
   {
-    metric: 'Floor TV Display Replacement Cost',
-    legacy: '$500 To $850 Per Proprietary Display Box',
+    metric: 'Floor TV Displays',
     cloud: '$0 Extra Box (Any Smart TV Browser Or $35 Stick)',
   },
   {
     metric: 'Daily Tournament Schedule Freshness',
-    legacy: 'Manual PDF Uploads & Outdated Room Pages',
     cloud: 'Single Cloud Update Syncs Floor TVs, Web & Embeds',
   },
 ];
 
 const FAQS = [
   {
-    q: 'Why Are Cardrooms Moving Away From On-Premise Poker Servers In 2027?',
-    a: 'On-Premise Windows Servers And Proprietary TV Boxes Create High Upfront Capital Costs, Slow Hardware Replacements, And Single Points Of Failure. Browser-Native Cloud Systems Run On Standard Tablets And Smart TVs Immediately.',
+    q: 'What Does A Browser-Based System Change For A Card Room?',
+    a: 'It Runs On Standard Tablets And Smart TVs, So A Broken Screen Is Replaced With Any Other. Ask Any Vendor What Servers, Screens And Support Cost Before You Compare.',
   },
   {
     q: 'How Do Live Website Waitlist Embeds Increase Cardroom Traffic?',
@@ -65,8 +60,8 @@ export async function getServerSideProps({ req, res, query }) {
       '',
       PAGE_DESC,
       '',
-      '## Key Operational Benchmarks (Legacy On-Premise Vs. Cloud Browser)',
-      ...BENCHMARKS.map((b) => `- **${b.metric}**: Legacy = ${b.legacy} | Cloud (Club Commander) = ${b.cloud}`),
+      '## Key Operational Benchmarks (Club Commander)',
+      ...BENCHMARKS.map((b) => `- **${b.metric}**: ${b.cloud}`),
       '',
       '## Frequently Asked Questions',
       ...FAQS.flatMap((f) => [`### ${f.q}`, f.a, '']),
@@ -166,13 +161,12 @@ export default function CardroomBenchmark2027Page() {
 
         <section aria-labelledby="benchmark-table" style={{ marginBottom: 26, overflowX: 'auto' }}>
           <h2 id="benchmark-table" style={{ fontSize: 21, color: '#f8fafc', marginBottom: 12 }}>
-            Legacy On-Premise Servers Vs. Cloud Browser Cardroom Operations
+            What A Browser-Based Card Room Needs
           </h2>
           <table style={{ width: '100%', borderCollapse: 'collapse', background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)' }}>
             <thead>
               <tr style={{ background: '#06101f', textAlign: 'left' }}>
                 <th style={{ padding: '12px 14px', fontSize: 13, color: '#94a3b8', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Operational Benchmark</th>
-                <th style={{ padding: '12px 14px', fontSize: 13, color: '#cbd5e1', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Legacy On-Premise Systems</th>
                 <th style={{ padding: '12px 14px', fontSize: 13, color: '#34d399', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Cloud Browser (Club Commander)</th>
               </tr>
             </thead>
@@ -180,7 +174,6 @@ export default function CardroomBenchmark2027Page() {
               {BENCHMARKS.map((row) => (
                 <tr key={row.metric} style={{ borderBottom: '1px solid rgba(148,184,224,0.16)' }}>
                   <td style={{ padding: '12px 14px', fontWeight: 800, color: '#f8fafc', fontSize: 14 }}>{row.metric}</td>
-                  <td style={{ padding: '12px 14px', color: '#cbd5e1', fontSize: 14 }}>{row.legacy}</td>
                   <td style={{ padding: '12px 14px', color: '#34d399', fontWeight: 700, fontSize: 14 }}>{row.cloud}</td>
                 </tr>
               ))}

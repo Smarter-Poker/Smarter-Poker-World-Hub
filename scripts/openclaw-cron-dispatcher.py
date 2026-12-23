@@ -146,6 +146,7 @@ JOB_TIMEOUTS = {
     '/api/news/magazine?action=monthly_draft':   300,   # manual: drafts only
     '/api/news/magazine?action=monthly_release': 300,   # the 1st: publishes online only when the quality gate passes; never emails
     '/api/news/magazine?action=daily_refresh':   300,   # feature wire + live edition rebuild
+    '/api/news/magazine?action=release_preflight': 120, # last days of the month: release check, admins belled; read-only
     # SCRIPT_JOBS (2026-09-04). These are subprocesses, and for a subprocess
     # the timeout IS a kill - subprocess.run() sends SIGKILL and the day's
     # ingestion stops wherever it was. The scraper walks 23 YouTube channels
@@ -1035,6 +1036,11 @@ ALL_CRONS = [
     # version has not drifted, homepage Meta tags are intact, and /data-deletion
     # returns HTTP 200. Off the top of the hour and away from :50-:03.
     ('/api/cron/meta-oauth-canary',               dict(hour=13, minute=23)),
+    # Daily Micro Task catalog refresh at 4:00 AM America/Chicago (owner,
+    # 2026-12-23: drop the hourly sync). Fires at 09:07 UTC under CDT and
+    # 10:07 UTC under CST. The handler no-ops unless Chicago hour is 4.
+    # Never vercel.json. Off the :00 crowd and the :50-:03 UTC break.
+    ('/api/cron/micro-task-sync',                 dict(hour='9,10', minute=7)),
 
 
     # ══ WAVE 5 — Club Arena platform crons (Round 9 + X7.4, 2026-04-29) ═════
@@ -1050,8 +1056,13 @@ ALL_CRONS = [
     # Anti-cheat cadences (2026-05-03 — AG dispatch final closeout v2):
     # Previous draft cadences (every 6h / 12h) were placeholder conservative
     # rates. Corrected to Phase F+G spec cadences per Cowork audit:
-    #   multi-account: every 30 min (shared-IP detection)
-    #   bot-timing:    hourly (intra-hand delta std-dev; x67-1)
+    #   multi-account: every 30 min at :13 and :43 (shared-IP detection). About 3 s
+    #                  alone, 9.5 s at :00 and :30, against an 18 s statement limit.
+    #   bot-timing:    hourly at :47 (intra-hand delta std-dev; x67-1). It ran at
+    #                  :00 until 2026-12-22 and lost 42 runs in five days to its
+    #                  10 s statement limit: the scan needs about 2.3 s alone,
+    #                  but :00 is when up to 38 jobs start together. Keep it off
+    #                  :00 and :30, where chip-dump and collusion-scan run.
     #   chip-dump:     every 30 min (giver→receiver pair pattern; x69)
     #   collusion-scan: every 30 min (4-pattern incl. TIMING_CORRELATION; x67c)
     ('/api/cron/bbj-detect',                       dict(minute='*/5')),       # every 5 min — promptly detect BBJ hits
@@ -1078,8 +1089,8 @@ ALL_CRONS = [
     # per state change. Every 15 minutes: cheap (one view read), and well
     # inside the 45-minute floor the detector uses.
     ('/api/cron/cron-staleness-watchdog',          dict(minute='*/15')),
-    ('/api/cron/anti-cheat-multi-account',         dict(minute='*/30')),      # every 30 min — shared-IP detection (R67)
-    ('/api/cron/anti-cheat-bot-timing',            dict(minute=0)),           # hourly — intra-hand delta std-dev (x67-1)
+    ('/api/cron/anti-cheat-multi-account',         dict(minute='13,43')),     # every 30 min — shared-IP detection (R67)
+    ('/api/cron/anti-cheat-bot-timing',            dict(minute=47)),          # hourly — intra-hand delta std-dev (x67-1)
     ('/api/cron/anti-cheat-chip-dump',             dict(minute='*/30')),      # every 30 min — giver→receiver pair pattern (x69)
 
     # ══ YT PIPELINE — auto-recovery for failed transcode jobs (2026-05-12) ═════
@@ -1128,6 +1139,20 @@ ALL_CRONS = [
     # The 1st at 9 AM Central: builds last month's issue and releases it online
     # by itself when it passes the quality gate. Never emails subscribers.
     ('/api/news/magazine?action=monthly_release', dict(day=1, hour=15, minute=0)),
+    # Same-day second try (2026-12-23, hardening): if the 9 AM release was held
+    # (for example the writer was down, so stories were not yet in our words),
+    # the release runs again at 5:40 PM Central, after the evening refresh. It
+    # is the same gated, never-emailing release, and an issue already online is
+    # left as it is.
+    ('/api/news/magazine?action=monthly_release', dict(day=1, hour=23, minute=40)),
+    # Release early warning (Dan, 2026-12-23): once a day in a month's last
+    # six days, the release's own quality gate runs on the month's draft and
+    # the admins are belled (in-app only) with what would hold it on the 1st.
+    # It never publishes, emails or changes the issue. APScheduler cannot say
+    # "the last six days", so it fires on the 23rd to the 31st and the action
+    # itself does nothing outside the window (26th to 31st in a 31-day month,
+    # 23rd to 28th in February). 14:38 UTC is 8:38 AM Central, a quiet minute.
+    ('/api/news/magazine?action=release_preflight', dict(day='23-31', hour=14, minute=38)),
 
     # ══ WEB PUSH (VAPID) — PepNationLab parity clone, added 2026-08-19 ═══════
     # push-dispatch drains push_outbox rows that inline delivery missed (crash

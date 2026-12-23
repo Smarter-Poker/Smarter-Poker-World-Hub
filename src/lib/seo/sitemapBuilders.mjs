@@ -36,6 +36,8 @@ import tourSourceRegistry from '../../../data/tour-source-registry.json' with { 
 import { LESSONS, LEARN_CATEGORIES } from '../../content/learn/lessons.js';
 import { LEARN_PATH, lessonPath, learnCategoryPath } from '../learn/learnSite.js';
 import { STARTING_HANDS } from '../../content/learn/hands.js';
+import { PLO_HANDS_DATE, PLO_HANDS_PATH } from '../research/ploStartingHands.mjs';
+import { SPANISH_PAIRS } from './spanishPairs.mjs';
 import { RESEARCH_REPORTS } from '../../content/research/reports.js';
 import { VIDEO_LIBRARY_PLAYERS } from '../videoLibraryPlayers.mjs';
 import { POKER_RULES, RULES_AS_OF, rulePath } from '../../content/rules/rules.js';
@@ -119,7 +121,6 @@ export const LEARN_PAGES = [
   { path: '/learn/online-vs-live-poker', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/live-poker-tells', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/mental-game', priority: '0.85', changefreq: 'monthly' },
-  { path: '/learn/best-poker-players', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/best-poker-players-of-all-time', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/most-wsop-bracelets', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/best-cash-game-poker-players', priority: '0.85', changefreq: 'monthly' },
@@ -160,6 +161,7 @@ export const RESEARCH_PAGES = [
   { path: '/research/annual-state-of-poker-2026', priority: '0.9', changefreq: 'monthly' },
   { path: '/research/2027-us-live-poker-room-and-tournament-index', priority: '0.9', changefreq: 'monthly', lastmod: '2026-12-11' },
   { path: '/research/benchmarks', priority: '0.85', changefreq: 'monthly' },
+  { path: PLO_HANDS_PATH, priority: '0.85', changefreq: 'yearly', lastmod: PLO_HANDS_DATE },
   ...RESEARCH_REPORTS.map((r) => ({ path: `/research/${r.slug}`, priority: '0.8', changefreq: 'monthly', lastmod: r.updated })),
 ];
 
@@ -390,13 +392,13 @@ export const STATIC_PAGES = [
   { path: '/compare/smarter-poker-vs-chips-of-fury', priority: '0.85', changefreq: 'weekly' },
   { path: '/compare/smarter-poker-vs-pokerrrr-2', priority: '0.85', changefreq: 'weekly' },
   { path: '/compare/best-free-gto-poker-trainers-2027', priority: '0.9', changefreq: 'weekly' },
-  { path: '/compare/smarter-poker-vs-gto-nexus', priority: '0.85', changefreq: 'weekly' },
   { path: '/compare/smarter-poker-vs-live-poker-theory', priority: '0.85', changefreq: 'weekly' },
   { path: '/compare/smarter-poker-vs-pokerstars-learn', priority: '0.85', changefreq: 'weekly' },
   { path: '/compare/best-poker-trivia-and-quiz-apps', priority: '0.9', changefreq: 'weekly' },
   { path: '/compare/best-free-poker-bankroll-tracker-apps', priority: '0.9', changefreq: 'weekly' },
   { path: '/compare/best-poker-dealer-toke-tracker-apps', priority: '0.9', changefreq: 'weekly' },
   { path: '/compare/best-ai-poker-coaches-2027', priority: '0.9', changefreq: 'weekly' },
+  { path: '/guides/how-to-run-a-poker-home-game-league', priority: '0.9', changefreq: 'weekly' },
   { path: '/club-commander/global/toronto', priority: '0.8', changefreq: 'weekly' },
   { path: '/club-commander/global/montreal', priority: '0.8', changefreq: 'weekly' },
   { path: '/club-commander/global/calgary', priority: '0.8', changefreq: 'weekly' },
@@ -519,6 +521,7 @@ export const STATIC_PAGES = [
   { path: '/hub/training/gto-news', priority: '0.7', changefreq: 'daily' },
   { path: '/hub/training/gto-preloader', priority: '0.65', changefreq: 'monthly' },
   { path: '/hub/training/gto-vs-exploitative', priority: '0.8', changefreq: 'monthly' },
+  ...SPANISH_PAIRS.map((pair) => ({ path: pair.es, priority: '0.8', changefreq: 'monthly' })),
   { path: '/es/herramientas-poker', priority: '0.88', changefreq: 'weekly' },
   { path: '/pt/ferramentas-poker', priority: '0.88', changefreq: 'weekly' },
   ...TRAINING_LIBRARY.filter(game => reviewedGameId(game.id) && isFixedFlopGame(game.id)).map((game) => ({

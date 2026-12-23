@@ -265,10 +265,13 @@ export const VIP_FEATURE_MATRIX = {
   // ═══════════════════════════════════════════════════════════════
   'lives': {
     page: '/hub/lives',
-    gate: 'DIAMOND',
-    free: [],
-    vip: ['Watch live streams', 'Go live from the rail', 'Live chat'],
-    currentState: 'lives day-pass exists - 25 diamonds/24h',
+    gate: 'MIXED',
+    // Owner ruling 2026-12-22: watching a stream is free for everyone. Going
+    // live and live chat need VIP or the Lives pass. Enforced on the server by
+    // /api/live/token, /api/live/start-stream and /api/live/comment.
+    free: ['Watch live streams', 'Like and share streams'],
+    vip: ['Go live from the rail', 'Live chat'],
+    currentState: 'Watching is free. The Lives pass (25 diamonds / 24h) or VIP covers going live and live chat only',
   },
 
   // ═══════════════════════════════════════════════════════════════
@@ -299,10 +302,9 @@ export const VIP_FEATURE_MATRIX = {
   'daily-unlock-all': {
     page: '/hub/diamond-store',
     gate: 'DIAMOND',
-    cost: 150,
     free: [],
     vip: ['24h access to ALL pay-as-you-go features'],
-    currentState: 'ACTIVE - 150 diamonds for 24h universal unlock',
+    currentState: 'ACTIVE - 24h universal unlock; the price is in fn_premium_pass_catalog',
   },
 };
 

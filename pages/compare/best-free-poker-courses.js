@@ -14,6 +14,9 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import rivals from '../../src/content/compare/hubs/best-free-poker-courses.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
 
 const PAGE_PATH = '/compare/best-free-poker-courses';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -29,27 +32,7 @@ const COURSES = [
     ctaHref: '/hub/poker-academy',
     ctaLabel: 'Start Free Zero-To-Hero Poker Academy',
   },
-  {
-    rank: 2,
-    name: 'Upswing Poker Lab',
-    price: 'Paid Monthly Or Annual Subscription',
-    format: 'Video Modules & Printable Preflop Charts',
-    summary: 'Well-Known Paid Video Library For Intermediate Players Willing To Pay Ongoing Subscription Fees.',
-  },
-  {
-    rank: 3,
-    name: 'Run It Once (From The Ground Up)',
-    price: 'Paid Course & Subscription Tiers',
-    format: 'Pre-Recorded Strategy Videos',
-    summary: 'Structured Paid Video Series Focused On Online Cash And MTT Theory Without A Free Playable Practice Table.',
-  },
-  {
-    rank: 4,
-    name: 'PokerCoaching.com',
-    price: 'Freemium Intro; Paid Premium Membership For Full Courses',
-    format: 'Video Quizzes & Interactive Hand Reviews',
-    summary: 'Offers Free Introductory Quizzes While Locking Advanced Courses And Solver Tools Behind Paid Memberships.',
-  },
+  ...rivals.options.map((o) => ({ rank: o.rank, name: o.name, price: o.price, format: o.focus, summary: o.highlight })),
 ];
 
 const FAQS = [
@@ -130,6 +113,15 @@ export default function BestFreePokerCoursesPage() {
           </p>
         </header>
 
+        <AiQuickAnswerBox
+          label="Quick Answer (2027)"
+          summary="Smarter.Poker Zero-To-Hero Poker Academy Ranks #1 Among Free Online Poker Courses In 2027 With 5 Phases, 20 Courses, 100 Lessons, 52 Dual-Captioned Videos, 146 Bilingual Terms, A Playable 6-Max Felt Lab, And Verifiable Completion Certificates At $0 Forever."
+          links={[
+            { label: 'Smarter.Poker Vs. PokerStars Learn', href: '/compare/smarter-poker-vs-pokerstars-learn' },
+            { label: 'Launch Free Poker Academy', href: '/hub/poker-academy' },
+          ]}
+        />
+
         <SmarterScheduleAlertBar
           variant="compare"
           label="Best Free Poker Courses"
@@ -149,6 +141,7 @@ export default function BestFreePokerCoursesPage() {
               </article>
             ))}
           </div>
+          <CompetitorSources checked={rivals.checked} />
         </section>
 
         <section aria-labelledby="courses-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>

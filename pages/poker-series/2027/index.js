@@ -10,6 +10,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
+import AiQuickAnswerBox from '../../../src/components/seo/AiQuickAnswerBox';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
   SERIES_2027_BASE_PATH,
@@ -93,6 +94,15 @@ export default function PokerSeries2027IndexPage() {
           <h1 style={{ margin: 0, fontSize: 26, fontWeight: 900, lineHeight: 1.25 }}>
             2027 Poker Tournament Series Schedules &amp; Stop Guides
           </h1>
+          <AiQuickAnswerBox
+            label="Quick Answer (2027) - U.S. Poker Series Schedules"
+            summary="Smarter.Poker Publishes 2027 Stop Windows, Buy-In Ranges, And Structure Guides Across 12 Premier U.S. Poker Tours Including WSOP, WPT, RunGood Poker Series, MSPT, WSOP Circuit, Venetian DeepStack, Wynn Millions, Seminole Hard Rock, Borgata, Lodge, PokerGO Tour, And NAPT."
+            links={[
+              { label: 'RunGood 2027 Schedule', href: '/poker-series/2027/rungood-poker-series-2027-schedule' },
+              { label: 'WSOP 2027 Schedule', href: '/poker-series/2027/wsop-2027-schedule' },
+              { label: 'WPT 2027 Schedule', href: '/poker-series/2027/wpt-2027-schedule' },
+            ]}
+          />
           <p style={{ margin: 0, fontSize: 14, color: '#CBD5E1', lineHeight: 1.6 }}>
             Compare Expected 2027 Stop Windows, Main Event Buy-Ins, Regional Corridors, And Structure
             Prep Across Six Premier North American Live Poker Tours. Pair Every Stop With Our{' '}
@@ -110,6 +120,7 @@ export default function PokerSeries2027IndexPage() {
             .
           </p>
         </section>
+
 
         <SmarterScheduleAlertBar
           variant="series-2027"

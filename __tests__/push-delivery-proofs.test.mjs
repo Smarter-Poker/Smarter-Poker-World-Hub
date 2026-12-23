@@ -133,7 +133,7 @@ function dispatchFixture({ quiet }) {
                     state.slot = true; return { data: { id: 'run' }, error: null };
                 }
                 const source = table === 'push_outbox' ? state.rows : table === 'push_subscriptions'
-                    ? [{ id: WEB, user_id: USER, is_active: true, endpoint: 'x', transport: 'webpush' }]
+                    ? state.subs || [{ id: WEB, user_id: USER, is_active: true, endpoint: 'x', transport: 'webpush' }]
                     : table === 'notification_preferences' ? state.prefs : table === 'user_notification_preferences' ? [] : state.runs;
                 const matches = source.filter(r => filters.every(fn => fn(r)));
                 if (patch && table === 'push_outbox') {
@@ -212,11 +212,35 @@ test('a weekly rakeback push held by quiet hours is released without a refused d
         assert.equal(f.row.failure_reason, 'quiet_hours');
     }
     assert.equal(f.state.sends.length, 0);
-    f.state.prefs[0].quiet_hours_start = null;
+    // Off is 0 to 0. Null is a player who never chose, who has the default window.
+    f.state.prefs[0].quiet_hours_start = 0; f.state.prefs[0].quiet_hours_end = 0;
     const res = await f.run();
     assert.equal(res.code, 200);
     assert.equal(f.row.status, 'sent');
     assert.equal(f.state.sends.length, 1);
+});
+
+test('a once-only rakeback notice waits out the night and still arrives, and nobody without a device is kept waiting', async () => {
+    const f = dispatchFixture({ quiet: true });
+    Object.assign(f.row, { event: 'rakeback_received', created_at: new Date(Date.now() - 5 * 60_000).toISOString() });
+    assert.equal((await f.run()).body.deferred, 1);
+    assert.deepEqual([f.row.status, f.row.attempts, f.row.failure_reason], ['pending', 0, 'quiet_hours']);
+    f.row.created_at = new Date(Date.now() - 9 * 3600_000).toISOString();
+    f.state.prefs[0].quiet_hours_start = 0; f.state.prefs[0].quiet_hours_end = 0;
+    assert.equal((await f.run()).code, 200);
+    assert.equal(f.row.status, 'sent', 'a row held for the night is not stale in the morning');
+
+    const stale = dispatchFixture({ quiet: false });
+    Object.assign(stale.row, { event: 'rakeback_received', created_at: new Date(Date.now() - 9 * 3600_000).toISOString() });
+    Object.assign(stale.state.prefs[0], { quiet_hours_start: 0, quiet_hours_end: 0 });
+    await stale.run();
+    assert.deepEqual([stale.row.status, stale.row.failure_reason], ['skipped', 'too_stale_to_deliver'], 'an old row nobody held still is');
+
+    const none = dispatchFixture({ quiet: true });
+    Object.assign(none.row, { event: 'rakeback_received', created_at: new Date().toISOString() });
+    none.state.subs = [];
+    await none.run();
+    assert.deepEqual([none.row.status, none.row.failure_reason], ['skipped', 'no_subscription']);
 });
 
 test('Home Game dispatch validates the original notification, consent and seat deadline', async () => {

@@ -66,9 +66,6 @@ test('no source file loads a script or stylesheet from a host the CSP does not a
 test('the self-hosted replacements stay self-hosted', () => {
     assert.doesNotMatch(read('src/components/bankroll/LocationMapPicker.jsx'), /unpkg\.com/);
     assert.match(read('src/components/bankroll/LocationMapPicker.jsx'), /\/vendor\/leaflet\/leaflet\.css/);
-    const ocr = read('src/lib/poker-brain/ocr.js');
-    assert.doesNotMatch(ocr, /jsdelivr|unpkg/);
-    assert.match(ocr, /TESSERACT_ASSETS\.workerPath/);
     assert.doesNotMatch(read('pages/hub/settings.js'), /fonts\.googleapis\.com/);
     for (const gone of ['src/components/maps/GoogleMapPicker.js', 'src/lib/stripeClient.js', 'src/components/poker-series/PokerSeriesCard.css']) {
         assert.equal(fs.existsSync(path.join(ROOT, gone)), false, `${gone} had no importer and stays removed`);
@@ -76,4 +73,17 @@ test('the self-hosted replacements stay self-hosted', () => {
     for (const file of ['public/vendor/leaflet/leaflet.css', 'public/vendor/leaflet/images/marker-icon.png', 'public/vendor/leaflet/images/marker-shadow.png', 'public/vendor/leaflet/images/marker-icon-2x.png']) {
         assert.ok(fs.existsSync(path.join(ROOT, file)), `${file} is vendored`);
     }
+});
+
+/* CspViolationSpike, 2026-12-21: script-src allowed Google's One Tap client but
+   connect-src did not allow the calls it makes, so the script loaded and the
+   sign-in prompt could not work. A vendor client is allowed whole or not at
+   all: https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid#content_security_policy */
+test('Google One Tap is allowed in every directive its client needs, scoped to /gsi/', () => {
+    assert.match(read('src/components/seo/SmarterGoogleOneTap.jsx'), /https:\/\/accounts\.google\.com\/gsi\/client/);
+    const google = (name) => directive(name).filter((t) => t.startsWith('https://accounts.google.com'));
+    assert.deepEqual(google('script-src'), ['https://accounts.google.com']);
+    assert.deepEqual(google('connect-src'), ['https://accounts.google.com/gsi/']);
+    assert.deepEqual(google('frame-src'), ['https://accounts.google.com/gsi/']);
+    assert.deepEqual(google('style-src'), ['https://accounts.google.com/gsi/style']);
 });

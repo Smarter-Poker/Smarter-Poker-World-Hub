@@ -8,6 +8,7 @@
  *
  * Also enforces:
  * - Authentication (no anonymous comments)
+ * - Live chat needs VIP or a Lives pass (watching is free; 2026-12-22)
  * - Ban check (user banned from this stream → 403)
  * - Slow mode (user sent a comment within slow_mode_delay seconds → 429)
  * - Text length cap (max 300 chars)
@@ -16,6 +17,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { checkProfanity } from '../../../src/lib/profanityFilter';
+import { refuseWithoutLivesAccess } from '../../../src/lib/gates/livesAccess';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -58,6 +60,9 @@ export default async function handler(req, res) {
   }
 
   try {
+    // Live chat is one of the two paid Lives actions. Watching is not.
+    if (await refuseWithoutLivesAccess(res, supabase, user.id, 'chat')) return;
+
     // 1. Load stream — verify it exists and is live
     const { data: stream, error: streamErr } = await supabase
       .from('live_streams')

@@ -1891,7 +1891,7 @@ export async function runPhase8Wave22FortressCanary({
 
   // 78. Phase 23: Best Poker Players renders interactive GOAT Championship Spot Quiz above the fold
   {
-    const res = await fetchImpl(`${origin}/learn/best-poker-players`, {
+    const res = await fetchImpl(`${origin}/learn/best-poker-players-of-all-time`, {
       headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
     });
     const html = res.status === 200 ? await res.text() : '';
@@ -2372,9 +2372,9 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
-  // 105. Phase 33: /learn/best-poker-players renders above-the-fold SmarterScheduleAlertBar
+  // 105. Phase 33: /learn/best-poker-players-of-all-time renders above-the-fold SmarterScheduleAlertBar
   {
-    const rBest = await fetchImpl(`${origin}/learn/best-poker-players`);
+    const rBest = await fetchImpl(`${origin}/learn/best-poker-players-of-all-time`);
     const hBest = rBest.status === 200 ? await rBest.text() : '';
     const ok = rBest.status === 200 && hBest.includes('smarter-schedule-alert-bar');
     record(

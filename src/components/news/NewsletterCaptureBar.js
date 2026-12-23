@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/router';
 import { getAccessToken, getAuthUserId } from '../../lib/authUtils';
+import { getActiveGuestOffer, subscribeGuestOffers } from '../../lib/seo/guestOffers.mjs';
 import styles from './NewsletterCaptureBar.module.css';
 
 export const WIRE_SUBSCRIBED_KEY = 'sp_wire_subscribed_v1';
@@ -253,9 +254,13 @@ export function shouldSuppressNewsletterBar({
     scrollRatio = 0,
     guestBarDismissed = false,
     isEmbed = false,
+    signupOfferActive = false,
 } = {}) {
     if (isEmbed || /[?&]embed=(?:1|true)(?:&|$)/i.test(String(pathname || ''))) return true;
     if (quickSignupOpen) return true;
+    // One offer at a time: a guest who still has the signup bar on screen does
+    // not get this one floated over the page as well (2026-12-23).
+    if (signupOfferActive) return true;
     if (!isInteractiveConversionRoute(pathname)) return false;
     if (toolEngaged) return true;
     const width = Number.isFinite(Number(viewportWidth)) ? Number(viewportWidth) : 1280;
@@ -280,6 +285,7 @@ export default function NewsletterCaptureBar({
     const activePath = pathnameProp || router?.asPath || router?.pathname || '';
     const isInline = variant === 'inline';
 
+    const signupOffer = useSyncExternalStore(subscribeGuestOffers, getActiveGuestOffer, () => null);
     const [ready, setReady] = useState(false);
     const [hidden, setHidden] = useState(false);
     const [quickSignupOpen, setQuickSignupOpen] = useState(false);
@@ -287,6 +293,8 @@ export default function NewsletterCaptureBar({
     const [viewportWidth, setViewportWidth] = useState(1280);
     const [scrollRatio, setScrollRatio] = useState(0);
     const [guestBarDismissed, setGuestBarDismissed] = useState(false);
+    // A guest who just closed the signup offer is not asked again on this page.
+    const [offerClosedHere, setOfferClosedHere] = useState(false);
     const [hasScrolled, setHasScrolled] = useState(false);
     const [email, setEmail] = useState('');
     const [submitting, setSubmitting] = useState(false);
@@ -312,6 +320,7 @@ export default function NewsletterCaptureBar({
         if (typeof window === 'undefined') return undefined;
         let active = true;
         setToolEngaged(false);
+        setOfferClosedHere(false);
         const readHidden = () => {
             let alreadySubscribed = false;
             let dismissedSession = false;
@@ -387,7 +396,9 @@ export default function NewsletterCaptureBar({
             if (active) setToolEngaged(true);
         };
         const syncGuestBarDismissed = () => {
-            if (active) setGuestBarDismissed(true);
+            if (!active) return;
+            setGuestBarDismissed(true);
+            setOfferClosedHere(true);
         };
         const syncViewport = () => {
             if (active && typeof window.innerWidth === 'number') {
@@ -464,6 +475,7 @@ export default function NewsletterCaptureBar({
             viewportWidth,
             scrollRatio,
             guestBarDismissed,
+            signupOfferActive: Boolean(signupOffer) || offerClosedHere,
         })
     ) {
         return null;

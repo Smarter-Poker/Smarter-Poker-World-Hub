@@ -441,6 +441,9 @@ export default function BankrollManagerPage() {
   const [analysisLedger, setAnalysisLedger] = useState(null);
   const [failedScope, setFailedScope] = useState(null);
   const reportReady = analysisLedger?.scope === reportScope;
+  // The rows on screen belong to another period or venue until the new ones
+  // arrive. That is loading, never 'No Data For This Period' (2026-12-23).
+  const periodLoading = isLoading || Boolean(userId && !reportReady && failedScope !== reportScope);
   // A deleted row is hidden at once and its delete sent when the undo window
   // closes (src/lib/bankroll/pendingDeletes.mjs). Lists, totals and the chart
   // read through the hidden set, so they update now and come back on Undo.
@@ -1574,7 +1577,7 @@ export default function BankrollManagerPage() {
     fileAllSuggested, filterMenuToggle, filteredAnalyticsEntries, filters,
     finishAutoFlush, gameTypeFilter, goToSection, handleDeleteEntry,
     handleEditEntry, handleLogClick, haptic, hasLoadedOnce, heldScans,
-    isLoading, isVip, loadData, loadPendingReceipts, locationFilter,
+    isLoading, isVip, loadData, loadPendingReceipts, periodLoading, locationFilter,
     locations, online, openAdjustModal, openFilter, pendingReceipts,
     preferences, refreshTrigger, reportReady, reportScope, resumeHeldScan,
     resumeReceipt, resumingHeld, saveReceiptRow, selectedLocationName,
@@ -1937,7 +1940,7 @@ export default function BankrollManagerPage() {
             <SmarterAccountUnlockGate
               variant="calculator-pro"
               context="hub-bankroll-manager"
-              title="Log Unlimited Live & Online Sessions, Tax Reports & Risk Of Ruin Free"
+              title="Log Live & Online Sessions Free And See Your Results"
               redirectPath="/hub/bankroll-manager"
             />
           </div>

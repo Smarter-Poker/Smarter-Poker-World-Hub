@@ -162,6 +162,8 @@ const EVENT_ALIASES = {
     promo_play_through: 'bonus',
     welcome_back_club_nudge: 'bonus',
     welcome_back_play_nudge: 'bonus',
+    kings_club_ad_offer_unlocked: 'bonus',
+    kings_club_reload_ready: 'bonus',
     // poker
     late_reg: 'late_reg_closing',
     game_threshold: 'venue_alert',
@@ -504,13 +506,19 @@ export function phonePushOff(prefs, key) {
  * source and the kind.
  */
 export const OPS_ALERT_SOURCE = 'owner-real-alert';
+export const OWNER_ATTENTION_SOURCE = 'owner-attention';
 export const OPS_KIND_RE = /^[a-z0-9_]{1,40}$/;
 export const OPS_PREF_KEY_RE = /^ops_[a-z0-9_]{1,40}$/;
 
 export function notificationRowPrefKey(type, data) {
-    if (data && typeof data === 'object'
-        && data.source === OPS_ALERT_SOURCE && typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind)) {
-        return `ops_${data.kind}`;
+    if (data && typeof data === 'object') {
+        if (data.source === OPS_ALERT_SOURCE && typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind)) {
+            return `ops_${data.kind}`;
+        }
+        if (data.source === OWNER_ATTENTION_SOURCE) {
+            const kind = typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind) ? data.kind : 'money';
+            return `ops_${kind}`;
+        }
     }
     return eventToTypeKey(type);
 }
@@ -638,6 +646,58 @@ export function isWithinQuietHours(prefs, now = new Date()) {
 
     // Wrapping window (e.g. 22 -> 7) vs simple window (e.g. 1 -> 6).
     return start > end ? (hour >= start || hour < end) : (hour >= start && hour < end);
+}
+
+/**
+ * QUIET HOURS FOR A PLAYER WHO NEVER CHOSE ANY (owner approved 2026-12-22).
+ *
+ * Quiet hours shipped as an opt-in and nobody opted in: of 75 saved preference
+ * rows, none had a window, and in one week about 380 pushes landed between
+ * 10 PM and 8 AM Central, over half of them bonus play-through notices.
+ *
+ * The default is deliberately NARROWER than a window a player sets. Their own
+ * window holds everything except URGENT_TYPES. The default holds only the types
+ * and events named here: nobody asked for silence, so a message, a call, a
+ * seat, a tournament, a cash-out, a security notice or a type nobody has
+ * classified still comes through. A new type is never silenced by accident.
+ *
+ * Turning quiet hours off is stored as a zero-length window (0 to 0), because
+ * null has always meant "never chose".
+ */
+export const DEFAULT_QUIET_HOURS = Object.freeze({
+    quiet_hours_start: 22, quiet_hours_end: 8, quiet_hours_tz: 'America/Chicago',
+});
+export const WAITS_OVERNIGHT_TYPES = new Set([
+    'like', 'comment', 'mention', 'new_follow', 'friend_request', 'friend_accept',
+    'live', 'live_gift', 'video_library_upload',
+    'home_game_new', 'home_group_announcement', 'home_group_friend_joined',
+    'club_announcement', 'nightly_invites', 'venue_alert',
+    'personal_assistant_audit_complete', 'personal_assistant_review_due', 'personal_assistant_weekly_digest',
+    'diamond_received', 'bonus', 'achievement', 'daily_challenge', 'academy_reminder', 'vip', 'venue_claim',
+]);
+/** Routine notices filed under a switch whose other events must come through. */
+export const WAITS_OVERNIGHT_EVENTS = new Set([
+    'rakeback_received', 'weekly_rakeback_credit', 'agent_weekly_statement', 'page_completion_nudge',
+]);
+/** Sent once, about the player's own money: delivered in the morning, not dropped. */
+export const HELD_UNTIL_MORNING_EVENTS = new Set([
+    'rakeback_received', 'weekly_rakeback_credit', 'agent_weekly_statement', 'welcome_back_chips', 'diamond_received',
+    'kings_club_ad_offer_unlocked', 'kings_club_reload_ready',
+]);
+
+/** Null start or end has always meant "never chose". */
+export function choseQuietHours(prefs) {
+    return prefs?.quiet_hours_start != null && prefs?.quiet_hours_end != null;
+}
+
+/** Is this event quiet right now, by the player's own window or the default? */
+export function isQuietNow(prefs, event, key, now = new Date()) {
+    if (choseQuietHours(prefs)) return isWithinQuietHours(prefs, now);
+    if (!WAITS_OVERNIGHT_TYPES.has(key) && !WAITS_OVERNIGHT_EVENTS.has(event)) return false;
+    return isWithinQuietHours({
+        ...DEFAULT_QUIET_HOURS,
+        ...(prefs?.quiet_hours_tz ? { quiet_hours_tz: prefs.quiet_hours_tz } : {}),
+    }, now);
 }
 
 /**

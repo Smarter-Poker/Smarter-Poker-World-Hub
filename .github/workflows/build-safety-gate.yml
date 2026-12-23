@@ -340,6 +340,7 @@ jobs:
           __tests__/home-game-saved-search-alerts.test.mjs
           __tests__/home-game-saved-search-screen.test.mjs
           __tests__/home-game-room-camera-page.test.mjs
+          __tests__/home-game-room-camera-opens-on-this-device.law.test.mjs
           __tests__/home-game-next-game.test.mjs
           __tests__/home-game-push-expiry.test.mjs
           __tests__/home-game-trust-terms.test.mjs
@@ -498,6 +499,10 @@ jobs:
       - name: An Invite Signup Reaches The Club Join
         run: node --experimental-vm-modules --test __tests__/invite-signup-reaches-the-club-join.law.test.mjs __tests__/club-join-card.test.mjs __tests__/club-join-welcome.test.mjs __tests__/club-join-channels.test.mjs __tests__/club-join-preferences.test.mjs __tests__/club-join-operations.test.mjs __tests__/notification-center.test.mjs __tests__/notification-lifecycle.test.mjs __tests__/join-follow-up-api.test.mjs __tests__/join-explorer.test.mjs __tests__/kings-club-ad-offer-autopayout.law.test.mjs __tests__/world-hub-phase25-kings-email-embed-cro.law.test.mjs
 
+      # Found by name, so a new test cannot be left out of the gate.
+      - name: Every Referral, Invite And Signup Test
+        run: node scripts/ci/run-referral-signup-tests.mjs
+
       # Executes the real useHideOnScroll hook (esbuild + react-test-renderer),
       # so it runs here where node_modules exist, not in the dependency-free
       # CHECK 8 step that holds the footer's source pins.
@@ -636,6 +641,10 @@ jobs:
 
       - name: Verify Unlimited Arena Player Invites
         run: node --test __tests__/arena-invites-postgres.test.mjs
+
+      - name: A Trivia Review Queue Alarm Waits For The Queue
+        # Alert 459468: questions that had just arrived were reported as waiting 48 h.
+        run: node --test __tests__/trivia-review-queue-alarm-postgres.test.mjs
 
       - name: Messenger Statement And Invoice Browser Components
         env:
@@ -1241,6 +1250,8 @@ jobs:
             BASE_REF="${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || 'HEAD~1' }}"
           fi
           node scripts/ci/check-migration-column-safety.mjs --base "$BASE_REF"
+          # A dropped function must be proved uncalled (Commander checkouts, 2026-12-23).
+          node scripts/ci/check-dropped-function-callers.mjs --base "$BASE_REF"
 
       # CHECK 31 (security sweep, 2026-12-10): the manual sweeps of that night
       # made permanent. 31a scans every commit this pull request adds with a
@@ -1872,6 +1883,7 @@ jobs:
             __tests__/trivia-health-reads-the-pool-once.law.test.mjs \
             __tests__/trivia-solo-runs-settle-on-their-answers.test.mjs \
             __tests__/trivia-free-entry-one-per-identity.law.test.mjs \
+            __tests__/trivia-hub-first-match-free-badge.law.test.mjs \
             __tests__/trivia-tournament-horse-answers-on-their-plan.law.test.mjs \
             __tests__/trivia-economy-audit-finishes.law.test.mjs \
             __tests__/cron-health-failure-alert-wiring.test.mjs \
@@ -1976,6 +1988,7 @@ jobs:
             __tests__/commander-tournaments-proxy-my-checkin.test.mjs \
             scripts/ci/test-world-hub-schema-contract.mjs \
             scripts/ci/test-migration-column-safety.mjs \
+            scripts/ci/test-dropped-function-callers.mjs \
             __tests__/revenuecat-webhook.test.mjs \
             __tests__/pull-to-refresh-no-transform-at-rest.test.mjs \
             __tests__/native-app-cors.test.mjs \
@@ -1993,6 +2006,7 @@ jobs:
             __tests__/avatar-silhouette-bounds.test.mjs \
             __tests__/a-skipped-run-is-not-a-green-run.test.mjs \
             __tests__/the-injection-directives-stay-enforced.law.test.mjs \
+            __tests__/third-party-scripts-are-inventoried.test.mjs \
             __tests__/csp-report-names-its-script.test.mjs \
             __tests__/club-commander-and-poker-arena-are-discoverable.law.test.mjs \
             __tests__/the-live-seo-contract-reads-the-site.law.test.mjs \
@@ -2063,9 +2077,18 @@ jobs:
             __tests__/a-comparison-cites-what-it-claims.law.test.mjs \
             __tests__/search-engines-can-verify-ownership.law.test.mjs \
             __tests__/offerwall-postbacks.test.mjs \
+            __tests__/offerwall-settle-uncap-and-journal.test.mjs \
             __tests__/offerwall-screenout-consolation.test.mjs \
             __tests__/offerwall-allowed-external.test.mjs \
             __tests__/offerwall-adapter-contract.test.mjs \
+            __tests__/offerwall-feed-aggregator.test.mjs \
+            __tests__/offerwall-activity-helper.test.mjs \
+            __tests__/offerwall-offery-adapter.test.mjs \
+            __tests__/offerwall-gemiad-adapter.test.mjs \
+            __tests__/offerwall-mylead-adapter.test.mjs \
+            __tests__/unified-earn-feed.test.mjs \
+            __tests__/offerwall-quality-gate.test.mjs \
+            __tests__/micro-task-engine.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
             __tests__/an-oversized-raster-is-served-as-webp.law.test.mjs \
             __tests__/the-faq-answers-its-own-questions.law.test.mjs \
@@ -2386,7 +2409,8 @@ jobs:
     # the same tree. Club Arena made the same call on 2026-08-23.
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    # Ten minutes before 2026-12-22; the leftover tests below take three to six.
+    timeout-minutes: 20
     
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -2477,6 +2501,18 @@ jobs:
           else
             echo "✓ TypeScript compilation passed — zero errors"
           fi
+
+      # Every test no workflow lists. 932 test files were run by nothing on
+      # 2026-12-22, among them the law for the referral bug. It lives in this
+      # required job because Pre-Deploy Safety Checks already runs 22 of its 30
+      # minutes, and a new job would not be a required one.
+      - name: Setup Node.js 22 for the leftover tests
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.x'
+
+      - name: Every Test No Workflow Lists
+        run: node scripts/ci/run-unlisted-tests.mjs
 
   # ═══════════════════════════════════════════════════════════════════
   # VERCEL BUILD PARITY — Cached `npm run build:vercel` pre-merge gate

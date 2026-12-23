@@ -49,7 +49,7 @@ function load({ row = ROW, dbError = null, limited = false, accents = { data: []
       return {
         select(columns) {
           return {
-            ilike(column, value) {
+            eq(column, value) {
               return {
                 async maybeSingle() {
                   calls.query = { columns, column, value };
@@ -118,14 +118,14 @@ function request(query = {}, method = 'GET') {
 
 test('one eligible profile returns only the explicit display-safe snapshot', async () => {
   const { module, handler, calls } = load();
-  const { req, res } = request({ username: ' river_player ' });
+  const { req, res } = request({ username: ' River_Player ' });
   await handler(req, res);
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers['cache-control'], 'private, no-store, max-age=0');
   assert.deepEqual(calls.tables, ['profiles']);
   assert.deepEqual(calls.rateLimit, [LIMITS.read]);
   assert.equal(calls.query.column, 'username');
-  assert.equal(calls.query.value, 'river\\_player');
+  assert.equal(calls.query.value, 'river_player');
   assert.ok(calls.query.columns.includes('status'));
   assert.deepEqual(Object.keys(res.body.profile), module.PUBLIC_PROFILE_FIELDS);
   for (const forbidden of [
@@ -196,6 +196,8 @@ test('the route never falls back to an anon key or returns its raw service row',
   assert.doesNotMatch(CODE, /NEXT_PUBLIC_SUPABASE_ANON_KEY/);
   assert.match(CODE, /publicProfileSnapshot\(data\)/);
   assert.doesNotMatch(CODE, /profile:\s*data/);
+  assert.match(CODE, /\.eq\('username',\s*lookupUsername\)/);
+  assert.doesNotMatch(CODE, /\.ilike\('username'/);
   assert.doesNotMatch(SOURCE, /[\u2013\u2014]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 });
 

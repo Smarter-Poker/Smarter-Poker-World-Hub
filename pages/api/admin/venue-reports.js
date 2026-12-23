@@ -14,6 +14,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { requireMfaEnrolled } from '../../../src/lib/mfaGate';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { invalidatePokerVenueLocationCache } from '../../../src/lib/poker-near-me/locationPages';
 import directorySnapshot from '../../../data/poker-venue-directory-snapshot.json';
 
 const ADMIN_ROLES = new Set(['admin', 'superadmin', 'god']);
@@ -195,6 +196,7 @@ async function handler(req, res) {
         return res.status(404).json({ success: false, error: 'Target venue not found for patch' });
       }
       appliedVenuePatch = venuePatch;
+      invalidatePokerVenueLocationCache();
     }
 
     const resolvedAt = new Date().toISOString();

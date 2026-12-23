@@ -141,6 +141,9 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, accountId: user.id });
     }
     if (body.action !== 'send') return refuse(res, 'invalid_action', 400);
+    /* VIP is bought with money only (Dan, 2026-12-22): a gift is paid by card.
+       A stale client that still asks to pay with Diamonds is told why. */
+    if (body.method === 'diamonds') return refuse(res, 'vip_is_only_bought_with_money', 410);
     const offer = vipGiftOffer(user.id, body.recipientId, body.plan, body.method, VIP_MEMBERSHIP);
     if (!sameGiftOffer(body.offerConfirmation, offer) || !/^[A-Za-z0-9._:-]{8,128}$/.test(body.requestId || ''))
       return refuse(res, 'invalid_offer', 400);

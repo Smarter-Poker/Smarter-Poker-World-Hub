@@ -23,6 +23,7 @@
  * Run only through playwright.bankroll-live.config.ts (the `bankroll-live`
  * suite of .github/workflows/e2e-tests.yml). The default config ignores it.
  */
+import { servesRevision } from './fixtures/servedRevision.mjs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -244,13 +245,15 @@ test.beforeAll(async () => {
   expect(EXPECTED_SHA, 'BANKROLL_LIVE_EXPECTED_SHA must be the full deployed commit SHA').not.toBeNull();
   const health = await readHealth();
   expect(health.ok, '/api/health is not ok').toBe(true);
-  expect(health.sha, 'production is not serving the pinned deployment').toBe(EXPECTED_SHA);
+  const served = await servesRevision(EXPECTED_SHA, health.sha);
+  expect(served.ok, served.detail).toBe(true);
   expect(health.deploymentId.startsWith('dpl_')).toBe(true);
 });
 
 test.afterAll(async () => {
   const health = await readHealth();
-  expect(health.sha, 'production changed deployment while the suite ran; results are not attributable').toBe(EXPECTED_SHA);
+  const served = await servesRevision(EXPECTED_SHA, health.sha);
+  expect(served.ok, served.detail).toBe(true);
 });
 
 for (const entry of SECTIONS) {
@@ -302,8 +305,9 @@ for (const chart of CHART_TYPES) {
     for (const filter of TIME_FILTERS) {
       await pickFromDropdown(page, current, filter);
       const region = page.getByRole('region', { name: 'Bankroll Trend' });
-      await expect(region).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
+      // The new period first, then its rows: read the other way round, 'not busy' is the old period's.
       await expect(region, 'trend subtitle did not follow the controls').toContainText(`${chart.title} · ${filter}`);
+      await expect(region).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
       const text = await region.innerText();
       const empty = HONEST_EMPTY.find((line) => text.includes(line));
       if (empty) {

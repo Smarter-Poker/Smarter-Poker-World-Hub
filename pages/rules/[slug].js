@@ -589,7 +589,7 @@ function PokerRuleDetailPage({ rule, peerRules = [], glossaryTerms = [] }) {
           <SmarterConversionCta
             eyebrow="Free Live Poker & GTO Account"
             title="Play Smarter Live Poker With Free Floor Rules, Rooms & GTO Tools"
-            description={`Find ${roomLabel} Live Poker Rooms, Track Your Bankroll Sessions, And Practice 107 Free GTO Drills In One Account.`}
+            description={`Find ${roomLabel} Live Poker Rooms, Track Your Bankroll Sessions, And Practice 107 GTO Drills In One Account.`}
             primaryLabel="Create Free Account"
             primaryHref={`/auth/signup?redirect=/hub/poker-near-me/lobby&src=rule-${encodeURIComponent(rule.slug)}`}
             secondaryLabel="Browse Live Poker Rooms"

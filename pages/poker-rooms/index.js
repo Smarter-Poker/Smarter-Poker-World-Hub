@@ -24,6 +24,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
+import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
@@ -438,11 +439,12 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
             primaryHref="/auth/signup?redirect=%2Fpoker-rooms&src=poker-rooms-hub"
             secondaryLabel="Sign In"
             secondaryHref="/auth/login?redirect=%2Fpoker-rooms"
-            highlights={['100% Free Account', `${venueCountLabel} Poker Rooms`, 'Bankroll Tracker']}
+            highlights={['Free Account', `${venueCountLabel} Poker Rooms`, 'Bankroll Tracker']}
           />
         </div>
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterGeoNearYouStrip mode="poker-rooms" />
           <SmarterScheduleAlertBar
             variant="map"
             label="US Poker Rooms"

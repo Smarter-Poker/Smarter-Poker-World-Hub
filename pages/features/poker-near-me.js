@@ -1,5 +1,8 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/poker-near-me.mjs';
+import comparison from '../../src/content/compare/tables/poker-near-me.mjs';
+import facts from '../../src/content/product/facts/poker-near-me.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
@@ -14,38 +17,22 @@ function PokerNearMeFeaturePage() {
     },
     {
       title: '800+ Weekly Tournaments',
-      description: 'Real-Time Schedules, Guaranteed Prize Pools, Buy-Ins, Blind Structures, And Tournament Clock Details.',
+      description: 'Start Times And Buy-Ins, With Guarantees And Blind Structures Where The Venue Publishes Them.',
     },
     {
-      title: 'Tour Series Hub',
-      description: 'Live Schedules, Structures, And Satellite Feeder Trees For WSOP, WPT, RunGood, And MSPT Series.',
+      title: 'Tours And Series',
+      description: 'Dates, Events And Buy-Ins For WSOP, WPT, RunGood, MSPT And Other Series.',
     },
     {
-      title: 'Live Waitlists & Cash Stakes',
-      description: 'Check Active Cash Game Stakes From $1/$2 To High Stakes With Live Waitlist Position Counts.',
+      title: 'Cash Stakes And Waitlists',
+      description: 'See The Stakes A Room Spreads. Where A Room Runs Club Commander, You Can Also Join Its Waitlist.',
     },
     {
-      title: 'Turn-by-Turn GPS Directions',
-      description: 'One-Click Navigation Directly To Any Cardroom Entrance Powered By Precise Geolocation Routing.',
+      title: 'Map And Directions',
+      description: 'Find Rooms Around You, Then Open Directions In Your Maps App.',
     },
-    {
-      title: '100% Free For Rooms & Players',
-      description: 'Cardrooms Publish Schedules Free And Players Browse Every Venue Without Paid Subscriptions.',
-    },
+    facts.feature,
   ];
-
-  const comparison = {
-    title: 'Smarter.Poker vs. Legacy Poker Directories',
-    headers: ['Feature', 'Smarter.Poker Near Me', 'PokerAtlas', 'Bravo Poker Live'],
-    rows: [
-      ['Pricing', '100% Free For Everyone', 'Freemium / Monthly Fees', 'High Casino Contract Fees'],
-      ['No App Download Needed', '100% In Any Web Browser', 'App Store Download Required', 'App Store Download Required'],
-      ['Tournament Coverage', '800+ Listed Weekly', 'User & Room Dependent', 'Casino Input Dependent'],
-      ['Integrated AI Coach', 'Free Jarvis AI Hand Review', 'None', 'None'],
-      ['Cardroom Management Sync', 'Native Club Commander', 'Separate Atlas Clock', 'Proprietary Hardware Only'],
-      ['Multi-Platform Sync', 'Web, iPhone, iPad, Android, PC', 'iOS & Android App Only', 'iOS & Android App Only'],
-    ],
-  };
 
   const howItWorks = [
     {
@@ -56,12 +43,12 @@ function PokerNearMeFeaturePage() {
     {
       step: '2',
       title: 'Inspect Cash Games & Tournaments',
-      description: 'Review Active Tables, Live Waiting Lists, Blind Structures, Guarantees, And Comp Programs.',
+      description: 'Check The Games, Stakes, Start Times And Buy-Ins A Room Has Published.',
     },
     {
       step: '3',
-      title: 'Navigate & Play With Jarvis AI',
-      description: 'Drive To The Venue With Instant GPS Routing And Review Tricky Hands With Your Free Jarvis AI Coach.',
+      title: 'Go And Play',
+      description: 'Open Directions, Play Your Session, Then Replay A Tricky Hand Free When You Are Done.',
     },
   ];
 
@@ -72,11 +59,11 @@ function PokerNearMeFeaturePage() {
     },
     {
       question: 'Are Tournament Schedules Updated in Real Time?',
-      answer: 'Yes. Smarter.Poker Maintains 800+ Live Tournaments A Week Plus Major Touring Series, With Buy-Ins And Guarantees Where Venues Publish Them.',
+      answer: 'Schedules Come From What Venues And Series Publish: 800+ Tournaments A Week Plus Major Tours. A Room Can Change A Start Time, So Call Before You Travel.',
     },
     {
       question: 'Does Smarter.Poker Charge Cardrooms or Players For Listings?',
-      answer: 'No. Venue Listings, Tournament Schedules, And Player Access Are 100% Free With Zero Paywalls Or Commissions.',
+      answer: facts.answer,
     },
   ];
 
@@ -84,8 +71,9 @@ function PokerNearMeFeaturePage() {
     <FeatureLanderLayout
       title="Live Poker Rooms and Cardroom Directory"
       metaTitle="Live Poker Rooms and Cardroom Directory | Smarter.Poker"
-      description={`Discover ${roomLabel} Legal Poker Rooms, Cardrooms, And 800+ Weekly Tournaments With Real-Time Waiting Lists, Tournament Clocks, Cash Games, And Phone Contacts.`}
+      description={`Discover ${roomLabel} Legal Poker Rooms, Cardrooms, And 800+ Weekly Tournaments, With Cash Game Stakes, Series Dates, Hours And Phone Numbers.`}
       canonical="/features/poker-near-me"
+      gaps={gaps}
       badgeText={`${roomLabel} Venues & 800+ Weekly Tournaments`}
       primaryCtaText="Explore Poker Near Me"
       primaryCtaHref="/hub/poker-near-me/lobby"

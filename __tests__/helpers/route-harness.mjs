@@ -10,6 +10,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import * as pacedRouteBudget from '../../src/lib/requestPace/pacedRouteBudget.mjs';
+import * as commanderPlans from '../../src/lib/commanderPlans.mjs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -19,6 +20,7 @@ import * as realWebhookReplay from '../../src/lib/security/webhookReplay.mjs';
 import * as realRefusedRequest from '../../src/lib/refusedRequest.mjs';
 import * as realIsProductionRuntime from '../../src/lib/isProductionRuntime.mjs';
 import * as realClubMetadataCache from '../../src/lib/messenger/clubMetadataCache.mjs';
+import * as realPokerNewsCache from '../../src/lib/news/pokerNewsCache.mjs';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -90,12 +92,17 @@ export async function loadRoute(routePath, { imports = {}, requires = {}, global
       || (name === 'rateLimitRefusals' ? { noteRefusal: () => {} } : undefined)
       // Paced route budgets are plain numbers shared by pages and routes; a route under test gets the real ones.
       || (name === 'pacedRouteBudget' ? pacedRouteBudget : undefined)
+      // Club Commander's published prices are plain numbers.
+      || (name === 'commanderPlans' ? commanderPlans : undefined)
       // authUtils sends through the real refusal handling (src/lib/refusedRequest.mjs).
       || (name === 'refusedRequest' ? realRefusedRequest : undefined)
       // The live-site check is a pure function of the env a route passes it; a route under test gets the real one.
       || (name === 'isProductionRuntime' ? realIsProductionRuntime : undefined)
       // Pure in-memory L1 invalidation helper for club/social_pages metadata.
-      || (name === 'clubMetadataCache' ? realClubMetadataCache : undefined);
+      || (name === 'clubMetadataCache' ? realClubMetadataCache : undefined)
+      // Pure in-memory L1 invalidation helpers for poker news & venue location pages.
+      || (name === 'pokerNewsCache' ? realPokerNewsCache : undefined)
+      || (name === 'locationPages' ? { invalidatePokerVenueLocationCache: () => {}, getPokerVenueLocationCacheGeneration: () => 0 } : undefined);
     if (!exports) throw new Error(`Unexpected import in ${routePath}: ${specifier}`);
     return new vm.SyntheticModule(Object.keys(exports), function () {
       for (const [key, value] of Object.entries(exports)) this.setExport(key, value);

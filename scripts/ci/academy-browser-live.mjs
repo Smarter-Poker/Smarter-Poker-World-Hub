@@ -82,7 +82,12 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
       const videoLibrary = page.locator('section#video-library');
       await videoLibrary.waitFor();
       assert.ok(await videoLibrary.isVisible(), 'section#video-library must be visible on /hub/poker-academy');
-      assert.equal(await videoLibrary.getByRole('button', { name: /Watch Club Arena Guide/i }).count(), 52);
+      // The page names its own total. A fixed 52 here failed the night two guides
+      // were added; fewer than that means guides went missing.
+      const total = Number((await videoLibrary.getByRole('button', { name: /^All \(\d+\)$/ }).innerText()).match(/\d+/)?.[0]);
+      assert.ok(total >= 52, `the video library offers ${total} guides`);
+      assert.equal(await videoLibrary.getByRole('button', { name: /Watch Club Arena Guide/i }).count(), total,
+        'every guide the page counts must be listed');
       await activate(academyNav.getByRole('link', { name: 'Practice', exact: true }));
       await activate(page.locator('main a[href="/hub/training/academy/felt-lab"]').first());
       await page.getByRole('heading', { name: 'Your Turn' }).waitFor();
@@ -208,8 +213,11 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
     assert.deepEqual(report.browserFailures, [], 'Browser errors or missing resources during the Academy audit');
     report.status = 'passed';
     console.log('Signed-in Academy home, card deal and practice table passed at both widths.');
+    // The nightly check reads its verdict from here. Without it every pass read as a defect.
+    return report;
   } finally {
-    await browser.close();
-    await saveEvidence();
+    await browser.close().catch(() => {});
+    // Never let a failed receipt replace the reason the walk stopped.
+    await saveEvidence().catch((error) => console.error('Academy evidence was not saved:', error?.code || error?.name));
   }
 }

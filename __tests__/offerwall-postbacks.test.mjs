@@ -26,6 +26,7 @@ import {
 } from '../src/lib/offerwall/crypto.mjs';
 import { enabledProviders, getProvider, visibleOfferwallProviders } from '../src/lib/offerwall/providers.mjs';
 import { normalizeOgadsOffers, ogadsOfferRequestUrl, ogadsPayoutUsd, ogadsTransactionId } from '../src/lib/offerwall/ogads.mjs';
+import { offeryRestoreUserId, offerySignature, offeryUserId } from '../src/lib/offerwall/adapters/offery.mjs';
 import { createMemoryLedger, rapidoreachPostbackStatus } from '../src/lib/offerwall/settle.mjs';
 import { currencyDisagreesWithUsd, diamondsFromUsd, readShare } from '../src/lib/offerwall/money.mjs';
 
@@ -468,6 +469,7 @@ test('RapidoReach verifies both documented hashes and ignores a test callback', 
   assert.equal(wrongIp.verified, false);
 
   assert.equal(clientIp({ headers: { 'x-vercel-forwarded-for': '75.119.139.250' } }), '75.119.139.250');
+  assert.equal(clientIp({ headers: { 'x-vercel-forwarded-for': ['75.119.139.250'] } }), '75.119.139.250');
   assert.equal(clientIp({ headers: { 'x-real-ip': '161.97.78.55', 'x-forwarded-for': '192.0.2.8, 161.97.78.55' } }), '161.97.78.55');
   assert.equal(clientIp({ headers: { 'x-forwarded-for': '192.0.2.8, 173.212.227.149' } }), '173.212.227.149');
 
@@ -781,6 +783,100 @@ test('OGAds signs aff_sub4, lists every offer, and credits payout once', async (
   const knownUsers = new Set([USER]);
   const paid = await ogadsLedger.settle({ ...credit, provider: 'ogads', knownUsers, day: '2026-12-22', dailyCap: 5000 });
   const paidAgain = await ogadsLedger.settle({ ...credit, provider: 'ogads', knownUsers, day: '2026-12-22', dailyCap: 5000 });
+  assert.equal(paid.diamonds, 125);
+  assert.equal(paidAgain.duplicate, true);
+});
+
+test('Offery verifies the documented MD5 postback, answers ok, and credits payout', async () => {
+  const apiKey = 'offery-fixture-key';
+  const secret = 'offery-fixture-secret';
+  const compact = offeryUserId(USER);
+  const transId = 'XX-12345678';
+  const reward = '125';
+  const signature = offerySignature({ subId: compact, transId, reward, secret });
+  assert.equal(signature, createHash('md5').update(`${compact}${transId}${reward}${secret}`).digest('hex'));
+  assert.equal(offeryRestoreUserId(compact), USER);
+
+  assert.equal(enabledProviders({ OFFERY_API_KEY: apiKey }).some((provider) => provider.id === 'offery'), false);
+  assert.equal(enabledProviders({ OFFERY_SECRET_KEY: secret }).some((provider) => provider.id === 'offery'), false);
+  assert.equal(enabledProviders({ OFFERY_API_KEY: apiKey, OFFERY_SECRET_KEY: secret }).some((provider) => provider.id === 'offery'), true);
+
+  const provider = getProvider('offery');
+  assert.equal(provider.successBody, 'ok');
+  assert.equal(provider.kind, 'native');
+  assert.equal(provider.postbackUrl, 'https://smarter.poker/api/offerwall/offery');
+  assert.equal(provider.buildWallUrl({ userId: USER, env: { OFFERY_API_KEY: apiKey } }), '');
+
+  const env = { OFFERY_API_KEY: apiKey, OFFERY_SECRET_KEY: secret };
+  const credit = provider.parse({
+    body: {
+      subId: compact,
+      transId,
+      reward,
+      payout: '1.25',
+      status: '1',
+      debug: '0',
+      signature,
+    },
+    env,
+  });
+  assert.equal(credit.verified, true);
+  assert.equal(credit.kind, 'credit');
+  assert.equal(credit.userId, USER);
+  assert.equal(credit.transactionId, transId);
+  assert.equal(credit.diamonds, 125);
+  assert.equal(credit.test, false);
+
+  const reversal = provider.parse({
+    body: {
+      subId: compact,
+      transId,
+      reward,
+      payout: '1.25',
+      status: '2',
+      signature,
+    },
+    env,
+  });
+  assert.equal(reversal.verified, true);
+  assert.equal(reversal.kind, 'reversal');
+  assert.equal(reversal.diamonds, -125);
+
+  const screenSig = offerySignature({ subId: compact, transId: 'XX-screen', reward: '80', secret });
+  const screenout = provider.parse({
+    body: {
+      subId: compact,
+      transId: 'XX-screen',
+      reward: '80',
+      payout: '0.80',
+      status: 'screenout',
+      signature: screenSig,
+    },
+    env,
+  });
+  assert.equal(screenout.verified, true);
+  assert.equal(screenout.kind, 'screenout');
+  assert.equal(screenout.diamonds, 0);
+  assert.equal(screenout.listedDiamonds, 80);
+  assert.equal(screenout.payoutUsd, 0);
+
+  const bad = provider.parse({
+    body: {
+      subId: compact,
+      transId,
+      reward,
+      payout: '1.25',
+      status: '1',
+      signature: 'deadbeefdeadbeefdeadbeefdeadbeef',
+    },
+    env,
+  });
+  assert.equal(bad.verified, false);
+
+  const ledger = createMemoryLedger();
+  const knownUsers = new Set([USER]);
+  const paid = await ledger.settle({ ...credit, provider: 'offery', knownUsers, day: '2026-12-22', dailyCap: 5000 });
+  const paidAgain = await ledger.settle({ ...credit, provider: 'offery', knownUsers, day: '2026-12-22', dailyCap: 5000 });
   assert.equal(paid.diamonds, 125);
   assert.equal(paidAgain.duplicate, true);
 });

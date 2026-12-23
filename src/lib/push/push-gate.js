@@ -21,8 +21,9 @@
 import {
     eventToTypeKey, pushTypeAllowed, phonePushOff,
     legacyPrefAllowed, LEGACY_PREF_COLUMNS,
-    isWithinQuietHours, isUrgentType, isDiagnosticEvent,
+    choseQuietHours, isQuietNow, isUrgentType, isDiagnosticEvent,
 } from './push-prefs.js';
+export { HELD_UNTIL_MORNING_EVENTS } from './push-prefs.js';
 // Extension is REQUIRED, not stylistic. webpack resolves either form, but raw
 // `node --test` does not, so without it this module cannot be imported by a
 // test at all -- which is why the gate had no behavioural coverage while the
@@ -84,6 +85,10 @@ export function gateDecision({ prefs, legacy, unavailable } = {}, event, opts = 
     if (!prefs) {
         // No new-style row, but a legacy opt-out must still be honoured.
         if (!legacyPrefAllowed(legacy, key)) return { allowed: false, reason: `legacy_disabled:${key}` };
+        // A failed read is not "never chose": it silences nobody.
+        if (!unavailable && !urgent && !opts.confirmedJoin && isQuietNow(null, event, key, opts.now)) {
+            return { allowed: false, reason: 'quiet_hours' };
+        }
         return { allowed: true, reason: 'no_prefs_row_default_allow' };
     }
 
@@ -97,7 +102,10 @@ export function gateDecision({ prefs, legacy, unavailable } = {}, event, opts = 
     }
     if (!legacyPrefAllowed(legacy, key)) return { allowed: false, reason: `legacy_disabled:${key}` };
 
-    if (!urgent && isWithinQuietHours(prefs, opts.now)) {
+    // A confirmed join has its own switches (preferences.club_join), so only a
+    // window the player chose holds it, never the default.
+    const quietPrefs = opts.confirmedJoin && !choseQuietHours(prefs) ? null : prefs;
+    if (!urgent && quietPrefs && isQuietNow(quietPrefs, event, key, opts.now)) {
         return { allowed: false, reason: 'quiet_hours' };
     }
 

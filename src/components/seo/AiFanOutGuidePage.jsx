@@ -3,13 +3,24 @@ import Link from 'next/link';
 import SEOHead from './SEOHead';
 import UniversalHeader from '../ui/UniversalHeader';
 import SmarterAccountUnlockGate from './SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
+import CarriedComparison from './CarriedComparison';
+import CompetitorSources from '../compare/CompetitorSources';
+import { competitorSourcesMarkdown } from '../../content/compare/competitorSources.mjs';
 
 const SITE = 'https://smarter.poker';
 
-export function buildAiFanOutGuideSsr(guide, { req, res, query }) {
+/** Every guide ranks our own product, so every guide says who wrote it. */
+export const RANKING_DISCLOSURE = 'Smarter.Poker Wrote This Guide And Makes The Product Ranked First. Try The Others Before You Decide.';
+
+export async function buildAiFanOutGuideSsr(guide, { req, res, query }) {
   if (!guide) return { notFound: true };
   const pageUrl = `${SITE}${guide.canonical}`;
   const updatedDate = new Date().toISOString().slice(0, 10);
+  // Loaded here, not at the top: this file also ships to the browser, and the
+  // comparison corpus must not.
+  const { carriedComparisonFor, carriedComparisonMarkdown } = await import('../../lib/seo/carriedComparison.mjs');
+  const carried = carriedComparisonFor(guide.canonical);
   const wantsMd =
     query?.format === 'md' ||
     String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
@@ -24,6 +35,8 @@ export function buildAiFanOutGuideSsr(guide, { req, res, query }) {
       '## Quick Answer',
       guide.quickAnswer,
       '',
+      RANKING_DISCLOSURE,
+      '',
       '## Ranked 2027 Comparison',
       ...guide.rankedOptions.flatMap((opt) => [
         `### #${opt.rank} ${opt.name} (${opt.bestFor})`,
@@ -37,11 +50,13 @@ export function buildAiFanOutGuideSsr(guide, { req, res, query }) {
       `| ${guide.matrixColumns.map(() => '---').join(' | ')} |`,
       ...guide.matrixRows.map((row) => `| ${row.join(' | ')} |`),
       '',
+      ...(guide.checked ? [...competitorSourcesMarkdown(guide.checked), ''] : []),
       '## How To Vet Before Choosing',
       ...guide.howToVet.map((step, i) => `${i + 1}. ${step}`),
       '',
       '## Frequently Asked Questions',
       ...guide.faqs.flatMap((f) => [`### ${f.q}`, f.a, '']),
+      ...carriedComparisonMarkdown(carried),
     ].join('\n');
 
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
@@ -57,10 +72,10 @@ export function buildAiFanOutGuideSsr(guide, { req, res, query }) {
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
   }
 
-  return { props: { guide, updatedDate } };
+  return { props: { guide, updatedDate, carried } };
 }
 
-export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', unlockGateSlot = null }) {
+export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', unlockGateSlot = null, carried = null }) {
   if (!guide) return null;
   const pageUrl = `${SITE}${guide.canonical}`;
 
@@ -93,7 +108,7 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
     {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      mainEntity: guide.faqs.map((f) => ({
+      mainEntity: [...guide.faqs, ...(carried?.faqs || [])].map((f) => ({
         '@type': 'Question',
         name: f.q,
         acceptedAnswer: { '@type': 'Answer', text: f.a },
@@ -144,6 +159,7 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
             <p style={{ fontSize: 15, lineHeight: 1.65, color: '#f8fafc', margin: 0 }}>
               {guide.quickAnswer}
             </p>
+            <p style={{ fontSize: 13, lineHeight: 1.6, color: '#bdd0e2', margin: '10px 0 0' }}>{RANKING_DISCLOSURE}</p>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <Link href={guide.primaryCta.href} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#00d4ff', color: '#04101d', fontWeight: 800, fontSize: 14, textDecoration: 'none', borderRadius: 0 }}>
@@ -154,6 +170,12 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
             </Link>
           </div>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="compare"
+          label={guide.title}
+          redirectPath={guide.canonical}
+        />
 
         <section aria-labelledby="ranked-options-heading" style={{ marginBottom: 26 }}>
           <h2 id="ranked-options-heading" style={{ fontSize: 22, color: '#f8fafc', margin: '0 0 14px' }}>
@@ -226,6 +248,7 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
               </tbody>
             </table>
           </div>
+          <CompetitorSources checked={guide.checked} />
         </section>
 
         <section aria-labelledby="how-to-vet-heading" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', borderRadius: 0, padding: 22, marginBottom: 24 }}>
@@ -249,6 +272,8 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
           ))}
         </section>
 
+        <CarriedComparison comparison={carried} />
+
         <section style={{ marginBottom: 26 }}>
           <h2 style={{ fontSize: 18, color: '#f8fafc', marginBottom: 10 }}>Related 2027 Comparisons</h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -260,7 +285,12 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
           </div>
         </section>
 
-        {unlockGateSlot || <SmarterAccountUnlockGate surface={`ai-fanout-${guide.slug}`} />}
+        {unlockGateSlot || (
+          <SmarterAccountUnlockGate
+            context={`ai-fanout-${guide.slug}`}
+            redirectPath={guide.canonical}
+          />
+        )}
       </main>
     </div>
   );

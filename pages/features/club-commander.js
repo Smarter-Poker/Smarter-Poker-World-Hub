@@ -1,76 +1,50 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/club-commander.mjs';
+import comparison from '../../src/content/compare/tables/club-commander.mjs';
+import facts from '../../src/content/product/facts/club-commander.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 
 function ClubCommanderFeaturePage() {
-  const features = [
-    {
-      title: 'Digital Live Waitlists',
-      description: 'Streamline Player Signups With Public Mobile Check-Ins, Tablet Management At The Poker Podium, And Real-Time Seating Callouts.',
-    },
-    {
-      title: 'Multi-Screen TV Displays',
-      description: 'Broadcast High-Definition Display Feeds For Active Table Rosters, Live Waitlists, And Dynamic Tournament Clocks On Any Smart TV.',
-    },
-    {
-      title: 'Automated Two-Way Player SMS',
-      description: 'Notify Waiting Players Automatically Via Text Message When Seats Open, Allowing Instant Yes/Pass Responses To Keep Games Full.',
-    },
-    {
-      title: 'Tournament Clock Management',
-      description: 'Configure Multi-Level Blind Structures, Break Timers, Chip Value Displays, Dynamic Prize Pools, And Level Audio Announcements.',
-    },
-    {
-      title: 'Dealer Shift & Table Controls',
-      description: 'Coordinate Dealer Down Rotations, Table Opening/Closing Sequences, And Floor Manager Communications In Real Time.',
-    },
-    {
-      title: 'Free Core Tier For Clubs & Home Games',
-      description: 'Full Waitlist And Tournament Clock Features Available 100% Free For Home Games And Social Clubs With Turnkey Commercial Solutions For Casinos.',
-    },
-  ];
-
-  const comparison = {
-    title: 'Smarter.Poker Club Commander vs. Legacy Card Room Systems',
-    headers: ['Feature', 'Smarter.Poker Club Commander', 'Bravo Poker Live', 'PokerAtlas'],
-    rows: [
-      ['Modern Cloud Web UI', '100% Responsive Web & Mobile Touch', 'Legacy Windows Desktop Client', 'Mixed Legacy Web'],
-      ['Two-Way Player SMS', 'Automated Built-In Messaging', 'Requires Proprietary Hardware', 'Separate Add-On Fee'],
-      ['TV Screen Broadcasting', 'Any Smart TV Browser URL', 'Requires Proprietary Box', 'Custom Hardware Required'],
-      ['Free Tier For Home Games', '100% Free Self-Service', 'Enterprise Contracts Only ($$$)', 'Enterprise Contracts Only ($$$)'],
-      ['Integrated Player Solvers', 'Direct Jarvis AI Integration', 'None', 'None'],
-    ],
-  };
+  // Product claims come from the shared facts, checked against the gates.
+  const { features } = facts;
 
   const howItWorks = [
     {
+      step: '1',
       title: 'Create Your Room',
-      description: 'Set Up Your Poker Room, Define Active Games And Stakes, And Assign Table Numbers In Under Two Minutes.',
+      description: 'Choose A Plan, Then Add Your Games, Stakes And Tables.',
     },
     {
-      title: 'Open TV Displays & Waitlists',
-      description: 'Open The Display URL On Any Smart TV Browser And Let Players Add Themselves To The Waiting List From Their Phones.',
+      step: '2',
+      title: 'Open The List',
+      description: 'Let Players Add Themselves From Their Phones. Charity And Club Plans Can Also Open A TV Display In Any Smart TV Browser.',
     },
     {
-      title: 'Seat Players & Run Tournaments',
-      description: 'Send Automated SMS Alerts When Tables Open And Run Seamless Tournaments With Configurable Blind Clocks.',
+      step: '3',
+      title: 'Seat Players And Run Tournaments',
+      description: 'Text Players When A Seat Opens And Run The Clock From A Tablet.',
     },
   ];
 
   const faqs = [
     {
       question: 'What Is Club Commander?',
-      answer: 'Club Commander Is Smarter.Poker\'s Modern Card Room Operating Software, Powering Live Waitlists, Tournament Clocks, SMS Alerts, And TV Displays.',
+      answer: 'Club Commander Is Smarter.Poker\'s Poker Room Software. It Runs Waitlists, Tournament Clocks, Text Alerts And TV Displays In A Browser.',
+    },
+    {
+      question: 'How Much Does Club Commander Cost?',
+      answer: facts.answer,
     },
     {
       question: 'Can I Use Club Commander For A Home Game Or Private Club?',
-      answer: 'Yes. Club Commander Offers A 100% Free Self-Service Tier Perfect For Home Poker Games, Social Clubs, And League Organizers.',
+      answer: facts.homeGameAnswer,
     },
     {
       question: 'Do I Need Special Hardware To Display Waitlists On A TV?',
-      answer: 'No. Any Smart TV Or Inexpensive Streaming Device With A Web Browser Can Open Club Commander Display Feeds Instantly.',
+      answer: 'No. Any Smart TV Or Streaming Device With A Web Browser Can Open A Display. Displays Come With The Charity And Club Plans.',
     },
   ];
 
@@ -78,9 +52,10 @@ function ClubCommanderFeaturePage() {
     <FeatureLanderLayout
       title="Club Commander Live Poker Room Management System"
       metaTitle="Club Commander Live Poker Room Management System | Smarter.Poker"
-      description="All-in-One Poker Room Management System. Live Waitlists, Tournament Clocks, Multi-Screen TV Displays, Player SMS Alerts, And Floor Operations."
+      description="Poker Room Software With Live Waitlists, Tournament Clocks, TV Displays And Player Text Alerts. Free For Players; Rooms Pay A Monthly Plan After A $1 First Month."
       canonical="/features/club-commander"
-      badgeText="100% Free Poker Room Operating System"
+      gaps={gaps}
+      badgeText="First Month $1"
       primaryCtaText="Launch Club Commander"
       primaryCtaHref="/hub/commander"
       secondaryCtaText="View Plain-Text Spec"

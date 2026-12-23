@@ -5,6 +5,8 @@ import UniversalHeader from '../src/components/ui/UniversalHeader';
 import SmarterScheduleAlertBar from '../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
+import SmarterShareableResultCard from '../src/components/seo/SmarterShareableResultCard';
+import AiQuickAnswerBox from '../src/components/seo/AiQuickAnswerBox';
 import { setPublicSeoHtmlCache } from '../src/lib/seo/edgeCacheHeaders.mjs';
 import { trackSeoFunnelEvent } from '../src/lib/seo/seoFunnelTelemetry';
 
@@ -337,6 +339,16 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
           Solve The Daily Solver-Backed Poker Scenario In 30 Seconds, Compare Your Line To Nash Equilibrium, And Share Your Result Grid.
         </p>
 
+        <AiQuickAnswerBox
+          label="Quick Answer (2027) - Daily GTO Poker Spot"
+          summary="Smarter.Poker Daily GTO Spot Delivers A Fresh Solver-Backed Hand Puzzle Every Day In Your Browser With Instant Equilibrium Feedback, EV Reasoning, And Streak Tracking Alongside Multiplayer Poker Trivia And A Free Poker IQ Test."
+          links={[
+            { label: '2027 Poker Trivia & Quiz Apps', href: '/compare/best-poker-trivia-and-quiz-apps' },
+            { label: 'Take Free Poker IQ Test', href: '/tools/poker-iq-test' },
+            { label: 'Play Poker Trivia', href: '/hub/trivia' },
+          ]}
+        />
+
         <SmarterScheduleAlertBar
           variant="learn"
           label="Daily GTO Spot & Poker Academy"
@@ -529,6 +541,14 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
             </div>
           )}
         </section>
+
+        <SmarterShareableResultCard
+          path="/daily-spot"
+          campaignSlug="daily-gto-spot"
+          title="Share Today's GTO Spot & Challenge Your Study Group"
+          shareText="Can You Beat Today's Live GTO Poker Spot On Smarter.Poker?"
+          ctaLabel="Save Your Streak & Get 500 Free Diamonds"
+        />
 
         <SmarterScheduleEmbedBox
           embedUrl="https://smarter.poker/embed/poker-academy-spot"

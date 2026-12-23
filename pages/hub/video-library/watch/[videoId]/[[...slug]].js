@@ -200,10 +200,12 @@ export async function getServerSideProps({ req, query, params, res }) {
                 .order('published_at', { ascending: false, nullsFirst: false })
                 .limit(RELATED_LIMIT + 6),
             // The creator's own chapters, read from the YouTube description at
-            // ingest. creatorChapters() keeps only marked, valid entries.
-            db.from('video_enrichment_records')
-                .select('chapters, video_library_videos!inner(youtube_video_id)')
-                .eq('video_library_videos.youtube_video_id', videoId)
+            // ingest. Drive from video_library_videos by its unique youtube_video_id
+            // index and embed video_enrichment_records(chapters) by PK (~6 buffers
+            // instead of a 29,613-row lateral seq scan).
+            db.from('video_library_videos')
+                .select('video_enrichment_records(chapters)')
+                .eq('youtube_video_id', videoId)
                 .limit(1)
                 .maybeSingle(),
         ]);
@@ -215,7 +217,11 @@ export async function getServerSideProps({ req, query, params, res }) {
         if (channelResult.error) console.warn('[video-watch] channel videos unavailable:', channelResult.error.message);
         if (relatedResult.error) console.warn('[video-watch] related videos unavailable:', relatedResult.error.message);
         if (chaptersResult.error) console.warn('[video-watch] creator chapters unavailable:', chaptersResult.error.message);
-        const chapters = chaptersResult.error ? [] : creatorChapters(chaptersResult.data?.chapters, durationSeconds(video.duration));
+        const enrichmentRec = chaptersResult.data?.video_enrichment_records;
+        const rawChapters = Array.isArray(enrichmentRec)
+            ? enrichmentRec[0]?.chapters
+            : (enrichmentRec?.chapters ?? chaptersResult.data?.chapters);
+        const chapters = chaptersResult.error ? [] : creatorChapters(rawChapters, durationSeconds(video.duration));
 
         const channel = getVideoChannel(video);
         // Link only to a channel page that exists, at its canonical address.
@@ -456,7 +462,7 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
             title: 'Practice This Strategy Spot In 107 GTO Games',
             subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Drill 107 Interactive GTO Games, Save Watch Progress, And Claim 500 Free Diamonds On Phone Verify.',
             benefits: [
-                '100% Free Forever - Zero Credit Card Required',
+                'Free Account, No Card Needed',
                 '107 Interactive GTO Training Games & Solver Drills',
                 'Sync Saved Videos, Playlists & Study Streaks Across Devices',
             ],
@@ -499,7 +505,7 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
             title: 'Bookmark Video & Track Study Streak Free',
             subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Save This Video Bookmark, Track Your Study Streak, And Claim 500 Free Diamonds On Phone Verify.',
             benefits: [
-                '100% Free Forever - Zero Credit Card Required',
+                'Free Account, No Card Needed',
                 'Auto-Sync Bookmarked Strategy Videos & Study Streaks',
                 'Unlock 107 Interactive GTO Training Games & Pause Quizzes',
             ],

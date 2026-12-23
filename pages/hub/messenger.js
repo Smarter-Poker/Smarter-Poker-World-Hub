@@ -15,7 +15,7 @@ const MESSENGER_SCHEMA = hubProductSchema({
     path: '/hub/messenger',
     name: 'Smarter.Poker Messenger & Video Calls',
     description:
-        'Real-Time End-To-End Encrypted Poker Messaging, Group Study Chats, Interactive Hand History Replays, And WebRTC Live Video Calls. Free To Use.',
+        'Direct And Group Messages For Poker Players, Plus One-On-One Voice And Video Calls In The Browser. Free With An Account.',
     applicationCategory: 'CommunicationApplication',
     applicationSubCategory: 'InstantMessagingApplication',
     trail: [['Hub', '/hub'], ['Messenger', '/hub/messenger']],
@@ -3067,7 +3067,7 @@ function MessengerPage() {
             <Fragment key="messenger-loading">
                 <SEOHead
                     title="Poker Messenger & Video Calls"
-                    description="Chat With Poker Friends, Host WebRTC Video Calls, Share Interactive Hand Histories, And Coordinate Private Study Groups On Smarter.Poker Messenger. 100% Free."
+                    description="Message Poker Friends And Study Groups, And Start One-On-One Voice Or Video Calls In Your Browser. Free With An Account."
                     canonical="/hub/messenger"
                     jsonLd={MESSENGER_SCHEMA}
                 />
@@ -3118,7 +3118,7 @@ function MessengerPage() {
             <Fragment key="messenger-signed-out">
                 <SEOHead
                     title="Poker Messenger & Video Calls"
-                    description="Chat With Poker Friends, Host WebRTC Video Calls, Share Interactive Hand Histories, And Coordinate Private Study Groups On Smarter.Poker Messenger. 100% Free."
+                    description="Message Poker Friends And Study Groups, And Start One-On-One Voice Or Video Calls In Your Browser. Free With An Account."
                     canonical="/hub/messenger"
                     jsonLd={MESSENGER_SCHEMA}
                 />
@@ -3201,7 +3201,7 @@ function MessengerPage() {
         <Fragment key="messenger-authenticated">
             <SEOHead
                 title="Poker Messenger & Video Calls"
-                description="Chat With Poker Friends, Host WebRTC Video Calls, Share Interactive Hand Histories, And Coordinate Private Study Groups On Smarter.Poker Messenger. 100% Free."
+                description="Message Poker Friends And Study Groups, And Start One-On-One Voice Or Video Calls In Your Browser. Free With An Account."
                 canonical="/hub/messenger"
                 jsonLd={MESSENGER_SCHEMA}
             />

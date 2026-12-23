@@ -87,7 +87,7 @@ export function monthlyReleaseFailure(result) {
  * metadata.last_success_at so the watch can tell a stale job from a busy one.
  * Fail-open: telemetry never breaks the job.
  */
-export async function recordMagazineRun(sb, job, { failure = '', startedMs = Date.now(), nowMs = Date.now() } = {}) {
+export async function recordMagazineRun(sb, job, { failure = '', startedMs = Date.now(), nowMs = Date.now(), meta: extra = {} } = {}) {
     try {
         const { data: previous } = await sb.from('cron_health_log').select('metadata').eq('cron_name', job).maybeSingle();
         const meta = previous?.metadata && typeof previous.metadata === 'object' ? previous.metadata : {};
@@ -99,7 +99,7 @@ export async function recordMagazineRun(sb, job, { failure = '', startedMs = Dat
                 last_status: failure ? 'error' : 'success',
                 last_duration_ms: Math.max(0, nowMs - startedMs),
                 error_message: failure || null,
-                metadata: { ...meta, ...(failure ? {} : { last_success_at: at }) },
+                metadata: { ...meta, ...(extra && typeof extra === 'object' ? extra : {}), ...(failure ? {} : { last_success_at: at }) },
             },
             { onConflict: 'cron_name' },
         );

@@ -818,6 +818,16 @@ export default async function handler(req, res) {
                       } catch { /* non-blocking: fn_claim_club_invite_chip_offers is idempotent */ }
                   }
 
+                  // ── Auto-settle 10-Chip Player Survey referral bonus if referee is eligible ──
+                  if (!isDisposable) {
+                      try {
+                          const { settleSurveyReferralChips } = await import('../../../src/lib/playerSurvey/referralChips.mjs');
+                          await settleSurveyReferralChips(supabase, authedUserId);
+                      } catch (surveyRefErr) {
+                          console.warn('[verify-otp] survey referral chip settle failed (non-blocking):', surveyRefErr?.message || surveyRefErr);
+                      }
+                  }
+
                   // ── The 25 signup chips of a paid $1 VIP signup ──────────────
                   // Only for a player whose $1 first month is already paid and
                   // who was waiting on a verified phone. Everyone else is

@@ -19,8 +19,8 @@ export function vipGiftTerms(plan) {
 export function vipMembershipTerms(plan) {
   const { days, unitText } = VIP_TERMS[plan];
   return days
-    ? `VIP ${VIP_TERMS[plan].label}. Card: Renews Every ${unitText}. Cancel Anytime. Diamonds: One-Time ${days}-Day Term. Extends Existing Access.`
-    : 'VIP Lifetime. One Payment With Card Or Diamonds. Lifetime Access. No Expiry Or Renewal.';
+    ? `VIP ${VIP_TERMS[plan].label}. Card: Renews Every ${unitText}. Cancel Anytime.`
+    : 'VIP Lifetime. One Card Payment. Lifetime Access. No Expiry Or Renewal.';
 }
 
 // Product includes offered services in Schema.org. Keep each gift distinct from
@@ -55,18 +55,12 @@ export function vipStructuredData(catalog) {
         },
       };
       const cardReady = entry.cardCheckoutReady === true;
-      const diamondReady = entry.diamondCheckoutReady === true;
       products.push({
         '@type': 'Product', ...ref(id), name,
         url: offer.url, image: 'https://smarter.poker/images/store-v3/vip-hero.webp',
         description, brand: { '@type': 'Brand', name: 'Smarter.Poker' },
         category: gift ? 'Digital VIP Gift Card' : 'VIP Membership',
         ...(cardReady ? { offers: offer } : {}),
-        ...(diamondReady ? { additionalProperty: {
-          '@type': 'PropertyValue', name: 'Alternative One-Time Diamond Payment',
-          value: amount, unitText: 'Smarter.Poker Diamonds',
-          description: gift ? vipGiftTerms(plan) : vipMembershipTerms(plan),
-        } } : {}),
       });
       if (cardReady) offers.push(ref(`${id}-card-offer`));
     }
@@ -151,8 +145,8 @@ export function vipProductContent(catalog, plan, gift = false, { introOffer = tr
     faqs: [
       { q: gift ? 'When Does My Friend\'s VIP Access Start?' : 'What Are The Payment And Access Terms?', a: terms },
       gift
-        ? { q: 'Who Can Receive This VIP Gift?', a: 'You Must Be Accepted Friends With The Recipient Before Sending. Choose Your Friend And Review The Gift Before Continuing To Card Checkout Or Confirming A Diamond Payment.' }
-        : { q: plan === 'lifetime' ? 'Does Lifetime VIP Renew Or Expire?' : `Does ${term.label} VIP Renew Automatically?`, a: plan === 'lifetime' ? 'No. Lifetime VIP Is One Payment With Card Or Diamonds And Has No Expiry Or Automatic Renewal.' : `Card Purchases Renew Every ${term.unitText} Until You Cancel. Diamond Purchases Are One-Time ${term.days}-Day Terms. Cancel Card Renewal In The VIP Command Center; Paid Access Continues Through The End Of Your Period.` },
+        ? { q: 'Who Can Receive This VIP Gift?', a: 'You Must Be Accepted Friends With The Recipient Before Sending. Choose Your Friend And Review The Gift Before Continuing To Card Checkout.' }
+        : { q: plan === 'lifetime' ? 'Does Lifetime VIP Renew Or Expire?' : `Does ${term.label} VIP Renew Automatically?`, a: plan === 'lifetime' ? 'No. Lifetime VIP Is One Card Payment And Has No Expiry Or Automatic Renewal.' : `Card Purchases Renew Every ${term.unitText} Until You Cancel. Cancel Card Renewal In The VIP Command Center; Paid Access Continues Through The End Of Your Period.` },
       { q: gift ? 'Can An Unredeemed VIP Gift Be Returned?' : 'What Does This Membership Include?', a: gift ? 'An Available, Unredeemed Gift Can Be Returned To The Sender Through Gift History Using The Original Payment Method. A Redeemed Gift Cannot Be Returned Through That Action.' : 'The Premium Training, Platform Tools And Club Arena Features Listed On This Page. Tournament Buy-Ins And Entry Fees Remain Separate And Are Charged Normally.' },
     ],
     relatedLinks: [false, true].flatMap(isGift => Object.entries(VIP_TERMS).map(([key, value]) => ({

@@ -144,7 +144,7 @@ export const POKER_ROADMAPS = [
         ],
         recommendedLinks: [
           { label: '$5/$10+ High-Stakes Cash Guide', href: '/learn/stakes/5-10-high-stakes-live-nlh' },
-          { label: 'Complete Poker Math Reference', href: '/learn/poker-math' },
+          { label: 'Poker Math Explained', href: '/learn/poker-math' },
           { label: 'Live Cash Rake Impact Calculator', href: '/tools/rake-calculator' },
         ],
       },
@@ -277,7 +277,7 @@ export const POKER_ROADMAPS = [
         recommendedLinks: [
           { label: 'Out-To-Equity & Draw Calculator', href: '/tools/outs-calculator' },
           { label: 'SPR Stack-To-Pot Ratio Calculator', href: '/tools/spr-calculator' },
-          { label: 'Complete Poker Math Formulas', href: '/learn/poker-math' },
+          { label: 'Poker Math Explained', href: '/learn/poker-math' },
         ],
       },
       {

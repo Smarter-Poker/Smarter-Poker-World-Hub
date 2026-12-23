@@ -14,7 +14,6 @@ import {
   normalizeVerifiedCheckoutStatus,
   normalizeVerifiedCheckoutUrl,
   subscriptionCheckoutOfferConfirmation,
-  vipDiamondOfferConfirmation,
 } from '../src/lib/store/verifiedCheckoutUrl.mjs';
 
 const ROOT = new URL('../', import.meta.url);
@@ -205,21 +204,6 @@ test('client checkout offers freeze exact account-bound integer terms', () => {
       { id: 'shirt', quantity: 1, unitDiamonds: 0 },
     ]),
     null
-  );
-
-  assert.deepEqual(
-    vipDiamondOfferConfirmation('account-a', {
-      plan: 'lifetime',
-      cost: 49900,
-    }),
-    {
-      version: 1,
-      accountId: 'account-a',
-      type: 'vip_diamonds',
-      currency: 'diamonds',
-      plan: 'lifetime',
-      cost: 49900,
-    }
   );
 });
 

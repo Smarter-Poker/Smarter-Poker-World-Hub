@@ -1,87 +1,91 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/poker-ai-coach.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 
 function PokerAiCoachPage() {
+  // Every claim here follows the product: src/lib/seo/hubPageSummariesData.js
+  // ('personal-assistant') and the Hand History Upload page. There is no Jarvis
+  // chat and no voice entry. Law: __tests__/feature-pages-claim-what-exists.law.test.mjs
   const features = [
     {
       title: 'Plain English Hand Reviews',
-      description: 'Upload Hand Histories From Any Major Site And Receive Clear, Conversational Strategic Breakdowns Explaining Why Each Street Decision Was Winning Or Losing.',
+      description: 'Upload A Hand History And Replay It Street By Street. A Decision Gets A Grade Only When It Matches A Solved Spot. Everything Else Is Marked Replay Only.',
     },
     {
-      title: 'Automated Leak Detection',
-      description: 'Identify Costly Strategic Tendencies Across Your Entire Hand History, Including Overfolding To 3-Bets, Passive River Calling, And Missed Value Bets.',
+      title: 'Leak Finder',
+      description: 'Groups Repeated Mistakes From Your Recorded Hands And Training By Position, Street And Action, Then Ranks Them By What They Cost.',
     },
     {
-      title: 'GTO Solver Baselines',
-      description: 'Compare Your Actions Directly Against Nash Equilibrium Frequencies Across 100BB Cash Games And Tournament Stack Depths.',
+      title: 'Drills For Your Own Mistakes',
+      description: 'Open A Practice Drill From A Leak And Repeat The Spot Until The Better Play Is Familiar.',
     },
     {
-      title: 'Jarvis AI Voice & Chat Assistant',
-      description: 'Discuss Complex Hand Scenarios, Pot Odds Calculations, And Bluff Frequency Adjustments In Real Time With An Intelligent AI Coach.',
+      title: 'Virtual Sandbox',
+      description: 'Build A Scenario With Seats, Stacks, Boards And Opponent Ranges, Then Read The Equity. Sandbox Scenarios Are Not Graded.',
     },
     {
-      title: 'Universal Hand History Ingestion',
-      description: 'Paste Hand Text Directly From Club Arena, PokerStars, GG Poker, Ignition, Or Voice-Dictated Live Hand Notes.',
+      title: 'Major Hand History Formats',
+      description: 'Reads Exports From PokerStars, GGPoker, ClubGG, Americas Cardroom, Ignition, Bovada And 888poker. You Can Also Type A Live Hand In Plain English.',
     },
     {
-      title: '100% Free Forever',
-      description: 'Unlimited Daily Hand Reviews, Interactive Solvers, And Leak Detection With Zero Paywalls Or Token Limitations.',
+      title: 'For Study After The Session',
+      description: 'Use It To Review Hands You Have Finished. It Is Not Real-Time Help During A Hand.',
     },
   ];
 
   const comparison = {
-    title: 'PokerBrain AI Coach vs. Legacy Coaching Apps',
-    headers: ['Feature', 'Smarter.Poker PokerBrain', 'PokerInk / Sharp', 'DTO Poker'],
+    title: 'What Is Free And What Needs VIP',
+    headers: ['Tool', 'Access'],
     rows: [
-      ['Pricing', '100% Free Forever', '$19.99 - $49.99 / Month', '$9.99 - $29.99 / Month'],
-      ['Plain English Review', 'Conversational Explanations', 'Basic Score Reports', 'Binary Right/Wrong Only'],
-      ['Automated Leak Finder', 'Full Hand History Auditing', 'Limited Session Scope', 'Pre-Set Drills Only'],
-      ['GTO Frequency Solver', 'Integrated Nash Frequencies', 'Static Solutions', 'Gated By Subscription'],
-      ['Voice & Chat Assistant', 'Jarvis AI Real-Time Chat', 'Not Available', 'Not Available'],
-      ['Universal Hand Import', 'Supports All Major Networks', 'Limited Formats', 'Proprietary Scenarios Only'],
+      ['Open Personal Assistant', 'Free'],
+      ['Upload And Replay Hands', 'Free'],
+      ['Virtual Sandbox', 'Free; Saving Studies Needs An Account'],
+      ['Live Spot Analysis', 'VIP Or A Personal Assistant Day Pass'],
+      ['Leak Audits', 'VIP Or A Personal Assistant Day Pass'],
     ],
   };
 
   const howItWorks = [
     {
-      title: 'Paste Or Dictate Your Hand',
-      description: 'Input Hand History Text From Any Online Site Or Speak Your Live Casino Hand Details Into The Jarvis Voice Recorder.',
+      title: 'Add A Hand',
+      description: 'Upload A Hand History File Or Type A Live Hand In Plain English.',
     },
     {
-      title: 'Receive Instant Strategic Feedback',
-      description: 'Get Street-by-Street Decision Grades, Pot Odds Validations, Range Distributions, And Plain English Tactical Advice.',
+      title: 'Read The Review',
+      description: 'Step Through Each Street. Solved Spots Show A Grade And What The Mistake Cost.',
     },
     {
-      title: 'Plug Your Costliest Leaks',
-      description: 'Track Long-Term Trends On Your Player Dashboard And Eliminate Repeated Strategic Mistakes Before Your Next Session.',
+      title: 'Practice The Leak',
+      description: 'Open A Drill From The Mistakes That Keep Coming Back.',
     },
   ];
 
   const faqs = [
     {
-      question: 'How Does Jarvis AI Analyze Poker Hands?',
-      answer: 'Jarvis AI Cross-References Bet Sizes, Board Textures, And Position Against Pre-Computed Game Theory Optimal (GTO) Matrices, Rendering Findings In Plain English Explanations.',
+      question: 'How Does Jarvis Review A Poker Hand?',
+      answer: 'It Compares Each Of Your Decisions With Solved Spots On The Server. When The Hand Matches One, You See A Grade And The Cost In Big Blinds. When It Does Not, The Hand Stays Replay Only, So You Never Study A Made-Up Number.',
     },
     {
-      question: 'Can PokerBrain Find Leaks In My Play Automatically?',
-      answer: 'Yes. PokerBrain Audits Historical Decisions Over Time To Categorize Common Behavioral Leaks Including C-Bet Under-Bluffing, Loose River Calling, And Shallow Preflop Ranges.',
+      question: 'Can It Find Leaks In My Play?',
+      answer: 'Yes. Leak Finder Groups Repeated Mistakes From Your Recorded Hands And Training. Running An Audit Needs VIP Or A Personal Assistant Day Pass Paid In Diamonds.',
     },
     {
-      question: 'Is The AI Poker Coach Really Free?',
-      answer: 'Yes. Smarter.Poker Believes High-Quality Poker Training Should Be Accessible To Everyone, Providing Unlimited Coaching Reviews Without Subscription Fees.',
+      question: 'Is The AI Poker Coach Free?',
+      answer: 'Opening It, Replaying Hands And Using The Sandbox Are Free. Live Spot Analysis And Leak Audits Need VIP Or A Personal Assistant Day Pass Paid In Diamonds.',
     },
   ];
 
   return (
     <FeatureLanderLayout
-      title="PokerBrain & Jarvis AI Tactical Poker Coach"
-      metaTitle="PokerBrain & Jarvis AI Tactical Poker Coach | Smarter.Poker"
-      description="Free AI-Powered Poker Coach And Leak Detector. Plain English Hand Reviews, Street-by-Street Decision Analysis, And Solver Baselines With Jarvis AI."
+      title="Jarvis AI Poker Coach And Leak Finder"
+      metaTitle="Jarvis AI Poker Coach And Leak Finder | Smarter.Poker"
+      description="Review Finished Poker Hands Street By Street, Find The Mistakes That Keep Costing You, And Drill Them. Free To Open; Leak Audits Need VIP Or A Day Pass."
       canonical="/features/poker-ai-coach"
-      badgeText="100% Free AI Poker Coaching"
+      gaps={gaps}
+      badgeText="Free To Open"
       primaryCtaText="Open Jarvis AI Coach"
       primaryCtaHref="/hub/personal-assistant"
       secondaryCtaText="View Plain-Text Spec"

@@ -8,18 +8,19 @@
  * freely but this pops up on action attempts.
  * 
  * Design: Metallic card with two clickable panels:
- *   1. Gold: 150💎 All-Access Pass (all features, 24hrs)
- *   2. Blue: 25💎 Single Feature Access (24hrs)
+ *   1. Gold: All-Access Pass (all features, 24hrs)
+ *   2. Blue: Single Feature Access (24hrs)
+ *   Both prices come from the server with the gate's answer (`passes`).
  *   Bottom: "Want unlimited? GET VIP →" redirects to VIP membership
  * 
  * Both panels are fully clickable cards (no hover effects).
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
-import { useAvatar } from '../../contexts/AvatarContext';
 import useVIP from '../../hooks/useVIP';
+import useServerFeatureAccess, { GATE_STATUS } from '../../hooks/useServerFeatureAccess';
 import toast from '../../stores/toastStore';
 import { eventBus, EventType } from '../../engine/EventBus';
 import {
@@ -74,155 +75,121 @@ export function ActivePassCountdown({ expiresAt, label = "Pass" }) {
 // Pages call guardAction() before performing gated operations.
 // If user has access, the action runs. Otherwise, the popup shows.
 // ═══════════════════════════════════════════════════════════════════════════
-export function useFeatureGate(featureKey) {
-    const { user, isVip: contextIsVip, vipResolved, initializing } = useAvatar();
-    const userId = user?.id;
+export function useFeatureGate(featureKey, { enabled = true } = {}) {
+    // THE SERVER DECIDES (2026-12-22). This hook used to unlock from
+    // AvatarContext.isVip (which fell back to a value in localStorage when its
+    // request failed), from a `feature-access-changed` or `vip-status-changed`
+    // window event anybody can dispatch, and it let every action through while
+    // it was still loading. All three opened the gate with no server answer.
+    // `access.status` is now the only input: granted, denied, loading, unknown.
+    // enabled:false asks nothing (a closed dialog, a guest joining somebody
+    // else's stream). The gate then stays shut until it is enabled.
+    const access = useServerFeatureAccess(featureKey, { enabled });
+    const userId = access.userId;
+    const { status, recheck } = access;
 
-    const [hasAccess, setHasAccess] = useState(false);
-    const [accessData, setAccessData] = useState({ isVip: false, expiresAt: null, diamonds: 0 });
     const [showPopup, setShowPopup] = useState(false);
-    const [loading, setLoading] = useState(true);
 
-    // ═══════════════════════════════════════════════════════════════
-    // TRIPLE-FALLBACK VIP CHECK — never lock out a VIP user
-    // Memoized to prevent infinite useEffect re-triggers
-    // ═══════════════════════════════════════════════════════════════
-    // SECURITY (2026-08-05): the two former fallbacks here were both writable
-    // by the user — localStorage from devtools, and user_metadata via
-    // supabase.auth.updateUser({ data: { is_vip: true } }). Either one granted
-    // every gated feature with no server call. AvatarContext.isVip is the only
-    // server-verified signal, so it is now the only one that unlocks eagerly;
-    // the offline cache is consulted by checkFeatureAccess below, but only
-    // after every server path has failed (and it comes back `degraded: true`).
-    const isVipTriple = useMemo(() => contextIsVip === true, [contextIsVip]);
+    const hasAccess = status === GATE_STATUS.GRANTED;
+    const loading = status === GATE_STATUS.LOADING;
+    const unverified = status === GATE_STATUS.UNKNOWN;
 
-    useEffect(() => {
-        // `vipResolved === false` means the server has not answered yet. That is
-        // "unknown", not "not VIP" — hold the loading state instead of flashing
-        // a paywall at a paying member. (This is what the old localStorage seed
-        // was really for; it just paid for it with a free VIP switch.)
-        if (initializing || (user?.id && vipResolved === false)) {
-            setLoading(true);
-            return;
-        }
-
-        // VIP users ALWAYS have access — no exceptions
-        if (isVipTriple) {
-            setHasAccess(true);
-            setAccessData({ isVip: true, expiresAt: null, diamonds: 0 });
-            setLoading(false);
-            return;
-        }
-
-        // Non-VIP: check day pass
-        if (userId) {
-            checkFeatureAccess(userId, featureKey).then(result => {
-                setHasAccess(result.hasAccess);
-                setAccessData(result);
-                setLoading(false);
-            }).catch(() => {
-                setHasAccess(false);
-                setLoading(false);
-            });
-        } else {
-            setHasAccess(false);
-            setLoading(false);
-        }
-    }, [userId, featureKey, contextIsVip, vipResolved, initializing, isVipTriple]);
-
-    // ═══════════════════════════════════════════════════════════════
-    // BUS LISTENER: React to cross-component access changes in real time
-    // Handles: VIP granted mid-session, day pass purchased on another page
-    // ═══════════════════════════════════════════════════════════════
-    useEffect(() => {
-        if (typeof window === 'undefined') return;
-
-        const handleAccessChange = (e) => {
-            const detail = e.detail || {};
-            // If this feature or daily_unlock_all was just purchased, grant access
-            if (detail.featureKey === featureKey || detail.featureKey === 'daily_unlock_all') {
-                console.debug(`[useFeatureGate] 🚌 Access granted via bus for ${featureKey}`);
-                setHasAccess(true);
-            }
-        };
-
-        const handleVipChange = (e) => {
-            if (e.detail?.vipGranted !== false) {
-                console.debug(`[useFeatureGate] 🚌 VIP granted via bus - unlocking ${featureKey}`);
-                setHasAccess(true);
-            }
-        };
-
-        window.addEventListener('feature-access-changed', handleAccessChange);
-        window.addEventListener('vip-status-changed', handleVipChange);
-        return () => {
-            window.removeEventListener('feature-access-changed', handleAccessChange);
-            window.removeEventListener('vip-status-changed', handleVipChange);
-        };
-    }, [featureKey]);
-
-    // guardAction: wraps any function - if user has access, run it, else show popup
-    // OPTIMISTIC: During loading, VIP users (triple-fallback) always pass through.
-    // Non-VIP users during loading also pass to avoid false popups on first render.
+    // guardAction: run the action only on the server's yes.
+    //   granted            run it
+    //   denied             show the upgrade popup
+    //   loading / unknown  ask the server (again), then do one of the above.
+    //                      If it still cannot answer, the popup opens in its
+    //                      Try Again state: never a paywall, never a pass.
     const guardAction = useCallback((actionFn) => {
-        if (isVipTriple || hasAccess) {
+        if (hasAccess) {
             if (actionFn) actionFn();
             return true;
         }
-        // While still loading, don't flash a popup — let the action through
-        // so VIP users or users with day passes aren't blocked by slow init
-        if (loading) {
-            if (actionFn) actionFn();
-            return true;
+        if (status === GATE_STATUS.DENIED) {
+            setShowPopup(true);
+            return false;
         }
+        // Show "Checking Your Access" at once so the tap is acknowledged.
         setShowPopup(true);
+        recheck().then((next) => {
+            if (next.status === GATE_STATUS.GRANTED) {
+                setShowPopup(false);
+                if (actionFn) actionFn();
+            } else if (next.status === GATE_STATUS.LOADING) {
+                setShowPopup(false); // the gate is switched off (enabled:false)
+            }
+        });
         return false;
-    }, [hasAccess, isVipTriple, loading]);
+    }, [hasAccess, status, recheck]);
 
     const closePopup = useCallback(() => setShowPopup(false), []);
 
+    // The popup reports a purchase. That is a reason to ask the server again,
+    // not an answer: the gate opens when the server confirms the pass.
     const onAccessGranted = useCallback(() => {
-        setHasAccess(true);
         setShowPopup(false);
-    }, []);
+        recheck();
+    }, [recheck]);
+
+    const onRetry = useCallback(() => {
+        recheck().then((next) => {
+            if (next.status === GATE_STATUS.GRANTED) setShowPopup(false);
+        });
+    }, [recheck]);
 
     // The popup component, ready to render
-    const UpgradePopup = showPopup ? (
+    const UpgradePopup = showPopup && !hasAccess ? (
         <FeatureGatePopup
             userId={userId}
             featureKey={featureKey}
-            diamonds={accessData.diamonds}
+            diamonds={access.diamonds}
+            passes={access.passes}
             onClose={closePopup}
             onAccessGranted={onAccessGranted}
+            unverified={unverified || loading}
+            checking={loading}
+            onRetry={onRetry}
         />
     ) : null;
 
     return {
-        hasAccess: isVipTriple || hasAccess,
-        isVip: isVipTriple,
-        expiresAt: accessData?.expiresAt || null,
+        hasAccess,
+        isVip: access.isVip,
+        // The free first week: the features, without the membership.
+        isTrial: access.isTrial,
+        trialEndsAt: access.trialEndsAt || null,
+        expiresAt: access.expiresAt || null,
         loading,
+        // True when the server could not answer. Offer Try Again (`retry`).
+        unverified,
+        retry: recheck,
         guardAction,
         showUpgradePopup: () => setShowPopup(true),
         closePopup,
         UpgradePopup,
-        ActivePassCountdown: (!isVipTriple && accessData?.expiresAt) ? (
-            <ActivePassCountdown expiresAt={accessData.expiresAt} label={FEATURE_CONFIG[featureKey]?.label || 'Feature'} />
+        ActivePassCountdown: (!access.isVip && access.expiresAt) ? (
+            <ActivePassCountdown expiresAt={access.expiresAt} label={access.isTrial ? 'Free Week' : FEATURE_CONFIG[featureKey]?.label || 'Feature'} />
         ) : null,
     };
 }
 
+const PRICE_UNAVAILABLE = 'Passes Are Not Available Right Now. Please Try Again.';
+
 // ═══════════════════════════════════════════════════════════════════════════
 // FEATURE GATE POPUP COMPONENT — Metallic card design
 // ═══════════════════════════════════════════════════════════════════════════
-export default function FeatureGatePopup({ userId, featureKey, diamonds: initialDiamonds, onClose, onAccessGranted }) {
+export default function FeatureGatePopup({ userId, featureKey, diamonds: initialDiamonds, passes: initialPasses = null, onClose, onAccessGranted, unverified = false, checking = false, onRetry }) {
     const router = useRouter();
-    const config = FEATURE_CONFIG[featureKey] || { cost: 25, label: featureKey, durationHours: 24 };
-    const cost = config.cost;
+    const config = FEATURE_CONFIG[featureKey] || { label: featureKey, durationHours: 24 };
 
     const { isVip } = useVIP();
 
     const [diamonds, setDiamonds] = useState(initialDiamonds || 0);
+    // What the server charges. Until it says, no price is shown and nothing is sold.
+    const [fetchedPasses, setPasses] = useState(null);
+    const passes = fetchedPasses || initialPasses;
+    const cost = passes?.feature?.cost ?? null;
+    const allAccessCost = passes?.allAccess?.cost ?? null;
     const [isUnlocking, setIsUnlocking] = useState(false);
     const [isUnlockingAll, setIsUnlockingAll] = useState(false);
     const [error, setError] = useState(null);
@@ -267,7 +234,9 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
         const fetchAccess = async (retries = 1) => {
             try {
                 const result = await checkFeatureAccess(userId, featureKey);
+                if (result.unknown) return; // no answer is not a zero balance
                 setDiamonds(result.diamonds || 0);
+                if (result.passes) setPasses(result.passes);
                 if (result.hasAccess) {
                     // They already have access now (maybe purchased elsewhere)
                     onAccessGranted?.();
@@ -292,7 +261,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                 setDiamonds(newBal);
             } else {
                 checkFeatureAccess(userId, featureKey).then(result => {
-                    setDiamonds(result.diamonds || 0);
+                    if (!result.unknown) setDiamonds(result.diamonds || 0);
                 }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
             }
         };
@@ -304,17 +273,15 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
         };
     }, [userId, featureKey]);
 
-    // Purchase single feature access (25💎)
+    // Purchase single feature access
     const handleUnlockSingle = async () => {
         if (!userId) { setError('Please log in first'); return; }
+        if (cost === null) { setError(PRICE_UNAVAILABLE); return; }
         setIsUnlocking(true);
         setError(null);
 
         try {
-            const result = await purchaseFeatureAccess(
-                userId, featureKey, cost, config.durationHours,
-                `${config.label} - ${config.durationHours} Hour Access`
-            );
+            const result = await purchaseFeatureAccess(userId, featureKey);
 
             if (result.success) {
                 setSuccess(true);
@@ -332,6 +299,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                 }, 1200);
             } else {
                 setError(result.error);
+                if (result.alreadyHasAccess) onAccessGranted?.();
             }
         } catch (err) {
             console.warn('[FeatureGatePopup] Purchase single failed:', err);
@@ -340,9 +308,10 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
         setIsUnlocking(false);
     };
 
-    // Purchase daily all-access pass (150💎)
+    // Purchase daily all-access pass
     const handleUnlockAll = async () => {
         if (!userId) { setError('Please log in first'); return; }
+        if (allAccessCost === null) { setError(PRICE_UNAVAILABLE); return; }
         setIsUnlockingAll(true);
         setError(null);
 
@@ -365,6 +334,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                 }, 1200);
             } else {
                 setError(result.error);
+                if (result.alreadyHasAccess) onAccessGranted?.();
             }
         } catch (err) {
             console.warn('[FeatureGatePopup] Purchase all-access failed:', err);
@@ -465,6 +435,41 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                         </div>
                     )}
 
+                    {/* Try Again: the server could not confirm access. This is
+                        neither a paywall nor a pass, so nothing is sold here. */}
+                    {unverified && !success && (
+                        <div data-gate-state="unverified" style={{
+                            position: 'absolute', inset: 0, zIndex: 9,
+                            background: 'rgba(10,15,20,0.97)',
+                            display: 'flex', flexDirection: 'column',
+                            alignItems: 'center', justifyContent: 'center', gap: 14,
+                            padding: 24, textAlign: 'center',
+                        }}>
+                            <span style={{
+                                fontFamily: "'Rajdhani', sans-serif", fontSize: 18,
+                                fontWeight: 700, letterSpacing: '0.08em', color: '#e8eaed',
+                            }}>{checking ? 'Checking Your Access' : 'We Could Not Confirm Your Access'}</span>
+                            <span style={{ fontSize: 13, lineHeight: 1.5, color: 'rgba(255,255,255,0.65)' }}>
+                                {checking
+                                    ? 'One Moment.'
+                                    : 'Your Membership And Passes Are Safe. Nothing Was Charged. Please Try Again.'}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => onRetry?.()}
+                                disabled={checking}
+                                style={{
+                                    minHeight: 44, padding: '0 28px', borderRadius: 22,
+                                    background: 'linear-gradient(180deg, #3b8bf0 0%, #2374e1 100%)',
+                                    border: '1px solid rgba(255,255,255,0.25)',
+                                    color: '#fff', fontFamily: "'Rajdhani', sans-serif",
+                                    fontSize: 15, fontWeight: 700, letterSpacing: '0.1em',
+                                    cursor: checking ? 'default' : 'pointer', opacity: checking ? 0.6 : 1,
+                                }}
+                            >Try Again</button>
+                        </div>
+                    )}
+
                     <div style={{ padding: '20px 16px 16px' }}>
                         {/* ═══ GOLD BOX: ALL-ACCESS PASS ═══ */}
                         <div
@@ -472,7 +477,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                             role="button"
                             tabIndex={isUnlockingAll || isUnlocking || success ? -1 : 0}
                             aria-disabled={isUnlockingAll || isUnlocking || success}
-                            aria-label="Unlock all premium features for 150 diamonds"
+                            aria-label={`Unlock all premium features for ${allAccessCost ?? '--'} diamonds`}
                             onKeyDown={(event) => {
                                 if ((event.key === 'Enter' || event.key === ' ') && !isUnlockingAll && !isUnlocking && !success) {
                                     event.preventDefault();
@@ -525,7 +530,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                                     fontSize: 32, fontWeight: 900,
                                     background: 'linear-gradient(180deg, #ffffff 0%, #ffd700 100%)',
                                     WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-                                }}>150</span>
+                                }}>{allAccessCost ?? '--'}</span>
                                 <span style={{
                                     fontSize: 12, fontWeight: 600,
                                     color: 'rgba(255,255,255,0.5)', letterSpacing: '0.08em',
@@ -564,7 +569,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                             role="button"
                             tabIndex={isUnlocking || isUnlockingAll || success ? -1 : 0}
                             aria-disabled={isUnlocking || isUnlockingAll || success}
-                            aria-label={`Unlock ${config.label} for ${cost} diamonds`}
+                            aria-label={`Unlock ${config.label} for ${cost ?? '--'} diamonds`}
                             onKeyDown={(event) => {
                                 if ((event.key === 'Enter' || event.key === ' ') && !isUnlocking && !isUnlockingAll && !success) {
                                     event.preventDefault();
@@ -603,7 +608,7 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
                                     fontSize: 32, fontWeight: 900,
                                     background: 'linear-gradient(180deg, #ffffff 0%, #2374e1 100%)',
                                     WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-                                }}>{cost}</span>
+                                }}>{cost ?? '--'}</span>
                                 <span style={{
                                     fontSize: 12, fontWeight: 600,
                                     color: 'rgba(255,255,255,0.5)', letterSpacing: '0.08em',

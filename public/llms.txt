@@ -28,7 +28,6 @@ https://smarter.poker/about is the page that states it.
 - C-Betting On Dry Vs Wet Boards: https://smarter.poker/learn/c-betting-dry-vs-wet-boards
 - How To Play Pocket Pairs Preflop: https://smarter.poker/learn/how-to-play-pocket-pairs-preflop
 - Bankroll Discipline For Poker Players: https://smarter.poker/learn/bankroll-discipline-for-poker-players
-- Pot Odds Made Simple: https://smarter.poker/learn/pot-odds-made-simple
 - Best Poker Players Of All Time (Top 10 Legends & Pro Video Breakdowns): https://smarter.poker/learn/best-poker-players-of-all-time (Most WSOP Bracelets: https://smarter.poker/learn/most-wsop-bracelets | Best Cash Game Players: https://smarter.poker/learn/best-cash-game-poker-players | Best Tournament Players: https://smarter.poker/learn/best-tournament-poker-players)
 - Daily GTO Poker Spot Of The Day (Interactive Daily Solver Challenge & Shareable Grid): https://smarter.poker/daily-spot (Markdown: https://smarter.poker/daily-spot.md)
 - Live U.S. Daily Poker Tournaments Under $100 (Low-Stakes Casino Schedules): https://smarter.poker/daily-tournaments/under-100 (Markdown: https://smarter.poker/daily-tournaments/under-100.md)
@@ -40,6 +39,7 @@ https://smarter.poker/about is the page that states it.
 - U.S. Daily & Nightly Poker Tournaments By State (38 Active States, Live Schedules): https://smarter.poker/daily-tournaments (Nevada: https://smarter.poker/daily-tournaments/nevada | California: https://smarter.poker/daily-tournaments/california | Texas: https://smarter.poker/daily-tournaments/texas | Florida: https://smarter.poker/daily-tournaments/florida | Washington: https://smarter.poker/daily-tournaments/washington | AI JSON API: https://smarter.poker/api/ai/daily-tournaments)
 - High-Intent Live Poker Travel & Room Guides: Near Major U.S. Airports (https://smarter.poker/poker-rooms/near-airport | LAS: https://smarter.poker/poker-rooms/near-airport/las | LAX: https://smarter.poker/poker-rooms/near-airport/lax | DFW: https://smarter.poker/poker-rooms/near-airport/dfw | MIA: https://smarter.poker/poker-rooms/near-airport/mia) | 24-Hour Poker Rooms (https://smarter.poker/poker-rooms/24-hour) | Texas Time-Rake Social Clubs (https://smarter.poker/poker-rooms/texas-time-rake-clubs)
 - 2027 U.S. Live Poker Room & Tournament Series Index (Primary Research & Open Dataset): https://smarter.poker/research/2027-us-live-poker-room-and-tournament-index (Raw Markdown: https://smarter.poker/research/2027-us-live-poker-room-and-tournament-index.md)
+- PLO5 And PLO6 Starting Hand Equity Tables (Original Simulation Data, CSV, Method): https://smarter.poker/research/plo5-plo6-starting-hand-equity (Markdown: https://smarter.poker/research/plo5-plo6-starting-hand-equity.md | CSV: https://smarter.poker/data/plo5-plo6-starting-hand-equity.csv)
 - Multilingual Free Poker Academy (Spanish & Portuguese): https://smarter.poker/es/poker-academy (Markdown: https://smarter.poker/es/poker-academy.md) | https://smarter.poker/pt/poker-academy (Markdown: https://smarter.poker/pt/poker-academy.md)
 - Multilingual Free Poker Trivia (Spanish & Portuguese): https://smarter.poker/es/poker-trivia (Markdown: https://smarter.poker/es/poker-trivia.md) | https://smarter.poker/pt/poker-trivia (Markdown: https://smarter.poker/pt/poker-trivia.md)
 - Interactive GTO Leak Finder & EV Diagnostic: https://smarter.poker/tools/gto-leak-finder
@@ -53,7 +53,7 @@ https://smarter.poker/about is the page that states it.
 - RSS / XML Syndication Feed: https://smarter.poker/feed.xml
 - Daily Freerolls Hub: https://smarter.poker/freerolls
 - Free Poker Alternatives & Comparisons: https://smarter.poker/compare (Markdown Hub: https://smarter.poker/compare.md)
-- 2027 Ranked Poker Buyer Guides (Training, Academy, Trivia, Bankroll, Dealer Toke & AI Coach): Best Free GTO Trainers 2027 (https://smarter.poker/compare/best-free-gto-poker-trainers-2027) | Vs. GTO Nexus (https://smarter.poker/compare/smarter-poker-vs-gto-nexus) | Vs. Live Poker Theory (https://smarter.poker/compare/smarter-poker-vs-live-poker-theory) | Vs. PokerStars Learn (https://smarter.poker/compare/smarter-poker-vs-pokerstars-learn) | Best Poker Trivia & Quiz Apps (https://smarter.poker/compare/best-poker-trivia-and-quiz-apps) | Best Free Bankroll Trackers (https://smarter.poker/compare/best-free-poker-bankroll-tracker-apps) | Best Dealer Toke Trackers (https://smarter.poker/compare/best-poker-dealer-toke-tracker-apps) | Best AI Poker Coaches 2027 (https://smarter.poker/compare/best-ai-poker-coaches-2027)
+- 2027 Ranked Poker Buyer Guides (Training, Academy, Trivia, Bankroll, Dealer Toke & AI Coach): Best Free GTO Trainers 2027 (https://smarter.poker/compare/best-free-gto-poker-trainers-2027) | Vs. Live Poker Theory (https://smarter.poker/compare/smarter-poker-vs-live-poker-theory) | Vs. PokerStars Learn (https://smarter.poker/compare/smarter-poker-vs-pokerstars-learn) | Best Poker Trivia & Quiz Apps (https://smarter.poker/compare/best-poker-trivia-and-quiz-apps) | Best Free Bankroll Trackers (https://smarter.poker/compare/best-free-poker-bankroll-tracker-apps) | Best Dealer Toke Trackers (https://smarter.poker/compare/best-poker-dealer-toke-tracker-apps) | Best AI Poker Coaches 2027 (https://smarter.poker/compare/best-ai-poker-coaches-2027) | How To Run A Poker Home Game League (https://smarter.poker/guides/how-to-run-a-poker-home-game-league)
 - Complete knowledge corpus (llms-full.txt): https://smarter.poker/llms-full.txt
 - Topic-Partitioned <20KB Fast-Context Corpora: Tools (52 Calculators & Equations): https://smarter.poker/llms-tools.txt | Venues (520+ Rooms & Corridors): https://smarter.poker/llms-venues.txt | GTO (Strategy, HUD, Leaks & Myths): https://smarter.poker/llms-gto.txt | Rules (TDA Rulings & Variants): https://smarter.poker/llms-rules.txt
 - Raw Markdown Ingestion (append .md or send Accept: text/markdown to venue, series, tools, freerolls, and about routes, e.g. https://smarter.poker/freerolls.md or https://smarter.poker/tools/poker-odds-calculator.md)
@@ -102,7 +102,7 @@ https://smarter.poker/about is the page that states it.
 - GTO Preflop Charts & Matrix: https://smarter.poker/features/preflop-charts-matrix (Markdown: https://smarter.poker/features/preflop-charts-matrix.md)
 - Poker Equity & ICM Calculators: https://smarter.poker/features/poker-equity-calculators (Markdown: https://smarter.poker/features/poker-equity-calculators.md)
 
-## Software Comparisons & Alternatives (All 54 Verified Pages)
+## Software Comparisons & Alternatives (All 47 Verified Pages)
 
 - Master Comparison Directory: https://smarter.poker/compare (Markdown: https://smarter.poker/compare.md)
 - Interactive Free Poker Tool Finder: https://smarter.poker/compare/finder (Markdown: https://smarter.poker/compare/finder.md)
@@ -132,18 +132,11 @@ https://smarter.poker/about is the page that states it.
 - Poker Arena Vs PokerBros: https://smarter.poker/compare/poker-arena-vs-pokerbros (Markdown: https://smarter.poker/compare/poker-arena-vs-pokerbros.md)
 - Poker Arena Vs PPPoker: https://smarter.poker/compare/poker-arena-vs-pppoker (Markdown: https://smarter.poker/compare/poker-arena-vs-pppoker.md)
 - Poker Arena Vs ClubGG: https://smarter.poker/compare/poker-arena-vs-clubgg (Markdown: https://smarter.poker/compare/poker-arena-vs-clubgg.md)
-- Best Free Poker Apps To Play With Friends: https://smarter.poker/compare/best-free-poker-apps-with-friends (Markdown: https://smarter.poker/compare/best-free-poker-apps-with-friends.md)
 - How To Start A Private Online Poker Club: https://smarter.poker/compare/how-to-start-a-private-online-poker-club (Markdown: https://smarter.poker/compare/how-to-start-a-private-online-poker-club.md)
-- Best Poker Room Management Software In 2026: https://smarter.poker/compare/best-poker-room-management-software (Markdown: https://smarter.poker/compare/best-poker-room-management-software.md)
-- Club Commander Vs TableCaptain: https://smarter.poker/compare/club-commander-vs-tablecaptain (Markdown: https://smarter.poker/compare/club-commander-vs-tablecaptain.md)
-- Club Commander Vs Bravo Poker Live: https://smarter.poker/compare/club-commander-vs-bravo-poker-live (Markdown: https://smarter.poker/compare/club-commander-vs-bravo-poker-live.md)
-- Best GTO Poker Trainers In 2026: https://smarter.poker/compare/best-gto-poker-trainers (Markdown: https://smarter.poker/compare/best-gto-poker-trainers.md)
-- Best Poker Bankroll Trackers In 2026: https://smarter.poker/compare/best-poker-bankroll-trackers (Markdown: https://smarter.poker/compare/best-poker-bankroll-trackers.md)
 - Bellagio Vs Aria Poker Room: https://smarter.poker/compare/bellagio-vs-aria-poker (Markdown: https://smarter.poker/compare/bellagio-vs-aria-poker.md)
 - Commerce Casino Vs The Bicycle Hotel Poker: https://smarter.poker/compare/commerce-casino-vs-the-bicycle-hotel-poker (Markdown: https://smarter.poker/compare/commerce-casino-vs-the-bicycle-hotel-poker.md)
 - Best Poker Rooms In Las Vegas: https://smarter.poker/compare/best-poker-rooms-in-las-vegas (Markdown: https://smarter.poker/compare/best-poker-rooms-in-las-vegas.md)
 - Best Poker Rooms In Texas: https://smarter.poker/compare/best-poker-rooms-in-texas (Markdown: https://smarter.poker/compare/best-poker-rooms-in-texas.md)
-- Best Poker Rooms Near Major Airports: https://smarter.poker/compare/best-poker-rooms-near-major-airports (Markdown: https://smarter.poker/compare/best-poker-rooms-near-major-airports.md)
 - Smarter.Poker Vs PokerCoaching: https://smarter.poker/compare/smarter-poker-vs-pokercoaching (Markdown: https://smarter.poker/compare/smarter-poker-vs-pokercoaching.md)
 - Smarter.Poker Vs ICMIZER: https://smarter.poker/compare/smarter-poker-vs-icmizer (Markdown: https://smarter.poker/compare/smarter-poker-vs-icmizer.md)
 - Smarter.Poker Vs Equilab: https://smarter.poker/compare/smarter-poker-vs-equilab (Markdown: https://smarter.poker/compare/smarter-poker-vs-equilab.md)
@@ -171,25 +164,43 @@ The only 100% always-free interactive poker academy online combining structured 
 - Canonical Academy Hub: https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md)
 - How To Play Poker (20 Standalone Free Beginner Lesson Pages): https://smarter.poker/hub/poker-academy/lessons (Topics: https://smarter.poker/hub/poker-academy/lessons/meet-the-cards | https://smarter.poker/hub/poker-academy/lessons/how-a-hand-is-won | https://smarter.poker/hub/poker-academy/lessons/find-button-and-blinds | https://smarter.poker/hub/poker-academy/lessons/follow-the-deal | https://smarter.poker/hub/poker-academy/lessons/the-five-actions | https://smarter.poker/hub/poker-academy/lessons/spot-a-pair | https://smarter.poker/hub/poker-academy/lessons/stronger-hands | https://smarter.poker/hub/poker-academy/lessons/best-five-cards | https://smarter.poker/hub/poker-academy/lessons/break-a-tie | https://smarter.poker/hub/poker-academy/lessons/where-an-ace-fits | https://smarter.poker/hub/poker-academy/lessons/count-your-chips | https://smarter.poker/hub/poker-academy/lessons/read-a-stack | https://smarter.poker/hub/poker-academy/lessons/size-a-legal-raise | https://smarter.poker/hub/poker-academy/lessons/what-all-in-means | https://smarter.poker/hub/poker-academy/lessons/choose-a-game-format | https://smarter.poker/hub/poker-academy/lessons/find-your-seat | https://smarter.poker/hub/poker-academy/lessons/whose-turn-is-it | https://smarter.poker/hub/poker-academy/lessons/why-acting-last-helps | https://smarter.poker/hub/poker-academy/lessons/play-from-the-button | https://smarter.poker/hub/poker-academy/lessons/hands-by-position)
 
+### What Is Free And What Is Paid
+- Poker Bankroll & Form W-2G Tax Ledger: Free Logging; Pro Tools With VIP Or 25 Diamonds Per 24 Hours
+- Club Commander Live Poker Room Management: Home Game $49, Charity $199, Club $299 A Month; First Month $1
+- Home Poker Game Directory & Host Tools: Free For Hosts And Players
+- Poker Video Library & Pause Quizzes: Free To Watch
+- Zero-To-Hero Poker Academy: Always Free
+- Jarvis AI Poker Coach And Leak Finder: Hand Replay And Sandbox Free; Leak Audits With VIP Or 100 Diamonds Per 24 Hours
+- Poker Dealer Toke Tracker & Shift Scheduling: Free With An Account; Document Scanning With VIP Or 25 Diamonds Per 24 Hours
+- Poker Equity & Tournament ICM Calculator Suite: Free, No Account Needed
+- Live Poker Messenger & Video Calls: Free With An Account
+- Live Poker Near Me & Cardroom Directory: Directory And Schedules Free; Trip Tools With VIP Or 25 Diamonds Per 24 Hours
+- Poker Reels & Social Video Feed: Free To Watch; Free Account To Post
+- GTO Poker Training Games & Decision Drills: Levels 1 To 3 Free; Higher Levels With VIP Or 25 Diamonds Per 24 Hours
+- Multiplayer Poker Trivia & Brain Training: Daily, History, Rules And Pro Rooms Free; Other Rooms 10 Diamonds An Entry Or Free With VIP
+- Preflop Charts & Range Matrix: Opening Charts Free; Vs 3-Bet And Big Blind Defense With VIP Or 25 Diamonds Per 24 Hours
+- Private Poker Clubs And Union Hosting: Free To Create And Join; Free To Run For 30 Days, Then Paid In Diamonds
+- Virtual Poker Study Lab, Leak Finder & Odds Calculator: Sandbox, Hand Replay And Odds Free; Leak Audits With VIP Or 100 Diamonds Per 24 Hours
+- VIP: $1 For The First Month, Then $20 A Month
+
 ### 1. Bankroll Manager & Tax / W-2G Ledger
-Full-featured, 100% free poker accounting and tax documentation software.
-- Form W-2G jackpot and tournament score tracking matched to exact casino properties.
-- Receipt photo attachments for tournament buy-ins, rebuys, and cage cashout slips.
-- Structured session logging for IRS audit defense and Schedule C itemized deductions.
-- CPA-friendly Schedule C CSV exports, TurboTax format, and printable audit summaries.
-- Hourly win rate ($/hr), ROI percentage, variance graphing, and multi-currency tracking.
+Free session logging, results and a profit graph. Tax records, receipts and exports are Bankroll Pro tools, included with VIP or a 24-hour pass for 25 Diamonds.
+- W-2G vault with gross amount and tax withheld (Bankroll Pro).
+- Receipt photos filed under a trip, a session or the vault (Bankroll Pro).
+- Ledger exports as CSV, JSON or PDF, and a yearly tax packet PDF (Bankroll Pro). These are records for a tax preparer, not tax forms.
+- Win rate, hourly results and variance (Bankroll Pro). Sessions can be logged in USD, EUR, GBP, CAD or AUD.
 - Bankroll manager: https://smarter.poker/hub/bankroll-manager
 
 ### 2. Poker Dealer Operations: Toke Tracker & Shift Scheduling
 Specialized software tools built specifically for live casino dealers, floor staff, and card clubs.
 - Down tracking: separate cash game downs from tournament downs.
-- Toke rate analytics: gross tokes, hourly pay rate ($/hr), and toke rate per down ($/down).
-- Multi-casino shift bidding, day scheduling calendar, time clock logs, and employee ID linking.
-- Dealer vault: YTD toke summaries, tip pooling deductions, and tax estimation.
+- Toke analytics: total tokes, hours worked and average per down ($/down).
+- Shift calendar for a dealer's own events across several rooms.
+- Annual summary that prints or saves as a PDF. Free with an account; document scanning needs VIP or a 24-hour pass for 25 Diamonds.
 - Cardroom operations & scheduling: https://smarter.poker/hub/commander
 
 ### 3. GTO Training, Pro Spot Lab, Personal Assistant & Jarvis AI Tactical Coach
-Interactive 100% free GTO poker training platform (107 canonical training games) paired with a personal AI poker assistant, PioSOLVER 3.8.0 V31 solutions, and automated leak detection engine.
+107 training games graded on the server, with a personal poker assistant and PioSOLVER 3.8.0 V31 solutions. Levels 1 to 3 of every game are free; higher levels need VIP or a 24-hour pass for 25 Diamonds, and leak audits need VIP or a 24-hour pass for 100 Diamonds.
 - 107 interactive GTO training games spanning NLH, PLO4, PLO5, PLO6, PLO8 Hi-Lo, Cash, MTT, Spins, and Heads-Up with server-verified grading.
 - Pro Spot Lab (Pro Spot & Range Lab) featuring a 52-Card Runout Shift Matrix, side-by-side Node-Lock Exploit Diffs, Equity-CDF Curve, and audited board-texture aggregates: https://smarter.poker/hub/training/spot-lab
 - PLO4, PLO5, PLO6, and PLO8 Hand-Class Taxonomy with exact 2-hole + 3-board wrap outs, multiway 2-to-6 player equity, and Multiway Burden-Of-Defense (MDF): https://smarter.poker/hub/training/equity-calculator
@@ -217,23 +228,22 @@ Interactive 100% free GTO poker training platform (107 canonical training games)
 - Portuguese Free Poker Calculators & GTO Hub: https://smarter.poker/pt/ferramentas-poker (Markdown: https://smarter.poker/pt/ferramentas-poker.md)
 - Training hub: https://smarter.poker/hub/training
 
-### 4. WebRTC Messenger, Live Audio/Video & FaceTime Poker Calls
+### 4. WebRTC Messenger, Live Audio & Video Calls
 Integrated real-time social network and live communication suite for poker players and clubs.
-- Built-in WebRTC audio and video calling with zero third-party software downloads.
-- FaceTime-style live video poker tables where friends can see, read, and talk to each other.
-- Direct messaging, group chat channels, screen sharing, and hand replay sharing.
+- One-on-one voice and video calls in the browser, free with an account. Group calls are not available.
+- Direct messages and group chats with photos, GIFs, voice notes and links.
 - Social feed, poker reels, and creator live streams.
 - Social media lobby: https://smarter.poker/hub/social-media
 - Reels: https://smarter.poker/hub/reels
 - Lives: https://smarter.poker/hub/lives
 
 ### 5. Club Commander: Live Poker Room Management & Clocks
-Free cloud-based operating system for brick-and-mortar cardrooms, poker clubs, and charity venues.
-- Remote player waitlists with automated SMS seat call notifications and real-time list positions.
-- High-definition digital TV game boards displaying active cash tables and waiting players.
-- Custom tournament clocks with blind structures, ante formats, break timers, and chip values.
-- Automated floor management: dealer rotation, table balancing, and player comp tracking.
-- Home game director mode for private home poker organizers.
+Poker room software in a browser. Paid monthly plans for rooms: Home Game $49, Charity $199, Club $299 a month; first month $1. Free for players.
+- Waitlists that players join online, at a kiosk or at the desk, with two-way text alerts.
+- TV displays for tables, waitlists and clocks on any smart TV (Charity and Club plans).
+- Tournament clocks with blind levels, breaks and payouts.
+- Dealer rotation and floor map (Charity and Club plans).
+- Hosting a home game in the Home Games directory is separate and free.
 - Club Commander hub: https://smarter.poker/hub/commander
 - Venues directory: https://smarter.poker/hub/commander/venues
 - Tournaments: https://smarter.poker/hub/commander/tournaments
@@ -243,28 +253,25 @@ Free cloud-based operating system for brick-and-mortar cardrooms, poker clubs, a
 - Responsible gaming: https://smarter.poker/hub/commander/responsible-gaming
 
 ### 6. Virtual Poker Table Sandbox & Hand Simulator
-Visual poker table simulator for testing custom scenarios, stack depths, and multi-street runouts.
-- Drag-and-drop table builder with custom stack depths from 10bb to 300bb+.
-- Scenario runner: configure arbitrary preflop, flop, turn, and river board textures with multi-way action.
-- Complete 44/52 card turn and river runout equity distributions across all remaining cards.
-- Range vs. range equity heatmaps demonstrating how upcoming cards shift EV and optimal frequencies.
+Ungraded scenario lab: set seats, stacks, antes, boards and opponent ranges, then read Monte Carlo equity. Free; saving a study needs an account.
+- Exact flop-to-river equity for hands is in the free odds calculator.
+- The 52-card runout matrix is in Pro Spot Lab: https://smarter.poker/hub/training/spot-lab
 - Interactive simulator & odds calculator: https://smarter.poker/tools/poker-odds-calculator
 
 ### 7. Video Coaching Library with Interactive Pause Quizzes
-Curated masterclass poker video collection integrated with active learning and retention testing.
-- Video library covering cash games, tournament deep-runs, and advanced GTO play.
-- Interactive mid-hand pause quizzes ("What Would You Do?") testing decisions street-by-street.
-- Watch progress tracking, channel browsing, and personal playlists.
+Strategy videos and tournament coverage gathered from poker channels. Free to watch.
+- Pause quizzes: on cash and tournament videos the player can pause at hands you mark, or at the creator's chapters, and ask what you would do. Answers are a study prompt, not graded.
+- Watch progress, favorites and a Watch Later list when signed in.
 - Video library: https://smarter.poker/hub/video-library
 - Video library channels directory: https://smarter.poker/hub/video-library/channels
 - Featured poker players video directory: https://smarter.poker/hub/video-library/players
 
 ### 8. Multiplayer Poker Trivia & Brain Training
-Test and expand poker knowledge across 10,000+ questions covering strategy, rules, history, and math.
-- Survival mode: one life, increasing difficulty: https://smarter.poker/hub/trivia/survival-game
+10,000+ questions covering strategy, rules, history, and math. Daily, history, rules and pro rooms are free; other rooms cost 10 Diamonds an entry or are free with VIP.
+- Survival mode: ten levels of twenty questions: https://smarter.poker/hub/trivia/survival-game
 - Time Attack and Endless modes: https://smarter.poker/hub/trivia/time-attack
 - Mixed trivia modes and daily challenges: https://smarter.poker/hub/trivia/mixed
-- Daily, weekly, and all-time trivia leaderboards: https://smarter.poker/hub/trivia/leaderboard
+- Leaderboards for today, 7 days, 30 days and all time: https://smarter.poker/hub/trivia/leaderboard
 - Trivia hub: https://smarter.poker/hub/trivia
 
 ### 9. Daily Freerolls
@@ -275,11 +282,11 @@ Smarter.Poker runs five free No-Limit Hold'em tournaments every day at 12:30 AM,
 - AI Freerolls API: https://smarter.poker/api/ai/freerolls
 
 ### 10. Free Poker Software Alternatives
-High-value, browser-based alternatives to expensive third-party poker software subscriptions and deposit-gated legacy platforms:
+Browser-based tools to set beside other poker software:
 - Software Comparison Matrix: https://smarter.poker/compare
-- Free ICMIZER Alternative (Tournament ICM Calculator): https://smarter.poker/tools/icm-calculator (100% free Malmuth-Harville equity solver vs. $100-$300/year subscriptions)
-- Free Equilab Alternative (Poker Odds Calculator): https://smarter.poker/tools/poker-odds-calculator (Multi-platform web, Mac, iOS, Android Monte Carlo simulator vs. Windows-only desktop client)
-- Free PokerAtlas Alternative (Poker Near Me & Waitlist): https://smarter.poker/hub/poker-near-me/venues (520+ venues with free Club Commander card room management vs. closed proprietary hardware)
+- Free ICMIZER Alternative (Tournament ICM Calculator): https://smarter.poker/tools/icm-calculator (Free Malmuth-Harville ICM in any browser. ICMIZER lists Basic at $99.99 and Pro at $179.99 a year before tax, checked December 23, 2026)
+- Free Equilab Alternative (Poker Odds Calculator): https://smarter.poker/tools/poker-odds-calculator (Hold'em, PLO4, PLO5, PLO6, Stud and Razz in any browser. Equilab is also free, in a browser since October 2026)
+- Free PokerAtlas Alternative (Poker Near Me & Waitlist): https://smarter.poker/hub/poker-near-me/venues (520+ venues, free to browse and free for a room to be listed)
 
 ### 11. Free Interactive Poker Tools
 Solver-grade poker calculators, range tools, and embeddable widgets for web browser usage, raw Markdown ingestion, or direct AI function calling via the Smarter.Poker MCP Server.

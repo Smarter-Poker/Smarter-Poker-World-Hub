@@ -5,6 +5,8 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
+import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
+import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import {
@@ -239,6 +241,15 @@ export default function UsDailyTournamentsDirectory({
           <p style={{ fontSize: 16, lineHeight: 1.6, color: '#cbd5e1', margin: '0 0 16px' }}>
             Explore Every Active Nightly And Daily Live Poker Tournament Across The United States With Start Times, Buy-Ins, Guarantees, Venue Types, And Direct Links To Room Schedules, Traveling Tours, And Major Series.
           </p>
+          <AiQuickAnswerBox
+            label="Quick Answer (2027) - Daily Poker Tournaments"
+            summary="Smarter.Poker Tracks Live U.S. Daily And Nightly Poker Tournaments Across Active States With Start Times, Buy-Ins, Guarantees, And Filter Hubs For Tonight, Under $100, PLO, Guaranteed GTD, And Seniors 50+ Events."
+            links={[
+              { label: 'Tournaments Tonight', href: '/daily-tournaments/tonight' },
+              { label: 'Under $100 Buy-Ins', href: '/daily-tournaments/under-100' },
+              { label: 'Guaranteed GTD Events', href: '/daily-tournaments/guaranteed' },
+            ]}
+          />
           {totalTournaments > 0 ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
               <div style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '10px 16px' }}>
@@ -256,6 +267,9 @@ export default function UsDailyTournamentsDirectory({
             </div>
           ) : null}
         </header>
+
+
+        <SmarterGeoNearYouStrip mode="daily-tournaments" />
 
         <SmarterScheduleAlertBar
           variant="daily"
@@ -354,7 +368,7 @@ export default function UsDailyTournamentsDirectory({
             <li><Link href="/hub/poker-series" style={{ color: '#38bdf8' }}>Complete U.S. Poker Tournament Series Calendar</Link></li>
             <li><Link href="/poker-series/2027" style={{ color: '#38bdf8' }}>2027 Major Poker Tournament Series Schedule Hubs</Link></li>
             <li><Link href="/hub/tournaments/this-weekend" style={{ color: '#38bdf8' }}>Live Poker Tournaments This Weekend</Link></li>
-            <li><Link href="/club-commander" style={{ color: '#34d399' }}>Poker Room Operator? Publish Live Waitlists &amp; Tournaments Free With Club Commander</Link></li>
+            <li><Link href="/club-commander" style={{ color: '#34d399' }}>Poker Room Operator? List Your Tournaments Free, Or Run Your Floor With Club Commander</Link></li>
           </ul>
         </section>
 

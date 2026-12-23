@@ -520,7 +520,7 @@ export default function ChopCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Final Table ICM Chops & Track MTT Scores Free"
-              description="Log Tournament Cashes In Bankroll Manager, Save Deal Splits, And Unlock 107 Free GTO Games."
+              description="Log Tournament Cashes In Bankroll Manager, Save Deal Splits, And Try 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/chop-calculator&src=chop-calc"
               secondaryLabel="Sign In"
