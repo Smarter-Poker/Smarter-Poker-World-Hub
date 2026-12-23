@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SEOHead from './SEOHead';
 import UniversalHeader from '../ui/UniversalHeader';
 import SmarterAccountUnlockGate from './SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
 
 const SITE = 'https://smarter.poker';
 
@@ -155,6 +156,12 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
           </div>
         </header>
 
+        <SmarterScheduleAlertBar
+          variant="compare"
+          label={guide.title}
+          redirectPath={guide.canonical}
+        />
+
         <section aria-labelledby="ranked-options-heading" style={{ marginBottom: 26 }}>
           <h2 id="ranked-options-heading" style={{ fontSize: 22, color: '#f8fafc', margin: '0 0 14px' }}>
             Ranked 2027 Platform Breakdown
@@ -260,7 +267,12 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
           </div>
         </section>
 
-        {unlockGateSlot || <SmarterAccountUnlockGate surface={`ai-fanout-${guide.slug}`} />}
+        {unlockGateSlot || (
+          <SmarterAccountUnlockGate
+            context={`ai-fanout-${guide.slug}`}
+            redirectPath={guide.canonical}
+          />
+        )}
       </main>
     </div>
   );
