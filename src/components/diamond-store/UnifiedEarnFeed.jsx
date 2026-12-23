@@ -2,23 +2,38 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getAuthUser, getFreshAccessToken } from '../../lib/authUtils';
 import FeaturedSurveyCard from '../player-survey/FeaturedSurveyCard';
 import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
+import { usePersistedState } from '../../hooks/usePersistedState';
+import { handleSearchInputEscape } from '../../lib/searchInputHardening.mjs';
+import TournamentStyleOfferCard from './TournamentStyleOfferCard';
 import {
+  DEVICE_FILTERS,
+  DURATION_BUCKETS,
+  FEED_FAVORITES_KEY,
   FEED_PATH,
+  FEED_PREFS_KEY,
+  FEED_STARTED_KEY,
   PAGE_SIZE,
   SORT_OPTIONS,
   SURVEY_DISCLOSURE,
-  categoryLabel,
+  isFeaturedPlayerSurvey,
   isHostedWallOffer,
   isOfferwallGgHostedWallUrl,
-  isFeaturedPlayerSurvey,
   isSurveyOffer,
-  minutesOf,
-  providerVia,
   quickWinOffers,
   readFeedPayload,
   visibleOffers,
 } from '../../lib/offerwall/unifiedEarnFeed.mjs';
 import styles from './UnifiedEarnFeed.module.css';
+
+const DEFAULT_PREFS = Object.freeze({
+  category: '',
+  sort: 'rate',
+  device: '',
+  duration: '',
+  provider: '',
+  query: '',
+  view: 'card',
+});
 
 function frameOfferUrl(raw) {
   try {
@@ -43,64 +58,36 @@ async function readToken() {
   }
 }
 
-function OfferThumb({ offer }) {
-  if (offer.image) {
-    return (
-      <img
-        className={styles.thumb}
-        src={offer.image}
-        alt=""
-        width={56}
-        height={56}
-      />
-    );
-  }
-  return (
-    <span className={styles.thumbFallback} aria-hidden="true">
-      {(offer.title || 'O').slice(0, 1)}
-    </span>
-  );
-}
-
-function OfferCard({ offer, onOpen, compact }) {
-  const minutes = minutesOf(offer);
-  const via = providerVia(offer);
-  return (
-    <button
-      type="button"
-      className={compact ? styles.quickCard : styles.card}
-      onClick={() => onOpen(offer)}
-    >
-      <OfferThumb offer={offer} />
-      <span>
-        <strong className={styles.title}>
-          {offer.title}
-          {offer.pending ? <span className={styles.badge}>Pending</span> : null}
-        </strong>
-        <span className={styles.meta}>
-          {categoryLabel(offer.category)}
-          {minutes ? ` · ${Math.round(minutes)} Min` : ''}
-        </span>
-        {via ? <span className={styles.via}>Via {via}</span> : null}
-        {isSurveyOffer(offer) && !isFeaturedPlayerSurvey(offer) ? (
-          <span className={styles.disclosure}>{SURVEY_DISCLOSURE}</span>
-        ) : null}
-      </span>
-      <span className={styles.diamonds}>{offer.payoutDiamonds} Diamonds</span>
-    </button>
-  );
+function GroupDivider({ label }) {
+  return <h3 className={styles.divider}>{label}</h3>;
 }
 
 export default function UnifiedEarnFeed() {
   const [reloadKey, setReloadKey] = useState(0);
   const [state, setState] = useState({ status: 'loading', error: '', feed: null });
-  const [category, setCategory] = useState('');
-  const [sort, setSort] = useState('rate');
+  const [prefs, setPrefs] = usePersistedState(FEED_PREFS_KEY, DEFAULT_PREFS);
+  const [favorites, setFavorites] = usePersistedState(FEED_FAVORITES_KEY, []);
+  const [startedIds, setStartedIds] = usePersistedState(FEED_STARTED_KEY, []);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState(null);
   const [frameUrl, setFrameUrl] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
   const sentinelRef = useRef(null);
+
+  const category = prefs?.category || '';
+  const sort = prefs?.sort || 'rate';
+  const device = prefs?.device || '';
+  const duration = prefs?.duration || '';
+  const provider = prefs?.provider || '';
+  const query = prefs?.query || '';
+  const view = prefs?.view === 'list' ? 'list' : 'card';
+  const favoriteIds = Array.isArray(favorites) ? favorites : [];
+  const started = Array.isArray(startedIds) ? startedIds : [];
+
+  function patchPrefs(next) {
+    setPrefs((current) => ({ ...DEFAULT_PREFS, ...(current || {}), ...next }));
+    setVisibleCount(PAGE_SIZE);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -157,15 +144,24 @@ export default function UnifiedEarnFeed() {
   }, [reloadKey]);
 
   const feed = state.feed;
+  const filter = { category, sort, device, duration, provider, query };
   const offers = useMemo(
-    () => visibleOffers(feed, { category, sort }).filter((offer) => !isFeaturedPlayerSurvey(offer)),
-    [feed, category, sort],
+    () => visibleOffers(feed, filter),
+    [feed, category, sort, device, duration, provider, query],
   );
   const quickWins = useMemo(
-    () => quickWinOffers(feed, { category, sort }),
-    [feed, category, sort],
+    () => quickWinOffers(feed, filter),
+    [feed, category, sort, device, duration, provider, query],
   );
-  const shown = offers.slice(0, visibleCount);
+  const featured = offers.filter((offer) => isFeaturedPlayerSurvey(offer));
+  const featuredIds = new Set(featured.map((offer) => offer.id));
+  const quickIds = new Set(quickWins.map((offer) => offer.id));
+  const rest = offers.filter((offer) => !featuredIds.has(offer.id) && !quickIds.has(offer.id));
+  const shown = rest.slice(0, visibleCount);
+  const hasFeedSurvey = Boolean(feed?.featured)
+    || (feed?.offers || []).some((offer) => isFeaturedPlayerSurvey(offer));
+  const completedIds = (feed?.completed || []).map((row) => row.id);
+  const providers = feed?.providers || [];
 
   const loadMore = useCallback(() => {
     setVisibleCount((value) => value + PAGE_SIZE);
@@ -173,13 +169,20 @@ export default function UnifiedEarnFeed() {
 
   useEffect(() => {
     const node = sentinelRef.current;
-    if (!node || visibleCount >= offers.length) return undefined;
+    if (!node || visibleCount >= rest.length) return undefined;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) loadMore();
     }, { rootMargin: '160px' });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [loadMore, offers.length, visibleCount, shown.length]);
+  }, [loadMore, rest.length, visibleCount, shown.length]);
+
+  function toggleFavorite(id) {
+    setFavorites((current) => {
+      const list = Array.isArray(current) ? current : [];
+      return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+    });
+  }
 
   function startOffer(offer) {
     if (isFeaturedPlayerSurvey(offer)) {
@@ -187,6 +190,10 @@ export default function UnifiedEarnFeed() {
       return;
     }
     if (isHostedWallOffer(offer) || isOfferwallGgHostedWallUrl(offer?.clickUrl)) return;
+    setStartedIds((current) => {
+      const list = Array.isArray(current) ? current : [];
+      return list.includes(offer.id) ? list : [...list, offer.id];
+    });
     const clickUrl = offer?.clickUrl || '';
     const outbound = offerwallOutboundPath(clickUrl);
     if (outbound) {
@@ -200,6 +207,21 @@ export default function UnifiedEarnFeed() {
     }
     setSelected(null);
     setFrameUrl(framed);
+  }
+
+  function renderCard(offer) {
+    return (
+      <TournamentStyleOfferCard
+        key={offer.id}
+        offer={offer}
+        compact={view === 'list'}
+        favorite={favoriteIds.includes(offer.id)}
+        startedIds={started}
+        completedIds={completedIds}
+        onOpen={setSelected}
+        onToggleFavorite={toggleFavorite}
+      />
+    );
   }
 
   if (state.status === 'loading') {
@@ -256,8 +278,6 @@ export default function UnifiedEarnFeed() {
 
   return (
     <div className={styles.feed}>
-      <FeaturedSurveyCard />
-
       <header className={styles.header}>
         <div className={styles.capRow}>
           <p className={styles.capValue}>
@@ -277,16 +297,19 @@ export default function UnifiedEarnFeed() {
         </p>
       ))}
 
-      {quickWins.length > 0 ? (
-        <section aria-label="Quick Wins">
-          <h3 className={styles.sectionTitle}>Quick Wins Under 5 Min</h3>
-          <div className={styles.quickRow}>
-            {quickWins.map((offer) => (
-              <OfferCard key={`quick-${offer.id}`} offer={offer} onOpen={setSelected} compact />
-            ))}
-          </div>
-        </section>
-      ) : null}
+      <label className={styles.muted}>
+        Search
+        <input
+          className={styles.search}
+          type="search"
+          value={query}
+          placeholder="Search Offers"
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(event) => patchPrefs({ query: event.target.value })}
+          onKeyDown={(event) => handleSearchInputEscape(event, query, () => patchPrefs({ query: '' }))}
+        />
+      </label>
 
       <div className={styles.chips} role="tablist" aria-label="Offer Categories">
         <button
@@ -294,10 +317,7 @@ export default function UnifiedEarnFeed() {
           role="tab"
           aria-selected={!category}
           className={!category ? `${styles.chip} ${styles.chipActive}` : styles.chip}
-          onClick={() => {
-            setCategory('');
-            setVisibleCount(PAGE_SIZE);
-          }}
+          onClick={() => patchPrefs({ category: '' })}
         >
           All {feed.availableCount}
         </button>
@@ -308,47 +328,114 @@ export default function UnifiedEarnFeed() {
             role="tab"
             aria-selected={category === item.id}
             className={category === item.id ? `${styles.chip} ${styles.chipActive}` : styles.chip}
-            onClick={() => {
-              setCategory(item.id);
-              setVisibleCount(PAGE_SIZE);
-            }}
+            onClick={() => patchPrefs({ category: item.id })}
           >
             {item.label} {item.count}
           </button>
         ))}
       </div>
 
-      <label className={styles.muted}>
-        Sort
-        <select
-          className={styles.select}
-          value={sort}
-          onChange={(event) => {
-            setSort(event.target.value);
-            setVisibleCount(PAGE_SIZE);
-          }}
-        >
-          {SORT_OPTIONS.map((option) => (
-            <option key={option.id} value={option.id}>{option.label}</option>
-          ))}
-        </select>
-      </label>
+      <div className={styles.filters}>
+        <label className={styles.muted}>
+          Sort
+          <select
+            className={styles.select}
+            value={sort}
+            onChange={(event) => patchPrefs({ sort: event.target.value })}
+          >
+            {SORT_OPTIONS.map((option) => (
+              <option key={option.id} value={option.id}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.muted}>
+          Device
+          <select
+            className={styles.select}
+            value={device}
+            onChange={(event) => patchPrefs({ device: event.target.value })}
+          >
+            <option value="">Any Device</option>
+            {DEVICE_FILTERS.map((option) => (
+              <option key={option.id} value={option.id}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.muted}>
+          Duration
+          <select
+            className={styles.select}
+            value={duration}
+            onChange={(event) => patchPrefs({ duration: event.target.value })}
+          >
+            <option value="">Any Duration</option>
+            {DURATION_BUCKETS.map((option) => (
+              <option key={option.id} value={option.id}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.muted}>
+          Provider
+          <select
+            className={styles.select}
+            value={provider}
+            onChange={(event) => patchPrefs({ provider: event.target.value })}
+          >
+            <option value="">Any Provider</option>
+            {providers.map((item) => (
+              <option key={item.id} value={item.id}>{item.name}</option>
+            ))}
+          </select>
+        </label>
+        <div className={styles.viewToggle} role="group" aria-label="Offer View">
+          <button
+            type="button"
+            className={view === 'card' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+            aria-pressed={view === 'card'}
+            onClick={() => patchPrefs({ view: 'card' })}
+          >
+            Cards
+          </button>
+          <button
+            type="button"
+            className={view === 'list' ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+            aria-pressed={view === 'list'}
+            onClick={() => patchPrefs({ view: 'list' })}
+          >
+            Compact List
+          </button>
+        </div>
+      </div>
+
+      {featured.length > 0 ? (
+        <section aria-label="Featured">
+          <GroupDivider label="Featured" />
+          <div className={styles.list}>{featured.map(renderCard)}</div>
+        </section>
+      ) : (!hasFeedSurvey && !category && !device && !duration && !provider && !query ? (
+        <FeaturedSurveyCard />
+      ) : null)}
+
+      {quickWins.length > 0 ? (
+        <section aria-label="Quick Tasks">
+          <GroupDivider label="Quick Tasks" />
+          <div className={styles.list}>{quickWins.map(renderCard)}</div>
+        </section>
+      ) : null}
 
       {feed.pending.length > 0 ? (
         <p className={styles.muted}>{feed.pending.length} Pending</p>
       ) : null}
 
-      {shown.length === 0 ? (
+      {shown.length === 0 && featured.length === 0 ? (
         <p className={styles.muted}>No Offers Are Available Right Now.</p>
       ) : (
         <div className={styles.list}>
-          {shown.map((offer) => (
-            <OfferCard key={offer.id} offer={offer} onOpen={setSelected} />
-          ))}
+          {shown.map(renderCard)}
         </div>
       )}
 
-      {visibleCount < offers.length ? (
+      {visibleCount < rest.length ? (
         <div ref={sentinelRef} className={styles.sentinel} aria-hidden="true" />
       ) : null}
 

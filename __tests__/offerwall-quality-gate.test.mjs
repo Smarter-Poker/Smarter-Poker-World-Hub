@@ -105,7 +105,7 @@ test('our activity counts hide an offer after 10 starts under 80 percent, and an
   assert.equal(offerPassesQualityGate(offer, { activity: { started: 2, credited: 2, reversals: 1 } }), false);
 });
 
-test('OGAds cvr is kept as the conversion signal and ctype maps to a low-risk category', () => {
+test('OGAds cvr is kept as the conversion signal, ctype maps to a low-risk category, and under-80 percent is excluded', () => {
   const normalized = normalizeOgadsOffer({
     offerid: 9,
     name_short: 'Install Puzzle',
@@ -119,10 +119,8 @@ test('OGAds cvr is kept as the conversion signal and ctype maps to a low-risk ca
   assert.equal(normalized.category, 'app-installs');
   assert.equal(normalized.rating, null);
   assert.equal(Number(readOfferConversion(normalized).toFixed(6)), 0.176887);
-  // Live OGAds cvr values are all under 80% if read as percent. Keep the
-  // provider and rank by payout x cvr instead of dropping every row.
-  assert.equal(offerPassesQualityGate(normalized), true);
-  assert.equal(evaluateOfferQuality(normalized).reasons.includes('conversion_below_min'), false);
+  assert.equal(offerPassesQualityGate(normalized), false);
+  assert.equal(evaluateOfferQuality(normalized).reasons.includes('conversion_below_min'), true);
   assert.equal(evaluateOfferQuality(normalized).reasons.includes('missing_rating'), false);
 });
 
@@ -225,31 +223,41 @@ test('Offerwall.GG uses the native offers API and keeps the iframe off', async (
   assert.equal(plan.hideKeepDecision, 'native_list_iframe_off');
 });
 
-test('curated ranking keeps the top offers and ranks OGAds by payout times cvr', async () => {
+test('curated ranking keeps the top offers, gates under-80 OGAds, and ranks passing OGAds by payout times cvr', async () => {
   const { curateOffers, ogadsPayoutTimesCvr, readCuratedMax } = await import('../src/lib/offerwall/curatedRank.mjs');
   assert.equal(readCuratedMax({}), 50);
   assert.equal(readCuratedMax({ OFFERWALL_CURATED_MAX: '12' }), 12);
+  const dropped = {
+    id: 'dropped',
+    provider: 'ogads',
+    name: 'Under 80 Cvr Install',
+    category: 'app-installs',
+    payoutUsd: 5,
+    diamonds: 500,
+    conversion: 0.17,
+  };
   const low = {
     id: 'low',
     provider: 'ogads',
-    name: 'Low Cvr Install',
+    name: 'Passing 85 Cvr Install',
     category: 'app-installs',
     payoutUsd: 2,
     diamonds: 200,
-    conversion: 0.04,
+    conversion: 0.85,
   };
   const high = {
     id: 'high',
     provider: 'ogads',
-    name: 'Higher Cvr Install',
+    name: 'Higher 95 Cvr Install',
     category: 'app-installs',
     payoutUsd: 2,
     diamonds: 200,
-    conversion: 0.17,
+    conversion: 0.95,
   };
   assert.ok(ogadsPayoutTimesCvr(high) > ogadsPayoutTimesCvr(low));
-  const ranked = curateOffers([low, high, provisionalGame({ id: 'game', diamonds: 50, provider: 'admantum' })], { max: 2 });
+  const ranked = curateOffers([dropped, low, high, provisionalGame({ id: 'game', diamonds: 50, provider: 'admantum' })], { max: 2 });
   assert.equal(ranked.curated.length, 2);
+  assert.equal(ranked.curated.some((row) => row.id === 'dropped'), false);
   assert.equal(ranked.curated[0].id, 'high');
 });
 
@@ -344,6 +352,8 @@ test('ROE-8 auto quote, mortgage refi, cash advance, bank link, and $1 trial off
     { name: 'Credit Genie', description: 'Link your bank account for instant access.', category: 'signups' },
     { name: 'Klover - Instant Cash Advance', description: 'Get a cash advance in minutes.', category: 'app-installs' },
     { name: 'Experian', description: 'Sign up & check credit report for $1', category: 'signups' },
+    { name: 'Thrillz - Real Money Games', description: 'Play and win real cash prizes.', category: 'games' },
+    { name: 'Sweepstakes Mania', description: 'Enter daily sweepstakes.', category: 'games' },
   ];
   for (const row of roe8Offers) {
     assert.equal(offerPassesQualityGate(provisionalGame(row)), false, row.name);
