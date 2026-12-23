@@ -59,7 +59,7 @@ Providers:
 - TimeWall: `TIMEWALL_WALL_URL` (include `{userId}`), `TIMEWALL_SECRET`, optional `TIMEWALL_POSTBACK_IPS`
 - Prime Surveys: `PRIME_SURVEYS_APP_KEY`, `PRIME_SURVEYS_POSTBACK_SECRET`
 - TapResearch: `TAPRESEARCH_API_TOKEN`, `TAPRESEARCH_SECRET`, `TAPRESEARCH_WALL_URL` (the dashboard hosted link; `{userId}` is replaced, or `uid` is added)
-- RapidoReach: `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, `RAPIDOREACH_SECRET`
+- RapidoReach: `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, `RAPIDOREACH_SECRET`. The Earn Diamonds tab stays hidden until `RAPIDOREACH_ENABLED` is `1`, `true`, `yes`, or `on`. The postback stays active while the three keys are set.
 - RewardTym: `REWARDTYM_PARTNER_ID`, `REWARDTYM_WEBHOOK_SECRET`
 - AdMantum: `ADMANTUM_APP_ID`, `ADMANTUM_SECRET_KEY`
 - OGAds: `OGADS_API_KEY`, `OGADS_AFFILIATE_ID`, `OGADS_API_ENDPOINT`
