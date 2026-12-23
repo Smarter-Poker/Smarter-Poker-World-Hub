@@ -16,14 +16,24 @@ import { useRouter } from 'next/router';
 import { authedFetch } from '../../lib/authUtils';
 
 const DISMISS_SESSION_KEY = 'sp_kc_offer_banner_dismissed';
-const DENIAL_DISMISS_STORAGE_KEY = 'sp_kc_dup_denied_dismissed_v1';
+const DENIAL_DISMISS_STORAGE_PREFIX = 'sp_kc_dup_denied_dismissed_v1';
 const DUPLICATE_DENIAL_REASONS = new Set(['duplicate_device', 'duplicate_identity']);
+
+function denialDismissStorageKey(userId) {
+    return userId ? `${DENIAL_DISMISS_STORAGE_PREFIX}:${userId}` : DENIAL_DISMISS_STORAGE_PREFIX;
+}
 
 function isDuplicateDenialOffer(offer) {
     if (!offer || typeof offer !== 'object') return false;
     const st = String(offer.status || '').toLowerCase();
     const reason = String(offer.holdReason || offer.reason || '').toLowerCase();
     return st === 'declined' && DUPLICATE_DENIAL_REASONS.has(reason);
+}
+
+function isIssuedAdOffer(adOffer) {
+    if (!adOffer || typeof adOffer !== 'object') return false;
+    const st = String(adOffer.status || '').toLowerCase();
+    return adOffer.success === true && (st === 'auto_issued' || st === 'already_issued');
 }
 
 function hasStoredAuthToken() {
@@ -74,13 +84,30 @@ export default function KingsClubAdOfferBanner() {
     }, [cooldown]);
 
     useEffect(() => {
-        if (isHiddenRoute || dismissed || typeof fetch !== 'function') return undefined;
+        if (isHiddenRoute || typeof fetch !== 'function') return undefined;
         if (!hasStoredAuthToken()) return undefined;
         let cancelled = false;
         authedFetch('/api/email/verify-code', { method: 'GET', cache: 'no-store' })
             .then((r) => (r && r.ok ? r.json() : null))
             .then((data) => {
                 if (cancelled || !data?.ok || !data?.offer) return;
+                if (data.deniedDuplicateAccount || isDuplicateDenialOffer(data.offer)) {
+                    const storageKey = denialDismissStorageKey(data.userId || null);
+                    let alreadyDismissed = false;
+                    try {
+                        alreadyDismissed = localStorage.getItem(storageKey) === '1';
+                    } catch { /* storage unavailable */ }
+                    if (!alreadyDismissed) {
+                        setStatusData(data);
+                        setDeniedModal({
+                            userId: data.userId || null,
+                            offerType: data.offer.offerType || 'chips25',
+                            reason: data.offer.holdReason || 'duplicate_device',
+                        });
+                    }
+                    return;
+                }
+                if (dismissed) return;
                 if (data.autoUnlocked && data.adOffer?.status === 'auto_issued') {
                     setStatusData(data);
                     setUnlocked({
@@ -94,20 +121,6 @@ export default function KingsClubAdOfferBanner() {
                             ? 'Unlocked! Your 35 Free Tournament Ticket Is In Your KINGS CLUB Cashier.'
                             : 'Unlocked! Your 25 Free Chips Are In Your KINGS CLUB Wallet.',
                     );
-                    return;
-                }
-                if (data.deniedDuplicateAccount || isDuplicateDenialOffer(data.offer)) {
-                    let alreadyDismissed = false;
-                    try {
-                        alreadyDismissed = localStorage.getItem(DENIAL_DISMISS_STORAGE_KEY) === '1';
-                    } catch { /* storage unavailable */ }
-                    if (!alreadyDismissed) {
-                        setStatusData(data);
-                        setDeniedModal({
-                            offerType: data.offer.offerType || 'chips25',
-                            reason: data.offer.holdReason || 'duplicate_device',
-                        });
-                    }
                     return;
                 }
                 if (
@@ -130,10 +143,11 @@ export default function KingsClubAdOfferBanner() {
     }, []);
 
     const handleDismissDenial = useCallback(() => {
+        const storageKey = denialDismissStorageKey(deniedModal?.userId || statusData?.userId || null);
         setDeniedModal(null);
         setDismissed(true);
-        try { localStorage.setItem(DENIAL_DISMISS_STORAGE_KEY, '1'); } catch { /* ignore */ }
-    }, []);
+        try { localStorage.setItem(storageKey, '1'); } catch { /* ignore */ }
+    }, [deniedModal, statusData]);
 
     const handleVerifyCode = useCallback(async (e) => {
         if (e && typeof e.preventDefault === 'function') e.preventDefault();
@@ -158,17 +172,23 @@ export default function KingsClubAdOfferBanner() {
             }
             if (isDuplicateDenialOffer(data.adOffer)) {
                 setDeniedModal({
+                    userId: statusData?.userId || null,
                     offerType: data.adOffer?.offerType || statusData?.offer?.offerType || 'chips25',
                     reason: data.adOffer?.reason || 'duplicate_device',
                 });
                 return;
             }
-            setUnlocked(data);
-            setMsg(
-                data.adOffer?.offerType === 'ticket35'
-                    ? 'Unlocked! Your 35 Free Tournament Ticket Is In Your KINGS CLUB Cashier.'
-                    : 'Unlocked! Your 25 Free Chips Are In Your KINGS CLUB Wallet.',
-            );
+            if (isIssuedAdOffer(data.adOffer)) {
+                setUnlocked(data);
+                setMsg(
+                    data.adOffer?.offerType === 'ticket35'
+                        ? 'Unlocked! Your 35 Free Tournament Ticket Is In Your KINGS CLUB Cashier.'
+                        : 'Unlocked! Your 25 Free Chips Are In Your KINGS CLUB Wallet.',
+                );
+            } else {
+                setStatusData((prev) => (prev ? { ...prev, emailVerified: true } : prev));
+                setMsg('Email Verified! Finish Any Remaining Step Above To Release Your Reward.');
+            }
         } catch (err) {
             setErrMsg(err.message || 'Could Not Verify Code');
         } finally {
