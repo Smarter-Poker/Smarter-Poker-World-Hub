@@ -11,6 +11,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { isChicagoDailySyncWindow } from '../../../src/lib/offerwall/engine/chicagoSchedule.mjs';
 import { runMicroTaskSync } from '../../../src/lib/offerwall/engine/sync.mjs';
+import { recordProviderSyncAlerts } from '../../../src/lib/offerwall/engine/syncAlerts.mjs';
 import { recordOperationalAlerts, alertEventKey } from '../../../src/lib/operationalAlerts.mjs';
 
 export const config = { maxDuration: 60 };
@@ -47,26 +48,15 @@ async function handler(req, res) {
 
   try {
     const result = await runMicroTaskSync({ supabase, env: process.env });
-    const failed = (result.providers || []).filter((item) => item.ok === false);
-    if (failed.length) {
-      try {
-        await recordOperationalAlerts(failed.map((item) => ({
-          source: 'micro-task-engine',
-          event_key: alertEventKey({ provider: item.id, day: new Date().toISOString().slice(0, 10) }),
-          alertname: 'MicroTaskProviderSyncFailed',
-          status: 'firing',
-          severity: 'warning',
-          payload: {
-            provider: item.id,
-            error: item.error,
-            keptLastGood: true,
-          },
-        })));
-      } catch (_) {
-        // Catalog keep-last-good is the primary safeguard.
-      }
+    let alertsRecorded = true;
+    try {
+      await recordProviderSyncAlerts(result.providers);
+    } catch (error) {
+      // Offers were kept, so the sync still succeeded; the lost alert is said.
+      alertsRecorded = false;
+      console.error('[micro-task-sync] provider alerts were not recorded:', error?.message || error);
     }
-    return res.status(200).json({ success: true, ...result });
+    return res.status(200).json({ success: true, ...result, alertsRecorded });
   } catch (error) {
     try {
       await recordOperationalAlerts([{

@@ -6,6 +6,9 @@ import { evaluateCatalogQuality } from '../src/lib/offerwall/engine/quality.mjs'
 import { assignOfferCategory, isFeaturedSmarterSurvey, microTaskArtSrc } from '../src/lib/offerwall/engine/art.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from '../src/lib/offerwall/engine/learn.mjs';
 import { loadAdapterModule, loadRegisteredAdapters } from '../src/lib/offerwall/engine/loadAdapters.mjs';
+import { recordProviderSyncAlerts } from '../src/lib/offerwall/engine/syncAlerts.mjs';
+import { fetchProviderCatalog } from '../src/lib/offerwall/engine/fetchCatalog.mjs';
+import { ALERT_TASK_ID, withDestination } from '../src/lib/operationalAlerts.mjs';
 import { dedupeOffersByHighestPayout } from '../src/lib/offerwall/adapters/contract.mjs';
 import {
   OFFERWALL_ADAPTERS,
@@ -132,4 +135,67 @@ test('loadRegisteredAdapters resolves bundled adapters through ensureOfferwallAd
     OFFERWALL_ADAPTERS.push(...saved);
     resetOfferwallAdapterLoadForTests();
   }
+});
+
+// Alert 463165 (2026-12-23): the row said only "offerwallgg_http_403". The
+// partner's reason was thrown away, and no later good sync closed the row.
+const OFFERWALLGG_ENV = {
+  OFFERWALLGG_PUBLIC_KEY: 'pub-123',
+  OFFERWALLGG_SECRET_KEY: 'sec-456',
+  OFFERWALLGG_PLACEMENT_ID: '10149',
+};
+
+async function refusal(body) {
+  const { provider, adapter } = (await loadRegisteredAdapters()).find((row) => row.provider.id === 'offerwallgg');
+  const fetchImpl = async () => new Response(body, { status: 403 });
+  return fetchProviderCatalog({ provider, adapter, env: OFFERWALLGG_ENV, fetchImpl })
+    .then(() => assert.fail('a refused catalog must throw'), (error) => error.message);
+}
+
+test('a refused catalog says why, and never repeats our keys', async () => {
+  assert.equal(
+    await refusal(JSON.stringify({ success: false, error: { code: 'ip_blocked', message: 'Bad ip for pub-123 / sec-456' } })),
+    'offerwallgg_http_403: ip_blocked Bad ip for [key] / [key]',
+  );
+  assert.equal(await refusal('{"error":"Placement not approved"}'), 'offerwallgg_http_403: Placement not approved');
+  assert.equal(await refusal('<style>a{}</style><h1>Access\n denied</h1>'), 'offerwallgg_http_403: Access denied');
+  assert.equal(await refusal(''), 'offerwallgg_http_403');
+  assert.ok((await refusal('x'.repeat(5000))).length < 230);
+});
+
+test('a provider failure opens an alert and its next good sync closes that alert', async () => {
+  const sent = [];
+  const deps = {
+    now: new Date('2026-12-24T10:07:00Z'),
+    record: async (events) => { sent.push(...events); },
+    openIds: async ({ source, alertname, field, value }) => {
+      assert.deepEqual([source, alertname, field], ['micro-task-engine', 'MicroTaskProviderSyncFailed', 'provider']);
+      return value === 'offerwallgg' ? [463165] : [];
+    },
+  };
+  await recordProviderSyncAlerts([{ id: 'offerwallgg', enabled: true, ok: false, error: 'offerwallgg_http_403: x' }], deps);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].status, 'firing');
+  assert.equal(sent[0].payload.error, 'offerwallgg_http_403: x');
+  assert.equal(withDestination(sent[0].payload).target_task_id, ALERT_TASK_ID);
+
+  sent.length = 0;
+  await assert.rejects(recordProviderSyncAlerts([
+    { id: 'ogads', enabled: true, ok: true },
+    { id: 'offerwallgg', enabled: true, ok: false, error: 'x' },
+  ], { ...deps, openIds: async () => { throw new Error('lookup refused'); } }), /lookup refused/);
+  assert.equal(sent.length, 1, 'a failed recovery lookup never loses a failure');
+
+  sent.length = 0;
+  await recordProviderSyncAlerts([
+    { id: 'offerwallgg', enabled: true, ok: true, rawCount: 12 },
+    { id: 'ogads', enabled: true, ok: true, rawCount: 6 },
+  ], deps);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].status, 'resolved');
+  assert.deepEqual(sent[0].payload.resolves_event_ids, [463165]);
+
+  sent.length = 0;
+  await recordProviderSyncAlerts([{ id: 'offerwallgg', enabled: false, ok: true }], deps);
+  assert.equal(sent.length, 0, 'a provider that was not asked is not a recovery');
 });
