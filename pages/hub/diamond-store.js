@@ -172,6 +172,7 @@ import {
   EGG_CATEGORY_LABELS,
   EASTER_EGG_COUNTS,
 } from '../../src/data/diamondStoreData';
+import { VIP_MONTHLY_CEILINGS_ANSWER } from '../../src/data/vipMonthlyAllowances';
 import styles from '../../src/components/diamond-store/diamondStoreStyles';
 import PageOneGaps from '../../src/components/seo/PageOneGaps';
 import pageOneGaps from '../../src/content/seo/pageOneGaps/marketplace.mjs';
@@ -619,7 +620,7 @@ const VIP_FAQ = [
   },
   {
     q: 'What Are My Options For Getting VIP?',
-    a: 'Three Terms. Monthly Is $20 Or 2,000 Diamonds. Yearly Is $200 Or 20,000 Diamonds, Which Works Out To Roughly Two Months Free. Lifetime Is $500 Or 50,000 Diamonds And Never Expires. The Rate Is Always 100 Diamonds Per Dollar.',
+    a: 'Three Terms, All Paid By Card. Monthly Is $20, With A $1 First Month If You Have Not Subscribed Before. Yearly Is $200, Which Works Out To Roughly Two Months Free. Lifetime Is $500 And Never Expires.',
   },
   {
     q: 'What Happens When My VIP Expires?',
@@ -635,11 +636,11 @@ const VIP_FAQ = [
   },
   {
     q: 'Is Everything Truly Unlimited, Or Are There Caps?',
-    a: 'Monthly And Yearly VIP Carry Three Honest Monthly Ceilings: 100 Free Rabbit Hunts, 500 Free Throwables, And 120 Extra Time Bank Seconds. Past Those You Pay The Normal Diamond Price. Lifetime VIP Makes Those Three Digital Gameplay Benefits Unlimited, While Every Time Bank Remains A Standard 20-Second Activation With No More Than Two Per Street.',
+    a: VIP_MONTHLY_CEILINGS_ANSWER,
   },
   {
     q: 'How Much Higher Are My Diamond Earning Caps?',
-    a: 'VIP Raises Your Daily Earning Cap From 110 To 150 Diamonds, And Your Monthly Cap From 3,300 To 4,500. Share-Streak Multipliers Make Those Caps Easier To Reach, But They Never Raise Them.',
+    a: 'VIP Raises Your Daily Earning Cap From 300 To 600 Diamonds, And Your 30-Day Cap From 3,000 To 6,000. Share-Streak Multipliers Make Those Caps Easier To Reach, But They Never Raise Them.',
   },
   {
     q: 'Does One Membership Cover Both Smarter.Poker And Club Arena?',
@@ -4345,7 +4346,7 @@ export default function DiamondStorePage({
                           <p style={styles.overviewCardText}>
                             Discover <strong>{TOTAL_EASTER_EGGS} Hidden Achievements</strong> Across{' '}
                             {EGG_CATEGORY_COUNT} Categories. From Performance To Legacy Milestones:
-                            Eggs Pay Up To {EASTER_EGG_MONTHLY_CAP} Diamonds A Month On Top Of Your
+                            Eggs Pay Up To {EASTER_EGG_MONTHLY_CAP} Diamonds A Month Inside Your
                             Normal Cap. {EARNABLE_EGG_COUNT} Are Live Now.
                           </p>
                         </div>
@@ -4421,9 +4422,9 @@ export default function DiamondStorePage({
                       <p style={styles.introText}>
                         The Cap Is Measured After Your Share Streak Multiplier: Multipliers Help You
                         Reach {DAILY_CAP.free} Diamonds A Day With Less Work, They Never Raise It.
-                        Easter Eggs Draw On A Separate {EASTER_EGG_MONTHLY_CAP} Diamonds Per Month
-                        Budget On Top. 100 Diamonds = $1, So {fmt(MONTHLY_CAP.free)} Diamonds A
-                        Month = ${(MONTHLY_CAP.free / 100).toFixed(0)}.
+                        Easter Eggs Count Toward It And Pay Up To {EASTER_EGG_MONTHLY_CAP} Diamonds Per
+                        Month. 100 Diamonds = $1, So {fmt(MONTHLY_CAP.free)} Diamonds In 30
+                        Days = ${(MONTHLY_CAP.free / 100).toFixed(0)}.
                       </p>
 
                       {/* Standard Rewards List */}
@@ -4486,7 +4487,7 @@ export default function DiamondStorePage({
                         {TOTAL_EASTER_EGGS} Hidden Achievements Across {EGG_CATEGORY_COUNT}{' '}
                         Categories: {EARNABLE_EGG_COUNT} Are Unlockable Today, The Rest Arrive As
                         Tracking Expands. Eggs Pay Up To {EASTER_EGG_MONTHLY_CAP} Diamonds A Month
-                        On Top Of Your Normal Daily Cap, And The Biggest Single Egg Pays{' '}
+                        Inside Your Normal Daily Cap, And The Biggest Single Egg Pays{' '}
                         {biggestEggValue()} Diamonds.
                       </p>
 

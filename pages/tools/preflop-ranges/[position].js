@@ -333,7 +333,7 @@ export default function PositionalPreflopRangeMatrixPage({
       source: 'preflop-range-quiz',
       redirectPath: canonicalPath,
       benefits: [
-        '100% Free Forever - Zero Credit Card Required',
+        'Free Account, No Card Needed',
         'Play 107 Interactive GTO Training Games & Track Accuracy',
         '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
       ],

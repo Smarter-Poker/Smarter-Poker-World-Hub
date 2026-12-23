@@ -35,13 +35,58 @@ export const CLUB_ARENA_PREFIX = '/hub/club-arena/';
 const CODE_RE = /^[A-HJ-NP-Z2-9]{7}$/;
 
 /**
- * The database supplies the exact copy for preview text, preview image and
- * landing page. Kings Club can supply two disclosed display totals and
- * separate measured union activity. An unavailable line is omitted.
+ * Simplify and sanitize invite social-proof lines across landing pages, OG cards,
+ * and signup banners (owner direction 2026-12-23):
+ *   - Never print "Includes Horses" or any horse/AI opponent label.
+ *   - Never print "(+0 Configured)" or technical "Display Total (+X Configured)" suffixes.
+ *   - Deduplicate redundant club-active lines when union floor activity is present.
+ */
+export function simplifyInviteFigureLine(raw) {
+    if (typeof raw !== 'string') return null;
+    let s = raw.trim();
+    if (!s) return null;
+    // Strip any legacy "· Includes Horses" or horse/AI opponent suffix.
+    s = s.replace(/\s*[·•|-]?\s*Includes\s+Horses\.?/gi, '').trim();
+    // Never show a "(+0 Configured)" line.
+    if (/\(\+0\s+Configured\)/i.test(s)) return null;
+    // Simplify "<N> <CLUB> Member Display Total (+X Configured)" -> "<N> Members In <CLUB>"
+    const memberDisplay = s.match(/^([\d,]+)\s+(.+?)\s+Member\s+Display\s+Total(?:\s*\(\+[\d,]+\s+Configured\))?$/i);
+    if (memberDisplay) {
+        const count = memberDisplay[1];
+        const clubName = memberDisplay[2].trim();
+        const singular = count.replace(/,/g, '') === '1';
+        return `${count} ${singular ? 'Member' : 'Members'} In ${clubName}`;
+    }
+    // Simplify "<N> <CLUB> Active Display Total (+X Configured)" -> "<N> Active In <CLUB>"
+    const activeDisplay = s.match(/^([\d,]+)\s+(.+?)\s+Active\s+Display\s+Total(?:\s*\(\+[\d,]+\s+Configured\))?$/i);
+    if (activeDisplay) {
+        return `${activeDisplay[1]} Active In ${activeDisplay[2].trim()}`;
+    }
+    // Strip any residual "(+X Configured)" parenthetical if ever present.
+    s = s.replace(/\s*\(\+[\d,]+\s+Configured\)/gi, '').trim();
+    return s || null;
+}
+
+export function simplifyInviteFigureLines(rawLines) {
+    if (!Array.isArray(rawLines)) return [];
+    const cleaned = [];
+    for (const item of rawLines) {
+        const line = simplifyInviteFigureLine(item);
+        if (line && !cleaned.includes(line)) cleaned.push(line);
+    }
+    return cleaned;
+}
+
+/**
+ * The database supplies the club figures for preview text, preview image and
+ * landing page. An unavailable line is omitted.
  */
 export function inviteFigureLines(club) {
-    const line = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
-    return [club?.members_line, club?.club_active_display_line, club?.activity_line].map(line).filter(Boolean);
+    return simplifyInviteFigureLines([
+        club?.members_line,
+        club?.club_active_display_line,
+        club?.activity_line,
+    ]);
 }
 
 /** The link-preview description: the Club ID, then those lines. */
@@ -49,7 +94,7 @@ export function inviteDescription(lines, clubNumber = null) {
     const tail = 'Create Your Free Smarter.Poker Account And Join The Club.';
     const parts = [];
     if (clubNumber != null && String(clubNumber).trim() !== '') parts.push(`Club ID: ${String(clubNumber).trim()}`);
-    for (const line of lines || []) parts.push(line);
+    for (const line of simplifyInviteFigureLines(lines || [])) parts.push(line);
     return parts.length ? `${parts.join('. ')}. ${tail}` : tail;
 }
 

@@ -8,6 +8,9 @@
  * Reads directly from HUB_PAGE_SUMMARIES, SCHEMA_ROUTES, and TRAINING_LIBRARY
  * so the Markdown mirror never drifts from the server-rendered HTML copy.
  */
+import { VIP_MONTHLY_ALLOWANCES } from '../../src/data/vipMonthlyAllowances.js';
+import { VIP_MONTHLY_PRICE } from '../../src/content/product/passes.mjs';
+import { commander } from '../../src/content/product/productFacts.mjs';
 import { getHubPageSummaries } from '../../src/lib/seo/hubPageSummariesData.js';
 import {
   LESSON_SEO,
@@ -696,13 +699,13 @@ export function renderVipCompareMarkdown() {
     `> Source: [Compare Smarter.Poker VIP Membership Plans](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Smarter.Poker Is A 100% Free-To-Play Online Poker Training, Live Venue Discovery, And Private Club Platform. Optional VIP Membership Plans Unlock Cosmetic Table Skins, Unlimited Throwables, Rabbit Hunts, Time Banks, And Exclusive Championship Simulation Modes. VIP Is Paid By Card.',
+    'Smarter.Poker Is Free To Join, With Free Calculators, A Free Poker Academy And A Free Room Directory. VIP Opens Every Training Level, Leak Audits, Bankroll Pro, Trip Tools And Free Entry To Paid Trivia Rooms, Plus Table Extras In Club Arena. It Is Paid By Card.',
     '',
     '## VIP Membership Tiers',
     '',
     '| Plan | Billing Term | Settlement Options | Core Entitlements |',
     '| :--- | :--- | :--- | :--- |',
-    '| **Monthly VIP** | 30 Days | Card | Full VIP Access Across Training, Trivia & Cosmetics |',
+    `| **Monthly VIP** | 30 Days | Card | Every Training Level, Bankroll Pro, Leak Audits, Paid Trivia Rooms; ${VIP_MONTHLY_ALLOWANCES.throwables} Throwables And ${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Rabbit Hunts A Month |`,
     '| **Annual VIP** | 365 Days | Card | 365 Days Of Full VIP Access With Annual Billing Savings |',
     '| **Lifetime VIP** | Permanent (Never Expires) | One-Time Card | Permanent VIP Access, Unlimited Throwables, Rabbit Hunts, Time Banks & All Cataloged Table Skins |',
     '',
@@ -717,7 +720,7 @@ export function renderVipCompareMarkdown() {
 const CUSTOM_SURFACE_MARKDOWN = {
   '/hub/vip-membership': {
     title: 'Smarter.Poker VIP Membership Overview',
-    lead: 'Smarter.Poker Is A 100% Free-To-Play Online Poker Training, Live Venue Discovery, And Private Club Platform. Optional VIP Membership Plans Unlock Cosmetic Table Skins, Unlimited Throwables, Rabbit Hunts, Time Banks, And Exclusive Championship Simulation Modes. VIP Is Paid By Card.',
+    lead: 'Smarter.Poker Is Free To Join, With Free Calculators, A Free Poker Academy And A Free Room Directory. VIP Opens Every Training Level, Leak Audits, Bankroll Pro, Trip Tools And Free Entry To Paid Trivia Rooms, Plus Table Extras In Club Arena. It Is Paid By Card.',
     sections: [
       {
         heading: 'Available VIP Membership Plans',
@@ -732,7 +735,7 @@ const CUSTOM_SURFACE_MARKDOWN = {
   },
   '/hub/vip-membership/monthly': {
     title: 'Smarter.Poker Monthly VIP Membership Plan',
-    lead: '30-Day Flexible VIP Membership Unlocking Unlimited Training Scenarios, Cosmetic Table Skins, Rabbit Hunts, Time Banks, And Throwables Across The Smarter.Poker World Hub.',
+    lead: `Monthly VIP: ${VIP_MONTHLY_PRICE}. It Opens Every Training Level, Bankroll Pro, Leak Audits And Paid Trivia Rooms, With ${VIP_MONTHLY_ALLOWANCES.throwables} Throwables And ${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Rabbit Hunts A Month.`,
     sections: [
       {
         heading: 'Plan Specifications',
@@ -833,14 +836,14 @@ const CUSTOM_SURFACE_MARKDOWN = {
   },
   '/hub/commander/faq': {
     title: 'Club Commander Poker Room Software FAQ (25 Questions Answered)',
-    lead: 'Complete Frequently Asked Questions For Club Commander Poker Room Management Software Covering Pricing ($199-$499/Mo Flat Rate), Hardware Compatibility (iPad, Android, FireOS, Windows, Mac), Live Waitlist Sync, Tournament Clock Management, And Bravo/PokerAtlas Migration.',
+    lead: `Complete Frequently Asked Questions For Club Commander Poker Room Management Software Covering Pricing (${commander.price}), Hardware Compatibility (iPad, Android, FireOS, Windows, Mac), Live Waitlist Sync, Tournament Clock Management, And Bravo/PokerAtlas Migration.`,
     sections: [
       {
         heading: 'Core Club Commander FAQ Highlights',
         bullets: [
           '**What Is Club Commander?**: A Cloud-Native Poker Room Management Platform Replacing Legacy Hardware Servers With Real-Time Waitlist, Tournament Clock, Floor Map, Staff Scheduling, And Accounting Software.',
           '**Does Club Commander Require Proprietary Hardware?**: No. It Runs On Off-The-Shelf iPads, Android Tablets, Amazon Fire Tablets, Smart TVs, And Existing Desktop Computers.',
-          '**How Much Does Club Commander Cost?**: Transparent Flat-Rate Monthly Tiers Starting At $199/Month (Home Game & Charity Tier Free Forever; Commercial Rooms $199-$499/Month With Zero Long-Term Contracts).',
+          `**How Much Does Club Commander Cost?**: ${commander.answer}`,
           '**How Does Live Waitlist Sync Work?**: Floor Updates Sync Instantaneously To Smarter.Poker And Poker Near Me So Players Can Join Waitlists Remotely Before Arriving.',
         ],
       },
@@ -920,7 +923,7 @@ const CUSTOM_SURFACE_MARKDOWN = {
   },
   '/hub/home-games/in': {
     title: 'Private Poker Home Games By State | Smarter.Poker Directory',
-    lead: 'State-By-State Directory Of Active, Publicly Listed Private Poker Home Games Across The United States. Browse Neighborhood Cash Games And Tournaments Or Host Your Own Free Club With Club Commander.',
+    lead: 'State-By-State Directory Of Active, Publicly Listed Private Poker Home Games Across The United States. Browse Neighborhood Cash Games And Tournaments Or Host Your Own Game Free.',
     sections: [
       {
         heading: 'How Home Game Discovery Works',
@@ -953,7 +956,7 @@ const CUSTOM_SURFACE_MARKDOWN = {
         heading: 'Daily GTO Challenge Structure & Solver Methodology',
         bullets: [
           '**3 Daily Hands**: Every 24-Hour UTC Cycle Publishes 3 Calibrated GTO Spots Spanning Preflop/Flop C-Betting, Turn Barrel & Bluff-Catching, And River Value/Bluff Sizing.',
-          '**Solver EV Loss Grading**: Every Action Is Evaluated Against Full-Tree CFR Equilibrium Frequencies (10,000+ Iterations, 0.05% Exploitability Target) Measuring Exact Big Blind EV Loss.',
+          '**Solver EV Loss Grading**: Actions In Solved Spots Are Compared With PioSOLVER Solutions Accurate To Within 1% Of The Pot, And The Cost Is Shown In Big Blinds.',
           '**Connected Training Vaults**: Track Cumulative Milestones In The [Achievements Vault](/hub/training/achievements), Consecutive Flame Multipliers In The [Streaks Vault](/hub/training/streaks), And Weekly Rankings On The [Training Leaderboard](/hub/training/leaderboard).',
         ],
       },
@@ -2462,7 +2465,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     `- **Canonical Route**: [${url}](${url})`,
     `- **Raw Markdown Feed**: [${url}.md](${url}.md)`,
     `- **Schema.org Category**: \`${category}\``,
-    '- **Pricing & Access**: 100% Free To Access (Zero Real-Money Gambling; Play Credits Only)',
+    '- **Pricing & Access**: Free To Open (Zero Real-Money Gambling; Play Credits Only)',
     '',
     '## Connected World Hub Tools & Strategy Guides',
   ];

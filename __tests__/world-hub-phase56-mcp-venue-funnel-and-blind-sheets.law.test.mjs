@@ -7,18 +7,18 @@ import { MCP_TOOLS, executeMcpTool } from '../src/lib/mcp/mcpServer.mjs';
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('Phase 56 MCP Fortress: get_club_commander_info tool is registered, synced with .well-known manifests, and computes deterministic hardware ROI', async () => {
+test('Phase 56 MCP Fortress: get_club_commander_info tool is registered, synced with .well-known manifests, and computes first-year cost from our own plans', async () => {
   const tool = MCP_TOOLS.find((t) => t.name === 'get_club_commander_info');
   assert.ok(tool, 'get_club_commander_info must be registered in MCP_TOOLS');
 
-  const res = await executeMcpTool('get_club_commander_info', { topic: 'pricing', tables: 20, tv_screens: 6 });
+  const res = await executeMcpTool('get_club_commander_info', { topic: 'pricing', tables: 20, current_first_year_cost_usd: 5000 });
   const parsed = JSON.parse(res.content[0].text);
   assert.equal(parsed.hubUrl, 'https://smarter.poker/club-commander');
   assert.equal(parsed.blindStructuresUrl, 'https://smarter.poker/club-commander/blind-structures');
-  assert.equal(parsed.hardwareRoiEstimate.tables, 20);
-  assert.equal(parsed.hardwareRoiEstimate.tvScreens, 6);
-  assert.equal(parsed.hardwareRoiEstimate.clubCommanderHardwareCapExUsd, 0);
-  assert.equal(parsed.hardwareRoiEstimate.legacyServerAndTvBoxCapExUsd, 6500 + 6 * 650);
+  // Another system's cost is the caller's own figure; we stopped inventing one (CF1, 2026-12-23).
+  assert.equal(parsed.firstYearCost.tables, 20);
+  assert.equal(parsed.firstYearCost.currentSystemFirstYearUsd, 5000);
+  assert.deepEqual(parsed.firstYearCost.plans.map((p) => p.firstYearUsd), [540, 2190, 3290]);
 
   const mcpJson = JSON.parse(read('public/.well-known/mcp.json'));
   const mcpReg = JSON.parse(read('public/.well-known/mcp-registry.json'));

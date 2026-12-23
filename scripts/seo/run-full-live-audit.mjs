@@ -59,7 +59,6 @@ const PHASE59_PROBES = [
   { path: '/compare/smarter-poker-vs-pokerrrr-2', type: 'text/html' },
   { path: '/compare/best-free-gto-poker-trainers-2027', type: 'text/html' },
   { path: '/compare/best-free-gto-poker-trainers-2027.md', type: 'text/markdown' },
-  { path: '/compare/smarter-poker-vs-gto-nexus', type: 'text/html' },
   { path: '/compare/smarter-poker-vs-live-poker-theory', type: 'text/html' },
   { path: '/compare/smarter-poker-vs-pokerstars-learn', type: 'text/html' },
   { path: '/compare/best-poker-trivia-and-quiz-apps', type: 'text/html' },
@@ -135,7 +134,7 @@ async function main() {
       jsonrpc: '2.0',
       id: 1,
       method: 'tools/call',
-      params: { name: 'get_club_commander_info', arguments: { tables: 14, tv_screens: 4 } },
+      params: { name: 'get_club_commander_info', arguments: { tables: 14 } },
     }),
   });
   if (!mcpRes.ok) {

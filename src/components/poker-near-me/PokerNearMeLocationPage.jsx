@@ -13,6 +13,7 @@ import { PokerNearMePanelShell } from './PokerNearMeConsole';
 import { rememberPokerPlace, capturePokerNearMeEvent } from '../../lib/poker-near-me/activity';
 import { buildLocationDirectorySchema, serializePokerJsonLd } from '../../lib/poker-near-me/structuredData';
 import { buildLocationFaqJsonLd, buildLocationPaaQuestions } from '../../lib/seo/locationAeo.mjs';
+import { cityPageHasDetails, roomFactLines } from '../../lib/poker-near-me/roomFacts.mjs';
 import { venueMarkUrl } from './venueMarks';
 import { venuePlateUrl } from './venuePlates';
 import {
@@ -170,6 +171,7 @@ function VenueCard({ venue }) {
                 {cashGameLabel}
               </span>
             )}
+            {roomFactLines(venue).map((line) => <span key={line} data-room-fact="true">{line}</span>)}
             {venue.is_featured && <span>Featured Room</span>}
             {(venue.commander_enabled === true || Boolean(venue.commander_venue_id)) && (
               <span data-testid="location-commander-badge">Club Commander Live</span>
@@ -397,7 +399,7 @@ export default function PokerNearMeLocationPage({
         description={description}
         canonical={canonical}
         ogImage={`https://smarter.poker${hero.image}`}
-        noindex={directoryCount === 0}
+        noindex={directoryCount === 0 || Boolean(city && !cityPageHasDetails(venues))}
         geoRegion={geoRegion}
         geoPlacename={geoPlacename}
         markdownUrl={canonical ? (canonical.startsWith('http') ? `${canonical}.md` : `https://smarter.poker${canonical}.md`) : undefined}
@@ -701,8 +703,8 @@ export default function PokerNearMeLocationPage({
             </PokerNearMePanelShell>
             <PokerNearMePanelShell style={{ padding: '20px' }}>
               <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#ffffff' }}>
-                <Link href="/compare/best-poker-rooms-near-major-airports" style={{ color: '#38bdf8', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: '44px' }}>
-                  Best Poker Rooms Near Major Airports
+                <Link href="/poker-rooms/near-airport" style={{ color: '#38bdf8', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: '44px' }}>
+                  Poker Rooms Near Major U.S. Airports
                 </Link>
               </h3>
               <p style={{ margin: 0, fontSize: '0.9rem', color: '#cbd5e1', lineHeight: 1.5 }}>

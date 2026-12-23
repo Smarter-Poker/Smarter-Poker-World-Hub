@@ -5,6 +5,7 @@
  * Fast, stateless endpoint returning dealer shift metrics, cash vs tournament down tracking,
  * toke rate calculations ($/down, $/hour), and casino scheduling features for autonomous agents.
  */
+import { toke } from '../../../src/content/product/productFacts.mjs';
 import { SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
 
 export default function handler(req, res) {
@@ -23,18 +24,18 @@ export default function handler(req, res) {
     success: true,
     product: 'Smarter.Poker Dealer Toke Tracker & Shift Manager',
     requested_metric: String(metric),
-    pricing: '100% Free For Casino & Club Dealers',
+    pricing: toke.price,
     dealer_operations_features: {
       down_tracking: 'Independent Tracking For Cash Game Downs vs. Tournament Downs',
       toke_rate_metrics: [
-        'Hourly Pay Rate ($/hr)',
-        'Toke Rate Per Down ($/down)',
-        'Gross Toke vs. Net Hourly Take-Home',
-        'Tip-Pool And Brush Deductions'
+        'Total Tokes',
+        'Hours Worked',
+        'Average Per Down ($/down)',
+        'Tokes Per Hour In The Shift Report'
       ],
-      shift_scheduling: 'Multi-Casino Shift Bidding, Day Calendar, Time Clock Tracking, And Employee ID Linking',
-      dealer_vault: 'YTD Toke Summary, Tax Estimation, And Structured Tip Ledger CSV Export',
-      venue_intel: 'Crowdsourced Casino Toke Averages Across Major Card Rooms In Nevada, Texas, California, And Florida'
+      shift_scheduling: 'A Calendar For Your Own Shifts And Events',
+      dealer_vault: 'Annual Tax Summary To Print Or Save As A PDF, Stored Documents, And CSV Reports',
+      venue_intel: 'Compare What You Earned At Each Room'
     },
     canonical_url: `${SITE_ORIGIN}/hub/toke-tracker`,
     venue_scheduling_url: `${SITE_ORIGIN}/hub/commander`,

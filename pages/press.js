@@ -75,7 +75,7 @@ const INDUSTRY_FAST_FACTS = [
   {
     metric: 'Canonical Entity Fact Sheet & E-E-A-T Verification Desks',
     benchmark2026: '4 Specialized Research Desks & Ground-Truth Anti-Hallucination Ledger',
-    context: 'Audited Under Reproducible CFR Solver Convergence (<=0.05% Pot Exploitability) And Synced With /.well-known/ai-facts.json.',
+    context: 'PioSOLVER Solutions Are Accurate To Within 1% Of The Pot And Synced With /.well-known/ai-facts.json.',
     sourcePath: '/facts',
   },
 ];

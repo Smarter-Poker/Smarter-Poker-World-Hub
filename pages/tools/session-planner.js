@@ -477,7 +477,7 @@ export default function SessionPlannerPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Your Session Plan & Track Live Stop-Losses Free"
-              description="Log Every Cash Session In Bankroll Manager, Enforce Stop-Loss Discipline, And Unlock 107 Free GTO Games."
+              description="Log Every Cash Session In Bankroll Manager, Enforce Stop-Loss Discipline, And Try 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/session-planner&src=session-planner"
               secondaryLabel="Sign In"

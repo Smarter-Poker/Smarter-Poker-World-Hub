@@ -10,6 +10,8 @@ import PokerToolsPage from '../hub/poker-tools';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
+import { useRouter } from 'next/router';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export async function getServerSideProps({ req, res, query }) {
@@ -40,6 +42,9 @@ export async function getServerSideProps({ req, res, query }) {
 }
 
 export default function PokerOddsCalculatorLander() {
+    // Framed on another site, only the calculator and its credit line belong.
+    const { query } = useRouter();
+    if (isEmbedQuery(query?.embed)) return <PokerToolsPage />;
     return (
         <>
             <PokerToolsPage />

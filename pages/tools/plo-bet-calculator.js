@@ -515,6 +515,9 @@ export default function PloBetCalculatorPage({
             <Link href="/tools/plo-outs-calculator" className="sd-button">
               PLO Wrap &amp; Nut-Out Calculator
             </Link>
+            <Link href="/research/plo5-plo6-starting-hand-equity" className="sd-button">
+              PLO5 And PLO6 Starting Hand Equity Tables
+            </Link>
             <Link href="/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study" className="sd-button">
               Study: PLO4 Vs PLO5 Vs PLO6 Equity &amp; Variance
             </Link>
@@ -537,7 +540,7 @@ export default function PloBetCalculatorPage({
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save PLO Pot-Limit Sizing Spots & Master Omaha Free"
-          description="Bookmark PLO & Double-Board Bomb Pot Math, Track Live Omaha Sessions, And Unlock 107 Free GTO Games."
+          description="Bookmark PLO & Double-Board Bomb Pot Math, Track Live Omaha Sessions, And Try 107 GTO Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/plo-bet-calculator&src=plo-bet"
           secondaryLabel="Sign In"

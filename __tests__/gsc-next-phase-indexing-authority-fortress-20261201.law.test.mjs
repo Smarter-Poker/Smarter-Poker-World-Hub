@@ -4,7 +4,7 @@
  * Permanent regression locks for the next-phase SEO/indexing upgrades:
  *   1. /api/og/ is allowed in every crawler group of public/robots.txt (while /api/ remains disallowed)
  *      and pages/api/og/tool-card.js emits Edge CDN Cache-Control headers.
- *   2. /compare/[slug], /compare/decision-matrix, /authors/[slug], and /learn/best-poker-players
+ *   2. /compare/[slug], /compare/decision-matrix, /authors/[slug], and /learn/best-poker-players-of-all-time
  *      emit dynamic /api/og/tool-card ogImage URLs instead of generic fallback cards.
  *   3. SmarterSeoMasthead, SmarterConversionCta, and /tools/odds/[matchup] mark /auth/* and
  *      parameterized /tools/poker-odds-calculator? links rel="nofollow" (and prefetch={false}).
@@ -14,7 +14,7 @@
  *      and 3-tier stack-depth playbooks for every matchup in TOOL_HAND_MATCHUPS.
  *   6. authorityLinkGraph wires regional /compare/* and E-E-A-T /authors/* discovery links
  *      across /poker-rooms/states/[state], /compare/[slug], /tools/odds/[matchup], and
- *      /learn/best-poker-players.
+ *      /learn/best-poker-players-of-all-time.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ test('2. High-value editorial, compare, and author pages emit tailored /api/og/t
     'pages/compare/[slug].js',
     'pages/compare/decision-matrix.js',
     'pages/authors/[slug].js',
-    'pages/learn/best-poker-players.js',
+    'pages/learn/best-poker-players-of-all-time.js',
   ]) {
     const src = read(file);
     assert.match(src, /ogImage=\{?[`'"]\/api\/og\/tool-card\?/, `${file} must emit a dynamic /api/og/tool-card ogImage`);
@@ -105,5 +105,5 @@ test('5. authorityLinkGraph maps regional /compare/* and E-E-A-T /authors/* disc
   assert.match(read('pages/poker-rooms/states/[state].js'), /data-testid="state-compare-authority-mesh"/);
   assert.match(read('pages/compare/[slug].js'), /data-testid="compare-editorial-authority-strip"/);
   assert.match(read('pages/tools/odds/[matchup].js'), /data-testid="matchup-quantitative-math"/);
-  assert.match(read('pages/learn/best-poker-players.js'), /href="\/authors\/tournament-icm-research-group"/);
+  assert.match(read('pages/learn/best-poker-players-of-all-time.js'), /href="\/authors\/tournament-icm-research-group"/);
 });

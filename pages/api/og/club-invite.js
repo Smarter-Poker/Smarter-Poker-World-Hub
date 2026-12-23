@@ -120,7 +120,6 @@ export default async function handler(req) {
                                 marginTop: i === 0 ? 0 : 12,
                             }}
                         >
-                            {/* Never cut a figure line short: the Horse disclosure sits at its end. */}
                             {line}
                         </div>
                     ))}

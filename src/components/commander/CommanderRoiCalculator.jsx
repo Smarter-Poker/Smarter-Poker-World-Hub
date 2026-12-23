@@ -1,47 +1,45 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from '../../lib/commanderPlans.mjs';
 
 /**
- * Interactive B2B Poker Room Hardware & Software ROI Estimator
- * Compares legacy on-premise cardroom hardware/box deployments against
- * Club Commander's 100% cloud browser, tablet, and Smart TV architecture.
+ * First-year cost estimator. The room types what it pays or was quoted; our
+ * side is the plan price Stripe charges. We used to fill in another system's
+ * server, TV box and per-table fees ourselves, and none had a source.
  *
  * House style: Title Case, zero em dashes, borderRadius: 0, >= 44px controls.
  */
+const PLANS = Object.values(COMMANDER_PLANS);
+const firstYear = (plan) => (FIRST_MONTH_CENTS + 11 * plan.cents) / 100;
+const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+const amount = (raw) => Math.max(0, Math.min(1000000, Number(raw) || 0));
+
+const boxStyle = { background: '#06101f', border: '1px solid rgba(148,184,224,0.24)', borderRadius: 0, padding: 16 };
+const labelStyle = { display: 'block', fontSize: 12, fontWeight: 700, color: '#A9BDD1', textTransform: 'uppercase', marginBottom: 8 };
+const fieldStyle = {
+  width: '100%', minHeight: 44, padding: '8px 12px', background: '#0d2238', color: '#f8fafc',
+  border: '1px solid rgba(148,184,224,0.35)', borderRadius: 0, fontSize: 18, fontWeight: 800,
+};
+
 export default function CommanderRoiCalculator() {
-  const [tables, setTables] = useState(14);
-  const [tvScreens, setTvScreens] = useState(4);
+  const [monthly, setMonthly] = useState('');
+  const [setup, setSetup] = useState('');
+  const [planIndex, setPlanIndex] = useState(PLANS.length - 1);
   const [proposalCopied, setProposalCopied] = useState(false);
 
-  // Conservative industry reference estimates for legacy proprietary deployments
-  const legacyServerHardware = 6500;
-  const legacyPerTvBox = 650;
-  const legacyMonthlyPerTable = 45;
-  const legacyAnnualHardwareYear1 = legacyServerHardware + tvScreens * legacyPerTvBox;
-  const legacyAnnualSubscription = tables * legacyMonthlyPerTable * 12;
-  const legacyYear1Total = legacyAnnualHardwareYear1 + legacyAnnualSubscription;
-
-  // Club Commander runs on existing tablets/Smart TVs with zero proprietary server CapEx
-  const commanderHardwareYear1 = 0;
-  const estimatedHardwareSaved = legacyAnnualHardwareYear1 - commanderHardwareYear1;
-
-  const adjustTables = (delta) => {
-    setTables((prev) => Math.max(2, Math.min(60, prev + delta)));
-  };
-
-  const adjustScreens = (delta) => {
-    setTvScreens((prev) => Math.max(1, Math.min(20, prev + delta)));
-  };
+  const plan = PLANS[planIndex];
+  const currentFirstYear = amount(setup) + amount(monthly) * 12;
+  const commanderFirstYear = firstYear(plan);
+  const difference = currentFirstYear - commanderFirstYear;
 
   const handleCopyProposal = () => {
     const proposal = [
       'CLUB COMMANDER 1-PAGE EXECUTIVE SWITCH PROPOSAL',
       'Prepared Via Smarter.Poker (https://smarter.poker/club-commander)',
       '',
-      `Room Profile: ${tables} Active Poker Tables | ${tvScreens} Floor TV Displays`,
-      `Legacy Year-1 Server & TV Box Hardware CapEx Eliminated: $${estimatedHardwareSaved.toLocaleString()}`,
-      `Estimated Legacy Year-1 Total Spend: $${legacyYear1Total.toLocaleString()}`,
-      'Club Commander Hardware Cost: $0 (Runs On Existing Tablets & Smart TVs)',
+      `Current System, First Year (Your Figures): ${money(currentFirstYear)}`,
+      `Club Commander ${plan.name} Plan, First Year: ${money(commanderFirstYear)}`,
+      'Runs On The Tablets And Smart TVs You Already Have',
       '',
       '15-Minute Zero-Downtime Switch Timeline:',
       '1. Claim Your Verified Room Profile On Smarter.Poker.',
@@ -80,10 +78,10 @@ export default function CommanderRoiCalculator() {
         Interactive B2B Operator Estimator
       </div>
       <h2 id="commander-roi-heading" style={{ fontSize: 22, color: '#f8fafc', margin: '0 0 8px' }}>
-        Poker Room Hardware &amp; Deployment Cost Estimator
+        Poker Room First-Year Cost Estimator
       </h2>
       <p style={{ fontSize: 14, lineHeight: 1.6, color: '#cbd5e1', margin: '0 0 18px', maxWidth: 820 }}>
-        Adjust Your Room Table Count And Floor TV Displays To Estimate First-Year Proprietary Hardware Overhead Eliminated By Club Commander Cloud Browser Deployment.
+        Enter What You Pay Now, Or The Quote You Were Given, And See It Beside A Club Commander Plan.
       </p>
 
       <div
@@ -94,112 +92,19 @@ export default function CommanderRoiCalculator() {
           marginBottom: 18,
         }}
       >
-        <div
-          style={{
-            background: '#06101f',
-            border: '1px solid rgba(148,184,224,0.24)',
-            borderRadius: 0,
-            padding: 16,
-          }}
-        >
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#A9BDD1', textTransform: 'uppercase', marginBottom: 8 }}>
-            Active Poker Tables
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button
-              type="button"
-              onClick={() => adjustTables(-2)}
-              aria-label="Decrease Active Poker Tables"
-              style={{
-                minWidth: 44,
-                minHeight: 44,
-                background: '#0d2238',
-                color: '#f8fafc',
-                border: '1px solid rgba(148,184,224,0.35)',
-                borderRadius: 0,
-                fontSize: 18,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
-            >
-              -
-            </button>
-            <div style={{ flex: 1, textAlign: 'center', fontSize: 24, fontWeight: 900, color: '#00d4ff' }}>
-              {tables} Tables
-            </div>
-            <button
-              type="button"
-              onClick={() => adjustTables(2)}
-              aria-label="Increase Active Poker Tables"
-              style={{
-                minWidth: 44,
-                minHeight: 44,
-                background: '#0d2238',
-                color: '#f8fafc',
-                border: '1px solid rgba(148,184,224,0.35)',
-                borderRadius: 0,
-                fontSize: 18,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
-            >
-              +
-            </button>
-          </div>
+        <div style={boxStyle}>
+          <label htmlFor="roi-monthly" style={labelStyle}>Your Monthly Software Cost ($)</label>
+          <input id="roi-monthly" type="number" inputMode="decimal" min="0" placeholder="0" value={monthly} onChange={(e) => setMonthly(e.target.value)} style={fieldStyle} />
         </div>
-
-        <div
-          style={{
-            background: '#06101f',
-            border: '1px solid rgba(148,184,224,0.24)',
-            borderRadius: 0,
-            padding: 16,
-          }}
-        >
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#A9BDD1', textTransform: 'uppercase', marginBottom: 8 }}>
-            Floor TV Displays &amp; Kiosks
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button
-              type="button"
-              onClick={() => adjustScreens(-1)}
-              aria-label="Decrease Floor TV Displays"
-              style={{
-                minWidth: 44,
-                minHeight: 44,
-                background: '#0d2238',
-                color: '#f8fafc',
-                border: '1px solid rgba(148,184,224,0.35)',
-                borderRadius: 0,
-                fontSize: 18,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
-            >
-              -
-            </button>
-            <div style={{ flex: 1, textAlign: 'center', fontSize: 24, fontWeight: 900, color: '#00d4ff' }}>
-              {tvScreens} Screens
-            </div>
-            <button
-              type="button"
-              onClick={() => adjustScreens(1)}
-              aria-label="Increase Floor TV Displays"
-              style={{
-                minWidth: 44,
-                minHeight: 44,
-                background: '#0d2238',
-                color: '#f8fafc',
-                border: '1px solid rgba(148,184,224,0.35)',
-                borderRadius: 0,
-                fontSize: 18,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
-            >
-              +
-            </button>
-          </div>
+        <div style={boxStyle}>
+          <label htmlFor="roi-setup" style={labelStyle}>Your One-Time Setup Or Hardware Quote ($)</label>
+          <input id="roi-setup" type="number" inputMode="decimal" min="0" placeholder="0" value={setup} onChange={(e) => setSetup(e.target.value)} style={fieldStyle} />
+        </div>
+        <div style={boxStyle}>
+          <label htmlFor="roi-plan" style={labelStyle}>Club Commander Plan</label>
+          <select id="roi-plan" value={planIndex} onChange={(e) => setPlanIndex(Number(e.target.value))} style={fieldStyle}>
+            {PLANS.map((item, i) => <option key={item.name} value={i}>{`${item.name} (${money(item.cents / 100)} A Month)`}</option>)}
+          </select>
         </div>
       </div>
 
@@ -213,26 +118,26 @@ export default function CommanderRoiCalculator() {
       >
         <div style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.22)', borderRadius: 0, padding: 14 }}>
           <div style={{ fontSize: 11.5, fontWeight: 700, color: '#A9BDD1', textTransform: 'uppercase' }}>
-            Legacy Server &amp; TV Box CapEx
+            Your System, First Year
           </div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: '#f87171', marginTop: 4 }}>
-            ${legacyAnnualHardwareYear1.toLocaleString()}
+          <div style={{ fontSize: 22, fontWeight: 900, color: '#f8fafc', marginTop: 4 }}>
+            {money(currentFirstYear)}
           </div>
         </div>
         <div style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.22)', borderRadius: 0, padding: 14 }}>
           <div style={{ fontSize: 11.5, fontWeight: 700, color: '#A9BDD1', textTransform: 'uppercase' }}>
-            Est. Legacy Year-1 Total Cost
+            Club Commander, First Year
           </div>
           <div style={{ fontSize: 22, fontWeight: 900, color: '#38bdf8', marginTop: 4 }}>
-            ${legacyYear1Total.toLocaleString()}
+            {money(commanderFirstYear)}
           </div>
         </div>
         <div style={{ background: '#06101f', border: '1px solid rgba(52, 211, 153, 0.45)', borderRadius: 0, padding: 14 }}>
           <div style={{ fontSize: 11.5, fontWeight: 700, color: '#34d399', textTransform: 'uppercase' }}>
-            Club Commander Hardware Cost
+            Difference
           </div>
           <div style={{ fontSize: 22, fontWeight: 900, color: '#34d399', marginTop: 4 }}>
-            $0 (Saves ${estimatedHardwareSaved.toLocaleString()})
+            {currentFirstYear === 0 ? 'Enter Your Cost' : `${money(Math.abs(difference))} ${difference >= 0 ? 'Less' : 'More'} With Club Commander`}
           </div>
         </div>
       </div>

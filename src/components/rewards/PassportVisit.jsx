@@ -4,8 +4,10 @@ import styles from "./Passport.module.css";
 import { useRouter } from "next/router";
 import { useAvatar } from "../../contexts/AvatarContext";
 import { requestPassport } from "../../lib/rewards/passportClient";
+import { eventBus, EventType } from "../../engine/EventBus";
 import {
   chicagoRewardDate,
+  diamondsCopy,
   isPassportVisit,
 } from "../../lib/rewards/passportMember.mjs";
 
@@ -51,7 +53,23 @@ export default function PassportVisit() {
             id: user.id,
             slot: result.slot,
             choice: result.choicePending,
+            diamonds: result.receipt?.diamonds || 0,
           });
+        }
+        // A visit that paid the daily check-in tells the wallet readers, as every other earn does.
+        if (
+          result.program === "daily_v1" &&
+          result.newVisit === true &&
+          result.receipt?.diamonds > 0
+        ) {
+          try {
+            eventBus.emit(EventType.DIAMONDS_EARNED, {
+              amount: result.receipt.diamonds,
+              source: "daily_v1_checkin",
+            });
+          } catch (_) {
+            /* Best Effort: The Wallet Reads Its Balance From The Server. */
+          }
         }
         if (active)
           window.dispatchEvent(
@@ -88,7 +106,10 @@ export default function PassportVisit() {
         alt=""
       />
       <div>
-        <strong role="status">Passport Stamped Today</strong>
+        <strong role="status">
+          Passport Stamped Today
+          {notice.diamonds > 0 ? " · " + diamondsCopy(notice.diamonds) : ""}
+        </strong>
         <Link href="/hub/daily-rewards">
           {notice.choice ? "Choose Your Milestone Reward" : "View My Passport"}
         </Link>

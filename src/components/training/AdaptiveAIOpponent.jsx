@@ -11,7 +11,7 @@ export default function AdaptiveAIOpponent() {
     <VerifiedToolGateway
       eyebrow="Club Arena Gameplay"
       title="Play Against Arena Opponents"
-      description="Open Club Arena for server-backed tables, real horse identities, and actual poker outcomes. The training review drawer never generates opponent statistics, cards, chat, or results."
+      description="Open Club Arena for server-backed tables, live club games, and actual poker outcomes. The training review drawer never generates opponent statistics, cards, chat, or results."
       href="/hub/club-arena/"
       action="Open Club Arena"
       source="Club Arena Table Engine"

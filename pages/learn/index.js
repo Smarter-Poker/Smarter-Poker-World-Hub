@@ -178,7 +178,7 @@ export default function LearnIndex({ count, groups }) {
 
           <SmarterConversionCta
             eyebrow="Free Smarter.Poker Academy"
-            title="Pair Strategy Lessons With 107 Free GTO Training Games"
+            title="Pair Strategy Lessons With 107 GTO Training Games"
             description="Save Your Progress, Drill Solver-Backed Preflop And Postflop Spots, And Track Your Poker Bankroll In One Free Account."
             primaryLabel="Create Free Account"
             primaryHref="/auth/signup?redirect=/hub/training&src=learn-index"
@@ -224,7 +224,7 @@ export default function LearnIndex({ count, groups }) {
               <Link href="/learn/stakes" style={styles.tocLink}>7 Stake Level &amp; Move-Up Guides</Link>
               <Link href="/learn/famous-hands" style={styles.tocLink}>12 Famous Historic Poker Hands</Link>
               <Link href="/learn/roadmaps" style={styles.tocLink}>5 Player Progression Roadmaps</Link>
-              <Link href="/learn/poker-math" style={styles.tocLink}>Complete Poker Math Formulas</Link>
+              <Link href="/learn/poker-math" style={styles.tocLink}>Poker Math Explained</Link>
               <Link href="/learn/cheat-sheets" style={styles.tocLink}>Printable One-Page Cheat Sheets</Link>
               <Link href="/learn/online-vs-live-poker" style={styles.tocLink}>Online Vs. Live Poker Transition</Link>
               <Link href="/learn/live-poker-tells" style={styles.tocLink}>Live Poker Tells &amp; Anti-Angle Guide</Link>

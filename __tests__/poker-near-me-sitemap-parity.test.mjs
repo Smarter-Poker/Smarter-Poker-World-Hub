@@ -8,7 +8,7 @@ import directorySnapshotData from '../data/poker-venue-directory-snapshot.json' 
 
 test('sitemap route projection deduplicates records and rejects private route families', () => {
   const routes = buildPokerVenueSitemapUrls([
-    { id: 1, name: 'Alpha Room', venue_type: 'casino', state: 'NV', city: 'Las Vegas' },
+    { id: 1, name: 'Alpha Room', venue_type: 'casino', state: 'NV', city: 'Las Vegas', games_offered: ['NLH'] },
     { id: 1, name: 'Alpha Room duplicate', venue_type: 'casino', state: 'NV', city: 'Las Vegas' },
     { id: 2, name: 'Suppressed Room', venue_type: 'casino', state: 'NV', city: 'Reno', is_suppressed: true },
     { id: 3, name: 'Inactive Room', venue_type: 'casino', state: 'TX', city: 'Austin', is_active: false },
