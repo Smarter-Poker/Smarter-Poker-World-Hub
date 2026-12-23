@@ -212,7 +212,8 @@ test('a weekly rakeback push held by quiet hours is released without a refused d
         assert.equal(f.row.failure_reason, 'quiet_hours');
     }
     assert.equal(f.state.sends.length, 0);
-    f.state.prefs[0].quiet_hours_start = null;
+    // Off is 0 to 0. Null is a player who never chose, who has the default window.
+    f.state.prefs[0].quiet_hours_start = 0; f.state.prefs[0].quiet_hours_end = 0;
     const res = await f.run();
     assert.equal(res.code, 200);
     assert.equal(f.row.status, 'sent');

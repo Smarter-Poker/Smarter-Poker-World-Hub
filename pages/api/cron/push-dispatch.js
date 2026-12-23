@@ -41,7 +41,7 @@ import { recordSendFailure } from '../../../src/lib/push/push-deliver';
 import { routeOperationalPushRows, routeQueuedOperationalPushes } from '../../../src/lib/push/operational-push-routing.mjs';
 import { isAccountingPush, deliverAccountingPush, releaseAccountingPush } from '../../../src/lib/push/accounting-delivery';
 import { isTournamentReminder, deliverTournamentReminder } from '../../../src/lib/push/tournament-reminder-delivery';
-import { loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch, reserveOptionalPush } from '../../../src/lib/push/push-gate';
+import { HELD_UNTIL_MORNING_EVENTS, loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch, reserveOptionalPush } from '../../../src/lib/push/push-gate';
 import { loadNotificationPushFacts } from '../../../src/lib/notifications/turnedOff.mjs';
 import { sendJoinAlerts } from '../../../src/lib/push/joinDeviceDelivery.mjs';
 import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from '../../../src/lib/push/device-receipt';
@@ -70,6 +70,8 @@ const BATCH_LIMIT = 300;
 // and a bulk backfill of `notifications` reaching phones long after the fact.
 // The in-app bell still has every one of them -- that is the durable record.
 const MAX_DELIVERY_AGE_MS = 60 * 60 * 1000;
+// The longest a held row can wait: any window a player can set, plus an hour.
+const MAX_OVERNIGHT_HOLD_MS = 24 * 60 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const STUCK_AFTER_MINUTES = 15;
 // MUST match the Open Claw firing interval. The slot is a dedupe key: two
@@ -456,6 +458,17 @@ async function processClaimedRows(supabase, claimedRows, {
             .map((r) => r.recipient_user_id);
         const capCounts = await countSentTodayBatch(supabase, capUserIds);
 
+        // People with a device, asked only when a row in this batch might wait.
+        const holdIds = [...new Set(rows.filter(r => HELD_UNTIL_MORNING_EVENTS.has(r.event) && r.recipient_user_id)
+            .map(r => r.recipient_user_id))];
+        let holdable = new Set(holdIds);
+        if (holdIds.length) {
+            const { data, error } = await supabase.from('push_subscriptions')
+                .select('user_id').in('user_id', holdIds).eq('is_active', true);
+            // An unknown answer holds the row; it never loses one.
+            if (!error && Array.isArray(data)) holdable = new Set(data.map(item => item.user_id));
+        }
+
         // ---- 3b. ELIGIBILITY PRE-PASS --------------------------------------
         // Staleness, recipient and the preference gate are evaluated for every
         // row BEFORE anything is digested.
@@ -565,7 +578,10 @@ async function processClaimedRows(supabase, claimedRows, {
                 continue;
             }
             const ageMs = Date.now() - Date.parse(row.created_at || 0);
-            if (row.event !== 'weekly_rakeback_credit' && Number.isFinite(ageMs) && ageMs > MAX_DELIVERY_AGE_MS) {
+            // A row this queue itself held for the night is not stale in the morning.
+            const heldOvernight = HELD_UNTIL_MORNING_EVENTS.has(row.event) && row.failure_reason === 'quiet_hours';
+            if (row.event !== 'weekly_rakeback_credit' && Number.isFinite(ageMs)
+                && ageMs > (heldOvernight ? MAX_OVERNIGHT_HOLD_MS : MAX_DELIVERY_AGE_MS)) {
                 suppress(row, 'too_stale_to_deliver');
                 continue;
             }
@@ -583,8 +599,15 @@ async function processClaimedRows(supabase, claimedRows, {
             const factKey = row.related_entity_id && !isAccountingPush(row) ? pushFacts.get(row.related_entity_id)?.prefKey : null;
             if (factKey) gateOpts.prefKey = factKey;
             const gate = gateDecision(entry, row.event, gateOpts);
-            if (!gate.allowed && row.event === 'weekly_rakeback_credit'
-                && (gate.reason === 'quiet_hours' || gate.reason.startsWith('daily_cap_reached:'))) {
+            const holds = !gate.allowed && (gate.reason === 'quiet_hours'
+                ? HELD_UNTIL_MORNING_EVENTS.has(row.event)
+                : row.event === 'weekly_rakeback_credit' && gate.reason.startsWith('daily_cap_reached:'));
+            // Held rows are re-claimed every minute, oldest first, and a run
+            // claims at most BATCH_LIMIT. The nightly rakeback run writes about
+            // 150 rows for people with no device; holding those would crowd out
+            // seat offers until morning. Only a row that can be sent is held.
+            if (holds && !holdable.has(row.recipient_user_id)) { suppress(row, 'no_subscription'); continue; }
+            if (holds) {
                 // NO next_attempt_at HERE (2026-12-11). push_outbox's CHECK
                 // accounting_push_deferral_requires_typed_receipt allows a due
                 // time only on a typed accounting receipt, and a weekly
@@ -599,7 +622,7 @@ async function processClaimedRows(supabase, claimedRows, {
                     status: 'pending', claimed_at: null, attempts: Math.max(0, row.attempts - 1),
                     failure_reason: gate.reason,
                 }).eq('id', row.id).eq('status', 'processing').eq('claimed_at', row.claimed_at).select('id');
-                if (deferred.error || deferred.data?.length !== 1) throw new Error('Weekly rakeback push deferral unconfirmed');
+                if (deferred.error || deferred.data?.length !== 1) throw new Error('Overnight push hold unconfirmed');
                 stats.deferred += 1;
                 continue;
             }
