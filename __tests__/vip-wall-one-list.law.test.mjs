@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { VIP_MONTHLY_ALLOWANCES } from '../src/data/vipMonthlyAllowances.js';
 import {
-  VIP_PROMPT_ROW_IDS, VIP_WALL_DAY_PASSES, VIP_WALL_GROUPS, VIP_WALL_ROWS, VIP_WALL_TRIVIA_ENTRY,
+  DAILY_WEEK, VIP_PROMPT_ROW_IDS, VIP_WALL_DAY_PASSES, VIP_WALL_GROUPS, VIP_WALL_ROWS, VIP_WALL_TRIVIA_ENTRY,
   vipWallGateRowIds, vipWallHighlights, vipWallPrices, visibleVipWall, visibleVipWallRows,
 } from '../src/data/vipWall.js';
 import {
@@ -215,4 +215,18 @@ test('the $1 terms are said by the wall and the plan card, not by a third panel'
   const store = read('pages/hub/diamond-store.js');
   assert.match(store, /\{vipProduct && <div className=\{vipStyles\.selectedTerm\}/);
   assert.match(store, /\{vipProduct && selectedVipIntro && \(/);
+});
+
+test('what every player has free is not sold as a VIP perk', () => {
+  for (const row of VIP_WALL_ROWS) assert.doesNotMatch(row.label, /Auto Time Bank|Offline Protection/i, row.id);
+  for (const path of [...SURFACES, 'pages/hub/vip-membership/compare.js', 'pages/api/club-arena/store-catalog.js']) {
+    assert.doesNotMatch(code(path), /Auto Time Bank|Offline Protection/i, path);
+  }
+});
+
+test('the daily row states the perfect week the reward terms pay, and VIP is double', () => {
+  assert.deepEqual({ ...DAILY_WEEK }, { free: 135, vip: 270 });
+  const row = visibleVipWallRows().find((entry) => entry.id === 'daily-diamonds');
+  assert.equal(row.detail, 'Up To 270 A Week');
+  assert.equal(row.without, 'Up To 135 A Week');
 });

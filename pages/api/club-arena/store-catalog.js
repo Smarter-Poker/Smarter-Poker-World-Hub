@@ -75,9 +75,9 @@ const VIP_PLANS = [
     priceDiamonds: Math.round(20 * DIAMONDS_PER_DOLLAR),
     features: [
       'All VIP Features, All Month',
-      'Daily Diamond Bonuses',
+      'Double Daily Diamonds',
       '20 Promo Chips And 500 Diamonds Every Paid Renewal',
-      'Time Bank, Offline Protection, Throwables',
+      'Rabbit Hunts, Time Banks, Throwables',
       'VIP Badge Across Smarter.Poker',
     ],
     featured: true,

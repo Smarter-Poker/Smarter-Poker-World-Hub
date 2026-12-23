@@ -8,7 +8,8 @@
  * `live` is the promise. A row is `live: true` only when the code that delivers
  * it was found and checked. Every other row of the approved plan is here with
  * `live: false` and the reason in `waitingOn`; visibleVipWallRows() is the only
- * way out for a player surface and it never returns one. To launch a perk, ship
+ * way out for a player surface and it never returns one. Auto time bank and
+ * offline protection are not here at all: both are free for every player. To launch a perk, ship
  * it, check it in production, then flip its flag in the same change.
  *
  * Monthly allowances come from vipMonthlyAllowances.js. Per-use prices are
@@ -24,8 +25,6 @@ import { VIP_INTRO_OFFER } from '../lib/store/vipIntroOffer.mjs';
 export const VIP_WALL_PRICES = Object.freeze({
   rabbit_hunt: 5,
   time_bank_seconds: 5,
-  auto_time_bank: 5,
-  offline_protection: 10,
   throwable: 1,
 });
 
@@ -51,6 +50,17 @@ const NOT_SOLD = 'Not Sold';
 /** pages/api/cron/vip-stipend.js pays Lifetime VIP this each month. */
 const LIFETIME_MONTHLY_DIAMONDS = 2000;
 const MONTHLY_PRICE = `$${VIP_INTRO_OFFER.regularCents / 100}`;
+
+/**
+ * smarter_private.daily_v1_reward_terms, version 2 (from December 24, 2026): the
+ * seven check-ins of a perfect week and the daily mission, for each member.
+ */
+const DAILY_TERMS = Object.freeze({
+  free: { checkIn: [5, 5, 10, 10, 15, 15, 40], mission: 5 },
+  vip: { checkIn: [10, 10, 20, 20, 30, 30, 80], mission: 10 },
+});
+const perfectWeek = ({ checkIn, mission }) => checkIn.reduce((sum, day) => sum + day + mission, 0);
+export const DAILY_WEEK = Object.freeze({ free: perfectWeek(DAILY_TERMS.free), vip: perfectWeek(DAILY_TERMS.vip) });
 
 export const VIP_WALL_GROUPS = Object.freeze([
   { id: 'month', title: 'Every Month', art: 'store-diamonds-seal' },
@@ -91,9 +101,6 @@ const ROWS = [
     detail: `${count(VIP_MONTHLY_ALLOWANCES.timeBanks)} A Month, ${VIP_MONTHLY_ALLOWANCES.timeBankSecondsPerUse} Seconds Each`,
     lifetime: 'Unlimited',
     without: (p) => `${diamonds(p.time_bank_seconds)} Each` },
-  { id: 'auto-time-bank', group: 'table', live: true,
-    label: 'Auto Time Bank', detail: 'Included',
-    without: (p) => `${diamonds(p.auto_time_bank)} Each Time` },
   { id: 'squeeze', group: 'table', live: true,
     label: 'Card Squeeze', detail: 'Included On Your All-Ins',
     without: () => NOT_SOLD },
@@ -101,9 +108,6 @@ const ROWS = [
     label: 'Throwables',
     detail: `${count(VIP_MONTHLY_ALLOWANCES.throwables)} A Month`, lifetime: 'Unlimited',
     without: (p) => `${FREE_THROWS_WITHOUT_VIP} Free, Then ${diamonds(p.throwable)} Each` },
-  { id: 'offline-protection', group: 'table', live: true,
-    label: 'Offline Protection', detail: 'Every Hand',
-    without: (p) => `1 Free, Then ${diamonds(p.offline_protection)} A Session` },
   { id: 'emojis-and-tags', group: 'table', live: false,
     label: 'Emojis And Player Tags', detail: 'Every Pack', without: () => 'Sold By The Pack',
     waitingOn: 'The table emoji picker is not mounted on any Club Arena screen and no screen uses the player tag pack.' },
@@ -151,9 +155,9 @@ const ROWS = [
     gate: 'lives', without: dayPass('lives') },
 
   // ── Rewards ──
-  { id: 'daily-diamonds', group: 'rewards', live: false,
-    label: 'Daily Diamonds', detail: 'Double', without: () => 'Standard',
-    waitingOn: 'The daily check-in pays VIP and free members the same until the new ladder is live.' },
+  { id: 'daily-diamonds', group: 'rewards', live: true,
+    label: 'Double Daily Diamonds', detail: `Up To ${count(DAILY_WEEK.vip)} A Week`,
+    without: () => `Up To ${count(DAILY_WEEK.free)} A Week` },
   { id: 'streak-protection', group: 'rewards', live: false,
     label: 'Streak Protection', detail: 'One Missed Day And One Trivia Freeze A Week', without: () => 'Bought With Diamonds',
     waitingOn: 'No free weekly freeze exists for VIP.' },

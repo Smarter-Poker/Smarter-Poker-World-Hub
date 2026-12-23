@@ -48,6 +48,7 @@ import { runKingsClubInviteOffers } from '../../../src/lib/acquisition/kingsClub
 import { runStep2AbandonmentRecovery } from '../../../src/lib/acquisition/step2Recovery.mjs';
 import { runTicketQueueReconcileAndAlerts } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
 import { recordFunnelHealth } from '../../../src/lib/acquisition/funnelHealthAlerts.mjs';
+import { emailReferralVerification } from '../../../src/lib/referrals/verificationEmail.mjs';
 import { runKingsClubAdOfferSweep } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
 export const config = { maxDuration: 300 };
@@ -226,7 +227,7 @@ async function handler(req, res) {
         try {
             const { data: told, error: tellErr } = await sb.rpc('fn_send_referral_verification_reminders');
             if (tellErr) throw tellErr;
-            referralVerification = told;
+            referralVerification = { ...told, ...await emailReferralVerification(sb, { sendEmail: sendBulkEmail, deadline: startedAt + 297_800 }) };
         } catch (e) {
             referralVerification = { error: String(e?.message || e) };
             console.error('[referral-verification]', referralVerification.error);

@@ -17,7 +17,11 @@ failed (what is off, one button), plus loading, settling and unreadable. `src/li
 server answers only. The free first week has no entitlement yet, so the route answers `trial: null` and neither trial
 state can appear until it does. The recap and usage figures are null, never zero, when they cannot be read.
 
-**Order.** Publish after Club Arena's `fn_vip_monthly_allowances()` migration is installed (production still enforces
-100 rabbit hunts and 120 time bank seconds).
+**Order.** Club Arena's `fn_vip_monthly_allowances()` is installed, so 500 / 200 / 500 is what the game enforces.
 
 **Guard.** `__tests__/vip-wall-one-list.law.test.mjs`. Renders: `scripts/render-marketplace/vip-wall-states.mjs`.
+
+**Free for everyone, so not on the wall.** Auto time bank and offline protection are not VIP perks: nobody ever bought
+either and the purchase did nothing. They are off the list, the prompts, Compare and the public catalog. Double daily
+diamonds is live: `smarter_private.daily_v1_reward_terms` version 2 pays a perfect week 270 to VIP and 135 to everyone
+else from December 24, 2026.
