@@ -171,7 +171,7 @@ const PwaUpdatePill = dynamic(() => import('../src/components/ui/PwaUpdatePill')
   ssr: false,
   loading: () => null,
 });
-import PageErrorBoundary from '../src/components/ui/PageErrorBoundary';
+import PageErrorBoundary, { usePageInstanceKey } from '../src/components/ui/PageErrorBoundary';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
 import {
   GlobalHeaderSlot,
@@ -1123,10 +1123,12 @@ export default function App({ Component, pageProps }) {
   // Auth pages strip ?authError= / ?provider= with shallow router.replace after
   // reading them; remounting <PageErrorBoundary> on that query cleanup wiped the
   // OAuth cancel notice, provider error banner, and prefilled lead inputs in 1 frame.
-  // Other routes retain the historical full-URL error-boundary reset behavior.
+  // Other routes are rebuilt by a real navigation to another URL and kept through
+  // a shallow one: usePageInstanceKey, which is why no new page belongs in this list.
   const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review' || resolvedPath === '/auth/signup' || resolvedPath === '/auth/login' || /^\/hub\/training\/academy\/phase-\d+\/course-\d+-\d+$/.test(resolvedPath)
     ? resolvedPath
     : router.asPath;
+  const pageInstanceKey = usePageInstanceKey(pageErrorBoundaryKey, router.asPath);
   // Every Poker Near Me route owns a complete SEOHead. Keeping the generic
   // social defaults mounted as a separate next/head instance causes both the
   // default and route-specific Open Graph/Twitter tags to survive SSR, leaving
@@ -1451,7 +1453,7 @@ export default function App({ Component, pageProps }) {
                                   <SmarterStarterChecklistBanner />
                                 </HubErrorBoundary>
                               )}
-                              <PageErrorBoundary key={pageErrorBoundaryKey}>
+                              <PageErrorBoundary key={pageInstanceKey} resetOn={router.asPath}>
                                 {isTrainingRoute ? (
                                   <div
                                     className="sp-training-route-shell"
