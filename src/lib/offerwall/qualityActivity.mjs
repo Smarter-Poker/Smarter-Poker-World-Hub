@@ -1,26 +1,45 @@
 /**
- * Smallest Earn Diamonds activity tracking the quality gate needs.
+ * First-party Earn Diamonds activity tracking.
  *
- * Production already has public.offerwall_user_activity from the other
- * Project's installed migrations. Those files are not on main yet, so
- * this module reads and writes that table when it exists and does
- * nothing when it does not. It does not create a second activity table
- * and it does not change settlement.
+ * Production already has public.offerwall_user_activity from the feed
+ * Project. This module extends reads and writes for category, click,
+ * completion, payout, and time-to-credit. It never records anything a
+ * player types inside a partner page or iframe.
  */
 
 import { MIN_ACTIVITY_STARTS, normalizeOfferCategory } from './qualityGate.mjs';
+import { median } from './curatedRank.mjs';
 
-const EVENTS = new Set(['start', 'credit', 'reversal', 'screened_out']);
+const EVENTS = new Set(['start', 'click', 'credit', 'completion', 'reversal', 'screened_out', 'payout']);
 
 function emptyCounts() {
-  return { started: 0, credited: 0, screened_out: 0, reversals: 0 };
+  return {
+    started: 0,
+    clicked: 0,
+    credited: 0,
+    completions: 0,
+    screened_out: 0,
+    reversals: 0,
+    payouts: 0,
+    durationsMinutes: [],
+  };
 }
 
-function addEvent(bucket, event) {
+function addEvent(bucket, row) {
+  const event = String(row?.event || '');
   if (event === 'start') bucket.started += 1;
-  else if (event === 'credit') bucket.credited += 1;
-  else if (event === 'screened_out') bucket.screened_out += 1;
+  else if (event === 'click') bucket.clicked += 1;
+  else if (event === 'credit' || event === 'completion') {
+    bucket.credited += 1;
+    bucket.completions += 1;
+  } else if (event === 'screened_out') bucket.screened_out += 1;
   else if (event === 'reversal') bucket.reversals += 1;
+  else if (event === 'payout') bucket.payouts += 1;
+
+  const seconds = Number(row?.duration_seconds);
+  if ((event === 'credit' || event === 'completion') && Number.isFinite(seconds) && seconds >= 0) {
+    bucket.durationsMinutes.push(seconds / 60);
+  }
 }
 
 export function summarizeActivityRows(rows, categoryByOfferId = {}) {
@@ -33,13 +52,16 @@ export function summarizeActivityRows(rows, categoryByOfferId = {}) {
     if (!provider || !offerId || !EVENTS.has(event)) continue;
     const offerKey = `${provider}:${offerId}`;
     if (!byOffer[offerKey]) byOffer[offerKey] = emptyCounts();
-    addEvent(byOffer[offerKey], event);
+    addEvent(byOffer[offerKey], row);
 
-    const category = categoryByOfferId[offerKey] || categoryByOfferId[offerId] || '';
+    const category = row?.category || categoryByOfferId[offerKey] || categoryByOfferId[offerId] || '';
     if (!category) continue;
     const categoryKey = `${provider}:${category}`;
     if (!byProviderCategory[categoryKey]) byProviderCategory[categoryKey] = emptyCounts();
-    addEvent(byProviderCategory[categoryKey], event);
+    addEvent(byProviderCategory[categoryKey], row);
+  }
+  for (const bucket of Object.values(byOffer)) {
+    bucket.medianMinutes = median(bucket.durationsMinutes);
   }
   return { byOffer, byProviderCategory, minStarts: MIN_ACTIVITY_STARTS };
 }
@@ -55,9 +77,15 @@ export async function loadOfferwallActivity(supabase) {
   try {
     const { data, error } = await supabase
       .from('offerwall_user_activity')
-      .select('provider, offer_id, event, title');
+      .select('user_id, provider, offer_id, event, title, category, duration_seconds, created_at');
     if (error || !Array.isArray(data)) {
-      return { byOffer: {}, byProviderCategory: {}, minStarts: MIN_ACTIVITY_STARTS };
+      const fallback = await supabase
+        .from('offerwall_user_activity')
+        .select('user_id, provider, offer_id, event, title, created_at');
+      if (fallback.error || !Array.isArray(fallback.data)) {
+        return { byOffer: {}, byProviderCategory: {}, minStarts: MIN_ACTIVITY_STARTS };
+      }
+      return summarizeActivityRows(fallback.data);
     }
     return summarizeActivityRows(data);
   } catch {
@@ -86,6 +114,25 @@ export function attachCategoryActivity(summary, offers, provider) {
   return rebuilt;
 }
 
+async function latestStartAt(supabase, { userId, provider, offerId }) {
+  try {
+    const { data, error } = await supabase
+      .from('offerwall_user_activity')
+      .select('created_at')
+      .eq('user_id', userId)
+      .eq('provider', provider)
+      .eq('offer_id', offerId)
+      .eq('event', 'start')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error || !data?.created_at) return null;
+    return data.created_at;
+  } catch {
+    return null;
+  }
+}
+
 export async function recordOfferwallActivity(supabase, row) {
   if (!supabase || typeof supabase.from !== 'function') return { ok: false, skipped: true };
   const userId = String(row?.userId || '').trim();
@@ -95,18 +142,44 @@ export async function recordOfferwallActivity(supabase, row) {
   if (!userId || !provider || !offerId || !EVENTS.has(event)) {
     return { ok: false, skipped: true };
   }
+
+  let durationSeconds = Number(row?.durationSeconds);
+  if (!Number.isFinite(durationSeconds) && (event === 'credit' || event === 'completion' || event === 'screened_out')) {
+    const startedAt = await latestStartAt(supabase, { userId, provider, offerId });
+    if (startedAt) {
+      durationSeconds = Math.max(0, Math.round((Date.now() - new Date(startedAt).getTime()) / 1000));
+    }
+  }
+
+  const payload = {
+    user_id: userId,
+    provider,
+    offer_id: offerId,
+    event,
+    transaction_id: row.transactionId || null,
+    diamonds: Math.trunc(Number(row.diamonds) || 0),
+    title: row.title ? String(row.title).slice(0, 200) : null,
+    repeatable: Boolean(row.repeatable),
+  };
+  if (row.category) payload.category = String(row.category).slice(0, 80);
+  if (Number.isFinite(durationSeconds)) payload.duration_seconds = Math.trunc(durationSeconds);
+  if (row.claimedMinutes) payload.claimed_minutes = Number(row.claimedMinutes);
+
   try {
-    const { error } = await supabase.from('offerwall_user_activity').insert({
-      user_id: userId,
-      provider,
-      offer_id: offerId,
-      event,
-      transaction_id: row.transactionId || null,
-      diamonds: Math.trunc(Number(row.diamonds) || 0),
-      title: row.title ? String(row.title).slice(0, 200) : null,
-      repeatable: Boolean(row.repeatable),
-    });
-    if (error) return { ok: false, error: error.message };
+    const { error } = await supabase.from('offerwall_user_activity').insert(payload);
+    if (error) {
+      const retry = await supabase.from('offerwall_user_activity').insert({
+        user_id: userId,
+        provider,
+        offer_id: offerId,
+        event: event === 'click' || event === 'completion' || event === 'payout' ? (event === 'click' ? 'start' : 'credit') : event,
+        transaction_id: row.transactionId || null,
+        diamonds: Math.trunc(Number(row.diamonds) || 0),
+        title: row.title ? String(row.title).slice(0, 200) : null,
+        repeatable: Boolean(row.repeatable),
+      });
+      if (retry.error) return { ok: false, error: retry.error.message };
+    }
     return { ok: true };
   } catch (error) {
     return { ok: false, error: error?.message || 'activity_write_failed' };
@@ -115,7 +188,7 @@ export async function recordOfferwallActivity(supabase, row) {
 
 export function offerIdFromPostback(providerId, query = {}, body = {}) {
   const fields = { ...(query || {}), ...(body && typeof body === 'object' ? body : {}) };
-  const keys = ['offer_id', 'offerid', 'of_id', 'oid', 'offerId', 'campaign_id'];
+  const keys = ['offer_id', 'offerid', 'of_id', 'oid', 'offerId', 'campaign_id', 'offer'];
   for (const key of keys) {
     const value = fields[key];
     if (value !== undefined && value !== null && String(value).trim()) return String(value).trim();

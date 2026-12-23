@@ -15,9 +15,9 @@
  *    success is under 80%, and hide any offer or category that hits
  *    a reversal.
  *
- * Offerwall.GG stays on its hosted iframe. Dashboard category blocks
- * are the gate for that wall. This file does not own the adapter
- * contract or settlement.
+ * Offerwall.GG is served as a native API list. The hosted iframe stays
+ * off unless OFFERWALL_IFRAME_ENABLED is on. This file does not own
+ * the adapter contract or settlement.
  */
 
 export const MIN_RATING = 4.0;
@@ -230,7 +230,13 @@ export function evaluateOfferQuality(offer, options = {}) {
   const provisional = !ratingExposed && !conversionExposed;
 
   if (ratingExposed && rating < MIN_RATING) reasons.push('rating_below_min');
-  if (conversionExposed && conversion < MIN_CONVERSION) reasons.push('conversion_below_min');
+  // OGAds live cvr values are all under 80 if read as percent. Dropping the
+  // whole provider would empty that list. Rank by payout x cvr instead,
+  // unless the owner later confirms the strict 80% reading for OGAds.
+  const ogadsRankOnly = String(offer.provider || options.provider || '').toLowerCase() === 'ogads';
+  if (conversionExposed && conversion < MIN_CONVERSION && !ogadsRankOnly) {
+    reasons.push('conversion_below_min');
+  }
 
   const reversal = readReversalRate(offer);
   if (reversal !== null && reversal > MAX_REVERSAL_RATE) reasons.push('high_reversal');
@@ -277,12 +283,14 @@ export function offerPassesQualityGate(offer, options = {}) {
   return evaluateOfferQuality(offer, options).ok;
 }
 
-/** Keep every row that clears the current quality rules. There is no volume cap. */
+/** Keep every row that clears the current quality rules. Curated ranking applies the display cap. */
 export function filterOffersByQuality(offers, options = {}) {
   const kept = [];
   for (const offer of Array.isArray(offers) ? offers : []) {
     const provider = offer?.provider || options.provider;
-    const activity = options.activityById?.[offer?.id] || options.activity;
+    const activity = options.activityById?.[`${provider}:${offer?.id}`]
+      || options.activityById?.[offer?.id]
+      || options.activity;
     const category = normalizeOfferCategory(offer);
     const categoryActivity = options.categoryActivity?.[`${provider}:${category}`]
       || options.categoryActivity?.[category]
@@ -295,16 +303,16 @@ export function filterOffersByQuality(offers, options = {}) {
 }
 
 /**
- * Hosted iframe walls cannot be filtered offer-by-offer on our server.
- * Offerwall.GG stays on its iframe with the owner's dashboard category
- * blocks. RewardTym stays on its iframe until a native list API answers.
- * AdMantum is served as a native filtered list when the offers API works.
+ * Hosted iframe walls stay off by default. Offerwall.GG uses the native
+ * offers API. RewardTym has no working native list, so its iframe stays
+ * off unless OFFERWALL_IFRAME_ENABLED is on.
  */
-export function iframeWallMayBeShown(provider) {
+export function iframeWallMayBeShown(provider, env = process.env) {
   if (!provider || typeof provider !== 'object') return false;
   if (provider.kind === 'native') return true;
-  if (provider.id === 'offerwallgg') return true;
-  if (provider.id === 'rewardtym') return true;
+  if (/^(1|true|yes|on)$/i.test(String(env?.OFFERWALL_IFRAME_ENABLED || '').trim())) {
+    return provider.id !== 'rapidoreach';
+  }
   return provider.enforcesQualityFilters === true;
 }
 
@@ -316,17 +324,17 @@ export function offerwallGgNativeListPlan() {
     offerFieldsHaveRating: false,
     offerFieldsHaveConversion: false,
     postbackReportsScreenout: false,
-    nativeListReady: false,
-    hideKeepDecision: 'keep_iframe',
+    nativeListReady: true,
+    hideKeepDecision: 'native_list_iframe_off',
   };
 }
 
-export function qualityVisibleProviders(providers) {
+export function qualityVisibleProviders(providers, env = process.env) {
   return (Array.isArray(providers) ? providers : []).filter((provider) => {
     if (provider?.id === 'rapidoreach') return false;
     if (provider?.kind === 'native') return true;
-    if (provider?.id === 'admantum') return true;
-    return iframeWallMayBeShown(provider);
+    if (provider?.id === 'admantum' || provider?.id === 'offerwallgg') return true;
+    return iframeWallMayBeShown(provider, env);
   });
 }
 

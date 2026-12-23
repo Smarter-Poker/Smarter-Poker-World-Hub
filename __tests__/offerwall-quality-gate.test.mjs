@@ -111,9 +111,19 @@ test('OGAds cvr is kept as the conversion signal and ctype maps to a low-risk ca
   assert.equal(normalized.category, 'app-installs');
   assert.equal(normalized.rating, null);
   assert.equal(Number(readOfferConversion(normalized).toFixed(6)), 0.176887);
-  assert.equal(offerPassesQualityGate(normalized), false);
-  assert.ok(evaluateOfferQuality(normalized).reasons.includes('conversion_below_min'));
+  // Live OGAds cvr values are all under 80% if read as percent. Keep the
+  // provider and rank by payout x cvr instead of dropping every row.
+  assert.equal(offerPassesQualityGate(normalized), true);
+  assert.equal(evaluateOfferQuality(normalized).reasons.includes('conversion_below_min'), false);
   assert.equal(evaluateOfferQuality(normalized).reasons.includes('missing_rating'), false);
+});
+
+test('a non-OGAds offer with conversion under 80 percent is still excluded', () => {
+  assert.equal(offerPassesQualityGate(passingOffer({
+    provider: 'admantum',
+    conversion: 0.17,
+    rating: undefined,
+  })), false);
 });
 
 test('an unrated OGAds game with conversion at least 80 percent stays', () => {
@@ -159,9 +169,9 @@ test('filterOffersByQuality keeps passing rows and does not cap volume', () => {
   assert.equal(kept.some((row) => row.id === 'low-stars'), false);
 });
 
-test('Offerwall.GG and RewardTym iframes stay visible, RapidoReach stays hidden', () => {
-  assert.equal(iframeWallMayBeShown({ id: 'rewardtym' }), true);
-  assert.equal(iframeWallMayBeShown({ id: 'offerwallgg' }), true);
+test('Offerwall.GG iframe stays off by default, RapidoReach stays hidden', () => {
+  assert.equal(iframeWallMayBeShown({ id: 'rewardtym' }), false);
+  assert.equal(iframeWallMayBeShown({ id: 'offerwallgg' }), false);
   assert.equal(iframeWallMayBeShown({ id: 'ogads', kind: 'native' }), true);
   assert.equal(iframeWallMayBeShown({ id: 'admantum' }), false);
   assert.deepEqual(
@@ -172,7 +182,7 @@ test('Offerwall.GG and RewardTym iframes stay visible, RapidoReach stays hidden'
       { id: 'admantum' },
       { id: 'rapidoreach' },
     ]).map((row) => row.id),
-    ['ogads', 'offerwallgg', 'rewardtym', 'admantum'],
+    ['ogads', 'offerwallgg', 'admantum'],
   );
 });
 
@@ -198,12 +208,49 @@ test('surveys from providers that cannot report screen-outs are excluded', () =>
   assert.equal(offerPassesQualityGate(bitlabs), true);
 });
 
-test('Offerwall.GG stays on the iframe with dashboard category blocks', async () => {
+test('Offerwall.GG uses the native offers API and keeps the iframe off', async () => {
   const { offerwallGgNativeListPlan } = await import('../src/lib/offerwall/qualityGate.mjs');
   const plan = offerwallGgNativeListPlan();
   assert.equal(plan.offersApi, 'https://offerwall.gg/api/v1/offers');
-  assert.equal(plan.nativeListReady, false);
-  assert.equal(plan.hideKeepDecision, 'keep_iframe');
+  assert.equal(plan.nativeListReady, true);
+  assert.equal(plan.hideKeepDecision, 'native_list_iframe_off');
+});
+
+test('curated ranking keeps the top offers and ranks OGAds by payout times cvr', async () => {
+  const { curateOffers, ogadsPayoutTimesCvr, readCuratedMax } = await import('../src/lib/offerwall/curatedRank.mjs');
+  assert.equal(readCuratedMax({}), 50);
+  assert.equal(readCuratedMax({ OFFERWALL_CURATED_MAX: '12' }), 12);
+  const low = {
+    id: 'low',
+    provider: 'ogads',
+    name: 'Low Cvr Install',
+    category: 'app-installs',
+    payoutUsd: 2,
+    diamonds: 200,
+    conversion: 0.04,
+  };
+  const high = {
+    id: 'high',
+    provider: 'ogads',
+    name: 'Higher Cvr Install',
+    category: 'app-installs',
+    payoutUsd: 2,
+    diamonds: 200,
+    conversion: 0.17,
+  };
+  assert.ok(ogadsPayoutTimesCvr(high) > ogadsPayoutTimesCvr(low));
+  const ranked = curateOffers([low, high, provisionalGame({ id: 'game', diamonds: 50, provider: 'admantum' })], { max: 2 });
+  assert.equal(ranked.curated.length, 2);
+  assert.equal(ranked.curated[0].id, 'high');
+});
+
+test('measured time uses the median after 5 completions and hides a 2x overrun', async () => {
+  const { displayMinutes, measuredTimeOverrunsClaim } = await import('../src/lib/offerwall/curatedRank.mjs');
+  const offer = provisionalGame({ loi: 1 });
+  assert.equal(displayMinutes(offer, { completions: 2, durationsMinutes: [4, 5] }).source, 'estimate');
+  const measured = displayMinutes(offer, { completions: 5, durationsMinutes: [4, 4.5, 5, 5, 4] });
+  assert.equal(measured.source, 'measured');
+  assert.equal(measuredTimeOverrunsClaim(offer, { completions: 5, durationsMinutes: [4, 4.5, 5, 5, 4] }), true);
 });
 
 test('AdMantum CPI games are provisional when EPC is zero, and diamonds come from USD payout', () => {
@@ -244,8 +291,10 @@ test('RapidoReach stays off the Earn Diamonds list', () => {
   const walls = fs.readFileSync(path.join(root, 'pages/api/offerwall/walls.js'), 'utf8');
   assert.match(walls, /visibleOfferwallProviders/);
   assert.match(walls, /iframeWallMayBeShown/);
-  assert.match(walls, /filterOffersByQuality/);
+  assert.match(walls, /curateOffers/);
   assert.match(walls, /loadAdmantumOffers/);
+  assert.match(walls, /loadOfferwallGgOffers/);
+  assert.match(walls, /curateOffers/);
 });
 
 test('in-app guard still allows only the app stores', () => {
@@ -259,6 +308,7 @@ test('in-app guard still allows only the app stores', () => {
   assert.doesNotMatch(panel, /sandbox="[^"]*allow-top-navigation/);
   assert.doesNotMatch(panel, /sandbox="[^"]*allow-popups/);
   assert.match(panel, /\/api\/offerwall\/start/);
+  assert.match(panel, /We Never Read What You Type On A Partner Page/);
 });
 
 test('diamond share stays 100 per dollar and screen-out consolation is half the listed amount', () => {

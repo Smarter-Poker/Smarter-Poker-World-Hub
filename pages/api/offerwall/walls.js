@@ -1,7 +1,7 @@
 /**
  * GET /api/offerwall/walls
- * Signed-in players receive the enabled offerwall list and a wall URL
- * built for their stable user id. Providers without keys are omitted.
+ * Signed-in players receive one curated Earn Diamonds list ranked across
+ * providers. Hosted iframes stay off unless OFFERWALL_IFRAME_ENABLED is on.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -12,23 +12,20 @@ import { readDailyCap } from '../../../src/lib/offerwall/money.mjs';
 import { loadOgadsOffers } from '../../../src/lib/offerwall/ogads.mjs';
 import { SCREENOUT_DISCLOSURE } from '../../../src/lib/offerwall/screenout.mjs';
 import { loadAdmantumOffers } from '../../../src/lib/offerwall/admantumOffers.mjs';
-import { filterOffersByQuality, iframeWallMayBeShown } from '../../../src/lib/offerwall/qualityGate.mjs';
+import { loadOfferwallGgOffers } from '../../../src/lib/offerwall/offerwallGgOffers.mjs';
+import { iframeWallMayBeShown } from '../../../src/lib/offerwall/qualityGate.mjs';
+import { curateOffers, iframeWallsEnabled, readCuratedMax } from '../../../src/lib/offerwall/curatedRank.mjs';
 import {
-  activityForOffer,
   attachCategoryActivity,
   loadOfferwallActivity,
 } from '../../../src/lib/offerwall/qualityActivity.mjs';
+import { loadPlayerProfile } from '../../../src/lib/offerwall/playerProfile.mjs';
 
 function qualityOptions(summary, offers, provider) {
   const withCategories = attachCategoryActivity(summary, offers, provider);
-  const activityById = {};
-  for (const offer of Array.isArray(offers) ? offers : []) {
-    const counts = activityForOffer(withCategories, provider, offer?.id);
-    if (counts) activityById[offer.id] = counts;
-  }
   return {
     provider,
-    activityById,
+    activityById: withCategories.byOffer,
     categoryActivity: withCategories.byProviderCategory,
   };
 }
@@ -53,7 +50,11 @@ export default async function handler(req, res) {
   if (!stableId) return res.status(400).json({ error: 'Account id cannot be used with offerwalls' });
 
   const activity = await loadOfferwallActivity(supabase);
+  const profile = await loadPlayerProfile(supabase, userId);
+  const collected = [];
   const walls = [];
+  const providerCounts = {};
+
   for (const provider of visibleOfferwallProviders(process.env)) {
     try {
       if (provider.id === 'ogads') {
@@ -63,14 +64,8 @@ export default async function handler(req, res) {
           env: process.env,
           applyQuality: false,
         });
-        walls.push({
-          id: provider.id,
-          name: provider.name,
-          category: provider.category,
-          kind: 'native',
-          offers: filterOffersByQuality(offers, qualityOptions(activity, offers, 'ogads')).map((offer) => ({ ...offer, disclosure: SCREENOUT_DISCLOSURE })),
-          disclosure: SCREENOUT_DISCLOSURE,
-        });
+        providerCounts.ogads = { before: offers.length };
+        collected.push(...offers.map((offer) => ({ ...offer, provider: 'ogads' })));
         continue;
       }
       if (provider.id === 'admantum') {
@@ -81,30 +76,25 @@ export default async function handler(req, res) {
           applyQuality: false,
         });
         if (loaded.ok) {
-          walls.push({
-            id: provider.id,
-            name: provider.name,
-            category: provider.category,
-            kind: 'native',
-            offers: filterOffersByQuality(loaded.offers, qualityOptions(activity, loaded.offers, 'admantum')).map((offer) => ({ ...offer, disclosure: SCREENOUT_DISCLOSURE })),
-            disclosure: SCREENOUT_DISCLOSURE,
-          });
+          providerCounts.admantum = { before: loaded.offers.length };
+          collected.push(...loaded.offers.map((offer) => ({ ...offer, provider: 'admantum' })));
           continue;
         }
       }
-      if (provider.kind === 'native') {
-        walls.push({
-          id: provider.id,
-          name: provider.name,
-          category: provider.category,
-          kind: 'native',
-          offers: [],
+      if (provider.id === 'offerwallgg') {
+        const loaded = await loadOfferwallGgOffers({
+          req,
+          userId: stableId,
+          env: process.env,
         });
-        continue;
+        if (loaded.ok) {
+          providerCounts.offerwallgg = { before: loaded.offers.length };
+          collected.push(...loaded.offers);
+          continue;
+        }
       }
-      // Offerwall.GG stays on its iframe. RewardTym stays on its iframe
-      // until a native list API answers. Other unfilterable iframes stay hidden.
-      if (!iframeWallMayBeShown(provider)) continue;
+      if (provider.kind === 'native') continue;
+      if (!iframeWallsEnabled(process.env) || !iframeWallMayBeShown(provider, process.env)) continue;
       const wallUrl = await provider.buildWallUrl({ userId: stableId, env: process.env });
       if (!wallUrl) {
         walls.push({
@@ -135,11 +125,39 @@ export default async function handler(req, res) {
     }
   }
 
+  const curatedMax = readCuratedMax(process.env);
+  const ranked = curateOffers(collected, {
+    ...qualityOptions(activity, collected, ''),
+    max: curatedMax,
+    profile,
+  });
+
+  for (const offer of ranked.curated) {
+    const key = offer.provider || 'unknown';
+    if (!providerCounts[key]) providerCounts[key] = { before: 0 };
+    providerCounts[key].after = (providerCounts[key].after || 0) + 1;
+  }
+
+  walls.unshift({
+    id: 'curated',
+    name: 'Top Offers',
+    category: 'offers',
+    kind: 'native',
+    offers: ranked.curated.map((offer) => ({ ...offer, disclosure: SCREENOUT_DISCLOSURE })),
+    disclosure: SCREENOUT_DISCLOSURE,
+  });
+
   res.setHeader('Cache-Control', 'private, no-store');
   return res.status(200).json({
     userId: stableId,
     dailyCap: readDailyCap(process.env),
     disclosure: SCREENOUT_DISCLOSURE,
+    curatedMax,
+    curatedCount: ranked.curated.length,
+    eligibleCount: ranked.eligible,
+    providerCounts,
+    suggested: ranked.suggested,
+    profile: profile ? { consented: true } : { consented: false },
     walls,
   });
 }

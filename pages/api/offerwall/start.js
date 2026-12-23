@@ -1,7 +1,7 @@
 /**
  * POST /api/offerwall/start
- * Records that a signed-in player opened an offer or a hosted wall.
- * The quality gate reads these starts with later credits and reversals.
+ * Records a start or click for a signed-in player. Does not record
+ * anything typed inside a partner page or iframe.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -26,12 +26,15 @@ export default async function handler(req, res) {
   if (!userId) return;
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const event = body.event === 'click' ? 'click' : 'start';
   const recorded = await recordOfferwallActivity(supabase, {
     userId,
     provider: body.provider,
     offerId: body.offerId || body.offer_id || 'wall',
-    event: 'start',
+    event,
     title: body.title || body.name || '',
+    category: body.category || '',
+    claimedMinutes: body.claimedMinutes || body.minutes || null,
     repeatable: Boolean(body.repeatable),
   });
 

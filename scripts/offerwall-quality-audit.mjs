@@ -162,7 +162,7 @@ export async function runOfferwallQualityAudit({ env = process.env, fetchImpl = 
   for (const provider of OFFERWALL_PROVIDERS) {
     const configured = provider.requiredEnv.every((name) => envPresent(env, name));
     const shownToday = visible.some((item) => item.id === provider.id);
-    const native = provider.kind === 'native' || provider.id === 'admantum';
+    const native = provider.kind === 'native' || provider.id === 'admantum' || provider.id === 'offerwallgg';
     const iframeAllowed = iframeWallMayBeShown(provider);
     const entry = {
       id: provider.id,
@@ -182,22 +182,22 @@ export async function runOfferwallQualityAudit({ env = process.env, fetchImpl = 
     if (provider.id === 'offerwallgg') {
       entry.shownAfterGate = shownToday;
       entry.dashboardNotes.push(
-        'Offerwall.GG stays on its iframe. Dashboard category blocks are the gate. Do not hide this wall and do not replace it with a native list unless measured data later says otherwise.',
+        'Offerwall.GG uses GET /api/v1/offers as a native curated list. The iframe stays off by default. Suggested dashboard minimum earnings for placement 10149: $1.00 (100 Diamonds). Do not change the dashboard from this script.',
       );
     } else if (provider.id === 'rewardtym') {
-      entry.shownAfterGate = shownToday;
+      entry.shownAfterGate = false;
       entry.dashboardNotes.push(
-        'RewardTym stays on its iframe until a native offers API answers. Apply the same provisional and risky-category rules if a native list becomes available.',
+        'RewardTym live count is unknown because of a VPN block. The iframe stays off by default. Apply the same curated rules if a native list becomes available.',
       );
     } else if (!native && provider.id !== 'rapidoreach') {
       entry.dashboardNotes.push(
-        `${provider.name} is an iframe wall that cannot be filtered offer-by-offer. It stays hidden unless it is Offerwall.GG or RewardTym.`,
+        `${provider.name} is an iframe wall that cannot be filtered offer-by-offer. It stays hidden unless OFFERWALL_IFRAME_ENABLED is on.`,
       );
     }
 
     if (provider.id === 'ogads') {
       entry.dashboardNotes.push(
-        'OGAds exposes conversion (cvr / EPC) and not a star rating. Conversion is enforced at 80% when present. Unrated rows in low-risk categories stay provisional. No dashboard change is applied from this script.',
+        'OGAds exposes cvr and not a star rating. Every live cvr is under 80% if read as percent. Do not drop the whole provider for that reading. Rank surviving low-risk paid rows by payout x cvr into the curated Top list. Record the conflict until the owner confirms the 80% reading.',
       );
       if (configured) {
         const fetched = await fetchOgadsOffers(env, fetchImpl);
