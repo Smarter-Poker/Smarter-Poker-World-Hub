@@ -2887,6 +2887,12 @@
       "sha256": "b15809d71aa8a8e5d598053e280b304725875731e2b5e2f32e7f5e747be66552",
       "installedVersion": "20261223024321",
       "installedName": "micro_task_engine"
+    },
+    {
+      "path": "supabase/migrations/20261223140423_magazine_release_push_claims.sql",
+      "sha256": "889767e3d035713147abc6dd5609715ebbead4f003a814cd81b07089a410a941",
+      "installedVersion": "20261223140423",
+      "installedName": "magazine_release_push_claims"
     }
   ]
 }
