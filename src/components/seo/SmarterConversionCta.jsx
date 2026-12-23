@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { isClubArenaHref } from '../../lib/clubArenaNav.mjs';
 import { buildSignupUrl, openQuickSignup } from './SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import styles from './SmarterSeoKit.module.css';
@@ -139,14 +140,23 @@ export default function SmarterConversionCta({
             </a>
           ) : null}
           {secondaryLabel && resolvedSecondaryHref ? (
-            <Link
-              href={resolvedSecondaryHref}
-              rel={String(resolvedSecondaryHref).startsWith('/auth/') || String(resolvedSecondaryHref).startsWith('/tools/poker-odds-calculator?') ? 'nofollow' : undefined}
-              prefetch={String(resolvedSecondaryHref).startsWith('/auth/') || String(resolvedSecondaryHref).startsWith('/tools/poker-odds-calculator?') ? false : undefined}
-              className={`${styles.ctaSecondary} sd-conv-cta__secondary`}
-            >
-              <span>{secondaryLabel}</span>
-            </Link>
+            isClubArenaHref(resolvedSecondaryHref) ? (
+              <a
+                href={resolvedSecondaryHref}
+                className={`${styles.ctaSecondary} sd-conv-cta__secondary`}
+              >
+                <span>{secondaryLabel}</span>
+              </a>
+            ) : (
+              <Link
+                href={resolvedSecondaryHref}
+                rel={String(resolvedSecondaryHref).startsWith('/auth/') || String(resolvedSecondaryHref).startsWith('/tools/poker-odds-calculator?') ? 'nofollow' : undefined}
+                prefetch={String(resolvedSecondaryHref).startsWith('/auth/') || String(resolvedSecondaryHref).startsWith('/tools/poker-odds-calculator?') ? false : undefined}
+                className={`${styles.ctaSecondary} sd-conv-cta__secondary`}
+              >
+                <span>{secondaryLabel}</span>
+              </Link>
+            )
           ) : null}
         </div>
       </div>

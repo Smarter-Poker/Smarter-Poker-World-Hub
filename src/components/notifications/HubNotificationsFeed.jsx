@@ -894,7 +894,10 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
             if (!isVisibleNotification(n, accountId)) return reconcile(n.id, null);
             if (event === 'INSERT') {
                 if (existing) return;
-                const isOwnerAlert = n.type === 'system' && n.data?.source === 'owner-real-alert';
+                const isOwnerAlert =
+                    n.type === 'system' &&
+                    (n.data?.source === 'owner-real-alert' || n.data?.source === 'owner-attention') &&
+                    n.data?.route !== 'digest';
                 const formattedTitle = enforceNotificationTitleCase(
                     formatNotificationDisplayText(n.title || 'New Notification', n.type, n.data)
                 );
@@ -914,7 +917,59 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                 reconcile(n.id, { ...row, link: resolveNotificationRoute(row) }, true);
                 if (isOwnerAlert) queueJoin(n.id, false, { silentPoll: true });
             } else {
-                reconcile(n.id, { read: nowRead, is_read: nowRead, data: n.data });
+                const mergedData =
+                    n.data && typeof n.data === 'object'
+                        ? { ...(existing?.data && typeof existing.data === 'object' ? existing.data : {}), ...n.data }
+                        : (n.data ?? existing?.data);
+                const effectiveType = n.type || existing?.type;
+                let nextTitle =
+                    typeof n.title === 'string'
+                        ? enforceNotificationTitleCase(formatNotificationDisplayText(n.title, effectiveType, mergedData))
+                        : existing?.title;
+                if (
+                    existing?.operationalResolution?.status === 'resolved' &&
+                    typeof nextTitle === 'string' &&
+                    nextTitle &&
+                    !nextTitle.endsWith(' (Resolved)')
+                ) {
+                    nextTitle = `${nextTitle} (Resolved)`;
+                }
+                let nextMessage =
+                    typeof n.message === 'string'
+                        ? enforceNotificationTitleCase(formatNotificationDisplayText(n.message, effectiveType, mergedData))
+                        : existing?.message;
+                if (
+                    mergedData?.source === 'owner-attention' &&
+                    existing?.operationalResolution?.status === 'resolved' &&
+                    typeof nextMessage === 'string'
+                ) {
+                    nextMessage = nextMessage.replace(/\bIt is still open and waiting for your review\.?\s*$/i, 'Resolved.');
+                }
+                const nextActionUrl = n.action_url !== undefined ? n.action_url : existing?.action_url;
+                const nextActorName =
+                    existing && !existing.actor_username && existing.actor_name === existing.title && typeof nextTitle === 'string'
+                        ? nextTitle
+                        : existing?.actor_name;
+                const candidateForRoute = {
+                    ...existing,
+                    ...n,
+                    type: effectiveType,
+                    title: nextTitle,
+                    message: nextMessage,
+                    data: mergedData,
+                    action_url: nextActionUrl,
+                    link: n.link ?? null,
+                };
+                reconcile(n.id, {
+                    read: nowRead,
+                    is_read: nowRead,
+                    ...(nextTitle !== undefined ? { title: nextTitle } : {}),
+                    ...(nextMessage !== undefined ? { message: nextMessage } : {}),
+                    ...(nextActorName !== undefined ? { actor_name: nextActorName } : {}),
+                    ...(nextActionUrl !== undefined ? { action_url: nextActionUrl } : {}),
+                    data: mergedData,
+                    link: resolveNotificationRoute(candidateForRoute),
+                });
             }
         });
         const onJoinDetails = event => {
@@ -1905,7 +1960,10 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                                             // The parent ignores anything outside its basename,
                                             // so fall through to a real navigation for those.
                                             const embedder = new URLSearchParams(window.location.search).get('embed');
-                                            if (embedder === 'ca' && localPath.startsWith('/hub/club-arena')) {
+                                            if (
+                                                embedder === 'ca' &&
+                                                (localPath === '/hub/club-arena' || /^\/hub\/club-arena[/?#]/.test(localPath))
+                                            ) {
                                                 window.parent.postMessage(
                                                     { type: 'SP_NOTIF_NAVIGATE', path: localPath },
                                                     window.location.origin
