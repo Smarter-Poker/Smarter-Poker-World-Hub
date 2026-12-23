@@ -22,7 +22,9 @@ export default function MicroTaskHealthPage() {
     setLoading(true);
     setError('');
     try {
-      const response = await adminFetch('/api/admin/micro-task-health');
+      const result = await adminFetch('/api/admin/micro-task-health');
+      const response = typeof result?.json === 'function' ? result : result?.response;
+      if (result?.redirected || result?.tokenMissing || !response) return;
       const body = await response.json();
       if (!response.ok) throw new Error(body?.error || 'Health read failed');
       setData(body);

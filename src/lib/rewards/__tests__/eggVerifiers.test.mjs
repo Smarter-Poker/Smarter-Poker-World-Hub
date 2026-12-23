@@ -311,7 +311,7 @@ describe('streak + timing eggs', () => {
         assert.equal(await EGG_VERIFIERS.the_ghost(ctxOf({ dailyLoginDays: gappy })), false);
     });
 
-    test('daily_legend needs 30 consecutive days AT the cap, not merely active', async () => {
+    test('daily_legend needs ten consecutive days AT the cap, not merely active', async () => {
         const cap = DAILY_CAP.free;
         const belowCap = Array.from({ length: 30 }, (_, i) => ({
             amount: cap - 1, transaction_type: 'daily_login', created_at: daysAgo(i),
