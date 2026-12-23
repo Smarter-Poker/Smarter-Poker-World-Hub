@@ -6,7 +6,6 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterGeoNearYouStrip from '../../src/components/seo/SmarterGeoNearYouStrip';
-import SmarterReturningVisitorBar from '../../src/components/seo/SmarterReturningVisitorBar';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
 import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../src/lib/supabaseServerClient';
@@ -269,10 +268,6 @@ export default function UsDailyTournamentsDirectory({
           ) : null}
         </header>
 
-        <SmarterReturningVisitorBar
-          context="daily-tournaments-hub"
-          redirectPath="/daily-tournaments"
-        />
 
         <SmarterGeoNearYouStrip mode="daily-tournaments" />
 

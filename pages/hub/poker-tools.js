@@ -25,6 +25,7 @@ import {
     buildOddsSpotSummary,
 } from '../../src/lib/poker/oddsPermalink';
 import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
+import { setGuestOfferSpot } from '../../src/lib/seo/guestOffers.mjs';
 
 export {
     parseCardListFromParam,
@@ -261,7 +262,8 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
         hands.forEach((hand, index) => params.set(`h${index}`, buildCardListParam(hand)));
         if (board.length) params.set('board', buildCardListParam(board));
         if (deadCards.length) params.set('dead', buildCardListParam(deadCards));
-        return `${effectiveCanonical}?${params}`;
+        // Commas are legal in a query, and unescaped a six-card link stays short.
+        return `${effectiveCanonical}?${params.toString().replace(/%2C/g, ',')}`;
     }, [game, hands, board, deadCards, effectiveCanonical]);
 
     async function copyText(text, setCopied) {
@@ -397,6 +399,17 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
 
     const required = config.hasBoard ? config.holeCards : 3;
     const ready = hands.length >= 2 && hands.every(h => h.length >= required);
+    // The signup offer says "Save This Hand" only while there is a whole hand,
+    // and saving it keeps this exact link.
+    useEffect(() => {
+        if (!ready) return undefined;
+        const title = `${GAME_CONFIGS[game].name}: ${hands.map(h => h.map(c => `${c.rank}${c.suit[0]}`).join(' ')).join(' Vs ')}`;
+        setGuestOfferSpot({
+            toolSlug: 'poker-odds-calculator', toolName: 'Poker Odds Calculator', spotTitle: title,
+            summaryText: title, redirectPath: shareUrl.replace('https://smarter.poker', ''),
+        });
+        return () => setGuestOfferSpot(null);
+    }, [ready, game, hands, shareUrl]);
     useEffect(() => {
         setResults(null);
         setError('');
