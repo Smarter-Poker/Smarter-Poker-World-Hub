@@ -11,6 +11,7 @@ import { stableOfferwallUserId, visibleOfferwallProviders } from '../../../src/l
 import { readDailyCap } from '../../../src/lib/offerwall/money.mjs';
 import { loadOgadsOffers } from '../../../src/lib/offerwall/ogads.mjs';
 import { SCREENOUT_DISCLOSURE } from '../../../src/lib/offerwall/screenout.mjs';
+import { filterOffersByQuality, iframeWallMayBeShown } from '../../../src/lib/offerwall/qualityGate.mjs';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -43,11 +44,14 @@ export default async function handler(req, res) {
           name: provider.name,
           category: provider.category,
           kind: 'native',
-          offers: offers.map((offer) => ({ ...offer, disclosure: SCREENOUT_DISCLOSURE })),
+          offers: filterOffersByQuality(offers).map((offer) => ({ ...offer, disclosure: SCREENOUT_DISCLOSURE })),
           disclosure: SCREENOUT_DISCLOSURE,
         });
         continue;
       }
+      // Hosted iframes cannot be filtered offer-by-offer. Hide a wall that
+      // cannot enforce the 4-star / 80% conversion floors.
+      if (!iframeWallMayBeShown(provider)) continue;
       const wallUrl = await provider.buildWallUrl({ userId: stableId, env: process.env });
       if (!wallUrl) {
         walls.push({

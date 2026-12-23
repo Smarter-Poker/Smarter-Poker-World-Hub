@@ -6,6 +6,7 @@
 
 import { clientIp, ogadsAffSub4 } from './crypto.mjs';
 import { diamondsFromUsd, readShare } from './money.mjs';
+import { filterOffersByQuality } from './qualityGate.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -73,18 +74,29 @@ export function normalizeOgadsOffer(offer, share = 1) {
     diamonds,
     picture: String(offer.picture || offer.icon || ''),
     link,
+    rating: offer.rating ?? offer.stars ?? offer.score ?? null,
+    conversion: offer.conversion ?? offer.conversion_rate ?? offer.cr ?? null,
+    epc: offer.epc ?? null,
+    category: offer.category || offer.ctype || '',
+    loi: offer.loi ?? offer.estimated_minutes ?? null,
+    steps: offer.steps ?? null,
+    reversalRate: offer.reversal_rate ?? offer.reversalRate ?? null,
   };
 }
 
-export function normalizeOgadsOffers(payload, share = 1) {
+export function normalizeOgadsOffers(payload, share = 1, { limit = OFFER_LIMIT } = {}) {
   const rows = Array.isArray(payload?.offers) ? payload.offers : Array.isArray(payload) ? payload : [];
   const offers = [];
   for (const row of rows) {
     const offer = normalizeOgadsOffer(row, share);
     if (offer) offers.push(offer);
-    if (offers.length >= OFFER_LIMIT) break;
+    if (Number.isFinite(limit) && offers.length >= limit) break;
   }
   return offers;
+}
+
+export function filterOgadsOffersByQuality(offers) {
+  return filterOffersByQuality(offers).slice(0, OFFER_LIMIT);
 }
 
 async function iconDataUrl(picture) {
@@ -127,7 +139,8 @@ export async function loadOgadsOffers({ req, userId, env = process.env, fetchImp
     if (!response.ok) return [];
     const payload = await response.json();
     const share = readShare(env, 'ogads');
-    const offers = normalizeOgadsOffers(payload, share);
+    // Scan the paid list first, then keep only rows that clear the quality gate.
+    const offers = filterOgadsOffersByQuality(normalizeOgadsOffers(payload, share, { limit: Infinity }));
     // Icons are optional. Fetch them together so one slow image cannot hold
     // the whole Earn Diamonds list past the walls request.
     return Promise.all(offers.map(async (offer) => ({
