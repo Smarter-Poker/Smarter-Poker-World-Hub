@@ -24,6 +24,7 @@ const {
 } = require('./src/lib/pwa/apiCachePolicy');
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
 const { inlineScriptHashes } = require('./src/lib/security/inlineScripts');
+const { compactMarkdownRewrites } = require('./src/lib/build/markdownRewriteGroups');
 
 // The one inline script Club Arena's published HTML keeps (its prerendered
 // landing swap, which has to run before first paint). Club Arena is served on
@@ -5019,7 +5020,8 @@ const nextConfig = {
       ],
       fallback: [],
     };
-    rewritesConfig.beforeFiles = withFormatMdParity(rewritesConfig.beforeFiles);
+    // Vercel allows 2048 routes in total: src/lib/build/markdownRewriteGroups.js
+    rewritesConfig.beforeFiles = compactMarkdownRewrites(withFormatMdParity(rewritesConfig.beforeFiles));
     return rewritesConfig;
   },
 };

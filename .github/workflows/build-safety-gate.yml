@@ -1980,6 +1980,7 @@ jobs:
             __tests__/club-arena-static-skips-middleware.test.mjs \
             __tests__/privacy-page-and-app-links.test.mjs \
             tests/club-arena-is-a-rewrite.test.mjs \
+            __tests__/vercel-route-budget.law.test.mjs \
             tests/the-deploy-docs-name-the-live-route.test.mjs \
             tests/the-from-scanner-is-fast-and-faithful.test.mjs \
             tests/a-required-check-does-not-reinstall-a-restored-tree.test.mjs \
