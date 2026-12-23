@@ -390,6 +390,18 @@ User logs into smarter.poker, all sub-apps share the session.
 
 ---
 
+## 10.44 A PAGE IS NOT REBUILT BY ITS OWN ADDRESS (2026-12-22)
+
+A page that changes its own URL uses `{ shallow: true }`, and a shallow change
+never remounts it. The page key in `_app.js` comes from `usePageInstanceKey`
+(`PageErrorBoundary.jsx`), never from `router.asPath`: that key destroyed the
+social page while a player typed. Do not exempt routes one at a time. Checks
+sign in with `e2e/fixtures/signedInSession.mjs`, never through the form, whose
+front door refuses automated browsers by design. Why each broke:
+`.agent/audits/2026-12-22-why-the-hub-check-the-composer-and-the-vip-proof-broke.md`.
+Pinned by `__tests__/a-page-is-not-rebuilt-by-its-own-address.law.test.mjs` and
+`__tests__/no-test-report-carries-a-password.law.test.mjs`.
+
 ## 10.45 NO WORLD HUB CARD IS HIDDEN (Dan, 2026-12-02, BINDING)
 
 Dan, verbatim: "UNHIDE TRIVIA GAMES, AND MAKE IT PUBLICALLY AVAILABLE TO EVERY
