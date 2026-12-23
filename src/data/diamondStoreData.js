@@ -12,6 +12,7 @@ import {
   listRewards,
   totalWaysToEarn,
 } from '../config/diamondRewards';
+import { VIP_MONTHLY_ALLOWANCES } from './vipMonthlyAllowances';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // STORE PROJECTION OF THE CANONICAL DIAMOND CATALOG
@@ -537,10 +538,9 @@ export const VIP_BENEFITS = [
   },
   // ─── CLUB ARENA FEATURES ───
   {
-    title: '100 Free Rabbit Hunts Every Month',
-    description:
-      'See The Cards That Would Have Come After You Fold. Hunts Beyond The First 100 Cost 5 Diamonds Each',
-    value: '100/Mo',
+    title: `${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Free Rabbit Hunts Every Month`,
+    description: `See The Cards That Would Have Come After You Fold. Hunts Beyond The First ${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Cost 5 Diamonds Each`,
+    value: `${VIP_MONTHLY_ALLOWANCES.rabbitHunts}/Mo`,
     category: 'Club Arena',
     plans: ['month', 'year'],
   },
@@ -565,18 +565,16 @@ export const VIP_BENEFITS = [
     category: 'Club Arena',
   },
   {
-    title: '120 Extra Time Bank Seconds Every Month',
-    description:
-      'Added On Top Of The 40 Second Base Bank, For 160 Seconds Of Thinking Time In Total',
-    value: '+120s/Mo',
+    title: `${VIP_MONTHLY_ALLOWANCES.timeBanks} Free Time Banks Every Month`,
+    description: `Each Time Bank Adds ${VIP_MONTHLY_ALLOWANCES.timeBankSecondsPerUse} Seconds To Your Clock, On Top Of The 40 Second Base Bank Every Player Gets`,
+    value: `${VIP_MONTHLY_ALLOWANCES.timeBanks}/Mo`,
     category: 'Club Arena',
     plans: ['month', 'year'],
   },
   {
-    title: '500 Free Throwables Every Month',
-    description:
-      'Throw Any Of The 49 Items At The Table For Free. Throws Beyond The First 500 Cost 1 Diamond Each',
-    value: '500/Mo',
+    title: `${VIP_MONTHLY_ALLOWANCES.throwables} Free Throwables Every Month`,
+    description: `Throw Any Of The 49 Items At The Table For Free. Throws Beyond The First ${VIP_MONTHLY_ALLOWANCES.throwables} Cost 1 Diamond Each`,
+    value: `${VIP_MONTHLY_ALLOWANCES.throwables}/Mo`,
     category: 'Club Arena',
     plans: ['month', 'year'],
   },
