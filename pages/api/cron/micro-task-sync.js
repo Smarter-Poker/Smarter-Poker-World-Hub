@@ -12,6 +12,7 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { isChicagoDailySyncWindow } from '../../../src/lib/offerwall/engine/chicagoSchedule.mjs';
 import { runMicroTaskSync } from '../../../src/lib/offerwall/engine/sync.mjs';
 import { recordOperationalAlerts, alertEventKey } from '../../../src/lib/operationalAlerts.mjs';
+import { checkLedgerReadable } from '../../../src/lib/offerwall/ledgerReadAlert.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -43,6 +44,12 @@ async function handler(req, res) {
     supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, requireServiceRoleKey('cron/micro-task-sync'));
   } catch (error) {
     return sendServiceKeyMissing(res, error);
+  }
+
+  try {
+    await checkLedgerReadable(supabase);
+  } catch (error) {
+    console.error('[micro-task-sync] the ledger check did not finish:', error?.message || error);
   }
 
   try {

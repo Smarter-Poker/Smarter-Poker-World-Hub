@@ -20,6 +20,16 @@ async function safeSelect(promise) {
   }
 }
 
+// null means the read was refused. A P&L of zeros is a claim, not an unknown.
+async function selectOrNull(promise) {
+  try {
+    const res = await promise;
+    return !res?.error && Array.isArray(res?.data) ? res.data : null;
+  } catch {
+    return null;
+  }
+}
+
 async function handler(req, res) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
@@ -37,7 +47,7 @@ async function handler(req, res) {
     safeSelect(supabase.from('micro_task_providers').select('*').order('id')),
     safeSelect(supabase.from('micro_task_sync_log').select('*').order('started_at', { ascending: false }).limit(10)),
     safeSelect(supabase.from('micro_task_offers').select('id,provider,status,featured,payout_diamonds,hidden_reason')),
-    safeSelect(
+    selectOrNull(
       supabase
         .from('offerwall_ledger')
         .select('provider,kind,status,payout_usd,diamonds,unrecovered_diamonds')
@@ -87,7 +97,7 @@ async function handler(req, res) {
     live: offerRows.filter((row) => row.status === 'live' || row.status === 'featured').length,
   };
 
-  const pnl = buildMicroTaskPnlScorecard({
+  const pnl = ledgerRows === null ? null : buildMicroTaskPnlScorecard({
     ledgerRows,
     surveyRows,
     referralChipRows,

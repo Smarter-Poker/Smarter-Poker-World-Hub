@@ -471,6 +471,9 @@ test('LAW 8: /api/offerwall/launch store handoff, frame-block detection, SSRF gu
           applyRateLimit: () => true,
           LIMITS: { read: {} },
         },
+        '../../../src/lib/offerwall/ledgerReadAlert.mjs': {
+          reportLedgerUnreadable: async () => {},
+        },
       },
       real: [
         '../../../src/lib/offerwall/crypto.mjs',
