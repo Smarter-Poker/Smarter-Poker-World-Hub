@@ -52,9 +52,11 @@ export async function getServerSideProps({ res }) {
     return { props: { board: board ? JSON.parse(JSON.stringify(board)) : null, latestIssue } };
 }
 
+/** The real Smarter.Poker wordmark, the same art the printed issues carry (MAG LAW 29). */
+const MAGAZINE_WORDMARK = '/images/magazine/smarter-poker-wordmark.webp';
+
 const LIVE_HEADER_ART = {
     scene: '/images/smarterdesign/headers/news-scene.webp',
-    seal: '/images/magazine/brain-mark.webp',
 };
 
 const LIVE_FAQS = [
@@ -256,6 +258,7 @@ export default function MagazineLiveEditionPage({ board = null, latestIssue = nu
                         artwork={LIVE_HEADER_ART}
                         section="magazine-live"
                         title="The Live Edition"
+                        titleWordmark={{ src: MAGAZINE_WORDMARK, suffix: 'Live Edition' }}
                         titleId="magazine-live-title"
                         parent={`${MAGAZINE_MASTHEAD}${issueLabel ? ` \u2022 The ${issueLabel} Issue` : ''}`}
                         back={{ href: '/hub/magazine', label: 'Back To The Newsstand' }}

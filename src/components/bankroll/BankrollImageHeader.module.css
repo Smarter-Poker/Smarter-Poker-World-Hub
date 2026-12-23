@@ -177,3 +177,22 @@
     font-size: clamp(2.05rem, 9.5vw, 2.9rem) !important;
   }
 }
+
+/* Opt-in: the title opens with the real Smarter.Poker wordmark artwork. */
+.wordmarkTitle .title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.32em;
+  row-gap: 2px;
+}
+.wordmark {
+  display: block;
+  height: clamp(30px, 4.4vw, 46px);
+  width: auto;
+  max-width: 100%;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.6));
+}
+.wordmarkSuffix {
+  line-height: 1;
+}

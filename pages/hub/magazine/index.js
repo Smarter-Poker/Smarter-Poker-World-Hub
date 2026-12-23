@@ -152,10 +152,12 @@ const DEPARTMENT_FILTERS = [
     ...MAGAZINE_TOC_GROUPS,
 ];
 
-/** The newsstand's image header reuses the approved news scene and the magazine seal. */
+/** The newsstand's image header reuses the approved news scene; the title carries the wordmark. */
+/** The real Smarter.Poker wordmark, the same art the printed issues carry (MAG LAW 29). */
+const MAGAZINE_WORDMARK = '/images/magazine/smarter-poker-wordmark.webp';
+
 const NEWSSTAND_HEADER_ART = {
     scene: '/images/smarterdesign/headers/news-scene.webp',
-    seal: '/images/magazine/brain-mark.webp',
 };
 
 const NEWSSTAND_FAQS = [
@@ -348,6 +350,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                         artwork={NEWSSTAND_HEADER_ART}
                         section="magazine-newsstand"
                         title="Smarter.Poker Magazine"
+                        titleWordmark={{ src: MAGAZINE_WORDMARK, suffix: 'Magazine' }}
                         titleId="magazine-newsstand-title"
                         parent="Official Print & Digital Newsstand"
                         back={{ href: '/hub', label: 'Back To The Hub' }}
