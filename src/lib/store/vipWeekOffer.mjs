@@ -4,9 +4,12 @@
  * Pure. The database decides which showing is due and records it
  * (public.fn_vip_week_offer_due / _show); /api/store/vip-week-offer decides the
  * price by the rule checkout charges from. Nothing here decides either, and
- * nothing is remembered in the browser.
+ * nothing is remembered in the browser. Club Arena's lobby shows the same offer:
+ * both repositories check their words against one fixture
+ * (__tests__/fixtures/vip-week-offer-words.json here).
  */
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
+import { VIP_SIGNUP_PROMO_COPY } from './vipSignupPromo.mjs';
 import { formatStoreUsd } from './wholeDollarPrice.mjs';
 
 export const VIP_WEEK_MOMENTS = Object.freeze(['day_5', 'day_6', 'day_7', 'ended', 'day_14']);
@@ -72,6 +75,7 @@ export function vipWeekOfferCopy(offer, { now = Date.now(), timeZone } = {}) {
     line = `Your Free Week Ends ${when}. Nothing Is Charged When It Ends.`;
   }
   const intro = offer.price === 'intro';
+  const running = ['day_5', 'day_6', 'day_7'].includes(offer.moment);
   return {
     title,
     line,
@@ -85,7 +89,13 @@ export function vipWeekOfferCopy(offer, { now = Date.now(), timeZone } = {}) {
           verify: offer.price === 'verify' ? `Verify Your Email To Unlock The ${FIRST} First Month` : undefined,
         },
     cta: intro ? `Start VIP For ${FIRST}` : 'Join VIP',
-    // Joining early does not add the days that are left to the paid month.
-    note: ['day_5', 'day_6', 'day_7'].includes(offer.moment) ? 'Your Paid Month Starts The Day You Join.' : null,
+    terms: [
+      // Joining early does not add the days that are left to the paid month.
+      running && 'Your Paid Month Starts The Day You Join.',
+      intro && VIP_SIGNUP_PROMO_COPY.renewalDisclosure,
+      intro && VIP_SIGNUP_PROMO_COPY.offerChipsNote,
+      intro && VIP_SIGNUP_PROMO_COPY.paymentLimit,
+    ].filter(Boolean).join(' ') || null,
+    recapTitle: running ? 'Your Week So Far' : 'Your Week With VIP',
   };
 }

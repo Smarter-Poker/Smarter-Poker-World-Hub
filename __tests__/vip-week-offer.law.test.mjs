@@ -14,6 +14,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { loadRoute } from './helpers/route-harness.mjs';
+import { vipWallHighlights } from '../src/data/vipWall.js';
 import { parseVipWeekOffer, vipWeekOfferCopy, vipWeekOfferMayOpen } from '../src/lib/store/vipWeekOffer.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -102,7 +103,21 @@ test('the $1 offer says $1 today, then $20 a month, cancel anytime, beside the p
     assert.doesNotMatch([copy.cta, copy.title, copy.line, copy.plate.note].join(' '), /\$1\b/);
   }
   assert.match(code(HOST), /<VipPricePlate \{\.\.\.copy\.plate\}/);
-  assert.match(code(HOST), /renewalDisclosure/);
+  assert.match(code(HOST), /\{copy\.terms && <p/);
+});
+
+test('it says word for word what Club Arena says', () => {
+  const fixture = JSON.parse(readFileSync(resolve(root, '__tests__/fixtures/vip-week-offer-words.json'), 'utf8'));
+  assert.equal(fixture.cases.length, 15, 'every moment at every price');
+  for (const want of fixture.cases) {
+    const made = parseVipWeekOffer(true, { success: true, offer: { moment: want.moment, price: want.price, endsAt: fixture.endsAt } });
+    const { plate, ...copy } = vipWeekOfferCopy(made, { now: Date.parse(want.now), timeZone: fixture.timeZone });
+    const said = { ...want, title: copy.title, line: copy.line, price_line: `${plate.amount} ${plate.unit}`, then: plate.note,
+      verify: plate.verify ?? null, cta: copy.cta, terms: copy.terms, recapTitle: copy.recapTitle };
+    assert.deepEqual(said, want, `${want.moment} ${want.price}`);
+  }
+  const ids = code(HOST).match(/ROWS = \[([^\]]+)\]/)[1].match(/[a-z-]+/g);
+  assert.deepEqual(vipWallHighlights(ids).map((row) => [row.label, row.detail]), fixture.rows);
 });
 
 test('it says when the week ends, to the minute, and what the clock says', () => {

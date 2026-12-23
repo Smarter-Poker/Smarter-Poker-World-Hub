@@ -4,7 +4,6 @@ import { useAvatar } from '../../contexts/AvatarContext';
 import { hasOpenModalDialog } from '../../lib/academy/readerShortcuts.mjs';
 import { getVerifiedCheckoutAuthorization } from '../../lib/store/checkoutAuthorization';
 import { VIP_MONTHLY_PURCHASE_PATH } from '../../lib/store/vipIntroPrompt.mjs';
-import { VIP_SIGNUP_PROMO_COPY } from '../../lib/store/vipSignupPromo.mjs';
 import { parseVipWeekOffer, vipWeekOfferCopy, vipWeekOfferMayOpen } from '../../lib/store/vipWeekOffer.mjs';
 import { VipCta, VipDialog, VipGhost, VipPricePlate, VipWallRows, vipKitStyles as kit } from './VipKit';
 import { PaidToday, Recap } from './VipWall';
@@ -46,7 +45,6 @@ async function askForOffer(accountId) {
 export function VipWeekOfferDialog({ offer, onClose, now, timeZone }) {
   const copy = vipWeekOfferCopy(offer, { now, timeZone });
   const intro = offer.price === 'intro';
-  const running = ['day_5', 'day_6', 'day_7'].includes(offer.moment);
   return (
     <VipDialog open onClose={onClose} title={copy.title} closeLabel="Close VIP Offer" className={styles.dialog}>
       <div className={styles.body} data-vip-week-offer={offer.moment} data-vip-week-price={offer.price}>
@@ -58,13 +56,8 @@ export function VipWeekOfferDialog({ offer, onClose, now, timeZone }) {
           <VipCta href={VIP_MONTHLY_PURCHASE_PATH} onClick={onClose} data-vip-week-offer-cta="">{copy.cta}</VipCta>
           <VipGhost onClick={onClose} data-vip-week-offer-later="">Not Now</VipGhost>
         </div>
-        {(intro || copy.note) && (
-          <p className={styles.terms}>
-            {copy.note}{copy.note && intro ? ' ' : ''}
-            {intro && <>{VIP_SIGNUP_PROMO_COPY.renewalDisclosure} {VIP_SIGNUP_PROMO_COPY.offerChipsNote} {VIP_SIGNUP_PROMO_COPY.paymentLimit}</>}
-          </p>
-        )}
-        {offer.recap && <Recap recap={offer.recap} label={running ? 'Your Week So Far' : 'Your Week With VIP'} />}
+        {copy.terms && <p className={styles.terms}>{copy.terms}</p>}
+        {offer.recap && <Recap recap={offer.recap} label={copy.recapTitle} />}
         <VipWallRows ids={ROWS} onNavigate={onClose} />
       </div>
     </VipDialog>
@@ -77,24 +70,32 @@ export default function VipWeekOffer() {
   const accountId = user?.id || null;
   const calm = vipWeekOfferMayOpen(router.asPath);
   const [shown, setShown] = useState(null);
-  const askedRef = useRef({ accountId: null, at: 0 });
+  const heldRef = useRef({ accountId: null, at: 0, offer: null });
 
-  // Asked once a page load, and again on a page opened an hour or more later.
+  // Asked once a page load, and again an hour or more later. The showing is
+  // recorded when it is answered, so an answer waits here until the page is quiet.
   useEffect(() => {
     if (!accountId || !calm) return undefined;
-    const asked = askedRef.current;
-    if (asked.accountId === accountId && Date.now() - asked.at < ASK_AGAIN_MS) return undefined;
+    let busy = false;
+    let live = true;
     const timer = window.setInterval(() => {
-      if (!quiet()) return;
-      window.clearInterval(timer);
-      askedRef.current = { accountId, at: Date.now() };
-      askForOffer(accountId)
-        // It is recorded by now, so it is kept even if the page changed meanwhile.
-        .then((offer) => { if (offer) setShown({ accountId, offer }); })
-        .catch(() => { /* asked again on a later visit */ });
+      if (busy || !quiet()) return;
+      const held = heldRef.current;
+      if (held.accountId !== accountId) heldRef.current = { accountId, at: 0, offer: null };
+      const mine = heldRef.current;
+      if (!mine.offer && Date.now() - mine.at < ASK_AGAIN_MS) return;
+      busy = true;
+      const answer = mine.offer ? Promise.resolve(mine.offer) : (mine.at = Date.now(), askForOffer(accountId));
+      answer.catch(() => null).then((offer) => {
+        busy = false;
+        mine.offer = offer;
+        if (!live || !offer || !quiet()) return;
+        mine.offer = null;
+        setShown({ accountId, offer });
+      });
     }, SETTLE_MS);
-    return () => window.clearInterval(timer);
-  }, [accountId, calm, router.asPath]);
+    return () => { live = false; window.clearInterval(timer); };
+  }, [accountId, calm]);
 
   if (!shown || shown.accountId !== accountId || !calm) return null;
   return <VipWeekOfferDialog offer={shown.offer} onClose={() => setShown(null)} />;
