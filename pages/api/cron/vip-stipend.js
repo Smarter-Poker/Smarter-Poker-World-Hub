@@ -361,7 +361,8 @@ async function handler(req, res) {
                 .from('profiles')
                 .select('id', { count: 'exact', head: true })
                 .eq('is_vip', true)
-                .eq('vip_tier', 'lifetime');
+                .eq('vip_tier', 'lifetime')
+                .not('is_horse', 'is', true);
             if (lifetimeCountError) {
                 return res.status(500).json({
                     success: false,
@@ -521,6 +522,9 @@ async function handler(req, res) {
                 .select('id')
                 .eq('is_vip', true)
                 .eq('vip_tier', 'lifetime')
+                // Owner ruling 2026-12-22: this grant stopped for horses. The RPC refuses them;
+                // reading them here would only make a thousand refused calls a day.
+                .not('is_horse', 'is', true)
                 .order('id', { ascending: true })
                 .range(from, to);
             if (lifetimeReadError) {
