@@ -137,12 +137,35 @@ test('the game desk', async ({ browser, baseURL }) => {
   await noSidewaysScroll(page, 'the game desk with every section open');
 });
 
+test('the review reminder lands on the form, and the stars given are the stars sent', async ({ browser, baseURL }) => {
+  const past = '77777777-7777-4777-8777-777777777777';
+  context = await browser.newContext({ viewport: { width: WIDTH, height: 640 }, serviceWorkers: 'block', reducedMotion: 'reduce', timezoneId: 'America/Chicago' });
+  const page = await room.attach(context, ANA, baseURL!);
+  await page.route('**/api/commander/home-games/events?**', route => route.fulfill({ json: { success: true, events: [
+    { id: past, group_id: GROUP_ID, host_id: HOST.id, title: 'Friday Night Holdem', scheduled_date: '2026-01-02', start_time: '19:00', status: 'completed', format: 'cash', max_players: 9, my_rsvp: { response: 'yes' } }] } }));
+  let sent: unknown;
+  await page.route('**/events/*/reviews', route => {
+    if (route.request().method() === 'POST') { sent = route.request().postDataJSON(); return route.fulfill({ status: 201, json: { success: true } }); }
+    return route.fulfill({ json: { success: true, data: { reviews: [], average_rating: 0, total_reviews: 0 } } });
+  });
+  await page.goto(`/hub/commander/home-games/${GROUP_ID}?review=${past}`);
+  await expect(page.getByRole('heading', { name: called('Leave A Review') })).toBeInViewport();
+  for (const name of ['Overall 4 Stars', 'Game Quality 5 Stars', 'Location 1 Star']) {
+    await usable(page.getByRole('button', { name: called(name) }), name);
+    await page.getByRole('button', { name: called(name) }).click();
+  }
+  await noSidewaysScroll(page, 'the review form');
+  await page.getByRole('button', { name: called('Submit Review') }).click();
+  await expect(page.getByRole('heading', { name: called('Leave A Review') })).toHaveCount(0);
+  expect(sent).toEqual({ rating: 4, game_quality: 5, location_rating: 1 });
+});
+
 test('the host manage page', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, HOST, `/hub/commander/home-games/${GROUP_ID}/manage`);
   const main = page.getByRole('main').last();
   await expect(page.getByRole('heading', { name: called('Manage Group') })).toBeVisible();
   await usable(page.getByRole('button', { name: called('Schedule Game') }).first(), 'the manage page: Schedule Game');
-  const tabs = ['Game Night Mode', 'Upcoming Games', 'Tournaments', 'Game Planner', `Members (3)`, 'Audience', 'Finances', 'Settings'];
+  const tabs = ['Game Night Mode', 'Upcoming Games', 'Tournaments', 'Game Planner', `Members (3)`, 'Audience', 'Settings'];
   for (const name of tabs) {
     // Audience carries its count in the name once somebody has saved the game.
     const label = name === 'Audience' ? /^Audience/i : called(name);
@@ -371,23 +394,24 @@ test('host actions: a lost refresh keeps the console, and failed sections say so
   const past = { id: otherGame, group_id: GROUP_ID, title: 'Last Month', scheduled_date: '2026-01-02', start_time: '19:00', status: 'completed', max_players: 9, format: 'cash' };
   const next = { ...past, id: GAME_ID, title: 'Friday', scheduled_date: room.date, status: 'scheduled' };
   let down = false;
+  let saversDown = true;
+  await page.route('**/rpc/hg_group_savers', route => (saversDown ? route.fulfill({ status: 503, json: { message: 'Unavailable' } }) : route.fallback()));
   await page.route(`**${hostApi}/events?**`, route => (down ? route.abort('internetdisconnected') : route.fulfill({ json: { events: [next, past], total: 2 } })));
-  await page.route('**/api/commander/escrow?**', route => route.fulfill({ status: 503, json: { success: false } }));
   await page.goto(managePath);
   await expect(page.getByRole('region', { name: 'Past Games' })).toContainText('Completed');
   await expect(page.getByRole('button', { name: /^Delete Game Scheduled For/i })).toHaveCount(1);
   await page.getByRole('button', { name: /^Audience/i }).click(); // its count is part of the name
-  await expect(page.getByText('And 2 Others Who Have Not Joined Or Followed')).toBeVisible();
-  await page.getByRole('button', { name: called('Finances') }).click();
-  await expect(page.getByText(/Could Not Load Escrow/)).toBeVisible();
-  await expect(page.getByText('No Transactions Yet')).toHaveCount(0);
+  await expect(page.getByText(/Could Not Load Who Saved This Game/)).toBeVisible();
+  await expect(page.getByText('No Saves Yet')).toHaveCount(0);
   down = true;
   await page.getByRole('alert').getByRole('button', { name: called('Try Again') }).click();
   await expect(page.getByText(/These Details May Have Changed/)).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Manage Group Sections' })).toBeVisible();
   await noSidewaysScroll(page, 'the host console after a lost refresh');
   down = false;
+  saversDown = false;
   await page.getByRole('status').getByRole('button', { name: called('Try Again') }).click();
+  await expect(page.getByText('And 2 Others Who Have Not Joined Or Followed')).toBeVisible();
   await expect(page.getByText(/These Details May Have Changed/)).toHaveCount(0);
 });
 

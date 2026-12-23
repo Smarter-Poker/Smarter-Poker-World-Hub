@@ -1,8 +1,8 @@
 import { toast } from '../../../stores/toastStore';
 import { getAccessToken } from '../../../lib/authUtils';
 
-// Phase 41/audit-sweep-B-mgmt: idempotency-token generator used by the DM,
-// escrow and ScheduleEventModal POSTs so a network timeout-then-retry doesn't
+// Phase 41/audit-sweep-B-mgmt: idempotency-token generator used by the DM
+// and ScheduleEventModal POSTs so a network timeout-then-retry doesn't
 // double-send / double-create. Falls back to a time+random suffix when
 // crypto.randomUUID is unavailable.
 export function makeIdemKey() {

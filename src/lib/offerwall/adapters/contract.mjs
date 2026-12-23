@@ -1,0 +1,349 @@
+/**
+ * Shared Earn Diamonds offer-feed contract.
+ *
+ * Later provider adapters implement OfferwallAdapter and register in
+ * ./index.mjs. The Earn Diamonds UI reads NormalizedOffer rows only, so a
+ * new partner is an adapter file plus env keys. Credits still settle through
+ * the existing postbacks at /api/offerwall/<id>.
+ *
+ * Diamond math stays in ../money.mjs: 100 Diamonds per USD, player share
+ * OFFERWALL_USER_SHARE (default 1), daily cap OFFERWALL_DAILY_DIAMOND_CAP
+ * (default 5000).
+ */
+
+import { diamondsFromUsd, readShare } from '../money.mjs';
+
+/** @typedef {'surveys'|'games'|'app-installs'|'videos'|'signups'|'shopping'|'quizzes'|'other'} OfferCategoryId */
+
+/**
+ * @typedef {Object} OfferCategory
+ * @property {OfferCategoryId} id
+ * @property {string} label
+ */
+
+/**
+ * Device or OS the offer can run on. Empty means unrestricted.
+ * @typedef {'ios'|'android'|'desktop'|'web'} OfferDevice
+ */
+
+/**
+ * Normalized offer every adapter must return from fetchOffers / getFallbackTile.
+ *
+ * @typedef {Object} NormalizedOffer
+ * @property {string} id Provider offer id. The feed prefixes it as `${provider}:${id}`.
+ * @property {string} provider Adapter id, matching the existing postback provider id.
+ * @property {string} title
+ * @property {string} description
+ * @property {string} image Absolute https URL, or empty.
+ * @property {OfferCategoryId} category
+ * @property {number} payoutDiamonds Whole Diamonds the player would receive. Must be > 0.
+ * @property {number|null} estimatedMinutes
+ * @property {OfferDevice[]} devices
+ * @property {boolean} repeatable
+ * @property {string} clickUrl Must carry our stable user subid so the postback can credit.
+ * @property {'offer'|'wall'} [kind] `wall` is a fallback tile for a survey router with no per-offer API.
+ */
+
+/**
+ * Context passed into every adapter call. Secrets stay on the server.
+ *
+ * @typedef {Object} OfferwallAdapterContext
+ * @property {string} userId Stable offerwall user id (Supabase auth UUID, lowercase).
+ * @property {NodeJS.ProcessEnv|Record<string, string|undefined>} env
+ * @property {string} [ip]
+ * @property {string} [userAgent]
+ * @property {string} [lang]
+ * @property {NormalizedOffer|object} [offer] Present for buildClickUrl.
+ * @property {object} [query] Present for verifyPostback.
+ * @property {object} [body] Present for verifyPostback.
+ * @property {string} [requestUrl] Present for verifyPostback.
+ */
+
+/**
+ * Result of verifyPostback. Credits still go through the existing
+ * /api/offerwall/<id> handler and fn_offerwall_settle.
+ *
+ * @typedef {Object} OfferwallPostbackResult
+ * @property {boolean} verified
+ * @property {string} [status]
+ * @property {string} [userId]
+ * @property {string} [transactionId]
+ * @property {number} [diamonds]
+ */
+
+/**
+ * One provider adapter. A partner joins the feed when this object is
+ * registered AND every name in requiredEnv is set.
+ *
+ * @typedef {Object} OfferwallAdapter
+ * @property {string} id
+ * @property {string} name
+ * @property {string[]} requiredEnv Env names that must all be non-empty.
+ * @property {(ctx: OfferwallAdapterContext) => Promise<NormalizedOffer[]>} fetchOffers
+ * @property {(ctx: OfferwallAdapterContext) => string|Promise<string>} buildClickUrl
+ *   Must return a URL that carries ctx.userId (or the provider's documented subid form).
+ * @property {(ctx: OfferwallAdapterContext) => OfferwallPostbackResult|Promise<OfferwallPostbackResult>} verifyPostback
+ * @property {(ctx: OfferwallAdapterContext) => NormalizedOffer|null|Promise<NormalizedOffer|null>} getFallbackTile
+ *   Survey routers with no per-offer API return one repeatable wall tile. Others return null.
+ */
+
+export const OFFER_CATEGORIES = Object.freeze([
+  Object.freeze({ id: 'surveys', label: 'Surveys' }),
+  Object.freeze({ id: 'games', label: 'Games' }),
+  Object.freeze({ id: 'app-installs', label: 'App Installs' }),
+  Object.freeze({ id: 'videos', label: 'Videos' }),
+  Object.freeze({ id: 'signups', label: 'Sign-ups/Trials' }),
+  Object.freeze({ id: 'shopping', label: 'Shopping/Cashback' }),
+  Object.freeze({ id: 'quizzes', label: 'Quizzes' }),
+  Object.freeze({ id: 'other', label: 'Other' }),
+]);
+
+export const OFFER_CATEGORY_IDS = Object.freeze(OFFER_CATEGORIES.map((item) => item.id));
+
+const CATEGORY_SET = new Set(OFFER_CATEGORY_IDS);
+
+const CATEGORY_RULES = [
+  ['surveys', /\bsurvey|questionnaire|poll\b/i],
+  ['quizzes', /\bquiz|trivia\b/i],
+  ['videos', /\bvideo|watch|ptc|paid.?to.?click\b/i],
+  ['shopping', /\bshop|cashback|purchase|buy|order|checkout|coupon\b/i],
+  ['signups', /\bsign.?up|signup|trial|register|registration|subscribe|lead\b/i],
+  ['games', /\bgame|cpe|level|casino|puzzle\b/i],
+  ['app-installs', /\binstall|cpi|\bapp\b/i],
+];
+
+const DEFAULT_MINUTES = Object.freeze({
+  surveys: 8,
+  games: 20,
+  'app-installs': 3,
+  videos: 2,
+  signups: 4,
+  shopping: 10,
+  quizzes: 4,
+  other: 6,
+});
+
+const DEVICE_ALIASES = Object.freeze({
+  ios: 'ios',
+  iphone: 'ios',
+  ipad: 'ios',
+  android: 'android',
+  desktop: 'desktop',
+  windows: 'desktop',
+  mac: 'desktop',
+  web: 'web',
+});
+
+export function isOfferCategoryId(value) {
+  return CATEGORY_SET.has(value);
+}
+
+export function mapOfferCategory(raw) {
+  if (isOfferCategoryId(raw)) return raw;
+  const text = Array.isArray(raw) ? raw.join(' ') : String(raw || '');
+  if (isOfferCategoryId(text)) return text;
+  for (const [id, pattern] of CATEGORY_RULES) {
+    if (pattern.test(text)) return id;
+  }
+  return 'other';
+}
+
+export function estimateMinutes(category, explicit) {
+  const minutes = Number(explicit);
+  if (Number.isFinite(minutes) && minutes > 0) return Math.max(1, Math.round(minutes));
+  return DEFAULT_MINUTES[category] || DEFAULT_MINUTES.other;
+}
+
+export function categoryLabel(id) {
+  return OFFER_CATEGORIES.find((item) => item.id === id)?.label || 'Other';
+}
+
+export function normalizeDevices(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw || '').split(/[,|/]/);
+  const devices = [];
+  for (const item of list) {
+    const key = String(item || '').trim().toLowerCase();
+    const mapped = DEVICE_ALIASES[key];
+    if (mapped && !devices.includes(mapped)) devices.push(mapped);
+  }
+  return devices;
+}
+
+/**
+ * True when clickUrl carries our user subid in raw, encoded, or hyphen-free form.
+ * RapidoReach UIDs strip hyphens; other walls pass the UUID through.
+ */
+export function clickUrlCarriesUserId(clickUrl, userId) {
+  const url = String(clickUrl || '');
+  const id = String(userId || '').trim();
+  if (!url || !id) return false;
+  if (url.includes(id)) return true;
+  try {
+    if (url.includes(encodeURIComponent(id))) return true;
+  } catch {
+    // encodeURIComponent throws only on malformed UTF-16; treat as absent.
+  }
+  const compact = id.replace(/-/g, '');
+  return compact.length >= 8 && url.includes(compact);
+}
+
+function readPayoutDiamonds(input, env) {
+  const direct = Number(input.payoutDiamonds);
+  if (Number.isFinite(direct) && direct > 0) return Math.floor(direct);
+  const share = readShare(env, String(input.provider || ''));
+  const fromUsd = diamondsFromUsd(input.payoutUsd, share);
+  if (fromUsd > 0) return fromUsd;
+  return 0;
+}
+
+/**
+ * Coerce a raw adapter row onto NormalizedOffer. Returns null when the row
+ * cannot credit: missing id/provider/title/clickUrl, or payout missing/zero.
+ *
+ * @param {object} input
+ * @param {NodeJS.ProcessEnv|Record<string, string|undefined>} [env]
+ * @returns {NormalizedOffer|null}
+ */
+export function normalizeOffer(input, env = process.env) {
+  if (!input || typeof input !== 'object') return null;
+  const provider = String(input.provider || '').trim();
+  const rawId = String(input.id || '').trim();
+  const title = String(input.title || '').trim();
+  const clickUrl = String(input.clickUrl || '').trim();
+  if (!provider || !rawId || !title || !clickUrl) return null;
+
+  const payoutDiamonds = readPayoutDiamonds(input, env);
+  if (!Number.isFinite(payoutDiamonds) || payoutDiamonds <= 0) return null;
+
+  const category = mapOfferCategory(input.category || input.categoryText || `${title} ${input.description || ''}`);
+  const estimatedMinutes = estimateMinutes(category, input.estimatedMinutes);
+  const id = rawId.startsWith(`${provider}:`) ? rawId : `${provider}:${rawId}`;
+
+  return {
+    id,
+    provider,
+    title,
+    description: String(input.description || '').trim(),
+    image: String(input.image || '').trim(),
+    category,
+    payoutDiamonds,
+    estimatedMinutes,
+    devices: normalizeDevices(input.devices),
+    repeatable: Boolean(input.repeatable),
+    clickUrl,
+    kind: input.kind === 'wall' ? 'wall' : 'offer',
+  };
+}
+
+/** Drop rows whose payout is missing, unreadable, or zero. */
+export function dropUnpaidOffers(offers, env = process.env) {
+  const kept = [];
+  for (const offer of Array.isArray(offers) ? offers : []) {
+    const normalized = offer && offer.payoutDiamonds > 0 && offer.clickUrl
+      ? offer
+      : normalizeOffer(offer, env);
+    if (normalized && normalized.payoutDiamonds > 0) kept.push(normalized);
+  }
+  return kept;
+}
+
+export function dedupeKey(title) {
+  return String(title || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Keep the highest payoutDiamonds when two providers list the same offer.
+ * Wall tiles stay unique by id so two survey routers both remain visible.
+ *
+ * @param {NormalizedOffer[]} offers
+ * @returns {NormalizedOffer[]}
+ */
+export function dedupeOffersByHighestPayout(offers) {
+  const best = new Map();
+  for (const offer of Array.isArray(offers) ? offers : []) {
+    if (!offer) continue;
+    const key = offer.kind === 'wall' ? offer.id : (dedupeKey(offer.title) || offer.id);
+    if (!key) continue;
+    const current = best.get(key);
+    if (!current || offer.payoutDiamonds > current.payoutDiamonds) best.set(key, offer);
+  }
+  return [...best.values()];
+}
+
+export function flagOn(value) {
+  return /^(1|true|yes|on)$/i.test(String(value || '').trim());
+}
+
+export function envReady(env, names) {
+  return (Array.isArray(names) ? names : []).every(
+    (name) => typeof env?.[name] === 'string' && env[name].trim() !== '',
+  );
+}
+
+export function providerEnabledFlagName(providerId) {
+  return `${String(providerId || '').toUpperCase().replace(/-/g, '_')}_ENABLED`;
+}
+
+/**
+ * A provider is registered for the feed when its adapter exists and every
+ * required env key is present. Optional `<PROVIDER>_ENABLED` hides a
+ * configured partner when set to an off value. RapidoReach stays off unless
+ * RAPIDOREACH_ENABLED is on, matching the Earn Diamonds hide rule.
+ *
+ * @param {OfferwallAdapter} adapter
+ * @param {NodeJS.ProcessEnv|Record<string, string|undefined>} [env]
+ */
+export function adapterEnabled(adapter, env = process.env) {
+  if (!adapter || typeof adapter.id !== 'string' || !adapter.id) return false;
+  if (!envReady(env, adapter.requiredEnv)) return false;
+  const flagName = providerEnabledFlagName(adapter.id);
+  const flag = env?.[flagName];
+  if (adapter.id === 'rapidoreach') return flagOn(flag);
+  if (flag !== undefined && String(flag).trim() !== '' && !flagOn(flag)) return false;
+  return true;
+}
+
+/**
+ * Run one provider without letting its failure empty the rest of the feed.
+ *
+ * @template T
+ * @param {string} providerId
+ * @param {() => Promise<T>} work
+ * @returns {Promise<{ provider: string, ok: boolean, value: T|null, error: string|null }>}
+ */
+export async function isolateProvider(providerId, work) {
+  try {
+    const value = await work();
+    return { provider: providerId, ok: true, value, error: null };
+  } catch (error) {
+    return {
+      provider: providerId,
+      ok: false,
+      value: null,
+      error: error?.message ? String(error.message) : 'provider_failed',
+    };
+  }
+}
+
+/**
+ * True when value looks like an OfferwallAdapter. Used by the stub registry.
+ * @param {unknown} value
+ * @returns {value is OfferwallAdapter}
+ */
+export function isOfferwallAdapter(value) {
+  if (!value || typeof value !== 'object') return false;
+  const adapter = /** @type {OfferwallAdapter} */ (value);
+  return (
+    typeof adapter.id === 'string'
+    && adapter.id.trim() !== ''
+    && typeof adapter.name === 'string'
+    && Array.isArray(adapter.requiredEnv)
+    && typeof adapter.fetchOffers === 'function'
+    && typeof adapter.buildClickUrl === 'function'
+    && typeof adapter.verifyPostback === 'function'
+    && typeof adapter.getFallbackTile === 'function'
+  );
+}

@@ -42,6 +42,8 @@
    - It never logs a full URL. `document-uri` and `blocked-uri` can carry query
      strings, and on this platform those can carry a recovery token or an
      invite code. Only the origin, and the path for our own pages, are kept.
+     The script a browser blames (`source-file`) follows the same rule, and
+     goes to the log line and the spike alert, not to the table.
 
    FLOOD CONTROL. One misconfigured directive can generate a report per image
    per page view. Reports are deduplicated per instance on
@@ -144,6 +146,30 @@ export function safeUri(value, { keepPath = false } = {}) {
     }
 }
 
+/**
+ * The script the browser says made the refused request, or '' when it does not
+ * say. Without it a refusal that is not a host (`eval`, `properties`) cannot be
+ * traced to our code, a vendor's, an extension or an in-app browser. Our own
+ * file keeps its path and position; anything else is its origin, or its scheme
+ * where there is no origin (an extension's id would say what a visitor runs).
+ */
+export function sourceName(r) {
+    const raw = flat(r['source-file'] ?? r.sourceFile, 2048);
+    if (!raw) return '';
+    let url;
+    try {
+        url = new URL(raw);
+    } catch {
+        return flat(raw.split(/[?#]/)[0], 60);
+    }
+    if (url.origin === 'null' || !/^https?:$/.test(url.protocol)) return url.protocol.slice(0, 60);
+    if (!/(^|\.)smarter\.poker$/i.test(url.hostname)) return url.origin.slice(0, 160);
+    const line = Number(r['line-number'] ?? r.lineNumber);
+    const column = Number(r['column-number'] ?? r.columnNumber);
+    const at = Number.isInteger(line) && line > 0 ? `:${line}${Number.isInteger(column) && column > 0 ? `:${column}` : ''}` : '';
+    return `${url.origin}${url.pathname}`.slice(0, 160) + at;
+}
+
 /** Pulls the fields we log out of either report shape. */
 export function normalize(payload) {
     const out = [];
@@ -153,11 +179,13 @@ export function normalize(payload) {
             r['effective-directive'] || r.effectiveDirective || r['violated-directive'] || r.violatedDirective || 'unknown',
             40,
         ).split(' ')[0];
+        const source = sourceName(r);
         out.push({
             directive,
             blocked: safeUri(r['blocked-uri'] ?? r.blockedURL),
             document: safeUri(r['document-uri'] ?? r.documentURL, { keepPath: true }),
             disposition: flat(r.disposition || 'report', 10),
+            ...(source ? { source } : {}),
         });
     };
     if (Array.isArray(payload)) {
@@ -240,7 +268,7 @@ export default async function handler(req, res) {
         // reach zero before the staged policy can move to enforcement.
         written += 1;
         console.warn(
-            `[csp-report] ${r.disposition} ${r.directive} blocked=${r.blocked || 'none'} doc=${r.document || 'none'} seen=${count}`,
+            `[csp-report] ${r.disposition} ${r.directive} blocked=${r.blocked || 'none'} doc=${r.document || 'none'} src=${r.source || 'none'} seen=${count}`,
         );
     }
     if (reports.length) await persist(req, reports, now);
