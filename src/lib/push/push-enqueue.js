@@ -18,6 +18,7 @@
  */
 
 import { mayDeliverNotification, isRoutedToProductionAlerts } from '../notifications/deliveryPolicy.mjs';
+import { formatNotificationDisplayText } from '../notifications/operationalCopy.mjs';
 import { deliverPushNow } from './push-deliver';
 import { loadGateContext, gateDecision, needsDailyCount, countSentToday, reserveOptionalPush } from './push-gate';
 import { isPushConfigured } from './web-push';
@@ -25,6 +26,30 @@ import { isOwnerOperationalPush, enqueueOperationalPush } from './operational-pu
 
 const TITLE_MAX = 120;
 const BODY_MAX = 500;
+const SAFE_PUSH_DATA_KEYS = Object.freeze([
+    'source',
+    'alert',
+    'alertname',
+    'kind',
+    'type',
+    'table_id',
+    'tournament_id',
+    'club_id',
+    'union_id',
+    'hand_id',
+]);
+
+function extractSafePushData(rawData) {
+    if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) return {};
+    const safe = {};
+    for (const key of SAFE_PUSH_DATA_KEYS) {
+        const val = rawData[key];
+        if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+            safe[key] = val;
+        }
+    }
+    return safe;
+}
 
 /**
  * Read the gate for ONE user. Delegates to src/lib/push/push-gate.js so the
@@ -69,17 +94,23 @@ export async function enqueuePush(supabase, args = {}) {
         return enqueueOperationalPush(supabase, args);
     }
 
+    const rawEvent = args.event || args.type || null;
+    const rawData = args.data && typeof args.data === 'object' && !Array.isArray(args.data) ? args.data : null;
+    const safeData = extractSafePushData(rawData);
+    const formattedTitle = formatNotificationDisplayText(String(args.title || 'Smarter Poker'), rawEvent, rawData);
+    const formattedBody = formatNotificationDisplayText(String(args.body || ''), rawEvent, rawData);
+
     // Operational alerts go to Production Alerts, never to a phone. Record the
     // suppression (the DB guard would mark the row the same way) and return
     // before the inline deliverPushNow below can send it.
-    if (isRoutedToProductionAlerts({ ...args, type: args.type || args.event })) {
+    if (isRoutedToProductionAlerts({ ...args, type: rawEvent })) {
         try {
             await supabase.from('push_outbox').insert({
                 recipient_user_id: userId,
-                title: String(args.title || '').slice(0, TITLE_MAX),
-                body: String(args.body || '').slice(0, BODY_MAX),
+                title: String(formatNotificationDisplayText(String(args.title || ''), rawEvent, rawData)).slice(0, TITLE_MAX),
+                body: String(formattedBody || '').slice(0, BODY_MAX),
                 url: args.url || '/hub',
-                event: args.event || args.type || null,
+                event: rawEvent,
                 tag: args.tag || null,
                 status: 'skipped',
                 failure_reason: 'routed_to_production_alerts',
@@ -89,8 +120,8 @@ export async function enqueuePush(supabase, args = {}) {
         return { ...out, skipped: true, reason: 'routed_to_production_alerts' };
     }
 
-    const title = String(args.title || 'Smarter Poker').slice(0, TITLE_MAX);
-    const body = String(args.body || '').slice(0, BODY_MAX);
+    const title = String(formattedTitle || 'Smarter Poker').slice(0, TITLE_MAX);
+    const body = String(formattedBody || '').slice(0, BODY_MAX);
     const url = args.url || '/hub';
     const event = args.event || null;
 
@@ -103,7 +134,7 @@ export async function enqueuePush(supabase, args = {}) {
             const decision = gateDecision(ctx.get(userId), event);
             if (!decision.allowed) return { ...out, skipped: true, reason: decision.reason };
             const result = await deliverPushNow(supabase, userId, {
-                title, body, url, tag: args.tag, data: { event },
+                title, body, url, tag: args.tag, data: { ...safeData, event },
             }, { testEndpoint: args.testEndpoint, ttl: 60 });
             const sent = result.accepted === 1;
             const missing = result.errors?.some(e => e.error === 'no_subscription');
@@ -226,7 +257,7 @@ export async function enqueuePush(supabase, args = {}) {
         image: args.image,
         requireInteraction: args.requireInteraction,
         actions: args.actions,
-        data: { event, outboxId },
+        data: { ...safeData, event, outboxId },
     };
 
     const delivery = await deliverPushNow(supabase, userId, payload);

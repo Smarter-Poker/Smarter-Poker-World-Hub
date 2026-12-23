@@ -504,13 +504,19 @@ export function phonePushOff(prefs, key) {
  * source and the kind.
  */
 export const OPS_ALERT_SOURCE = 'owner-real-alert';
+export const OWNER_ATTENTION_SOURCE = 'owner-attention';
 export const OPS_KIND_RE = /^[a-z0-9_]{1,40}$/;
 export const OPS_PREF_KEY_RE = /^ops_[a-z0-9_]{1,40}$/;
 
 export function notificationRowPrefKey(type, data) {
-    if (data && typeof data === 'object'
-        && data.source === OPS_ALERT_SOURCE && typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind)) {
-        return `ops_${data.kind}`;
+    if (data && typeof data === 'object') {
+        if (data.source === OPS_ALERT_SOURCE && typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind)) {
+            return `ops_${data.kind}`;
+        }
+        if (data.source === OWNER_ATTENTION_SOURCE) {
+            const kind = typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind) ? data.kind : 'money';
+            return `ops_${kind}`;
+        }
     }
     return eventToTypeKey(type);
 }

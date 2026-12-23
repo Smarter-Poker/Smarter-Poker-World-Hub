@@ -363,6 +363,7 @@ test('the SQL filters hide owner alerts by their ops switch and keep them when o
     const rows = [
         { id: 'cpu', type: 'system', data: { source: 'owner-real-alert', kind: 'db_cpu' } },
         { id: 'disk', type: 'system', data: { source: 'owner-real-alert', kind: 'disk' } },
+        { id: 'ownerattn', type: 'system', data: { source: 'owner-attention', alert_store: 'financial_alerts' } },
         { id: 'plain', type: 'system', data: { source: 'platform' } },
         { id: 'nodata', type: 'system', data: null },
         { id: 'like', type: 'like', data: null },
@@ -374,10 +375,12 @@ test('the SQL filters hide owner alerts by their ops switch and keep them when o
         turnedOff.withTurnedOffFilters(q, FEED_VISIBLE_TYPE_OR_FILTER, keys);
         return rows.filter((r) => ors.every((f) => orMatchesWithOps(r, f))).map((r) => r.id);
     };
-    assert.deepEqual(apply(new Set(['ops_db_cpu'])), ['disk', 'plain', 'nodata', 'like', 'untyped']);
-    assert.deepEqual(apply(new Set(['system'])), ['cpu', 'disk', 'like', 'untyped']);
-    assert.deepEqual(apply(new Set(['system', 'ops_disk'])), ['cpu', 'like', 'untyped']);
-    assert.deepEqual(apply(new Set()), ['cpu', 'disk', 'plain', 'nodata', 'like', 'untyped']);
+    assert.deepEqual(apply(new Set(['ops_db_cpu'])), ['disk', 'ownerattn', 'plain', 'nodata', 'like', 'untyped']);
+    assert.deepEqual(apply(new Set(['ops_money'])), ['cpu', 'disk', 'plain', 'nodata', 'like', 'untyped']);
+    assert.deepEqual(apply(new Set(['system'])), ['cpu', 'disk', 'ownerattn', 'like', 'untyped']);
+    assert.deepEqual(apply(new Set(['system', 'ops_disk'])), ['cpu', 'ownerattn', 'like', 'untyped']);
+    assert.deepEqual(apply(new Set(['system', 'ops_disk', 'ops_money'])), ['cpu', 'like', 'untyped']);
+    assert.deepEqual(apply(new Set()), ['cpu', 'disk', 'ownerattn', 'plain', 'nodata', 'like', 'untyped']);
     assert.equal(turnedOff.opsAlertOrFilter(new Set(['like'])), null);
 });
 
@@ -439,15 +442,17 @@ test('the dispatcher tells the gate the switch an owner alert answers to', () =>
     assert.match(src, /const factKey = row\.related_entity_id && !isAccountingPush\(row\) \? pushFacts\.get\(row\.related_entity_id\)\?\.prefKey : null;\s*if \(factKey\) gateOpts\.prefKey = factKey;\s*const gate = gateDecision\(entry, row\.event, gateOpts\);/);
 });
 
-test('loadNotificationPushFacts names the ops key and the stored marker per notification', async () => {
+test('loadNotificationPushFacts names the ops key, stored marker, and raw data payload per notification', async () => {
     const state = { calls: [], refuse: null, tables: { notifications: [
         { id: uuid(7), type: 'system', data: { source: 'owner-real-alert', kind: 'db_cpu' } },
         { id: uuid(8), type: 'like', data: { turned_off: true } },
+        { id: uuid(10), type: 'system', data: { source: 'owner-attention', alert_store: 'financial_alerts' } },
     ] } };
-    const facts = await turnedOff.loadNotificationPushFacts(fakeDb(state), [uuid(7), uuid(8), uuid(9)]);
+    const facts = await turnedOff.loadNotificationPushFacts(fakeDb(state), [uuid(7), uuid(8), uuid(9), uuid(10)]);
     assert.deepEqual(Object.fromEntries(facts), {
-        [uuid(7)]: { turnedOff: false, prefKey: 'ops_db_cpu' },
-        [uuid(8)]: { turnedOff: true, prefKey: 'like' },
+        [uuid(7)]: { turnedOff: false, prefKey: 'ops_db_cpu', data: { source: 'owner-real-alert', kind: 'db_cpu' } },
+        [uuid(8)]: { turnedOff: true, prefKey: 'like', data: { turned_off: true } },
+        [uuid(10)]: { turnedOff: false, prefKey: 'ops_money', data: { source: 'owner-attention', alert_store: 'financial_alerts' } },
     });
 });
 
@@ -559,4 +564,25 @@ test('WH-P4-1: listTurnedOffNotificationTargets surfaces turned-off ops_* switch
     );
     assert.deepEqual(listTurnedOffNotificationTargets(new Set()), []);
     assert.deepEqual(listTurnedOffNotificationTargets(null), []);
+});
+
+test('WH-P5-4 & WH-P5-13: owner-attention classifies as ops_money everywhere and notificationTypeMute imports shared OPS_KIND_RE', async () => {
+    const pushPrefs = await import('../src/lib/push/push-prefs.js');
+    const muteMod = await import('../src/lib/notificationTypeMute.mjs');
+
+    assert.equal(muteMod.OPS_KIND_RE, pushPrefs.OPS_KIND_RE, 'OPS_KIND_RE must be imported from push-prefs.js');
+    assert.match(read('src/lib/notificationTypeMute.mjs'), /import\s*\{[^}]*\bOPS_KIND_RE\b[^}]*\}\s*from\s*['"]\.\/push\/push-prefs\.js['"]/);
+
+    const ownerAttentionRow = {
+        type: 'system',
+        data: { source: 'owner-attention', alert_store: 'financial_alerts', alert_key: uuid(99) },
+    };
+    assert.equal(pushPrefs.notificationRowPrefKey(ownerAttentionRow.type, ownerAttentionRow.data), 'ops_money');
+    assert.match(turnedOff.opsAlertOrFilter(new Set(['ops_money'])), /owner-attention/);
+    assert.deepEqual(muteMod.resolveNotificationMuteTarget(ownerAttentionRow), {
+        key: 'ops_money',
+        label: 'Ops Alerts: Money',
+        desc: 'Owner operational alert category',
+        group: 'Rewards and Account',
+    });
 });

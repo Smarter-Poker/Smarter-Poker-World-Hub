@@ -809,6 +809,7 @@ async function processClaimedRows(supabase, claimedRows, {
 
             // Never relay names, attribution, campaign codes, risk, actor IDs
             // or avatars for a confirmed join. Keep request actions separate.
+            const notifData = row.data ?? (row.related_entity_id ? pushFacts?.get(row.related_entity_id)?.data ?? null : null);
             const payload = row.confirmedJoin ? {
                 title: 'New Club Activity',
                 body: 'Open Smarter Poker To View Club Joins',
@@ -819,8 +820,8 @@ async function processClaimedRows(supabase, claimedRows, {
                 silent: row.soundOff === true,
                 data: { event: row.event, outboxId: row.id, confirmedJoin: true },
             } : {
-                title: formatNotificationDisplayText(row.title, row.event, row.data),
-                body: formatNotificationDisplayText(row.body, row.event, row.data),
+                title: formatNotificationDisplayText(row.title, row.event, notifData),
+                body: formatNotificationDisplayText(row.body, row.event, notifData),
                 url: row.url,
                 tag: row.tag || undefined,
                 icon: row.icon_url || undefined,
