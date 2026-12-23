@@ -3,7 +3,7 @@
  * GET /api/ai/bankroll?tax_year=2026
  *
  * Fast, stateless endpoint returning capabilities, Form W-2G tracking specs,
- * receipt attachment standards, and CPA Schedule C export schemas for autonomous
+ * receipt attachment standards, and export formats for autonomous
  * AI agents, tax research models, and poker players.
  */
 import { SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
@@ -28,12 +28,8 @@ export default function handler(req, res) {
     tax_compliance_features: {
       form_w2g_tracking: 'Logs Form W-2G Gross Jackpot And Tournament Winnings With Casino Property Names',
       receipt_documentation: 'Physical Receipt And Cage Buy-In/Cashout Slip Photo Storage',
-      session_accounting: 'Timestamped Session-By-Session Ledger For IRS Schedule C Or Itemized Deductions',
-      export_formats: [
-        'CPA Schedule C Structured CSV',
-        'TurboTax Compatible Gambling Log',
-        'Printable Audit-Proof PDF Summary'
-      ]
+      session_accounting: 'Session-By-Session Ledger You Enter Yourself',
+      export_formats: ['CSV', 'JSON', 'PDF', 'Yearly Tax Packet PDF']
     },
     bankroll_analytics: [
       'Hourly Win Rate ($/hr)',

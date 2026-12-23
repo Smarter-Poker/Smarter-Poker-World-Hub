@@ -334,7 +334,7 @@ function GtoMiniTryout() {
             textDecoration: 'none',
           }}
         >
-          Launch All 107 Free GTO Games
+          Launch All 107 GTO Games
         </Link>
         <Link
           href="/hub/training/play/bluff-catcher?src=compare-tryout-gto"

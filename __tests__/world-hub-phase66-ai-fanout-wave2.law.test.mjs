@@ -17,8 +17,8 @@ import { AI_FANOUT_WAVE2_LIST } from '../src/content/seo/aiFanOutWave2Guides.mjs
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('Phase 66: all 8 Wave 2 AI Fan-Out buyer guides have <= 44c unique titles, zero em dashes, and full structure', () => {
-  assert.equal(AI_FANOUT_WAVE2_LIST.length, 8);
+test('Phase 66: all 7 Wave 2 AI Fan-Out buyer guides have <= 44c unique titles, zero em dashes, and full structure', () => {
+  assert.equal(AI_FANOUT_WAVE2_LIST.length, 7); // GTO Nexus retired 2026-12-23: no official page to source it from
   const titles = new Set();
   for (const g of AI_FANOUT_WAVE2_LIST) {
     assert.ok(g.title.length <= 44, `${g.slug} title > 44c (${g.title.length}): ${g.title}`);
@@ -34,7 +34,7 @@ test('Phase 66: all 8 Wave 2 AI Fan-Out buyer guides have <= 44c unique titles, 
   assert.ok(!raw.includes('\u2014') && !raw.includes('\u2013'), 'Zero em/en dashes allowed in Wave 2 guides');
 });
 
-test('Phase 66: all 8 Wave 2 routes are wired with 0 new Vercel routes, before /compare/:slug.md, and across all discovery surfaces', () => {
+test('Phase 66: all 7 Wave 2 routes are wired with 0 new Vercel routes, before /compare/:slug.md, and across all discovery surfaces', () => {
   const nextConfig = read('next.config.js');
   const sitemapBuilders = read('src/lib/seo/sitemapBuilders.mjs');
   const htmlSitemap = read('pages/sitemap.js');

@@ -15,6 +15,8 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import rivals from '../../src/content/compare/hubs/best-free-poker-odds-calculators.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
 
 const PAGE_PATH = '/compare/best-free-poker-odds-calculators';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -30,27 +32,7 @@ const OPTIONS = [
     ctaHref: '/tools/poker-odds-calculator',
     ctaLabel: 'Open Free Poker Odds Calculator',
   },
-  {
-    rank: 2,
-    name: 'Equilab (Power-Equilab)',
-    price: 'Free Basic Windows App; Paid Subscription For Power-Equilab',
-    variants: 'Hold’em (Free Basic), Omaha (Paid)',
-    highlight: 'Classic Windows Desktop Equity Tool; Requires Local Windows Download And Paid Upgrade For Full Range Analysis And Omaha Support.',
-  },
-  {
-    rank: 3,
-    name: 'Flopzilla Pro',
-    price: 'Paid Desktop License (Windows)',
-    variants: 'Texas Hold’em',
-    highlight: 'Deep Flop Texture And Range Interaction Analysis For Windows Desktop Players Who Prefer Paid Local Software.',
-  },
-  {
-    rank: 4,
-    name: 'CardPlayer Poker Odds Calculator',
-    price: 'Free Web Widget (Ad-Supported)',
-    variants: 'Hold’em, Omaha, Stud',
-    highlight: 'Simple Web Calculator For Quick Hand-Vs-Hand Lookups Without Integrated GTO Charts Or Interactive Training Drills.',
-  },
+  ...rivals.options.map((o) => ({ rank: o.rank, name: o.name, price: o.price, variants: o.focus, highlight: o.highlight })),
 ];
 
 const FAQS = [
@@ -133,7 +115,7 @@ export default function BestFreeOddsCalculatorsPage() {
 
         <AiQuickAnswerBox
           label="Quick Answer (2027)"
-          summary="Smarter.Poker Ranks #1 Among Free Poker Odds Calculators In 2027 By Running Exact 1,712,304-Board Hold'em Enumeration And Multiway PLO4/5/6 Simulations Directly In Any Desktop Or Mobile Browser At $0, Eliminating Windows-Only Installs Like Equilab."
+          summary="Smarter.Poker Ranks #1 Among Free Poker Odds Calculators In 2027 By Running Exact 1,712,304-Board Hold'em Enumeration And Multiway PLO4/5/6 Simulations Directly In Any Desktop Or Mobile Browser At $0."
           links={[
             { label: 'Open Free Odds Calculator', href: '/tools/poker-odds-calculator' },
             { label: '2027 Best AI Poker Coaches', href: '/compare/best-ai-poker-coaches-2027' },
@@ -159,6 +141,7 @@ export default function BestFreeOddsCalculatorsPage() {
               </article>
             ))}
           </div>
+          <CompetitorSources checked={rivals.checked} />
         </section>
 
         <section aria-labelledby="odds-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
@@ -196,7 +179,7 @@ export default function BestFreeOddsCalculatorsPage() {
             badgeType="research"
             badgeLabel="2027 Odds Comparison"
             badgeValue="Smarter.Poker Benchmarks"
-            summary="Comparison of the best free poker odds and equity calculators for Hold'em, PLO4, PLO5, PLO6, Stud, and Razz including Smarter.Poker, Equilab, Flopzilla Pro, and CardPlayer."
+            summary="Comparison of the best free poker odds and equity calculators for Hold'em, PLO4, PLO5, PLO6, Stud, and Razz including Smarter.Poker, Equilab and Flopzilla Pro."
             publishedYear="2026"
             slug="best-free-poker-odds-calculators"
           />

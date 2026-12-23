@@ -1,4 +1,4 @@
-/** /learn SEO guides (2026-12-03): six long form guides from the best Smarter.Poker social topics.
+/** /learn SEO guides (2026-12-03): five long form guides from the best Smarter.Poker social topics.
  *  Same shape as every lesson plus optional metaTitle, metaDescription and faq [{question, answer}].
  *  Plain case; Title Cased by ../lessons.js. Prose stays inside the 350-700 word law; the FAQ adds the rest. */
 export const GUIDE_LESSONS = [
@@ -236,7 +236,7 @@ export const GUIDE_LESSONS = [
       "continuation-betting",
       "board-texture",
       "check-raising",
-      "pot-odds-made-simple"
+      "pot-odds"
     ],
     "glossary": [
       "c-bet",
@@ -410,133 +410,6 @@ export const GUIDE_LESSONS = [
     "train": {
       "game": "psy-016",
       "tool": "/hub/training/tilt-guard"
-    }
-  },
-  {
-    "slug": "pot-odds-made-simple",
-    "title": "Pot Odds Made Simple",
-    "category": "Math",
-    "metaTitle": "Pot Odds Made Simple: A Quick Guide For Every Call",
-    "metaDescription": "Pot odds made simple: divide your call by the final pot to get the equity you need, then use the rule of 2 and 4 to count outs and decide fast at the table.",
-    "summary": "Pot odds tell you the equity a call needs, and you find it by dividing the amount you must call by the size of the pot after your call, so a half pot bet needs 25% equity and a pot sized bet needs about 33%.",
-    "sections": [
-      {
-        "heading": "The One Formula You Need",
-        "paragraphs": [
-          "Every call is a price. Pot odds turn that price into a percentage you can compare with your chance of winning. The formula is the amount you must call divided by the total pot after you call. If the pot is 100 and your opponent bets 50, the pot becomes 150 and you must call 50. After your call the pot is 200, so you need 50 divided by 200, or 25% equity.",
-          "If your hand wins more often than that, the call makes money over time. If it wins less, it loses. That is the whole idea. Everything else is about estimating your equity quickly and honestly."
-        ]
-      },
-      {
-        "heading": "Common Bet Sizes At A Glance",
-        "paragraphs": [
-          "You do not need to calculate from scratch every time, because the same bet sizes keep coming up. Memorise the table below and most decisions become instant. Notice that bigger bets demand more equity, which is exactly why players bet big with strong hands and draws they want to push out."
-        ],
-        "table": {
-          "caption": "Equity needed to call common bet sizes",
-          "head": [
-            "Bet Size",
-            "You Call",
-            "Final Pot",
-            "Equity Needed"
-          ],
-          "rows": [
-            [
-              "One Third Pot",
-              "1",
-              "5",
-              "20%"
-            ],
-            [
-              "Half Pot",
-              "1",
-              "4",
-              "25%"
-            ],
-            [
-              "Two Thirds Pot",
-              "2",
-              "7",
-              "28.6%"
-            ],
-            [
-              "Pot Sized",
-              "1",
-              "3",
-              "33.3%"
-            ],
-            [
-              "Double Pot",
-              "2",
-              "5",
-              "40%"
-            ]
-          ]
-        }
-      },
-      {
-        "heading": "Counting Outs With The Rule Of 2 And 4",
-        "paragraphs": [
-          "Outs are the cards that improve you to the best hand. A flush draw has 9 outs, an open ended straight draw has 8, and a gutshot has 4. To estimate equity, multiply your outs by 2 for one card to come, or by 4 for two cards to come when you will see both without facing another bet.",
-          "With a flush draw on the turn, 9 outs times 2 is about 18%, close to the exact 19.6%. Facing a half pot bet that needs 25%, the draw alone is not enough. On the flop with both cards to come and no more betting, 9 times 4 gives about 36%, so the same draw could call. The rule slightly overstates large numbers of outs, so shave a little when you have more than 8."
-        ]
-      },
-      {
-        "heading": "A Worked Example",
-        "paragraphs": [
-          "You hold the ace and king of hearts on a board of queen of hearts, seven of hearts, two of spades and four of clubs. You have the nut flush draw with one card to come. The pot is 60 BB and your opponent bets 30 BB. You must call 30 to win a final pot of 120, so you need 25% equity.",
-          "You have 9 flush outs. An ace or a king might also give you the best hand, but your opponent may already have a strong pair, so count them as only partial outs. With 9 clean outs, the rule of 2 gives about 18%. Counting a few extra partial outs brings you to roughly 22% to 24%, still a little short of 25%. This is a close spot where implied odds decide. If your opponent will pay you off when the flush comes, the call is fine. If they will fold to any big river bet, folding is better.",
-          "Working through hands like this away from the table is what makes the math fast during play. After a few hundred repetitions, you will know the answer before you finish reading the bet."
-        ]
-      },
-      {
-        "heading": "Beyond Pot Odds",
-        "paragraphs": [
-          "Pot odds are the floor, not the whole story. Implied odds add the chips you expect to win on later streets when you hit. Reverse implied odds subtract the chips you lose when you hit a hand that is still second best. Start with pot odds on every call, then adjust for what is likely to happen next."
-        ]
-      }
-    ],
-    "faq": [
-      {
-        "question": "How do I calculate pot odds quickly?",
-        "answer": "Divide the amount you must call by the total pot after your call. A half pot bet needs 25% equity and a pot sized bet needs about 33%."
-      },
-      {
-        "question": "What is the rule of 2 and 4?",
-        "answer": "Multiply your outs by 2 to estimate your equity with one card to come, or by 4 with two cards to come when you will see both cards."
-      },
-      {
-        "question": "Are pot odds the same as implied odds?",
-        "answer": "No. Pot odds use only the chips in the pot now. Implied odds also count the chips you expect to win later when you hit your hand."
-      },
-      {
-        "question": "Where can I practise pot odds?",
-        "answer": "The Smarter.Poker equity calculator and pot odds training games let you test calls with instant feedback."
-      },
-      {
-        "question": "Do pot odds work in tournaments?",
-        "answer": "Yes, the formula is the same. In tournaments, chip value can change near the money because of ICM, so some calls that are fine by pot odds are too risky, especially on the bubble."
-      },
-      {
-        "question": "What if I am not sure how many outs I have?",
-        "answer": "Count only the outs that almost certainly give you the best hand, and treat the rest as partial outs worth about half. Being conservative is better than overcounting."
-      }
-    ],
-    "related": [
-      "pot-odds",
-      "implied-odds",
-      "counting-outs",
-      "minimum-defense-frequency"
-    ],
-    "glossary": [
-      "pot-odds",
-      "equity",
-      "outs",
-      "implied-odds"
-    ],
-    "train": {
-      "game": "adv-006",
-      "tool": "/hub/training/equity-calculator"
     }
   }
 ];

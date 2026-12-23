@@ -55,7 +55,7 @@ test('CRO Law 3: all top clicked organic page families render SmarterConversionC
     'pages/tools/plo-bet-calculator.js',
     'pages/tools/3bet-calculator.js',
     'pages/learn/hands/[hand].js',
-    'pages/learn/best-poker-players.js',
+    'pages/learn/best-poker-players-of-all-time.js',
     'pages/learn/matchups/[slug].js',
     'pages/games/[variant].js',
     'pages/research/[slug].js',

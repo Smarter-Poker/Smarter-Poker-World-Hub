@@ -620,7 +620,7 @@ const VIP_FAQ = [
   },
   {
     q: 'What Are My Options For Getting VIP?',
-    a: 'Three Terms. Monthly Is $20 Or 2,000 Diamonds. Yearly Is $200 Or 20,000 Diamonds, Which Works Out To Roughly Two Months Free. Lifetime Is $500 Or 50,000 Diamonds And Never Expires. The Rate Is Always 100 Diamonds Per Dollar.',
+    a: 'Three Terms, All Paid By Card. Monthly Is $20, With A $1 First Month If You Have Not Subscribed Before. Yearly Is $200, Which Works Out To Roughly Two Months Free. Lifetime Is $500 And Never Expires.',
   },
   {
     q: 'What Happens When My VIP Expires?',

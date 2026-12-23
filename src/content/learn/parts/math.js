@@ -77,9 +77,37 @@ export const MATH_LESSONS = [
           'Practise the arithmetic until the common sizes are automatic. A third pot bet asks for ' + pct(requiredEquity(1 / 3, 1)) + ', a pot sized bet asks for ' + pct(requiredEquity(1, 1)) + ', and every other size falls between them or beyond. Knowing those anchors lets you spend your thinking time on the range question, which is where most of the difficulty is.',
         ],
       },
+      {
+        heading: 'A Worked Example',
+        paragraphs: [
+          'You hold the ace and king of hearts on a board of queen of hearts, seven of hearts, two of spades and four of clubs: the nut flush draw with one card to come. The pot is 60 BB and your opponent bets 30 BB. You call 30 to win a final pot of 120, so you need ' + pct(requiredEquity(30, 60)) + '. The ' + num(9) + ' flush outs alone give ' + pct(hitOnRiver(9)) + '. An ace or a king may also be good, but your opponent may already have a strong pair, so count those as partial outs, and the draw is still a little short. Implied odds decide: call if a flush will be paid off, fold if it will not.',
+        ],
+      },
+    ],
+    faq: [
+      {
+        question: 'How do I calculate pot odds quickly?',
+        answer: 'Divide the amount you must call by the total pot after your call. A half pot bet needs ' + pct(requiredEquity(0.5, 1)) + ' equity and a pot sized bet needs ' + pct(requiredEquity(1, 1)) + '.',
+      },
+      {
+        question: 'What is the rule of 2 and 4?',
+        answer: 'Multiply your outs by 2 to estimate your equity with one card to come, or by 4 with two cards to come when you will see both without facing another bet. Shave a little when you have more than 8 outs.',
+      },
+      {
+        question: 'Are pot odds the same as implied odds?',
+        answer: 'No. Pot odds use only the chips in the pot now. Implied odds also count the chips you expect to win later when you hit your hand.',
+      },
+      {
+        question: 'Do pot odds work in tournaments?',
+        answer: 'Yes, the formula is the same. Near the money, ICM changes what a chip is worth, so some calls that are fine by pot odds are too risky, especially on the bubble.',
+      },
+      {
+        question: 'What if I am not sure how many outs I have?',
+        answer: 'Count only the outs that almost certainly give you the best hand, and treat the rest as partial outs worth about half. Being conservative is better than overcounting.',
+      },
     ],
     related: ['counting-outs', 'implied-odds', 'minimum-defense-frequency', 'expected-value'],
-    glossary: ['pot-odds', 'equity', 'implied-odds', 'reverse-implied-odds'],
+    glossary: ['pot-odds', 'equity', 'implied-odds', 'reverse-implied-odds', 'outs'],
     train: { game: 'adv-006', tool: '/hub/training/equity-calculator' },
   },
   {

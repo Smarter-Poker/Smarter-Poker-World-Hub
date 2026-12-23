@@ -11,7 +11,7 @@ const PAGE_DESC =
 const FAQS = [
   {
     q: 'How Much Does It Cost To Open A 10-Table Poker Club?',
-    a: 'Core Floor Equipment (10 Commercial Tables, 100 Chairs, Clay Chips, Shuffler/Dealer Supplies, And 4 Smart TVs) Typically Ranges Between $38,000 And $65,000 Before Leasehold Improvements. Club Commander Eliminates $9,000+ In Legacy Server And TV Box CapEx.',
+    a: 'Core Floor Equipment (10 Commercial Tables, 100 Chairs, Clay Chips, Shuffler/Dealer Supplies, And 4 Smart TVs) Typically Ranges Between $38,000 And $65,000 Before Leasehold Improvements. Club Commander Runs On Those TVs And Any Tablet.',
   },
   {
     q: 'Do New Poker Rooms Need A Dedicated On-Premise Server Rack?',
@@ -67,9 +67,7 @@ export default function ClubCommanderStartupCostPage() {
   const chairCost = tables * 10 * 165;
   const chipCost = tables * 850;
   const tvCost = tvs * 350;
-  const legacySoftwareCapex = 6500 + tvs * 650;
   const commanderTotal = tableCost + chairCost + chipCost + tvCost;
-  const legacyTotal = commanderTotal + legacySoftwareCapex;
 
   const handleCopyBudget = () => {
     const txt = [
@@ -78,9 +76,8 @@ export default function ClubCommanderStartupCostPage() {
       `Poker Tables: $${tableCost.toLocaleString()}`,
       `Poker Chairs (${tables * 10}): $${chairCost.toLocaleString()}`,
       `Clay Chips & Trays: $${chipCost.toLocaleString()}`,
-      `Smart TVs (Zero Proprietary Boxes): $${tvCost.toLocaleString()}`,
-      `Total With Club Commander: $${commanderTotal.toLocaleString()}`,
-      `Legacy Server & TV Box Overhead Avoided: $${legacySoftwareCapex.toLocaleString()}`,
+      `Smart TVs : $${tvCost.toLocaleString()}`,
+      `Equipment Total: $${commanderTotal.toLocaleString()}`,
     ].join('\n');
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(txt).catch(() => {});
@@ -182,12 +179,8 @@ export default function ClubCommanderStartupCostPage() {
               <div style={{ fontSize: 21, fontWeight: 900, color: '#38bdf8', marginTop: 4 }}>${tvCost.toLocaleString()}</div>
             </div>
             <div style={{ background: '#06101f', border: '1px solid rgba(52, 211, 153, 0.45)', padding: 14 }}>
-              <div style={{ fontSize: 11.5, color: '#34d399', textTransform: 'uppercase', fontWeight: 700 }}>Total With Club Commander</div>
+              <div style={{ fontSize: 11.5, color: '#34d399', textTransform: 'uppercase', fontWeight: 700 }}>Equipment Total</div>
               <div style={{ fontSize: 21, fontWeight: 900, color: '#34d399', marginTop: 4 }}>${commanderTotal.toLocaleString()}</div>
-            </div>
-            <div style={{ background: '#06101f', border: '1px solid rgba(248, 113, 113, 0.35)', padding: 14 }}>
-              <div style={{ fontSize: 11.5, color: '#f87171', textTransform: 'uppercase', fontWeight: 700 }}>Total With Legacy Hardware</div>
-              <div style={{ fontSize: 21, fontWeight: 900, color: '#f87171', marginTop: 4 }}>${legacyTotal.toLocaleString()}</div>
             </div>
           </div>
 

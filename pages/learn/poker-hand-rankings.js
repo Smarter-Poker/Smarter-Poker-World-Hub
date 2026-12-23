@@ -570,7 +570,7 @@ export default function PokerHandRankingsPage() {
 
         <SmarterConversionCta
           eyebrow="Free Poker Training & Odds Tools"
-          title="Master Hand Rankings & Preflop Strategy With 107 Free GTO Games"
+          title="Master Hand Rankings & Preflop Strategy With 107 GTO Games"
           description="Go Beyond Hand Rankings Into Winning Preflop Ranges, Showdown Equity Drills, And Live Poker Room Discovery With One Free Account."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/hub/training&src=hand-rankings"
@@ -614,7 +614,7 @@ export default function PokerHandRankingsPage() {
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-poker-hand-rankings"
-          title="Save Poker Hand Rankings Cheat Sheet & Practice 107 Free GTO Games"
+          title="Save Poker Hand Rankings Cheat Sheet & Practice 107 GTO Games"
           redirectPath={PAGE_PATH}
         />
 

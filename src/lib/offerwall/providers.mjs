@@ -33,6 +33,7 @@ import {
 import { currencyDisagreesWithUsd, diamondsFromProviderCurrency, diamondsFromUsd, readShare } from './money.mjs';
 import { ogadsTransactionId } from './ogads.mjs';
 import { parseOfferyPostback } from './adapters/offery.mjs';
+import { parseGemiadPostback } from './adapters/gemiad.mjs';
 import { isScreenoutSignal, readListedDiamonds } from './screenout.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -876,6 +877,23 @@ export const OFFERWALL_PROVIDERS = [
       return parseOfferyPostback({ query, body, env });
     },
   },
+  {
+    id: 'gemiad',
+    name: 'GemiAd',
+    category: 'offers',
+    kind: 'native',
+    requiredEnv: ['GEMIAD_SECRET_KEY'],
+    frameHosts: ['https://gemiwall.com', 'https://www.gemiwall.com', 'https://api.gemiwall.com'],
+    successBody: 'Approved',
+    failureBody: 'Rejected',
+    postbackUrl: 'https://smarter.poker/api/offerwall/gemiad?userId={USER_ID}&offerId={OFFER_ID}&offerName={OFFER_NAME}&eventId={EVENT_ID}&eventName={EVENT_NAME}&payout={PAYOUT}&reward={REWARD}&txid={TXID}&status={STATUS}&ip={IPADDR}&sub1={SUB1}&sub2={SUB2}&hash={HASH}',
+    buildWallUrl() {
+      return '';
+    },
+    parse({ query, body, env, ip }) {
+      return parseGemiadPostback({ query, body, env, ip });
+    },
+  },
 ];
 
 function offerwallGgFields(query, body) {
@@ -953,7 +971,8 @@ function flagOn(value) {
  */
 export function visibleOfferwallProviders(env = process.env) {
   return enabledProviders(env).filter((provider) => (
-    provider.id !== 'rapidoreach' || flagOn(env.RAPIDOREACH_ENABLED)
+    (provider.id !== 'rapidoreach' || flagOn(env.RAPIDOREACH_ENABLED))
+    && (provider.id !== 'gemiad' || flagOn(env.GEMIAD_ENABLED))
   ));
 }
 

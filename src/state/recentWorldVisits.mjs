@@ -32,7 +32,7 @@ export const EMPTY_RECENT_WORLD_VISITS = Object.freeze([]);
 // artwork payload. The regression test checks their agreement. Unlike the
 // footer resolver, visits include immersive Training Games and storefronts.
 const routeAliases = {
-  training: ['/hub/gto-trainer', '/hub/poker-brain', '/pokerbrain'],
+  training: ['/hub/gto-trainer', '/pokerbrain'],
   news: ['/hub/article'],
   'social-media': [
     '/hub/reels', '/hub/friends', '/hub/messenger', '/hub/social-pages',

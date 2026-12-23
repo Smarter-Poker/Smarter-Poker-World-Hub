@@ -30,6 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  CARRIED_COMPARISONS,
   COMPARE_PAGES,
   PRODUCTS,
   compareJsonLd,
@@ -342,8 +343,8 @@ test('OTC TIER 5 LAW 2 — signup-welcome-back.js passes Day-1 options to runOrg
 
 test('OTC TIER 5 LAW 3 — All 5 upgraded/new BOFU tool switchers satisfy SEO, GEO, 4-FAQ, HTTPS citation, zero-dash & llms-full.txt parity laws', () => {
   assert.ok(
-    COMPARE_PAGES.length >= 38,
-    `COMPARE_PAGES must contain >= 38 entries (got ${COMPARE_PAGES.length})`,
+    COMPARE_PAGES.length + CARRIED_COMPARISONS.length >= 38,
+    `there must be >= 38 comparisons (got ${COMPARE_PAGES.length} with an address and ${CARRIED_COMPARISONS.length} carried by another page)`,
   );
   const routes = compareRoutes();
   const llmsFull = read('public/llms-full.txt');

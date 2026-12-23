@@ -506,7 +506,7 @@ export default function BountyCalculatorPage({
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save PKO & Mystery Bounty Spots & Drill ICM Free"
-          description="Bookmark Bounty Equity Adjustments, Track MTT Results, And Practice 107 Free GTO Training Games."
+          description="Bookmark Bounty Equity Adjustments, Track MTT Results, And Practice 107 GTO Training Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/bounty-calculator&src=bounty-calc"
           secondaryLabel="Sign In"

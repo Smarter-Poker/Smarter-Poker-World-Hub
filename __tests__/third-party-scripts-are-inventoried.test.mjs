@@ -66,9 +66,6 @@ test('no source file loads a script or stylesheet from a host the CSP does not a
 test('the self-hosted replacements stay self-hosted', () => {
     assert.doesNotMatch(read('src/components/bankroll/LocationMapPicker.jsx'), /unpkg\.com/);
     assert.match(read('src/components/bankroll/LocationMapPicker.jsx'), /\/vendor\/leaflet\/leaflet\.css/);
-    const ocr = read('src/lib/poker-brain/ocr.js');
-    assert.doesNotMatch(ocr, /jsdelivr|unpkg/);
-    assert.match(ocr, /TESSERACT_ASSETS\.workerPath/);
     assert.doesNotMatch(read('pages/hub/settings.js'), /fonts\.googleapis\.com/);
     for (const gone of ['src/components/maps/GoogleMapPicker.js', 'src/lib/stripeClient.js', 'src/components/poker-series/PokerSeriesCard.css']) {
         assert.equal(fs.existsSync(path.join(ROOT, gone)), false, `${gone} had no importer and stays removed`);

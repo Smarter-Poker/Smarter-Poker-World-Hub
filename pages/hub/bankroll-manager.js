@@ -1940,7 +1940,7 @@ export default function BankrollManagerPage() {
             <SmarterAccountUnlockGate
               variant="calculator-pro"
               context="hub-bankroll-manager"
-              title="Log Unlimited Live & Online Sessions, Tax Reports & Risk Of Ruin Free"
+              title="Log Live & Online Sessions Free And See Your Results"
               redirectPath="/hub/bankroll-manager"
             />
           </div>

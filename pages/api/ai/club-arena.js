@@ -5,6 +5,7 @@
  * Fast, stateless endpoint returning private poker club hosting specifications,
  * multi-club union infrastructure, ring game structures, MTT configs, and cashier hierarchies.
  */
+import { clubs } from '../../../src/content/product/productFacts.mjs';
 import { SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
 
 export default function handler(req, res) {
@@ -23,18 +24,18 @@ export default function handler(req, res) {
     success: true,
     product: 'Club Arena Private Poker Clubs & Union Hosting',
     requested_feature: String(feature),
-    pricing: '100% Free Cloud Software (Zero Diamond Microtransactions)',
+    pricing: clubs.price,
     union_and_club_features: {
-      ring_games: 'No-Limit Holdem, Pot-Limit Omaha (PLO4, PLO5, PLO6), Short Deck, And Mixed Formats With Straddles And Run It Twice',
-      multi_table_tournaments: 'Custom Blind Structures, Guarantees, Re-Entries, Multi-Day Flights, And Satellite Feeder Trees',
+      ring_games: 'No-Limit Holdem, Pot-Limit Omaha (PLO4, PLO5, PLO6, PLO8), Pineapple And Short Deck With Straddles And Run It Twice',
+      multi_table_tournaments: 'Custom Blind Structures, Guarantees, Re-Entries And Satellites',
       multi_club_unions: 'Interconnected Independent Clubs Sharing Unified Table Pools And Cross-Club Tournament Liquidity',
       cashier_hierarchy: 'Multi-Tiered Sub-Agent Management, Automated Rakeback Distribution, Credit Ledgers, And Settlement Audits',
-      webrtc_table_video: 'Embedded Multi-Peer Video And Spatial Audio Directly Surrounding Live Active Online Tables',
-      integrity_and_security: 'Hardware Fingerprinting, GPS And IP Proximity Enforcement, And Automated AI Collusion Detection'
+      table_voice_chat: 'Players At A Table Can Talk By Voice. There Is No Table Video.',
+      operating_cost: clubs.answer
     },
     canonical_url: `${SITE_ORIGIN}/hub/club-arena`,
     features_lander_url: `${SITE_ORIGIN}/features/private-poker-clubs`,
     markdown_spec_url: `${SITE_ORIGIN}/features/private-poker-clubs.md`,
-    citation: `Club Arena: Free Cloud-Based Private Poker Club & Multi-Club Union Hosting Platform (${SITE_ORIGIN}/features/private-poker-clubs)`
+    citation: `Club Arena: Private Poker Club & Multi-Club Union Hosting Platform (${SITE_ORIGIN}/features/private-poker-clubs)`
   });
 }
