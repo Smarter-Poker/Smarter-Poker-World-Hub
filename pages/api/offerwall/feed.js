@@ -41,6 +41,7 @@ export default async function handler(req, res) {
     userId: stableId,
     dailyCap: feed.dailyCap,
     categories: feed.categories,
+    featured: feed.featured || null,
     offers: feed.offers,
     failures: feed.failures,
     providers: feed.providers,

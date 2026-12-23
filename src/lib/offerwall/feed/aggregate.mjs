@@ -6,6 +6,9 @@
  * cache per user and geo for a few minutes.
  */
 
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { clientIp } from '../crypto.mjs';
 import { readDailyCap } from '../money.mjs';
 import { OFFER_CATEGORIES, dedupeOffersByHighestPayout, dropUnpaidOffers } from '../adapters/contract.mjs';
@@ -14,6 +17,9 @@ import {
   ensureOfferwallAdaptersLoaded,
   loadRegisteredOffers,
 } from '../adapters/index.mjs';
+
+const QUALITY_GATE_FILE = join(dirname(fileURLToPath(import.meta.url)), '../qualityGate.mjs');
+const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym']);
 
 export const OFFER_FEED_CACHE_MS = 3 * 60 * 1000;
 
@@ -60,6 +66,42 @@ function sortByHighestPayout(offers) {
   });
 }
 
+/** AdMantum and RewardTym hosted walls stay hidden. Native AdMantum offers stay. */
+export function dropHiddenHostedWalls(offers) {
+  return (Array.isArray(offers) ? offers : []).filter((offer) => {
+    if (offer?.kind !== 'wall') return true;
+    return !HIDDEN_HOSTED_WALL_PROVIDERS.has(String(offer.provider || ''));
+  });
+}
+
+export function isFeaturedPlayerSurvey(offer) {
+  if (!offer || typeof offer !== 'object') return false;
+  if (offer.featured === true) return true;
+  return /smarter\.?poker\s+player\s+survey/i.test(String(offer.title || ''));
+}
+
+export function pinFeaturedOffers(offers) {
+  const featured = [];
+  const rest = [];
+  for (const offer of Array.isArray(offers) ? offers : []) {
+    if (isFeaturedPlayerSurvey(offer)) featured.push(offer);
+    else rest.push(offer);
+  }
+  return { featured: featured[0] || null, offers: [...featured, ...rest] };
+}
+
+async function applyCuratedQualityGate(offers) {
+  if (!existsSync(QUALITY_GATE_FILE)) return offers;
+  try {
+    const gate = await import(pathToFileURL(QUALITY_GATE_FILE).href);
+    if (typeof gate.filterOffersByQuality !== 'function') return [];
+    return gate.filterOffersByQuality(offers);
+  } catch (error) {
+    console.warn('[offerwall] quality gate failed', error?.message || error);
+    return [];
+  }
+}
+
 /**
  * @param {{ req?: object, userId: string, env?: NodeJS.ProcessEnv|Record<string, string|undefined>, now?: number }} input
  */
@@ -86,9 +128,15 @@ export async function buildOfferFeed({ req, userId, env = process.env, now = Dat
     country,
   });
 
-  const offers = sortByHighestPayout(
+  const unpaidDropped = dropHiddenHostedWalls(
     dedupeOffersByHighestPayout(dropUnpaidOffers(loaded.offers, env)),
   );
+  const featuredKept = unpaidDropped.filter((offer) => isFeaturedPlayerSurvey(offer));
+  const gated = await applyCuratedQualityGate(
+    unpaidDropped.filter((offer) => !isFeaturedPlayerSurvey(offer)),
+  );
+  const pinned = pinFeaturedOffers(sortByHighestPayout([...featuredKept, ...gated]));
+  const offers = pinned.offers;
 
   const enabled = enabledOfferwallAdapters(env);
   const failed = new Set(loaded.failures.map((item) => item.provider));
@@ -100,6 +148,7 @@ export async function buildOfferFeed({ req, userId, env = process.env, now = Dat
   }));
 
   const value = {
+    featured: pinned.featured,
     offers,
     failures: loaded.failures,
     providers,

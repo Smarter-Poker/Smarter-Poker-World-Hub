@@ -236,6 +236,88 @@ test('the merged feed caches per user and geo for a few minutes', async () => {
   restoreAdapters(saved);
 });
 
+test('AdMantum and RewardTym hosted walls stay hidden', async () => {
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
+  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
+  registerOfferwallAdapter(adapter({
+    id: 'admantum',
+    envName: 'ADMANTUM_APP_ID',
+    offers: [
+      sampleOffer({
+        id: 'native-1',
+        title: 'Install Native App',
+        provider: 'admantum',
+        payoutDiamonds: 70,
+        clickUrl: `https://admantum.example/?user=${USER}`,
+      }),
+      sampleOffer({
+        id: 'wall',
+        title: 'AdMantum Wall',
+        provider: 'admantum',
+        kind: 'wall',
+        payoutDiamonds: 40,
+        clickUrl: `https://www.admantum.com/offers?uid=${USER}`,
+      }),
+    ],
+  }));
+  registerOfferwallAdapter(adapter({
+    id: 'rewardtym',
+    envName: 'REWARDTYM_PARTNER_ID',
+    offers: [
+      sampleOffer({
+        id: 'wall',
+        title: 'RewardTym Wall',
+        provider: 'rewardtym',
+        kind: 'wall',
+        payoutDiamonds: 50,
+        clickUrl: `https://rewardtym.online/offerwall?userid=${USER}`,
+      }),
+    ],
+  }));
+
+  const feed = await buildOfferFeed({
+    userId: USER,
+    env: { ADMANTUM_APP_ID: '1', REWARDTYM_PARTNER_ID: '1' },
+    req: { headers: {} },
+  });
+  assert.equal(feed.offers.some((offer) => offer.provider === 'admantum' && offer.kind === 'wall'), false);
+  assert.equal(feed.offers.some((offer) => offer.provider === 'rewardtym'), false);
+  assert.equal(feed.offers.some((offer) => offer.id === 'admantum:native-1'), true);
+  restoreAdapters(saved);
+});
+
+test('the featured Player Survey stays at the top of the feed', async () => {
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
+  const { registerOfferwallAdapter } = await import('../src/lib/offerwall/adapters/index.mjs');
+  registerOfferwallAdapter(adapter({
+    id: 'one',
+    envName: 'ONE_KEY',
+    offers: [
+      sampleOffer({ id: 'paid', title: 'High Pay Game', payoutDiamonds: 200, provider: 'one' }),
+      sampleOffer({
+        id: 'player-survey',
+        title: 'Smarter.poker Player Survey',
+        category: 'surveys',
+        payoutDiamonds: 25,
+        provider: 'one',
+        featured: true,
+      }),
+    ],
+  }));
+  const feed = await buildOfferFeed({
+    userId: USER,
+    env: { ONE_KEY: '1' },
+    req: { headers: {} },
+  });
+  assert.equal(feed.featured?.id, 'one:player-survey');
+  assert.equal(feed.offers[0].id, 'one:player-survey');
+  restoreAdapters(saved);
+});
+
 test('RapidoReach stays off the feed unless RAPIDOREACH_ENABLED is on', async () => {
   const saved = snapshotAdapters();
   OFFERWALL_ADAPTERS.length = 0;
