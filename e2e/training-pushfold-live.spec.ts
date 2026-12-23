@@ -34,6 +34,7 @@
  * The explicit concepts-only mode checks the five reviewed concept banks,
  * records one answer and advances once. It never completes a round.
  */
+import { servesRevision } from './fixtures/servedRevision.mjs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -334,7 +335,8 @@ test.beforeAll(async () => {
   expect(EXPECTED_SHA, 'TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA must be the full deployed commit SHA').not.toBeNull();
   const health = await readHealth();
   expect(health.ok, 'https://smarter.poker/api/health is not healthy').toBe(true);
-  expect(health.sha, `the published deployment is ${health.sha}, not the expected ${EXPECTED_SHA}`).toBe(EXPECTED_SHA);
+  const served = await servesRevision(EXPECTED_SHA, health.sha);
+  expect(served.ok, served.detail).toBe(true);
   startingHealth = health;
 });
 
@@ -344,7 +346,8 @@ test.afterAll(async () => {
     writeReceipt('concept-deployment', { expectedSha: EXPECTED_SHA, before: startingHealth, after: health });
     expect(health.ok, 'the published deployment became unhealthy during the concept check').toBe(true);
   }
-  expect(health.sha, `the deployment changed during the run: now ${health.sha}, expected ${EXPECTED_SHA}`).toBe(EXPECTED_SHA);
+  const served = await servesRevision(EXPECTED_SHA, health.sha);
+  expect(served.ok, served.detail).toBe(true);
 });
 
 test('lobby: the push/fold game is labelled Computed Push/Fold and the Question Type filter is offered', async ({ page }, testInfo) => {

@@ -1,0 +1,29 @@
+# World Hub: root-cause and hardening ledger
+
+Read this before changing the Hub home, its grid, the search directory,
+What's This? or the strips above the recent row. Add an entry for every fix:
+what people saw, why it broke, the fix, and the guard that fails if it comes
+back. Include this file in handoffs.
+
+## 2026-12-22: flat boxes, hidden categories, a grey Send and a stuck check
+
+Owner approved the before and after screenshots of the first round (#4576).
+
+| # | What people saw | Why, and how it got in | Fix | Guard |
+|---|---|---|---|---|
+| 1 | Flat hairline boxes beside chrome-framed search and result rows: Close, categories, How Do I, panels, arrows, view switch, What's This?, Your Games, game night, loading plates | #4499 drew its own borders for everything except the search field and result rows. #4508 and #4525 copied those borders into new files. The only design test covered the search bar and Explore All. | Every surface uses the approved art in `public/images/smarterdesign/` | `hub-polish.test.mjs` reads every stylesheet in `src/world`, including new ones, and refuses a solid border or a rounded box outside a short list of round things and pictures |
+| 2 | On a computer the last categories ran off the right edge | The row was built for a thumb: it scrolls sideways with its scrollbar hidden, which a mouse cannot do. Nothing measured it on a wide screen. | It wraps from 700px wide when there is height for it, and stays one swipeable row on a phone held sideways | `worldHubLayoutBrowser.mjs` measures it at 1440, 1024, 768 and 844x390 |
+| 3 | Send on a failed search looked like a plain button and sat out of line with its box | #4499 styled `.none button`. #4525 later put a form with its own styles inside `.none`, and the older rule won. | The rule reaches only its own buttons: `.none > button` | The browser check reads Send's fill and position |
+| 4 | The browser check stopped at What's This? on some runs, on unchanged code too | The key and tap listeners were added after the first paint, and the check pressed Escape at once. The page then stayed in explaining mode. | The listeners start before the first paint (`useLayoutEffect`) | `hub-polish.test.mjs` pins it. The browser check cannot reproduce the old timing every time, so it is not the guard. |
+| 5 | Stronger Contrast could lose its white edge | A `border-image` paints over `border-color` | Contrast rules switch the art off | `hub-polish.test.mjs` requires `border-image: none` on every contrast border |
+
+Every guard was run against the old behavior and failed there.
+
+## Rules that follow
+
+- Use `chrome-row` for a control or row, `chrome-readout` for a field, and
+  `chrome-active-v2` for the chosen or main control. The search row and Explore
+  All never use `chrome-active` (owner, 2026-12-22).
+- Paint the fill with `padding-box`, so it never shows outside the rim.
+- A class that styles `button` inside a container also styles every component
+  put there later. Use `>`.

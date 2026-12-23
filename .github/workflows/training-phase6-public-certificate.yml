@@ -113,6 +113,13 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: node --test __tests__/training-phase6-public-certificate.test.mjs
       - run: npx playwright install --with-deps chromium
+      # The learner has no password. This step alone holds the service credential.
+      - name: Mint a session for the isolated Academy learner
+        if: startsWith(matrix.verification, 'academy')
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/academy-qa-learner.mjs mint-session "$RUNNER_TEMP/academy-qa-session.json"
       - name: Collect public evidence only
         timeout-minutes: 100
         env:
@@ -125,7 +132,7 @@ jobs:
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
           # academy and academy-full run only as the isolated qualification learner
           # (scripts/ci/academy-qa-learner.mjs), never the designated audit account.
-          ACADEMY_QA_PASSWORD: ${{ secrets.ACADEMY_QA_PASSWORD }}
+          ACADEMY_QA_SESSION_FILE: ${{ runner.temp }}/academy-qa-session.json
           NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
@@ -133,6 +140,9 @@ jobs:
         run: |
           mkdir -p "$(dirname "$PUBLIC_EVIDENCE")"
           node scripts/ci/training-phase6-public-certificate.mjs
+      - name: Forget the session
+        if: always()
+        run: rm -f "$RUNNER_TEMP/academy-qa-session.json"
       - name: Upload public evidence, never sessions
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

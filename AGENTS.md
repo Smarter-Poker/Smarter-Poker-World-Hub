@@ -94,6 +94,10 @@ Outstanding inputs, all owned by Dan:
 
 Product facts follow the reddit-agent skill's "Verified Product Facts". Chips are never written with a currency symbol, and freeroll copy uses the schedule in `src/lib/freerolls/freeBuySchedule.mjs`.
 
+## World Hub home, search and directory
+
+Before changing `src/world/` styles, the search directory or What's This?, read `docs/world-hub/ROOT-CAUSE-AND-HARDENING-LEDGER.md`. A Hub surface wears a frame from `public/images/smarterdesign/`, never a hand-drawn border; add an entry for every fix.
+
 ## Messenger
 
 Before changing the messenger composer, draft or reading-position sync, the rate limiter or `pages/api/messenger/`, read `docs/messenger/ROOT-CAUSE-AND-HARDENING-LEDGER.md`. It records each fix's cause and the guard that fails if it returns; add an entry for every fix and include it in handoffs.

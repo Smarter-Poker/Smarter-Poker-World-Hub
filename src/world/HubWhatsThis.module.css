@@ -12,10 +12,10 @@
     gap: 10px;
     width: min(760px, calc(100vw - 24px));
     height: 48px;
-    padding: 0 4px 0 14px;
-    border: 1px solid #bde5ff;
-    border-radius: 10px;
-    background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
+    padding: 0 0 0 12px;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box;
     color: #fff;
     transform: translateX(-50%);
 }
@@ -25,9 +25,9 @@
     min-width: 76px;
     min-height: 44px;
     padding: 0 16px;
-    border: 1px solid #bde5ff;
-    border-radius: 8px;
-    background: #04132a;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    background: linear-gradient(180deg, #17385f, #0a1d38 48%, #050f20 52%, #0b2444) padding-box;
     color: #fff;
     font: 700 16px/1.1 Inter, system-ui, sans-serif;
     cursor: pointer;
@@ -44,9 +44,9 @@
     width: min(560px, calc(100vw - 24px));
     margin: 0 auto;
     padding: 12px;
-    border: 1px solid #3ea2ff;
-    border-radius: 12px;
-    background: linear-gradient(160deg, #0a2f60, #03132b 70%);
+    border: 4px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 5px stretch;
+    background: linear-gradient(180deg, #0c2748, #051328 60%, #030b18) padding-box;
     box-shadow: 0 14px 40px #000;
     color: #fff;
     animation: lift 180ms ease-out;
@@ -57,14 +57,15 @@
 .card h2 { margin: 0; color: #fff; font: 750 20px/1.15 Inter, system-ui, sans-serif !important; text-align: left; }
 .card p { margin: 6px 0 12px; color: #d3e3f3; font: 400 16px/1.35 Inter, system-ui, sans-serif; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.actions .primary { background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba); }
+.actions .primary { border-image-source: url('/images/smarterdesign/chrome-active-v2.webp'); border-image-slice: 11; background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box; }
+.bar button:active, .actions button:active { filter: brightness(.82); transform: translateY(1px); }
 .mode button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 .mode:not([lang='en']) { text-transform: capitalize; }
 .mode[data-hub-text='large'] .card { zoom: 1.12; }
 .mode[data-hub-text='largest'] .card { zoom: 1.25; }
 .mode[data-hub-still] .card { animation: none; }
-.mode[data-hub-contrast] .card { border: 2px solid #fff; background: #000; }
+.mode[data-hub-contrast] .card { border: 2px solid #fff; border-image: none; background: #000; }
 .mode[data-hub-contrast] .card p { color: #fff; }
 
 @media (max-height: 600px) and (min-width: 700px) {
