@@ -227,7 +227,7 @@ async function handler(req, res) {
         try {
             const { data: told, error: tellErr } = await sb.rpc('fn_send_referral_verification_reminders');
             if (tellErr) throw tellErr;
-            referralVerification = { ...told, ...await emailReferralVerification(sb, { sendEmail: sendBulkEmail, deadline: startedAt + 285_000 }) };
+            referralVerification = { ...told, ...await emailReferralVerification(sb, { sendEmail: sendBulkEmail, deadline: startedAt + 297_800 }) };
         } catch (e) {
             referralVerification = { error: String(e?.message || e) };
             console.error('[referral-verification]', referralVerification.error);
