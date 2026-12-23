@@ -13,6 +13,7 @@
  *      - Meta CAPI `0% meta_sent` over 24h (distinguishing unset `META_CAPI_TOKEN` vs API failures)
  *      - Unmatched Meta leads > 24h old with zero scheduled 24h follow-ups
  *      - Elevated `oauth_blocked_iab` or `oauth_error` drop-offs on invite links
+ *      - Players refused when they accept the Club Arena terms
  */
 
 import { sendMetaCrmConversion, sendMetaEventByName, splitFullName } from '../meta/conversionsApi.mjs';
@@ -254,6 +255,14 @@ export async function reconcileTicketQueueStatuses(supabase, { limit = 100, back
   return out;
 }
 
+// What /api/club-arena/accept-tos answers when it or the database will not take
+// the revision the page sent. One player with an old tab open is ordinary. Two in
+// two hours means nobody can get in: on 2026-12-23 the database moved to a new
+// revision before the page did, three players were stuck, and no alert fired.
+export const TERMS_REFUSAL_MESSAGE = 'Terms have changed. Refresh Club Arena before accepting';
+const TERMS_REFUSAL_WINDOW_MS = 2 * 60 * 60 * 1000;
+const TERMS_REFUSAL_PLAYERS = 2;
+
 export async function evaluateSilentFunnelHealth(
   supabase,
   { env = process.env, windowHours = 24, nowMs = Date.now() } = {},
@@ -277,6 +286,7 @@ export async function evaluateSilentFunnelHealth(
   let chipOffersPending7d = 0;
   let chipOffersClaimed7d = 0;
   let clientAuthErrors24h = 0;
+  let termsRefusedPlayers2h = 0;
 
   if (supabase && typeof supabase.from === 'function') {
     const safeQuery = (fn) => {
@@ -286,7 +296,7 @@ export async function evaluateSilentFunnelHealth(
         return Promise.resolve({ data: [], error });
       }
     };
-    const [capiRes, leadsRes, funnelRes, offersRes, crashRes] = await Promise.all([
+    const [capiRes, leadsRes, funnelRes, offersRes, crashRes, termsRes] = await Promise.all([
       safeQuery(() => supabase
         .from('meta_conversion_receipts')
         .select('event_name, dedupe_key, meta_sent')
@@ -315,6 +325,12 @@ export async function evaluateSilentFunnelHealth(
         .eq('boundary', 'auth')
         .gte('created_at', cutoff24h)
         .limit(200)),
+      safeQuery(() => supabase
+        .from('client_error_events')
+        .select('user_id')
+        .eq('message', TERMS_REFUSAL_MESSAGE)
+        .gte('received_at', new Date(nowMs - TERMS_REFUSAL_WINDOW_MS).toISOString())
+        .limit(500)),
     ]);
 
     for (const r of capiRes?.data || []) {
@@ -352,6 +368,7 @@ export async function evaluateSilentFunnelHealth(
       else if (o?.status === 'claimed') chipOffersClaimed7d += 1;
     }
     clientAuthErrors24h = Array.isArray(crashRes?.data) ? crashRes.data.length : 0;
+    termsRefusedPlayers2h = new Set((termsRes?.data || []).map((e) => e?.user_id).filter(Boolean)).size;
 
     // A refused read counts as zero above, which is not proof that a problem ended.
     if (capiRes?.error) unreadCodes.push('meta_capi_zero_delivery', 'meta_capi_partial_failures');
@@ -359,6 +376,7 @@ export async function evaluateSilentFunnelHealth(
     if (funnelRes?.error) unreadCodes.push('oauth_error_spike');
     if (offersRes?.error) unreadCodes.push('chip_offers_zero_claims');
     if (crashRes?.error) unreadCodes.push('client_auth_errors_spike');
+    if (termsRes?.error) unreadCodes.push('club_arena_terms_refused');
   }
 
   if (!capiTokenConfigured) {
@@ -410,6 +428,14 @@ export async function evaluateSilentFunnelHealth(
       code: 'client_auth_errors_spike',
       severity: 'warning',
       message: `${clientAuthErrors24h} client-side signup/auth errors logged in the last ${windowHours}h.`,
+    });
+  }
+
+  if (termsRefusedPlayers2h >= TERMS_REFUSAL_PLAYERS) {
+    issues.push({
+      code: 'club_arena_terms_refused',
+      severity: 'critical',
+      message: `${termsRefusedPlayers2h} players pressed Accept on the Club Arena terms in the last 2h and were refused, so they cannot get in. Compare the revision in the live page, /api/club-arena/accept-tos and fn_ca_accept_terms_revision.`,
     });
   }
 
