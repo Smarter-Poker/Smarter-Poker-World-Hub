@@ -54,6 +54,12 @@ async function send(scope, action, consent, signal) {
   return result;
 }
 
+// A broadcast asks every 15 seconds whether it may go on: about a thousand
+// times on a four hour night. One answer lost to a weak signal or a busy
+// server used to end it for everyone. An answer that may still come is waited
+// for this long; an answer that refuses ends the session at once, always.
+const ACCESS_GRACE_MS = 90000;
+
 export default function RoomLive() {
   const router = useRouter();
   const { group, venue, mode } = router.query;
@@ -85,6 +91,7 @@ function Camera({ group, venue, mode }) {
   const [front, setFront] = useState(false);
   const [viewers, setViewers] = useState(0);
   const [feedback, setFeedback] = useState('');
+  const [accessNote, setAccessNote] = useState('');
   const [cameras, setCameras] = useState([]);
   const [swapping, setSwapping] = useState(false);
   const [second, setSecond] = useState(false);
@@ -140,6 +147,7 @@ function Camera({ group, venue, mode }) {
     setSize('');
     setAlertStatus('');
     setFeedback('');
+    setAccessNote('');
     setFloor(null);
     setState('Stopped');
   }
@@ -261,7 +269,7 @@ function Camera({ group, venue, mode }) {
     async function observe() {
       if (pending || disposed || current !== session.current) return;
       if (observeIdle && (document.hidden || current.connecting)) return;
-      if (active && (!current.binding || current.recovering || current.resuming)) return;
+      if (active && (!current.binding || current.recovering || current.resuming || !checks.isOpen())) return;
       const authority = current.authority;
       pending = true;
       try {
@@ -270,6 +278,8 @@ function Camera({ group, venue, mode }) {
           : await request(scope, 'inspect');
         if (disposed || current !== session.current || authority !== current.authority) return;
         if (active) {
+          if (current.unanswered) setAccessNote('');
+          current.unanswered = 0;
           refreshPermission(current, next);
           if (mode && info?.host && !next.host) { setInfo(null); stop('Host Access Changed.'); return; }
           if (current.binding.publisher && current.restricted) permit(current, next.allowed);
@@ -283,6 +293,14 @@ function Camera({ group, venue, mode }) {
         }
       } catch (err) {
         if (!disposed && current === session.current && authority === current.authority) {
+          if (active && failureOf(err).retry) {
+            current.unanswered ||= Date.now();
+            if (Date.now() - current.unanswered < ACCESS_GRACE_MS) {
+              checks.close(err.waitMs);
+              setAccessNote('Connection Is Weak. Checking Access Again.');
+              return;
+            }
+          }
           setInfo(null);
           stop(err.message, err);
         }
@@ -546,8 +564,20 @@ function Camera({ group, venue, mode }) {
         if (current !== session.current) return;
         const recovery = current.recovering;
         try {
-          const next = await request({ ...scope, ...current.binding }, 'access');
-          if (current !== session.current || current.recovering !== recovery) return;
+          // The first request on a line that just came back is the likeliest to
+          // be lost. Ask until there is an answer; the recovery timer ends it,
+          // and a broadcast stays black until access is confirmed.
+          let next;
+          while (!next) {
+            try { next = await request({ ...scope, ...current.binding }, 'access'); }
+            catch (err) {
+              if (!failureOf(err).retry) throw err;
+              await new Promise(done => setTimeout(done, Math.max(2000, err.waitMs || 0)));
+            }
+            if (current !== session.current || current.recovering !== recovery) return;
+          }
+          current.unanswered = 0;
+          setAccessNote('');
           refreshPermission(current, next);
           if (publish && current.restricted) {
             current.permissions = undefined;
@@ -806,6 +836,7 @@ function Camera({ group, venue, mode }) {
         {floor.directions && <a className={button} href={floor.directions} target="_blank" rel="noopener noreferrer">Get Directions</a>}
       </nav>}
       {state === 'Broadcasting' && <p role="status">{feedback}</p>}
+      {active && accessNote && <p role="status">{accessNote}</p>}
       {state === 'Broadcasting' && group && alertStatus && <p role="status">
         {alertStatus === 'Unavailable' ? <>Live Alerts Unavailable. <button className={button} onClick={() => notify(session.current)}>Retry Alert</button></> : alertStatus}
       </p>}
