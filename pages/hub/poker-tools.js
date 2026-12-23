@@ -194,7 +194,8 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
     const router = useRouter();
     const isEmbedMode = isEmbedQuery(router.query?.embed);
     const effectiveCanonical = router.pathname === '/tools/poker-odds-calculator' ? 'https://smarter.poker/tools/poker-odds-calculator' : canonical;
-    const [game, setGame] = useState('nlhe');
+    // Read on the server render too, so ?game=plo5 paints five card slots first.
+    const [game, setGame] = useState(() => (Object.hasOwn(GAME_CONFIGS, String(router.query?.game)) ? router.query.game : 'nlhe'));
     const [hands, setHands] = useState([[], []]);
     const [board, setBoard] = useState([]);
     const [deadCards, setDeadCards] = useState([]);
@@ -265,6 +266,14 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
         // Commas are legal in a query, and unescaped a six-card link stays short.
         return `${effectiveCanonical}?${params.toString().replace(/%2C/g, ',')}`;
     }, [game, hands, board, deadCards, effectiveCanonical]);
+
+    // The code handed out must point at /tools/: it is the only calculator route
+    // other sites are allowed to frame (next.config.js frame-ancestors). It opens
+    // on the game that is on screen now.
+    const gameLabel = game.startsWith('plo') ? game.toUpperCase() : GAME_CONFIGS[game].name;
+    const creditUrl = `https://smarter.poker/tools/poker-odds-calculator?game=${game}`;
+    const creditText = `Smarter.Poker ${gameLabel} Odds Calculator`;
+    const embedCode = `<iframe src="https://smarter.poker/tools/poker-odds-calculator?embed=true&game=${game}" width="100%" height="${config.holeCards > 4 ? 900 : 780}" frameborder="0" style="border:0;border-radius:12px;overflow:hidden;" title="${creditText}"></iframe>\n<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="${creditUrl}" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">${creditText}</a></p>`;
 
     async function copyText(text, setCopied) {
         try {
@@ -878,12 +887,12 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                             <p className="odds-embed-credit__text">
                                 Powered By{' '}
                                 <a
-                                    href="https://smarter.poker/hub/poker-tools"
+                                    href={creditUrl}
                                     target="_blank"
                                     rel="noopener"
                                     className="odds-embed-credit__link"
                                 >
-                                    Smarter.Poker Free Poker Odds Calculator
+                                    {creditText}
                                 </a>
                             </p>
                         </div>
@@ -923,15 +932,14 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                             <div className="odds-embed-box">
                                 <textarea
                                     readOnly
-                                    value={`<iframe src="https://smarter.poker/hub/poker-tools?embed=true" width="100%" height="780" frameborder="0" style="border:0;border-radius:12px;overflow:hidden;" title="Smarter.Poker Odds Calculator"></iframe>\n<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="https://smarter.poker/hub/poker-tools" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">Smarter.Poker Free Poker Odds Calculator</a></p>`}
+                                    value={embedCode}
                                     className="odds-embed-textarea"
                                     aria-label="HTML Embed Code"
                                 />
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        const code = `<iframe src="https://smarter.poker/hub/poker-tools?embed=true" width="100%" height="780" frameborder="0" style="border:0;border-radius:12px;overflow:hidden;" title="Smarter.Poker Odds Calculator"></iframe>\n<p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="https://smarter.poker/hub/poker-tools" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">Smarter.Poker Free Poker Odds Calculator</a></p>`;
-                                        copyText(code, setHasCopiedEmbed);
+                                        copyText(embedCode, setHasCopiedEmbed);
                                     }}
                                     className="odds-btn odds-btn--primary"
                                     style={{ width: '100%', marginTop: 10 }}

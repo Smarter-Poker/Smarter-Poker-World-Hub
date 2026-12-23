@@ -255,7 +255,9 @@ const AUTHORITY_WHITEPAPER_FEED_ITEMS = [
   },
 ];
 
-const BASE_OEMBED_CALCULATORS = OEMBED_CALCULATORS.map((w) => {
+// One feed item per page: the PLO5 and PLO6 widgets are the odds calculator
+// opened on another game, not pages of their own.
+const BASE_OEMBED_CALCULATORS = OEMBED_CALCULATORS.filter((w) => !w.landerUrl.includes('?')).map((w) => {
   const slug = w.landerUrl.replace(/^https?:\/\/[^/]+\/tools\//, '');
   const title = w.title.startsWith('Smarter.Poker') ? w.title : `Smarter.Poker ${w.title}`;
   return {

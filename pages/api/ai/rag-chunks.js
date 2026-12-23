@@ -436,7 +436,7 @@ export function buildAllRagChunks() {
 
   // 1. 52 Calculators (42 OEMBED_CALCULATORS + 10 ADDITIONAL_TEN_CALCULATORS)
   const allCalculators = [
-    ...OEMBED_CALCULATORS.map((c) => ({
+    ...OEMBED_CALCULATORS.filter((c) => !c.landerUrl.includes('?')).map((c) => ({
       id: c.id,
       title: c.title,
       description: c.description,

@@ -131,10 +131,10 @@ test('Webmaster Embed Portal (/tools/embeds) ships all 15 calculators, 12 SVG ba
   assert.ok(embedsSrc.includes('syndication-apis-heading'), 'embeds.js renders Open Datasets & Syndication APIs section');
 
   const embedUrls = [...embedsSrc.matchAll(/embedUrl:\s*'([^']+)'/g)].map((m) => m[1]);
-  assert.equal(embedUrls.length, 52, 'all 52 widgets define embedUrl');
+  assert.equal(embedUrls.length, 54, 'all 54 widgets define embedUrl (the odds calculator has a PLO5 and a PLO6 one)');
   for (const url of embedUrls) {
     assert.ok(
-      url.startsWith('https://smarter.poker/tools/') && url.endsWith('?embed=true'),
+      url.startsWith('https://smarter.poker/tools/') && /\?embed=true(?:&game=plo[56])?$/.test(url),
       `Expected canonical /tools/*?embed=true URL, got ${url}`
     );
   }
@@ -153,10 +153,10 @@ test('Webmaster Embed Portal (/tools/embeds) ships all 15 calculators, 12 SVG ba
 
   const md = renderEmbedsMarkdown();
   const mdEmbedUrls = [...md.matchAll(/- Embed URL: `([^`]+)`/g)].map((m) => m[1]);
-  assert.equal(mdEmbedUrls.length, 52, 'renderEmbedsMarkdown lists 52 Embed URLs');
+  assert.equal(mdEmbedUrls.length, 54, 'renderEmbedsMarkdown lists 54 Embed URLs');
   for (const url of mdEmbedUrls) {
     assert.ok(
-      url.startsWith('https://smarter.poker/tools/') && url.endsWith('?embed=true'),
+      url.startsWith('https://smarter.poker/tools/') && /\?embed=true(?:&game=plo[56])?$/.test(url),
       `Expected renderEmbedsMarkdown Embed URL to use /tools/*?embed=true, got ${url}`
     );
   }
@@ -781,7 +781,7 @@ test('Phase 6 Partner Installation Suite: oEmbed 1.0 Provider, 1-Line JS Widget 
   assert.equal(invalidOembed.status, 404);
 
   const catalog = buildPartnerInstallationCatalog({ partner: 'upswingpoker.com' });
-  assert.equal(catalog.counts.embeddable_calculators, 52);
+  assert.equal(catalog.counts.embeddable_calculators, 54);
   assert.equal(catalog.counts.svg_attribution_badges, 16);
   assert.equal(catalog.counts.streamer_chat_commands, 44);
   assert.equal(catalog.counts.dead_tool_replacements, 12);

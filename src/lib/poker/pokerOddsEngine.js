@@ -358,6 +358,14 @@ export const PRESETS = {
         { name: 'AAxx vs KKxx', hands: [['A', 'hearts', 'A', 'spades', 'J', 'hearts', '10', 'spades'], ['K', 'hearts', 'K', 'spades', 'Q', 'hearts', 'J', 'spades']] },
         { name: 'DS Rundown vs AA', hands: [['9', 'hearts', '8', 'hearts', '7', 'spades', '6', 'spades'], ['A', 'diamonds', 'A', 'clubs', '5', 'diamonds', '3', 'clubs']] },
     ],
+    plo5: [
+        { name: 'Double-Suited Aces vs Kings', hands: [['A', 'hearts', 'A', 'spades', 'J', 'hearts', '10', 'spades', '9', 'clubs'], ['K', 'hearts', 'K', 'spades', 'Q', 'hearts', 'J', 'spades', '10', 'diamonds']] },
+        { name: 'Double-Suited Rundown vs Aces', hands: [['10', 'hearts', '9', 'hearts', '8', 'spades', '7', 'spades', '6', 'clubs'], ['A', 'diamonds', 'A', 'clubs', '5', 'diamonds', '3', 'clubs', '2', 'hearts']] },
+    ],
+    plo6: [
+        { name: 'Double-Suited Aces vs Kings', hands: [['A', 'hearts', 'A', 'spades', 'J', 'hearts', '10', 'spades', '9', 'clubs', '8', 'diamonds'], ['K', 'hearts', 'K', 'spades', 'Q', 'hearts', 'J', 'spades', '10', 'diamonds', '9', 'spades']] },
+        { name: 'Double-Suited Rundown vs Aces', hands: [['J', 'hearts', '10', 'hearts', '9', 'spades', '8', 'spades', '7', 'clubs', '6', 'diamonds'], ['A', 'diamonds', 'A', 'clubs', '5', 'diamonds', '3', 'clubs', '2', 'hearts', 'K', 'diamonds']] },
+    ],
 };
 
 /**
