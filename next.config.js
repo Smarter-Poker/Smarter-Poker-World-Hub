@@ -480,8 +480,16 @@ const withPWA = require('@ducanh2912/next-pwa').default({
       {
         // Fonts and background art may be requested by a stylesheet with a
         // deployment query string. Keep their normal cache-first strategy.
+        // OUR hosts only. A picture this rule answers is fetched BY THE WORKER,
+        // so connect-src judges it, not img-src. Every third-party picture
+        // (YouTube posters, GIFs) was allowed as an image, refused as a fetch,
+        // and came back broken wherever the worker was installed (919 enforced
+        // blocks from /sw.js, 2026-12-12 to 12-22). Unmatched, the browser
+        // loads it itself under img-src. Kept self-contained: next-pwa
+        // serializes this function into sw.js, so it cannot close over a list.
         urlPattern: ({ url, sameOrigin }) =>
-          /^https:\/\/.*\.(?:png|jpg|jpeg|svg|gif|webp|avif|ico|woff|woff2|ttf|eot)$/i.test(url.href) ||
+          ((sameOrigin || /\.(?:supabase\.co|smarter\.poker)$/i.test(url.hostname)) &&
+            /^https:\/\/.*\.(?:png|jpg|jpeg|svg|gif|webp|avif|ico|woff|woff2|ttf|eot)$/i.test(url.href)) ||
           (sameOrigin && (url.pathname.startsWith('/_next/static/media/') || url.pathname === '/images/smarterdesign/chrome-readout.webp')),
         handler: 'CacheFirst',
         options: {
