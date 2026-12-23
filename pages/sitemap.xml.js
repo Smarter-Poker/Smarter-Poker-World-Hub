@@ -222,6 +222,8 @@ const staticPages = [
   { path: '/hub/poker-academy', priority: '0.9', changefreq: 'weekly' },
   { path: '/es/poker-academy', priority: '0.88', changefreq: 'weekly' },
   { path: '/pt/poker-academy', priority: '0.88', changefreq: 'weekly' },
+  { path: '/es/calculadora-de-probabilidades-de-poker', priority: '0.8', changefreq: 'monthly' },
+  { path: '/es/registro-de-propinas-para-dealers', priority: '0.8', changefreq: 'monthly' },
   { path: '/es/herramientas-poker', priority: '0.88', changefreq: 'weekly' },
   { path: '/pt/ferramentas-poker', priority: '0.88', changefreq: 'weekly' },
   ...PLO_MATCHUP_SPOTS.map((spot) => ({

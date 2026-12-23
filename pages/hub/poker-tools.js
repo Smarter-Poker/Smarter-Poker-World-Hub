@@ -28,6 +28,7 @@ import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 import {
     ODDS_SHARE_ITERATIONS, buildOddsShareQuery, isCompleteOddsSpot, maxPlayersFor, parseOddsShareQuery,
 } from '../../src/lib/poker/oddsShareSpot.mjs';
+import { hreflangPair } from '../../src/lib/seo/spanishPairs.mjs';
 import { setGuestOfferSpot } from '../../src/lib/seo/guestOffers.mjs';
 
 export {
@@ -474,6 +475,7 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                 title={router.pathname === '/tools/poker-odds-calculator' ? "Poker Odds Calculator: Six Games" : "Multiway Equity Practice Across Six Poker Games"}
                 description={router.pathname === '/tools/poker-odds-calculator' ? "Free Poker Odds Calculator For Texas Hold'em, Omaha, PLO5, PLO6, Stud, And Razz. Calculate Real-Time Multiway Equity And Test Scenarios With Zero Account Setup." : "Compare Hands Across Six Poker Games. Change The Board And Dead Cards, Then Share The Setup With Your Study Group."}
                 canonical={effectiveCanonical}
+                hreflangAlternates={hreflangPair(router.pathname)}
                 jsonLd={schema}
                 /* A link that holds a whole hand gets the picture of that result (SEOHead). */
                 ogImage={router.pathname.startsWith('/tools/') && isCompleteOddsSpot(parseOddsShareQuery(router.query)) ? undefined : "/api/og/tool-card?tool=odds&title=Poker+Odds+Calculator&subtitle=Multiway+Equity+For+Holdem+PLO4+PLO5+PLO6+Stud+And+Razz&statLabel=ITERATIONS&statValue=10,000+RUNS"}

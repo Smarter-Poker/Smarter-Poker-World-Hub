@@ -37,6 +37,7 @@ import { LESSONS, LEARN_CATEGORIES } from '../../content/learn/lessons.js';
 import { LEARN_PATH, lessonPath, learnCategoryPath } from '../learn/learnSite.js';
 import { STARTING_HANDS } from '../../content/learn/hands.js';
 import { PLO_HANDS_DATE, PLO_HANDS_PATH } from '../research/ploStartingHands.mjs';
+import { SPANISH_PAIRS } from './spanishPairs.mjs';
 import { RESEARCH_REPORTS } from '../../content/research/reports.js';
 import { VIDEO_LIBRARY_PLAYERS } from '../videoLibraryPlayers.mjs';
 import { POKER_RULES, RULES_AS_OF, rulePath } from '../../content/rules/rules.js';
@@ -522,6 +523,7 @@ export const STATIC_PAGES = [
   { path: '/hub/training/gto-news', priority: '0.7', changefreq: 'daily' },
   { path: '/hub/training/gto-preloader', priority: '0.65', changefreq: 'monthly' },
   { path: '/hub/training/gto-vs-exploitative', priority: '0.8', changefreq: 'monthly' },
+  ...SPANISH_PAIRS.map((pair) => ({ path: pair.es, priority: '0.8', changefreq: 'monthly' })),
   { path: '/es/herramientas-poker', priority: '0.88', changefreq: 'weekly' },
   { path: '/pt/ferramentas-poker', priority: '0.88', changefreq: 'weekly' },
   ...TRAINING_LIBRARY.filter(game => reviewedGameId(game.id) && isFixedFlopGame(game.id)).map((game) => ({

@@ -237,6 +237,8 @@ const COMMERCIAL_COMPARE_HUB_LINKS = [
   { href: '/compare/best-free-poker-icm-calculators', label: 'Best Free Poker ICM Calculators' },
   { href: '/compare/best-live-poker-room-finders', label: 'Best Live Poker Room Finders' },
   { href: '/compare/best-free-poker-courses', label: 'Best Free Poker Courses' },
+  { href: '/es/calculadora-de-probabilidades-de-poker', label: 'Calculadora De Probabilidades De Póker (Español)' },
+  { href: '/es/registro-de-propinas-para-dealers', label: 'Registro De Propinas Para Dealers (Español)' },
   { href: '/es/herramientas-poker', label: 'Calculadoras De Poker Gratis (Espanol)' },
   { href: '/pt/ferramentas-poker', label: 'Calculadoras De Poker Gratis (Portugues)' },
   { href: '/tools/plo-matchups/aakk-ds-vs-jt98-ds', label: 'PLO4 Matchup Guide: AAKK DS Vs JT98 DS' },
