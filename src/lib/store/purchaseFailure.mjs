@@ -19,9 +19,9 @@
  *   our_error  the purchase stopped on our side: Stripe refused to open the
  *              session, or the session we stored no longer exists.
  *
- * The database holds the same rule (constraint
- * `diamond_purchases_failed_has_reason`), so a writer that bypasses this
- * module cannot leave a reasonless row either.
+ * The database holds the same rule once migration 20261223044611 is installed
+ * (constraint `diamond_purchases_failed_has_reason`), so a writer that
+ * bypasses this module cannot leave a reasonless row either.
  * `__tests__/a-failed-purchase-says-why.law.test.mjs` pins both.
  */
 

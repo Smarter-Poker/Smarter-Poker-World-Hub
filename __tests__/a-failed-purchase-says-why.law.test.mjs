@@ -410,28 +410,43 @@ test('the checkout route records why in each place it closes a Diamond purchase'
   assert.match(source, /\.\.\.resumedPurchaseMetadata\(existingCheckout\.metadata\)/);
 });
 
+// The migration lives in __tests__/fixtures until it is installed in
+// production: shared-schema-lineage admits a file under supabase/migrations only
+// after supabase/history/installed-after-baseline.json records its installed
+// version, so SQL that has not run is never merged as if it had. Once installed
+// the same bytes move to supabase/migrations with that entry. Wherever the file
+// is, this law reads it.
 test('the database holds the same law and no later migration lifts it', () => {
-  const dir = join(root, 'supabase/migrations');
-  const files = readdirSync(dir).filter((name) => /^\d{14}_.*\.sql$/.test(name)).sort();
+  const dirs = ['supabase/migrations', '__tests__/fixtures'];
+  const files = dirs
+    .flatMap((dir) =>
+      readdirSync(join(root, dir))
+        .filter((name) => /^\d{14}_.*\.sql$/.test(name))
+        .map((name) => ({ name, path: join(root, dir, name) }))
+    )
+    .sort((a, b) => (a.name < b.name ? -1 : 1));
   const code = (sql) => sql.replace(/--[^\n]*/g, '');
-  const installer = files.find((name) =>
-    /ADD CONSTRAINT diamond_purchases_failed_has_reason CHECK/.test(code(readFileSync(join(dir, name), 'utf8')))
+  const installers = files.filter((file) =>
+    /ADD CONSTRAINT diamond_purchases_failed_has_reason CHECK/.test(code(readFileSync(file.path, 'utf8')))
   );
-  assert.ok(installer, 'a migration must install diamond_purchases_failed_has_reason');
-  const sql = code(readFileSync(join(dir, installer), 'utf8'));
+  assert.equal(installers.length, 1, 'exactly one migration installs diamond_purchases_failed_has_reason');
+  const installer = installers[0];
+  const raw = readFileSync(installer.path, 'utf8');
+  const sql = code(raw);
   // A NULL check result passes a CHECK constraint; the COALESCE closes that.
   assert.match(sql, /status <> 'failed'\s+OR COALESCE\(/);
   assert.match(sql, /IN \('abandoned', 'declined', 'our_error'\)/);
   assert.match(sql, /,\s*false\)\s*\);/);
   assert.match(sql, /CREATE TRIGGER diamond_purchases_failed_reason_guard\s+BEFORE INSERT OR UPDATE ON public\.diamond_purchases/);
   assert.match(sql, /'source', 'db_guard'/);
+  assert.match(sql, /\bSET\s+LOCAL\s+lock_timeout\b/);
+  assert.match(raw, /^-- @live-proof: .+/m);
 
-  for (const name of files.filter((file) => file > installer)) {
-    const later = code(readFileSync(join(dir, name), 'utf8'));
+  for (const file of files.filter((candidate) => candidate.name > installer.name)) {
     assert.doesNotMatch(
-      later,
+      code(readFileSync(file.path, 'utf8')),
       /DROP\s+(?:CONSTRAINT|TRIGGER)\s+(?:IF\s+EXISTS\s+)?diamond_purchases_failed_(?:has_reason|reason_guard)/i,
-      `${name} lifts the failed-purchase reason law`
+      `${file.name} lifts the failed-purchase reason law`
     );
   }
 });

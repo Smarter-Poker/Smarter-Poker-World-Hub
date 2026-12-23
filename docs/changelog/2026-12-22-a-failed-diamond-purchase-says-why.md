@@ -47,7 +47,11 @@ belong to them, since VIP invoices raise the same event.
   Diamond purchase record the reason (expired or missing stored session; Stripe
   refusing to create the session, with Stripe's error code). A purchase that is
   resumed moves its old reason to `metadata.failure_history`.
-- Migration `20261223044611_a_failed_diamond_purchase_says_why.sql`: backfills
+- Migration `20261223044611_a_failed_diamond_purchase_says_why.sql`, held in
+  `__tests__/fixtures/` until it is installed (the shared-schema lineage check
+  admits a file under `supabase/migrations/` only once production records it;
+  after the install the same bytes move there with their entry in
+  `supabase/history/installed-after-baseline.json`): backfills
   the 26 rows (`abandoned / checkout_session_expired`, `attempt_lookup:
   not_recorded`), adds CHECK `diamond_purchases_failed_has_reason`, and a
   trigger that gives a reasonless write a derived reason with source

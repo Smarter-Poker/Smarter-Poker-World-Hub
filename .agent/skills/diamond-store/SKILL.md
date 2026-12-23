@@ -195,7 +195,8 @@ export default async function handler(req, res) {
 `source`). Build the patch only with `failedPurchasePatch` from
 `src/lib/store/purchaseFailure.mjs`; never write `status: 'failed'` by hand. An
 expired Checkout Session with no payment attempt is `abandoned`, not a broken
-checkout. The database enforces it (`diamond_purchases_failed_has_reason`), and
+checkout. The database enforces it once migration `20261223044611` is installed
+(`diamond_purchases_failed_has_reason`; the file waits in `__tests__/fixtures/`), and
 `__tests__/a-failed-purchase-says-why.law.test.mjs` pins it.
 
 ## Database Schema
