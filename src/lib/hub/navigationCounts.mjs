@@ -36,11 +36,25 @@ export function validCount(kind, target, source) {
   }
 }
 
+// Automated checks open the Hub and finish the tour all day long, about ten of
+// them for every real new player, and the team opens it too. Counted, they
+// drowned the players (2026-12-22). The browser decides, so the server still
+// never learns whose tap it was. The addresses mirror
+// smarter_private.sp_real_humans. public/first-table/host.js keeps its own copy.
+const NOT_A_PLAYER = /(\.invalid|\.local|\.test|@hydra\.bot|@example\.(com|org|net)|@([a-z0-9-]+\.)*(smarter\.poker|pepnationlab\.com|bekavactrading\.com))$/i;
+export function isNotAPlayer(browser) {
+  if (browser?.navigator?.webdriver === true) return true;
+  try {
+    const email = JSON.parse(browser.localStorage.getItem('smarter-poker-auth') || 'null')?.user?.email;
+    return typeof email === 'string' && NOT_A_PLAYER.test(email);
+  } catch { return false; }
+}
+
 export function countNavigation(kind, target, source, browser = globalThis.window) {
   try {
     const nav = browser?.navigator;
     // A player who asked not to be measured is not counted, even anonymously.
-    if (!nav || nav.globalPrivacyControl === true || nav.doNotTrack === '1' || !validCount(kind, target, source)) return false;
+    if (!nav || nav.globalPrivacyControl === true || nav.doNotTrack === '1' || !validCount(kind, target, source) || isNotAPlayer(browser)) return false;
     const body = JSON.stringify({ kind, target, source });
     if (nav.sendBeacon?.('/api/hub/navigation', new Blob([body], { type: 'application/json' }))) return true;
     browser.fetch?.('/api/hub/navigation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
