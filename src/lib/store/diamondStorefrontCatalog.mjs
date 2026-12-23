@@ -68,7 +68,7 @@ export function personalizeDiamondStorefrontPackages(packages, offers) {
       Object.freeze({
         ...pkg,
         hasDiscount: pkg.bonus > 0,
-        ...(offers.label ? { bonusLabel: offers.label } : {}),
+        ...(offers.packages[pkg.id].label ? { bonusLabel: offers.packages[pkg.id].label } : {}),
       })
     )
   );

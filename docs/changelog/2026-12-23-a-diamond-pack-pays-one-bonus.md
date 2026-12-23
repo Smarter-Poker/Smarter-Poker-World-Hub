@@ -8,12 +8,12 @@ which CHECK 26 (phantom RPCs) requires in production.
 | --- | --- |
 | Everyone | 5 percent from $25, 10 percent from $50 (was 5 percent from $100) |
 | VIP | 10 percent on every pack; the better of the two, never both |
-| First card purchase | Base diamonds doubled, once per person, in place of the percentage |
+| First card purchase | Base diamonds doubled, up to 2,500 extra, once per person; the percentage when that is more (from $250) |
 
 - The rules are one database row, `smarter_private.diamond_pack_bonus_terms`. The store reads the
   answer and works nothing out.
 - `store-catalog` answers a signed-in request with that account's bonus and a short label
-  (`+10% VIP`, `Double On Your First Pack`). A visitor sees the ladder.
+  (`+10% VIP`, `First Pack`). A visitor sees the ladder.
 - Checkout freezes the bonus on the pending purchase before Stripe opens, and again when an open
   checkout is handed back, so it pays what the shopper was last shown. If it would pay less than
   they confirmed, they review it first.

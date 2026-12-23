@@ -2156,7 +2156,10 @@ export default async function handler(req, res) {
         const accountPackages = withAccountPackBonus(
           preparedCheckout.resolvedPackages,
           await loadDiamondPackOffers(getSupabase(), user.id),
-          (pkg) => pkg.key
+          {
+            idOf: (pkg) => pkg.key,
+            cart: preparedCheckout.resolvedPackages.reduce((n, pkg) => n + pkg.quantity, 0) > 1,
+          }
         );
         const checkoutTotals = accountPackages && getDiamondCheckoutTotals(accountPackages);
         if (checkoutTotals) accountCheckout = { resolvedPackages: accountPackages, checkoutTotals };

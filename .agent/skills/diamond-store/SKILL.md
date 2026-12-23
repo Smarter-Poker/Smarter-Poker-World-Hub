@@ -10,7 +10,7 @@ Complete store with diamond purchases, VIP subscriptions, and merchandise via St
 
 ## Diamond Economy
 **1 Diamond = $0.01 (1 cent)**
-- Pack bonus: 5% from $25, 10% from $50; a VIP gets 10% on every pack (the better, never both); the first card purchase doubles the base diamonds once per person. The rules are one database row, `smarter_private.diamond_pack_bonus_terms`; never copy them into code
+- Pack bonus: 5% from $25, 10% from $50; a VIP gets 10% on every pack (the better, never both); the first card purchase doubles the base diamonds once per person, up to 2,500 extra, or pays the percentage when that is more. The rules are one database row, `smarter_private.diamond_pack_bonus_terms`; never copy them into code
 
 ## Diamond Bundles
 ```javascript

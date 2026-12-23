@@ -3,7 +3,8 @@
  *
  * Owner-approved 2026-12-22: 5 percent from $25, 10 percent from $50, 10
  * percent on every pack for a VIP (the better, never both), and the first card
- * purchase doubled once per person in place of the percentage. The rules are
+ * purchase doubled once per person, 2,500 extra at most, or the percentage when
+ * that is more. The rules are
  * one database row, smarter_private.diamond_pack_bonus_terms (Club Arena
  * migration 20261223112304). The store shows the database's answer, freezes it
  * on the pending purchase before Stripe can take a payment, and works out no
@@ -36,7 +37,7 @@ const offersOf = (bonus, who) =>
       vip_percent: 10,
       ...who,
       packages: Object.fromEntries(
-        VISITOR.map((p) => [p.id, { diamonds: p.diamonds, bonus: bonus(p) }])
+        VISITOR.map((p) => [p.id, { diamonds: p.diamonds, percent_bonus: 0, ...bonus(p) }])
       ),
     }),
     'user'
@@ -49,22 +50,58 @@ test('the offline copy is the ladder a visitor sees', () => {
   }
 });
 
+const percent = (rate) => (p) => ({ percent_bonus: rate(p), bonus: rate(p) });
+/** What the database answers for a first purchase by a VIP. */
+const firstVip = (p) => {
+  const percentBonus = p.diamonds / 10;
+  const double = Math.min(p.diamonds, 2500);
+  return {
+    percent_bonus: percentBonus,
+    bonus: Math.max(percentBonus, double),
+    first_purchase: double > percentBonus,
+  };
+};
+
 test('a VIP, a first purchase and everyone else see their own number and its reason', async () => {
   const vip = personalizeDiamondStorefrontPackages(
     VISITOR,
-    await offersOf((p) => p.diamonds / 10, { vip: true })
+    await offersOf(
+      percent((p) => p.diamonds / 10),
+      { vip: true }
+    )
   );
   assert.ok(
     vip.every((p) => p.bonus === p.diamonds / 10 && p.bonusLabel === '+10% VIP' && p.hasDiscount)
   );
   const first = personalizeDiamondStorefrontPackages(
     VISITOR,
-    await offersOf((p) => p.diamonds, { vip: true, first_purchase: true })
+    await offersOf(firstVip, { vip: true })
   );
-  assert.ok(
-    first.every((p) => p.bonus === p.diamonds && p.bonusLabel === 'Double On Your First Pack')
+  assert.deepEqual(
+    first.map((p) => [p.id, p.bonus, p.bonusLabel]),
+    [
+      ['micro', 100, 'First Pack'],
+      ['small', 500, 'First Pack'],
+      ['medium', 1000, 'First Pack'],
+      ['standard', 2500, 'First Pack'],
+      ['large', 2500, 'First Pack'],
+      ['value', 2500, 'First Pack'],
+      ['premium', 2500, '+10% VIP'],
+      ['whale', 5000, '+10% VIP'],
+    ]
   );
-  const other = personalizeDiamondStorefrontPackages(VISITOR, await offersOf((p) => p.bonus, {}));
+  // One double covers a whole cart, so no pack in a cart promises it.
+  const cart = withAccountPackBonus(VISITOR, await offersOf(firstVip, { vip: true }), {
+    cart: true,
+  });
+  assert.ok(cart.every((p) => p.bonus === p.diamonds / 10));
+  const other = personalizeDiamondStorefrontPackages(
+    VISITOR,
+    await offersOf(
+      percent((p) => p.bonus),
+      {}
+    )
+  );
   assert.ok(other.every((p) => p.bonusLabel === undefined));
   // The label survives the browser's own check of the catalog.
   const sent = vip.map((p) => ({ ...p, cardCheckoutReady: true, diamondCheckoutReady: false }));
@@ -76,14 +113,14 @@ test('a bonus that cannot be read leaves the visitor catalog, never a blocked st
   assert.equal(await loadDiamondPackOffers(answering(null, new Error('offline')), 'user'), null);
   assert.equal(
     await loadDiamondPackOffers(
-      answering({ packages: { micro: { diamonds: 100, bonus: -1 } } }),
+      answering({ packages: { micro: { diamonds: 100, percent_bonus: 0, bonus: -1 } } }),
       'user'
     ),
     null
   );
   assert.equal(await loadDiamondPackOffers(answering({}), null), null);
   assert.equal(personalizeDiamondStorefrontPackages(VISITOR, null), VISITOR);
-  const offers = await offersOf((p) => p.diamonds, { first_purchase: true });
+  const offers = await offersOf(firstVip, {});
   assert.equal(
     withAccountPackBonus([{ id: 'micro', diamonds: 99, bonus: 0 }], offers),
     null,
