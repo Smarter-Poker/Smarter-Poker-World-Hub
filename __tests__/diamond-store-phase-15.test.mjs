@@ -196,7 +196,7 @@ test('refund replay guards keep uncredited Diamonds and shipped stock untouched'
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.settle_diamond_card_purchase_atomic/);
 });
 
-test('Club Shop and VIP Diamond purchases have durable identities and lifetime protection', async () => {
+test('Club Shop Diamond purchases have durable identities, and the VIP Diamond route is retired', async () => {
   // The Daily Pass implementation was retired on 2026-09-05. Its API path is
   // now only a terminal 410 tombstone for cached clients, so there is no
   // settlement or idempotency contract left to pin here.
@@ -211,11 +211,13 @@ test('Club Shop and VIP Diamond purchases have durable identities and lifetime p
   assert.match(clubApi, /createHash\('sha256'\)/);
   assert.match(clubApi, /userId/);
   assert.match(clubUi, /diamondPurchaseRequestId/);
-  assert.match(vipMonthly, /purchase_vip_with_diamonds_atomic_v3/);
+  // VIP is bought with money only (Dan, 2026-12-22): the route is a 410
+  // tombstone that names no database function and reads no wallet.
+  assert.doesNotMatch(vipMonthly, /\.rpc\(|purchase_vip_with_diamonds_atomic|createClient/);
+  assert.match(vipMonthly, /status: 410/);
   assert.match(migration, /v_profile\.vip_tier = 'lifetime'/);
   assert.match(migration, /error', 'already_lifetime'/);
   assert.match(vipUi, /vipTier === 'lifetime'/);
-  assert.match(vipMonthly, /IDEMPOTENCY_CONFLICT/);
   assert.match(hardening, /vip_diamond_purchase_requests/);
   assert.match(hardening, /v_request\.request_hash <> p_request_hash/);
 });
@@ -224,7 +226,6 @@ test('all privileged commerce writes fail closed without the service role', asyn
   for (const path of [
     'pages/api/store/create-checkout-session.js',
     'pages/api/store/purchase-with-diamonds.js',
-    'pages/api/store/purchase-vip-with-diamonds.js',
     'pages/api/store/webhooks/stripe.js',
     'pages/api/store/fulfillment-operations.js',
   ]) {
