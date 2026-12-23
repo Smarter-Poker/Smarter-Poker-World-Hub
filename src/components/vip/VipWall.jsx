@@ -86,7 +86,7 @@ function Offer({ offer, busy, blocked, onJoin }) {
   );
 }
 
-function PaidToday() {
+export function PaidToday() {
   return (
     <div className={styles.readouts}>
       <Readout value={VIP_SIGNUP_PROMO.chips} label="Promo Chips With Your First Month" />
@@ -211,7 +211,7 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
   );
 }
 
-function Recap({ recap, label }) {
+export function Recap({ recap, label }) {
   const figures = [
     ['rabbitHunts', 'Rabbit Hunts Used'],
     ['timeBanks', 'Time Banks Used'],
