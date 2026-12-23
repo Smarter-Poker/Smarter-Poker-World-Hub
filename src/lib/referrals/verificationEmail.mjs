@@ -35,11 +35,13 @@ export async function emailReferralVerification(sb, { sendEmail, now = Date.now(
     const notices = (await read(sb.from('notifications').select('id,user_id,data,metadata,action_url')
         .eq('type', 'bonus').eq('data->>source', 'referral_verification')
         .gte('created_at', new Date(now - WINDOW_MS).toISOString()).order('created_at').limit(500), 'notifications'))
-        .filter((n) => !n.metadata?.email_sent_at && n.data?.turned_off !== true).slice(0, limit);
+        .filter((n) => !n.metadata?.email_sent_at && n.data?.turned_off !== true).slice(0, Math.min(limit, 100));
     const out = { emailed: 0, emailFailed: 0 };
     if (!notices.length) return out;
     const ids = notices.map((n) => n.user_id);
+    // in-list: bounded to 100 ids by the slice above
     const people = new Map((await read(sb.from('profiles').select('id,username,email,phone_verified,email_verified').in('id', ids), 'profiles')).map((p) => [p.id, p]));
+    // in-list: bounded to 100 ids by the slice above
     const prefs = new Map((await read(sb.from('notification_preferences').select('user_id,mute_all,email_enabled').in('user_id', ids), 'preferences')).map((p) => [p.user_id, p]));
     for (const notice of notices) {
         if (Date.now() > deadline) break;
