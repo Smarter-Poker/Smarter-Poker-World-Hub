@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { getHubDestination } from '../lib/hub/navigation.mjs';
 import { countNavigation } from '../lib/hub/navigationCounts.mjs';
 import { displayAttributes } from '../lib/hub/display.mjs';
@@ -28,7 +28,9 @@ export function HubWhatsThis({ picked, art, words, display, onPick, onOpen, onCl
     const open = useRef(null);
     const latest = useRef(null);
     latest.current = { onPick, onClose };
-    useEffect(() => {
+    // Before paint, not after it: a tap or Escape the moment this appears must
+    // already be heard, or it uses the control and leaves this open.
+    useLayoutEffect(() => {
         const click = event => {
             const control = event.target.closest?.('button,a');
             const id = control && HEADER[control.getAttribute('aria-label')];
