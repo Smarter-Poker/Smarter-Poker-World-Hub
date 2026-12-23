@@ -30,6 +30,18 @@ test('reads pass, ledger and API writes are data-writes', () => {
   assert.equal(classifyRequest('POST', `${SUPABASE}/auth/v1/token?grant_type=password`), 'data-write');
 });
 
+test('the daily check-in is the page shell, still blocked, and stays out of the Bankroll page itself', () => {
+  // 2026-12-22: PassportVisit joined every signed-in page and every Bankroll
+  // section failed for a write that was not its own.
+  assert.equal(classifyRequest('POST', `${APP}/api/rewards/daily-login`), 'shell');
+  assert.equal(classifyRequest('POST', 'https://evil.example/api/rewards/daily-login'), 'telemetry');
+  assert.notEqual(classifyRequest('POST', `${APP}/api/rewards/claim`), 'shell');
+  const app = readFileSync(new URL('../pages/_app.js', import.meta.url), 'utf8');
+  assert.match(app, /<PassportVisit \/>/, 'if the shell stops making this call, drop it from SHELL_SIDE_EFFECTS');
+  assert.match(readFileSync(new URL('../src/components/rewards/PassportVisit.jsx', import.meta.url), 'utf8'), /requestPassport\("visit"\)/);
+  assert.doesNotMatch(readFileSync(new URL('../pages/hub/bankroll-manager.js', import.meta.url), 'utf8'), /requestPassport|rewards\/daily-login/);
+});
+
 test('only the session refresh and reviewed read-only POSTs continue', () => {
   assert.equal(classifyRequest('POST', `${SUPABASE}/auth/v1/token?grant_type=refresh_token`), 'session');
   assert.equal(classifyRequest('POST', `${APP}/api/jarvis/bankroll-analysis`), 'read');
