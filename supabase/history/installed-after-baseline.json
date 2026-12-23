@@ -2811,6 +2811,12 @@
       "installedName": "offerwall_screenout_consolation"
     },
     {
+      "path": "supabase/migrations/20261223013537_offerwall_activity_owner_read.sql",
+      "sha256": "6e58127c9890fb52a69fde8802c7a9ec5251cddd8894f65d8c534160f70b706d",
+      "installedVersion": "20261223013537",
+      "installedName": "offerwall_activity_owner_read"
+    },
+    {
       "installedName": "hub_new_player_progress",
       "installedVersion": "20261223030616",
       "path": "supabase/migrations/20261223030616_hub_new_player_progress.sql",
