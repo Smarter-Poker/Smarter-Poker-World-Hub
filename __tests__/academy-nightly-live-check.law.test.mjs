@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { nightlyConfig, runNightly } from '../scripts/ci/academy-nightly-live.mjs';
 
 const SHA = 'a'.repeat(40);
+const LEARNER = { id: '11111111-1111-4111-8111-111111111111', email: 'academy-learner@probe.smarter.poker', app_metadata: { academy_qualification_fixture: true, purpose: 'academy-qualification' } };
+const TOKEN = `h.${Buffer.from(JSON.stringify({ sub: LEARNER.id })).toString('base64url')}.s`;
+const SESSION_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'academy-law-')), 'session.json');
+fs.writeFileSync(SESSION_FILE, JSON.stringify({ access_token: TOKEN, refresh_token: 'r', user: LEARNER }));
 const base = {
-  GITHUB_REF: 'refs/heads/main', SERVING_SHA: SHA, ACADEMY_QA_PASSWORD: 'x'.repeat(24),
+  GITHUB_REF: 'refs/heads/main', SERVING_SHA: SHA, ACADEMY_QA_SESSION_FILE: SESSION_FILE,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon', PUBLIC_EVIDENCE: '/tmp/e.json',
   NEXT_PUBLIC_SUPABASE_URL: 'https://kuklfnapbkmacvwxktbh.supabase.co',
   DEPLOYMENT_URL: 'https://hub-vanguard-byvlyo480-smarter-poker.vercel.app',
@@ -18,32 +24,24 @@ test('the nightly check verifies the revision production serves, from main, as t
   for (const [key, value, message] of [
     ['GITHUB_REF', 'refs/heads/feature', /from main/],
     ['SERVING_SHA', 'abc', /serving revision/],
-    ['ACADEMY_QA_PASSWORD', '', /ACADEMY_QA_PASSWORD required/],
+    ['ACADEMY_QA_SESSION_FILE', '', /ACADEMY_QA_SESSION_FILE required/],
     ['NEXT_PUBLIC_SUPABASE_URL', 'https://evil.example', /kuklfnapbkmacvwxktbh/],
     ['DEPLOYMENT_URL', 'https://smarter.poker', /.*/],
   ]) assert.throws(() => nightlyConfig({ ...base, [key]: value }), message, key);
 
-  // It signs in only as the isolated learner and hands the serving revision to the verifier.
-  let signedInAs = null;
+  // It uses only the minted session and hands the serving revision to the verifier.
+  let asked = null;
   let verified = null;
-  const learner = { id: '11111111-1111-4111-8111-111111111111', email: 'academy-learner@probe.smarter.poker', app_metadata: { purpose: 'academy-qualification' } };
-  const runtime = {
+  await runNightly(base, {
     catalogOrigin: 'https://smarter.poker',
     createClient: () => ({ auth: {
-      signInWithPassword: async ({ email }) => { signedInAs = email; return { data: { session: { access_token: 't', user: learner } } }; },
-      getUser: async () => ({ data: { user: learner } }),
+      signInWithPassword: async () => assert.fail('the learner has no password'),
+      getUser: async (token) => { asked = token; return { data: { user: LEARNER } }; },
     } }),
     verifyAcademy: async (args) => { verified = args; return { status: 'passed' }; },
-  };
-  try {
-    await runNightly(base, runtime);
-  } catch (error) {
-    // The learner fixture rules live in academy-qa-learner.mjs; a stricter rule there is fine,
-    // but the sign-in must still have been the isolated learner and nothing else.
-    assert.equal(signedInAs, 'academy-learner@probe.smarter.poker', String(error));
-    return;
-  }
-  assert.equal(signedInAs, 'academy-learner@probe.smarter.poker');
+  });
+  assert.equal(asked, TOKEN);
+  assert.equal(verified.auditUserId, LEARNER.id);
   assert.equal(verified.expectedSha, SHA);
   assert.equal(verified.full, false);
 });
@@ -53,8 +51,14 @@ test('the nightly workflow only reads production, alerts through one issue and n
   assert.match(wf, /cron: '17 9 \* \* \*'/);
   assert.match(wf, /https:\/\/smarter\.poker\/api\/health/);
   assert.match(wf, /node scripts\/ci\/academy-nightly-live\.mjs/);
-  assert.match(wf, /ACADEMY_QA_PASSWORD: \$\{\{ secrets\.ACADEMY_QA_PASSWORD \}\}/);
-  assert.doesNotMatch(wf, /TEST_USER_EMAIL|TEST_USER_PASSWORD|SUPABASE_SERVICE_ROLE_KEY/, 'never a person, the audit account or the service key');
+  assert.doesNotMatch(wf, /TEST_USER_EMAIL|TEST_USER_PASSWORD|ACADEMY_QA_PASSWORD/, 'never a person, the audit account or a stored password');
+  // The service credential lives in the setup and mint steps and nowhere else.
+  const steps = wf.split(/\n      - /);
+  const holders = steps.filter((step) => step.includes('secrets.SUPABASE_SERVICE_ROLE_KEY'));
+  assert.equal(holders.length, 2);
+  for (const step of holders) assert.match(step, /node scripts\/ci\/academy-qa-learner\.mjs (?:setup|mint-session)/);
+  assert.match(holders[0], /inputs\.identity_setup/, 'a scheduled run never creates an account');
+  assert.match(wf, /rm -f "\$RUNNER_TEMP\/academy-qa-session\.json"/);
   // Built from parts so scripts/ci/check-no-vercel-deploy.mjs does not read this guard as a deploy.
   const releaseCommands = new RegExp([['vercel', 'deploy'], ['deploy', 'hook'], ['gh workflow', 'run'], ['gh pr', 'merge']].map((p) => p.join('[ -]')).join('|'), 'i');
   assert.doesNotMatch(wf, releaseCommands, 'it never deploys, retries or releases');

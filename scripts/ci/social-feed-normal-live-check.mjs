@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { servesRevision } from '../../e2e/fixtures/servedRevision.mjs';
 import { openHubSignedIn, passwordSession } from '../../e2e/fixtures/signedInSession.mjs';
 
 export const APP_ORIGIN = 'https://smarter.poker';
@@ -37,13 +38,15 @@ function rootFeedRequestCount(requests) {
 export function validateReceipt(receipt, expectedSha) {
   assert.equal(receipt.status, 'passed');
   assert.equal(receipt.expectedSha, expectedSha);
-  assert.equal(receipt.observedSha, expectedSha);
+  assert.match(receipt.observedSha, SHA);
+  // A newer deployment counts only when GitHub said it contains the pinned one.
+  assert.ok(receipt.observedSha === expectedSha || receipt.containsExpected === true);
   assert.match(receipt.sourceSha, SHA);
   assert.ok(String(receipt.deploymentId || '').startsWith('dpl_'));
   for (const key of [
     'authenticated', 'articleImages', 'textBeforeMedia', 'reelPreviews',
     'immersiveViewer', 'desktopReelControls', 'noAutomaticFeedReset', 'manualRefresh',
-    'reactionsPresent', 'noForbiddenMutation', 'stableDeployment',
+    'reactionsPresent', 'noForbiddenMutation', 'stillContainsExpected',
   ]) assert.equal(receipt.checks?.[key], true, `Incomplete ${key}`);
   assert.ok(receipt.viewports?.includes('390x844'));
   assert.ok(receipt.viewports?.includes('1440x1000'));
@@ -73,7 +76,8 @@ async function readHealth(expectedSha) {
   const body = await response.json();
   assert.ok(response.ok && body.status === 'ok');
   assert.equal(body?.checks?.db?.status, 'ok');
-  assert.equal(body.commitSha, expectedSha);
+  const served = await servesRevision(expectedSha, body.commitSha);
+  assert.ok(served.ok, served.detail);
   assert.ok(String(body.deploymentId || '').startsWith('dpl_'));
   return body;
 }
@@ -186,6 +190,7 @@ async function run(env) {
     sourceSha: env.SOCIAL_FEED_SOURCE_SHA,
     expectedSha: env.SOCIAL_FEED_EXPECTED_SHA,
     observedSha: health.commitSha,
+    containsExpected: true, // readHealth refused anything else
     deploymentId: health.deploymentId,
     startedAt: new Date().toISOString(),
     completedAt: null,
@@ -366,8 +371,8 @@ async function run(env) {
     receipt.allowedReadPostAttempts = allowedReadPostAttempts;
     receipt.allowedMutationAttempts = 0;
     const finalHealth = await readHealth(env.SOCIAL_FEED_EXPECTED_SHA);
-    assert.equal(finalHealth.deploymentId, receipt.deploymentId, 'Production deployment changed during the certificate');
-    receipt.checks.stableDeployment = true;
+    receipt.finalSha = finalHealth.commitSha;
+    receipt.checks.stillContainsExpected = true;
     receipt.status = 'passed';
     receipt.stage = 'complete';
   } finally {

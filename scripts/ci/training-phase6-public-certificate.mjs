@@ -3,7 +3,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runProductionDeliveryAttestation, validateDesignatedAuditAuthState, validateImmutableDeploymentUrl } from '../training-phase6-production-delivery-attestation.mjs';
-import { ACADEMY_QA_LEARNER_EMAIL, assertAcademyQaLearner } from './academy-qa-learner.mjs';
+import { assertAcademyQaLearner, readMintedAcademySession } from './academy-qa-learner.mjs';
 
 export const AUDIT_UUID = '2d1cd6c3-5700-4af9-a271-d4863fdab20d';
 // The Academy writes lesson progress, attempts and rewards: it runs only as the
@@ -23,7 +23,7 @@ export function validateConfig(env) {
   assert.match(env.EXPECTED_SHA || '', /^[a-f0-9]{40}$/);
   assert.equal(env.GITHUB_SHA, env.EXPECTED_SHA, 'source identity mismatch');
   const academy = ACADEMY_VERIFICATIONS.includes(env.TRAINING_VERIFICATION);
-  const credentials = academy ? ['ACADEMY_QA_PASSWORD'] : ['TEST_USER_EMAIL', 'TEST_USER_PASSWORD'];
+  const credentials = academy ? ['ACADEMY_QA_SESSION_FILE'] : ['TEST_USER_EMAIL', 'TEST_USER_PASSWORD'];
   for (const key of [...credentials, 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'RUNNER_TEMP', 'PUBLIC_EVIDENCE']) assert.ok(env[key], `${key} required`);
   assert.equal(env.NEXT_PUBLIC_SUPABASE_URL, 'https://kuklfnapbkmacvwxktbh.supabase.co');
   return { origin: validateImmutableDeploymentUrl(env.DEPLOYMENT_URL), expectedSha: env.EXPECTED_SHA, verifyRecovery, verifyReplay, academy };
@@ -36,12 +36,12 @@ export function validateConfig(env) {
 export async function collectAcademy(env, config, runtime = {}) {
   const createClient = runtime.createClient || (await import('@supabase/supabase-js')).createClient;
   const client = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const login = await client.auth.signInWithPassword({ email: ACADEMY_QA_LEARNER_EMAIL, password: env.ACADEMY_QA_PASSWORD });
-  assert.ok(!login.error && login.data?.session, 'isolated Academy learner sign-in failed; no other account is used');
-  const checked = await client.auth.getUser(login.data.session.access_token);
+  const session = readMintedAcademySession(env);
+  assert.ok(session, 'isolated Academy learner session is missing; no other account is used');
+  const checked = await client.auth.getUser(session.access_token);
   assert.ok(!checked.error, 'Academy learner identity verification failed');
   const learnerId = assertAcademyQaLearner(checked.data?.user);
-  const state = { cookies: [], origins: [{ origin: 'https://smarter.poker', localStorage: [{ name: 'smarter-poker-auth', value: JSON.stringify(login.data.session) }] }] };
+  const state = { cookies: [], origins: [{ origin: 'https://smarter.poker', localStorage: [{ name: 'smarter-poker-auth', value: JSON.stringify(session) }] }] };
   const { CATALOG_ORIGIN } = runtime.catalogOrigin ? { CATALOG_ORIGIN: runtime.catalogOrigin } : await import('./training-catalog-live.mjs');
   const { storageState } = validateDesignatedAuditAuthState(state, CATALOG_ORIGIN, learnerId);
   storageState.origins[0].localStorage.push({ name: `sp_firstrun_notif_v2_${learnerId}`, value: String(Date.now()) });
