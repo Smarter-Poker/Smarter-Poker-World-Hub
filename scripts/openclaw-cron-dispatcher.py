@@ -1050,12 +1050,13 @@ ALL_CRONS = [
     # Anti-cheat cadences (2026-05-03 — AG dispatch final closeout v2):
     # Previous draft cadences (every 6h / 12h) were placeholder conservative
     # rates. Corrected to Phase F+G spec cadences per Cowork audit:
-    #   multi-account: every 30 min (shared-IP detection)
+    #   multi-account: every 30 min at :13 and :43 (shared-IP detection). About 3 s
+    #                  alone, 9.5 s at :00 and :30, against an 18 s statement limit.
     #   bot-timing:    hourly at :47 (intra-hand delta std-dev; x67-1). It ran at
     #                  :00 until 2026-12-22 and lost 42 runs in five days to its
     #                  10 s statement limit: the scan needs about 2.3 s alone,
     #                  but :00 is when up to 38 jobs start together. Keep it off
-    #                  :00 and :30, where multi-account and collusion-scan run.
+    #                  :00 and :30, where chip-dump and collusion-scan run.
     #   chip-dump:     every 30 min (giver→receiver pair pattern; x69)
     #   collusion-scan: every 30 min (4-pattern incl. TIMING_CORRELATION; x67c)
     ('/api/cron/bbj-detect',                       dict(minute='*/5')),       # every 5 min — promptly detect BBJ hits
@@ -1082,7 +1083,7 @@ ALL_CRONS = [
     # per state change. Every 15 minutes: cheap (one view read), and well
     # inside the 45-minute floor the detector uses.
     ('/api/cron/cron-staleness-watchdog',          dict(minute='*/15')),
-    ('/api/cron/anti-cheat-multi-account',         dict(minute='*/30')),      # every 30 min — shared-IP detection (R67)
+    ('/api/cron/anti-cheat-multi-account',         dict(minute='13,43')),     # every 30 min — shared-IP detection (R67)
     ('/api/cron/anti-cheat-bot-timing',            dict(minute=47)),          # hourly — intra-hand delta std-dev (x67-1)
     ('/api/cron/anti-cheat-chip-dump',             dict(minute='*/30')),      # every 30 min — giver→receiver pair pattern (x69)
 
