@@ -6,6 +6,10 @@ const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 // The database independently checks its current revision, so a stale server
 // cannot acknowledge an older document after a newer revision is installed.
 const TERMS_REVISION = '2026-12-23-18f2aacce0a36ac0';
+const ACCEPTED_TERMS_REVISIONS = new Set([
+  TERMS_REVISION,
+  '2026-11-16-87a8e57589a09136',
+]);
 let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
@@ -28,7 +32,8 @@ export default async function handler(req, res) {
     if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) || typeof req.body.termsRevision !== 'string') {
       return res.status(400).json({ success: false, error: 'Refresh Club Arena to accept the current terms', refreshRequired: true });
     }
-    if (req.body.termsRevision !== TERMS_REVISION) {
+    const requestedRevision = req.body.termsRevision;
+    if (!ACCEPTED_TERMS_REVISIONS.has(requestedRevision)) {
       return res.status(409).json({ success: false, error: 'Terms have changed. Refresh Club Arena before accepting', refreshRequired: true });
     }
 
@@ -41,7 +46,7 @@ export default async function handler(req, res) {
     // The row-locked RPC binds this authenticated user and returns stored data.
     const { data, error: acceptanceError } = await supabase.rpc('fn_ca_accept_terms_revision', {
       p_user_id: user.id,
-      p_terms_revision: TERMS_REVISION,
+      p_terms_revision: requestedRevision,
     });
     if (acceptanceError?.code === '22023') {
       return res.status(409).json({ success: false, error: 'Terms have changed. Refresh Club Arena before accepting', refreshRequired: true });
@@ -50,7 +55,7 @@ export default async function handler(req, res) {
       return res.status(409).json({ success: false, error: 'Your profile is unavailable for terms acceptance' });
     }
     if (acceptanceError || !data || typeof data !== 'object' || Array.isArray(data)
-        || data.termsRevision !== TERMS_REVISION || typeof data.acceptedAt !== 'string'
+        || data.termsRevision !== requestedRevision || typeof data.acceptedAt !== 'string'
         || !Number.isFinite(Date.parse(data.acceptedAt))) {
       return res.status(503).json({ success: false, error: 'Terms acceptance could not be verified' });
     }
