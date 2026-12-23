@@ -373,7 +373,6 @@ const HUB_ROUTES_WITHOUT_SHARED_HEADER = new Set([
   '/hub/marketplace',
   '/hub/messenger/document-designs',
   '/hub/my-tournaments',
-  '/hub/poker-brain',
   '/hub/poker-near-me',
   '/hub/poker-tools',
   '/hub/poker/table/[tableId]',

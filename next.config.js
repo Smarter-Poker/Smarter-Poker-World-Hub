@@ -2113,6 +2113,8 @@ const nextConfig = {
       { source: '/hub/jarvis/:path*', destination: '/hub/personal-assistant/leaks', permanent: false },
       // Legacy /hub/sandbox links route cleanly to the Personal Assistant Sandbox boundary.
       { source: '/hub/sandbox/:path*', destination: '/hub/personal-assistant/sandbox', permanent: false },
+      // The live-table HUD is gone (2026-12-23); its address opens finished-hand review.
+      { source: '/hub/poker-brain', destination: '/pokerbrain', permanent: true },
       // Retired Club JAQK page IDs still occur in previously shared posts.
       // Keep those backlinks on the same club's current social identity.
       { source: '/hub/social-pages/:legacy([cC][lL][uU][bB]-?[jJ][aA][qQ][kK])/:path*', destination: '/hub/social-pages/the-felt-society/:path*', permanent: true },
