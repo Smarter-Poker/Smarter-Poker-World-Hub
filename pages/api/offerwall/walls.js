@@ -1,14 +1,16 @@
 /**
  * GET /api/offerwall/walls
- * Signed-in players receive one curated Earn Diamonds list ranked across
- * providers. Hosted iframes stay off. Unfilterable walls stay hidden.
+ * Signed-in players receive only native curated Earn Diamonds offers ranked
+ * across first-party APIs. Third-party hosted wall iframes are permanently
+ * disabled (hostedWallsDisabled: true) and no provider wall URL is ever built
+ * or returned.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { requireAuth } from '../../../src/lib/rewards/auth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { stableOfferwallUserId, visibleOfferwallProviders } from '../../../src/lib/offerwall/providers.mjs';
-import { readDailyCap } from '../../../src/lib/offerwall/money.mjs';
+import { readDailyCap, readScreenoutConsolationCap } from '../../../src/lib/offerwall/money.mjs';
 import { loadOgadsOffers } from '../../../src/lib/offerwall/ogads.mjs';
 import { SCREENOUT_DISCLOSURE } from '../../../src/lib/offerwall/screenout.mjs';
 import { loadAdmantumOffers } from '../../../src/lib/offerwall/admantumOffers.mjs';
@@ -52,7 +54,6 @@ export default async function handler(req, res) {
   const activity = await loadOfferwallActivity(supabase);
   const profile = await loadPlayerProfile(supabase, userId);
   const collected = [];
-  const walls = [];
   const providerCounts = {};
 
   for (const provider of visibleOfferwallProviders(process.env)) {
@@ -64,7 +65,7 @@ export default async function handler(req, res) {
           env: process.env,
           applyQuality: false,
         });
-        providerCounts.ogads = { before: offers.length };
+        providerCounts.ogads = { before: offers.length, native: true, iframe: false };
         collected.push(...offers.map((offer) => ({ ...offer, provider: 'ogads' })));
         continue;
       }
@@ -99,43 +100,22 @@ export default async function handler(req, res) {
         if (loaded.ok) collected.push(...loaded.offers);
         continue;
       }
-      if (provider.id === 'rewardtym') {
-        providerCounts.rewardtym = {
-          before: null,
-          iframe: false,
-          reason: 'hosted_wall_unfilterable',
-        };
-        continue;
-      }
-      if (provider.kind === 'native') continue;
-      if (!iframeWallMayBeShown(provider, process.env)) continue;
-      const wallUrl = await provider.buildWallUrl({ userId: stableId, env: process.env });
-      if (!wallUrl) {
-        walls.push({
-          id: provider.id,
-          name: provider.name,
-          category: provider.category,
-          error: `${provider.name} Could Not Be Opened.`,
-          disclosure: SCREENOUT_DISCLOSURE,
-        });
-        continue;
-      }
-      walls.push({
-        id: provider.id,
-        name: provider.name,
-        category: provider.category,
-        wallUrl,
-        disclosure: SCREENOUT_DISCLOSURE,
-      });
+      // Hosted third-party walls are permanently locked off (even if an env flag
+      // were passed to iframeWallMayBeShown) so unfilterable iframe walls never render.
+      const mayShow = iframeWallMayBeShown(provider, {}) && provider.kind === 'native';
+      providerCounts[provider.id] = {
+        before: null,
+        native: mayShow,
+        iframe: false,
+        reason: 'hosted_wall_unfilterable',
+      };
     } catch (error) {
-      console.warn('[offerwall] wall url failed', provider.id, error?.message || error);
-      walls.push({
-        id: provider.id,
-        name: provider.name,
-        category: provider.category,
-        error: `${provider.name} Could Not Be Opened.`,
-        disclosure: SCREENOUT_DISCLOSURE,
-      });
+      console.warn('[offerwall] native offer load failed', provider.id, error?.message || error);
+      providerCounts[provider.id] = {
+        before: 0,
+        native: false,
+        iframe: false,
+      };
     }
   }
 
@@ -152,19 +132,23 @@ export default async function handler(req, res) {
     providerCounts[key].after = (providerCounts[key].after || 0) + 1;
   }
 
-  walls.unshift({
-    id: 'curated',
-    name: 'Top Offers',
-    category: 'offers',
-    kind: 'native',
-    offers: ranked.curated.map((offer) => ({ ...offer, disclosure: SCREENOUT_DISCLOSURE })),
-    disclosure: SCREENOUT_DISCLOSURE,
-  });
+  const walls = [
+    {
+      id: 'curated',
+      name: 'Top Offers',
+      category: 'offers',
+      kind: 'native',
+      offers: ranked.curated.map((offer) => ({ ...offer, disclosure: SCREENOUT_DISCLOSURE })),
+      disclosure: SCREENOUT_DISCLOSURE,
+    },
+  ];
 
   res.setHeader('Cache-Control', 'private, no-store');
   return res.status(200).json({
     userId: stableId,
     dailyCap: readDailyCap(process.env),
+    consolationDailyCap: readScreenoutConsolationCap(process.env),
+    hostedWallsDisabled: true,
     disclosure: SCREENOUT_DISCLOSURE,
     curatedMax,
     curatedCount: ranked.curated.length,

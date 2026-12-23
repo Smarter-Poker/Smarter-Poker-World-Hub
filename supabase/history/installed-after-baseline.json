@@ -2887,6 +2887,18 @@
       "sha256": "b15809d71aa8a8e5d598053e280b304725875731e2b5e2f32e7f5e747be66552",
       "installedVersion": "20261223024321",
       "installedName": "micro_task_engine"
+    },
+    {
+      "path": "supabase/migrations/20261223143500_offerwall_activity_listed_diamonds_and_missing_claim.sql",
+      "sha256": "7ea03bd3d1a672c9edc8b68a826de8f2ec393964e5fbffa34fee73c34191f75d",
+      "installedVersion": "20261223144639",
+      "installedName": "offerwall_activity_listed_diamonds_and_missing_claim"
+    },
+    {
+      "path": "supabase/migrations/20261223143501_offerwall_settle_journal_first_uncap_and_screenout_lookup.sql",
+      "sha256": "eaf004cae9a1ff29803638091a135b7ffd1905ac41ce312f8fe7178c313c9b58",
+      "installedVersion": "20261223144737",
+      "installedName": "offerwall_settle_journal_first_uncap_and_screenout_lookup"
     }
   ]
 }
