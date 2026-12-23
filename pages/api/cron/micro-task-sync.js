@@ -11,8 +11,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { isChicagoDailySyncWindow } from '../../../src/lib/offerwall/engine/chicagoSchedule.mjs';
 import { runMicroTaskSync } from '../../../src/lib/offerwall/engine/sync.mjs';
-import { recordProviderSyncAlerts } from '../../../src/lib/offerwall/engine/syncAlerts.mjs';
-import { recordOperationalAlerts, alertEventKey } from '../../../src/lib/operationalAlerts.mjs';
+import { recordProviderSyncAlerts, recordSyncStoppedAlert } from '../../../src/lib/offerwall/engine/syncAlerts.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -59,16 +58,10 @@ async function handler(req, res) {
     return res.status(200).json({ success: true, ...result, alertsRecorded });
   } catch (error) {
     try {
-      await recordOperationalAlerts([{
-        source: 'micro-task-engine',
-        event_key: alertEventKey({ job: 'micro-task-sync', day: new Date().toISOString().slice(0, 10) }),
-        alertname: 'MicroTaskSyncFailed',
-        status: 'firing',
-        severity: 'error',
-        payload: { error: error?.message || 'sync_failed' },
-      }]);
-    } catch (_) {
+      await recordSyncStoppedAlert(error?.message || 'sync_failed');
+    } catch (alertError) {
       // Cron health still records the failure.
+      console.error('[micro-task-sync] the stopped-sync alert was not recorded:', alertError?.message || alertError);
     }
     return res.status(500).json({
       success: false,

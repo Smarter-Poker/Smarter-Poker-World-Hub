@@ -6,8 +6,9 @@ import { evaluateCatalogQuality } from '../src/lib/offerwall/engine/quality.mjs'
 import { assignOfferCategory, isFeaturedSmarterSurvey, microTaskArtSrc } from '../src/lib/offerwall/engine/art.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from '../src/lib/offerwall/engine/learn.mjs';
 import { loadAdapterModule, loadRegisteredAdapters } from '../src/lib/offerwall/engine/loadAdapters.mjs';
-import { recordProviderSyncAlerts } from '../src/lib/offerwall/engine/syncAlerts.mjs';
+import { recordProviderSyncAlerts, recordSyncStoppedAlert } from '../src/lib/offerwall/engine/syncAlerts.mjs';
 import { fetchProviderCatalog } from '../src/lib/offerwall/engine/fetchCatalog.mjs';
+import offerwallGgAdapter from '../src/lib/offerwall/adapters/offerwallgg.mjs';
 import { ALERT_TASK_ID, withDestination } from '../src/lib/operationalAlerts.mjs';
 import { dedupeOffersByHighestPayout } from '../src/lib/offerwall/adapters/contract.mjs';
 import {
@@ -146,9 +147,11 @@ const OFFERWALLGG_ENV = {
 };
 
 async function refusal(body) {
-  const { provider, adapter } = (await loadRegisteredAdapters()).find((row) => row.provider.id === 'offerwallgg');
+  // The adapter is imported directly: loading the registry here would leave it
+  // filled for every later test in the shared run.
+  const provider = { id: 'offerwallgg' };
   const fetchImpl = async () => new Response(body, { status: 403 });
-  return fetchProviderCatalog({ provider, adapter, env: OFFERWALLGG_ENV, fetchImpl })
+  return fetchProviderCatalog({ provider, adapter: offerwallGgAdapter, env: OFFERWALLGG_ENV, fetchImpl })
     .then(() => assert.fail('a refused catalog must throw'), (error) => error.message);
 }
 
@@ -169,6 +172,7 @@ test('a provider failure opens an alert and its next good sync closes that alert
     now: new Date('2026-12-24T10:07:00Z'),
     record: async (events) => { sent.push(...events); },
     openIds: async ({ source, alertname, field, value }) => {
+      if (alertname === 'MicroTaskSyncFailed') return [];
       assert.deepEqual([source, alertname, field], ['micro-task-engine', 'MicroTaskProviderSyncFailed', 'provider']);
       return value === 'offerwallgg' ? [463165] : [];
     },
@@ -198,4 +202,21 @@ test('a provider failure opens an alert and its next good sync closes that alert
   sent.length = 0;
   await recordProviderSyncAlerts([{ id: 'offerwallgg', enabled: false, ok: true }], deps);
   assert.equal(sent.length, 0, 'a provider that was not asked is not a recovery');
+});
+
+test('a sync that stopped opens an alert and the next finished sync closes it', async () => {
+  const sent = [];
+  const deps = {
+    now: new Date('2026-12-24T10:07:00Z'),
+    record: async (events) => { sent.push(...events); },
+    openIds: async ({ alertname, field, value }) => (
+      alertname === 'MicroTaskSyncFailed' && field === 'job' && value === 'micro-task-sync' ? [77] : []
+    ),
+  };
+  await recordSyncStoppedAlert('sync_failed', deps);
+  assert.equal(sent[0].status, 'firing');
+  assert.equal(sent[0].payload.job, 'micro-task-sync', 'the recovery lookup finds the row by this field');
+  sent.length = 0;
+  await recordProviderSyncAlerts([], deps);
+  assert.deepEqual(sent.map((e) => [e.alertname, e.status, e.payload.resolves_event_ids]), [['MicroTaskSyncFailed', 'resolved', [77]]]);
 });

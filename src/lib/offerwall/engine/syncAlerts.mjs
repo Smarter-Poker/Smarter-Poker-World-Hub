@@ -1,13 +1,30 @@
 /**
  * Alerts for the daily Micro Task catalog sync: a failed provider opens a row
  * in the private alert store, and the next good sync of that provider sends
- * the recovery that closes it.
+ * the recovery that closes it. A sync that stopped outright opens its own row,
+ * closed by the next sync that finishes.
  */
 import { alertEventKey, openFiringAlertIds, recordOperationalAlerts } from '../../operationalAlerts.mjs';
 
 export const PROVIDER_SYNC_SOURCE = 'micro-task-engine';
 export const PROVIDER_SYNC_ALERT = 'MicroTaskProviderSyncFailed';
 
+export const SYNC_STOPPED_ALERT = 'MicroTaskSyncFailed';
+const SYNC_JOB = 'micro-task-sync';
+
+/** The whole sync threw before any provider result existed. */
+export async function recordSyncStoppedAlert(error, { now = new Date(), record = recordOperationalAlerts } = {}) {
+  await record([{
+    source: PROVIDER_SYNC_SOURCE,
+    alertname: SYNC_STOPPED_ALERT,
+    event_key: alertEventKey({ job: SYNC_JOB, day: now.toISOString().slice(0, 10) }),
+    status: 'firing',
+    severity: 'error',
+    payload: { job: SYNC_JOB, error },
+  }]);
+}
+
+/** Called with the results of a sync that finished. */
 export async function recordProviderSyncAlerts(providers, {
   now = new Date(),
   record = recordOperationalAlerts,
@@ -27,6 +44,18 @@ export async function recordProviderSyncAlerts(providers, {
   if (failures.length) await record(failures);
 
   const recoveries = [];
+  // Reaching here means the sync finished.
+  const stopped = await openIds({ source: PROVIDER_SYNC_SOURCE, alertname: SYNC_STOPPED_ALERT, field: 'job', value: SYNC_JOB });
+  if (stopped.length) {
+    recoveries.push({
+      source: PROVIDER_SYNC_SOURCE,
+      alertname: SYNC_STOPPED_ALERT,
+      event_key: `${SYNC_STOPPED_ALERT}:resolved:${stopped.join(',')}`,
+      status: 'resolved',
+      severity: 'info',
+      payload: { job: SYNC_JOB, resolves_event_ids: stopped },
+    });
+  }
   for (const item of asked.filter((row) => row.ok !== false)) {
     const open = await openIds({ ...base, field: 'provider', value: item.id });
     if (!open.length) continue;
