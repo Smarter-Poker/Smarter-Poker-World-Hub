@@ -44,8 +44,8 @@ export default function MicroTaskHealthPage() {
       </Head>
       <main className={consoleStyles.page}>
         <h1>Micro Task Health</h1>
-        <p>Daily catalog sync at 4:00 AM America/Chicago. Currency label is Diamonds.</p>
-        {loading && <p>Loading health.</p>}
+        <p>Daily Catalog Sync At 4:00 AM America/Chicago. Currency Label Is Diamonds.</p>
+        {loading && <p>Loading Health.</p>}
         {error && <p>{error}</p>}
         {data && (
           <>
@@ -54,8 +54,8 @@ export default function MicroTaskHealthPage() {
               <p>Live {data.counts.live}. Featured {data.counts.featured}. Probation {data.counts.probation}. Hidden {data.counts.hidden}. Expired {data.counts.expired}.</p>
               {data.lastSync && (
                 <p>
-                  Last sync {data.lastSync.status} at {data.lastSync.finished_at || data.lastSync.started_at}.
-                  Before gate {data.lastSync.before_gate}. After gate {data.lastSync.after_gate}.
+                  Last Sync {data.lastSync.status} At {data.lastSync.finished_at || data.lastSync.started_at}.
+                  Before Gate {data.lastSync.before_gate}. After Gate {data.lastSync.after_gate}.
                 </p>
               )}
             </section>
