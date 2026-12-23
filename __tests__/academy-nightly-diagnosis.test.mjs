@@ -159,6 +159,14 @@ test('each night has one named outcome, and only a full pass exits 0', async () 
   assert.equal(pass.outcome, 'passed');
   assert.equal(pass.exitCode, 0);
 
+  // 2026-12-23: the real walk passed but returned nothing, so every pass was
+  // filed as an Academy defect. The fake above returned a result and hid it.
+  const silent = await run(ENV, { createClient: authClient(), runNightly: async () => undefined });
+  assert.equal(silent.outcome, 'academy-defect', 'no result is never a pass');
+  assert.match(silent.walk.detail, /returned no result/);
+  const walkSource = fs.readFileSync(new URL('../scripts/ci/academy-browser-live.mjs', import.meta.url), 'utf8');
+  assert.match(walkSource, /report\.status = 'passed';[\s\S]{0,300}?\n    return report;\n  \} finally \{/, 'the real walk hands its result back');
+
   const voiceGone = await diagnoseNightly(NO_SESSION, { ...quick, fetchImpl: fakeFetch({ audio: () => res(404) }) });
   assert.equal(voiceGone.outcome, 'voice-broken', 'a missing recording is reported ahead of the missing learner');
   assert.equal(voiceGone.signIn.outcome, 'learner-missing', 'and the learner is still reported');

@@ -25,3 +25,8 @@ The refund is sent before the cancel, so every event that reached the cancel had
 `__tests__/vip-one-first-month-per-card.test.mjs`, run by `npm run test:marketplace`. Of the six new tests, two of the first
 three fail on `origin/main`, and two of the last three fail on the first version of this branch. The others pin
 what must still fail.
+
+## After #4644 (merged 2026-12-23 08:45Z)
+
+#4644 stops and closes the alert once a refused purchase is refunded and cancelled. The webhook failures underneath were
+still on `main`, so this branch was merged with it and now keeps only those fixes. It uses #4644's alert closing.

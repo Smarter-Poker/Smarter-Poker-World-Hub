@@ -45,6 +45,8 @@ export default async function handler(req, res) {
     offers: feed.offers,
     failures: feed.failures,
     providers: feed.providers,
+    beforeGate: feed.beforeGate,
+    afterGate: feed.afterGate,
     cached: feed.cached,
     generatedAt: feed.generatedAt,
   });

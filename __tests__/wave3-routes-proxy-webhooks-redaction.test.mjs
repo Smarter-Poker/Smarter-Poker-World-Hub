@@ -903,6 +903,8 @@ describe('6. fail-closed chaos tests: missing service keys and DB outages never 
                 supabaseServerClient: { createClient: () => { throw new Error('must not build anon client'); } },
                 apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {} } },
                 operationalAlerts: { secretMatches: () => false },
+                // Without the service key nothing may reach the VIP-or-pass question.
+                livesAccess: { refuseWithoutLivesAccess: async () => { throw new Error('must not be asked'); } },
             },
             globals: {
                 process: {
