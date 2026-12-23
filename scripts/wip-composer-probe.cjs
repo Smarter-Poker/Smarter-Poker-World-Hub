@@ -5,7 +5,7 @@ const J=o=>({contentType:'application/json',body:JSON.stringify(o)});
 (async()=>{ const port=4123, base=`http://127.0.0.1:${port}`;
  const srv=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p',String(port)],{stdio:'ignore'});
  for(let i=0;i<120;i++){try{if((await fetch(base+'/hub/social-media')).ok)break}catch{}await new Promise(r=>setTimeout(r,500))}
- let bad=0,shown=0,runs=0;
+ let rebuilt=0,lost=0,bad=0,shown=0,runs=0;
  for(const load of [0,os.cpus().length,os.cpus().length*2]){
   const burn=Array.from({length:load},()=>spawn(process.execPath,['-e','for(;;);'],{stdio:'ignore'}));
   const b=await webkit.launch();
@@ -27,16 +27,17 @@ const J=o=>({contentType:'application/json',body:JSON.stringify(o)});
    await page.route('**/rest/v1/**',r=>r.fulfill({contentType:'application/json',body:'[]'}));
    await page.route('**/api/**',r=>r.fulfill(J({success:true,data:[],posts:[],contacts:[]})));
    await page.route('**/api/video-library/catalog**',r=>r.fulfill(J({success:true,data:[VIDEO]})));
-   let ok=false; const input=page.locator('#shared-post-creator').getByRole('textbox').first();
+   let last='',ok=false; const input=page.locator('#shared-post-creator').getByRole('textbox').first();
    try{ await page.goto(`${base}/hub/social-media?compose=1&shareVideo=${ID}`,{waitUntil:'commit'});
      await page.locator(`[data-video-library-share="${ID}"]`).waitFor({timeout:40000});
      for(let i=0;i<400&&await input.inputValue()!==OLD;i++)await page.waitForTimeout(20);
      L('TYPING'); await input.fill(TYPED); L('TYPED'); ok=true;
-     for(let i=0;i<30;i++){const v=await input.inputValue().catch(e=>'ERR'); if(v!==TYPED){ok=false;L('VALUE NOW '+v)} await page.waitForTimeout(50)}
+     for(let i=0;i<30;i++){const v=await input.inputValue().catch(e=>'ERR'); if(v!==TYPED){ok=false;if(v)last=v;L('VALUE NOW '+v)} await page.waitForTimeout(50)}
    }catch(e){L('ERR '+e.message.slice(0,200))}
-   if(!ok){bad++; if(shown++<4)console.log(`=== FAIL load=${load} run=${n}\n`+log.slice(0,90).join('\n'))} else if(n===0)console.log(`=== ok sample load=${load}\n`+log.slice(0,60).join('\n'));
+   if(log.some(x=>/REMOVED|REPLACED/.test(x))){rebuilt++;ok=false} if(last===OLD)lost++;
+  if(!ok){bad++; if(shown++<4)console.log(`=== FAIL load=${load} run=${n}\n`+log.slice(0,90).join('\n'))} else if(n===0)console.log(`=== ok sample load=${load}\n`+log.slice(0,60).join('\n'));
    await ctx.close(); }
-  await b.close(); burn.forEach(p=>p.kill('SIGKILL')); console.log(`load=${load}: bad so far ${bad}/${runs}`);
+  await b.close(); burn.forEach(p=>p.kill('SIGKILL')); console.log(`load=${load}: bad so far ${bad}/${runs} rebuilt=${rebuilt} oldTextReturned=${lost}`);
  }
  srv.kill(); process.exit(0);
 })();
