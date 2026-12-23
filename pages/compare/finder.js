@@ -58,7 +58,7 @@ const VALID_DEV = new Set(DEVICE_OPTIONS.map((o) => o.id));
 const TOOL_CATALOG = {
   trainingHub: {
     key: 'trainingHub',
-    name: '107 Free GTO Training Games',
+    name: '107 GTO Training Games',
     badge: 'PioSOLVER 3.8.0 V31',
     href: '/hub/training?src=compare-finder',
     summary: 'Drill 107 Interactive Cash, MTT, Spins, Mental Game, And Solver Games With Instant Frequency And EV Grading.',
@@ -147,7 +147,7 @@ const TOOL_CATALOG = {
   clubArena: {
     key: 'clubArena',
     name: 'Club Arena Private Social Poker Clubs',
-    badge: '100% Free Social Play Credits',
+    badge: 'Free To Create And Join',
     href: '/hub/club-arena?src=compare-finder',
     isClubArena: true,
     summary: 'Host Private Hold’em And Omaha Tables With Friends Using Free Social Play Credits. No Real-Money Gambling And No Cash Value.',
@@ -276,7 +276,7 @@ const FAQS = [
   },
   {
     q: 'Are All Recommended Tools In The Finder Completely Free To Use?',
-    a: 'Yes. Every Smarter.Poker Tool Recommended By The Finder Runs Free In Any Browser Or Mobile Device With Zero Monthly Subscription And Zero Real-Money Gambling.',
+    a: 'Every Tool The Finder Recommends Is Free To Open. Calculators And The Academy Are Free Throughout. Training Above Level 3, Leak Audits And Bankroll Pro Need VIP Or A Day Pass, And A Club Is Free To Run For 30 Days. There Is No Real-Money Gambling.',
   },
   {
     q: 'Can I Share My Recommended Poker Setup Link With My Study Group?',
@@ -527,7 +527,7 @@ export default function CompareToolFinderPage() {
             Free Poker Tool Finder
           </h1>
           <p style={{ fontSize: 16, lineHeight: 1.6, color: '#cbd5e1', margin: 0 }}>
-            Pick Your Format, Primary Goal, Experience Level, And Device Below To Build Your Tailored 3-Tool Smarter.Poker Stack And Honest Software Comparison Guide At $0 Forever.
+            Pick Your Format, Primary Goal, Experience Level, And Device Below To Build Your Tailored 3-Tool Smarter.Poker Stack And Software Comparison Guide.
           </p>
         </header>
 

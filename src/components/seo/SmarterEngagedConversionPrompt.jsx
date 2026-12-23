@@ -44,7 +44,7 @@ function promptCopyForPath(path) {
   if (path.startsWith('/tools')) {
     return {
       eyebrow: 'Save Your Calculations Free',
-      title: 'Keep Your Poker Math & Unlock 107 GTO Drills',
+      title: 'Keep Your Poker Math & Try 107 GTO Drills',
       body: 'Create Your Free Smarter.Poker Account In 10 Seconds To Save Scenarios, Compare Ranges & Train Live.',
       cta: 'Save Free With Account',
       unlockKey: 'engaged-tools',
@@ -80,7 +80,7 @@ function promptCopyForPath(path) {
   return {
     eyebrow: 'Free Smarter.Poker Account',
     title: 'Unlock Full Tools, Poker Rooms & Bankroll Tracking',
-    body: '100% Free Forever - Zero Credit Card Needed. 1-Tap Google, Facebook, Or Email Sign Up.',
+    body: 'Free Account, No Card Needed. 1-Tap Google, Facebook, Or Email Sign Up.',
     cta: 'Create Free Account',
     unlockKey: 'engaged-seo',
   };

@@ -95,7 +95,7 @@ const PRESETS = {
     benefits: [
       'Bookmark Videos & Build Custom Study Playlists',
       'Follow Poker Creators & Tournament Channels',
-      'Jump Straight From Any Video Into 107 Free GTO Drills',
+      'Jump Straight From Any Video Into 107 GTO Drills',
     ],
   },
   'study-deck': {
@@ -139,7 +139,7 @@ const PRESETS = {
     locked: ['Full GTO Leak Matrix', '107 GTO Drills', 'Saved Spots Sync', 'EV Loss Breakdown', 'Custom Drill Plan'],
     benefits: [
       'Unlock Your Complete GTO Leak Matrix & EV Breakdown',
-      'Train Directly On Your Weakest Spots Across 107 Free GTO Games',
+      'Train Directly On Your Weakest Spots Across 107 GTO Games',
       'Zero Credit Card Needed - Instant Free Account Sync',
     ],
   },
@@ -296,7 +296,7 @@ export default function SmarterAccountUnlockGate({
       </div>
 
       <p className={styles.unlockFootnote}>
-        100% Free Forever. No Credit Card Required. Instant 1-Tap Google Or Email Access.
+        Free Account. No Card Needed. Instant 1-Tap Google Or Email Access.
       </p>
     </aside>
   );

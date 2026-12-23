@@ -440,7 +440,7 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
             primaryHref="/auth/signup?redirect=%2Fpoker-rooms&src=poker-rooms-hub"
             secondaryLabel="Sign In"
             secondaryHref="/auth/login?redirect=%2Fpoker-rooms"
-            highlights={['100% Free Account', `${venueCountLabel} Poker Rooms`, 'Bankroll Tracker']}
+            highlights={['Free Account', `${venueCountLabel} Poker Rooms`, 'Bankroll Tracker']}
           />
         </div>
 

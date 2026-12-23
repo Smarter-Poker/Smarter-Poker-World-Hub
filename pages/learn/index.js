@@ -178,7 +178,7 @@ export default function LearnIndex({ count, groups }) {
 
           <SmarterConversionCta
             eyebrow="Free Smarter.Poker Academy"
-            title="Pair Strategy Lessons With 107 Free GTO Training Games"
+            title="Pair Strategy Lessons With 107 GTO Training Games"
             description="Save Your Progress, Drill Solver-Backed Preflop And Postflop Spots, And Track Your Poker Bankroll In One Free Account."
             primaryLabel="Create Free Account"
             primaryHref="/auth/signup?redirect=/hub/training&src=learn-index"

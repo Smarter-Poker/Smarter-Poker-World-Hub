@@ -112,7 +112,7 @@ const CORE_HUB_LINKS = [
   { href: '/club-commander/migrate-from-bravo-poker-live', label: 'Migrate From Bravo Poker Live To Club Commander' },
   { href: '/club-commander/migrate-from-pokeratlas-tablecaptain', label: 'Migrate From PokerAtlas TableCaptain To Club Commander' },
   { href: '/club-commander/dealer-management-software', label: 'Club Commander Dealer Shift & Rotation Software' },
-  { href: '/club-commander/home-game-and-league-software', label: 'Club Commander Free Poker League & Home Game Software' },
+  { href: '/club-commander/home-game-and-league-software', label: 'Club Commander Poker League & Home Game Software' },
   { href: '/club-commander/states/texas', label: 'Texas Poker Club Management Software' },
   { href: '/club-commander/states/florida', label: 'Florida Cardroom Management Software' },
   { href: '/club-commander/states/california', label: 'California Cardroom Management Software' },

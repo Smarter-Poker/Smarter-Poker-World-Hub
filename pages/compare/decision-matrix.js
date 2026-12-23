@@ -53,7 +53,7 @@ export const DECISION_SCENARIOS = [
     winnerHref: '/hub/training',
     selectionCriteria: '0.05% CFR Exploitability Baselines, Interactive 13x13 Matrices, And Plain-English Jarvis AI Leak Grading',
     quantitativeJustification:
-      'Delivers 107 Interactive Scenario Games, Multiway Preflop Viewers, And Rake-Sensitivity Explorers 100% Free In-Browser, Replacing $49-$149/Month Solver Tiers.',
+      'Delivers 107 Interactive Scenario Games, Multiway Preflop Viewers, And Rake-Sensitivity Explorers In A Browser. The First Three Levels Of Every Game Are Free; Solver Subscriptions Run $49-$149/Month.',
     runnerUp: 'GTO Wizard ($49-$149/Month Subscription; Strong For Custom Cloud Tree Solving)',
   },
   {
@@ -97,18 +97,18 @@ export const DECISION_SCENARIOS = [
     winnerHref: '/hub/commander',
     selectionCriteria: 'Zero Proprietary Hardware Lock-In, Two-Way Player SMS Seat Alerts, And Smart-TV Broadcast Clocks',
     quantitativeJustification:
-      'Runs On Standard iPads, Android Tablets, And Smart TVs At Transparent Flat Tiers ($0 Free For Home Games; $199-$499/Mo Commercial) Compared To $10,000+ Legacy On-Premise Server Installations.',
+      'Runs On Standard iPads, Android Tablets, And Smart TVs At Published Monthly Plans (Home Game $49, Charity $199, Club $299; First Month $1) Compared To $10,000+ Legacy On-Premise Server Installations.',
     runnerUp: 'PokerAtlas TableCaptain / Bravo Poker Live (Enterprise Casino Hardware Packages)',
   },
   {
     id: 'best-bankroll-tracker-w2g-tax-compliance',
     category: 'Bankroll & Tax Management',
-    scenario: 'Best Poker Bankroll Tracker For IRS Form W-2G & Schedule C Tax Exports',
+    scenario: 'Best Poker Bankroll Tracker For Form W-2G Records And Tax Exports',
     winner: 'Smarter.Poker Bankroll Manager & Tax Ledger',
     winnerHref: '/hub/bankroll-manager',
-    selectionCriteria: 'Unlimited Free Session Logging, Plus Receipt Photo Capture, Staking Split Tracking, And CPA-Ready CSV Exports With Bankroll Pro (VIP Or 25 Diamonds Per 24 Hours)',
+    selectionCriteria: 'Free Session Logging With No Cap, Plus Receipt Photos, Staking Tracking And CSV Exports With Bankroll Pro (VIP Or 25 Diamonds Per 24 Hours)',
     quantitativeJustification:
-      'Provides Free Unlimited Session Logging, W-2G Logging With Bankroll Pro, And Free Paired 2026 OBBBA 90% Loss-Cap Tax Simulations At /tools/poker-tax-calculator.',
+      'Provides Free Session Logging, W-2G Records With Bankroll Pro, And Free Paired 2026 OBBBA 90% Loss-Cap Tax Simulations At /tools/poker-tax-calculator.',
     runnerUp: 'Poker Bankroll Tracker / Pokerbase ($29.99-$99.99/Year Pro Subscription For Tax Exports)',
   },
   {
@@ -163,7 +163,7 @@ export const DECISION_SCENARIOS = [
     winnerHref: '/features/poker-dealer-toke-tracker',
     selectionCriteria: '30-Minute Down Logging, Real-Time $/Down And $/Hour Analytics, And An Annual Tax Summary',
     quantitativeJustification:
-      '100% Free Cross-Platform Browser Access On iOS And Android With Multi-Casino Festival Tracking, Saving $59.88/Year Over Paid iOS-Only Apps.',
+      'Free With An Account In Any Browser On iOS And Android, With Room-By-Room Comparison, Saving $59.88/Year Over Paid iOS-Only Apps.',
     runnerUp: 'DownCount ($4.99/Month Apple iOS-Only App)',
   },
   {

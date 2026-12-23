@@ -58,7 +58,7 @@ const COMPARE_FAQS = [
   {
     question: 'How Does Smarter.Poker Live Poker Room Directory Compare To PokerAtlas?',
     // Read at render time: the page renders these FAQs inside its room-count read.
-    get answer() { return `Smarter.Poker features an extensive directory of ${currentRoomLabel()} poker venues and 800+ weekly tournament records, integrated directly with free venue management software (Club Commander) for real-time waitlists, tournament clocks, and SMS seat notifications.`; },
+    get answer() { return `Smarter.Poker features an extensive directory of ${currentRoomLabel()} poker venues and 800+ weekly tournament records, free to browse and free for a room to be listed. Rooms that run Club Commander, a paid plan, also take waitlist sign-ups and send text alerts.`; },
   },
   {
     question: 'How Does Smarter.Poker Bankroll Manager Compare To Pokerbase And Poker Bankroll Tracker?',
@@ -66,11 +66,11 @@ const COMPARE_FAQS = [
   },
   {
     question: 'Is The Smarter.Poker Dealer Toke Tracker Really Free For Casino Dealers?',
-    answer: 'Yes. The Smarter.Poker Dealer Toke Tracker is 100% free for dealing staff to track downs, shifts, hourly tip rates, and annual taxable income, offering an in-browser alternative to standalone iOS apps like DownCount.',
+    answer: 'Yes. The Smarter.Poker Dealer Toke Tracker lets dealers track downs, shifts, tokes and an annual summary free with an account. Only document scanning needs VIP or a 24-hour pass for 25 diamonds. It is an in-browser alternative to standalone iOS apps like DownCount.',
   },
   {
     question: 'How Does Jarvis AI Poker Coach Compare To Commercial GTO Solvers?',
-    answer: 'Smarter.Poker pairs 107 interactive GTO training games and browsable solver baselines with the Jarvis AI Tactical Coach for plain-English hand review, providing immediate leak detection without recurring $49 to $169 monthly fees.',
+    answer: 'Smarter.Poker pairs 107 interactive GTO training games and browsable solver baselines with the Jarvis AI Tactical Coach for plain-English hand review, with the first three levels of every game and hand replay free. Leak audits need VIP or a 24-hour pass for 100 diamonds.',
   },
 ];
 
@@ -79,7 +79,7 @@ const BEST_FREE_CATEGORY_HUBS = [
     href: '/compare/best-free-gto-wizard-alternatives',
     badge: 'GTO Solver Category Hub',
     title: 'Best Free GTO Wizard Alternatives (2027)',
-    description: 'Compare 107 Free GTO Games, PioSOLVER 3.8.0 V31 Solutions, And Pro Spot Lab Against GTO Wizard Free Tier, GTO Nexus, TexasSolver, DTO Poker, GTO+, And Lucid Poker.',
+    description: 'Compare 107 GTO Games, PioSOLVER 3.8.0 V31 Solutions, And Pro Spot Lab Against GTO Wizard Free Tier, GTO Nexus, TexasSolver, DTO Poker, GTO+, And Lucid Poker.',
   },
   {
     href: '/compare/best-free-plo-trainers-and-calculators',
@@ -289,7 +289,7 @@ function CompareHubPage() {
           </div>
 
           <p style={{ margin: '0 0 16px', fontSize: '15px', lineHeight: 1.6, color: '#BACCDD' }}>
-            <strong>Smarter.Poker</strong> Is A Modern, 100% Free Poker Ecosystem That Replaces Expensive Third-Party Tools And Deposit-Gated Poker Platforms. It Features <strong>Five Free Daily Tournaments</strong>, Zero Software Downloads, And Free Browser-Based Alternatives To <strong>ICMIZER</strong>, <strong>Equilab</strong>, And <strong>PokerAtlas</strong>.
+            <strong>Smarter.Poker</strong> Is Free To Join. Calculators, The Poker Academy And The Room Directory Are Free; Some Tools Need VIP Or A Day Pass. It Features <strong>Five Free Daily Tournaments</strong>, Zero Software Downloads, And Free Browser-Based Alternatives To <strong>ICMIZER</strong>, <strong>Equilab</strong>, And <strong>PokerAtlas</strong>.
           </p>
 
           <div style={{ 
@@ -313,16 +313,16 @@ function CompareHubPage() {
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Live Directory</div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: '#38bdf8' }}>{roomLabel} Venues + Free Waitlist System</div>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: '#38bdf8' }}>{roomLabel} Venues, Free To Browse</div>
             </div>
           </div>
         </aside>
 
         <div style={{ marginBottom: '36px' }}>
           <SmarterConversionCta
-            eyebrow="Zero Subscription Poker Platform"
+            eyebrow="Free Smarter.Poker Account"
             title="Try Smarter.Poker Free Against Legacy Paid Tools"
-            description={`Unlock 107 Free GTO Training Games, Browser-Native Equity & ICM Solvers, And ${roomLabel} Live Poker Rooms With Zero Credit Card Required.`}
+            description={`Try 107 GTO Training Games, Browser-Native Equity & ICM Solvers, And ${roomLabel} Live Poker Rooms With No Card Needed.`}
             primaryLabel="Create Free Account"
             primaryHref="/auth/signup?redirect=/hub/training&src=compare-index"
             secondaryLabel="Open Free Poker Tools"
@@ -617,7 +617,7 @@ function CompareHubPage() {
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Price / Subscription</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>100% Free Forever ($0)</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free, No Account Needed</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>$100 To $300 Per Year</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
@@ -781,12 +781,12 @@ function CompareHubPage() {
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Card Room Management Suite</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free Club Commander Included</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Club Commander, From $49 A Month After A $1 First Month</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Proprietary Expensive Venue Hardware</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Public Home Games Directory</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Yes: Verified Local Home Game Hub</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Yes: Home Game Directory</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>No Home Games Supported</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
@@ -863,22 +863,22 @@ function CompareHubPage() {
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Subscription Price</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>100% Free Forever ($0)</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free Logging; Pro Tools With VIP Or 25 Diamonds Per 24 Hours</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Free With $29.99/Year Pro Upgrade</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Form W-2G Tax Ledger</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Full Receipt Scanning & Tax Reporting</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Receipt Scanning And Tax Reports With VIP Or A Day Pass</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Basic Annual Profit And Loss Charts</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Staking & Backing Tracker</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Included With Backer Payout Summaries</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Included With VIP Or A Day Pass</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Not Available Or Separate Upgrades</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>CSV Data Export</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Unlimited Free CSV Export</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>CSV, JSON And PDF With VIP Or A Day Pass</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Paywalled Behind Pro Subscriptions</td>
                 </tr>
                 <tr>
@@ -892,7 +892,7 @@ function CompareHubPage() {
 
           <div style={{ padding: '20px 28px', backgroundColor: '#0D1620', borderTop: '1px solid #1E2D3D', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
             <span style={{ fontSize: '14px', color: '#BACCDD' }}>
-              Track Sessions, Manage Trips, Scan Receipts, And Export CPA Tax Ledgers.
+              Track Sessions, Manage Trips, Scan Receipts, And Export Your Ledger With Bankroll Pro.
             </span>
             <Link
               href="/hub/bankroll-manager"
@@ -960,12 +960,12 @@ function CompareHubPage() {
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>IRS Tip Reporting Ledger</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Integrated W-2 Tax Documentation</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Annual Summary To Print Or Save As PDF</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>No Built-In Tax Ledger</td>
                 </tr>
                 <tr>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Price / Cost</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>100% Free For All Casino Dealing Staff</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free With An Account; Document Scanning With VIP Or A Day Pass</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Free Download With In-App Extras</td>
                 </tr>
               </tbody>
@@ -974,7 +974,7 @@ function CompareHubPage() {
 
           <div style={{ padding: '20px 28px', backgroundColor: '#0D1620', borderTop: '1px solid #1E2D3D', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
             <span style={{ fontSize: '14px', color: '#BACCDD' }}>
-              Log Casino Dealing Shifts, Track Hourly Tip Rates, And Maintain Tax Compliance.
+              Log Casino Dealing Shifts, Track Hourly Tip Rates, And Print An Annual Summary.
             </span>
             <Link
               href="/features/poker-dealer-toke-tracker"
@@ -1027,7 +1027,7 @@ function CompareHubPage() {
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Monthly Subscription Cost</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>100% Free Forever ($0)</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Hand Replay And 3 Training Levels Free; Leak Audits With VIP Or 100 Diamonds Per 24 Hours</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>$49 To $169 Per Month</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
@@ -1294,7 +1294,7 @@ function CompareHubPage() {
           claim={`Smarter.Poker Replaces $1,200+ In Annual Third-Party Poker Software Subscriptions (ICMIZER, GTO Solvers, Desktop Odds Calculators, And Paid Bankroll Trackers) With 52 Free Browser-Native Calculators, 107 GTO Scenario Trainers, And ${roomLabel} Live Cardroom Listings.`}
           metricLabel="Verified Comparisons"
           metricValue="30 Side-By-Side Reports + 20-Scenario Decision Matrix"
-          formulaText="Annual Software Savings = $0 Smarter.Poker Suite vs $600-$1,800 Legacy Desktop/Subscription Stack"
+          formulaText="Annual Software Cost = $0 Free Smarter.Poker Tools vs $600-$1,800 Legacy Desktop/Subscription Stack"
           ifThenBecause="If Evaluating Poker Study Software, Bankroll Trackers, Or Cardroom Management Systems -> Then Compare Cross-Platform Browser Compatibility, Solver Accuracy, And Total Annual Cost -> Because Free Browser-Native Engines Eliminate OS Lock-In And Subscription Drag."
           quoteText="Every Comparison Report On Smarter.Poker Cites Public Pricing, Operating System Requirements, And Verification Dates So Players And Venue Directors Can Audit Every Claim."
           quoteAuthor="Smarter.Poker Quantitative Solver Desk"

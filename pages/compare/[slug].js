@@ -237,9 +237,9 @@ function ComparePage({ slug }) {
           </ul>
 
           <SmarterConversionCta
-            eyebrow="Switch To 100% Free Poker Tools"
-            title="Start Using Smarter.Poker Free With Zero Subscriptions"
-            description={`Get 107 Free GTO Training Games, Browser-Native Odds & ICM Calculators, And ${roomLabel} Live Poker Room Listings In One Free Account.`}
+            eyebrow="Free Smarter.Poker Account"
+            title="Start Free On Smarter.Poker"
+            description={`Get 107 GTO Training Games, Browser-Native Odds & ICM Calculators, And ${roomLabel} Live Poker Room Listings In One Free Account.`}
             primaryLabel="Create Free Account"
             primaryHref={`/auth/signup?redirect=/hub/training&src=compare-${encodeURIComponent(page.slug)}`}
             secondaryLabel="Browse Free Poker Tools"

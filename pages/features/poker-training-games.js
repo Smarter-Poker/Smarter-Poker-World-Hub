@@ -1,79 +1,59 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/poker-training-games.mjs';
+import facts from '../../src/content/product/facts/poker-training-games.mjs';
 import SmarterMiniGtoDrill from '../../src/components/seo/SmarterMiniGtoDrill';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 
 function PokerTrainingGamesPage() {
-  const features = [
-    {
-      title: '100+ Multi-Street Scenarios',
-      description: 'Step Directly Into Crucial Postflop Decision Points Across Multi-Table Tournaments, Cash Games, And Spins.',
-    },
-    {
-      title: 'Instant Solver Evaluation',
-      description: 'Receive Immediate GTO Accuracy Scoring Highlighting Optimal Bet Sizing, Raising, Checking, And Folding Frequencies.',
-    },
-    {
-      title: 'Multi-Street Decision Branching',
-      description: 'Navigate Flop, Turn, And River Streets Where Opponent Responses Dynamically Adapt Based On Game Theory Optimal Equilibrium.',
-    },
-    {
-      title: 'Targeted Leak Elimination',
-      description: 'Drills Specifically Engineered To Cure Costly River Overfolding, C-Bet Over-Aggression, And Passive Blind Defense.',
-    },
-    {
-      title: 'Interactive Replay With EV Graphs',
-      description: 'Review Mistakes With Interactive Expected Value Loss Visualizations Showing Exact Win Rate Costs.',
-    },
-    {
-      title: '100% Free Access',
-      description: 'Unlimited Scenario Practice Across All Formats With Zero Monthly Subscription Fees Or Paywalled Tiers.',
-    },
-  ];
+  // Product claims come from the shared facts, checked against the gates.
+  const { features } = facts;
 
   const comparison = {
     title: 'Smarter.Poker vs. Legacy GTO Training Apps',
     headers: ['Feature', 'Smarter.Poker', 'DTO Poker', 'LearnWPT'],
     rows: [
-      ['Pricing', '100% Free Forever', '$9.99 to $99.99 / Month', '$29 to $99 / Month'],
-      ['Solver Accuracy Feedback', 'Instant EV Loss & Frequencies', 'Paid Tier Only', 'Manual Video Analysis'],
+      ['Pricing', facts.price, '$9.99 to $99.99 / Month', '$29 to $99 / Month'],
+      ['Solver Accuracy Feedback', 'Graded Against The Solved Strategy', 'Paid Tier Only', 'Manual Video Analysis'],
       ['Browser Accessibility', '100% Browser Web & Mobile', 'Mobile App Only', 'Web Portal'],
-      ['Hand History Leak Sync', 'Auto-Connected To Jarvis AI', 'Separate App', 'Separate Service'],
-      ['Multi-Format Scenarios', 'MTT, Cash, Spins, SNGs', 'MTT Focused', 'General Theory'],
+      ['Hand History Leak Sync', 'Leak Audits In Personal Assistant', 'Separate App', 'Separate Service'],
+      ['Multi-Format Scenarios', 'Cash, Tournaments, Spins, Mental Game', 'MTT Focused', 'General Theory'],
       ['Device Support', 'Web, iPhone, iPad, Android, PC', 'iOS & Android App Only', 'Desktop Browser Only'],
     ],
   };
 
   const howItWorks = [
     {
-      title: 'Select Game Type & Scenario',
-      description: 'Choose Between Tournament Bubble Play, Deep-Stack Cash, Short-Stack Push/Fold, Or Spin Dynamics.',
+      step: '1',
+      title: 'Pick A Game',
+      description: 'Choose Cash, Tournaments, Spins, Mental Game Or Advanced, Then A Level.',
     },
     {
-      title: 'Play Each Street Interactively',
-      description: 'Choose Check, Bet, Call, Raise, Or Fold In Real Time Against Game Theory Optimal Opponents.',
+      step: '2',
+      title: 'Make Your Decision',
+      description: 'Read The Hand And Choose Your Action.',
     },
     {
-      title: 'Review Accuracy & EV Loss',
-      description: 'Inspect Immediate Feedback Showing Solver Equilibrium Frequencies And Expected Value Impact.',
+      step: '3',
+      title: 'Read The Grade',
+      description: 'See The Best Answer And Why. Solver Drills Also Show How Often Each Action Is Used.',
     },
   ];
 
   const faqs = [
     {
       question: 'How Do Smarter.Poker Training Games Grade My Decisions?',
-      answer: 'Every Action Is Evaluated Against High-Depth GTO Solver Equilibriums, Displaying Exact Action Frequencies And Any Resulting EV Loss.',
+      answer: 'The Server Grades Every Answer. Solver Drills Use The Solved Strategy For The Hand And Ranges Shown, Math Drills Use The Numbers In The Question, And Mental Game Questions Ask Which Response Fits.',
     },
     {
       question: 'Are Tournament And Cash Scenarios Both Included?',
-      answer: 'Yes. Drills Encompass 100BB Deep Cash Play, MTT ICM Bubble Situations, Final Table Stacks, And Short-Stack Push/Fold Spots.',
+      answer: 'Yes. There Are Separate Games For Cash, Tournaments And Spins, Plus Mental Game And Advanced Sets.',
     },
     {
       question: 'Is Smarter.Poker Training Free?',
-      answer: 'Yes, 100% Free With Zero Monthly Subscriptions, Zero Token Restrictions, And Full Scenario Access.',
+      answer: facts.answer,
     },
   ];
 
@@ -82,10 +62,10 @@ function PokerTrainingGamesPage() {
       <FeatureLanderLayout
         title="GTO Poker Training Games & Interactive Decision Drills"
         metaTitle="GTO Poker Training Games & Interactive Decision Drills | Smarter.Poker"
-        description="Free Interactive GTO Poker Training Games With 100+ Scenarios Across MTT, Cash Games, Spins, And SNGs With Solver-Graded Decision Feedback."
+        description="107 Poker Training Games Across Cash, Tournaments And Spins, Graded On The Server. The First Three Levels Of Every Game Are Free."
         canonical="/features/poker-training-games"
         gaps={gaps}
-        badgeText="100+ GTO Decision Practice Scenarios"
+        badgeText="First Three Levels Free"
         primaryCtaText="Start Training Games"
         primaryCtaHref="/hub/training"
         secondaryCtaText="View Plain-Text Spec"

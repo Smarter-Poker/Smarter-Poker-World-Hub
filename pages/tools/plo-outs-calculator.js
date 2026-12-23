@@ -506,7 +506,7 @@ export default function PloOutsCalculatorPage() {
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save PLO Wrap Probabilities & Study Omaha Equity Free"
-          description="Bookmark 13-To-20 Out Wrap Math, Track PLO Sessions In Bankroll Manager, And Unlock 107 Free GTO Games."
+          description="Bookmark 13-To-20 Out Wrap Math, Track PLO Sessions In Bankroll Manager, And Try 107 GTO Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/plo-outs-calculator&src=plo-outs"
           secondaryLabel="Sign In"

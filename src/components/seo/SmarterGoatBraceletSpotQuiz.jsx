@@ -82,7 +82,7 @@ export default function SmarterGoatBraceletSpotQuiz({ context = 'best-players-qu
       eyebrow: 'Free Poker IQ & Academy',
       title: 'Save Your Poker IQ Score & Unlock 100 Free Lessons',
       subtitle: 'Train Championship Spots In The Free 6-Max Felt Lab And Track Your GTO Accuracy With One Free Account.',
-      benefits: ['100% Free Forever', '100 Interactive Lessons', 'Playable 6-Max Felt Lab'],
+      benefits: ['Free Account', '100 Interactive Lessons', 'Playable 6-Max Felt Lab'],
       redirectPath: '/hub/poker-academy',
       source: context,
     });

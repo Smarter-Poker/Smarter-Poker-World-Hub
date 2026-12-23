@@ -6,6 +6,7 @@
  * Pure static page. House style: Title Case, zero em dashes, #SMARTERDESIGN.
  */
 
+import training from '../../src/content/product/facts/poker-training-games.mjs';
 import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -25,9 +26,9 @@ const OPTIONS = [
   {
     rank: 1,
     name: 'Smarter.Poker GTO Training & Pro Spot Lab',
-    price: '100% Free Forever (Browser + Mobile, Zero Subscription)',
+    price: training.price,
     focus: '107 Interactive GTO Games, PioSOLVER 3.8.0 V31 Solutions, Pro Spot Lab 52-Card Runout Shift Matrix, Personal Assistant Leak Finder',
-    highlight: 'Train Across 107 Interactive GTO Games Backed By PioSOLVER 3.8.0 V31 Solutions, Explore Every Turn And River Texture In The Pro Spot Lab 52-Card Runout Shift Matrix, And Diagnose Recurring Mistakes With The Personal Assistant Leak Finder At $0 Forever.',
+    highlight: 'Train Across 107 Interactive GTO Games Backed By PioSOLVER 3.8.0 V31 Solutions, Explore Every Turn And River Texture In The Pro Spot Lab 52-Card Runout Shift Matrix, And Diagnose Recurring Mistakes With The Personal Assistant Leak Finder (Audits Need VIP Or A Day Pass).',
     ctaHref: '/hub/training?src=compare-gto-wizard',
     ctaLabel: 'Launch Free GTO Training Hub',
   },
@@ -77,12 +78,12 @@ const OPTIONS = [
 
 const FAQS = [
   {
-    q: 'What Is The Best Completely Free Alternative To GTO Wizard In 2027?',
-    a: 'Smarter.Poker Delivers 107 Interactive GTO Training Games, PioSOLVER 3.8.0 V31 Solutions, The Pro Spot Lab 52-Card Runout Shift Matrix, 100% Free Forever, Plus Personal Assistant Leak Finder (Audits Need VIP Or A Day Pass) In Any Desktop Or Mobile Browser.',
+    q: 'What Is The Best Free Alternative To GTO Wizard In 2027?',
+    a: 'Smarter.Poker Delivers 107 Interactive GTO Training Games, PioSOLVER 3.8.0 V31 Solutions, The Pro Spot Lab 52-Card Runout Shift Matrix, With The First Three Levels Of Every Game Free, Plus Personal Assistant Leak Finder (Audits Need VIP Or A Day Pass) In Any Desktop Or Mobile Browser.',
   },
   {
     q: 'Can I Study PioSOLVER Solutions And Runout Shifts Without A Monthly Subscription?',
-    a: 'Yes. Smarter.Poker Provides Free Browser Access To PioSOLVER 3.8.0 V31 Solver Libraries At /hub/training/solutions And Interactive Turn And River Strategy Shifts At /hub/training/spot-lab With Zero Paywall.',
+    a: 'Yes. Smarter.Poker Provides Free Browser Access To PioSOLVER 3.8.0 V31 Solver Libraries At /hub/training/solutions And Interactive Turn And River Strategy Shifts At /hub/training/spot-lab.',
   },
   {
     q: 'Should I Choose A Browser GTO Trainer Or A Local Desktop Solver Like TexasSolver?',
@@ -132,7 +133,7 @@ export default function BestFreeGtoWizardAlternativesPage() {
     <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#e2e8f0' }}>
       <SEOHead
         title="Best Free GTO Wizard Alternatives (2027)"
-        description="Compare The Best Free GTO Wizard Alternatives In 2027. Smarter.Poker Offers 107 GTO Games, PioSOLVER 3.8.0 V31 Solutions, And Pro Spot Lab 100% Free Forever."
+        description="Compare The Best Free GTO Wizard Alternatives In 2027. Smarter.Poker Has 107 GTO Games, With The First Three Levels Of Each One Free."
         canonical={PAGE_PATH}
         ogImage="/api/og/tool-card?tool=compare&title=Best+Free+GTO+Wizard+Alternatives&subtitle=107+GTO+Games%2C+PioSOLVER+3.8.0+V31+%26+Pro+Spot+Lab+Free&badge=2027+Comparison"
         jsonLd={jsonLd}
@@ -159,7 +160,7 @@ export default function BestFreeGtoWizardAlternativesPage() {
 
         <AiQuickAnswerBox
           label="Quick Answer (2027)"
-          summary="The Best Free GTO Wizard Alternative In 2027 Is Smarter.Poker, Combining 107 Interactive GTO Training Games, Multi-Stack Preflop Ranges, Playable 6-Max Felt Lab, And 52 Deterministic Calculators At $0 Forever. GTO Nexus, Live Poker Theory, TexasSolver, And Wasm Postflop Are Strong Focused Alternatives."
+          summary="The Best Free GTO Wizard Alternative In 2027 Is Smarter.Poker, Combining 107 Interactive GTO Training Games, Multi-Stack Preflop Ranges, Playable 6-Max Felt Lab, And 52 Free Calculators. GTO Nexus, Live Poker Theory, TexasSolver, And Wasm Postflop Are Strong Focused Alternatives."
           links={[
             { label: '2027 Free GTO Trainers Ranked', href: '/compare/best-free-gto-poker-trainers-2027' },
             { label: 'Smarter.Poker Vs. GTO Nexus', href: '/compare/smarter-poker-vs-gto-nexus' },
@@ -203,7 +204,7 @@ export default function BestFreeGtoWizardAlternativesPage() {
         <section aria-label="More GTO Tools And Comparisons" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 style={{ fontSize: 19, color: '#f8fafc', marginTop: 0 }}>Related Free GTO Tools &amp; Comparisons</h2>
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
-            <li><Link href="/hub/training?src=compare-gto-wizard" style={{ color: '#38bdf8' }}>Launch 107 Free Interactive GTO Training Games</Link></li>
+            <li><Link href="/hub/training?src=compare-gto-wizard" style={{ color: '#38bdf8' }}>Launch 107 GTO Training Games</Link></li>
             <li><Link href="/hub/training/spot-lab?src=compare-gto-wizard" style={{ color: '#38bdf8' }}>Explore Pro Spot Lab 52-Card Runout Shift Matrix</Link></li>
             <li><Link href="/hub/training/solutions?src=compare-gto-wizard" style={{ color: '#38bdf8' }}>Browse PioSOLVER 3.8.0 V31 GTO Solutions</Link></li>
             <li><Link href="/compare/finder?src=compare-gto-wizard" style={{ color: '#38bdf8' }}>Take The 4-Question Free Poker Tool Finder</Link></li>
@@ -223,7 +224,7 @@ export default function BestFreeGtoWizardAlternativesPage() {
             badgeType="research"
             badgeLabel="2027 GTO Comparison"
             badgeValue="Smarter.Poker Benchmarks"
-            summary="Side-by-side comparison of Smarter.Poker 100% free GTO training (107 games, PioSOLVER 3.8.0 V31 solutions, Pro Spot Lab) against GTO Wizard, GTO Nexus, TexasSolver, DTO Poker, GTO+, and Lucid Poker."
+            summary="Side-by-side comparison of Smarter.Poker GTO training (107 games with the first three levels free, PioSOLVER 3.8.0 V31 solutions, Pro Spot Lab) against GTO Wizard, GTO Nexus, TexasSolver, DTO Poker, GTO+, and Lucid Poker."
             publishedYear="2026"
             slug="best-free-gto-wizard-alternatives"
           />

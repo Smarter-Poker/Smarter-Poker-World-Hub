@@ -823,13 +823,13 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
                     {!isEmbedMode && (
                         <SmarterConversionCta
                             eyebrow="Free Smarter.Poker Account"
-                            title="Save Hand Simulations & Unlock 107 Free GTO Training Games"
+                            title="Save Hand Simulations & Try 107 GTO Training Games"
                             description="Save Multiway Equity Spots, Track Live Cash & Tournament Sessions In Bankroll Manager, And Drill GTO Scenarios Free."
                             primaryLabel="Create Free Account"
                             primaryHref="/auth/signup?redirect=/tools/poker-odds-calculator&src=odds-calc"
                             secondaryLabel="Sign In"
                             secondaryHref="/auth/login?redirect=/tools/poker-odds-calculator"
-                            highlights={['100% Free Forever', '107 GTO Drills', 'Save Hand Spots']}
+                            highlights={['Free Account', '107 GTO Drills', 'Save Hand Spots']}
                         />
                     )}
 

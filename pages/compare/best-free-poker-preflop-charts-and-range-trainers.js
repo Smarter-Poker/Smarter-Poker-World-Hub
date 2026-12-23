@@ -7,6 +7,7 @@
  * Pure static page. House style: Title Case, zero em dashes, #SMARTERDESIGN.
  */
 
+import preflop from '../../src/content/product/facts/preflop-charts-matrix.mjs';
 import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -25,9 +26,9 @@ const OPTIONS = [
   {
     rank: 1,
     name: 'Smarter.Poker Preflop Range Browser & Builder',
-    price: '100% Free Forever (Browser + Mobile, Zero Subscription)',
+    price: preflop.price,
     focus: 'Multi-Stack 6-Max/MTT/Cash Charts, Interactive Range Comparison Diff Mode, 13x13 Paint-The-Range Builder, Cloud Range Library, 169 Starting Hand Guides',
-    highlight: 'Browse Multi-Stack 6-Max Cash And MTT Preflop Charts, Compare Positions Side-By-Side In Interactive Range Comparison Diff Mode, Paint Custom Matrices In The 13x13 Builder, Sync Ranges In Cloud Range Library, And Study All 169 Starting Hand Guides At $0 Forever.',
+    highlight: 'Browse Multi-Stack 6-Max Cash And MTT Preflop Charts, Compare Positions Side-By-Side In Interactive Range Comparison Diff Mode, Paint Custom Matrices In The 13x13 Builder, Sync Ranges In Cloud Range Library, And Study All 169 Starting Hand Guides.',
     ctaHref: '/hub/training/preflop-charts?src=compare-preflop-charts',
     ctaLabel: 'Open Free Preflop Charts & Range Browser',
   },
@@ -64,7 +65,7 @@ const OPTIONS = [
 const FAQS = [
   {
     q: 'Where Can I Get Free Multi-Stack Preflop Poker Charts For Cash And MTTs?',
-    a: 'Smarter.Poker Provides Free Multi-Stack 6-Max Cash And Tournament Preflop Charts At /hub/training/preflop-charts And /tools/preflop-ranges With Zero Subscription Required.',
+    a: 'Smarter.Poker Has Free Opening Charts At /hub/training/preflop-charts And /tools/preflop-ranges. Vs 3-Bet, Big Blind Defense And Compare Need VIP Or A Day Pass.',
   },
   {
     q: 'How Does Interactive Range Comparison Diff Mode Help Preflop Study?',
@@ -118,7 +119,7 @@ export default function BestFreePreflopChartsAndRangeTrainersPage() {
     <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#e2e8f0' }}>
       <SEOHead
         title="Best Free Preflop Charts + Range Trainers"
-        description="Compare The Best Free Poker Preflop Charts And Range Trainers. Use Multi-Stack Charts, 13x13 Builder, Diff Mode, And 169 Hand Guides Free On Smarter.Poker."
+        description="Compare The Best Free Poker Preflop Charts And Range Trainers. Opening Charts, The 13x13 Builder And 169 Hand Guides Are Free On Smarter.Poker."
         canonical={PAGE_PATH}
         ogImage="/api/og/tool-card?tool=compare&title=Best+Free+Preflop+Charts+%26+Range+Trainers&subtitle=Multi-Stack+Charts%2C+13x13+Builder+%26+Range+Diff+Mode+Free&badge=2027+Comparison"
         jsonLd={jsonLd}

@@ -8,6 +8,7 @@
  * Compliance: Zero real-money gambling, play credits with no cash value, 18+.
  */
 
+import clubs from '../../src/content/product/facts/private-poker-clubs.mjs';
 import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -26,9 +27,9 @@ const OPTIONS = [
   {
     rank: 1,
     name: 'Smarter.Poker Poker Arena Private Clubs',
-    price: '100% Free Forever (Zero Real-Money Gambling, Play Credits With No Cash Value, 18+)',
-    focus: 'Private Online Poker Clubs, 5 Free Daily Tournaments, Integrated Hand History Leak Review, Club Commander Management Tools',
-    highlight: 'Create And Host Private Online Poker Clubs With Friends In Any Browser Or Mobile Device With Zero Real-Money Gambling, Play Credits Carrying No Cash Value, Five Free Daily Tournaments, Integrated Hand History Leak Review, And Club Commander Tools (18+ Free To Play).',
+    price: `${clubs.price} (Play Credits With No Cash Value, 18+)`,
+    focus: 'Private Online Poker Clubs, 5 Free Daily Tournaments, Hand Replay, Agent And Union Tools',
+    highlight: 'Create And Host Private Online Poker Clubs With Friends In Any Browser Or Mobile Device With Zero Real-Money Gambling, Play Credits Carrying No Cash Value, Five Free Daily Tournaments, And Hand Replay (18+).',
     ctaHref: '/hub/club-arena',
     ctaLabel: 'Launch Free Poker Arena Private Clubs',
   },
@@ -71,8 +72,8 @@ const OPTIONS = [
 
 const FAQS = [
   {
-    q: 'What Is The Best Completely Free Online Poker Club To Play With Friends?',
-    a: 'Smarter.Poker Poker Arena Lets Groups 18+ Host Private Online Clubs 100% Free Forever Using Play Credits With No Cash Value, Paired With Five Free Daily Tournaments, Integrated Hand History Leak Review, And Club Commander Tools.',
+    q: 'What Is The Best Free Online Poker Club To Play With Friends?',
+    a: 'Smarter.Poker Poker Arena Lets Groups 18+ Host Private Online Clubs With Play Credits That Have No Cash Value, Plus Five Free Daily Tournaments. ' + clubs.answer,
   },
   {
     q: 'Does Smarter.Poker Poker Arena Involve Real-Money Gambling?',
@@ -80,7 +81,7 @@ const FAQS = [
   },
   {
     q: 'Can My Private Club Review Hand Histories And Study Together For Free?',
-    a: 'Yes. Unlike Standalone Home-Game Apps, Smarter.Poker Connects Your Private Club Sessions Directly To Free Hand History Leak Review, 107 GTO Training Games, And 52 Browser Poker Calculators.',
+    a: 'Yes. Unlike Standalone Home-Game Apps, Smarter.Poker Lets You Replay Club Hands Free And Use 52 Free Calculators. Leak Audits And Training Above Level 3 Need VIP Or A Day Pass.',
   },
 ];
 
@@ -126,7 +127,7 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
     <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#e2e8f0' }}>
       <SEOHead
         title="Best Free Online Poker Clubs With Friends"
-        description="Compare The Best Free Online Poker Clubs To Play With Friends In 2027. Play 100% Free With Play Credits, Zero Real-Money Gambling, And 5 Daily Tournaments."
+        description="Compare The Best Free Online Poker Clubs To Play With Friends In 2027. See What Is Free To Create, What Costs Diamonds, And Which Run In A Browser."
         canonical={PAGE_PATH}
         ogImage="/api/og/tool-card?tool=compare&title=Best+Free+Online+Poker+Clubs+With+Friends&subtitle=Zero+Real-Money+Gambling+%7C+Play+Credits+Only+%7C+18%2B+Free&badge=2027+Comparison"
         jsonLd={jsonLd}

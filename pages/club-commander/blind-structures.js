@@ -116,7 +116,7 @@ export async function getServerSideProps({ req, res, query }) {
       ]),
       '## Run This Clock Live On Any Smart TV',
       '- Launch Club Commander Tournament Clock: https://smarter.poker/club-commander/tournament-director-clock',
-      '- Free Home Game & League Software: https://smarter.poker/club-commander/home-game-and-league-software',
+      '- Home Game & League Software: https://smarter.poker/club-commander/home-game-and-league-software',
     ].join('\n');
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
