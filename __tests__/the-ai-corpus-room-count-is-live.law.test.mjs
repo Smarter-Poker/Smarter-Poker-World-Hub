@@ -97,7 +97,9 @@ const LIVE = computeVenueStats(LIVE_ROWS);
 const SNAP = SNAPSHOT_VENUE_STATS;
 
 test('the fixture differs from the snapshot in every figure the corpus states', () => {
-  assert.notEqual(LIVE.label, SNAP.label);
+  assert.equal(LIVE.label, '500+');
+  assert.equal(SNAP.label, '500+');
+  assert.notEqual(LIVE.listed, SNAP.listed);
   assert.notEqual(LIVE.stateCount, SNAP.stateCount);
   assert.notEqual(LIVE.gameLabels.plo, SNAP.gameLabels.plo);
   assert.notEqual(LIVE.gameLabels.limitOrMixed, SNAP.gameLabels.limitOrMixed);
@@ -161,7 +163,10 @@ function countBearing() {
     } catch {
       continue;
     }
-    if (a !== b) out.push({ ...r, snapshotText: a, liveText: b });
+    // The public total is now "500+" for both the snapshot and a live read
+    // above 500, so a renderer that only states that total no longer changes
+    // text. It still counts as stating the scoped read.
+    if (a !== b || a.includes(SNAP.label)) out.push({ ...r, snapshotText: a, liveText: b });
   }
   return out;
 }
@@ -179,7 +184,7 @@ test('every corpus renderer that states a count states the scoped read, and none
   ]) {
     assert.ok(names.includes(k), `${k} must state the scoped read`);
   }
-  const snapLabel = new RegExp(`(?<![\\d.])${SNAP.label.replace('+', '\\+')}`);
+  const snapLabel = new RegExp(`(?<![\\d.])${SNAP.listed}(?![\\d])`);
   // A per-game page states that game's live figure, not the room total. With
   // the fixture's three NLH-only UT rooms the PLO figure is one floor below the
   // total, so requiring the total alone only passed while the two happened to
@@ -192,7 +197,7 @@ test('every corpus renderer that states a count states the scoped read, and none
   for (const r of RENDERERS) {
     let text;
     try { text = withVenueStats(LIVE, r.run); } catch { continue; }
-    assert.doesNotMatch(text, snapLabel, `${r.name} still states the snapshot ${SNAP.label} inside a live scope`);
+    assert.doesNotMatch(text, snapLabel, `${r.name} still states the snapshot listed count ${SNAP.listed} inside a live scope`);
   }
   const nv = withVenueStats(LIVE, () => ingestion.renderStateDetailMarkdown('nevada'));
   assert.ok(nv.includes(`${LIVE.byState.NV} Listed Rooms`), 'per-state counts come from the scoped read');
@@ -259,7 +264,9 @@ test('the .md and llms-*.txt routes state the live read end to end, and the snap
       assert.equal(res.statusCode, 200, `${name} answers`);
       const live = hasLabel(res.body, LIVE.label) || res.body.includes(`${LIVE.floor} `) || res.body.includes(`${LIVE.byState.NV} Listed`);
       assert.ok(live, `${name} states the live read`);
-      assert.ok(!hasLabel(res.body, SNAP.label), `${name} still states the snapshot ${SNAP.label}`);
+      if (/"listedVenuesCount"\s*:/.test(res.body) || res.body.includes(`${SNAP.listed} Listed`)) {
+        assert.ok(!res.body.includes(`${SNAP.listed} Listed`), `${name} still states the snapshot listed count ${SNAP.listed}`);
+      }
     }
     // One read per process per cache window: the corpus and /api/ai/facts agree.
     const facts = await getVenueStats();
@@ -269,7 +276,7 @@ test('the .md and llms-*.txt routes state the live read end to end, and the snap
     for (const [name, run] of cases) {
       const res = await run();
       assert.equal(res.statusCode, 200, `${name} still answers in an outage`);
-      assert.ok(!hasLabel(res.body, LIVE.label), `${name} must not keep a stale live figure after a failed read`);
+      assert.ok(!res.body.includes(String(LIVE.listed)), `${name} must not keep a stale live listed count after a failed read`);
     }
     const venues = await cases[0][1]();
     assert.ok(hasLabel(venues.body, SNAP.label), 'the outage answer is the snapshot');

@@ -2,7 +2,7 @@
  * 2027 U.S. LIVE POKER ROOM & TOURNAMENT SERIES INDEX
  * (/research/2027-us-live-poker-room-and-tournament-index)
  * ============================================================================
- * Primary-source E-E-A-T data report indexing Smarter.Poker's 520+ U.S. live
+ * Primary-source E-E-A-T data report indexing Smarter.Poker's 500+ U.S. live
  * poker venues, regional corridors, and 2027 major tournament series calendar
  * (RunGood, WSOP, WPT, MSPT, WSOPC, Venetian) with Dataset + Article + FAQPage
  * + BreadcrumbList JSON-LD and Wikipedia/BibTeX citation box.

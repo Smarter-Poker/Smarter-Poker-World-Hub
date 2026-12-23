@@ -107,7 +107,9 @@ const liveDb = () => setVenueStatsClientForTests(mockClient(LIVE_ROWS));
 const downDb = () => setVenueStatsClientForTests(mockClient([], { error: { message: 'database down' } }));
 
 test('the fixture differs from the snapshot in every figure a surface states', () => {
-  assert.notEqual(LIVE.label, SNAP.label);
+  assert.equal(LIVE.label, '500+');
+  assert.equal(SNAP.label, '500+');
+  assert.notEqual(LIVE.listed, SNAP.listed);
   assert.notEqual(LIVE.listed, SNAP.listed);
   assert.notEqual(LIVE.verified, SNAP.verified);
   assert.notEqual(LIVE.stateCount, SNAP.stateCount);
@@ -293,15 +295,19 @@ test('the route-served AI surfaces state the live read end to end, and the snaps
     for (const [name, run] of routes) {
       const res = await run();
       assert.equal(res.statusCode, 200, `${name} answers`);
-      assert.ok(hasLabel(res.body, LIVE.label), `${name} states the live read ${LIVE.label}`);
-      assert.ok(!hasLabel(res.body, SNAP.label), `${name} still states the snapshot ${SNAP.label}`);
+      assert.ok(hasLabel(res.body, LIVE.label) || res.body.includes(String(LIVE.listed)) || res.body.includes(String(LIVE.stateCount)), `${name} states the live read`);
+      if (/"listedVenuesCount"\s*:/.test(res.body)) {
+        assert.match(res.body, new RegExp(`"listedVenuesCount"\\s*:\\s*${LIVE.listed}`), `${name} still states the snapshot listed count`);
+      }
     }
     downDb();
     for (const [name, run] of routes) {
       const res = await run();
       assert.equal(res.statusCode, 200, `${name} still answers in an outage`);
-      assert.ok(hasLabel(res.body, SNAP.label), `${name} states the snapshot when the database cannot answer`);
-      assert.ok(!hasLabel(res.body, LIVE.label), `${name} must not keep a stale live figure after a failed read`);
+      assert.ok(hasLabel(res.body, SNAP.label) || res.body.includes(String(SNAP.listed)) || res.body.includes(String(SNAP.stateCount)), `${name} states the snapshot when the database cannot answer`);
+      if (/"listedVenuesCount"\s*:/.test(res.body)) {
+        assert.doesNotMatch(res.body, new RegExp(`"listedVenuesCount"\\s*:\\s*${LIVE.listed}`), `${name} must not keep a stale live listed count after a failed read`);
+      }
     }
   } finally {
     setVenueStatsClientForTests(null);

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "name": "Smarter.Poker Quantitative Poker & GTO Intelligence Agent",
-  "description": "Zero-auth autonomous poker mathematics, Malmuth-Harville ICM/PKO Bounty & Chop solver, Pro Spot Lab 52-card runout shift matrix, 107 free GTO training drills, 169-hand GTO preflop range engine, PLO4/PLO5/PLO6/PLO8 wrap equity, 52 interactive calculators, 74 MCP tools, 44 streamer bot commands, 520+ live cardroom directory, bilingual ES/PT hubs, and TDA floor rules agent.",
+  "description": "Zero-auth autonomous poker mathematics, Malmuth-Harville ICM/PKO Bounty & Chop solver, Pro Spot Lab 52-card runout shift matrix, 107 free GTO training drills, 169-hand GTO preflop range engine, PLO4/PLO5/PLO6/PLO8 wrap equity, 52 interactive calculators, 74 MCP tools, 44 streamer bot commands, 500+ live cardroom directory, bilingual ES/PT hubs, and TDA floor rules agent.",
   "version": "2.2.0",
   "packageVersion": "1.0.8",
   "url": "https://smarter.poker/api/mcp",
@@ -97,7 +97,7 @@
     {
       "id": "live-poker-venues-and-series",
       "name": "US Live Cardroom & International Destination Guides, Travel Corridors, US State Law, Player Archetypes & Series Intelligence",
-      "description": "Search 520+ live poker rooms, 10 US airport/border travel corridors, 10 international poker destinations, US state legal/tax/rake guides, 8 player archetype exploits, 15 HUD stat benchmarks, 12 leak cures, and 10 major tournament series strategy guides.",
+      "description": "Search 500+ live poker rooms, 10 US airport/border travel corridors, 10 international poker destinations, US state legal/tax/rake guides, 8 player archetype exploits, 15 HUD stat benchmarks, 12 leak cures, and 10 major tournament series strategy guides.",
       "tags": ["venues", "wsop", "wpt", "mspt", "cardrooms", "positions", "states", "international", "corridors"]
     }
   ]
