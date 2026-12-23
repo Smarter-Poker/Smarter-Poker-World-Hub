@@ -254,6 +254,43 @@ export async function reconcileTicketQueueStatuses(supabase, { limit = 100, back
   return out;
 }
 
+const EMAIL_STEP_MIN_ASKED = 3;
+const EMAIL_STEP_GRACE_MS = 60 * 60 * 1000;
+
+/**
+ * Players asked for an email after an OAuth sign-in that shared none, and how
+ * many new accounts still have none. The last hour is left out: they may still be
+ * opening the confirmation link. Accounts are read only when enough were asked.
+ */
+async function readOauthEmailStep(supabase, authRows, nowMs) {
+  const ripe = authRows.filter((r) => r?.section === 'oauth_no_email'
+    && Date.parse(r.created_at) <= nowMs - EMAIL_STEP_GRACE_MS);
+  // One person can reach the page several times; `attr` is their browser's own id.
+  const asked = new Set(ripe.map((r, i) => /[?&]attr=([0-9a-f]+)/.exec(r.url || '')?.[1] || `row-${i}`)).size;
+  const out = { asked24h: asked, unfinished24h: 0, error: null };
+  if (asked < EMAIL_STEP_MIN_ASKED) return out;
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id')
+      .or('email.is.null,email.eq.') // handle_new_user stores '' for no email
+      .gte('created_at', new Date(nowMs - 24 * 60 * 60 * 1000).toISOString())
+      .lte('created_at', new Date(nowMs - EMAIL_STEP_GRACE_MS).toISOString())
+      .limit(50);
+    if (error) throw error;
+    // The profile can lack an email the account has, so the account decides.
+    for (const { id } of data || []) {
+      const { data: found, error: userError } = await supabase.auth.admin.getUserById(id);
+      if (userError) throw userError;
+      const user = found?.user;
+      if (user && !user.email && user.app_metadata?.provider !== 'phone') out.unfinished24h += 1;
+    }
+  } catch (error) {
+    out.error = error;
+  }
+  return out;
+}
+
 export async function evaluateSilentFunnelHealth(
   supabase,
   { env = process.env, windowHours = 24, nowMs = Date.now() } = {},
@@ -277,6 +314,7 @@ export async function evaluateSilentFunnelHealth(
   let chipOffersPending7d = 0;
   let chipOffersClaimed7d = 0;
   let clientAuthErrors24h = 0;
+  let emailStep = { asked24h: 0, unfinished24h: 0 };
 
   if (supabase && typeof supabase.from === 'function') {
     const safeQuery = (fn) => {
@@ -311,7 +349,7 @@ export async function evaluateSilentFunnelHealth(
         .limit(500)),
       safeQuery(() => supabase
         .from('client_crash_log')
-        .select('section')
+        .select('section, url, created_at')
         .eq('boundary', 'auth')
         .gte('created_at', cutoff24h)
         .limit(200)),
@@ -351,14 +389,19 @@ export async function evaluateSilentFunnelHealth(
       if (o?.status === 'pending') chipOffersPending7d += 1;
       else if (o?.status === 'claimed') chipOffersClaimed7d += 1;
     }
-    clientAuthErrors24h = Array.isArray(crashRes?.data) ? crashRes.data.length : 0;
+    const authRows = Array.isArray(crashRes?.data) ? crashRes.data : [];
+    // A provider that shares no email is not an error: the callback page asks for
+    // one. What can fail is that step, so it is measured by who never finished it.
+    clientAuthErrors24h = authRows.filter((r) => r?.section !== 'oauth_no_email').length;
+    emailStep = await readOauthEmailStep(supabase, authRows, nowMs);
 
     // A refused read counts as zero above, which is not proof that a problem ended.
     if (capiRes?.error) unreadCodes.push('meta_capi_zero_delivery', 'meta_capi_partial_failures');
     if (leadsRes?.error && !usedLeadRpc) unreadCodes.push('meta_lead_followups_stalled');
     if (funnelRes?.error) unreadCodes.push('oauth_error_spike');
     if (offersRes?.error) unreadCodes.push('chip_offers_zero_claims');
-    if (crashRes?.error) unreadCodes.push('client_auth_errors_spike');
+    if (crashRes?.error) unreadCodes.push('client_auth_errors_spike', 'oauth_email_step_failing');
+    else if (emailStep.error) unreadCodes.push('oauth_email_step_failing');
   }
 
   if (!capiTokenConfigured) {
@@ -410,6 +453,14 @@ export async function evaluateSilentFunnelHealth(
       code: 'client_auth_errors_spike',
       severity: 'warning',
       message: `${clientAuthErrors24h} client-side signup/auth errors logged in the last ${windowHours}h.`,
+    });
+  }
+
+  if (emailStep.asked24h >= EMAIL_STEP_MIN_ASKED && emailStep.unfinished24h >= emailStep.asked24h) {
+    issues.push({
+      code: 'oauth_email_step_failing',
+      severity: 'critical',
+      message: `${emailStep.asked24h} new players were asked to add an email after Facebook or Google sign-in in the last ${windowHours}h and none finished.`,
     });
   }
 
@@ -512,6 +563,7 @@ export async function evaluateSilentFunnelHealth(
       clientAuthErrors: {
         total24h: clientAuthErrors24h,
       },
+      emailStep: { asked24h: emailStep.asked24h, unfinished24h: emailStep.unfinished24h },
     },
   };
 }

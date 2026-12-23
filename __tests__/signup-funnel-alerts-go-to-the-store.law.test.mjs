@@ -16,9 +16,10 @@ const NIGHT = Date.parse('2026-12-22T08:00:00Z'); // 02:00 Central
 const ENV = { META_CAPI_TOKEN: 'tok' };
 
 // Minimal PostgREST stand-in: every filter returns the same thenable.
-function db({ tables = {}, signups = { counts: { new_users_7d: 1 }, users: [] }, writes = [] } = {}) {
+function db({ tables = {}, signups = { counts: { new_users_7d: 1 }, users: [] }, writes = [], filters = [] } = {}) {
   return {
     writes,
+    filters,
     rpc: async (name) => (name === 'fn_real_human_signup_activity' && signups
       ? { data: signups, error: null } : { data: null, error: { message: 'refused' } }),
     from(table) {
@@ -27,7 +28,11 @@ function db({ tables = {}, signups = { counts: { new_users_7d: 1 }, users: [] },
         get: (_, key) => {
           if (key === 'then') return (ok, no) => Promise.resolve(answer).then(ok, no);
           if (key === 'catch') return (no) => Promise.resolve(answer).catch(no);
-          return () => { if (['insert', 'upsert'].includes(key)) writes.push(table); return q; };
+          return (...args) => {
+            if (['insert', 'upsert'].includes(key)) writes.push(table);
+            if (key === 'or') filters.push([table, ...args]);
+            return q;
+          };
         },
       });
       return q;
@@ -76,11 +81,75 @@ test('a problem that could not be checked is never reported as ended', async () 
     },
   }), { env: ENV, nowMs: NOON });
   const codes = ['meta_capi_zero_delivery', 'meta_capi_partial_failures', 'meta_lead_followups_stalled',
-    'oauth_error_spike', 'chip_offers_zero_claims', 'client_auth_errors_spike', 'signup_silence_6h',
+    'oauth_error_spike', 'chip_offers_zero_claims', 'client_auth_errors_spike', 'oauth_email_step_failing', 'signup_silence_6h',
     'provider_drop_facebook', 'provider_drop_google'];
   assert.deepEqual([...health.unreadCodes].sort(), [...codes].sort());
   const openRows = codes.map((subject, id) => ({ id: id + 1, payload: { subject } }));
   assert.deepEqual(funnelHealthEvents(health, openRows, NOON), []);
+});
+
+// 2026-12-23: "facebook returned a session with no email address" was counted as an
+// error, so five people on the email step opened alert 462842.
+const askedForEmail = (n, { at = NOON - 2 * 3600_000 } = {}) => ({
+  error: null,
+  data: Array.from({ length: n }, (_, i) => ({
+    section: 'oauth_no_email', created_at: new Date(at).toISOString(),
+    url: `https://smarter.poker/auth/callback?signup_profile=1&attr=${'abcdef0123456789'[i]}1#`,
+  })),
+});
+function emailStepDb(crash, emails, getUserError = null) {
+  const sb = db({ tables: {
+    client_crash_log: crash,
+    profiles: { data: emails.map((_, id) => ({ id })), error: null },
+  } });
+  sb.auth = { admin: { getUserById: async (id) => (getUserError
+    ? { data: null, error: getUserError }
+    : { data: { user: { email: emails[id], app_metadata: { provider: 'facebook' } } }, error: null }) } };
+  return sb;
+}
+const codesOf = (health) => health.issues.map((i) => i.code);
+
+test('the email step after Facebook sign-in is not an error while people finish it', async () => {
+  const health = await evaluateSilentFunnelHealth(
+    emailStepDb(askedForEmail(5), ['a@example.com', null, 'b@example.com', null, 'c@example.com']),
+    { env: ENV, nowMs: NOON },
+  );
+  assert.equal(codesOf(health).includes('client_auth_errors_spike'), false);
+  assert.equal(codesOf(health).includes('oauth_email_step_failing'), false);
+  assert.equal(health.metrics.clientAuthErrors.total24h, 0);
+  assert.deepEqual(health.metrics.emailStep, { asked24h: 5, unfinished24h: 2 });
+});
+
+test('real sign-in errors still open an alert beside the email step', async () => {
+  const crash = askedForEmail(1);
+  crash.data.push(...Array.from({ length: 5 }, () => ({ section: 'signup_oauth_init' })));
+  const health = await evaluateSilentFunnelHealth(emailStepDb(crash, []), { env: ENV, nowMs: NOON });
+  assert.ok(codesOf(health).includes('client_auth_errors_spike'));
+});
+
+test('an email step nobody finishes is a critical alert', async () => {
+  const sb = emailStepDb(askedForEmail(3), [null, null, null]);
+  const health = await evaluateSilentFunnelHealth(sb, { env: ENV, nowMs: NOON });
+  // The signup trigger stores '' for a missing email, never NULL.
+  assert.deepEqual(sb.filters, [['profiles', 'email.is.null,email.eq.']]);
+  assert.equal(health.issues.find((i) => i.code === 'oauth_email_step_failing')?.severity, 'critical');
+});
+
+test('people asked within the hour, or one person asked three times, open nothing', async () => {
+  const now = await evaluateSilentFunnelHealth(
+    emailStepDb(askedForEmail(3, { at: NOON - 60_000 }), [null, null, null]), { env: ENV, nowMs: NOON },
+  );
+  const again = askedForEmail(3);
+  again.data.forEach((r) => { r.url = again.data[0].url; });
+  const same = await evaluateSilentFunnelHealth(emailStepDb(again, [null]), { env: ENV, nowMs: NOON });
+  for (const health of [now, same]) assert.equal(codesOf(health).includes('oauth_email_step_failing'), false);
+});
+
+test('accounts that could not be read leave the email step unknown, not ended', async () => {
+  const health = await evaluateSilentFunnelHealth(
+    emailStepDb(askedForEmail(3), [null], { message: 'refused' }), { env: ENV, nowMs: NOON },
+  );
+  assert.ok(health.unreadCodes.includes('oauth_email_step_failing'));
 });
 
 test('overnight quiet does not close a daytime silence alert, but a signup does', async () => {
