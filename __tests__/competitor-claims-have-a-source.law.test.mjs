@@ -21,8 +21,13 @@ import { COMPETITORS } from '../src/content/compare/competitors/index.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
-const walk = (dir) => (fs.existsSync(path.join(ROOT, dir)) ? fs.readdirSync(path.join(ROOT, dir), { recursive: true }) : [])
-  .filter((f) => /\.(js|jsx|mjs|ts|tsx)$/.test(f)).map((f) => path.join(dir, f));
+/** Every source file under a folder. Finding none fails, so no loop below can pass by reading nothing. */
+function walk(dir) {
+  const found = fs.readdirSync(path.join(ROOT, dir), { recursive: true })
+    .filter((f) => /\.(js|jsx|mjs|ts|tsx)$/.test(f)).map((f) => path.join(dir, f));
+  assert.ok(found.length > 0, `${dir} has source files`);
+  return found;
+}
 
 const MAX_AGE_DAYS = 180;
 const RECORDS = Object.values(COMPETITORS).flatMap((c) =>
@@ -96,7 +101,9 @@ test('the sourced comparison pages and the records agree on price', async () => 
 });
 
 test('a feature comparison is built from the records, on the page and in its twin', async () => {
-  for (const file of walk('pages/features')) {
+  const featurePages = walk('pages/features');
+  assert.ok(featurePages.length >= 15, 'found the feature pages');
+  for (const file of featurePages) {
     const inline = (read(file).match(/headers: \[[^\]]*\]/g) || []).filter((h) => Object.values(COMPETITORS).some((c) => names(c).test(h)) || /Meetup|HomePokerGames|Pokerface|Instagram|TikTok|Poker Trainer|DownCount|Legacy/.test(h));
     assert.deepEqual(inline, [], `${file}: put the table in src/content/compare/tables, where a cell is a record`);
   }
