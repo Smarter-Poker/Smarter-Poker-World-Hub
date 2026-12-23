@@ -86,6 +86,10 @@
       "kind": "twin-event",
       "via": "src/lib/ops/scheduledJobWatch.mjs (called every 5 minutes by pages/api/cron/critical-pager.js) posts a resolved event naming each open firing row whose job or function scheduled_job_watch_v1 no longer reports"
     },
+    "worldhub.signup-funnel-health": {
+      "kind": "twin-event",
+      "via": "src/lib/acquisition/funnelHealthAlerts.mjs (called hourly by pages/api/cron/signup-welcome-back.js) posts a resolved event naming each open firing row whose problem was checked and has ended"
+    },
     "worldhub.stripe-webhook": {
       "kind": "twin-event",
       "via": "src/lib/store/vipPromoAwards.mjs (resolvePaidVipWebhookAlerts, resolvePaidStripeCheckoutAlerts) and SQL helpers (smarter_private.vip_resolve_paid_invoice_alert, smarter_private.resolve_paid_stripe_checkout_alert) post :resolved twins when paid VIP invoices and paid Stripe checkouts settle"

@@ -3,6 +3,7 @@
 // alert nor a refused telemetry read changes the job's own answer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 
 const state = { row: null, events: [], alertStatus: 200, readStatus: 200 };
@@ -33,10 +34,14 @@ test.after(() => { server.close(); server.closeAllConnections(); });
 process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${server.address().port}`;
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'isolated';
 const { withCronHealth } = await import('../src/lib/cronHealth.js');
+const { default: { describeReadinessFailure } } = await import('../src/lib/store/marketplaceReadiness.js');
 
-async function run(code) {
+async function run(code, reason) {
   const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; }, setHeader() {}, send() {}, end() {} };
-  await withCronHealth('wired-job', async (_req, r) => r.status(code).json({ code }))({ headers: {}, query: {} }, res);
+  await withCronHealth('wired-job', async (_req, r) => {
+    if (reason) r.cronFailureReason = reason;
+    return r.status(code).json({ code });
+  })({ headers: {}, query: {} }, res);
   return res;
 }
 const statuses = () => state.events.map((e) => e.status);
@@ -49,6 +54,31 @@ test('two failures open one alert, more failures open none, recovery closes it',
   await run(200);
   assert.deepEqual(statuses(), ['firing', 'resolved']);
   assert.deepEqual(state.row.metadata, {});
+});
+
+test('the alert and the record name the reason a job gives; without one they keep the status', async () => {
+  const before = state.events.length;
+  await run(503, 'printful provider_rejected_probe 401');
+  assert.equal(state.row.error_message, 'http_503: printful provider_rejected_probe 401');
+  await run(503, 'printful provider_rejected_probe 401');
+  assert.match(state.events[before].payload.summary, /printful provider_rejected_probe 401/);
+  await run(500);
+  assert.equal(state.row.error_message, 'http_500');
+  await run(200, 'ignored on success');
+  assert.equal(state.row.error_message, null);
+  state.events.length = before;
+});
+
+test('marketplace health says which dependency failed and why', () => {
+  const checks = { supabase: true, stripe: true, printful: false };
+  const say = (printful, extra = {}) => describeReadinessFailure({ checks: { ...checks, ...extra }, dependencies: { printful } });
+  assert.equal(say({ reachable: false, reason: 'provider_rejected_probe', httpStatus: 401 }), 'printful provider_rejected_probe 401');
+  assert.equal(say({ reachable: false, reason: 'missing_configuration', httpStatus: null }), 'printful missing_configuration');
+  assert.equal(say({ reachable: true, reason: null, httpStatus: 200 }), 'printful catalog_not_mapped 200');
+  assert.equal(say({ reachable: false, reason: 'provider_timeout' }, { stripe: false }), 'stripe not_ready, printful provider_timeout');
+  assert.equal(describeReadinessFailure({ checks: { supabase: true } }), 'capability');
+  const route = readFileSync(new URL('../pages/api/cron/marketplace-health.js', import.meta.url), 'utf8');
+  assert.match(route, /res\.cronFailureReason = failed;/);
 });
 
 test('a refused alert changes nothing for the job and is written by the next failing run', async () => {

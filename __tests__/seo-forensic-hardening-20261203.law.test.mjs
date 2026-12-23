@@ -74,7 +74,9 @@ function loadNextConfigForTest() {
 test('LAW 1: next.config.js beforeFiles guarantees 100% Accept: text/markdown <-> ?format=md parity with zero wildcard shadowing', async () => {
   const nextConfig = loadNextConfigForTest();
   const rewrites = await nextConfig.rewrites();
-  const beforeFiles = Array.isArray(rewrites?.beforeFiles) ? rewrites.beforeFiles : [];
+  // Exact pages ship compiled into shared rules; check them page by page.
+  const { expandMarkdownRewrites } = require('../src/lib/build/markdownRewriteGroups.js');
+  const beforeFiles = expandMarkdownRewrites(Array.isArray(rewrites?.beforeFiles) ? rewrites.beforeFiles : []);
   assert.ok(beforeFiles.length > 100, 'beforeFiles must contain Markdown negotiation rules');
 
   const acceptRules = beforeFiles.filter(isAcceptMd);

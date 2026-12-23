@@ -2,6 +2,7 @@
 // Each case renders the real page and fails on the code before its fix:
 //   HG_SOURCE_REF=origin/main node --test __tests__/home-game-player-pages.test.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { load, mount, sourceOf, world } from './helpers/home-game-screen.mjs';
 
@@ -27,10 +28,14 @@ function roomServer({ events = [], membership = { status: 'approved', role: 'mem
     return { status: 200, body: { success: true, group, my_membership: membership } };
   };
 }
+// The form stands in; the names of its stars are the shared component's own.
+const PlayerRating = Object.assign(() => null, { displayName: 'PlayerRating' });
+const shared = readFileSync(new URL('../vendor/commander-shared/src/components/commander/home-games/PlayerRating.jsx', import.meta.url), 'utf8');
+const REVIEW_CATEGORIES = [...shared.matchAll(/key: '(\w+)', label: '([\w ]+)'/g)].map(([, key, label]) => ({ key, label }));
 async function openRoom(options) {
   const env = world({ server: roomServer(options) });
-  const page = load('pages/hub/commander/home-games/[id].js', env);
-  env.router.query.id = 'r1';
+  const page = load('pages/hub/commander/home-games/[id].js', env, { PlayerRating: { __esModule: true, default: PlayerRating, REVIEW_CATEGORIES } });
+  Object.assign(env.router.query, { id: 'r1' }, options?.query);
   return { env, view: await mount(page.default, {}, env) };
 }
 
@@ -95,6 +100,24 @@ test('the review is for the latest game the player attended', async () => {
   await view.do(() => view.find('PlayerRating')[0].props.onSubmit({ rating: 5, review_text: 'Great' }));
   assert.match(env.requests.find(r => r.method === 'POST').url, /events\/played\/reviews$/);
   assert.equal(view.find('PlayerRating').length, 0);
+  await view.close();
+});
+
+test('the reminder opens the form for the game it names; a game not finished or their own is never offered', async () => {
+  const events = [event('played', -10, { my_rsvp: reply('yes') }), event('asked', -20, { my_rsvp: reply('yes') }),
+    event('open', -2, { my_rsvp: reply('yes'), status: 'scheduled' }), event('mine', -4, { my_rsvp: reply('yes'), host_id: 'ana' })];
+  for (const [asked, offered] of [['asked', 'asked'], ['open', 'played'], ['mine', 'played'], ['nobody', 'played']]) {
+    const { view } = await openRoom({ events, query: { review: asked } });
+    assert.equal(view.find('PlayerRating')[0].props.event.id, offered, asked);
+    await view.close();
+  }
+});
+
+test('category stars a player gave are shown on the review', async () => {
+  const { view } = await openRoom({ events: [event('a', -5)], reviews: { a: [{ id: 'v', reviewer_id: 'ben', rating: 4, game_quality: 5, host_rating: null, location_rating: 2, review_text: 'Fun', created_at: day(-4) }] } });
+  assert.match(view.text(), /Game Quality\s*5/);
+  assert.match(view.text(), /Location\s*2/);
+  assert.doesNotMatch(view.text(), /Host\s*null|Host\s*0/);
   await view.close();
 });
 
