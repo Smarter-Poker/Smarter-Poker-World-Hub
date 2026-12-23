@@ -485,6 +485,32 @@ while funnel copy kept promising it. Audit:
 `20261218045322`. Pinned by `__tests__/vip-is-only-ever-bought.law.test.mjs`
 and `__tests__/phone-verification-pays-diamonds-not-vip.law.test.mjs`.
 
+## 10.48 A POKER AVATAR IS FIRST-PARTY ART (Dan, 2026-12-22, BINDING)
+
+Dan, verbatim: "the user 'robin9719' somehow did not get an avatar picked or
+randomly assigned. That can never happen". Every new player holds a Poker
+Avatar (`profiles.arena_avatar_url`) that was picked from, or assigned from,
+our own library. A Google or Facebook sign-in picture is never a Poker Avatar:
+it stays the social profile photo (`avatar_url`) only. A player who wants their
+own photo at the table uploads it in Club Arena, which stores it with us.
+
+Three layers, do not loosen one alone: `isValidSignupAvatarUrl`
+(`src/lib/signupAvatars.mjs`) accepts `/avatars/free/*` only; Step 2 of
+`pages/auth/signup.js` offers library portraits only; and
+`fn_profiles_default_ninja_avatar` (trigger on `profiles`) replaces any Poker
+Avatar that is not a same-origin path or https on smarter.poker, a subdomain
+or this project's storage with a library portrait. A migration that redefines
+that function must carry the rule forward.
+
+Why it broke: Step 2 of social signup (#4373, 2026-12-20) added a "My Photo"
+choice that saved the raw sign-in picture URL as the table portrait, the
+validator accepted any https URL, and the database guard kept every https URL
+it did not think unsafe. Google's picture for an account with no photo is a
+letter on a coloured disc and Facebook's URL expires, so five players sat with
+an initial or a dead link (repaired 2026-12-23). Pinned by
+`__tests__/a-poker-avatar-is-first-party-art.law.test.mjs`; migration
+`20261223050954`.
+
 ## 10.4 THE HEADER PORTRAIT HAS ONE 1px CHROME RIM (Dan, 2026-11-29, BINDING)
 
 Full current rule and history: `GLOBAL_HEADER_PROFILE_FRAME_LAW.md`. Tests:

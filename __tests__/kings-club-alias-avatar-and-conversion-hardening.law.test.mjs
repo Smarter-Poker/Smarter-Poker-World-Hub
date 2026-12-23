@@ -42,8 +42,8 @@ test('Law A: Step 2 avatar options all exist on disk in public/avatars/free and 
     const abs = path.join(ROOT, 'public', opt.url.replace(/^\//, ''));
     assert.equal(fs.existsSync(abs), true, `avatar asset must exist on disk: ${opt.url}`);
   }
-  assert.equal(isValidSignupAvatarUrl('https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/avatars/a.jpg'), true);
-  for (const bad of ['javascript:alert(1)', 'data:image/svg+xml,<svg/>', 'http://evil.test/a.png', '//evil.test/a.png', '/avatars/free/../../etc/passwd', '/avatars/free/bad name.webp']) {
+  // A signup Poker Avatar is library art only (2026-12-22): no https URL of any host.
+  for (const bad of ['https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/avatars/a.jpg', 'https://lh3.googleusercontent.com/a/ACg8ocX=s96-c', 'javascript:alert(1)', 'data:image/svg+xml,<svg/>', 'http://evil.test/a.png', '//evil.test/a.png', '/avatars/free/../../etc/passwd', '/avatars/free/bad name.webp']) {
     assert.equal(isValidSignupAvatarUrl(bad), false, `must reject unsafe avatar URL: ${bad}`);
     assert.equal(sanitizeSignupAvatarUrl(bad), null);
   }
