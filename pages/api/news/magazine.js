@@ -66,6 +66,13 @@ import { featureWireSinceDay, runFeatureWire } from '../../../src/lib/magazine/f
 import { printableVaultItems, runOwnWordsDesk } from '../../../src/lib/magazine/ownWords.mjs';
 import { runStrategyDesk } from '../../../src/lib/magazine/strategyDesk.mjs';
 import { loadWeekBoard } from '../../../src/lib/magazine/magazineWeekBoard.mjs';
+import { READER_FAVORITES_JOB, READER_FAVORITES_META_KEY, fetchReaderFavoriteStats } from '../../../src/lib/magazine/readerFavorites.mjs';
+import {
+    dryRunMagazineReleasePush,
+    isMagazineMemberProfile,
+    planMagazineReleasePush,
+    releasePushText,
+} from '../../../src/lib/magazine/magazineReleasePush.mjs';
 import { RELEASE_NOTES } from '../../../src/lib/magazine/releaseNotesRegistry.mjs';
 import { keepStillGrantedPlayerStories } from '../../../src/lib/magazine/playerStoryServer.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
@@ -614,6 +621,27 @@ async function runIssueDesks(sb, issuePeriod, deps = {}) {
  * preview of the issue in progress is never more than half a day old. A month
  * already in review, published or finished by hand is left alone.
  */
+/**
+ * Reads the reader-favorites numbers and stores them in their own run row
+ * (READER_FAVORITES_JOB). Stores nothing when the read fails, so the last good
+ * numbers stay. Never throws; answers a short summary for the run's reply.
+ */
+export async function refreshReaderFavorites(sb, { now = new Date() } = {}, deps = {}) {
+    const startedMs = Date.now();
+    let stats = null;
+    try {
+        stats = await (deps.fetchReaderFavoriteStats || fetchReaderFavoriteStats)({ now });
+    } catch {
+        stats = null;
+    }
+    if (!stats) return { refreshed: false };
+    const stored = await (deps.recordMagazineRun || recordMagazineRun)(sb, READER_FAVORITES_JOB, {
+        startedMs,
+        meta: { [READER_FAVORITES_META_KEY]: stats },
+    });
+    return { refreshed: Boolean(stored), totalClicks: stats.totalClicks, totalViews: stats.totalViews, features: Object.keys(stats.clicksByFeature || {}).length };
+}
+
 /** The daily job's stored run notes (cron_health_log.metadata), or {}. Never throws. */
 async function readDailyRunMeta(sb) {
     try {
@@ -694,7 +722,7 @@ export async function releaseMonthlyIssue(sb, { issuePeriod, siteUrl }, deps = {
     }
 }
 
-async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUrl, createdBy = null, overrideQualityGate = false }) {
+async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUrl, createdBy = null, overrideQualityGate = false }, deps = {}) {
     let existingRows = [];
     try {
         const { data } = await sb
@@ -803,39 +831,51 @@ async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUr
                 .order('last_active', { ascending: false, nullsFirst: false })
                 .limit(1200);
             const memberIds = (profRows || [])
-                .filter(
-                    (p) =>
-                        p?.id &&
-                        p.is_horse !== true &&
-                        !String(p.id).startsWith('00000000-0000-0000-0000-') &&
-                        !SYNTHETIC_USERNAME_RE.test(String(p.username || ''))
-                )
+                .filter((p) => isMagazineMemberProfile(p) && !SYNTHETIC_USERNAME_RE.test(String(p.username || '')))
                 .map((p) => String(p.id))
                 .slice(0, 1000);
+
+            // Release-day phone alert (magazineReleasePush.mjs). NOT APPROVED TO
+            // SEND: Dan has not approved the first real alert, and the switch
+            // MAGAZINE_RELEASE_PUSH is OFF unless exactly "on", so this returns an
+            // empty set and every row below stays in-app only (_push: 'none').
+            let releasePushIds = new Set();
+            try {
+                const plan = await (deps.planMagazineReleasePush || planMagazineReleasePush)(sb, { issuePeriod, slug, members: memberIds });
+                if (plan?.pushUserIds instanceof Set) releasePushIds = plan.pushUserIds;
+            } catch {
+                releasePushIds = new Set();
+            }
+            const releaseText = releasePushText({ issuePeriod, slug });
 
             for (let i = 0; i < memberIds.length; i += 200) {
                 const chunk = memberIds.slice(i, i + 200);
                 await sb.from('notifications').insert(
-                    chunk.map((uid) => ({
-                        user_id: uid,
-                        type: 'monthly_magazine_published',
-                        title: stripMagazineDashes(`Smarter.Poker Magazine Issue #${manifest.issueNumber} Is Live`),
-                        message: stripMagazineDashes(manifest.coverHeadline),
-                        action_url: issueRoute,
-                        link: issueRoute,
-                        data: {
-                            kind: 'monthly_magazine',
-                            issueNumber: manifest.issueNumber,
-                            issuePeriod,
-                            slug,
-                            url: issueRoute,
-                            link: issueRoute,
+                    chunk.map((uid) => {
+                        const pushed = releasePushIds.has(uid);
+                        return {
+                            user_id: uid,
+                            type: 'monthly_magazine_published',
+                            title: pushed ? releaseText.title : stripMagazineDashes(`Smarter.Poker Magazine Issue #${manifest.issueNumber} Is Live`),
+                            message: pushed ? releaseText.body : stripMagazineDashes(manifest.coverHeadline),
                             action_url: issueRoute,
-                            _push: 'none',
-                        },
-                        read: false,
-                        is_read: false,
-                    }))
+                            link: issueRoute,
+                            data: {
+                                kind: 'monthly_magazine',
+                                issueNumber: manifest.issueNumber,
+                                issuePeriod,
+                                slug,
+                                url: issueRoute,
+                                link: issueRoute,
+                                action_url: issueRoute,
+                                // Claimed once for this issue: no _push, so the database
+                                // mirror queues the push behind the dispatcher's gate.
+                                ...(pushed ? { release_push_period: issuePeriod } : { _push: 'none' }),
+                            },
+                            read: false,
+                            is_read: false,
+                        };
+                    })
                 );
             }
         } catch {
@@ -1170,6 +1210,25 @@ export default async function handler(req, res) {
             });
         }
 
+        // Release-day phone alert, DRY RUN ONLY: who would get the alert for an
+        // issue and its exact words. Reads only; never claims, never writes a
+        // notification, never pushes, whatever the switch says. Administrator
+        // or scheduler only (an operator test signature is refused above).
+        if (action === 'release_push_dry_run') {
+            if (auth.kind !== 'cron' && auth.kind !== 'admin') {
+                return res.status(403).json({ success: false, error: 'Scheduler Or Administrator Only' });
+            }
+            const period = rawPeriod || currentIssuePeriod();
+            let profQuery = sb.from('profiles').select('id, username, is_horse');
+            if (typeof profQuery.not === 'function') profQuery = profQuery.not('last_active', 'is', null);
+            const { data: profRows } = await profQuery.order('last_active', { ascending: false, nullsFirst: false }).limit(1200);
+            const members = (profRows || [])
+                .filter((p) => isMagazineMemberProfile(p) && !SYNTHETIC_USERNAME_RE.test(String(p.username || '')))
+                .slice(0, 1000);
+            const dry = await dryRunMagazineReleasePush(sb, { issuePeriod: period, slug: period, members });
+            return res.status(200).json({ success: !dry.error, action: 'release_push_dry_run', ...dry, members: members.length });
+        }
+
         // The daily refresh (twice a day): banks the Smarter.Poker features
         // shipped since the last look, then rebuilds this month's in-progress
         // issue as a private `accumulating` draft. It never publishes.
@@ -1181,6 +1240,12 @@ export default async function handler(req, res) {
             // 500, so the missed-update alert (magazineWatchdog) and the
             // dispatcher both see it. A thrown error is recorded the same way.
             const startedMs = Date.now();
+            // Reader favorites (2026-12-23): twice a day, read which features
+            // readers try (aggregate counts only) and keep them in their own run
+            // row, before the rebuild so the draft uses them. Pages read that
+            // row and never the analytics provider. A failed read keeps the
+            // previous numbers until they age out (readerFavorites.mjs).
+            const readerFavorites = await refreshReaderFavorites(sb);
             let refreshed;
             try {
                 refreshed = await runDailyMagazineRefresh(sb, { siteUrl });
@@ -1191,7 +1256,7 @@ export default async function handler(req, res) {
             const failure = dailyRefreshFailure(refreshed);
             const wireClean = Array.isArray(refreshed?.featureWire?.errors) && refreshed.featureWire.errors.length === 0;
             await recordMagazineRun(sb, DAILY_JOB, { failure, startedMs, meta: wireClean ? { feature_wire_ok_at: new Date().toISOString() } : {} });
-            return res.status(failure ? 500 : 200).json({ success: !failure, action: 'daily_refresh', ...refreshed, failure: failure || null, published: false });
+            return res.status(failure ? 500 : 200).json({ success: !failure, action: 'daily_refresh', ...refreshed, readerFavorites, failure: failure || null, published: false });
         }
 
         // The scheduled 1st-of-month release: publishes online only when the
