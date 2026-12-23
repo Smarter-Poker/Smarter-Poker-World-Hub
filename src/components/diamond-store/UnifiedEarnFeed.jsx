@@ -8,6 +8,7 @@ import {
   SURVEY_DISCLOSURE,
   categoryLabel,
   isHostedWallOffer,
+  isOfferwallGgHostedWallUrl,
   isSurveyOffer,
   minutesOf,
   providerVia,
@@ -22,6 +23,7 @@ function frameOfferUrl(raw) {
     const url = new URL(String(raw || ''));
     if (url.protocol === 'http:') url.protocol = 'https:';
     if (url.protocol !== 'https:') return '';
+    if (isOfferwallGgHostedWallUrl(url.toString())) return '';
     return url.toString();
   } catch {
     return '';
@@ -178,7 +180,7 @@ export default function UnifiedEarnFeed() {
   }, [loadMore, offers.length, visibleCount, shown.length]);
 
   function startOffer(offer) {
-    if (isHostedWallOffer(offer)) return;
+    if (isHostedWallOffer(offer) || isOfferwallGgHostedWallUrl(offer?.clickUrl)) return;
     const clickUrl = offer?.clickUrl || '';
     const outbound = offerwallOutboundPath(clickUrl);
     if (outbound) {

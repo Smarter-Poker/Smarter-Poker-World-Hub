@@ -11,6 +11,7 @@ import {
   quickWinOffers,
   pinFeaturedSurvey,
   keepFeedOffer,
+  isOfferwallGgHostedWallUrl,
 } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 
 const ROOT = process.cwd();
@@ -242,6 +243,41 @@ test('AdMantum hosted walls and payment offers stay out of the feed', () => {
     ],
   });
   assert.deepEqual(feed.offers.map((offer) => offer.id), ['video-1']);
+});
+
+test('Offerwall.GG renders as native feed offers and never as the hosted wall', () => {
+  assert.equal(isOfferwallGgHostedWallUrl('https://offerwall.gg/wall/public-key?userId=abc'), true);
+  assert.equal(isOfferwallGgHostedWallUrl('https://offerwall.gg/wall/public-key/click/99?userId=abc'), false);
+  assert.equal(keepFeedOffer({
+    id: 'offerwallgg:wall',
+    provider: 'offerwallgg',
+    title: 'Offerwall.GG Wall',
+    category: 'other',
+    payoutDiamonds: 10,
+    clickUrl: 'https://offerwall.gg/wall/public-key?userId=abc',
+    kind: 'wall',
+  }), false);
+  assert.equal(keepFeedOffer({
+    id: 'offerwallgg:99',
+    provider: 'offerwallgg',
+    title: 'Reach Level 10',
+    category: 'games',
+    payoutDiamonds: 80,
+    clickUrl: 'https://offerwall.gg/wall/public-key/click/99?userId=abc',
+    kind: 'offer',
+  }), true);
+  assert.equal(keepFeedOffer({
+    id: 'ogads:casino',
+    provider: 'ogads',
+    title: 'Casino Deposit Bonus',
+    category: 'games',
+    payoutDiamonds: 200,
+    clickUrl: 'https://example.test/casino',
+    kind: 'offer',
+  }), false);
+  assert.match(COMPONENT, /isOfferwallGgHostedWallUrl/);
+  assert.doesNotMatch(COMPONENT, /Offer Wall/);
+  assert.doesNotMatch(STORE, /OfferwallEarnPanel/);
 });
 
 test('feed copy uses Diamonds and avoids emoji and forbidden text colors', () => {

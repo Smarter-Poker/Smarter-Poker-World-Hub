@@ -61,6 +61,8 @@ export function isSurveyOffer(offer) {
 const FEATURED_SURVEY_TITLE = /smarter\.?poker\s+player\s+survey/i;
 const HOSTED_WALL_HOST = /(^|\.)(admantum\.com|offerwall\.gg|rewardtym\.online)$/i;
 const PAYMENT_REQUIRED = /\b(credit\s*card|deposit|purchase|buy\s+now|subscribe|subscription|paid\s+trial|payment\s+required|requires?\s+payment|wager|loan|insurance\s+quote)\b/i;
+const GAMBLING_TEXT = /\b(gambling|casino|sportsbook|slot\s*machine|slots?\b|poker\s*room|real[\s-]?money|betting|wager)\b/i;
+const THIRD_PARTY_AD_TEXT = /\b(banner\s*ad|display\s*ad|third[\s-]?party\s*ad|interstitial\s*ad|pop[\s-]?under)\b/i;
 
 export function isFeaturedPlayerSurvey(offer) {
   if (!offer || typeof offer !== 'object') return false;
@@ -70,22 +72,46 @@ export function isFeaturedPlayerSurvey(offer) {
   return FEATURED_SURVEY_TITLE.test(String(offer.title || ''));
 }
 
+export function isOfferwallGgHostedWallUrl(raw) {
+  try {
+    const url = new URL(String(raw || ''));
+    if (!/(^|\.)offerwall\.gg$/i.test(url.hostname)) return false;
+    return /^\/wall\/[^/]+\/?$/i.test(url.pathname);
+  } catch {
+    return false;
+  }
+}
+
 export function isHostedWallOffer(offer) {
   if (!offer || typeof offer !== 'object') return false;
   const provider = String(offer.provider || '').trim().toLowerCase();
   if (offer.kind === 'wall' && (provider === 'admantum' || provider === 'offerwallgg' || provider === 'rewardtym')) {
     return true;
   }
+  if (isOfferwallGgHostedWallUrl(offer.clickUrl)) return true;
   try {
-    const host = new URL(String(offer.clickUrl || '')).hostname.toLowerCase();
+    const url = new URL(String(offer.clickUrl || ''));
+    const host = url.hostname.toLowerCase();
     if (HOSTED_WALL_HOST.test(host) && offer.kind === 'wall') return true;
-    if (provider === 'admantum' && /(^|\.)admantum\.com$/i.test(host) && /\/offers\/?$/i.test(new URL(String(offer.clickUrl || '')).pathname)) {
+    if (provider === 'admantum' && /(^|\.)admantum\.com$/i.test(host) && /\/offers\/?$/i.test(url.pathname)) {
       return true;
     }
   } catch {
     return false;
   }
   return false;
+}
+
+export function offerText(offer) {
+  return `${offer?.title || ''} ${offer?.description || ''} ${offer?.category || ''}`;
+}
+
+export function isGamblingOffer(offer) {
+  return GAMBLING_TEXT.test(offerText(offer));
+}
+
+export function isThirdPartyAdOffer(offer) {
+  return THIRD_PARTY_AD_TEXT.test(offerText(offer));
 }
 
 export function offerRequiresPayment(offer) {
@@ -99,6 +125,8 @@ export function keepFeedOffer(offer) {
   if (isFeaturedPlayerSurvey(offer)) return true;
   if (isHostedWallOffer(offer)) return false;
   if (offerRequiresPayment(offer)) return false;
+  if (isGamblingOffer(offer)) return false;
+  if (isThirdPartyAdOffer(offer)) return false;
   return true;
 }
 
