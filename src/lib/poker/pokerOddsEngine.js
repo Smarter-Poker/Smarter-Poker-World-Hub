@@ -208,9 +208,27 @@ function bestRazzHand(cards) {
 
 // ─── Monte Carlo Simulation ─────────────────────────────────────
 
-function shuffle(arr) {
+/**
+ * The deals for a spot come from the spot itself, so the same cards always give
+ * the same estimate. A shared link used to reopen on a slightly different
+ * percentage from the one that was shared (2026-12-23).
+ */
+function dealsFor(game, hands, board, dead) {
+    let hash = 0x811c9dc5;
+    const text = JSON.stringify([game, ...[...hands, board, dead].map(cards => cards.map(c => c.id))]);
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+    // mulberry32
+    return () => {
+        hash = (hash + 0x6d2b79f5) | 0;
+        let t = Math.imul(hash ^ (hash >>> 15), 1 | hash);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function shuffle(arr, random) {
     for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(random() * (i + 1));
         [arr[i], arr[j]] = [arr[j], arr[i]];
     }
     return arr;
@@ -248,6 +266,7 @@ export function calculateEquity({ game = 'nlhe', hands = [], board = [], dead = 
     const exact = draws <= 1 || (config.hasBoard && boardNeeded === 2);
     const runouts = exact ? combinations(remaining, draws) : null;
     const total = exact ? runouts.length : iterations;
+    const random = exact ? null : dealsFor(game, hands, board, dead);
     const results = hands.map(() => ({ wins: 0, ties: 0, total, equity: 0, exact }));
     // Rank multisets share a score regardless of suit except for flushes.
     const cache = new Map();
@@ -266,7 +285,7 @@ export function calculateEquity({ game = 'nlhe', hands = [], board = [], dead = 
     const holePairs = game.startsWith('plo') ? hands.map(h => combinations(h, 2)) : null;
     const sevenIndices = combinations([0,1,2,3,4,5,6], 5);
     for (let i = 0; i < total; i++) {
-        const deal = exact ? runouts[i] : shuffle(remaining);
+        const deal = exact ? runouts[i] : shuffle(remaining, random);
         let idx = 0;
         // Deal remaining board cards
         const simBoard = [...board];
