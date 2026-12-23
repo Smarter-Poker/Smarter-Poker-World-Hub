@@ -1,0 +1,27 @@
+name: WIP Composer Probe
+on:
+  push:
+    branches: ['wip/composer-webkit-probe-20261222']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps webkit
+      - run: node scripts/patch-next.js && node scripts/copy-reader-assets.mjs && node node_modules/next/dist/bin/next build --webpack > build.log 2>&1 || (tail -40 build.log; exit 1)
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          PWA_ENABLED: '1'
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
+          SUPABASE_SERVICE_ROLE_KEY: placeholder
+      - run: node scripts/wip-composer-probe.cjs
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: placeholder
