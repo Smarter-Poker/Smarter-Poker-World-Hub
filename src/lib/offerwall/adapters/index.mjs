@@ -1,14 +1,17 @@
 /**
- * Stub offer-feed registry.
+ * Offer-feed registry.
  *
- * This PR ships the contract only. Provider adapters land later as one file
- * each under this folder; import them here and push onto OFFERWALL_ADAPTERS.
- * The Earn Diamonds UI does not change when a partner is added.
+ * Adapter PRs add one file each under this folder and do not edit this
+ * module. ensureOfferwallAdaptersLoaded() registers every adapter file that
+ * is present. A missing file is skipped. Nothing here invents offers.
  *
  * Existing wall postbacks stay in ../providers.mjs. Do not invent a second
  * offerwall home.
  */
 
+import { existsSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   adapterEnabled,
   dropUnpaidOffers,
@@ -17,13 +20,43 @@ import {
   normalizeOffer,
 } from './contract.mjs';
 
+const ADAPTER_DIR = dirname(fileURLToPath(import.meta.url));
+const SKIP_FILES = new Set(['index.mjs', 'contract.mjs', 'shared.mjs']);
+
+/**
+ * Named load paths for partner adapters. A path is imported only when that
+ * file exists. Adapter PRs land the file; this list is the registration door.
+ */
+export const ADAPTER_LOAD_PATHS = Object.freeze([
+  'offerwallgg.mjs',
+  'rewardtym.mjs',
+  'admantum.mjs',
+  'ogads.mjs',
+  'rapidoreach.mjs',
+  'bitlabs.mjs',
+  'ayet.mjs',
+  'cpx.mjs',
+  'theoremreach.mjs',
+  'adgem.mjs',
+  'lootably.mjs',
+  'torox.mjs',
+  'adgate.mjs',
+  'revu.mjs',
+  'monlix.mjs',
+  'inbrain.mjs',
+  'timewall.mjs',
+  'primesurveys.mjs',
+  'tapresearch.mjs',
+]);
+
 /** @type {import('./contract.mjs').OfferwallAdapter[]} */
 export const OFFERWALL_ADAPTERS = [];
 
+let loadPromise = null;
+
 /**
  * Register an adapter if it implements the contract and is not already listed.
- * Later adapter modules call this, or the owning thread appends to the array
- * in one place. Duplicate ids are refused.
+ * Duplicate ids are refused.
  *
  * @param {import('./contract.mjs').OfferwallAdapter} adapter
  * @returns {boolean}
@@ -33,6 +66,67 @@ export function registerOfferwallAdapter(adapter) {
   if (OFFERWALL_ADAPTERS.some((item) => item.id === adapter.id)) return false;
   OFFERWALL_ADAPTERS.push(adapter);
   return true;
+}
+
+function adapterFromModule(mod) {
+  if (!mod || typeof mod !== 'object') return null;
+  if (isOfferwallAdapter(mod.default)) return mod.default;
+  if (isOfferwallAdapter(mod.adapter)) return mod.adapter;
+  if (isOfferwallAdapter(mod.offerwallAdapter)) return mod.offerwallAdapter;
+  if (isOfferwallAdapter(mod)) return mod;
+  return null;
+}
+
+function discoveredAdapterFiles() {
+  const names = new Set(ADAPTER_LOAD_PATHS);
+  try {
+    for (const file of readdirSync(ADAPTER_DIR)) {
+      if (!file.endsWith('.mjs') || SKIP_FILES.has(file)) continue;
+      names.add(file);
+    }
+  } catch {
+    // Directory listing can fail in a bundled runtime. Named paths still load.
+  }
+  return [...names];
+}
+
+async function importAdapterFile(fileName) {
+  const abs = join(ADAPTER_DIR, fileName);
+  if (!existsSync(abs)) return null;
+  try {
+    return await import(pathToFileURL(abs).href);
+  } catch (first) {
+    try {
+      return await import(`./${fileName}`);
+    } catch (second) {
+      console.warn('[offerwall] adapter file failed to load', fileName, second?.message || first?.message);
+      return null;
+    }
+  }
+}
+
+async function loadAdapterFiles() {
+  for (const fileName of discoveredAdapterFiles()) {
+    if (SKIP_FILES.has(fileName) || !fileName.endsWith('.mjs')) continue;
+    const mod = await importAdapterFile(fileName);
+    const adapter = adapterFromModule(mod);
+    if (adapter) registerOfferwallAdapter(adapter);
+  }
+  return OFFERWALL_ADAPTERS;
+}
+
+/**
+ * Load adapter files that exist on disk and register each valid adapter.
+ * Safe to call more than once. Missing files are skipped.
+ */
+export async function ensureOfferwallAdaptersLoaded() {
+  if (!loadPromise) loadPromise = loadAdapterFiles();
+  return loadPromise;
+}
+
+/** Test helper: forget the load cache so a newly written adapter file can register. */
+export function resetOfferwallAdapterLoadForTests() {
+  loadPromise = null;
 }
 
 /**
@@ -58,6 +152,7 @@ export function getOfferwallAdapter(id) {
  * @returns {Promise<{ offers: import('./contract.mjs').NormalizedOffer[], failures: { provider: string, error: string }[] }>}
  */
 export async function loadRegisteredOffers(ctx) {
+  await ensureOfferwallAdaptersLoaded();
   const env = ctx?.env || process.env;
   const adapters = enabledOfferwallAdapters(env);
   const failures = [];
