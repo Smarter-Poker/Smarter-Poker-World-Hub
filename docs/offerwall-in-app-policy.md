@@ -1,10 +1,10 @@
 # Offerwall in-app policy
 
-Every offer type stays enabled: surveys, video, games, downloads, installs, sign-ups, purchases, and trials. Provider dashboards are not asked to turn any of those types off.
+Earn Diamonds shows a curated native list. Offers that require a purchase, deposit, wager, credit card, loan, insurance quote, or paid trial stay out of that list. Hosted iframes stay off until a provider can filter categories server-side.
 
-The in-app navigation guard is the only enforcement.
+The in-app navigation guard still applies to every offer click.
 
-- Anything the provider runs may run inside the offerwall iframe on `/hub/smarter-rewards`.
+- A native offer click may open an in-app frame. Hosted partner walls stay hidden until they can be filtered.
 - External navigation is allowed only to the app stores, and only for a credited app install: `apps.apple.com`, `itunes.apple.com`, `play.google.com`, `market://`, and `itms-apps://`.
 - Every other external link or redirect is blocked and the player is sent back to the wall.
 
