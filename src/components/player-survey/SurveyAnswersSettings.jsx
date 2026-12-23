@@ -43,7 +43,7 @@ export default function SurveyAnswersSettings() {
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <h3 style={{ margin: 0 }}>Player Survey Answers</h3>
-      <p style={{ color: '#bdd0e2' }}>These answers stay on your profile. We never sell them. Editing does not pay Diamonds again.</p>
+      <p style={{ color: '#bdd0e2' }}>These Answers Stay On Your Profile. We Never Sell Them. Editing Does Not Pay Diamonds Again.</p>
       {questions.map((question) => (
         <label key={question.id} style={{ display: 'grid', gap: 4 }}>
           <span>{question.prompt}</span>

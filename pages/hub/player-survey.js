@@ -8,7 +8,7 @@ export default function PlayerSurveyPage() {
   return (
     <>
       <SEOHead
-        title="Smarter.poker Player Survey"
+        title="Smarter.Poker Player Survey"
         description="A 5 Minute Player Survey Saved To Your Profile. We Never Sell This Data."
         canonical="/hub/player-survey"
       />

@@ -14,7 +14,7 @@ test('Earn Diamonds panel shows the featured survey card', () => {
 test('privacy policy says survey answers are saved and never sold', () => {
   const terms = read('pages/terms.js');
   assert.match(terms, /Player Survey/);
-  assert.match(terms, /We never sell this data/);
+  assert.match(terms, /We Never Sell This Data/);
 });
 
 test('settings can view survey answers', () => {

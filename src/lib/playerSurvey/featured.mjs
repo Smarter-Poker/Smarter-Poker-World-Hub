@@ -12,7 +12,7 @@ export function featuredSurveyOffer({ userId, completed = false } = {}) {
   return {
     id: SURVEY_FEATURED_ID,
     provider: SURVEY_PROVIDER,
-    title: 'Smarter.poker Player Survey',
+    title: 'Smarter.Poker Player Survey',
     description: 'About 5 Minutes. Saved To Your Profile. We Never Sell This Data.',
     image: '',
     category: 'surveys',

@@ -158,15 +158,15 @@ export default function PlayerSurveyApp() {
     return (
       <main style={wrap} data-survey-screen="consent">
         <section style={card}>
-          <h1 style={{ margin: 0 }}>Smarter.poker Player Survey</h1>
+          <h1 style={{ margin: 0 }}>Smarter.Poker Player Survey</h1>
           <p style={{ color: '#bdd0e2', margin: 0 }}>
-            This survey takes about 5 minutes. We save your answers to your profile to personalize offers, suggested micro tasks, and product decisions. We never sell this data.
+            This Survey Takes About 5 Minutes. We Save Your Answers To Your Profile To Personalize Offers, Suggested Micro Tasks, And Product Decisions. We Never Sell This Data.
           </p>
           <p style={{ color: '#bdd0e2', margin: 0 }}>
-            We ask about demographics, devices, interests, spending ranges, and your poker play. We do not ask for Social Security numbers, government ID, bank or card numbers, exact income, health, biometrics, sexual orientation, religion, political party, or criminal history.
+            We Ask About Demographics, Devices, Interests, Spending Ranges, And Your Poker Play. We Do Not Ask For Social Security Numbers, Government ID, Bank Or Card Numbers, Exact Income, Health, Biometrics, Sexual Orientation, Religion, Political Party, Or Criminal History.
           </p>
           <p style={{ color: '#bdd0e2', margin: 0 }}>
-            Completing a quality response pays 1,000 Diamonds once. Diamonds are play money with no cash value. You can view and edit your answers later in Settings.
+            Completing A Quality Response Pays 1,000 Diamonds Once. Diamonds Are Play Money With No Cash Value. You Can View And Edit Your Answers Later In Settings.
           </p>
           <p style={{ margin: 0 }}>
             <a href="/privacy" style={{ color: '#86daff' }}>Read The Privacy Policy</a>
@@ -206,7 +206,7 @@ export default function PlayerSurveyApp() {
           <div>
             <strong>Refer A Friend, Get 10 Chips</strong>
             <p style={{ color: '#bdd0e2' }}>
-              Chips pay after your friend verifies phone and email and joins the Kings Club. One reward per friend. Self referrals do not pay.
+              Chips Pay After Your Friend Verifies Phone And Email And Joins The Kings Club. One Reward Per Friend. Self Referrals Do Not Pay.
             </p>
             {invite && <p>Your Invite Code: {invite}</p>}
             <a href="/hub/settings?section=privacy" style={{ color: '#86daff' }}>Open Invite And Survey Answers In Settings</a>
@@ -224,7 +224,7 @@ export default function PlayerSurveyApp() {
           <div style={{ width: `${progress}%`, height: 8, background: '#1981ec', borderRadius: 8 }} />
         </div>
         <h1 style={{ margin: 0, fontSize: 22 }}>{question?.prompt}</h1>
-        {question?.optional && <p style={{ color: '#bdd0e2', margin: 0 }}>Optional. You may choose Prefer Not To Say.</p>}
+        {question?.optional && <p style={{ color: '#bdd0e2', margin: 0 }}>Optional. You May Choose Prefer Not To Say.</p>}
 
         {question?.type === 'single' && (question.options || []).map((option) => (
           <button key={option.id} type="button" style={draft === option.id ? chipOn : chip} onClick={() => setDraft(option.id)}>
