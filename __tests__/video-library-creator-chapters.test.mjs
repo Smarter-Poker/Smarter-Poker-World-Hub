@@ -137,8 +137,10 @@ test('the quiz offers the creator chapters as pause points, labelled as theirs',
 
 test('the watch page reads the creator chapters once, server side, through the validating reader', () => {
     const page = read('pages/hub/video-library/watch/[videoId]/[[...slug]].js');
-    assert.equal(page.match(/from\('video_enrichment_records'\)/g)?.length, 1);
-    assert.match(page, /creatorChapters\(chaptersResult\.data\?\.chapters, durationSeconds\(video\.duration\)\)/);
+    assert.equal(page.match(/from\('video_enrichment_records'\)/g), null);
+    assert.equal(page.match(/from\('video_library_videos'\)/g)?.length, 1);
+    assert.match(page, /\.select\('video_enrichment_records\(chapters\)'\)/);
+    assert.match(page, /creatorChapters\(rawChapters, durationSeconds\(video\.duration\)\)/);
     assert.match(page, /chaptersResult\.error \? \[\]/, 'a failed read shows no chapters rather than failing the page');
     assert.match(page, /chapters=\{chapters\}/);
 });

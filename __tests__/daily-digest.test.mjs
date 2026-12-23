@@ -1710,3 +1710,167 @@ test('Daily Update shows true $1 promo VIP revenue and VIP Signups / Renewals br
     const legacy = vipSignupsRenewalsRow({ sales: { vip_new: { count: 1, usd: 20 } } });
     assert.deepEqual(legacy, ['VIP Signups / Renewals', '1 / n/a', '1 signup ($20.00), auto-renewals not recorded for this day']);
 });
+
+test('chicagoDayUnixRange handles CST, CDT, spring-forward (23h) and fall-back (25h) accurately', async () => {
+    const { chicagoDayUnixRange } = await import('../src/lib/dailyDigest/delivery.mjs');
+    // CST winter day: 2026-12-21 00:00 CST = 06:00Z, 24h
+    const cst = chicagoDayUnixRange('2026-12-21');
+    assert.equal(cst.start, Date.UTC(2026, 11, 21, 6, 0, 0) / 1000);
+    assert.equal(cst.end - cst.start, 86400);
+    // CDT summer day: 2026-07-15 00:00 CDT = 05:00Z, 24h
+    const cdt = chicagoDayUnixRange('2026-07-15');
+    assert.equal(cdt.start, Date.UTC(2026, 6, 15, 5, 0, 0) / 1000);
+    assert.equal(cdt.end - cdt.start, 86400);
+    // Spring forward: 2026-03-08 (23 hours)
+    const spring = chicagoDayUnixRange('2026-03-08');
+    assert.equal(spring.end - spring.start, 23 * 3600);
+    // Fall back: 2026-11-01 (25 hours)
+    const fall = chicagoDayUnixRange('2026-11-01');
+    assert.equal(fall.end - fall.start, 25 * 3600);
+    assert.equal(chicagoDayUnixRange('bad-date'), null);
+});
+
+test('stripeDailySummary computes gross, fees, refunds, net settled and handles failures gracefully', async () => {
+    const { stripeDailySummary } = await import('../src/lib/dailyDigest/delivery.mjs');
+    const { addStripeReconciliationAttention } = await import('../src/lib/dailyDigest/assemble.mjs');
+
+    // Missing key returns null cleanly
+    const prevKey = process.env.STRIPE_SECRET_KEY;
+    delete process.env.STRIPE_SECRET_KEY;
+    try {
+        assert.equal(await stripeDailySummary('2026-12-21'), null);
+    } finally {
+        if (prevKey !== undefined) process.env.STRIPE_SECRET_KEY = prevKey;
+    }
+
+    // Happy path with charges, refunds, and Stripe fees
+    const mockFetch = async () => Response.json({
+        has_more: false,
+        data: [
+            { id: 'txn_1', type: 'charge', amount: 100, fee: 33 },
+            { id: 'txn_2', type: 'charge', amount: 2000, fee: 88 },
+            { id: 'txn_3', type: 'refund', amount: -100, fee: 0 },
+        ],
+    });
+    const ok = await stripeDailySummary('2026-12-21', { fetchImpl: mockFetch, apiKey: 'sk_test_fixture' });
+    assert.equal(ok.gross_usd, 21);
+    assert.equal(ok.refunds_usd, 1);
+    assert.equal(ok.fees_usd, 1.21);
+    assert.equal(ok.net_usd, 18.79);
+    assert.equal(ok.charge_count, 2);
+    assert.equal(ok.refund_count, 1);
+    assert.equal(ok.truncated, false);
+
+    // Reconciliation: matching revenue raises nothing; >= $1.00 mismatch raises warning
+    const dMatch = fixture({ attention: [], metrics: { ...fixture().metrics, sales: { ...fixture().metrics.sales, revenue_usd: 21 } } });
+    addStripeReconciliationAttention(dMatch, ok);
+    assert.equal(dMatch.attention.length, 0);
+
+    const dDrift = fixture({ attention: [], metrics: { ...fixture().metrics, sales: { ...fixture().metrics.sales, revenue_usd: 4 } } });
+    addStripeReconciliationAttention(dDrift, ok);
+    assert.equal(dDrift.attention.length, 1);
+    assert.equal(dDrift.attention[0].rule, 'stripe_revenue_mismatch');
+    assert.match(dDrift.attention[0].title, /\$21\.00.*\$4\.00.*\$17\.00/);
+
+    // HTTP error and truncated responses never crash or raise false mismatch alerts
+    const errRes = await stripeDailySummary('2026-12-21', { fetchImpl: async () => new Response('err', { status: 500 }), apiKey: 'sk_test_fixture' });
+    assert.match(errRes.error, /Stripe HTTP 500/);
+    const dErr = fixture({ attention: [] });
+    addStripeReconciliationAttention(dErr, errRes);
+    assert.equal(dErr.attention.length, 0);
+    addStripeReconciliationAttention(dErr, { ...ok, truncated: true });
+    assert.equal(dErr.attention.length, 0);
+});
+
+test('VIP & revenue hardening suite renders Weekly/Monthly VIP rollups, MRR, Renewal Watch, net refunds, Stripe fees, promo human/horse split, and stays under Gmail clip limit with email/online/text parity', async () => {
+    const { dailyUpdateRows, weeklyUpdateRows, monthlyUpdateRows, promoChipsRows } = await import('../src/lib/dailyDigest/render.mjs');
+    const rich = fixture({
+        stripe_summary: { gross_usd: 162, refunds_usd: 1, fees_usd: 5.12, net_usd: 155.88, charge_count: 5, refund_count: 1, truncated: false },
+        week: {
+            from: '2026-12-15', to: '2026-12-21', revenue_usd: 113, cash_rake: 200000, tournament_rake: 80000,
+            rakeback_paid: 50000, signups: 60, vip_new_count: 13, vip_new_usd: 13, vip_renewals_count: 2, vip_renewals_usd: 40,
+            hands: 100000, diamonds_given: 5000, diamonds_taken: 1000, minted: 0, burned: 0,
+        },
+        mtd: {
+            days: 21, revenue_usd: 115, projected_revenue_usd: 169.76, cash_rake: 400000, tournament_rake: 200000,
+            projected_rake: 900000, signups: 180, vip_new_count: 15, vip_new_usd: 15, vip_renewals_count: 3, vip_renewals_usd: 60,
+            horse_net_bb: -100,
+        },
+        promo_chips: {
+            total: 97682.6, sends: 1003, recipients: 1003, agent_total: 75, automated_total: 97607.6,
+            agents: [{ agent: 'kingfish', total: 75, sends: 3, players: 3, recipients: [
+                { player: 'Alice', horse: false, amount: 25, sends: 1 },
+                { player: 'Bob', horse: false, amount: 50, sends: 2 },
+            ] }],
+            systems: [{ system: 'Midway Weekly Promo Distribution', total: 97607.6, sends: 1000, players: 1000, horses: 1000, recipients: [
+                { player: 'horse1', horse: true, amount: 97607.6, sends: 1000 },
+            ] }],
+        },
+        metrics: {
+            ...fixture().metrics,
+            sales: {
+                revenue_usd: 162,
+                diamond_packages: { count: 1, usd: 100 },
+                vip_new: { count: 2, usd: 2, promo_count: 2, comeback_count: 0 },
+                vip_test_excluded: 1,
+                vip_renewals: { count: 2, usd: 40, rewards_pending: 1, rewards_failed: 0 },
+                vip_renewal_rewards_open: { pending: 1, failed: 0 },
+                vip_past_due: 1,
+                vip_payment_failed_events: 2,
+                vip_active_breakdown: { card: 20, card_canceling: 1, lifetime: 19, other: 57, mrr_usd: 380 },
+                vip_upcoming_7d: { renewing_count: 5, renewing_usd: 100, canceling_count: 1 },
+                vip_promo_conversion: { matured: 10, converted: 7, canceled: 2, rate: 0.7 },
+                commander_subscriptions: { count: 1, usd: 20 },
+                vip_lifetime: { count: 0, usd: 0 },
+                merch: { count: 0, usd: 0 },
+                vip_cancelled: 1,
+                refunds_usd: 1,
+                disputes: 0,
+            },
+        },
+    });
+
+    const daily = Object.fromEntries(dailyUpdateRows(rich, { email: true }).map((r) => [r[0], r]));
+    assert.match(daily.Revenue[2], /Commander \$20\.00/);
+    assert.match(daily.Revenue[2], /after \$1\.00 refunds \(net \$161\.00\)/);
+    assert.match(daily.Revenue[2], /Stripe fees \$5\.12, net settled \$155\.88/);
+    assert.equal(daily['VIP Signups / Renewals'][1], '2 / 2');
+    assert.match(daily['VIP Signups / Renewals'][2], /1 reward pending/);
+    assert.match(daily['VIP Signups / Renewals'][2], /1 cancel/);
+    assert.match(daily['VIP Signups / Renewals'][2], /20 card \(\$380\.00\/mo MRR\), 19 lifetime, 57 diamond\/comp/);
+    assert.match(daily['VIP Signups / Renewals'][2], /1 test excluded/);
+    assert.ok(daily['VIP Renewal Watch']);
+    assert.match(daily['VIP Renewal Watch'][1], /5 Due 7d \(\$100\.00\) · 1 Past-Due \/ 2 Failed/);
+    assert.match(daily['VIP Renewal Watch'][2], /7 of 10 renewed \(70%\)/);
+
+    const promo = Object.fromEntries(promoChipsRows(rich, { email: true }).map((r) => [r[0], r]));
+    assert.equal(promo['- Real Players / Horses'][1], '75 / 97,607.6');
+
+    const weekly = Object.fromEntries(weeklyUpdateRows(rich).map((r) => [r[0], r]));
+    assert.deepEqual(weekly['VIP Signups / Renewals'], ['VIP Signups / Renewals', '13 / 2', '13 signups ($13.00), 2 auto-renewals ($40.00)']);
+
+    const monthly = Object.fromEntries(monthlyUpdateRows(rich).map((r) => [r[0], r]));
+    assert.deepEqual(monthly['VIP Signups / Renewals'], ['VIP Signups / Renewals', '15 / 3', '15 signups ($15.00), 3 auto-renewals ($60.00)']);
+
+    // Email vs Online vs Plain-Text parity and Gmail 102 KB clipping guard
+    const emailHtml = buildHtml(rich, { email: true });
+    const onlineHtml = buildHtml(rich, { email: false });
+    const plain = buildText(rich);
+    for (const token of [
+        'VIP Signups / Renewals',
+        'VIP Renewal Watch',
+        'Commander Subscriptions',
+        'Estimated Active VIP MRR',
+        'Upcoming 7d VIP Renewals',
+        '$1 Promo To $20 Renewal Rate',
+        'VIP Past-Due / Payment Failed',
+        'VIP Renewal Rewards Pending / Failed',
+        '- Real Players / Horses',
+    ]) {
+        assert.ok(emailHtml.includes(token), `email HTML missing ${token}`);
+        assert.ok(onlineHtml.includes(token), `online HTML missing ${token}`);
+        assert.ok(plain.includes(token), `plain text missing ${token}`);
+    }
+    assert.ok(!emailHtml.includes('—'), 'no em dashes in email HTML');
+    assert.ok(Buffer.byteLength(emailHtml) < 102000, `email bytes ${Buffer.byteLength(emailHtml)} must stay under Gmail 102KB clip limit`);
+});

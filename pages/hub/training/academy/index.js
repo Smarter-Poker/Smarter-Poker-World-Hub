@@ -41,6 +41,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 import SEOHead from '../../../../src/components/seo/SEOHead';
+import PageOneGaps from '../../../../src/components/seo/PageOneGaps';
+import pageOneGaps from '../../../../src/content/seo/pageOneGaps/poker-academy.mjs';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
 import AvatarContext from '../../../../src/contexts/AvatarContext';
@@ -2517,6 +2519,7 @@ function AcademyForReader({
             <AcademyVideoLibrarySection courseOrder={courseOrder} />
           </AcademyWidgetErrorBoundary>
           )}
+          <PageOneGaps entry={pageOneGaps} />
         </main>
       </HubPageShell>
 

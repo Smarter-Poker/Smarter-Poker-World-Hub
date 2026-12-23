@@ -152,6 +152,12 @@ output{position:absolute;display:grid;place-items:center;font-variant-numeric:ta
       counted = true;
       try {
         if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1') return;
+        // Automated checks and the team are not new players. Same rule as
+        // isNotAPlayer in src/lib/hub/navigationCounts.mjs.
+        if (navigator.webdriver === true) return;
+        let email = '';
+        try { email = JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.user?.email || ''; } catch { /* signed out */ }
+        if (/(\.invalid|\.local|\.test|@hydra\.bot|@example\.(com|org|net)|@([a-z0-9-]+\.)*(smarter\.poker|pepnationlab\.com|bekavactrading\.com))$/i.test(email)) return;
         const target = line.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase());
         navigator.sendBeacon('/api/hub/navigation', new Blob([JSON.stringify({ kind: 'tour', target, source: how })], { type: 'application/json' }));
       } catch {

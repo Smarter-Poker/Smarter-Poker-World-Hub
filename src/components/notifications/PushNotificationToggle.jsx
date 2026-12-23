@@ -65,7 +65,7 @@ function DevicePreferences({
     const [testing, setTesting] = useState(false);
     const [prefs, setPrefs] = useState({});
     const [muteAll, setMuteAll] = useState(false);
-    const [quietHours, setQuietHours] = useState({ start: null, end: null, tz: null });
+    const [quietHours, setQuietHours] = useState({ start: null, end: null, tz: null, isDefault: true });
     const [deviceVersion, setDeviceVersion] = useState(0);
     const [dailyCap, setDailyCap] = useState(0);
     const [joinChannels, setJoinChannels] = useState(null);
@@ -301,8 +301,10 @@ function DevicePreferences({
             const res = await authFetch('/api/notifications/push-types', {
                 method: 'PATCH',
                 body: JSON.stringify({
-                    quiet_hours_start: next.start,
-                    quiet_hours_end: next.end,
+                    // null keeps the default; saving 22 to 8 would turn it
+                    // into the player's own, stricter window.
+                    quiet_hours_start: next.isDefault ? null : next.start,
+                    quiet_hours_end: next.isDefault ? null : next.end,
                     // Always send the zone alongside the window, otherwise a
                     // window saved on a phone in Chicago would be evaluated in
                     // UTC and fire at the wrong time.
@@ -341,7 +343,7 @@ function DevicePreferences({
         const twelve = h % 12 === 0 ? 12 : h % 12;
         return `${twelve}:00 ${am ? 'AM' : 'PM'}`;
     };
-    const quietOn = quietHours.start !== null && quietHours.end !== null;
+    const quietOn = quietHours.start !== null && quietHours.end !== null && quietHours.start !== quietHours.end;
 
     const blocked = permission === 'denied';
     const needsIosInstall = !supported && isIos() && !isIosStandalonePwa();
@@ -459,15 +461,16 @@ function DevicePreferences({
                             <div>
                                 <h4 className="text-sm font-semibold">Quiet Hours</h4>
                                 <p className="text-xs text-gray-400">
-                                    Hold Non-Urgent Alerts Overnight. Calls, Open Seats And Tournament
-                                    Starts Still Come Through.
+                                    {quietHours.isDefault
+                                        ? 'On For Everyone Overnight. Bonuses, Likes And Other Non-Urgent Alerts Wait In Your Bell. Messages, Calls, Seats, Tournaments And Cashier Still Come Through. Pick Your Own Hours To Hold More.'
+                                        : 'Hold Non-Urgent Alerts Overnight. Calls, Open Seats And Tournament Starts Still Come Through.'}
                                 </p>
                             </div>
                             <Switch
                                 checked={quietOn}
                                 onChange={(next) => saveQuietHours(next
-                                    ? { start: 22, end: 8, tz: quietHours.tz }
-                                    : { start: null, end: null, tz: quietHours.tz })}
+                                    ? { start: 22, end: 8, tz: quietHours.tz, isDefault: true }
+                                    : { start: 0, end: 0, tz: quietHours.tz, isDefault: false })}
                                 label="Enable quiet hours"
                             />
                         </div>
@@ -489,7 +492,7 @@ function DevicePreferences({
                                     From
                                     <select
                                         value={quietHours.start ?? 22}
-                                        onChange={(e) => saveQuietHours({ ...quietHours, start: Number(e.target.value) })}
+                                        onChange={(e) => saveQuietHours({ ...quietHours, start: Number(e.target.value), isDefault: false })}
                                         className="ml-2 rounded-md border border-white/10 bg-[#0B1120] px-2 py-1 text-sm text-white"
                                     >
                                         {Array.from({ length: 24 }, (_, h) => (
@@ -501,7 +504,7 @@ function DevicePreferences({
                                     Until
                                     <select
                                         value={quietHours.end ?? 8}
-                                        onChange={(e) => saveQuietHours({ ...quietHours, end: Number(e.target.value) })}
+                                        onChange={(e) => saveQuietHours({ ...quietHours, end: Number(e.target.value), isDefault: false })}
                                         className="ml-2 rounded-md border border-white/10 bg-[#0B1120] px-2 py-1 text-sm text-white"
                                     >
                                         {Array.from({ length: 24 }, (_, h) => (

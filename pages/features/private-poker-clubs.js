@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/private-poker-clubs.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -15,7 +16,7 @@ function PrivatePokerClubsFeaturePage() {
       description: 'Connect Independent Poker Clubs Into Shared Liquidity Unions With Unified Player Tables And Multi-Club MTTs.',
     },
     {
-      title: 'FaceTime Video Table Rooms',
+      title: 'Live Video Table Rooms',
       description: 'Embedded Multi-Peer WebRTC Video And Audio Calling Directly Surrounding The Live Felt With Spatial Clarity.',
     },
     {
@@ -38,7 +39,7 @@ function PrivatePokerClubsFeaturePage() {
     rows: [
       ['Platform Cost', '100% Free Cloud Software', 'Costly Diamond Purchases', 'Costly Diamond Purchases'],
       ['No App Download Needed', '100% In Any Web Browser', 'Native App Required', 'Native App Required'],
-      ['Table Video Calls', 'Built-In FaceTime WebRTC', 'None', 'None'],
+      ['Table Video Calls', 'Built-In WebRTC Video', 'None', 'None'],
       ['Rakeback Audit Logs', 'Real-Time Hierarchical Ledger', 'Manual Spreadsheets', 'Manual Spreadsheets'],
       ['Integrated AI Coach', 'Free Jarvis AI Hand Review', 'None', 'None'],
       ['Platform Availability', 'Web, iPhone, iPad, Android, PC', 'Mobile App Only', 'Mobile App Only'],
@@ -58,7 +59,7 @@ function PrivatePokerClubsFeaturePage() {
     },
     {
       step: '3',
-      title: 'Host Games With Live FaceTime Felt',
+      title: 'Host Games With Live Video Felt',
       description: 'Deal Custom Games With Built-In Video Chat, Anti-Collusion Protections, And Instant Hand History Links.',
     },
   ];
@@ -82,8 +83,9 @@ function PrivatePokerClubsFeaturePage() {
     <FeatureLanderLayout
       title="Private Poker Clubs and Union Hosting"
       metaTitle="Private Poker Clubs and Union Hosting | Smarter.Poker"
-      description="Host Private Poker Clubs, Multi-Club Unions, Ring Games, And Tournaments With Built-In Rakeback, Hierarchical Cashiers, And FaceTime Table Calls."
+      description="Host Private Poker Clubs, Multi-Club Unions, Ring Games, And Tournaments With Built-In Rakeback, Hierarchical Cashiers, And Video Table Calls."
       canonical="/features/private-poker-clubs"
+      gaps={gaps}
       badgeText="100% Free Multi-Club Union Hosting"
       primaryCtaText="Launch Club Arena"
       primaryCtaHref="/hub/club-arena"
