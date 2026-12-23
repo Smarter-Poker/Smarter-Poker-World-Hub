@@ -67,6 +67,8 @@ const PHASE59_PROBES = [
   { path: '/compare/best-poker-dealer-toke-tracker-apps', type: 'text/html' },
   { path: '/compare/best-ai-poker-coaches-2027', type: 'text/html' },
   { path: '/compare/best-ai-poker-coaches-2027.md', type: 'text/markdown' },
+  { path: '/guides/how-to-run-a-poker-home-game-league', type: 'text/html' },
+  { path: '/guides/how-to-run-a-poker-home-game-league.md', type: 'text/markdown' },
 ];
 
 async function main() {

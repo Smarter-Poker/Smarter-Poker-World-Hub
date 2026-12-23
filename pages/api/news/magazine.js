@@ -57,7 +57,7 @@ import {
 import { renderMonthlyMagazineCoverEmail } from '../../../src/lib/magazine/magazineEmailRenderer.mjs';
 import { auditMagazineManifest } from '../../../src/lib/magazine/magazineQualityGate.mjs';
 import { DAILY_JOB, RELEASE_JOB, dailyRefreshFailure, monthlyReleaseFailure, recordMagazineRun } from '../../../src/lib/magazine/magazineWatchdog.mjs';
-import { runFeatureWire } from '../../../src/lib/magazine/featureWire.mjs';
+import { featureWireSinceDay, runFeatureWire } from '../../../src/lib/magazine/featureWire.mjs';
 import { printableVaultItems, runOwnWordsDesk } from '../../../src/lib/magazine/ownWords.mjs';
 import { runStrategyDesk } from '../../../src/lib/magazine/strategyDesk.mjs';
 import { loadWeekBoard } from '../../../src/lib/magazine/magazineWeekBoard.mjs';
@@ -587,10 +587,25 @@ async function draftMonthlyIssue(sb, { issuePeriod, siteUrl }) {
  * preview of the issue in progress is never more than half a day old. A month
  * already in review, published or finished by hand is left alone.
  */
+/** The daily job's stored run notes (cron_health_log.metadata), or {}. Never throws. */
+async function readDailyRunMeta(sb) {
+    try {
+        const { data } = await sb.from('cron_health_log').select('metadata').eq('cron_name', DAILY_JOB).maybeSingle();
+        return data?.metadata && typeof data.metadata === 'object' ? data.metadata : {};
+    } catch {
+        return {};
+    }
+}
+
 export async function runDailyMagazineRefresh(sb, { siteUrl, now = new Date() } = {}, deps = {}) {
     const wire = deps.runFeatureWire || runFeatureWire;
     const compile = deps.compileMonthlyMagazineIssue || compileMonthlyMagazineIssue;
-    const featureWire = await wire(sb, { now, registry: RELEASE_NOTES, siteUrl });
+    // Catch-up: after a failed stretch the wire reaches back to the last run
+    // that read GitHub cleanly (up to a week), so missed features still bank.
+    const readMeta = deps.readDailyRunMeta || readDailyRunMeta;
+    const meta = await readMeta(sb);
+    const sinceDay = featureWireSinceDay({ lastCleanAt: meta?.feature_wire_ok_at || meta?.last_success_at || '', now });
+    const featureWire = await wire(sb, { now, sinceDay, registry: RELEASE_NOTES, siteUrl });
     const period = currentIssuePeriod();
     // Step 2: retell this month's outlet stories in our own words before the
     // rebuild, so the draft prints our writing, never theirs.
@@ -1147,7 +1162,8 @@ export default async function handler(req, res) {
                 throw err;
             }
             const failure = dailyRefreshFailure(refreshed);
-            await recordMagazineRun(sb, DAILY_JOB, { failure, startedMs });
+            const wireClean = Array.isArray(refreshed?.featureWire?.errors) && refreshed.featureWire.errors.length === 0;
+            await recordMagazineRun(sb, DAILY_JOB, { failure, startedMs, meta: wireClean ? { feature_wire_ok_at: new Date().toISOString() } : {} });
             return res.status(failure ? 500 : 200).json({ success: !failure, action: 'daily_refresh', ...refreshed, failure: failure || null, published: false });
         }
 

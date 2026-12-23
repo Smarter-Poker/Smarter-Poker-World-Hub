@@ -85,6 +85,7 @@ const CORE_HUB_LINKS = [
   { href: '/compare/best-free-poker-bankroll-tracker-apps', label: 'Best Free Poker Bankroll Tracker Apps For 2027 (Ranked)' },
   { href: '/compare/best-poker-dealer-toke-tracker-apps', label: 'Best Poker Dealer Toke Tracker Apps For 2027 (Ranked)' },
   { href: '/compare/best-ai-poker-coaches-2027', label: 'Best AI Poker Coaches & Hand Analyzers For 2027 (Ranked)' },
+  { href: '/guides/how-to-run-a-poker-home-game-league', label: 'How To Run A Poker Home Game League In 2027 (Host Guide)' },
   { href: '/club-commander/global/toronto', label: 'Toronto & Ontario Poker Room Software' },
   { href: '/club-commander/global/montreal', label: 'Montreal & Quebec Poker Room Software' },
   { href: '/club-commander/global/calgary', label: 'Calgary & Alberta Poker Room Software' },
