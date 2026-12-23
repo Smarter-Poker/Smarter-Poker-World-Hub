@@ -19,7 +19,7 @@
 
 import { mayDeliverNotification, isRoutedToProductionAlerts } from '../notifications/deliveryPolicy.mjs';
 import { deliverPushNow } from './push-deliver';
-import { loadGateContext, gateDecision, needsDailyCount, countSentToday, reserveOptionalPush } from './push-gate';
+import { HELD_UNTIL_MORNING_EVENTS, loadGateContext, gateDecision, needsDailyCount, countSentToday, reserveOptionalPush } from './push-gate';
 import { isPushConfigured } from './web-push';
 import { isOwnerOperationalPush, enqueueOperationalPush } from './operational-push-routing.mjs';
 
@@ -132,7 +132,9 @@ export async function enqueuePush(supabase, args = {}) {
                     url,
                     event,
                     tag: args.tag || null,
-                    status: 'skipped',
+                    // A once-only money notice waits for morning; the dispatch
+                    // cron re-gates it and sends it when quiet hours end.
+                    status: gate.reason === 'quiet_hours' && HELD_UNTIL_MORNING_EVENTS.has(event) ? 'pending' : 'skipped',
                     failure_reason: gate.reason,
                     related_entity_id: args.relatedEntityId || null,
                 });

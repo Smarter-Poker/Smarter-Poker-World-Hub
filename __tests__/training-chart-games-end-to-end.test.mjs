@@ -208,9 +208,11 @@ function assertBatchShape(questions, gameId, poolSize, { servedSubset = false } 
   const folds = questions.filter((q) => q.correctAnswer === 'fold').length;
   // The route generates spare candidates and serves 20 of them, so its mix
   // and spread are those of a sample, not of the engine's exact alternation.
-  // Measured over 40 real-route batches: 7 to 13 folds, centred on 10. The
-  // bound is wide enough that a fair sample of 20 from 40 never trips it.
-  const [fewest, most] = servedSubset ? [4, 16] : [8, 12];
+  // Measured over 2,450 real-route batches: centred on 10 with a deviation of
+  // 1.6, which is exactly 20 drawn fairly from a balanced 40. A fair draw
+  // leaves 4 to 16 about once in 10,000 runs of these five games (it did in CI
+  // on 2026-12-22) and leaves 2 to 18 about once in thirty million.
+  const [fewest, most] = servedSubset ? [2, 18] : [8, 12];
   assert.ok(folds >= fewest && folds <= most, `${gameId}: ${folds} of 20 are folds`);
   if (servedSubset) {
     assert.ok(new Set(questions.map((q) => q.scenario.chartScenarioHash)).size >= Math.min(2, poolSize), gameId);
