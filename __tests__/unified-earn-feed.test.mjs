@@ -317,6 +317,9 @@ test('feed copy uses Diamonds and avoids emoji and forbidden text colors', () =>
 test('tournament-style cards use hero art, Diamonds, and persisted discovery controls', () => {
   assert.match(COMPONENT, /TournamentStyleOfferCard/);
   assert.match(COMPONENT, /FEED_PREFS_KEY/);
+  assert.match(COMPONENT, /autoComplete="off"/);
+  assert.match(COMPONENT, /spellCheck=\{false\}/);
+  assert.match(COMPONENT, /handleSearchInputEscape/);
   assert.match(COMPONENT, /Compact List/);
   assert.match(COMPONENT, /Highest Success Rate|SORT_OPTIONS/);
   assert.match(CARD, /microTaskArtSrc/);

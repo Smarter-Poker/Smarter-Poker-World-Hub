@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getAuthUser, getFreshAccessToken } from '../../lib/authUtils';
 import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
 import { usePersistedState } from '../../hooks/usePersistedState';
+import { handleSearchInputEscape } from '../../lib/searchInputHardening.mjs';
 import TournamentStyleOfferCard from './TournamentStyleOfferCard';
 import {
   DEVICE_FILTERS,
@@ -291,7 +292,10 @@ export default function UnifiedEarnFeed() {
           type="search"
           value={query}
           placeholder="Search Offers"
+          autoComplete="off"
+          spellCheck={false}
           onChange={(event) => patchPrefs({ query: event.target.value })}
+          onKeyDown={(event) => handleSearchInputEscape(event, query, () => patchPrefs({ query: '' }))}
         />
       </label>
 

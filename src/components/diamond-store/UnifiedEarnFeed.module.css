@@ -59,6 +59,7 @@
   border: 1px solid rgba(134, 218, 255, 0.45);
   background: rgba(8, 20, 40, 0.85);
   color: var(--sd-white-ink, #f2f7ff);
+  font-size: 16px;
 }
 
 .divider {
