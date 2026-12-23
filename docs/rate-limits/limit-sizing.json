@@ -854,6 +854,9 @@
     "pages/api/offerwall/activity.js": {
       "LIMITS.write": "Sized for one signed-in player recording a click or start on an Earn Diamonds offer; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/offerwall/feed.js": {
+      "LIMITS.read": "Sized for one signed-in player opening the Earn Diamonds merged offer feed; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/offerwall/walls.js": {
       "LIMITS.read": "Sized for one signed-in player opening the Earn Diamonds tab, which reads the enabled walls once; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
@@ -1466,6 +1469,9 @@
     },
     "pages/api/store/vip-membership-status.js": {
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/store/vip-wall.js": {
+      "LIMITS.read": "Sized for one person (counted by address) opening the VIP page by hand: one read on arrival and one after a verified payment; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository"
     },
     "pages/api/store/vip/confirm-checkout.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"

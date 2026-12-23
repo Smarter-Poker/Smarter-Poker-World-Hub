@@ -396,8 +396,10 @@ test('saved searches live on the account and alert once, within every limit, on 
     const dispatcher = readFileSync(join(root, 'pages/api/cron/push-dispatch.js'), 'utf8');
     const homeEvents = new RegExp(dispatcher.match(/r\.related_entity_id &&\s*\/(\^\(home_game_.*\$)\/\.test\(r\.event\)/)[1]);
     assert.match(push.event, homeEvents, 'the dispatcher asks the database about it');
-    assert.equal(gateDecision({ prefs: { push_type_prefs: {} }, legacy: null }, push.event).allowed, true);
-    assert.equal(gateDecision({ prefs: null, legacy: { home_game_new_game_posted: false } }, push.event).allowed, false, 'the New Home Games preference stops the phone too');
+    const at = (iso) => ({ now: new Date(iso) });
+    assert.equal(gateDecision({ prefs: { push_type_prefs: {} }, legacy: null }, push.event, at('2026-12-23T18:00:00Z')).allowed, true, 'at noon Central');
+    assert.equal(gateDecision({ prefs: { push_type_prefs: {} }, legacy: null }, push.event, at('2026-12-23T08:00:00Z')).reason, 'quiet_hours', 'at 2 AM Central it waits in the bell');
+    assert.equal(gateDecision({ prefs: null, legacy: { home_game_new_game_posted: false } }, push.event, at('2026-12-23T18:00:00Z')).allowed, false, 'the New Home Games preference stops the phone too');
     assert.equal(homeGamePushActions({ ...push, homeIntent: 'saved_search' }), null, 'no RSVP button for a game the player has not opened');
     // An opt-out after the alert was queued stops the push that is still waiting.
     query(`UPDATE hg_saved_searches SET alerts=false WHERE id='${state.id}'`);

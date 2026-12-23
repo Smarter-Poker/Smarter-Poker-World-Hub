@@ -76,3 +76,14 @@ test('the nightly workflow only reads production, alerts through one issue and n
   const gate = fs.readFileSync('.github/workflows/build-safety-gate.yml', 'utf8');
   assert.match(gate, /ALLOWLIST="[^"]*\bacademy-nightly-live-check\b/, 'on the CHECK 6c allowlist');
 });
+
+test('the walk names the reason it stopped, and never expects a fixed number of guides', () => {
+  const nightly = fs.readFileSync('scripts/ci/academy-nightly-live.mjs', 'utf8');
+  const main = nightly.slice(nightly.indexOf('async function main('));
+  assert.ok(main.indexOf('mkdir(dirname(env.PUBLIC_EVIDENCE)') < main.indexOf('diagnoseNightly(env)'), 'the evidence folder exists before the walk writes to it');
+  const walk = fs.readFileSync('scripts/ci/academy-browser-live.mjs', 'utf8');
+  const cleanup = walk.slice(walk.lastIndexOf('} finally {'));
+  assert.match(cleanup, /await saveEvidence\(\)\.catch\(/, 'a missing folder hid the real failure on 2026-12-22');
+  assert.match(cleanup, /browser\.close\(\)\.catch\(/);
+  assert.doesNotMatch(walk, /Watch Club Arena Guide[^\n]*count\(\), \d+/);
+});

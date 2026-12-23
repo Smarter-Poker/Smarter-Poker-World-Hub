@@ -84,3 +84,7 @@
   .vipDiamondPrice { margin-top: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .vipCard:active { transform: none; } }
+
+/* "$1 First Month" is one line in one size (owner rule). */
+.vipPriceRow.vipPriceOneSize > strong,
+.vipPriceRow.vipPriceOneSize > span { font-size: clamp(28px, 7.6vw, 34px); line-height: 1.05; }

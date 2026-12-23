@@ -13,7 +13,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
-import { PUSH_TYPES, PUSH_GROUPS, PUSH_TYPE_KEYS, LEGACY_PREF_COLUMN, OPS_PREF_KEY_RE } from '../../../src/lib/push/push-prefs';
+import { PUSH_TYPES, PUSH_GROUPS, PUSH_TYPE_KEYS, LEGACY_PREF_COLUMN, OPS_PREF_KEY_RE, DEFAULT_QUIET_HOURS, choseQuietHours } from '../../../src/lib/push/push-prefs';
 
 let _supabase = null;
 function getSupabase() {
@@ -54,10 +54,11 @@ export default async function handler(req, res) {
             pushEnabled: data ? data.push_enabled !== false : true,
             muteAll: data?.mute_all === true,
             quietHours: {
-                start: data?.quiet_hours_start ?? null,
-                end: data?.quiet_hours_end ?? null,
-                // Fall back to the browser's zone on the client when unset.
-                tz: data?.quiet_hours_tz || null,
+                // What is really in force: the default until a player chooses.
+                start: choseQuietHours(data) ? data.quiet_hours_start : DEFAULT_QUIET_HOURS.quiet_hours_start,
+                end: choseQuietHours(data) ? data.quiet_hours_end : DEFAULT_QUIET_HOURS.quiet_hours_end,
+                tz: data?.quiet_hours_tz || (choseQuietHours(data) ? null : DEFAULT_QUIET_HOURS.quiet_hours_tz),
+                isDefault: !choseQuietHours(data),
             },
             dailyCap: Number(data?.daily_push_cap || 0),
         });
@@ -123,7 +124,7 @@ export default async function handler(req, res) {
     if (typeof body.mute_all === 'boolean') patch.mute_all = body.mute_all;
 
     // ---- quiet hours (validate ALL fields before mutating any DB state) ----
-    // null clears the window. Anything outside 0-23 is rejected rather than
+    // null returns to the default window; 0 to 0 turns quiet hours off. Anything outside 0-23 is rejected rather than
     // silently clamped, so a broken client cannot quietly mute someone forever.
     if ('quiet_hours_start' in body || 'quiet_hours_end' in body) {
         const norm = (v) => {

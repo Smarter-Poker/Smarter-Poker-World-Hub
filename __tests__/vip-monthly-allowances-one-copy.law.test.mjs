@@ -22,13 +22,22 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import test from 'node:test';
-import {
-  VIP_MONTHLY_ALLOWANCES,
-  VIP_MONTHLY_TIME_BANK_SECONDS,
-} from '../src/data/vipMonthlyAllowances.js';
 
 const root = resolve(import.meta.dirname, '..');
 const COPY = 'src/data/vipMonthlyAllowances.js';
+
+/**
+ * The copy is read as text, like every other store test here: this package has
+ * no "type": "module", so Node 20 (the build's Node) cannot import a .js file
+ * that uses `export`, and the build runs this test.
+ */
+const copySource = readFileSync(join(root, COPY), 'utf8');
+const copyObject = /export const VIP_MONTHLY_ALLOWANCES = Object\.freeze\(\{([\s\S]*?)\}\);/.exec(
+  copySource
+);
+const VIP_MONTHLY_ALLOWANCES = Object.fromEntries(
+  [...(copyObject?.[1] ?? '').matchAll(/([A-Za-z]+):\s*(\d+),/g)].map((m) => [m[1], Number(m[2])])
+);
 
 /** A number written next to the thing it is an allowance of. */
 const HARD_CODED = [
@@ -58,12 +67,22 @@ function walk(dir, out = []) {
 }
 
 test('the copy holds the ruling of December 22, 2026', () => {
-  assert.deepEqual(
-    { ...VIP_MONTHLY_ALLOWANCES },
-    { rabbitHunts: 500, timeBanks: 200, timeBankSecondsPerUse: 20, throwables: 500 }
+  assert.ok(copyObject, 'the copy is one frozen object literal');
+  assert.deepEqual(VIP_MONTHLY_ALLOWANCES, {
+    rabbitHunts: 500,
+    timeBanks: 200,
+    timeBankSecondsPerUse: 20,
+    throwables: 500,
+  });
+  // 200 time banks of 20 seconds are the 4,000 seconds Club Arena's database meters.
+  assert.equal(
+    VIP_MONTHLY_ALLOWANCES.timeBanks * VIP_MONTHLY_ALLOWANCES.timeBankSecondsPerUse,
+    4000
   );
-  assert.equal(VIP_MONTHLY_TIME_BANK_SECONDS, 4000);
-  assert.ok(Object.isFrozen(VIP_MONTHLY_ALLOWANCES));
+  assert.match(
+    copySource,
+    /VIP_MONTHLY_TIME_BANK_SECONDS =\s+VIP_MONTHLY_ALLOWANCES\.timeBanks \* VIP_MONTHLY_ALLOWANCES\.timeBankSecondsPerUse;/
+  );
 });
 
 test('the check recognises every sentence the store used to hold', () => {
@@ -100,19 +119,21 @@ test('no page, component or data file writes an allowance as a number', () => {
 });
 
 test('the store builds its three allowance sentences from the copy', () => {
+  const wall = readFileSync(join(root, 'src/data/vipWall.js'), 'utf8');
   const catalog = readFileSync(join(root, 'src/data/diamondStoreData.js'), 'utf8');
   const store = readFileSync(join(root, 'pages/hub/diamond-store.js'), 'utf8');
-  assert.match(catalog, /import \{ VIP_MONTHLY_ALLOWANCES \} from '\.\/vipMonthlyAllowances';/);
+  // Since 2026-12-23 the store's rows are the VIP wall's rows.
+  assert.match(wall, /import \{ VIP_MONTHLY_ALLOWANCES \} from '\.\/vipMonthlyAllowances\.js';/);
+  assert.match(catalog, /return visibleVipWallRows\(/);
   assert.match(store, /from '\.\.\/\.\.\/src\/data\/vipMonthlyAllowances';/);
-  for (const title of [
-    '${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Free Rabbit Hunts Every Month',
-    '${VIP_MONTHLY_ALLOWANCES.timeBanks} Free Time Banks Every Month',
-    '${VIP_MONTHLY_ALLOWANCES.throwables} Free Throwables Every Month',
-  ]) {
-    assert.ok(catalog.includes(`title: \`${title}\`,`), title);
+  for (const key of ['rabbitHunts', 'timeBanks', 'throwables']) {
+    assert.ok(wall.includes(`${'$'}{count(VIP_MONTHLY_ALLOWANCES.${key})} A Month`), key);
   }
+  // The page passes the finished answer through; the module that owns the numbers builds it.
+  assert.match(store, /a: VIP_MONTHLY_CEILINGS_ANSWER,/);
+  const copy = readFileSync(join(root, COPY), 'utf8');
   assert.ok(
-    store.includes(
+    copy.includes(
       '${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Free Rabbit Hunts, ${VIP_MONTHLY_ALLOWANCES.throwables} Free Throwables, And ${VIP_MONTHLY_ALLOWANCES.timeBanks} Free Time Banks.'
     )
   );

@@ -474,6 +474,10 @@
   color: var(--vk-silver);
   font: 600 14px/1.3 var(--vk-body);
 }
+.perks li > :first-child {
+  flex: none;
+  text-align: left;
+}
 .perks li > :last-child {
   color: var(--vk-text);
   font-weight: 700;

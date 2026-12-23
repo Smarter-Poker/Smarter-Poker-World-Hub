@@ -8,6 +8,23 @@ const nameOf = {
   trouble: id => TROUBLE.find(item => item.id === id)?.label,
 };
 
+// The first whole Central day on which only players were counted. Earlier rows
+// mix in automated checks and cannot be separated, so no report reads them.
+export const PLAYERS_ONLY_SINCE = '2026-12-24';
+
+/** New accounts that are real people, and how far they got. Each row is one Central day. */
+export function newPlayerProgress(rows, today) {
+  const sum = (key, list = rows) => list.reduce((total, row) => total + (Number(row[key]) || 0), 0);
+  // Somebody who joined today has not had another day to come back on.
+  const earlier = rows.filter(row => row.day < today);
+  return {
+    joined: sum('joined'), toured: sum('toured'), inClub: sum('in_club'), playedHand: sum('played_hand'),
+    cameBack: sum('came_back', earlier), couldComeBack: sum('joined', earlier),
+    days: rows.map(row => ({ day: row.day, joined: Number(row.joined) || 0, playedHand: Number(row.played_hand) || 0,
+      cameBack: row.day < today ? Number(row.came_back) || 0 : null })).reverse(),
+  };
+}
+
 /** Turn daily totals into the questions Dan asks: what is used, missed and confusing. */
 export function navigationReport(rows) {
   const totals = { open: new Map(), guide: new Map(), explain: new Map(), task: new Map(), trouble: new Map() };

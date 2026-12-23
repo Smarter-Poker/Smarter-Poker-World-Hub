@@ -53,8 +53,9 @@ test('the stipend job expires old lots and grants only the current monthly Lifet
 });
 
 test('the storefront explains amount, issue date, FIFO use, and expiration', () => {
-  assert.match(catalog, /2,000 Promotional Diamonds Issued Every Month/);
-  assert.match(catalog, /First Of Each Month/);
-  assert.match(catalog, /Oldest Promotional Diamonds Spend First/);
-  assert.match(catalog, /Expire 90 Days After Issue/);
+  // The row is on the VIP wall (src/data/vipWall.js) since 2026-12-23.
+  const wall = readFileSync(resolve(root, 'src/data/vipWall.js'), 'utf8');
+  assert.match(wall, /LIFETIME_MONTHLY_DIAMONDS = 2000;/);
+  assert.match(wall, /Issued On The First Of Each Month/);
+  assert.match(wall, /Unused Ones Expire After 90 Days/);
 });

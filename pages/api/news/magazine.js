@@ -554,12 +554,18 @@ async function notifyAdminsDraftReady(sb, { issue, manifest, qualityGate }) {
  * The monthly autopilot: harvest the month, compile a private `review` draft,
  * run the quality gate and tell the admins. It never publishes.
  */
-async function draftMonthlyIssue(sb, { issuePeriod, siteUrl }) {
-    await harvestMonthlyMagazineVault(sb, {
+async function draftMonthlyIssue(sb, { issuePeriod, siteUrl }, deps = {}) {
+    await (deps.harvestMonthlyMagazineVault || harvestMonthlyMagazineVault)(sb, {
         issuePeriod,
         externalBudgetMs: 18_000,
     });
-    const compiled = await compileMonthlyMagazineIssue(sb, {
+    // The month's last stories arrive after its last daily refresh (which on
+    // the 1st already works on the new month), so the release retells and
+    // writes up this month's pieces itself before it compiles. Without this a
+    // story from the last evening would print in its outlet's words and the
+    // quality gate would hold the whole issue.
+    const desks = await runIssueDesks(sb, issuePeriod, deps);
+    const compiled = await (deps.compileMonthlyMagazineIssue || compileMonthlyMagazineIssue)(sb, {
         issuePeriod,
         siteUrl,
     });
@@ -567,9 +573,25 @@ async function draftMonthlyIssue(sb, { issuePeriod, siteUrl }) {
     const isNewDraft =
         !compiled.editorialLocked && !compiled.blockedByQualityGate && compiled.issue?.status !== 'published';
     const notifiedAdmins = isNewDraft
-        ? await notifyAdminsDraftReady(sb, { issue: compiled.issue, manifest: compiled.manifest, qualityGate })
+        ? await (deps.notifyAdminsDraftReady || notifyAdminsDraftReady)(sb, { issue: compiled.issue, manifest: compiled.manifest, qualityGate })
         : 0;
-    return { ...compiled, qualityGate, notifiedAdmins };
+    return { ...compiled, qualityGate, notifiedAdmins, desks };
+}
+
+/** Own-words retellings, then Strategy Lab write-ups, for one issue month. Never throws. */
+async function runIssueDesks(sb, issuePeriod, deps = {}) {
+    const out = { ownWords: null, strategy: null };
+    try {
+        out.ownWords = await (deps.runOwnWordsDesk || runOwnWordsDesk)(sb, { period: issuePeriod, limit: 96 });
+    } catch (err) {
+        out.ownWords = { period: issuePeriod, errors: [`desk: ${String(err?.message || err).slice(0, 160)}`] };
+    }
+    try {
+        out.strategy = await (deps.runStrategyDesk || runStrategyDesk)(sb, { period: issuePeriod });
+    } catch (err) {
+        out.strategy = { period: issuePeriod, errors: [`desk: ${String(err?.message || err).slice(0, 160)}`] };
+    }
+    return out;
 }
 
 /**
@@ -650,7 +672,7 @@ export async function runDailyMagazineRefresh(sb, { siteUrl, now = new Date() } 
 export async function releaseMonthlyIssue(sb, { issuePeriod, siteUrl }, deps = {}) {
     const draft = deps.draftMonthlyIssue || draftMonthlyIssue;
     const publish = deps.publishCompiledIssue || publishCompiledIssue;
-    const drafted = await draft(sb, { issuePeriod, siteUrl });
+    const drafted = await draft(sb, { issuePeriod, siteUrl }, deps);
     const alreadyPublished = drafted.issue?.status === 'published';
     const passed = Boolean(drafted.qualityGate?.passed);
     if (alreadyPublished || drafted.editorialLocked || drafted.blockedByQualityGate || !passed) {

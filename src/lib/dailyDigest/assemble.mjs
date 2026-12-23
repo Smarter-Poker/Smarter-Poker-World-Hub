@@ -1,7 +1,7 @@
 /** Builds everything the daily digest email needs for one Central day. */
 import { loadHubStuck } from './hubStuck.mjs';
 import { ATTENTION_STATUS_LABELS, buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
-import { providerSpend, viewUrlFor } from './delivery.mjs';
+import { providerSpend, stripeDailySummary, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
 import { FIRST_LESSON_ID } from '../../content/academy/lessonRegistry.mjs';
 import { summarizeFailedVipPromoAwards } from '../store/vipPromoReconciliation.mjs';
@@ -1420,8 +1420,39 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             }
         } catch { /* non-blocking ad creative ROI digest summary */ }
     }
-    const costs = withCosts ? await providerSpend(day).catch(() => null) : null;
+    const [costs, stripeSummary] = withCosts
+        ? await Promise.all([
+            providerSpend(day).catch(() => null),
+            stripeDailySummary(day).catch(() => null),
+        ])
+        : [null, null];
+    if (digest && stripeSummary) addStripeReconciliationAttention(digest, stripeSummary);
     return { digest, costs };
+}
+
+/**
+ * Cross-checks Stripe settled gross charges against database sales.revenue_usd.
+ * Flags any material discrepancy (>= $1.00) in Needs Your Attention so missed
+ * webhooks or out-of-band charges never go unnoticed.
+ */
+export function addStripeReconciliationAttention(digest, stripeSummary) {
+    if (!digest || !stripeSummary || typeof stripeSummary !== 'object') return;
+    digest.stripe_summary = stripeSummary;
+    if (stripeSummary.error || stripeSummary.truncated) return;
+    const stripeGross = Number(stripeSummary.gross_usd);
+    const dbRevenue = Number(digest?.metrics?.sales?.revenue_usd);
+    if (!Number.isFinite(stripeGross) || !Number.isFinite(dbRevenue)) return;
+    const diff = Math.round((stripeGross - dbRevenue) * 100) / 100;
+    if (Math.abs(diff) >= 1.0) {
+        pushAttention(digest, {
+            rule: 'stripe_revenue_mismatch',
+            severity: 'warning',
+            status: 'not_picked_up',
+            title: `Stripe gross charges ($${stripeGross.toFixed(2)}) differ from database revenue ($${dbRevenue.toFixed(2)}) by $${Math.abs(diff).toFixed(2)}`,
+            detail: { stripe_gross_usd: stripeGross, db_revenue_usd: dbRevenue, diff_usd: diff },
+            dispatch: false,
+        });
+    }
 }
 
 /** Renders loaded data for one recipient. */

@@ -13,7 +13,7 @@ import VipGifts from '../../src/components/store/VipGifts';
 
 import dynamic from 'next/dynamic';
 import ApprovedHeaderSurface from '../../src/components/ui/ApprovedHeaderSurface';
-import OfferwallEarnPanel from '../../src/components/diamond-store/OfferwallEarnPanel';
+import UnifiedEarnFeed from '../../src/components/diamond-store/UnifiedEarnFeed';
 import useHasMounted from '../../src/hooks/useHasMounted';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -176,8 +176,10 @@ import {
   EGG_CATEGORY_LABELS,
   EASTER_EGG_COUNTS,
 } from '../../src/data/diamondStoreData';
-import { VIP_MONTHLY_ALLOWANCES } from '../../src/data/vipMonthlyAllowances';
+import { VIP_MONTHLY_CEILINGS_ANSWER } from '../../src/data/vipMonthlyAllowances';
 import styles from '../../src/components/diamond-store/diamondStoreStyles';
+import PageOneGaps from '../../src/components/seo/PageOneGaps';
+import pageOneGaps from '../../src/content/seo/pageOneGaps/marketplace.mjs';
 import { readOwnProfile } from '../../src/lib/ownProfile';
 
 // #SMARTERDESIGN materials for inline style objects. Gradients go on
@@ -661,7 +663,7 @@ const VIP_FAQ = [
   },
   {
     q: 'Is Everything Truly Unlimited, Or Are There Caps?',
-    a: `Monthly And Yearly VIP Carry Three Honest Monthly Ceilings: ${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Free Rabbit Hunts, ${VIP_MONTHLY_ALLOWANCES.throwables} Free Throwables, And ${VIP_MONTHLY_ALLOWANCES.timeBanks} Free Time Banks. Past Those You Pay The Normal Diamond Price. Lifetime VIP Makes Those Three Digital Gameplay Benefits Unlimited, While Every Time Bank Remains A Standard 20-Second Activation With No More Than Two Per Street.`,
+    a: VIP_MONTHLY_CEILINGS_ANSWER,
   },
   {
     q: 'How Much Higher Are My Diamond Earning Caps?',
@@ -4046,6 +4048,11 @@ export default function DiamondStorePage({
     : comebackAvailable
       ? vipWallOffer('comeback', { amount: `$${VIP_COMEBACK_OFFER.firstPeriodCents / 100}`, unit: 'First Month', uniform: true })
       : vipWallOffer('regular', vipIntroPlateProps(vipIntro.reason === VIP_INTRO_VERIFY_REASON ? 'verify' : 'regular'));
+  /* A card member, a Lifetime member or a failed renewal has nothing to buy
+     here: checkout refuses all three, and Manage switches plans. */
+  const vipWallMembership = vipWall.status?.membership;
+  const vipWallHasCard = vipWallMembership?.recurring === true || vipWallMembership?.renewalFailed === true
+    || vipWallMembership?.paymentDue === true || vipWallMembership?.tier === 'lifetime';
   const vipWallBlocked = VIP_MEMBERSHIP.monthly.cardCheckoutReady !== true || Boolean(vipTermRunningUntil) || vipTier === 'lifetime';
   const vipPrimaryBlocked =
     (Boolean(vipTermRunningUntil) && vipCardReady && !lifetimeSelected) ||
@@ -4298,7 +4305,7 @@ export default function DiamondStorePage({
                     <VipPhoneOfferGate accountId={committedStoreAccountId} heading="h2">{null}</VipPhoneOfferGate>
                   )}
 
-                  {!vipProduct?.gift && <section id="vip-plans" className={vipStyles.purchase} aria-labelledby="vip-plan-title">
+                  {!vipProduct?.gift && !(vipWallHasCard && !vipProduct) && <section id="vip-plans" className={vipStyles.purchase} aria-labelledby="vip-plan-title">
                     <div className={vipStyles.sectionHeading}>
                       <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month With 500 Diamonds + 25 Chips, Then $20/Month' : selectedComeback ? 'Monthly VIP: $10 First Month, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Choose Your VIP Membership'}</h2>
                       <p>{vipProduct ? vipMembershipTerms(vipProduct.plan) : 'Monthly Flexibility, A Year Of Access, Or Lifetime Membership.'}</p>
@@ -5057,7 +5064,7 @@ export default function DiamondStorePage({
                       className={shellStyles.subPanel}
                     >
                       <h2 style={styles.earnTitle}>Earn Diamonds</h2>
-                      <OfferwallEarnPanel />
+                      <UnifiedEarnFeed />
                     </div>
                   )}
 
@@ -7016,6 +7023,7 @@ export default function DiamondStorePage({
                 </a>{' '}
                 For Details.
               </p>
+              <PageOneGaps entry={pageOneGaps} />
             </div>
 
             {activeTab !== 'diamonds' && activeTab !== 'vip' && marketplaceCommerceFooter}

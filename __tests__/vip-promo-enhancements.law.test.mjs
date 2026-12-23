@@ -115,8 +115,9 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
 });
 
 test('VIP visual polish: Promo Chips badge, guest bar single-line desktop & no VIP overlap', () => {
-    const storeData = read('src/data/diamondStoreData.js');
-    assert.match(storeData, /value:\s*'20 Promo Chips \+ 500 Diamonds'/);
+    const wall = read('src/data/vipWall.js');
+    assert.match(wall, /label: `\$\{VIP_SIGNUP_PROMO\.renewalChips\} Promo Chips`/);
+    assert.match(wall, /label: `\$\{count\(VIP_SIGNUP_PROMO\.renewalDiamonds\)\} Diamonds`/);
 
     const prompt = read('src/components/seo/SmarterEngagedConversionPrompt.jsx');
     assert.match(prompt, /currentPath\.startsWith\('\/hub\/vip-membership'\)/);

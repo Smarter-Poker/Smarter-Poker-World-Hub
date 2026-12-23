@@ -396,7 +396,7 @@ const styles = {
     color: SD_SILVER,
     textAlign: 'center',
     maxWidth: 500,
-    margin: '0 auto',
+    margin: '16px auto 0',
     lineHeight: 1.6,
   },
   // The global 44px rule is `a { min-height: 44px }`, and min-height does

@@ -1,0 +1,195 @@
+/**
+ * THE VIP WALL IS ONE LIST AND IT TELLS THE TRUTH (2026-12-23).
+ *
+ * The VIP page used to sell eight perks from a table typed into the app and the
+ * store from two more. They drifted from the game: allowances were stale, and
+ * emoji packs and player tags were sold though no screen delivers them. The
+ * rows now live in src/data/vipWall.js. This law fails when a surface keeps a
+ * list of its own, when a row that is not live can reach a player, when an
+ * allowance or a price is typed as a number, or when the page turns yellow.
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { VIP_MONTHLY_ALLOWANCES } from '../src/data/vipMonthlyAllowances.js';
+import {
+  VIP_PROMPT_ROW_IDS, VIP_WALL_DAY_PASSES, VIP_WALL_GROUPS, VIP_WALL_ROWS, VIP_WALL_TRIVIA_ENTRY,
+  vipWallHighlights, vipWallPrices, visibleVipWall, visibleVipWallRows,
+} from '../src/data/vipWall.js';
+import {
+  resolveVipWallState, trialDaysLeft, vipSavings, vipUsageMeters,
+} from '../src/lib/store/vipWallState.mjs';
+import { readCoveredSpend, readVipWallUsage, usageMonth } from '../src/lib/store/vipWallUsage.mjs';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (path) => readFileSync(resolve(root, path), 'utf8');
+const code = (path) => read(path).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|\s)\/\/[^\n]*/g, '$1');
+
+const WALL = 'src/data/vipWall.js';
+const SURFACES = [
+  'src/components/vip/VipWall.jsx',
+  'src/components/vip/VipKit.jsx',
+  'src/components/ui/VIPGateModal.js',
+  'src/components/gates/OutOfDiamondsModal.jsx',
+  'src/data/diamondStoreData.js',
+  'pages/hub/diamond-store.js',
+];
+
+test('the page, the prompts and the store read the same rows', () => {
+  assert.match(read('src/components/vip/VipWall.jsx'), /import \{ visibleVipWall \} from '\.\.\/\.\.\/data\/vipWall'/);
+  assert.match(read('src/components/vip/VipKit.jsx'), /vipWallHighlights\(ids\)/);
+  assert.match(read('src/components/ui/VIPGateModal.js'), /<VipWallRows/);
+  assert.match(read('src/components/gates/OutOfDiamondsModal.jsx'), /<VipWallRows/);
+  assert.match(read('src/data/diamondStoreData.js'), /return visibleVipWallRows\(/);
+  assert.match(read('pages/hub/diamond-store.js'), /<VipWall\b/);
+  assert.match(read('pages/api/store/vip-wall.js'), /groups: visibleVipWall\(\{ prices \}\)/);
+  // No surface keeps its own words for a perk.
+  for (const path of SURFACES) {
+    assert.doesNotMatch(code(path), /VIP_BENEFITS|VIP_WALL_ROWS|(?:title|label): ['"`](?:Rabbit Hunt|Time Bank|Throwables|Offline Protection|Card Squeeze)/, path);
+  }
+});
+
+test('a row that is not live never reaches a player, and says why', () => {
+  const hidden = VIP_WALL_ROWS.filter((row) => row.live !== true);
+  assert.ok(hidden.length > 0);
+  for (const row of hidden) {
+    assert.ok(row.waitingOn?.length > 10, `${row.id} must say what it waits on`);
+    for (const lifetime of [false, true]) {
+      assert.ok(!visibleVipWallRows({ lifetime }).some((shown) => shown.id === row.id), row.id);
+    }
+    assert.deepEqual(vipWallHighlights([row.id]), []);
+  }
+  for (const row of VIP_WALL_ROWS.filter((entry) => entry.live)) assert.equal(row.waitingOn, undefined, row.id);
+  assert.equal(new Set(VIP_WALL_ROWS.map((row) => row.id)).size, VIP_WALL_ROWS.length);
+  assert.ok(VIP_WALL_ROWS.every((row) => VIP_WALL_GROUPS.some((group) => group.id === row.group)));
+  assert.ok(visibleVipWall().every((group) => group.rows.length > 0));
+  assert.equal(vipWallHighlights(VIP_PROMPT_ROW_IDS).length, VIP_PROMPT_ROW_IDS.length);
+});
+
+test('allowances come from the one copy and prices from the server', () => {
+  const shown = Object.fromEntries(visibleVipWallRows().map((row) => [row.id, row]));
+  assert.ok(shown['rabbit-hunt'].detail.startsWith(`${VIP_MONTHLY_ALLOWANCES.rabbitHunts} `));
+  assert.ok(shown['time-bank'].detail.startsWith(`${VIP_MONTHLY_ALLOWANCES.timeBanks} `));
+  assert.ok(shown.throwables.detail.startsWith(`${VIP_MONTHLY_ALLOWANCES.throwables} `));
+  const source = code(WALL);
+  for (const key of ['rabbitHunts', 'timeBanks', 'throwables', 'timeBankSecondsPerUse']) {
+    assert.ok(source.includes(`VIP_MONTHLY_ALLOWANCES.${key}`), key);
+  }
+  for (const path of [WALL, ...SURFACES.slice(0, 4), 'src/lib/store/vipWallState.mjs', 'src/lib/store/vipWallUsage.mjs']) {
+    assert.doesNotMatch(code(path), /['"`>]\s*(?:500|200|4,?000)\s+(?:A Month|Rabbit|Time Bank|Throwable|Left|Used)/i, path);
+  }
+  // A re-price in the database changes the wall with no release.
+  const repriced = visibleVipWallRows({ prices: { rabbit_hunt: 10, throwable: 2 } });
+  assert.equal(repriced.find((row) => row.id === 'rabbit-hunt').without, '10 Diamonds Each');
+  assert.match(repriced.find((row) => row.id === 'throwables').without, /Then 2 Diamonds Each$/);
+  assert.deepEqual(vipWallPrices({ rabbit_hunt: -1, throwable: 'x' }), vipWallPrices(null));
+});
+
+test('the day pass and trivia prices are the ones charged', () => {
+  const gate = read('vendor/commander-shared/src/lib/gates/premiumFeatureGate.js');
+  for (const [key, cost] of Object.entries(VIP_WALL_DAY_PASSES)) {
+    assert.match(gate, new RegExp(`${key}: \\{ cost: ${cost}, [^}]*durationHours: 24 \\}`), key);
+  }
+  assert.match(read('pages/hub/trivia/endless.js'), new RegExp(`GAME_ENTRY_COST = ${VIP_WALL_TRIVIA_ENTRY};`));
+});
+
+const NOW = Date.UTC(2026, 11, 23, 18);
+const day = (n) => new Date(NOW + n * 86400000).toISOString();
+const view = (membership, trial = null) => resolveVipWallState({
+  signedIn: true, statusLoaded: true, status: { success: true, membership }, wall: { trial }, now: NOW,
+});
+
+test('each account lands on its own state', () => {
+  assert.equal(resolveVipWallState({ signedIn: false }).state, 'visitor');
+  assert.equal(resolveVipWallState({ signedIn: true, statusLoaded: false }).state, 'loading');
+  assert.equal(resolveVipWallState({ signedIn: true, statusLoaded: true, status: null }).state, 'unknown');
+  assert.equal(view({ isVip: false }).state, 'non_member');
+  assert.equal(view({ isVip: true, tier: 'monthly', recurring: true, currentPeriodEnd: day(9) }).state, 'member');
+  assert.equal(view({ isVip: true, tier: 'lifetime' }).lifetime, true);
+  assert.equal(view({ isVip: false, renewalFailed: true }).state, 'payment_failed');
+  assert.equal(view({ isVip: false, billingPending: true }).state, 'settling');
+  const running = { startedAt: day(-5), endsAt: day(2) };
+  assert.equal(view({ isVip: true }, running).state, 'trial');
+  assert.equal(view({ isVip: true, tier: 'monthly', recurring: true }, running).state, 'member', 'a payer is not on trial');
+  assert.equal(view({ isVip: false, renewalFailed: true }, running).state, 'payment_failed');
+  assert.equal(trialDaysLeft(running, NOW), 2);
+  assert.equal(view({ isVip: false }, { startedAt: day(-8), endsAt: day(-1) }).state, 'trial_expired');
+  assert.equal(view({ isVip: false }, { startedAt: day(-30), endsAt: day(-23) }).state, 'non_member');
+});
+
+test('no figure is invented: the trial is null until it exists and a missing number is missing', () => {
+  assert.match(read('pages/api/store/vip-wall.js'), /trial: null,/);
+  assert.equal(vipUsageMeters(null), null);
+  assert.equal(vipUsageMeters({ rabbitHunts: 3 }), null);
+  assert.equal(vipSavings(null), null);
+  // 10 hunts and 4 time banks at 5, and 5 throws past the 30 free ones at 1.
+  assert.equal(vipSavings({ rabbitHunts: 10, timeBanks: 4, throwables: 35 }), 75);
+  assert.equal(vipUsageMeters({ rabbitHunts: 1, timeBanks: 1, throwables: 1 })[0].left, VIP_MONTHLY_ALLOWANCES.rabbitHunts - 1);
+  assert.equal(vipUsageMeters({ rabbitHunts: 1, timeBanks: 1, throwables: 1 }, { lifetime: true })[0].limit, null);
+  for (const path of ['src/components/vip/VipWall.jsx', 'src/lib/store/useVipWall.js']) assert.doesNotMatch(read(path), /fixture|mock/i, path);
+});
+
+/** A query builder that records its calls and resolves to `answer`. */
+function table(answer, calls = []) {
+  const chain = new Proxy({}, { get: (_, name) => name === 'then'
+    ? (done) => done(answer)
+    : (...args) => { calls.push([name, ...args]); return chain; } });
+  return chain;
+}
+
+test('usage is this account and this UTC month, and a failed read is null, not zero', async () => {
+  const now = new Date(Date.UTC(2026, 11, 31, 23, 30));
+  assert.deepEqual(usageMonth(now), { key: '2026-12', startsAt: '2026-12-01T00:00:00.000Z', resetsAt: '2027-01-01T00:00:00.000Z' });
+  const calls = [];
+  const db = (metered, thrown) => ({ from: (name) => (name === 'throw_usage' ? table(thrown, calls) : table(metered, calls)) });
+  const rows = { data: [{ feature: 'rabbit_hunt', usage_count: 7 }, { feature: 'time_bank_seconds', usage_count: 50 }], error: null };
+  assert.deepEqual(await readVipWallUsage(db(rows, { count: 9, error: null }), 'me', now),
+    { rabbitHunts: 7, timeBanks: 3, throwables: 9, resetsAt: '2027-01-01T00:00:00.000Z' });
+  assert.equal(calls.filter(([name, column, value]) => name === 'eq' && column === 'user_id' && value === 'me').length, 2);
+  assert.equal(await readVipWallUsage(db({ data: null, error: {} }, { count: 9 }), 'me', now), null);
+  assert.equal(await readVipWallUsage(db(rows, { count: null, error: {} }), 'me', now), null);
+
+  const spend = [
+    { amount: -5, transaction_type: 'feature_purchase', description: 'Rabbit Hunt' },
+    { amount: -350, transaction_type: 'feature_purchase', description: 'Studio Table' },
+    { amount: -10, transaction_type: 'trivia_entry', description: 'Trivia entry (cash)' },
+  ];
+  assert.equal(await readCoveredSpend({ from: () => table({ data: spend, error: null }) }, 'me', now), 15, 'a cosmetic is not covered');
+  assert.equal(await readCoveredSpend({ from: () => table({ data: null, error: {} }) }, 'me', now), null);
+});
+
+test('the wall is never yellow, keeps to house copy, and keeps the return link above the header', () => {
+  const css = read('src/components/vip/VipWall.module.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(css, /\b(?:yellow|gold|goldenrod|amber|orange|khaki)\b/i);
+  const channels = [
+    ...[...css.matchAll(/#([0-9a-f]{3,8})\b/gi)].map(([, hex]) => {
+      const full = hex.length < 6 ? [...hex.slice(0, 3)].map((c) => c + c).join('') : hex.slice(0, 6);
+      return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+    }),
+    ...[...css.matchAll(/rgb\((\d+) (\d+) (\d+)/g)].map((m) => m.slice(1, 4).map(Number)),
+  ];
+  assert.ok(channels.length > 40);
+  for (const [r, g, b] of channels) assert.ok(!(r > b + 24 && g > b + 24), `yellow ink rgb(${r}, ${g}, ${b})`);
+
+  for (const row of [...visibleVipWallRows(), ...visibleVipWallRows({ lifetime: true })]) {
+    for (const text of [row.label, row.detail, row.without]) {
+      assert.doesNotMatch(text, /[\u2013\u2014~]/, text);
+      for (const word of text.split(/[\s-]+/)) assert.doesNotMatch(word, /^[a-z]/, text);
+    }
+  }
+  const store = read('pages/hub/diamond-store.js');
+  const hero = store.slice(store.indexOf('<section className={vipStyles.hero}'));
+  assert.ok(hero.indexOf('Back To Dashboard') < hero.indexOf('<VipMasthead'));
+  assert.doesNotMatch(read('src/components/vip/VipKit.jsx').match(/export function VipMasthead[\s\S]*?\n}/)[0], /Back To/);
+});
+
+test('the renewal terms stand beside the button and the $1 is one size', () => {
+  const wall = read('src/components/vip/VipWall.jsx');
+  const offer = wall.slice(wall.indexOf('function Offer('), wall.indexOf('function PaidToday'));
+  assert.ok(offer.indexOf('offer.cta') < offer.indexOf('offer.terms'));
+  assert.match(wall, /terms: VIP_SIGNUP_PROMO_COPY\.renewalDisclosure/);
+  assert.match(read('src/components/vip/VipKit.jsx'), /amount: '\$1', unit: 'First Month'[^}]*uniform: true/);
+  assert.match(read('src/components/store/StoreCards.js'), /intro \|\| comeback \? styles\.vipPriceOneSize/);
+});

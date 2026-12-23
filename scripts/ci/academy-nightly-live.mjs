@@ -210,6 +210,8 @@ export function issueText(result, { runUrl = '' } = {}) {
 
 async function main(env = process.env) {
   assert.equal(env.GITHUB_REF, 'refs/heads/main', 'the nightly check runs from main');
+  // The walk writes its evidence here, so the folder exists before it starts.
+  if (env.PUBLIC_EVIDENCE) await mkdir(dirname(env.PUBLIC_EVIDENCE), { recursive: true });
   const result = await diagnoseNightly(env);
   const text = issueText(result, { runUrl: env.RUN_URL || '' });
   if (env.NIGHTLY_REPORT_DIR) {
@@ -218,7 +220,6 @@ async function main(env = process.env) {
     await writeFile(`${env.NIGHTLY_REPORT_DIR}/issue-title.txt`, text.title);
     await writeFile(`${env.NIGHTLY_REPORT_DIR}/issue-body.md`, text.body);
   }
-  if (env.PUBLIC_EVIDENCE) await mkdir(dirname(env.PUBLIC_EVIDENCE), { recursive: true });
   console.log(`ACADEMY_NIGHTLY_OUTCOME=${result.outcome}`);
   console.log(text.body);
   return result.exitCode;

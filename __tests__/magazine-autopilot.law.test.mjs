@@ -402,3 +402,32 @@ test('AUTO 9: a later run catches up on what a failed run missed, GitHub slow-do
     const block = api.slice(api.indexOf("if (action === 'daily_refresh')"), api.indexOf("if (action === 'monthly_release')"));
     assert.match(block, /auth\.kind !== 'cron' && auth\.kind !== 'admin'/, 'only the scheduler or a signed-in administrator can run it');
 });
+
+test('AUTO 10: the 1st retells the closing month itself before it compiles, and a held release gets a same-day second try', async () => {
+    // The 1st's own daily refreshes work on the new month, so stories from the
+    // closing month's last evening were never retold, printed in an outlet's
+    // words, and the quality gate held the whole issue.
+    const { releaseMonthlyIssue } = await import('../pages/api/news/magazine.js');
+    const order = [];
+    const deps = {
+        harvestMonthlyMagazineVault: async (_sb, o) => { order.push(`harvest:${o.issuePeriod}`); },
+        runOwnWordsDesk: async (_sb, o) => { order.push(`ownWords:${o.period}`); return { retold: 3, errors: [] }; },
+        runStrategyDesk: async (_sb, o) => { order.push(`strategy:${o.period}`); return { written: 1, errors: [] }; },
+        compileMonthlyMagazineIssue: async (_sb, o) => { order.push(`compile:${o.issuePeriod}`); return { issue: { status: 'review' }, qualityGate: { passed: true } }; },
+        notifyAdminsDraftReady: async () => 0,
+        publishCompiledIssue: async (_sb, o) => { order.push(`publish:${o.issuePeriod}:${o.sendEmail}`); return { issue: { status: 'published' } }; },
+    };
+    const out = await releaseMonthlyIssue({}, { issuePeriod: '2026-12', siteUrl: 'https://smarter.poker' }, deps);
+    assert.deepEqual(order, ['harvest:2026-12', 'ownWords:2026-12', 'strategy:2026-12', 'compile:2026-12', 'publish:2026-12:false']);
+    assert.equal(out.released, true);
+    assert.equal(out.desks.ownWords.retold, 3);
+
+    // A desk that throws never stops the release from compiling (the gate decides).
+    order.length = 0;
+    await releaseMonthlyIssue({}, { issuePeriod: '2026-12' }, { ...deps, runOwnWordsDesk: async () => { throw new Error('writer down'); } });
+    assert.deepEqual(order, ['harvest:2026-12', 'strategy:2026-12', 'compile:2026-12', 'publish:2026-12:false']);
+
+    const cronPy = read('scripts/openclaw-cron-dispatcher.py');
+    assert.match(cronPy, /\(['"]\/api\/news\/magazine\?action=monthly_release['"],\s*dict\(day=1,\s*hour=15,\s*minute=0\)\)/);
+    assert.match(cronPy, /\(['"]\/api\/news\/magazine\?action=monthly_release['"],\s*dict\(day=1,\s*hour=23,\s*minute=40\)\)/, 'a same-day second try after the evening refresh');
+});

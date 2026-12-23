@@ -44,7 +44,7 @@ export function VIPCard({ plan, isSelected, onSelect, introOffer = false, comeba
         <span className={styles.vipPlanName}>{marketplaceCopy(plan.name)}</span>
         {comeback && <span className={styles.vipOfferTag}>Welcome Back</span>}
         {intro && <span className={styles.vipOfferTag}>New Member Offer</span>}
-        <span className={styles.vipPriceRow}>
+        <span className={`${styles.vipPriceRow} ${intro || comeback ? styles.vipPriceOneSize : ''}`}>
           <strong>{intro ? '$1' : comeback ? '$10' : regularPrice}</strong>
           <span>{intro || comeback ? 'First Month' : term}</span>
         </span>

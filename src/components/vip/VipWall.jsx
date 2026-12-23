@@ -139,7 +139,7 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
   } else if (state === 'trial') {
     const left = trialDaysLeft(view.trial, now);
     title = `${plural(left, 'Day')} Left In Your VIP Week`;
-    line = `Your Free Week Ends ${longDate(view.trial.endsAt)}. No Card Is On File And Nothing Will Be Charged.`;
+    line = `Your Free Week Ends ${longDate(view.trial.endsAt)}. Nothing Is Charged When It Ends.`;
     body = (
       <>
         <DayTrack total={view.trial.totalDays} left={left} />
@@ -181,7 +181,7 @@ export function VipWallStatus({ view, wall, offer, offerOpen, busy, blocked, onJ
     title = 'Your Last Payment Did Not Go Through';
     line = 'VIP Is Off Until Your Card Is Updated. Everything You Bought Or Earned Is Still Yours.';
     body = (
-      <div className={styles.actions}><VipCta href={VIP_MANAGE_PATH} data-vip-wall-update-card="">Update Card</VipCta></div>
+      <div className={styles.actions}><VipCta className={styles.join} href={VIP_MANAGE_PATH} data-vip-wall-update-card="">Update Card</VipCta></div>
     );
   } else if (state === 'settling') {
     title = 'Your Payment Is Still Settling';
@@ -221,7 +221,7 @@ function Recap({ recap, label }) {
   return (
     <div className={styles.recap}>
       <h3>{label}</h3>
-      <div className={styles.readouts}>
+      <div className={cx(styles.readouts, figures.length === 3 && styles.readoutsThree)}>
         {figures.map(([key, name]) => <Readout key={key} value={count(recap[key])} label={name} />)}
         {recap.diamondCost !== null && <Readout wide value={count(recap.diamondCost)} label="Diamonds It Would Have Cost Without VIP" />}
       </div>

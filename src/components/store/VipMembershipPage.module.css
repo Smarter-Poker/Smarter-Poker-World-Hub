@@ -91,6 +91,7 @@
 .memberStatus strong { display: block; color: #f2f7ff; font: 700 18px/1.2 var(--vip-type); }
 .memberStatus p { margin-top: 6px; font-size: 13px; }
 .memberStatus .action { flex-shrink: 0; }
+.memberStatus > div > .action { margin-top: 12px; }
 
 /* ── Plans and checkout: one surface ── */
 .purchase { margin-top: 16px; padding: 16px clamp(10px, 2.4vw, 24px) 18px; scroll-margin-top: 120px; }
@@ -124,6 +125,8 @@
   padding-top: 16px;
   border-top: 1px solid var(--vip-line);
 }
+/* The notes sit under the price and its actions, never between them. */
+.checkout > .termsNote { grid-column: 1 / -1; order: 1; margin-top: 0 !important; }
 .selectedTerm { display: grid; gap: 10px; min-width: 0; }
 .selectedTerm > strong {
   color: var(--vip-ice);

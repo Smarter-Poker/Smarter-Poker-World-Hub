@@ -36,7 +36,7 @@ const PAGE1_DIAMOND_PACKAGES = [
 
 const ROUTES = [
   { path: '/hub/diamond-store', title: 'Diamond Store: Smarter.Poker', heading: 'Play At Your Own Altitude.', hero: 'diamond-vault-hero.webp' },
-  { path: '/hub/vip-membership', title: 'VIP Membership: Smarter.Poker', heading: 'Your Edge, Compounded.', hero: 'vip-hero.webp' },
+  { path: '/hub/vip-membership', title: 'VIP Membership: Smarter.Poker', heading: 'VIP Membership', hero: 'vip-hero.webp' },
   { path: '/hub/merch-store', title: 'Merch Store: Smarter.Poker', heading: 'Built For The Long Session.', hero: 'merch-hero.webp' },
   { path: '/hub/smarter-rewards', title: 'Smarter Rewards: Smarter.Poker', heading: 'Make Every Hand Count.', hero: 'rewards-hero.webp' },
   { path: '/hub/club-shop', title: 'Club Shop: Smarter.Poker', heading: 'Your Game. Your Rules.', hero: 'club-shop-hero.webp' },

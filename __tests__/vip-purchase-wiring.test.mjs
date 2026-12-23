@@ -133,14 +133,19 @@ test('an existing member is told so before being invited to pay again', () => {
   // 2026-12-17); every other member still gets the already-VIP banner.
   assert.match(
     STORE,
-    /\{isVip && !\(vipTier !== 'lifetime' && vipIntro\.display\) && !vipProduct\?\.gift && \(/,
+    /\{vipProduct && isVip && !\(vipTier !== 'lifetime' && vipIntro\.display\) && !vipProduct\.gift && \(/,
     'isVip must gate that banner'
   );
   assert.match(
     STORE,
-    /\{isVip && vipTier !== 'lifetime' && vipIntro\.display && !vipProduct\?\.gift && \(/,
+    /\{vipProduct && isVip && vipTier !== 'lifetime' && vipIntro\.display && !vipProduct\.gift && \(/,
     'a member the server confirmed for the $1 signup must be offered it'
   );
+  // On the VIP page itself the wall says both (2026-12-23).
+  assert.match(STORE, /offerOpen=\{vipIntro\.display\}/);
+  const wall = readFileSync(new URL('../src/components/vip/VipWall.jsx', import.meta.url), 'utf8');
+  assert.match(wall, /'Your VIP Is Active'/);
+  assert.match(wall, /\{offerOpen && offerBlock\}/);
   assert.match(STORE, /VIP_SIGNUP_PROMO_COPY\.renewalDisclosure/, 'the $20 renewal and what it includes must be stated before paying');
   assert.match(STORE, /vipExpiresAt/, 'the expiry must be shown, not just the boolean');
 });

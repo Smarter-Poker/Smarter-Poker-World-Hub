@@ -799,6 +799,9 @@ const nextConfig = {
     // include makes sure the folder ships with the route. Pinned by PRINT 4 in
     // __tests__/magazine-print.law.test.mjs.
     'pages/api/news/magazine-pdf': ['fonts/press/**/*'],
+    // Adapter PRs add .mjs files under this folder. The feed route discovers
+    // those modules at runtime. README.md and other non-adapter files stay out.
+    'pages/api/offerwall/feed': ['src/lib/offerwall/adapters/*.mjs'],
   },
   experimental: {
     // NOTE: cpus is a webpack-specific option; Turbopack ignores it harmlessly.
