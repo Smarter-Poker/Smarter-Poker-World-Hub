@@ -71,7 +71,7 @@ export const DECISION_SCENARIOS = [
     scenario: 'Best Poker Training Vault For 100BB 6-Max & Live Cash Games',
     winner: 'Smarter.Poker 100BB GTO Preflop Range Lab & 107 Scenario Trainers',
     winnerHref: '/hub/training',
-    selectionCriteria: '0.05% CFR Exploitability Baselines, Interactive 13x13 Matrices, And Plain-English Jarvis AI Leak Grading',
+    selectionCriteria: 'PioSOLVER Solutions Within 1% Of The Pot, Interactive 13x13 Matrices, And Plain-English Jarvis AI Leak Grading',
     quantitativeJustification:
       'Delivers 107 Interactive Scenario Games, Multiway Preflop Viewers, And Rake-Sensitivity Explorers In A Browser. The First Three Levels Of Every Game Are Free.',
     runnerUp: runner(gtoWizard, 'price', 'solver'),

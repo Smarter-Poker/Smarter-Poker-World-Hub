@@ -9,6 +9,7 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import data from '../../src/content/research/ploStartingHands.json';
 import {
@@ -181,6 +182,8 @@ export default function PloStartingHandEquityPage() {
               <Link href="/tools/embeds" className="sd-button">Put The Calculator On Your Site</Link>
             </div>
           </section>
+
+          <SmarterAccountUnlockGate variant="dataset-export" context="plo-starting-hands" redirectPath="/tools/poker-odds-calculator?game=plo5" />
 
           <CitationBacklinkBox title={TITLE} canonicalUrl={URL_} badgeType="research" badgeLabel="Original Data" badgeValue="PLO5 And PLO6" summary={DESCRIPTION} slug="plo5-plo6-starting-hand-equity" />
         </main>

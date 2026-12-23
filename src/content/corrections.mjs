@@ -31,8 +31,9 @@ import batchTK1 from './corrections/TK1.mjs';
 import batchFC1 from './corrections/FC1.mjs';
 import batchPF1 from './corrections/PF1.mjs';
 import batchCF1 from './corrections/CF1.mjs';
+import batchAU1 from './corrections/AU1.mjs';
 
-const BATCHES = [base, batchA1, batchA2, batchB1, batchB2, batchBT, batchC1, batchD1, batchD2, batchE1, batchE2, batchF1, batchF2, batchMD, batchMU, batchSAT2, batchTX2, batchTK1, batchFC1, batchPF1, batchCF1];
+const BATCHES = [base, batchA1, batchA2, batchB1, batchB2, batchBT, batchC1, batchD1, batchD2, batchE1, batchE2, batchF1, batchF2, batchMD, batchMU, batchSAT2, batchTX2, batchTK1, batchFC1, batchPF1, batchCF1, batchAU1];
 /* BATCHES:END */
 
 export const CORRECTIONS = Object.freeze(

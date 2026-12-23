@@ -392,7 +392,6 @@ export const STATIC_PAGES = [
   { path: '/compare/smarter-poker-vs-chips-of-fury', priority: '0.85', changefreq: 'weekly' },
   { path: '/compare/smarter-poker-vs-pokerrrr-2', priority: '0.85', changefreq: 'weekly' },
   { path: '/compare/best-free-gto-poker-trainers-2027', priority: '0.9', changefreq: 'weekly' },
-  { path: '/compare/smarter-poker-vs-gto-nexus', priority: '0.85', changefreq: 'weekly' },
   { path: '/compare/smarter-poker-vs-live-poker-theory', priority: '0.85', changefreq: 'weekly' },
   { path: '/compare/smarter-poker-vs-pokerstars-learn', priority: '0.85', changefreq: 'weekly' },
   { path: '/compare/best-poker-trivia-and-quiz-apps', priority: '0.9', changefreq: 'weekly' },

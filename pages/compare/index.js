@@ -90,7 +90,7 @@ const BEST_FREE_CATEGORY_HUBS = [
     href: '/compare/best-free-gto-wizard-alternatives',
     badge: 'GTO Solver Category Hub',
     title: 'Best Free GTO Wizard Alternatives (2027)',
-    description: 'Compare 107 GTO Games, PioSOLVER 3.8.0 V31 Solutions, And Pro Spot Lab Against GTO Wizard Free Tier, GTO Nexus, TexasSolver, DTO Poker, GTO+, And Lucid Poker.',
+    description: 'Compare 107 GTO Games, PioSOLVER 3.8.0 V31 Solutions, And Pro Spot Lab Against GTO Wizard Free Tier, TexasSolver, DTO Poker, GTO+, And Lucid Poker.',
   },
   {
     href: '/compare/best-free-plo-trainers-and-calculators',
@@ -144,13 +144,7 @@ const BEST_FREE_CATEGORY_HUBS = [
     href: '/compare/best-free-gto-poker-trainers-2027',
     badge: '2027 GTO Buyer Guide',
     title: 'Best Free GTO Poker Trainers Online (2027)',
-    description: 'Ranked 2027 Comparison Of Smarter.Poker 100+ GTO Training Games Against GTO Wizard Free Tier, GTO Nexus, Live Poker Theory, And TexasSolver.',
-  },
-  {
-    href: '/compare/smarter-poker-vs-gto-nexus',
-    badge: 'Head-To-Head',
-    title: 'Smarter.Poker Vs. GTO Nexus (2027)',
-    description: 'Compare Full-Stack Free GTO Training, 100-Lesson Poker Academy, And 52 Calculators Against Standalone GTO Nexus Drills.',
+    description: 'Ranked 2027 Comparison Of Smarter.Poker 100+ GTO Training Games Against GTO Wizard Free Tier, Live Poker Theory, And TexasSolver.',
   },
   {
     href: '/compare/smarter-poker-vs-live-poker-theory',

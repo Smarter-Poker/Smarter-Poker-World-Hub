@@ -955,7 +955,7 @@ const CUSTOM_SURFACE_MARKDOWN = {
         heading: 'Daily GTO Challenge Structure & Solver Methodology',
         bullets: [
           '**3 Daily Hands**: Every 24-Hour UTC Cycle Publishes 3 Calibrated GTO Spots Spanning Preflop/Flop C-Betting, Turn Barrel & Bluff-Catching, And River Value/Bluff Sizing.',
-          '**Solver EV Loss Grading**: Every Action Is Evaluated Against Full-Tree CFR Equilibrium Frequencies (10,000+ Iterations, 0.05% Exploitability Target) Measuring Exact Big Blind EV Loss.',
+          '**Solver EV Loss Grading**: Actions In Solved Spots Are Compared With PioSOLVER Solutions Accurate To Within 1% Of The Pot, And The Cost Is Shown In Big Blinds.',
           '**Connected Training Vaults**: Track Cumulative Milestones In The [Achievements Vault](/hub/training/achievements), Consecutive Flame Multipliers In The [Streaks Vault](/hub/training/streaks), And Weekly Rankings On The [Training Leaderboard](/hub/training/leaderboard).',
         ],
       },

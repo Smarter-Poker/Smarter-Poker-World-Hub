@@ -124,7 +124,6 @@ export default function BestFreeGtoWizardAlternativesPage() {
           summary="The Best Free GTO Wizard Alternative In 2027 Is Smarter.Poker, Combining 107 Interactive GTO Training Games, Multi-Stack Preflop Ranges, Playable 6-Max Felt Lab, And 52 Free Calculators. Lucid Poker Has A Free Plan, And TexasSolver Is Free For Personal Use."
           links={[
             { label: '2027 Free GTO Trainers Ranked', href: '/compare/best-free-gto-poker-trainers-2027' },
-            { label: 'Smarter.Poker Vs. GTO Nexus', href: '/compare/smarter-poker-vs-gto-nexus' },
             { label: 'Smarter.Poker Vs. Live Poker Theory', href: '/compare/smarter-poker-vs-live-poker-theory' },
           ]}
         />

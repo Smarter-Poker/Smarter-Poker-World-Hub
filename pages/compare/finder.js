@@ -220,7 +220,7 @@ function computeRecommendation({ fmt, goal, lvl, dev }) {
   let comparison = {
     href: '/compare/best-free-gto-wizard-alternatives?src=compare-finder',
     label: 'Compare Best Free GTO Wizard Alternatives (2027)',
-    reason: 'See Side-By-Side Pricing And Drill Depth Across Smarter.Poker, GTO Wizard, GTO Nexus, TexasSolver, And DTO Poker.',
+    reason: 'See Side-By-Side Pricing And Drill Depth Across Smarter.Poker, GTO Wizard, TexasSolver, And DTO Poker.',
   };
 
   if (fmt === 'plo') {

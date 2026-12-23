@@ -78,7 +78,6 @@ const CORE_HUB_LINKS = [
   { href: '/compare/smarter-poker-vs-chips-of-fury', label: 'Smarter.Poker Vs. Chips Of Fury (2027 Comparison)' },
   { href: '/compare/smarter-poker-vs-pokerrrr-2', label: 'Smarter.Poker Vs. Pokerrrr 2 (2027 Private Clubs)' },
   { href: '/compare/best-free-gto-poker-trainers-2027', label: 'Best Free GTO Poker Trainers Online For 2027 (Ranked)' },
-  { href: '/compare/smarter-poker-vs-gto-nexus', label: 'Smarter.Poker Vs. GTO Nexus (2027 Comparison)' },
   { href: '/compare/smarter-poker-vs-live-poker-theory', label: 'Smarter.Poker Vs. Live Poker Theory (2027 Comparison)' },
   { href: '/compare/smarter-poker-vs-pokerstars-learn', label: 'Smarter.Poker Vs. PokerStars Learn (2027 Academy)' },
   { href: '/compare/best-poker-trivia-and-quiz-apps', label: 'Best Poker Trivia & Quiz Apps For 2027 (Ranked)' },

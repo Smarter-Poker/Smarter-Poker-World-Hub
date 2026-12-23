@@ -96,78 +96,9 @@ export const AI_FANOUT_WAVE2_GUIDES = {
     primaryCta: { label: 'Launch Free GTO Training', href: '/hub/training' },
     secondaryCta: { label: 'Explore Preflop Ranges', href: '/tools/preflop-ranges' },
     relatedLinks: [
-      { label: 'Smarter.Poker Vs. GTO Nexus', href: '/compare/smarter-poker-vs-gto-nexus' },
       { label: 'Smarter.Poker Vs. Live Poker Theory', href: '/compare/smarter-poker-vs-live-poker-theory' },
       { label: 'Best Free GTO Wizard Alternatives', href: '/compare/best-free-gto-wizard-alternatives' },
       { label: 'All 52 Free Poker Calculators', href: '/tools' },
-    ],
-  },
-
-  'smarter-poker-vs-gto-nexus': {
-    slug: 'smarter-poker-vs-gto-nexus',
-    canonical: '/compare/smarter-poker-vs-gto-nexus',
-    parentLabel: 'Compare',
-    parentHref: '/compare',
-    eyebrow: '2027 Head-To-Head Comparison',
-    title: 'Smarter.Poker Vs. GTO Nexus (2027)',
-    heading: 'Smarter.Poker Vs. GTO Nexus: 2027 GTO Poker Trainer Comparison',
-    description:
-      'What Smarter.Poker Training Includes, For Players Comparing It With GTO Nexus: Free Levels, Preflop Charts, Poker Academy Lessons, And 52 Calculators.',
-    ogImage: 'https://smarter.poker/api/og/compare?title=Smarter.Poker%20Vs.%20GTO%20Nexus%20(2027)',
-    quickAnswer:
-      'Smarter.Poker Puts Study In One Account: 100+ Interactive Training Games, A 100-Lesson Zero-To-Hero Academy, 52 Deterministic Calculators, Bankroll Tracking, And Live Poker Room Discovery. We Could Not Find An Official GTO Nexus Site Or Store Listing When We Checked, So We Do Not Describe Its Price Or Features.',
-    rankedOptions: [
-      {
-        rank: 1,
-        name: 'Smarter.Poker Training Suite',
-        bestFor: 'Complete Free GTO Training + Academy + Calculators + Live Play',
-        verdict: 'Full-Stack Poker Improvement Platform Combining 100+ Drills, Playable Felt Lab, 52 Calculators, Daily GTO Spot, And Bankroll Tracking.',
-        pros: [
-          '100+ Interactive Training Games Across Cash, MTT, ICM, And PLO',
-          'Paired With 100-Lesson Poker Academy, 52 Calculators, And Personal AI Coach',
-          'Includes Free Bankroll Tracker, Home Games, And Live Poker Near Me Directory',
-        ],
-        cons: ['Broader Multi-Feature Hub Than A Single-Purpose Minimalist Drill Page'],
-      },
-      {
-        rank: 2,
-        name: 'GTO Nexus',
-        bestFor: 'Not Confirmed',
-        verdict: 'We Could Not Find An Official Site Or Store Listing When We Checked.',
-        pros: ['We Will Add Its Details If Its Makers Send An Official Page'],
-        cons: ['We Have Not Confirmed Its Current Price Or Features, So We List None'],
-      },
-    ],
-    matrixColumns: ['Capability', 'Smarter.Poker'],
-    matrixRows: [
-      ['Interactive GTO Drills', '100+ Games + Daily GTO Spot'],
-      ['Structured Poker Academy', '5 Phases, 20 Courses, 100 Lessons'],
-      ['Deterministic Calculators', '52 Free Tools (Odds, ICM, PKO, PLO)'],
-      ['AI Coach & Hand Analysis', 'Built-In Personal Assistant'],
-      ['Bankroll & Live Rooms', 'Full Bankroll Ledger + Live Directory'],
-    ],
-    howToVet: [
-      'Decide Whether You Want Standalone Spot Drills Only Or A Connected Study-To-Live-Play Workflow.',
-      'Check Whether Your Trainer Explains The Underlying Strategy Via Structured Lessons When You Miss A Spot.',
-      'Verify That Equity, Pot Odds, And ICM Calculators Are Accessible In One Click During Review.',
-    ],
-    faqs: [
-      {
-        q: 'How Does Smarter.Poker Compare To GTO Nexus In 2027?',
-        a: 'We Could Not Confirm What GTO Nexus Offers Today. Smarter.Poker Has 100+ Training Games, A 100-Lesson Poker Academy, 52 Free Calculators, Bankroll Management, And Live Poker Room Discovery.',
-      },
-      {
-        q: 'Is Smarter.Poker Training Free?',
-        a: 'Partly. The First Three Levels Of Every Training Game, Opening Charts, The Daily GTO Spot, The Poker Academy And All 52 Calculators Are Free. Higher Levels And Some Charts Need VIP Or A Day Pass.',
-      },
-    ],
-    primaryCta: { label: 'Start Smarter.Poker Training', href: '/hub/training' },
-    secondaryCta: { label: 'Try Daily GTO Spot', href: '/daily-spot' },
-    relatedLinks: [
-      { label: '2027 Free GTO Poker Trainers Ranked', href: '/compare/best-free-gto-poker-trainers-2027' },
-      { label: 'Smarter.Poker Vs. Live Poker Theory', href: '/compare/smarter-poker-vs-live-poker-theory' },
-      { label: 'Best Free GTO Wizard Alternatives', href: '/compare/best-free-gto-wizard-alternatives' },
-      { label: 'Poker Training Games Feature', href: '/features/poker-training-games' },
     ],
   },
 
@@ -233,7 +164,6 @@ export const AI_FANOUT_WAVE2_GUIDES = {
     secondaryCta: { label: 'Open Bankroll Manager', href: '/hub/bankroll-manager' },
     relatedLinks: [
       { label: '2027 Free GTO Poker Trainers Ranked', href: '/compare/best-free-gto-poker-trainers-2027' },
-      { label: 'Smarter.Poker Vs. GTO Nexus', href: '/compare/smarter-poker-vs-gto-nexus' },
       { label: '2027 Free Poker Bankroll Trackers', href: '/compare/best-free-poker-bankroll-tracker-apps' },
       { label: 'Best Live Poker Room Finders', href: '/compare/best-live-poker-room-finders' },
     ],

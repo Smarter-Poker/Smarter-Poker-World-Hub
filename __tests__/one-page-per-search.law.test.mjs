@@ -387,7 +387,7 @@ test('an old link keeps its .md, query and hash', () => {
 });
 
 test('the surviving page still says what the merged comparison said', () => {
-  assert.equal(CARRIED_COMPARISONS.length, MERGED_PAGES.filter(({ from }) => from.startsWith('/compare/')).length);
+  assert.equal(CARRIED_COMPARISONS.length, MERGED_PAGES.filter(({ from, retired }) => from.startsWith('/compare/') && !retired).length);
   for (const entry of CARRIED_COMPARISONS) {
     const { to } = mergedPageFor(comparePath(entry.slug));
     const carried = carriedComparisonFor(to);

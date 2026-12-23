@@ -59,7 +59,6 @@ const PHASE59_PROBES = [
   { path: '/compare/smarter-poker-vs-pokerrrr-2', type: 'text/html' },
   { path: '/compare/best-free-gto-poker-trainers-2027', type: 'text/html' },
   { path: '/compare/best-free-gto-poker-trainers-2027.md', type: 'text/markdown' },
-  { path: '/compare/smarter-poker-vs-gto-nexus', type: 'text/html' },
   { path: '/compare/smarter-poker-vs-live-poker-theory', type: 'text/html' },
   { path: '/compare/smarter-poker-vs-pokerstars-learn', type: 'text/html' },
   { path: '/compare/best-poker-trivia-and-quiz-apps', type: 'text/html' },

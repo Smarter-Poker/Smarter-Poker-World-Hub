@@ -50,7 +50,7 @@ export default [
     id: 'cf1-products-we-could-not-confirm',
     date,
     title: 'Some Products Were Ranked Without A Page To Check',
-    affected: ['/compare/smarter-poker-vs-gto-nexus', '/compare/best-free-plo-trainers-and-calculators', '/compare/best-free-pko-bounty-calculators', '/compare/best-poker-trivia-and-quiz-apps', '/compare/best-poker-dealer-toke-tracker-apps', '/features/poker-dealer-toke-tracker', '/features/poker-trivia', '/features/home-poker-games', '/features/poker-reels-social-feed'],
+    affected: ['/compare/best-free-gto-poker-trainers-2027', '/compare/best-free-plo-trainers-and-calculators', '/compare/best-free-pko-bounty-calculators', '/compare/best-poker-trivia-and-quiz-apps', '/compare/best-poker-dealer-toke-tracker-apps', '/features/poker-dealer-toke-tracker', '/features/poker-trivia', '/features/home-poker-games', '/features/poker-reels-social-feed'],
     whatWasWrong: 'We Described Prices And Missing Features For Products Whose Official Pages We Had Not Read, Including GTO Nexus, DownCount And Several Small Calculators And Quiz Apps.',
     whatItSaysNow: 'Those Products Are Removed From Our Tables Or Marked As Not Confirmed, And The Tables That Depended On Them Are Gone.',
     guard,

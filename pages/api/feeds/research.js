@@ -236,7 +236,7 @@ const AUTHORITY_WHITEPAPER_FEED_ITEMS = [
     slug: 'authors',
     url: `${SITE_URL}/authors`,
     title: 'Smarter.Poker Editorial, Quantitative Solver & Live Venue Verification Desks',
-    summary: 'Official credentials, CFR solver verification standards (<=0.05% pot exploitability), statutory audit protocols, and Zenodo DOIs for the 4 Smarter.Poker research desks.',
+    summary: 'Official credentials, solver accuracy standards (PioSOLVER solutions within 1% of the pot), statutory audit protocols, and Zenodo DOIs for the 4 Smarter.Poker research desks.',
     category: 'E-E-A-T Governance',
   },
   {

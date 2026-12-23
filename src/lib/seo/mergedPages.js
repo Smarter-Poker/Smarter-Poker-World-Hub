@@ -31,6 +31,13 @@ const MERGED_PAGES = [
     reason: 'Both ranked GTO trainers by price and free access; the 2027 page is the newer one.',
   },
   {
+    from: '/compare/smarter-poker-vs-gto-nexus',
+    to: '/compare/best-free-gto-poker-trainers-2027',
+    label: 'Best Free GTO Poker Trainers For 2027',
+    retired: true, // nothing sourced to carry over
+    reason: 'No official page for GTO Nexus could be found, so a head to head could not be sourced.',
+  },
+  {
     from: '/compare/best-poker-bankroll-trackers',
     to: '/compare/best-free-poker-bankroll-tracker-apps',
     label: 'Best Free Poker Bankroll Tracker Apps For 2027',
