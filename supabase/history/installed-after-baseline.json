@@ -2791,6 +2791,12 @@
       "sha256": "d97d98f401de6347e1f8945b54d7c880cb0305db71f88baaa3c90b34d3dafc24",
       "installedVersion": "20261222204116",
       "installedName": "offerwall_admantum_reversal_lookup"
+    },
+    {
+      "path": "supabase/migrations/20261223013537_offerwall_activity_owner_read.sql",
+      "sha256": "6e58127c9890fb52a69fde8802c7a9ec5251cddd8894f65d8c534160f70b706d",
+      "installedVersion": "20261223013537",
+      "installedName": "offerwall_activity_owner_read"
     }
   ]
 }
