@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import supabase from '../../lib/supabase';
+import { getAuthUser, getFreshAccessToken } from '../../lib/authUtils';
 import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
 
 const panelStyle = {
@@ -60,37 +60,73 @@ export default function OfferwallEarnPanel() {
   const [state, setState] = useState({ status: 'loading', walls: [], dailyCap: 0, error: '' });
   const [activeId, setActiveId] = useState('');
   const [openOffer, setOpenOffer] = useState(null);
+  const [frameFailed, setFrameFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const { data } = await supabase.auth.getSession();
-      const token = data?.session?.access_token;
+      // Read the same stored session the rest of the store uses. getSession()
+      // alone can hang on the auth lock or return empty while the header still
+      // shows the signed-in account, which left this panel on its sign-in line.
+      let token = null;
+      try {
+        token = await Promise.race([
+          getFreshAccessToken(),
+          new Promise((resolve) => setTimeout(() => resolve(null), 4000)),
+        ]);
+      } catch {
+        token = null;
+      }
+      if (!token && getAuthUser()) {
+        if (!cancelled) {
+          setState({
+            status: 'error',
+            walls: [],
+            dailyCap: 0,
+            error: 'Offer Walls Could Not Read This Sign-In. Try Again.',
+          });
+        }
+        return;
+      }
       if (!token) {
         if (!cancelled) setState({ status: 'signed_out', walls: [], dailyCap: 0, error: '' });
         return;
       }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
       try {
         const response = await fetch('/api/offerwall/walls', {
           headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
         });
         const payload = await response.json();
-        if (!response.ok) throw new Error(payload?.error || 'Offer walls could not be loaded');
+        if (!response.ok) throw new Error(payload?.error || 'Offer Walls Could Not Be Loaded');
         if (cancelled) return;
-        const walls = Array.isArray(payload.walls) ? payload.walls : [];
+        const walls = (Array.isArray(payload.walls) ? payload.walls : []).filter((wall) => (
+          wall && typeof wall.id === 'string' && wall.id
+        ));
         setState({ status: 'ready', walls, dailyCap: payload.dailyCap || 0, error: '' });
         setActiveId(walls[0]?.id || '');
       } catch (error) {
         if (!cancelled) {
-          setState({ status: 'error', walls: [], dailyCap: 0, error: error.message || 'Offer walls could not be loaded' });
+          const timedOut = error?.name === 'AbortError';
+          setState({
+            status: 'error',
+            walls: [],
+            dailyCap: 0,
+            error: timedOut ? 'Offer Walls Took Too Long To Load. Try Again.' : (error.message || 'Offer Walls Could Not Be Loaded'),
+          });
         }
+      } finally {
+        clearTimeout(timer);
       }
     }
     load();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   if (state.status === 'loading') {
     return <p style={{ color: '#bdd0e2' }}>Loading Offer Walls...</p>;
@@ -99,7 +135,14 @@ export default function OfferwallEarnPanel() {
     return <p style={{ color: '#bdd0e2' }}>Sign In To Complete Surveys, Offers, And Games For Diamonds.</p>;
   }
   if (state.status === 'error') {
-    return <p style={{ color: '#ff8a93' }}>{state.error}</p>;
+    return (
+      <div style={{ display: 'grid', gap: 8 }}>
+        <p style={{ color: '#ff8a93', margin: 0 }}>{state.error}</p>
+        <button type="button" style={buttonStyle} onClick={() => setReloadKey((value) => value + 1)}>
+          Try Again
+        </button>
+      </div>
+    );
   }
   if (state.walls.length === 0) {
     return (
@@ -144,6 +187,7 @@ export default function OfferwallEarnPanel() {
             onClick={() => {
               setActiveId(wall.id);
               setOpenOffer(null);
+              setFrameFailed(false);
             }}
             style={wall.id === active.id ? activeButtonStyle : buttonStyle}
           >
@@ -159,7 +203,9 @@ export default function OfferwallEarnPanel() {
           origin starts go through that handler, which redirects only to the
           store allowlist and otherwise returns the player to the wall. The
           native webview must apply the same allowlist itself. */}
-      {native ? (
+      {active.error ? (
+        <p style={{ color: '#ff8a93', margin: 0 }}>{active.error}</p>
+      ) : native ? (
         openOffer ? (
           <div style={{ display: 'grid', gap: 8 }}>
             <button type="button" style={buttonStyle} onClick={() => setOpenOffer(null)}>
@@ -221,6 +267,8 @@ export default function OfferwallEarnPanel() {
             ))}
           </div>
         )
+      ) : frameFailed || !active.wallUrl ? (
+        <p style={{ color: '#ff8a93', margin: 0 }}>{active.name} Could Not Be Opened.</p>
       ) : (
         <iframe
           title={`${active.name} Offer Wall`}
@@ -229,6 +277,7 @@ export default function OfferwallEarnPanel() {
           allow="clipboard-write"
           sandbox="allow-scripts allow-forms allow-same-origin"
           referrerPolicy="no-referrer"
+          onError={() => setFrameFailed(true)}
         />
       )}
     </div>
