@@ -113,8 +113,20 @@ export async function getServerSideProps({ params, res }) {
 
     try {
         const { createClient } = await import('../../../../src/lib/supabaseServerClient.js');
-        const sb = createClient();
-        const row = await readPublishedIssue(sb, issueParam);
+        let sb = createClient();
+        let row = null;
+        try {
+            row = await readPublishedIssue(sb, issueParam);
+        } catch (readErr) {
+            if (process.env.VERCEL_ENV !== 'preview') throw readErr;
+        }
+        // PREVIEW BRANCH ONLY (never merged): preview builds have no service role, so the design
+        // preview reads published issues with the public key, which row security limits to
+        // status = 'published' (policy magazine_issues_public_published_read).
+        if (!row && process.env.VERCEL_ENV === 'preview' && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+            sb = createClient(undefined, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+            row = await readPublishedIssue(sb, issueParam);
+        }
         if (!row) return { notFound: true };
 
         // A player story prints only while its permission still stands.
