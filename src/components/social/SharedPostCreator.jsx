@@ -370,7 +370,9 @@ export function SharedPostCreator({
           } catch (_) {}
         }
       }
-      if (draft && !content) setContent(draft);
+      // `current`, not `content`: this runs just after the first paint, and a
+      // player who was already typing must not have their words replaced.
+      if (draft) setContent((current) => current || draft);
       if (cardDraft) {
         const safeCardDraft = normalizePokerCardMarkup(cardDraft);
         if (safeCardDraft) {

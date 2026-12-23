@@ -5,17 +5,57 @@
  * If any page throws during render, this boundary catches it and shows a
  * graceful fallback with navigation options — keeping the provider tree alive.
  *
- * CRITICAL: Must be keyed with `key={router.asPath}` in _app.js so it
- * auto-resets when the user navigates to a different page.
+ * CRITICAL: its key decides when the whole page is thrown away and built again,
+ * with everything the player typed, opened or scrolled to. Take the key from
+ * usePageInstanceKey below, never straight from router.asPath.
  *
  * Usage in _app.js:
- *   <PageErrorBoundary key={router.asPath}>
+ *   const pageInstanceKey = usePageInstanceKey(pageErrorBoundaryKey, router.asPath);
+ *   <PageErrorBoundary key={pageInstanceKey} resetOn={router.asPath}>
  *     <Component {...pageProps} />
  *   </PageErrorBoundary>
  */
 import React from 'react';
+import Router from 'next/router';
 import { reportClientCrash } from '../../lib/reportClientCrash';
 import { isChunkError, canAutoReload } from '../../lib/chunkRecovery';
+
+/**
+ * WHEN A PAGE IS BUILT AGAIN (2026-12-22).
+ *
+ * The key used to be the full URL, query included. So a page that tidied its own
+ * address (?compose=1 removed after the composer opened, a filter written to the
+ * URL) was destroyed and rebuilt under the player's hands. The post composer lost
+ * what was typed in that half second, and pages were exempted one at a time as
+ * each was reported.
+ *
+ * `shallow` is Next's own word for "the same page, only its address changed". A
+ * shallow change, or a change of #hash alone, keeps the page. A real navigation
+ * builds a new one, as before, even back to an address this page had earlier.
+ */
+export function nextPageInstance(current, key, asPath, shallow) {
+    if (asPath === current.asPath && key === current.key) return current;
+    const path = (value) => String(value).split(/[?#]/, 1)[0];
+    const withoutHash = (value) => String(value).split('#', 1)[0];
+    const samePage = path(asPath) === path(current.asPath)
+        && (key === current.key || shallow || withoutHash(asPath) === withoutHash(current.asPath));
+    return { key, asPath, build: samePage ? current.build : current.build + 1 };
+}
+
+const useBrowserLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
+
+export function usePageInstanceKey(key, asPath) {
+    const shallow = React.useRef(false);
+    const instance = React.useRef({ key, asPath, build: 0 });
+    // A layout effect, so it listens before any page effect can navigate.
+    useBrowserLayoutEffect(() => {
+        const started = (_url, options) => { shallow.current = options?.shallow === true; };
+        Router.events.on('routeChangeStart', started);
+        return () => Router.events.off('routeChangeStart', started);
+    }, []);
+    instance.current = nextPageInstance(instance.current, key, asPath, shallow.current);
+    return `page-${instance.current.build}`;
+}
 
 export default class PageErrorBoundary extends React.Component {
     constructor(props) {
@@ -51,6 +91,11 @@ export default class PageErrorBoundary extends React.Component {
             }
         } catch (_) { console.warn('[PageErrorBoundary] chunk recovery failed:', _?.message || _); }
 
+    }
+
+    // A page that is kept still leaves its crash screen when its address changes.
+    componentDidUpdate(previous) {
+        if (this.state.hasError && previous.resetOn !== this.props.resetOn) this.handleRetry();
     }
 
     handleRetry = () => {
