@@ -1,0 +1,209 @@
+/*
+ * The VIP wall on #SMARTERDESIGN. Every rim is an approved chrome nine-slice;
+ * the depth between the rims is bevelled gunmetal: a lit top edge, a dark
+ * bottom edge and a blue LED seam. Inks are white, silver and ice blue, with
+ * the error red only where a payment failed.
+ */
+.panel {
+  --line: #0a1622;
+  --type: var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif;
+  --body: var(--font-inter), Arial, sans-serif;
+  position: relative;
+  min-width: 0;
+  border: 6px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
+  background: linear-gradient(155deg, #1c344c 0%, #0c1e2f 43%, #050e18 87%);
+  box-shadow: 0 18px 34px rgb(0 0 0 / 72%);
+}
+
+/* ── Status panel ─────────────────────────────────────────────────── */
+.status {
+  margin-top: 14px;
+  background:
+    radial-gradient(90% 120% at 50% -30%, rgb(47 150 255 / 34%), transparent 62%),
+    linear-gradient(165deg, #20394f 0%, #0d2032 40%, #050e18 90%);
+}
+.statusHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(12px, 2vw, 22px);
+  padding: 16px clamp(12px, 2.4vw, 26px) 14px;
+}
+.crest { flex: none; width: clamp(84px, 12vw, 132px); filter: drop-shadow(0 6px 10px rgb(0 0 0 / 80%)) drop-shadow(0 0 14px rgb(58 160 255 / 45%)); }
+.crest img { display: block; width: 100%; height: auto; }
+.statusHead h2, .wallHead h2 {
+  margin: 0;
+  color: #f4f8ff;
+  font: 800 clamp(23px, 3.3vw, 34px) / 1.08 var(--type, var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif);
+  letter-spacing: 0.005em;
+  text-shadow: 0 1px 0 #b9d0e4, 0 2px 0 #38526b, 0 4px 8px #01060c;
+  text-wrap: balance;
+}
+.statusHead p { margin: 7px 0 0 !important; color: #d2e0ee !important; font: 500 15px/1.45 var(--body); }
+.status[data-vip-wall-state='payment_failed'] h2 { color: #ffd9de; text-shadow: 0 2px 0 #4a1420, 0 4px 8px #01060c; }
+.status[data-vip-wall-state='payment_failed'] { box-shadow: 0 18px 34px rgb(0 0 0 / 72%), inset 0 0 60px rgb(240 40 73 / 16%); }
+.statusBody {
+  display: grid;
+  gap: 16px;
+  padding: 16px clamp(12px, 2.4vw, 26px) 20px;
+  border-top: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgb(116 223 255 / 34%), inset 0 14px 22px -16px rgb(58 160 255 / 60%);
+}
+.quiet { color: #bdd0e2 !important; font: 500 14px/1.5 var(--body); }
+
+/* Readout wells. */
+.readouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.readout {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 11px 8px 10px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background: linear-gradient(180deg, #030a12, #0a1b2b 70%, #0f273c);
+  box-shadow: inset 0 4px 12px rgb(0 0 0 / 90%);
+  text-align: center;
+}
+.readoutWide { grid-column: 1 / -1; }
+.readout strong {
+  color: #fff;
+  font: 800 clamp(28px, 4vw, 38px) / 1 var(--type);
+  text-shadow: 0 1px 0 #cfe3f4, 0 2px 0 #6d8aa3, 0 4px 8px #000, 0 0 20px rgb(47 157 255 / 60%);
+}
+.readout span { color: #bdd0e2; font: 600 13px/1.25 var(--body); text-wrap: balance; }
+.recap h3 { margin: 0 0 9px; color: #86daff; font: 700 16px/1.2 var(--type); letter-spacing: 0.02em; }
+
+/* ── Offer: price, one action, the renewal terms beside it ────────── */
+.offer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: stretch; }
+.offerPrice { align-content: center; }
+.offerAction { display: grid; align-content: center; gap: 9px; min-width: 0; }
+.join { min-height: 66px; font-size: clamp(21px, 2.4vw, 25px); box-shadow: 0 7px 14px rgb(0 0 0 / 65%), 0 0 24px rgb(25 129 236 / 42%); }
+.terms { color: #f2f7ff !important; font: 600 14px/1.45 var(--body); }
+.small { color: #bdd0e2 !important; font: 500 12.5px/1.45 var(--body); }
+.total { color: #d2e0ee !important; font: 500 15px/1.4 var(--body); text-align: center; text-wrap: balance; }
+.total strong { color: #86daff; font-weight: 700; }
+.actions { display: grid; }
+
+/* ── Trial days ───────────────────────────────────────────────────── */
+.days { display: flex; gap: 6px; }
+.days i {
+  flex: 1;
+  height: 18px;
+  border: 1px solid #04090f;
+  background: linear-gradient(180deg, #050c14, #14283a);
+  box-shadow: inset 0 2px 5px #000, 0 1px 0 rgb(190 215 235 / 30%);
+}
+.days i[data-lit] {
+  background: linear-gradient(180deg, #a8e8ff, #2f9dff 38%, #0c55c0);
+  box-shadow: inset 0 1px 0 #e4f8ff, 0 0 12px rgb(58 160 255 / 80%);
+}
+
+/* ── Usage meters ─────────────────────────────────────────────────── */
+.meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 22px; }
+.meterHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font: 700 17px/1.2 var(--type); }
+.meterHead span { color: #f2f7ff; }
+.meterHead strong { color: #86daff; font-weight: 700; white-space: nowrap; }
+.trough {
+  height: 16px;
+  margin: 7px 0 6px;
+  padding: 3px;
+  border: 1px solid #03080e;
+  background: linear-gradient(180deg, #02070d, #11263a);
+  box-shadow: inset 0 3px 6px #000, 0 1px 0 rgb(190 215 235 / 34%);
+}
+.trough i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(180deg, #a8e8ff, #2f9dff 40%, #0c55c0);
+  box-shadow: 0 0 10px rgb(58 160 255 / 85%);
+}
+.meter p { color: #bdd0e2 !important; font: 500 13px/1.3 var(--body); }
+.reset { grid-column: 1 / -1; color: #bdd0e2 !important; font: 500 13px/1.3 var(--body); text-align: center; }
+
+/* ── The list ─────────────────────────────────────────────────────── */
+.wall { margin-top: 26px; scroll-margin-top: 110px; }
+.wallHead { margin-bottom: 14px; padding-inline: 4px; }
+.groups { columns: 2; column-gap: 18px; }
+.group { display: inline-block; width: 100%; margin: 0 0 18px; break-inside: avoid; }
+.groupHead {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) clamp(116px, 34%, 168px);
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  background: linear-gradient(180deg, #3a5068 0%, #1d3145 46%, #101f2e 52%, #0a1622 100%);
+  box-shadow: inset 0 1px 0 rgb(222 238 250 / 55%), inset 0 -1px 0 #02060b, 0 2px 0 #2f9dff, 0 3px 14px rgb(47 157 255 / 62%);
+}
+.groupHead h3 {
+  margin: 0;
+  color: #f8fbff;
+  font: 800 21px/1.1 var(--type);
+  text-shadow: 0 1px 0 #9bb6cd, 0 2px 0 #1d3347, 0 3px 6px #000;
+}
+.columnName { color: #d5e4f1; font: 700 13px/1.15 var(--type); text-align: center; text-shadow: 0 1px 2px #000; }
+.emblem {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 3px;
+  border-radius: 50%;
+  background: conic-gradient(from 25deg, #6d94b1, #d8e7f3 12%, #3c5369 23%, #0d263b 35%, #a6c8e0 50%, #465d72 64%, #f4f9ff 78%, #234968 90%, #6d94b1);
+  box-shadow: 0 0 0 1px #09121c, 0 3px 8px rgb(1 6 15 / 85%), 0 0 14px rgb(45 157 255 / 45%);
+}
+.emblem img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.group ul { margin: 0; padding: 7px 0 3px; list-style: none; }
+.group li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(116px, 34%, 168px);
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 8px 10px 8px 18px;
+  background: linear-gradient(180deg, rgb(80 116 150 / 20%), rgb(18 38 58 / 12%) 48%, rgb(0 0 0 / 22%));
+  box-shadow: inset 0 1px 0 rgb(170 204 232 / 20%), inset 0 -1px 0 #02070d;
+}
+/* The LED seam of a perk that is on. */
+.group li::before {
+  content: '';
+  position: absolute;
+  inset: 12px auto 12px 6px;
+  width: 4px;
+  background: linear-gradient(180deg, #b4ecff, #2f9dff 45%, #0c55c0);
+  box-shadow: 0 0 9px rgb(58 160 255 / 90%);
+}
+.perk { display: grid; gap: 3px; min-width: 0; }
+.perk strong { color: #f5f9ff; font: 700 18px/1.15 var(--type); text-shadow: 0 1px 2px #000; }
+.perk span { color: #86daff; font: 600 13.5px/1.3 var(--body); }
+/* Without VIP: a recessed steel well. */
+.without {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  padding: 5px 7px;
+  border: 1px solid #03080e;
+  background: linear-gradient(180deg, #040b13, #0d1e2e);
+  box-shadow: inset 0 3px 7px rgb(0 0 0 / 90%), 0 1px 0 rgb(176 204 228 / 30%);
+  color: #c6d6e5;
+  font: 600 13px/1.25 var(--body);
+  text-align: center;
+  text-wrap: balance;
+}
+.wall[data-vip-wall-off] li::before { background: #27323d; box-shadow: inset 0 1px 2px #000; }
+.wall[data-vip-wall-off] .perk strong { color: #c3d0dc; }
+.wall[data-vip-wall-off] .perk span { color: #ff9ca8; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 820px) {
+  .groups { columns: 1; }
+  .meters { grid-template-columns: 1fr; gap: 14px; }
+}
+@media (max-width: 640px) {
+  .offer { grid-template-columns: 1fr; gap: 14px; }
+  .statusHead p { font-size: 14px; }
+  .groupHead, .group li { gap: 10px; }
+}

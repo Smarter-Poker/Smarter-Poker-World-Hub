@@ -124,6 +124,8 @@ const StoreToast = dynamic(() => import('../../src/components/store/StoreToast')
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import { VIPCard } from '../../src/components/store/StoreCards';
 import { VipMasthead, VipPricePlate, vipIntroPlateProps, VipPhoneOfferGate, VipSeal } from '../../src/components/vip/VipKit';
+import VipWall, { VipWallList, vipWallOffer } from '../../src/components/vip/VipWall';
+import { useVipWall } from '../../src/lib/store/useVipWall';
 import { VIP_INTRO_VERIFY_REASON } from '../../src/lib/store/vipIntroPrompt.mjs';
 import { readVipSignupEntry } from '../../src/lib/store/vipMenuOffer.mjs';
 import SmarterStoreShowcase, { SECTION_HEADERS } from '../../src/components/diamond-store/SmarterStoreShowcase';
@@ -162,7 +164,6 @@ import {
   STANDARD_REWARDS,
   EASTER_EGGS,
   VIP_MEMBERSHIP,
-  getVipBenefitsForPlan,
   MERCHANDISE,
   // Diamond Rewards Standard v2: every economy number below is derived from
   // src/config/diamondRewards.js. Never re-type a cap or a count by hand.
@@ -938,6 +939,7 @@ export default function DiamondStorePage({
     ? contextUser?.id || (authInitializing ? user?.id || getAuthUser()?.id || null : null)
     : null;
   const vipIntro = useVipIntroOffer(committedStoreAccountId, { sync: activeTab === 'vip' });
+  const vipWall = useVipWall(committedStoreAccountId, { enabled: activeTab === 'vip' && !vipProduct });
   /* SIGN UP FOR VIP (2026-12-17). The row that sent the player here names
      itself in `entry`; it is kept for this tab so the completed checkout can
      be tied back to it in the first-party funnel. A paid VIP term still
@@ -2277,9 +2279,10 @@ export default function DiamondStorePage({
 
   // Monthly and yearly use Stripe subscriptions. Lifetime uses a one-time
   // Stripe payment with its own provenance-bound refund and dispute lifecycle.
-  const handleVIPSubscribe = async () => {
+  const handleVIPSubscribe = async (requestedPlan) => {
     if (processingRef.current) return;
-    const plan = selectedVIPPlan;
+    // The wall's one button names its plan; the plans section buys the selected one.
+    const plan = requestedPlan?.interval ? requestedPlan : selectedVIPPlan;
 
     // Haptic feedback
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
@@ -4008,7 +4011,6 @@ export default function DiamondStorePage({
   const vipRecoveryBlocksPurchase = ['terms-changed', 'terms-unavailable', 'unavailable'].includes(
     vipDiamondRecovery.status
   );
-  const displayedVipBenefits = getVipBenefitsForPlan(selectedVIPPlan?.interval);
   const vipCardReady = selectedVIPPlan?.cardCheckoutReady === true;
   const warnSavedCard = selectedVipIntro && changeCard?.owner === committedStoreAccountId;
   const vipSubscribeLabel = warnSavedCard ? 'Continue With A Different Card' : vipCardReady
@@ -4029,6 +4031,22 @@ export default function DiamondStorePage({
       ? { main: vipSubscribeLabel.slice(0, cut), sub: vipSubscribeLabel.slice(cut + 2) }
       : { main: vipSubscribeLabel, sub: '' };
   })();
+  /* The wall sells the monthly card, whatever plan is selected further down.
+     The price is the one Checkout charges this account. */
+  const vipWallNewCard = vipIntro.display && changeCard?.owner === committedStoreAccountId;
+  const vipWallNotice = !vipIntro.display
+    ? null
+    : vipWallNewCard ? VIP_SIGNUP_PROMO_COPY.changeCard
+    : vipIntro.bankrollChallenge?.requiresTargetIncreaseConfirmation === true
+      ? VIP_SIGNUP_PROMO_COPY.bankrollChallengeNotice
+      : isVip ? VIP_SIGNUP_PROMO_COPY.activeMemberLine : null;
+  const vipWallTerms = vipIntro.display
+    ? { ...vipWallOffer('intro', vipIntroPlateProps('intro')), notice: vipWallNotice,
+        ...(vipWallNewCard ? { cta: 'Continue With A Different Card' } : {}) }
+    : comebackAvailable
+      ? vipWallOffer('comeback', { amount: `$${VIP_COMEBACK_OFFER.firstPeriodCents / 100}`, unit: 'First Month', uniform: true })
+      : vipWallOffer('regular', vipIntroPlateProps(vipIntro.reason === VIP_INTRO_VERIFY_REASON ? 'verify' : 'regular'));
+  const vipWallBlocked = VIP_MEMBERSHIP.monthly.cardCheckoutReady !== true || Boolean(vipTermRunningUntil) || vipTier === 'lifetime';
   const vipPrimaryBlocked =
     (Boolean(vipTermRunningUntil) && vipCardReady && !lifetimeSelected) ||
     vipRecoveryBlocksPurchase ||
@@ -4204,6 +4222,11 @@ export default function DiamondStorePage({
               {activeTab === 'vip' && (
                 <>
                   <section className={vipStyles.hero} aria-labelledby="vip-page-title">
+                    <nav className={`sd-header-back ${vipStyles.back}`} aria-label="Back">
+                      <Link href={vipProduct ? '/hub/vip-membership' : '/hub'} prefetch={false} className="sd-button" data-header-back="">
+                        {vipProduct ? 'Back To VIP' : 'Back To Dashboard'}
+                      </Link>
+                    </nav>
                     <VipMasthead
                       parent="Smarter.Poker VIP"
                       title={vipProductCopy ? vipProductCopy.heading : 'VIP Membership'}
@@ -4211,49 +4234,33 @@ export default function DiamondStorePage({
                       helpHref="#vip-faq"
                       helpLabel="VIP Membership Help And Frequently Asked Questions"
                     />
-                    <div className={vipStyles.heroCopy}>
-                      {!vipProductCopy && <p className={vipStyles.heroLead}>Your Edge, Compounded.</p>}
-                      <p className={vipStyles.heroText}>{vipProductCopy ? vipProductCopy.intro : 'Premium Training. More Table Features. One Membership Across Smarter.Poker And Club Arena.'}</p>
-                      {vipProduct ? <>
-                        <a href={vipProduct.gift ? '#gifts' : '#vip-plans'} className={vipStyles.heroAction}>{vipProduct.gift ? 'Send This VIP Gift' : 'Get This Membership'}</a>
-                        <Link href="/hub/vip-membership" className={vipStyles.heroAction}>All VIP Options</Link>
-                      </> : <>
-                        <a href="#vip-plans" className={vipStyles.heroAction}>Explore VIP Plans</a>
-                        <a href="#gifts" className={vipStyles.heroAction}>Gift A VIP</a>
-                      </>}
-                    </div>
+                    {vipProduct && <div className={vipStyles.heroCopy}>
+                      <p className={vipStyles.heroText}>{vipProductCopy.intro}</p>
+                      <a href={vipProduct.gift ? '#gifts' : '#vip-plans'} className={vipStyles.heroAction}>{vipProduct.gift ? 'Send This VIP Gift' : 'Get This Membership'}</a>
+                      <Link href="/hub/vip-membership" className={vipStyles.heroAction}>All VIP Options</Link>
+                    </div>}
                   </section>
 
-                  {committedStoreAccountId && !vipProduct?.gift && (
-                    <section id="vip-checkout-recovery" className={vipStyles.memberStatus} aria-label="VIP Checkout Recovery">
-                      <div aria-live="polite">
-                        <strong>Missing Your Receipt Or Rewards?</strong>
-                        <p>{foundVip?.state === 'open'
-                          ? 'Your ' + (foundVip.plan === 'yearly' ? 'Yearly' : 'Monthly') + ' Checkout Is Open. $' +
-                            formatStoreUsd(foundVip.due / 100) + ' Today, Then ' +
-                            (foundVip.plan === 'yearly' ? '$200/Year.' : '$20/Month.') + ' Cancel Anytime.'
-                          : foundVip?.state === 'unknown' ? 'We Could Not Verify Your Checkout. Please Check Order History Before Paying Again.'
-                          : foundVip?.state === 'empty' ? 'No Recent VIP Card Checkout Found. For Older Purchases, Check Order History.'
-                          : 'Find A Checkout From The Last 48 Hours Or Check Signup And Renewal Rewards In Manage VIP. Neither Starts A Payment.'}</p>
-                        <Link href="/hub/vip-membership/manage" className={vipStyles.action}>Check Missing Rewards</Link>
-                      </div>
-                      {foundVip?.state === 'open' && (
-                        <button type="button" className={vipStyles.action} disabled={isProcessing}
-                          onClick={() => startStripeCheckout(VIP_MEMBERSHIP[foundVip.plan], foundVip)}>
-                          Resume This Checkout
-                        </button>
-                      )}
-                      <button type="button" className={vipStyles.action}
-                        disabled={isProcessing || foundVip?.state === 'loading' || checkoutReturn?.status === 'verifying'}
-                        onClick={findVipCheckout}>{foundVip?.state === 'loading' ? 'Checking...' : 'Find My VIP Checkout'}</button>
-                    </section>
+                  {!vipProduct && (
+                    <VipWall
+                      accountId={committedStoreAccountId}
+                      answers={vipWall}
+                      offer={vipWallTerms}
+                      offerOpen={vipIntro.display}
+                      busy={isProcessing}
+                      blocked={vipWallBlocked}
+                      onJoin={() => handleVIPSubscribe(VIP_MEMBERSHIP.monthly)}
+                    >
+                      {/* Phone verification reward (Dan, 2026-11-27), for an account that has not claimed it. */}
+                      {!isVip && <VipPhoneOfferGate accountId={committedStoreAccountId} heading="h2">{null}</VipPhoneOfferGate>}
+                    </VipWall>
                   )}
 
                   {/* A member who has never taken the $1 signup (a free month from
                       phone verification is not a signup) is offered it here, not
                       told they are already a member (Dan, 2026-12-17). It adds no
                       VIP time; the membership month restarts on the signup day. */}
-                  {isVip && vipTier !== 'lifetime' && vipIntro.display && !vipProduct?.gift && (
+                  {vipProduct && isVip && vipTier !== 'lifetime' && vipIntro.display && !vipProduct.gift && (
                     <section className={vipStyles.memberStatus} aria-label="Your $1 VIP Signup" data-vip-member-offer="intro">
                       <div>
                         <strong>{VIP_SIGNUP_PROMO_COPY.activeMemberTitle}</strong>
@@ -4269,7 +4276,7 @@ export default function DiamondStorePage({
                     </section>
                   )}
 
-                  {isVip && !(vipTier !== 'lifetime' && vipIntro.display) && !vipProduct?.gift && (
+                  {vipProduct && isVip && !(vipTier !== 'lifetime' && vipIntro.display) && !vipProduct.gift && (
                     <section className={vipStyles.memberStatus} aria-label="Your VIP Membership">
                       <div>
                         <strong>You Are Already A VIP Member{vipTier ? `: ${marketplaceCopy(vipTier)}` : ''}</strong>
@@ -4287,7 +4294,7 @@ export default function DiamondStorePage({
                       that has not claimed its 500 phone-verification Diamonds
                       (never a VIP month; Dan, 2026-12-17) sees that offer above the plans. Skip hides it;
                       the plans below are unchanged either way. */}
-                  {!isVip && !vipProduct?.gift && (
+                  {vipProduct && !isVip && !vipProduct.gift && (
                     <VipPhoneOfferGate accountId={committedStoreAccountId} heading="h2">{null}</VipPhoneOfferGate>
                   )}
 
@@ -4401,6 +4408,31 @@ export default function DiamondStorePage({
                       <Link href="/hub/vip-membership/manage" className={vipStyles.action}>Open VIP Command Center</Link>
                     </nav>
                   </section>}
+                  {committedStoreAccountId && !vipProduct?.gift && (
+                    <section id="vip-checkout-recovery" className={vipStyles.memberStatus} aria-label="VIP Checkout Recovery">
+                      <div aria-live="polite">
+                        <strong>Missing Your Receipt Or Rewards?</strong>
+                        <p>{foundVip?.state === 'open'
+                          ? 'Your ' + (foundVip.plan === 'yearly' ? 'Yearly' : 'Monthly') + ' Checkout Is Open. $' +
+                            formatStoreUsd(foundVip.due / 100) + ' Today, Then ' +
+                            (foundVip.plan === 'yearly' ? '$200/Year.' : '$20/Month.') + ' Cancel Anytime.'
+                          : foundVip?.state === 'unknown' ? 'We Could Not Verify Your Checkout. Please Check Order History Before Paying Again.'
+                          : foundVip?.state === 'empty' ? 'No Recent VIP Card Checkout Found. For Older Purchases, Check Order History.'
+                          : 'Find A Checkout From The Last 48 Hours Or Check Signup And Renewal Rewards In Manage VIP. Neither Starts A Payment.'}</p>
+                        <Link href="/hub/vip-membership/manage" className={vipStyles.action}>Check Missing Rewards</Link>
+                      </div>
+                      {foundVip?.state === 'open' && (
+                        <button type="button" className={vipStyles.action} disabled={isProcessing}
+                          onClick={() => startStripeCheckout(VIP_MEMBERSHIP[foundVip.plan], foundVip)}>
+                          Resume This Checkout
+                        </button>
+                      )}
+                      <button type="button" className={vipStyles.action}
+                        disabled={isProcessing || foundVip?.state === 'loading' || checkoutReturn?.status === 'verifying'}
+                        onClick={findVipCheckout}>{foundVip?.state === 'loading' ? 'Checking...' : 'Find My VIP Checkout'}</button>
+                    </section>
+                  )}
+
                   {(!vipProduct || vipProduct.gift) && <VipGifts key={`${committedStoreAccountId || 'guest'}:${vipProduct?.plan || 'all'}`} accountId={committedStoreAccountId} productPlan={vipProduct?.plan} />}
 
                   {pendingBankrollChallengeVip &&
@@ -4638,37 +4670,7 @@ export default function DiamondStorePage({
                   )}
 
 
-                  <section className={vipStyles.benefits} aria-labelledby="vip-benefits-title">
-                    <div className={vipStyles.sectionHeading}>
-                      <h2 id="vip-benefits-title">Everything Included With {lifetimeSelected ? 'Lifetime VIP' : 'VIP'}</h2>
-                      <p>Your Selected Membership Covers The Platform And The Table.</p>
-                    </div>
-                    <nav className={vipStyles.jumpNav} aria-label="VIP Page Sections">
-                      <a className={vipStyles.action} href="#vip-benefits-platform">Platform Benefits</a>
-                      <a className={vipStyles.action} href="#vip-benefits-arena">Club Arena Benefits</a>
-                      <a className={vipStyles.action} href="#vip-faq">Frequently Asked Questions</a>
-                    </nav>
-                    {[
-                      { id: 'vip-benefits-platform', label: 'Smarter.Poker Platform', category: 'Smarter.Poker' },
-                      { id: 'vip-benefits-arena', label: 'Club Arena Features', category: 'Club Arena' },
-                    ].map((group) => {
-                      const benefits = displayedVipBenefits.filter((benefit) => benefit.category === group.category);
-                      return (
-                        <details key={group.id} id={group.id} className={vipStyles.benefitGroup} open>
-                          <summary><span>{group.label}</span><span>{benefits.length} Included</span></summary>
-                          <div className={vipStyles.benefitGrid}>
-                            {benefits.map((benefit) => (
-                              <article key={benefit.title} className={vipStyles.benefit}>
-                                <h3>{marketplaceCopy(benefit.title)}</h3>
-                                <p>{marketplaceCopy(benefit.description)}</p>
-                                <span>{marketplaceCopy(benefit.value)}</span>
-                              </article>
-                            ))}
-                          </div>
-                        </details>
-                      );
-                    })}
-                  </section>
+                  {vipProduct && <VipWallList lifetime={lifetimeSelected} />}
                   <section id="vip-faq" className={vipStyles.faq} aria-labelledby="vip-faq-title">
                     <h2 id="vip-faq-title">Frequently Asked Questions</h2>
                     {(vipProductCopy ? vipProductCopy.faqs : VIP_FAQ).map((faq) => (

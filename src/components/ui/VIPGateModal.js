@@ -8,7 +8,7 @@
  */
 
 import { useRouter } from 'next/router';
-import { VipDialog, VipGhost, VipIntroPrice, VipMonthlyCta, vipKitStyles as kit } from '../vip/VipKit';
+import { VipDialog, VipGhost, VipIntroPrice, VipMonthlyCta, VipWallRows, vipKitStyles as kit } from '../vip/VipKit';
 
 export default function VIPGateModal({ visible, onClose, featureName, featureConfig }) {
     const router = useRouter();
@@ -27,6 +27,7 @@ export default function VIPGateModal({ visible, onClose, featureName, featureCon
             </p>
 
             <VipIntroPrice enabled={!!visible} />
+            <VipWallRows onNavigate={onClose} />
 
             <div className={kit.dialogActions}>
                 <VipMonthlyCta enabled={!!visible} onNavigate={onClose} />

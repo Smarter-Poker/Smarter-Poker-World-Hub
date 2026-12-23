@@ -446,6 +446,15 @@
   color: var(--vk-text);
   font-weight: 700;
 }
+.wallLink {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  color: var(--vk-ice);
+  font: 700 15px/1.2 var(--vk-type);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .perks {
   display: grid;
   gap: 0;
