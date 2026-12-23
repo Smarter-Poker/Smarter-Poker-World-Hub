@@ -8,6 +8,7 @@ import { VENUE_INTEGRITY_QUEUE } from '../../../src/lib/requestPace/pacedRouteBu
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { assessVenueLocation } from '../../../src/lib/poker-near-me/venueIntegrityServer';
 import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
+import { invalidatePokerVenueLocationCache } from '../../../src/lib/poker-near-me/locationPages';
 
 const ADMIN_ROLES = ['admin', 'superadmin', 'god'];
 const ISSUE_TYPES = ['conflict', 'missing', 'duplicate', 'unverified', 'incomplete', 'stale'];
@@ -203,6 +204,7 @@ async function handleLocationCorrection(req, res, supabase, admin) {
     p_integrity_reason: locationQuality.reason,
   });
   if (error) return rpcErrorResponse(res, error);
+  invalidatePokerVenueLocationCache();
   await syncVenueIntegrityState(supabase, { venueIds: [id] });
   return res.status(200).json({ success: true, result: data, location_quality: locationQuality });
 }
@@ -239,6 +241,7 @@ async function handleEnrichment(req, res, supabase, admin) {
     p_source_url: sourceUrl, p_confidence: confidence, p_reason: reason, p_actor_id: admin.id,
   });
   if (error) return rpcErrorResponse(res, error);
+  invalidatePokerVenueLocationCache();
   try { await syncVenueIntegrityState(supabase, { venueIds: [id] }); } catch (_syncErr) { /* best-effort state sync */ }
   return res.status(200).json({ success: true, result: data });
 }
@@ -263,6 +266,7 @@ async function handlePost(req, res, supabase, admin) {
     p_reason: reason, p_actor_id: admin.id,
   });
   if (error) return rpcErrorResponse(res, error);
+  invalidatePokerVenueLocationCache();
   try { await syncVenueIntegrityState(supabase, { venueIds: [id, canonicalId] }); } catch (_syncErr) { /* best-effort state sync */ }
   return res.status(200).json({ success: true, result: data });
 }
