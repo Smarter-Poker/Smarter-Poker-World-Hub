@@ -70,6 +70,15 @@ export const INSTALLED_BEFORE_THE_LAW_WAS_READ = Object.freeze({
   // af3d8a4e). The body read three minutes before the install was e47ffcdc.
   '20261222020553_hub_tutorial_waits_until_seen.sql': Object.freeze([
     'public.claim_hub_tutorial']),
+  // Installed 2026-12-23 05:09:54 UTC without a pin: its author read the
+  // installed body but not this law. The owner approved this entry on
+  // 2026-12-23. Proven to have dropped nothing: the replacement was generated
+  // from pg_get_functiondef minutes earlier (md5
+  // c474482d4542de986fb083cc99e6ea95), and removing its one added condition
+  // from the body then installed (md5 228697d958b3f761f0ebedbdd16e09e6) gives
+  // back exactly c474482d. It cannot gain a pin now.
+  '20261223050954_a_poker_avatar_is_first_party_art.sql': Object.freeze([
+    'public.fn_profiles_default_ninja_avatar']),
 });
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -222,6 +231,7 @@ test('the installed-before-the-law list is closed and names exactly what it excu
     '20261217161320_home_game_group_timezone_source.sql',
     '20261221122249_wave9_lead_pipeline_offer_inference.sql',
     '20261222020553_hub_tutorial_waits_until_seen.sql',
+    '20261223050954_a_poker_avatar_is_first_party_art.sql',
   ]);
   const dir = new URL('../supabase/migrations/', import.meta.url);
   for (const [file, fns] of Object.entries(INSTALLED_BEFORE_THE_LAW_WAS_READ)) {

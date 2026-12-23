@@ -12,7 +12,7 @@ import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase'
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { guardBankrollRequest, taxPacketRequest } from '../../../src/lib/bankroll/apiGuard.mjs';
-import { checkServerFeatureAccess } from '../../../src/lib/gates/serverFeatureGate';
+import { checkServerFeatureAccess, sendGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
 import { fetchAllRows } from '../../../src/lib/bankroll/ledgerReport.mjs';
 import { buildTaxPacket, renderTaxPacketPdf } from '../../../src/lib/bankroll/taxPacket.mjs';
 import { signOwnedBankrollFile } from '../../../src/lib/bankroll/privateFiles.mjs';
@@ -39,6 +39,7 @@ export default async function handler(req, res) {
 
     // The packet is part of Tax Reports, which is Bankroll Pro.
     const access = await checkServerFeatureAccess(getSupabase(), user.id, 'bankroll_pro');
+    if (sendGateUnavailable(res, access)) return;
     if (!access.hasAccess) {
       return res.status(403).json({ success: false, error: 'Premium feature access required' });
     }

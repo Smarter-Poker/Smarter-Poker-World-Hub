@@ -6,6 +6,7 @@
 
 import { diamondsFromUsd } from '../money.mjs';
 import { idBatches } from '../../inBatches.mjs';
+import { settlePendingSurveyReferrals } from '../../playerSurvey/referralChips.mjs';
 import { dedupeKey, dedupeOffersByHighestPayout, estimateOfferMinutes, isolateProvider } from '../adapters/contract.mjs';
 import { allowedStoreUrl, inspectOfferLaunch } from '../launchInspect.mjs';
 import { assignOfferCategory, FEATURED_SURVEY_ID, microTaskArtSrc } from './art.mjs';
@@ -371,6 +372,11 @@ export async function runMicroTaskSync({
   };
   await supabase.from('micro_task_sync_log').insert(logRow);
 
+  let referralSweep = null;
+  if (supabase && typeof supabase.from === 'function') {
+    referralSweep = await settlePendingSurveyReferrals(supabase).catch(() => null);
+  }
+
   return {
     ok: failed.length === 0,
     beforeGate,
@@ -379,6 +385,7 @@ export async function runMicroTaskSync({
     providers: providerReports,
     featured: [...featuredIds],
     dropped: gateDropped.length,
+    referralSweep,
   };
 }
 

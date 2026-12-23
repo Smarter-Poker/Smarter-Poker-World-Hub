@@ -155,6 +155,9 @@ export function useFeatureGate(featureKey, { enabled = true } = {}) {
     return {
         hasAccess,
         isVip: access.isVip,
+        // The free first week: the features, without the membership.
+        isTrial: access.isTrial,
+        trialEndsAt: access.trialEndsAt || null,
         expiresAt: access.expiresAt || null,
         loading,
         // True when the server could not answer. Offer Try Again (`retry`).
@@ -165,7 +168,7 @@ export function useFeatureGate(featureKey, { enabled = true } = {}) {
         closePopup,
         UpgradePopup,
         ActivePassCountdown: (!access.isVip && access.expiresAt) ? (
-            <ActivePassCountdown expiresAt={access.expiresAt} label={FEATURE_CONFIG[featureKey]?.label || 'Feature'} />
+            <ActivePassCountdown expiresAt={access.expiresAt} label={access.isTrial ? 'Free Week' : FEATURE_CONFIG[featureKey]?.label || 'Feature'} />
         ) : null,
     };
 }

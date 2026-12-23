@@ -690,4 +690,12 @@ test('LAW 9: catalog fallback serves <50ms when live partner fails, and Admin P&
   assert.match(adminPage, /result\?\.tokenMissing/);
   assert.match(adminPage, /result\?\.response/);
   assert.match(adminPage, /Partner Revenue And Consolation P&amp;L Scorecard/);
+
+  const syncSource = readFileSync(join(ROOT, 'src/lib/offerwall/engine/sync.mjs'), 'utf8');
+  assert.match(syncSource, /settlePendingSurveyReferrals/);
+  assert.match(syncSource, /await settlePendingSurveyReferrals\(supabase\)\.catch\(\(\) => null\)/);
+
+  const gateWorkflow = readFileSync(join(ROOT, '.github/workflows/build-safety-gate.yml'), 'utf8');
+  assert.match(gateWorkflow, /__tests__\/offerwall-settle-uncap-and-journal\.test\.mjs/);
+  assert.match(gateWorkflow, /__tests__\/earn-diamonds-no-regression\.law\.test\.mjs/);
 });
