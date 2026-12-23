@@ -1,6 +1,7 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/poker-training-games.mjs';
+import comparison from '../../src/content/compare/tables/poker-training-games.mjs';
 import facts from '../../src/content/product/facts/poker-training-games.mjs';
 import SmarterMiniGtoDrill from '../../src/components/seo/SmarterMiniGtoDrill';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -10,19 +11,6 @@ import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 function PokerTrainingGamesPage() {
   // Product claims come from the shared facts, checked against the gates.
   const { features } = facts;
-
-  const comparison = {
-    title: 'Smarter.Poker vs. Legacy GTO Training Apps',
-    headers: ['Feature', 'Smarter.Poker', 'DTO Poker', 'LearnWPT'],
-    rows: [
-      ['Pricing', facts.price, '$9.99 to $99.99 / Month', '$29 to $99 / Month'],
-      ['Solver Accuracy Feedback', 'Graded Against The Solved Strategy', 'Paid Tier Only', 'Manual Video Analysis'],
-      ['Browser Accessibility', '100% Browser Web & Mobile', 'Mobile App Only', 'Web Portal'],
-      ['Hand History Leak Sync', 'Leak Audits In Personal Assistant', 'Separate App', 'Separate Service'],
-      ['Multi-Format Scenarios', 'Cash, Tournaments, Spins, Mental Game', 'MTT Focused', 'General Theory'],
-      ['Device Support', 'Web, iPhone, iPad, Android, PC', 'iOS & Android App Only', 'Desktop Browser Only'],
-    ],
-  };
 
   const howItWorks = [
     {

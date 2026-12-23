@@ -1,7 +1,7 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/bankroll-tax-tracker.mjs';
-import facts from '../../src/content/product/facts/bankroll-tax-tracker.mjs';
+import comparison from '../../src/content/compare/tables/bankroll-tax-tracker.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -33,19 +33,6 @@ function BankrollTaxTrackerPage() {
       description: 'Logging Sessions, Tracking Wins And Losses, And The Profit Graph Are Free. Receipt Scanning, Tax Reports And Exports Are Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
     },
   ];
-
-  const comparison = {
-    title: 'Smarter.Poker vs. Legacy Poker Bankroll Trackers',
-    headers: ['Feature', 'Smarter.Poker', 'Pokerbase', 'Poker Bankroll Tracker'],
-    rows: [
-      ['Pricing', facts.price, '$9.99 / Month ($99.99/yr)', '$4.99 / Month'],
-      ['Form W-2G Logging', 'W-2G Vault (Bankroll Pro)', 'Paid Pro Tier Only', 'Manual Notes Only'],
-      ['Receipt Scanning', 'Camera Or File Upload (Bankroll Pro)', 'Paid Pro Tier Only', 'Not Available'],
-      ['Export For An Accountant', 'CSV, JSON, PDF And Tax Packet (Bankroll Pro)', 'Paid Pro Tier Only', 'Basic CSV Only'],
-      ['Integrated AI Coaching', 'Leak Insights (Bankroll Pro)', 'None', 'None'],
-      ['Device Support', 'Web, iPhone, iPad, Android', 'iOS App Only', 'iOS & Android App'],
-    ],
-  };
 
   const howItWorks = [
     {

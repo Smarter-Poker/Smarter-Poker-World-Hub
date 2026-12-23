@@ -1,6 +1,7 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/poker-near-me.mjs';
+import comparison from '../../src/content/compare/tables/poker-near-me.mjs';
 import facts from '../../src/content/product/facts/poker-near-me.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -32,19 +33,6 @@ function PokerNearMeFeaturePage() {
     },
     facts.feature,
   ];
-
-  const comparison = {
-    title: 'Smarter.Poker vs. Legacy Poker Directories',
-    headers: ['Feature', 'Smarter.Poker Near Me', 'PokerAtlas', 'Bravo Poker Live'],
-    rows: [
-      ['Pricing', facts.price, 'Freemium / Monthly Fees', 'High Casino Contract Fees'],
-      ['No App Download Needed', '100% In Any Web Browser', 'App Store Download Required', 'App Store Download Required'],
-      ['Tournament Coverage', '800+ Listed Weekly', 'User & Room Dependent', 'Casino Input Dependent'],
-      ['Integrated AI Coach', 'Hand Replay Free; Leak Audits Paid', 'None', 'None'],
-      ['Cardroom Management Sync', 'Native Club Commander', 'Separate Atlas Clock', 'Proprietary Hardware Only'],
-      ['Multi-Platform Sync', 'Web, iPhone, iPad, Android, PC', 'iOS & Android App Only', 'iOS & Android App Only'],
-    ],
-  };
 
   const howItWorks = [
     {

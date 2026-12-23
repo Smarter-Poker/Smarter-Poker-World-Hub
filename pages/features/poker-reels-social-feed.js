@@ -10,19 +10,6 @@ function PokerReelsSocialFeedPage() {
   // Product claims come from the shared facts, checked against the gates.
   const { features } = facts;
 
-  const comparison = {
-    title: 'Smarter.Poker Reels vs. Generic Social Media',
-    headers: ['Feature', 'Smarter.Poker Reels', 'Instagram Reels', 'TikTok'],
-    rows: [
-      ['Community Focus', 'Poker First, With Some Casino And Sports Clips', 'General Entertainment', 'General Entertainment'],
-      ['Hand History Tagging', 'Discuss Hands In The Comments', 'None', 'None'],
-      ['Integrated AI Coach', 'Hand Replay Free; Leak Audits Paid', 'None', 'None'],
-      ['Diamond Player Rewards', 'Diamonds For Posting, Up To A Daily Limit', 'Complex Monetization', 'Ad Share Thresholds'],
-      ['In-Browser Play', 'Runs In Any Browser', 'App Store Download Push', 'App Store Download Push'],
-      ['Poker Tournament Sync', 'Links To Rooms And Schedules', 'None', 'None'],
-    ],
-  };
-
   const howItWorks = [
     {
       step: '1',
@@ -70,7 +57,6 @@ function PokerReelsSocialFeedPage() {
       secondaryCtaHref="/features/poker-reels-social-feed.md"
       markdownUrl="https://smarter.poker/features/poker-reels-social-feed.md"
       features={features}
-      comparison={comparison}
       howItWorks={howItWorks}
       faqs={faqs}
     />

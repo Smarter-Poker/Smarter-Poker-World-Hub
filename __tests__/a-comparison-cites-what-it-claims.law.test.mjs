@@ -33,6 +33,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   AS_OF,
+  RECHECKED,
   CHECKED_LABEL,
   COMPARE_BASE,
   COMPARE_INDEX_TITLE,
@@ -157,7 +158,7 @@ test('every known fact cites an https source that exists and the day it was read
   assert.match(AS_OF, ISO_DAY);
   for (const { productId, key, value } of allFacts()) {
     const where = `${productId}.${key}`;
-    assert.equal(value.asOf, AS_OF, `${where} carries the day it was read`);
+    assert.ok(value.asOf === AS_OF || value.asOf === RECHECKED, `${where} carries the day it was read`);
     if (value.unknown) continue;
     const keys = sourceKeysOf(value);
     assert.ok(keys.length > 0, `${where} names a source`);

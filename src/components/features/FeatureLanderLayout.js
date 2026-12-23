@@ -1,4 +1,5 @@
 import React from 'react';
+import CompetitorSources from '../compare/CompetitorSources';
 import Link from 'next/link';
 import SEOHead, { schemas } from '../seo/SEOHead';
 import AiPromptLauncher from '../seo/AiPromptLauncher';
@@ -506,6 +507,7 @@ export default function FeatureLanderLayout({
                   </tbody>
                 </table>
               </div>
+              <CompetitorSources checked={comparison.checked} />
             </section>
           )}
 

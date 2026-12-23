@@ -32,7 +32,7 @@ test('venues/[id].js daily tournaments matrix table uses semantic caption and sc
 test('compare/index.js features comprehensive comparative matrices and schema', async () => {
   const content = await fs.readFile('pages/compare/index.js', 'utf8');
 
-  assert.ok(content.includes('Smarter.Poker Vs. Legacy Poker Sites'), 'Must compare against legacy poker sites');
+  assert.ok(content.includes('Smarter.Poker Vs. Other Poker Software'), 'Must compare against other poker software');
   assert.ok(content.includes('ICMIZER'), 'Must compare against ICMIZER');
   assert.ok(content.includes('Equilab'), 'Must compare against Equilab');
   assert.ok(content.includes('PokerAtlas'), 'Must compare against PokerAtlas');

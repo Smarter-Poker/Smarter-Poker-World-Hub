@@ -18,6 +18,8 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import rivals from '../../src/content/compare/hubs/best-free-online-poker-clubs-with-friends.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
 
 const PAGE_PATH = '/compare/best-free-online-poker-clubs-with-friends';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -33,41 +35,7 @@ const OPTIONS = [
     ctaHref: '/hub/club-arena',
     ctaLabel: 'Launch Free Poker Arena Private Clubs',
   },
-  {
-    rank: 2,
-    name: 'PokerNow',
-    price: 'Free Browser Private Tables; Paid Club Membership For Extra Features',
-    focus: 'Instant Share-Link Browser Home Games',
-    highlight: 'Lightweight Link-Based Browser Tables Useful For Casual One-Off Home Games Without Integrated GTO Hand Leak Review, 52 Free Calculators, Or A 100-Lesson Poker Academy.',
-  },
-  {
-    rank: 3,
-    name: 'ClubGG',
-    price: 'Free App Download With Paid Subscription Tiers & In-App Purchases',
-    focus: 'Mobile & Desktop Private Poker Club Ecosystem',
-    highlight: 'Dedicated Private Club Application Featuring Paid Membership Tiers Without Integrated Browser-Native GTO Solvers Or Free Educational Tools.',
-  },
-  {
-    rank: 4,
-    name: 'PokerBros',
-    price: 'Free Mobile App With In-App Purchases For Club Features',
-    focus: 'Mobile-First Play-Money Private Poker Clubs',
-    highlight: 'Mobile Club Platform Requiring iOS Or Android App Installation And In-App Feature Upgrades Rather Than Zero-Download Cross-Platform Browser Play.',
-  },
-  {
-    rank: 5,
-    name: 'PPPoker',
-    price: 'Free App With In-App Club Items & VIP Cards',
-    focus: 'Mobile & Desktop Private Club Application',
-    highlight: 'Long-Running Private Club App Requiring Client Downloads And Lacking Integrated Hand History GTO Leak Diagnostics And Free Browser Calculators.',
-  },
-  {
-    rank: 6,
-    name: 'Pokerrrr 2',
-    price: 'Free Casual Tables; Paid In-App Host Gold For Private Club Hosting',
-    focus: 'Mobile Touch-Screen Home Game App',
-    highlight: 'Mobile-Only Home Game App Built Around Touch Controls Where Recurring Private Club Hosting Relies On Purchasing In-App Host Currency.',
-  },
+  ...rivals.options,
 ];
 
 const FAQS = [
@@ -190,6 +158,7 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
               </article>
             ))}
           </div>
+          <CompetitorSources checked={rivals.checked} />
         </section>
 
         <section aria-labelledby="clubs-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>

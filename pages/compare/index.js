@@ -41,19 +41,30 @@ import {
 import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
+import icmizer from '../../src/content/compare/competitors/icmizer.mjs';
+import equilab from '../../src/content/compare/competitors/equilab.mjs';
+import pokeratlas from '../../src/content/compare/competitors/pokeratlas.mjs';
+import bravo from '../../src/content/compare/competitors/bravo.mjs';
+import pokerbase from '../../src/content/compare/competitors/pokerbase.mjs';
+import tracker from '../../src/content/compare/competitors/poker-bankroll-tracker.mjs';
+import gtoWizard from '../../src/content/compare/competitors/gto-wizard.mjs';
+import { competitorSources, factsOf } from '../../src/content/compare/competitorSources.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
+
+const CHECKED_COMPETITORS = competitorSources(factsOf(icmizer, equilab, pokeratlas, bravo, pokerbase, tracker, gtoWizard));
 
 const COMPARE_FAQS = [
   {
     question: 'How Does Smarter.Poker Compare To Traditional Real-Money Poker Sites?',
-    answer: 'Smarter.Poker provides 100% free poker tournament play with five free tournaments every day and zero deposit requirements. Traditional poker sites typically require real-money financial deposits, charge tournament entry fees, and require large executable desktop software installations.',
+    answer: 'Smarter.Poker provides 100% free poker tournament play with five free tournaments every day and zero deposit requirements. Every table uses play credits with no cash value, so it is a place to play and study, not a real-money site.',
   },
   {
     question: 'Is The Smarter.Poker ICM Calculator Really A Free Alternative To ICMIZER?',
-    answer: 'Yes. The Smarter.Poker Tournament ICM Calculator runs the full Malmuth-Harville Independent Chip Model directly in your browser on desktop and mobile with zero subscription fees, whereas ICMIZER charges $100 to $300 per year for final table equity calculations.',
+    answer: 'Yes. The Smarter.Poker Tournament ICM Calculator runs the full Malmuth-Harville Independent Chip Model directly in your browser on desktop and mobile with zero subscription fees, while ICMIZER lists Basic at $99.99 and Pro at $179.99 a year before tax, with one free calculation a day.',
   },
   {
     question: 'Can I Use The Smarter.Poker Odds Calculator On Mac, iPhone, And Android?',
-    answer: 'Yes. Unlike legacy desktop calculators like Equilab that only operate on Microsoft Windows, Smarter.Poker Odds Calculator is 100% web-based and runs seamlessly on Apple macOS, iOS, Android, and Windows with zero software downloads.',
+    answer: 'Yes. The Smarter.Poker Odds Calculator runs in a browser on Mac, iPhone, Android and Windows with no download. Equilab also has a free browser version since October 2026.',
   },
   {
     question: 'How Does Smarter.Poker Live Poker Room Directory Compare To PokerAtlas?',
@@ -66,7 +77,7 @@ const COMPARE_FAQS = [
   },
   {
     question: 'Is The Smarter.Poker Dealer Toke Tracker Really Free For Casino Dealers?',
-    answer: 'Yes. The Smarter.Poker Dealer Toke Tracker lets dealers track downs, shifts, tokes and an annual summary free with an account. Only document scanning needs VIP or a 24-hour pass for 25 diamonds. It is an in-browser alternative to standalone iOS apps like DownCount.',
+    answer: 'Yes. The Smarter.Poker Dealer Toke Tracker lets dealers track downs, shifts, tokes and an annual summary free with an account. Only document scanning needs VIP or a 24-hour pass for 25 diamonds. It runs in a browser, so there is no app to download.',
   },
   {
     question: 'How Does Jarvis AI Poker Coach Compare To Commercial GTO Solvers?',
@@ -205,7 +216,7 @@ function CompareHubPage() {
       '@id': 'https://smarter.poker/compare#page',
       url: 'https://smarter.poker/compare',
       name: 'Poker Software & Freerolls Comparisons: Smarter.Poker vs. Alternatives',
-      description: 'Comprehensive feature and price comparisons between Smarter.Poker, legacy poker sites, ICMIZER, Equilab, and PokerAtlas.',
+      description: 'Feature and price comparisons between Smarter.Poker, ICMIZER, Equilab, Pokerbase, GTO Wizard and PokerAtlas.',
       isPartOf: { '@id': 'https://smarter.poker/#website' },
       inLanguage: 'en-US',
       speakable: {
@@ -246,8 +257,8 @@ function CompareHubPage() {
           <SmarterSeoMasthead
             vertical="compare"
             eyebrow="Industry Benchmarks & Value Comparisons"
-            title="Smarter.Poker Vs. Legacy Poker Sites & Paid Software"
-            lead="Compare Smarter.Poker Against Traditional Poker Sites, Paid Subscription Solvers, And Legacy Cardroom Tools."
+            title="Smarter.Poker Vs. Other Poker Software"
+            lead="Compare Smarter.Poker With Solvers, Bankroll Apps, Room Directories And Cardroom Tools."
             stats={[
               { label: 'Side-By-Side Audits', value: `${COMPARE_PAGES.length} Guides` },
               { label: 'Daily Freerolls', value: '5 Per Day' },
@@ -261,6 +272,7 @@ function CompareHubPage() {
             secondaryLabel="20-Scenario Matrix"
           />
           <p className="cmp-checked" style={{ fontSize: '14px', color: '#7E9BB8', margin: '14px 0 6px', textAlign: 'center' }}>{CHECKED_LABEL}</p>
+          <CompetitorSources checked={CHECKED_COMPETITORS} />
           <p className="cmp-disclosure" style={{ fontSize: '13px', color: '#BACCDD', maxWidth: '780px', margin: '0 auto 12px', lineHeight: 1.5, textAlign: 'center' }}>{PLAY_CREDIT_DISCLOSURE.value}</p>
           <SmarterScheduleAlertBar
             variant="compare"
@@ -305,11 +317,11 @@ function CompareHubPage() {
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>ICM Solver Price</div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: '#4E9CFF' }}>$0 Free Vs. $100-$300/Yr ICMIZER</div>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: '#4E9CFF' }}>Free, No Account Needed</div>
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Odds Calculator</div>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: '#EBF3FC' }}>Web & Mobile Vs. Windows-Only Equilab</div>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: '#EBF3FC' }}>Free In Any Browser</div>
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Live Directory</div>
@@ -321,7 +333,7 @@ function CompareHubPage() {
         <div style={{ marginBottom: '36px' }}>
           <SmarterConversionCta
             eyebrow="Free Smarter.Poker Account"
-            title="Try Smarter.Poker Free Against Legacy Paid Tools"
+            title="Try Smarter.Poker Free Beside The Tools You Use Now"
             description={`Try 107 GTO Training Games, Browser-Native Equity & ICM Solvers, And ${roomLabel} Live Poker Rooms With No Card Needed.`}
             primaryLabel="Create Free Account"
             primaryHref="/auth/signup?redirect=/hub/training&src=compare-index"
@@ -516,10 +528,10 @@ function CompareHubPage() {
         >
           <div style={{ padding: '24px 28px', borderBottom: '1px solid #1E2D3D' }}>
             <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#FFFFFF', margin: '0 0 8px' }}>
-              Smarter.Poker Daily Freerolls Vs. Legacy Real-Money Sites
+              Smarter.Poker Daily Freerolls
             </h2>
             <p style={{ color: '#8BA5C2', fontSize: '14px', margin: 0 }}>
-              Comparing Tournament Guarantees, Deposit Requirements, And Multi-Platform Access.
+              What The Daily Tournaments Cost And Where They Run.
             </p>
           </div>
 
@@ -529,34 +541,28 @@ function CompareHubPage() {
                 <tr style={{ backgroundColor: '#162332', borderBottom: '1px solid #233547' }}>
                   <th style={{ padding: '16px 20px', fontSize: '13px', color: '#BACCDD', fontWeight: 700 }}>Comparison Metric</th>
                   <th style={{ padding: '16px 20px', fontSize: '13px', color: '#4E9CFF', fontWeight: 700 }}>Smarter.Poker</th>
-                  <th style={{ padding: '16px 20px', fontSize: '13px', color: '#7E9BB8', fontWeight: 700 }}>Legacy Sites (PokerStars, ACR, 888)</th>
                 </tr>
               </thead>
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Daily Guaranteed Prize Money</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Five Free Tournaments Daily</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>$25 To $50 Irregular Tokens</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Deposit Requirements</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Zero Deposit Ever Required</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Must Deposit $20+ To Unlock Freerolls</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Software Installation</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>100% In-Browser On Web & Mobile</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>250MB Executable Desktop Client</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Diamond VIP Freerolls</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Funded Diamond Games Are Not Open For Play Yet</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>High Rake Tier Volume Required</td>
                 </tr>
                 <tr>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>United States Legal Status</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>100% Free-To-Play In All 50 States</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Banned In Most US Jurisdictions</td>
                 </tr>
               </tbody>
             </table>
@@ -601,7 +607,7 @@ function CompareHubPage() {
               Smarter.Poker Tournament ICM Calculator Vs. ICMIZER
             </h2>
             <p style={{ color: '#8BA5C2', fontSize: '14px', margin: 0 }}>
-              Comparing Mathematical Accuracy, Software Pricing, And Platform Portability.
+              Comparing Software Pricing And Where Each One Runs.
             </p>
           </div>
 
@@ -618,27 +624,12 @@ function CompareHubPage() {
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Price / Subscription</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free, No Account Needed</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>$100 To $300 Per Year</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #1B2939' }}>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Mathematical Core</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Malmuth-Harville Model</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Malmuth-Harville Model</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{icmizer.facts.price.value}</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Mobile Device Support</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Full Touch Support (IOS & Android)</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Desktop-Centric Web Application</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #1B2939' }}>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Final Table Deal Making</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Instant Fair Equity Calculation</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Yes (Included In Pro Plans)</td>
-                </tr>
-                <tr>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Embeddable On Websites</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free Webmaster Iframe Widget</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>No Free Embeds Available</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{icmizer.facts.platforms.value}</td>
                 </tr>
               </tbody>
             </table>
@@ -683,7 +674,7 @@ function CompareHubPage() {
               Smarter.Poker Odds Calculator Vs. Equilab
             </h2>
             <p style={{ color: '#8BA5C2', fontSize: '14px', margin: 0 }}>
-              Comparing Equity Simulation Speed, Mobile Compatibility, And Multi-Game Variants.
+              Comparing Where Each One Runs And The Games It Covers.
             </p>
           </div>
 
@@ -693,34 +684,24 @@ function CompareHubPage() {
                 <tr style={{ backgroundColor: '#162332', borderBottom: '1px solid #233547' }}>
                   <th style={{ padding: '16px 20px', fontSize: '13px', color: '#BACCDD', fontWeight: 700 }}>Comparison Metric</th>
                   <th style={{ padding: '16px 20px', fontSize: '13px', color: '#4E9CFF', fontWeight: 700 }}>Smarter.Poker Odds Calculator</th>
-                  <th style={{ padding: '16px 20px', fontSize: '13px', color: '#7E9BB8', fontWeight: 700 }}>Equilab (Desktop)</th>
+                  <th style={{ padding: '16px 20px', fontSize: '13px', color: '#7E9BB8', fontWeight: 700 }}>Equilab</th>
                 </tr>
               </thead>
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Operating System Support</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Mac, Windows, IOS, Android, Linux</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Windows PC Only (No Mac Or IOS)</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{equilab.facts.platforms.value}</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Installation Required</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Zero Download (Instant Browser Tool)</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Executable .Exe Software Installation</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Browser Version, Or An Optional Windows Download</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Supported Game Variants</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Texas Hold\'Em, PLO, Stud, & Razz</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Separate Paid Apps For Omaha</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #1B2939' }}>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Simulation Performance</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Instant Monte Carlo Parallel Worker</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Client-Side Desktop CPU Dependent</td>
-                </tr>
-                <tr>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Public AI & REST API</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Available Via /API/Ai/Odds & MCP</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>No Public API Available</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{equilab.facts.games.value}</td>
                 </tr>
               </tbody>
             </table>
@@ -762,7 +743,7 @@ function CompareHubPage() {
         >
           <div style={{ padding: '24px 28px', borderBottom: '1px solid #1E2D3D' }}>
             <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#FFFFFF', margin: '0 0 8px' }}>
-              Smarter.Poker Poker Near Me Vs. PokerAtlas
+              Smarter.Poker Poker Near Me Vs. PokerAtlas And Bravo
             </h2>
             <p style={{ color: '#8BA5C2', fontSize: '14px', margin: 0 }}>
               Comparing Live Card Room Directories, Remote Waitlist Integrations, And Tournament Schedules.
@@ -782,27 +763,12 @@ function CompareHubPage() {
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Card Room Management Suite</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Club Commander, From $49 A Month After A $1 First Month</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Proprietary Expensive Venue Hardware</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #1B2939' }}>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Public Home Games Directory</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Yes: Home Game Directory</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>No Home Games Supported</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>PokerAtlas: {pokeratlas.facts.roomPrice.value}. Bravo: {bravo.facts.roomPrice.value}.</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Daily Tournament Database</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>800+ Listed Weekly Tournaments</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Casino Submitted Data</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #1B2939' }}>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Integrated Bankroll Tracker</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Yes: Log Live & Online Results Free</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>No Built-In Bankroll Manager</td>
-                </tr>
-                <tr>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>AI Agent Search & Tool Support</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>OpenAPI 3.1.0 & Model Context Protocol</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Closed Web Properties</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>PokerAtlas: {pokeratlas.facts.coverage.value}. Bravo: {bravo.facts.coverage.value}.</td>
                 </tr>
               </tbody>
             </table>
@@ -847,7 +813,7 @@ function CompareHubPage() {
               Smarter.Poker Bankroll Manager Vs. Pokerbase & Poker Bankroll Tracker
             </h2>
             <p style={{ color: '#8BA5C2', fontSize: '14px', margin: 0 }}>
-              Comparing Subscription Costs, Form W-2G Tax Logging, Staking Tools, And Cross-Device Synchronization.
+              Comparing Price, Staking Tools, Export And Devices.
             </p>
           </div>
 
@@ -864,27 +830,22 @@ function CompareHubPage() {
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Subscription Price</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free Logging; Pro Tools With VIP Or 25 Diamonds Per 24 Hours</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Free With $29.99/Year Pro Upgrade</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #1B2939' }}>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Form W-2G Tax Ledger</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Receipt Scanning And Tax Reports With VIP Or A Day Pass</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Basic Annual Profit And Loss Charts</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Pokerbase: {pokerbase.facts.price.value}. Poker Bankroll Tracker: {tracker.facts.price.value}.</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Staking & Backing Tracker</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Included With VIP Or A Day Pass</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Not Available Or Separate Upgrades</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Pokerbase: {pokerbase.facts.staking.value}. Poker Bankroll Tracker: {tracker.facts.staking.value}.</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>CSV Data Export</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>CSV, JSON And PDF With VIP Or A Day Pass</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Paywalled Behind Pro Subscriptions</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Pokerbase: {pokerbase.facts.export.value}. Poker Bankroll Tracker: {tracker.facts.export.value}.</td>
                 </tr>
                 <tr>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Cross-Device Synchronization</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Web, Apple Mac, IOS, Android & PC</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Mobile App Centric</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Pokerbase: {pokerbase.facts.platforms.value}. Poker Bankroll Tracker: {tracker.facts.platforms.value}.</td>
                 </tr>
               </tbody>
             </table>
@@ -926,10 +887,10 @@ function CompareHubPage() {
         >
           <div style={{ padding: '24px 28px', borderBottom: '1px solid #1E2D3D' }}>
             <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#FFFFFF', margin: '0 0 8px' }}>
-              Smarter.Poker Dealer Toke Tracker Vs. DownCount
+              Smarter.Poker Dealer Toke Tracker
             </h2>
             <p style={{ color: '#8BA5C2', fontSize: '14px', margin: 0 }}>
-              Comparing Poker Dealer Shift Logging, Down Timers, Tip Rate Analytics, And IRS Compliance.
+              Shift Logging, Down And Hourly Tip Rates, And A Yearly Summary.
             </p>
           </div>
 
@@ -939,34 +900,28 @@ function CompareHubPage() {
                 <tr style={{ backgroundColor: '#162332', borderBottom: '1px solid #233547' }}>
                   <th style={{ padding: '16px 20px', fontSize: '13px', color: '#BACCDD', fontWeight: 700 }}>Comparison Metric</th>
                   <th style={{ padding: '16px 20px', fontSize: '13px', color: '#4E9CFF', fontWeight: 700 }}>Smarter.Poker Dealer Toke Tracker</th>
-                  <th style={{ padding: '16px 20px', fontSize: '13px', color: '#7E9BB8', fontWeight: 700 }}>DownCount</th>
                 </tr>
               </thead>
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Platform Portability</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>100% In-Browser On All Mobile & Desktop</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Apple IOS App Store Only</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Down & Hourly Tip Rates</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Real-Time $/Down & $/Hour Tip Metrics</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Basic Manual Shift Tip Totals</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Dealer Scheduling Integration</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Shift Rotation & Room Roster Calendar</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Single-User Down Timer</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>IRS Tip Reporting Ledger</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Annual Summary To Print Or Save As PDF</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>No Built-In Tax Ledger</td>
                 </tr>
                 <tr>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Price / Cost</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free With An Account; Document Scanning With VIP Or A Day Pass</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Free Download With In-App Extras</td>
                 </tr>
               </tbody>
             </table>
@@ -1008,10 +963,10 @@ function CompareHubPage() {
         >
           <div style={{ padding: '24px 28px', borderBottom: '1px solid #1E2D3D' }}>
             <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#FFFFFF', margin: '0 0 8px' }}>
-              Smarter.Poker Jarvis AI Tactical Coach Vs. Sharp Poker & GTO Solvers
+              Smarter.Poker Jarvis AI Tactical Coach Vs. GTO Wizard
             </h2>
             <p style={{ color: '#8BA5C2', fontSize: '14px', margin: 0 }}>
-              Comparing AI Tactical Explanations, Interactive Training Games, Solver Libraries, And Monthly Subscriptions.
+              Comparing Price, Practice, Free Access And Hand Review.
             </p>
           </div>
 
@@ -1021,34 +976,29 @@ function CompareHubPage() {
                 <tr style={{ backgroundColor: '#162332', borderBottom: '1px solid #233547' }}>
                   <th style={{ padding: '16px 20px', fontSize: '13px', color: '#BACCDD', fontWeight: 700 }}>Comparison Metric</th>
                   <th style={{ padding: '16px 20px', fontSize: '13px', color: '#4E9CFF', fontWeight: 700 }}>Jarvis AI Coach & GTO Training</th>
-                  <th style={{ padding: '16px 20px', fontSize: '13px', color: '#7E9BB8', fontWeight: 700 }}>Sharp Poker / GTO Wizard</th>
+                  <th style={{ padding: '16px 20px', fontSize: '13px', color: '#7E9BB8', fontWeight: 700 }}>GTO Wizard</th>
                 </tr>
               </thead>
               <tbody>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Monthly Subscription Cost</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Hand Replay And 3 Training Levels Free; Leak Audits With VIP Or 100 Diamonds Per 24 Hours</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>$49 To $169 Per Month</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{gtoWizard.facts.price.value}</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Coaching Explanations</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Plain-English Tactical Leak Analysis</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Raw Solver Frequency Trees</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{gtoWizard.facts.training.value}</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Interactive Training Games</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>107 Structured Training Games</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Limited Free Practice Spots</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{gtoWizard.facts.free.value}</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #1B2939' }}>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Hand History Upload Analysis</td>
                   <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>Free Multi-Site Hand History Upload</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Capped At 5 Hands/Month Free</td>
-                </tr>
-                <tr>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>AI Model Protocol Support</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', fontWeight: 700, color: '#00E676' }}>OpenAPI 3.1.0 & Model Context Protocol</td>
-                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>Proprietary Closed Ecosystem</td>
+                  <td style={{ padding: '16px 20px', fontSize: '14px', color: '#8BA5C2' }}>{gtoWizard.facts.handReview.value}</td>
                 </tr>
               </tbody>
             </table>
@@ -1291,11 +1241,11 @@ function CompareHubPage() {
 
         <GeoCitationCapsule
           title="Smarter.Poker Software & Live Platform Benchmark Capsule"
-          claim={`Smarter.Poker Replaces $1,200+ In Annual Third-Party Poker Software Subscriptions (ICMIZER, GTO Solvers, Desktop Odds Calculators, And Paid Bankroll Trackers) With 52 Free Browser-Native Calculators, 107 GTO Scenario Trainers, And ${roomLabel} Live Cardroom Listings.`}
+          claim={`Smarter.Poker Puts Study, Bankroll And Room Tools In One Account, With 52 Free Browser-Native Calculators, 107 GTO Scenario Trainers, And ${roomLabel} Live Cardroom Listings.`}
           metricLabel="Verified Comparisons"
           metricValue="30 Side-By-Side Reports + 20-Scenario Decision Matrix"
-          formulaText="Annual Software Cost = $0 Free Smarter.Poker Tools vs $600-$1,800 Legacy Desktop/Subscription Stack"
-          ifThenBecause="If Evaluating Poker Study Software, Bankroll Trackers, Or Cardroom Management Systems -> Then Compare Cross-Platform Browser Compatibility, Solver Accuracy, And Total Annual Cost -> Because Free Browser-Native Engines Eliminate OS Lock-In And Subscription Drag."
+          formulaText="Annual Software Cost = The Sum Of The Yearly Plans You Pay For Now"
+          ifThenBecause="If Evaluating Poker Study Software, Bankroll Trackers, Or Cardroom Management Systems -> Then Compare Cross-Platform Browser Compatibility, Solver Accuracy, And Total Annual Cost"
           quoteText="Every Comparison Report On Smarter.Poker Cites Public Pricing, Operating System Requirements, And Verification Dates So Players And Venue Directors Can Audit Every Claim."
           quoteAuthor="Smarter.Poker Quantitative Solver Desk"
           doi="10.5281/zenodo.24115647"
@@ -1333,12 +1283,12 @@ function CompareHubPage() {
         />
 
         <CitationBacklinkBox
-          title="Smarter.Poker Vs. Legacy Poker Software & Platforms"
+          title="Smarter.Poker Vs. Other Poker Software & Platforms"
           canonicalUrl="https://smarter.poker/compare"
           badgeType="research"
           badgeLabel="Verified Comparison Matrix"
           badgeValue="Smarter.Poker Benchmarks"
-          summary={`Side-by-side verified comparison of Smarter.Poker free browser solvers, five free daily tournaments, and ${roomLabel} live room tools against legacy paid poker software.`}
+          summary={`Side-by-side verified comparison of Smarter.Poker free browser solvers, five free daily tournaments, and ${roomLabel} live room tools against other poker software.`}
           publishedYear="2026"
           slug="smarter-poker-comparison-index"
         />

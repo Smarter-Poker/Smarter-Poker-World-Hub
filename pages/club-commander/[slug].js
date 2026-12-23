@@ -11,6 +11,8 @@ import {
   COMMANDER_SITE_URL,
   findCommanderPage,
 } from '../../src/content/commander/seoCatalog.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
+import { competitorSourcesMarkdown } from '../../src/content/compare/competitorSources.mjs';
 
 export async function getServerSideProps({ params, req, res, query }) {
   const slug = String(params?.slug || '').trim().toLowerCase();
@@ -39,9 +41,11 @@ export async function getServerSideProps({ params, req, res, query }) {
       ...(Array.isArray(page.comparisonRows)
         ? [
             '## Side-By-Side Comparison',
-            '| Capability | Club Commander | Legacy / Competitor |',
+            '| Capability | Club Commander | Other System |',
             '| --- | --- | --- |',
             ...page.comparisonRows.map((r) => `| ${r.feature} | ${r.commander} | ${r.competitor} |`),
+            '',
+            ...competitorSourcesMarkdown(page.checked),
             '',
           ]
         : []),
@@ -215,7 +219,7 @@ export default function ClubCommanderDetailPage({ slug }) {
                 <tr style={{ background: '#081828', textAlign: 'left' }}>
                   <th style={{ padding: '12px 14px', fontSize: 13, color: '#94a3b8', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Capability</th>
                   <th style={{ padding: '12px 14px', fontSize: 13, color: '#00d4ff', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Club Commander</th>
-                  <th style={{ padding: '12px 14px', fontSize: 13, color: '#cbd5e1', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Legacy / Alternative</th>
+                  <th style={{ padding: '12px 14px', fontSize: 13, color: '#cbd5e1', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Other System</th>
                 </tr>
               </thead>
               <tbody>
@@ -228,6 +232,7 @@ export default function ClubCommanderDetailPage({ slug }) {
                 ))}
               </tbody>
             </table>
+            <CompetitorSources checked={page.checked} />
           </section>
         ) : null}
 

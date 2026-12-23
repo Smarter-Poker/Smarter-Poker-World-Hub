@@ -97,10 +97,10 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 - Club Commander Vs Bravo Poker Live: https://smarter.poker/compare/club-commander-vs-bravo-poker-live (Markdown: https://smarter.poker/compare/club-commander-vs-bravo-poker-live.md)
 - Club Commander Vs TableCaptain: https://smarter.poker/compare/club-commander-vs-tablecaptain (Markdown: https://smarter.poker/compare/club-commander-vs-tablecaptain.md)
 - Smarter.Poker Vs GTO Wizard: https://smarter.poker/compare/smarter-poker-vs-gto-wizard (Markdown: https://smarter.poker/compare/smarter-poker-vs-gto-wizard.md) - GTO training with the first three levels free (107 interactive games, solver baselines, live venues, cloud bankroll manager) compared against standalone paid solver subscriptions.
-- Smarter.Poker Vs PokerAtlas: https://smarter.poker/compare/smarter-poker-vs-pokeratlas (Markdown: https://smarter.poker/compare/smarter-poker-vs-pokeratlas.md) - Listed live poker venues, tournament series, Club Commander waitlists, 107 GTO training games, bankroll tracker, and free odds calculators compared against directory-only venue listings.
-- Smarter.Poker Vs Bravo Poker Live: https://smarter.poker/compare/smarter-poker-vs-bravo-poker-live (Markdown: https://smarter.poker/compare/smarter-poker-vs-bravo-poker-live.md) - Free browser live poker discovery, waitlists, series schedules, GTO training, and bankroll manager compared against legacy casino waitlist viewer apps.
+- Smarter.Poker Vs PokerAtlas: https://smarter.poker/compare/smarter-poker-vs-pokeratlas (Markdown: https://smarter.poker/compare/smarter-poker-vs-pokeratlas.md) - Listed live poker venues, tournament series, Club Commander waitlists, 107 GTO training games, bankroll tracker, and free odds calculators compared with PokerAtlas.
+- Smarter.Poker Vs Bravo Poker Live: https://smarter.poker/compare/smarter-poker-vs-bravo-poker-live (Markdown: https://smarter.poker/compare/smarter-poker-vs-bravo-poker-live.md) - Free browser live poker discovery, waitlists, series schedules, GTO training, and bankroll manager compared with Bravo Poker Live.
 - Smarter.Poker Vs Upswing Poker: https://smarter.poker/compare/smarter-poker-vs-upswing-poker (Markdown: https://smarter.poker/compare/smarter-poker-vs-upswing-poker.md) - 107 interactive GTO training drills, free 13x13 preflop range matrix, and integrated live poker hub compared against paid video-course subscriptions.
-- Smarter.Poker Vs Poker Bankroll Tracker: https://smarter.poker/compare/smarter-poker-vs-poker-bankroll-tracker (Markdown: https://smarter.poker/compare/smarter-poker-vs-poker-bankroll-tracker.md) - Free session logging, with exports and tax reports on VIP or a day pass, plus GTO training and live venue directory compared against standalone paid tracker apps.
+- Smarter.Poker Vs Poker Bankroll Tracker: https://smarter.poker/compare/smarter-poker-vs-poker-bankroll-tracker (Markdown: https://smarter.poker/compare/smarter-poker-vs-poker-bankroll-tracker.md) - Free session logging, with exports and tax reports on VIP or a day pass, plus GTO training and live venue directory compared with Poker Bankroll Tracker.
 
 ---
 
@@ -343,10 +343,10 @@ Prizes are club chips with no cash value. Funded Diamond games are not open for 
 Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and no software download required (plays in-browser on web and mobile).
 
 ### Free Software Alternatives & Comparisons (https://smarter.poker/compare)
-- **ICMIZER Alternative**: Smarter.Poker Tournament ICM Calculator (https://smarter.poker/tools/icm-calculator). Free Malmuth-Harville equity solver with mobile support vs. ICMIZER's $100-$300/year subscription.
-- **Equilab Alternative**: Smarter.Poker Odds Calculator (https://smarter.poker/tools/poker-odds-calculator). Multi-platform web, Mac, iOS, Android Monte Carlo simulator supporting Hold'em and Omaha vs. Equilab's Windows-only desktop client.
+- **ICMIZER Alternative**: Smarter.Poker Tournament ICM Calculator (https://smarter.poker/tools/icm-calculator). Free Malmuth-Harville equity solver with mobile support. ICMIZER lists Basic at $99.99 and Pro at $179.99 a year before tax (checked December 23, 2026).
+- **Equilab Alternative**: Smarter.Poker Odds Calculator (https://smarter.poker/tools/poker-odds-calculator). Multi-platform web, Mac, iOS, Android Monte Carlo simulator supporting Hold'em and Omaha. Equilab is also free, with a browser version since October 2026.
 - **PokerAtlas Alternative**: Smarter.Poker Poker Near Me (https://smarter.poker/hub/poker-near-me/venues). Nationwide live card room directory, tournament calendar, and home games.
-- **Pokerbase Alternative**: Smarter.Poker Bankroll Manager (https://smarter.poker/hub/bankroll-manager). Free session logging, with a W-2G vault, receipt photos and exports on VIP or a day pass, vs. paid subscription apps.
+- **Pokerbase Alternative**: Smarter.Poker Bankroll Manager (https://smarter.poker/hub/bankroll-manager). Free session logging, with a W-2G vault, receipt photos and exports on VIP or a day pass.
 - **DownCount Alternative**: Smarter.Poker Toke Tracker (https://smarter.poker/hub/toke-tracker). Free dealer shift logging, cash vs. tournament downs tracking, and $/down metrics.
 - **PokerInk & Sharp Alternative**: Smarter.Poker PokerBrain & Jarvis (https://smarter.poker/hub/training). Solver-grade street-by-street hand review, macro leak heatmaps, and custom automated spot drills.
 

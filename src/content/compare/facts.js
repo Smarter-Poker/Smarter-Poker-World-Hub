@@ -29,6 +29,15 @@
 /** The day every source below was fetched and read. */
 export const AS_OF = '2026-09-22';
 
+/**
+ * The day the prices, platforms and limits in ./competitors were read again.
+ * A fact carries the day it was last read, so one that changed says so.
+ */
+export const RECHECKED = '2026-12-23';
+
+/** Shown on a page that prints at least one fact read again that day. */
+export const RECHECKED_NOTE = 'Competitor Details Checked December 23, 2026.';
+
 /** Shown on every page, derived from AS_OF so the two cannot disagree. */
 export const CHECKED_LABEL = 'Checked September 2026';
 
@@ -217,10 +226,37 @@ export const SOURCES = {
     kind: 'maker',
   },
   icmizerSite: {
-    url: 'https://www.icmpoker.com/icmizer/',
+    url: 'https://www.icmizer.com/icmizer/',
     title: 'ICMIZER Official Site',
     kind: 'maker',
   },
+  pokercoachingPricing: { url: 'https://pokercoaching.com/pricing/', title: 'PokerCoaching Pricing', kind: 'maker' },
+  runItOncePlans: { url: 'https://www.runitonce.com/register/plans-and-pricing/', title: 'Run It Once Plans And Pricing', kind: 'maker' },
+  pt4Purchase: { url: 'https://www.pokertracker.com/products/PT4/purchase.php', title: 'PokerTracker 4 Purchase', kind: 'maker' },
+  piosolverProducts: { url: 'https://piosolver.com/products/', title: 'PioSOLVER Products', kind: 'maker' },
+  hrcPricing: { url: 'https://www.holdemresources.net/hrc/pricing', title: 'HRC Pricing', kind: 'maker' },
+  flopzillaPurchase: { url: 'https://www.flopzilla.com/purchase/', title: 'Flopzilla Purchase', kind: 'maker' },
+  pokercodeMembership: { url: 'https://www.pokercode.com/membership', title: 'Pokercode Membership', kind: 'maker' },
+  equilabBrowser: {
+    url: 'https://www.pokerstrategy.com/news/content/equilab-is-now-available-for-free-on-browser/',
+    title: 'PokerStrategy.com: Equilab Now In A Browser',
+    kind: 'maker',
+  },
+  equilabOmaha: {
+    url: 'https://www.pokerstrategy.com/poker-software-tools/equilab-omaha/',
+    title: 'PokerStrategy.com Equilab Omaha',
+    kind: 'maker',
+  },
+  icmizerPricing: { url: 'https://www.icmizer.com/icmizer/pricing/', title: 'ICMIZER Pricing', kind: 'maker' },
+  pokerbaseAppStore: {
+    url: 'https://apps.apple.com/us/app/pokerbase-tracking-staking/id1387987786',
+    title: 'Pokerbase On The Apple App Store',
+    kind: 'listing',
+  },
+  upswingLab: { url: 'https://upswingpoker.com/the-poker-lab-coaching/', title: 'Upswing Lab', kind: 'maker' },
+  lucidPricing: { url: 'https://lucidpoker.com/try-lucid', title: 'Lucid Poker Pricing', kind: 'maker' },
+  hrcDownload: { url: 'https://www.holdemresources.net/hrc/download', title: 'HRC Download', kind: 'maker' },
+  flopzillaDownload: { url: 'https://www.flopzilla.com/download/', title: 'Flopzilla Download', kind: 'maker' },
   equilabSite: {
     url: 'https://www.pokerstrategy.com/poker-software-tools/equilab-holdem/',
     title: 'PokerStrategy.com Equilab Official Page',
@@ -301,7 +337,7 @@ export const SOURCES = {
   },
   piosolverSite: {
     url: 'https://www.piosolver.com/',
-    title: 'PioSolver Postflop Equilibrium Solver Official Site',
+    title: 'PioSolver Official Site',
     kind: 'maker',
   },
   monkersolverSite: {
@@ -426,10 +462,10 @@ export const SOURCES = {
 
 /**
  * A fact: a value, the source key (or keys, when two pages together state
- * it) it was read from, and the day.
+ * it) it was read from, and the day it was last read.
  */
-function fact(value, source) {
-  return { value, source, asOf: AS_OF };
+function fact(value, source, asOf = AS_OF) {
+  return { value, source, asOf };
 }
 
 /**
@@ -482,7 +518,7 @@ export const PRODUCTS = {
       maker: fact('Thinklean Limited (App Store Seller)', 'pokerbrosAppStore'),
       price: fact('Free With In-App Purchases', 'pokerbrosAppStore'),
       purchases: fact('Diamonds, From $0.99 For 60 To $99.99 For 6,468', 'pokerbrosAppStore'),
-      games: fact("Texas Hold'em, Pot Limit Omaha, Short Deck And More, With MTTs And SNGs", 'pokerbrosAppStore'),
+      games: fact("Texas Hold'em, Omaha, Short Deck And Open Face Chinese, With MTTs And SNGs", 'pokerbrosAppStore', RECHECKED),
       tableOptions: notPublished('The Listing Does Not Name Table Options Such As Straddles Or Run It Twice.'),
       clubs: fact('Create A Private Poker Club', 'pokerbrosAppStore'),
       operatorTools: notPublished('The Listing Does Not Describe Club Operator Tools.'),
@@ -498,7 +534,7 @@ export const PRODUCTS = {
       maker: fact('Green Shield Digital Limited (App Store Seller, USA App)', 'pppokerAppStore'),
       price: fact('Free With In-App Purchases', 'pppokerAppStore'),
       purchases: fact('Diamonds, From $0.99 For 60 To $99.99 For 6,280, Plus Item Combos At $4.99', 'pppokerAppStore'),
-      games: fact('NLH, PLO And OFC, With Tournaments And Up To Three Tables At Once', 'pppokerAppStore'),
+      games: fact('NLH, PLO, OFC And Short Deck, With Tournaments And Up To Three Tables At Once', 'pppokerAppStore', RECHECKED),
       tableOptions: notPublished('The Listing Does Not Name Table Options Such As Straddles Or Run It Twice.'),
       clubs: fact('Create And Play In A Private Club', 'pppokerAppStore'),
       operatorTools: notPublished('The Listing Does Not Describe Club Operator Tools.'),
@@ -513,7 +549,7 @@ export const PRODUCTS = {
     facts: {
       maker: fact('NSUS Ltd (App Store Seller); The Site Names NSUS Group Inc. As Operator', 'clubggAppStore'),
       price: fact('Free With In-App Purchases', 'clubggAppStore'),
-      purchases: fact('Diamonds From $0.99 To $99.99, WSOP+ Basic $9.99, WSOP+ Premium $49.99, Club Level 1A $19.99', 'clubggAppStore'),
+      purchases: fact('Diamonds From $0.99 To $99.99, WSOP+ Basic $9.99, WSOP+ Premium $49.99, Club Levels $19.99 And $49.99', 'clubggAppStore', RECHECKED),
       games: fact("Hold'em, Omaha, 5 Card Omaha And Tournaments, Up To 4 Tables At Once", 'clubggAppStore'),
       tableOptions: notPublished('The Listing Does Not Name Table Options Such As Straddles Or Run It Twice.'),
       clubs: fact('Create Or Join A Club, With Union Tools And A Union Back Office', 'clubggSite'),
@@ -579,7 +615,7 @@ export const PRODUCTS = {
       purchases: fact('Gold From $2.99 To $99.99, Sapphire VIP $9.99', 'pokerrrrAppStore'),
       games: fact("Texas Hold'em, Omaha And PLO, OFC, Blackjack 21 And Rummy", 'pokerrrrAppStore'),
       seats: notPublished('The Listing Does Not State A Table Size.'),
-      friends: fact('Create A Private Table For Your Crew', 'pokerrrrAppStore'),
+      friends: fact('Private Tables For Your Crew, And Player-Hosted Tournaments', 'pokerrrrAppStore', RECHECKED),
       platforms: fact('Apple App Store (iPhone, iPad And Mac With Apple Silicon)', 'pokerrrrAppStore'),
       money: fact('Listing Says It Does Not Offer Real-Money Gambling', 'pokerrrrAppStore'),
     },
@@ -627,7 +663,7 @@ export const PRODUCTS = {
       playerApp: fact('Player App Integration Through PokerAtlas', 'tablecaptainPokerAtlas'),
       reporting: notPublished('The Page We Read Does Not List Reports.'),
       extras: fact('Sized For Rooms From 2 Tables To 200 Tables', 'tablecaptainPokerAtlas'),
-      network: fact('PokerAtlas Describes Itself As Reaching 6 Million Users A Year', 'tablecaptainPokerAtlas'),
+      network: fact('Rooms Are Broadcast To PokerAtlas', 'tablecaptainPokerAtlas'),
     },
   },
   bravo: {
@@ -638,7 +674,7 @@ export const PRODUCTS = {
       waitlist: fact('Waiting List Displays For Live And Interest Games; Players Can Add Themselves Remotely', 'bravoGenesis'),
       alerts: fact('Staff Are Notified When Seats Open', 'bravoGenesis'),
       tournaments: fact('Tournament Registration With Buy-In, Rebuy And Add-On Tracking, And Online Seat Purchase', 'bravoGenesis'),
-      playerApp: fact('BravoPokerLive App, Free On The Apple App Store, Listing Only Rooms Using Bravo', 'bravoAppStore'),
+      playerApp: fact('BravoPokerLive: Free For iPhone, iPad And Android, Or In Any Browser At BravoPokerLive.com', 'bravoGenesis', RECHECKED),
       reporting: fact('Point Tracking, Table Drop Analysis, Room Statistics And Player Session History', 'bravoGenesis'),
       extras: fact('Covers Operations, Marketing And Payments', 'bravoGenesis'),
       network: notPublished('Genesis Gaming Publishes No Room Count On The Page We Read.'),
@@ -669,13 +705,13 @@ export const PRODUCTS = {
     name: 'PokerAtlas',
     facts: {
       maker: fact('PokerAtlas (Overlay Gaming Corp.)', 'tablecaptainPokerAtlas'),
-      pricing: fact('Free Player Directory; TableCaptain Venue Software Quoted On Request', ['pokeratlasSite', 'tablecaptainPokerAtlas']),
+      pricing: fact('Free To Browse; PRO $7.99 A Month Or $69.99 A Year; TableCaptain Is Quoted On Request', ['pokeratlasSite', 'tablecaptainPokerAtlas'], RECHECKED),
       venues: fact('United States And International Poker Room Directory With Live Waitlist Feeds From Participating Rooms', ['pokeratlasSite', 'pokeratlasDirectory']),
       series: fact('Casino Tournament Series Schedules, Daily Tournament Listings And Event Guides', ['pokeratlasSite', 'pokeratlasDirectory']),
       roomSoftware: fact('TableCaptain Poker Room Management System Quoted On Request For Rooms From 2 To 200 Tables', 'tablecaptainPokerAtlas'),
       gtoTraining: notPublished('The PokerAtlas Pages We Read Focus On Live Room Directories And Waitlists, Not Interactive GTO Trainers Or Equity Calculators.'),
       bankroll: notPublished('The PokerAtlas Pages We Read Do Not List An Integrated Bankroll Or Tax Ledger.'),
-      platforms: fact('Web Site And Mobile Directory Experience', 'pokeratlasSite'),
+      platforms: fact('Website, Apple App Store And Google Play', 'pokeratlasSite', RECHECKED),
     },
   },
   hendonMob: {
@@ -766,8 +802,8 @@ export const PRODUCTS = {
   gtowizard: {
     name: 'GTO Wizard',
     facts: {
-      pricing: fact('Starter $49, Premium $99, Elite $169 A Month; $39, $79 And $139 A Month Billed Annually', 'pokernewsGtoWizardPricing'),
-      freeTier: fact('A Free Version: One Postflop Spot A Day, 10 Practice Hands A Day, 5 Analyzed Hands A Month', 'gtowizardHelp'),
+      pricing: fact('Starter $49, Premium $99, Elite $169 A Month, With A Higher Tier At $279; $39, $79, $139 And $229 A Month Billed Annually', 'pokernewsGtoWizardPricing', RECHECKED),
+      freeTier: fact('A Free Version: One Postflop Spot A Day, 10 Practice Hands A Day, 5 Analyzed Hands A Month', 'gtowizardHelp', RECHECKED),
       training: fact('Practice Any Spot Preflop To River With Instant GTO And EV Feedback', 'gtowizardSite'),
       solver: fact('GTO Wizard AI Solver For Custom Spots', 'gtowizardSite'),
       handReview: fact('Upload Hand Histories To Find Leaks And Track Progress', 'gtowizardSite'),
@@ -803,7 +839,7 @@ export const PRODUCTS = {
   deepsolver: {
     name: 'Deepsolver',
     facts: {
-      pricing: fact('Essential $49 A Month Or $29.40 A Month Billed Yearly; Pro $69 A Month Or $41.40 A Month Billed Yearly', 'deepsolverPricing'),
+      pricing: fact('Essential $49 And Pro $69 A Month Billed Yearly, With 40% Off The First Payment', 'deepsolverPricing', RECHECKED),
       freeTier: fact('A 2 Day Free Trial; A Subscription Is Needed To Run Calculations', 'deepsolverPricing'),
       training: fact('GTO Trainer Included In Every Plan', 'deepsolverPricing'),
       solver: fact("Cloud Solver For Heads Up No-Limit Hold'em Postflop; PLO And Short Deck In Development", 'deepsolverPricing'),
@@ -825,8 +861,8 @@ export const PRODUCTS = {
   pokercoaching: {
     name: 'PokerCoaching',
     facts: {
-      pricing: fact('Monthly And Annual Premium Membership Tiers On PokerCoaching.com', 'pokercoachingSite'),
-      freeTier: fact('Free Trial Access With Sample Quizzes And Preflop Charts', 'pokercoachingSite'),
+      pricing: fact('Premium $999 A Year ($83 A Month)', 'pokercoachingPricing', RECHECKED),
+      freeTier: fact('30-Day Money-Back Guarantee', 'pokercoachingPricing', RECHECKED),
       training: fact('Interactive Hand Quizzes, Video Courses, Webinars And Coaching Homework By Jonathan Little And Pros', 'pokercoachingSite'),
       solver: fact('Preflop And Postflop GTO Charts And Range Viewer', 'pokercoachingSite'),
       handReview: fact('Community And Coach Hand History Review Webinars', 'pokercoachingSite'),
@@ -837,32 +873,32 @@ export const PRODUCTS = {
   icmizer: {
     name: 'ICMIZER',
     facts: {
-      pricing: fact('Monthly And Annual Subscription Plans For ICMIZER Basic And Pro', 'icmizerSite'),
-      freeTier: fact('Limited Daily Free ICM Calculations', 'icmizerSite'),
+      pricing: fact('Basic $99.99 Or Pro $179.99 A Year Before Tax', 'icmizerPricing', RECHECKED),
+      freeTier: fact('One Free Calculation A Day, Plus A 7-Day Trial', 'icmizerPricing', RECHECKED),
       training: fact('SNG Coach Push Or Fold Quiz Trainer For Tournament Spots', 'icmizerSite'),
       solver: fact('Preflop ICM, Chip EV And FGS (Future Game Simulation) Nash Equilibrium Calculator', 'icmizerSite'),
-      handReview: fact('Automated Tournament Hand History Review And Push Or Fold Spot Analysis', 'icmizerSite'),
+      handReview: fact('Hand History Analysis That Ranks Preflop Mistakes By The EV They Cost', 'icmizerSite', RECHECKED),
       ecosystem: notPublished('The ICMIZER Site Focuses On Tournament Push-Fold And ICM Calculation, Not Live Poker Room Directories Or Bankroll Tracking.'),
-      platforms: fact('Web Browser And Desktop Application', 'icmizerSite'),
+      platforms: fact('ICMIZER 3 In A Browser; ICMIZER 4 On Windows And Mac', 'icmizerSite', RECHECKED),
     },
   },
   equilab: {
     name: 'PokerStrategy.com Equilab',
     facts: {
-      pricing: fact('Free Download', 'equilabSite'),
-      freeTier: fact('Full Desktop Equity Calculator Free To Use', 'equilabSite'),
+      pricing: fact('Free', 'equilabSite', RECHECKED),
+      freeTier: fact('The Whole Equity Calculator Is Free, In A Browser Or On Windows', ['equilabSite', 'equilabBrowser'], RECHECKED),
       training: fact('Equity Trainer Quiz Tool To Estimate Range Versus Range Equity', 'equilabSite'),
-      solver: fact("Hand Versus Hand And Range Versus Range Equity Calculator For Hold'em And Omaha", 'equilabSite'),
+      solver: fact("Hand And Range Equity For Hold'em, With Equilab Omaha As A Separate Free Download", ['equilabSite', 'equilabOmaha'], RECHECKED),
       handReview: fact('Scenario Analyser To Evaluate Postflop Turn And River Equity Cards', 'equilabSite'),
-      platforms: fact('Windows Desktop Software', 'equilabSite'),
+      platforms: fact('Any Browser On A Phone, Tablet, Mac Or PC, Plus A Windows Download', ['equilabSite', 'equilabBrowser'], RECHECKED),
     },
   },
   runItOnce: {
     name: 'Run It Once',
     facts: {
-      pricing: fact('Essential And Elite Monthly Or Annual Subscription Plans Plus Standalone Courses', 'runItOnceSite'),
-      freeTier: fact('Free Member Registration With Sample Training Videos', 'runItOnceSite'),
-      training: fact('Over 8,000 Strategy Videos From Touring Professionals Across NLH, PLO And Mixed Games', 'runItOnceSite'),
+      pricing: fact('Free Basic Plan; Essential $24.99 And Elite $199.99 A Month', 'runItOncePlans', RECHECKED),
+      freeTier: fact('Free Basic Plan', 'runItOncePlans', RECHECKED),
+      training: fact('3,775 Essential And 6,343 Elite Strategy Videos', 'runItOncePlans', RECHECKED),
       solver: fact('Vision GTO Trainer Add-On For Pot-Limit Omaha And No-Limit Hold\'em Study', 'runItOnceSite'),
       handReview: fact('Community Hand Discussion Forums And Coach Hand History Breakdowns', 'runItOnceSite'),
       ecosystem: notPublished('The Run It Once Site Focuses On Strategy Videos, Courses And Vision GTO Training, Not Live Poker Room Directories Or Bankroll Tracking.'),
@@ -872,19 +908,19 @@ export const PRODUCTS = {
   upswingPoker: {
     name: 'Upswing Poker',
     facts: {
-      pricing: fact('Upswing Lab Monthly Or Annual Subscription Plus Advanced Masterclasses', 'upswingSite'),
-      freeTier: fact('Free Preflop Charts And Introductory Strategy Articles', 'upswingSite'),
+      pricing: fact('Upswing Lab $99 A Month Or $699 A Year, Plus Separate Courses', 'upswingLab', RECHECKED),
+      freeTier: fact('No Free Trial On The Lab; 30-Day Guarantee', 'upswingLab', RECHECKED),
       training: fact('Upswing Lab Core Strategy Modules, Play And Explain Videos And Quiz Drills', 'upswingSite'),
-      solver: fact('Lucid GTO Postflop Trainer And Advanced Solver Range Modules', 'upswingSite'),
+      solver: fact('Preflop Prodigy Browser Charts In The Lab; Lucid Poker Is A Separate GTO Trainer With A Free Plan', ['upswingLab', 'lucidPricing'], RECHECKED),
       handReview: fact('Member Group Hand Analysis And Instructor Session Reviews', 'upswingSite'),
       ecosystem: notPublished('The Upswing Poker Site Focuses On Video Courses And Training Modules, Not Live Venue Directories Or Bankroll Tracking.'),
-      platforms: fact('Web Browser And Mobile App', 'upswingSite'),
+      platforms: fact('Any Device With A Browser', 'upswingLab', RECHECKED),
     },
   },
   pokerTracker4: {
     name: 'PokerTracker 4',
     facts: {
-      pricing: fact('One-Time Desktop Software License Starting At $64.99 To $159.99 With Annual Maintenance', 'pt4Site'),
+      pricing: fact('One-Time License From $64.99 To $159.99 With One Year Of Updates', 'pt4Purchase', RECHECKED),
       freeTier: fact('14-Day Free Trial On Windows And Mac', 'pt4Site'),
       training: fact('LeakTracker Automated Statistical Analysis And Equity Calculator', 'pt4Site'),
       solver: fact('ICM Quiz Generator And Preflop All-In Equity Modeling', 'pt4Site'),
@@ -895,8 +931,8 @@ export const PRODUCTS = {
   holdemManager3: {
     name: 'Holdem Manager 3',
     facts: {
-      pricing: fact('Small Stakes And All Stakes Licenses Starting At $60 To $160 With Annual Support', 'hm3Site'),
-      freeTier: fact('14-Day Free Trial', 'hm3Site'),
+      pricing: fact('One-Time License From $65 To $160 With One Year Of Updates', 'hm3Site', RECHECKED),
+      freeTier: fact('14-Day Free Trial, Then A Limited Free Version', 'hm3Site', RECHECKED),
       training: fact('Situational Views For 3-Bet Pots, C-Bets And Red-Line Non-Showdown Analysis', 'hm3Site'),
       solver: fact('Integrated Equity Calculator And Tournament ICM Hand Replayer', 'hm3Site'),
       handReview: fact('Real-Time Graphical HUD Overlay, Hand History Database And Opponent NoteCaddy Tagging', 'hm3Site'),
@@ -906,54 +942,54 @@ export const PRODUCTS = {
   piosolver: {
     name: 'PioSolver',
     facts: {
-      pricing: fact('Basic ($249), Pro ($475) And Edge ($1,099) Standalone Desktop Solver Licenses', 'piosolverSite'),
-      freeTier: fact('PioSolver Free Version Solves Selected Turn And River Trees', 'piosolverSite'),
+      pricing: fact('Pro €450 And Edge €800, Plus Tax', 'piosolverProducts', RECHECKED),
+      freeTier: notPublished('The Products Page Mentions No Free Version.'),
       training: fact('PioViewer Node-Locking Interface And Trainer Drill Mode', 'piosolverSite'),
-      solver: fact('Custom Postflop Game Tree Equilibrium Solver For Heads-Up No-Limit Hold\'em', 'piosolverSite'),
+      solver: fact("Heads-Up Hold'em Solver; Edge Adds A Heads-Up Preflop Solver", 'piosolverProducts', RECHECKED),
       handReview: fact('Custom Scripted Game Tree Solving For Individual Hand Spots', 'piosolverSite'),
       ecosystem: notPublished('The PioSolver Site Focuses On Standalone Windows Postflop Game Tree Solving, Not Live Poker Room Directories Or Bankroll Tracking.'),
-      platforms: fact('Windows Desktop Software (High-RAM Multi-Core CPU Required)', 'piosolverSite'),
+      platforms: notPublished('The Products Page Does Not Name An Operating System.'),
     },
   },
   monkersolver: {
     name: 'MonkerSolver',
     facts: {
-      pricing: fact('Full Desktop Solver License At €499 Plus Optional Cloud Preflop Ranges', 'monkersolverSite'),
-      freeTier: fact('Free MonkerViewer For Browsing Saved Preflop Ranges', 'monkersolverSite'),
+      pricing: notPublished('The MonkerSolver Page Lists No Price And Says To Email.'),
+      freeTier: notPublished('The MonkerSolver Page Mentions No Free Version Or Trial.'),
       training: fact('Range Tree Explorer For Multiway Preflop And Postflop Equilibrium', 'monkersolverSite'),
-      solver: fact('Multiway Hold\'em And Pot-Limit Omaha (PLO4/PLO5) Abstraction Game Tree Solver', 'monkersolverSite'),
+      solver: fact("Hold'em And Omaha From Any Street With Any Number Of Players", 'monkersolverSite', RECHECKED),
       handReview: fact('Custom Multi-Street Tree Solving With ICM And Rake Configurations', 'monkersolverSite'),
-      platforms: fact('Windows And Mac Java Desktop Software', 'monkersolverSite'),
+      platforms: notPublished('The MonkerSolver Page Does Not Name Operating Systems.'),
     },
   },
   holdemResources: {
     name: 'HoldemResources Calculator',
     facts: {
-      pricing: fact('Monthly And Annual Subscription Licensing For Desktop Software', 'hrcSite'),
-      freeTier: fact('14-Day Free Trial License Available On Official Website', 'hrcSite'),
+      pricing: fact('Classic $16.66 Or Pro $49.99 A Month; $119.90 Or $359.90 A Year', 'hrcPricing', RECHECKED),
+      freeTier: fact('14-Day Free Trial Of HRC Classic', 'hrcDownload', RECHECKED),
       training: fact('Preflop Nash Equilibrium Push-Fold, 3-Bet And Postflop Monte Carlo Tree Modes', 'hrcSite'),
       solver: fact('Multi-Table Tournament ICM, PKO Bounty And Future Game Simulation (FGS) Solver', 'hrcSite'),
       handReview: fact('Batch Hand History Import For Tournament Push-Fold And ICM Leak Detection', 'hrcSite'),
-      platforms: fact('Windows, Mac And Linux Desktop Software', 'hrcSite'),
+      platforms: fact('Windows, Mac And Linux Desktop Software', 'hrcDownload', RECHECKED),
     },
   },
   flopzilla: {
     name: 'Flopzilla',
     facts: {
-      pricing: fact('One-Time Desktop Software Purchase At $25 Including FlopzillaPro', 'flopzillaSite'),
-      freeTier: fact('7-Day Free Trial On Windows Desktop', 'flopzillaSite'),
+      pricing: fact('$25 One Time For Two Computers, Including FlopzillaPro', 'flopzillaPurchase', RECHECKED),
+      freeTier: notPublished('The Purchase And Download Pages State No Trial.'),
       training: fact('Interactive Board Texture Hit-Frequency And Range Filtering Explorer', 'flopzillaSite'),
       solver: fact('Range-Versus-Board And Multiway Range-Versus-Range Combinatorial Equity Matrix', 'flopzillaSite'),
       handReview: fact('Custom Hand-Versus-Range Street-By-Street Equity Breakdown And Pie Charts', 'flopzillaSite'),
       ecosystem: notPublished('The Flopzilla Site Focuses On Windows Range-Versus-Board Equity Analysis, Not Live Poker Room Directories Or Bankroll Tracking.'),
-      platforms: fact('Windows Desktop Software', 'flopzillaSite'),
+      platforms: fact('Windows 7 Or Later', 'flopzillaDownload', RECHECKED),
     },
   },
   pokercode: {
     name: 'PokerCode',
     facts: {
-      pricing: fact('Paid Annual And Quarterly Coaching Memberships Plus Standalone Masterclasses On PokerCode.com', 'pokercodeSite'),
-      freeTier: fact('Free Online Poker Equity And Variance Calculators Plus Introductory Challenge Material', 'pokercodeSite'),
+      pricing: fact('€59 To €119 A Month, Billed Quarterly Or Yearly, Plus A Separate MTT Masterclass', 'pokercodeMembership', RECHECKED),
+      freeTier: fact('Free Plan With 22+ Quizzes And No Card Needed', 'pokercodeMembership', RECHECKED),
       training: fact('MTT And Cash Game Video Masterclasses Co-Founded By Fedor Holz With Live Coaching Sessions And Quizzes', 'pokercodeSite'),
       solver: fact('PokerCode Rangeviewer For Autonomous Preflop And Postflop Range Studying', 'pokercodeSite'),
       handReview: fact('Private Member Discord Community Hand Reviews And Live Coach Feedback Sessions', 'pokercodeSite'),
@@ -1019,11 +1055,11 @@ export const PRODUCTS = {
     name: 'Pokerbase',
     facts: {
       maker: fact('Pokerbase App', 'pokerbaseSite'),
-      pricing: fact('Free To Download With Subscription Options', 'pokerbaseSite'),
+      pricing: fact('Free To Use; Pro $12.99 A Month Or $99.99 A Year; Elite $39.99 A Month Or $299.99 A Year', 'pokerbaseAppStore', RECHECKED),
       sessions: fact('Session Logging With Stakes, Locations, Bankrolls And Notes', 'pokerbaseSite'),
       analysis: fact('Graphing, Hourly Rate And Statistical Analytics For Live Sessions', 'pokerbaseSite'),
-      export: fact('CSV Data Export And Cloud Backup', 'pokerbaseSite'),
-      extras: fact('Hand History Replayer, Strategy Notes And ICM Calculator', 'pokerbaseSite'),
+      export: fact('Tax-Ready PDF Accounting Export', 'pokerbaseSite', RECHECKED),
+      extras: fact('Tournament Staking And Receipt Photos', 'pokerbaseSite', RECHECKED),
       platforms: fact('Apple App Store (iPhone, iPad And Mac With Apple Silicon) And Google Play', 'pokerbaseSite'),
     },
   },

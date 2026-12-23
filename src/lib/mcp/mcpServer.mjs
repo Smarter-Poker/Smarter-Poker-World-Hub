@@ -18,6 +18,7 @@
  * 7. calculate_icm_payouts: Compute Malmuth-Harville Independent Chip Model tournament equity payouts.
  * 8. get_poker_term_definition: Look up official poker definitions, GTO concepts, and table rules.
  */
+import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from '../commanderPlans.mjs';
 import {
   bankroll as bankrollFacts, toke as tokeFacts, coach as coachFacts, sandbox as sandboxFacts, commander as commanderFacts, messenger as messengerFacts, trivia as triviaFacts, training as trainingFacts, homeGames as homeGamesFacts, video as videoFacts, nearMe as nearMeFacts, clubs as clubsFacts, reels as reelsFacts, preflop as preflopFacts, equity as equityFacts,
 } from '../../content/product/productFacts.mjs';
@@ -2685,9 +2686,9 @@ export const MCP_TOOLS = [
   },
   {
     name: 'get_club_commander_info',
-    description: 'Returns authoritative Smarter.Poker Club Commander B2B poker room management software facts, pricing/hardware ROI estimate (vs legacy on-premise servers like Bravo Poker Live and PokerAtlas TableCaptain), 13 feature/comparison/migration URLs, 10 U.S. state market pages, free room audit, printable blind structure sheets, and zero-cookie website embed builder.',
+    description: 'Returns authoritative Smarter.Poker Club Commander B2B poker room management software facts, published plan prices and first-year cost, 13 feature/comparison/migration URLs, 10 U.S. state market pages, free room audit, printable blind structure sheets, and zero-cookie website embed builder.',
     annotations: {
-      title: 'Get Club Commander Poker Room Software Info & Hardware ROI',
+      title: 'Get Club Commander Poker Room Software Info & First-Year Cost',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -2702,11 +2703,11 @@ export const MCP_TOOLS = [
         },
         tables: {
           type: 'number',
-          description: 'Optional poker table count (2-60) for first-year legacy hardware vs cloud ROI comparison.',
+          description: 'Optional poker table count (2-60).',
         },
-        tv_screens: {
+        current_first_year_cost_usd: {
           type: 'number',
-          description: 'Optional floor TV display count (1-20) for first-year legacy TV box CapEx comparison.',
+          description: 'Optional first-year cost of the system the room uses now, from its own bill or quote, to set beside Club Commander.',
         },
       },
     },
@@ -4641,7 +4642,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         training: {
           name: trainingFacts.name,
           pricing: trainingFacts.price,
-          alternative_to: ['DTO Poker', 'LearnWPT'],
+          alternative_to: ['DTO Poker', 'Fearless River'],
           capabilities: trainingFacts.summary,
           feature_url: `${base}/features/poker-training-games`,
           markdown_url: `${base}/features/poker-training-games.md`,
@@ -8649,9 +8650,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
 
     case 'get_club_commander_info': {
       const tables = Math.max(2, Math.min(60, Number(args.tables) || 14));
-      const tvScreens = Math.max(1, Math.min(20, Number(args.tv_screens) || 4));
-      const legacyHardwareCapEx = 6500 + tvScreens * 650;
-      const legacyAnnualSub = tables * 45 * 12;
+      const currentFirstYear = Math.max(0, Math.min(1000000, Number(args.current_first_year_cost_usd) || 0));
       const topic = String(args.topic || 'overview').trim().toLowerCase();
       const payload = {
         product: 'Club Commander By Smarter.Poker',
@@ -8678,14 +8677,14 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         stateMarkets: ['texas', 'florida', 'california', 'nevada', 'michigan', 'illinois', 'pennsylvania', 'new-jersey', 'ohio', 'oklahoma'].map(
           (st) => `${base}/club-commander/states/${st}`,
         ),
-        hardwareRoiEstimate: {
+        firstYearCost: {
           tables,
-          tvScreens,
-          legacyServerAndTvBoxCapExUsd: legacyHardwareCapEx,
-          estimatedLegacyYear1TotalUsd: legacyHardwareCapEx + legacyAnnualSub,
-          clubCommanderHardwareCapExUsd: 0,
-          estimatedHardwareSavedUsd: legacyHardwareCapEx,
-          deploymentModel: '100% Cloud Browser, Standard Tablets & Smart TVs (Zero Proprietary Servers)',
+          plans: Object.values(COMMANDER_PLANS).map((plan) => ({
+            name: plan.name,
+            firstYearUsd: (FIRST_MONTH_CENTS + 11 * plan.cents) / 100,
+          })),
+          currentSystemFirstYearUsd: currentFirstYear || null,
+          note: 'We publish no cost for another system. Pass current_first_year_cost_usd from your own quote to compare.',
         },
       };
       return {
