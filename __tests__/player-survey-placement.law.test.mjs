@@ -9,7 +9,12 @@ const read = (rel) => readFileSync(join(root, rel), 'utf8');
 
 test('Earn Diamonds panel shows the featured survey card', () => {
   const panel = read('src/components/diamond-store/OfferwallEarnPanel.jsx');
+  const feed = read('src/components/diamond-store/UnifiedEarnFeed.jsx');
+  const store = read('pages/hub/diamond-store.js');
   assert.match(panel, /FeaturedSurveyCard/);
+  assert.match(feed, /FeaturedSurveyCard/);
+  assert.match(feed, /\/hub\/player-survey/);
+  assert.match(store, /<UnifiedEarnFeed \/>/);
 });
 
 test('privacy policy says survey answers are saved and never sold', () => {

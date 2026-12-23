@@ -58,6 +58,10 @@ function snapshotAdapters() {
   return OFFERWALL_ADAPTERS.slice();
 }
 
+function partnerOffers(feed) {
+  return (feed.offers || []).filter((offer) => offer.provider !== 'smarterpoker');
+}
+
 function restoreAdapters(saved) {
   OFFERWALL_ADAPTERS.length = 0;
   OFFERWALL_ADAPTERS.push(...saved);
@@ -93,7 +97,7 @@ test('missing adapter files are skipped and invent no offers', async () => {
     env: {},
     req: { headers: {} },
   });
-  assert.deepEqual(feed.offers, []);
+  assert.deepEqual(partnerOffers(feed), []);
   restoreAdapters(saved);
 });
 
@@ -135,9 +139,9 @@ test('an adapter file registers when it lands, without editing index.mjs', async
       env: { FEED_FIXTURE_KEY: 'set' },
       req: { headers: { 'user-agent': 'test', 'x-vercel-ip-country': 'US' } },
     });
-    assert.equal(feed.offers.length, 1);
-    assert.equal(feed.offers[0].id, 'feed-fixture:landed-1');
-    assert.equal(feed.offers[0].payoutDiamonds, 75);
+    assert.equal(partnerOffers(feed).length, 1);
+    assert.equal(partnerOffers(feed)[0].id, 'feed-fixture:landed-1');
+    assert.equal(partnerOffers(feed)[0].payoutDiamonds, 75);
   } finally {
     try { unlinkSync(FIXTURE_FILE); } catch { /* already gone */ }
     restoreAdapters(saved);
@@ -177,9 +181,9 @@ test('zero or missing payouts drop, and the highest payout wins a duplicate titl
     env: { ONE_KEY: '1', TWO_KEY: '1' },
     req: { headers: {} },
   });
-  assert.equal(feed.offers.length, 1);
-  assert.equal(feed.offers[0].payoutDiamonds, 90);
-  assert.equal(feed.offers[0].provider, 'two');
+  assert.equal(partnerOffers(feed).length, 1);
+  assert.equal(partnerOffers(feed)[0].payoutDiamonds, 90);
+  assert.equal(partnerOffers(feed)[0].provider, 'two');
   restoreAdapters(saved);
 });
 
@@ -205,8 +209,8 @@ test('a failed provider is dropped and the rest of the feed still returns', asyn
     env: { GOOD_FEED_KEY: '1', BAD_FEED_KEY: '1' },
     req: { headers: {} },
   });
-  assert.equal(feed.offers.length, 1);
-  assert.equal(feed.offers[0].provider, 'good-feed');
+  assert.equal(partnerOffers(feed).length, 1);
+  assert.equal(partnerOffers(feed)[0].provider, 'good-feed');
   assert.equal(feed.failures.length, 1);
   assert.equal(feed.failures[0].provider, 'bad-feed');
   restoreAdapters(saved);
@@ -379,7 +383,7 @@ test('an empty Offerwall.GG API does not fall back to the hosted wall', async ()
     env: { OFFERWALLGG_PUBLIC_KEY: 'pub' },
     req: { headers: {} },
   });
-  assert.equal(feed.offers.length, 0);
+  assert.equal(partnerOffers(feed).length, 0);
   restoreAdapters(saved);
 });
 
@@ -408,8 +412,9 @@ test('the featured Player Survey stays at the top of the feed', async () => {
     env: { ONE_KEY: '1' },
     req: { headers: {} },
   });
-  assert.equal(feed.featured?.id, 'one:player-survey');
-  assert.equal(feed.offers[0].id, 'one:player-survey');
+  assert.equal(feed.featured?.id, 'smarterpoker:player-survey');
+  assert.equal(feed.offers[0].id, 'smarterpoker:player-survey');
+  assert.equal(feed.offers.some((offer) => offer.id === 'one:paid'), true);
   restoreAdapters(saved);
 });
 
@@ -438,7 +443,7 @@ test('RapidoReach stays off the feed unless RAPIDOREACH_ENABLED is on', async ()
     RAPIDOREACH_SECRET: 'secret',
   };
   const hidden = await buildOfferFeed({ userId: USER, env: keys, req: { headers: {} } });
-  assert.equal(hidden.offers.length, 0);
+  assert.equal(partnerOffers(hidden).length, 0);
 
   clearOfferFeedCache();
   const shown = await buildOfferFeed({
@@ -446,8 +451,8 @@ test('RapidoReach stays off the feed unless RAPIDOREACH_ENABLED is on', async ()
     env: { ...keys, RAPIDOREACH_ENABLED: '1' },
     req: { headers: {} },
   });
-  assert.equal(shown.offers.length, 1);
-  assert.equal(shown.offers[0].provider, 'rapidoreach');
+  assert.equal(partnerOffers(shown).length, 1);
+  assert.equal(partnerOffers(shown)[0].provider, 'rapidoreach');
   restoreAdapters(saved);
 });
 
@@ -513,8 +518,8 @@ test('feed route identity comes from the session JWT, never query.userId', async
     }), res);
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.userId, USER);
-    assert.equal(res.body.offers.length, 1);
-    assert.equal(res.body.offers[0].provider, 'jwt-feed');
+    assert.equal(partnerOffers(res.body).length, 1);
+    assert.equal(partnerOffers(res.body)[0].provider, 'jwt-feed');
     assert.equal(typeof res.body.dailyCap, 'number');
     assert.equal(Array.isArray(res.body.categories), true);
     assert.equal(Array.isArray(res.body.failures), true);
