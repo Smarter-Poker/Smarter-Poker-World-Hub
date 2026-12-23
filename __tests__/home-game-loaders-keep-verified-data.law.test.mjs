@@ -54,6 +54,7 @@ const LOADERS = [
 
 // Reads again in the background, but is not a loader of what a player sees.
 const NOT_LOADERS = {
+  'src/components/home-games/RoomCompanion.jsx': 'asks for the screen lock again when the page returns; reads nothing',
   'src/components/home-games/listenToLineup.js': 'the shared subscription; it holds no data',
   'src/components/home-games/manage/tabChunk.jsx': 'downloads code, not data, and retries by itself',
   'pages/hub/commander/home-games/[id]/manage.js': 'the host console; its reads are pinned by home-game-manage-split.test.mjs',
