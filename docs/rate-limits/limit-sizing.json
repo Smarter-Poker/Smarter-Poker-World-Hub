@@ -771,6 +771,12 @@
     "pages/api/news/magazine-sponsors.js": {
       "req.method === 'GET' ? READ_CAP : WRITE_CAP": "Sized for one staff member on the newsletter admin page listing, drafting, approving or withdrawing sponsor pages by hand; typed caps 30 reads and 10 writes a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/news/magazine-hands.js": {
+      "req.method === 'GET' ? READ_CAP : WRITE_CAP": "Sized for one signed-in player on a magazine issue loading the Send Us A Hand form and sending a hand by hand, or one admin reviewing hands in Magazine Studio by hand; typed caps 60 reads and 10 writes a minute (submissions are also held to 3 a month per player); no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/news/magazine-quiz.js": {
+      "req.method === 'GET' ? READ_CAP : WRITE_CAP": "Sized for one reader opening a magazine issue (one board read per page load, shared by both quiz pages and the board panel) and one save when the last question is answered; typed caps 60 reads and 10 writes a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/news/magazine-story-consent.js": {
       "req.method === 'GET' ? READ_CAP : WRITE_CAP": "Sized for one signed-in player on the magazine permission page reading their story requests and answering them by hand; typed caps 60 reads and 20 writes a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
