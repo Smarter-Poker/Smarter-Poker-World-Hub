@@ -39,6 +39,16 @@ test('the public Toke Tracker page is indexable and names itself', () => {
   assert.ok(types.includes('SoftwareApplication'));
 });
 
+test('the guest Toke home is the public landing and the signed-in workspace keeps its destinations', () => {
+  const spec = read('e2e/029-bankroll-toke-smarterdesign.spec.ts');
+  const start = spec.indexOf("test('Toke destinations retain readable navigation and an accessible tax sheet'");
+  const slice = spec.slice(start, spec.indexOf('// #3256:', start));
+  assert.match(slice, /Poker Dealer Toke Tracker/);
+  assert.match(slice, /Sign In To Open Toke Tracker/);
+  assert.match(slice, /installBankrollSession\(page\)/);
+  assert.match(slice, /review\(page, 'Toke Tracker'/);
+});
+
 test('private Toke Tracker pages stay noindex', () => {
   for (const page of ['shift', 'analytics', 'vault', 'venues']) {
     const src = read(`pages/hub/toke-tracker/${page}.js`);
