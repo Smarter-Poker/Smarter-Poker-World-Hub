@@ -294,7 +294,11 @@ export default async function handler(req, res) {
               // (e.g. interrupted signups or pre-PR-#4369 accounts). Never runs on
               // placeholder Player... handles or before Step 2 birth_year is saved.
               const withinAttributionWindow = Number.isFinite(createdTime) && (now - createdTime) < 30 * 24 * 60 * 60 * 1000;
-              if (withinAttributionWindow && !existingProfile.referred_by && existingProfile.birth_year != null) {
+              // referred_by is set at signup now, so an unfinished Step 2 is the other sign
+              // that the club invite may not have been claimed.
+              const inviteMayBeUnclaimed = !existingProfile.referred_by
+                  || authUser?.app_metadata?.signup_profile_details_pending === true;
+              if (withinAttributionWindow && inviteMayBeUnclaimed && existingProfile.birth_year != null) {
                   try {
                       await ensureFullAuthUser();
                       const { isPlaceholderPlayerUsername } = await import('../../../src/lib/signupAvatars.mjs');
