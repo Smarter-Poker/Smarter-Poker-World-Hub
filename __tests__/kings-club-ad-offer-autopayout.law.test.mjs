@@ -1383,4 +1383,27 @@ test('same-device duplicate account auto-denies free chips, sends idempotent Kin
   assert.match(readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx'), /You Already Have Another Account On This Device And Are Not Eligible For Free Chips\./);
   assert.match(readRepo('pages/hub/verify-phone.js'), /verify-phone-dup-denied-popup/);
   assert.match(readRepo('pages/hub/verify-phone.js'), /You Already Have Another Account On This Device And Are Not Eligible For Free Chips\./);
+
+  // 4. Hardening invariants (prevent all 7 audited regression classes):
+  //    - Migration pins prior md5 and records p_device_id into anti_cheat_device_sightings
+  const hardenMig = readRepo('supabase/migrations/20261223045500_kings_club_ad_offer_record_device_sighting.sql');
+  assert.match(hardenMig, /815c678d610abbbd40b4fab84a17d212/);
+  assert.match(hardenMig, /RECORD_DEVICE_SIGHTING_20261222/);
+  assert.match(hardenMig, /INSERT INTO public\.anti_cheat_device_sightings/);
+  //    - GET /api/email/verify-code returns userId and self-heals Messenger notice on deniedDuplicateAccount
+  const verifyCodeSrc = readRepo('pages/api/email/verify-code.js');
+  assert.match(verifyCodeSrc, /sendDuplicateAccountDenialMessengerNotice/);
+  assert.match(verifyCodeSrc, /ok:\s*true,\s*userId,/);
+  //    - Popups scope localStorage dismissal by userId (never colliding across shared-device accounts)
+  //      and gate "Unlocked!" strictly on issued status (never claiming chips unlocked on non-issued statuses)
+  const bannerSrc = readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx');
+  assert.match(bannerSrc, /denialDismissStorageKey\(data\.userId/);
+  assert.match(bannerSrc, /isIssuedAdOffer\(data\.adOffer\)/);
+  const verifyPhoneSrc = readRepo('pages/hub/verify-phone.js');
+  assert.match(verifyPhoneSrc, /sp_kc_dup_denied_dismissed_v1:\$\{user\.id\}/);
+  assert.match(verifyPhoneSrc, /!needsInPageEmailCodeForReturningPhone && !dupDeniedModal/);
+  //    - Admin Signup Health tracks declinedTotal and declinedDuplicateDevice
+  const healthDataSrc = readRepo('pages/api/admin/auth-health-data.js');
+  assert.match(healthDataSrc, /declinedTotal/);
+  assert.match(healthDataSrc, /declinedDuplicateDevice/);
 });

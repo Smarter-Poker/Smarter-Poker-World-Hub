@@ -377,6 +377,29 @@ export default function handler(req, res) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
+  if (req.method === 'GET' && String(req.query?.geo || '') === '1') {
+    const cleanGeoHeader = (val) => {
+      if (!val) return '';
+      try {
+        return decodeURIComponent(String(val))
+          .replace(/[\r\n\t]+/g, ' ')
+          .replace(/[^a-zA-Z0-9 .,'-]/g, '')
+          .trim()
+          .slice(0, 48);
+      } catch (_e) {
+        return String(val)
+          .replace(/[^a-zA-Z0-9 .,'-]/g, '')
+          .trim()
+          .slice(0, 48);
+      }
+    };
+    const country = cleanGeoHeader(req.headers['x-vercel-ip-country']).toUpperCase().slice(0, 2);
+    const region = cleanGeoHeader(req.headers['x-vercel-ip-country-region']).toUpperCase().slice(0, 3);
+    const city = cleanGeoHeader(req.headers['x-vercel-ip-city']);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(200).json({ ok: true, country, region, city });
+  }
+
   if (req.method === 'POST' || String(req.query?.event || '').toLowerCase() === 'record') {
     const body = typeof req.body === 'object' && req.body !== null ? req.body : {};
     const category = body.category || req.query?.category || 'widget_loads';

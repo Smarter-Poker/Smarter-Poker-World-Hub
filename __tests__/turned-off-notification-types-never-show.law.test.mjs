@@ -47,7 +47,15 @@ const SNAPSHOT = JSON.parse(read('__tests__/fixtures/fn-notification-type-pref-k
 // NOT be stored turned off by the database trigger, so a new World Hub type
 // must be added to Club Arena's notificationTypeMute.ts and
 // fn_notification_type_pref_key, and the snapshot refreshed, in step.
-const KNOWN_WORLD_HUB_ONLY = {};
+//
+// 2026-12-23: the two Kings Club offer notices were under no switch at all. The
+// push gate reads this repository's map, so Bonuses off and quiet hours apply
+// to them now; the database trigger learns them with the next Club Arena map
+// change. Remove both lines when the snapshot is refreshed from it.
+const KNOWN_WORLD_HUB_ONLY = {
+    kings_club_ad_offer_unlocked: 'bonus',
+    kings_club_reload_ready: 'bonus',
+};
 
 test('every type the database function maps resolves to the same key in World Hub', () => {
     const wh = notificationTypePrefKeyMap();

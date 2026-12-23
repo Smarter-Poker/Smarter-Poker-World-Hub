@@ -214,6 +214,14 @@ export default function GuestConversionBar() {
 
   if (routeHidden || signedIn || dismissed) {
     if (!signedIn) {
+      if (dismissed && !routeHidden) {
+        return (
+          <SmarterGoogleOneTap
+            currentPath={currentPath}
+            signedIn={signedIn}
+          />
+        );
+      }
       const oneTapPlan = shouldMountGoogleOneTapOnHiddenRoute(rawPath, router?.query);
       if (oneTapPlan.mount) {
         return (

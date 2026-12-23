@@ -6424,10 +6424,14 @@ export default function DiamondStorePage({
                 </a>{' '}
                 For Details.
               </p>
-              <PageOneGaps entry={pageOneGaps} />
             </div>
 
             {activeTab !== 'diamonds' && activeTab !== 'vip' && marketplaceCommerceFooter}
+
+            {/* Outside the content shell: the shell is display: none on the Diamonds tab. */}
+            <div className="page-one-gaps-wrap">
+              <PageOneGaps entry={pageOneGaps} />
+            </div>
           </main>
         </div>
       </PageTransition>

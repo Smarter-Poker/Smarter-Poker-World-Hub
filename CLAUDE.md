@@ -491,6 +491,42 @@ while funnel copy kept promising it. Audit:
 `20261218045322`. Pinned by `__tests__/vip-is-only-ever-bought.law.test.mjs`
 and `__tests__/phone-verification-pays-diamonds-not-vip.law.test.mjs`.
 
+## 10.48 THE SERVER DECIDES EVERY GATE (2026-12-22, BINDING)
+
+A VIP feature opens on the server's answer and on nothing else. Every browser
+gate (`useFeatureGate`, `useVIPGate`, `checkFeatureAccess`) asks
+`GET /api/gates/feature-access` through `src/hooks/useServerFeatureAccess.js`;
+that route runs `checkServerFeatureAccess` (VIP with expiry, then an unexpired
+`daily_unlock_all` pass, then a pass for the feature). There are three answers,
+never two: **granted**, **denied**, **unknown**. Only granted opens anything;
+only denied shows a paywall; unknown (slow or failed read) is Try Again, so a
+paying VIP is never told to pay and nobody gets in on a failed read.
+
+Never read VIP from `localStorage` (`sp-vip-status`, `sp-vip-proof`,
+`readVipProof`), from `user_metadata`, or from a window event to open a
+feature, skip a charge or settle `isVip`. `vipHint` (AvatarContext, `useVIP`)
+is the device's memory and is for drawing a badge a moment early, nothing more.
+A screen gate is not enforcement: a route that returns paid data or performs a
+paid action calls `checkServerFeatureAccess` itself.
+
+Why it broke: the 2026-03-05/06 gates (`useVIP`, `useFeatureGate`) seeded VIP
+from localStorage and let actions through while loading; the 2026-08-05 fix
+(3c81ea6c) kept the cache as a "degraded" grant when requests failed; #3735
+(2026-12-06) let a proof under five minutes old skip the server call. Record:
+`docs/changelog/2026-12-22-the-server-decides-every-gate-and-watching-lives-is-free.md`.
+Pinned by `__tests__/no-gate-grants-from-the-device.law.test.mjs` and
+`__tests__/no-api-route-uses-the-browser-gate.law.test.mjs`.
+
+## 10.49 WATCHING LIVES IS FREE (Dan, 2026-12-22, BINDING)
+
+Watching a stream is free for everyone, signed in or not. Going live and live
+chat need VIP or a pass (`lives`, or `daily_unlock_all`). The gate sits on those
+two actions and is enforced on the server by `refuseWithoutLivesAccess`
+(`src/lib/gates/livesAccess.js`) in `/api/live/token` (broadcaster branch only),
+`/api/live/start-stream` and `/api/live/comment`. No viewer route, the Lives
+page, the stream list or the player may ask the gate. Liking and sharing are
+free. Pinned by `__tests__/watching-lives-is-free.law.test.mjs`.
+
 ## 10.4 THE HEADER PORTRAIT HAS ONE 1px CHROME RIM (Dan, 2026-11-29, BINDING)
 
 Full current rule and history: `GLOBAL_HEADER_PROFILE_FRAME_LAW.md`. Tests:

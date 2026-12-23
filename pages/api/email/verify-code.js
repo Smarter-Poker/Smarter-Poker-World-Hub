@@ -36,6 +36,7 @@ import {
     seedKingsClubAdOffer,
     attemptKingsClubAdOfferAutoPayout,
     lookupNextKingsClub35Tournament,
+    sendDuplicateAccountDenialMessengerNotice,
 } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
 const PLACEHOLDER_ALIAS_RE = /^Player[0-9a-f]{8,}$/i;
@@ -279,8 +280,21 @@ export default async function handler(req, res) {
                     && ['duplicate_device', 'duplicate_identity'].includes(String(resolvedOffer.hold_reason || '').toLowerCase()),
                 );
 
+                // Self-heal: ensure the idempotent KingFish <-> player Messenger notice exists
+                // even if an earlier first-attempt insert transiently failed.
+                if (deniedDuplicateAccount) {
+                    try {
+                        await sendDuplicateAccountDenialMessengerNotice(supabase, {
+                            userId,
+                            offerType: resolvedOffer.offer_type || 'chips25',
+                            reason: resolvedOffer.hold_reason || 'duplicate_device',
+                        });
+                    } catch { /* non-blocking self-heal */ }
+                }
+
                 return res.status(200).json({
                     ok: true,
+                    userId,
                     emailMasked: maskEmailAddress(currentEmail),
                     emailVerified: profile.email_verified === true,
                     phoneVerified: profile.phone_verified === true,

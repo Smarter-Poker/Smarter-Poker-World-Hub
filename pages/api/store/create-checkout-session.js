@@ -16,6 +16,12 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { vipStripePriceMismatch } from '../../../src/lib/store/vipStripePrice.mjs';
 import {
+  classifyCheckoutCreateFailure,
+  classifyMissingCheckoutSession,
+  describeUnpaidCheckout,
+  failedPurchasePatch,
+} from '../../../src/lib/store/purchaseFailure.mjs';
+import {
   VIP_INTRO_CHECKOUT_LIMITS,
   VIP_INTRO_OFFER,
   vipIntroCouponMismatch,
@@ -1426,7 +1432,44 @@ function isMissingStripeCheckout(error) {
   );
 }
 
-async function closeExpiredCheckoutRecord(type, userId, recordId, sessionId) {
+/* A Diamond purchase is never closed as "failed" without the reason
+   (src/lib/store/purchaseFailure.mjs). `session` is the expired Stripe
+   session, or null when Stripe no longer knows the stored session id. A buyer
+   is waiting on this request, so a Stripe lookup that cannot be made is
+   recorded as such instead of blocking the new checkout. Returns null when
+   the purchase is no longer pending or could not be read: nothing is closed. */
+async function failedDiamondPurchasePatch(userId, recordId, sessionId, session) {
+  const { data: purchase, error } = await getSupabase()
+    .from('diamond_purchases')
+    .select('id, status, metadata')
+    .eq('id', recordId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) {
+    console.warn('[Checkout] Could not read the expired Diamond purchase:', error.message);
+    return null;
+  }
+  if (!purchase || purchase.status !== 'pending') return null;
+  const failure = session
+    ? await describeUnpaidCheckout(stripe, session, {
+        eventType: 'checkout.session.expired',
+        source: 'checkout_reuse',
+        strict: false,
+      })
+    : classifyMissingCheckoutSession(sessionId, { source: 'checkout_reuse' });
+  return failedPurchasePatch(purchase.metadata, failure);
+}
+
+/* A purchase that is resumed is pending again, so it no longer carries a
+   current failure. The earlier reason is kept as history, not discarded. */
+function resumedPurchaseMetadata(metadata) {
+  const { failure, ...rest } = metadata && typeof metadata === 'object' ? metadata : {};
+  if (!failure) return rest;
+  const history = Array.isArray(rest.failure_history) ? rest.failure_history : [];
+  return { ...rest, failure_history: [...history, failure].slice(-5) };
+}
+
+async function closeExpiredCheckoutRecord(type, userId, recordId, sessionId, session = null) {
   const table =
     type === 'diamonds'
       ? 'diamond_purchases'
@@ -1434,10 +1477,14 @@ async function closeExpiredCheckoutRecord(type, userId, recordId, sessionId) {
         ? 'merchandise_orders'
         : 'vip_lifetime_purchases';
   const terminalStatus = type === 'merchandise' ? 'canceled' : 'failed';
-  const patch =
+  let patch =
     type === 'merchandise'
       ? { status: terminalStatus, updated_at: new Date().toISOString() }
       : { status: terminalStatus };
+  if (type === 'diamonds') {
+    patch = await failedDiamondPurchasePatch(userId, recordId, sessionId, session);
+    if (!patch) return;
+  }
 
   // First close a row already linked to this exact Stripe session. If the
   // webhook beat the link write, a still-null link may be claimed by this
@@ -1492,7 +1539,7 @@ async function inspectLinkedCheckout(type, userId, row, identity) {
       return { initializing: true };
     }
     if (session?.status === 'expired') {
-      await closeExpiredCheckoutRecord(type, userId, row.id, session.id);
+      await closeExpiredCheckoutRecord(type, userId, row.id, session.id, session);
       return { expired: true, sessionId: session.id };
     }
     return session?.url
@@ -2842,7 +2889,7 @@ export default async function handler(req, res) {
               .update({
                 status: 'pending',
                 metadata: {
-                  ...existingCheckout.metadata,
+                  ...resumedPurchaseMetadata(existingCheckout.metadata),
                   ...(checkoutRequestId ? { checkout_request_id: checkoutRequestId } : {}),
                   checkout_intent_hash: checkoutIntentHash,
                   cart_snapshot: cartSnapshot,
@@ -3376,14 +3423,33 @@ export default async function handler(req, res) {
                          purchase settleable if its webhook arrives first. */
             sessionError.checkoutRetryable = true;
           } else {
-            const { data: cleanedRows, error: cleanupError } = await getSupabase()
+            /* Stripe refused to open the session: the refusal itself is
+                         the reason, recorded with the row. */
+            const { data: pendingPurchase, error: pendingReadError } = await getSupabase()
               .from('diamond_purchases')
-              .update({ status: 'failed' })
+              .select('metadata')
               .eq('id', sessionConfig.metadata.purchase_id)
               .eq('user_id', user.id)
-              .eq('status', 'pending')
-              .is('stripe_checkout_session_id', null)
-              .select('id');
+              .maybeSingle();
+            /* An unreadable row stays pending and unlinked, which the next
+                         request resumes. It is never closed without its reason
+                         and never has its cart snapshot overwritten. */
+            const { data: cleanedRows, error: cleanupError } =
+              pendingReadError || !pendingPurchase
+                ? { data: null, error: pendingReadError || new Error('purchase row not found') }
+                : await getSupabase()
+                    .from('diamond_purchases')
+                    .update(
+                      failedPurchasePatch(
+                        pendingPurchase.metadata,
+                        classifyCheckoutCreateFailure(sessionError, { source: 'checkout_create' })
+                      )
+                    )
+                    .eq('id', sessionConfig.metadata.purchase_id)
+                    .eq('user_id', user.id)
+                    .eq('status', 'pending')
+                    .is('stripe_checkout_session_id', null)
+                    .select('id');
             if (cleanupError) {
               console.error('[Checkout] Pending Diamond cleanup failed:', cleanupError.message);
             } else if (!cleanedRows?.length) {

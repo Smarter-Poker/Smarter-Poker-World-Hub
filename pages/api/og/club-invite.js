@@ -28,6 +28,10 @@ async function lookup(code) {
 // data URL; anything else falls back to the letter avatar.
 // Satori in this card draws PNG, JPEG and GIF. The fetch and its host rule
 // live in src/lib/og/embeddableLogo.js.
+// KINGS CLUB's own logo is stored as a site address and weighs 2.6 MB, so the
+// shared picture showed a plain "K" instead of it (2026-12-23).
+const SITE = 'https://smarter.poker';
+const CLUB_LOGO_MAX_BYTES = 5_000_000;
 const LOGO_TYPES = /^image\/(png|jpe?g|gif)\b/i;
 
 export default async function handler(req) {
@@ -47,7 +51,7 @@ export default async function handler(req) {
     const lines = inviteFigureLines(invite?.club);
     const logoSize = lines.length > 2 ? 110 : 180;
     const clubNumber = invite?.club?.club_id;
-    const logo = await embeddableLogo(invite?.club?.logo_url, { types: LOGO_TYPES });
+    const logo = await embeddableLogo(invite?.club?.logo_url, { types: LOGO_TYPES, origin: SITE, maxBytes: CLUB_LOGO_MAX_BYTES });
 
     return new ImageResponse(
         (

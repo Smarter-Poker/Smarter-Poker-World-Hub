@@ -27,6 +27,7 @@ import {
 import { sendTransactionalEmail } from '../../../../src/lib/email/transactionalEmail.mjs';
 import { compensatedIntro, releaseRefundedIntro } from '../../../../src/lib/store/vipIntroRefund.mjs';
 import { VIP_INTRO_OFFER } from '../../../../src/lib/store/vipIntroOffer.mjs';
+import { describeUnpaidCheckout, failedPurchasePatch } from '../../../../src/lib/store/purchaseFailure.mjs';
 import { vipDiscountedAdmissionDecision, VIP_DISCOUNTED_ADMISSION_DENIALS } from '../../../../src/lib/store/vipDiscountedAdmission.mjs';
 import {
     applyVipPromoAward,
@@ -347,11 +348,11 @@ export default async function handler(req, res) {
                   break;
 
               case 'checkout.session.async_payment_failed':
-                  await handleCheckoutExpired(event.data.object);
+                  await handleCheckoutExpired(event.data.object, event.type);
                   break;
 
               case 'checkout.session.expired':
-                  await handleCheckoutExpired(event.data.object);
+                  await handleCheckoutExpired(event.data.object, event.type);
                   break;
 
               case 'customer.subscription.created':
@@ -921,18 +922,46 @@ async function closeExpiredPendingRow({ table, id, sessionId, patch, label }) {
     }
 }
 
-async function handleCheckoutExpired(session) {
+/* A Diamond purchase is never closed as "failed" without the reason. The
+   reason is read from Stripe: a session that expired with no PaymentIntent was
+   abandoned, one whose PaymentIntent carries an error was declined. A database
+   error or a transient Stripe error here throws, so the event is delivered
+   again rather than closing the row blind. See
+   src/lib/store/purchaseFailure.mjs. */
+async function failedDiamondPurchasePatch(session, purchaseId, eventType) {
+    const { data: purchase, error } = await getSupabase()
+        .from('diamond_purchases')
+        .select('id, status, metadata')
+        .eq('id', purchaseId)
+        .maybeSingle();
+    if (error) throw error;
+    if (!purchase || purchase.status !== 'pending') return null;
+    const failure = await describeUnpaidCheckout(stripe, session, {
+        eventType,
+        source: 'stripe_webhook',
+        strict: true,
+    });
+    console.info(`[stripe-webhook] Diamond checkout ${session.id} closed: ${failure.category}/${failure.code}`);
+    return failedPurchasePatch(purchase.metadata, failure);
+}
+
+async function handleCheckoutExpired(session, eventType = 'checkout.session.expired') {
     if (await expireVipGift(getSupabase(), session)) return;
     const metadata = session?.metadata || {};
 
     if (metadata.type === 'diamonds' && metadata.purchase_id) {
-        await closeExpiredPendingRow({
-            table: 'diamond_purchases',
-            id: metadata.purchase_id,
-            sessionId: session.id,
-            patch: { status: 'failed' },
-            label: 'Diamond',
-        });
+        const patch = await failedDiamondPurchasePatch(session, metadata.purchase_id, eventType);
+        if (patch) {
+            await closeExpiredPendingRow({
+                table: 'diamond_purchases',
+                id: metadata.purchase_id,
+                sessionId: session.id,
+                patch,
+                label: 'Diamond',
+            });
+        } else {
+            console.info('[stripe-webhook] expired Diamond checkout was already terminal or missing');
+        }
     }
 
     if (metadata.type === 'merchandise' && metadata.order_id) {
