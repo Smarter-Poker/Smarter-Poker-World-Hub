@@ -15,7 +15,8 @@ function load(path,dependencies) {
 }
 const user=randomUUID(),id=randomUUID();
 const options={focus:true,reminders:5,social:30,streams:60};
-const prefs={preferences:{attention:options}};
+// Quiet hours off: these cases are about pacing, at any time of day.
+const prefs={quiet_hours_start:0,quiet_hours_end:0,preferences:{attention:options}};
 
 test('optional interruptions alone have pacing and missing decisions never grant it', async()=>{
     for (const event of ['new_message','accounting_invoice','diamond_received','security_alert','club_invite_joined','incoming_call','tournament_cash','waitlist_seat_open']) {

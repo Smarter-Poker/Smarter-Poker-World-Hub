@@ -297,3 +297,59 @@ test('verifyPostback accepts a signed Offery callback and rejects a bad signatur
 test('Offery has no fallback wall tile because a per-offer API exists', async () => {
   assert.equal(await offeryAdapter.getFallbackTile({ userId: USER, env: ENV }), null);
 });
+
+async function fetchOfferyOffers(fetchImpl) {
+  return offeryAdapter.fetchOffers({
+    userId: USER,
+    env: ENV,
+    userAgent: 'Mozilla/5.0 (Linux; Android 14)',
+    fetchImpl,
+  });
+}
+
+function assertHiddenOffery(offers) {
+  assert.deepEqual(offers, []);
+  assert.equal(offers.some((offer) => String(offer?.clickUrl || '').includes('/offerwall/')), false);
+  assert.equal(offers.some((offer) => offer?.kind === 'wall'), false);
+}
+
+test('empty data, status error, and HTTP failure hide Offery without throwing', async () => {
+  const empty = await fetchOfferyOffers(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ status: 'success', results: 0, data: [] }),
+  }));
+  assertHiddenOffery(empty);
+
+  const statusError = await fetchOfferyOffers(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ status: 'error', message: 'Placement pending approval', data: [] }),
+  }));
+  assertHiddenOffery(statusError);
+
+  const httpFailure = await fetchOfferyOffers(async () => ({
+    ok: false,
+    status: 403,
+    json: async () => ({ status: 'error' }),
+  }));
+  assertHiddenOffery(httpFailure);
+
+  const timeout = await fetchOfferyOffers(async () => {
+    const error = new Error('aborted');
+    error.name = 'AbortError';
+    throw error;
+  });
+  assertHiddenOffery(timeout);
+
+  const invalidJson = await fetchOfferyOffers(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => {
+      throw new SyntaxError('Unexpected token');
+    },
+  }));
+  assertHiddenOffery(invalidJson);
+
+  assert.equal(await offeryAdapter.getFallbackTile({ userId: USER, env: ENV }), null);
+});

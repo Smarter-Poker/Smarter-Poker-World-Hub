@@ -322,7 +322,7 @@ test('owner operations alerts answer to ops_<kind>; anything else to its type ke
 });
 
 test('the push gate refuses a live snooze and a phone switch, allows an expired snooze, and uses the ops key', () => {
-    const entry = (push_type_prefs) => ({ prefs: { push_enabled: true, mute_all: false, push_type_prefs }, legacy: null });
+    const entry = (push_type_prefs) => ({ prefs: { push_enabled: true, mute_all: false, quiet_hours_start: 0, quiet_hours_end: 0, push_type_prefs }, legacy: null });
     const at = { now: new Date(NOW) };
     assert.deepEqual(gateDecision(entry({ like: '2026-12-18T13:00:00Z' }), 'post_like', at), { allowed: false, reason: 'type_disabled:like' });
     assert.equal(gateDecision(entry({ like: '2026-12-18T11:00:00Z' }), 'post_like', at).allowed, true);

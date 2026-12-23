@@ -20,7 +20,7 @@ export default function handler(req, res) {
 
   return res.status(200).json({
     success: true,
-    product: 'Smarter.Poker Live Poker Messenger & FaceTime Video Calls',
+    product: 'Smarter.Poker Live Poker Messenger & Video Calls',
     pricing: '100% Free (Zero Paywalls, Zero Coin Microtransactions)',
     architecture: {
       video_protocol: 'Encrypted Multi-Peer WebRTC with Dynamic Bitrate Adaptation',
@@ -28,7 +28,7 @@ export default function handler(req, res) {
       browser_native: 'Runs 100% In Safari, Chrome, Edge, And Firefox (Zero App Downloads)'
     },
     capabilities: [
-      'FaceTime-Style Video Table Rooms Embedded Directly on Live Tables',
+      'Live Video Table Rooms Embedded Directly on Live Tables',
       'Spatial Voice Audio For Low-Latency Player Interaction',
       'Direct & Group Messaging With End-to-End Privacy',
       'Instant Hand History Link Previews & Replay Sharing',
