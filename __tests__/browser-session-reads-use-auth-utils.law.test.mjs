@@ -39,6 +39,6 @@ test('no new browser file reads the Supabase session directly', () => {
 
 test('the offer wall panel reads its token inside the try, so a failure is shown', () => {
   const panel = read('src/components/diamond-store/OfferwallEarnPanel.jsx');
-  assert.match(panel, /import \{ getFreshAccessToken \} from '..\/..\/lib\/authUtils'/);
-  assert.match(panel, /try \{\s*const token = await getFreshAccessToken\(\);/);
+  assert.match(panel, /import \{[^}]*\bgetFreshAccessToken\b[^}]*\} from '..\/..\/lib\/authUtils'/);
+  assert.match(panel, /try \{\s*token = await Promise\.race\(\[\s*getFreshAccessToken\(\),/);
 });

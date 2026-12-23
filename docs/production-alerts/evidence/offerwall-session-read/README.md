@@ -10,3 +10,9 @@ The read was also outside the `try`: if it rejected, the panel stayed on "Loadin
 | --- | --- |
 | `main` b5bed42cc + test only | 0 of 2 pass |
 | this branch | 2 of 2 pass |
+
+## 2026-12-23: main fixed the panel itself
+
+#4571 moved the panel to `getFreshAccessToken()` with a time limit and a Try Again button. This branch now keeps
+main's panel unchanged. What it still adds is the CI rule: the test fails on `362a2d3d`, the commit before #4571,
+and passes on main.
