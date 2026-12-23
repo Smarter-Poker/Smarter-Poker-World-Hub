@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/poker-dealer-toke-tracker.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -81,6 +82,7 @@ function PokerDealerTokeTrackerPage() {
       metaTitle="Poker Dealer Toke Tracker & Shift Scheduler | Smarter.Poker"
       description="Free Poker Dealer Toke Tracker For Casino And Club Dealers. Track Downs, Tokes, Shift Schedules, And Hourly Down Rates With Zero Subscription Fees."
       canonical="/features/poker-dealer-toke-tracker"
+      gaps={gaps}
       badgeText="100% Free Dealer Utility"
       primaryCtaText="Open Toke Tracker"
       primaryCtaHref="/hub/toke-tracker"

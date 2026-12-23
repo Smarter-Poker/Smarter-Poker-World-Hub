@@ -1,16 +1,14 @@
 /**
  * PageOneGaps: the questions other guides leave open, with sources, and links
  * to the rest of the page's cluster. Content and rules live in
- * src/content/seo/pageOneGaps.mjs. Styled by .faq-section and .page-one-gaps in
+ * src/content/seo/pageOneGaps/: pass the page's own file, never the index. Styled by .faq-section and .page-one-gaps in
  * styles/tools-smarterdesign.css.
  */
 import Link from 'next/link';
-import { PAGE_ONE_GAPS } from '../../content/seo/pageOneGaps.mjs';
 
-export default function PageOneGaps({ id }) {
-  const entry = PAGE_ONE_GAPS[id];
+export default function PageOneGaps({ entry }) {
   if (!entry) return null;
-  const headingId = `page-one-gaps-${id}`;
+  const headingId = `page-one-gaps-${entry.id}`;
   return (
     <section className="faq-section page-one-gaps" aria-labelledby={headingId}>
       <h2 id={headingId} className="faq-title">Questions Other Guides Leave Open</h2>

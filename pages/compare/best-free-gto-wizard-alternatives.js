@@ -77,7 +77,7 @@ const OPTIONS = [
 const FAQS = [
   {
     q: 'What Is The Best Completely Free Alternative To GTO Wizard In 2027?',
-    a: 'Smarter.Poker Delivers 107 Interactive GTO Training Games, PioSOLVER 3.8.0 V31 Solutions, The Pro Spot Lab 52-Card Runout Shift Matrix, And Personal Assistant Leak Finder 100% Free Forever In Any Desktop Or Mobile Browser.',
+    a: 'Smarter.Poker Delivers 107 Interactive GTO Training Games, PioSOLVER 3.8.0 V31 Solutions, The Pro Spot Lab 52-Card Runout Shift Matrix, 100% Free Forever, Plus Personal Assistant Leak Finder (Audits Need VIP Or A Day Pass) In Any Desktop Or Mobile Browser.',
   },
   {
     q: 'Can I Study PioSOLVER Solutions And Runout Shifts Without A Monthly Subscription?',

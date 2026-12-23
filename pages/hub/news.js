@@ -21,6 +21,7 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import PageOneGaps from '../../src/components/seo/PageOneGaps';
+import pageOneGaps from '../../src/content/seo/pageOneGaps/poker-news.mjs';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 
 // AEO phase 3 (2026-09-17). The page already emits an ItemList of the
@@ -4514,7 +4515,7 @@ function NewsHub() {
                 now, and it has its own h1, so this returns to h2 - one h1 per
                 page, and it is the page's own. */}
             <HubPageSummary page="news" />
-            <div className="page-one-gaps-wrap"><PageOneGaps id="poker-news" /></div>
+            <div className="page-one-gaps-wrap"><PageOneGaps entry={pageOneGaps} /></div>
             <nav aria-label="Poker News Archive Navigation" style={{ maxWidth: 1120, margin: '12px auto 32px', padding: '14px 18px', background: '#0b141f', border: '1px solid #243b53', borderRadius: 6, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <span style={{ color: '#cbd5e1', fontSize: 13 }}>Looking For Earlier Coverage? Every Published Story Is Indexed By Date.</span>
                 <Link href="/hub/news/archive" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 16px', background: '#10263b', border: '1px solid #2b4c6f', borderRadius: 4, color: '#38bdf8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>

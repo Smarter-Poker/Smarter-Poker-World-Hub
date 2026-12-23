@@ -1,6 +1,6 @@
 # Page One Gaps: What The Research Found
 
-Checked December 22, 2026. Method: the top web results and, for ten queries, the top ten YouTube results by title; app store reviews and forum pages where they appeared in those results. Reddit was not read directly. Rankings move, so recheck a row before you rewrite its answers in `src/content/seo/pageOneGaps.mjs`.
+Checked December 22, 2026. Method: the top web results and, the top ten YouTube results by title; app store reviews and forum pages where they appeared in those results. Reddit was not read directly. Rankings move, so recheck a row before you rewrite its answers in `src/content/seo/pageOneGaps/`.
 
 | Page | Query | What page one missed | How it was checked |
 | --- | --- | --- | --- |
@@ -10,23 +10,23 @@ Checked December 22, 2026. Method: the top web results and, for ten queries, the
 | `/features/preflop-charts-matrix` | preflop charts live poker 5x raise | Page one hands out charts built for small online opens. It rarely shows the price change when a live table opens to five big blinds. | YouTube, arithmetic |
 | `/features/poker-training-games` | is GTO training worth it live low stakes | Page one is mostly trainer reviews. It does not price what happens when a solver answer meets a player who never bluffs. | Web, YouTube, arithmetic |
 | `/features/poker-ai-coach` | can AI analyze poker hands accurately | Page one reports that chatbots play badly. It does not give a player a way to check an answer. | Web, YouTube |
-| `/features/virtual-poker-sandbox` | poker hand simulator equity vs range | Page one shows equity numbers. It rarely says why a hand with more equity can still be the worse call. | Not searched. Written from product knowledge and the existing field guides |
+| `/features/virtual-poker-sandbox` | poker hand simulator equity vs range | Page one explains equity realization well. It is aimed at solver users, so the short plain version and the hand-versus-range mistake are what we add. | Web, YouTube |
 | `/features/club-commander` | poker room management software waitlist small card room | Page one lists software features. It does not tell a small room when to open a table or when the tournament will end. | Web, YouTube |
 | `/features/poker-near-me` | live poker games running right now near me | Page one is app stores. Reviews there complain about wrong table counts, and no page explains where a count comes from. | Web, app store reviews |
 | `/features/home-poker-games` | how to host a home poker game legal rake | Page one repeats old state lists. It rarely separates a rake from sharing the cost of food, or says what to do about empty seats. | Web, YouTube |
-| `/features/private-poker-clubs` | private online poker club with friends chips worth money rake | Page one ranks club apps. It rarely explains what a rake cap means in big blinds or that club chips are not money. | Not searched. Written from product knowledge and the existing field guides |
-| `/features/poker-trivia` | poker trivia quiz improve poker | Page one is one-off quizzes. It does not say which format teaches and which one only entertains. | Not searched. Written from product knowledge and the existing field guides |
-| `/features/poker-reels-social-feed` | how to post a poker hand for advice | Page one lists places to post. It does not explain why most posted hands get useless replies. | Not searched. Written from product knowledge and the existing field guides |
-| `/features/interactive-video-coaching` | learn poker from watching videos | Page one lists channels. It does not mention that viewers see hole cards the players never saw. | Not searched. Written from product knowledge and the existing field guides |
-| `/features/poker-messenger-video-calls` | video call for online poker home game | Page one covers general meeting apps. It skips the fairness problem of talking during a hand. | Not searched. Written from product knowledge and the existing field guides |
+| `/features/private-poker-clubs` | private online poker club with friends chips worth money rake | Page one is club app reviews and agents selling access. It rarely shows what a rake cap means in big blinds or what to ask before you trust an agent. | Web, YouTube |
+| `/features/poker-trivia` | poker trivia quiz improve poker | Page one is one-off quizzes. It does not say which format teaches and which one only entertains. | YouTube |
+| `/features/poker-reels-social-feed` | how to post a poker hand for advice | Old forum guides already say to leave the result out. They rarely cover short clips or removing names and account details. | Web, YouTube |
+| `/features/interactive-video-coaching` | learn poker from watching videos | Page one lists channels. It does not mention that viewers see hole cards the players never saw. | YouTube |
+| `/features/poker-messenger-video-calls` | video call for online poker home game | Page one covers set-up and built-in video chat. General cheating guides cover collusion, but the two are not joined into one rule for a call. | Web, YouTube |
 | `/freerolls` | free poker tournaments daily no deposit | Page one mixes money sites, passwords and deposit offers. It is hard to tell what is free to enter and what a prize is worth. | Web |
 | `/hub/poker-academy` | free poker course for beginners | Page one offers long videos and email sign-ups. It rarely says how long a course takes or how you know you learned it. | YouTube |
-| `/hub/news` | poker news today | Page one is individual outlets. None explains how to tell a report from a repeat. | Not searched. Written from product knowledge and the existing field guides |
-| `/hub/diamond-store` | poker diamonds store VIP cost | Store pages show a first price. They often leave the renewal and the cash value for the small print. | Not searched. Written from product knowledge and the existing field guides |
+| `/hub/news` | poker news today | YouTube results are drama and controversy clips. None explains how to tell a report from a repeat. | YouTube |
+| `/hub/diamond-store` | poker diamonds store VIP cost | Search and YouTube return physical poker chip sets, not app stores. Nothing on page one answers what a renewal costs or whether app currency has cash value. | YouTube |
 | `/learn/hud-stats` | how many hands before poker stats are reliable | Page one answers with a round number, anywhere from 20 to 500 hands. It does not show the margin of error. | Web, YouTube, arithmetic |
 
 ## Not done, on purpose
 
 - The backlink exchange in the source video. Google lists excessive link exchanges as link spam.
-- The claim that this is the only PLO5 and PLO6 calculator. Several other free ones exist.
+- The claim that this is the only PLO5 and PLO6 calculator. A few others exist, so the wording is one of the only (Dan, December 22, 2026).
 - New URLs. The site had about 900 guides, so existing pages were strengthened instead.

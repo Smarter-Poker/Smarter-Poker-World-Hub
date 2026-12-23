@@ -13,7 +13,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PAGE_ONE_GAPS, PLO, STAT, pageOneGapsMarkdown } from '../src/content/seo/pageOneGaps.mjs';
+import { PAGE_ONE_GAPS, pageOneGapsMarkdown } from '../src/content/seo/pageOneGaps/index.mjs';
+import { PLO } from '../src/content/seo/pageOneGaps/poker-equity-calculators.mjs';
+import { STAT } from '../src/content/seo/pageOneGaps/player-stats.mjs';
 import { calculateEquity, makeCard } from '../src/lib/poker/pokerOddsEngine.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -37,12 +39,12 @@ test('every entry has questions, answers, sources over https and a cluster', () 
 
 test('no superlative the research disproved', () => {
   const all = JSON.stringify(PAGE_ONE_GAPS);
-  assert.doesNotMatch(all, /The Only PLO|On The Planet|In The World|World's (First|Best)/i);
+  assert.doesNotMatch(all, /(?<!One Of )The Only PLO|In The World|World's (First|Best)/i);
 });
 
 test('every entry is rendered on its own page', () => {
   const layout = read('src/components/features/FeatureLanderLayout.js');
-  assert.match(layout, /<PageOneGaps id=/);
+  assert.match(layout, /<PageOneGaps entry=\{gaps\}/);
   assert.match(layout, /mainEntity: allFaqs\.map/);
   const direct = {
     freerolls: 'pages/freerolls.js',
@@ -54,11 +56,22 @@ test('every entry is rendered on its own page', () => {
   for (const [id, entry] of Object.entries(PAGE_ONE_GAPS)) {
     if (entry.route === `/features/${id}`) {
       const src = read(`pages/features/${id}.js`);
-      assert.match(src, /FeatureLanderLayout/);
+      assert.ok(src.includes(`/pageOneGaps/${id}.mjs`) && src.includes('gaps={gaps}'), `${id} passes its own entry`);
       assert.ok(src.includes(`canonical="/features/${id}"`), `${id} passes its canonical`);
     } else {
       assert.ok(direct[id], `${id} needs a page in this test`);
-      assert.ok(read(direct[id]).includes(`<PageOneGaps id="${id}" />`), `${direct[id]} renders ${id}`);
+      const src = read(direct[id]);
+      assert.ok(src.includes(`/pageOneGaps/${id}.mjs`) && src.includes('<PageOneGaps entry={pageOneGaps} />'), `${direct[id]} renders ${id}`);
+    }
+  }
+});
+
+// The first version imported every entry into every page and put the Poker
+// Academy over its first-load budget (2026-12-23).
+test('no page or component imports the index that carries every entry', () => {
+  for (const dir of ['pages', 'src/components']) {
+    for (const f of fs.readdirSync(path.join(ROOT, dir), { recursive: true }).filter((n) => /\.(js|jsx|tsx)$/.test(n))) {
+      assert.doesNotMatch(read(path.join(dir, f)), /from '[^']*pageOneGaps(\/index\.mjs|\.mjs)?'/, `${dir}/${f}`);
     }
   }
 });

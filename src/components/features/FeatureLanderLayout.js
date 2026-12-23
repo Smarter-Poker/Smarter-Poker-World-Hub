@@ -7,7 +7,6 @@ import SmarterConversionCta from '../seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../seo/SmarterScheduleAlertBar';
 import PageOneGaps from '../seo/PageOneGaps';
-import { pageOneGapsFor } from '../../content/seo/pageOneGaps.mjs';
 import { useRoomLabel } from '../../lib/venueStatsContext.mjs';
 
 const FEATURE_SEMANTIC_MESH = {
@@ -310,6 +309,7 @@ export default function FeatureLanderLayout({
   howItWorks = [],
   faqs = [],
   jsonLd = [],
+  gaps = null,
 }) {
   // This page's room-count read (venueStatsContext), live when its data function passed one.
   const roomLabel = useRoomLabel();
@@ -390,8 +390,7 @@ export default function FeatureLanderLayout({
 
   // One FAQPage per page: the page's own questions, then the researched ones.
   // Both lists are rendered below, so the markup and the page agree.
-  const gapEntry = pageOneGapsFor(canonical);
-  const allFaqs = [...(Array.isArray(faqs) ? faqs : []), ...(gapEntry ? gapEntry.items : [])];
+  const allFaqs = [...(Array.isArray(faqs) ? faqs : []), ...(gaps ? gaps.items : [])];
   if (allFaqs.length > 0) {
     schemaList.push({
       '@type': 'FAQPage',
@@ -558,7 +557,7 @@ export default function FeatureLanderLayout({
             </section>
           )}
 
-          {gapEntry && <PageOneGaps id={String(canonical).replace(/^\/features\//, '')} />}
+          {gaps && <PageOneGaps entry={gaps} />}
 
           {FEATURE_SEMANTIC_MESH[canonical] && (
             <section style={styles.section}>

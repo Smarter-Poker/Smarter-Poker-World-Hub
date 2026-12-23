@@ -1,4 +1,5 @@
 import PageOneGaps from '../src/components/seo/PageOneGaps';
+import pageOneGaps from '../src/content/seo/pageOneGaps/freerolls.mjs';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import QRCodeCore from 'qrcode/lib/core/qrcode.js';
@@ -2891,7 +2892,7 @@ export default function FreerollsPage() {
           </div>
         </section>
 
-        <div style={{ marginBottom: '56px' }}><PageOneGaps id="freerolls" /></div>
+        <div style={{ marginBottom: '56px' }}><PageOneGaps entry={pageOneGaps} /></div>
 
         {/* Bottom CTA Banner */}
         <section style={{
