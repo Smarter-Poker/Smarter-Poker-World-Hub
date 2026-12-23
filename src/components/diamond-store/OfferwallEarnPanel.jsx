@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import supabase from '../../lib/supabase';
+import { getFreshAccessToken } from '../../lib/authUtils';
 import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
 
 const panelStyle = {
@@ -64,13 +64,12 @@ export default function OfferwallEarnPanel() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const { data } = await supabase.auth.getSession();
-      const token = data?.session?.access_token;
-      if (!token) {
-        if (!cancelled) setState({ status: 'signed_out', walls: [], dailyCap: 0, error: '' });
-        return;
-      }
       try {
+        const token = await getFreshAccessToken();
+        if (!token) {
+          if (!cancelled) setState({ status: 'signed_out', walls: [], dailyCap: 0, error: '' });
+          return;
+        }
         const response = await fetch('/api/offerwall/walls', {
           headers: { Authorization: `Bearer ${token}` },
         });
