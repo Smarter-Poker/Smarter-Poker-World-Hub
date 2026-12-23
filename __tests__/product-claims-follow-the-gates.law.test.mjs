@@ -332,3 +332,12 @@ test('the capabilities that never existed do not come back', () => {
   const hits = surfaces().flatMap(claimsIn).filter(({ text }) => NEVER.test(text)).map(({ at, text }) => `${at} ${text.slice(0, 140)}`);
   assert.deepEqual(hits, []);
 });
+
+test('no page prices VIP in Diamonds', () => {
+  // VIP is paid by card only (#4631, 2026-12-23). The store's own FAQ still
+  // quoted 2,000, 20,000 and 50,000 Diamonds after the button was removed.
+  const hits = ['pages', 'src/components', 'src/content', 'src/lib/seo'].flatMap((dir) => fs.readdirSync(path.join(ROOT, dir), { recursive: true })
+    .map((f) => path.join(dir, String(f))).filter((f) => /\.(js|jsx|mjs|tsx)$/.test(f) && !/corrections\/|field-guides/.test(f)))
+    .filter((f) => /(Monthly|Yearly|Annual|Lifetime)[^.'"`]{0,60}\b(2|20|50),000 Diamonds|VIP[^.'"`]{0,40}Card Or Diamonds/i.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+  assert.deepEqual(hits, []);
+});
