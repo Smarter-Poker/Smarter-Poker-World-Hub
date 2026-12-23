@@ -291,7 +291,8 @@ export function providerEnabledFlagName(providerId) {
  * A provider is registered for the feed when its adapter exists and every
  * required env key is present. Optional `<PROVIDER>_ENABLED` hides a
  * configured partner when set to an off value. RapidoReach stays off unless
- * RAPIDOREACH_ENABLED is on, matching the Earn Diamonds hide rule.
+ * RAPIDOREACH_ENABLED is on, matching the Earn Diamonds hide rule. GemiAd
+ * stays off unless GEMIAD_ENABLED is on.
  *
  * @param {OfferwallAdapter} adapter
  * @param {NodeJS.ProcessEnv|Record<string, string|undefined>} [env]
@@ -301,7 +302,7 @@ export function adapterEnabled(adapter, env = process.env) {
   if (!envReady(env, adapter.requiredEnv)) return false;
   const flagName = providerEnabledFlagName(adapter.id);
   const flag = env?.[flagName];
-  if (adapter.id === 'rapidoreach') return flagOn(flag);
+  if (adapter.id === 'rapidoreach' || adapter.id === 'gemiad') return flagOn(flag);
   if (flag !== undefined && String(flag).trim() !== '' && !flagOn(flag)) return false;
   return true;
 }

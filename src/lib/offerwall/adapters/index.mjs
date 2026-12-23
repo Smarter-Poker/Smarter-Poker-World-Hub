@@ -35,6 +35,7 @@ export const ADAPTER_LOAD_PATHS = Object.freeze([
   'ogads.mjs',
   'rapidoreach.mjs',
   'offery.mjs',
+  'gemiad.mjs',
   'bitlabs.mjs',
   'ayet.mjs',
   'cpx.mjs',
@@ -128,6 +129,14 @@ async function loadAdapterFiles() {
     const adapter = adapterFromModule(mod);
     if (adapter) registerOfferwallAdapter(adapter);
   }
+  try {
+    const gemiad = await import('./gemiad.mjs');
+    if (typeof gemiad.registerGemiadWithMicroTaskEngine === 'function') {
+      await gemiad.registerGemiadWithMicroTaskEngine();
+    }
+  } catch {
+    // Engine registry is optional until the Micro Task Engine lands on main.
+  }
   return OFFERWALL_ADAPTERS;
 }
 
@@ -183,10 +192,11 @@ export async function loadRegisteredOffers(ctx) {
       const offer = normalizeOffer({ ...row, provider: row?.provider || adapter.id }, env);
       if (offer) normalized.push(offer);
     }
-    // Offerwall.GG has a per-offer API. Never substitute the hosted wall iframe.
+    // Offerwall.GG and GemiAd have a per-offer API. Never substitute a hosted wall.
     if (
       normalized.length === 0
       && adapter.id !== 'offerwallgg'
+      && adapter.id !== 'gemiad'
       && typeof adapter.getFallbackTile === 'function'
     ) {
       const tile = await adapter.getFallbackTile({ ...ctx, env });

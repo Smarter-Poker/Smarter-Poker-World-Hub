@@ -19,7 +19,7 @@ import {
 } from '../adapters/index.mjs';
 
 const QUALITY_GATE_FILE = join(dirname(fileURLToPath(import.meta.url)), '../qualityGate.mjs');
-const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg']);
+const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg', 'gemiad']);
 
 export const OFFER_FEED_CACHE_MS = 3 * 60 * 1000;
 
