@@ -404,8 +404,9 @@ test('LAW 7: TournamentStyleOfferCard wires @600.webp 600w srcSet and responsive
   );
 });
 
-test('LAW 8: /api/offerwall/launch store handoff, frame-block detection, SSRF guard & >=3 chargeback shield + /api/offerwall/missing-claim 24h rule', async () => {
+test('LAW 8: /api/offerwall/launch store handoff, rotating partner tracking hosts, frame-block detection, SSRF guard & >=3 chargeback shield + /api/offerwall/missing-claim 24h rule', async () => {
   assert.equal(isAllowedPartnerClickHost('offerwall.gg'), true);
+  assert.equal(isAllowedPartnerClickHost('jump.offerclk.net'), true);
   assert.equal(isAllowedPartnerClickHost('localhost'), false);
   assert.equal(isAllowedPartnerClickHost('169.254.169.254'), false);
   assert.equal(isFrameBlockedByHeaders({ 'x-frame-options': 'DENY' }), true);
@@ -453,7 +454,18 @@ test('LAW 8: /api/offerwall/launch store handoff, frame-block detection, SSRF gu
             },
             from: (table) => ({
               select: () => ({
-                eq: () => ({
+                eq: (_col, val) => ({
+                  maybeSingle: async () => ({
+                    data: table === 'micro_task_offers' && val === 'ogads:78505'
+                      ? {
+                        tracking_url: 'https://jump99.dynamic-ogads-rotator.net/aff_c?offer_id=78505&aff_sub4=[USER_ID]',
+                        status: 'probation',
+                      }
+                      : table === 'profiles' && val === USER
+                        ? { id: USER }
+                        : null,
+                    error: null,
+                  }),
                   eq: () => ({
                     limit: async () => ({
                       data: table === 'offerwall_ledger'
@@ -509,6 +521,35 @@ test('LAW 8: /api/offerwall/launch store handoff, frame-block detection, SSRF gu
     }), directStoreRes);
     assert.equal(directStoreRes.statusCode, 200);
     assert.equal(directStoreRes.body.mode, 'store');
+
+    // Catalog-backed rotating partner tracking domain passes, while uncatalogued attacker host fails closed (403)
+    const rotatingRes = fakeRes();
+    await launchRoute.default(fakeReq({
+      method: 'GET',
+      headers: { authorization: 'Bearer valid-jwt', accept: 'application/json' },
+      query: {
+        provider: 'ogads',
+        offerId: 'ogads:78505',
+        u: `https://jump99.dynamic-ogads-rotator.net/aff_c?offer_id=78505&aff_sub4=${USER}`,
+        mode: 'json',
+      },
+    }), rotatingRes);
+    assert.equal(rotatingRes.statusCode, 200);
+    assert.equal(rotatingRes.body.ok, true);
+
+    const evilRes = fakeRes();
+    await launchRoute.default(fakeReq({
+      method: 'GET',
+      headers: { authorization: 'Bearer valid-jwt', accept: 'application/json' },
+      query: {
+        provider: 'ogads',
+        offerId: 'ogads:78505',
+        u: `https://evil-open-redirect.example.com/aff_c?offer_id=78505&aff_sub4=${USER}`,
+        mode: 'json',
+      },
+    }), evilRes);
+    assert.equal(evilRes.statusCode, 403);
+    assert.equal(evilRes.body.error, 'Unapproved Partner Click Host');
   } finally {
     if (prevServiceKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     else process.env.SUPABASE_SERVICE_ROLE_KEY = prevServiceKey;
