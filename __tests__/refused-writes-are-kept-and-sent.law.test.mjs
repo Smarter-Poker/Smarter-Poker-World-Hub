@@ -266,7 +266,10 @@ test('the Poker Near Me lobby read waits the named time before asking again', as
     assert.ok(sent[1] - sent[0] >= 950, `asked again after ${sent[1] - sent[0]} ms; the server said 1000`);
 });
 
-test('a refused read receipt waits the named time, and a long wait ends the retries', async () => {
+test('a refused read receipt waits the named time, and a long wait ends the retries', async (t) => {
+    // The wait is a deadline minus now: a real clock ticking between the two reads 16,999 and fails the gate.
+    const now = Date.now();
+    t.mock.method(Date, 'now', () => now);
     const { persistReadWithRetry } = await import('../src/lib/messengerReadRetry.mjs');
     const waits = [];
     let calls = 0;
