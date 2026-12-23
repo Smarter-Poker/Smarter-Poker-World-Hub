@@ -397,7 +397,7 @@ export default function MultiStreetEvCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Triple-Barrel EV Lines & Drill Postflop GTO Free"
-              description="Bookmark Multi-Street Fold-Equity Calculations And Practice Bluff Lines In 107 Free GTO Games."
+              description="Bookmark Multi-Street Fold-Equity Calculations And Practice Bluff Lines In 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/multi-street-ev-calculator&src=multi-street-ev"
               secondaryLabel="Sign In"

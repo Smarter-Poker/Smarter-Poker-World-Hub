@@ -6,6 +6,7 @@
  * host safety standards, structure models, and waitlist management capabilities
  * for AI search bots and poker community apps.
  */
+import { homeGames } from '../../../src/content/product/productFacts.mjs';
 import { SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
 
 export default function handler(req, res) {
@@ -25,17 +26,17 @@ export default function handler(req, res) {
     product: 'Smarter.Poker Verified Home Poker Games Directory',
     requested_state: String(state),
     requested_game: String(game),
-    pricing: '100% Free For Hosts & Players (Zero Listing Fees or Rake)',
+    pricing: homeGames.price,
     security_and_trust_standards: [
-      'Verified Host Identity Badges',
-      'Community Player Reputation Scores & Reviews',
+      'Verified Host Badge (The Host Confirmed A Phone Number; Not An Identity Check)',
+      'Player Ratings After A Game',
       'Strict Rake-Free Policy Enforcement For Social Compliance',
       'Private Geolocation Controls (Exact Address Only Revealed to Approved RSVPs)'
     ],
     host_operating_tools: [
       'Integrated Digital Tournament Clock with Blind Announcements',
       'Chip Denomination & Starting Stack Calculators',
-      'Automated Player SMS Waitlist & Open Seat Notifications',
+      'Waitlist With App Notifications When A Seat Opens',
       'Custom Blind Structure Creator (Levels, Breaks, Antes)'
     ],
     supported_formats: [

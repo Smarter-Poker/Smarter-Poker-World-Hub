@@ -489,7 +489,7 @@ function WhoWinsCalculatorPage() {
             <SmarterConversionCta
               compact
               eyebrow="Free Smarter.Poker Account"
-              title="Master Showdown Rules & Unlock 107 Free GTO Games"
+              title="Master Showdown Rules & Try 107 GTO Games"
               description={`Create A Free Smarter.Poker Account To Drill Hand Strength, Track Sessions, And Find ${roomLabel} Live Poker Rooms.`}
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/who-wins-calculator&src=who-wins"

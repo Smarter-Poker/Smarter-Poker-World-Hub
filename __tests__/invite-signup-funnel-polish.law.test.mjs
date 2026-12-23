@@ -118,8 +118,11 @@ test('Law B: encrypted ?p= prefill tokens round-trip via AES-256-GCM, contain ze
   });
 
   // Tampered token fails closed
-  const flipped = (token[token.length - 1] === 'A' ? 'B' : 'A');
-  const tampered = token.slice(0, -1) + flipped;
+  // Change a character in the middle. The last base64url character can carry
+  // unused bits, so changing it sometimes changed nothing and this test failed
+  // at random (blocked an unrelated release 2026-12-23).
+  const mid = Math.floor(token.length / 2);
+  const tampered = token.slice(0, mid) + (token[mid] === 'A' ? 'B' : 'A') + token.slice(mid + 1);
   assert.equal(openPrefillToken(tampered, { now: now + 60_000, secret }), null);
 
   // Wrong secret fails closed

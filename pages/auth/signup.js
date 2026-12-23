@@ -2532,7 +2532,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             if (!key) return null;
             let badge = 'Free Smarter.Poker Account';
             let headline = 'Unlock Your Free Poker Tools & 500 Free Diamonds';
-            let subline = '100% Free Forever. Instant Access To Live Venues, 107 GTO Games & KINGS CLUB.';
+            let subline = 'Free To Join. Live Venues, Free Training Levels & KINGS CLUB.';
             if (key.includes('kings-club')) {
               badge = 'KINGS CLUB Access';
               headline = 'Join KINGS CLUB Free & Unlock 500 Free Diamonds';
@@ -2548,7 +2548,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             } else if (key.includes('tool') || key.includes('calc') || key.includes('solver') || key.includes('spot')) {
               badge = 'GTO & Poker Tools';
               headline = 'Save Your Poker Odds, ICM & Daily GTO Spots Free';
-              subline = 'Unlock Unlimited Saved Hands, 107 GTO Games & 500 Free Diamonds.';
+              subline = 'Save Your Hands, Play The Free Training Levels & Claim 500 Free Diamonds.';
             } else if (key.includes('freeroll')) {
               badge = 'Free Poker Access';
               headline = 'Unlock Free Poker Freerolls & 500 Free Diamonds';

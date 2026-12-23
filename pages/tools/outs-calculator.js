@@ -477,7 +477,7 @@ export default function OutsCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Draw Odds & Drill Postflop Equity Spots Free"
-              description="Bookmark Turn And River Out Probabilities And Practice Drawing Hands In 107 Free GTO Games."
+              description="Bookmark Turn And River Out Probabilities And Practice Drawing Hands In 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/outs-calculator&src=outs-calc"
               secondaryLabel="Sign In"

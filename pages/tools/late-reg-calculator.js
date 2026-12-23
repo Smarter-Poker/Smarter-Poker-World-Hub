@@ -509,7 +509,7 @@ export default function LateRegCalculatorPage() {
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save Late-Registration ICM Spots & Track MTT EV Free"
-          description="Bookmark Re-Entry Equity Calculations, Log Tournament ROI, And Practice 107 Free GTO Games."
+          description="Bookmark Re-Entry Equity Calculations, Log Tournament ROI, And Practice 107 GTO Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/late-reg-calculator&src=late-reg"
           secondaryLabel="Sign In"

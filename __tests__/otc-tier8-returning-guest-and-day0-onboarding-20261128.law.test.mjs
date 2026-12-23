@@ -146,6 +146,9 @@ test('OTC-T8 LAW 1: ReturningGuestSyncPill gates strictly on visitCount >= 2 && 
     if (name === './quickSignup') {
       return { openQuickSignup: (payload) => quickSignupCalls.push(payload) };
     }
+    if (name.endsWith('/guestOffers.mjs')) {
+      return { announceGuestOfferAction: () => {}, dismissGuestOffers: () => {}, setGuestOfferReady: () => {} };
+    }
     if (name.endsWith('/seoFunnelTelemetry')) {
       return { trackSeoFunnelEvent: (event, props) => funnelEvents.push({ event, props }) };
     }
