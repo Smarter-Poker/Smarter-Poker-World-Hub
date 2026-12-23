@@ -226,3 +226,25 @@ export function ipAllowed(ip, allowlist) {
     return normalized === rule;
   });
 }
+
+/** Short HMAC-SHA256 of the offerwall user id, keyed from the OGAds API key. */
+export function ogadsUserMac(userId, apiKey) {
+  const key = hmacHex('sha256', String(apiKey || ''), 'ogads-aff-sub4');
+  return hmacHex('sha256', key, String(userId || '').trim().toLowerCase()).slice(0, 16);
+}
+
+export function ogadsAffSub4(userId, apiKey) {
+  const uid = String(userId || '').trim().toLowerCase();
+  if (!uid || !apiKey) return '';
+  return `${uid}.${ogadsUserMac(uid, apiKey)}`;
+}
+
+export function ogadsAffSub4Valid(raw, apiKey) {
+  const value = String(raw || '').trim().toLowerCase();
+  const dot = value.lastIndexOf('.');
+  if (dot < 1 || !apiKey) return '';
+  const uid = value.slice(0, dot);
+  const mac = value.slice(dot + 1);
+  if (!/^[0-9a-f]{16}$/.test(mac)) return '';
+  return safeEqual(ogadsUserMac(uid, apiKey), mac) ? uid : '';
+}

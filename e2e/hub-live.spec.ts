@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Signed in as the platform service account, on the published site. It opens
+// Signed in as an isolated ordinary player, on the published site. It opens
 // and reads; it never joins, registers, buys, saves or spends a first visit.
 const WRITES = /\/api\/(hub\/(navigation|claim-tutorial)|admin\/|club-arena\/|store\/|wallet\/)/;
 
@@ -38,7 +38,9 @@ test('search, the simple hub and the tour all work signed in', async ({ page }) 
   await page.getByRole('button', { name: 'Search Smarter.Poker' }).click();
   await page.getByRole('dialog').getByRole('searchbox').or(page.getByRole('dialog').getByRole('combobox')).first().fill('join a club');
   await expect(page.getByRole('dialog')).toContainText('Join A Club');
-  await page.keyboard.press('Escape');
+  // Escape first clears the words, then closes. Close does it in one tap.
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.locator('[data-hub-directory]')).toBeHidden();
   // On a phone the view choice is a row in the lobby menu.
   if (page.viewportSize()!.width < 768) {
     await page.getByRole('button', { name: /menu/i }).first().click();

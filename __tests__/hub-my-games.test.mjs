@@ -135,7 +135,16 @@ test('the live check reads, never writes, and its alert says what failed', async
   const flow = read('.github/workflows/hub-live-check.yml');
   assert.match(read('.github/workflows/build-safety-gate.yml'), / hub-live-check /);
   assert.match(read('CLAUDE.md'), /`hub-live-check\.yml` — every four hours/);
-  assert.doesNotMatch(flow, /SERVICE_ROLE|contents: write/);
+  assert.doesNotMatch(flow, /TEST_USER|PASSWORD|contents: write/, 'it signs in with a minted session, never a password');
+  const browserStep = flow.slice(flow.indexOf('- name: Check the published World Hub'));
+  assert.match(flow, /vip-menu-qa-identity\.mjs mint-session "\$RUNNER_TEMP\/hub-live-session\.json"/);
+  assert.doesNotMatch(browserStep, /SERVICE_ROLE/, 'the browser step never holds the service credential');
+  assert.match(browserStep, /rm -f "\$RUNNER_TEMP\/hub-live-session\.json"/);
+  const config = read('playwright.hub-live.config.ts');
+  assert.doesNotMatch(config, /00-auth|user\.json/);
+  const { VIP_MENU_QA_DEVICE_ID } = await import('../scripts/ci/vip-menu-qa-identity.mjs');
+  assert.ok(config.includes(`value: '${VIP_MENU_QA_DEVICE_ID}'`), 'the player keeps its one device');
+  assert.match(config, /trace: 'off', video: 'off'/, 'a trace would carry the session');
   assert.match(read('e2e/hub-live.spec.ts'), /method\(\) !== 'GET' && WRITES\.test/);
   const { reasons } = await import('../scripts/ci/hub-live-reason.mjs');
   assert.match(reasons({}), /not a pass/);

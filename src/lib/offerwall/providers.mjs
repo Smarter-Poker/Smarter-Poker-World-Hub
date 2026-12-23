@@ -22,6 +22,7 @@ import {
   rapidoreachTxnHash,
   rapidoreachUid,
   rewardtymSignatureValid,
+  ogadsAffSub4Valid,
   safeEqual,
   tapresearchCallbackValid,
   theoremReachCallbackValid,
@@ -30,6 +31,7 @@ import {
   toroxPostbackHash,
 } from './crypto.mjs';
 import { currencyDisagreesWithUsd, diamondsFromProviderCurrency, diamondsFromUsd, readShare } from './money.mjs';
+import { ogadsTransactionId } from './ogads.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -760,6 +762,7 @@ export const OFFERWALL_PROVIDERS = [
     buildWallUrl({ userId, env }) {
       return `https://www.admantum.com/offers?appid=${encodeURIComponent(env.ADMANTUM_APP_ID)}&uid=${encodeURIComponent(userId)}`;
     },
+
     parse({ query, body, env }) {
       const fields = admantumFields(query, body);
       const userId = String(fields.user_id ?? fields.uid ?? '');
@@ -788,6 +791,48 @@ export const OFFERWALL_PROVIDERS = [
           secret: env.ADMANTUM_SECRET_KEY,
           hash: fields.hash,
         }),
+      };
+    },
+  },
+  {
+    id: 'ogads',
+    name: 'OGAds',
+    category: 'offers',
+    kind: 'native',
+    requiredEnv: ['OGADS_API_KEY', 'OGADS_AFFILIATE_ID', 'OGADS_API_ENDPOINT'],
+    frameHosts: [
+      'https://trkoffer.org',
+      'https://www.trkoffer.org',
+      'https://appcomplete.org',
+      'https://www.appcomplete.org',
+      'https://ogads.com',
+      'https://www.ogads.com',
+    ],
+    successBody: '1',
+    failureBody: '0',
+    postbackUrl: 'https://smarter.poker/api/offerwall/ogads?user_id={aff_sub4}&payout={payout}&offer_id={offer_id}&offer_name={offer_name}&ip={session_ip}&datetime={datetime}&ts={ts}&aff_id={aff_id}&source={source}&ran={ran}',
+    buildWallUrl() {
+      return '';
+    },
+    parse({ query, env }) {
+      const userId = ogadsAffSub4Valid(q(query, 'user_id', 'aff_sub4'), env.OGADS_API_KEY);
+      const offerId = q(query, 'offer_id');
+      const ran = q(query, 'ran');
+      const ts = q(query, 'ts', 'datetime');
+      const payout = q(query, 'payout');
+      const share = readShare(env, 'ogads');
+      const diamonds = diamondsFromUsd(payout, share);
+      const affiliateOk = q(query, 'aff_id') === '50752' && String(env.OGADS_AFFILIATE_ID || '').trim() === '50752';
+      return {
+        userId,
+        transactionId: ogadsTransactionId({ offerId, userId, ran, ts }),
+        referenceId: ogadsTransactionId({ offerId, userId, ran, ts }),
+        kind: Number(payout) < 0 ? 'reversal' : 'credit',
+        diamonds: Number(payout) < 0 ? -Math.abs(diamonds) : diamonds,
+        payoutUsd: num(payout),
+        test: false,
+        fraudFlags: [],
+        verified: Boolean(userId) && affiliateOk,
       };
     },
   },

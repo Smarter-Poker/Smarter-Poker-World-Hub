@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { typePassword } from './fixtures/typePassword';
 
 // ─────────────────────────────────────────────────────────
 // Shared E2E Utilities for Smarter.Poker World Hub
@@ -55,7 +56,7 @@ export async function loginViaUI(page: Page, email: string, password: string) {
   await page.goto('/auth/login');
   await page.waitForLoadState('domcontentloaded');
   await page.fill('input[type="email"]', email);
-  await page.fill('input[type="password"]', password);
+  await typePassword(page.locator('input[type="password"]'), password);
   await page.click('button[type="submit"]');
   await page.waitForURL(/\/(hub|home)/, { timeout: 15000 });
 }

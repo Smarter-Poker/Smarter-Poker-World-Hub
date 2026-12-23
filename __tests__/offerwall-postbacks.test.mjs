@@ -19,10 +19,13 @@ import {
   rewardtymCanonicalJson,
   rewardtymSignature,
   rewardtymSignatureValid,
+  ogadsAffSub4,
+  ogadsAffSub4Valid,
   tapresearchCallbackValid,
   toroxPostbackHash,
 } from '../src/lib/offerwall/crypto.mjs';
 import { enabledProviders, getProvider } from '../src/lib/offerwall/providers.mjs';
+import { normalizeOgadsOffers, ogadsOfferRequestUrl, ogadsPayoutUsd, ogadsTransactionId } from '../src/lib/offerwall/ogads.mjs';
 import { createMemoryLedger, rapidoreachPostbackStatus } from '../src/lib/offerwall/settle.mjs';
 import { currencyDisagreesWithUsd, diamondsFromUsd, readShare } from '../src/lib/offerwall/money.mjs';
 
@@ -646,4 +649,123 @@ test('AdMantum verifies the documented MD5 and credits payout before amount', as
   assert.equal(debit.diamonds, -100);
   assert.equal(debitAgain.duplicate, true);
   assert.equal(ledger.balances.get(USER), 0);
+});
+
+test('OGAds signs aff_sub4, lists every offer, and credits payout once', async () => {
+  const apiKey = 'ogads-fixture-key';
+  const env = {
+    OGADS_API_KEY: apiKey,
+    OGADS_AFFILIATE_ID: '50752',
+    OGADS_API_ENDPOINT: 'https://trkoffer.org/api/v2',
+  };
+  assert.equal(enabledProviders({ OGADS_API_KEY: apiKey }).some((provider) => provider.id === 'ogads'), false);
+  assert.equal(enabledProviders(env).some((provider) => provider.id === 'ogads'), true);
+
+  const affSub4 = ogadsAffSub4(USER, apiKey);
+  assert.equal(ogadsAffSub4Valid(affSub4, apiKey), USER);
+  assert.equal(ogadsAffSub4Valid(`${USER}.deadbeefdeadbeef`, apiKey), '');
+
+  const requestUrl = ogadsOfferRequestUrl({
+    env,
+    userId: USER,
+    ip: '192.0.2.10',
+    userAgent: 'OfferwallTest/1.0',
+    lang: 'en-US',
+  });
+  const parsedUrl = new URL(requestUrl);
+  assert.equal(parsedUrl.origin + parsedUrl.pathname, 'https://trkoffer.org/api/v2');
+  assert.equal(parsedUrl.searchParams.get('ip'), '192.0.2.10');
+  assert.equal(parsedUrl.searchParams.get('user_agent'), 'OfferwallTest/1.0');
+  assert.equal(parsedUrl.searchParams.get('site'), 'smarter.poker');
+  assert.equal(parsedUrl.searchParams.get('aff_sub4'), affSub4);
+  assert.equal(parsedUrl.searchParams.has('ctype'), false);
+
+  const offers = normalizeOgadsOffers({
+    success: true,
+    offers: [
+      {
+        offerid: 44,
+        name_short: 'Store Game',
+        adcopy: 'Install and open',
+        payout: '1.25',
+        picture: 'https://cdn.example/icon.png',
+        link: 'https://trkoffer.org/aff_c?offer_id=44',
+      },
+      {
+        offerid: 45,
+        name_short: 'Survey',
+        adcopy: 'Answer questions',
+        payout: '0.40',
+        picture: 'https://cdn.example/survey.png',
+        link: 'https://example.com/survey',
+      },
+    ],
+  });
+  assert.equal(offers.length, 2);
+  assert.equal(offers[0].diamonds, 125);
+  assert.equal(offers[1].link, 'https://example.com/survey');
+  assert.equal(ogadsPayoutUsd({ payout: '2.40' }), 2.4);
+  assert.equal(ogadsPayoutUsd({ payout: '$1.50' }), 1.5);
+  assert.equal(ogadsPayoutUsd({ payout: { amount: '0.75' } }), 0.75);
+  const paidOnly = normalizeOgadsOffers({
+    offers: [
+      { offerid: 1, name: 'DoorDash', payout: '0.00', link: 'https://trkoffer.org/a' },
+      { offerid: 2, name: 'Target', payout: '0.00', link: 'https://trkoffer.org/b' },
+      { offerid: 3, name: 'Paid', payout: '$2.40', link: 'https://trkoffer.org/c' },
+    ],
+  });
+  assert.equal(paidOnly.length, 1);
+  assert.equal(paidOnly[0].name, 'Paid');
+  assert.equal(paidOnly[0].diamonds, 240);
+
+  const provider = getProvider('ogads');
+  assert.equal(provider.successBody, '1');
+  assert.equal(provider.kind, 'native');
+
+  const credit = provider.parse({
+    query: {
+      user_id: affSub4,
+      payout: '1.25',
+      offer_id: '44',
+      aff_id: '50752',
+      ran: 'ran-9',
+      ts: '1797970000',
+    },
+    env,
+  });
+  assert.equal(credit.verified, true);
+  assert.equal(credit.userId, USER);
+  assert.equal(credit.diamonds, 125);
+  assert.equal(credit.transactionId, ogadsTransactionId({ offerId: '44', userId: USER, ran: 'ran-9', ts: '1797970000' }));
+
+  const tsFallback = provider.parse({
+    query: {
+      user_id: affSub4,
+      payout: '1.25',
+      offer_id: '44',
+      aff_id: '50752',
+      ts: '1797970000',
+    },
+    env,
+  });
+  assert.equal(tsFallback.transactionId, `44:${USER}:1797970000`);
+
+  const badMac = provider.parse({
+    query: { user_id: `${USER}.0000000000000000`, payout: '1.25', offer_id: '44', aff_id: '50752', ran: 'ran-9' },
+    env,
+  });
+  assert.equal(badMac.verified, false);
+
+  const badAff = provider.parse({
+    query: { user_id: affSub4, payout: '1.25', offer_id: '44', aff_id: '1', ran: 'ran-9' },
+    env,
+  });
+  assert.equal(badAff.verified, false);
+
+  const ogadsLedger = createMemoryLedger();
+  const knownUsers = new Set([USER]);
+  const paid = await ogadsLedger.settle({ ...credit, provider: 'ogads', knownUsers, day: '2026-12-22', dailyCap: 5000 });
+  const paidAgain = await ogadsLedger.settle({ ...credit, provider: 'ogads', knownUsers, day: '2026-12-22', dailyCap: 5000 });
+  assert.equal(paid.diamonds, 125);
+  assert.equal(paidAgain.duplicate, true);
 });
