@@ -5,6 +5,7 @@
  * (src/lib/seo/spanishPairs.mjs), or search engines ignore the pair. Pinned by
  * __tests__/spanish-pages-pair-both-ways.law.test.mjs.
  */
+import shell from '../tools/ToolPageShell.module.css';
 import Link from 'next/link';
 import SEOHead from '../seo/SEOHead';
 import UniversalHeader from '../ui/UniversalHeader';
@@ -40,13 +41,13 @@ export function SpanishLanding({ path, english, alternates, title, h1, descripti
         jsonLd={jsonLd}
       />
       <UniversalHeader pageDepth={2} />
-      <div className="smarterdesign sd-tool-page">
-        <main id="main-content" className="sd-tool-main" style={{ maxWidth: 980, margin: '0 auto', padding: '20px 16px 56px' }}>
+      <div className={`smarterdesign sd-tool-page ${shell.page}`}>
+        <main id="main-content" className={`sd-tool-main ${shell.main}`}>
           <nav aria-label="Ruta De Navegación" style={{ marginBottom: 14 }}>
             <Link href="/">Smarter.Poker</Link> / <Link href="/es/herramientas-poker">Herramientas De Póker</Link> / <span aria-current="page">{h1}</span>
           </nav>
           <section className="sd-panel sd-tool-panel">
-            <h1 className="sd-tool-h1">{h1}</h1>
+            <h1 className={`sd-tool-h1 ${shell.h1}`}>{h1}</h1>
             <p className="sd-tool-lead">{lead}</p>
             <div className="sd-tool-links">
               {cta.map((c, i) => <Link key={c.href} href={c.href} className={`sd-button${i === 0 ? ' sd-primary' : ''}`}>{c.label}</Link>)}
