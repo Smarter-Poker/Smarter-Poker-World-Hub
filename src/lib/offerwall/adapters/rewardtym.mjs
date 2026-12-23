@@ -7,9 +7,8 @@
  * plus the S2S postback already handled at /api/offerwall/rewardtym.
  *
  * RewardTym does not publish a partner per-offer list API (no URL, auth, or
- * response schema). fetchOffers therefore returns no campaign rows, and
- * getFallbackTile returns one repeatable wall tile whose click URL carries
- * our stable user subid.
+ * response schema). fetchOffers and getFallbackTile therefore return one
+ * repeatable wall tile whose click URL carries our stable user subid.
  *
  * Credits still settle through providers.mjs and fn_offerwall_settle.
  * The aggregator thread registers this adapter; this file does not.
