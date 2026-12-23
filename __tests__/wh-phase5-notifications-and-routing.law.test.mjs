@@ -9,6 +9,7 @@ import { resolveNotificationRoute } from '../src/lib/notificationRoute.js';
 import { formatNotificationDisplayText } from '../src/lib/notifications/operationalCopy.mjs';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../src/lib/notificationVisibility.mjs';
 import { LEGACY_PREF_COLUMNS } from '../src/lib/push/push-prefs.js';
+import * as realPushGate from '../src/lib/push/push-gate.js';
 import { notifyUser, notifyClubAdmins, notifyAgent } from '../src/lib/club-arena/notify.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -368,6 +369,7 @@ test('WH-P5-3: push-enqueue formats display copy before outbox insert and inline
             },
         },
         './push-gate': {
+            ...realPushGate,
             loadGateContext: async () => new Map(),
             gateDecision: () => ({ allowed: true, reason: 'ok' }),
             needsDailyCount: () => false,
