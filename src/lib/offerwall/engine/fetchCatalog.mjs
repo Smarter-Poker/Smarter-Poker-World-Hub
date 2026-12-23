@@ -122,7 +122,8 @@ async function fetchOfferwallGg(env, fetchImpl) {
   url.searchParams.set('appId', publicKey);
   url.searchParams.set('userId', CATALOG_SYNC_USER_ID);
   url.searchParams.set('limit', String(OFFER_LIMIT));
-  url.searchParams.set('ip', envValue(env, 'MICRO_TASK_SYNC_IP') || CATALOG_SYNC_IP);
+  const explicitIp = envValue(env, 'MICRO_TASK_SYNC_IP');
+  if (explicitIp) url.searchParams.set('ip', explicitIp);
   const payload = await fetchJson(url.toString(), {
     fetchImpl,
     headers: { 'X-Api-Key': secret },
@@ -352,7 +353,10 @@ const FALLBACK_FETCHERS = {
 
 export async function fetchProviderCatalog({ provider, adapter, env = process.env, fetchImpl = fetch }) {
   if (adapter && typeof adapter.fetchOffers === 'function') {
-    const rows = await adapter.fetchOffers(catalogCtx(env, { fetchImpl }));
+    const extra = provider?.id === 'offerwallgg'
+      ? { fetchImpl, ip: envValue(env, 'MICRO_TASK_SYNC_IP'), userAgent: '' }
+      : { fetchImpl };
+    const rows = await adapter.fetchOffers(catalogCtx(env, extra));
     const offers = [];
     for (const row of Array.isArray(rows) ? rows : []) {
       const normalized = normalizeOffer({ ...row, provider: row?.provider || provider.id }, env) || row;
