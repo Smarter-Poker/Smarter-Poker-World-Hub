@@ -15,9 +15,9 @@
  *    success is under 80%, and hide any offer or category that hits
  *    a reversal.
  *
- * Offerwall.GG is served as a native API list. The hosted iframe stays
- * off unless OFFERWALL_IFRAME_ENABLED is on. This file does not own
- * the adapter contract or settlement.
+ * Offerwall.GG is served as a native API list. Hosted iframes stay off
+ * until a provider can filter categories server-side. This file does
+ * not own the adapter contract or settlement.
  */
 
 export const MIN_RATING = 4.0;
@@ -30,8 +30,8 @@ export const MIN_ACTIVITY_STARTS = 10;
 export const SCREENOUT_CONSOLATION_SHARE = 0.5;
 
 const SKETCHY_CATEGORY = /\b(adult|xxx|porn|dating|gambling|casino|crypto|bitcoin|sweepstake|nutra|payday|loan|mlm)\b/i;
-const BLOCKED_CATEGORY = /\b(credit\s*cards?|creditcards?|deposits?|free\s*trials?|freetrials?|gambling|casino|sportsbook)\b/i;
-const PAYMENT_REQUIRED = /\b(credit\s*card|deposit|purchase|buy\s+now|subscribe|subscription|paid\s+trial|payment\s+required|requires?\s+payment|enter\s+(your\s+)?card)\b/i;
+const BLOCKED_CATEGORY = /\b(credit\s*cards?|creditcards?|deposits?|free\s*trials?|freetrials?|paid\s*trials?|gambling|casino|sportsbook|wager|shopping|purchase|cashback|loans?|insurance)\b/i;
+const PAYMENT_REQUIRED = /\b(credit\s*card|deposit|purchase|buy\s+now|subscribe|subscription|paid\s+trial|payment\s+required|requires?\s+payment|enter\s+(your\s+)?card|wager|loan|insurance\s+quote|get\s+a\s+quote)\b/i;
 const SURVEY_TEXT = /\b(survey|questionnaire|poll)\b/i;
 const LOW_RISK_CATEGORY = /\b(games?|mobilegame|desktopgame|app(?:s|[\s-]?installs?)?|cpi|installs?|sign[\s-]?ups?|signup|cpa|videos?|vid|cpv|quiz(?:zes)?|ptc|paid[\s-]?to[\s-]?click)\b/i;
 
@@ -190,7 +190,8 @@ export function requiresPayment(offer) {
   if (offer.requiresPayment === true || offer.paymentRequired === true) return true;
   const events = Array.isArray(offer.events) ? offer.events : Array.isArray(offer.offer_events) ? offer.offer_events : [];
   const eventText = events.map((event) => `${event?.event_name || event?.name || ''} ${event?.requirement || ''}`).join(' ');
-  return PAYMENT_REQUIRED.test(`${titleText(offer)} ${eventText}`);
+  const extra = `${offer.requirements || ''} ${offer.paymentModel || ''} ${offer.offer_type || ''}`;
+  return PAYMENT_REQUIRED.test(`${titleText(offer)} ${eventText} ${extra}`);
 }
 
 export function isSurveyOffer(offer) {
@@ -303,17 +304,16 @@ export function filterOffersByQuality(offers, options = {}) {
 }
 
 /**
- * Hosted iframe walls stay off by default. Offerwall.GG uses the native
- * offers API. RewardTym has no working native list, so its iframe stays
- * off unless OFFERWALL_IFRAME_ENABLED is on.
+ * Hosted iframe walls stay off. Offerwall.GG and AdMantum use native
+ * offer lists that the quality gate can filter. RewardTym has no
+ * server-side category filter, so its hosted wall stays hidden until a
+ * native filtered feed exists. Datacenter IP blocks do not change that.
  */
 export function iframeWallMayBeShown(provider, env = process.env) {
   if (!provider || typeof provider !== 'object') return false;
   if (provider.kind === 'native') return true;
-  if (/^(1|true|yes|on)$/i.test(String(env?.OFFERWALL_IFRAME_ENABLED || '').trim())) {
-    return provider.id !== 'rapidoreach';
-  }
-  return provider.enforcesQualityFilters === true;
+  void env;
+  return false;
 }
 
 export function offerwallGgNativeListPlan() {

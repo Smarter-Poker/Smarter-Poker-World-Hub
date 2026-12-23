@@ -87,6 +87,12 @@ test('risky categories stay excluded even when rating and conversion pass', () =
   assert.equal(offerPassesQualityGate(passingOffer({ category: 'free trials' })), false);
   assert.equal(offerPassesQualityGate(passingOffer({ category: 'gambling' })), false);
   assert.equal(offerPassesQualityGate(passingOffer({ name: 'Subscribe And Pay With Card' })), false);
+  assert.equal(offerPassesQualityGate(passingOffer({ name: 'Complete A Purchase' })), false);
+  assert.equal(offerPassesQualityGate(passingOffer({ name: 'Deposit And Wager $20' })), false);
+  assert.equal(offerPassesQualityGate(passingOffer({ name: 'Apply For A Personal Loan' })), false);
+  assert.equal(offerPassesQualityGate(passingOffer({ name: 'Get An Insurance Quote' })), false);
+  assert.equal(offerPassesQualityGate(passingOffer({ name: 'Start A Paid Trial' })), false);
+  assert.equal(offerPassesQualityGate(passingOffer({ category: 'shopping', name: 'Shop And Earn' })), false);
 });
 
 test('our activity counts hide an offer after 10 starts under 80 percent, and any reversal', () => {
@@ -174,6 +180,7 @@ test('Offerwall.GG iframe stays off by default, RapidoReach stays hidden', () =>
   assert.equal(iframeWallMayBeShown({ id: 'offerwallgg' }), false);
   assert.equal(iframeWallMayBeShown({ id: 'ogads', kind: 'native' }), true);
   assert.equal(iframeWallMayBeShown({ id: 'admantum' }), false);
+  assert.equal(iframeWallMayBeShown({ id: 'rewardtym' }, { OFFERWALL_IFRAME_ENABLED: '1' }), false);
   assert.deepEqual(
     qualityVisibleProviders([
       { id: 'ogads', kind: 'native' },
@@ -294,7 +301,8 @@ test('RapidoReach stays off the Earn Diamonds list', () => {
   assert.match(walls, /curateOffers/);
   assert.match(walls, /loadAdmantumOffers/);
   assert.match(walls, /loadOfferwallGgOffers/);
-  assert.match(walls, /curateOffers/);
+  assert.match(walls, /hosted_wall_unfilterable/);
+  assert.doesNotMatch(walls, /iframeWallsEnabled/);
 });
 
 test('in-app guard still allows only the app stores', () => {

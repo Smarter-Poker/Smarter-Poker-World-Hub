@@ -1,7 +1,7 @@
 /**
  * GET /api/offerwall/walls
  * Signed-in players receive one curated Earn Diamonds list ranked across
- * providers. Hosted iframes stay off unless OFFERWALL_IFRAME_ENABLED is on.
+ * providers. Hosted iframes stay off. Unfilterable walls stay hidden.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -14,7 +14,7 @@ import { SCREENOUT_DISCLOSURE } from '../../../src/lib/offerwall/screenout.mjs';
 import { loadAdmantumOffers } from '../../../src/lib/offerwall/admantumOffers.mjs';
 import { loadOfferwallGgOffers } from '../../../src/lib/offerwall/offerwallGgOffers.mjs';
 import { iframeWallMayBeShown } from '../../../src/lib/offerwall/qualityGate.mjs';
-import { curateOffers, iframeWallsEnabled, readCuratedMax } from '../../../src/lib/offerwall/curatedRank.mjs';
+import { curateOffers, readCuratedMax } from '../../../src/lib/offerwall/curatedRank.mjs';
 import {
   attachCategoryActivity,
   loadOfferwallActivity,
@@ -75,11 +75,15 @@ export default async function handler(req, res) {
           env: process.env,
           applyQuality: false,
         });
+        providerCounts.admantum = {
+          before: loaded.ok ? loaded.offers.length : 0,
+          native: loaded.ok === true,
+          iframe: false,
+        };
         if (loaded.ok) {
-          providerCounts.admantum = { before: loaded.offers.length };
           collected.push(...loaded.offers.map((offer) => ({ ...offer, provider: 'admantum' })));
-          continue;
         }
+        continue;
       }
       if (provider.id === 'offerwallgg') {
         const loaded = await loadOfferwallGgOffers({
@@ -87,14 +91,24 @@ export default async function handler(req, res) {
           userId: stableId,
           env: process.env,
         });
-        if (loaded.ok) {
-          providerCounts.offerwallgg = { before: loaded.offers.length };
-          collected.push(...loaded.offers);
-          continue;
-        }
+        providerCounts.offerwallgg = {
+          before: loaded.ok ? loaded.offers.length : 0,
+          native: loaded.ok === true,
+          iframe: false,
+        };
+        if (loaded.ok) collected.push(...loaded.offers);
+        continue;
+      }
+      if (provider.id === 'rewardtym') {
+        providerCounts.rewardtym = {
+          before: null,
+          iframe: false,
+          reason: 'hosted_wall_unfilterable',
+        };
+        continue;
       }
       if (provider.kind === 'native') continue;
-      if (!iframeWallsEnabled(process.env) || !iframeWallMayBeShown(provider, process.env)) continue;
+      if (!iframeWallMayBeShown(provider, process.env)) continue;
       const wallUrl = await provider.buildWallUrl({ userId: stableId, env: process.env });
       if (!wallUrl) {
         walls.push({

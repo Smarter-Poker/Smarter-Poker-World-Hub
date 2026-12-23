@@ -187,11 +187,11 @@ export async function runOfferwallQualityAudit({ env = process.env, fetchImpl = 
     } else if (provider.id === 'rewardtym') {
       entry.shownAfterGate = false;
       entry.dashboardNotes.push(
-        'RewardTym live count is unknown because of a VPN block. The iframe stays off by default. Apply the same curated rules if a native list becomes available.',
+        'RewardTym live count is unknown because a datacenter IP is blocked. The hosted wall stays hidden because RewardTym cannot filter categories server-side. Apply the curated rules if a native list becomes available.',
       );
     } else if (!native && provider.id !== 'rapidoreach') {
       entry.dashboardNotes.push(
-        `${provider.name} is an iframe wall that cannot be filtered offer-by-offer. It stays hidden unless OFFERWALL_IFRAME_ENABLED is on.`,
+        `${provider.name} is an iframe wall that cannot be filtered offer-by-offer. It stays hidden until a native filtered feed exists.`,
       );
     }
 

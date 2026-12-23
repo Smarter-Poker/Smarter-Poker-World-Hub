@@ -14,7 +14,7 @@ When a live postback reports screen-out, disqualification, or terminate, `fn_off
 
 Offerwall.GG documents postback status `credited` or `reversed` only. Placement currency name, including `GGs` on placement 10149, is a dashboard setting. Native lists in this app say Diamonds.
 
-In-app navigation is described in [docs/offerwall-in-app-policy.md](offerwall-in-app-policy.md). Every offer type stays enabled. The wall iframe may run any of those offers. External navigation is allowed only to the app stores.
+In-app navigation is described in [docs/offerwall-in-app-policy.md](offerwall-in-app-policy.md). Earn Diamonds shows a curated Top list ranked across providers. Hosted iframes stay off until a provider can filter categories server-side. Offers that require a purchase, deposit, wager, credit card, loan, insurance quote, or paid trial stay out of the curated list. External navigation is allowed only to the app stores.
 
 ## Postback URLs
 
