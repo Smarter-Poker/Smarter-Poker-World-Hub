@@ -145,7 +145,7 @@ const BEST_FREE_CATEGORY_HUBS = [
     href: '/compare/smarter-poker-vs-live-poker-theory',
     badge: 'Live Study Comparison',
     title: 'Smarter.Poker Vs. Live Poker Theory',
-    description: 'Compare Live Cash & Tournament Training, Verified Venue Discovery, And Free W-2G Bankroll Tracking Against Live Poker Theory.',
+    description: 'Compare Live Cash & Tournament Training, Listed Venue Discovery, And Free W-2G Bankroll Tracking Against Live Poker Theory.',
   },
   {
     href: '/compare/smarter-poker-vs-pokerstars-learn',
