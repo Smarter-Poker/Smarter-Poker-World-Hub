@@ -697,7 +697,7 @@ jobs:
           - name: Reward Integrity Native Receipts And Private Snapshot PostgreSQL 17
             env:
               PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: node --test __tests__/reward-integrity-postgres.test.mjs
+            run: node --test __tests__/reward-integrity-postgres.test.mjs __tests__/offerwall-settle-postgres.test.mjs
 
           - name: Academy Milestones Grant One Shield Atomically
             run: node scripts/ci/test-academy-milestone-postgres.mjs
@@ -2063,6 +2063,7 @@ jobs:
             __tests__/a-comparison-cites-what-it-claims.law.test.mjs \
             __tests__/search-engines-can-verify-ownership.law.test.mjs \
             __tests__/offerwall-postbacks.test.mjs \
+            __tests__/offerwall-settlement-alert.test.mjs \
             __tests__/offerwall-allowed-external.test.mjs \
             __tests__/offerwall-adapter-contract.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
