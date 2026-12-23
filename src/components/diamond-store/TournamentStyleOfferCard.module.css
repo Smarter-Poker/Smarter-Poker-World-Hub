@@ -146,6 +146,7 @@
   white-space: nowrap;
 }
 
+.tagFastCredit,
 .tagMatched,
 .tagMilestone {
   display: inline-flex;
@@ -154,6 +155,12 @@
   border-radius: 999px;
   font: 700 11px / 1.2 Arial, sans-serif;
   white-space: nowrap;
+}
+
+.tagFastCredit {
+  border: 1px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.22);
+  color: #e0f2fe;
 }
 
 .tagMatched {

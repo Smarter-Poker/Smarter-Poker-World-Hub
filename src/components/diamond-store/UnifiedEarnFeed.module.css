@@ -342,6 +342,170 @@
   gap: 8px;
 }
 
+.headerBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.streakPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid #38bdf8;
+  background: rgba(14, 116, 144, 0.32);
+  color: #e0f2fe;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.quickPresets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quickPresetChip {
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  background: rgba(12, 42, 82, 0.55);
+  color: #e0f2fe;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.toastBody {
+  display: grid;
+  gap: 6px;
+}
+
+.toastPromptRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.toastPromptLabel {
+  font-size: 12px;
+  color: #e0f2fe;
+}
+
+.toastActionBtn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #86daff;
+  background: linear-gradient(180deg, #1981ec, #0c55c0);
+  color: #f4f8ff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.referralCard {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: linear-gradient(135deg, rgba(12, 42, 82, 0.72), rgba(8, 20, 40, 0.88));
+}
+
+.modalHeroWrap {
+  width: 100%;
+  aspect-ratio: 2.4 / 1;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 10px;
+  border: 1px solid rgba(134, 218, 255, 0.35);
+  background: #06101f;
+}
+
+.modalHeroImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left center;
+}
+
+.modalTitleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fastCreditBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.22);
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.guaranteeBanner {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(134, 218, 255, 0.45);
+  background: rgba(12, 42, 82, 0.55);
+  color: #e0f2fe;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.trackingHeadsUp {
+  margin: 4px 0 8px;
+  color: #86daff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.inProgressNotice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(8, 20, 40, 0.85);
+  color: #e0f2fe;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.milestonePaidBadge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.22);
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 800;
+}
+
 @media (max-width: 480px) {
   .controlsGrid {
     grid-template-columns: 1fr 1fr;
