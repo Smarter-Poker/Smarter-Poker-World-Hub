@@ -1847,6 +1847,7 @@ jobs:
             __tests__/player-waitlist-mobile-access.test.mjs \
             __tests__/hub-commander-smarterdesign.law.test.mjs \
             __tests__/gdpr-financial-refusal.test.mjs \
+            __tests__/rakeback-settle-leaves-ruled-weeks-alone.law.test.mjs \
             tests/spin-activation-route.test.mjs \
             __tests__/hub-tutorial-api.test.mjs \
             __tests__/world-tour.test.mjs \
