@@ -26,4 +26,4 @@ async function handler(req, res) {
   }
 }
 
-export default withAdminSecondFactor(handler, { secondFactor: 'all', machine: [] });
+export default withAdminSecondFactor(handler, { secondFactor: 'all' });

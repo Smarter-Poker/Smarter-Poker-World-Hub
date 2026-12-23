@@ -1,6 +1,7 @@
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { SURVEY_ANSWER_LIMIT } from '../../../src/lib/playerSurvey/requestBudget.mjs';
 import { requireAuth } from '../../../src/lib/rewards/auth';
 import { readSurveyRow } from '../../../src/lib/playerSurvey/server.mjs';
 import { QUESTION_BY_ID } from '../../../src/lib/playerSurvey/questions.mjs';
@@ -46,7 +47,7 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
   }
-  if (!applyRateLimit(req, res, LIMITS.write)) return;
+  if (!applyRateLimit(req, res, SURVEY_ANSWER_LIMIT)) return;
 
   let db;
   try {
