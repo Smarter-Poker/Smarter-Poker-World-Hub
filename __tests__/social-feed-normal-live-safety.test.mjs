@@ -48,10 +48,13 @@ test('a complete receipt requires both viewports, stable identity, and every aff
     checks: Object.fromEntries([
       'authenticated', 'articleImages', 'textBeforeMedia', 'reelPreviews',
       'immersiveViewer', 'desktopReelControls', 'noAutomaticFeedReset', 'manualRefresh',
-      'reactionsPresent', 'noForbiddenMutation', 'stableDeployment',
+      'reactionsPresent', 'noForbiddenMutation', 'stillContainsExpected',
     ].map((key) => [key, true])),
   };
   assert.doesNotThrow(() => validateReceipt(receipt, SHA));
+  // A newer deployment is accepted only with proof that it contains the pin.
+  assert.throws(() => validateReceipt({ ...receipt, observedSha: 'f'.repeat(40) }, SHA));
+  assert.doesNotThrow(() => validateReceipt({ ...receipt, observedSha: 'f'.repeat(40), containsExpected: true }, SHA));
   assert.throws(() => validateReceipt({ ...receipt, checks: { ...receipt.checks, noAutomaticFeedReset: false } }, SHA));
   assert.throws(() => validateReceipt({ ...receipt, deploymentId: 'wrong' }, SHA));
 });
@@ -72,7 +75,7 @@ test('the probe uses the reported articles, waits through the removed timer, and
   assert.match(source, /scroll position automatically/);
   assert.match(source, /window\.dispatchEvent\(new TouchEvent\('touchstart'/);
   assert.match(source, /Manual pull refresh did not request an offset-zero feed reload/);
-  assert.match(source, /Production deployment changed during the certificate/);
+  assert.match(source, /receipt\.checks\.stillContainsExpected = true/);
   assert.match(source, /failureArticleId = id/);
   assert.match(source, /mobile-article-\$\{id\}\.png/);
   assert.match(source, /Certify the actual visible author words/);

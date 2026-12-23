@@ -896,7 +896,13 @@ export default function NewsletterOperations() {
                 setMagQualityGate({ issuePeriod: cleanPeriod, ...body.qualityGate });
             }
             if (!response.ok || body?.error || body?.success === false) {
-                throw new Error(body?.error || 'Magazine Studio operation failed');
+                // The daily refresh answers with `failure` (the same reason the
+                // run record and the missed-update alert carry).
+                throw new Error(
+                    body?.error ||
+                        (action === 'daily_refresh' && body?.failure ? `Daily Refresh Did Not Finish: ${body.failure}` : '') ||
+                        'Magazine Studio operation failed'
+                );
             }
 
             setMagazineResult(body);
@@ -922,6 +928,14 @@ export default function NewsletterOperations() {
                         : ` And Dispatched ${sentCount} Cover-Reveal Emails`)
                     : ' Online';
                 const msg = `Published Smarter.Poker Magazine (${cleanPeriod})${sentInfo}.`;
+                setNotice(msg);
+                setMagInlineNotice(msg);
+                await load(token, page, search);
+            } else if (action === 'daily_refresh') {
+                const wire = body?.featureWire || {};
+                const desk = body?.ownWords || {};
+                const strat = body?.strategy || {};
+                const msg = `Daily Refresh Finished: ${Number(wire.banked) || 0} New Features Banked, ${Number(desk.retold) || 0} Stories Retold, ${Number(strat.written) || 0} Strategy Write-Ups.${body?.liveDraft?.rebuilt ? ' The Live Edition Draft Was Rebuilt.' : ''}`;
                 setNotice(msg);
                 setMagInlineNotice(msg);
                 await load(token, page, search);
@@ -1959,6 +1973,16 @@ export default function NewsletterOperations() {
                                 >
                                     {running === 'mag-compile' ? <OperatorGlyph kind="refresh" size={15} className={styles.spin} /> : <OperatorGlyph kind="layers" size={15} />}
                                     Compile 48-Page Issue Preview
+                                </button>
+                                <button
+                                    type="button"
+                                    className={styles.previewButton}
+                                    onClick={() => runMagazineAction('daily_refresh')}
+                                    disabled={Boolean(running) || !token}
+                                    title="Runs the same refresh the scheduler runs at 5:20 AM and 5:20 PM Central. It never publishes or emails."
+                                >
+                                    {running === 'mag-daily_refresh' ? <OperatorGlyph kind="refresh" size={15} className={styles.spin} /> : <OperatorGlyph kind="refresh" size={15} />}
+                                    Run Daily Refresh Now
                                 </button>
                             </div>
 

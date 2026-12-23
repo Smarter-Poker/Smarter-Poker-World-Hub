@@ -19,12 +19,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
   ACADEMY_FORBIDDEN_ACCOUNT_IDS, ACADEMY_QA_LEARNER_EMAIL, ACADEMY_QA_PURPOSE, assertAcademyQaLearner,
-  assertIsolatedAcademyLearnerId, setupAcademyQaLearner,
+  assertIsolatedAcademyLearnerId, mintAcademyQaSession, setupAcademyQaLearner,
 } from '../scripts/ci/academy-qa-learner.mjs';
 import { AUDIT_UUID, collectAcademy, collectPublic, validateConfig } from '../scripts/ci/training-phase6-public-certificate.mjs';
 import { HUB_CARD_OWNER_USER_IDS } from '../src/config/ownerOnlyHubCards.js';
@@ -90,27 +91,32 @@ test('the Academy verification scripts name no person or admin account', () => {
   assert.doesNotMatch(academyFn, /AUDIT_UUID|TEST_USER_/);
   assert.doesNotMatch(cert.slice(cert.indexOf('export async function collectPublic')), /verifyLiveAcademy/);
   const workflow = read('.github/workflows/training-phase6-public-certificate.yml');
-  assert.match(workflow, /ACADEMY_QA_PASSWORD: \$\{\{ secrets\.ACADEMY_QA_PASSWORD \}\}/);
-  assert.doesNotMatch(workflow, /SERVICE_ROLE/);
+  const holders = workflow.split(/\n      - /).filter((step) => step.includes('SERVICE_ROLE'));
+  assert.equal(holders.length, 1, 'only the mint step holds the service credential');
+  assert.match(holders[0], /academy-qa-learner\.mjs mint-session/);
+  assert.match(holders[0], /startsWith\(matrix\.verification, 'academy'\)/);
+  for (const file of ['.github/workflows/training-phase6-public-certificate.yml', '.github/workflows/academy-nightly-live-check.yml', 'scripts/ci/academy-qa-learner.mjs', 'scripts/ci/academy-nightly-live.mjs'])
+    assert.doesNotMatch(read(file), /ACADEMY_QA_PASSWORD/, `${file}: the learner has no password`);
 });
 
 test('academy verification signs in as the isolated learner and refuses any other identity', async () => {
-  const env = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'a'.repeat(40), EXPECTED_SHA: 'a'.repeat(40), ACADEMY_QA_PASSWORD: 'fixture',
+  const sessionFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'academy-learner-')), 'session.json');
+  const env = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'a'.repeat(40), EXPECTED_SHA: 'a'.repeat(40), ACADEMY_QA_SESSION_FILE: sessionFile,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fixture', NEXT_PUBLIC_SUPABASE_URL: 'https://kuklfnapbkmacvwxktbh.supabase.co',
     RUNNER_TEMP: '/fixture', PUBLIC_EVIDENCE: '/fixture/public.json', DEPLOYMENT_URL: 'https://hub-vanguard-abc-smarter-poker.vercel.app',
     TRAINING_VERIFICATION: 'academy-full', TEST_USER_EMAIL: 'owner-should-not-be-used', TEST_USER_PASSWORD: 'x' };
   const session = (id) => ({ access_token: `h.${Buffer.from(JSON.stringify({ sub: id })).toString('base64url')}.s`, refresh_token: 'r', user: { id } });
-  const runtimeFor = (user, signIns, verified) => ({
+  const runtimeFor = (user, signIns, verified) => (fs.writeFileSync(sessionFile, JSON.stringify(session(user.id))), {
     catalogOrigin: 'https://smarter.poker',
     createClient: () => ({ auth: {
-      signInWithPassword: async (creds) => { signIns.push(creds.email); return { data: { session: session(user.id) } }; },
+      signInWithPassword: async (creds) => { signIns.push(creds.email); return { error: { status: 400 } }; },
       getUser: async () => ({ data: { user } }),
     } }),
     verifyAcademy: async (args) => { verified.push(args); return 'ok'; },
   });
   const signIns = [], verified = [];
   assert.equal(await collectPublic(env, runtimeFor(learnerUser(), signIns, verified)), 'ok');
-  assert.deepEqual(signIns, [ACADEMY_QA_LEARNER_EMAIL], 'never the configured TEST_USER account');
+  assert.deepEqual(signIns, [], 'no password sign-in, and never the configured TEST_USER account');
   assert.equal(verified[0].auditUserId, LEARNER_ID);
   assert.deepEqual(verified[0].learner, { fixture: 'academy-qualification', userId: LEARNER_ID });
   assert.equal(verified[0].full, true);
@@ -123,19 +129,37 @@ test('academy verification signs in as the isolated learner and refuses any othe
   }
 });
 
-test('setup creates only the marked learner and never changes an unmarked account', async () => {
+test('setup creates only the marked learner, without a password, and never changes an account', async () => {
   const created = [];
   const admin = (existing) => ({ auth: { admin: {
     listUsers: async () => ({ data: { users: existing ? [existing] : [] } }),
     createUser: async (input) => { created.push(input); return { data: { user: { id: LEARNER_ID, ...input } } }; },
-    updateUserById: async () => ({ data: {} }),
+    updateUserById: async () => assert.fail('setup never changes an account'),
     getUserById: async () => ({ data: { user: existing || learnerUser() } }),
   } } });
-  const fresh = await setupAcademyQaLearner({ admin: admin(null), password: 'p'.repeat(24) });
+  const fresh = await setupAcademyQaLearner({ admin: admin(null) });
   assert.equal(fresh.userId, LEARNER_ID);
+  assert.equal(fresh.created, true);
   assert.equal(created[0].email, ACADEMY_QA_LEARNER_EMAIL);
+  assert.equal('password' in created[0], false);
   assert.deepEqual(created[0].app_metadata, { academy_qualification_fixture: true, purpose: ACADEMY_QA_PURPOSE });
-  await assert.rejects(setupAcademyQaLearner({ admin: admin({ ...learnerUser(), app_metadata: {} }), password: 'p'.repeat(24) }),
+  assert.equal((await setupAcademyQaLearner({ admin: admin(learnerUser()) })).created, false);
+  assert.equal(created.length, 1);
+  await assert.rejects(setupAcademyQaLearner({ admin: admin({ ...learnerUser(), app_metadata: {} }) }),
     /unmarked account is never used or changed/);
-  await assert.rejects(setupAcademyQaLearner({ admin: admin(null), password: 'short' }), /dedicated secret/);
+});
+
+test('a session is minted only for the marked learner, and only its own is accepted', async () => {
+  const minted = [];
+  const admin = (existing) => ({ auth: { admin: {
+    listUsers: async () => ({ data: { users: existing ? [existing] : [] } }),
+    generateLink: async (input) => { minted.push(input); return { data: { properties: { hashed_token: 'hash' } } }; },
+  } } });
+  const anon = (user) => ({ auth: { verifyOtp: async ({ token_hash }) => ({ data: { session: { access_token: 'a', refresh_token: token_hash, user } } }) } });
+  assert.equal((await mintAcademyQaSession({ admin: admin(learnerUser()), anon: anon(learnerUser()) })).userId, LEARNER_ID);
+  assert.deepEqual(minted, [{ type: 'magiclink', email: ACADEMY_QA_LEARNER_EMAIL }]);
+  await assert.rejects(mintAcademyQaSession({ admin: admin(null), anon: anon(learnerUser()) }), /learner-missing/);
+  await assert.rejects(mintAcademyQaSession({ admin: admin(learnerUser({ app_metadata: {} })), anon: anon(learnerUser()) }), /unmarked/);
+  await assert.rejects(mintAcademyQaSession({ admin: admin(learnerUser()), anon: anon(learnerUser({ id: AUDIT_UUID })) }), /real owner or admin/);
+  assert.equal(minted.length, 2, 'no token is minted for a missing or unmarked account');
 });
