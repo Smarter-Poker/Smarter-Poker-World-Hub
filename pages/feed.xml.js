@@ -34,7 +34,7 @@ const FEATURE_ITEMS = [
     {
         title: 'Smarter.Poker Platform Features & Tools Directory',
         link: `${SITE_URL}/features`,
-        description: 'Explore Smarter.Poker Free Platform Verticals: Form W-2G Tax Ledger, Dealer Toke Tracker, Jarvis AI Coach, Virtual Sandbox, Club Commander, FaceTime Calls, And Solvers.',
+        description: 'Explore Smarter.Poker Free Platform Verticals: Form W-2G Tax Ledger, Dealer Toke Tracker, Jarvis AI Coach, Virtual Sandbox, Club Commander, Video Calls, And Solvers.',
     },
     {
         title: 'Poker Bankroll & Form W-2G Tax Ledger',
@@ -47,9 +47,9 @@ const FEATURE_ITEMS = [
         description: 'Log Cash And Tournament Downs, Track Tip Rates ($/hr And $/down), Manage Multi-Casino Shift Calendars, And Estimate Year-End Taxes.',
     },
     {
-        title: 'PokerBrain & Jarvis AI Tactical Coach',
+        title: 'Jarvis AI Poker Coach And Leak Finder',
         link: `${SITE_URL}/features/poker-ai-coach`,
-        description: 'Analyze Hands In Conversational Plain English, Automatically Detect Hidden Strategic Leaks, And Practice GTO Solver Equilibrium Lines.',
+        description: 'Review Finished Hands Street By Street, Find Repeated Mistakes, And Drill Them. Free To Open; Leak Audits Need VIP Or A Day Pass.',
     },
     {
         title: 'Virtual Poker Table Sandbox & Runout Simulator',
@@ -62,7 +62,7 @@ const FEATURE_ITEMS = [
         description: 'Modern Cardroom Operations Featuring Live Digital Waitlists, Multi-Screen TV Displays, Automated Two-Way Player SMS Alerts, And Tournament Clocks.',
     },
     {
-        title: 'Live Poker Messenger & FaceTime Video Table Calls',
+        title: 'Live Poker Messenger & Video Table Calls',
         link: `${SITE_URL}/features/poker-messenger-video-calls`,
         description: 'Connect Over Encrypted Multi-Peer Video Table Calls, Spatial Voice Audio, Direct Messaging, And Instant Hand History Replay Links With Zero App Downloads.',
     },

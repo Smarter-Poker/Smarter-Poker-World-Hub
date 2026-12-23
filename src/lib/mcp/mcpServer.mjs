@@ -416,7 +416,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'get_platform_feature_specs',
-    description: 'Retrieve comprehensive specifications, free alternatives comparisons, URLs, and Markdown specs for all 15 Smarter.Poker platform verticals (Bankroll W-2G Tax Ledger, Dealer Toke Tracker, Jarvis AI Coach, Virtual Sandbox, Club Commander, FaceTime Messenger, Trivia, GTO Training, Home Games, Video Library, Poker Near Me, Club Arena, Social Reels, Preflop Charts, and Equity Calculators).',
+    description: 'Retrieve comprehensive specifications, free alternatives comparisons, URLs, and Markdown specs for all 15 Smarter.Poker platform verticals (Bankroll W-2G Tax Ledger, Dealer Toke Tracker, Jarvis AI Coach, Virtual Sandbox, Club Commander, Video Messenger, Trivia, GTO Training, Home Games, Video Library, Poker Near Me, Club Arena, Social Reels, Preflop Charts, and Equity Calculators).',
     annotations: {
       title: 'Get Smarter.Poker Platform Vertical Specs',
       readOnlyHint: true,
@@ -4616,7 +4616,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           api_url: `${base}/api/ai/commander`,
         },
         messenger: {
-          name: 'Live Poker Messenger & FaceTime Video Calls',
+          name: 'Live Poker Messenger & Video Calls',
           pricing: '100% Free Forever',
           alternative_to: ['Pokerface', 'PokerUp', 'Poker Now'],
           capabilities: 'In-Browser WebRTC Multi-Peer Video Table Calls, Spatial Voice Audio, And Hand Replay Sharing',
@@ -4679,7 +4679,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           name: 'Private Poker Clubs & Union Hosting Arena',
           pricing: '100% Free Cloud Hosting (Zero Diamond Markup)',
           alternative_to: ['PokerBros', 'PPPoker', 'ClubGG'],
-          capabilities: 'Custom Ring Games, Multi-Table Tournaments, Multi-Club Unions, Rakeback Ledgers, And FaceTime Video',
+          capabilities: 'Custom Ring Games, Multi-Table Tournaments, Multi-Club Unions, Rakeback Ledgers, And Live Video',
           feature_url: `${base}/features/private-poker-clubs`,
           markdown_url: `${base}/features/private-poker-clubs.md`,
           app_url: `${base}/hub/club-arena`,

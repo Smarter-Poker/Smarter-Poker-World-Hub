@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/home-poker-games.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -81,6 +82,7 @@ function HomePokerGamesPage() {
       metaTitle="Verified Home Poker Game Directory & Host Management | Smarter.Poker"
       description="Find Verified Local Home Poker Games Near You, View Blind Structures, Host Reputations, Table Limits, And Manage Private Game Invites."
       canonical="/features/home-poker-games"
+      gaps={gaps}
       badgeText="Verified Local Game Listings & Scheduling"
       primaryCtaText="Explore Home Poker Games"
       primaryCtaHref="/hub/home-games"

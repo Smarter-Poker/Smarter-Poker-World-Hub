@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/virtual-poker-sandbox.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -82,6 +83,7 @@ function VirtualPokerSandboxPage() {
         metaTitle="Virtual Poker Study Lab, Leak Finder & Odds Calculator | Smarter.Poker"
         description="Post-Session Hand Analysis, Automated Leak Finder, Audited Spot Study, And A Free Multiway Poker Odds Calculator In Any Web Browser."
         canonical="/features/virtual-poker-sandbox"
+        gaps={gaps}
         badgeText="100% Free Poker Study Lab"
         primaryCtaText="Open Poker Odds Calculator"
         primaryCtaHref="/tools/poker-odds-calculator"
