@@ -313,8 +313,8 @@ export default function OfferwallEarnPanel() {
               style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 4 }}
             >
               <option value="">Prefer Not To Say</option>
-              <option value="iphone">iPhone</option>
-              <option value="ipad">iPad</option>
+              <option value="iphone">IPhone</option>
+              <option value="ipad">IPad</option>
               <option value="android">Android</option>
               <option value="windows">Windows</option>
               <option value="macos">Mac</option>
