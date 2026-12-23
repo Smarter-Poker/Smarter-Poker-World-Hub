@@ -64,6 +64,10 @@ const EXPECTED_PG17_SUITES = [
     commandMatch: /^node --test __tests__\/reward-integrity-postgres\.test\.mjs$/,
   },
   {
+    name: 'Offerwall Settlement Journals Before The Balance PostgreSQL 17',
+    commandMatch: /^node --test __tests__\/offerwall-settle-postgres\.test\.mjs$/,
+  },
+  {
     name: 'Academy Milestones Grant One Shield Atomically',
     commandMatch: /^node scripts\/ci\/test-academy-milestone-postgres\.mjs$/,
   },

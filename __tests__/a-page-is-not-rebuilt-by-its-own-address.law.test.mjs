@@ -8,6 +8,7 @@
  * Review, the sign-in pages and the Academy their state, one report at a time.
  */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
@@ -128,4 +129,14 @@ test('restoring a draft never replaces words already in the composer', () => {
   const composer = read('src/components/social/SharedPostCreator.jsx');
   assert.match(composer, /if \(draft\) setContent\(\(current\) => current \|\| draft\);/);
   assert.doesNotMatch(composer, /setContent\(draft\)/);
+});
+
+test('no component anywhere is keyed by the whole address', () => {
+  // pages/room-live.js keyed a live broadcast this way (found 2026-12-22): one
+  // later query or #hash change would have restarted the camera mid-stream.
+  const files = execFileSync('git', ['ls-files', 'pages', 'src'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' })
+    .split('\n').filter(file => /\.(jsx?|tsx?)$/.test(file));
+  assert.ok(files.length > 500);
+  const keyed = files.filter(file => /\bkey=\{[^}]*\b(?:asPath|location\.(?:href|search|hash))\b/.test(read(file).replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '')));
+  assert.deepEqual(keyed, []);
 });
