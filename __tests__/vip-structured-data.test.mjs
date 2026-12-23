@@ -21,8 +21,9 @@ test('all six published products use the actual catalog and server checkout pric
       assert.equal(item.offers.price, String(cents / 100));
       assert.equal(item.offers.priceSpecification.price, item.offers.price);
       assert.equal(item.offers.priceCurrency, 'USD');
-      assert.equal(item.additionalProperty.value, cents);
-      assert.equal(item.additionalProperty.unitText, 'Smarter.Poker Diamonds');
+      // VIP is bought with money only (Dan, 2026-12-22): no Diamond payment is published.
+      assert.equal(item.additionalProperty, undefined);
+      assert.doesNotMatch(JSON.stringify(item), /Diamond Payment|Smarter\.Poker Diamonds/);
     }
   }
 });
@@ -63,10 +64,13 @@ test('stable canonical graph references resolve and catalogs contain the six Car
   assert.deepEqual(catalogs.map(n => n.numberOfItems), [3, 3]);
   assert.equal(graph.find(n => n['@type'] === 'CollectionPage').url, VIP_URL);
 });
-test('price edits flow through both card and diamond amounts; invalid and disabled offers are omitted', () => {
+test('price edits flow through the card amount; no Diamond amount is published; invalid and disabled offers are omitted', () => {
   const changed = structuredClone(catalog); changed.monthly.price = 24;
   let items = vipStructuredData(changed)['@graph'].filter(n => n['@type'] === 'Product' && n.name.includes('Monthly'));
-  for (const item of items) { assert.equal(item.offers.price, '24'); assert.equal(item.additionalProperty.value, 2400); }
+  for (const item of items) { assert.equal(item.offers.price, '24'); assert.equal(item.additionalProperty, undefined); }
+  // Even a catalog edited to say Diamond checkout is ready publishes no Diamond payment.
+  changed.monthly.diamondCheckoutReady = true;
+  for (const item of vipStructuredData(changed)['@graph'].filter(n => n['@type'] === 'Product')) assert.equal(item.additionalProperty, undefined);
   changed.monthly.cardCheckoutReady = false;
   items = vipStructuredData(changed)['@graph'].filter(n => n['@type'] === 'Product' && n.name.includes('Monthly'));
   assert.equal(items.every(n => !n.offers), true);
@@ -124,7 +128,7 @@ test('six strict product routes each publish exactly one canonical Product and o
     assert.equal(page.mainEntity['@id'], item['@id']);
     assert.equal(item.offers.url, item.url);
     assert.equal(item.offers.price, String(catalog[plan].price));
-    assert.equal(item.additionalProperty.value, Math.round(catalog[plan].price * 100));
+    assert.equal(item.additionalProperty, undefined);
     assert.equal(item.description.includes(gift ? vipGiftTerms(plan) : vipMembershipTerms(plan)), true);
     const result = vipProductPageProps({ params: { plan }, res: { setHeader() {} }, query: { plan: 'vip-lifetime' } }, gift, {});
     assert.deepEqual(result.props.vipProduct, { plan, gift, introOffer: true });
@@ -140,7 +144,7 @@ test('single-product UI binds the term, retains direct payment handlers and safe
   assert.match(store, /activeTab !== 'vip' \|\| vipProduct/);
   assert.match(store, /useState\(vipProduct \? `vip-\$\{vipProduct.plan\}`/);
   assert.match(store, /onClick=\{handleVIPSubscribe\}/);
-  assert.match(store, /openVipDiamondReview\(selectedVIPPlan/);
+  assert.doesNotMatch(store, /openVipDiamondReview/);
   assert.match(store, /productPlan=\{vipProduct\?\.plan\}/);
   const gifts = read('src/components/store/VipGifts.jsx');
   assert.match(gifts, /productPlan && saved.plan !== productPlan/);

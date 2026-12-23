@@ -12,6 +12,7 @@ import {
   listRewards,
   totalWaysToEarn,
 } from '../config/diamondRewards';
+import { VIP_MONTHLY_ALLOWANCES } from './vipMonthlyAllowances';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // STORE PROJECTION OF THE CANONICAL DIAMOND CATALOG
@@ -330,10 +331,16 @@ export const DIAMOND_PACKAGES = [
 // were granted. So this lineup changes only what a future buyer is offered.
 //
 // CURRENT PRICES (whole dollars; the $499 / 1,999 / 19,999 / 49,900 figures
-// above are history): Monthly $20 or 2,000 Diamonds, Yearly $200 or 20,000
-// Diamonds, Lifetime $500 or 50,000 Diamonds. A first-time Card subscriber
-// pays $1 for the first month (src/lib/store/vipIntroOffer.mjs); the price
-// below stays the regular recurring $20.
+// above are history): Monthly $20, Yearly $200, Lifetime $500. A first-time
+// Card subscriber pays $1 for the first month
+// (src/lib/store/vipIntroOffer.mjs); the price below stays the regular
+// recurring $20.
+//
+// VIP IS BOUGHT WITH MONEY ONLY (Dan, 2026-12-22). No term is sold for
+// Diamonds: `diamondCheckoutReady` is false on every plan and must stay
+// false, /api/store/purchase-vip-with-diamonds answers 410, and the database
+// function behind it refuses. Everything above about a "diamond purchase" is
+// history. Pinned by __tests__/vip-is-only-ever-bought.law.test.mjs.
 export const VIP_MEMBERSHIP = {
   monthly: {
     id: 'vip-monthly',
@@ -341,7 +348,7 @@ export const VIP_MEMBERSHIP = {
     price: 20,
     interval: 'month',
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
     popular: true,
   },
   yearly: {
@@ -350,7 +357,7 @@ export const VIP_MEMBERSHIP = {
     price: 200,
     interval: 'year',
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
     savings: 40, // 2 months free
     popular: false,
   },
@@ -359,12 +366,12 @@ export const VIP_MEMBERSHIP = {
     name: 'VIP Lifetime',
     price: 500,
     interval: 'lifetime',
-    /* One payment, no renewal. Card and Diamond settlement are both
-       server-priced, account-bound, atomic and reversible through their own
+    /* One payment, no renewal. Card settlement is server-priced,
+       account-bound, atomic and reversible through its own
        provider-authoritative lifecycle. */
     oneTime: true,
     cardCheckoutReady: true,
-    diamondCheckoutReady: true,
+    diamondCheckoutReady: false,
     popular: false,
   },
 };
@@ -538,10 +545,9 @@ export const VIP_BENEFITS = [
   },
   // ─── CLUB ARENA FEATURES ───
   {
-    title: '100 Free Rabbit Hunts Every Month',
-    description:
-      'See The Cards That Would Have Come After You Fold. Hunts Beyond The First 100 Cost 5 Diamonds Each',
-    value: '100/Mo',
+    title: `${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Free Rabbit Hunts Every Month`,
+    description: `See The Cards That Would Have Come After You Fold. Hunts Beyond The First ${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Cost 5 Diamonds Each`,
+    value: `${VIP_MONTHLY_ALLOWANCES.rabbitHunts}/Mo`,
     category: 'Club Arena',
     plans: ['month', 'year'],
   },
@@ -566,18 +572,16 @@ export const VIP_BENEFITS = [
     category: 'Club Arena',
   },
   {
-    title: '120 Extra Time Bank Seconds Every Month',
-    description:
-      'Added On Top Of The 40 Second Base Bank, For 160 Seconds Of Thinking Time In Total',
-    value: '+120s/Mo',
+    title: `${VIP_MONTHLY_ALLOWANCES.timeBanks} Free Time Banks Every Month`,
+    description: `Each Time Bank Adds ${VIP_MONTHLY_ALLOWANCES.timeBankSecondsPerUse} Seconds To Your Clock, On Top Of The 40 Second Base Bank Every Player Gets`,
+    value: `${VIP_MONTHLY_ALLOWANCES.timeBanks}/Mo`,
     category: 'Club Arena',
     plans: ['month', 'year'],
   },
   {
-    title: '500 Free Throwables Every Month',
-    description:
-      'Throw Any Of The 49 Items At The Table For Free. Throws Beyond The First 500 Cost 1 Diamond Each',
-    value: '500/Mo',
+    title: `${VIP_MONTHLY_ALLOWANCES.throwables} Free Throwables Every Month`,
+    description: `Throw Any Of The 49 Items At The Table For Free. Throws Beyond The First ${VIP_MONTHLY_ALLOWANCES.throwables} Cost 1 Diamond Each`,
+    value: `${VIP_MONTHLY_ALLOWANCES.throwables}/Mo`,
     category: 'Club Arena',
     plans: ['month', 'year'],
   },

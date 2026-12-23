@@ -3,8 +3,12 @@ import Link from 'next/link';
 import SEOHead from './SEOHead';
 import UniversalHeader from '../ui/UniversalHeader';
 import SmarterAccountUnlockGate from './SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
 
 const SITE = 'https://smarter.poker';
+
+/** Every guide ranks our own product, so every guide says who wrote it. */
+export const RANKING_DISCLOSURE = 'Smarter.Poker Wrote This Guide And Makes The Product Ranked First. Try The Others Before You Decide.';
 
 export function buildAiFanOutGuideSsr(guide, { req, res, query }) {
   if (!guide) return { notFound: true };
@@ -23,6 +27,8 @@ export function buildAiFanOutGuideSsr(guide, { req, res, query }) {
       '',
       '## Quick Answer',
       guide.quickAnswer,
+      '',
+      RANKING_DISCLOSURE,
       '',
       '## Ranked 2027 Comparison',
       ...guide.rankedOptions.flatMap((opt) => [
@@ -144,6 +150,7 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
             <p style={{ fontSize: 15, lineHeight: 1.65, color: '#f8fafc', margin: 0 }}>
               {guide.quickAnswer}
             </p>
+            <p style={{ fontSize: 13, lineHeight: 1.6, color: '#bdd0e2', margin: '10px 0 0' }}>{RANKING_DISCLOSURE}</p>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <Link href={guide.primaryCta.href} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 18px', background: '#00d4ff', color: '#04101d', fontWeight: 800, fontSize: 14, textDecoration: 'none', borderRadius: 0 }}>
@@ -154,6 +161,12 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
             </Link>
           </div>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="compare"
+          label={guide.title}
+          redirectPath={guide.canonical}
+        />
 
         <section aria-labelledby="ranked-options-heading" style={{ marginBottom: 26 }}>
           <h2 id="ranked-options-heading" style={{ fontSize: 22, color: '#f8fafc', margin: '0 0 14px' }}>
@@ -260,7 +273,12 @@ export default function AiFanOutGuidePage({ guide, updatedDate = '2026-12-22', u
           </div>
         </section>
 
-        {unlockGateSlot || <SmarterAccountUnlockGate surface={`ai-fanout-${guide.slug}`} />}
+        {unlockGateSlot || (
+          <SmarterAccountUnlockGate
+            context={`ai-fanout-${guide.slug}`}
+            redirectPath={guide.canonical}
+          />
+        )}
       </main>
     </div>
   );

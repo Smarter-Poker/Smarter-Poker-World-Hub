@@ -122,6 +122,7 @@ const TITLE_CASE_REL_PATH_RE = /(^|[\s([{"'‘“=])(\/[A-Za-z0-9._~:/?#[\]@!$&'
 const TITLE_CASE_UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 const TITLE_CASE_DOMAIN_OR_FILE_RE = /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|poker|io|net|org|dev|co|gov|edu|app|cloud|ai|sql|mjs|cjs|jsx?|tsx?|json|ya?ml|md|sh|py)\b/gi;
 const TITLE_CASE_TAGGED_HEX_RE = /((?:\b(?:commit|sha)[:\s]+|\[(?:table|tournament|club|hand|commit|sha)\s+))([0-9a-f]{7,40})(?=\b|\])/gi;
+const TITLE_CASE_METRIC_UNIT_RE = /(\b\d+(?:[.,]\d+)?)(\s+)(ms|us|ns|kb|mb|gb|tb|kbps|mbps|hz|khz)\b/g;
 
 function toTitleCase(text) {
     if (typeof text !== 'string' || text === '') return text;
@@ -138,6 +139,7 @@ function toTitleCase(text) {
             .replace(TITLE_CASE_UUID_RE, (m) => stash(m))
             .replace(TITLE_CASE_DOMAIN_OR_FILE_RE, (m) => stash(m))
             .replace(TITLE_CASE_TAGGED_HEX_RE, (_m, pre, hex) => pre + stash(hex))
+            .replace(TITLE_CASE_METRIC_UNIT_RE, (_m, num, ws, unit) => num + ws + stash(unit))
             .replace(TITLE_CASE_WORD_START, (_m, lead, letter) => lead + letter.toUpperCase())
             .replace(TITLE_CASE_BRACKET_WORD, (_m, lead, letter) => lead + '(' + letter.toUpperCase())
             .replace(/\uE000(\d+)\uE001/g, (_m, idx) => kept[Number(idx)]);

@@ -1,7 +1,7 @@
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit.js';
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
-import { navigationReport } from '../../../src/lib/admin/hubNavigation.mjs';
+import { PLAYERS_ONLY_SINCE, navigationReport, newPlayerProgress } from '../../../src/lib/admin/hubNavigation.mjs';
 
 const PAGE = 1000;
 
@@ -22,14 +22,18 @@ async function handler(req, res) {
     // The database returns at most 1,000 rows at a time.
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await db.from('hub_navigation_daily').select('kind,target,source,total')
-        .gt('day', since).order('day').order('kind').order('target').order('source').range(from, from + PAGE - 1);
+        .gt('day', since).gte('day', PLAYERS_ONLY_SINCE).order('day').order('kind').order('target').order('source').range(from, from + PAGE - 1);
       if (error || !Array.isArray(data)) throw new Error('Report Unavailable');
       rows.push(...data);
       if (data.length < PAGE) break;
     }
     const notes = await db.from('hub_looking_for').select('day,words').gt('day', since).order('id', { ascending: false }).limit(100);
     if (notes.error) throw notes.error;
-    return res.status(200).json({ ...navigationReport(rows), notes: notes.data });
+    // The rest of the report still stands if this one read fails.
+    const progress = await db.rpc('hub_new_player_progress', { p_days: days });
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
+    const newPlayers = !progress.error && Array.isArray(progress.data) ? newPlayerProgress(progress.data, today) : null;
+    return res.status(200).json({ ...navigationReport(rows), notes: notes.data, newPlayers, countedSince: PLAYERS_ONLY_SINCE });
   } catch {
     return res.status(503).json({ error: 'Report Unavailable' });
   }

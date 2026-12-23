@@ -288,7 +288,7 @@ async function runBenchmark() {
   assertCheck('/compare/best-poker-room-management-software.md returns markdown table', compareRoomMd.text.includes('| Product |') && compareRoomMd.text.includes('TableCaptain'));
 
   // 9. Real-Time Social Messenger, Video Calls & Home Games (/hub/*)
-  console.log(`\n--- [9/10] Social Messenger, FaceTime & Home Game Discovery (/hub/*) ---`);
+  console.log(`\n--- [9/10] Social Messenger, Video & Home Game Discovery (/hub/*) ---`);
   const messengerHtml = await fetchRoute('/hub/messenger');
   assertCheck('GET /hub/messenger status 200', messengerHtml.status === 200, `${messengerHtml.durationMs}ms`);
   assertCheck('/hub/messenger contains CommunicationApplication schema', messengerHtml.text.includes('CommunicationApplication'));

@@ -41,8 +41,21 @@ function isMissingColumn(error) {
  * @param {object} supabase service-role client
  * @param {string} userId
  * @param {string} featureKey e.g. 'bankroll_pro'
- * @returns {Promise<{hasAccess:boolean,isVip:boolean,reason:string,expiresAt:string|null}>}
+ * @returns {Promise<{hasAccess:boolean,isVip:boolean,reason:string,expiresAt:string|null,diamonds?:number}>}
  */
+
+/**
+ * The deny reasons that mean "the database did not answer", as opposed to "the
+ * database answered no". A route still refuses on these (fail closed), but a
+ * screen must offer Try Again instead of a paywall: a paying member is never
+ * told they are not VIP because a read failed.
+ */
+export const GATE_UNAVAILABLE_REASONS = Object.freeze(['profile-unavailable', 'pass-unavailable']);
+
+export function isGateUnavailable(access) {
+    return GATE_UNAVAILABLE_REASONS.includes(access?.reason);
+}
+
 export async function checkServerFeatureAccess(supabase, userId, featureKey) {
     const deny = (reason) => ({ hasAccess: false, isVip: false, reason, expiresAt: null });
 
@@ -82,6 +95,7 @@ export async function checkServerFeatureAccess(supabase, userId, featureKey) {
                 isVip: true,
                 reason: 'vip',
                 expiresAt: profile.vip_expires_at || null,
+                diamonds: profile.diamonds || 0,
             };
         }
     }
@@ -109,9 +123,10 @@ export async function checkServerFeatureAccess(supabase, userId, featureKey) {
                 isVip: false,
                 reason: key === 'daily_unlock_all' ? 'daily-pass' : 'feature-pass',
                 expiresAt: pass.expires_at,
+                diamonds: profile.diamonds || 0,
             };
         }
     }
 
-    return deny('not-entitled');
+    return { ...deny('not-entitled'), diamonds: profile.diamonds || 0 };
 }

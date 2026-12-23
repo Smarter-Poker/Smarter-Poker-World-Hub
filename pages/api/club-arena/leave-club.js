@@ -26,6 +26,7 @@ const { checkIdempotency, cacheResponse } = require('../../../src/lib/club-arena
 const { beginIdempotent } = require('../../../src/lib/club-arena/durableIdempotency');
 const { safeErrorResponse } = require('../../../src/lib/club-arena/sanitize');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -416,6 +417,12 @@ export default async function handler(req, res) {
         pushRecipients.push(member.agent_id);
       }
 
+      const canonicalLeaveRoute =
+        resolveNotificationRoute({
+          type: 'club_member_left',
+          data: { ...notifMetadata, club_id: clubId },
+        }) || `/hub/club-arena/clubs/${encodeURIComponent(clubId)}/members`;
+
       await fetch(`${baseUrl}/api/notifications/send`, {
         method: 'POST',
         headers: {
@@ -425,7 +432,7 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           title: notifTitle,
           message: notifMessage,
-          url: '/hub/club-arena/admin?tab=members',
+          url: canonicalLeaveRoute,
           externalUserIds: pushRecipients,
           data: { ...notifMetadata, type: 'club_member_left' },
         }),

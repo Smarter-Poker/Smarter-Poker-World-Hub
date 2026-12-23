@@ -22,6 +22,16 @@ test.beforeEach(async ({ page, baseURL, context }) => {
   });
 });
 
+// A VIP is a VIP because the server says so. The gates ask feature-access and
+// nothing saved on the device answers for it (2026-12-22); check-status still
+// feeds the header.
+async function answerAsVip(page: Page) {
+  await page.route('**/api/vip/check-status?*', route => route.fulfill({ json: { isVip: true } }));
+  await page.route('**/api/gates/feature-access?*', route => route.fulfill({
+    json: { status: 'granted', hasAccess: true, isVip: true, reason: 'vip', expiresAt: null, diamonds: 0 },
+  }));
+}
+
 async function checkInterior(root: Locator) {
   await expect(root).toBeVisible();
   const problems = await root.evaluate(element => {
@@ -160,7 +170,7 @@ test('Toke destinations retain readable navigation and an accessible tax sheet',
 // test that expects the log form to open has to be a Pro member whose
 // bankroll is already initialised, or it correctly meets the gate instead.
 async function installInitialisedProBankroll(page: Page, userId: string) {
-  await page.route('**/api/vip/check-status?*', route => route.fulfill({ json: { isVip: true } }));
+  await answerAsVip(page);
   const segment = { user_id: userId, segment_type: 'poker', initial_deposit: 1000, current_balance: 1000 };
   await page.route('**/rest/v1/bankroll_segments*', route => route.fulfill({
     json: route.request().headers().accept?.includes('vnd.pgrst.object') ? segment : [segment],
@@ -207,7 +217,7 @@ async function installBankrollSession(page: Page) {
 
 test('Bankroll dashboard owns its launcher, popup actions and contextual Add controls', async ({ page }, info) => {
   await installBankrollSession(page);
-  await page.route('**/api/vip/check-status?*', route => route.fulfill({ json: { isVip: true } }));
+  await answerAsVip(page);
   await page.addInitScript(() => {
     localStorage.setItem('sp-filters-bankroll-manager', JSON.stringify({ __v: { activeSection: 'players' }, __exp: Date.now() + 60000 }));
   });
@@ -253,7 +263,7 @@ test('Bankroll dashboard owns its launcher, popup actions and contextual Add con
 
 test('A bookmarked projection opens its popup and returns to the dashboard', async ({ page }) => {
   await installBankrollSession(page);
-  await page.route('**/api/vip/check-status?*', route => route.fulfill({ json: { isVip: true } }));
+  await answerAsVip(page);
   await page.goto('/hub/bankroll-manager?view=projection', { waitUntil: 'domcontentloaded' });
   const modal = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Bankroll Projection/ }) });
   await expect(modal).toBeVisible({ timeout: 20000 });
@@ -265,7 +275,7 @@ test('A bookmarked projection opens its popup and returns to the dashboard', asy
 
 test('Tournament entry names its controls and keeps optional fields linked to their visible labels', async ({ page }) => {
   const user = await installBankrollSession(page);
-  await page.route('**/api/vip/check-status?*', route => route.fulfill({ json: { isVip: true } }));
+  await answerAsVip(page);
   await page.route('**/rest/v1/bankroll_segments*', route => route.fulfill({ json: [{
     user_id: user.id, segment_type: 'poker', initial_deposit: 1000, current_balance: 1000,
   }] }));
@@ -613,7 +623,7 @@ test('Ledger chart modes, venue ordering, history and staking privacy use the di
     const profile = {id:user.id, username:'FixtureDealer', is_vip:true};
     return route.fulfill({json:route.request().headers().accept?.includes('vnd.pgrst.object')?profile:[profile]});
   });
-  await page.route('**/api/vip/check-status?*', route=>route.fulfill({json:{isVip:true}}));
+  await answerAsVip(page);
   await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
     writeText:async (value:string)=>{sessionStorage.setItem('captured-copy',value);}
   }}));
@@ -669,7 +679,7 @@ test('Ledger chart modes, venue ordering, history and staking privacy use the di
 test('Jarvis Insights opens the owner report and recalculates the selected ledger window', async ({ page }, info) => {
   const { analyzeSessionRecords, analysisWindow } = await import('../src/lib/bankroll/sessionInsights.mjs');
   await installBankrollSession(page);
-  await page.route('**/api/vip/check-status?*', route => route.fulfill({ json: { isVip: true } }));
+  await answerAsVip(page);
   const requests: number[] = [];
   await page.route('**/api/jarvis/bankroll-analysis', route => {
     const { days } = route.request().postDataJSON();
@@ -731,7 +741,7 @@ test('Dealer Vault places document actions in the header, keeps categories and e
 
 test('State Tax Report switches periods, recalculates its visible estimate and exports the selected year', async ({page}, info) => {
   await installBankrollSession(page);
-  await page.route('**/api/vip/check-status?*', route => route.fulfill({json:{isVip:true}}));
+  await answerAsVip(page);
   await page.goto('/hub/bankroll-manager?view=tax');
   const report = page.getByRole('region',{name:'State Tax Report'});
   await expect(report).toBeVisible();

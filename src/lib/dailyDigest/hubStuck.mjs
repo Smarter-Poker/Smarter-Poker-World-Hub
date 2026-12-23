@@ -5,7 +5,7 @@
  * ending on the digest's day (a Sunday), and the notes players chose to send.
  * A card, never a Needs Your Attention item: it says what to improve next.
  */
-import { navigationReport } from '../admin/hubNavigation.mjs';
+import { PLAYERS_ONLY_SINCE, navigationReport } from '../admin/hubNavigation.mjs';
 
 const int = value => Math.round(Number(value) || 0).toLocaleString('en-US');
 
@@ -16,7 +16,8 @@ export function isHubStuckDay(day) {
 export async function loadHubStuck(sb, day) {
   if (!isHubStuckDay(day)) return null;
   try {
-    const since = new Date(Date.parse(day + 'T00:00:00Z') - 6 * 86_400_000).toISOString().slice(0, 10);
+    const week = new Date(Date.parse(day + 'T00:00:00Z') - 6 * 86_400_000).toISOString().slice(0, 10);
+    const since = week > PLAYERS_ONLY_SINCE ? week : PLAYERS_ONLY_SINCE;
     const [counts, notes] = await Promise.all([
       sb.from('hub_navigation_daily').select('kind,target,source,total').in('kind', ['none', 'trouble', 'explain', 'tour'])
         .gte('day', since).lte('day', day).order('total', { ascending: false }).limit(1000),
