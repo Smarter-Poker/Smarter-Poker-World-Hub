@@ -626,6 +626,10 @@ $function$
   };
 }
 
+// The session meant to be cancelled looks for the deadlock long after the cycle closes, and long before the other.
+const VICTIM_DEADLOCK_TIMEOUT_MS = 3000;
+const WINNER_DEADLOCK_TIMEOUT_MS = 30000;
+
 async function waitUntilBlocked(observer, pid, timeoutMs = 4000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -726,12 +730,15 @@ test('PG17 fail-before / pass-after proof: canonical VIP lock order, transient S
     //     and pre-fix settlement (vip_subscriptions FOR SHARE -> fn_ca_mint profiles FOR UPDATE),
     //     swallowing 40P01 into false critical financial_alerts!
     await connA.query('BEGIN');
-    await connA.query(`SET LOCAL deadlock_timeout = '800ms'`);
+    // PostgreSQL looks for a deadlock ONCE per wait, deadlock_timeout after the wait begins. connB must be
+    // the victim, so its one look has to come after connA has closed the cycle. At 40ms a busy runner let
+    // connB look before connA asked, connA was cancelled instead and nothing was swallowed (2026-12-22).
+    await connA.query(`SET LOCAL deadlock_timeout = '${WINNER_DEADLOCK_TIMEOUT_MS}ms'`);
     await connA.query('SET LOCAL ROLE service_role');
     await connA.query(`SELECT 1 FROM public.profiles WHERE id = '${userBefore}' FOR UPDATE`);
 
     await connB.query('BEGIN');
-    await connB.query(`SET LOCAL deadlock_timeout = '40ms'`);
+    await connB.query(`SET LOCAL deadlock_timeout = '${VICTIM_DEADLOCK_TIMEOUT_MS}ms'`);
     await connB.query('SET LOCAL ROLE service_role');
     const settleBeforePromise = connB
       .query(
@@ -773,7 +780,7 @@ test('PG17 fail-before / pass-after proof: canonical VIP lock order, transient S
       true,
       'Pre-fix VIP lock order must reproduce the AB-BA 40P01 deadlock / swallowed false critical alert'
     );
-    // Specifically verify that with connB's 40ms deadlock_timeout, pre-fix fn_sp_vip_signup_promo_award
+    // Specifically verify that with connB the first to look for the deadlock, pre-fix fn_sp_vip_signup_promo_award
     // actually swallowed 40P01 inside EXCEPTION WHEN OTHERS and committed the false critical alert!
     assert.equal(
       falseAlertsBefore.some((r) => r.source === 'vip_signup_promo_diamonds' && r.severity === 'critical'),
