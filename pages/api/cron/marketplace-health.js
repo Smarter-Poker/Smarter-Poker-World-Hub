@@ -8,6 +8,7 @@ import { requireAdminSecret } from '../../../src/lib/trivia/adminAuth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getMarketplaceReadiness } from '../store/readiness';
+import { describeReadinessFailure } from '../../../src/lib/store/marketplaceReadiness';
 
 export const config = { maxDuration: 30 };
 
@@ -37,10 +38,8 @@ async function handler(req, res) {
     }
     const healthy = readiness.ready === true;
     if (!healthy) {
-      const failed = Object.entries(readiness.checks || {})
-        .filter(([, okay]) => okay !== true)
-        .map(([name]) => name)
-        .join(',') || 'capability';
+      const failed = describeReadinessFailure(readiness);
+      res.cronFailureReason = failed;
       try {
         reportApiError(new Error(`Marketplace health degraded: ${failed}`), {
           route: '/api/cron/marketplace-health',

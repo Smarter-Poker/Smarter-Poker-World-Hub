@@ -24,6 +24,7 @@ const {
 } = require('./src/lib/pwa/apiCachePolicy');
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
 const { inlineScriptHashes } = require('./src/lib/security/inlineScripts');
+const { compactMarkdownRewrites } = require('./src/lib/build/markdownRewriteGroups');
 
 // The one inline script Club Arena's published HTML keeps (its prerendered
 // landing swap, which has to run before first paint). Club Arena is served on
@@ -479,8 +480,16 @@ const withPWA = require('@ducanh2912/next-pwa').default({
       {
         // Fonts and background art may be requested by a stylesheet with a
         // deployment query string. Keep their normal cache-first strategy.
+        // OUR hosts only. A picture this rule answers is fetched BY THE WORKER,
+        // so connect-src judges it, not img-src. Every third-party picture
+        // (YouTube posters, GIFs) was allowed as an image, refused as a fetch,
+        // and came back broken wherever the worker was installed (919 enforced
+        // blocks from /sw.js, 2026-12-12 to 12-22). Unmatched, the browser
+        // loads it itself under img-src. Kept self-contained: next-pwa
+        // serializes this function into sw.js, so it cannot close over a list.
         urlPattern: ({ url, sameOrigin }) =>
-          /^https:\/\/.*\.(?:png|jpg|jpeg|svg|gif|webp|avif|ico|woff|woff2|ttf|eot)$/i.test(url.href) ||
+          ((sameOrigin || /\.(?:supabase\.co|smarter\.poker)$/i.test(url.hostname)) &&
+            /^https:\/\/.*\.(?:png|jpg|jpeg|svg|gif|webp|avif|ico|woff|woff2|ttf|eot)$/i.test(url.href)) ||
           (sameOrigin && (url.pathname.startsWith('/_next/static/media/') || url.pathname === '/images/smarterdesign/chrome-readout.webp')),
         handler: 'CacheFirst',
         options: {
@@ -1100,17 +1109,27 @@ const nextConfig = {
       "font-src 'self' https://fonts.gstatic.com https://commander.smarter.poker data:";
     // Meta Pixel falls back to image beacons on both www.facebook.com/tr and
     // connect.facebook.net (30 live report-only hits on 2026-12-12).
+    // Facebook sign-in photos: the session carries Meta's own URL, which every
+    // avatar fallback draws until (and unless) ensure-profile has mirrored it.
+    // platform-lookaside answers with a redirect to a regional *.fbcdn.net host
+    // and CSP checks both, so both are listed (253 enforced blocks,
+    // 2026-12-19 to 12-22). Here and not in imageHosts.js: those URLs expire,
+    // so the venue-photo guard must keep refusing them.
     const imgSrcPolicyDirective =
-      `${imgSrcDirective()} https://www.facebook.com https://connect.facebook.net https://alb.reddit.com`;
+      `${imgSrcDirective()} https://www.facebook.com https://connect.facebook.net https://platform-lookaside.fbsbx.com https://*.fbcdn.net https://alb.reddit.com`;
     // Connections: Supabase, Giphy, LiveKit, platform subdomains, PostHog,
     // Meta/Reddit pixels, HIBP k-anonymity password breach check on /auth/signup
     // (api.pwnedpasswords.com), Esri ArcGIS venue map basemap tiles
     // (server.arcgisonline.com), Club Commander Desktop's origin-locked local
     // companion print bridge (strictly IPv4 loopback http://127.0.0.1:18100,
     // single fixed port, no bare http: or LAN CIDR), and Club Arena table
-    // blob:/data: fetches.
+    // blob:/data: fetches. Google One Tap's client calls back to
+    // accounts.google.com/gsi/ (status and the FedCM config), so allowing the
+    // script alone leaves the prompt dead: 564 enforced blocks from
+    // 2026-12-21 15:23 UTC. Path-scoped to /gsi/ here, in frame-src and in
+    // style-src, as Google's CSP guide lists them.
     const connectSrcDirective =
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com https://api.pwnedpasswords.com https://server.arcgisonline.com http://127.0.0.1:18100 data: blob:";
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com https://api.pwnedpasswords.com https://server.arcgisonline.com http://127.0.0.1:18100 https://accounts.google.com/gsi/ data: blob:";
     const mediaSrcDirective = (() => {
       const cdnOrigin = getStorageCdnOrigin();
       const base = cdnOrigin
@@ -1122,7 +1141,7 @@ const nextConfig = {
     // Frames: self + YouTube embeds + Meta Pixel hidden POST-fallback iframe
     // (9 live report-only hits on 2026-12-12).
     const frameSrcDirective =
-      "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com https://web.bitlabs.ai https://offerwall.ayet.io https://offers.cpx-research.com https://theoremreach.com https://api.adgem.com https://wall.lootably.com https://offerwall.gg https://wall.torox.io https://wall.adgaterewards.com https://wall.revenueuniverse.com https://rewards.monlix.com https://www.inbrain.ai https://surveys.inbrain.ai https://timewall.io https://www.timewall.io https://surveys.primesurveys.com https://www.tapresearch.com https://www.rapidoreach.com https://rewardtym.online https://www.admantum.com https://admantum.com https://trkoffer.org https://www.trkoffer.org https://appcomplete.org https://www.appcomplete.org https://ogads.com https://www.ogads.com https://ogtrk.net https://*.ogtrk.net";
+      "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com https://accounts.google.com/gsi/ https://web.bitlabs.ai https://offerwall.ayet.io https://offers.cpx-research.com https://theoremreach.com https://api.adgem.com https://wall.lootably.com https://offerwall.gg https://wall.torox.io https://wall.adgaterewards.com https://wall.revenueuniverse.com https://rewards.monlix.com https://www.inbrain.ai https://surveys.inbrain.ai https://timewall.io https://www.timewall.io https://surveys.primesurveys.com https://www.tapresearch.com https://www.rapidoreach.com https://rewardtym.online https://www.admantum.com https://admantum.com https://trkoffer.org https://www.trkoffer.org https://appcomplete.org https://www.appcomplete.org https://ogads.com https://www.ogads.com https://ogtrk.net https://*.ogtrk.net";
     // Form submissions: self only, plus Meta Pixel's exact /tr beacon endpoint.
     // Verified in fbevents.js (2026-12-12): for payloads over ~2 KB, Meta Pixel
     // constructs a hidden <form method="post" action="https://www.facebook.com/tr/">
@@ -1167,7 +1186,7 @@ const nextConfig = {
       // unpkg.com and cdn.jsdelivr.net left 2026-12-11: Leaflet's stylesheet
       // is self-hosted (public/vendor/leaflet). Google Fonts stays for Club
       // Commander's proxied pages (dashboard, tablet) and public/training-ui.
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://commander.smarter.poker",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://commander.smarter.poker https://accounts.google.com/gsi/style",
       // Fonts, images, connections, media, workers, frames, form-action:
       // shared with enforcedCsp below so Report-Only stays aligned.
       fontSrcDirective,
@@ -2060,6 +2079,15 @@ const nextConfig = {
       },
       {
         source: '/icons/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/screenshots/:path*',
         headers: [
           {
             key: 'Cross-Origin-Resource-Policy',
@@ -5010,7 +5038,8 @@ const nextConfig = {
       ],
       fallback: [],
     };
-    rewritesConfig.beforeFiles = withFormatMdParity(rewritesConfig.beforeFiles);
+    // Vercel allows 2048 routes in total: src/lib/build/markdownRewriteGroups.js
+    rewritesConfig.beforeFiles = compactMarkdownRewrites(withFormatMdParity(rewritesConfig.beforeFiles));
     return rewritesConfig;
   },
 };

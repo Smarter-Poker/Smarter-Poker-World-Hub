@@ -26,6 +26,7 @@ All active Smarter.Poker Meta assets live under the single **Verified** Business
    `detectInAppBrowser()` promotes **Continue With Facebook** above Google inside Facebook/Messenger/Instagram WebViews and guards Google clicks against Google's `403 disallowed_useragent` block.
 4. **Mirror expiring Meta avatars into `avatars/${userId}/oauth-facebook.<ext>`.**
    `src/lib/auth/mirrorOAuthAvatar.mjs` copies expiring `platform-lookaside.fbsbx.com` URLs into permanent Supabase Storage under the exact folder prefix cleaned up by `pages/api/auth/delete-account.js`.
+   The session still carries Meta's URL and avatar fallbacks draw it, so the CSP `img-src` in `next.config.js` must keep `https://platform-lookaside.fbsbx.com` and its redirect target `https://*.fbcdn.net`.
 5. **Fail closed on Meta compliance webhooks.**
    `POST /api/auth/facebook-data-deletion` and `POST /api/auth/facebook-deauthorize` verify `signed_request` via constant-time HMAC-SHA256 (`src/lib/meta/signedRequest.mjs`) using `FACEBOOK_APP_SECRET`.
 

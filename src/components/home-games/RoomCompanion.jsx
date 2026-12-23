@@ -64,17 +64,29 @@ export function CameraHealth({ ends, session, paused }) {
       b.addEventListener('chargingchange', update);
       update();
     }).catch(update);
-    navigator.wakeLock?.request('screen').then(l => {
-      if (!active) return l.release();
-      lock = l;
-      l.addEventListener('release', update);
-      update();
-    }).catch(update);
+    // The browser takes the lock back whenever the page is hidden. Asked for
+    // only once, one look at a message left the camera phone free to lock
+    // itself, and that ends the broadcast.
+    let asking = false;
+    async function keepAwake() {
+      if (!active || asking || document.hidden || !navigator.wakeLock || (lock && !lock.released)) return;
+      asking = true;
+      try {
+        const next = await navigator.wakeLock.request('screen');
+        if (!active) return void next.release().catch(() => {});
+        lock = next;
+        next.addEventListener('release', update);
+      } catch { /* The status line says Keep This Screen Awake. */ }
+      finally { asking = false; if (active) update(); }
+    }
+    keepAwake();
+    document.addEventListener('visibilitychange', keepAwake);
     return () => {
       active = false;
       battery?.removeEventListener('levelchange', update);
       battery?.removeEventListener('chargingchange', update);
       navigator.connection?.removeEventListener('change', update);
+      document.removeEventListener('visibilitychange', keepAwake);
       lock?.removeEventListener('release', update);
       lock?.release().catch(() => {});
     };

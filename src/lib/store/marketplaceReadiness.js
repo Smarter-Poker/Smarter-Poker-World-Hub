@@ -257,6 +257,22 @@ function publicDependency(result, configured) {
   };
 }
 
+/** "printful provider_rejected_probe 401": what failed and why, never a secret. */
+function describeReadinessFailure(readiness) {
+  const failed = Object.entries(readiness?.checks || {}).filter(([, okay]) => okay !== true);
+  if (failed.length === 0) return 'capability';
+  return failed
+    .map(([name]) => {
+      const dependency = readiness.dependencies?.[name] || {};
+      const reason = dependency.reason
+        || (name === 'supabase' && dependency.schemaMarkerReason)
+        || (name === 'printful' && dependency.reachable && 'catalog_not_mapped')
+        || 'not_ready';
+      return [name, reason, dependency.httpStatus].filter(Boolean).join(' ');
+    })
+    .join(', ');
+}
+
 async function runMarketplaceReadiness({
   env = process.env,
   createClient,
@@ -471,6 +487,7 @@ module.exports = {
   DEFAULT_TIMEOUT_MS,
   MARKETPLACE_PHASE7_SCHEMA_MARKER,
   catalogReadiness,
+  describeReadinessFailure,
   rpcReadiness: schemaVersionReadiness,
   runMarketplaceReadiness,
   schemaVersionReadiness,

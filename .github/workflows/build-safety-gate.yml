@@ -498,6 +498,10 @@ jobs:
       - name: An Invite Signup Reaches The Club Join
         run: node --experimental-vm-modules --test __tests__/invite-signup-reaches-the-club-join.law.test.mjs __tests__/club-join-card.test.mjs __tests__/club-join-welcome.test.mjs __tests__/club-join-channels.test.mjs __tests__/club-join-preferences.test.mjs __tests__/club-join-operations.test.mjs __tests__/notification-center.test.mjs __tests__/notification-lifecycle.test.mjs __tests__/join-follow-up-api.test.mjs __tests__/join-explorer.test.mjs __tests__/kings-club-ad-offer-autopayout.law.test.mjs __tests__/world-hub-phase25-kings-email-embed-cro.law.test.mjs
 
+      # Found by name, so a new test cannot be left out of the gate.
+      - name: Every Referral, Invite And Signup Test
+        run: node scripts/ci/run-referral-signup-tests.mjs
+
       # Executes the real useHideOnScroll hook (esbuild + react-test-renderer),
       # so it runs here where node_modules exist, not in the dependency-free
       # CHECK 8 step that holds the footer's source pins.
@@ -817,6 +821,7 @@ jobs:
               node --test __tests__/home-game-feature-switches-postgres.test.mjs
               node --test __tests__/home-game-saved-searches-postgres.test.mjs
               node --test __tests__/home-game-direct-write-guard-postgres.test.mjs
+              node --test __tests__/home-game-review-stars-postgres.test.mjs
               node --test __tests__/home-game-evening-dates-postgres.test.mjs
 
           - name: Poker Near Me Contributions PostgreSQL 17 Contract
@@ -1846,6 +1851,7 @@ jobs:
             __tests__/player-waitlist-mobile-access.test.mjs \
             __tests__/hub-commander-smarterdesign.law.test.mjs \
             __tests__/gdpr-financial-refusal.test.mjs \
+            __tests__/rakeback-settle-leaves-ruled-weeks-alone.law.test.mjs \
             tests/spin-activation-route.test.mjs \
             __tests__/hub-tutorial-api.test.mjs \
             __tests__/world-tour.test.mjs \
@@ -1939,6 +1945,7 @@ jobs:
             __tests__/union-settlement-math.test.mjs \
             __tests__/union-leave-read-errors.test.mjs \
             __tests__/public-shell-precache.test.mjs \
+            __tests__/the-worker-fetches-only-what-connect-src-allows.law.test.mjs \
             __tests__/manifest-icons.test.mjs \
             __tests__/fixed-elements-stay-fixed.test.mjs \
             __tests__/cashier-push-types.test.mjs \
@@ -1979,6 +1986,7 @@ jobs:
             __tests__/club-arena-static-skips-middleware.test.mjs \
             __tests__/privacy-page-and-app-links.test.mjs \
             tests/club-arena-is-a-rewrite.test.mjs \
+            __tests__/vercel-route-budget.law.test.mjs \
             tests/the-deploy-docs-name-the-live-route.test.mjs \
             tests/the-from-scanner-is-fast-and-faithful.test.mjs \
             tests/a-required-check-does-not-reinstall-a-restored-tree.test.mjs \
@@ -1989,6 +1997,8 @@ jobs:
             __tests__/avatar-silhouette-bounds.test.mjs \
             __tests__/a-skipped-run-is-not-a-green-run.test.mjs \
             __tests__/the-injection-directives-stay-enforced.law.test.mjs \
+            __tests__/third-party-scripts-are-inventoried.test.mjs \
+            __tests__/csp-report-names-its-script.test.mjs \
             __tests__/club-commander-and-poker-arena-are-discoverable.law.test.mjs \
             __tests__/the-live-seo-contract-reads-the-site.law.test.mjs \
             __tests__/robots-crawler-policy.law.test.mjs \
@@ -2058,8 +2068,10 @@ jobs:
             __tests__/a-comparison-cites-what-it-claims.law.test.mjs \
             __tests__/search-engines-can-verify-ownership.law.test.mjs \
             __tests__/offerwall-postbacks.test.mjs \
+            __tests__/offerwall-screenout-consolation.test.mjs \
             __tests__/offerwall-allowed-external.test.mjs \
             __tests__/browser-session-reads-use-auth-utils.law.test.mjs \
+            __tests__/offerwall-adapter-contract.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
             __tests__/an-oversized-raster-is-served-as-webp.law.test.mjs \
             __tests__/the-faq-answers-its-own-questions.law.test.mjs \
