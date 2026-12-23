@@ -101,7 +101,7 @@ export default async function handler(req, res) {
   const result = await settleWithDatabase(supabase, {
     ...event,
     provider: provider.id,
-    raw: { query, body, ip },
+    raw: { query, body, ip, listedDiamonds: event.listedDiamonds },
   }, process.env);
 
   if (!result.ok && result.status === 'db_error') {
@@ -109,7 +109,8 @@ export default async function handler(req, res) {
   }
 
   // RapidoReach retries any non-200. Acknowledge only after the ledger write,
-  // including a duplicate, a screenout, and a test callback that must not credit.
+  // including a duplicate, a screened-out consolation, and a test callback
+  // that must not credit.
   if (provider.id === 'rapidoreach') {
     const status = rapidoreachPostbackStatus(result);
     if (status !== 200) {
