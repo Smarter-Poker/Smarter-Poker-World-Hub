@@ -12,6 +12,7 @@
  *   X-Api-Key = OFFERWALLGG_SECRET_KEY (never in the URL)
  *   userId so every offer carries a clickUrl
  * Click: the API clickUrl, or /wall/{publicKey}/click/{id}?userId=
+ * Never the hosted wall iframe URL /wall/{publicKey}?userId=
  * Postback: existing parser in ../providers.mjs
  *
  * This file does not register itself. The aggregator thread wires adapters.
@@ -76,16 +77,28 @@ export function offerwallGgClickUrl({ publicKey, offerId, userId }) {
   return `${WALL_ORIGIN}/wall/${encodeURIComponent(key)}/click/${encodeURIComponent(id)}?userId=${encodeURIComponent(uid)}`;
 }
 
-export function offerwallGgWallUrl({ publicKey, userId }) {
-  const key = String(publicKey || '').trim();
-  const uid = String(userId || '').trim();
-  if (!key || !uid) return '';
-  return `${WALL_ORIGIN}/wall/${encodeURIComponent(key)}?userId=${encodeURIComponent(uid)}`;
+/** Hosted wall iframe, not a per-offer click. Native feed must not use it. */
+export function isOfferwallGgHostedWallUrl(raw) {
+  const href = httpsUrl(raw);
+  if (!href) return false;
+  try {
+    const url = new URL(href);
+    if (url.origin !== WALL_ORIGIN) return false;
+    return /^\/wall\/[^/]+\/?$/.test(url.pathname);
+  } catch {
+    return false;
+  }
 }
 
 function attributedClickUrl({ apiClickUrl, publicKey, offerId, userId }) {
   const fromApi = httpsUrl(apiClickUrl);
-  if (fromApi && clickUrlCarriesUserId(fromApi, userId)) return fromApi;
+  if (
+    fromApi
+    && clickUrlCarriesUserId(fromApi, userId)
+    && !isOfferwallGgHostedWallUrl(fromApi)
+  ) {
+    return fromApi;
+  }
   return offerwallGgClickUrl({ publicKey, offerId, userId });
 }
 
@@ -217,15 +230,13 @@ function buildClickUrl(ctx = {}) {
   const publicKey = envValue(env, 'OFFERWALLGG_PUBLIC_KEY');
   const offer = ctx.offer && typeof ctx.offer === 'object' ? ctx.offer : null;
   const offerId = offerIdOf(offer) || String(offer?.id || '').replace(/^offerwallgg:/, '');
-  if (offerId) {
-    return attributedClickUrl({
-      apiClickUrl: offer?.clickUrl,
-      publicKey,
-      offerId,
-      userId,
-    });
-  }
-  return offerwallGgWallUrl({ publicKey, userId });
+  if (!offerId) return '';
+  return attributedClickUrl({
+    apiClickUrl: offer?.clickUrl,
+    publicKey,
+    offerId,
+    userId,
+  });
 }
 
 function verifyPostback(ctx = {}) {

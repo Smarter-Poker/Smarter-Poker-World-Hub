@@ -8,6 +8,7 @@ import {
 } from '../src/lib/offerwall/adapters/contract.mjs';
 import { OFFERWALL_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
 import offerwallGgAdapter, {
+  isOfferwallGgHostedWallUrl,
   mapOfferwallGgOffer,
   offerwallGgClickUrl,
   offerwallGgOffersRequestUrl,
@@ -93,7 +94,7 @@ test('fetchOffers maps the documented catalogue and keeps click URLs attributed'
             sampleApiOffer({
               id: 11,
               name: 'Needs a rebuilt click',
-              clickUrl: 'https://offerwall.gg/wall/preview',
+              clickUrl: `https://offerwall.gg/wall/${PUBLIC_KEY}?userId=${USER}`,
             }),
           ],
           pagination: { page: 1, pages: 1, total: 3, perPage: 50 },
@@ -118,6 +119,8 @@ test('fetchOffers maps the documented catalogue and keeps click URLs attributed'
     offers[1].clickUrl,
     offerwallGgClickUrl({ publicKey: PUBLIC_KEY, offerId: '11', userId: USER }),
   );
+  assert.equal(isOfferwallGgHostedWallUrl(offers[0].clickUrl), false);
+  assert.equal(isOfferwallGgHostedWallUrl(offers[1].clickUrl), false);
 
   const normalized = normalizeOffer(offers[0], ENV);
   assert.equal(normalized.id, 'offerwallgg:4021');
@@ -140,7 +143,7 @@ test('fetchOffers surfaces an upstream HTTP failure', async () => {
   );
 });
 
-test('buildClickUrl carries our user subid for an offer and for the wall', async () => {
+test('buildClickUrl carries our user subid and never returns the hosted wall', async () => {
   const offerUrl = await offerwallGgAdapter.buildClickUrl({
     userId: USER,
     env: ENV,
@@ -151,10 +154,22 @@ test('buildClickUrl carries our user subid for an offer and for the wall', async
     `https://offerwall.gg/wall/${PUBLIC_KEY}/click/4021?userId=${USER}`,
   );
   assert.equal(clickUrlCarriesUserId(offerUrl, USER), true);
+  assert.equal(isOfferwallGgHostedWallUrl(offerUrl), false);
 
-  const wallUrl = await offerwallGgAdapter.buildClickUrl({ userId: USER, env: ENV });
-  assert.equal(wallUrl, `https://offerwall.gg/wall/${PUBLIC_KEY}?userId=${USER}`);
-  assert.equal(clickUrlCarriesUserId(wallUrl, USER), true);
+  const hosted = await offerwallGgAdapter.buildClickUrl({
+    userId: USER,
+    env: ENV,
+    offer: {
+      id: '4021',
+      clickUrl: `https://offerwall.gg/wall/${PUBLIC_KEY}?userId=${USER}`,
+    },
+  });
+  assert.equal(
+    hosted,
+    `https://offerwall.gg/wall/${PUBLIC_KEY}/click/4021?userId=${USER}`,
+  );
+
+  assert.equal(await offerwallGgAdapter.buildClickUrl({ userId: USER, env: ENV }), '');
 });
 
 test('verifyPostback accepts the documented HMAC and rejects a tampered amount', () => {
@@ -184,6 +199,10 @@ test('verifyPostback accepts the documented HMAC and rejects a tampered amount',
 
 test('getFallbackTile is null because Offerwall.GG has a per-offer API', async () => {
   assert.equal(await offerwallGgAdapter.getFallbackTile({ userId: USER, env: ENV }), null);
+  assert.equal(
+    isOfferwallGgHostedWallUrl(`https://offerwall.gg/wall/${PUBLIC_KEY}?userId=${USER}`),
+    true,
+  );
 });
 
 test('unpaid or unattributed catalogue rows are dropped', () => {
