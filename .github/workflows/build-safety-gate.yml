@@ -2081,6 +2081,7 @@ jobs:
             __tests__/offerwall-activity-helper.test.mjs \
             __tests__/offerwall-offery-adapter.test.mjs \
             __tests__/offerwall-gemiad-adapter.test.mjs \
+            __tests__/offerwall-mylead-adapter.test.mjs \
             __tests__/unified-earn-feed.test.mjs \
             __tests__/offerwall-quality-gate.test.mjs \
             __tests__/micro-task-engine.test.mjs \
