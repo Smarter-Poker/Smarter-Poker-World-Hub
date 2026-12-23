@@ -2,11 +2,9 @@
  * What a VIP gate costs, in words a page may print.
  *
  * Small on purpose: a public page that quotes a pass price imports this file
- * and nothing else. The gate itself is FEATURE_CONFIG in
- * vendor/commander-shared/src/lib/gates/premiumFeatureGate.js, which loads the
- * database client and cannot be shipped to a public page, so the numbers are
- * held equal to it by __tests__/product-claims-follow-the-gates.law.test.mjs.
- * Changing a gate without this file fails that test.
+ * and nothing else. The price charged is public.fn_premium_pass_catalog() in the
+ * database, which a public page cannot read, so scripts/check-reward-catalog-drift.mjs
+ * (a required check) compares these numbers with it on every pull request.
  */
 import { VIP_INTRO_OFFER } from '../../lib/store/vipIntroOffer.mjs';
 
