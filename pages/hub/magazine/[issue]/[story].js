@@ -42,9 +42,9 @@ import {
     issuePath,
     storyDescription,
     storyFlipbookPath,
-    storyImageUrl,
     storyPages,
     storyPath,
+    storyShareCardUrl,
     storyTitleCandidates,
     storyUrl,
 } from '../../../../src/lib/magazine/magazineStoryPages.mjs';
@@ -158,7 +158,7 @@ export async function getServerSideProps({ params, res }) {
                     },
                     pages: storyPages(manifest, story).map(storyPageProps),
                     description: storyDescription(manifest, story),
-                    imageUrl: storyImageUrl(manifest, story),
+                    shareCardUrl: storyShareCardUrl(manifest, story),
                     jsonLd: buildStoryJsonLd({
                         manifest,
                         story,
@@ -203,7 +203,7 @@ function StoryNavCard({ label, story, issueSlug, align = 'left' }) {
     );
 }
 
-export default function MagazineStoryPage({ issue, story, pages, description, imageUrl, jsonLd, prev, next, moreStories, titleCandidates }) {
+export default function MagazineStoryPage({ issue, story, pages, description, shareCardUrl, jsonLd, prev, next, moreStories, titleCandidates }) {
     if (!issue || !story) return null;
     const canonicalUrl = storyUrl(issue.slug, story.slug);
     const fitted = firstThatFits(titleCandidates || [story.headline]);
@@ -226,13 +226,17 @@ export default function MagazineStoryPage({ issue, story, pages, description, im
                 <meta key="og-url" property="og:url" content={canonicalUrl} />
                 <meta key="og-title" property="og:title" content={pageTitle} />
                 <meta key="og-description" property="og:description" content={description} />
-                <meta key="og-image" property="og:image" content={imageUrl} />
+                <meta key="og-image" property="og:image" content={shareCardUrl} />
+                <meta key="og-image-width" property="og:image:width" content="1200" />
+                <meta key="og-image-height" property="og:image:height" content="630" />
+                <meta key="og-image-type" property="og:image:type" content="image/png" />
+                <meta key="og-image-alt" property="og:image:alt" content={stripMagazineDashes(story.headline)} />
                 {issue.publishedAt && <meta key="article-published" property="article:published_time" content={issue.publishedAt} />}
                 {story.groupLabel && <meta key="article-section" property="article:section" content={story.groupLabel} />}
                 <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
                 <meta key="twitter-title" name="twitter:title" content={pageTitle} />
                 <meta key="twitter-description" name="twitter:description" content={description} />
-                <meta key="twitter-image" name="twitter:image" content={imageUrl} />
+                <meta key="twitter-image" name="twitter:image" content={shareCardUrl} />
                 <link key="magazine-rss" rel="alternate" type="application/rss+xml" title="Smarter.Poker Magazine RSS" href={`${MAGAZINE_SITE_URL}/hub/magazine/rss.xml`} />
                 <script
                     key="magazine-story-jsonld"

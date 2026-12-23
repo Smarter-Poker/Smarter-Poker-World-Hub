@@ -283,6 +283,27 @@ export function storyImageUrl(manifest, story) {
     return `${MAGAZINE_SITE_URL}${MAGAZINE_STORY_PUBLISHER_LOGO}`;
 }
 
+/**
+ * The story's share card: the magazine's own 1200x630 card (/api/og/magazine-card),
+ * opened at the story's first page with its headline, so every story shares as itself
+ * and matches the image size the site declares for Open Graph.
+ */
+export function storyShareCardUrl(manifest, story) {
+    const params = new URLSearchParams();
+    params.set('issue', String(manifest?.slug || manifest?.issuePeriod || ''));
+    params.set('issueNum', String(manifest?.issueNumber || 1));
+    params.set('vol', String(manifest?.volumeNumber || 1));
+    params.set('pages', String(manifest?.pageCount || (Array.isArray(manifest?.pages) ? manifest.pages.length : 48) || 48));
+    params.set('page', String(story?.pageNumber || 1));
+    const first = storyPages(manifest, story)[0];
+    const dept = cleanText(first?.department || story?.groupLabel);
+    if (dept) params.set('dept', dept);
+    params.set('headline', cleanText(story?.headline).slice(0, 110));
+    const sub = cleanText(story?.subheadline || first?.subheadline);
+    if (sub) params.set('sub', sub.slice(0, 160));
+    return `${MAGAZINE_SITE_URL}/api/og/magazine-card?${params.toString()}`;
+}
+
 function clampDescription(text, maxLen = 158) {
     const clean = cleanText(text);
     if (clean.length <= maxLen) return clean;
