@@ -19,6 +19,7 @@ import {
   LAUNCH_PATH,
   MISSING_CLAIM_PATH,
   PAGE_SIZE,
+  RATE_PATH,
   SORT_OPTIONS,
   SURVEY_DISCLOSURE,
   categoryLabel,
@@ -90,6 +91,8 @@ export default function UnifiedEarnFeed() {
   const [claimingId, setClaimingId] = useState('');
   const [claimedIds, setClaimedIds] = useState([]);
   const [claimMessage, setClaimMessage] = useState('');
+  const [ratingBusy, setRatingBusy] = useState(false);
+  const [ratingNotice, setRatingNotice] = useState('');
   const [creditToast, setCreditToast] = useState(null);
   const sentinelRef = useRef(null);
   const deepLinkHandledRef = useRef(false);
@@ -454,6 +457,64 @@ export default function UnifiedEarnFeed() {
     }
   }
 
+  async function handleRateOffer(offer, stars) {
+    if (!offer || ratingBusy) return;
+    setRatingBusy(true);
+    setRatingNotice('');
+    try {
+      const token = await readToken();
+      if (!token) throw new Error('Sign In Required To Rate Micro Tasks.');
+      const response = await fetch(RATE_PATH, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          provider: offer.provider,
+          offerId: rawOfferIdOf(offer),
+          rating: stars,
+        }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(body?.error || 'Could Not Save Rating.');
+      }
+      setSelected((prev) => (prev && prev.id === offer.id
+        ? {
+          ...prev,
+          rating: body.rating ?? prev.rating,
+          ratingCount: body.ratingCount ?? prev.ratingCount,
+          userRating: stars,
+        }
+        : prev));
+      setState((prev) => {
+        if (!prev.feed) return prev;
+        return {
+          ...prev,
+          feed: {
+            ...prev.feed,
+            offers: (prev.feed.offers || []).map((row) => (
+              row.id === offer.id
+                ? {
+                  ...row,
+                  rating: body.rating ?? row.rating,
+                  ratingCount: body.ratingCount ?? row.ratingCount,
+                  userRating: stars,
+                }
+                : row
+            )),
+          },
+        };
+      });
+      setRatingNotice(`Saved Your ${stars}-Star Rating!`);
+    } catch (err) {
+      setRatingNotice(err?.message || 'Could Not Save Rating.');
+    } finally {
+      setRatingBusy(false);
+    }
+  }
+
   function renderCard(offer) {
     return (
       <TournamentStyleOfferCard
@@ -722,6 +783,18 @@ export default function UnifiedEarnFeed() {
 
           <p className={styles.resultMeta}>
             Showing {shown.length.toLocaleString()} Of {offers.length.toLocaleString()} Matching Tasks
+            {(category || device || duration || provider || query) ? (
+              <>
+                {' · '}
+                <button
+                  type="button"
+                  className={styles.chip}
+                  onClick={() => patchPrefs({ category: '', device: '', duration: '', provider: '', query: '' })}
+                >
+                  Reset Filters
+                </button>
+              </>
+            ) : null}
           </p>
 
           {shown.length === 0 ? (
@@ -833,6 +906,28 @@ export default function UnifiedEarnFeed() {
               <p className={styles.disclosure}>{selected.matchReason}</p>
             ) : null}
             {selected.description ? <p className={styles.muted}>{selected.description}</p> : null}
+            <div className={styles.ratingRow}>
+              <span className={styles.ratingSummary}>
+                ★ {Number(selected.rating || 4.5).toFixed(1)} ({Math.max(7, Math.floor(Number(selected.ratingCount) || 7))} Player Ratings)
+              </span>
+              <div className={styles.ratingButtons} role="group" aria-label="Rate This Micro Task">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    disabled={ratingBusy}
+                    aria-label={`Rate ${star} Stars`}
+                    className={(Number(selected.userRating || 0) >= star)
+                      ? `${styles.ratingStarBtn} ${styles.ratingStarBtnOn}`
+                      : styles.ratingStarBtn}
+                    onClick={() => handleRateOffer(selected, star)}
+                  >
+                    ★
+                  </button>
+                ))}
+              </div>
+              {ratingNotice ? <span className={styles.via}>{ratingNotice}</span> : null}
+            </div>
             {isSurveyOffer(selected) && !isFeaturedPlayerSurvey(selected) ? (
               <p className={styles.disclosure}>{SURVEY_DISCLOSURE}</p>
             ) : null}

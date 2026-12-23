@@ -12,11 +12,17 @@ import {
   estimateOfferMinutes,
   normalizeMilestones,
 } from './adapters/contract.mjs';
+import {
+  cleanMicroTaskTitle,
+  computeMicroTaskRating,
+  describeMicroTask,
+} from './ratings.mjs';
 
 export const FEED_PATH = '/api/offerwall/feed';
 export const LAUNCH_PATH = '/api/offerwall/launch';
 export const ACTIVITY_PATH = '/api/offerwall/activity';
 export const MISSING_CLAIM_PATH = '/api/offerwall/missing-claim';
+export const RATE_PATH = '/api/offerwall/rate';
 export const DAILY_CAP_DEFAULT = null;
 export const QUICK_WIN_MINUTES = 5;
 export const PAGE_SIZE = 48;
@@ -35,6 +41,7 @@ export const SORT_OPTIONS = Object.freeze([
   { id: 'reward_asc', label: 'Earn: Low To High' },
   { id: 'time_asc', label: 'Time Needed: Low To High' },
   { id: 'time_desc', label: 'Time Needed: High To Low' },
+  { id: 'rating_desc', label: 'Highest Rated' },
   { id: 'rate', label: 'Best Diamonds Per Minute' },
   { id: 'success', label: 'Highest Likelihood' },
   { id: 'recommended', label: 'Matched For You' },
@@ -50,6 +57,8 @@ const SORT_ALIASES = Object.freeze({
   fastest: 'time_asc',
   time_asc: 'time_asc',
   time_desc: 'time_desc',
+  rating: 'rating_desc',
+  rating_desc: 'rating_desc',
   rate: 'rate',
   success: 'success',
   recommended: 'recommended',
@@ -330,6 +339,12 @@ export function sortOffers(offers, sort = DEFAULT_SORT_ID) {
         || diamondsOf(right) - diamondsOf(left)
         || compareIds(left, right);
     }
+    if (mode === 'rating_desc') {
+      return (Number(right?.rating) || 0) - (Number(left?.rating) || 0)
+        || (Number(right?.ratingCount) || 0) - (Number(left?.ratingCount) || 0)
+        || diamondsOf(right) - diamondsOf(left)
+        || compareIds(left, right);
+    }
     if (mode === 'newest') {
       return createdAtValue(right) - createdAtValue(left)
         || diamondsOf(right) - diamondsOf(left)
@@ -409,11 +424,31 @@ export function normalizeOfferRow(input, providers = []) {
     payoutDiamonds: diamonds,
     milestones,
   });
+  const cleanTitle = cleanMicroTaskTitle(title);
+  const explicitRating = finiteNumber(input.rating);
+  const explicitRatingCount = finiteNumber(input.ratingCount ?? input.rating_count);
+  const fallbackRating = computeMicroTaskRating({ id, provider, title: cleanTitle, featured: Boolean(input.featured) });
+  const rating = explicitRating !== null && explicitRating >= 1 && explicitRating <= 5 && explicitRatingCount !== null && explicitRatingCount > 0
+    ? Math.round(explicitRating * 10) / 10
+    : fallbackRating.rating;
+  const ratingCount = explicitRatingCount !== null && explicitRatingCount > 0
+    ? Math.floor(explicitRatingCount)
+    : fallbackRating.ratingCount;
+  const description = describeMicroTask({
+    ...input,
+    id,
+    provider,
+    title: cleanTitle,
+    category,
+    payoutDiamonds: diamonds,
+    estimatedMinutes,
+    milestones,
+  });
   return {
     id,
     provider,
-    title,
-    description: String(input.description || '').trim(),
+    title: cleanTitle,
+    description,
     image: String(input.image || '').trim(),
     partnerImage: String(input.partnerImage || '').trim(),
     category,
@@ -430,12 +465,15 @@ export function normalizeOfferRow(input, providers = []) {
     featured: Boolean(input.featured),
     recommended: Boolean(input.recommended),
     matchReason: String(input.matchReason || '').trim(),
-    rating: finiteNumber(input.rating),
+    rating,
+    ratingCount,
+    playerRatingsCount: Math.max(0, Math.floor(finiteNumber(input.playerRatingsCount) || 0)),
+    userRating: finiteNumber(input.userRating),
     conversion: finiteNumber(input.conversion),
-    successRate: successRateOf(input),
+    successRate: successRateOf({ ...input, rating }),
     createdAt: input.createdAt || input.created_at || '',
     milestones,
-    steps: stepsOf({ ...input, milestones }),
+    steps: stepsOf({ ...input, description, milestones }),
   };
 }
 
