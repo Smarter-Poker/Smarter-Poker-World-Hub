@@ -49,6 +49,20 @@ export const CATALOG_VERSION = 2;
  */
 export const DAILY_CAP = { free: 110, vip: 150 };
 
+/**
+ * Daily Member Rewards, version 2 of smarter_private.daily_v1_reward_terms
+ * (owner-approved 2026-12-22). The database row is the authority and the
+ * status response carries it to the Passport and Club Arena pages; this copy
+ * exists only so the static reward list can describe the programme.
+ */
+export const DAILY_REWARD_TERMS = {
+  version: 2,
+  checkIn: { free: [5, 5, 10, 10, 15, 15, 40], vip: [10, 10, 20, 20, 30, 30, 80] },
+  mission: { free: 5, vip: 10 },
+  dailyLimit: { free: 60, vip: 120 },
+  window30Limit: { free: 600, vip: 1200 },
+};
+
 /** Hard monthly ceiling per user (America/Chicago calendar month). */
 export const MONTHLY_CAP = { free: 3300, vip: 4500 };
 
@@ -170,12 +184,42 @@ export const REWARDS = {
     verifyNote: 'Streak length is read from the ledger, never from the client.',
   },
 
+  // DAILY MEMBER REWARDS. The amounts and member limits of the two actions below are rows in
+  // smarter_private.daily_v1_reward_terms (Club Arena migration 20261223045500, owner-approved
+  // 2026-12-22). award_diamonds_v2 pays what that table owes, never the catalog number, so
+  // `diamonds` here is the free member's day-one amount the catalog row also carries, and
+  // DAILY_REWARD_TERMS below is this file's copy of version 2 for the reward list.
+  daily_v1_checkin: {
+    key: 'daily_v1_checkin',
+    label: 'Daily Check-In',
+    description:
+      'Visit World Hub Or Check In At Club Arena Each Day. The Weekly Streak Pays 5, 5, 10, 10, 15, 15 Then 40 Diamonds, And VIP Members Earn Double. A Missed Day Starts The Week Again.',
+    diamonds: 5,
+    maxDiamonds: 80,
+    scaling: {
+      type: 'streak',
+      timezone: REWARD_TIMEZONE,
+      ladder: [5, 5, 10, 10, 15, 15, 40],
+      vipLadder: [10, 10, 20, 20, 30, 30, 80],
+      note: 'Day Of The Weekly Streak: Consecutive America/Chicago Dates With A World Hub Visit Or A Club Arena Check-In. Server-computed only.',
+    },
+    maxPerDay: 1,
+    category: 'daily',
+    countsTowardDailyCap: true,
+    lifetime: false,
+    icon: 'CalendarCheck',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Only sp_daily_rewards_v1 Can Settle This Award, Once Per Chicago Date, From A Recorded Visit Or Check-In. The SQL Multiplier Is 1x.',
+  },
+
   daily_v1_mission: {
     key: 'daily_v1_mission',
-    label: 'Funded Daily Mission Reward',
+    label: 'Daily Mission Reward',
     description:
-      'Complete Two Verified Missions On A Funded Day To Earn 4 Diamonds. Up To 12 In 7 Days And 48 In 30 Days. Wallet Limits Apply.',
-    diamonds: 4,
+      'Complete Two Verified Missions In A Day To Earn 5 Diamonds, Or 10 As A VIP Member. Daily Rewards Pay Up To 60 Diamonds A Day And 600 In 30 Days, Double For VIP.',
+    diamonds: 5,
+    maxDiamonds: 10,
     maxPerDay: 1,
     category: 'challenge',
     countsTowardDailyCap: true,
@@ -183,8 +227,7 @@ export const REWARDS = {
     icon: 'Target',
     gate: 'free',
     serverOnly: true,
-    // Mirrors 20261205234210_member_daily_rewards_share_one_journal.sql.
-    verifyNote: 'Only sp_daily_rewards_v1 Can Settle This Fixed Award From Two Verified, Unpaid Tasks. The SQL Multiplier Is 1x.',
+    verifyNote: 'Only sp_daily_rewards_v1 Can Settle This Award From Two Verified, Unpaid Tasks. The SQL Multiplier Is 1x.',
   },
 
   daily_trivia_challenge: {
