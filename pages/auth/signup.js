@@ -2525,6 +2525,58 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           step={formStep}
         >
           <RedditWelcomeBanner show={redditOffer} />
+          {!clubReferral && !redditOffer && !socialStep && formStep === 1 && (() => {
+            const rawSrc = String(Array.isArray(router.query?.src) ? router.query.src[0] : (router.query?.src || '')).toLowerCase();
+            const rawUnlock = String(Array.isArray(router.query?.unlock) ? router.query.unlock[0] : (router.query?.unlock || '')).toLowerCase();
+            const key = rawUnlock || rawSrc;
+            if (!key) return null;
+            let badge = 'Free Smarter.Poker Account';
+            let headline = 'Unlock Your Free Poker Tools & 500 Free Diamonds';
+            let subline = '100% Free Forever. Instant Access To Live Venues, 107 GTO Games & KINGS CLUB.';
+            if (key.includes('kings-club')) {
+              badge = 'KINGS CLUB Access';
+              headline = 'Join KINGS CLUB Free & Unlock 500 Free Diamonds';
+              subline = 'Finish Your Free Account Below To Enter Live Cash & Tournament Tables.';
+            } else if (key.includes('poker-rooms') || key.includes('live-venue') || key.includes('geo-near-you')) {
+              badge = 'Live Poker Rooms';
+              headline = 'Save Favorite Poker Rooms & Live Schedules Free';
+              subline = 'Track Listed U.S. Cardrooms, Nightly Guarantees & Claim 500 Free Diamonds.';
+            } else if (key.includes('series') || key.includes('tournament')) {
+              badge = 'Tournament Schedules';
+              headline = 'Unlock Free 2027 Series & Nightly Tournament Alerts';
+              subline = 'Save Custom Schedules, Sync Calendar Feeds & Claim 500 Free Diamonds.';
+            } else if (key.includes('tool') || key.includes('calc') || key.includes('solver') || key.includes('spot')) {
+              badge = 'GTO & Poker Tools';
+              headline = 'Save Your Poker Odds, ICM & Daily GTO Spots Free';
+              subline = 'Unlock Unlimited Saved Hands, 107 GTO Games & 500 Free Diamonds.';
+            } else if (key.includes('freeroll')) {
+              badge = 'Free Poker Access';
+              headline = 'Unlock Free Poker Freerolls & 500 Free Diamonds';
+              subline = 'Join Daily Freerolls, Play KINGS CLUB & Track Your Progress Free.';
+            }
+            return (
+              <div
+                data-testid="signup-organic-unlock-context"
+                style={{
+                  marginBottom: 14,
+                  padding: '12px 14px',
+                  borderRadius: 8,
+                  background: 'linear-gradient(135deg, rgba(14, 116, 144, 0.2), rgba(15, 23, 42, 0.92))',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase', color: '#38bdf8', marginBottom: 4 }}>
+                  {badge}
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: '#f8fafc', marginBottom: 3 }}>
+                  {headline}
+                </div>
+                <div style={{ fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.4 }}>
+                  {subline}
+                </div>
+              </div>
+            );
+          })()}
           {clubReferral && (
             <div className="club-invite-brand" data-testid="club-invite-brand-card">
               <div className="club-invite-brand-top">
