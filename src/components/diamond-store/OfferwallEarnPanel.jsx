@@ -216,7 +216,7 @@ export default function OfferwallEarnPanel() {
               src={openOffer.frameUrl}
               style={{ width: '100%', minHeight: 720, border: 0, background: '#06101f' }}
               allow="clipboard-write"
-              sandbox="allow-scripts allow-forms allow-same-origin allow-storage-access-by-user-activation"
+              sandbox="allow-scripts allow-forms allow-same-origin"
               referrerPolicy="no-referrer"
             />
           </div>
@@ -275,7 +275,7 @@ export default function OfferwallEarnPanel() {
           src={active.wallUrl}
           style={{ width: '100%', minHeight: 720, border: 0, background: '#06101f' }}
           allow="clipboard-write"
-          sandbox="allow-scripts allow-forms allow-same-origin allow-storage-access-by-user-activation"
+          sandbox="allow-scripts allow-forms allow-same-origin"
           referrerPolicy="no-referrer"
           onError={() => setFrameFailed(true)}
         />
