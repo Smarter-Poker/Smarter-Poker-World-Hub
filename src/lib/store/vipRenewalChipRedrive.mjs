@@ -38,6 +38,7 @@ export async function redriveOwedVipRenewalChips(supabase, {
   const { data: rows, error } = await supabase
     .from('vip_renewal_promo_awards')
     .select('stripe_invoice_id, user_id, stripe_subscription_id, amount_paid_cents, paid_at, status, reversed_at')
+    // in-list: bounded by the fixed set of owed statuses
     .in('status', OWED_VIP_RENEWAL_STATUSES)
     .is('reversed_at', null)
     .order('paid_at', { ascending: true })
