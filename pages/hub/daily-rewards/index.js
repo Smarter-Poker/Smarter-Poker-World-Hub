@@ -6,7 +6,11 @@ import UniversalHeader from "../../../src/components/ui/UniversalHeader";
 import { requestPassport } from "../../../src/lib/rewards/passportClient";
 import { selectedAlbumCover } from "../../../src/lib/rewards/profileCosmetics.mjs";
 import PassportStudy from "../../../src/components/rewards/PassportStudy";
-import { recognitionDay } from "../../../src/lib/rewards/passportMember.mjs";
+import {
+  checkInLine,
+  diamondsCopy,
+  recognitionDay,
+} from "../../../src/lib/rewards/passportMember.mjs";
 import styles from "../../../src/components/rewards/Passport.module.css";
 
 const images = "/rewards/daily-v2/";
@@ -327,6 +331,9 @@ export default function DailyPassport() {
                   ? "Your Qualifying Visits Build One Collection Across World Hub."
                   : "Collect A Stamp For Each Qualifying Visit And Choose A Permanent Reward Every Seven Visits."}
               </p>
+              {enrolled && checkInLine(account) && (
+                <p role="status">{checkInLine(account)}</p>
+              )}
             </div>
             <button
               type="button"
@@ -524,6 +531,9 @@ export default function DailyPassport() {
                         <div>
                           <b>Visit {receipt.day}</b>
                           <span>{receipt.date}</span>
+                          {receipt.diamonds > 0 && (
+                            <span>{diamondsCopy(receipt.diamonds)}</span>
+                          )}
                         </div>
                         <div>
                           {(receipt.items || []).map((id) => {
