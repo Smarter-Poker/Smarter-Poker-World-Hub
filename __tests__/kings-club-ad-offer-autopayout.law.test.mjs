@@ -31,6 +31,7 @@ import {
   resolveUserKingsClubAdOffer,
   runKingsClubAdOfferSweep,
   seedKingsClubAdOffer,
+  sendDuplicateAccountDenialMessengerNotice,
 } from '../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 import {
   generateSixDigitEmailCode,
@@ -1285,4 +1286,124 @@ test('LAW: Ad Creative ROI (10+ hands, VIP, unmapped ads), Lookalike Seed SHA-25
   assert.match(healthSrc, /crmQualified7d/);
   assert.match(healthSrc, /crmConverted7d/);
   assert.match(healthSrc, /facebookAppId: '838993589254717'/);
+});
+
+test('same-device duplicate account auto-denies free chips, sends idempotent KingFish Messenger notice, and wires UI popups', async () => {
+  // 1. Migration enforces auto-decline on shared anti_cheat_device_sightings & identity claims
+  const migSrc = readRepo('supabase/migrations/20261223015000_kings_club_ad_offer_same_device_auto_deny.sql');
+  assert.match(migSrc, /SAME_DEVICE_AUTO_DENY_20261222/);
+  assert.match(migSrc, /anti_cheat_device_sightings/);
+  assert.match(migSrc, /SET status = 'declined', hold_reason = 'duplicate_device'/);
+  assert.match(migSrc, /'status', 'declined',\s*'reason', 'duplicate_device'/);
+
+  // 2. attemptKingsClubAdOfferAutoPayout sends a Messenger notice in the KingFish <-> player thread once
+  const insertedMsgs = [];
+  const rpcCalls = [];
+  const fakeDb = {
+    rpc: async (name, params) => {
+      rpcCalls.push({ name, params });
+      if (name === 'fn_claim_kings_club_ad_offer') {
+        return {
+          data: {
+            success: false,
+            status: 'declined',
+            reason: 'duplicate_device',
+            offer_type: 'chips25',
+            amount: 0,
+          },
+          error: null,
+        };
+      }
+      if (name === 'fn_get_or_create_conversation') {
+        return { data: { conversation_id: 'conv-dup-1' }, error: null };
+      }
+      return { data: null, error: null };
+    },
+    from: (table) => {
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        in: () => chain,
+        is: () => chain,
+        neq: () => chain,
+        order: () => chain,
+        limit: () => chain,
+        upsert: async () => ({ data: null, error: null }),
+        update: () => chain,
+        insert: async (row) => {
+          if (table === 'social_messages') insertedMsgs.push(row);
+          return { data: row, error: null };
+        },
+        maybeSingle: async () => {
+          if (table === 'club_invite_promo_offers') {
+            return { data: { offer_type: 'chips25', invite_code: 'ZG9YGMZ', status: 'pending' }, error: null };
+          }
+          if (table === 'profiles') {
+            return { data: { phone: '+12104385123', email_verified: true }, error: null };
+          }
+          return { data: null, error: null };
+        },
+        then: (resolve) => {
+          if (table === 'social_messages') {
+            return resolve({ data: insertedMsgs, error: null });
+          }
+          return resolve({ data: [], error: null });
+        },
+      };
+      return chain;
+    },
+  };
+
+  const res1 = await attemptKingsClubAdOfferAutoPayout(fakeDb, {
+    userId: '082e194a-1a93-4a9a-a217-59a261ecacc2',
+    explicitOffer: 'chips25',
+    deviceId: '2073098f-978b-42fe-a790-e1695951c62f',
+  });
+  assert.equal(res1.success, false);
+  assert.equal(res1.status, 'declined');
+  assert.equal(res1.reason, 'duplicate_device');
+  assert.equal(insertedMsgs.length, 1);
+  assert.equal(insertedMsgs[0].conversation_id, 'conv-dup-1');
+  assert.match(insertedMsgs[0].content, /already have another account on this device and are not eligible for free chips/i);
+  assert.equal(insertedMsgs[0].media_metadata?.kc_ad_offer_denial, 'duplicate_device');
+
+  // Calling again is strictly idempotent (no duplicate Messenger notice)
+  const second = await sendDuplicateAccountDenialMessengerNotice(fakeDb, {
+    userId: '082e194a-1a93-4a9a-a217-59a261ecacc2',
+    offerType: 'chips25',
+    reason: 'duplicate_device',
+  });
+  assert.equal(second.sent, false);
+  assert.equal(second.reason, 'already_notified');
+  assert.equal(insertedMsgs.length, 1);
+
+  // 3. API & UI popups wired in verify-code.js, KingsClubAdOfferBanner.jsx, and verify-phone.js
+  assert.match(readRepo('pages/api/email/verify-code.js'), /deniedDuplicateAccount/);
+  assert.match(readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx'), /kc-ad-offer-denied-popup/);
+  assert.match(readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx'), /You Already Have Another Account On This Device And Are Not Eligible For Free Chips\./);
+  assert.match(readRepo('pages/hub/verify-phone.js'), /verify-phone-dup-denied-popup/);
+  assert.match(readRepo('pages/hub/verify-phone.js'), /You Already Have Another Account On This Device And Are Not Eligible For Free Chips\./);
+
+  // 4. Hardening invariants (prevent all 7 audited regression classes):
+  //    - Migration pins prior md5 and records p_device_id into anti_cheat_device_sightings
+  const hardenMig = readRepo('supabase/migrations/20261223045500_kings_club_ad_offer_record_device_sighting.sql');
+  assert.match(hardenMig, /815c678d610abbbd40b4fab84a17d212/);
+  assert.match(hardenMig, /RECORD_DEVICE_SIGHTING_20261222/);
+  assert.match(hardenMig, /INSERT INTO public\.anti_cheat_device_sightings/);
+  //    - GET /api/email/verify-code returns userId and self-heals Messenger notice on deniedDuplicateAccount
+  const verifyCodeSrc = readRepo('pages/api/email/verify-code.js');
+  assert.match(verifyCodeSrc, /sendDuplicateAccountDenialMessengerNotice/);
+  assert.match(verifyCodeSrc, /ok:\s*true,\s*userId,/);
+  //    - Popups scope localStorage dismissal by userId (never colliding across shared-device accounts)
+  //      and gate "Unlocked!" strictly on issued status (never claiming chips unlocked on non-issued statuses)
+  const bannerSrc = readRepo('src/components/acquisition/KingsClubAdOfferBanner.jsx');
+  assert.match(bannerSrc, /denialDismissStorageKey\(data\.userId/);
+  assert.match(bannerSrc, /isIssuedAdOffer\(data\.adOffer\)/);
+  const verifyPhoneSrc = readRepo('pages/hub/verify-phone.js');
+  assert.match(verifyPhoneSrc, /sp_kc_dup_denied_dismissed_v1:\$\{user\.id\}/);
+  assert.match(verifyPhoneSrc, /!needsInPageEmailCodeForReturningPhone && !dupDeniedModal/);
+  //    - Admin Signup Health tracks declinedTotal and declinedDuplicateDevice
+  const healthDataSrc = readRepo('pages/api/admin/auth-health-data.js');
+  assert.match(healthDataSrc, /declinedTotal/);
+  assert.match(healthDataSrc, /declinedDuplicateDevice/);
 });

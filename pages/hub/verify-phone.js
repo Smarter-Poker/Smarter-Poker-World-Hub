@@ -524,6 +524,7 @@ export default function VerifyPhonePage() {
     const checking = authChecking || !user?.id || !profileChecked;
 
     const [adOfferStatusChecked, setAdOfferStatusChecked] = useState(false);
+    const [dupDeniedModal, setDupDeniedModal] = useState(null);
 
     useEffect(() => {
         if (!alreadyVerified || !pendingAdOffer?.offerType || typeof authedFetch !== 'function') {
@@ -540,12 +541,31 @@ export default function VerifyPhonePage() {
                     if (info.emailMasked) setEmailMasked(info.emailMasked);
                     if (info.offer?.emailBounceReason) setEmailBounceReason(info.offer.emailBounceReason);
                     if (info.offer?.cooldownRemainingSec > 0) setEmailCodeCooldown(info.offer.cooldownRemainingSec);
+                    if (
+                        info.deniedDuplicateAccount
+                        || (
+                            info.offer?.status === 'declined'
+                            && ['duplicate_device', 'duplicate_identity'].includes(String(info.offer?.holdReason || '').toLowerCase())
+                        )
+                    ) {
+                        const dismissKey = user?.id
+                            ? `sp_kc_dup_denied_dismissed_v1:${user.id}`
+                            : 'sp_kc_dup_denied_dismissed_v1';
+                        let alreadyDismissed = false;
+                        try { alreadyDismissed = localStorage.getItem(dismissKey) === '1'; } catch { /* ignore */ }
+                        if (!alreadyDismissed) {
+                            setDupDeniedModal({
+                                offerType: info.offer?.offerType || 'chips25',
+                                reason: info.offer?.holdReason || 'duplicate_device',
+                            });
+                        }
+                    }
                 }
                 setAdOfferStatusChecked(true);
             })
             .catch(() => { if (!cancelled) setAdOfferStatusChecked(true); });
         return () => { cancelled = true; };
-    }, [alreadyVerified, pendingAdOffer?.offerType]);
+    }, [alreadyVerified, pendingAdOffer?.offerType, user?.id]);
 
     const needsInPageEmailCodeForReturningPhone = Boolean(
         alreadyVerified && adOfferStatusChecked && !profileEmailVerified && pendingAdOffer?.offerType
@@ -553,12 +573,13 @@ export default function VerifyPhonePage() {
 
     // A completed account continues immediately without another verification form,
     // UNLESS they already verified their phone and returned here to enter their
-    // 6-digit email code to unlock a pending Kings Club ad offer.
+    // 6-digit email code to unlock a pending Kings Club ad offer (or need to read
+    // the duplicate-device denial popup).
     useEffect(() => {
-        if (!checking && alreadyVerified && adOfferStatusChecked && !needsInPageEmailCodeForReturningPhone) {
+        if (!checking && alreadyVerified && adOfferStatusChecked && !needsInPageEmailCodeForReturningPhone && !dupDeniedModal) {
             window.location.replace(nextPath || (fromRewards ? '/hub/new-player-rewards' : '/hub'));
         }
-    }, [checking, alreadyVerified, adOfferStatusChecked, needsInPageEmailCodeForReturningPhone, nextPath, fromRewards]);
+    }, [checking, alreadyVerified, adOfferStatusChecked, needsInPageEmailCodeForReturningPhone, dupDeniedModal, nextPath, fromRewards]);
 
     useEffect(() => {
         if (emailCodeCooldown <= 0) return undefined;
@@ -702,6 +723,15 @@ export default function VerifyPhonePage() {
             setResult(data);
             if (data.emailMasked) setEmailMasked(data.emailMasked);
             if (data.emailCodeSent) setEmailCodeCooldown(60);
+            if (
+                data.adOffer?.status === 'declined'
+                && ['duplicate_device', 'duplicate_identity'].includes(String(data.adOffer.reason || '').toLowerCase())
+            ) {
+                setDupDeniedModal({
+                    offerType: data.adOffer.offerType || 'chips25',
+                    reason: data.adOffer.reason || 'duplicate_device',
+                });
+            }
             if (data.adOffer?.success && (data.adOffer.status === 'auto_issued' || data.adOffer.status === 'already_issued')) {
                 setEmailOfferUnlocked({
                     ok: true,
@@ -897,13 +927,28 @@ export default function VerifyPhonePage() {
             if (!res.ok || !data.ok) {
                 throw new Error(data.error || 'Could Not Verify Email Code');
             }
-            setEmailOfferUnlocked(data);
+            if (
+                data.adOffer?.status === 'declined'
+                && ['duplicate_device', 'duplicate_identity'].includes(String(data.adOffer.reason || '').toLowerCase())
+            ) {
+                setProfileEmailVerified(true);
+                setDupDeniedModal({
+                    offerType: data.adOffer.offerType || 'chips25',
+                    reason: data.adOffer.reason || 'duplicate_device',
+                });
+                return;
+            }
             setProfileEmailVerified(true);
-            setEmailCodeInfo(
-                data.adOffer?.offerType === 'ticket35'
-                    ? 'Email Verified! Your 35 Free Tournament Ticket Has Been Added To Your KINGS CLUB Cashier.'
-                    : 'Email Verified! Your 25 Free Bankroll Builder Chips Have Been Added To Your KINGS CLUB Wallet.',
-            );
+            if (data.adOffer?.success === true && (data.adOffer.status === 'auto_issued' || data.adOffer.status === 'already_issued')) {
+                setEmailOfferUnlocked(data);
+                setEmailCodeInfo(
+                    data.adOffer?.offerType === 'ticket35'
+                        ? 'Email Verified! Your 35 Free Tournament Ticket Has Been Added To Your KINGS CLUB Cashier.'
+                        : 'Email Verified! Your 25 Free Bankroll Builder Chips Have Been Added To Your KINGS CLUB Wallet.',
+                );
+            } else {
+                setEmailCodeInfo('Email Verified! Continue To KINGS CLUB To Check Your Account Status.');
+            }
         } catch (err) {
             setEmailCodeError(err.message || 'Could Not Verify Email Code');
         } finally {
@@ -952,17 +997,19 @@ export default function VerifyPhonePage() {
     // Stay on screen while waiting for the in-page 6-digit email code so mobile
     // Facebook/Instagram In-App Browser users never get bounced away mid-step.
     useEffect(() => {
-        if (stage !== 'done' || needsReview || waitingEmailForAdOffer || emailOfferUnlocked) return undefined;
+        if (stage !== 'done' || needsReview || waitingEmailForAdOffer || emailOfferUnlocked || dupDeniedModal) return undefined;
         const timer = setTimeout(() => continueRef.current(), 2000);
         return () => clearTimeout(timer);
-    }, [stage, needsReview, waitingEmailForAdOffer, emailOfferUnlocked]);
+    }, [stage, needsReview, waitingEmailForAdOffer, emailOfferUnlocked, dupDeniedModal]);
 
     const welcomeDiamonds = Number(result?.welcomeDiamonds || 0);
     const bonusDiamonds = Number(result?.diamondsAwarded || 0);
     const packageStatus = result?.packageStatus || (welcomeDiamonds > 0 ? 'granted' : 'already_claimed');
     const doneLead = packageStatus === 'withheld_disposable'
         ? 'Your Phone Number Is Verified. The 500 Free Diamonds Are Not Available To Accounts Registered With A Temporary Email Address.'
-        : (emailOfferUnlocked?.adOffer?.status === 'auto_issued' || adOfferResult?.status === 'auto_issued') && activeAdOfferType === 'ticket35'
+        : adOfferResult?.status === 'declined' && ['duplicate_device', 'duplicate_identity'].includes(String(adOfferResult?.reason || '').toLowerCase())
+            ? 'Your Phone Number Is Verified. You Already Have Another Account On This Device And Are Not Eligible For Free Chips.'
+            : (emailOfferUnlocked?.adOffer?.status === 'auto_issued' || adOfferResult?.status === 'auto_issued') && activeAdOfferType === 'ticket35'
             ? 'Your Phone And Email Are Verified. Your 35 Free Tournament Ticket Has Been Added To Your KINGS CLUB Cashier (Valid 30 Days)!'
             : (emailOfferUnlocked?.adOffer?.status === 'auto_issued' || adOfferResult?.status === 'auto_issued') && activeAdOfferType === 'chips25'
                 ? 'Your Phone And Email Are Verified. 25 Free Bankroll Builder Chips Have Been Added To Your KINGS CLUB Wallet!'
@@ -982,6 +1029,71 @@ export default function VerifyPhonePage() {
                 canonical="/hub/verify-phone"
                 noindex
             />
+            {dupDeniedModal && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="verify-phone-dup-denied-title"
+                    data-testid="verify-phone-dup-denied-popup"
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        zIndex: 9999,
+                        background: 'rgba(2, 6, 23, 0.82)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: 16,
+                        boxSizing: 'border-box',
+                    }}
+                >
+                    <div
+                        style={{
+                            width: 'min(440px, 100%)',
+                            background: '#0f172a',
+                            border: '1px solid #f43f5e',
+                            borderRadius: 12,
+                            padding: 24,
+                            color: '#f8fafc',
+                            boxShadow: '0 24px 60px rgba(0,0,0,0.65)',
+                            textAlign: 'center',
+                        }}
+                    >
+                        <h2 id="verify-phone-dup-denied-title" style={{ margin: '0 0 10px', fontSize: 19, fontWeight: 800, color: '#fda4af' }}>
+                            Not Eligible For Free Chips
+                        </h2>
+                        <p style={{ margin: '0 0 12px', fontSize: 14, lineHeight: 1.55, color: '#e2e8f0' }}>
+                            You Already Have Another Account On This Device And Are Not Eligible For Free Chips.
+                        </p>
+                        <p style={{ margin: '0 0 20px', fontSize: 12, lineHeight: 1.5, color: '#94a3b8' }}>
+                            A Copy Of This Notice Has Also Been Sent To Your Club Messenger Thread With Dan (KingFish).
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setDupDeniedModal(null);
+                                const dismissKey = user?.id
+                                    ? `sp_kc_dup_denied_dismissed_v1:${user.id}`
+                                    : 'sp_kc_dup_denied_dismissed_v1';
+                                try { localStorage.setItem(dismissKey, '1'); } catch { /* ignore */ }
+                            }}
+                            style={{
+                                width: '100%',
+                                padding: '11px 16px',
+                                borderRadius: 8,
+                                border: 0,
+                                background: '#38bdf8',
+                                color: '#06121f',
+                                fontWeight: 800,
+                                fontSize: 14,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            OK, Got It
+                        </button>
+                    </div>
+                </div>
+            )}
             {pendingAdOffer?.offerType && !checking && !alreadyVerified && stage !== 'done' && (
                 <div
                     role="status"

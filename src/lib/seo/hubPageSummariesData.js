@@ -160,7 +160,7 @@ export const HUB_PAGE_SUMMARIES = {
   'poker-tools': {
     heading: 'About The Smarter Poker Odds Calculator',
     lead:
-      'The Smarter Poker Odds Calculator Computes Hand Equity For Texas Holdem, Omaha, PLO5, PLO6, Seven Card Stud And Razz. Set Your Hand Against Up To Six Opponents, Or Three In PLO5 And PLO6, Preflop Or On A Flop, Turn Or River, And Mark Dead Cards To Take Them Out Of The Deck. Once A Flop Is Set, Every Remaining Board Is Counted Exactly; Preflop Spots, And Stud Or Razz Hands With More Than One Card To Come, Are Estimated From 10,000 Random Deals. Split Pots Are Shared Equally. The Calculator Is Free And Needs No Account.',
+      'The Smarter Poker Odds Calculator Computes Hand Equity For Texas Holdem, Omaha, PLO5, PLO6, Seven Card Stud And Razz. It Is One Of The Only PLO5 And PLO6 Calculators On The Planet. Set Your Hand Against Up To Six Opponents, Or Three In PLO5 And PLO6, Preflop Or On A Flop, Turn Or River, And Mark Dead Cards To Take Them Out Of The Deck. Once A Flop Is Set, Every Remaining Board Is Counted Exactly; Preflop Spots, And Stud Or Razz Hands With More Than One Card To Come, Are Estimated From 10,000 Random Deals. Split Pots Are Shared Equally. The Calculator Is Free And Needs No Account.',
     links: [
       { name: 'Preflop Charts', href: '/hub/preflop-charts', text: 'Drill Opening, Three-Bet And Defending Ranges By Position.' },
       { name: 'GTO Training', href: '/hub/training', text: 'Over 100 Scenario Games With Solver-Grade Hand Analysis.' },
@@ -534,7 +534,7 @@ export const HUB_PAGE_SUMMARIES = {
   'trivia-pvp': {
     heading: 'About Head To Head',
     lead:
-      'Head To Head Puts Two Players On The Same Twenty Questions With A Diamond Stake Selected Before Search. The Server Shows The Exact Stake, Rake And Possible Return Before Entry, And May Seat An AI Opponent Run By Smarter.Poker After The Stored Twenty To Forty Five Second Window. Ties And Cancelled Searches Return Diamonds Under The Published Rules.',
+      'Head To Head Puts Two Players On The Same Twenty Questions With A Diamond Stake Selected Before Search. The Server Shows The Exact Stake, Rake And Possible Return Before Entry, And Matches You With An Available Opponent At Your Chosen Stake. Ties And Cancelled Searches Return Diamonds Under The Published Rules.',
     links: [
       { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
       { name: 'Leaderboard', href: '/hub/trivia/leaderboard', text: 'Who Is Winning Matches Today, This Week And All Time.' },
@@ -543,7 +543,7 @@ export const HUB_PAGE_SUMMARIES = {
   'trivia-tournaments': {
     heading: 'About Trivia Tournaments',
     lead:
-      'Trivia Nightly Starts At Eight PM Central With Server Published Registration, Entry, Rake And Prize Pool Terms. Every Entrant Advances Through Server Timed Head To Head Rounds, And AI Opponents May Participate, With Correct Answers, Answer Time, Completion Time And Seed Resolving Ties In That Order. Results, Refunds And Diamond References Remain Available After The Event.',
+      'Trivia Nightly Starts At Eight PM Central With Server Published Registration, Entry, Rake And Prize Pool Terms. Every Entrant Advances Through Server Timed Head To Head Bracket Rounds, With Correct Answers, Answer Time, Completion Time And Seed Resolving Ties In That Exact Order. Official Results, Refunds And Diamond References Remain Available After The Event.',
     links: [
       { name: 'Poker Trivia', href: '/hub/trivia', text: 'Every Mode, And How The Question Bank Works.' },
       { name: 'Events Calendar', href: '/hub/events-calendar', text: 'Live Poker Series And Festivals By Date.' },

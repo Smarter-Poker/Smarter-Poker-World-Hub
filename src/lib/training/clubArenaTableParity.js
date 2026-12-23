@@ -1594,7 +1594,7 @@ export function formatTrainingHandAsPokerStarsHistory({
     lines.push(`Board 2: [${cleanSecondBoard.join(' ')}]`);
   }
 
-  lines.push(`*** SUMMARY *** Total pot ${potBb} BB | Horse Brain GTO Verdict: ${recommendedAction} (${evVerdict})`);
+  lines.push(`*** SUMMARY *** Total pot ${potBb} BB | GTO Verdict: ${recommendedAction} (${evVerdict})`);
   lines.push(`Board [${cleanBoard.join(' ')}]`);
   lines.push(`Seat 1: Hero (${heroPosition}) showed [${cleanHeroCards.join(' ')}] and executed ${heroAction}`);
   lines.push(`Seat 2: Villain (${villainPosition}) showed [${cleanVillainCards.join(' ')}]`);

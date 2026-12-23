@@ -3,9 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
-  classifyVipDiamondPurchaseRefusal,
   normalizeVerifiedDiamondPackages,
-  normalizeVerifiedVipDiamondPurchase,
 } from '../src/lib/store/verifiedStoreCatalog.mjs';
 
 const ROOT = new URL('../', import.meta.url);
@@ -41,133 +39,11 @@ test('strict catalog drift is refused by both the API and Marketplace client', a
   assert.match(store, /normalizeVerifiedDiamondPackages\(body\.diamondPackages\)/);
 });
 
-test('VIP Diamond settlement success stays bound to the confirmed plan and price', () => {
-  const now = Date.parse('2026-09-15T12:00:00.000Z');
-  const accountId = 'fade0000-0000-4000-8000-000000000034';
-  const requestId = 'fade0000-0000-4000-8000-000000000041';
-  const expected = { plan: 'monthly', cost: 1999, accountId, requestId };
-  const success = {
-    success: true,
-    accountId,
-    requestId,
-    isVip: true,
-    plan: 'monthly',
-    tier: 'monthly',
-    cost: 1999,
-    daysAdded: 30,
-    expiresAt: '2026-10-15T12:00:00.000Z',
-    newBalance: 8001,
-    duplicate: false,
-    idempotent: false,
-  };
-  const normalize = (raw) => normalizeVerifiedVipDiamondPurchase(raw, expected, now);
-  assert.equal(normalize(success)?.newBalance, 8001);
-  assert.equal(normalize({ ...success, cost: 1998 }), null);
-  assert.equal(normalize({ ...success, newBalance: '8001' }), null);
-  assert.equal(normalize({ ...success, duplicate: true }), null);
-  assert.equal(
-    normalize({
-      ...success,
-      accountId: 'fade0000-0000-4000-8000-000000000035',
-    }),
-    null
-  );
-  assert.equal(
-    normalize({
-      ...success,
-      requestId: 'fade0000-0000-4000-8000-000000000042',
-    }),
-    null
-  );
-  assert.equal(normalize({ ...success, tier: 'yearly' })?.tier, 'yearly');
-  assert.equal(normalize({ ...success, tier: 'lifetime', expiresAt: null }), null);
-  assert.equal(
-    normalizeVerifiedVipDiamondPurchase(
-      {
-        ...success,
-        plan: 'yearly',
-        tier: 'monthly',
-        cost: 19999,
-        daysAdded: 365,
-      },
-      { ...expected, plan: 'yearly', cost: 19999 },
-      now
-    ),
-    null
-  );
-  assert.equal(
-    normalize({
-      ...success,
-      expiresAt: '2026-09-14T12:00:00.000Z',
-    }),
-    null
-  );
-  const historicalReplay = normalize({
-    ...success,
-    expiresAt: '2026-09-14T12:00:00.000Z',
-    duplicate: true,
-    idempotent: true,
-  });
-  assert.equal(historicalReplay?.historical, true);
-  assert.equal(
-    classifyVipDiamondPurchaseRefusal(
-      409,
-      {
-        success: false,
-        ...expected,
-        code: 'IDEMPOTENCY_CONFLICT',
-      },
-      expected
-    ).definitive,
-    false
-  );
-  assert.equal(
-    classifyVipDiamondPurchaseRefusal(
-      409,
-      {
-        success: false,
-        ...expected,
-        code: 'ALREADY_LIFETIME',
-      },
-      expected
-    ).definitive,
-    true
-  );
-  assert.equal(
-    classifyVipDiamondPurchaseRefusal(
-      409,
-      {
-        success: false,
-        ...expected,
-        code: 'OFFER_PRICE_CHANGED',
-      },
-      expected
-    ).definitive,
-    true
-  );
-  assert.equal(
-    classifyVipDiamondPurchaseRefusal(
-      409,
-      {
-        success: false,
-        ...expected,
-        requestId: 'fade0000-0000-4000-8000-000000000043',
-        code: 'ALREADY_LIFETIME',
-      },
-      expected
-    ).definitive,
-    false
-  );
-  assert.equal(
-    classifyVipDiamondPurchaseRefusal(
-      503,
-      {
-        success: false,
-        ...expected,
-        code: 'VIP_ELIGIBILITY_UNAVAILABLE',
-      },
-      expected
-    ).definitive,
-    false
-  );
+test('the Diamond-for-VIP receipt and refusal helpers are gone with the purchase', async () => {
+  // VIP is bought with money only (Dan, 2026-12-22).
+  const lib = await import('../src/lib/store/verifiedStoreCatalog.mjs');
+  assert.equal(lib.normalizeVerifiedVipDiamondPurchase, undefined);
+  assert.equal(lib.classifyVipDiamondPurchaseRefusal, undefined);
+  const urls = await import('../src/lib/store/verifiedCheckoutUrl.mjs');
+  assert.equal(urls.vipDiamondOfferConfirmation, undefined);
 });

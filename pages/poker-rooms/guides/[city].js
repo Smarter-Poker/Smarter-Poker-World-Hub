@@ -199,7 +199,7 @@ function PokerMarketCityGuidePage({ guide }) {
 
         <SmarterScheduleAlertBar
           variant="map"
-          label={guide.h1}
+          label={`${cityContextLabel} Poker Rooms`}
           redirectPath={`/poker-rooms/guides/${guide.slug}`}
         />
 

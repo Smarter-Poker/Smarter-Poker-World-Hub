@@ -17,7 +17,23 @@ const ELIGIBLE_PREFIXES = [
   '/rules',
   '/glossary',
   '/games',
+  '/research',
+  '/freerolls',
+  '/guides',
+  '/club-commander',
+  '/hub/venues',
+  '/hub/series',
 ];
+
+function getContextualMobileCtaLabel(pathname) {
+  if (pathname.startsWith('/daily-tournaments')) return "Get Tonight's Guarantee Alerts Free";
+  if (pathname.startsWith('/poker-series') || pathname.startsWith('/hub/series')) return 'Track 2027 Series Dates Free';
+  if (pathname.startsWith('/poker-rooms') || pathname.startsWith('/hub/venues')) return 'Follow Local Rooms & Alerts Free';
+  if (pathname.startsWith('/tools')) return 'Save Calculation & Unlock 52 Tools Free';
+  if (pathname.startsWith('/club-commander')) return 'Claim Room & Launch Free Demo';
+  if (pathname.startsWith('/freerolls')) return 'Join 5 Free Daily Tournaments';
+  return 'Save Progress & Claim 500 Free Diamonds';
+}
 
 function hasLocalSession() {
   if (typeof window === 'undefined') return false;
@@ -128,7 +144,7 @@ export default function SmarterMobileStickyCta() {
         onClick={handleOpen}
         className={'sd-button sd-primary ' + styles.action}
       >
-        Save Progress &amp; Claim 500 Free Diamonds
+        {getContextualMobileCtaLabel(pathname)}
       </button>
       <button
         type="button"

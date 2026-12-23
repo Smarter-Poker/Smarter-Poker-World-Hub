@@ -99,7 +99,7 @@ export function CameraHealth({ ends, session, paused }) {
 const panels = ['Floor', 'Waiting', 'Schedule', 'Join', 'Level Clock', 'Announcement'];
 const format = seconds => String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
 
-export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch, activity }) {
+export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch, activity, local }) {
   const [pair, setPair] = useState('');
   const [device, setDevice] = useState('');
   const [tvRemote, setTvRemote] = useState(false);
@@ -257,9 +257,13 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
   if (!mode) return <div className="space-y-3">
     <div className={row}><a className={button} href={base + '&mode=tv'}>TV Companion</a>
       <a className={button} href={base + '&mode=camera'}>Dedicated Camera</a></div>
-    <details><summary className="cursor-pointer text-sky-100 py-3">Use A Camera Phone</summary>
+    {/* Dan, 2026-12-22: a phone or tablet is the camera; it is never asked to
+        scan a code. The code is only for bringing a different phone in. */}
+    {!(local?.camera && local.touch) && <details open={local?.camera === false}>
+      <summary className="cursor-pointer text-sky-100 py-3">{local?.camera === false
+        ? 'No Camera Found On This Device. Use A Phone As The Camera' : 'Use A Different Phone As The Camera'}</summary>
       <p>Scan As A Signed-In Host. Preview And Consent Are Required On The Phone.</p>
-      <Code path={base + '&mode=camera'} label="Open Camera Setup" /></details>
+      <Code path={base + '&mode=camera'} label="Open Camera Setup" /></details>}
   </div>;
   return <section className="space-y-3">
     {tv && <div ref={screen} className="overflow-auto text-center bg-[#041328] rounded-xl py-6 px-2 space-y-4 break-words">

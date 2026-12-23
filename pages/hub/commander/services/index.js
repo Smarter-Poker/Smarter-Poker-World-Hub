@@ -322,8 +322,8 @@ export default function ServicesPage() {
   useEffect(() => {
     if (!user?.id) return;
     const ch = supabase
-      .channel(`services:${user?.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_service_requests' }, () => {
+      .channel(`services:${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_service_requests', filter: `player_id=eq.${user.id}` }, () => {
         refreshServices();
       })
       .subscribe();

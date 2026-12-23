@@ -24,13 +24,13 @@ export default function handler(req, res) {
     success: true,
     product: 'Smarter.Poker PokerBrain & Jarvis AI Tactical Coach',
     requested_action: String(action),
-    pricing: '100% Free AI Coaching Baselines',
+    pricing: 'Free To Open And Replay Hands; Live Spot Analysis And Leak Audits Need VIP Or A Personal Assistant Day Pass',
     ai_coaching_features: {
-      plain_english_reviews: 'Street-By-Street Plain-English Hand Review Explaining Strategic Tradeoffs With GTO Solver Baselines',
+      plain_english_reviews: 'Street-By-Street Plain-English Hand Review; Decisions Are Graded Only When They Match A Solved Spot',
       automated_leak_detection: 'Identifies Recurring Punts: River Over-Folding, Small Blind Bleeds, and 3-Bet Deficiencies',
       macro_leak_heatmap: 'Visual Heatmap Across Preflop, Flop, Turn, And River Decision Nodes',
       custom_leak_drills: 'Instant Practice Scenarios Generated Directly From Flagged Player Mistakes',
-      mental_game_support: 'Tilt Risk Monitoring, Downswing Resilience Advice, And Fatigue Detection'
+      study_only: 'For Review After A Session, Not Real-Time Help During A Hand. No Chat Or Voice Entry.'
     },
     canonical_url: `${SITE_ORIGIN}/hub/training/hand-history-upload`,
     training_hub_url: `${SITE_ORIGIN}/hub/training`,

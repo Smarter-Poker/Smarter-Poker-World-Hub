@@ -39,6 +39,10 @@ const SEO_SINGLE_PREFIXES = new Set([
   'compare',
   'rules',
   'glossary',
+  'freerolls',
+  'guides',
+  'club-commander',
+  'daily-spot',
 ]);
 const SEO_HUB_PREFIXES = new Set(['series', 'venues', 'poker-near-me']);
 export const PUBLIC_LANDING_SINGLE_PREFIXES = new Set([
@@ -314,7 +318,7 @@ function readStoredLanding(storage, now) {
     const captured = Date.parse(rec.captured_at || '');
     if (!Number.isFinite(captured) || now - captured > MAX_AGE_MS) return null;
     const safePath = sanitizeLandingPath(rec.landing_path);
-    return safePath && safePath !== '/' ? { landing_path: safePath, captured_at: rec.captured_at } : null;
+    return { landing_path: safePath, captured_at: rec.captured_at };
   } catch (_) {
     return null;
   }
@@ -380,16 +384,19 @@ export function readUnlockIntent(
 export function recordFirstTouch(win = typeof window !== 'undefined' ? window : undefined, now = Date.now()) {
   try {
     if (!win || !win.localStorage || !win.location) return null;
-    // Always capture the first sanitized public SEO landing path even when utm_source
-    // and document.referrer are empty (iOS Safari, Google App, dark-social landings).
-    if (!readStoredLanding(win.localStorage, now) && isPublicLandingPath(win.location.pathname)) {
-      const landingPath = sanitizeLandingPath(win.location.pathname);
-      if (landingPath && landingPath !== '/') {
-        win.localStorage.setItem(
-          FIRST_LANDING_KEY,
-          JSON.stringify({ landing_path: landingPath, captured_at: new Date(now).toISOString() }),
-        );
-      }
+    // Always capture where the visit began, even with no utm tag and no referrer
+    // (typed address, iOS Safari, Google App, dark social). Every path is kept as
+    // sanitizeLandingPath leaves it: public pages whole, anything else as its
+    // first segment, so an invite code or username is never stored. A public
+    // page seen later replaces the home page or a private first segment once,
+    // because that page is what earned the signup.
+    const stored = readStoredLanding(win.localStorage, now);
+    const isPublic = isPublicLandingPath(win.location.pathname);
+    if (!stored || (isPublic && !isPublicLandingPath(stored.landing_path))) {
+      win.localStorage.setItem(
+        FIRST_LANDING_KEY,
+        JSON.stringify({ landing_path: sanitizeLandingPath(win.location.pathname), captured_at: new Date(now).toISOString() }),
+      );
     }
     const existing = readStored(win.localStorage, now);
     if (existing) return existing;

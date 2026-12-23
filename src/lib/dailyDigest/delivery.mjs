@@ -282,6 +282,110 @@ export async function providerSpend(day, { fetchImpl = fetch } = {}) {
     return { items };
 }
 
+/**
+ * Computes UTC unix-second boundaries [start, end) for one America/Chicago calendar day
+ * (YYYY-MM-DD), handling CST (-06:00) and CDT (-05:00) transitions accurately.
+ */
+export function chicagoDayUnixRange(day) {
+    if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+    const chicagoMidnightUtcMs = (isoDate) => {
+        const [y, m, d] = isoDate.split('-').map(Number);
+        // Guess 06:00 UTC (CST midnight); refine using America/Chicago wall-clock offset.
+        const guess = Date.UTC(y, m - 1, d, 6, 0, 0);
+        const fmt = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/Chicago',
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+        });
+        const parts = Object.fromEntries(fmt.formatToParts(new Date(guess)).map((p) => [p.type, p.value]));
+        const wallAsUtc = Date.UTC(
+            Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+            Number(parts.hour) % 24, Number(parts.minute), Number(parts.second),
+        );
+        const offsetMs = guess - wallAsUtc;
+        return Date.UTC(y, m - 1, d, 0, 0, 0) + offsetMs;
+    };
+    const nextDate = new Date(`${day}T12:00:00Z`);
+    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+    const nextIso = nextDate.toISOString().slice(0, 10);
+    return {
+        start: Math.floor(chicagoMidnightUtcMs(day) / 1000),
+        end: Math.floor(chicagoMidnightUtcMs(nextIso) / 1000),
+    };
+}
+
+/**
+ * Daily Stripe Balance Transactions summary for one America/Chicago day:
+ * gross charges, refunds, Stripe processing fees, and net settled cash.
+ * Returns null if STRIPE_SECRET_KEY is not configured; never throws.
+ */
+export async function stripeDailySummary(day, { fetchImpl = fetch, apiKey: keyOverride = null } = {}) {
+    const key = trim(keyOverride) || trim(process.env.STRIPE_SECRET_KEY);
+    if (!key) return null;
+    const range = chicagoDayUnixRange(day);
+    if (!range) return { day, error: 'Invalid digest day' };
+
+    let grossCents = 0;
+    let refundCents = 0;
+    let feeCents = 0;
+    let chargeCount = 0;
+    let refundCount = 0;
+    let startingAfter = null;
+    let truncated = false;
+
+    try {
+        for (let page = 0; page < 5; page++) {
+            const params = new URLSearchParams({
+                'created[gte]': String(range.start),
+                'created[lt]': String(range.end),
+                limit: '100',
+            });
+            if (startingAfter) params.set('starting_after', startingAfter);
+            const res = await fetchImpl(`https://api.stripe.com/v1/balance_transactions?${params.toString()}`, {
+                headers: { Authorization: `Bearer ${key}` },
+                signal: AbortSignal.timeout(10000),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) return { day, error: `Stripe HTTP ${res.status}` };
+            const rows = Array.isArray(body?.data) ? body.data : [];
+            for (const tx of rows) {
+                const amt = Number(tx?.amount) || 0;
+                const fee = Number(tx?.fee) || 0;
+                const type = String(tx?.type || '');
+                if (type === 'charge' || type === 'payment') {
+                    grossCents += amt;
+                    feeCents += fee;
+                    chargeCount += 1;
+                } else if (type === 'refund' || type === 'payment_refund') {
+                    refundCents += Math.abs(amt);
+                    feeCents += fee;
+                    refundCount += 1;
+                }
+            }
+            if (!body?.has_more || !rows.length) break;
+            startingAfter = rows[rows.length - 1]?.id || null;
+            if (!startingAfter) break;
+            if (page === 4) truncated = true;
+        }
+        const grossUsd = Math.round(grossCents) / 100;
+        const refundsUsd = Math.round(refundCents) / 100;
+        const feesUsd = Math.round(feeCents) / 100;
+        const netUsd = Math.round(grossCents - refundCents - feeCents) / 100;
+        return {
+            day,
+            gross_usd: grossUsd,
+            refunds_usd: refundsUsd,
+            fees_usd: feesUsd,
+            net_usd: netUsd,
+            charge_count: chargeCount,
+            refund_count: refundCount,
+            truncated,
+        };
+    } catch (err) {
+        return { day, error: `Stripe unreachable: ${String(err?.message || err).slice(0, 120)}` };
+    }
+}
+
 /* ── Signed "view online" link: day + expiry, HMAC with the cron secret ── */
 function viewKey() {
     const secret = trim(process.env.DIGEST_VIEW_SECRET) || trim(process.env.CRON_SECRET);
