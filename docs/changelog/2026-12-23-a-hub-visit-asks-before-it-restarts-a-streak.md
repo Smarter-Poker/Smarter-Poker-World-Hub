@@ -10,6 +10,7 @@ database half (`20261223132355`) and the shield's price.
   "Start Again" settles it at day 1. Nobody else sees the question.
 - The Daily Passport shows the same question, a protected date, a held shield, what VIP does, and
   the shield for sale ahead of a miss.
-- A question left unanswered until midnight in Chicago keeps the stamp and pays nothing for it.
+- A question left unanswered until midnight in Chicago settles by itself as "Start Again" at the next
+  Hub visit or Club Arena check-in. The player does not lose that date's Diamonds.
 
 Until the database half is installed the server never asks, and visits settle as they do today.
