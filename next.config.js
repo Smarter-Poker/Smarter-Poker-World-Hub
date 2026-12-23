@@ -4518,7 +4518,7 @@ const nextConfig = {
           destination: '/api/compare-markdown?slug=index',
         },
         {
-          source: '/compare/:guide(best-poker-home-game-apps|smarter-poker-vs-chips-of-fury|smarter-poker-vs-pokerrrr-2).md',
+          source: '/compare/:guide(best-poker-home-game-apps|smarter-poker-vs-chips-of-fury|smarter-poker-vs-pokerrrr-2|best-free-gto-poker-trainers-2027|smarter-poker-vs-gto-nexus|smarter-poker-vs-live-poker-theory|smarter-poker-vs-pokerstars-learn|best-poker-trivia-and-quiz-apps|best-free-poker-bankroll-tracker-apps|best-poker-dealer-toke-tracker-apps|best-ai-poker-coaches-2027).md',
           destination: '/compare/:guide?format=md',
         },
         {

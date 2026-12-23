@@ -288,3 +288,61 @@ test('AUTO 7: the Live Edition and the newsstand box are #SmarterDesign surfaces
     assert.deepEqual(banned, [], 'no yellow, gold, amber, purple or pink ink');
     assert.doesNotMatch(css, /border:\s*1px solid #1b2c3d/, 'the old flat one-pixel rim is gone');
 });
+
+test('AUTO 8: a moved repository is followed, and a writer refusal keeps the provider\'s reason', async () => {
+    // 2026-12-22, first scheduled run: Club Arena had moved to another GitHub
+    // organisation, search answered 422 and the run lost every Club Arena
+    // feature; the writer answered 400 and the run record could not say why.
+    const W = await import('../src/lib/magazine/featureWire.mjs');
+    const src = read('src/lib/security/providerAccountWatch.mjs');
+    for (const r of W.FEATURE_WIRE_REPOS) {
+        assert.ok(src.includes(`'${r.owner}/${r.repo}'`), `${r.owner}/${r.repo} is not where the account watch says our repositories live`);
+    }
+
+    const searched = [];
+    const fetchImpl = async (url) => {
+        const u = String(url);
+        if (u === 'https://api.github.com/repos/Old-Owner/Club') return { ok: true, json: async () => ({ full_name: 'New-Owner/Club' }) };
+        if (u.startsWith('https://api.github.com/search/')) {
+            searched.push(decodeURIComponent(u));
+            if (u.includes('Old-Owner')) return { ok: false, status: 422 };
+            return { ok: true, json: async () => ({ items: [] }) };
+        }
+        throw new Error(`unexpected fetch ${u}`);
+    };
+    const sb = { from: () => ({ select: () => ({ eq: () => ({ in: () => ({ limit: async () => ({ data: [] }) }) }) }) }) };
+    const summary = await W.runFeatureWire(sb, {
+        now: new Date('2026-12-22T23:20:00Z'),
+        repos: [{ owner: 'Old-Owner', repo: 'Club', key: 'club' }],
+        apiKey: 'k',
+        fetchImpl,
+    });
+    assert.deepEqual(summary.errors, [], 'the moved repository is searched where it lives now');
+    assert.deepEqual(summary.moved, ['Old-Owner/Club is now New-Owner/Club']);
+    assert.ok(searched.every((q) => q.includes('repo:New-Owner/Club')));
+
+    // A failed resolve keeps the configured name, and a 422 says what it means.
+    const errs = [];
+    await W.fetchMergedPullRequests({ owner: 'Gone', repo: 'X', key: 'x', sinceDay: '2026-12-20', fetchImpl: async () => ({ ok: false, status: 422 }), errors: errs });
+    assert.match(errs[0], /422 \(GitHub cannot search it: moved, renamed or private\)/);
+
+    // The writer's refusal carries the provider's own type and message, never the key.
+    const refusal = {
+        ok: false,
+        status: 400,
+        text: async () => JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API. key sk-ant-abc123' } }),
+    };
+    await assert.rejects(
+        () => W.callWriter({ system: 's', user: 'u', apiKey: 'k', fetchImpl: async () => refusal }),
+        (err) => {
+            assert.match(err.message, /^feature wire writer answered 400 \(invalid_request_error: Your credit balance is too low/);
+            assert.doesNotMatch(err.message, /sk-ant/);
+            return true;
+        }
+    );
+    await assert.rejects(() => W.callWriter({ system: 's', user: 'u', apiKey: 'k', fetchImpl: async () => ({ ok: false, status: 529 }) }), /answered 529$/);
+    // The reason survives into the run record.
+    for (const f of ['src/lib/magazine/ownWords.mjs', 'src/lib/magazine/strategyDesk.mjs']) {
+        assert.match(read(f), /summary\.errors\.push\(`writer: \$\{str\(err\?\.message \|\| err\)\.slice\(0, 240\)\}`\)/, f);
+    }
+});

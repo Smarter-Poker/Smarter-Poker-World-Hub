@@ -128,12 +128,12 @@ export async function loadOgadsOffers({ req, userId, env = process.env, fetchImp
     const payload = await response.json();
     const share = readShare(env, 'ogads');
     const offers = normalizeOgadsOffers(payload, share);
-    const withIcons = [];
-    for (const offer of offers) {
-      const icon = await iconDataUrl(offer.picture);
-      withIcons.push({ ...offer, picture: icon });
-    }
-    return withIcons;
+    // Icons are optional. Fetch them together so one slow image cannot hold
+    // the whole Earn Diamonds list past the walls request.
+    return Promise.all(offers.map(async (offer) => ({
+      ...offer,
+      picture: await iconDataUrl(offer.picture),
+    })));
   } catch (error) {
     console.warn('[offerwall] ogads offers failed', error?.message || error);
     return [];

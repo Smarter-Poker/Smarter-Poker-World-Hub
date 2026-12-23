@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { openHubSignedIn } from '../../e2e/fixtures/signedInSession.mjs';
 
 export const APP_ORIGIN = 'https://smarter.poker';
 export const AUTH_ORIGIN = 'https://kuklfnapbkmacvwxktbh.supabase.co';
@@ -85,7 +86,7 @@ async function waitForSetting(client, userId, predicate, message) {
   assert.fail(message);
 }
 
-async function authenticateBrowser(browser, email, password, expectedUserId) {
+async function authenticateBrowser(browser, session, expectedUserId) {
   const context = await browser.newContext({
     baseURL: APP_ORIGIN,
     viewport: { width: 390, height: 844 },
@@ -93,35 +94,15 @@ async function authenticateBrowser(browser, email, password, expectedUserId) {
     reducedMotion: 'reduce',
   });
   const page = await context.newPage();
-  await page.goto('/login', { waitUntil: 'domcontentloaded', timeout: 45_000 });
-  const continueToHub = page.getByRole('button', { name: /continue to hub/i });
-  if (!new URL(page.url()).pathname.startsWith('/hub')) {
-    if (await continueToHub.isVisible()) await continueToHub.click();
-    else {
-      await page.locator('input[type="email"]').fill(email);
-      await page.locator('input[type="password"]').fill(password);
-      await page.locator('button[type="submit"]').click();
-      const outcome = await Promise.race([
-        page.waitForURL(/\/hub(?:\/|$|\?)/, { timeout: 45_000 }).then(() => 'hub'),
-        continueToHub.waitFor({ state: 'visible', timeout: 45_000 }).then(() => 'continue'),
-      ]);
-      if (outcome === 'continue') await continueToHub.click();
-    }
-  }
-  await page.waitForURL(/\/hub(?:\/|$|\?)/, { timeout: 45_000 });
+  const browserUserId = await openHubSignedIn(page, session);
   assert.equal(new URL(page.url()).origin, APP_ORIGIN, 'Authenticated browser left production');
-  const browserUserId = await page.evaluate(() => {
-    const session = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}');
-    if (session?.user?.id) localStorage.setItem(`sp_firstrun_notif_v2_${session.user.id}`, String(Date.now()));
-    return session?.user?.id || null;
-  });
   assert.equal(browserUserId, expectedUserId, 'Browser session differs from configured test identity');
   return { context, page };
 }
 
-async function verifyCardSurface({ browser, env, client, userId, receipt }) {
+async function verifyCardSurface({ browser, client, session, userId, receipt }) {
   receipt.stage = 'authenticate-browser';
-  const { context, page } = await authenticateBrowser(browser, env.TEST_USER_EMAIL, env.TEST_USER_PASSWORD, userId);
+  const { context, page } = await authenticateBrowser(browser, session, userId);
   const postMutations = [];
   page.on('request', (request) => {
     if (isForbiddenPostMutation(request.method(), request.url())) postMutations.push('forbidden');
@@ -347,7 +328,7 @@ export async function runLiveVerification(env = process.env) {
     receipt.stage = 'launch-browser';
     const { chromium } = await import('playwright');
     browser = await chromium.launch({ headless: true });
-    await verifyCardSurface({ browser, env, client, userId, receipt });
+    await verifyCardSurface({ browser, client, session: signedIn.data.session, userId, receipt });
 
     receipt.stage = 'final-production-health';
     const finalHealth = await readHealth(env.SOCIAL_CARD_EXPECTED_SHA);
