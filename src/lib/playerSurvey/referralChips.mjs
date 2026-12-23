@@ -38,7 +38,8 @@ export async function settleSurveyReferralChips(db, refereeId) {
   const { data: profiles } = await db
     .from('profiles')
     .select('id, email, phone, phone_verified, email_verified')
-    .in('id', ids);
+    // in-list: bounded to the referrer and the referee
+    .in('id', ids.slice(0, 2));
   const byId = Object.fromEntries((profiles || []).map((row) => [row.id, row]));
   const referrer = byId[referral.referrer_id] || {};
   const referee = byId[refereeId] || {};
