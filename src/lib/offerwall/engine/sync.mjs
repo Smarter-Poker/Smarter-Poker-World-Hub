@@ -6,13 +6,78 @@
 
 import { diamondsFromUsd } from '../money.mjs';
 import { idBatches } from '../../inBatches.mjs';
-import { dedupeKey, dedupeOffersByHighestPayout, estimateMinutes, isolateProvider } from '../adapters/contract.mjs';
+import { dedupeKey, dedupeOffersByHighestPayout, estimateOfferMinutes, isolateProvider } from '../adapters/contract.mjs';
+import { allowedStoreUrl, inspectOfferLaunch } from '../launchInspect.mjs';
 import { assignOfferCategory, FEATURED_SURVEY_ID, microTaskArtSrc } from './art.mjs';
 import { fetchProviderCatalog } from './fetchCatalog.mjs';
 import { learningDecision, pickFeaturedOffers, summarizeOfferActivity } from './learn.mjs';
 import { loadRegisteredAdapters } from './loadAdapters.mjs';
-import { evaluateCatalogQuality } from './quality.mjs';
+import { evaluateCatalogQuality, isAppStoreInstall } from './quality.mjs';
 import { providerEnabled } from './registry.mjs';
+
+export const FRAME_PROBE_TIMEOUT_MS = 2500;
+export const FRAME_PROBE_CONCURRENCY = 12;
+export const FRAME_PROBE_MAX_URLS = 60;
+
+export async function probeCatalogFrameability(rows, {
+  existingById = new Map(),
+  fetchImpl = fetch,
+  timeoutMs = FRAME_PROBE_TIMEOUT_MS,
+  concurrency = FRAME_PROBE_CONCURRENCY,
+  maxUrls = FRAME_PROBE_MAX_URLS,
+} = {}) {
+  const candidates = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row || row.provider === 'smarter' || row.status === 'hidden') continue;
+    const prev = existingById.get(row.id);
+    if (prev?.hidden_reason === 'x_frame_blocked') {
+      row.status = 'hidden';
+      row.probation = false;
+      row.featured = false;
+      row.hidden_reason = 'x_frame_blocked';
+      continue;
+    }
+    if (prev) continue;
+    if (row.category === 'app-installs' || isAppStoreInstall({ category: row.category, clickUrl: row.tracking_url })) {
+      continue;
+    }
+    const url = String(row.tracking_url || '').trim();
+    if (!/^https?:\/\//i.test(url) || allowedStoreUrl(url)) continue;
+    candidates.push(row);
+    if (candidates.length >= maxUrls) break;
+  }
+
+  if (!candidates.length) return { checked: 0, blocked: 0 };
+
+  let cursor = 0;
+  let blockedCount = 0;
+  const workerCount = Math.max(1, Math.min(concurrency, candidates.length));
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (cursor < candidates.length) {
+        const index = cursor;
+        cursor += 1;
+        const row = candidates[index];
+        const inspected = await inspectOfferLaunch({
+          clickUrl: row.tracking_url,
+          fetchImpl,
+          budgetMs: timeoutMs,
+          maxHops: 4,
+          method: 'HEAD',
+        });
+        if (inspected.mode === 'frame' && inspected.frameBlocked === true) {
+          row.status = 'hidden';
+          row.probation = false;
+          row.featured = false;
+          row.hidden_reason = 'x_frame_blocked';
+          blockedCount += 1;
+        }
+      }
+    }),
+  );
+
+  return { checked: candidates.length, blocked: blockedCount };
+}
 
 const FEATURED_SURVEY = Object.freeze({
   id: FEATURED_SURVEY_ID,
@@ -130,10 +195,10 @@ export async function runMicroTaskSync({
       continue;
     }
     const category = assignOfferCategory(offer);
-    const estimatedMinutes = estimateMinutes(category, offer.estimatedMinutes);
     const payoutDiamonds = offer.payoutDiamonds > 0
       ? offer.payoutDiamonds
       : diamondsFromUsd(offer.payoutUsd, 1);
+    const estimatedMinutes = estimateOfferMinutes({ ...offer, category, payoutDiamonds });
     gated.push({
       ...offer,
       category,
@@ -164,7 +229,7 @@ export async function runMicroTaskSync({
 
   const { data: existingRows } = await supabase
     .from('micro_task_offers')
-    .select('id,provider,offer_id,status,first_seen_at,payout_diamonds,title');
+    .select('id,provider,offer_id,status,hidden_reason,first_seen_at,payout_diamonds,title');
   const existingById = new Map((existingRows || []).map((row) => [row.id, row]));
 
   const keptIds = new Set();
@@ -224,6 +289,11 @@ export async function runMicroTaskSync({
       updated_at: nowIso,
     });
   }
+
+  await probeCatalogFrameability(upserts, {
+    existingById,
+    fetchImpl,
+  });
 
   const featuredIds = new Set(pickFeaturedOffers(
     upserts.map((row) => ({
