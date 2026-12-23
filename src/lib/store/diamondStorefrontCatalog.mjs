@@ -2,6 +2,7 @@ import {
   BUILT_IN_DIAMOND_PACKAGES,
   loadActiveDiamondPackageCatalog,
 } from './diamondPackageCatalog.mjs';
+import { withAccountPackBonus } from './diamondPackOffers.mjs';
 import { marketplaceCopy } from './marketplaceCopy.js';
 
 function comparePackages(left, right) {
@@ -56,6 +57,30 @@ export async function loadDiamondStorefrontPackages(supabase, options = {}) {
     source: result.source,
     error: result.error || null,
   });
+}
+
+/** The storefront as one account sees it: its own bonus, and the short reason for it. */
+export function personalizeDiamondStorefrontPackages(packages, offers) {
+  const mine = withAccountPackBonus(packages, offers);
+  if (!mine) return packages;
+  return Object.freeze(
+    mine.map((pkg) =>
+      Object.freeze({
+        ...pkg,
+        hasDiscount: pkg.bonus > 0,
+        ...(offers.label ? { bonusLabel: offers.label } : {}),
+      })
+    )
+  );
+}
+
+/** The same pack at the same price, now paying more. Never a reason to stop a purchase. */
+export function betterDiamondStorefrontOffer(shown, current) {
+  return (
+    Boolean(shown && current) &&
+    current.bonus > shown.bonus &&
+    sameDiamondStorefrontOffer({ ...shown, bonus: current.bonus }, current)
+  );
 }
 
 export function sameDiamondStorefrontOffer(left, right) {

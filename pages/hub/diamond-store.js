@@ -59,6 +59,7 @@ import {
 import {
   DIAMOND_STOREFRONT_FALLBACK_PACKAGES,
   loadDiamondStorefrontPackages,
+  betterDiamondStorefrontOffer,
   sameDiamondStorefrontOffer,
 } from '../../src/lib/store/diamondStorefrontCatalog.mjs';
 import { leaveForCheckout } from '../../src/lib/store/leaveForCheckout.mjs';
@@ -1946,11 +1947,22 @@ export default function DiamondStorePage({
   }, [committedStoreAccountId, refreshStoreProfile]);
 
   const refreshDiamondPackageCatalog = useCallback(async ({ signal } = {}) => {
+    // Signed in, the server answers with this account's own pack bonus. An
+    // unreadable session is the visitor's catalog, never a failed one.
+    const viewer = committedStoreAccountId
+      ? await getVerifiedCheckoutAuthorization(committedStoreAccountId, { signal }).catch((error) => {
+          if (error?.name === 'AbortError') throw error;
+          return null;
+        })
+      : null;
     const response = await boundedCommerceFetch(
       '/api/club-arena/store-catalog?strict=true',
       {
         method: 'GET',
-        headers: { Accept: 'application/json' },
+        headers: {
+          Accept: 'application/json',
+          ...(viewer ? { Authorization: `Bearer ${viewer.accessToken}` } : {}),
+        },
         cache: 'no-store',
         signal,
       },
@@ -1980,7 +1992,7 @@ export default function DiamondStorePage({
     setDiamondPackages(packages);
     setDiamondCatalogState('database');
     return packages;
-  }, []);
+  }, [committedStoreAccountId]);
 
   useEffect(() => {
     if (activeTab !== 'diamonds') return undefined;
@@ -2023,7 +2035,10 @@ export default function DiamondStorePage({
       const currentPackages = await refreshDiamondPackageCatalog({ signal: controller.signal });
       if (!attemptIsCurrent()) return;
       const currentPackage = currentPackages.find((entry) => entry.id === pkg.id);
-      if (!sameDiamondStorefrontOffer(pkg, currentPackage)) {
+      if (
+        !sameDiamondStorefrontOffer(pkg, currentPackage) &&
+        !betterDiamondStorefrontOffer(pkg, currentPackage)
+      ) {
         showStoreToast(
           'error',
           'Package Details Changed. Review The Current Offer Before Purchasing.'
