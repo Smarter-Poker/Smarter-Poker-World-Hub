@@ -5,6 +5,7 @@
  */
 
 import { diamondsFromUsd } from '../money.mjs';
+import { idBatches } from '../../inBatches.mjs';
 import { dedupeKey, dedupeOffersByHighestPayout, estimateMinutes, isolateProvider } from '../adapters/contract.mjs';
 import { assignOfferCategory, FEATURED_SURVEY_ID, microTaskArtSrc } from './art.mjs';
 import { fetchProviderCatalog } from './fetchCatalog.mjs';
@@ -259,10 +260,13 @@ export async function runMicroTaskSync({
     .filter((row) => !keptIds.has(row.id) && !failedProviders.has(row.provider) && row.provider !== 'smarter')
     .map((row) => row.id);
   if (expireIds.length) {
-    await supabase
-      .from('micro_task_offers')
-      .update({ status: 'expired', featured: false, updated_at: nowIso })
-      .in('id', expireIds);
+    for (const batch of idBatches(expireIds)) {
+      const { error } = await supabase
+        .from('micro_task_offers')
+        .update({ status: 'expired', featured: false, updated_at: nowIso })
+        .in('id', batch);
+      if (error) throw new Error(error.message);
+    }
   }
 
   for (const report of providerReports) {
