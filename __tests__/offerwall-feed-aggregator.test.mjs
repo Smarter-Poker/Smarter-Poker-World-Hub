@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import {
   OFFERWALL_ADAPTERS,
+  adapterSearchDirs,
   ensureOfferwallAdaptersLoaded,
   getOfferwallAdapter,
   isAdapterModuleFile,
@@ -64,6 +65,25 @@ function restoreAdapters(saved) {
   resetOfferwallAdapterLoadForTests();
   clearOfferFeedCache();
 }
+
+test('adapter search includes the traced source folder, not only the bundled chunk dir', () => {
+  const dirs = adapterSearchDirs();
+  assert.equal(dirs.some((dir) => dir.endsWith('src/lib/offerwall/adapters')), true);
+  assert.equal(dirs.includes('/var/task/src/lib/offerwall/adapters'), true);
+});
+
+test('bundled adapters register even when the compiled chunk directory has no adapter files', async () => {
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
+  await ensureOfferwallAdaptersLoaded();
+  assert.equal(getOfferwallAdapter('offerwallgg')?.id, 'offerwallgg');
+  assert.equal(getOfferwallAdapter('ogads')?.id, 'ogads');
+  assert.equal(getOfferwallAdapter('admantum')?.id, 'admantum');
+  assert.equal(getOfferwallAdapter('offery')?.id, 'offery');
+  assert.equal(getOfferwallAdapter('rewardtym')?.id, 'rewardtym');
+  restoreAdapters(saved);
+});
 
 test('the adapter loader never imports README.md or other non-adapter files', async () => {
   const source = readFileSync(new URL('../src/lib/offerwall/adapters/index.mjs', import.meta.url), 'utf8');
@@ -430,7 +450,8 @@ test('RapidoReach stays off the feed unless RAPIDOREACH_ENABLED is on', async ()
     })],
   }));
   // adapter() only lists one env name; RapidoReach also needs the hide flag.
-  OFFERWALL_ADAPTERS[0].requiredEnv = ['RAPIDOREACH_APP_ID', 'RAPIDOREACH_APP_KEY', 'RAPIDOREACH_SECRET'];
+  const rapid = OFFERWALL_ADAPTERS.find((item) => item.id === 'rapidoreach');
+  rapid.requiredEnv = ['RAPIDOREACH_APP_ID', 'RAPIDOREACH_APP_KEY', 'RAPIDOREACH_SECRET'];
 
   const keys = {
     RAPIDOREACH_APP_ID: 'app',

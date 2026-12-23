@@ -151,6 +151,7 @@ export async function installPersonalAssistantFixtures(page: Page, context: Brow
       messengerUnread: { total: 0, social: 0, clubs: {}, noticeBoard: {} },
     });
     if (path === '/api/vip/check-status') return json(route, { success: true, isVip: true });
+    if (path === '/api/gates/feature-access') return json(route, { status: 'granted', hasAccess: true, isVip: true, reason: 'vip', expiresAt: null, diamonds: 0 });
     if (path === '/api/auth/ensure-profile') return json(route, { success: true, profile: { id: OWNER }, isNewUser: false, welcomePackageGranted: false });
     if (path === '/api/training/audit-hand-history') {
       if (route.request().method() !== 'POST') {

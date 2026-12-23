@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { buildSignupUrl, openQuickSignup } from './SmarterQuickSignupSheet';
+import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import styles from './SmarterSeoKit.module.css';
 import { useRoomLabel } from '../../lib/venueStatsContext.mjs';
 
@@ -88,6 +89,10 @@ export default function SmarterConversionCta({
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     if (!String(resolvedPrimaryHref).startsWith('/auth/signup')) return;
     e.preventDefault();
+    trackSeoFunnelEvent('seo_conversion_cta_click', {
+      context,
+      path: resolvedPath,
+    });
     openQuickSignup({
       unlockKey: context,
       eyebrow,
