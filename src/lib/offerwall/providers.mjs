@@ -33,6 +33,7 @@ import {
 import { currencyDisagreesWithUsd, diamondsFromProviderCurrency, diamondsFromUsd, readShare } from './money.mjs';
 import { ogadsTransactionId } from './ogads.mjs';
 import { parseOfferyPostback } from './adapters/offery.mjs';
+import { isScreenoutSignal, readListedDiamonds } from './screenout.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -103,21 +104,20 @@ export const OFFERWALL_PROVIDERS = [
     parse({ query, env, requestUrl }) {
       const type = q(query, 'type').toUpperCase();
       const reversal = type === 'RECONCILIATION';
-      const screenout = type === 'SCREENOUT';
+      const screenout = type === 'SCREENOUT' || isScreenoutSignal(type);
       const share = readShare(env, 'bitlabs');
-      const diamonds = screenout && num(q(query, 'val', 'raw')) === 0
-        ? 0
-        : creditFromUsdOrCurrency({
-            usd: q(query, 'raw'),
-            currency: q(query, 'val'),
-            share,
-          });
+      const diamonds = creditFromUsdOrCurrency({
+        usd: q(query, 'raw'),
+        currency: q(query, 'val'),
+        share,
+      });
       return {
         userId: q(query, 'uid'),
         transactionId: q(query, 'tx'),
         referenceId: q(query, 'ref'),
-        kind: reversal ? 'reversal' : screenout && diamonds === 0 ? 'screenout' : 'credit',
+        kind: reversal ? 'reversal' : screenout ? 'screenout' : 'credit',
         diamonds: reversal ? -Math.abs(diamonds || 0) : diamonds,
+        listedDiamonds: readListedDiamonds(query, share),
         payoutUsd: num(q(query, 'raw')),
         test: false,
         fraudFlags: reconcileFlags(flagFraud(query, ['reason']), q(query, 'raw'), q(query, 'val'), share),
@@ -178,6 +178,9 @@ export const OFFERWALL_PROVIDERS = [
     parse({ query, env }) {
       const status = q(query, 'status');
       const reversal = status === '2';
+      // Public CPX docs list status 1 completed and 2 canceled. If a live
+      // callback also carries a screen-out type or status, treat it as one.
+      const screenout = !reversal && (isScreenoutSignal(status) || isScreenoutSignal(q(query, 'type')));
       const share = readShare(env, 'cpx');
       const diamonds = creditFromUsdOrCurrency({
         usd: q(query, 'amount_usd'),
@@ -189,8 +192,9 @@ export const OFFERWALL_PROVIDERS = [
         userId: q(query, 'user_id'),
         transactionId: q(query, 'trans_id'),
         referenceId: q(query, 'trans_id'),
-        kind: reversal ? 'reversal' : 'credit',
+        kind: reversal ? 'reversal' : screenout ? 'screenout' : 'credit',
         diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        listedDiamonds: readListedDiamonds(query, share),
         payoutUsd: num(q(query, 'amount_usd')),
         test: false,
         fraudFlags: reconcileFlags([], q(query, 'amount_usd'), q(query, 'amount_local'), share),
@@ -213,6 +217,11 @@ export const OFFERWALL_PROVIDERS = [
     parse({ query, env, requestUrl }) {
       const debug = q(query, 'debug') === 'true';
       const reversal = q(query, 'reversal') === 'true' || num(q(query, 'currency', 'reward')) < 0;
+      const screenout = !reversal && (
+        isScreenoutSignal(q(query, 'status', 'type'))
+        || q(query, 'screenout') === 'true'
+        || q(query, 'disqualified') === 'true'
+      );
       const share = readShare(env, 'theoremreach');
       const diamonds = creditFromUsdOrCurrency({
         usd: q(query, 'currency', 'reward_amount_in_dollars'),
@@ -223,8 +232,9 @@ export const OFFERWALL_PROVIDERS = [
         userId: q(query, 'user_id'),
         transactionId: q(query, 'tx_id', 'transaction_id'),
         referenceId: q(query, 'tx_id', 'transaction_id'),
-        kind: reversal ? 'reversal' : 'credit',
+        kind: reversal ? 'reversal' : screenout ? 'screenout' : 'credit',
         diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        listedDiamonds: readListedDiamonds(query, share),
         payoutUsd: num(q(query, 'currency', 'reward_amount_in_dollars')),
         test: debug,
         fraudFlags: reconcileFlags([], q(query, 'currency', 'reward_amount_in_dollars'), q(query, 'reward'), share),
@@ -340,6 +350,9 @@ export const OFFERWALL_PROVIDERS = [
       const status = q(fields, 'status').toLowerCase();
       const reversal = status === 'reversed';
       const credit = status === 'credited';
+      // Documented statuses are credited and reversed. If a live callback
+      // reports screen-out, disqualification, or terminate, handle it.
+      const screenout = !reversal && !credit && isScreenoutSignal(status);
       const share = readShare(env, 'offerwallgg');
       const diamonds = diamondsFromProviderCurrency(amount, share);
       const expected = offerwallGgSignature({
@@ -353,8 +366,9 @@ export const OFFERWALL_PROVIDERS = [
         userId,
         transactionId,
         referenceId: transactionId,
-        kind: reversal ? 'reversal' : credit ? 'credit' : 'pending',
-        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
+        kind: reversal ? 'reversal' : credit ? 'credit' : screenout ? 'screenout' : 'pending',
+        diamonds: reversal ? -Math.abs(diamonds) : (credit || screenout) ? Math.max(0, diamonds) : 0,
+        listedDiamonds: readListedDiamonds(fields, share),
         payoutUsd: num(q(fields, 'payoutUsd')) || num(amount) / 100,
         test: q(fields, 'test') === '1',
         fraudFlags: [],
@@ -550,8 +564,9 @@ export const OFFERWALL_PROVIDERS = [
         userId: panelistId,
         transactionId: rewardId,
         referenceId: rewardId,
-        kind: reversal ? 'reversal' : rewardType === 'survey_disqualified' && diamonds === 0 ? 'screenout' : 'credit',
+        kind: reversal ? 'reversal' : rewardType === 'survey_disqualified' || isScreenoutSignal(rewardType) ? 'screenout' : 'credit',
         diamonds: reversal ? -Math.abs(diamonds) : diamonds,
+        listedDiamonds: readListedDiamonds(payload, share),
         payoutUsd: num(payload.RevenueAmount),
         test: payload.IsTest === true || payload.IsTest === 'true',
         fraudFlags: reconcileFlags([], payload.RevenueAmount, payload.Reward, share),
@@ -710,7 +725,8 @@ export const OFFERWALL_PROVIDERS = [
         transactionId,
         referenceId: transactionId,
         kind: reversal ? 'reversal' : credit ? 'credit' : screenout ? 'screenout' : 'pending',
-        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
+        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : screenout ? Math.max(0, diamonds) : 0,
+        listedDiamonds: readListedDiamonds(query, share),
         payoutUsd: num(q(query, 'amt')),
         test,
         fraudFlags: reconcileFlags([], q(query, 'amt'), q(query, 'currencyAmt'), share),
@@ -738,12 +754,16 @@ export const OFFERWALL_PROVIDERS = [
       const diamonds = diamondsFromUsd(publisherUsd, share);
       const reversal = status === 'reversed';
       const credit = status === 'approved';
+      const screenout = !reversal && !credit && (
+        isScreenoutSignal(status) || isScreenoutSignal(fields.reason_code) || isScreenoutSignal(fields.event_name)
+      );
       return {
         userId: String(fields.user_id ?? ''),
         transactionId: String(fields.conversion_id ?? ''),
         referenceId: String(fields.conversion_id ?? ''),
-        kind: reversal ? 'reversal' : credit ? 'credit' : 'pending',
-        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
+        kind: reversal ? 'reversal' : credit ? 'credit' : screenout ? 'screenout' : 'pending',
+        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : screenout ? Math.max(0, diamonds) : 0,
+        listedDiamonds: readListedDiamonds(fields, share),
         payoutUsd: num(publisherUsd),
         test: false,
         fraudFlags: reconcileFlags([], publisherUsd, fields.payout_amount, share),
@@ -774,14 +794,16 @@ export const OFFERWALL_PROVIDERS = [
       const diamonds = creditFromUsdOrCurrency({ usd: payout, currency: amount, share });
       const reversal = String(fields.status ?? '') === '0';
       const credit = String(fields.status ?? '') === '1';
+      const screenout = !reversal && !credit && isScreenoutSignal(fields.status);
       return {
         userId,
         transactionId: String(fields.transaction_id ?? ''),
         // A reversal carries a new transaction id. The ledger finds the earlier
         // credit for this user and offer when that original id is absent.
         referenceId: String(fields.transaction_id ?? ''),
-        kind: reversal ? 'reversal' : credit ? 'credit' : 'pending',
-        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : 0,
+        kind: reversal ? 'reversal' : credit ? 'credit' : screenout ? 'screenout' : 'pending',
+        diamonds: reversal ? -Math.abs(diamonds) : credit ? diamonds : screenout ? Math.max(0, diamonds) : 0,
+        listedDiamonds: readListedDiamonds(fields, share),
         payoutUsd: num(payout),
         test: false,
         fraudFlags: reconcileFlags([], payout, amount, share),

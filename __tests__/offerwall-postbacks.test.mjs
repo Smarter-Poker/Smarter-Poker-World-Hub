@@ -855,7 +855,9 @@ test('Offery verifies the documented MD5 postback, answers ok, and credits payou
   });
   assert.equal(screenout.verified, true);
   assert.equal(screenout.kind, 'screenout');
-  assert.equal(screenout.diamonds, 40);
+  assert.equal(screenout.diamonds, 0);
+  assert.equal(screenout.listedDiamonds, 80);
+  assert.equal(screenout.payoutUsd, 0);
 
   const bad = provider.parse({
     body: {

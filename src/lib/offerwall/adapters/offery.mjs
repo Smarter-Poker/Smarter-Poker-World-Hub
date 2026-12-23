@@ -376,7 +376,9 @@ export function parseOfferyPostback({ query, body, env } = {}) {
   let diamonds = 0;
   if (screenout) {
     kind = 'screenout';
-    diamonds = Math.floor(listed * SCREENOUT_SHARE);
+    // Settlement awards 50% of listedDiamonds. A non-zero payoutUsd would be
+    // treated as a provider screen-out payment and could double the credit.
+    diamonds = 0;
   } else if (reversal) {
     kind = 'reversal';
     diamonds = -Math.abs(listed);
@@ -391,7 +393,7 @@ export function parseOfferyPostback({ query, body, env } = {}) {
     kind,
     diamonds,
     listedDiamonds: listed,
-    payoutUsd: Number(field(fields, 'payout')) || 0,
+    payoutUsd: screenout ? 0 : (Number(field(fields, 'payout')) || 0),
     test,
     fraudFlags: [],
     verified: verified && kind !== 'pending',
@@ -456,7 +458,9 @@ const offeryAdapter = {
       status: event.test ? 'test' : event.kind,
       userId: event.userId,
       transactionId: event.transactionId,
-      diamonds: event.diamonds,
+      diamonds: event.kind === 'screenout'
+        ? Math.floor((event.listedDiamonds || 0) * SCREENOUT_SHARE)
+        : event.diamonds,
     };
   },
 

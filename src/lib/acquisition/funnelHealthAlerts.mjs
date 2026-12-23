@@ -1,0 +1,55 @@
+/**
+ * Signup funnel problems, recorded in the production alert store.
+ *
+ * Until 2026-12-22 the hourly funnel check wrote these to the owner's personal
+ * inbox and phone and never to the store, so nobody who fixes alerts saw them.
+ * Whether an alert also reaches the owner is decided by the store's own owner
+ * route, never here.
+ *
+ * Imported by the cron route only: ticketQueueReconcile.mjs is also imported by
+ * an admin page, and the store writer needs node:crypto.
+ */
+import { recordOperationalAlerts } from '../operationalAlerts.mjs';
+
+export const FUNNEL_HEALTH_SOURCE = 'worldhub.signup-funnel-health';
+const ALERTNAME = 'SignupFunnelHealth';
+
+/**
+ * One firing event per new problem, one resolved event per open alert whose
+ * problem has ended. A problem that could not be checked is never resolved. Pure.
+ */
+export function funnelHealthEvents(health, openRows, nowMs) {
+  const issues = health?.issues || [];
+  const unread = new Set(health?.unreadCodes || []);
+  const open = new Set(openRows.map((r) => r.payload?.subject));
+  const now = new Set(issues.map((i) => i.code));
+  // At most one a day for one problem, also if somebody closes it while it still fails.
+  const day = new Date(nowMs).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  const firing = issues.filter((i) => !open.has(i.code)).map((i) => ({
+    source: FUNNEL_HEALTH_SOURCE, event_key: `${ALERTNAME}:${i.code}:${day}`, alertname: ALERTNAME,
+    status: 'firing', severity: i.severity || 'warning',
+    payload: { subject: i.code, summary: i.message, detail: health.metrics || null },
+  }));
+  const ended = openRows
+    .filter((r) => !now.has(r.payload?.subject) && !unread.has(r.payload?.subject))
+    .map((r) => ({
+      source: FUNNEL_HEALTH_SOURCE, event_key: `${ALERTNAME}:resolved:${r.id}`, alertname: ALERTNAME,
+      status: 'resolved', severity: 'info',
+      payload: {
+        subject: r.payload?.subject, resolves_event_ids: [r.id], resolved_at: new Date(nowMs).toISOString(),
+        summary: `${r.payload?.subject} is no longer reported`,
+      },
+    }));
+  return [...firing, ...ended];
+}
+
+/** Throws when the store cannot be read or written; the next hourly run tries again. */
+export async function recordFunnelHealth(sb, health, { nowMs = Date.now(), record = recordOperationalAlerts } = {}) {
+  const { data: openRows, error } = await sb.from('operational_alert_events')
+    .select('id,payload').eq('source', FUNNEL_HEALTH_SOURCE).eq('status', 'firing')
+    .in('investigation_status', ['new', 'investigating']).limit(200);
+  if (error) throw new Error(`open funnel alerts: ${error.message}`);
+  const events = funnelHealthEvents(health, openRows || [], nowMs);
+  if (events.length) await record(events);
+  return events.length;
+}
