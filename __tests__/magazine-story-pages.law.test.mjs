@@ -57,6 +57,7 @@ import {
     storyFlipbookPath,
     storyPages,
     storyPath,
+    storyShareCardUrl,
     storyTitleCandidates,
     storyUrl,
     withFrozenStorySlugs,
@@ -293,6 +294,11 @@ test('STORY 2a: each story has its own canonical, Article structured data with t
     assert.notEqual(storyDescription(m, first), storyDescription(m, cover));
     assert.ok(storyDescription(m, cover).length <= 158);
     assert.equal(storyFlipbookPath('2026-11', cover), '/hub/magazine/2026-11?page=8');
+    const card = new URL(storyShareCardUrl(m, cover));
+    assert.equal(card.origin + card.pathname, 'https://smarter.poker/api/og/magazine-card', 'shares as the 1200x630 magazine card');
+    assert.equal(card.searchParams.get('page'), '8');
+    assert.equal(card.searchParams.get('headline'), 'Cover Story: Cherokee Closes The 2026 Circuit');
+    assert.ok(fs.existsSync(path.join(ROOT, 'pages/api/og/magazine-card.js')));
 });
 
 test('STORY 2b: the story page sets its own title, description, canonical, Open Graph tags and JSON-LD', () => {
@@ -304,6 +310,10 @@ test('STORY 2b: the story page sets its own title, description, canonical, Open 
         assert.ok(src.includes(`property="${prop}"`), prop);
     }
     assert.match(src, /property="og:type" content="article"/);
+    assert.match(src, /property="og:image" content=\{shareCardUrl\}/);
+    assert.match(src, /property="og:image:width" content="1200"/);
+    assert.match(src, /property="og:image:height" content="630"/);
+    assert.match(src, /name="twitter:image" content=\{shareCardUrl\}/);
     assert.match(src, /<meta name="description" content=\{description\} \/>/);
     assert.match(src, /type="application\/ld\+json"/);
     assert.match(src, /JSON\.stringify\(jsonLd\)\.replace\(\/<\/g, '\\\\u003c'\)/, 'JSON-LD is escaped');
