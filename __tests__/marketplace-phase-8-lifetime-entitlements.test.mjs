@@ -81,7 +81,8 @@ test('Lifetime copy is title cased and keeps ordinary eligibility distinct from 
   }
   assert.match(catalog, /The Tournament Buy-In Still Applies Normally/);
   assert.match(catalog, /plans: \['month', 'year'\]/);
-  assert.match(catalog, /Stack Display In Big Blinds, Free Every Session/);
+  // Every player has these three, so VIP is not sold on them (owner, 2026-12-23).
+  assert.doesNotMatch(catalog, /title: '[^']*(?:Stack Display|Offline Protection|Auto Time Bank)/);
   assert.doesNotMatch(lifetimeBenefits, /Stack Display|Offline Protection|Automatic Time Bank/);
 });
 

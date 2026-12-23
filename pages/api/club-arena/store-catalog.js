@@ -77,7 +77,7 @@ const VIP_PLANS = [
       'All VIP Features, All Month',
       'Daily Diamond Bonuses',
       '20 Promo Chips And 500 Diamonds Every Paid Renewal',
-      'Time Bank, Offline Protection, Throwables',
+      'Rabbit Hunts, Time Banks, Throwables',
       'VIP Badge Across Smarter.Poker',
     ],
     featured: true,

@@ -551,26 +551,6 @@ export const VIP_BENEFITS = [
     plans: ['month', 'year'],
   },
   {
-    title: 'Unlimited Offline Protection During Hands',
-    description:
-      'Your Hand Is Protected Every Time You Disconnect. Free Accounts Get Exactly One Per Session',
-    value: 'Unlimited',
-    category: 'Club Arena',
-  },
-  {
-    title: 'Auto Time Bank Activation, Free Every Time',
-    description:
-      'Your Time Bank Fires Automatically The Moment You Need It. Free Accounts Pay 5 Diamonds Per Activation',
-    value: 'No Diamond Cost',
-    category: 'Club Arena',
-  },
-  {
-    title: 'Stack Display In Big Blinds, Free Every Session',
-    description: 'Display Every Stack In Big Blinds Without The Standard 5-Diamond Session Charge',
-    value: 'No Diamond Cost',
-    category: 'Club Arena',
-  },
-  {
     title: `${VIP_MONTHLY_ALLOWANCES.timeBanks} Free Time Banks Every Month`,
     description: `Each Time Bank Adds ${VIP_MONTHLY_ALLOWANCES.timeBankSecondsPerUse} Seconds To Your Clock, On Top Of The 40 Second Base Bank Every Player Gets`,
     value: `${VIP_MONTHLY_ALLOWANCES.timeBanks}/Mo`,
