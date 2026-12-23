@@ -11,7 +11,27 @@ import { stableOfferwallUserId, visibleOfferwallProviders } from '../../../src/l
 import { readDailyCap } from '../../../src/lib/offerwall/money.mjs';
 import { loadOgadsOffers } from '../../../src/lib/offerwall/ogads.mjs';
 import { SCREENOUT_DISCLOSURE } from '../../../src/lib/offerwall/screenout.mjs';
+import { loadAdmantumOffers } from '../../../src/lib/offerwall/admantumOffers.mjs';
 import { filterOffersByQuality, iframeWallMayBeShown } from '../../../src/lib/offerwall/qualityGate.mjs';
+import {
+  activityForOffer,
+  attachCategoryActivity,
+  loadOfferwallActivity,
+} from '../../../src/lib/offerwall/qualityActivity.mjs';
+
+function qualityOptions(summary, offers, provider) {
+  const withCategories = attachCategoryActivity(summary, offers, provider);
+  const activityById = {};
+  for (const offer of Array.isArray(offers) ? offers : []) {
+    const counts = activityForOffer(withCategories, provider, offer?.id);
+    if (counts) activityById[offer.id] = counts;
+  }
+  return {
+    provider,
+    activityById,
+    categoryActivity: withCategories.byProviderCategory,
+  };
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -32,25 +52,58 @@ export default async function handler(req, res) {
   const stableId = stableOfferwallUserId(userId);
   if (!stableId) return res.status(400).json({ error: 'Account id cannot be used with offerwalls' });
 
+  const activity = await loadOfferwallActivity(supabase);
   const walls = [];
   for (const provider of visibleOfferwallProviders(process.env)) {
     try {
-      if (provider.kind === 'native') {
-        const offers = provider.id === 'ogads'
-          ? await loadOgadsOffers({ req, userId: stableId, env: process.env })
-          : [];
+      if (provider.id === 'ogads') {
+        const offers = await loadOgadsOffers({
+          req,
+          userId: stableId,
+          env: process.env,
+          applyQuality: false,
+        });
         walls.push({
           id: provider.id,
           name: provider.name,
           category: provider.category,
           kind: 'native',
-          offers: filterOffersByQuality(offers).map((offer) => ({ ...offer, disclosure: SCREENOUT_DISCLOSURE })),
+          offers: filterOffersByQuality(offers, qualityOptions(activity, offers, 'ogads')).map((offer) => ({ ...offer, disclosure: SCREENOUT_DISCLOSURE })),
           disclosure: SCREENOUT_DISCLOSURE,
         });
         continue;
       }
-      // Hosted iframes cannot be filtered offer-by-offer. Hide a wall that
-      // cannot enforce the 4-star / 80% conversion floors.
+      if (provider.id === 'admantum') {
+        const loaded = await loadAdmantumOffers({
+          req,
+          userId: stableId,
+          env: process.env,
+          applyQuality: false,
+        });
+        if (loaded.ok) {
+          walls.push({
+            id: provider.id,
+            name: provider.name,
+            category: provider.category,
+            kind: 'native',
+            offers: filterOffersByQuality(loaded.offers, qualityOptions(activity, loaded.offers, 'admantum')).map((offer) => ({ ...offer, disclosure: SCREENOUT_DISCLOSURE })),
+            disclosure: SCREENOUT_DISCLOSURE,
+          });
+          continue;
+        }
+      }
+      if (provider.kind === 'native') {
+        walls.push({
+          id: provider.id,
+          name: provider.name,
+          category: provider.category,
+          kind: 'native',
+          offers: [],
+        });
+        continue;
+      }
+      // Offerwall.GG stays on its iframe. RewardTym stays on its iframe
+      // until a native list API answers. Other unfilterable iframes stay hidden.
       if (!iframeWallMayBeShown(provider)) continue;
       const wallUrl = await provider.buildWallUrl({ userId: stableId, env: process.env });
       if (!wallUrl) {

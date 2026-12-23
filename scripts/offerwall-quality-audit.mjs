@@ -10,7 +10,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { normalizeOgadsOffers, ogadsEndpoint } from '../src/lib/offerwall/ogads.mjs';
+import { normalizeOgadsOffers, ogadsCategory, ogadsEndpoint } from '../src/lib/offerwall/ogads.mjs';
+import { normalizeAdmantumOffers } from '../src/lib/offerwall/admantumOffers.mjs';
 import { OFFERWALL_PROVIDERS, visibleOfferwallProviders } from '../src/lib/offerwall/providers.mjs';
 import {
   evaluateOfferQuality,
@@ -78,6 +79,37 @@ async function fetchOgadsOffers(env, fetchImpl = fetch) {
   }
 }
 
+async function fetchAdmantumOffers(env, fetchImpl = fetch) {
+  if (!envPresent(env, 'ADMANTUM_APP_ID')) {
+    return { ok: false, error: 'admantum_env_missing', offers: [], normalized: [] };
+  }
+  const url = new URL('https://admantum.com/api/v3/offers/');
+  url.searchParams.set('appid', env.ADMANTUM_APP_ID);
+  url.searchParams.set('uid', 'quality-audit');
+  url.searchParams.set('country', 'US');
+  url.searchParams.set('device', 'desktop');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      },
+      signal: controller.signal,
+    });
+    if (!response.ok) return { ok: false, error: `admantum_http_${response.status}`, offers: [], normalized: [] };
+    const payload = await response.json();
+    const rows = Array.isArray(payload?.offers) ? payload.offers : [];
+    return { ok: true, error: null, offers: rows, normalized: normalizeAdmantumOffers(payload, 1) };
+  } catch (error) {
+    return { ok: false, error: error?.name === 'AbortError' ? 'admantum_timeout' : 'admantum_fetch_failed', offers: [], normalized: [] };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function attachOgadsQuality(raw, normalized) {
   const byId = new Map(normalized.map((row) => [String(row.id), row]));
   return raw.map((row) => {
@@ -87,11 +119,12 @@ function attachOgadsQuality(raw, normalized) {
       ...base,
       id: id || base.id,
       name: base.name || row.name_short || row.name,
-      rating: row.rating ?? row.stars ?? row.score,
-      conversion: row.conversion ?? row.conversion_rate ?? row.cr,
+      rating: row.rating ?? row.stars ?? row.star_rating ?? null,
+      conversion: row.conversion ?? row.conversion_rate ?? row.cvr ?? row.cr,
       epc: row.epc,
       payoutUsd: base.payoutUsd,
-      category: row.category || row.ctype,
+      category: ogadsCategory(row),
+      provider: 'ogads',
       loi: row.loi,
       steps: row.steps,
       reversalRate: row.reversal_rate,
@@ -129,7 +162,7 @@ export async function runOfferwallQualityAudit({ env = process.env, fetchImpl = 
   for (const provider of OFFERWALL_PROVIDERS) {
     const configured = provider.requiredEnv.every((name) => envPresent(env, name));
     const shownToday = visible.some((item) => item.id === provider.id);
-    const native = provider.kind === 'native';
+    const native = provider.kind === 'native' || provider.id === 'admantum';
     const iframeAllowed = iframeWallMayBeShown(provider);
     const entry = {
       id: provider.id,
@@ -146,15 +179,25 @@ export async function runOfferwallQualityAudit({ env = process.env, fetchImpl = 
       entry.dashboardNotes.push('RapidoReach stays off unless RAPIDOREACH_ENABLED is on. Leave the flag off.');
     }
 
-    if (!native) {
+    if (provider.id === 'offerwallgg') {
+      entry.shownAfterGate = shownToday;
       entry.dashboardNotes.push(
-        `${provider.name} is an iframe wall. The server cannot drop individual offers, and this provider is not marked as enforcing min rating 4.0 and min conversion 80%. Hide the wall until a native filtered list exists or the dashboard can enforce those floors.`,
+        'Offerwall.GG stays on its iframe. Dashboard category blocks are the gate. Do not hide this wall and do not replace it with a native list unless measured data later says otherwise.',
+      );
+    } else if (provider.id === 'rewardtym') {
+      entry.shownAfterGate = shownToday;
+      entry.dashboardNotes.push(
+        'RewardTym stays on its iframe until a native offers API answers. Apply the same provisional and risky-category rules if a native list becomes available.',
+      );
+    } else if (!native && provider.id !== 'rapidoreach') {
+      entry.dashboardNotes.push(
+        `${provider.name} is an iframe wall that cannot be filtered offer-by-offer. It stays hidden unless it is Offerwall.GG or RewardTym.`,
       );
     }
 
     if (provider.id === 'ogads') {
       entry.dashboardNotes.push(
-        'OGAds Offer API returns payout and EPC. It does not document a star rating. Unrated rows are excluded. Conversion may be taken from EPC / payout when both are present. No dashboard change is applied from this script.',
+        'OGAds exposes conversion (cvr / EPC) and not a star rating. Conversion is enforced at 80% when present. Unrated rows in low-risk categories stay provisional. No dashboard change is applied from this script.',
       );
       if (configured) {
         const fetched = await fetchOgadsOffers(env, fetchImpl);
@@ -167,12 +210,27 @@ export async function runOfferwallQualityAudit({ env = process.env, fetchImpl = 
       }
     }
 
+    if (provider.id === 'admantum' && configured) {
+      entry.dashboardNotes.push(
+        'AdMantum offers API v3 returns category, payout, and EPC. Rating is not documented. A zero EPC is treated as missing conversion, not 0%. Native list replaces the iframe when the API answers.',
+      );
+      const fetched = await fetchAdmantumOffers(env, fetchImpl);
+      entry.fetchOk = fetched.ok;
+      entry.fetchError = fetched.error;
+      if (fetched.ok) entry.offers = summarizeOffers(fetched.normalized);
+    }
+
     providers.push(entry);
   }
 
   return {
     generatedAt: new Date().toISOString(),
-    rules: { minRating: 4, minConversion: 0.8, excludeOnMissingData: true },
+    rules: {
+      minRating: 4,
+      minConversion: 0.8,
+      provisionalWhenRatingAndConversionMissing: true,
+      minActivityStarts: 10,
+    },
     env: envReport(env),
     providers,
   };

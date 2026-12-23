@@ -16,7 +16,16 @@ function stableOfferwallUserId(userId) {
 }
 
 const ICON_BYTES = 48 * 1024;
-const OFFER_LIMIT = 40;
+
+/** OGAds ctype: 1 CPI, 2 CPA, 4 PIN, 8 video. */
+export function ogadsCategory(offer) {
+  const raw = String(offer?.category || offer?.ctype || '').trim();
+  if (raw === '1' || /^cpi$/i.test(raw)) return 'app-installs';
+  if (raw === '2' || /^cpa$/i.test(raw)) return 'signups';
+  if (raw === '4' || /^pin$/i.test(raw)) return 'signups';
+  if (raw === '8' || /^vid(eo)?s?$/i.test(raw)) return 'videos';
+  return raw;
+}
 
 export function ogadsEndpoint(env) {
   const raw = String(env?.OGADS_API_ENDPOINT || '').trim();
@@ -74,17 +83,19 @@ export function normalizeOgadsOffer(offer, share = 1) {
     diamonds,
     picture: String(offer.picture || offer.icon || ''),
     link,
-    rating: offer.rating ?? offer.stars ?? offer.score ?? null,
-    conversion: offer.conversion ?? offer.conversion_rate ?? offer.cr ?? null,
+    rating: offer.rating ?? offer.stars ?? offer.star_rating ?? null,
+    conversion: offer.conversion ?? offer.conversion_rate ?? offer.cvr ?? offer.cr ?? null,
     epc: offer.epc ?? null,
-    category: offer.category || offer.ctype || '',
+    category: ogadsCategory(offer),
+    ctype: offer.ctype ?? offer.category ?? '',
     loi: offer.loi ?? offer.estimated_minutes ?? null,
     steps: offer.steps ?? null,
     reversalRate: offer.reversal_rate ?? offer.reversalRate ?? null,
+    provider: 'ogads',
   };
 }
 
-export function normalizeOgadsOffers(payload, share = 1, { limit = OFFER_LIMIT } = {}) {
+export function normalizeOgadsOffers(payload, share = 1, { limit = Infinity } = {}) {
   const rows = Array.isArray(payload?.offers) ? payload.offers : Array.isArray(payload) ? payload : [];
   const offers = [];
   for (const row of rows) {
@@ -95,8 +106,8 @@ export function normalizeOgadsOffers(payload, share = 1, { limit = OFFER_LIMIT }
   return offers;
 }
 
-export function filterOgadsOffersByQuality(offers) {
-  return filterOffersByQuality(offers).slice(0, OFFER_LIMIT);
+export function filterOgadsOffersByQuality(offers, quality = {}) {
+  return filterOffersByQuality(offers, { provider: 'ogads', ...quality });
 }
 
 async function iconDataUrl(picture) {
@@ -119,7 +130,14 @@ async function iconDataUrl(picture) {
   }
 }
 
-export async function loadOgadsOffers({ req, userId, env = process.env, fetchImpl = fetch }) {
+export async function loadOgadsOffers({
+  req,
+  userId,
+  env = process.env,
+  fetchImpl = fetch,
+  quality = {},
+  applyQuality = true,
+} = {}) {
   const ip = clientIp(req);
   const userAgent = String(req?.headers?.['user-agent'] || '').trim();
   const lang = String(req?.headers?.['accept-language'] || '').split(',')[0].trim();
@@ -140,7 +158,8 @@ export async function loadOgadsOffers({ req, userId, env = process.env, fetchImp
     const payload = await response.json();
     const share = readShare(env, 'ogads');
     // Scan the paid list first, then keep only rows that clear the quality gate.
-    const offers = filterOgadsOffersByQuality(normalizeOgadsOffers(payload, share, { limit: Infinity }));
+    const normalized = normalizeOgadsOffers(payload, share, { limit: Infinity });
+    const offers = applyQuality ? filterOgadsOffersByQuality(normalized, quality) : normalized;
     // Icons are optional. Fetch them together so one slow image cannot hold
     // the whole Earn Diamonds list past the walls request.
     return Promise.all(offers.map(async (offer) => ({

@@ -1,16 +1,23 @@
 /**
  * Earn Diamonds offer quality gate.
  *
- * Owner rules (2026-12-22):
- * - Never offer anything rated under 4 stars.
- * - Only offer things that complete at least 80% of the time.
- * - Missing rating or conversion data is an exclude, not a pass.
- * - Risky rows (unrated, no conversion, high reversal/chargeback,
- *   long multi-step chains with low reported success, sketchy categories)
- *   stay off the list.
+ * Owner rules (2026-12-23), replacing exclude-on-missing-data:
+ * 1. If a provider exposes rating, enforce >= 4.0 stars strictly.
+ *    If a provider exposes conversion, enforce >= 80% strictly.
+ * 2. If rating and conversion are both absent, the offer is provisional
+ *    and may appear only in a low-risk category: games, app installs,
+ *    sign-ups without payment, videos, quizzes, or PTC.
+ * 3. Risky categories stay off every native list: surveys without
+ *    screen-out reporting, credit cards, deposits, free trials,
+ *    gambling, and anything that requires payment.
+ * 4. Our own started / credited / screened_out counts auto-hide an
+ *    offer or a provider+category after 10 starts when measured
+ *    success is under 80%, and hide any offer or category that hits
+ *    a reversal.
  *
- * Native lists and the later unified feed both call these helpers.
- * This file does not own the adapter contract.
+ * Offerwall.GG stays on its hosted iframe. Dashboard category blocks
+ * are the gate for that wall. This file does not own the adapter
+ * contract or settlement.
  */
 
 export const MIN_RATING = 4.0;
@@ -19,10 +26,26 @@ export const MAX_REVERSAL_RATE = 0.10;
 export const MAX_CHARGEBACK_RATE = 0.05;
 export const LONG_CHAIN_STEPS = 3;
 export const LONG_CHAIN_MINUTES = 30;
-export const MIN_ACTIVITY_STARTS = 5;
+export const MIN_ACTIVITY_STARTS = 10;
 export const SCREENOUT_CONSOLATION_SHARE = 0.5;
 
 const SKETCHY_CATEGORY = /\b(adult|xxx|porn|dating|gambling|casino|crypto|bitcoin|sweepstake|nutra|payday|loan|mlm)\b/i;
+const BLOCKED_CATEGORY = /\b(credit\s*cards?|creditcards?|deposits?|free\s*trials?|freetrials?|gambling|casino|sportsbook)\b/i;
+const PAYMENT_REQUIRED = /\b(credit\s*card|deposit|purchase|buy\s+now|subscribe|subscription|paid\s+trial|payment\s+required|requires?\s+payment|enter\s+(your\s+)?card)\b/i;
+const SURVEY_TEXT = /\b(survey|questionnaire|poll)\b/i;
+const LOW_RISK_CATEGORY = /\b(games?|mobilegame|desktopgame|app(?:s|[\s-]?installs?)?|cpi|installs?|sign[\s-]?ups?|signup|cpa|videos?|vid|cpv|quiz(?:zes)?|ptc|paid[\s-]?to[\s-]?click)\b/i;
+
+/** Providers whose postbacks can record a screen-out today. */
+export const PROVIDERS_REPORTING_SCREENOUTS = Object.freeze(['bitlabs', 'inbrain', 'rapidoreach']);
+
+export const LOW_RISK_CATEGORIES = Object.freeze([
+  'games',
+  'app-installs',
+  'signups',
+  'videos',
+  'quizzes',
+  'ptc',
+]);
 
 function firstPresent(offer, keys) {
   if (!offer || typeof offer !== 'object') return undefined;
@@ -49,7 +72,8 @@ function asNumber(value) {
 /** Stars on a 0-5 scale. Values above 5 are treated as 0-10 or 0-100. */
 export function readOfferRating(offer) {
   const raw = asNumber(firstPresent(offer, [
-    'rating', 'stars', 'starRating', 'star_rating', 'score', 'ratingAvg', 'rating_avg',
+    'rating', 'stars', 'starRating', 'star_rating', 'ratingAvg', 'rating_avg',
+    'statistics_rating_avg', 'offer_rating',
   ]));
   if (raw === null) return null;
   if (raw < 0) return null;
@@ -68,7 +92,7 @@ function asRate(value) {
 }
 
 export function readOfferPayoutUsd(offer) {
-  const direct = asNumber(firstPresent(offer, ['payoutUsd', 'payout_usd', 'payout', 'revenue']));
+  const direct = asNumber(firstPresent(offer, ['payoutUsd', 'payout_usd', 'payout', 'offer_payout', 'revenue']));
   if (direct !== null && direct > 0) return direct;
   const diamonds = asNumber(firstPresent(offer, ['diamonds', 'payoutDiamonds']));
   if (diamonds !== null && diamonds > 0) return diamonds / 100;
@@ -76,14 +100,16 @@ export function readOfferPayoutUsd(offer) {
 }
 
 export function readOfferEpc(offer) {
-  const epc = asNumber(firstPresent(offer, ['epc', 'EPC', 'earningsPerClick', 'earnings_per_click']));
-  return epc !== null && epc >= 0 ? epc : null;
+  const epc = asNumber(firstPresent(offer, ['epc', 'EPC', 'offer_epc', 'earningsPerClick', 'earnings_per_click']));
+  // A documented 0 EPC is "no signal yet", not a 0% conversion rate.
+  return epc !== null && epc > 0 ? epc : null;
 }
 
 /**
  * Completion rate in 0-1. Uses a reported conversion field first, then
- * EPC / payout when both are present. Our own started/credited counts
- * replace the provider figure once the sample is large enough.
+ * EPC / payout when both are present and EPC is above zero. Our own
+ * started/credited counts replace the provider figure once the sample
+ * is large enough.
  */
 export function readOfferConversion(offer, activity) {
   const started = asNumber(activity?.started ?? offer?.activityStarted ?? offer?.started);
@@ -115,6 +141,7 @@ export function readOfferSteps(offer) {
   const steps = asNumber(firstPresent(offer, ['steps', 'stepCount', 'step_count', 'events', 'levels']));
   if (steps !== null) return steps;
   if (Array.isArray(offer?.events)) return offer.events.length;
+  if (Array.isArray(offer?.offer_events)) return offer.offer_events.length;
   return null;
 }
 
@@ -129,7 +156,9 @@ export function readChargebackRate(offer) {
 }
 
 function categoryText(offer) {
-  const raw = firstPresent(offer, ['category', 'categories', 'categoryText', 'ctype', 'type']);
+  const raw = firstPresent(offer, [
+    'category', 'categories', 'categoryText', 'ctype', 'type', 'offer_type', 'offer_categories',
+  ]);
   if (Array.isArray(raw)) return raw.join(' ');
   return String(raw || '');
 }
@@ -138,23 +167,70 @@ function titleText(offer) {
   return `${offer?.name || ''} ${offer?.title || ''} ${offer?.description || ''} ${categoryText(offer)}`;
 }
 
+export function normalizeOfferCategory(offer) {
+  const text = `${categoryText(offer)} ${offer?.offer_type || ''}`.toLowerCase();
+  if (/\b(games?|mobilegame|desktopgame)\b/.test(text)) return 'games';
+  if (/\b(app(?:s|[\s-]?installs?)?|cpi|installs?)\b/.test(text)) return 'app-installs';
+  if (/\b(sign[\s-]?ups?|signup|cpa)\b/.test(text)) return 'signups';
+  if (/\b(videos?|vid|cpv)\b/.test(text)) return 'videos';
+  if (/\b(quiz(?:zes)?)\b/.test(text)) return 'quizzes';
+  if (/\b(ptc|paid[\s-]?to[\s-]?click)\b/.test(text)) return 'ptc';
+  if (/\b(surveys?|questionnaire)\b/.test(text)) return 'surveys';
+  return text.trim();
+}
+
+export function isLowRiskCategory(offer) {
+  const normalized = normalizeOfferCategory(offer);
+  if (LOW_RISK_CATEGORIES.includes(normalized)) return true;
+  return LOW_RISK_CATEGORY.test(`${categoryText(offer)} ${normalized}`);
+}
+
+export function requiresPayment(offer) {
+  if (!offer || typeof offer !== 'object') return false;
+  if (offer.requiresPayment === true || offer.paymentRequired === true) return true;
+  const events = Array.isArray(offer.events) ? offer.events : Array.isArray(offer.offer_events) ? offer.offer_events : [];
+  const eventText = events.map((event) => `${event?.event_name || event?.name || ''} ${event?.requirement || ''}`).join(' ');
+  return PAYMENT_REQUIRED.test(`${titleText(offer)} ${eventText}`);
+}
+
+export function isSurveyOffer(offer) {
+  if (!offer || typeof offer !== 'object') return false;
+  if (String(offer.category || '').toLowerCase() === 'surveys') return true;
+  if (String(offer.kind || '').toLowerCase() === 'survey') return true;
+  return SURVEY_TEXT.test(titleText(offer));
+}
+
+export function providerReportsScreenouts(providerId) {
+  return PROVIDERS_REPORTING_SCREENOUTS.includes(String(providerId || '').trim().toLowerCase());
+}
+
+export function activityHidesOffer(activity) {
+  if (!activity || typeof activity !== 'object') return false;
+  const reversals = asNumber(activity.reversals ?? activity.reversal) || 0;
+  if (reversals > 0) return true;
+  const started = asNumber(activity.started) || 0;
+  const credited = asNumber(activity.credited) || 0;
+  if (started >= MIN_ACTIVITY_STARTS && credited / started < MIN_CONVERSION) return true;
+  return false;
+}
+
 /**
- * @returns {{ ok: boolean, reasons: string[], rating: number|null, conversion: number|null }}
+ * @returns {{ ok: boolean, reasons: string[], rating: number|null, conversion: number|null, provisional: boolean }}
  */
 export function evaluateOfferQuality(offer, options = {}) {
   const reasons = [];
   if (!offer || typeof offer !== 'object') {
-    return { ok: false, reasons: ['missing_offer'], rating: null, conversion: null };
+    return { ok: false, reasons: ['missing_offer'], rating: null, conversion: null, provisional: false };
   }
 
   const rating = readOfferRating(offer);
   const conversion = readOfferConversion(offer, options.activity);
+  const ratingExposed = rating !== null;
+  const conversionExposed = conversion !== null;
+  const provisional = !ratingExposed && !conversionExposed;
 
-  if (rating === null) reasons.push('missing_rating');
-  else if (rating < MIN_RATING) reasons.push('rating_below_min');
-
-  if (conversion === null) reasons.push('missing_conversion');
-  else if (conversion < MIN_CONVERSION) reasons.push('conversion_below_min');
+  if (ratingExposed && rating < MIN_RATING) reasons.push('rating_below_min');
+  if (conversionExposed && conversion < MIN_CONVERSION) reasons.push('conversion_below_min');
 
   const reversal = readReversalRate(offer);
   if (reversal !== null && reversal > MAX_REVERSAL_RATE) reasons.push('high_reversal');
@@ -162,21 +238,38 @@ export function evaluateOfferQuality(offer, options = {}) {
   const chargeback = readChargebackRate(offer);
   if (chargeback !== null && chargeback > MAX_CHARGEBACK_RATE) reasons.push('high_chargeback');
 
-  if (SKETCHY_CATEGORY.test(titleText(offer))) reasons.push('sketchy_category');
+  if (SKETCHY_CATEGORY.test(titleText(offer)) || BLOCKED_CATEGORY.test(titleText(offer))) {
+    reasons.push('sketchy_category');
+  }
+
+  if (requiresPayment(offer)) reasons.push('payment_required');
 
   const steps = readOfferSteps(offer);
   const loi = readOfferLoiMinutes(offer);
   const longChain = (steps !== null && steps >= LONG_CHAIN_STEPS)
     || (loi !== null && loi >= LONG_CHAIN_MINUTES);
-  if (longChain && (conversion === null || conversion < MIN_CONVERSION)) {
+  if (longChain && conversionExposed && conversion < MIN_CONVERSION) {
     reasons.push('long_chain_low_success');
   }
+
+  const providerId = offer.provider || options.provider;
+  if (isSurveyOffer(offer) && !providerReportsScreenouts(providerId)) {
+    reasons.push('survey_without_screenout');
+  }
+
+  if (provisional && !isLowRiskCategory(offer)) {
+    reasons.push('provisional_not_low_risk');
+  }
+
+  if (activityHidesOffer(options.activity)) reasons.push('activity_below_min');
+  if (activityHidesOffer(options.categoryActivity)) reasons.push('category_activity_below_min');
 
   return {
     ok: reasons.length === 0,
     reasons,
     rating,
     conversion,
+    provisional,
   };
 }
 
@@ -184,30 +277,55 @@ export function offerPassesQualityGate(offer, options = {}) {
   return evaluateOfferQuality(offer, options).ok;
 }
 
-/** Keep only rows that clear every quality rule. Missing data drops the row. */
+/** Keep every row that clears the current quality rules. There is no volume cap. */
 export function filterOffersByQuality(offers, options = {}) {
   const kept = [];
   for (const offer of Array.isArray(offers) ? offers : []) {
+    const provider = offer?.provider || options.provider;
     const activity = options.activityById?.[offer?.id] || options.activity;
-    if (offerPassesQualityGate(offer, { ...options, activity })) kept.push(offer);
+    const category = normalizeOfferCategory(offer);
+    const categoryActivity = options.categoryActivity?.[`${provider}:${category}`]
+      || options.categoryActivity?.[category]
+      || options.categoryActivity;
+    if (offerPassesQualityGate(offer, { ...options, activity, categoryActivity, provider })) {
+      kept.push(offer);
+    }
   }
   return kept;
 }
 
 /**
  * Hosted iframe walls cannot be filtered offer-by-offer on our server.
- * Until a provider can enforce min rating and min conversion, hide the wall.
+ * Offerwall.GG stays on its iframe with the owner's dashboard category
+ * blocks. RewardTym stays on its iframe until a native list API answers.
+ * AdMantum is served as a native filtered list when the offers API works.
  */
 export function iframeWallMayBeShown(provider) {
   if (!provider || typeof provider !== 'object') return false;
   if (provider.kind === 'native') return true;
+  if (provider.id === 'offerwallgg') return true;
+  if (provider.id === 'rewardtym') return true;
   return provider.enforcesQualityFilters === true;
+}
+
+export function offerwallGgNativeListPlan() {
+  return {
+    provider: 'offerwallgg',
+    offersApi: 'https://offerwall.gg/api/v1/offers',
+    surveysApi: 'https://offerwall.gg/api/v1/surveys',
+    offerFieldsHaveRating: false,
+    offerFieldsHaveConversion: false,
+    postbackReportsScreenout: false,
+    nativeListReady: false,
+    hideKeepDecision: 'keep_iframe',
+  };
 }
 
 export function qualityVisibleProviders(providers) {
   return (Array.isArray(providers) ? providers : []).filter((provider) => {
     if (provider?.id === 'rapidoreach') return false;
     if (provider?.kind === 'native') return true;
+    if (provider?.id === 'admantum') return true;
     return iframeWallMayBeShown(provider);
   });
 }

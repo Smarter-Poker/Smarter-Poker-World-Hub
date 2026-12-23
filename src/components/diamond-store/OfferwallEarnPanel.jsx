@@ -64,6 +64,27 @@ export default function OfferwallEarnPanel() {
   const [frameFailed, setFrameFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
+  async function recordStart(provider, offer) {
+    try {
+      const token = await getFreshAccessToken();
+      if (!token) return;
+      await fetch('/api/offerwall/start', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          provider,
+          offerId: offer?.id || 'wall',
+          title: offer?.name || '',
+        }),
+      });
+    } catch {
+      // Opening the offer still proceeds if the start ping fails.
+    }
+  }
+
   useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -115,6 +136,10 @@ export default function OfferwallEarnPanel() {
           error: '',
         });
         setActiveId(walls[0]?.id || '');
+        const first = walls[0];
+        if (first && first.kind !== 'native' && first.wallUrl) {
+          recordStart(first.id, { id: 'wall', name: first.name });
+        }
       } catch (error) {
         if (!cancelled) {
           const timedOut = error?.name === 'AbortError';
@@ -164,6 +189,7 @@ export default function OfferwallEarnPanel() {
   const offers = Array.isArray(active.offers) ? active.offers : [];
 
   function openNativeOffer(offer) {
+    recordStart(active.id, offer);
     const outbound = offerwallOutboundPath(offer.link);
     if (outbound) {
       window.location.assign(outbound);
@@ -196,6 +222,9 @@ export default function OfferwallEarnPanel() {
               setActiveId(wall.id);
               setOpenOffer(null);
               setFrameFailed(false);
+              if (wall.kind !== 'native' && wall.wallUrl) {
+                recordStart(wall.id, { id: 'wall', name: wall.name });
+              }
             }}
             style={wall.id === active.id ? activeButtonStyle : buttonStyle}
           >
@@ -229,7 +258,7 @@ export default function OfferwallEarnPanel() {
             />
           </div>
         ) : offers.length === 0 ? (
-          <p style={{ color: '#bdd0e2', margin: 0 }}>No OGAds Offers Are Available Right Now.</p>
+          <p style={{ color: '#bdd0e2', margin: 0 }}>No Offers Are Available Right Now.</p>
         ) : (
           <div style={{ display: 'grid', gap: 8 }}>
             {offers.map((offer) => (
