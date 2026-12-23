@@ -27,7 +27,7 @@ test('Lifetime VIP checkout status binds the record to the purchase, owner, and 
 test('expired Lifetime VIP checkout marks only its pending purchase failed and keeps the session reference', async () => {
   const source = await read('pages/api/store/webhooks/stripe.js');
   const helperStart = source.indexOf('async function closeExpiredPendingRow');
-  const handlerStart = source.indexOf('async function handleCheckoutExpired(session)');
+  const handlerStart = source.indexOf('async function handleCheckoutExpired(session');
   const handlerEnd = source.indexOf('function stripeObjectId', handlerStart);
   assert.ok(helperStart > -1 && handlerStart > helperStart && handlerEnd > handlerStart,
     'session-matched expiration helper and handler must exist');

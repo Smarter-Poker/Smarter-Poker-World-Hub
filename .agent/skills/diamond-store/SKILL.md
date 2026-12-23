@@ -188,6 +188,16 @@ export default async function handler(req, res) {
 }
 ```
 
+### A Failed Diamond Purchase Says Why (2026-12-22)
+
+`diamond_purchases.status = 'failed'` always carries `metadata.failure`
+(`category`: `abandoned`, `declined` or `our_error`; `code`; `message`;
+`source`). Build the patch only with `failedPurchasePatch` from
+`src/lib/store/purchaseFailure.mjs`; never write `status: 'failed'` by hand. An
+expired Checkout Session with no payment attempt is `abandoned`, not a broken
+checkout. The database enforces it (`diamond_purchases_failed_has_reason`), and
+`__tests__/a-failed-purchase-says-why.law.test.mjs` pins it.
+
 ## Database Schema
 ```sql
 -- Purchase history
