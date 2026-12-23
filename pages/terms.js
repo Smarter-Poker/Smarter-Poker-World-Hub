@@ -2,7 +2,6 @@ import SEOHead from '../src/components/seo/SEOHead';
 import Link from 'next/link';
 import { useState } from 'react';
 import { hubCollectionSchema } from '../src/lib/seo/hubPageSchema';
-import { AI_OPPONENTS_DISCLOSURE } from '../src/config/aiOpponentsDisclosure.mjs';
 
 // AEO phase 3 (2026-09-17): this page had copy and no structured data.
 const TERMS_SCHEMA = hubCollectionSchema({
@@ -78,7 +77,7 @@ export default function TermsOfService() {
 
                         {/* Footer */}
                         <div style={styles.footer}>
-                            <p style={styles.lastUpdated}>Last Updated: December 18, 2026</p>
+                            <p style={styles.lastUpdated}>Last Updated: December 23, 2026</p>
                             <p style={styles.contact}>
                                 Questions? Contact Us at{' '}
                                 <a href="mailto:support@smarter.poker" style={styles.link}>
@@ -171,10 +170,7 @@ function TermsSection() {
                 Currency Features At Any Time.
             </p>
 
-            <h2 style={styles.heading}>6. AI Opponents</h2>
-            <p style={styles.paragraph}>{AI_OPPONENTS_DISCLOSURE}</p>
-
-            <h2 style={styles.heading}>7. User Conduct</h2>
+            <h2 style={styles.heading}>6. User Conduct</h2>
             <p style={styles.paragraph}>You Agree Not To:</p>
             <ul style={styles.list}>
                 <li>Use The Platform For Any Unlawful Purpose</li>
@@ -185,39 +181,39 @@ function TermsSection() {
                 <li>Manipulate Leaderboards Or Competitive Features</li>
             </ul>
 
-            <h2 style={styles.heading}>8. Intellectual Property</h2>
+            <h2 style={styles.heading}>7. Intellectual Property</h2>
             <p style={styles.paragraph}>
                 All Content, Features, And Functionality Of The Platform Are Owned By Smarter.Poker And Are Protected By
                 Copyright, Trademark, And Other Intellectual Property Laws. You May Not Reproduce, Distribute, Or Create
                 Derivative Works Without Our Express Written Consent.
             </p>
 
-            <h2 style={styles.heading}>9. Termination</h2>
+            <h2 style={styles.heading}>8. Termination</h2>
             <p style={styles.paragraph}>
                 We Reserve The Right To Suspend Or Terminate Your Account At Any Time For Violation Of These Terms Or For
                 Any Other Reason At Our Sole Discretion. Upon Termination, Your Right To Use The Platform Will Immediately
                 Cease, And Any Virtual Currency Or Progress May Be Forfeited.
             </p>
 
-            <h2 style={styles.heading}>10. Disclaimer Of Warranties</h2>
+            <h2 style={styles.heading}>9. Disclaimer Of Warranties</h2>
             <p style={styles.paragraph}>
                 THE PLATFORM IS PROVIDED "AS IS" WITHOUT WARRANTIES OF ANY KIND. WE DO NOT GUARANTEE THAT USING OUR
                 TRAINING WILL RESULT IN IMPROVED POKER PERFORMANCE OR FINANCIAL GAIN.
             </p>
 
-            <h2 style={styles.heading}>11. Limitation Of Liability</h2>
+            <h2 style={styles.heading}>10. Limitation Of Liability</h2>
             <p style={styles.paragraph}>
                 IN NO EVENT SHALL SMARTER.POKER BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR
                 PUNITIVE DAMAGES ARISING OUT OF YOUR USE OF THE PLATFORM.
             </p>
 
-            <h2 style={styles.heading}>12. Governing Law</h2>
+            <h2 style={styles.heading}>11. Governing Law</h2>
             <p style={styles.paragraph}>
                 These Terms Shall Be Governed By And Construed In Accordance With The Laws Of The State Of Illinois,
                 Without Regard To Conflict Of Law Principles.
             </p>
 
-            <h2 style={styles.heading}>13. Changes To Terms</h2>
+            <h2 style={styles.heading}>12. Changes To Terms</h2>
             <p style={styles.paragraph}>
                 We Reserve The Right To Modify These Terms At Any Time. We Will Notify You Of Any Material Changes Via
                 Email Or Through The Platform. Your Continued Use Of The Platform After Such Modifications Constitutes

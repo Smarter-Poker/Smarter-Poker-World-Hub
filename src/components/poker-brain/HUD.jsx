@@ -2004,11 +2004,7 @@ const PokerBrainHUD = ({ preAcquiredStream = null, initialMode = 'screen', initi
         >
           <div className="flex items-center gap-2 mb-0.5">
             <span className="text-[10px] text-white/70 uppercase tracking-widest font-bold">
-              {decision && decision.source === 'horse_brain'
-                ? 'Horse Brain says'
-                : decision && decision.source === 'local_fallback'
-                  ? 'Poker Brain says'
-                  : 'Poker Brain says'}
+              Poker Brain says
             </span>
             {decision && decision.source === 'horse_brain' && (
               <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-cyan-500/30 text-cyan-300 border border-cyan-400/40">

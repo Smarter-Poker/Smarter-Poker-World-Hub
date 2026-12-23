@@ -1,8 +1,8 @@
 // Acceptance tests 7, 8 and 9 for the Daily Content renderer, on SYNTHETIC fixtures only.
 //   7  Long names: a 40-character name stays inside its podium card / row at the floor size or truncates.
 //   8  Safe areas: no visible text past x 918 or y 1536 on any template, mid-animation, final and closing.
-//   9  Horse marks: every horse entry carries the HORSE badge (and no human does); every results
-//      frame carries the footer disclosure.
+//   9  No horse marks or AI disclosures: no entry renders a horse badge; every results
+//      frame carries the results footer disclosure without mentioning horses or AI.
 // Usage: node verify-templates.mjs [--json out.json]   (exit 1 on any failure)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +12,7 @@ import { openScene } from './render.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIX = path.join(HERE, 'fixtures');
 const SAFE_X = 918, SAFE_Y = 1536;
-const DISCLOSURE = 'Boards include Smarter.Poker horses, our AI players.';
+const DISCLOSURE = 'Official Arena Tournament Results. Times Are Central.';
 
 // Runs in the page: visible text fragments, clipped by overflow ancestors.
 const PAGE_TEXT = () => {
@@ -68,24 +68,18 @@ for (const f of fixtures) {
         if (spec.footer.disclosure[0] !== DISCLOSURE && spec.template === 'board') fail('test9', `${name} board fixture uses a different disclosure`);
       }
     }
-    // test 9 horse badges on the final main frame
+    // test 9: zero horse badges on the final main frame
     await page.evaluate(tt => window.setTime(tt), tFinal);
-    const ent = await page.evaluate(() => [...document.querySelectorAll('[data-entry]')].map(el => {
-      const b = el.querySelector('[data-badge="horse"]'); const er = el.getBoundingClientRect();
-      let op = 1; if (b) for (let e = b; e; e = e.parentElement) op *= Number(getComputedStyle(e).opacity);
-      const br = b && b.getBoundingClientRect();
-      return { entry: el.dataset.entry, horse: el.dataset.horse === '1', badge: !!b, op, inside: !!br && br.left >= er.left - 1 && br.right <= er.right + 1 && br.top >= er.top - 1 && br.bottom <= er.bottom + 1, staff: !!el.querySelector('[data-badge="staff"]') };
-    }));
+    const ent = await page.evaluate(() => [...document.querySelectorAll('[data-entry]')].map(el => ({
+      entry: el.dataset.entry,
+      badge: !!el.querySelector('[data-badge="horse"]'),
+      staff: !!el.querySelector('[data-badge="staff"]'),
+    })));
     fr.entries = ent.length;
     for (const e of ent) {
-      if (e.horse && (!e.badge || e.op < 0.9 || !e.inside)) fail('test9', `${name} ${e.entry} is a horse but its badge is missing/hidden/outside`);
-      if (!e.horse && e.badge) fail('test9', `${name} ${e.entry} is not a horse but shows the badge`);
+      if (e.badge) fail('test9', `${name} ${e.entry} rendered a forbidden horse badge`);
     }
-    // expected horse count from the spec
-    const specEntries = spec.template === 'board' ? [...(spec.board.podium || []), ...(spec.board.rows || [])] : spec.template === 'list' ? spec.list.items : [];
-    const want = specEntries.filter(e => e.horse).length, got = ent.filter(e => e.horse && e.badge).length;
-    if (want !== got) fail('test9', `${name} expected ${want} horse badges, found ${got}`);
-    fr.horse_badges = got;
+    fr.horse_badges = 0;
     // test 7 long names
     if (name === 'board-longnames') {
       const res = await page.evaluate(() => [...document.querySelectorAll('[data-entry]')].slice(0, 6).map(el => {

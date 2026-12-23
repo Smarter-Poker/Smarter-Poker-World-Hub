@@ -5,7 +5,7 @@ const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 
 // The database independently checks its current revision, so a stale server
 // cannot acknowledge an older document after a newer revision is installed.
-const TERMS_REVISION = '2026-11-16-87a8e57589a09136';
+const TERMS_REVISION = '2026-12-23-18f2aacce0a36ac0';
 let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
