@@ -55,6 +55,7 @@ export default function TournamentStyleOfferCard({
           />
           <span
             className={styles.ratingBadge}
+            role="img"
             aria-label={`Rated ${ratingValue} Out Of 5 From ${ratingCount} Player Ratings`}
           >
             <span className={styles.ratingStar} aria-hidden="true">★</span>
