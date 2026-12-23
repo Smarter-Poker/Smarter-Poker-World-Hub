@@ -1382,12 +1382,22 @@ async function refundDeniedVipSubscription(subscriptionId, paymentContext, {
 }
 
 async function cancelDeniedVipSubscription(subscriptionId) {
-    const canceled = await stripe.subscriptions.cancel(subscriptionId, {
-        invoice_now: false,
-        prorate: false,
-    }, {
-        idempotencyKey: `commerce:vip-overlap-cancel:${subscriptionId}`,
-    });
+    let canceled;
+    try {
+        canceled = await stripe.subscriptions.cancel(subscriptionId, {
+            invoice_now: false,
+            prorate: false,
+        }, {
+            idempotencyKey: `commerce:vip-overlap-cancel:${subscriptionId}`,
+        });
+    } catch (error) {
+        // Stripe sends several events for one purchase at once, and answers
+        // "No such subscription" to a cancel that another of them already made
+        // (2026-12-23, alert 463068: refunded, cancelled, and still paged as an
+        // unconfirmed payment). Only Stripe's own record can say it is done.
+        if (error?.code !== 'resource_missing') throw error;
+        canceled = await stripe.subscriptions.retrieve(subscriptionId);
+    }
     if (canceled?.id !== subscriptionId || canceled?.status !== 'canceled') {
         throw new Error('Stripe did not confirm exact VIP subscription cancellation');
     }
@@ -1407,6 +1417,14 @@ async function compensateDeniedVipSubscription(subscription, paymentContext, {
     await cancelDeniedVipSubscription(subscription.id);
     if (denialReason === 'vip_intro_card_reused' && exactPaymentContext.checkoutSession?.metadata?.checkout_intent_hash) {
         await releaseRefundedIntro(getSupabase(), exactPaymentContext.checkoutSession);
+    }
+    // An earlier attempt may have failed part way and opened an alert. The
+    // refund and the cancellation are both confirmed above, so close it.
+    if (typeof resolvePaidVipWebhookAlerts === 'function') {
+        await resolvePaidVipWebhookAlerts({
+            invoiceId: stripeObjectId(exactPaymentContext.invoice),
+            outcome: 'refunded in full and its subscription cancelled.',
+        });
     }
 }
 

@@ -373,6 +373,7 @@ export async function isVipInvoiceAlreadySettled(supabase, invoiceId) {
 export async function resolvePaidVipWebhookAlerts({
   invoiceId = null,
   eventId = null,
+  outcome = 'membership and reward receipts verified settled.',
   findOpen = openFiringAlertIds,
   record = recordOperationalAlerts,
   nowMs = Date.now(),
@@ -429,7 +430,7 @@ export async function resolvePaidVipWebhookAlerts({
           resolves: firingKey,
           resolves_event_ids: openIds,
           resolved_at: new Date(nowMs).toISOString(),
-          summary: `VIP payment ${paymentKey} membership and reward receipts verified settled.`,
+          summary: `VIP payment ${paymentKey} ${outcome}`,
         },
       },
     ]);

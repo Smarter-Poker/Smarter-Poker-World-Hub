@@ -90,6 +90,8 @@ function harness({
   previousRefunds = [],
   subscriptionStatus = 'active',
   chargeFails = false,
+  cancelError = null,
+  canceledByAnother = false,
   amountPaid = offer === 'comeback' ? 1000 : 100,
 }) {
   const sub = subscription({ userId, offer });
@@ -103,6 +105,7 @@ function harness({
   const rpcCalls = [];
   const mutations = [];
   const reads = [];
+  const resolved = [];
   const session = {
     id: SESSION,
     livemode: false, mode: 'subscription',
@@ -187,6 +190,10 @@ function harness({
       async retrieve(id) { assert.equal(id, SUB); return structuredClone(sub); },
       async cancel(id, params, options) {
         mutations.push({ table: 'stripe', kind: 'cancel', id, params, options });
+        if (cancelError) {
+          if (canceledByAnother) sub.status = 'canceled';
+          throw cancelError;
+        }
         return { id, status: 'canceled' };
       },
     },
@@ -241,6 +248,7 @@ function harness({
     getSupabase,
     vipDiscountedAdmissionDecision,
     releaseRefundedIntro,
+    resolvePaidVipWebhookAlerts: async (args) => { resolved.push({ ...args }); return []; },
     STRIPE_VIP_AUTHORITY: AUTH,
     classifyStripeSubscriptionForVip: (s) => s.authority,
     classifyStripeCheckoutSessionForVip: (c) => (c?.metadata?.type === 'subscription' ? AUTH.VIP : AUTH.UNKNOWN),
@@ -258,7 +266,7 @@ function harness({
     UUID_PATTERN: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
   };
   const run = vm.runInNewContext(`${pipeline}\nhandleStripeSubscriptionEvent`, context);
-  return { run: () => run(SUB), state, rpcCalls, mutations, reads };
+  return { run: () => run(SUB), state, rpcCalls, mutations, reads, resolved };
 }
 
 const stripeMutations = (h) => h.mutations.filter((m) => m.table === 'stripe').map((m) => m.kind);
@@ -320,6 +328,40 @@ test('another account paying $1 with the same card is refunded and ended, never 
   assert.match(refund.options.idempotencyKey, /^commerce:vip-overlap-refund:sub_new:in_first:/);
   assert.equal(h.state.fingerprints[0].first_user_id, USER_A, 'the first account keeps the card');
   assert.equal(h.state.ledger, null);
+});
+
+/* REGRESSION, 2026-12-23 (alert 463068): Stripe sent four events for one refused
+   purchase. One refunded and cancelled it; the others were told "No such
+   subscription" by the cancel, failed, and paged a refunded payment as
+   unconfirmed. */
+const noSuchSubscription = () => Object.assign(
+  new Error(`No such subscription: '${SUB}'`), { code: 'resource_missing', statusCode: 404 }
+);
+const reusedCard = {
+  userId: USER_B,
+  fingerprints: [{ fingerprint: 'fp_card_1', first_user_id: USER_A, first_subscription_id: 'sub_old' }],
+};
+
+test('a refused purchase another event already cancelled is finished, not a failure', async () => {
+  const h = harness({ ...reusedCard, cancelError: noSuchSubscription(), canceledByAnother: true });
+  await h.run();
+  assert.deepEqual(stripeMutations(h), ['refund', 'cancel']);
+  assert.equal(h.mutations.at(-1).kind, 'release');
+  assert.deepEqual(h.resolved, [{
+    invoiceId: INVOICE, outcome: 'refunded in full and its subscription cancelled.',
+  }]);
+});
+
+test('a missing-subscription answer is not believed while Stripe still shows it running', async () => {
+  const h = harness({ ...reusedCard, cancelError: noSuchSubscription() });
+  await assert.rejects(h.run(), /did not confirm exact VIP subscription cancellation/);
+  assert.deepEqual(h.resolved, []);
+});
+
+test('any other cancel failure still fails, so Stripe retries', async () => {
+  const h = harness({ ...reusedCard, cancelError: new Error('Stripe API connection error'), canceledByAnother: true });
+  await assert.rejects(h.run(), /Stripe API connection error/);
+  assert.deepEqual(h.resolved, []);
 });
 
 test('a charge that cannot be fetched throws so Stripe retries; nothing is admitted or denied', async () => {
