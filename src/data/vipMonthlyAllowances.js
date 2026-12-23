@@ -26,3 +26,10 @@ export const VIP_MONTHLY_ALLOWANCES = Object.freeze({
 /** The time bank allowance in seconds, as Club Arena's database meters it. */
 export const VIP_MONTHLY_TIME_BANK_SECONDS =
   VIP_MONTHLY_ALLOWANCES.timeBanks * VIP_MONTHLY_ALLOWANCES.timeBankSecondsPerUse;
+
+/**
+ * The store FAQ's "are there caps?" answer. It is built here, not in the page,
+ * so the page only passes a finished string through: building it at the page's
+ * load time broke every test that evaluates the page with its imports stubbed.
+ */
+export const VIP_MONTHLY_CEILINGS_ANSWER = `Monthly And Yearly VIP Carry Three Honest Monthly Ceilings: ${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Free Rabbit Hunts, ${VIP_MONTHLY_ALLOWANCES.throwables} Free Throwables, And ${VIP_MONTHLY_ALLOWANCES.timeBanks} Free Time Banks. Past Those You Pay The Normal Diamond Price. Lifetime VIP Makes Those Three Digital Gameplay Benefits Unlimited, While Every Time Bank Remains A Standard 20-Second Activation With No More Than Two Per Street.`;

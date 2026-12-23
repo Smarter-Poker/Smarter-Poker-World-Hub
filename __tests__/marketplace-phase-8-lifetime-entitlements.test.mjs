@@ -93,9 +93,12 @@ test('the selected storefront plan controls the rendered benefit contract', () =
   assert.match(store, /Everything Included With \{lifetimeSelected \? 'Lifetime VIP' : 'VIP'\}/);
   assert.equal((store.match(/displayedVipBenefits/g) || []).length, 2);
   assert.doesNotMatch(store, /VIP_BENEFITS\.filter/);
-  assert.match(store, /Monthly And Yearly VIP Carry Three Honest Monthly Ceilings/);
-  assert.match(store, /Lifetime VIP Makes Those Three Digital Gameplay Benefits Unlimited/);
-  assert.match(store, /No More Than Two Per Street/);
+  // The caps answer is built beside the allowances it prints; the page renders it.
+  const allowances = read('src/data/vipMonthlyAllowances.js');
+  assert.match(store, /a: VIP_MONTHLY_CEILINGS_ANSWER,/);
+  assert.match(allowances, /Monthly And Yearly VIP Carry Three Honest Monthly Ceilings/);
+  assert.match(allowances, /Lifetime VIP Makes Those Three Digital Gameplay Benefits Unlimited/);
+  assert.match(allowances, /No More Than Two Per Street/);
 });
 
 test('the comparison subpage uses plan-specific counts and names Lifetime extras', () => {

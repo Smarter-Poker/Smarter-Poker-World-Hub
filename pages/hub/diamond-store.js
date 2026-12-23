@@ -175,7 +175,7 @@ import {
   EGG_CATEGORY_LABELS,
   EASTER_EGG_COUNTS,
 } from '../../src/data/diamondStoreData';
-import { VIP_MONTHLY_ALLOWANCES } from '../../src/data/vipMonthlyAllowances';
+import { VIP_MONTHLY_CEILINGS_ANSWER } from '../../src/data/vipMonthlyAllowances';
 import styles from '../../src/components/diamond-store/diamondStoreStyles';
 import { readOwnProfile } from '../../src/lib/ownProfile';
 
@@ -660,7 +660,7 @@ const VIP_FAQ = [
   },
   {
     q: 'Is Everything Truly Unlimited, Or Are There Caps?',
-    a: `Monthly And Yearly VIP Carry Three Honest Monthly Ceilings: ${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Free Rabbit Hunts, ${VIP_MONTHLY_ALLOWANCES.throwables} Free Throwables, And ${VIP_MONTHLY_ALLOWANCES.timeBanks} Free Time Banks. Past Those You Pay The Normal Diamond Price. Lifetime VIP Makes Those Three Digital Gameplay Benefits Unlimited, While Every Time Bank Remains A Standard 20-Second Activation With No More Than Two Per Street.`,
+    a: VIP_MONTHLY_CEILINGS_ANSWER,
   },
   {
     q: 'How Much Higher Are My Diamond Earning Caps?',

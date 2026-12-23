@@ -130,8 +130,11 @@ test('the store builds its three allowance sentences from the copy', () => {
   ]) {
     assert.ok(catalog.includes(`title: \`${title}\`,`), title);
   }
+  // The page passes the finished answer through; the module that owns the numbers builds it.
+  assert.match(store, /a: VIP_MONTHLY_CEILINGS_ANSWER,/);
+  const copy = readFileSync(join(root, COPY), 'utf8');
   assert.ok(
-    store.includes(
+    copy.includes(
       '${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Free Rabbit Hunts, ${VIP_MONTHLY_ALLOWANCES.throwables} Free Throwables, And ${VIP_MONTHLY_ALLOWANCES.timeBanks} Free Time Banks.'
     )
   );
