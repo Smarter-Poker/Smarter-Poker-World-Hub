@@ -6,11 +6,15 @@ import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmb
 import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
 import CommanderEmbedBuilder from '../../src/components/commander/CommanderEmbedBuilder';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import CarriedComparison from '../../src/components/seo/CarriedComparison';
+import { carriedComparisonFor, carriedComparisonMarkdown } from '../../src/lib/seo/carriedComparison.mjs';
 import {
   COMMANDER_PAGES,
   COMMANDER_SITE_URL,
   findCommanderPage,
 } from '../../src/content/commander/seoCatalog.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
+import { competitorSourcesMarkdown } from '../../src/content/compare/competitorSources.mjs';
 
 export async function getServerSideProps({ params, req, res, query }) {
   const slug = String(params?.slug || '').trim().toLowerCase();
@@ -20,6 +24,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   }
 
   const pageUrl = `${COMMANDER_SITE_URL}/${page.slug}`;
+  const carried = carriedComparisonFor(`/club-commander/${page.slug}`);
   const wantsMd =
     query?.format === 'md' ||
     String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
@@ -39,14 +44,17 @@ export async function getServerSideProps({ params, req, res, query }) {
       ...(Array.isArray(page.comparisonRows)
         ? [
             '## Side-By-Side Comparison',
-            '| Capability | Club Commander | Legacy / Competitor |',
+            '| Capability | Club Commander | Other System |',
             '| --- | --- | --- |',
             ...page.comparisonRows.map((r) => `| ${r.feature} | ${r.commander} | ${r.competitor} |`),
+            '',
+            ...competitorSourcesMarkdown(page.checked),
             '',
           ]
         : []),
       '## Frequently Asked Questions',
       ...page.faqs.flatMap((f) => [`### ${f.q}`, f.a, '']),
+      ...carriedComparisonMarkdown(carried),
       '## Related Club Commander Links',
       `- [Club Commander Overview](${COMMANDER_SITE_URL})`,
       '- [Claim Your Poker Room Free](https://smarter.poker/hub/poker-near-me/claim-venue)',
@@ -65,10 +73,10 @@ export async function getServerSideProps({ params, req, res, query }) {
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
   }
 
-  return { props: { slug: page.slug } };
+  return { props: { slug: page.slug, carried } };
 }
 
-export default function ClubCommanderDetailPage({ slug }) {
+export default function ClubCommanderDetailPage({ slug, carried = null }) {
   const page = findCommanderPage(slug) || COMMANDER_PAGES[0];
   const pageUrl = `${COMMANDER_SITE_URL}/${page.slug}`;
   const related = COMMANDER_PAGES.filter((p) => p.slug !== page.slug);
@@ -96,7 +104,7 @@ export default function ClubCommanderDetailPage({ slug }) {
     {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      mainEntity: page.faqs.map((f) => ({
+      mainEntity: [...page.faqs, ...(carried?.faqs || [])].map((f) => ({
         '@type': 'Question',
         name: f.q,
         acceptedAnswer: { '@type': 'Answer', text: f.a },
@@ -215,7 +223,7 @@ export default function ClubCommanderDetailPage({ slug }) {
                 <tr style={{ background: '#081828', textAlign: 'left' }}>
                   <th style={{ padding: '12px 14px', fontSize: 13, color: '#94a3b8', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Capability</th>
                   <th style={{ padding: '12px 14px', fontSize: 13, color: '#00d4ff', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Club Commander</th>
-                  <th style={{ padding: '12px 14px', fontSize: 13, color: '#cbd5e1', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Legacy / Alternative</th>
+                  <th style={{ padding: '12px 14px', fontSize: 13, color: '#cbd5e1', borderBottom: '1px solid rgba(148,184,224,0.24)' }}>Other System</th>
                 </tr>
               </thead>
               <tbody>
@@ -228,8 +236,11 @@ export default function ClubCommanderDetailPage({ slug }) {
                 ))}
               </tbody>
             </table>
+            <CompetitorSources checked={page.checked} />
           </section>
         ) : null}
+
+        <CarriedComparison comparison={carried} />
 
         <section aria-labelledby="commander-capabilities" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 22, marginBottom: 24 }}>
           <h2 id="commander-capabilities" style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>

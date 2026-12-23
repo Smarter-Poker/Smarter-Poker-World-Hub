@@ -506,7 +506,7 @@ export default function WarmupCooldownRoutinePage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Your Pre-Session Routine & Track A-Game Hours Free"
-              description="Pair Daily Warmup Drills With 107 Free GTO Training Games And Track Mental-Game Progress In Bankroll Manager."
+              description="Pair Daily Warmup Drills With 107 GTO Training Games And Track Mental-Game Progress In Bankroll Manager."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/warmup-cooldown-routine&src=warmup-routine"
               secondaryLabel="Sign In"

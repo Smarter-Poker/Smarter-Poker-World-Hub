@@ -1035,6 +1035,11 @@ ALL_CRONS = [
     # version has not drifted, homepage Meta tags are intact, and /data-deletion
     # returns HTTP 200. Off the top of the hour and away from :50-:03.
     ('/api/cron/meta-oauth-canary',               dict(hour=13, minute=23)),
+    # Daily Micro Task catalog refresh at 4:00 AM America/Chicago (owner,
+    # 2026-12-23: drop the hourly sync). Fires at 09:07 UTC under CDT and
+    # 10:07 UTC under CST. The handler no-ops unless Chicago hour is 4.
+    # Never vercel.json. Off the :00 crowd and the :50-:03 UTC break.
+    ('/api/cron/micro-task-sync',                 dict(hour='9,10', minute=7)),
 
 
     # ══ WAVE 5 — Club Arena platform crons (Round 9 + X7.4, 2026-04-29) ═════

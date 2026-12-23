@@ -11,7 +11,7 @@ const PAGE_DESC =
 const DEVICES = [
   { id: 'ipad', name: 'Apple iPad (iPadOS 15+)', role: 'Floor Brush & Waitlist Desk', status: '100% Supported (Safari / Chrome)', note: 'Zero App Store Approval Delays. Pin Direct To Home Screen.' },
   { id: 'android', name: 'Android Tablets & Fire HD', role: 'Table-Side Controls & Check-In', status: '100% Supported (Chrome / Silk)', note: 'Low-Cost $99 To $199 Tablets Run Full Floor Operations Smoothly.' },
-  { id: 'smarttv', name: 'Samsung, LG, Fire TV & Google TV', role: 'Lobby Waitlist & Clock Displays', status: '100% Supported (Built-In Browser)', note: 'Eliminates $650+ Proprietary Display Boxes Per Screen.' },
+  { id: 'smarttv', name: 'Samsung, LG, Fire TV & Google TV', role: 'Lobby Waitlist & Clock Displays', status: '100% Supported (Built-In Browser)', note: 'Open The Display Link In The TV Browser. No Extra Box Needed.' },
   { id: 'desktop', name: 'Windows, Mac & Chromebook Kiosks', role: 'Tournament Director & Cage Desk', status: '100% Supported (Modern Browser)', note: 'Full Keyboard Shortcuts, Thermal Receipt Printing, And Multi-Monitor Support.' },
 ];
 

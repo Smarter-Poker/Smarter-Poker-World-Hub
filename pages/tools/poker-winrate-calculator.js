@@ -414,7 +414,7 @@ export default function PokerWinrateCalculatorPage({
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Track Your Real BB/100 & Hourly Winrate Free"
-          description="Log Live And Online Sessions In Bankroll Manager To Measure True Hourly Earnings And Unlock 107 GTO Games."
+          description="Log Live And Online Sessions In Bankroll Manager To Measure True Hourly Earnings And Try 107 GTO Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/poker-winrate-calculator&src=winrate-calc"
           secondaryLabel="Sign In"

@@ -30,7 +30,7 @@ const BRIDGE_FAMILIES = Object.freeze([
     toolLabel: 'Pot Odds & Implied Odds Calculator',
     headline: 'Calculate Exact Pot Odds & Break-Even Equity',
     subcopy:
-      'Turn Pot Odds Math Into Profitable Calls With Live Outs Calculations And 107 Free GTO Training Games.',
+      'Turn Pot Odds Math Into Profitable Calls With Live Outs Calculations And 107 GTO Training Games.',
     academyHref: '/hub/training/academy/phase-3/course-3-2',
     academyLabel: 'Course 3.2: Pot Odds, Outs & The Rule Of 4 And 2',
   },

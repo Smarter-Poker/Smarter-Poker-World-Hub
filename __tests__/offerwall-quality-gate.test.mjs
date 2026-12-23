@@ -351,6 +351,7 @@ test('ROE-8 auto quote, mortgage refi, cash advance, bank link, and $1 trial off
     { name: 'RefiMeNow', description: 'Compare refinance rates today.', category: 'signups' },
     { name: 'Credit Genie', description: 'Link your bank account for instant access.', category: 'signups' },
     { name: 'Klover - Instant Cash Advance', description: 'Get a cash advance in minutes.', category: 'app-installs' },
+    { name: 'Klover', description: 'Complete all steps listed to earn rewards.', category: 'signups' },
     { name: 'Experian', description: 'Sign up & check credit report for $1', category: 'signups' },
     { name: 'Thrillz - Real Money Games', description: 'Play and win real cash prizes.', category: 'games' },
     { name: 'Sweepstakes Mania', description: 'Enter daily sweepstakes.', category: 'games' },

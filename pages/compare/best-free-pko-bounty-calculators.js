@@ -15,6 +15,8 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import CompareMiniTryout from '../../src/components/seo/CompareMiniTryout';
+import rivals from '../../src/content/compare/hubs/best-free-pko-bounty-calculators.mjs';
+import CompetitorSources from '../../src/components/compare/CompetitorSources';
 
 const PAGE_PATH = '/compare/best-free-pko-bounty-calculators';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -30,27 +32,7 @@ const OPTIONS = [
     ctaHref: '/tools/bounty-calculator?src=compare-pko-bounty',
     ctaLabel: 'Open Free PKO Bounty Calculator',
   },
-  {
-    rank: 2,
-    name: 'ICMIZER (Paid)',
-    price: 'Limited Free Daily Runs; Paid Subscription Required For Full PKO & ICM Access',
-    focus: 'Preflop Tournament Nash, PKO Bounty Equity, And SNG Coach',
-    highlight: 'Established Paid MTT Nash Calculator Supporting Progressive Knockout And Final Table Spots While Gating Unlimited Solves Behind Recurring Subscriptions.',
-  },
-  {
-    rank: 3,
-    name: 'HoldemResources Calculator (Paid)',
-    price: 'Paid Desktop Subscription',
-    focus: 'Multiway Preflop & Postflop PKO / ICM Tree Solver',
-    highlight: 'Advanced Local Desktop MTT Solver Built For High-Stakes Tournament Professionals Running Custom Multiway PKO And Future-Game Simulation Trees.',
-  },
-  {
-    rank: 4,
-    name: 'PokerPro Tools',
-    price: 'Free Web Equity Simulator',
-    focus: 'General Hand-Vs-Range Odds Simulations',
-    highlight: 'Helpful Free Raw Equity Calculator That Does Not Include Dedicated PKO Bounty-Adjusted ICM Engines, 9-Player Bubble Factor Matrices, Or Mystery Bounty Trackers.',
-  },
+  ...rivals.options,
 ];
 
 const FAQS = [
@@ -76,7 +58,7 @@ export default function BestFreePkoBountyCalculatorsPage() {
         '@type': 'Article',
         '@id': `${PAGE_URL}#article`,
         headline: 'Best Free PKO Bounty & ICM Calculators Compared (2027 Guide)',
-        description: 'Compare The Best Free PKO Bounty And ICM Calculators Including Smarter.Poker, ICMIZER, HoldemResources Calculator, And PokerPro Tools.',
+        description: 'Compare The Best Free PKO Bounty And ICM Calculators Including Smarter.Poker, ICMIZER, And HoldemResources Calculator.',
         url: PAGE_URL,
         mainEntityOfPage: { '@type': 'WebPage', '@id': PAGE_URL },
         inLanguage: 'en-US',
@@ -156,6 +138,7 @@ export default function BestFreePkoBountyCalculatorsPage() {
               </article>
             ))}
           </div>
+          <CompetitorSources checked={rivals.checked} />
         </section>
 
         <section aria-labelledby="pko-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
@@ -191,7 +174,7 @@ export default function BestFreePkoBountyCalculatorsPage() {
             badgeType="research"
             badgeLabel="2027 PKO Comparison"
             badgeValue="Smarter.Poker Benchmarks"
-            summary="Side-by-side comparison of Smarter.Poker free PKO bounty-adjusted ICM, 9-player bubble factors, and mystery bounty tools against ICMIZER, HoldemResources Calculator, and PokerPro Tools."
+            summary="Side-by-side comparison of Smarter.Poker free PKO bounty-adjusted ICM, 9-player bubble factors, and mystery bounty tools against ICMIZER and HoldemResources Calculator."
             publishedYear="2026"
             slug="best-free-pko-bounty-calculators"
           />

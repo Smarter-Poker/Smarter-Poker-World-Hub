@@ -245,7 +245,7 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
       Object.freeze({
         href: '/hub/training',
         eyebrow: 'Interactive GTO Arena',
-        label: '107 Free GTO Training Games',
+        label: '107 GTO Training Games',
         description: 'Drill Corrective Lines Until Leak Habits Disappear At The Table.',
       }),
       Object.freeze({
@@ -285,7 +285,7 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
       Object.freeze({
         href: '/hub/training',
         eyebrow: 'Interactive GTO Arena',
-        label: '107 Free GTO Training Games',
+        label: '107 GTO Training Games',
         description: 'Practice Live Flop C-Bet And Check-Raise Frequencies Free.',
       }),
     ]),
@@ -319,7 +319,7 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
       Object.freeze({
         href: '/hub/training',
         eyebrow: 'Interactive GTO Arena',
-        label: '107 Free GTO Training Games',
+        label: '107 GTO Training Games',
         description: 'Test Positional Preflop Decisions Against Solver Baselines.',
       }),
     ]),
@@ -387,7 +387,7 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
       Object.freeze({
         href: '/hub/training',
         eyebrow: 'Interactive GTO Arena',
-        label: '107 Free GTO Training Games',
+        label: '107 GTO Training Games',
         description: 'Practice Exploiting Over-Folding And Over-Calling Opponents.',
       }),
     ]),
@@ -455,7 +455,7 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
       Object.freeze({
         href: '/hub/training',
         eyebrow: 'Interactive GTO Arena',
-        label: '107 Free GTO Training Games',
+        label: '107 GTO Training Games',
         description: 'Play High-Stakes River Bluff-Catching And Value Spots Free.',
       }),
     ]),
@@ -523,7 +523,7 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
       Object.freeze({
         href: '/hub/training',
         eyebrow: 'Interactive GTO Arena',
-        label: '107 Free GTO Training Games',
+        label: '107 GTO Training Games',
         description: 'Drill Exploitative Adjustments Against Every Table Archetype.',
       }),
     ]),
@@ -531,7 +531,7 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
   roadmaps: Object.freeze({
     primaryTool: Object.freeze({
       href: '/hub/training',
-      label: 'Start Your Study Track In 107 Free GTO Games',
+      label: 'Start Your Study Track In 107 GTO Games',
       eyebrow: 'Matched Training Path',
       description: 'Turn This Study Roadmap Into Daily Graded Solver Reps Free.',
     }),
@@ -539,7 +539,7 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
       Object.freeze({
         href: '/hub/training',
         eyebrow: 'Interactive GTO Arena',
-        label: '107 Free GTO Training Games',
+        label: '107 GTO Training Games',
         description: 'Build Daily Study Streaks Across Cash, MTT, And ICM Tracks.',
       }),
       Object.freeze({

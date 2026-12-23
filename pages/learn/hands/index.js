@@ -96,7 +96,7 @@ export default function StartingHandsIndexPage() {
         <SmarterConversionCta
           eyebrow="Free GTO Preflop Trainer"
           title="Drill All 169 Starting Hands With Instant Solver Feedback"
-          description="Turn Preflop Charts Into Muscle Memory Across 107 Free GTO Training Games Covering 6-Max Cash, 3-Bet Pots, And Tournament Ranges."
+          description="Turn Preflop Charts Into Muscle Memory Across 107 GTO Training Games Covering 6-Max Cash, 3-Bet Pots, And Tournament Ranges."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/hub/training&src=hands-index"
           secondaryLabel="Open 13x13 GTO Matrix"

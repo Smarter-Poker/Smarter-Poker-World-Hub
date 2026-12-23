@@ -23,7 +23,7 @@ const ORGANIC_LANDERS = [
   {
     route: '/daily-tournaments',
     file: 'pages/daily-tournaments/index.js',
-    required: ['SEOHead', 'AiQuickAnswerBox', 'SmarterGeoNearYouStrip', 'SmarterReturningVisitorBar', 'SmarterScheduleAlertBar'],
+    required: ['SEOHead', 'AiQuickAnswerBox', 'SmarterGeoNearYouStrip', 'SmarterScheduleAlertBar'],
   },
   {
     route: '/daily-tournaments/[state]',
@@ -33,12 +33,12 @@ const ORGANIC_LANDERS = [
   {
     route: '/poker-rooms',
     file: 'pages/poker-rooms/index.js',
-    required: ['SEOHead', 'SmarterGeoNearYouStrip', 'SmarterReturningVisitorBar', 'SmarterConversionCta', 'SmarterAccountUnlockGate'],
+    required: ['SEOHead', 'SmarterGeoNearYouStrip', 'SmarterConversionCta', 'SmarterAccountUnlockGate'],
   },
   {
     route: '/poker-series/2027',
     file: 'pages/poker-series/2027/index.js',
-    required: ['SEOHead', 'AiQuickAnswerBox', 'SmarterReturningVisitorBar', 'SmarterScheduleAlertBar'],
+    required: ['SEOHead', 'AiQuickAnswerBox', 'SmarterScheduleAlertBar'],
   },
   {
     route: '/poker-series/2027/[slug]',

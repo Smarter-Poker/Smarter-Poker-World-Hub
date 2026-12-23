@@ -33,9 +33,9 @@ export const EDITORIAL_AUTHORS = [
     primaryDoi: '10.5281/zenodo.24115647',
     orcidStyleId: 'https://smarter.poker/authors/quantitative-solver-desk#org',
     summary:
-      'The Smarter.Poker Quantitative Solver Desk Authors And Audits All 169 Starting Hand Matrices, 12 Canonical Flop Board Texture Baselines, 15 Core Poker Math Invariants, And 107 Interactive GTO Training Scenarios. Every Solver Frequency Published On Smarter.Poker Is Verified To Within 0.05% Of Pot Nash Exploitability Over 10,000+ CFR Iterations.',
+      'The Smarter.Poker Quantitative Solver Desk Authors And Audits All 169 Starting Hand Matrices, 12 Canonical Flop Board Texture Baselines, 15 Core Poker Math Invariants, And 107 Interactive GTO Training Scenarios. Postflop Solutions Used For Grading Come From PioSOLVER And Are Accurate To Within 1% Of The Pot.',
     credentials: [
-      'Full-Tree Counterfactual Regret Minimization (CFR+) & Discounted CFR Benchmark Architecture (0.05% Exploitability Convergence Ceiling).',
+      'PioSOLVER Postflop Solutions, Accepted Only When Exploitability Is At Most 1% Of The Pot.',
       '1,755 Strategically Distinct Isomorphic Flop Subset Clustering & Range-Vs-Range Equity Verification.',
       'Exact Hypergeometric Combinatorial Enumeration Across 1,326 Holdem & 270,725 PLO4 Starting Hand Combinations.',
       'Open-Access Dataset Publication With Permanent Zenodo DOIs And Reproducible Google Colab / Jupyter Verification Notebooks.',
@@ -48,11 +48,11 @@ export const EDITORIAL_AUTHORS = [
     publishedDois: [
       {
         doi: '10.5281/zenodo.24115647',
-        title: 'Smarter.Poker 100BB 6-Max & 9-Max Preflop And Postflop Isomorphic Solver Benchmark Corpus',
+        title: 'Smarter.Poker 2026 Open Quantitative Poker Research & Live Cardroom Benchmark Datasets',
       },
       {
         doi: '10.5281/zenodo.24115454',
-        title: 'Combinatorial Hand Matchup & Rule Of 4 And 2 Error-Bound Empirical Study',
+        title: 'Poker Floor Rules Reference (TDA & RROP Citations), 15 Game Variants & 80-Term Quantitative Glossary Corpus (2026)',
       },
     ],
     verifiedCalculators: [
@@ -71,8 +71,8 @@ export const EDITORIAL_AUTHORS = [
     ],
     faqs: [
       {
-        q: 'What Exploitability Threshold Does The Quantitative Solver Desk Require For Published Ranges?',
-        a: 'Every Postflop Decision Tree Published In The Solutions Library And Flop Board Texture Encyclopedia Is Solved To <= 0.05% Of The Starting Pot In Nash Exploitability (dEV <= 0.0005 Pot).',
+        q: 'How Accurate Are The Solver Solutions?',
+        a: 'A Postflop Solution Is Used For Grading Only When Its Exploitability Is At Most 1% Of The Pot. Opening Charts Are Teaching References, Not Solver Output.',
       },
       {
         q: 'How Does The Solver Desk Account For Casino Rake In Cash Game Ranges?',
@@ -96,7 +96,7 @@ export const EDITORIAL_AUTHORS = [
       return `The Smarter.Poker Live Venue Intelligence Team Maintains And Verifies The Nationwide Poker Near Me Directory Covering ${currentRoomLabel()} Active US Poker Venues, 800+ Weekly Scheduled Tournaments, All 50 US States And DC Gaming Law And Tax Guides, 12 Regional Market Guides, And 10 International Poker Destination Profiles.`;
     },
     credentials: [
-      'Direct Floor Verification & Club Commander Live Telemetry Integration For Waitlists, Table Counts, And Tournament Clocks.',
+      'Rooms That Run Club Commander Send Their Own Waitlists, Table Counts And Tournament Clocks. Other Rooms Are Checked Against Published Sources.',
       'State-By-State Statutory Audit Covering State Gaming Commissions, Tribal Gaming Compacts, And Texas Social Club Models.',
       `Federal IRS Form W-2G Reporting (${POKER_TAX_W2G_POKER_THRESHOLD_STATUS}), ${POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear} OBBBA ${Math.round(POKER_TAX_ILLUSTRATIVE_FIGURES.lossDeductibleShare * 100)}% Schedule A Loss Rule, And Foreign Tax Treaty Verification.`,
       'Timestamped Last-Checked Provenance On Every Venue, Series, And Comparison Report.',
@@ -109,7 +109,7 @@ export const EDITORIAL_AUTHORS = [
     publishedDois: [
       {
         doi: '10.5281/zenodo.24115454',
-        title: 'North American Live Poker Rake Cap, Time-Charge & Regional Market Liquidity Study',
+        title: 'Poker Floor Rules Reference (TDA & RROP Citations), 15 Game Variants & 80-Term Quantitative Glossary Corpus (2026)',
       },
     ],
     verifiedCalculators: [
@@ -163,7 +163,7 @@ export const EDITORIAL_AUTHORS = [
     publishedDois: [
       {
         doi: '10.5281/zenodo.24115647',
-        title: 'Bimodal Bubble-Factor Dynamics & Late-Registration ICM Appreciation In Modern BBA Tournaments',
+        title: 'Smarter.Poker 2026 Open Quantitative Poker Research & Live Cardroom Benchmark Datasets',
       },
     ],
     verifiedCalculators: [
@@ -217,7 +217,7 @@ export const EDITORIAL_AUTHORS = [
     publishedDois: [
       {
         doi: '10.5281/zenodo.24115647',
-        title: 'Deterministic Model Context Protocol (MCP) & Markdown Content Negotiation For Game Theory Engines',
+        title: 'Smarter.Poker 2026 Open Quantitative Poker Research & Live Cardroom Benchmark Datasets',
       },
     ],
     verifiedCalculators: [

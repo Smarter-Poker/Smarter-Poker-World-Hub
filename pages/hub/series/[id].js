@@ -1633,7 +1633,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             primaryHref={`/auth/signup?redirect=${encodeURIComponent(`/hub/series/${id || ''}`)}&src=series`}
             secondaryLabel="Sign In"
             secondaryHref={`/auth/login?redirect=${encodeURIComponent(`/hub/series/${id || ''}`)}`}
-            highlights={['100% Free Account', 'Schedule Alerts', 'Bankroll Tracker']}
+            highlights={['Free Account', 'Schedule Alerts', 'Bankroll Tracker']}
           />
         </div>
 

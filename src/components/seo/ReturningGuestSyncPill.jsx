@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react';
 import { openQuickSignup } from './quickSignup';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
+import { announceGuestOfferAction, dismissGuestOffers, setGuestOfferReady } from '../../lib/seo/guestOffers.mjs';
 
 export const GUEST_VISIT_COUNT_KEY = 'sp_visit_count_v1';
 export const GUEST_VISIT_SESSION_KEY = 'sp_visit_counted_session_v1';
@@ -111,7 +112,11 @@ function hasStoredAuthSession() {
   return false;
 }
 
-export default function ReturningGuestSyncPill({ currentPath = '/', signedIn = false } = {}) {
+/**
+ * `active` comes from the offer coordinator: this row is only on screen while
+ * it is the one offer showing, in place of the bar's own row.
+ */
+export default function ReturningGuestSyncPill({ currentPath = '/', signedIn = false, active = true } = {}) {
   const [visitCount, setVisitCount] = useState(0);
   const [savedSpotCount, setSavedSpotCount] = useState(0);
   const [dismissed, setDismissed] = useState(false);
@@ -164,13 +169,18 @@ export default function ReturningGuestSyncPill({ currentPath = '/', signedIn = f
     };
   }, [signedIn]);
 
-  if (isAuthed || !shouldShowReturningGuestPill({ visitCount, savedSpotCount, dismissed })) {
-    return null;
-  }
+  const eligible = !isAuthed && shouldShowReturningGuestPill({ visitCount, savedSpotCount, dismissed });
+  useEffect(() => {
+    setGuestOfferReady('returning-guest', eligible);
+    return () => setGuestOfferReady('returning-guest', false);
+  }, [eligible]);
+
+  if (!eligible || !active) return null;
 
   const copy = `Welcome Back - Sync Your ${savedSpotCount} Saved Spot${savedSpotCount === 1 ? '' : 's'} & Claim 500 Free Diamonds`;
 
   const handleSyncClick = () => {
+    announceGuestOfferAction('clicked');
     trackSeoFunnelEvent('seo_calculator_save_bar_click', {
       source: 'returning-guest-pill',
       unlock_key: 'returning-guest-sync',
@@ -194,6 +204,7 @@ export default function ReturningGuestSyncPill({ currentPath = '/', signedIn = f
     } catch (_) {
       /* ignore storage restrictions */
     }
+    dismissGuestOffers();
     setDismissed(true);
   };
 

@@ -11,6 +11,8 @@ const BEST_POKER_PLAYERS_OF_ALL_TIME_ROWS = [
     rank: 1,
     name: 'Phil Ivey',
     slug: 'phil-ivey',
+    era: '2000s To Present',
+    hallOfFame: 'Hall Of Fame 2017',
     specialty: 'All-Around Cash, Mixed Games & Tournaments',
     accolades: '11 WSOP Bracelets, Poker Hall Of Fame, Legendary High-Stakes Mixed & No-Limit Cash Record',
     whyGreat: 'Widely Regarded As The Most Complete Player In Poker History, Excelling Equally In High-Stakes Live Cash Games, Mixed Games, And Major Tournament Fields.',
@@ -19,6 +21,8 @@ const BEST_POKER_PLAYERS_OF_ALL_TIME_ROWS = [
     rank: 2,
     name: 'Phil Hellmuth',
     slug: 'phil-hellmuth',
+    era: '1989 To Present',
+    hallOfFame: 'Hall Of Fame 2007',
     specialty: 'No-Limit Hold’em Tournaments',
     accolades: '17 WSOP Bracelets (All-Time Record), 1989 WSOP Main Event Champion, Poker Hall Of Fame',
     whyGreat: 'Unmatched Longevity And Exploitative Reading Ability In Large-Field No-Limit Hold’em Tournaments Across Four Decades.',
@@ -27,6 +31,8 @@ const BEST_POKER_PLAYERS_OF_ALL_TIME_ROWS = [
     rank: 3,
     name: 'Daniel Negreanu',
     slug: 'daniel-negreanu',
+    era: '1998 To Present',
+    hallOfFame: 'Hall Of Fame 2014',
     specialty: 'Tournaments & Mixed Games',
     accolades: '7 WSOP Bracelets, 2 WPT Titles, 2x WSOP Player Of The Year, Poker Hall Of Fame',
     whyGreat: 'Combined Elite Live Hand-Reading With Modern GTO Study To Stay Competitive Against Every New Generation Of High-Roller Regulars.',
@@ -35,6 +41,8 @@ const BEST_POKER_PLAYERS_OF_ALL_TIME_ROWS = [
     rank: 4,
     name: 'Doyle Brunson',
     slug: null,
+    era: '1950s To 2018',
+    hallOfFame: 'Hall Of Fame 1988',
     specialty: 'High-Stakes Cash & Legacy Hold’em',
     accolades: '10 WSOP Bracelets, Back-To-Back WSOP Main Event Champion (1976-1977), Author Of Super/System',
     whyGreat: 'Godfather Of Modern Texas Hold’em Who Defined Aggressive Big-Bet Poker And Competed At The Highest Live Cash Stakes For Over 50 Years.',
@@ -43,6 +51,8 @@ const BEST_POKER_PLAYERS_OF_ALL_TIME_ROWS = [
     rank: 5,
     name: 'Erik Seidel',
     slug: null,
+    era: '1988 To Present',
+    hallOfFame: 'Hall Of Fame 2010',
     specialty: 'High Rollers & Mixed Tournaments',
     accolades: '10 WSOP Bracelets, WPT Champion, Poker Hall Of Fame, Over 35 Years At The Top',
     whyGreat: 'Model Of Quiet Adaptation Who Transitioned Smoothly From Old-School Limit Games To Modern Super High Roller GTO Fields.',
@@ -89,6 +99,45 @@ const BEST_POKER_PLAYERS_OF_ALL_TIME_ROWS = [
   },
 ];
 
+/** Players the ranking leaves out and the argument never does. */
+const BEST_POKER_PLAYERS_OF_ALL_TIME_LEGENDS = [
+  {
+    name: 'Chip Reese',
+    era: '1970s To 2007',
+    hallOfFame: 'Hall Of Fame 1991',
+    accolades: 'Winner Of The First $50,000 WSOP H.O.R.S.E. Event (2006), And The Name On The Poker Players Championship Trophy',
+    whyGreat: 'Considered By High-Stakes Peers To Be The Greatest All-Around Cash Game Player Of The Modern Las Vegas Era.',
+  },
+  {
+    name: 'Stu Ungar',
+    era: '1980 To 1998',
+    hallOfFame: 'Hall Of Fame 2001',
+    accolades: '5 WSOP Bracelets, Three Of Them For Winning The WSOP Main Event (1980, 1981, 1997)',
+    whyGreat: 'Known For Natural Hand-Reading And Intuitive Card Sense In No-Limit Hold’em Tournaments.',
+  },
+  {
+    name: 'Johnny Chan',
+    era: '1980s To Present',
+    hallOfFame: 'Hall Of Fame 2002',
+    accolades: '10 WSOP Bracelets, Back-To-Back Main Event Champion (1987, 1988) And 1989 Runner-Up',
+    whyGreat: 'Reached Heads-Up Play In Three Straight WSOP Main Events, One Of The Most Dominant Stretches In Poker History.',
+  },
+  {
+    name: 'Johnny Moss',
+    era: '1949 To 1995',
+    hallOfFame: 'Hall Of Fame 1979',
+    accolades: '9 WSOP Bracelets Including Three Main Event Titles (1970, 1971, 1974)',
+    whyGreat: 'Known As The Grand Old Man Of Poker, He Helped Establish The World Series Of Poker.',
+  },
+  {
+    name: 'Stephen Chidwick',
+    era: '2010s To Present',
+    hallOfFame: 'Active Modern Era',
+    accolades: 'A Decade Of Top Results In $25K To $250K Buy-In Fields',
+    whyGreat: 'A Benchmark For The Solver Era, Alongside Bryn Kenney, Justin Bonomo, Jason Koon, And Isaac Haxton.',
+  },
+];
+
 const BEST_POKER_PLAYERS_OF_ALL_TIME_FAQS = [
   {
     q: 'Who Is Widely Considered The Best Poker Player Of All Time?',
@@ -101,6 +150,10 @@ const BEST_POKER_PLAYERS_OF_ALL_TIME_FAQS = [
   {
     q: 'Who Are The Best Modern Solver-Era Poker Players?',
     a: 'Jason Koon, Justin Bonomo, Bryn Kenney, Stephen Chidwick, And Doug Polk Lead The Modern Solver Era By Pairing GTO Foundations With High-Stakes Live Exploits.',
+  },
+  {
+    q: 'How Do Modern GTO Poker Pros Compare To Classic Poker Legends?',
+    a: 'Modern Super High Roller Specialists Train With Solvers, ICM Simulators, And Exact Preflop Ranges, So Today’s Baseline Skill Is Higher Than In Previous Eras. Legends Like Doyle Brunson, Chip Reese, And Stu Ungar Pioneered The Concepts And Beat Their Contemporaries Without Software.',
   },
   {
     q: 'How Can Beginners Study The Same Concepts Top Poker Pros Use?',
@@ -193,6 +246,7 @@ export const PLAYER_GUIDES = Object.freeze({
     title: "Who Is The Best Poker Player Of All Time?",
     intro: "Debating The Greatest Poker Players Of All Time Means Comparing Four Distinct Disciplines: All-Around Cash Game Dominance, WSOP Tournament Longevity, Mixed-Game Mastery, And Modern Solver-Era High Rollers. Below Is Our Ranked Breakdown Of The 10 Legends Who Defined The Game, With Direct Links To Watch Their Verified Hand Breakdowns.",
     rows: BEST_POKER_PLAYERS_OF_ALL_TIME_ROWS,
+    legends: BEST_POKER_PLAYERS_OF_ALL_TIME_LEGENDS,
     faqs: BEST_POKER_PLAYERS_OF_ALL_TIME_FAQS,
   }),
   'best-tournament-poker-players': Object.freeze({
@@ -234,12 +288,17 @@ export function renderPlayerGuideMarkdown(slug) {
     const about = [
       row.bracelets && `${row.bracelets} WSOP Bracelets`,
       row.era,
+      row.hallOfFame,
       row.specialty,
       row.format,
       row.accolades,
     ].filter(Boolean);
     lines.push(`${row.rank}. **${row.name}** (${about.join('; ')}): ${row.summary || row.whyGreat || row.note}`);
     if (row.slug) lines.push(`   - Hand Breakdowns: ${site}/hub/video-library/players/${row.slug}`);
+  }
+  if (guide.legends) {
+    lines.push('', '## Other Legends In The Argument', '');
+    for (const row of guide.legends) lines.push(`- **${row.name}** (${[row.era, row.hallOfFame, row.accolades].join('; ')}): ${row.whyGreat}`);
   }
   lines.push('', '## Questions And Answers', '');
   for (const faq of guide.faqs) lines.push(`### ${faq.q}`, '', faq.a, '');
