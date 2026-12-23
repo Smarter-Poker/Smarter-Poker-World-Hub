@@ -58,7 +58,9 @@ export default function TournamentStyleOfferCard({
             role="img"
             aria-label={`Rated ${ratingValue} Out Of 5 From ${ratingCount} Player Ratings`}
           >
-            <span className={styles.ratingStar} aria-hidden="true">★</span>
+            <svg className={styles.ratingStar} viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+              <path fill="currentColor" d="M12 3.4 14.7 9l6.1.6-4.6 4.1 1.4 6-5.6-3.2-5.6 3.2 1.4-6L3.2 9.6 9.3 9 12 3.4Z" />
+            </svg>
             <b>{ratingValue}</b>
             <small>({ratingCount})</small>
           </span>

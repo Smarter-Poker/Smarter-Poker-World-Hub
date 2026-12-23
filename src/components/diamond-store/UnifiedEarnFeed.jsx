@@ -908,7 +908,7 @@ export default function UnifiedEarnFeed() {
             {selected.description ? <p className={styles.muted}>{selected.description}</p> : null}
             <div className={styles.ratingRow}>
               <span className={styles.ratingSummary}>
-                ★ {Number(selected.rating || 4.5).toFixed(1)} ({Math.max(7, Math.floor(Number(selected.ratingCount) || 7))} Player Ratings)
+                Rated {Number(selected.rating || 4.5).toFixed(1)} / 5 ({Math.max(7, Math.floor(Number(selected.ratingCount) || 7))} Player Ratings)
               </span>
               <div className={styles.ratingButtons} role="group" aria-label="Rate This Micro Task">
                 {[1, 2, 3, 4, 5].map((star) => (
@@ -922,7 +922,9 @@ export default function UnifiedEarnFeed() {
                       : styles.ratingStarBtn}
                     onClick={() => handleRateOffer(selected, star)}
                   >
-                    ★
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                      <path fill="currentColor" d="M12 3.4 14.7 9l6.1.6-4.6 4.1 1.4 6-5.6-3.2-5.6 3.2 1.4-6L3.2 9.6 9.3 9 12 3.4Z" />
+                    </svg>
                   </button>
                 ))}
               </div>
