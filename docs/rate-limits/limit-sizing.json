@@ -824,6 +824,9 @@
     "pages/api/notifications/follow.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/notifications/geofence-alert.js": {
+      "LIMITS.write": "Sized for one signed-in player entering a poker venue geofence (at most one push per venue every 4 hours, verified sign-in counted by account, anyone else by address); generic LIMITS.write 30 a minute"
+    },
     "pages/api/notifications/join-follow-up.js": {
       "{ windowMs:60_000, max:60, scope:'join-follow-up' }": "Sized for one person (a verified sign-in is counted by account, anyone else by address) calling it by hand; typed cap { windowMs:60_000, max:60, scope:'join-follow-up' }; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
