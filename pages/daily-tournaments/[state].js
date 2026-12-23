@@ -635,7 +635,12 @@ export default function StateDailyTournamentsPage({
           label={`Embed Live ${stateMeta.name} Daily Poker Tournaments On Your Site`}
         />
 
-        <SmarterAccountUnlockGate variant="video-drill" />
+        <SmarterAccountUnlockGate
+          variant="live-venue-intel"
+          context={`daily-tournaments-${stateMeta.slug}`}
+          title={`Save ${stateMeta.name} Rooms & Tonight's Guarantee Alerts Free`}
+          redirectPath={pagePath}
+        />
       </main>
     </div>
   );

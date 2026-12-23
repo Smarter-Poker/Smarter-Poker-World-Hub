@@ -26,6 +26,7 @@ import {
   redeemPendingSignupCodes,
 } from '../../src/lib/pendingSignupCodes.mjs';
 import { firstTouchMetadata, beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
+import { getSeoFunnelSessionId, trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { validateSignupEmail, needsEmailRepair } from '../../src/lib/acquisition/emailValidation.mjs';
 import { isRedditOfferToken, redditOfferApplies, redditWelcomeMetadata } from '../../src/lib/growth/redditWelcome.mjs';
 import { arenaInviteFromQuery, isArenaInviteCode, readArenaInvite, rememberArenaInvite } from '../../src/lib/growth/arenaReferral.mjs';
@@ -1743,11 +1744,20 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       // profile) are tracked separately and don't inflate the funnel.
       try {
         if (authData?.user?.id) {
+          const seoFunnelSid = getSeoFunnelSessionId();
+          const ftProps = firstTouchMetadata();
           capture(FunnelEvents.SIGNUP, {
             has_referral: Boolean(selectedReferral),
             has_promo: Boolean(formData.promoCode),
             phone_verified: false,
-            ...firstTouchMetadata(),
+            seo_funnel_sid: seoFunnelSid,
+            ...ftProps,
+          });
+          trackSeoFunnelEvent('seo_signup_completed', {
+            user_id: authData.user.id,
+            auth_method: 'email',
+            seo_funnel_sid: seoFunnelSid,
+            ...ftProps,
           });
           // For auto-confirmed signups (session present), defer reportSignupConversion
           // until AFTER resolveSignupClubPath claims & joins the club so
