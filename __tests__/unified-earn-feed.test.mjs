@@ -146,6 +146,7 @@ test('the aggregator payload shape is enough to render the feed', () => {
     ],
     failures: [{ provider: 'admantum', error: 'upstream_down' }],
     providers: [{ id: 'ogads', name: 'OGAds', ok: true, count: 1 }],
+    featured: null,
     cached: false,
     generatedAt: '2026-12-23T01:40:00.000Z',
   });
@@ -198,9 +199,11 @@ test('the featured Smarter.poker Player Survey stays at the top of the feed', ()
   };
   const ranked = visibleOffers(readFeedPayload({
     offers: [...SAMPLE, featured],
+    featured,
     dailyCap: 5000,
   }), { sort: 'rate' });
   assert.equal(ranked[0].id, 'smarter:player-survey');
+  assert.equal(readFeedPayload({ offers: SAMPLE, featured, dailyCap: 5000 }).featured.id, 'smarter:player-survey');
   assert.equal(pinFeaturedSurvey(sortOffers(SAMPLE, 'reward'))[0].id, 'survey-1');
 });
 

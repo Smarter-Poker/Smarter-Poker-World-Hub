@@ -212,10 +212,14 @@ export function readFeedPayload(payload) {
     ok: row?.ok !== false,
     count: Number.isFinite(Number(row?.count)) ? Number(row.count) : 0,
   })).filter((row) => row.id);
+  const featuredRow = source.featured ? normalizeOfferRow(source.featured, providers) : null;
   const offers = asList(source.offers)
     .map((row) => normalizeOfferRow(row, providers))
     .filter(Boolean)
     .filter(keepFeedOffer);
+  if (featuredRow && keepFeedOffer(featuredRow) && !offers.some((offer) => offer.id === featuredRow.id)) {
+    offers.unshift(featuredRow);
+  }
   const pending = asList(source.pending).map((row) => normalizeOfferRow(row, providers)).filter(Boolean);
   const pendingIds = new Set(pending.map((offer) => offer.id));
   const marked = offers.map((offer) => (
@@ -251,7 +255,8 @@ export function readFeedPayload(payload) {
   })).filter((row) => row.provider);
   return {
     userId: String(source.userId || ''),
-    offers: marked,
+    featured: featuredRow && keepFeedOffer(featuredRow) ? featuredRow : marked.find(isFeaturedPlayerSurvey) || null,
+    offers: pinFeaturedSurvey(marked),
     pending,
     quickWins: marked.filter(isQuickWin),
     completed,
