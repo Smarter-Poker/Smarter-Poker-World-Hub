@@ -478,7 +478,7 @@ export async function reportTriviaFailover(result, {
             errors, reason: result?.reason ?? null, stepped_in: result?.triggered === true,
             runbook: 'src/lib/ops/triviaFailoverDriver.mjs',
           }
-        : { summary: 'The Vercel backup for Trivia tournaments works again.', resolves: open },
+        : { summary: 'The Vercel backup for Trivia tournaments works again.', resolves_event_ids: open },
     }]);
     return { failing, recorded: true };
   } catch (err) {

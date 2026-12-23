@@ -195,7 +195,7 @@ test('a failing failover opens one alert row, and one recovery closes it', async
   assert.equal(rows.length, 1);
   await reportTriviaFailover({ ok: true, errors: [] }, deps);
   assert.equal(rows[1].status, 'resolved');
-  assert.deepEqual(rows[1].payload.resolves, [7]);
+  assert.deepEqual(rows[1].payload.resolves_event_ids, [7]);
 
   const down = await reportTriviaFailover(bad, { ...deps, findOpen: async () => { throw new Error('store down'); } });
   assert.equal(down.error, 'store down');
