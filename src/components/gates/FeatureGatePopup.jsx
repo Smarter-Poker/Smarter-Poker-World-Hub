@@ -175,8 +175,8 @@ const PRICE_UNAVAILABLE = 'Passes Are Not Available Right Now. Please Try Again.
 // ═══════════════════════════════════════════════════════════════════════════
 // FEATURE GATE POPUP COMPONENT
 // ═══════════════════════════════════════════════════════════════════════════
-export default function FeatureGatePopup({ userId, featureKey, diamonds: initialDiamonds, passes: initialPasses = null, onClose, onAccessGranted, unverified = false, checking = false, onRetry }) {
-    const config = FEATURE_CONFIG[featureKey] || { label: featureKey, durationHours: 24 };
+export default function FeatureGatePopup({ userId, featureKey, featureName, diamonds: initialDiamonds, passes: initialPasses = null, onClose, onAccessGranted, unverified = false, checking = false, onRetry }) {
+    const config = FEATURE_CONFIG[featureKey] || { label: featureName || 'Premium Feature', durationHours: 24 };
 
     const { isVip } = useVIP();
 
@@ -307,6 +307,8 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
 
     if (isVip) return null;
 
+    // Some features open with VIP or the All-Access pass and have no pass of their own.
+    const noOwnPass = passes ? passes.feature === null : !FEATURE_CONFIG[featureKey];
     const busy = isUnlocking || isUnlockingAll || success;
     const allAccess = FEATURE_CONFIG.daily_unlock_all;
 
@@ -342,10 +344,10 @@ export default function FeatureGatePopup({ userId, featureKey, diamonds: initial
             <VipWallRows ids={vipWallGateRowIds(featureKey)} onNavigate={onClose} />
             <div className={kit.dialogActions}>
                 <VipMonthlyCta accountId={userId} onNavigate={onClose} />
-                <div className={kit.dialogPair}>
-                    <VipGhost onClick={handleUnlockSingle} disabled={busy} sub={`This Feature, ${config.durationHours} Hours`}>
+                <div className={noOwnPass ? undefined : kit.dialogPair}>
+                    {!noOwnPass && <VipGhost onClick={handleUnlockSingle} disabled={busy} sub={`This Feature, ${config.durationHours} Hours`}>
                         {isUnlocking ? 'Unlocking...' : <><span>{cost ?? '--'}</span> Diamonds</>}
-                    </VipGhost>
+                    </VipGhost>}
                     <VipGhost onClick={handleUnlockAll} disabled={busy} sub={`Every Hub Feature, ${allAccess.durationHours} Hours`}>
                         {isUnlockingAll ? 'Unlocking...' : <><span>{allAccessCost ?? '--'}</span> Diamonds</>}
                     </VipGhost>

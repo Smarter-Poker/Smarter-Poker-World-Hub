@@ -9,7 +9,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAvatar } from '../../contexts/AvatarContext';
 import useVIPGate from '../../hooks/useVIPGate';
-import VIPGateModal from '../ui/VIPGateModal';
+import FeatureGatePopup from '../gates/FeatureGatePopup';
 import { sendKeptWrite } from '../../lib/refusedRequest.mjs';
 
 const T = {
@@ -42,7 +42,7 @@ const COLOR_TAGS = [
 export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
     const { user } = useAvatar();
     // Wrap access with VIP hook (Bankroll Pro feature)
-    const { allowed, loading: gateLoading, featureConfig, showUpgradeModal, upgradeModalVisible, hideUpgradeModal } = useVIPGate('bankroll-manager');
+    const { allowed, loading: gateLoading, showUpgradeModal, upgradePopup } = useVIPGate('bankroll-manager');
     const [note, setNote] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -145,12 +145,7 @@ export default function PlayerNotes({ targetPlayerId, targetPlayerName }) {
                 >
                     Unlock With Bankroll Pro
                 </button>
-                <VIPGateModal 
-                    visible={upgradeModalVisible} 
-                    onClose={hideUpgradeModal} 
-                    featureName="Player Notes (Bankroll Pro)"
-                    featureConfig={featureConfig}
-                />
+                {upgradePopup && <FeatureGatePopup {...upgradePopup} />}
             </div>
         );
     }

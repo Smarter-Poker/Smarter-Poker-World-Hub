@@ -1,6 +1,6 @@
 // Renders the VIP wall (/hub/vip-membership) in each of its states, phone and
 // desktop, full page. The answers below are fixtures for pictures only: no page
-// or route holds them, and the free first week they show is not built yet.
+// or route holds them. They are the shapes the two routes send.
 //
 //   node scripts/render-marketplace/vip-wall-states.mjs --base http://localhost:3410 --out /tmp/shots --widths 390,1440
 import * as F from './fixtures.mjs';
@@ -24,13 +24,13 @@ const status = (membership, state) => ({
     billingPending: false, paymentDue: false, renewalFailed: false, ...membership,
   },
 });
-const wall = (extra) => ({ success: true, groups: [], prices: PRICES, usage: null, coveredSpend: 0, trial: null, ...extra });
+const wall = (extra) => ({ success: true, groups: [], prices: PRICES, usage: null, coveredSpend: 0, trial: null, asOf: at(0), ...extra });
 const usage = { rabbitHunts: 61, timeBanks: 38, throwables: 142, resetsAt: nextMonth() };
 const recap = { rabbitHunts: 34, timeBanks: 21, throwables: 46, handsWithHud: null, diamondCost: 291 };
 
 export const VIP_WALL_STATES = [
   { name: 'non-member', status: status({}, 'intro'), wall: wall({ usage: { rabbitHunts: 0, timeBanks: 0, throwables: 12, resetsAt: nextMonth() }, coveredSpend: 85 }) },
-  { name: 'trial', status: status({ isVip: true, tier: 'trial', source: 'trial' }, 'intro'), wall: wall({ trial: { startedAt: at(-4.9), endsAt: at(2.1), recap: { ...recap, diamondCost: null } } }) },
+  { name: 'trial', status: status({}, 'intro'), wall: wall({ trial: { startedAt: at(-4.9), endsAt: at(2.1), recap: { ...recap, diamondCost: null } } }) },
   { name: 'trial-expired', status: status({}, 'intro'), wall: wall({ trial: { startedAt: at(-7.5), endsAt: at(-0.5), recap } }) },
   { name: 'member', status: status({ isVip: true, tier: 'monthly', source: 'card', recurring: true, subscriptionStatus: 'active', currentPeriodEnd: at(19), expiresAt: at(19), canCancel: true, canSwitch: true }, 'member'), wall: wall({ usage }) },
   { name: 'payment-failed', status: status({ paymentDue: true, renewalFailed: true, currentPeriodEnd: at(-1) }, 'update_card'), wall: wall({ usage }) },

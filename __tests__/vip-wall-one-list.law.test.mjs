@@ -33,7 +33,6 @@ const WALL = 'src/data/vipWall.js';
 const SURFACES = [
   'src/components/vip/VipWall.jsx',
   'src/components/vip/VipKit.jsx',
-  'src/components/ui/VIPGateModal.js',
   'src/components/gates/OutOfDiamondsModal.jsx',
   'src/components/gates/FeatureGatePopup.jsx',
   'src/data/diamondStoreData.js',
@@ -43,7 +42,6 @@ const SURFACES = [
 test('the page, the prompts and the store read the same rows', () => {
   assert.match(read('src/components/vip/VipWall.jsx'), /import \{ visibleVipWall \} from '\.\.\/\.\.\/data\/vipWall'/);
   assert.match(read('src/components/vip/VipKit.jsx'), /vipWallHighlights\(ids\)/);
-  assert.match(read('src/components/ui/VIPGateModal.js'), /<VipWallRows/);
   assert.match(read('src/components/gates/OutOfDiamondsModal.jsx'), /<VipWallRows/);
   assert.match(read('src/data/diamondStoreData.js'), /return visibleVipWallRows\(/);
   assert.match(read('pages/hub/diamond-store.js'), /<VipWall\b/);
@@ -89,7 +87,7 @@ test('allowances come from the one copy and prices from the server', () => {
   for (const key of ['rabbitHunts', 'timeBanks', 'throwables', 'timeBankSecondsPerUse']) {
     assert.ok(source.includes(`VIP_MONTHLY_ALLOWANCES.${key}`), key);
   }
-  for (const path of [WALL, ...SURFACES.slice(0, 5), 'src/lib/store/vipWallState.mjs', 'src/lib/store/vipWallUsage.mjs']) {
+  for (const path of [WALL, ...SURFACES.slice(0, 4), 'src/lib/store/vipWallState.mjs', 'src/lib/store/vipWallUsage.mjs']) {
     assert.doesNotMatch(code(path), /['"`>]\s*(?:500|200|4,?000)\s+(?:A Month|Rabbit|Time Bank|Throwable|Left|Used)/i, path);
   }
   // A re-price in the database changes the wall with no release.
@@ -140,8 +138,7 @@ test('each account lands on its own state', () => {
   assert.equal(view({ isVip: false }, { startedAt: day(-30), endsAt: day(-23) }).state, 'non_member');
 });
 
-test('no figure is invented: the trial is null until it exists and a missing number is missing', () => {
-  assert.match(read('pages/api/store/vip-wall.js'), /trial: null,/);
+test('no figure is invented: a missing number is missing', () => {
   assert.equal(vipUsageMeters(null), null);
   assert.equal(vipUsageMeters({ rabbitHunts: 3 }), null);
   assert.equal(vipSavings(null), null);

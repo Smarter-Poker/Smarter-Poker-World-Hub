@@ -17,7 +17,9 @@ async function call({ method = 'GET', headers = {}, query = {}, user = null, use
       privateCommerceResponse: { setPrivateCommerceResponse: () => {} },
       vipWall: { visibleVipWall: () => [], VIP_WALL_PASS_KEYS: ['lives'] },
       premiumPassPrices: { readPassCosts: async () => passCosts },
+      serverFeatureGate: { readVipEntitlement: async (_db, id) => { asked.push(id); return { isVip: false, trial: null }; } },
       vipWallUsage: {
+        readVipWallTrial: async () => null,
         readVipWallPrices: async () => usePrices,
         readVipWallUsage: async (_db, id) => { asked.push(id); return { rabbitHunts: 1 }; },
         readCoveredSpend: async (_db, id) => { asked.push(id); return 10; },
@@ -48,7 +50,7 @@ test('a token that does not verify is refused, not treated as a visitor', async 
 test('the figures are the verified account\'s, whatever id the request names', async () => {
   const { code, asked } = await call({ headers: { authorization: 'Bearer good' }, query: { userId: 'someone-else' }, user: { id: 'me' } });
   assert.equal(code, 200);
-  assert.deepEqual(asked, ['me', 'me']);
+  assert.deepEqual(asked, ['me', 'me', 'me']);
 });
 
 test('only GET is answered', async () => {

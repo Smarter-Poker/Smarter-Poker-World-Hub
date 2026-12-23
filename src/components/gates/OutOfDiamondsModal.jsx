@@ -13,9 +13,10 @@
 import React from 'react';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import { useScrimDismiss } from '../../hooks/useScrimDismiss';
+import { TRIVIA_ENTRY_DIAMONDS } from '../../content/product/passes.mjs';
 import { VipDialog, VipGhost, VipIntroPrice, VipMonthlyCta, VipWallRows, VipPhoneOfferBody, usePhoneOfferStep, vipKitStyles as kit } from '../vip/VipKit';
 
-function OutOfDiamondsModal({ isOpen, onClose, gameCost = 5, isVIP = false, userId = null }) {
+function OutOfDiamondsModal({ isOpen, onClose, gameCost = TRIVIA_ENTRY_DIAMONDS, isVIP = false, userId = null }) {
     useModalHistory(!!isOpen, onClose);
     const scrim = useScrimDismiss(onClose);
     // Phone verification reward first (Dan, 2026-11-27): an eligible account

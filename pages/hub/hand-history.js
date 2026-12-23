@@ -6,7 +6,7 @@ import useTrainingBus from '../../src/hooks/useTrainingBus';
 import { eventBus } from '../../src/engine/EventBus';
 import useVIP from '../../src/hooks/useVIP';
 import useVIPGate from '../../src/hooks/useVIPGate';
-import VIPGateModal from '../../src/components/ui/VIPGateModal';
+import FeatureGatePopup from '../../src/components/gates/FeatureGatePopup';
 import dynamic from 'next/dynamic';
 import ImageCropModal from '../../src/components/poker/ImageCropModal';
 import ReviewHandModal from '../../src/components/poker/ReviewHandModal';
@@ -58,7 +58,7 @@ function HandHistoryPageBody() {
   const userIdRef = useRef(null);
   const fileInputRef = useRef(null);
   const { isVip } = useVIP();
-  const { allowed, showUpgradeModal, upgradeModalVisible, hideUpgradeModal, featureConfig } = useVIPGate('hand-history');
+  const { allowed, showUpgradeModal, upgradePopup } = useVIPGate('hand-history');
 
   useEffect(() => {
     const handlePaste = (e) => {
@@ -533,12 +533,7 @@ function HandHistoryPageBody() {
       {/* Modals */}
       {sharingHand && <ShareableHandCard hand={sharingHand} onClose={() => setSharingHand(null)} />}
       
-      <VIPGateModal 
-        visible={upgradeModalVisible}
-        onClose={hideUpgradeModal}
-        featureName="Hand History Pro"
-        featureConfig={featureConfig}
-      />
+      {upgradePopup && <FeatureGatePopup {...upgradePopup} featureName="Hand History Pro" />}
       
     </div>
   );
