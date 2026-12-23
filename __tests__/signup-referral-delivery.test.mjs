@@ -89,7 +89,10 @@ test('a referred Google/Facebook registration resumes with the original signed o
     assert.equal(user.app_metadata.signup_referral.code,club.code);assert.equal(user.user_metadata.referral_player_number,'1');
     user.created_at='2020-01-01T00:00:00Z';user.last_sign_in_at=new Date().toISOString();
     const resumed=await submit({...start,next:'/hub/other'});assert.equal(resumed.code,200);assert.equal(resumed.body.referral.code,club.code);
-    assert.equal((await submit({referralExpected:'OTHER'})).code,409);assert.equal(actions.length,0);
+    assert.equal((await submit({referralExpected:'OTHER'})).code,409);
+    // The referral is on record before Step 2, so a player who abandons it still counts; nobody is claimed or joined yet.
+    assert.deepEqual(actions.map(x=>[x.name,x.params?.p_referee]),[['fn_settle_signup_referral','new-social'],['fn_settle_signup_referral','new-social']]);
+    actions.length=0;
     const complete={pokerAlias:'RiverTiger18',referralExpected:club.code,birthYear:'1990',birthMonth:'02',city:' Austin ',state:'TX',outsideUs:false,ageConfirmed:true};
     const finished=await submit(complete);assert.equal(finished.code,200);assert.equal(storedProfile.city,'Austin');assert.equal(storedProfile.username,'rivertiger18');assert.equal(user.user_metadata.poker_alias,'RiverTiger18');
     assert.deepEqual(actions.map(x=>x.name),['claim','fn_settle_signup_referral']);assert.equal(actions[0].code,'ZG9YGMZ');
@@ -251,4 +254,31 @@ test('Reddit instant signup distinguishes a lost alias race from a duplicate ema
     assert.deepEqual(await run({ code:'unexpected_failure', status:500, message:'Database Error Saving New User' }), [409, 'alias_taken', 2]);
     assert.deepEqual(await run({ code:'email_exists', status:422, message:'Email Already Registered' }), [409, 'email_exists', 1]);
     assert.deepEqual(await run({ name:'AuthRetryableFetchError', status:503, message:'Failed To Fetch' }), [400, 'create_failed', 1]);
+});
+
+test('a social signup records its referral at the begin step, and a database refusal never blocks the signup', async () => {
+    async function begin(referral, rpcError = null) {
+        const calls = []; const order = [];
+        const user = { id: 'new-social', created_at: new Date().toISOString(), last_sign_in_at: new Date().toISOString(), app_metadata: { provider: 'facebook' }, user_metadata: {} };
+        const db = { auth: { admin: { getUserById: async () => ({ data: { user } }), updateUserById: async () => { order.push('saved'); return {}; } } },
+            rpc: async (name, params) => { order.push('recorded'); calls.push([name, params.p_referee]); return { data: null, error: rpcError }; } };
+        const handler = load('../pages/api/profile/signup-details.js', {
+            '/supabaseAdmin': { getSupabaseAdmin: () => db }, '/apiRateLimit': rateLimit, '/serverAuth': { getServerUserWithFallback: async () => ({ user }) },
+            '/signupReferralBinding': { readSignupReferralBinding: () => referral, clearSignupReferralBinding: () => {} },
+            '/signupReferralAccount.mjs': account, '/signupProfileDetails.mjs': profile, '/signupAlias.mjs': alias, '/growthServer.mjs': {},
+            '/clubInvite': { isSafeRelativePath, claimInvite: async () => assert.fail('begin must not claim') },
+        }, { console: { warn() {} } });
+        const res = response();
+        await handler({ method: 'POST', headers: { authorization: 'Bearer test' }, body: { accountId: user.id, action: 'begin', next: '/hub' } }, res);
+        return { code: res.code, calls, order };
+    }
+    const recorded = [['fn_settle_signup_referral', 'new-social']];
+    for (const referral of [club, { kind: 'player', code: '1022644', playerNumber: '1022644' }]) {
+        const got = await begin(referral);
+        assert.equal(got.code, 200); assert.deepEqual(got.calls, recorded);
+        assert.deepEqual(got.order, ['saved', 'recorded'], 'the settlement reads the account, so the account is saved first');
+    }
+    assert.equal((await begin(club, { message: 'down' })).code, 200);
+    assert.deepEqual((await begin(null)).calls, []);
+    assert.deepEqual((await begin({ kind: 'arena', code: 'abc23456', playerNumber: '1' })).calls, []);
 });
