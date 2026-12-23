@@ -6,6 +6,7 @@ import {
   OFFERWALL_ADAPTERS,
   ensureOfferwallAdaptersLoaded,
   getOfferwallAdapter,
+  isAdapterModuleFile,
   resetOfferwallAdapterLoadForTests,
 } from '../src/lib/offerwall/adapters/index.mjs';
 import {
@@ -63,6 +64,23 @@ function restoreAdapters(saved) {
   resetOfferwallAdapterLoadForTests();
   clearOfferFeedCache();
 }
+
+test('the adapter loader never imports README.md or other non-adapter files', async () => {
+  const source = readFileSync(new URL('../src/lib/offerwall/adapters/index.mjs', import.meta.url), 'utf8');
+  assert.equal(isAdapterModuleFile('README.md'), false);
+  assert.equal(isAdapterModuleFile('contract.mjs'), false);
+  assert.equal(isAdapterModuleFile('index.mjs'), false);
+  assert.equal(isAdapterModuleFile('offerwallgg.mjs'), true);
+  assert.match(source, /webpackInclude:\s*\/\\\.mjs\$\//);
+  assert.equal(source.includes("import(`./${fileName}`)"), false);
+
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
+  await ensureOfferwallAdaptersLoaded();
+  assert.equal(getOfferwallAdapter('README'), null);
+  restoreAdapters(saved);
+});
 
 test('missing adapter files are skipped and invent no offers', async () => {
   const saved = snapshotAdapters();

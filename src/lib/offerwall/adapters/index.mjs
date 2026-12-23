@@ -22,6 +22,7 @@ import {
 
 const ADAPTER_DIR = dirname(fileURLToPath(import.meta.url));
 const SKIP_FILES = new Set(['index.mjs', 'contract.mjs', 'shared.mjs']);
+const ADAPTER_MODULE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.mjs$/;
 
 /**
  * Named load paths for partner adapters. A path is imported only when that
@@ -77,11 +78,18 @@ function adapterFromModule(mod) {
   return null;
 }
 
+/** True only for adapter module filenames. README.md and other files stay out. */
+export function isAdapterModuleFile(fileName) {
+  const name = String(fileName || '');
+  if (!ADAPTER_MODULE_FILE.test(name) || SKIP_FILES.has(name)) return false;
+  return true;
+}
+
 function discoveredAdapterFiles() {
-  const names = new Set(ADAPTER_LOAD_PATHS);
+  const names = new Set(ADAPTER_LOAD_PATHS.filter((file) => isAdapterModuleFile(file)));
   try {
     for (const file of readdirSync(ADAPTER_DIR)) {
-      if (!file.endsWith('.mjs') || SKIP_FILES.has(file)) continue;
+      if (!isAdapterModuleFile(file)) continue;
       names.add(file);
     }
   } catch {
@@ -91,13 +99,20 @@ function discoveredAdapterFiles() {
 }
 
 async function importAdapterFile(fileName) {
+  if (!isAdapterModuleFile(fileName)) return null;
   const abs = join(ADAPTER_DIR, fileName);
   if (!existsSync(abs)) return null;
   try {
     return await import(pathToFileURL(abs).href);
   } catch (first) {
     try {
-      return await import(`./${fileName}`);
+      // Restrict webpack's directory context to adapter modules. A bare
+      // `./${fileName}` import matches every file, including README.md.
+      return await import(
+        /* webpackInclude: /\.mjs$/ */
+        /* webpackExclude: /(?:^|[\\/])(?:index|contract|shared)\.mjs$/ */
+        `./${fileName}`
+      );
     } catch (second) {
       console.warn('[offerwall] adapter file failed to load', fileName, second?.message || first?.message);
       return null;
@@ -107,7 +122,7 @@ async function importAdapterFile(fileName) {
 
 async function loadAdapterFiles() {
   for (const fileName of discoveredAdapterFiles()) {
-    if (SKIP_FILES.has(fileName) || !fileName.endsWith('.mjs')) continue;
+    if (!isAdapterModuleFile(fileName)) continue;
     const mod = await importAdapterFile(fileName);
     const adapter = adapterFromModule(mod);
     if (adapter) registerOfferwallAdapter(adapter);
