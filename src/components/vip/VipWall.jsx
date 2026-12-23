@@ -44,7 +44,7 @@ function Readout({ value, label, wide = false }) {
 function Meters({ usage, lifetime }) {
   const meters = vipUsageMeters(usage, { lifetime });
   if (!meters) {
-    return <p className={styles.quiet} role="status">This Month&rsquo;s Usage Could Not Be Read. Your Allowances Are Not Affected.</p>;
+    return <p className={styles.quiet} role="status">Usage This Month Could Not Be Read. Your Allowances Are Not Affected.</p>;
   }
   return (
     <div className={styles.meters}>

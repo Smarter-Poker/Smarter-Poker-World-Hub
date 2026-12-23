@@ -24,6 +24,7 @@ export async function readVipWallPrices(db) {
   const { data, error } = await db
     .from('feature_pricing')
     .select('feature, diamond_cost')
+    // in-list: bounded by the three metered features above
     .in('feature', Object.keys(VIP_WALL_PRICES));
   if (error || !Array.isArray(data)) return null;
   return Object.fromEntries(data.map((row) => [row.feature, Number(row.diamond_cost)]));
@@ -67,6 +68,7 @@ export async function readCoveredSpend(db, userId, now = new Date()) {
     .select('amount, transaction_type, description')
     .eq('user_id', userId)
     .lt('amount', 0)
+    // in-list: bounded by the five fixed transaction types above
     .in('transaction_type', COVERED_TYPES)
     .gte('created_at', usageMonth(now).startsAt)
     .limit(PAGE);
