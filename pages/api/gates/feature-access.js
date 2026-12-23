@@ -23,6 +23,11 @@
  *   503 { status: 'unknown' }   the database did not answer. The screen offers
  *                               Try Again. It is neither a paywall nor a pass.
  *
+ * A `denied` answer also says what the passes cost (`passes`), read from the
+ * database function that charges for them, because the popup that opens on it
+ * shows those prices. The answer does not wait on them: if they cannot be read,
+ * `passes` is null and the popup offers no price and no purchase.
+ *
  * Pinned by __tests__/no-gate-grants-from-the-device.law.test.mjs.
  */
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -30,6 +35,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { checkServerFeatureAccess, isGateUnavailable } from '../../../src/lib/gates/serverFeatureGate';
+import { readPassPrices } from '../../../src/lib/gates/premiumPassPrices';
 
 let _supabase = null;
 function getSupabase() {
@@ -76,6 +82,8 @@ export default async function handler(req, res) {
         const access = await checkServerFeatureAccess(supabase, user.id, featureKey);
         if (isGateUnavailable(access)) return unknown(res);
 
+        const passes = access.hasAccess ? null : await readPassPrices(supabase, featureKey);
+
         res.setHeader('Cache-Control', 'no-store');
         return res.status(200).json({
             status: access.hasAccess ? 'granted' : 'denied',
@@ -84,6 +92,7 @@ export default async function handler(req, res) {
             reason: access.reason,
             expiresAt: access.expiresAt || null,
             diamonds: Number.isFinite(access.diamonds) ? access.diamonds : 0,
+            passes,
         });
     } catch (err) {
         if (sendServiceKeyMissing(res, err)) return;

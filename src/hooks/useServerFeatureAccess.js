@@ -46,6 +46,7 @@ const EMPTY = Object.freeze({
     isDailyUnlock: false,
     expiresAt: null,
     diamonds: 0,
+    passes: null,
 });
 
 /** One request per user and feature at a time, however many gates are mounted. */
@@ -75,6 +76,8 @@ export function gateStateFromServerAnswer(answer) {
         isDailyUnlock: granted && answer.isDailyUnlock === true,
         expiresAt: granted ? answer.expiresAt || null : null,
         diamonds: Number.isFinite(answer.diamonds) ? answer.diamonds : 0,
+        // What the passes cost, for the popup. It decides nothing.
+        passes: granted ? null : answer.passes || null,
     };
 }
 

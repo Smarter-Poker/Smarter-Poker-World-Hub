@@ -490,6 +490,9 @@
     "pages/api/gates/feature-access.js": {
       "LIMITS.read": "Sized for one signed-in person, counted by account, whose open page asks once for each gated feature it shows (at most four on the Bankroll page), up to three tries each and four spaced re-asks (4, 8, 15, 30 seconds) only while the server cannot answer: under 30 calls in the worst minute; generic LIMITS.read 120 a minute"
     },
+    "pages/api/gates/purchase-pass.js": {
+      "LIMITS.write": "Sized for one signed-in person, counted by account, tapping a purchase button by hand; a purchase locks its button until it is answered or 20 seconds pass; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/geeves/analytics.js": {
       "LIMITS.write": "Sized for one person (a verified sign-in is counted by account, anyone else by address) saving or sending by hand; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)",
       "LIMITS.read": "Sized for one person (a verified sign-in is counted by account, anyone else by address) reading by hand; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
