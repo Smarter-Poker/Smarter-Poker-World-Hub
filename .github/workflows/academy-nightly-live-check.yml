@@ -24,6 +24,11 @@ on:
   schedule:
     - cron: '17 9 * * *'   # 03:17 Central (standard time), outside the release freeze's busy hour
   workflow_dispatch:
+    inputs:
+      identity_setup:
+        description: Create The Test Learner If It Is Missing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -56,31 +61,41 @@ jobs:
         env:
           HUSKY: '0'
 
-      # The test learner's secret decides only whether the browser is installed.
-      # Its absence is not the end of the night: the site and the recorded
-      # voice are still checked, and the issue names exactly what is missing.
-      - name: See whether the test learner secret is set
-        id: learner
+      # Only these two steps hold the service credential. The learner has no
+      # password; it is created once by a manual run with identity_setup.
+      - name: Create the test learner if it is missing
+        if: github.event_name == 'workflow_dispatch' && inputs.identity_setup
         env:
-          ACADEMY_QA_PASSWORD: ${{ secrets.ACADEMY_QA_PASSWORD }}
-        run: |
-          if [ -n "$ACADEMY_QA_PASSWORD" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+          ACADEMY_QA_SETUP: '1'
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/academy-qa-learner.mjs setup
 
-      - if: steps.learner.outputs.present == 'true'
+      # A failure here is not the end of the night: the site and the recorded
+      # voice are still checked, and the check fails naming the learner.
+      - name: Mint a session for the test learner
+        id: learner
+        continue-on-error: true
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/academy-qa-learner.mjs mint-session "$RUNNER_TEMP/academy-qa-session.json"
+
+      - if: steps.learner.outcome == 'success'
         run: npx playwright install --with-deps chromium
 
       # Reads https://smarter.poker/api/health for the serving revision, checks
       # every recorded voice manifest and a sample of its audio files, signs in
       # as the isolated test learner and walks the live Academy. It names one
       # outcome (scripts/ci/academy-nightly-live.mjs): passed, site-down,
-      # voice-broken, voice-unknown, secret-missing, sign-in-refused,
+      # voice-broken, voice-unknown, learner-missing, sign-in-refused,
       # auth-unknown, learner-unmarked or academy-defect.
       - name: Check the live Academy
         id: check
         timeout-minutes: 45
         env:
           HEALTH_URL: https://smarter.poker/api/health
-          ACADEMY_QA_PASSWORD: ${{ secrets.ACADEMY_QA_PASSWORD }}
+          ACADEMY_QA_SESSION_FILE: ${{ runner.temp }}/academy-qa-session.json
           NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
@@ -88,6 +103,10 @@ jobs:
           NIGHTLY_REPORT_DIR: ${{ runner.temp }}/academy-nightly
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/ci/academy-nightly-live.mjs
+
+      - name: Forget the session
+        if: always()
+        run: rm -f "$RUNNER_TEMP/academy-qa-session.json"
 
       - name: Keep the evidence, never sessions
         if: always()

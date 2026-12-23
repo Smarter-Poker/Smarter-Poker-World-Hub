@@ -59,6 +59,7 @@ const REQUIRED_CHECKS = [
   'Audit-marker registry vs. tree',
   'Top bars own their safe-area inset',
   'Required browser gates',
+  'Chromium and WebKit footer contract',
 ];
 
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;

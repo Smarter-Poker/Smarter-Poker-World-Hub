@@ -48,6 +48,7 @@ const REQUIRED_CHECKS = [
   'Pre-Deploy Safety Checks',
   'Top bars own their safe-area inset',
   'Required browser gates',
+  'Chromium and WebKit footer contract',
 ];
 
 const workflows = readdirSync(WF_DIR)
