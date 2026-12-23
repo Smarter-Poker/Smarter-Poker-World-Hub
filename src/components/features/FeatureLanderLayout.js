@@ -298,7 +298,7 @@ export default function FeatureLanderLayout({
   description,
   canonical,
   ogImage,
-  badgeText = '100% Free Platform Feature',
+  badgeText = 'Smarter.Poker Feature',
   primaryCtaText = 'Launch In World Hub',
   primaryCtaHref = '/hub',
   secondaryCtaText = 'View Plain-Text Spec',
@@ -611,12 +611,12 @@ export default function FeatureLanderLayout({
             <SmarterConversionCta
               eyebrow="Free Smarter.Poker Account"
               title={`Unlock ${title} With A Free Account`}
-              description={`Save Your Drills, Sync Bankroll Sessions, Track ${roomLabel} Live Poker Rooms, And Access Every Smarter.Poker Tool With Zero Subscription Fees.`}
+              description={`Save Your Drills, Sync Bankroll Sessions, And Track ${roomLabel} Live Poker Rooms.`}
               primaryLabel="Create Free Account"
               primaryHref={signupHref}
               secondaryLabel="Sign In"
               secondaryHref={loginHref}
-              highlights={['100% Free Forever', '107 GTO Drills', `${roomLabel} Poker Rooms`]}
+              highlights={['Free Account', '107 GTO Drills', `${roomLabel} Poker Rooms`]}
             />
           </div>
 

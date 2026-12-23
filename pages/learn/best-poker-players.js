@@ -333,7 +333,7 @@ export default function BestPokerPlayersPage() {
 
         <SmarterConversionCta
           eyebrow="Free Smarter.Poker GTO Training"
-          title="Train Like The Greats With 107 Free GTO Games"
+          title="Train Like The Greats With 107 GTO Games"
           description="Practice Solver-Backed Preflop Ranges, Postflop C-Betting, And Tournament ICM Spots In Interactive Drills Built For Cash And MTT Players."
           primaryLabel="Train Free In GTO Hub"
           primaryHref="/auth/signup?redirect=/hub/training&src=best-players"
@@ -412,7 +412,7 @@ export default function BestPokerPlayersPage() {
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-best-poker-players"
-          title="Study Pro Playbooks, Save Strategy Guides & Drill 107 Free GTO Games"
+          title="Study Pro Playbooks, Save Strategy Guides & Drill 107 GTO Games"
           redirectPath={PAGE_PATH}
         />
 

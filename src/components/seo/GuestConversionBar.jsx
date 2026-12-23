@@ -18,7 +18,7 @@ export const GUEST_BAR_DISMISSED_KEY = 'sp_guest_conversion_bar_dismissed_v1';
 
 function guestBarCopyForPath(path) {
   if (path.startsWith('/tools')) {
-    return 'Save Custom Ranges, Compare Villain Equity & Unlock 107 Free GTO Drills';
+    return 'Save Custom Ranges, Compare Villain Equity & Try 107 GTO Drills';
   }
   if (path.startsWith('/learn')) {
     return 'Unlock Full Multi-Position Solver Matrices & Save Guides To Your Study Deck';

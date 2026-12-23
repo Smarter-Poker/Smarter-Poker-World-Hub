@@ -50,7 +50,7 @@ export default function SmarterConversionCta({
   // The default copy states this page's room-count read (venueStatsContext).
   const roomLabel = useRoomLabel();
   const resolvedDescription = description !== undefined ? description : `Save Your Study Progress, Track Bankroll Sessions, And Explore ${roomLabel} Live Poker Rooms With One Free Account.`;
-  const resolvedHighlights = highlights !== undefined ? highlights : ['100% Free Forever', '107 GTO Drills', `${roomLabel} Poker Rooms`];
+  const resolvedHighlights = highlights !== undefined ? highlights : ['Free Account', '107 GTO Drills', `${roomLabel} Poker Rooms`];
   const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {

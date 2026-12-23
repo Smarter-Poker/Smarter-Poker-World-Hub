@@ -147,7 +147,7 @@ export default function AirportPokerGuidePage({ guide, otherAirports = [] }) {
             Manage A Poker Room Near {guide.iata}?
           </h2>
           <p style={{ fontSize: 14, color: '#cbd5e1', margin: '0 0 12px', lineHeight: 1.55 }}>
-            Broadcast Your Live Cash Waitlists And Nightly Tournaments To Visiting Travelers Free With Club Commander.
+            Broadcast Your Live Cash Waitlists And Nightly Tournaments To Visiting Travelers With Club Commander.
           </p>
           <Link href={`/club-commander/cities/${guide.commanderCitySlug}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '8px 16px', background: '#06101f', color: '#34d399', border: '1px solid rgba(52, 211, 153, 0.5)', fontWeight: 800, fontSize: 13.5, textDecoration: 'none' }}>
             Explore Club Commander For {guide.city} Rooms

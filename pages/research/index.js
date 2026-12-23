@@ -335,7 +335,7 @@ function ResearchIndexPage() {
 
         <SmarterConversionCta
           eyebrow="Free Poker Research & Training Account"
-          title="Apply Smarter.Poker Research With 107 Free GTO Games"
+          title="Apply Smarter.Poker Research With 107 GTO Games"
           description="Combine Live Room Intelligence, Rake & Variance Calculators, And Solver-Backed Training Drills In One 100% Free Account."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/hub/training&src=research-index"

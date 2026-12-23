@@ -6,6 +6,7 @@
  * grading metrics, and multi-street drill frameworks for autonomous AI agents
  * and poker study tools.
  */
+import { training } from '../../../src/content/product/productFacts.mjs';
 import { SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
 
 export default function handler(req, res) {
@@ -25,8 +26,8 @@ export default function handler(req, res) {
     product: 'Smarter.Poker GTO Training Games & Decision Drills',
     requested_format: String(format),
     requested_depth: String(depth),
-    pricing: '100% Free (Zero Subscriptions or Token Gates)',
-    scenario_catalog_size: '100+ Interactive Multi-Street Decision Scenarios',
+    pricing: training.price,
+    scenario_catalog_size: '107 Training Games',
     formats_covered: [
       'Multi-Table Tournaments (MTT) 15BB to 60BB',
       'Deep-Stack Cash Games (100BB & 200BB)',
@@ -40,7 +41,7 @@ export default function handler(req, res) {
         'Action Frequency Distribution (Check, Bet, Call, Raise, Fold)',
         'Bet Sizing Recommendations (33% Pot, 67% Pot, 125% Overbet, All-In)'
       ],
-      leak_detection_sync: 'Connects Directly To Jarvis AI Hand Analyzer To Track Recurring Student Mistakes'
+      leak_detection_sync: 'Recorded Training Answers Feed Leak Finder In Personal Assistant (Audits Need VIP Or A Day Pass)'
     },
     sample_scenario: {
       scenario_id: 'mtt_btn_vs_bb_single_raised_pot',
@@ -53,6 +54,6 @@ export default function handler(req, res) {
     },
     canonical_url: `${SITE_ORIGIN}/hub/training`,
     feature_url: `${SITE_ORIGIN}/features/poker-training-games`,
-    citation: `Smarter.Poker GTO Training Games: 100+ Interactive Decision Scenarios With Instant Solver Feedback (${SITE_ORIGIN}/features/poker-training-games)`
+    citation: `Smarter.Poker GTO Training Games: 107 Training Games Graded On The Server (${SITE_ORIGIN}/features/poker-training-games)`
   });
 }

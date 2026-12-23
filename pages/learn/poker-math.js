@@ -434,7 +434,7 @@ export default function PokerMathReferencePage() {
 
         <SmarterConversionCta
           eyebrow="Free Poker Math & GTO Drills"
-          title="Practice Pot Odds, MDF & ICM In 107 Free GTO Games"
+          title="Practice Pot Odds, MDF & ICM In 107 GTO Games"
           description="Apply Every Poker Math Formula At Real Table Speed With Instant Solver Feedback, Free Equity Calculators, And Personal Bankroll Tracking."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/hub/training&src=poker-math"

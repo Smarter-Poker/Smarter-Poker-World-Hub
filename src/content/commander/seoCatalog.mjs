@@ -214,6 +214,7 @@ export const COMMANDER_PAGES = [
     lead:
       'Stop Paying Thousands Upfront For Proprietary On-Premise Servers And Locked TV Display Boxes. Club Commander Deploys On Standard Tablets And Smart TVs In Minutes.',
     comparisonRows: [
+      { feature: 'Monthly Price', commander: 'Home Game $49, Charity $199, Club $299 A Month; First Month $1', competitor: 'Quoted On Request' },
       { feature: 'Venue Directory Claim & Live Schedule', commander: 'Free On Smarter.Poker', competitor: 'Paid Enterprise Tier Only' },
       { feature: 'Proprietary Server Hardware', commander: '$0 (100% Cloud Browser)', competitor: '$5,000+ Upfront Server CapEx' },
       { feature: 'Floor TV Display Hardware', commander: 'Any Smart TV Or Browser Stick', competitor: 'Proprietary Display Boxes Per Screen' },
@@ -228,8 +229,8 @@ export const COMMANDER_PAGES = [
     ],
     faqs: [
       {
-        q: 'Does Club Commander Offer A Free Tier For Clubs And Venues?',
-        a: 'Yes. Venues Can Claim Their Smarter.Poker Listing, Publish Daily Tournament Schedules, And Embed Live Website Widgets Free, With Self-Service Floor Operations Ready Immediately.',
+        q: 'What Does Club Commander Cost For Clubs And Venues?',
+        a: 'The Floor Software Is A Paid Plan: Home Game $49, Charity $199, Club $299 A Month, And The First Month Is $1. Claiming A Listing, Publishing A Schedule And Website Embeds Are Free Without A Plan.',
       },
       {
         q: 'Why Does Club Commander Cost Less Than Legacy Casino Poker Systems?',
@@ -317,7 +318,7 @@ export const COMMANDER_PAGES = [
       { feature: 'Setup Lead Time', commander: 'Same-Day Self-Service Activation', competitor: 'Scheduled Hardware & Onboarding' },
     ],
     howToSteps: [
-      { name: 'Audit Your Current Venue Profile', text: 'Run The Free Club Commander Room Audit To Verify Your Active Games, Daily Tournaments, And Claim Status.' },
+      { name: 'Audit Your Current Venue Profile', text: 'Run The Free Room Audit To Verify Your Active Games, Daily Tournaments, And Claim Status.' },
       { name: 'Load Blind Structures And Cash Stakes', text: 'Configure Your Room Cash Games, High-Hand Timers, And Daily Tournament Structures In Cloud Settings.' },
       { name: 'Launch Floor TV Displays And Check-In Kiosks', text: 'Open Your Live Waitlist And Tournament Clock URLs On Any Smart TV Or Lobby Tablet.' },
       { name: 'Publish Free Live Embeds On Your Website', text: 'Replace Static PDF Schedules With Auto-Updating Club Commander Waitlist And Tournament Iframes.' },
@@ -369,13 +370,13 @@ export const COMMANDER_PAGES = [
     slug: 'home-game-and-league-software',
     category: 'Feature',
     title: 'Poker League & Home Game App',
-    heading: 'Free Poker League & Home Game Waitlist And Clock Software',
+    heading: 'Poker League & Home Game Waitlist And Clock Software',
     description:
-      'Run Private Poker Home Games, Bar Poker Leagues, And Club Series Free With Club Commander Cloud Blind Clocks, Seat Reservations, And Live Mobile Alerts.',
+      'Run Home Games, Bar Leagues And Club Series With Blind Clocks, Seat Requests And Waitlists. The Home Game Plan Is $49 A Month After A $1 First Month.',
     lead:
-      'Bring Casino-Grade Tournament Clocks, Seat Reservations, Waitlist Management, And TV Displays To Your Weekly Home Game Or Bar Poker League 100% Free.',
+      'Run Waitlists, Tournaments And Up To Five Tables For $49 A Month After A $1 First Month. If You Only Host A Home Game, Listing It In The Home Games Directory Is Free.',
     bullets: [
-      '100% Free Self-Service Tier Built Specifically For Home Games, Private Clubs, And Bar Leagues.',
+      'A Home Game Plan For Up To Five Tables, $49 A Month After A $1 First Month.',
       'Broadcast Professional Tournament Blind Clocks And Payouts On Any Living Room Or Venue Smart TV.',
       'Manage RSVPs, Seat Caps, Waitlist Alternates, And Automated Seat-Open Alerts From Mobile.',
       'Publish Private Or Public League Schedules Without Spreadsheets Or Group-Text Chaos.',
@@ -383,7 +384,7 @@ export const COMMANDER_PAGES = [
     faqs: [
       {
         q: 'Is Club Commander Free For Home Games And Poker Leagues?',
-        a: 'Yes. Home Games And Social Poker Leagues Can Use Club Commander Waitlists, Seat Reservations, And TV Tournament Clocks Free.',
+        a: 'No. The Home Game Plan Is $49 A Month After A $1 First Month. Hosting In The Smarter.Poker Home Games Directory Is Free And Includes Seat Requests, A Waitlist And A Tournament Clock.',
       },
       {
         q: 'Can Players View The Tournament Clock On Their Phones?',

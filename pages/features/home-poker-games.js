@@ -1,89 +1,69 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
 import gaps from '../../src/content/seo/pageOneGaps/home-poker-games.mjs';
+import facts from '../../src/content/product/facts/home-poker-games.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 
 function HomePokerGamesPage() {
-  const features = [
-    {
-      title: 'Verified Host Identity Profiles',
-      description: 'Host Identity Badges, Host Reputation Scores, And Community Player Reviews Ensure Safe, Transparent Poker Environments.',
-    },
-    {
-      title: 'Comprehensive Blind Structures',
-      description: 'Preview Exact Blind Levels, Buy-In Minimums And Maximums, Game Variants (NLH, PLO, Mixed), And Refreshment Amenities.',
-    },
-    {
-      title: 'City & State Local Discovery',
-      description: 'Fast Geographic Search Allowing Players To Find Private Games And Friendly Poker Leagues Across Hundreds Of US Cities.',
-    },
-    {
-      title: 'Integrated Waitlists & SMS Alerts',
-      description: 'RSVP In Advance And Receive Automatic Text Alerts The Moment An Open Seat At The Table Becomes Available.',
-    },
-    {
-      title: 'Built-In Host Operating Tools',
-      description: 'Hosts Enjoy Free Digital Tournament Clocks, Blind Structure Builders, And Chip Denomination Distribution Calculators.',
-    },
-    {
-      title: '100% Free For Hosts & Players',
-      description: 'Zero Listing Fees For Organizers, Zero Reservation Fees For Players, And Zero Rake With Zero Cut Taken.',
-    },
-  ];
+  // Product claims come from the shared facts, checked against the gates.
+  const { features } = facts;
 
   const comparison = {
     title: 'Smarter.Poker vs. Legacy Home Game Directories',
     headers: ['Feature', 'Smarter.Poker', 'Meetup', 'HomePokerGames'],
     rows: [
-      ['Pricing', '100% Free Forever', 'Monthly Organizer Fees', 'Basic Free Directory'],
-      ['Host Verification Badges', 'Identity Verified & Vetted', 'Self-Reported Profiles', 'Unverified Forum Posts'],
-      ['Integrated Blind Clocks', 'Built-In Tournament Clocks', 'None', 'None'],
-      ['Automated Two-Way SMS', 'Real-Time Seat Alerts', 'Email Notifications Only', 'Email Only'],
-      ['Integrated AI Coach', 'Free Jarvis AI Hand Review', 'None', 'None'],
+      ['Pricing', facts.price, 'Monthly Organizer Fees', 'Basic Free Directory'],
+      ['Host Verification Badges', 'Phone-Confirmed Host Badge', 'Self-Reported Profiles', 'Unverified Forum Posts'],
+      ['Integrated Blind Clocks', 'Built-In Tournament Clock', 'None', 'None'],
+      ['Automated Two-Way SMS', 'App Notifications For Seats', 'Email Notifications Only', 'Email Only'],
+      ['Integrated AI Coach', 'Hand Replay Free; Leak Audits Paid', 'None', 'None'],
       ['Platform Availability', 'Web, iPhone, iPad, Android, PC', 'Website & Mobile App', 'Desktop Website Only'],
     ],
   };
 
   const howItWorks = [
     {
-      title: 'Find Local Games',
-      description: 'Search By City Or Zip Code To Discover Active, Verified Home Games And Friendly Leagues Near You.',
+      step: '1',
+      title: 'Find A Game',
+      description: 'Search By City Or State And Open A Listing.',
     },
     {
-      title: 'Review Game Structure & Rules',
-      description: 'Examine Stakes, Minimum Buy-Ins, Game Formats, Host Reputation, And Venue House Rules.',
+      step: '2',
+      title: 'Read The Details',
+      description: 'Check The Stakes, Format, Schedule And House Rules.',
     },
     {
-      title: 'RSVP And Join The Action',
-      description: 'Reserve Your Seat Or Join The Digital Waitlist To Receive Instant SMS Notifications When A Seat Opens.',
+      step: '3',
+      title: 'Ask For A Seat',
+      description: 'Send A Request Or Join The Waitlist, And Get A Notification When The Host Answers.',
     },
   ];
 
   const faqs = [
     {
       question: 'How Do I Find Safe Home Poker Games Near Me?',
-      answer: 'Smarter.Poker Features Verified Host Profiles Where Hosts Are Identity-Verified And Endorsed By Community Members For Security And Fairness.',
+      answer: 'Look For The Verified Host Badge, Which Means The Host Confirmed A Phone Number. It Is Not An Identity Check, So Talk To The Host First And Bring A Friend To A New Game.',
     },
     {
-      question: 'Is There Any Fee to List Or Join A Home Game?',
-      answer: 'No. Smarter.Poker Home Games Directory Is 100% Free For Both Game Organizers And Participating Players.',
+      question: 'Is There Any Fee To List Or Join A Home Game?',
+      answer: facts.answer,
     },
     {
-      question: 'Can Hosts Manage Waitlists And Blind Clocks on Smarter.Poker?',
-      answer: 'Yes. Every Host Has Access To Built-In Tournament Clocks, Blind Structure Builders, And Automated SMS Player Waitlist Alerts.',
+      question: 'Can Hosts Manage Waitlists And Blind Clocks On Smarter.Poker?',
+      answer: 'Yes. Hosts Get A Roster, Seat Requests, A Waitlist, A Tournament Clock And Blind Structures. Players Get App Notifications.',
     },
   ];
 
   return (
     <FeatureLanderLayout
-      title="Verified Home Poker Game Directory & Host Management"
-      metaTitle="Verified Home Poker Game Directory & Host Management | Smarter.Poker"
-      description="Find Verified Local Home Poker Games Near You, View Blind Structures, Host Reputations, Table Limits, And Manage Private Game Invites."
+      title="Home Poker Game Directory & Host Tools"
+      metaTitle="Home Poker Game Directory & Host Tools | Smarter.Poker"
+      description="Find Home Poker Games By City And State, See Stakes And House Rules, Ask For A Seat, And Host Your Own Game Free With A Waitlist And Clock."
       canonical="/features/home-poker-games"
       gaps={gaps}
-      badgeText="Verified Local Game Listings & Scheduling"
+      badgeText="Free For Hosts And Players"
       primaryCtaText="Explore Home Poker Games"
       primaryCtaHref="/hub/home-games"
       secondaryCtaText="View Plain-Text Spec"

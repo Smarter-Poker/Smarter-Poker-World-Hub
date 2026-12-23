@@ -7,6 +7,7 @@
  * House style: Title Case, zero em dashes, #SMARTERDESIGN tokens.
  */
 
+import nearMe from '../../src/content/product/facts/poker-near-me.mjs';
 import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -26,7 +27,7 @@ const OPTIONS = [
   {
     rank: 1,
     name: 'Smarter.Poker Live Poker Near Me Directory',
-    price: '100% Free Forever (Web + Mobile, Zero Paywall)',
+    price: nearMe.price,
     highlight: `Browse ${VENUE_COUNT_LABEL} Listed U.S. Poker Rooms, Daily Tournament Schedules, 2027 Series Planners, Side-By-Side Room Comparison, Free Bankroll & W-2G Tax Tracking, And Free GTO Training In One Unified Platform.`,
     ctaHref: '/hub/poker-near-me/lobby',
     ctaLabel: 'Explore Live Poker Rooms Near Me',

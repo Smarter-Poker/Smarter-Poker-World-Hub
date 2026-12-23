@@ -303,7 +303,7 @@ const PUBLIC_DYNAMIC_OG_VERTICALS = Object.freeze([
   { prefix: '/hub/news', tool: 'research', statLabel: 'POKER NEWS', statValue: 'LIVE WIRE' },
   { prefix: '/hub/preflop-charts', tool: 'tools', statLabel: 'GTO CHARTS', statValue: '13X13 MATRIX' },
   { prefix: '/hub/tournaments', tool: 'series', statLabel: 'WEEKEND EVENTS', statValue: 'LIVE POKER' },
-  { prefix: '/features', tool: 'about', statLabel: 'PLATFORM SUITE', statValue: '100% FREE' },
+  { prefix: '/features', tool: 'about', statLabel: 'PLATFORM SUITE', statValue: 'FREE TO JOIN' },
   { prefix: '/daily-spot', tool: 'learn', statLabel: 'DAILY GTO SPOT', statValue: 'SOLVER QUIZ' },
   { prefix: '/daily-tournaments', tool: 'series', statLabel: 'DAILY SCHEDULES', statValue: 'LIVE TODAY' },
   { prefix: '/sitemap', tool: 'tools', statLabel: 'SITE DIRECTORY', statValue: 'FULL INDEX' },

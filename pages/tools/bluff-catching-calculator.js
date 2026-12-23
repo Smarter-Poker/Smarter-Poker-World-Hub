@@ -389,7 +389,7 @@ export default function BluffCatchingCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save River Bluff-Catching Spots & Drill GTO Free"
-              description="Bookmark Blocker-Adjusted MDF Calculations And Practice River Call-Down Decisions In 107 Free GTO Games."
+              description="Bookmark Blocker-Adjusted MDF Calculations And Practice River Call-Down Decisions In 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/bluff-catching-calculator&src=bluff-catch"
               secondaryLabel="Sign In"

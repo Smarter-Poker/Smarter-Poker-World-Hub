@@ -434,7 +434,7 @@ export default function MultiwayAllInCalculatorPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Multiway All-In Spots & Drill Equity Math Free"
-              description="Bookmark Side Pot And 3-Way Equity Solutions And Practice 107 Free GTO Training Games."
+              description="Bookmark Side Pot And 3-Way Equity Solutions And Practice 107 GTO Training Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/multiway-all-in-calculator&src=multiway-allin"
               secondaryLabel="Sign In"

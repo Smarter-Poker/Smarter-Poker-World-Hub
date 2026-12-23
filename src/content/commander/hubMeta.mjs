@@ -128,8 +128,8 @@ export const COMMANDER_HUB_CARDS = [
   {
     slug: 'home-game-and-league-software',
     category: 'Feature',
-    cardHeading: 'Free Poker League & Home Game Waitlist Software',
+    cardHeading: 'Poker League & Home Game Waitlist Software',
     summary:
-      'Run Private Poker Leagues, Bar Poker Series, And Home Games Free With Synced Blind Clocks, Seat Reservations, Standings, And Mobile Alerts.',
+      'Run Private Poker Leagues, Bar Poker Series, And Home Games With Synced Blind Clocks, Seat Reservations, Standings, And Mobile Alerts.',
   },
 ];

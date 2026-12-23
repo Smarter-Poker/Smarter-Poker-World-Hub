@@ -537,7 +537,7 @@ export default function PloBetCalculatorPage({
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save PLO Pot-Limit Sizing Spots & Master Omaha Free"
-          description="Bookmark PLO & Double-Board Bomb Pot Math, Track Live Omaha Sessions, And Unlock 107 Free GTO Games."
+          description="Bookmark PLO & Double-Board Bomb Pot Math, Track Live Omaha Sessions, And Try 107 GTO Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/plo-bet-calculator&src=plo-bet"
           secondaryLabel="Sign In"

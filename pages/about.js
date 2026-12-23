@@ -49,7 +49,7 @@ const ABOUT_FAQS = [
     question: 'What Free Poker Tools Does Smarter.Poker Include?',
     // Read at render time: the page renders ABOUT_FAQS inside its room-count read.
     get answer() {
-      return `Smarter.Poker Includes 52 Browser-Native Poker Calculators (Odds, ICM, Push/Fold, Preflop Ranges, Bankroll, Form W-2G Tax Ledger), Over 100 GTO Training Scenario Games, A ${currentRoomLabel()} Room US Live Poker Directory, And Free Club Commander Cardroom Management Software.`;
+      return `Smarter.Poker Includes 52 Browser-Native Poker Calculators (Odds, ICM, Push/Fold, Preflop Ranges, Bankroll, Form W-2G Tax Ledger), Over 100 GTO Training Scenario Games, A ${currentRoomLabel()} Room US Live Poker Directory, And Club Commander Cardroom Software.`;
     },
   },
 ];
