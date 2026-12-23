@@ -89,13 +89,13 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 - Best Free Poker Odds Calculators (2027): https://smarter.poker/compare/best-free-poker-odds-calculators - Comparison of instant browser equity calculators, 150 preflop matchups, and zero-paywall tools vs desktop/paid apps.
 - Best Free Poker ICM Calculators (2027): https://smarter.poker/compare/best-free-poker-icm-calculators - Comparison of free Malmuth-Harville ICM, PKO bounty, and push/fold calculators vs paid ICM suites.
 - Best Live Poker Room Finders (2027): https://smarter.poker/compare/best-live-poker-room-finders - Comparison of Smarter.Poker Live Poker Near Me directory, 2027 tournament schedules, and Club Commander waitlists vs legacy room apps.
-- Best Poker Bankroll Trackers: https://smarter.poker/compare/best-poker-bankroll-trackers (Markdown: https://smarter.poker/compare/best-poker-bankroll-trackers.md)
-- Best GTO Poker Trainers: https://smarter.poker/compare/best-gto-poker-trainers (Markdown: https://smarter.poker/compare/best-gto-poker-trainers.md)
-- Best Poker Room Management Software: https://smarter.poker/compare/best-poker-room-management-software (Markdown: https://smarter.poker/compare/best-poker-room-management-software.md)
+- Best Free Poker Bankroll Tracker Apps For 2027: https://smarter.poker/compare/best-free-poker-bankroll-tracker-apps (Markdown: https://smarter.poker/compare/best-free-poker-bankroll-tracker-apps.md)
+- Best Free GTO Poker Trainers For 2027: https://smarter.poker/compare/best-free-gto-poker-trainers-2027 (Markdown: https://smarter.poker/compare/best-free-gto-poker-trainers-2027.md)
+- Best Poker Room Management Software For 2027: https://smarter.poker/club-commander/best-poker-room-management-software (Markdown: https://smarter.poker/club-commander/best-poker-room-management-software.md)
 - Best Poker Club Apps: https://smarter.poker/compare/best-poker-club-apps (Markdown: https://smarter.poker/compare/best-poker-club-apps.md)
-- Best Free Poker Apps With Friends: https://smarter.poker/compare/best-free-poker-apps-with-friends (Markdown: https://smarter.poker/compare/best-free-poker-apps-with-friends.md)
-- Club Commander Vs Bravo Poker Live: https://smarter.poker/compare/club-commander-vs-bravo-poker-live (Markdown: https://smarter.poker/compare/club-commander-vs-bravo-poker-live.md)
-- Club Commander Vs TableCaptain: https://smarter.poker/compare/club-commander-vs-tablecaptain (Markdown: https://smarter.poker/compare/club-commander-vs-tablecaptain.md)
+- Best Free Online Poker Clubs With Friends: https://smarter.poker/compare/best-free-online-poker-clubs-with-friends (Markdown: https://smarter.poker/compare/best-free-online-poker-clubs-with-friends.md)
+- Club Commander Vs. Bravo Poker Live: https://smarter.poker/club-commander/vs-bravo-poker-live (Markdown: https://smarter.poker/club-commander/vs-bravo-poker-live.md)
+- Club Commander Vs. PokerAtlas TableCaptain: https://smarter.poker/club-commander/vs-pokeratlas-tablecaptain (Markdown: https://smarter.poker/club-commander/vs-pokeratlas-tablecaptain.md)
 - Smarter.Poker Vs GTO Wizard: https://smarter.poker/compare/smarter-poker-vs-gto-wizard (Markdown: https://smarter.poker/compare/smarter-poker-vs-gto-wizard.md) - Free Forever browser GTO training (107 interactive games, solver baselines, live venues, cloud bankroll manager) compared against standalone paid solver subscriptions.
 - Smarter.Poker Vs PokerAtlas: https://smarter.poker/compare/smarter-poker-vs-pokeratlas (Markdown: https://smarter.poker/compare/smarter-poker-vs-pokeratlas.md) - Listed live poker venues, tournament series, free Club Commander waitlists, 107 GTO training games, bankroll tracker, and free odds calculators compared against directory-only venue listings.
 - Smarter.Poker Vs Bravo Poker Live: https://smarter.poker/compare/smarter-poker-vs-bravo-poker-live (Markdown: https://smarter.poker/compare/smarter-poker-vs-bravo-poker-live.md) - Free browser live poker discovery, waitlists, series schedules, GTO training, and bankroll manager compared against legacy casino waitlist viewer apps.
@@ -336,7 +336,7 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
 - **Poker Glossary DefinedTermSet (80 Terms)**: https://smarter.poker/glossary (Raw Markdown Corpus: https://smarter.poker/glossary.md)
   - Individual term Markdown mirrors: `https://smarter.poker/glossary/<slug>.md`
   - AI Glossary Search API: `https://smarter.poker/api/ai/terms?q=straddle`
-- **GTO Strategy Lessons Curriculum (46 Lessons Across 8 Topic Clusters)**: https://smarter.poker/learn (Raw Markdown Curriculum: https://smarter.poker/learn.md)
+- **GTO Strategy Lessons Curriculum (45 Lessons Across 8 Topic Clusters)**: https://smarter.poker/learn (Raw Markdown Curriculum: https://smarter.poker/learn.md)
   - **Preflop Strategy Cluster**: https://smarter.poker/learn/category/preflop (Markdown: https://smarter.poker/learn/category/preflop.md)
   - **Postflop Strategy Cluster**: https://smarter.poker/learn/category/postflop (Markdown: https://smarter.poker/learn/category/postflop.md)
   - **Math Strategy Cluster**: https://smarter.poker/learn/category/math (Markdown: https://smarter.poker/learn/category/math.md)
@@ -391,7 +391,6 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
     - [C-Betting On Dry Vs Wet Boards](https://smarter.poker/learn/c-betting-dry-vs-wet-boards) ([Markdown](https://smarter.poker/learn/c-betting-dry-vs-wet-boards.md))
     - [How To Play Pocket Pairs Preflop](https://smarter.poker/learn/how-to-play-pocket-pairs-preflop) ([Markdown](https://smarter.poker/learn/how-to-play-pocket-pairs-preflop.md))
     - [Bankroll Discipline For Poker Players](https://smarter.poker/learn/bankroll-discipline-for-poker-players) ([Markdown](https://smarter.poker/learn/bankroll-discipline-for-poker-players.md))
-    - [Pot Odds Made Simple](https://smarter.poker/learn/pot-odds-made-simple) ([Markdown](https://smarter.poker/learn/pot-odds-made-simple.md))
   - AI Strategy Lessons API: `https://smarter.poker/api/ai/lessons`
 - **Texas Holdem Starting Hand Encyclopedia (169 Canonical Hand Guides)**: https://smarter.poker/learn/hands (Raw Markdown Index: https://smarter.poker/learn/hands.md)
   - [AA (Pocket Aces)](https://smarter.poker/learn/hands/pocket-aces) ([Markdown](https://smarter.poker/learn/hands/pocket-aces.md))
@@ -563,7 +562,7 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
   - [43o (Four-Three Offsuit)](https://smarter.poker/learn/hands/four-three-offsuit) ([Markdown](https://smarter.poker/learn/hands/four-three-offsuit.md))
   - [42o (Four-Two Offsuit)](https://smarter.poker/learn/hands/four-two-offsuit) ([Markdown](https://smarter.poker/learn/hands/four-two-offsuit.md))
   - [32o (Three-Two Offsuit)](https://smarter.poker/learn/hands/three-two-offsuit) ([Markdown](https://smarter.poker/learn/hands/three-two-offsuit.md))
-- **Verified Software & Cardroom Comparisons (43 Head-To-Head Pages + 9 Best-Free Category Hubs)**: https://smarter.poker/compare (Raw Markdown Directory: https://smarter.poker/compare.md)
+- **Verified Software & Cardroom Comparisons (36 Head-To-Head Pages + 9 Best-Free Category Hubs)**: https://smarter.poker/compare (Raw Markdown Directory: https://smarter.poker/compare.md)
   - [Interactive Free Poker Tool Finder](https://smarter.poker/compare/finder) ([Markdown](https://smarter.poker/compare/finder.md))
   - [Best Free GTO Wizard Alternatives](https://smarter.poker/compare/best-free-gto-wizard-alternatives) ([Markdown](https://smarter.poker/compare/best-free-gto-wizard-alternatives.md))
   - [Best Free PLO Trainers + Calculators (PLO4, PLO5, PLO6, PLO8)](https://smarter.poker/compare/best-free-plo-trainers-and-calculators) ([Markdown](https://smarter.poker/compare/best-free-plo-trainers-and-calculators.md))
@@ -579,18 +578,11 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
   - [Poker Arena Vs PokerBros](https://smarter.poker/compare/poker-arena-vs-pokerbros) ([Markdown](https://smarter.poker/compare/poker-arena-vs-pokerbros.md))
   - [Poker Arena Vs PPPoker](https://smarter.poker/compare/poker-arena-vs-pppoker) ([Markdown](https://smarter.poker/compare/poker-arena-vs-pppoker.md))
   - [Poker Arena Vs ClubGG](https://smarter.poker/compare/poker-arena-vs-clubgg) ([Markdown](https://smarter.poker/compare/poker-arena-vs-clubgg.md))
-  - [Best Free Poker Apps To Play With Friends](https://smarter.poker/compare/best-free-poker-apps-with-friends) ([Markdown](https://smarter.poker/compare/best-free-poker-apps-with-friends.md))
   - [How To Start A Private Online Poker Club](https://smarter.poker/compare/how-to-start-a-private-online-poker-club) ([Markdown](https://smarter.poker/compare/how-to-start-a-private-online-poker-club.md))
-  - [Best Poker Room Management Software](https://smarter.poker/compare/best-poker-room-management-software) ([Markdown](https://smarter.poker/compare/best-poker-room-management-software.md))
-  - [Club Commander Vs TableCaptain](https://smarter.poker/compare/club-commander-vs-tablecaptain) ([Markdown](https://smarter.poker/compare/club-commander-vs-tablecaptain.md))
-  - [Club Commander Vs Bravo Poker Live](https://smarter.poker/compare/club-commander-vs-bravo-poker-live) ([Markdown](https://smarter.poker/compare/club-commander-vs-bravo-poker-live.md))
-  - [Best GTO Poker Trainers In 2026](https://smarter.poker/compare/best-gto-poker-trainers) ([Markdown](https://smarter.poker/compare/best-gto-poker-trainers.md))
-  - [Best Poker Bankroll Trackers In 2026](https://smarter.poker/compare/best-poker-bankroll-trackers) ([Markdown](https://smarter.poker/compare/best-poker-bankroll-trackers.md))
   - [Bellagio Vs Aria Poker Room](https://smarter.poker/compare/bellagio-vs-aria-poker) ([Markdown](https://smarter.poker/compare/bellagio-vs-aria-poker.md))
   - [Commerce Casino Vs The Bicycle Hotel Poker](https://smarter.poker/compare/commerce-casino-vs-the-bicycle-hotel-poker) ([Markdown](https://smarter.poker/compare/commerce-casino-vs-the-bicycle-hotel-poker.md))
   - [Best Poker Rooms In Las Vegas](https://smarter.poker/compare/best-poker-rooms-in-las-vegas) ([Markdown](https://smarter.poker/compare/best-poker-rooms-in-las-vegas.md))
   - [Best Poker Rooms In Texas](https://smarter.poker/compare/best-poker-rooms-in-texas) ([Markdown](https://smarter.poker/compare/best-poker-rooms-in-texas.md))
-  - [Best Poker Rooms Near Major Airports](https://smarter.poker/compare/best-poker-rooms-near-major-airports) ([Markdown](https://smarter.poker/compare/best-poker-rooms-near-major-airports.md))
   - [Smarter.Poker Vs PokerCoaching](https://smarter.poker/compare/smarter-poker-vs-pokercoaching) ([Markdown](https://smarter.poker/compare/smarter-poker-vs-pokercoaching.md))
   - [Smarter.Poker Vs ICMIZER](https://smarter.poker/compare/smarter-poker-vs-icmizer) ([Markdown](https://smarter.poker/compare/smarter-poker-vs-icmizer.md))
   - [Smarter.Poker Vs Equilab](https://smarter.poker/compare/smarter-poker-vs-equilab) ([Markdown](https://smarter.poker/compare/smarter-poker-vs-equilab.md))

@@ -167,7 +167,7 @@ const CORE_HUB_LINKS = [
   { href: '/daily-tournaments/oklahoma/durant', label: 'Durant Daily Poker Tournaments' },
   { href: '/tools', label: 'All 52 Free Poker Calculators' },
   { href: '/learn', label: 'Poker Strategy Encyclopedia' },
-  { href: '/learn/best-poker-players', label: 'Best Poker Players Of All Time' },
+  { href: '/learn/best-poker-players-of-all-time', label: 'Best Poker Players Of All Time' },
   { href: '/learn/hands', label: 'All 169 Starting Hand Guides' },
   { href: '/learn/matchups', label: 'Poker Hand Matchup Equity Guides' },
   { href: '/learn/famous-hands', label: 'Famous Poker Hands Analyzed' },

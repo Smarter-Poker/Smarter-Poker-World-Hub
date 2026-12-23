@@ -25,6 +25,7 @@ const {
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
 const { inlineScriptHashes } = require('./src/lib/security/inlineScripts');
 const { compactMarkdownRewrites } = require('./src/lib/build/markdownRewriteGroups');
+const { buildMergedPageRedirects } = require('./src/lib/seo/mergedPages');
 
 // The one inline script Club Arena's published HTML keeps (its prerendered
 // landing swap, which has to run before first paint). Club Arena is served on
@@ -2106,6 +2107,8 @@ const nextConfig = {
     return [
       // Standard RSS alias -> canonical syndication feed
       { source: '/rss.xml', destination: '/feed.xml', permanent: true },
+      // Pages merged into a page that answers the same search, and their .md twins
+      ...buildMergedPageRedirects(),
       // Legacy Club Arena "Analyze with Jarvis" links point at /hub/jarvis;
       // route them cleanly into Personal Assistant Leak Finder (preserving query params).
       // `:path*` also matches the bare path, so neither needs a second rule.
@@ -2176,12 +2179,12 @@ const nextConfig = {
       // Removed YouTube video watch URLs with high GSC organic impressions -> evergreen topic hubs
       {
         source: '/hub/video-library/watch/gy5wNpDc_f4/who-is-the-best-poker-player-of-all-time',
-        destination: '/learn/best-poker-players',
+        destination: '/learn/best-poker-players-of-all-time',
         permanent: true,
       },
       {
         source: '/hub/video-library/watch/gy5wNpDc_f4',
-        destination: '/learn/best-poker-players',
+        destination: '/learn/best-poker-players-of-all-time',
         permanent: true,
       },
       {
@@ -2277,7 +2280,7 @@ const nextConfig = {
       // Wildcard catch-all redirects for all 10 removed YouTube video IDs so alternate/truncated slugs never 404
       {
         source: '/hub/video-library/watch/gy5wNpDc_f4/:slug*',
-        destination: '/learn/best-poker-players',
+        destination: '/learn/best-poker-players-of-all-time',
         permanent: true,
       },
       {

@@ -91,7 +91,7 @@ export const DEAD_TOOL_REPLACEMENTS = [
     status: 'For Readers Looking For Live Poker Room Directory:',
     category: 'Live Poker Room Directories & Management Software',
     replacementUrl: 'https://smarter.poker/hub/commander/venues',
-    comparisonUrl: 'https://smarter.poker/compare/best-poker-room-management-software',
+    comparisonUrl: 'https://smarter.poker/club-commander/best-poker-room-management-software',
     recommendedAnchorText: 'Club Commander | Live Poker Room Directory',
     searchFootprints: [
       '"poker rooms in Las Vegas" broken link',
@@ -250,7 +250,7 @@ export const DIRECTORY_NETWORK_TARGETS = [
     submissionUrl: 'https://www.g2.com',
     priority: 'High (B2B Authority For Club Commander)',
     competitorsReplaced: ['Bravo Poker Live', 'TableCaptain', 'PokerAtlas'],
-    canonicalTarget: 'https://smarter.poker/compare/best-poker-room-management-software',
+    canonicalTarget: 'https://smarter.poker/club-commander/best-poker-room-management-software',
     recommendedDescription:
       'Club Commander by Smarter.Poker is modern poker room management software providing live cash-game waitlists, remote player check-in, tournament clocks, floor table management, and real-time directory syndication.',
   },
@@ -270,7 +270,7 @@ export const DIRECTORY_NETWORK_TARGETS = [
     submissionUrl: 'https://www.producthunt.com',
     priority: 'High (Software & AI Product Directories)',
     competitorsReplaced: ['PioSolver', 'MonkerSolver', 'PokerCoaching', 'Upswing Poker'],
-    canonicalTarget: 'https://smarter.poker/compare/best-gto-poker-trainers',
+    canonicalTarget: 'https://smarter.poker/compare/best-free-gto-poker-trainers-2027',
     recommendedDescription:
       'AI-powered GTO poker training, leak detection, 169 starting hand encyclopedia, and real-time multiway equity & ICM calculators.',
   },
@@ -298,7 +298,7 @@ export const JOURNALIST_PR_ANGLES = [
   {
     id: 'pr-airport-poker',
     headline: 'The Airport Layover Poker Index: Closest Live Card Rooms To Major US Hubs',
-    researchUrl: 'https://smarter.poker/compare/best-poker-rooms-near-major-airports',
+    researchUrl: 'https://smarter.poker/poker-rooms/near-airport',
     targetBeats: ['Travel & Aviation Media', 'Lifestyle', 'Hospitality'],
     quotableStat:
       'Smarter.Poker mapped the closest live poker rooms to major US airports including LAS, LAX, DFW, IAH, MIA, FLL, PHX, and BWI for layover travelers.',
@@ -364,7 +364,7 @@ export const INSTITUTIONAL_AND_ECOSYSTEM_CHANNELS = [
     id: 'regional-tourism-guides',
     channel: 'Convention Bureaus, Airport Layover Blogs, & Regional Travel Guides',
     targets: ['Las Vegas Travel Blogs', 'Texas Entertainment Guides', 'Florida Casino Guides', 'Aviation Layover Blogs'],
-    canonicalTarget: 'https://smarter.poker/compare/best-poker-rooms-near-major-airports',
+    canonicalTarget: 'https://smarter.poker/poker-rooms/near-airport',
     valueProposition:
       'Link regional travel guides to verified state/city cardroom comparisons (https://smarter.poker/compare/best-poker-rooms-in-las-vegas, https://smarter.poker/compare/best-poker-rooms-in-texas, https://smarter.poker/compare/best-poker-rooms-in-florida, https://smarter.poker/poker-rooms/guides/los-angeles-california).',
   },

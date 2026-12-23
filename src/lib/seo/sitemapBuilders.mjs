@@ -119,7 +119,6 @@ export const LEARN_PAGES = [
   { path: '/learn/online-vs-live-poker', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/live-poker-tells', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/mental-game', priority: '0.85', changefreq: 'monthly' },
-  { path: '/learn/best-poker-players', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/best-poker-players-of-all-time', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/most-wsop-bracelets', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/best-cash-game-poker-players', priority: '0.85', changefreq: 'monthly' },

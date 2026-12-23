@@ -689,7 +689,7 @@ const TOOL_ITEMS = [
         pubDate: LEARN_MODIFIED,
     },
     {
-        title: 'Complete Poker Math Formulas, Equations & Solver Proofs Reference Hub',
+        title: 'Poker Math Explained With Worked Examples And A Live Calculator',
         link: `${SITE_URL}/learn/poker-math`,
         description: 'Core Poker Math Equations Covering Pot Odds, EV, Minimum Defense Frequency (MDF), SPR, Geometric Sizing, And Risk Of Ruin.',
         category: 'Poker Rules & Strategy',

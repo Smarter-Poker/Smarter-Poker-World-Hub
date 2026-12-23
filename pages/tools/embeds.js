@@ -632,7 +632,7 @@ export const PARTNER_BADGES = [
     title: 'Powered By Club Commander Waitlist Badge',
     description: 'For card rooms running live waitlists, tournament clocks, and seat alerts with Club Commander.',
     badgeUrl: 'https://smarter.poker/api/seo/badge?type=commander',
-    targetUrl: 'https://smarter.poker/compare/best-poker-room-management-software',
+    targetUrl: 'https://smarter.poker/club-commander/best-poker-room-management-software',
     altText: 'Live Waitlist & Clocks: Powered By Club Commander',
   },
   {

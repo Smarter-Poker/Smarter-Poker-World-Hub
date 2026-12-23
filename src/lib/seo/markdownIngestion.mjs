@@ -1244,7 +1244,7 @@ export function renderEmbedsMarkdown({ canonicalUrl = 'https://smarter.poker/too
   const badgeMetadata = {
     venue: { title: 'Listed Poker Room Badge', link: 'https://smarter.poker/hub/poker-near-me/lobby' },
     'directory-listing': { title: 'Public Directory Listing Badge', link: 'https://smarter.poker/hub/poker-near-me/lobby' },
-    commander: { title: 'Powered By Club Commander Badge', link: 'https://smarter.poker/compare/best-poker-room-management-software' },
+    commander: { title: 'Powered By Club Commander Badge', link: 'https://smarter.poker/club-commander/best-poker-room-management-software' },
     research: { title: 'Empirical Research Citation Badge', link: 'https://smarter.poker/research' },
     gto: { title: 'GTO Math Verified Solver Badge', link: 'https://smarter.poker/tools/preflop-ranges' },
     club: { title: 'Private Club Platform Badge', link: 'https://smarter.poker/compare/best-poker-club-apps' },
@@ -3640,7 +3640,7 @@ export function renderSearchDirectoryMarkdown({ q = '' } = {}) {
     '- **Smarter.Poker Canonical Fact Ledger & Provenance Hub**: [https://smarter.poker/facts](https://smarter.poker/facts)',
     '- **51 US State & DC Poker Legality & Tax Guides (All 50 States + DC)**: [https://smarter.poker/poker-rooms/states](https://smarter.poker/poker-rooms/states)',
     '- **10 International Poker Destinations & Global Travel Guides**: [https://smarter.poker/poker-rooms/international](https://smarter.poker/poker-rooms/international)',
-    '- **Complete Poker Math Formulas & Equations**: [https://smarter.poker/learn/poker-math](https://smarter.poker/learn/poker-math)',
+    '- **Poker Math Explained**: [https://smarter.poker/learn/poker-math](https://smarter.poker/learn/poker-math)',
     '- **Printable 1-Page Poker Cheat Sheets**: [https://smarter.poker/learn/cheat-sheets](https://smarter.poker/learn/cheat-sheets)',
     '- **Online Vs. Live Poker Strategy Transition Guide**: [https://smarter.poker/learn/online-vs-live-poker](https://smarter.poker/learn/online-vs-live-poker)',
     '- **Live Poker Tells & Table Etiquette Encyclopedia**: [https://smarter.poker/learn/live-poker-tells](https://smarter.poker/learn/live-poker-tells)',
@@ -4292,7 +4292,7 @@ export function renderStateDetailMarkdown(slug) {
 export function renderPokerMathMarkdown() {
   const url = 'https://smarter.poker/learn/poker-math';
   return [
-    '# Complete Poker Math Formulas, Equations & Solver Proofs Reference Hub',
+    '# Poker Math Explained With Worked Examples And A Live Calculator',
     '',
     `> Source: [Poker Math Formulas & Equations Reference Hub on Smarter.Poker](${url})`,
     '',

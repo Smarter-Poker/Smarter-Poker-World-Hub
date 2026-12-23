@@ -28,7 +28,6 @@ https://smarter.poker/about is the page that states it.
 - C-Betting On Dry Vs Wet Boards: https://smarter.poker/learn/c-betting-dry-vs-wet-boards
 - How To Play Pocket Pairs Preflop: https://smarter.poker/learn/how-to-play-pocket-pairs-preflop
 - Bankroll Discipline For Poker Players: https://smarter.poker/learn/bankroll-discipline-for-poker-players
-- Pot Odds Made Simple: https://smarter.poker/learn/pot-odds-made-simple
 - Best Poker Players Of All Time (Top 10 Legends & Pro Video Breakdowns): https://smarter.poker/learn/best-poker-players-of-all-time (Most WSOP Bracelets: https://smarter.poker/learn/most-wsop-bracelets | Best Cash Game Players: https://smarter.poker/learn/best-cash-game-poker-players | Best Tournament Players: https://smarter.poker/learn/best-tournament-poker-players)
 - Daily GTO Poker Spot Of The Day (Interactive Daily Solver Challenge & Shareable Grid): https://smarter.poker/daily-spot (Markdown: https://smarter.poker/daily-spot.md)
 - Live U.S. Daily Poker Tournaments Under $100 (Low-Stakes Casino Schedules): https://smarter.poker/daily-tournaments/under-100 (Markdown: https://smarter.poker/daily-tournaments/under-100.md)
@@ -102,7 +101,7 @@ https://smarter.poker/about is the page that states it.
 - GTO Preflop Charts & Matrix: https://smarter.poker/features/preflop-charts-matrix (Markdown: https://smarter.poker/features/preflop-charts-matrix.md)
 - Poker Equity & ICM Calculators: https://smarter.poker/features/poker-equity-calculators (Markdown: https://smarter.poker/features/poker-equity-calculators.md)
 
-## Software Comparisons & Alternatives (All 54 Verified Pages)
+## Software Comparisons & Alternatives (All 47 Verified Pages)
 
 - Master Comparison Directory: https://smarter.poker/compare (Markdown: https://smarter.poker/compare.md)
 - Interactive Free Poker Tool Finder: https://smarter.poker/compare/finder (Markdown: https://smarter.poker/compare/finder.md)
@@ -132,18 +131,11 @@ https://smarter.poker/about is the page that states it.
 - Poker Arena Vs PokerBros: https://smarter.poker/compare/poker-arena-vs-pokerbros (Markdown: https://smarter.poker/compare/poker-arena-vs-pokerbros.md)
 - Poker Arena Vs PPPoker: https://smarter.poker/compare/poker-arena-vs-pppoker (Markdown: https://smarter.poker/compare/poker-arena-vs-pppoker.md)
 - Poker Arena Vs ClubGG: https://smarter.poker/compare/poker-arena-vs-clubgg (Markdown: https://smarter.poker/compare/poker-arena-vs-clubgg.md)
-- Best Free Poker Apps To Play With Friends: https://smarter.poker/compare/best-free-poker-apps-with-friends (Markdown: https://smarter.poker/compare/best-free-poker-apps-with-friends.md)
 - How To Start A Private Online Poker Club: https://smarter.poker/compare/how-to-start-a-private-online-poker-club (Markdown: https://smarter.poker/compare/how-to-start-a-private-online-poker-club.md)
-- Best Poker Room Management Software In 2026: https://smarter.poker/compare/best-poker-room-management-software (Markdown: https://smarter.poker/compare/best-poker-room-management-software.md)
-- Club Commander Vs TableCaptain: https://smarter.poker/compare/club-commander-vs-tablecaptain (Markdown: https://smarter.poker/compare/club-commander-vs-tablecaptain.md)
-- Club Commander Vs Bravo Poker Live: https://smarter.poker/compare/club-commander-vs-bravo-poker-live (Markdown: https://smarter.poker/compare/club-commander-vs-bravo-poker-live.md)
-- Best GTO Poker Trainers In 2026: https://smarter.poker/compare/best-gto-poker-trainers (Markdown: https://smarter.poker/compare/best-gto-poker-trainers.md)
-- Best Poker Bankroll Trackers In 2026: https://smarter.poker/compare/best-poker-bankroll-trackers (Markdown: https://smarter.poker/compare/best-poker-bankroll-trackers.md)
 - Bellagio Vs Aria Poker Room: https://smarter.poker/compare/bellagio-vs-aria-poker (Markdown: https://smarter.poker/compare/bellagio-vs-aria-poker.md)
 - Commerce Casino Vs The Bicycle Hotel Poker: https://smarter.poker/compare/commerce-casino-vs-the-bicycle-hotel-poker (Markdown: https://smarter.poker/compare/commerce-casino-vs-the-bicycle-hotel-poker.md)
 - Best Poker Rooms In Las Vegas: https://smarter.poker/compare/best-poker-rooms-in-las-vegas (Markdown: https://smarter.poker/compare/best-poker-rooms-in-las-vegas.md)
 - Best Poker Rooms In Texas: https://smarter.poker/compare/best-poker-rooms-in-texas (Markdown: https://smarter.poker/compare/best-poker-rooms-in-texas.md)
-- Best Poker Rooms Near Major Airports: https://smarter.poker/compare/best-poker-rooms-near-major-airports (Markdown: https://smarter.poker/compare/best-poker-rooms-near-major-airports.md)
 - Smarter.Poker Vs PokerCoaching: https://smarter.poker/compare/smarter-poker-vs-pokercoaching (Markdown: https://smarter.poker/compare/smarter-poker-vs-pokercoaching.md)
 - Smarter.Poker Vs ICMIZER: https://smarter.poker/compare/smarter-poker-vs-icmizer (Markdown: https://smarter.poker/compare/smarter-poker-vs-icmizer.md)
 - Smarter.Poker Vs Equilab: https://smarter.poker/compare/smarter-poker-vs-equilab (Markdown: https://smarter.poker/compare/smarter-poker-vs-equilab.md)

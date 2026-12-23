@@ -71,7 +71,7 @@ export const WAVE18_DISCOVERY_PATHS = Object.freeze([
   '/compare/best-free-poker-courses',
   // Key Head-To-Head Switcher & Category Comparisons
   '/compare/smarter-poker-vs-gto-wizard',
-  '/compare/best-gto-poker-trainers',
+  '/compare/best-free-gto-poker-trainers-2027',
   '/compare/smarter-poker-vs-dto-poker',
   '/compare/smarter-poker-vs-gto-plus',
   '/compare/smarter-poker-vs-pokernow',

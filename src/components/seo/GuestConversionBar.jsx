@@ -126,7 +126,7 @@ const STATIC_HEADER_PREFIXES = [
   '/rules',
   '/search',
   '/sitemap',
-  '/learn/best-poker-players',
+  '/learn/best-poker-players-of-all-time',
   '/learn/board-textures',
   '/learn/cheat-sheets',
   '/learn/famous-hands',
