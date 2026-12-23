@@ -903,6 +903,20 @@ export function enabledProviders(env = process.env) {
   return OFFERWALL_PROVIDERS.filter((provider) => envSet(env, provider.requiredEnv));
 }
 
+function flagOn(value) {
+  return /^(1|true|yes|on)$/i.test(String(value || '').trim());
+}
+
+/**
+ * Walls shown on Earn Diamonds. RapidoReach stays configured for postbacks,
+ * and its tab stays hidden until RAPIDOREACH_ENABLED is on.
+ */
+export function visibleOfferwallProviders(env = process.env) {
+  return enabledProviders(env).filter((provider) => (
+    provider.id !== 'rapidoreach' || flagOn(env.RAPIDOREACH_ENABLED)
+  ));
+}
+
 export function providerFrameHosts() {
   return [...new Set(OFFERWALL_PROVIDERS.flatMap((provider) => provider.frameHosts))];
 }
