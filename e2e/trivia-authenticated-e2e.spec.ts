@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { typePassword } from './fixtures/typePassword';
+import { openHubSignedIn, passwordSession } from './fixtures/signedInSession.mjs';
 
 /**
  * Trivia Waves H-K conversion, offline, distribution and authenticated checks.
@@ -162,11 +162,7 @@ test.describe('Trivia Waves H-K Conversion, Group Quiz, Overlay & Auth E2E', () 
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    await page.goto('/auth/login?redirect=/hub/trivia', { waitUntil: 'domcontentloaded' });
-    await page.fill('input[type="email"]', email);
-    await typePassword(page.locator('input[type="password"]'), password);
-    await page.click('button[type="submit"]');
-    await page.waitForURL(/\/hub\/trivia/, { timeout: 20000 });
+    await openHubSignedIn(page, await passwordSession({ email, password }));
 
     for (const route of ['/hub/trivia/daily', '/hub/trivia/study', '/hub/trivia/settings', '/hub/trivia/tournaments']) {
       const resp = await page.goto(route, { waitUntil: 'domcontentloaded' });

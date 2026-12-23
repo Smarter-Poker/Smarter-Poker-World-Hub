@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { openHubSignedIn, passwordSession } from '../../e2e/fixtures/signedInSession.mjs';
 
 export const APP_ORIGIN = 'https://smarter.poker';
 const SHA = /^[0-9a-f]{40}$/;
@@ -78,22 +79,7 @@ async function readHealth(expectedSha) {
 }
 
 async function authenticate(page, env) {
-  await page.goto('/login', { waitUntil: 'domcontentloaded', timeout: 45_000 });
-  const continueButton = page.getByRole('button', { name: /continue to hub/i });
-  if (!new URL(page.url()).pathname.startsWith('/hub')) {
-    if (await continueButton.isVisible()) await continueButton.click();
-    else {
-      await page.locator('input[type="email"]').fill(env.TEST_USER_EMAIL);
-      await page.locator('input[type="password"]').fill(env.TEST_USER_PASSWORD);
-      await page.locator('button[type="submit"]').click();
-      const outcome = await Promise.race([
-        page.waitForURL(/\/hub(?:\/|$|\?)/, { timeout: 45_000 }).then(() => 'hub'),
-        continueButton.waitFor({ state: 'visible', timeout: 45_000 }).then(() => 'continue'),
-      ]);
-      if (outcome === 'continue') await continueButton.click();
-    }
-  }
-  await page.waitForURL(/\/hub(?:\/|$|\?)/, { timeout: 45_000 });
+  await openHubSignedIn(page, await passwordSession({ email: env.TEST_USER_EMAIL, password: env.TEST_USER_PASSWORD, anonKey: env.NEXT_PUBLIC_SUPABASE_ANON_KEY, supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL }));
 }
 
 async function inspectArticle(page, id) {
@@ -172,7 +158,7 @@ async function inspectArticle(page, id) {
 }
 
 async function run(env) {
-  for (const key of ['TEST_USER_EMAIL', 'TEST_USER_PASSWORD', 'SOCIAL_FEED_EXPECTED_SHA', 'SOCIAL_FEED_SOURCE_SHA']) {
+  for (const key of ['TEST_USER_EMAIL', 'TEST_USER_PASSWORD', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SOCIAL_FEED_EXPECTED_SHA', 'SOCIAL_FEED_SOURCE_SHA']) {
     assert.ok(String(env[key] || '').trim(), `${key} is required`);
   }
   assert.match(env.SOCIAL_FEED_EXPECTED_SHA, SHA);

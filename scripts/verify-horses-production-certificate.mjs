@@ -1,5 +1,6 @@
 import { sanitizedMutationPath } from './lib/horses-certificate-diagnostics.mjs';
 import { chromium } from '@playwright/test';
+import { openHubSignedIn, passwordSession } from '../e2e/fixtures/signedInSession.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
@@ -94,36 +95,8 @@ async function authenticate(browser) {
   });
   const page = await context.newPage();
   try {
-    await page.goto('/login', { waitUntil: 'domcontentloaded', timeout: 45_000 });
-    requireCondition(new URL(page.url()).origin === PRODUCTION_ORIGIN, 'login_left_production_origin');
-    const continueToHub = page.getByRole('button', { name: /continue to hub/i });
-    if (!new URL(page.url()).pathname.startsWith('/hub')) {
-      if (await continueToHub.isVisible()) {
-        await continueToHub.click();
-      } else {
-        await page.locator('input[type="email"]').fill(EMAIL);
-        await page.locator('input[type="password"]').fill(PASSWORD);
-        await page.locator('button[type="submit"]').click();
-        const outcome = await Promise.race([
-          page.waitForURL(/\/hub(?:\/|$|\?)/, { timeout: 45_000 }).then(() => 'hub'),
-          continueToHub.waitFor({ state: 'visible', timeout: 45_000 }).then(() => 'continue'),
-        ]);
-        if (outcome === 'continue') await continueToHub.click();
-      }
-    }
-    await page.waitForURL(/\/hub(?:\/|$|\?)/, { timeout: 45_000 });
+    await openHubSignedIn(page, await passwordSession({ email: EMAIL, password: PASSWORD }));
     requireCondition(new URL(page.url()).origin === PRODUCTION_ORIGIN, 'authenticated_page_left_production_origin');
-    const sessionReady = await page.evaluate(() => {
-      try {
-        const session = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}');
-        if (!session?.access_token || !session?.user?.id) return false;
-        localStorage.setItem(`sp_firstrun_notif_v2_${session.user.id}`, String(Date.now()));
-        return true;
-      } catch {
-        return false;
-      }
-    });
-    requireCondition(sessionReady, 'authenticated_session_missing');
     return await context.storageState();
   } finally {
     await context.close();
