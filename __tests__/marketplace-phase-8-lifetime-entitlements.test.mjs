@@ -14,7 +14,10 @@ const lifetimeEnd = catalog.indexOf('export function getVipBenefitsForPlan', lif
 const lifetimeBenefits = catalog.slice(lifetimeStart, lifetimeEnd);
 
 function catalogObjectForTitle(title) {
-  const titleAt = catalog.indexOf(`title: '${title}'`);
+  // A title is a plain string, or a template that reads the allowance from
+  // src/data/vipMonthlyAllowances.js (2026-12-22: the numbers have one copy).
+  const quoted = catalog.indexOf(`title: '${title}'`);
+  const titleAt = quoted > 0 ? quoted : catalog.indexOf(`title: \`${title}\``);
   assert.ok(titleAt > 0, `${title} must remain in the benefit catalog`);
   const start = catalog.lastIndexOf('{', titleAt);
   const end = catalog.indexOf('},', titleAt);
@@ -42,9 +45,9 @@ test('Lifetime VIP receives its own defined digital benefit set', () => {
 test('finite allowances and the current stipend remain ordinary-plan benefits', () => {
   for (const title of [
     '20 Promo Chips And 500 Diamonds Every Paid Renewal',
-    '100 Free Rabbit Hunts Every Month',
-    '120 Extra Time Bank Seconds Every Month',
-    '500 Free Throwables Every Month',
+    '${VIP_MONTHLY_ALLOWANCES.rabbitHunts} Free Rabbit Hunts Every Month',
+    '${VIP_MONTHLY_ALLOWANCES.timeBanks} Free Time Banks Every Month',
+    '${VIP_MONTHLY_ALLOWANCES.throwables} Free Throwables Every Month',
   ]) {
     assert.match(catalogObjectForTitle(title), /plans: \['month', 'year'\]/);
   }
@@ -90,9 +93,12 @@ test('the selected storefront plan controls the rendered benefit contract', () =
   assert.match(store, /Everything Included With \{lifetimeSelected \? 'Lifetime VIP' : 'VIP'\}/);
   assert.equal((store.match(/displayedVipBenefits/g) || []).length, 2);
   assert.doesNotMatch(store, /VIP_BENEFITS\.filter/);
-  assert.match(store, /Monthly And Yearly VIP Carry Three Honest Monthly Ceilings/);
-  assert.match(store, /Lifetime VIP Makes Those Three Digital Gameplay Benefits Unlimited/);
-  assert.match(store, /No More Than Two Per Street/);
+  // The caps answer is built beside the allowances it prints; the page renders it.
+  const allowances = read('src/data/vipMonthlyAllowances.js');
+  assert.match(store, /a: VIP_MONTHLY_CEILINGS_ANSWER,/);
+  assert.match(allowances, /Monthly And Yearly VIP Carry Three Honest Monthly Ceilings/);
+  assert.match(allowances, /Lifetime VIP Makes Those Three Digital Gameplay Benefits Unlimited/);
+  assert.match(allowances, /No More Than Two Per Street/);
 });
 
 test('the comparison subpage uses plan-specific counts and names Lifetime extras', () => {

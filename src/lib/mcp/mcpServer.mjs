@@ -18,6 +18,10 @@
  * 7. calculate_icm_payouts: Compute Malmuth-Harville Independent Chip Model tournament equity payouts.
  * 8. get_poker_term_definition: Look up official poker definitions, GTO concepts, and table rules.
  */
+import { COMMANDER_PLANS, FIRST_MONTH_CENTS } from '../commanderPlans.mjs';
+import {
+  bankroll as bankrollFacts, toke as tokeFacts, coach as coachFacts, sandbox as sandboxFacts, commander as commanderFacts, messenger as messengerFacts, trivia as triviaFacts, training as trainingFacts, homeGames as homeGamesFacts, video as videoFacts, nearMe as nearMeFacts, clubs as clubsFacts, reels as reelsFacts, preflop as preflopFacts, equity as equityFacts,
+} from '../../content/product/productFacts.mjs';
 import { SITE_ORIGIN } from '../seo/indexingService.mjs';
 import { buildSsrHeaders, internalSsrToken, isInternalSsrOrigin } from '../poker-near-me/seriesSeo.mjs';
 import { freeBuyAgentSchedule, FREE_BUY_SUMMARY } from '../freerolls/freeBuySchedule.mjs';
@@ -46,6 +50,7 @@ import {
   getComparePage,
   pageSources,
 } from '../../content/compare/pages.js';
+import mergedPages from '../seo/mergedPages.js';
 import { getBacklinkOpportunitiesPayload } from '../seo/backlinkCatalog.mjs';
 import { getDatasetCatalogPayload } from '../seo/datasetCatalog.mjs';
 import { generateOutreachPackage } from '../seo/outreachEngine.mjs';
@@ -493,7 +498,7 @@ export const MCP_TOOLS = [
       properties: {
         slug: {
           type: 'string',
-          description: 'Comparison slug (e.g. "best-poker-club-apps", "best-gto-poker-trainers", "smarter-poker-vs-piosolver", "smarter-poker-vs-run-it-once", "wynn-vs-venetian-las-vegas-poker") or omit to list all 30 verified comparisons.',
+          description: 'Comparison slug (e.g. "best-poker-club-apps", "smarter-poker-vs-gto-wizard", "smarter-poker-vs-piosolver", "smarter-poker-vs-run-it-once", "wynn-vs-venetian-las-vegas-poker") or omit to list all 30 verified comparisons.',
         },
       },
     },
@@ -2682,9 +2687,9 @@ export const MCP_TOOLS = [
   },
   {
     name: 'get_club_commander_info',
-    description: 'Returns authoritative Smarter.Poker Club Commander B2B poker room management software facts, pricing/hardware ROI estimate (vs legacy on-premise servers like Bravo Poker Live and PokerAtlas TableCaptain), 13 feature/comparison/migration URLs, 10 U.S. state market pages, free room audit, printable blind structure sheets, and zero-cookie website embed builder.',
+    description: 'Returns authoritative Smarter.Poker Club Commander B2B poker room management software facts, published plan prices and first-year cost, 13 feature/comparison/migration URLs, 10 U.S. state market pages, free room audit, printable blind structure sheets, and zero-cookie website embed builder.',
     annotations: {
-      title: 'Get Club Commander Poker Room Software Info & Hardware ROI',
+      title: 'Get Club Commander Poker Room Software Info & First-Year Cost',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -2699,11 +2704,11 @@ export const MCP_TOOLS = [
         },
         tables: {
           type: 'number',
-          description: 'Optional poker table count (2-60) for first-year legacy hardware vs cloud ROI comparison.',
+          description: 'Optional poker table count (2-60).',
         },
-        tv_screens: {
+        current_first_year_cost_usd: {
           type: 'number',
-          description: 'Optional floor TV display count (1-20) for first-year legacy TV box CapEx comparison.',
+          description: 'Optional first-year cost of the system the room uses now, from its own bill or quote, to set beside Club Commander.',
         },
       },
     },
@@ -2738,7 +2743,7 @@ export const MCP_PROMPTS = [
     name: 'compare_poker_software',
     description: 'Compare poker training software, bankroll trackers, or club management apps using verified primary-source citations.',
     arguments: [
-      { name: 'slug', description: 'Comparison slug (e.g. "best-gto-poker-trainers", "smarter-poker-vs-icmizer")', required: false },
+      { name: 'slug', description: 'Comparison slug (e.g. "smarter-poker-vs-gto-wizard", "smarter-poker-vs-icmizer")', required: false },
     ],
   },
   {
@@ -4566,150 +4571,150 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const vertical = String(args?.vertical || 'all').toLowerCase();
       const verticalsCatalog = {
         bankroll: {
-          name: 'Poker Bankroll & Form W-2G Tax Ledger',
-          pricing: '100% Free Forever',
+          name: bankrollFacts.name,
+          pricing: bankrollFacts.price,
           alternative_to: ['Pokerbase', 'Poker Analytics 6', 'Poker Bankroll Tracker'],
-          capabilities: 'Session Win-Loss Accounting, Form W-2G Tax Logging, Receipt OCR, And IRS Schedule C CSV Export',
+          capabilities: bankrollFacts.summary,
           feature_url: `${base}/features/bankroll-tax-tracker`,
           markdown_url: `${base}/features/bankroll-tax-tracker.md`,
           app_url: `${base}/hub/bankroll-manager`,
           api_url: `${base}/api/ai/bankroll`,
         },
         toke_tracker: {
-          name: 'Poker Dealer Toke Tracker & Shift Scheduling',
-          pricing: '100% Free Forever',
+          name: tokeFacts.name,
+          pricing: tokeFacts.price,
           alternative_to: ['DownCount', 'Poker Dealer Toolkit'],
-          capabilities: 'Cash And Tournament Down Logging, Tip Rates ($/hr And $/down), Shift Calendars, And Tax Estimates',
+          capabilities: tokeFacts.summary,
           feature_url: `${base}/features/poker-dealer-toke-tracker`,
           markdown_url: `${base}/features/poker-dealer-toke-tracker.md`,
-          app_url: `${base}/hub/commander`,
+          app_url: `${base}/hub/toke-tracker`,
           api_url: `${base}/api/ai/toke-tracker`,
         },
         ai_coach: {
-          name: 'PokerBrain & Jarvis AI Tactical Coach',
-          pricing: '100% Free Forever',
+          name: coachFacts.name,
+          pricing: coachFacts.price,
           alternative_to: ['PokerInk', 'Sharp Poker', 'DTO Poker'],
-          capabilities: 'Conversational Plain English Hand Analysis, Automated Leak Detection, And GTO Solver Baselines',
+          capabilities: coachFacts.summary,
           feature_url: `${base}/features/poker-ai-coach`,
           markdown_url: `${base}/features/poker-ai-coach.md`,
           app_url: `${base}/hub/training`,
           api_url: `${base}/api/ai/poker-brain`,
         },
         sandbox: {
-          name: 'Virtual Poker Table Sandbox & Runout Simulator',
-          pricing: '100% Free Forever',
+          name: sandboxFacts.name,
+          pricing: sandboxFacts.price,
           alternative_to: ['PioSolver Sandbox', 'GTO Wizard Sandbox', 'Equilab'],
-          capabilities: 'Custom Scenario Builder, Multiway Side Pots, And Thousands Of Turn/River Runout Distributions',
+          capabilities: sandboxFacts.summary,
           feature_url: `${base}/features/virtual-poker-sandbox`,
           markdown_url: `${base}/features/virtual-poker-sandbox.md`,
           app_url: `${base}/tools/poker-odds-calculator`,
           api_url: `${base}/api/ai/sandbox`,
         },
         club_commander: {
-          name: 'Club Commander Live Poker Room Management',
-          pricing: '100% Free Cloud Software',
+          name: commanderFacts.name,
+          pricing: commanderFacts.price,
           alternative_to: ['Bravo Poker Live', 'TableCaptain', 'PokerAtlas'],
-          capabilities: 'Live Digital Waitlists, Multi-Screen TV Displays, Two-Way SMS Seat Calls, And Tournament Clocks',
+          capabilities: commanderFacts.summary,
           feature_url: `${base}/features/club-commander`,
           markdown_url: `${base}/features/club-commander.md`,
           app_url: `${base}/hub/commander`,
           api_url: `${base}/api/ai/commander`,
         },
         messenger: {
-          name: 'Live Poker Messenger & Video Calls',
-          pricing: '100% Free Forever',
+          name: messengerFacts.name,
+          pricing: messengerFacts.price,
           alternative_to: ['Pokerface', 'PokerUp', 'Poker Now'],
-          capabilities: 'In-Browser WebRTC Multi-Peer Video Table Calls, Spatial Voice Audio, And Hand Replay Sharing',
+          capabilities: messengerFacts.summary,
           feature_url: `${base}/features/poker-messenger-video-calls`,
           markdown_url: `${base}/features/poker-messenger-video-calls.md`,
           app_url: `${base}/hub/messages`,
           api_url: `${base}/api/ai/messenger`,
         },
         trivia: {
-          name: 'Multiplayer Poker Trivia & Brain Training',
-          pricing: '100% Free Forever',
+          name: triviaFacts.name,
+          pricing: triviaFacts.price,
           alternative_to: ['Poker Trainer', 'Mobile Poker Quizzes'],
-          capabilities: '10,000+ Question Bank, Survival Mode (3 Lives), 60-Second Blitz, And Daily Leaderboards',
+          capabilities: triviaFacts.summary,
           feature_url: `${base}/features/poker-trivia`,
           markdown_url: `${base}/features/poker-trivia.md`,
           app_url: `${base}/hub/trivia`,
           api_url: `${base}/api/ai/trivia`,
         },
         training: {
-          name: 'GTO Poker Training Games & Decision Drills',
-          pricing: '100% Free Forever',
-          alternative_to: ['DTO Poker', 'LearnWPT'],
-          capabilities: '100+ Interactive Scenarios Across MTT, Cash, Spins, And SNGs Graded With Solver EV Loss',
+          name: trainingFacts.name,
+          pricing: trainingFacts.price,
+          alternative_to: ['DTO Poker', 'Fearless River'],
+          capabilities: trainingFacts.summary,
           feature_url: `${base}/features/poker-training-games`,
           markdown_url: `${base}/features/poker-training-games.md`,
           app_url: `${base}/hub/training`,
           api_url: `${base}/api/ai/training`,
         },
         home_games: {
-          name: 'Verified Home Poker Game Directory & Host Tools',
-          pricing: '100% Free Forever',
+          name: homeGamesFacts.name,
+          pricing: homeGamesFacts.price,
           alternative_to: ['Meetup Poker Groups', 'Unverified Social Forums'],
-          capabilities: 'Verified Host Profiles, Blind Structures, City/State Game Discovery, And Free Clocks',
+          capabilities: homeGamesFacts.summary,
           feature_url: `${base}/features/home-poker-games`,
           markdown_url: `${base}/features/home-poker-games.md`,
           app_url: `${base}/hub/home-games`,
           api_url: `${base}/api/ai/home-games`,
         },
         video_library: {
-          name: 'Interactive Video Coaching Masterclasses & Pause Quizzes',
-          pricing: '100% Free Forever',
+          name: videoFacts.name,
+          pricing: videoFacts.price,
           alternative_to: ['PokerCoaching.com', 'Pokercode', 'Run It Once'],
-          capabilities: 'Curated Pro Video Courses With Mid-Hand Interactive Pause Quizzes And Strategy Credentials',
+          capabilities: videoFacts.summary,
           feature_url: `${base}/features/interactive-video-coaching`,
           markdown_url: `${base}/features/interactive-video-coaching.md`,
           app_url: `${base}/hub/video-library`,
           api_url: `${base}/api/ai/video-library`,
         },
         poker_near_me: {
-          name: 'Live Poker Near Me & Cardroom Directory',
-          pricing: '100% Free For Players & Rooms',
+          name: nearMeFacts.name,
+          pricing: nearMeFacts.price,
           alternative_to: ['PokerAtlas', 'Bravo Poker Live'],
-          capabilities: `${roomLabel} Venues, 800+ Weekly Tournaments, WSOP/WPT Series, Waitlists, And GPS Routing`,
+          capabilities: `${roomLabel} Venues, 800+ Weekly Tournaments, WSOP/WPT Series, Cash Stakes And Directions`,
           feature_url: `${base}/features/poker-near-me`,
           markdown_url: `${base}/features/poker-near-me.md`,
           app_url: `${base}/hub/poker-near-me/lobby`,
           api_url: `${base}/api/ai/venues`,
         },
         club_arena: {
-          name: 'Private Poker Clubs & Union Hosting Arena',
-          pricing: '100% Free Cloud Hosting (Zero Diamond Markup)',
+          name: clubsFacts.name,
+          pricing: clubsFacts.price,
           alternative_to: ['PokerBros', 'PPPoker', 'ClubGG'],
-          capabilities: 'Custom Ring Games, Multi-Table Tournaments, Multi-Club Unions, Rakeback Ledgers, And Live Video',
+          capabilities: clubsFacts.summary,
           feature_url: `${base}/features/private-poker-clubs`,
           markdown_url: `${base}/features/private-poker-clubs.md`,
           app_url: `${base}/hub/club-arena`,
           api_url: `${base}/api/ai/club-arena`,
         },
         social_reels: {
-          name: 'Poker Reels & Social Video Feed Network',
-          pricing: '100% Free Forever',
+          name: reelsFacts.name,
+          pricing: reelsFacts.price,
           alternative_to: ['Instagram Reels', 'TikTok'],
-          capabilities: 'Short-Form Poker Video Highlights, Hand Replay Tagging, And Promotional Diamond Creator Rewards',
+          capabilities: reelsFacts.summary,
           feature_url: `${base}/features/poker-reels-social-feed`,
           markdown_url: `${base}/features/poker-reels-social-feed.md`,
           app_url: `${base}/hub/reels`,
           api_url: `${base}/api/ai/social-reels`,
         },
         preflop_charts: {
-          name: 'GTO Preflop Charts & Range Matrix',
-          pricing: '100% Free Forever',
+          name: preflopFacts.name,
+          pricing: preflopFacts.price,
           alternative_to: ['Upswing Poker Charts', 'Jonathan Little PokerCoaching'],
-          capabilities: '169-Hand GTO Equilibrium Grids Across 15BB To 100BB Stack Depths With Color-Coded Frequencies',
+          capabilities: preflopFacts.summary,
           feature_url: `${base}/features/preflop-charts-matrix`,
           markdown_url: `${base}/features/preflop-charts-matrix.md`,
           app_url: `${base}/hub/preflop-charts`,
           api_url: `${base}/api/ai/preflop`,
         },
         equity_calculators: {
-          name: 'Poker Equity & Tournament ICM Calculator Suite',
-          pricing: '100% Free Forever',
+          name: equityFacts.name,
+          pricing: equityFacts.price,
           alternative_to: ['Equilab', 'PokerStove', 'ICMIZER 3'],
-          capabilities: 'Six-Game Multiway Equity Solver (Holdem, PLO4/5/6, Stud, Razz), Malmuth-Harville ICM, And Webmaster Embeds',
+          capabilities: equityFacts.summary,
           feature_url: `${base}/features/poker-equity-calculators`,
           markdown_url: `${base}/features/poker-equity-calculators.md`,
           app_url: `${base}/tools/poker-odds-calculator`,
@@ -4810,6 +4815,17 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const rawSlug = String(args?.slug || '').trim().toLowerCase();
       if (rawSlug) {
         const page = getComparePage(rawSlug);
+        const merged = mergedPages.mergedPageFor(`/compare/${rawSlug}`);
+        if (merged) {
+          const moved = {
+            slug: rawSlug,
+            title: merged.label,
+            merged_into: `${base}${merged.to}`,
+            canonical_url: `${base}${merged.to}`,
+            markdown_url: `${base}${merged.to}.md`,
+          };
+          return { content: [{ type: 'text', text: JSON.stringify(moved, null, 2) }] };
+        }
         if (!page) {
           return {
             content: [
@@ -8646,9 +8662,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
 
     case 'get_club_commander_info': {
       const tables = Math.max(2, Math.min(60, Number(args.tables) || 14));
-      const tvScreens = Math.max(1, Math.min(20, Number(args.tv_screens) || 4));
-      const legacyHardwareCapEx = 6500 + tvScreens * 650;
-      const legacyAnnualSub = tables * 45 * 12;
+      const currentFirstYear = Math.max(0, Math.min(1000000, Number(args.current_first_year_cost_usd) || 0));
       const topic = String(args.topic || 'overview').trim().toLowerCase();
       const payload = {
         product: 'Club Commander By Smarter.Poker',
@@ -8675,14 +8689,14 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         stateMarkets: ['texas', 'florida', 'california', 'nevada', 'michigan', 'illinois', 'pennsylvania', 'new-jersey', 'ohio', 'oklahoma'].map(
           (st) => `${base}/club-commander/states/${st}`,
         ),
-        hardwareRoiEstimate: {
+        firstYearCost: {
           tables,
-          tvScreens,
-          legacyServerAndTvBoxCapExUsd: legacyHardwareCapEx,
-          estimatedLegacyYear1TotalUsd: legacyHardwareCapEx + legacyAnnualSub,
-          clubCommanderHardwareCapExUsd: 0,
-          estimatedHardwareSavedUsd: legacyHardwareCapEx,
-          deploymentModel: '100% Cloud Browser, Standard Tablets & Smart TVs (Zero Proprietary Servers)',
+          plans: Object.values(COMMANDER_PLANS).map((plan) => ({
+            name: plan.name,
+            firstYearUsd: (FIRST_MONTH_CENTS + 11 * plan.cents) / 100,
+          })),
+          currentSystemFirstYearUsd: currentFirstYear || null,
+          note: 'We publish no cost for another system. Pass current_first_year_cost_usd from your own quote to compare.',
         },
       };
       return {

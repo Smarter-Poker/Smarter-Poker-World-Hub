@@ -262,7 +262,7 @@ export default function LearnCategoryPillarPage({ category, intro, lessons, othe
 
           <SmarterConversionCta
             eyebrow={`Free ${category} Training Account`}
-            title={`Practice ${category} Poker Strategy With 107 Free GTO Games`}
+            title={`Practice ${category} Poker Strategy With 107 GTO Games`}
             description={`Put These ${lessons.length} ${category} Lessons Into Action With Interactive Solver Drills, Personal Leak Tracking, And Free Bankroll Tools.`}
             primaryLabel="Start Free GTO Training"
             primaryHref={`/auth/signup?redirect=/hub/training&src=learn-category-${categoryAnchor(category)}`}

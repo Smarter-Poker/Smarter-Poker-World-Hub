@@ -458,7 +458,7 @@ export default function SeasonalLivePokerCalendarPage({ currentMonthNumber = nul
             primaryHref="/auth/signup?redirect=%2Fpoker-rooms%2Fseasonal-calendar&src=seasonal-calendar"
             secondaryLabel="Sign In"
             secondaryHref="/auth/login?redirect=%2Fpoker-rooms%2Fseasonal-calendar"
-            highlights={['100% Free Account', 'Series Alerts', 'Bankroll Tracker']}
+            highlights={['Free Account', 'Series Alerts', 'Bankroll Tracker']}
           />
         </div>
 

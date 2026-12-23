@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { isClubArenaHref } from '../../lib/clubArenaNav.mjs';
 import { buildSignupUrl, openQuickSignup } from './SmarterQuickSignupSheet';
+import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import styles from './SmarterSeoKit.module.css';
 import { useRoomLabel } from '../../lib/venueStatsContext.mjs';
 
@@ -50,7 +52,7 @@ export default function SmarterConversionCta({
   // The default copy states this page's room-count read (venueStatsContext).
   const roomLabel = useRoomLabel();
   const resolvedDescription = description !== undefined ? description : `Save Your Study Progress, Track Bankroll Sessions, And Explore ${roomLabel} Live Poker Rooms With One Free Account.`;
-  const resolvedHighlights = highlights !== undefined ? highlights : ['100% Free Forever', '107 GTO Drills', `${roomLabel} Poker Rooms`];
+  const resolvedHighlights = highlights !== undefined ? highlights : ['Free Account', '107 GTO Drills', `${roomLabel} Poker Rooms`];
   const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
@@ -88,6 +90,10 @@ export default function SmarterConversionCta({
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     if (!String(resolvedPrimaryHref).startsWith('/auth/signup')) return;
     e.preventDefault();
+    trackSeoFunnelEvent('seo_conversion_cta_click', {
+      context,
+      path: resolvedPath,
+    });
     openQuickSignup({
       unlockKey: context,
       eyebrow,
@@ -134,14 +140,23 @@ export default function SmarterConversionCta({
             </a>
           ) : null}
           {secondaryLabel && resolvedSecondaryHref ? (
-            <Link
-              href={resolvedSecondaryHref}
-              rel={String(resolvedSecondaryHref).startsWith('/auth/') || String(resolvedSecondaryHref).startsWith('/tools/poker-odds-calculator?') ? 'nofollow' : undefined}
-              prefetch={String(resolvedSecondaryHref).startsWith('/auth/') || String(resolvedSecondaryHref).startsWith('/tools/poker-odds-calculator?') ? false : undefined}
-              className={`${styles.ctaSecondary} sd-conv-cta__secondary`}
-            >
-              <span>{secondaryLabel}</span>
-            </Link>
+            isClubArenaHref(resolvedSecondaryHref) ? (
+              <a
+                href={resolvedSecondaryHref}
+                className={`${styles.ctaSecondary} sd-conv-cta__secondary`}
+              >
+                <span>{secondaryLabel}</span>
+              </a>
+            ) : (
+              <Link
+                href={resolvedSecondaryHref}
+                rel={String(resolvedSecondaryHref).startsWith('/auth/') || String(resolvedSecondaryHref).startsWith('/tools/poker-odds-calculator?') ? 'nofollow' : undefined}
+                prefetch={String(resolvedSecondaryHref).startsWith('/auth/') || String(resolvedSecondaryHref).startsWith('/tools/poker-odds-calculator?') ? false : undefined}
+                className={`${styles.ctaSecondary} sd-conv-cta__secondary`}
+              >
+                <span>{secondaryLabel}</span>
+              </Link>
+            )
           ) : null}
         </div>
       </div>

@@ -222,7 +222,7 @@ export function summarySchema(page, entry) {
           name: 'Is The Nightly Poker Trivia Bracket Always Full?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Yes. Smarter.Poker may seat AI opponents to fill the bracket. The Event Ledger shows the total number of players.',
+            text: 'Top seeds receive bracket byes whenever the entrant count is not an exact power of two, and the Event Ledger shows the total number of players.',
           },
         },
       ],

@@ -1,4 +1,5 @@
 import React from 'react';
+import CompetitorSources from '../compare/CompetitorSources';
 import Link from 'next/link';
 import SEOHead, { schemas } from '../seo/SEOHead';
 import AiPromptLauncher from '../seo/AiPromptLauncher';
@@ -6,6 +7,7 @@ import CitationBacklinkBox from '../seo/CitationBacklinkBox';
 import SmarterConversionCta from '../seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../seo/SmarterScheduleAlertBar';
+import { hreflangPair } from '../../lib/seo/spanishPairs.mjs';
 import PageOneGaps from '../seo/PageOneGaps';
 import { useRoomLabel } from '../../lib/venueStatsContext.mjs';
 
@@ -64,7 +66,7 @@ const FEATURE_SEMANTIC_MESH = {
     tools: [
       { href: '/hub/training/risk-analyzer', label: 'Poker Risk Of Ruin And Variance Simulator' },
       { href: '/hub/training/custom-rake', label: 'Poker Rake Cost Estimator' },
-      { href: '/compare/best-poker-bankroll-trackers', label: 'Best Poker Bankroll Trackers Compared' },
+      { href: '/compare/best-free-poker-bankroll-tracker-apps', label: 'Best Poker Bankroll Trackers Compared' },
     ],
   },
   '/features/poker-training-games': {
@@ -175,7 +177,7 @@ const FEATURE_SEMANTIC_MESH = {
     tools: [
       { href: '/hub/commander', label: 'Club Commander Player Hub' },
       { href: '/hub/commander/tournaments', label: 'Club Commander Live Tournament Clocks' },
-      { href: '/compare/best-poker-room-management-software', label: 'Best Poker Room Software Compared' },
+      { href: '/club-commander/best-poker-room-management-software', label: 'Best Poker Room Software Compared' },
     ],
   },
   '/features/poker-messenger-video-calls': {
@@ -298,7 +300,7 @@ export default function FeatureLanderLayout({
   description,
   canonical,
   ogImage,
-  badgeText = '100% Free Platform Feature',
+  badgeText = 'Smarter.Poker Feature',
   primaryCtaText = 'Launch In World Hub',
   primaryCtaHref = '/hub',
   secondaryCtaText = 'View Plain-Text Spec',
@@ -415,6 +417,7 @@ export default function FeatureLanderLayout({
         title={metaTitle || title}
         description={description}
         canonical={canonical}
+        hreflangAlternates={hreflangPair(canonical)}
         ogImage={ogImage || `/api/og/tool-card?tool=features&title=${encodeURIComponent(title)}`}
         jsonLd={schemaList}
         markdownUrl={markdownUrl}
@@ -506,6 +509,7 @@ export default function FeatureLanderLayout({
                   </tbody>
                 </table>
               </div>
+              <CompetitorSources checked={comparison.checked} />
             </section>
           )}
 
@@ -611,12 +615,12 @@ export default function FeatureLanderLayout({
             <SmarterConversionCta
               eyebrow="Free Smarter.Poker Account"
               title={`Unlock ${title} With A Free Account`}
-              description={`Save Your Drills, Sync Bankroll Sessions, Track ${roomLabel} Live Poker Rooms, And Access Every Smarter.Poker Tool With Zero Subscription Fees.`}
+              description={`Save Your Drills, Sync Bankroll Sessions, And Track ${roomLabel} Live Poker Rooms.`}
               primaryLabel="Create Free Account"
               primaryHref={signupHref}
               secondaryLabel="Sign In"
               secondaryHref={loginHref}
-              highlights={['100% Free Forever', '107 GTO Drills', `${roomLabel} Poker Rooms`]}
+              highlights={['Free Account', '107 GTO Drills', `${roomLabel} Poker Rooms`]}
             />
           </div>
 

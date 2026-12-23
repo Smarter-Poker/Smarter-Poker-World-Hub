@@ -428,7 +428,7 @@ export default function MysteryBountyTrackerPage({
               compact
               eyebrow="Free Smarter.Poker Account"
               title="Save Mystery Bounty Pulls & Track Day-2 Equity Free"
-              description="Bookmark Remaining Envelope Values, Log Tournament Cashes, And Unlock 107 Free GTO Games."
+              description="Bookmark Remaining Envelope Values, Log Tournament Cashes, And Try 107 GTO Games."
               primaryLabel="Create Free Account"
               primaryHref="/auth/signup?redirect=/tools/mystery-bounty-tracker&src=mystery-bounty"
               secondaryLabel="Sign In"

@@ -483,7 +483,7 @@ export default function ClubCommanderSeoHubPage() {
 
         <section aria-labelledby="commander-comparisons" style={{ marginBottom: 28 }}>
           <h2 id="commander-comparisons" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>
-            Compare Club Commander Against Legacy Poker Room Systems
+            Compare Club Commander With Other Poker Room Systems
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
             {comparePages.map((p) => (

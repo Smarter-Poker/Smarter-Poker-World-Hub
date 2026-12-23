@@ -219,7 +219,7 @@ export function normalizeOffer(input, env = process.env) {
   const estimatedMinutes = estimateMinutes(category, input.estimatedMinutes);
   const id = rawId.startsWith(`${provider}:`) ? rawId : `${provider}:${rawId}`;
 
-  return {
+  const normalized = {
     id,
     provider,
     title,
@@ -233,6 +233,15 @@ export function normalizeOffer(input, env = process.env) {
     clickUrl,
     kind: input.kind === 'wall' ? 'wall' : 'offer',
   };
+  if (input.featured === true) normalized.featured = true;
+  if (input.rating !== undefined && input.rating !== null) normalized.rating = input.rating;
+  if (input.conversion !== undefined && input.conversion !== null) normalized.conversion = input.conversion;
+  if (input.epc !== undefined && input.epc !== null) normalized.epc = input.epc;
+  if (input.payoutUsd !== undefined && input.payoutUsd !== null) normalized.payoutUsd = input.payoutUsd;
+  if (input.requirements) normalized.requirements = String(input.requirements).trim();
+  if (Array.isArray(input.events) && input.events.length > 0) normalized.events = input.events;
+  if (input.offer_type) normalized.offer_type = String(input.offer_type).trim();
+  return normalized;
 }
 
 /** Drop rows whose payout is missing, unreadable, or zero. */
@@ -291,7 +300,8 @@ export function providerEnabledFlagName(providerId) {
  * A provider is registered for the feed when its adapter exists and every
  * required env key is present. Optional `<PROVIDER>_ENABLED` hides a
  * configured partner when set to an off value. RapidoReach stays off unless
- * RAPIDOREACH_ENABLED is on, matching the Earn Diamonds hide rule.
+ * RAPIDOREACH_ENABLED is on, matching the Earn Diamonds hide rule. GemiAd
+ * stays off unless GEMIAD_ENABLED is on.
  *
  * @param {OfferwallAdapter} adapter
  * @param {NodeJS.ProcessEnv|Record<string, string|undefined>} [env]
@@ -301,7 +311,7 @@ export function adapterEnabled(adapter, env = process.env) {
   if (!envReady(env, adapter.requiredEnv)) return false;
   const flagName = providerEnabledFlagName(adapter.id);
   const flag = env?.[flagName];
-  if (adapter.id === 'rapidoreach') return flagOn(flag);
+  if (adapter.id === 'rapidoreach' || adapter.id === 'gemiad') return flagOn(flag);
   if (flag !== undefined && String(flag).trim() !== '' && !flagOn(flag)) return false;
   return true;
 }

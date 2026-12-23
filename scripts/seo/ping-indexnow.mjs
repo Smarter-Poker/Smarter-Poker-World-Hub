@@ -71,7 +71,7 @@ export const WAVE18_DISCOVERY_PATHS = Object.freeze([
   '/compare/best-free-poker-courses',
   // Key Head-To-Head Switcher & Category Comparisons
   '/compare/smarter-poker-vs-gto-wizard',
-  '/compare/best-gto-poker-trainers',
+  '/compare/best-free-gto-poker-trainers-2027',
   '/compare/smarter-poker-vs-dto-poker',
   '/compare/smarter-poker-vs-gto-plus',
   '/compare/smarter-poker-vs-pokernow',
@@ -97,6 +97,21 @@ export const WAVE18_DISCOVERY_PATHS = Object.freeze([
   // Core Discovery & Arena Hubs
   '/hub/poker-near-me/lobby',
   '/hub/club-arena',
+  // Phases 65-67 AI Search Query Fan-Out Ranked Buyer Guides (Waves 1-3)
+  '/club-commander/best-poker-room-management-software',
+  '/club-commander/vs-lynx-poker',
+  '/club-commander/vs-the-tournament-director',
+  '/compare/best-poker-home-game-apps',
+  '/compare/smarter-poker-vs-chips-of-fury',
+  '/compare/smarter-poker-vs-pokerrrr-2',
+  '/compare/best-free-gto-poker-trainers-2027',
+  '/compare/smarter-poker-vs-live-poker-theory',
+  '/compare/smarter-poker-vs-pokerstars-learn',
+  '/compare/best-poker-trivia-and-quiz-apps',
+  '/compare/best-free-poker-bankroll-tracker-apps',
+  '/compare/best-poker-dealer-toke-tracker-apps',
+  '/compare/best-ai-poker-coaches-2027',
+  '/guides/how-to-run-a-poker-home-game-league',
 ]);
 
 export const DEFAULT_PRIORITY_PATHS = Object.freeze([

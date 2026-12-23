@@ -31,6 +31,7 @@ import {
 } from '../../lib/mediaStreamSingleton';
 import StreamPreviewCapture from '../../lib/streamPreviewCapture';
 import { getAccessToken } from '../../lib/authUtils';
+import { useFeatureGate } from '../gates/FeatureGatePopup';
 
 const C = {
   bg: '#F0F2F5',
@@ -470,6 +471,11 @@ export function GoLiveModal({
   initialRoomId = null,
   initialInviteCode = null,
 }) {
+  // Going live needs VIP or a Lives pass (watching is free; owner ruling
+  // 2026-12-22). The server refuses the broadcast token without one
+  // (/api/live/token); this only shows the offer before the countdown starts.
+  // An invited co-host joins somebody else's stream and is not asked.
+  const livesGate = useFeatureGate('lives', { enabled: Boolean(isOpen) && !guestMode });
   const [stage, setStage] = useState('preview'); // preview | countdown | live | ended
   const [title, setTitle] = useState('');
   const [error, setError] = useState('');
@@ -2820,7 +2826,7 @@ export function GoLiveModal({
                     Cancel
                   </button>
                   <button
-                    onClick={handleGoLive}
+                    onClick={guestMode ? handleGoLive : () => livesGate.guardAction(handleGoLive)}
                     disabled={isStarting || !hasPreview}
                     style={{
                       flex: 1,
@@ -4265,6 +4271,7 @@ export function GoLiveModal({
         />
       )}
 
+      {livesGate.UpgradePopup}
       {/* PHASE 2: Co-Host picker — mounted at top level so it overlays the
             preview stage too (the inner mount inside the live-stage block was
             only reachable after going live, defeating the purpose). */}

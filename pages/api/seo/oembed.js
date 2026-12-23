@@ -31,12 +31,32 @@ export const OEMBED_CALCULATORS = [
   {
     id: 'odds-calculator',
     title: 'Multiway Poker Odds Calculator',
-    description: 'Real-time Texas Hold\'em equity calculator supporting 2 to 10 players, exact card pickers, dead cards, and instant simulation.',
+    description: 'Equity calculator for Hold\'em, PLO4, PLO5, PLO6, Stud and Razz with up to 7 players (4 in PLO5 and PLO6), card pickers and dead cards.',
     embedUrl: 'https://smarter.poker/tools/poker-odds-calculator?embed=true',
     landerUrl: 'https://smarter.poker/tools/poker-odds-calculator',
     height: 780,
     width: '100%',
     creditAnchor: 'Smarter.Poker Free Poker Odds Calculator',
+  },
+  {
+    id: 'plo5-odds-calculator',
+    title: 'PLO5 Odds Calculator (5-Card Omaha)',
+    description: 'One of the only PLO5 and PLO6 calculators on the planet. Opens on PLO5: pick 5 cards for up to 4 players, add a board or dead cards, and read win, tie and equity for every hand.',
+    embedUrl: 'https://smarter.poker/tools/poker-odds-calculator?embed=true&game=plo5',
+    landerUrl: 'https://smarter.poker/tools/poker-odds-calculator?game=plo5',
+    height: 900,
+    width: '100%',
+    creditAnchor: 'Smarter.Poker PLO5 Odds Calculator',
+  },
+  {
+    id: 'plo6-odds-calculator',
+    title: 'PLO6 Odds Calculator (6-Card Omaha)',
+    description: 'One of the only PLO5 and PLO6 calculators on the planet. Opens on PLO6: pick 6 cards for up to 4 players, add a board or dead cards, and read win, tie and equity for every hand.',
+    embedUrl: 'https://smarter.poker/tools/poker-odds-calculator?embed=true&game=plo6',
+    landerUrl: 'https://smarter.poker/tools/poker-odds-calculator?game=plo6',
+    height: 900,
+    width: '100%',
+    creditAnchor: 'Smarter.Poker PLO6 Odds Calculator',
   },
   {
     id: 'icm-calculator',
@@ -597,14 +617,17 @@ export function buildOembedPayload({
   const utmSuffix = partnerSlug
     ? `&utm_source=${encodeURIComponent(partnerSlug)}&utm_medium=oembed&utm_campaign=partner_embed`
     : '';
-  const landerUtmSuffix = partnerSlug
-    ? `?utm_source=${encodeURIComponent(partnerSlug)}&utm_medium=oembed&utm_campaign=partner_embed`
+  const landerUtm = partnerSlug
+    ? `utm_source=${encodeURIComponent(partnerSlug)}&utm_medium=oembed&utm_campaign=partner_embed`
     : '';
 
-  const matchedWidget = OEMBED_CALCULATORS.find((w) => {
-    const toolPath = w.landerUrl.replace(SITE_ORIGIN, '').replace(/\/$/, '');
-    return toolPath === pathname;
-  });
+  // One calculator page can carry several widgets (the odds calculator opens on
+  // Hold'em, PLO5 or PLO6): a pasted `?game=plo5` link embeds that game.
+  const widgetsHere = OEMBED_CALCULATORS.filter((w) => new URL(w.landerUrl).pathname === pathname);
+  const pastedGame = parsed.searchParams.get('game');
+  const matchedWidget =
+    widgetsHere.find((w) => pastedGame && new URL(w.landerUrl).searchParams.get('game') === pastedGame) ||
+    widgetsHere[0];
 
   if (matchedWidget) {
     const height = Math.min(
@@ -612,7 +635,7 @@ export function buildOembedPayload({
       Math.max(480, Math.min(Number(maxheight) || matchedWidget.height, matchedWidget.height))
     );
     const iframeSrc = `${matchedWidget.embedUrl}${utmSuffix}`;
-    const landerHref = `${matchedWidget.landerUrl}${landerUtmSuffix}`;
+    const landerHref = `${matchedWidget.landerUrl}${landerUtm && `${matchedWidget.landerUrl.includes('?') ? '&' : '?'}${landerUtm}`}`;
     const html = `<iframe src="${escapeHtml(iframeSrc)}" width="100%" height="${height}" frameborder="0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="border:0;border-radius:12px;overflow:hidden;max-width:${width}px;" title="${escapeHtml(matchedWidget.title)}"></iframe><p style="font-size:12px;text-align:center;color:#94AFCC;margin-top:6px;">Powered By <a href="${escapeHtml(landerHref)}" target="_blank" rel="noopener" style="color:#4E9CFF;text-decoration:none;font-weight:600;">${escapeHtml(matchedWidget.creditAnchor)}</a></p>`;
 
     return {
@@ -641,7 +664,7 @@ export function buildOembedPayload({
     const report = RESEARCH_REPORTS.find((r) => r.slug === slug);
     if (report) {
       const canonicalUrl = `${SITE_ORIGIN}/research/${report.slug}`;
-      const hrefWithUtm = `${canonicalUrl}${landerUtmSuffix}`;
+      const hrefWithUtm = `${canonicalUrl}${landerUtm && `?${landerUtm}`}`;
       const keyFinding = report.keyFindings?.[0] || report.subtitle;
       const html = `<blockquote class="smarter-poker-citation" cite="${escapeHtml(canonicalUrl)}" style="margin:16px 0;padding:18px 20px;background:#0d1524;border-left:4px solid #38bdf8;border-radius:10px;color:#f8fafc;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;"><p style="margin:0 0 10px 0;font-size:15px;line-height:1.55;font-weight:600;">${escapeHtml(keyFinding)}</p><footer style="font-size:12.5px;color:#94a3b8;">Source: <a href="${escapeHtml(hrefWithUtm)}" target="_blank" rel="noopener" style="color:#38bdf8;font-weight:700;text-decoration:none;">${escapeHtml(report.title)} (Smarter.Poker Research)</a> • Parent Dataset Archive: <a href="${escapeHtml(RESEARCH_DATASET_DOI_URL)}" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none;">Zenodo DOI ${escapeHtml(RESEARCH_DATASET_DOI)}</a></footer></blockquote>`;
 
@@ -668,7 +691,7 @@ export function buildOembedPayload({
   }
 
   const canonicalUrl = `${SITE_ORIGIN}${pathname === '/' ? '' : pathname}`;
-  const hrefWithUtm = `${canonicalUrl}${landerUtmSuffix}`;
+  const hrefWithUtm = `${canonicalUrl}${landerUtm && `?${landerUtm}`}`;
   const fallbackTitle =
     pathname === '/'
       ? 'Smarter.Poker: GTO Poker Training, 52 Free Calculators & Live Poker Room Directory'

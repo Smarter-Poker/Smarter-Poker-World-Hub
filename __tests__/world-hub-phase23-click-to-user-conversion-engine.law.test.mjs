@@ -137,7 +137,7 @@ test('Phase 23: ownerNewUserAlert filters probes/horses/owner-link/club-members 
 });
 
 test('Phase 23: GOAT Spot Quiz, Schedule Alert Bars, Google One Tap on / and Academy, and Owner Alert wiring exist', () => {
-  assert.ok(read('pages/learn/best-poker-players.js').includes('SmarterGoatBraceletSpotQuiz'));
+  assert.ok(read('pages/learn/best-poker-players-of-all-time.js').includes('SmarterGoatBraceletSpotQuiz'));
   assert.ok(read('pages/poker-series/2027/[slug].js').includes('SmarterScheduleAlertBar'));
   assert.ok(read('pages/daily-tournaments/[state].js').includes('SmarterScheduleAlertBar'));
   assert.ok(read('pages/daily-tournaments/[state]/[city].js').includes('SmarterScheduleAlertBar'));

@@ -14,9 +14,9 @@ test('Phase 33: poker room state/city guides and series guides wire above-the-fo
   assert.match(seriesGuide, /<SmarterScheduleAlertBar[\s\S]*variant="series"/);
 });
 
-test('Phase 33: game variant guides and /learn/best-poker-players wire above-the-fold SmarterScheduleAlertBar', () => {
+test('Phase 33: game variant guides and /learn/best-poker-players-of-all-time wire above-the-fold SmarterScheduleAlertBar', () => {
   const variant = fs.readFileSync(path.join(ROOT, 'pages/games/[variant].js'), 'utf8');
-  const best = fs.readFileSync(path.join(ROOT, 'pages/learn/best-poker-players.js'), 'utf8');
+  const best = fs.readFileSync(path.join(ROOT, 'pages/learn/best-poker-players-of-all-time.js'), 'utf8');
   assert.match(variant, /<SmarterScheduleAlertBar[\s\S]*variant="learn"/);
   assert.match(best, /<SmarterScheduleAlertBar[\s\S]*variant="learn"/);
 });

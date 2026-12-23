@@ -7,7 +7,7 @@
  * works. The real handlers run against stand-ins; nothing touches a network or
  * a database.
  *
- *   F4  poker-brain/decide            request sizes are bounded, no internal error text
+ *   F4  poker-brain/decide            removed 2026-12-23 (live advice); see no-real-time-help-during-a-hand.law
  *   F6  public/home-games/.../follow  a banned or declined player is refused
  *   F6b public/home-games/.../follow  a Home Game follow is pending until the host approves; never self-upgraded
  *   F7  public/live-games/[id]        one account cannot switch a game off; fields checked
@@ -278,62 +278,6 @@ test('restricted: a failed read on the follow and vouch routes answers without t
         assert.equal(res.statusCode, 500, file);
         assert.equal(text(res.body).includes('private_table'), false, `${file}: ${text(res.body)}`);
     }
-});
-
-// ── F4: /api/poker-brain/decide ─────────────────────────────────────────────
-
-async function decide(body, { brain } = {}) {
-    const seen = [];
-    const route = await loadRoute('pages/api/poker-brain/decide.js', {
-        db: fakeSupabase(),
-        requires: {
-            brain: brain || {
-                getDecision: async (_id, engineState) => { seen.push(engineState); return { action: { type: 'fold' } }; },
-            },
-        },
-    });
-    const res = response();
-    await route.default({ method: 'POST', headers: bearer, body }, res);
-    return { res, seen, route };
-}
-
-test('restricted: a decide request cannot make the server build more seats or cards than a poker table has', async () => {
-    const stacks = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`seat${i}`, 100]));
-    for (const body of [
-        { holeCards: ['As', 'Kh'], numPlayers: 200_000 },
-        { holeCards: ['As', 'Kh'], villainStacks: stacks },
-    ]) {
-        const { res, seen } = await decide(body);
-        assert.equal(res.statusCode, 200, text(res.body));
-        assert.ok(seen[0].players.length <= 10, `engine saw ${seen[0].players.length} players`);
-    }
-    const { seen } = await decide({ holeCards: Array.from({ length: 5000 }, () => 'As'), boardCards: Array.from({ length: 5000 }, () => 'Kd') });
-    assert.ok(seen[0].players[0].holeCards.length <= 6);
-    assert.ok(seen[0].communityCards.length <= 5);
-});
-
-test('restricted: a decision engine failure answers without the internal error text', async () => {
-    const { res } = await decide({ holeCards: ['As', 'Kh'] }, {
-        brain: { getDecision: async () => { throw new Error(SECRET_TEXT); } },
-    });
-    assert.equal(res.statusCode, 500);
-    assert.equal(text(res.body).includes('private_table'), false, text(res.body));
-});
-
-test('legitimate: an ordinary six-handed decide request reaches the engine unchanged', async () => {
-    const { res, seen } = await decide({ holeCards: ['As', 'Kh'], boardCards: ['Tc', '7d', '2s'], numPlayers: 6, stackSize: 200, potSize: 30, betToCall: 10 });
-    assert.equal(res.statusCode, 200, text(res.body));
-    assert.equal(res.body.action, 'FOLD');
-    assert.equal(seen[0].players.length, 6);
-    assert.deepEqual([...seen[0].players[0].holeCards], ['As', 'Kh']);
-    assert.deepEqual([...seen[0].communityCards], ['Tc', '7d', '2s']);
-});
-
-test('the decide route is rate limited before it authenticates or runs the engine', () => {
-    const source = fs.readFileSync(new URL('../pages/api/poker-brain/decide.js', import.meta.url), 'utf8');
-    const limiter = source.indexOf("applyRateLimit(req, res, { max: 120, windowMs: 60_000, scope: 'poker-brain-decide' })");
-    assert.ok(limiter > 0, 'the limiter call is present');
-    assert.ok(limiter < source.indexOf('getServerUserWithFallback(req'), 'and runs before the session lookup');
 });
 
 // ── F1, F2, F3: database and engine error text stays out of responses ──────

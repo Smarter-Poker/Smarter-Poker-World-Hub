@@ -162,6 +162,8 @@ const EVENT_ALIASES = {
     promo_play_through: 'bonus',
     welcome_back_club_nudge: 'bonus',
     welcome_back_play_nudge: 'bonus',
+    kings_club_ad_offer_unlocked: 'bonus',
+    kings_club_reload_ready: 'bonus',
     // poker
     late_reg: 'late_reg_closing',
     game_threshold: 'venue_alert',
@@ -504,13 +506,19 @@ export function phonePushOff(prefs, key) {
  * source and the kind.
  */
 export const OPS_ALERT_SOURCE = 'owner-real-alert';
+export const OWNER_ATTENTION_SOURCE = 'owner-attention';
 export const OPS_KIND_RE = /^[a-z0-9_]{1,40}$/;
 export const OPS_PREF_KEY_RE = /^ops_[a-z0-9_]{1,40}$/;
 
 export function notificationRowPrefKey(type, data) {
-    if (data && typeof data === 'object'
-        && data.source === OPS_ALERT_SOURCE && typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind)) {
-        return `ops_${data.kind}`;
+    if (data && typeof data === 'object') {
+        if (data.source === OPS_ALERT_SOURCE && typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind)) {
+            return `ops_${data.kind}`;
+        }
+        if (data.source === OWNER_ATTENTION_SOURCE) {
+            const kind = typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind) ? data.kind : 'money';
+            return `ops_${kind}`;
+        }
     }
     return eventToTypeKey(type);
 }
@@ -674,6 +682,7 @@ export const WAITS_OVERNIGHT_EVENTS = new Set([
 /** Sent once, about the player's own money: delivered in the morning, not dropped. */
 export const HELD_UNTIL_MORNING_EVENTS = new Set([
     'rakeback_received', 'weekly_rakeback_credit', 'agent_weekly_statement', 'welcome_back_chips', 'diamond_received',
+    'kings_club_ad_offer_unlocked', 'kings_club_reload_ready',
 ]);
 
 /** Null start or end has always meant "never chose". */

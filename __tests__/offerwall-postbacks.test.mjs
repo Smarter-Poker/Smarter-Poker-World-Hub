@@ -469,6 +469,7 @@ test('RapidoReach verifies both documented hashes and ignores a test callback', 
   assert.equal(wrongIp.verified, false);
 
   assert.equal(clientIp({ headers: { 'x-vercel-forwarded-for': '75.119.139.250' } }), '75.119.139.250');
+  assert.equal(clientIp({ headers: { 'x-vercel-forwarded-for': ['75.119.139.250'] } }), '75.119.139.250');
   assert.equal(clientIp({ headers: { 'x-real-ip': '161.97.78.55', 'x-forwarded-for': '192.0.2.8, 161.97.78.55' } }), '161.97.78.55');
   assert.equal(clientIp({ headers: { 'x-forwarded-for': '192.0.2.8, 173.212.227.149' } }), '173.212.227.149');
 

@@ -26,6 +26,7 @@ import {
   redeemPendingSignupCodes,
 } from '../../src/lib/pendingSignupCodes.mjs';
 import { firstTouchMetadata, beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
+import { getSeoFunnelSessionId, trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { validateSignupEmail, needsEmailRepair } from '../../src/lib/acquisition/emailValidation.mjs';
 import { isRedditOfferToken, redditOfferApplies, redditWelcomeMetadata } from '../../src/lib/growth/redditWelcome.mjs';
 import { arenaInviteFromQuery, isArenaInviteCode, readArenaInvite, rememberArenaInvite } from '../../src/lib/growth/arenaReferral.mjs';
@@ -88,7 +89,6 @@ import { US_COUNTRY, NON_US_COUNTRIES } from '../../src/lib/countries';
 import { SIGNUP_ALIAS_PATTERN, SIGNUP_ALIAS_HINT } from '../../src/lib/signupAlias.mjs';
 import { signupBirthMonthError, socialProfileValues, US_STATES } from '../../src/lib/signupProfileDetails.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
-import { AI_OPPONENTS_SHORT } from '../../src/config/aiOpponentsDisclosure.mjs';
 import { PROMO_CODE_CHECK, SIGNUP_ALIAS_CHECK, pacedTimeout } from '../../src/lib/requestPace/pacedRouteBudget.mjs';
 import { createPromoCheckLockout } from '../../src/lib/promo/promoCheckLockout.mjs';
 
@@ -1743,11 +1743,20 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       // profile) are tracked separately and don't inflate the funnel.
       try {
         if (authData?.user?.id) {
+          const seoFunnelSid = getSeoFunnelSessionId();
+          const ftProps = firstTouchMetadata();
           capture(FunnelEvents.SIGNUP, {
             has_referral: Boolean(selectedReferral),
             has_promo: Boolean(formData.promoCode),
             phone_verified: false,
-            ...firstTouchMetadata(),
+            seo_funnel_sid: seoFunnelSid,
+            ...ftProps,
+          });
+          trackSeoFunnelEvent('seo_signup_completed', {
+            user_id: authData.user.id,
+            auth_method: 'email',
+            seo_funnel_sid: seoFunnelSid,
+            ...ftProps,
           });
           // For auto-confirmed signups (session present), defer reportSignupConversion
           // until AFTER resolveSignupClubPath claims & joins the club so
@@ -2371,7 +2380,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       </div>}
       <div className="bridge-check">
         <input id={fid('terms')} type="checkbox" required checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} />
-        <label htmlFor={fid('terms')}>I Am 18 Or Older And Agree To The <a className="bridge-link" href="/terms" target="_blank" rel="noopener noreferrer">Terms Of Service</a>. {AI_OPPONENTS_SHORT}</label>
+        <label htmlFor={fid('terms')}>I Am 18 Or Older And Agree To The <a className="bridge-link" href="/terms" target="_blank" rel="noopener noreferrer">Terms Of Service</a>.</label>
       </div>
     </>
   );
@@ -2459,7 +2468,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           </div>
           <style jsx>{`
             .club-invite-complete { display: grid; gap: 16px; text-align: center; }
-            .club-invite-complete-eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #f6c95b; }
+            .club-invite-complete-eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #7fd4ff; }
             .club-invite-complete-sub { margin: 0; color: #d8e5f2; font-size: 15px; }
             .club-invite-status-strip {
               display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px;
@@ -2471,11 +2480,11 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             }
             .club-invite-username-box {
               display: grid; gap: 8px; padding: 18px 16px; border-radius: 12px;
-              background: linear-gradient(155deg, rgba(246, 201, 91, 0.14), rgba(10, 24, 38, 0.92));
-              border: 1.5px solid rgba(246, 201, 91, 0.55);
+              background: linear-gradient(155deg, rgba(79, 197, 255, 0.14), rgba(10, 24, 38, 0.92));
+              border: 1.5px solid rgba(79, 197, 255, 0.55);
               box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
             }
-            .club-invite-username-label { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: #f6c95b; font-weight: 700; }
+            .club-invite-username-label { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: #7fd4ff; font-weight: 700; }
             .club-invite-username { font-size: clamp(26px, 7vw, 38px); line-height: 1.1; color: #ffffff; letter-spacing: -.01em; overflow-wrap: anywhere; }
             .club-invite-username-actions {
               display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 4px;
@@ -2486,8 +2495,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               font-weight: 700; font-size: 13.5px; cursor: pointer; text-decoration: none;
             }
             .club-invite-copy-btn {
-              border: 1px solid rgba(246, 201, 91, 0.6);
-              background: rgba(246, 201, 91, 0.16); color: #ffe7a3;
+              border: 1px solid rgba(79, 197, 255, 0.6);
+              background: rgba(79, 197, 255, 0.16); color: #dff4ff;
             }
             .club-invite-sms-btn {
               border: 1px solid rgba(79, 197, 255, 0.65);
@@ -2516,6 +2525,58 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           step={formStep}
         >
           <RedditWelcomeBanner show={redditOffer} />
+          {!clubReferral && !redditOffer && !socialStep && formStep === 1 && (() => {
+            const rawSrc = String(Array.isArray(router.query?.src) ? router.query.src[0] : (router.query?.src || '')).toLowerCase();
+            const rawUnlock = String(Array.isArray(router.query?.unlock) ? router.query.unlock[0] : (router.query?.unlock || '')).toLowerCase();
+            const key = rawUnlock || rawSrc;
+            if (!key) return null;
+            let badge = 'Free Smarter.Poker Account';
+            let headline = 'Unlock Your Free Poker Tools & 500 Free Diamonds';
+            let subline = 'Free To Join. Live Venues, Free Training Levels & KINGS CLUB.';
+            if (key.includes('kings-club')) {
+              badge = 'KINGS CLUB Access';
+              headline = 'Join KINGS CLUB Free & Unlock 500 Free Diamonds';
+              subline = 'Finish Your Free Account Below To Enter Live Cash & Tournament Tables.';
+            } else if (key.includes('poker-rooms') || key.includes('live-venue') || key.includes('geo-near-you')) {
+              badge = 'Live Poker Rooms';
+              headline = 'Save Favorite Poker Rooms & Live Schedules Free';
+              subline = 'Track Listed U.S. Cardrooms, Nightly Guarantees & Claim 500 Free Diamonds.';
+            } else if (key.includes('series') || key.includes('tournament')) {
+              badge = 'Tournament Schedules';
+              headline = 'Unlock Free 2027 Series & Nightly Tournament Alerts';
+              subline = 'Save Custom Schedules, Sync Calendar Feeds & Claim 500 Free Diamonds.';
+            } else if (key.includes('tool') || key.includes('calc') || key.includes('solver') || key.includes('spot')) {
+              badge = 'GTO & Poker Tools';
+              headline = 'Save Your Poker Odds, ICM & Daily GTO Spots Free';
+              subline = 'Save Your Hands, Play The Free Training Levels & Claim 500 Free Diamonds.';
+            } else if (key.includes('freeroll')) {
+              badge = 'Free Poker Access';
+              headline = 'Unlock Free Poker Freerolls & 500 Free Diamonds';
+              subline = 'Join Daily Freerolls, Play KINGS CLUB & Track Your Progress Free.';
+            }
+            return (
+              <div
+                data-testid="signup-organic-unlock-context"
+                style={{
+                  marginBottom: 14,
+                  padding: '12px 14px',
+                  borderRadius: 8,
+                  background: 'linear-gradient(135deg, rgba(14, 116, 144, 0.2), rgba(15, 23, 42, 0.92))',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase', color: '#38bdf8', marginBottom: 4 }}>
+                  {badge}
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: '#f8fafc', marginBottom: 3 }}>
+                  {headline}
+                </div>
+                <div style={{ fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.4 }}>
+                  {subline}
+                </div>
+              </div>
+            );
+          })()}
           {clubReferral && (
             <div className="club-invite-brand" data-testid="club-invite-brand-card">
               <div className="club-invite-brand-top">
@@ -2849,40 +2910,40 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           <style jsx global>{`
             .club-invite-brand {
               display: grid; gap: 12px; margin: 0 0 16px; padding: 14px 15px; border-radius: 12px;
-              background: linear-gradient(155deg, rgba(246, 201, 91, 0.14) 0%, rgba(11, 27, 42, 0.94) 58%, rgba(18, 42, 66, 0.92) 100%);
-              border: 1.5px solid rgba(246, 201, 91, 0.48);
-              box-shadow: inset 0 1px 0 rgba(255, 232, 163, 0.2), 0 8px 20px rgba(0, 0, 0, 0.28);
+              background: linear-gradient(155deg, rgba(79, 197, 255, 0.14) 0%, rgba(11, 27, 42, 0.94) 58%, rgba(18, 42, 66, 0.92) 100%);
+              border: 1.5px solid rgba(79, 197, 255, 0.48);
+              box-shadow: inset 0 1px 0 rgba(214, 240, 255, 0.2), 0 8px 20px rgba(0, 0, 0, 0.28);
             }
             .club-invite-brand-top { display: flex; align-items: center; gap: 12px; }
             .club-invite-logo {
               width: 52px; height: 52px; border-radius: 12px; object-fit: cover; flex: none;
-              border: 1.5px solid rgba(246, 201, 91, 0.65); background: #07131f;
+              border: 1.5px solid rgba(79, 197, 255, 0.65); background: #07131f;
             }
             .club-invite-logo--fallback {
               display: flex; align-items: center; justify-content: center;
-              font-weight: 800; font-size: 18px; color: #f6c95b;
+              font-weight: 800; font-size: 18px; color: #7fd4ff;
               background: linear-gradient(145deg, #1b2d42, #091522);
             }
             .club-invite-brand-copy { display: grid; gap: 4px; min-width: 0; }
             .club-invite-eyebrow {
-              font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #f6c95b;
+              font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #7fd4ff;
             }
             .club-invite-promise { margin: 0; font-size: 14px; line-height: 1.4; color: #eef6ff; font-weight: 600; }
             .club-invite-host {
               display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 9px;
-              background: rgba(6, 16, 26, 0.72); border: 1px solid rgba(246, 201, 91, 0.28);
+              background: rgba(6, 16, 26, 0.72); border: 1px solid rgba(79, 197, 255, 0.28);
             }
             .club-invite-host-avatar {
               width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none;
-              border: 2px solid #f6c95b; background: #0c1d2e;
+              border: 2px solid #7fd4ff; background: #0c1d2e;
             }
             .club-invite-host-avatar--fallback {
               display: flex; align-items: center; justify-content: center;
-              font-weight: 800; font-size: 15px; color: #f6c95b;
+              font-weight: 800; font-size: 15px; color: #7fd4ff;
             }
             .club-invite-host-meta { display: grid; gap: 2px; min-width: 0; }
             .club-invite-host-meta strong { color: #ffffff; font-size: 14px; line-height: 1.25; }
-            .club-invite-host-meta span { color: #f6c95b; font-size: 12px; font-weight: 600; }
+            .club-invite-host-meta span { color: #7fd4ff; font-size: 12px; font-weight: 600; }
             .club-invite-next-tournament {
               margin: 0; padding: 7px 10px; border-radius: 7px; font-size: 12.5px; line-height: 1.35;
               background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); color: #dff4ff;
@@ -2936,8 +2997,8 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               color: #d4e3f2; font-size: 11px; font-weight: 650; transition: border-color 120ms ease, background 120ms ease;
             }
             .signup-avatar-btn.is-selected {
-              border-color: #f6c95b; background: rgba(246, 201, 91, 0.16); color: #fff4d2;
-              box-shadow: 0 0 0 2px rgba(246, 201, 91, 0.32);
+              border-color: #7fd4ff; background: rgba(79, 197, 255, 0.16); color: #e8f8ff;
+              box-shadow: 0 0 0 2px rgba(79, 197, 255, 0.32);
             }
             .signup-avatar-img {
               width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #07131f;
@@ -2949,7 +3010,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             .club-invite-offer-badge {
               display: inline-block; margin: 4px 0 2px; padding: 3px 9px; border-radius: 999px;
               font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
-              color: #fde68a; background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.48);
+              color: #bfeaff; background: rgba(79, 197, 255, 0.18); border: 1px solid rgba(79, 197, 255, 0.48);
             }
             .bridge-signup-form { display: grid; gap: 13px; margin: 0; }
             .bridge-signup-form .bridge-field, .bridge-signup-form .bridge-fields { min-width: 0; }

@@ -571,7 +571,7 @@ export default function StudyGroupRoom() {
 
         {!isOnline && (
           <p role="status" data-offline-banner="true" className={st.notice}>
-            Offline Mode Detected: Local Horse Brain Spot Evaluation Remains Active While Live Study Room Sync Waits For Reconnection.
+            Offline Mode Detected: Local GTO Spot Evaluation Remains Active While Live Study Room Sync Waits For Reconnection.
           </p>
         )}
 

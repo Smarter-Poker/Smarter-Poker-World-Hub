@@ -105,8 +105,13 @@ export default function LivesPage({ livesListing = null }) {
         }
     }, []);
 
-    // ═══ ACTION GATE: Users can explore/watch, but interactions are gated ═══
-    const { guardAction, UpgradePopup } = useFeatureGate('lives');
+    // ═══ WATCHING IS FREE (owner ruling 2026-12-22) ═══
+    // Anybody can open this page, watch any stream, like it and share it.
+    // Only two things need VIP or a Lives pass: going live (GoLiveModal,
+    // enforced by /api/live/token) and live chat (enforced by
+    // /api/live/comment). Never put a gate in front of the player.
+    // Pinned by __tests__/watching-lives-is-free.law.test.mjs.
+    const { guardAction: guardLiveChat, UpgradePopup } = useFeatureGate('lives');
 
     // Fetch all streams (active lives + recorded)
     const fetchStreams = useCallback(async () => {
@@ -365,8 +370,6 @@ export default function LivesPage({ livesListing = null }) {
     const currentStream = streams[currentIndex];
 
     const handleLivelike = async () => {
-        // ═══ ACTION GATE: Like requires access ═══
-        if (!guardAction()) return;
         if (!currentStream || likeBusy) return;
         setLikeBusy(true);
         const wasLiked = likedStreams[currentStream.id];
@@ -396,9 +399,10 @@ export default function LivesPage({ livesListing = null }) {
         }
     };
 
-    const handleLiveChat = async () => {
-        // ═══ ACTION GATE: Chat requires access ═══
-        if (!guardAction()) return;
+    // ═══ ACTION GATE: Live chat needs VIP or a Lives pass ═══
+    const handleLiveChat = () => { guardLiveChat(openLiveChat); };
+
+    const openLiveChat = async () => {
         if (!currentStream) return;
         setShowChat(prev => !prev);
         if (!showChat && chatMessages.length === 0) {
@@ -484,8 +488,6 @@ export default function LivesPage({ livesListing = null }) {
     };
 
     const handleLiveShare = async () => {
-        // ═══ ACTION GATE: Share requires access ═══
-        if (!guardAction()) return;
         if (!currentStream || shareBusy) return;
         setShareBusy(true);
         const url = window.location.origin + '/hub/lives?id=' + currentStream.id;

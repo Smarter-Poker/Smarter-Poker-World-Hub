@@ -37,7 +37,7 @@ export default function VipComparePage() {
         '@type': 'WebPage',
         name: 'Compare Smarter.Poker VIP Membership Plans',
         description:
-          'Compare monthly, yearly, and lifetime VIP access with card and diamond payment options.',
+          'Compare monthly, yearly, and lifetime VIP access and what each term includes.',
         url: `https://smarter.poker${canonical}`,
         breadcrumb: { '@id': breadcrumb['@id'] },
       },
@@ -54,7 +54,7 @@ export default function VipComparePage() {
       image="/images/store-v3/vip-hero.webp"
       imageAlt="Futuristic Smarter.Poker VIP access platform illuminated in blue"
       breadcrumbs={breadcrumbs}
-      status="All Diamond Plans Live"
+      status="All Plans Live"
       presentation="membership"
       masthead={
         <div>
@@ -72,8 +72,7 @@ export default function VipComparePage() {
               </>
             }
           >
-            Three Terms, One Membership Across Smarter.Poker And Club Arena. Pay By Card Or With
-            Diamonds.
+            Three Terms, One Membership Across Smarter.Poker And Club Arena. Pay By Card.
           </VipLead>
         </div>
       }
@@ -81,10 +80,8 @@ export default function VipComparePage() {
     >
       <div className={styles.planGrid}>
         {PLANS.map((plan) => {
-          /* Every plan is priced in USD now, so the isDiamondCost branch this
-             used to carry (for the retired Daily Pass) is gone. 100 diamonds
-             per dollar throughout. */
-          const diamondCost = Math.round(Number(plan.price) * 100);
+          /* Every plan is priced in USD and bought with money only (Dan,
+             2026-12-22). No Diamond price is shown: Diamonds do not buy VIP. */
           const lifetime = plan.interval === 'lifetime';
           const cardReady = plan.cardCheckoutReady === true;
           const benefits = getVipBenefitsForPlan(plan.interval);
@@ -99,7 +96,7 @@ export default function VipComparePage() {
             ...(lifetime
               ? [
                   'Never Renews And Never Expires',
-                  'One-Time Card Or 50,000 Diamond Checkout',
+                  'One-Time Card Checkout',
                   'Unlimited Throwables, Rabbit Hunts, And Standard Time Banks',
                   'Every Cataloged Digital Table Skin, Background, Card Back, And Dealer Button Included',
                   'Every VIP Avatar, Frame, Aura, And Safe Digital Feature Pack Included',
@@ -117,8 +114,8 @@ export default function VipComparePage() {
               <VipIntroPrice />
             ) : (
               <VipPricePlate
-                amount={cardReady ? `$${formatStoreUsd(plan.price)}` : `${diamondCost.toLocaleString()}`}
-                unit={cardReady ? (lifetime ? 'One Payment' : plan.interval === 'year' ? '/Year' : '/Month') : 'Diamonds'}
+                amount={`$${formatStoreUsd(plan.price)}`}
+                unit={lifetime ? 'One Payment' : plan.interval === 'year' ? '/Year' : '/Month'}
                 note={lifetime ? 'Never Expires. No Renewal.' : 'Cancel Anytime.'}
               />
             );
@@ -128,11 +125,6 @@ export default function VipComparePage() {
               name={marketplaceCopy(plan.name)}
               featured={plan.interval === 'month'}
               price={price}
-              diamondLine={
-                cardReady
-                  ? `Or ${diamondCost.toLocaleString()} Diamonds ${lifetime ? 'Once' : plan.interval === 'year' ? 'For 365 Days' : 'For 30 Days'}`
-                  : 'Settles With The Atomic Diamond Settlement Path.'
-              }
               perks={perks}
               action={
                 <VipCta href={`/hub/vip-membership?plan=${plan.id}`}>
@@ -153,7 +145,7 @@ export default function VipComparePage() {
           },
           {
             title: 'Diamonds',
-            text: 'Every Term, Lifetime Included, Settles Against Your Verified Diamond Wallet.',
+            text: 'Diamonds Do Not Buy VIP. Every Term Is Paid By Card.',
           },
           {
             title: 'Entitlements',
