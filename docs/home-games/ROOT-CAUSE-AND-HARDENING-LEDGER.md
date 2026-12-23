@@ -211,7 +211,15 @@ Known limits, stated so nobody rediscovers them as defects: a search with Friend
 | A saved search matching more than 100 games announced games listed all along as new. | The silent first check carries at most 100 and was marked complete anyway. | `20261222142808`: the sweep says when it left games out and the silent check goes on. It ends when nothing is left, nothing new was marked, or the 500 marks are full. | Saved searches PostgreSQL test (all three endings); `home-game-saved-search-alerts.test.mjs` with 180 games. |
 | A form half filled in Game Night Tools was emptied when the phone locked. | Hiding private details was done by removing the desk, which removes its forms. | The desk is hidden until the room answers again; only a refusal or another game clears it. | `home-game-player-pages.test.mjs` (locked phone, then a refusal). |
 
-Known limit: escrow has no deposit screen in either app, so Finances can list and refund but nothing creates a deposit.
+## Reviews And Money (2026-12-22, Second Pass)
+
+| Defect | Why It Broke | Fix | What Pins It |
+| --- | --- | --- | --- |
+| Home Games could charge a card again. The owner removed escrow in April 2026: Home Games has nothing to do with real-money transactions. | Commander was extracted with the old routes in it. In July their missing table was recreated as a wiring fix. No test said they were gone on purpose. No row was ever written. | The routes, the Stripe branches, the Finances tab and the FAQ's escrow answer are gone. Nothing here may hold, move or record a payment. | Commander `homeGamesNoRealMoney.law.test.js`; `home-game-host-console.test.mjs`. |
+| Game Quality, Host and Location stars were thrown away. | The form asked for values no column held. | Three optional columns (`20261223000714`); the form, the route and the page share one list of names. | `home-game-review-stars-postgres.test.mjs`; Commander `homeGameReviews.test.js`. |
+| "How was the game?" opened a page that does not exist. | The database wrote an address nobody had built, and no player had been checked in yet, so none was ever sent. | It opens the room page with `?review=`, on the form, for that game. | The PostgreSQL test checks the page file exists; `home-games-320.spec.ts` lands on the form. |
+| A player could unhide a review that moderation hid. | Row security lets authors update their own row, and the guard did not cover the hidden columns. | Browser roles cannot change them. | The PostgreSQL test shows it succeed on the old function, then refused. |
+| A game could be reviewed before it was played, by its own host, or by somebody never checked in. | The route writes with the service role, which skips the row security that asks. | The route asks the same questions. The page offers the form only for a finished game somebody else hosted. | Commander `homeGameReviews.test.js`; `home-game-player-pages.test.mjs`. |
 
 ## Club Commander
 
