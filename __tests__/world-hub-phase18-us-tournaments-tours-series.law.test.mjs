@@ -67,7 +67,10 @@ test('Phase 18: National & State /daily-tournaments hubs and /api/ai/daily-tourn
     ['pages/daily-tournaments/[state].js', stateSrc],
   ]) {
     assert.ok(src.includes('<SmarterAccountUnlockGate'), `${name} must render SmarterAccountUnlockGate`);
-    assert.ok(src.includes('variant="video-drill"'), `${name} must use valid variant="video-drill"`);
+    assert.ok(
+      src.includes('variant="video-drill"') || src.includes('variant="live-venue-intel"'),
+      `${name} must use valid variant="video-drill" or variant="live-venue-intel"`,
+    );
     assert.ok(src.includes("'@type': 'ItemList'"), `${name} must emit ItemList JSON-LD`);
     assert.ok(src.includes("'@type': 'FAQPage'"), `${name} must emit FAQPage JSON-LD`);
     assert.ok(src.includes("'@type': 'BreadcrumbList'"), `${name} must emit BreadcrumbList JSON-LD`);

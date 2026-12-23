@@ -482,3 +482,24 @@ test('completed one-time offers stay hidden and discovery filters apply', () => 
   ], 'success');
   assert.equal(ranked[0].id, 'video-1');
 });
+
+test('keepFeedOffer drops ROE-8 auto quote, refi, cash advance, bank link, and $1 paid trial offers', () => {
+  for (const blocked of [
+    { id: 'ow:1', title: 'Liberty Mutual', description: 'Get an auto quote.', category: 'signups', payoutDiamonds: 500, clickUrl: 'https://example.test/1' },
+    { id: 'ow:2', title: 'RefiMeNow', description: 'Check rates in 2 minutes.', category: 'signups', payoutDiamonds: 4950, clickUrl: 'https://example.test/2' },
+    { id: 'ow:3', title: 'Credit Genie', description: 'Link your bank account.', category: 'signups', payoutDiamonds: 800, clickUrl: 'https://example.test/3' },
+    { id: 'ow:4', title: 'Klover - Instant Cash Advance', description: 'Instant cash advance.', category: 'app-installs', payoutDiamonds: 900, clickUrl: 'https://example.test/4' },
+    { id: 'ow:5', title: 'Experian', description: 'Sign up & check credit report for $1', category: 'signups', payoutDiamonds: 1200, clickUrl: 'https://example.test/5' },
+    { id: 'ow:6', title: 'Thrillz - Real Money Games', description: 'Win real cash prizes.', category: 'games', payoutDiamonds: 39440, clickUrl: 'https://example.test/6' },
+  ]) {
+    assert.equal(keepFeedOffer(blocked), false, blocked.title);
+  }
+  assert.equal(keepFeedOffer({
+    id: 'ow:ok',
+    title: 'JustPlay',
+    description: 'Play casual games to earn points.',
+    category: 'app-installs',
+    payoutDiamonds: 6640,
+    clickUrl: 'https://example.test/ok',
+  }), true);
+});

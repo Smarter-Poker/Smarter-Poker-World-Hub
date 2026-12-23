@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getAuthUser, getFreshAccessToken } from '../../lib/authUtils';
+import FeaturedSurveyCard from '../player-survey/FeaturedSurveyCard';
 import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
 import { usePersistedState } from '../../hooks/usePersistedState';
 import { handleSearchInputEscape } from '../../lib/searchInputHardening.mjs';
@@ -157,6 +158,8 @@ export default function UnifiedEarnFeed() {
   const quickIds = new Set(quickWins.map((offer) => offer.id));
   const rest = offers.filter((offer) => !featuredIds.has(offer.id) && !quickIds.has(offer.id));
   const shown = rest.slice(0, visibleCount);
+  const hasFeedSurvey = Boolean(feed?.featured)
+    || (feed?.offers || []).some((offer) => isFeaturedPlayerSurvey(offer));
   const completedIds = (feed?.completed || []).map((row) => row.id);
   const providers = feed?.providers || [];
 
@@ -182,6 +185,10 @@ export default function UnifiedEarnFeed() {
   }
 
   function startOffer(offer) {
+    if (isFeaturedPlayerSurvey(offer)) {
+      window.location.assign('/hub/player-survey');
+      return;
+    }
     if (isHostedWallOffer(offer) || isOfferwallGgHostedWallUrl(offer?.clickUrl)) return;
     setStartedIds((current) => {
       const list = Array.isArray(current) ? current : [];
@@ -218,7 +225,12 @@ export default function UnifiedEarnFeed() {
   }
 
   if (state.status === 'loading') {
-    return <p className={styles.muted}>Loading Earn Diamonds...</p>;
+    return (
+      <div className={styles.feed}>
+        <FeaturedSurveyCard />
+        <p className={styles.muted}>Loading Earn Diamonds...</p>
+      </div>
+    );
   }
   if (state.status === 'signed_out') {
     return <p className={styles.muted}>Sign In To Complete Surveys, Offers, And Games For Diamonds.</p>;
@@ -400,7 +412,9 @@ export default function UnifiedEarnFeed() {
           <GroupDivider label="Featured" />
           <div className={styles.list}>{featured.map(renderCard)}</div>
         </section>
-      ) : null}
+      ) : (!hasFeedSurvey && !category && !device && !duration && !provider && !query ? (
+        <FeaturedSurveyCard />
+      ) : null)}
 
       {quickWins.length > 0 ? (
         <section aria-label="Quick Tasks">
@@ -461,7 +475,7 @@ export default function UnifiedEarnFeed() {
           >
             <h3>{selected.title}</h3>
             {selected.description ? <p className={styles.muted}>{selected.description}</p> : null}
-            {isSurveyOffer(selected) ? (
+            {isSurveyOffer(selected) && !isFeaturedPlayerSurvey(selected) ? (
               <p className={styles.disclosure}>{SURVEY_DISCLOSURE}</p>
             ) : null}
             {selected.steps.length > 0 ? (

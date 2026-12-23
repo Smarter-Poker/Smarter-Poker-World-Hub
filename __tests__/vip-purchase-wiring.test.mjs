@@ -51,10 +51,11 @@ test('the subscribe control exists and is wired to the handler', () => {
   );
 });
 
-test('handleVIPSubscribe exposes subscription, Lifetime Card, and atomic Diamond paths', () => {
+test('handleVIPSubscribe exposes subscription and Lifetime Card paths, and no Diamond path', () => {
   assert.match(STORE, /const handleVIPSubscribe = async/);
   assert.match(STORE, /await startStripeCheckout\(plan\)/, 'card plans must reach Stripe');
-  assert.match(STORE, /runDiamondPlanPurchase/, 'the diamond plan path must be reachable');
+  // VIP is bought with money only (Dan, 2026-12-22).
+  assert.doesNotMatch(STORE, /runDiamondPlanPurchase|openVipDiamondReview/, 'no Diamond plan path may exist');
   assert.match(
     DATA,
     /lifetime:\s*\{[\s\S]*?oneTime:\s*true,[\s\S]*?cardCheckoutReady:\s*true/,
@@ -97,34 +98,23 @@ test('handleVIPSubscribe exposes subscription, Lifetime Card, and atomic Diamond
   );
 });
 
-test('paying for a membership in diamonds is offered and correctly wired', () => {
-  assert.match(
-    STORE,
-    /\/api\/store\/purchase-vip-with-diamonds/,
-    'the diamond-purchase endpoint exists server-side and must be called'
-  );
-  assert.match(
-    STORE,
-    /'x-idempotency-key': durableRequestId/,
-    'a money path must send the idempotency key the API accepts'
-  );
-  assert.match(STORE, /Pay With Diamonds Instead/, 'the option must be visible to the member');
-  // The FAQ promises this. If the button goes, the promise becomes false again.
-  // The wording moved on 2026-09-05 when the Daily Pass left the same sentence
-  // and lifetime joined it; the promise is what is pinned, not the phrasing.
-  assert.ok(/2,000 Diamonds? Monthly/.test(STORE), 'FAQ references the monthly diamond option');
-  assert.ok(/50,000 Lifetime/.test(STORE), 'FAQ references the lifetime diamond option');
+test('paying for a membership in diamonds is not offered anywhere on the store page', () => {
+  // VIP is bought with money only (Dan, 2026-12-22). This test used to demand
+  // the button, the request and the FAQ promise; it now demands their absence.
+  assert.doesNotMatch(STORE, /\/api\/store\/purchase-vip-with-diamonds/);
+  assert.doesNotMatch(STORE, /Pay With Diamonds Instead/);
+  assert.doesNotMatch(STORE, /Lifetime VIP Is Bought With Diamonds/);
+  assert.doesNotMatch(STORE, /Every VIP Term Also Accepts Diamonds/);
+  assert.doesNotMatch(STORE, /2,000 Diamonds? Monthly|50,000 Lifetime/);
+  assert.match(STORE, /VIP Is Bought With Money Only\. Diamonds Cannot Buy VIP\./);
 });
 
-test('the diamond cost shown matches the server formula (100 per dollar)', () => {
+test('no VIP plan is marked ready for Diamond checkout', () => {
+  assert.doesNotMatch(DATA, /diamondCheckoutReady:\s*true/);
+  assert.doesNotMatch(PUBLIC_CATALOG, /diamondCheckoutReady:\s*true/);
   const usd = DATA.match(/monthly:\s*\{[\s\S]*?price:\s*([\d.]+)/);
   assert.ok(usd, 'monthly price not found in the catalog');
-  assert.equal(Math.round(Number(usd[1]) * 100), 2000, 'monthly must derive to 2,000 diamonds');
-  assert.match(
-    STORE,
-    /Math\.round\(Number\(selectedVIPPlan\.price\) \* 100\)/,
-    'the client must derive the cost the same way the server does, from the same price'
-  );
+  assert.equal(Number(usd[1]), 20, 'monthly VIP is $20');
 });
 
 test('an existing member is told so before being invited to pay again', () => {
@@ -181,7 +171,6 @@ test('guest checkout preserves each selected plan through canonical sign-in', ()
   assert.equal(new URL(VIP_NAV.vipSignInHref('https://example.com'), 'https://smarter.poker').searchParams.get('redirect'), '/hub/vip-membership?plan=vip-monthly');
   const cardEntry = STORE.slice(STORE.indexOf('const startStripeCheckout = async'), STORE.indexOf('// Merchandise checkout lives'));
   assert.match(cardEntry, /router\.push\(vipSignInHref\(plan\.id, vipProduct \? vipProductPath\(vipProduct.plan, vipProduct.gift\) : null\)\)/);
-  assert.match(STORE, /router\.push\(vipSignInHref\(selectedVIP, vipProduct \? vipProductPath\(vipProduct.plan\) : null\)\)/);
 });
 
 test('VIP owns its surface and excludes unrelated marketplace navigation', () => {

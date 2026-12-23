@@ -1,4 +1,5 @@
 import { copySource, escapeHtml } from '../../src/lib/seo/authorityLinkGraph.mjs';
+import { isClubArenaHref } from '../../src/lib/clubArenaNav.mjs';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Head from 'next/head';
@@ -1942,9 +1943,15 @@ function WebmasterEmbedPortal() {
                       <span className={r1.tag}>
                         {item.category}
                       </span>
-                      <Link href={item.replacementUrl} className={r1.inlineLink}>
-                        Live Tool &rarr;
-                      </Link>
+                      {isClubArenaHref(item.replacementUrl) ? (
+                        <a href={item.replacementUrl} className={r1.inlineLink}>
+                          Live Tool &rarr;
+                        </a>
+                      ) : (
+                        <Link href={item.replacementUrl} className={r1.inlineLink}>
+                          Live Tool &rarr;
+                        </Link>
+                      )}
                     </div>
                     <h3 className={r1.itemTitle + ' ' + r1.itemTitleSmall}>
                       {item.legacyToolName}

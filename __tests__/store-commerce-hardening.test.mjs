@@ -81,7 +81,7 @@ test('refund reconciliation is cumulative and provider-aware', async () => {
   assert.match(migration, /FOR UPDATE/i);
 });
 
-test('VIP purchases use one database transaction for debit and entitlement extension', async () => {
+test('the Diamond VIP route is retired, and its historical function stayed service-role only', async () => {
   // The daily-pass route was deleted on 2026-09-05 with the Daily Pass itself.
   const [vip, migration] = await Promise.all([
     readFile(new URL('../pages/api/store/purchase-vip-with-diamonds.js', import.meta.url), 'utf8'),
@@ -91,7 +91,10 @@ test('VIP purchases use one database transaction for debit and entitlement exten
     ),
   ]);
 
-  assert.match(vip, /purchase_vip_with_diamonds_atomic/);
+  // VIP is bought with money only (Dan, 2026-12-22). The route answers 410 and
+  // names no database function; the migration below is history.
+  assert.doesNotMatch(vip, /\.rpc\(|purchase_vip_with_diamonds_atomic/);
+  assert.match(vip, /status: 410/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.purchase_vip_with_diamonds_atomic/);
   assert.match(migration, /PERFORM 1\s+FROM public\.profiles[\s\S]*FOR UPDATE/i);
   assert.match(

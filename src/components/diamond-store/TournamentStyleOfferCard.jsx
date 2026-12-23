@@ -1,6 +1,7 @@
 import {
   SURVEY_DISCLOSURE,
   categoryLabel,
+  isFeaturedPlayerSurvey,
   isSurveyOffer,
   minutesOf,
   offerStatus,
@@ -83,7 +84,7 @@ export default function TournamentStyleOfferCard({
               {categoryLabel(offer.category)}
               {via ? ` · ${via}` : ''}
             </span>
-            {isSurveyOffer(offer) ? (
+            {isSurveyOffer(offer) && !isFeaturedPlayerSurvey(offer) ? (
               <span className={styles.disclosure}>{SURVEY_DISCLOSURE}</span>
             ) : null}
             <span className={styles.stats}>

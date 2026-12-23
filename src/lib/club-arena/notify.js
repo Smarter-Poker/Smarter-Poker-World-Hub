@@ -16,6 +16,8 @@
  * the main API response. Push failures don't prevent in-app notifications.
  */
 
+import { resolveNotificationRoute } from '../notificationRoute.js';
+
 // Operator precedence: the old form parsed as `(A || B) ? https://${VERCEL_URL} : ...`,
 // so NEXT_PUBLIC_SITE_URL was never actually used, and if it was set while
 // VERCEL_URL was not, BASE_URL became the literal string "https://undefined".
@@ -24,6 +26,19 @@
 const BASE_URL =
   process.env.NEXT_PUBLIC_SITE_URL ||
   (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://smarter.poker');
+
+function resolveClubArenaPushUrl(type, metadata = {}, clubId = null) {
+  const resolvedClubId = clubId || metadata?.club_id || metadata?.clubId || null;
+  const route = resolveNotificationRoute({
+    type,
+    data: {
+      ...metadata,
+      ...(resolvedClubId ? { club_id: resolvedClubId, clubId: resolvedClubId } : {}),
+      source: 'club_arena',
+    },
+  });
+  return route || '/hub/club-arena';
+}
 
 /**
  * Send notification to a single user (in-app + push)
@@ -62,6 +77,7 @@ export async function notifyUser(supabaseAdmin, {
   // 2. Push notification (OneSignal via internal API)
   if (!skipPush) {
     try {
+      const targetUrl = pushUrl || resolveClubArenaPushUrl(type, data);
       await fetch(`${BASE_URL}/api/notifications/send`, {
         method: 'POST',
         headers: {
@@ -72,7 +88,7 @@ export async function notifyUser(supabaseAdmin, {
           title,
           message: message || title,
           externalUserIds: [userId],
-          url: pushUrl || `${BASE_URL}/hub/club-arena`,
+          url: targetUrl,
           data: { ...data, source: 'club_arena', type },
         }),
       });
@@ -109,11 +125,14 @@ export async function notifyClubAdmins(supabaseAdmin, {
       .map(a => a.user_id)
       .filter(id => id !== excludeUserId);
 
+    const adminMetadata = { ...data, club_id: clubId, clubId };
+    const resolvedUrl = pushUrl || resolveClubArenaPushUrl(type, adminMetadata, clubId);
+
     await Promise.allSettled(
       targets.map(userId => notifyUser(supabaseAdmin, {
         userId, type, title, message,
-        data: { ...data, clubId },
-        pushUrl: pushUrl || `${BASE_URL}/hub/club-arena/admin?club=${clubId}`,
+        data: adminMetadata,
+        pushUrl: resolvedUrl,
       }))
     );
   } catch (e) {
@@ -146,12 +165,15 @@ export async function notifyAgent(supabaseAdmin, {
 
     if (!member?.agent_id) return;
 
+    const agentMetadata = { ...data, club_id: clubId, clubId, playerId };
+    const resolvedUrl = pushUrl || resolveClubArenaPushUrl(type, agentMetadata, clubId);
+
     // agent_id stores user_id of the agent
     await notifyUser(supabaseAdmin, {
       userId: member.agent_id,
       type, title, message,
-      data: { ...data, clubId, playerId },
-      pushUrl: pushUrl || `${BASE_URL}/hub/club-arena/agent-dashboard?club=${clubId}`,
+      data: agentMetadata,
+      pushUrl: resolvedUrl,
     });
   } catch (e) {
     console.warn(`[notify] notifyAgent failed:`, e.message);
@@ -187,12 +209,15 @@ export async function notifyClubMembers(supabaseAdmin, {
       .map(m => m.user_id)
       .filter(id => id !== excludeUserId);
 
+    const memberMetadata = { ...data, club_id: clubId, clubId };
+    const resolvedUrl = pushUrl || resolveClubArenaPushUrl(type, memberMetadata, clubId);
+
     // In-app: batch insert with _push: 'inline' so the DB push_outbox mirror trigger
     // does not enqueue a duplicate push alongside the inline /api/notifications/send call.
     const inserts = targets.map(userId => ({
       user_id: userId, type, title,
       message: message || title,
-      data: { ...data, clubId, source: 'club_arena', _push: 'inline' },
+      data: { ...memberMetadata, source: 'club_arena', _push: 'inline' },
       read: false,
     }));
 
@@ -210,8 +235,8 @@ export async function notifyClubMembers(supabaseAdmin, {
         body: JSON.stringify({
           title, message: message || title,
           externalUserIds: targets.slice(0, 2000), // OneSignal limit
-          url: pushUrl || `${BASE_URL}/hub/club-arena?club=${clubId}`,
-          data: { ...data, source: 'club_arena', type },
+          url: resolvedUrl,
+          data: { ...memberMetadata, source: 'club_arena', type },
         }),
       });
     } catch (e) {

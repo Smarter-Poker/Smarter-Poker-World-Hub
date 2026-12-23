@@ -53,11 +53,16 @@ async function fetchAllowed(url, fetchImpl) {
 }
 
 /**
- * @param {string} url
- * @param {{ types?: RegExp, fetchImpl?: typeof fetch }} [options]
+ * @param {string} stored
+ * @param {{ types?: RegExp, fetchImpl?: typeof fetch, origin?: string, maxBytes?: number }} [options]
+ *   origin: where a stored site address ("/hub/...") lives. Only for an address
+ *   we stored ourselves; a card that takes its address from the query leaves it out.
  * @returns {Promise<string|null>} a data: URL for the card, or null
  */
-export async function embeddableLogo(url, { types = DEFAULT_LOGO_TYPES, fetchImpl = fetch } = {}) {
+export async function embeddableLogo(stored, {
+    types = DEFAULT_LOGO_TYPES, fetchImpl = fetch, origin = '', maxBytes = LOGO_MAX_BYTES,
+} = {}) {
+    const url = origin && typeof stored === 'string' && /^\/[^/\\]/.test(stored) ? origin + stored : stored;
     if (!isAllowedLogoUrl(url)) return null;
     try {
         const res = await fetchAllowed(url, fetchImpl);
@@ -65,7 +70,7 @@ export async function embeddableLogo(url, { types = DEFAULT_LOGO_TYPES, fetchImp
         const type = res.headers.get('content-type') || '';
         if (!res.ok || !types.test(type)) return null;
         const buf = await res.arrayBuffer();
-        if (!buf.byteLength || buf.byteLength > LOGO_MAX_BYTES) return null;
+        if (!buf.byteLength || buf.byteLength > maxBytes) return null;
         const bytes = new Uint8Array(buf);
         let bin = '';
         for (let i = 0; i < bytes.length; i += 0x8000) {

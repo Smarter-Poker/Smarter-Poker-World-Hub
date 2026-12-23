@@ -215,6 +215,10 @@ test('WH-P4-5: URLs, relative /paths, multi-label hostnames, UUIDs, and commit/s
       'commit abcdefab failed and sha deadbeefcafe deployed',
       'Commit abcdefab Failed And Sha deadbeefcafe Deployed',
     ],
+    [
+      'PLO5-max table on iOS18 (p95 +1330 ms over the 250 ms budget, 512 kb at 60 hz) id=8872BB9D code=ABC123DEF',
+      'PLO5-Max Table On iOS18 (p95 +1330 ms Over The 250 ms Budget, 512 kb At 60 hz) Id=8872BB9D Code=ABC123DEF',
+    ],
   ];
 
   for (const [input, expected] of cases) {
@@ -250,14 +254,16 @@ test('WH-P4-5: FCM, push-dispatch, and notifications/send format operational tel
   assert.equal(fcmSocial.message.notification.body, 'A_100% wants to connect with you');
 
   // push-dispatch.js MUST run routeOperationalPushRows BEFORE formatting payload.title / payload.body
-  // so operational-push-metadata raw title/body lookup against public.notifications never misses.
+  // so operational-push-metadata raw title/body lookup against public.notifications never misses,
+  // and pass `notifData` (from `row.data` or `pushFacts.get(row.related_entity_id)?.data`) into formatting.
   const dispatchSrc = fs.readFileSync(path.join(ROOT, 'pages/api/cron/push-dispatch.js'), 'utf8');
   const routeIdx = dispatchSrc.indexOf('routeOperationalPushRows(');
-  const formatTitleIdx = dispatchSrc.indexOf('formatNotificationDisplayText(row.title, row.event, row.data)');
-  const formatBodyIdx = dispatchSrc.indexOf('formatNotificationDisplayText(row.body, row.event, row.data)');
+  const formatTitleIdx = dispatchSrc.indexOf('formatNotificationDisplayText(row.title, row.event, notifData)');
+  const formatBodyIdx = dispatchSrc.indexOf('formatNotificationDisplayText(row.body, row.event, notifData)');
   assert.ok(routeIdx > 0, 'routeOperationalPushRows missing in push-dispatch.js');
   assert.ok(formatTitleIdx > routeIdx && formatBodyIdx > routeIdx,
-    'push-dispatch.js must format operational copy AFTER routeOperationalPushRows metadata matching');
+    'push-dispatch.js must format operational copy AFTER routeOperationalPushRows metadata matching using notifData');
+  assert.match(dispatchSrc, /const notifData = row\.data \?\? \(row\.related_entity_id \? pushFacts\?\.get\(row\.related_entity_id\)\?\.data/);
 
   // pages/api/notifications/send.js formats non-routed operational pushes while keeping owner-routed raw for outbox matching.
   const sendSrc = fs.readFileSync(path.join(ROOT, 'pages/api/notifications/send.js'), 'utf8');

@@ -25,6 +25,7 @@ import * as READS from './liveStreamReads';
 import { getAccessToken, getFreshAccessToken } from '../lib/authUtils';
 import { busEmit } from '../engine/EventBus';
 import { registerLiveStreamService } from './activeLiveStream';
+import { checkFeatureAccess } from '../lib/gates/premiumFeatureGate';
 
 const logError = (ctx, err) => console.warn(`[LiveStream:${ctx}]`, err?.message || err);
 
@@ -200,7 +201,12 @@ class LiveStreamService {
         guestInviteCode,
       }),
     });
-    if (!resp.ok) throw new Error(`Token fetch failed: ${resp.status}`);
+    if (!resp.ok) {
+      const body = await resp.json().catch(() => null);
+      const err = new Error(body?.error || `Token fetch failed: ${resp.status}`);
+      if (body?.code) err.code = body.code;
+      throw err;
+    }
     return resp.json(); // { token, url }
   }
 
@@ -218,6 +224,18 @@ class LiveStreamService {
    * @param {string} description - Optional stream description
    */
   async startBroadcast(userId, title, mediaStream, thumbnailUrl, category, description) {
+    // Going live needs VIP or a Lives pass; watching does not (2026-12-22).
+    // Asked before the stream row is written so a refusal leaves nothing
+    // behind. /api/live/token enforces the same thing on the server.
+    const livesAccess = await checkFeatureAccess(userId, 'lives');
+    if (!livesAccess.hasAccess) {
+      const err = new Error(livesAccess.unknown
+        ? 'We Could Not Confirm Your Access. Please Try Again.'
+        : 'Going Live Needs VIP Or A Lives Pass.');
+      err.code = livesAccess.unknown ? 'LIVES_ACCESS_UNKNOWN' : 'LIVES_ACCESS_REQUIRED';
+      throw err;
+    }
+
     this.currentUserId = userId;
     this.localStream = mediaStream;
     this.isBroadcaster = true;

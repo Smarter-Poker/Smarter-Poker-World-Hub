@@ -155,7 +155,12 @@ export function hashPick(seed, list) {
 export function isFeaturedSmarterSurvey(offer) {
   if (!offer || typeof offer !== 'object') return false;
   const provider = String(offer.provider || '').trim().toLowerCase();
-  if (provider === 'smarter' || provider === 'player-survey' || provider === 'smarter-survey') {
+  if (
+    provider === 'smarterpoker'
+    || provider === 'smarter'
+    || provider === 'player-survey'
+    || provider === 'smarter-survey'
+  ) {
     return true;
   }
   return /smarter\.?poker\s+player\s+survey/i.test(String(offer.title || ''));
