@@ -346,3 +346,59 @@ test('AUTO 8: a moved repository is followed, and a writer refusal keeps the pro
         assert.match(read(f), /summary\.errors\.push\(`writer: \$\{str\(err\?\.message \|\| err\)\.slice\(0, 240\)\}`\)/, f);
     }
 });
+
+test('AUTO 9: a later run catches up on what a failed run missed, GitHub slow-downs wait, and an admin can run the refresh now', async () => {
+    const W = await import('../src/lib/magazine/featureWire.mjs');
+    const now = new Date('2026-12-23T11:20:00Z');
+    // Normal: two days back. After a failed stretch: the day before the last clean read. Never past a week.
+    assert.equal(W.featureWireSinceDay({ now }), '2026-12-21');
+    assert.equal(W.featureWireSinceDay({ lastCleanAt: '2026-12-23T00:00:00Z', now }), '2026-12-21');
+    assert.equal(W.featureWireSinceDay({ lastCleanAt: '2026-12-19T23:20:00Z', now }), '2026-12-18');
+    assert.equal(W.featureWireSinceDay({ lastCleanAt: '2026-11-01T00:00:00Z', now }), '2026-12-16');
+    assert.equal(W.featureWireSinceDay({ lastCleanAt: 'garbage', now }), '2026-12-21');
+
+    // GitHub's rate limit stops the file reads and leaves the rest for the next run.
+    const headers = (remaining) => ({ get: (k) => (k.toLowerCase() === 'x-ratelimit-remaining' ? remaining : null) });
+    assert.equal(W.isGithubRateLimited({ status: 429, headers: headers(null) }), true);
+    assert.equal(W.isGithubRateLimited({ status: 403, headers: headers('0') }), true);
+    assert.equal(W.isGithubRateLimited({ status: 403, headers: headers('12') }), false, 'a real 403 is still a failure');
+    let fileReads = 0;
+    const items = [1, 2, 3].map((n) => ({ number: n, title: `Players can see thing ${n}`, body: '', user: { login: 'Smarter-Poker' }, labels: [], pull_request: { merged_at: '2026-12-22T10:00:00Z' } }));
+    const fetchImpl = async (url) => {
+        const u = String(url);
+        if (u.startsWith('https://api.github.com/repos/') && !u.includes('/pulls/')) return { ok: true, json: async () => ({ full_name: 'Smarter-Poker/Smarter-Poker-World-Hub' }) };
+        if (u.startsWith('https://api.github.com/search/')) return { ok: true, json: async () => ({ items }) };
+        if (u.includes('/pulls/')) {
+            fileReads += 1;
+            if (fileReads === 1) return { ok: true, json: async () => [{ filename: 'docs/readme.md' }] };
+            return { ok: false, status: 403, headers: headers('0') };
+        }
+        throw new Error(`unexpected fetch ${u}`);
+    };
+    const sb = { from: () => ({ select: () => ({ eq: () => ({ in: () => ({ limit: async () => ({ data: [] }) }) }) }) }) };
+    const summary = await W.runFeatureWire(sb, { now, repos: [W.FEATURE_WIRE_REPOS[0]], apiKey: 'k', fetchImpl });
+    assert.equal(fileReads, 2, 'the wire stops at the first rate-limit answer');
+    assert.equal(summary.deferred, 2, 'two pull requests wait for the next run');
+    assert.deepEqual(summary.errors, [], 'a slow-down after real progress is not a failed run');
+    fileReads = 1; // the very first read is refused
+    const none = await W.runFeatureWire(sb, { now, repos: [W.FEATURE_WIRE_REPOS[0]], apiKey: 'k', fetchImpl });
+    assert.match(none.errors.join(' '), /github rate limit: none of 3 pull requests could be checked/);
+
+    // The refresh reads the last clean run and passes the catch-up day to the wire.
+    const api = read('pages/api/news/magazine.js');
+    const run = api.slice(api.indexOf('export async function runDailyMagazineRefresh('), api.indexOf('export async function releaseMonthlyIssue('));
+    assert.match(run, /featureWireSinceDay\(\{ lastCleanAt: meta\?\.feature_wire_ok_at \|\| meta\?\.last_success_at/);
+    assert.match(run, /wire\(sb, \{ now, sinceDay, registry: RELEASE_NOTES, siteUrl \}\)/);
+    assert.match(api, /recordMagazineRun\(sb, DAILY_JOB, \{ failure, startedMs, meta: wireClean \? \{ feature_wire_ok_at:/);
+    const watchdog = read('src/lib/magazine/magazineWatchdog.mjs');
+    assert.match(watchdog, /metadata: \{ \.\.\.meta, \.\.\.\(extra && typeof extra === 'object' \? extra : \{\}\), \.\.\.\(failure \? \{\} : \{ last_success_at: at \}\) \}/);
+
+    // Run-now: the Magazine Studio posts the same daily_refresh action through the
+    // admin route's own access check, and shows the run's own failure text.
+    const admin = read('pages/admin/newsletter.js');
+    assert.match(admin, /onClick=\{\(\) => runMagazineAction\('daily_refresh'\)\}/);
+    assert.match(admin, /Run Daily Refresh Now/);
+    assert.match(admin, /Daily Refresh Did Not Finish: \$\{body\.failure\}/);
+    const block = api.slice(api.indexOf("if (action === 'daily_refresh')"), api.indexOf("if (action === 'monthly_release')"));
+    assert.match(block, /auth\.kind !== 'cron' && auth\.kind !== 'admin'/, 'only the scheduler or a signed-in administrator can run it');
+});
