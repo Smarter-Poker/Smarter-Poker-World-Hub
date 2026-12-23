@@ -12,6 +12,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { publicSources, copySource } from '../src/lib/seo/authorityLinkGraph.mjs';
+import { isClubArenaHref } from '../src/lib/clubArenaNav.mjs';
 import SEOHead from '../src/components/seo/SEOHead';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../src/components/seo/CitationBacklinkBox';
@@ -351,9 +352,15 @@ export default function PressKitMediaPage() {
                     <td style={styles.tdBenchmark}>{row.benchmark2026}</td>
                     <td style={styles.tdContext}>{row.context}</td>
                     <td style={styles.tdSource}>
-                      <Link href={row.sourcePath} style={styles.sourceLink}>
-                        View Source Data
-                      </Link>
+                      {isClubArenaHref(row.sourcePath) ? (
+                        <a href={row.sourcePath} style={styles.sourceLink}>
+                          View Source Data
+                        </a>
+                      ) : (
+                        <Link href={row.sourcePath} style={styles.sourceLink}>
+                          View Source Data
+                        </Link>
+                      )}
                     </td>
                   </tr>
                 ))}

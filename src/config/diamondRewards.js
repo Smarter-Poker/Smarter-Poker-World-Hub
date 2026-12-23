@@ -642,8 +642,7 @@ export const REWARDS = {
   },
 
   // Installed in diamond_reward_catalog on 2026-12-23 by migration
-  // 20261223013229. Documented here so CHECK 9 matches the live row.
-  // The quality-gate feature that pays this bonus is not part of this change.
+  // 20261223013229. This change pays the bonus after a consented profile save.
   offerwall_profile_bonus: {
     key: 'offerwall_profile_bonus',
     label: 'Earn Diamonds Profile Bonus',

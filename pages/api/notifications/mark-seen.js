@@ -6,6 +6,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { invalidateFeedCache } from './feed';
 import { invalidateUnreadCache } from './unread-count';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
+import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
 
 
 let _supabase = null;
@@ -70,6 +71,7 @@ export default async function handler(req, res) {
           .from('notifications')
           .update({ read: true, is_read: true })
           .eq('user_id', user.id)
+          .or(FEED_VISIBLE_TYPE_OR_FILTER)
           .or('read.eq.false,read.is.null,is_read.eq.false,is_read.is.null')
           .select('id');
         if (allErr) throw new Error('[mark-seen] mark-all update failed: ' + allErr.message);

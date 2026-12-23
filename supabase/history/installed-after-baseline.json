@@ -2841,6 +2841,12 @@
       "installedName": "kings_club_ad_offer_record_device_sighting"
     },
     {
+      "path": "supabase/migrations/20261223013500_offerwall_curated_activity_and_profile.sql",
+      "sha256": "1731540b1b8c7f5d369cf5e5d33948545d0fc656419f3bc70c68ab8147aa56b2",
+      "installedVersion": "20261223013229",
+      "installedName": "offerwall_curated_activity_and_profile"
+    },
+    {
       "path": "supabase/migrations/20261223014209_player_profile_survey.sql",
       "sha256": "8cc87641092d6286ba0a4bce07a8ed3e19bc4d51a101746c488c376a02bed9d2",
       "installedVersion": "20261223014209",
@@ -2869,6 +2875,12 @@
       "sha256": "12c9488977107217b62a1095b30a27992cf2433efff8033ffc979353ab075f4b",
       "installedVersion": "20261223020414",
       "installedName": "player_survey_explicit_access"
+    },
+    {
+      "path": "supabase/migrations/20261223021200_offerwall_player_profile_explicit_access.sql",
+      "sha256": "2e9d4539f855297c9b37849414c845799de2d099423e101cb64e5aa6ce6ecabf",
+      "installedVersion": "20261223021205",
+      "installedName": "offerwall_player_profile_explicit_access"
     }
   ]
 }

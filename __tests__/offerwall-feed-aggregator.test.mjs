@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import {
   OFFERWALL_ADAPTERS,
+  adapterSearchDirs,
   ensureOfferwallAdaptersLoaded,
   getOfferwallAdapter,
   isAdapterModuleFile,
@@ -13,6 +14,7 @@ import {
   OFFER_FEED_CACHE_MS,
   buildOfferFeed,
   clearOfferFeedCache,
+  offerFeedCacheKey,
 } from '../src/lib/offerwall/feed/aggregate.mjs';
 import { requireAuth } from '../src/lib/rewards/auth.js';
 import { fakeReq, fakeRes, loadRoute } from './helpers/admin-second-factor-harness.mjs';
@@ -68,6 +70,26 @@ function restoreAdapters(saved) {
   resetOfferwallAdapterLoadForTests();
   clearOfferFeedCache();
 }
+
+test('adapter search includes the traced source folder, not only the bundled chunk dir', () => {
+  const dirs = adapterSearchDirs();
+  assert.equal(dirs.some((dir) => dir.endsWith('src/lib/offerwall/adapters')), true);
+  assert.equal(dirs.includes('/var/task/src/lib/offerwall/adapters'), true);
+});
+
+test('bundled adapters register even when the compiled chunk directory has no adapter files', async () => {
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
+  await ensureOfferwallAdaptersLoaded();
+  assert.equal(getOfferwallAdapter('offerwallgg')?.id, 'offerwallgg');
+  assert.equal(getOfferwallAdapter('ogads')?.id, 'ogads');
+  assert.equal(getOfferwallAdapter('admantum')?.id, 'admantum');
+  assert.equal(getOfferwallAdapter('offery')?.id, 'offery');
+  assert.equal(getOfferwallAdapter('rewardtym')?.id, 'rewardtym');
+  assert.equal(getOfferwallAdapter('smarterpoker')?.id, 'smarterpoker');
+  restoreAdapters(saved);
+});
 
 test('the adapter loader never imports README.md or other non-adapter files', async () => {
   const source = readFileSync(new URL('../src/lib/offerwall/adapters/index.mjs', import.meta.url), 'utf8');
@@ -435,7 +457,8 @@ test('RapidoReach stays off the feed unless RAPIDOREACH_ENABLED is on', async ()
     })],
   }));
   // adapter() only lists one env name; RapidoReach also needs the hide flag.
-  OFFERWALL_ADAPTERS[0].requiredEnv = ['RAPIDOREACH_APP_ID', 'RAPIDOREACH_APP_KEY', 'RAPIDOREACH_SECRET'];
+  const rapid = OFFERWALL_ADAPTERS.find((item) => item.id === 'rapidoreach');
+  rapid.requiredEnv = ['RAPIDOREACH_APP_ID', 'RAPIDOREACH_APP_KEY', 'RAPIDOREACH_SECRET'];
 
   const keys = {
     RAPIDOREACH_APP_ID: 'app',
@@ -523,9 +546,68 @@ test('feed route identity comes from the session JWT, never query.userId', async
     assert.equal(typeof res.body.dailyCap, 'number');
     assert.equal(Array.isArray(res.body.categories), true);
     assert.equal(Array.isArray(res.body.failures), true);
+    assert.equal(res.body.offers.some((offer) => offer.provider === 'smarterpoker'), true);
   } finally {
     if (previous === undefined) delete process.env.JWT_FEED_KEY;
     else process.env.JWT_FEED_KEY = previous;
+    restoreAdapters(saved);
+  }
+});
+
+test('completed player surveys disappear from the feed and do not collide in the cache', async () => {
+  const saved = snapshotAdapters();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
+  clearOfferFeedCache();
+
+  try {
+    assert.notEqual(
+      offerFeedCacheKey({ userId: USER, surveyCompleted: false }),
+      offerFeedCacheKey({ userId: USER, surveyCompleted: true }),
+    );
+    const open = await buildOfferFeed({ userId: USER, env: {}, req: { headers: {} }, surveyCompleted: false });
+    assert.equal(open.offers.some((offer) => offer.provider === 'smarterpoker'), true);
+
+    const done = await buildOfferFeed({ userId: USER, env: {}, req: { headers: {} }, surveyCompleted: true });
+    assert.equal(done.offers.some((offer) => offer.provider === 'smarterpoker'), false);
+    assert.equal(done.featured, null);
+
+    const route = await loadRoute('pages/api/offerwall/feed.js', {
+      doubles: {
+        '../../../src/lib/supabaseServerClient': {
+          createClient: () => ({
+            auth: {
+              getUser: async () => ({ data: { user: { id: USER } }, error: null }),
+            },
+            from: () => ({
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: { completed_at: '2026-12-23T06:00:00Z', rewarded_at: '2026-12-23T06:00:00Z', status: 'rewarded', attempt_count: 1 },
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          }),
+        },
+        '../../../src/lib/rewards/auth': { requireAuth },
+        '../../../src/lib/apiRateLimit': {
+          applyRateLimit: () => true,
+          LIMITS: { read: {} },
+        },
+      },
+      real: [
+        '../../../src/lib/offerwall/providers.mjs',
+        '../../../src/lib/offerwall/feed/aggregate.mjs',
+      ],
+    });
+    const res = fakeRes();
+    await route.default(fakeReq({ headers: { authorization: 'Bearer good-token' } }), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.offers.some((offer) => offer.provider === 'smarterpoker'), false);
+    assert.equal(res.body.featured, null);
+  } finally {
     restoreAdapters(saved);
   }
 });

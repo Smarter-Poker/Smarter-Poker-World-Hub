@@ -26,7 +26,7 @@
  */
 import {
     notificationTypesForKeys, notificationRowPrefKey, prefIsOff,
-    PUSH_TYPE_KEYS, OPS_PREF_KEY_RE, OPS_ALERT_SOURCE,
+    PUSH_TYPE_KEYS, OPS_PREF_KEY_RE, OPS_ALERT_SOURCE, OWNER_ATTENTION_SOURCE,
 } from '../push/push-prefs.js';
 import { isStoredTurnedOff, NOT_TICKET_SIGNUP_OR_FILTER } from '../notificationVisibility.mjs';
 
@@ -91,7 +91,7 @@ export function visibleTypeOrFilter(baseOrFilter, turnedOffKeys, extraHiddenType
     if (hidden.length === 0) return baseOrFilter;
     const switchOnly = fromKeys.filter((t) => !base.includes(t) && !extraHiddenTypes.includes(t) && /^[a-z0-9_]+$/.test(t));
     const opsExemption = switchOnly.length > 0
-        ? `,and(type.in.(${switchOnly.join(',')}),data->>source.eq.${OPS_ALERT_SOURCE})`
+        ? `,and(type.in.(${switchOnly.join(',')}),data->>source.in.(${OPS_ALERT_SOURCE},${OWNER_ATTENTION_SOURCE}))`
         : '';
     return `type.is.null,type.not.in.(${hidden.join(',')})${opsExemption}`;
 }
@@ -99,15 +99,20 @@ export function visibleTypeOrFilter(baseOrFilter, turnedOffKeys, extraHiddenType
 /**
  * PostgREST `or` filter that drops owner operations alerts whose ops_<kind>
  * switch is off now, and keeps every other row (null-safe at each step), or
- * null when no ops switch is off. Approximation, written down: the database
- * also requires data.kind to match ^[a-z0-9_]{1,40}$ before using the ops key;
- * every kind listed here matches it by construction, and the in-memory
- * predicate applies the full rule.
+ * null when no ops switch is off. `owner-attention` rows default their kind to
+ * `'money'` (`ops_money`) when `data.kind` is absent.
  */
 export function opsAlertOrFilter(turnedOffKeys) {
     const kinds = [...(turnedOffKeys || [])].filter((k) => OPS_PREF_KEY_RE.test(k)).map((k) => k.slice(4)).sort();
     if (kinds.length === 0) return null;
-    return `data->>source.is.null,data->>source.neq.${OPS_ALERT_SOURCE},data->>kind.is.null,data->>kind.not.in.(${kinds.join(',')})`;
+    const joinedKinds = kinds.join(',');
+    const ownerRealClause =
+        `and(data->>source.eq.${OPS_ALERT_SOURCE},data->>kind.is.null),` +
+        `and(data->>source.eq.${OPS_ALERT_SOURCE},data->>kind.not.in.(${joinedKinds}))`;
+    const ownerAttentionClause = kinds.includes('money')
+        ? `and(data->>source.eq.${OWNER_ATTENTION_SOURCE},data->>kind.not.is.null,data->>kind.not.in.(${joinedKinds}))`
+        : `and(data->>source.eq.${OWNER_ATTENTION_SOURCE},data->>kind.is.null),and(data->>source.eq.${OWNER_ATTENTION_SOURCE},data->>kind.not.in.(${joinedKinds}))`;
+    return `data->>source.is.null,data->>source.not.in.(${OPS_ALERT_SOURCE},${OWNER_ATTENTION_SOURCE}),${ownerRealClause},${ownerAttentionClause}`;
 }
 
 /**
@@ -168,6 +173,7 @@ export async function loadNotificationPushFacts(supabase, ids) {
             out.set(row.id, {
                 turnedOff: isStoredTurnedOff(row) || String(row.data?.join_dismissed) === 'true' || row.data?.join_was_dismissed === true,
                 prefKey: notificationRowPrefKey(row.type, row.data),
+                data: row.data || null,
                 ...(row.data?.join_delivery === true ? {
                     confirmedJoin: true, userId: row.user_id, soundOff: row.data.join_sound_off === true,
                     playerId: row.data.referee_id, role: row.data.recipient_role, clubId: row.data.club_id,

@@ -59,11 +59,82 @@ function frameOfferUrl(raw) {
 }
 
 export default function OfferwallEarnPanel() {
-  const [state, setState] = useState({ status: 'loading', walls: [], dailyCap: 0, error: '' });
+  const [state, setState] = useState({
+    status: 'loading',
+    walls: [],
+    suggested: [],
+    dailyCap: 0,
+    error: '',
+    profileConsented: false,
+  });
   const [activeId, setActiveId] = useState('');
   const [openOffer, setOpenOffer] = useState(null);
   const [frameFailed, setFrameFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    ageRange: '',
+    country: '',
+    state: '',
+    device: '',
+    interests: '',
+    gameGenres: '',
+    timeAvailableMinutes: 15,
+    consented: false,
+  });
+  const [profileNote, setProfileNote] = useState('');
+
+  async function recordStart(provider, offer, event = 'start') {
+    try {
+      const token = await getFreshAccessToken();
+      if (!token) return;
+      await fetch('/api/offerwall/start', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          provider: offer?.provider || provider,
+          offerId: offer?.id || 'wall',
+          title: offer?.name || '',
+          category: offer?.category || '',
+          claimedMinutes: offer?.minutes || null,
+          event,
+        }),
+      });
+    } catch {
+      // Opening the offer still proceeds if the start ping fails.
+    }
+  }
+
+  async function saveProfile() {
+    try {
+      const token = await getFreshAccessToken();
+      if (!token) return;
+      const response = await fetch('/api/offerwall/profile', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ...profileForm,
+          interests: profileForm.interests,
+          gameGenres: profileForm.gameGenres,
+          consented: profileForm.consented === true,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error || 'Profile Could Not Be Saved');
+      setProfileNote(payload?.bonus?.paid
+        ? `Profile Saved. ${payload.bonus.diamonds} Diamonds Added.`
+        : 'Profile Saved.');
+      setReloadKey((value) => value + 1);
+    } catch (error) {
+      setProfileNote(error.message || 'Profile Could Not Be Saved');
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -111,11 +182,17 @@ export default function OfferwallEarnPanel() {
         setState({
           status: 'ready',
           walls,
+          suggested: Array.isArray(payload.suggested) ? payload.suggested : [],
           dailyCap: payload.dailyCap || 0,
           disclosure: payload.disclosure || SCREENOUT_DISCLOSURE,
           error: '',
+          profileConsented: payload?.profile?.consented === true,
         });
         setActiveId(walls[0]?.id || '');
+        const first = walls[0];
+        if (first && first.kind !== 'native' && first.wallUrl) {
+          recordStart(first.id, { id: 'wall', name: first.name });
+        }
       } catch (error) {
         if (!cancelled) {
           const timedOut = error?.name === 'AbortError';
@@ -179,6 +256,7 @@ export default function OfferwallEarnPanel() {
   const offers = Array.isArray(active.offers) ? active.offers : [];
 
   function openNativeOffer(offer) {
+    recordStart(offer.provider || active.id, offer, 'click');
     const outbound = offerwallOutboundPath(offer.link);
     if (outbound) {
       window.location.assign(outbound);
@@ -201,6 +279,146 @@ export default function OfferwallEarnPanel() {
         {state.dailyCap} Diamonds Per Day.
       </p>
       <p style={{ color: '#bdd0e2', margin: 0 }}>{state.disclosure || SCREENOUT_DISCLOSURE}</p>
+      <p style={{ color: '#bdd0e2', margin: 0 }}>
+        Optional Profile: Age Range, Country, Device, Interests, Game Genres, And Time Available.
+        We Store Only What You Choose Here. We Never Read What You Type On A Partner Page.
+      </p>
+      <button type="button" style={buttonStyle} onClick={() => setProfileOpen((value) => !value)}>
+        {state.profileConsented ? 'Update Suggested For You Profile' : 'Suggested For You Profile'}
+      </button>
+      {profileOpen ? (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <label style={{ color: '#bdd0e2' }}>
+            Age Range
+            <select
+              value={profileForm.ageRange}
+              onChange={(event) => setProfileForm((current) => ({ ...current, ageRange: event.target.value }))}
+              style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 4 }}
+            >
+              <option value="">Prefer Not To Say</option>
+              <option value="18-24">18-24</option>
+              <option value="25-34">25-34</option>
+              <option value="35-44">35-44</option>
+              <option value="45-54">45-54</option>
+              <option value="55-64">55-64</option>
+              <option value="65+">65+</option>
+            </select>
+          </label>
+          <label style={{ color: '#bdd0e2' }}>
+            Country
+            <input
+              value={profileForm.country}
+              onChange={(event) => setProfileForm((current) => ({ ...current, country: event.target.value }))}
+              maxLength={2}
+              style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 4 }}
+            />
+          </label>
+          <label style={{ color: '#bdd0e2' }}>
+            State
+            <input
+              value={profileForm.state}
+              onChange={(event) => setProfileForm((current) => ({ ...current, state: event.target.value }))}
+              style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 4 }}
+            />
+          </label>
+          <label style={{ color: '#bdd0e2' }}>
+            Device
+            <select
+              value={profileForm.device}
+              onChange={(event) => setProfileForm((current) => ({ ...current, device: event.target.value }))}
+              style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 4 }}
+            >
+              <option value="">Prefer Not To Say</option>
+              <option value="iphone">IPhone</option>
+              <option value="ipad">IPad</option>
+              <option value="android">Android</option>
+              <option value="windows">Windows</option>
+              <option value="macos">Mac</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label style={{ color: '#bdd0e2' }}>
+            Interests
+            <input
+              value={profileForm.interests}
+              onChange={(event) => setProfileForm((current) => ({ ...current, interests: event.target.value }))}
+              style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 4 }}
+            />
+          </label>
+          <label style={{ color: '#bdd0e2' }}>
+            Game Genres
+            <input
+              value={profileForm.gameGenres}
+              onChange={(event) => setProfileForm((current) => ({ ...current, gameGenres: event.target.value }))}
+              style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 4 }}
+            />
+          </label>
+          <label style={{ color: '#bdd0e2' }}>
+            Time Available
+            <select
+              value={profileForm.timeAvailableMinutes}
+              onChange={(event) => setProfileForm((current) => ({
+                ...current,
+                timeAvailableMinutes: Number(event.target.value),
+              }))}
+              style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 4 }}
+            >
+              <option value={5}>5 Minutes</option>
+              <option value={15}>15 Minutes</option>
+              <option value={30}>30 Minutes</option>
+              <option value={60}>60 Minutes</option>
+            </select>
+          </label>
+          <label style={{ color: '#bdd0e2', display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input
+              type="checkbox"
+              checked={profileForm.consented}
+              onChange={(event) => setProfileForm((current) => ({ ...current, consented: event.target.checked }))}
+            />
+            I Agree To Store This Optional Profile For Ranking.
+          </label>
+          <button type="button" style={buttonStyle} onClick={saveProfile}>
+            Save Profile
+          </button>
+          {profileNote ? <p style={{ color: '#bdd0e2', margin: 0 }}>{profileNote}</p> : null}
+        </div>
+      ) : null}
+      {state.suggested.length > 0 ? (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <strong style={{ color: '#f4f8ff' }}>Suggested For You</strong>
+          {state.suggested.map((offer) => (
+            <button
+              key={`suggested-${offer.provider}-${offer.id}`}
+              type="button"
+              style={offerRowStyle}
+              onClick={() => openNativeOffer(offer)}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 8,
+                  display: 'grid',
+                  placeItems: 'center',
+                  background: '#0b1a30',
+                  color: '#86daff',
+                  fontWeight: 700,
+                }}
+              >
+                {(offer.name || 'O').slice(0, 1)}
+              </span>
+              <span>
+                <strong style={{ display: 'block', color: '#f4f8ff' }}>{offer.name}</strong>
+                <span style={{ display: 'block', color: '#bdd0e2', marginTop: 4 }}>{offer.timeLabel}</span>
+              </span>
+              <span style={{ color: '#86daff', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                {offer.diamonds} Diamonds
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div style={cardRowStyle} role="tablist" aria-label="Offer Wall Providers">
         {state.walls.map((wall) => (
           <button
@@ -212,6 +430,9 @@ export default function OfferwallEarnPanel() {
               setActiveId(wall.id);
               setOpenOffer(null);
               setFrameFailed(false);
+              if (wall.kind !== 'native' && wall.wallUrl) {
+                recordStart(wall.id, { id: 'wall', name: wall.name });
+              }
             }}
             style={wall.id === active.id ? activeButtonStyle : buttonStyle}
           >
@@ -245,12 +466,12 @@ export default function OfferwallEarnPanel() {
             />
           </div>
         ) : offers.length === 0 ? (
-          <p style={{ color: '#bdd0e2', margin: 0 }}>No OGAds Offers Are Available Right Now.</p>
+          <p style={{ color: '#bdd0e2', margin: 0 }}>No Offers Are Available Right Now.</p>
         ) : (
           <div style={{ display: 'grid', gap: 8 }}>
             {offers.map((offer) => (
               <button
-                key={offer.id}
+                key={`${offer.provider || 'offer'}-${offer.id}`}
                 type="button"
                 style={offerRowStyle}
                 onClick={() => openNativeOffer(offer)}
@@ -283,6 +504,9 @@ export default function OfferwallEarnPanel() {
                 <span>
                   <strong style={{ display: 'block', color: '#f4f8ff' }}>{offer.name}</strong>
                   <span style={{ display: 'block', color: '#bdd0e2', marginTop: 4 }}>{offer.description}</span>
+                  {offer.timeLabel ? (
+                    <span style={{ display: 'block', color: '#bdd0e2', marginTop: 4 }}>{offer.timeLabel}</span>
+                  ) : null}
                   <span style={{ display: 'block', color: '#bdd0e2', marginTop: 4 }}>
                     {offer.disclosure || SCREENOUT_DISCLOSURE}
                   </span>
