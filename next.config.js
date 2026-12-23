@@ -2067,6 +2067,15 @@ const nextConfig = {
           },
         ],
       },
+      {
+        source: '/screenshots/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
     ];
   },
 
