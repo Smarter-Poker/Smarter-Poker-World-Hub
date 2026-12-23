@@ -23,6 +23,6 @@ Test: `__tests__/trivia-review-queue-alarm-postgres.test.mjs` runs the real migr
 function carrying the live condition word for word. It passes with the fix and fails ("questions that just arrived
 are reported as stalled") when the condition is left unchanged. Run locally on PostgreSQL 16; CI uses 17.
 
-Install order (World Hub installs before it records): install `20261222231548`, read it back from
+Install order (World Hub installs before it records): install `20261223020409`, read it back from
 `supabase_migrations.schema_migrations`, add it to `supabase/history/installed-after-baseline.json`, then merge.
 `shared-schema-lineage` stays red until that entry exists. The alert lane never installs migrations.

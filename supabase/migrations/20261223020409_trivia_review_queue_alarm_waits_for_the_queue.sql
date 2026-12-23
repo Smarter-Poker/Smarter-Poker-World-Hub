@@ -1,6 +1,6 @@
 -- ============================================================================
--- 20261222231548_trivia_review_queue_alarm_waits_for_the_queue.sql
--- Reserved against origin/main and every remote branch (scripts/new-migration.mjs).
+-- 20261223020409_trivia_review_queue_alarm_waits_for_the_queue.sql
+-- Installed 2026-12-23 02:04:09 UTC through apply_migration; read back live.
 --
 -- ALERT: TriviaReviewQueueStalled, operational_alert_events row 459468
 --   (2026-12-19 16:30Z to 2026-12-20 04:30Z, 13 deliveries): "26 questions await

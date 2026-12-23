@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { makeScratchDir, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const dir = new URL('../supabase/migrations/', import.meta.url);
-const FIX = '20261222231548_trivia_review_queue_alarm_waits_for_the_queue.sql';
+const FIX = '20261223020409_trivia_review_queue_alarm_waits_for_the_queue.sql';
 const migration = readFileSync(new URL(FIX, dir), 'utf8');
 const PIN = 'c7410aac2cd4026f562dd5b0f10ce330';
 
