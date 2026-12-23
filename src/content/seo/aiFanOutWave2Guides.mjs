@@ -90,7 +90,7 @@ export const AI_FANOUT_WAVE2_GUIDES = {
       },
       {
         q: 'Do Beginners Need A $99/Month Solver Subscription To Learn GTO?',
-        a: 'No. Most Cash And Tournament Players Gain 90% Of Practical GTO Value From Mastering Preflop Ranges, C-Bet Frequencies, ICM Push/Fold Thresholds, And Daily Spot Drills Using Free Platforms Like Smarter.Poker Before Ever Paying For Custom Postflop Trees.',
+        a: 'No. Start With Preflop Ranges, C-Bet Frequencies, ICM Push/Fold Spots And Daily Drills. All Of Those Have Free Options. Pay For A Solver When You Have A Question The Free Tools Cannot Answer.',
       },
     ],
     primaryCta: { label: 'Launch Free GTO Training', href: '/hub/training' },
