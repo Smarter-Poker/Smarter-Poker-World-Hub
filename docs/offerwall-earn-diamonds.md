@@ -16,6 +16,8 @@ Offerwall.GG documents postback status `credited` or `reversed` only. Placement 
 
 In-app navigation is described in [docs/offerwall-in-app-policy.md](offerwall-in-app-policy.md). Earn Diamonds shows a curated Top list ranked across providers. Hosted iframes stay off until a provider can filter categories server-side. Offers that require a purchase, deposit, wager, credit card, loan, insurance quote, or paid trial stay out of the curated list. External navigation is allowed only to the app stores.
 
+The optional Suggested For You profile is stored in `offerwall_player_profile`. Authenticated players can read only their own row. The service role can read and save a profile. It cannot delete profile rows.
+
 ## Postback URLs
 
 | Provider | Postback URL |
