@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/interactive-video-coaching.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -81,6 +82,7 @@ function InteractiveVideoCoachingPage() {
       metaTitle="Interactive Video Coaching Masterclasses & Pause Quizzes | Smarter.Poker"
       description="Free Poker Video Coaching Masterclasses Featuring Interactive Mid-Hand Pause Quizzes, GTO Analysis, Pro Commentary, And Progress Tracking."
       canonical="/features/interactive-video-coaching"
+      gaps={gaps}
       badgeText="Coaching Library With Live Decision Quizzes"
       primaryCtaText="Watch Video Masterclasses"
       primaryCtaHref="/hub/video-library"

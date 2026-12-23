@@ -2367,6 +2367,12 @@
       "installedName": "join_alert_eligibility"
     },
     {
+      "path": "supabase/migrations/20261223020409_trivia_review_queue_alarm_waits_for_the_queue.sql",
+      "sha256": "92aa475734a3b487c580ad75755ad2c8910fb434b4d268e4d6051b8eae15ad1e",
+      "installedVersion": "20261223020409",
+      "installedName": "trivia_review_queue_alarm_waits_for_the_queue"
+    },
+    {
       "path": "supabase/migrations/20261221002046_wave7_lead_pipeline_match_sync_and_retention_rpcs.sql",
       "sha256": "00b510ab27837242ebfb07d7773b4221e13fde7a98aaa465eb6f8ebe18803a19",
       "installedVersion": "20261221002046",
@@ -2727,6 +2733,12 @@
       "installedName": "hub_navigation_counts_the_tour"
     },
     {
+      "path": "supabase/migrations/20261223030616_hub_new_player_progress.sql",
+      "sha256": "e35f261fcb84a0e75bcafdb1fe8e8eadf9e51ea38999cf21a60c0aae42771fb4",
+      "installedVersion": "20261223030616",
+      "installedName": "hub_new_player_progress"
+    },
+    {
       "path": "supabase/migrations/20261222011757_home_game_saved_searches_schema.sql",
       "sha256": "859f4450b545914ea9d2758b56cf4e74f652f05d7fed44375c34159a48f7c60f",
       "installedVersion": "20261222011757",
@@ -2815,6 +2827,18 @@
       "sha256": "6e58127c9890fb52a69fde8802c7a9ec5251cddd8894f65d8c534160f70b706d",
       "installedVersion": "20261223013537",
       "installedName": "offerwall_activity_owner_read"
+    },
+    {
+      "path": "supabase/migrations/20261223015000_kings_club_ad_offer_same_device_auto_deny.sql",
+      "sha256": "caba0f011f09ca727cddabe5b026f07c7e64d987bbe6123be84b58b1a6290a14",
+      "installedVersion": "20261223020505",
+      "installedName": "kings_club_ad_offer_same_device_auto_deny"
+    },
+    {
+      "path": "supabase/migrations/20261223045500_kings_club_ad_offer_record_device_sighting.sql",
+      "sha256": "73926d2569e55b44987d1ab17a842b5573cedd8fe844088dff51be614e438e37",
+      "installedVersion": "20261223050454",
+      "installedName": "kings_club_ad_offer_record_device_sighting"
     }
   ]
 }

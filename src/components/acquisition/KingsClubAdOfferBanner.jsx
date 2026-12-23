@@ -16,6 +16,25 @@ import { useRouter } from 'next/router';
 import { authedFetch } from '../../lib/authUtils';
 
 const DISMISS_SESSION_KEY = 'sp_kc_offer_banner_dismissed';
+const DENIAL_DISMISS_STORAGE_PREFIX = 'sp_kc_dup_denied_dismissed_v1';
+const DUPLICATE_DENIAL_REASONS = new Set(['duplicate_device', 'duplicate_identity']);
+
+function denialDismissStorageKey(userId) {
+    return userId ? `${DENIAL_DISMISS_STORAGE_PREFIX}:${userId}` : DENIAL_DISMISS_STORAGE_PREFIX;
+}
+
+function isDuplicateDenialOffer(offer) {
+    if (!offer || typeof offer !== 'object') return false;
+    const st = String(offer.status || '').toLowerCase();
+    const reason = String(offer.holdReason || offer.reason || '').toLowerCase();
+    return st === 'declined' && DUPLICATE_DENIAL_REASONS.has(reason);
+}
+
+function isIssuedAdOffer(adOffer) {
+    if (!adOffer || typeof adOffer !== 'object') return false;
+    const st = String(adOffer.status || '').toLowerCase();
+    return adOffer.success === true && (st === 'auto_issued' || st === 'already_issued');
+}
 
 function hasStoredAuthToken() {
     if (typeof window === 'undefined') return false;
@@ -47,6 +66,7 @@ export default function KingsClubAdOfferBanner() {
     const [editingEmail, setEditingEmail] = useState(false);
     const [newEmail, setNewEmail] = useState('');
     const [unlocked, setUnlocked] = useState(null);
+    const [deniedModal, setDeniedModal] = useState(null);
     const [shareLabel, setShareLabel] = useState('');
 
     useEffect(() => {
@@ -64,13 +84,30 @@ export default function KingsClubAdOfferBanner() {
     }, [cooldown]);
 
     useEffect(() => {
-        if (isHiddenRoute || dismissed || typeof fetch !== 'function') return undefined;
+        if (isHiddenRoute || typeof fetch !== 'function') return undefined;
         if (!hasStoredAuthToken()) return undefined;
         let cancelled = false;
         authedFetch('/api/email/verify-code', { method: 'GET', cache: 'no-store' })
             .then((r) => (r && r.ok ? r.json() : null))
             .then((data) => {
                 if (cancelled || !data?.ok || !data?.offer) return;
+                if (data.deniedDuplicateAccount || isDuplicateDenialOffer(data.offer)) {
+                    const storageKey = denialDismissStorageKey(data.userId || null);
+                    let alreadyDismissed = false;
+                    try {
+                        alreadyDismissed = localStorage.getItem(storageKey) === '1';
+                    } catch { /* storage unavailable */ }
+                    if (!alreadyDismissed) {
+                        setStatusData(data);
+                        setDeniedModal({
+                            userId: data.userId || null,
+                            offerType: data.offer.offerType || 'chips25',
+                            reason: data.offer.holdReason || 'duplicate_device',
+                        });
+                    }
+                    return;
+                }
+                if (dismissed) return;
                 if (data.autoUnlocked && data.adOffer?.status === 'auto_issued') {
                     setStatusData(data);
                     setUnlocked({
@@ -105,6 +142,13 @@ export default function KingsClubAdOfferBanner() {
         try { sessionStorage.setItem(DISMISS_SESSION_KEY, '1'); } catch { /* ignore */ }
     }, []);
 
+    const handleDismissDenial = useCallback(() => {
+        const storageKey = denialDismissStorageKey(deniedModal?.userId || statusData?.userId || null);
+        setDeniedModal(null);
+        setDismissed(true);
+        try { localStorage.setItem(storageKey, '1'); } catch { /* ignore */ }
+    }, [deniedModal, statusData]);
+
     const handleVerifyCode = useCallback(async (e) => {
         if (e && typeof e.preventDefault === 'function') e.preventDefault();
         if (busy) return;
@@ -126,18 +170,31 @@ export default function KingsClubAdOfferBanner() {
             if (!res.ok || !data.ok) {
                 throw new Error(data.error || 'Could Not Verify Code');
             }
-            setUnlocked(data);
-            setMsg(
-                data.adOffer?.offerType === 'ticket35'
-                    ? 'Unlocked! Your 35 Free Tournament Ticket Is In Your KINGS CLUB Cashier.'
-                    : 'Unlocked! Your 25 Free Chips Are In Your KINGS CLUB Wallet.',
-            );
+            if (isDuplicateDenialOffer(data.adOffer)) {
+                setDeniedModal({
+                    userId: statusData?.userId || null,
+                    offerType: data.adOffer?.offerType || statusData?.offer?.offerType || 'chips25',
+                    reason: data.adOffer?.reason || 'duplicate_device',
+                });
+                return;
+            }
+            if (isIssuedAdOffer(data.adOffer)) {
+                setUnlocked(data);
+                setMsg(
+                    data.adOffer?.offerType === 'ticket35'
+                        ? 'Unlocked! Your 35 Free Tournament Ticket Is In Your KINGS CLUB Cashier.'
+                        : 'Unlocked! Your 25 Free Chips Are In Your KINGS CLUB Wallet.',
+                );
+            } else {
+                setStatusData((prev) => (prev ? { ...prev, emailVerified: true } : prev));
+                setMsg('Email Verified! Finish Any Remaining Step Above To Release Your Reward.');
+            }
         } catch (err) {
             setErrMsg(err.message || 'Could Not Verify Code');
         } finally {
             setBusy(false);
         }
-    }, [busy, emailCode]);
+    }, [busy, emailCode, statusData]);
 
     const handleResend = useCallback(async (withNewEmail = false) => {
         if (busy || (cooldown > 0 && !withNewEmail)) return;
@@ -193,6 +250,68 @@ export default function KingsClubAdOfferBanner() {
             }
         } catch { /* ignore cancelled share */ }
     }, []);
+
+    if (deniedModal) {
+        return (
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="kc-dup-denied-title"
+                data-testid="kc-ad-offer-denied-popup"
+                style={{
+                    position: 'fixed',
+                    inset: 0,
+                    zIndex: 9999,
+                    background: 'rgba(2, 6, 23, 0.78)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: 16,
+                    boxSizing: 'border-box',
+                }}
+            >
+                <div
+                    style={{
+                        width: 'min(440px, 100%)',
+                        background: '#0f172a',
+                        border: '1px solid #f43f5e',
+                        borderRadius: 12,
+                        padding: 24,
+                        color: '#f8fafc',
+                        boxShadow: '0 24px 60px rgba(0,0,0,0.65)',
+                        textAlign: 'center',
+                    }}
+                >
+                    <h2 id="kc-dup-denied-title" style={{ margin: '0 0 10px', fontSize: 19, fontWeight: 800, color: '#fda4af' }}>
+                        Not Eligible For Free Chips
+                    </h2>
+                    <p style={{ margin: '0 0 12px', fontSize: 14, lineHeight: 1.55, color: '#e2e8f0' }}>
+                        You Already Have Another Account On This Device And Are Not Eligible For Free Chips.
+                    </p>
+                    <p style={{ margin: '0 0 20px', fontSize: 12, lineHeight: 1.5, color: '#94a3b8' }}>
+                        A Copy Of This Notice Has Also Been Sent To Your Club Messenger Thread With Dan (KingFish).
+                    </p>
+                    <button
+                        type="button"
+                        onClick={handleDismissDenial}
+                        style={{
+                            width: '100%',
+                            padding: '11px 16px',
+                            borderRadius: 8,
+                            border: 0,
+                            background: '#38bdf8',
+                            color: '#06121f',
+                            fontWeight: 800,
+                            fontSize: 14,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        OK, Got It
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     if (isHiddenRoute || dismissed || !statusData?.offer) return null;
 

@@ -1,0 +1,301 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  FEED_PATH,
+  SURVEY_DISCLOSURE,
+  readFeedPayload,
+  sortOffers,
+  visibleOffers,
+  quickWinOffers,
+  pinFeaturedSurvey,
+  keepFeedOffer,
+  isOfferwallGgHostedWallUrl,
+} from '../src/lib/offerwall/unifiedEarnFeed.mjs';
+
+const ROOT = process.cwd();
+const COMPONENT = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.jsx'), 'utf8');
+const STYLES = readFileSync(join(ROOT, 'src/components/diamond-store/UnifiedEarnFeed.module.css'), 'utf8');
+const STORE = readFileSync(join(ROOT, 'pages/hub/diamond-store.js'), 'utf8');
+const PANEL = readFileSync(join(ROOT, 'src/components/diamond-store/OfferwallEarnPanel.jsx'), 'utf8');
+
+const SAMPLE = [
+  {
+    id: 'survey-1',
+    title: 'Long Survey',
+    category: 'surveys',
+    payoutDiamonds: 400,
+    estimatedMinutes: 8,
+    clickUrl: 'https://example.test/survey',
+    provider: 'bitlabs',
+    providerName: 'BitLabs',
+  },
+  {
+    id: 'video-1',
+    title: 'Watch A Clip',
+    category: 'videos',
+    payoutDiamonds: 20,
+    estimatedMinutes: 2,
+    clickUrl: 'https://example.test/video',
+    provider: 'ogads',
+    providerName: 'OGAds',
+  },
+  {
+    id: 'game-1',
+    title: 'Reach Level 5',
+    category: 'games',
+    payoutDiamonds: 300,
+    estimatedMinutes: 20,
+    clickUrl: 'https://example.test/game',
+    provider: 'admantum',
+  },
+  {
+    id: 'install-1',
+    title: 'Install The App',
+    category: 'app-installs',
+    payoutDiamonds: 80,
+    estimatedMinutes: 3,
+    clickUrl: 'https://play.google.com/store/apps/details?id=com.example',
+    provider: 'ogads',
+  },
+  {
+    id: 'signup-1',
+    title: 'Create An Account',
+    category: 'signups',
+    payoutDiamonds: 50,
+    estimatedMinutes: 4,
+    clickUrl: 'https://example.test/signup',
+    provider: 'rewardtym',
+  },
+];
+
+test('the feed client reads only /api/offerwall/feed', () => {
+  assert.equal(FEED_PATH, '/api/offerwall/feed');
+  assert.match(COMPONENT, /FEED_PATH/);
+  assert.doesNotMatch(COMPONENT, /\/api\/offerwalls\/feed/);
+  assert.doesNotMatch(COMPONENT, /\/api\/offerwall\/walls/);
+  assert.match(COMPONENT, /feed\.failures/);
+  assert.match(COMPONENT, /payoutDiamonds/);
+});
+
+test('default sort puts videos, installs, games, and sign-ups above surveys', () => {
+  const ranked = sortOffers(SAMPLE, 'rate');
+  const surveyIndex = ranked.findIndex((offer) => offer.category === 'surveys');
+  for (const category of ['videos', 'app-installs', 'games', 'signups']) {
+    const index = ranked.findIndex((offer) => offer.category === category);
+    assert.ok(index > -1, category);
+    assert.ok(index < surveyIndex, `${category} should rank above surveys`);
+  }
+});
+
+test('highest reward, fastest, and newest sorts ignore the default category lift', () => {
+  assert.equal(sortOffers(SAMPLE, 'reward')[0].id, 'survey-1');
+  assert.equal(sortOffers(SAMPLE, 'fastest')[0].id, 'video-1');
+  const newest = sortOffers([
+    { ...SAMPLE[0], createdAt: '2026-12-01T00:00:00Z' },
+    { ...SAMPLE[1], createdAt: '2026-12-22T00:00:00Z' },
+  ], 'newest');
+  assert.equal(newest[0].id, 'video-1');
+});
+
+test('quick wins keep only offers under 5 minutes', () => {
+  const feed = readFeedPayload({ offers: SAMPLE, dailyCap: 5000, earnedToday: 120 });
+  const wins = quickWinOffers(feed, { sort: 'rate' });
+  assert.deepEqual(wins.map((offer) => offer.id).sort(), ['install-1', 'signup-1', 'video-1']);
+  assert.equal(feed.earnedToday, 120);
+  assert.equal(feed.dailyCap, 5000);
+});
+
+test('the aggregator payload shape is enough to render the feed', () => {
+  const feed = readFeedPayload({
+    userId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    dailyCap: 5000,
+    categories: [
+      { id: 'surveys', label: 'Surveys', count: 1 },
+      { id: 'games', label: 'Games', count: 1 },
+    ],
+    offers: [
+      {
+        id: 'ogads:123',
+        provider: 'ogads',
+        title: 'Offer Title',
+        description: 'Install And Open',
+        image: 'https://cdn.example.test/icon.png',
+        category: 'games',
+        payoutDiamonds: 120,
+        estimatedMinutes: 20,
+        devices: ['ios'],
+        repeatable: false,
+        clickUrl: 'https://example.test/click',
+        kind: 'offer',
+      },
+      {
+        id: 'bitlabs:wall',
+        provider: 'bitlabs',
+        title: 'Survey Wall',
+        description: '',
+        image: '',
+        category: 'surveys',
+        payoutDiamonds: 40,
+        estimatedMinutes: 8,
+        devices: [],
+        repeatable: true,
+        clickUrl: 'https://example.test/survey',
+        kind: 'wall',
+      },
+    ],
+    failures: [{ provider: 'admantum', error: 'upstream_down' }],
+    providers: [{ id: 'ogads', name: 'OGAds', ok: true, count: 1 }],
+    featured: null,
+    cached: false,
+    generatedAt: '2026-12-23T01:40:00.000Z',
+  });
+  assert.equal(feed.dailyCap, 5000);
+  assert.equal(feed.earnedToday, null);
+  assert.equal(feed.offers[0].payoutDiamonds, 120);
+  assert.equal(feed.offers[0].clickUrl, 'https://example.test/click');
+  assert.equal(feed.offers[0].providerName, 'OGAds');
+  assert.equal(feed.offers[1].kind, 'wall');
+  assert.equal(feed.categories.find((item) => item.id === 'games').count, 1);
+  assert.equal(feed.failures[0].provider, 'admantum');
+  assert.equal(feed.cached, false);
+  assert.equal(visibleOffers(feed, { category: 'games' }).length, 1);
+  assert.equal(quickWinOffers(feed).length, 0);
+});
+
+test('survey cards disclose the 50 percent screen-out credit', () => {
+  assert.match(COMPONENT, /SURVEY_DISCLOSURE/);
+  assert.equal(
+    SURVEY_DISCLOSURE,
+    'You may not qualify; if screened out you still get 50% of the listed Diamonds.',
+  );
+});
+
+test('the in-app navigation guard stays on the unified feed', () => {
+  assert.match(COMPONENT, /sandbox="allow-scripts allow-forms allow-same-origin"/);
+  assert.doesNotMatch(COMPONENT, /sandbox="[^"]*allow-top-navigation/);
+  assert.doesNotMatch(COMPONENT, /sandbox="[^"]*allow-popups/);
+  assert.match(COMPONENT, /offerwallOutboundPath/);
+  assert.match(COMPONENT, /\/api\/offerwall\/out\?u=/);
+});
+
+test('the Earn Diamonds tab mounts UnifiedEarnFeed without rewriting the old panel', () => {
+  assert.match(STORE, /import UnifiedEarnFeed from '..\/..\/src\/components\/diamond-store\/UnifiedEarnFeed'/);
+  assert.match(STORE, /<UnifiedEarnFeed \/>/);
+  assert.doesNotMatch(STORE, /<OfferwallEarnPanel \/>/);
+  assert.match(PANEL, /export default function OfferwallEarnPanel/);
+});
+
+test('the featured Smarter.poker Player Survey stays at the top of the feed', () => {
+  const featured = {
+    id: 'smarter:player-survey',
+    provider: 'smarter',
+    title: 'Smarter.poker Player Survey',
+    category: 'surveys',
+    payoutDiamonds: 50,
+    estimatedMinutes: 4,
+    clickUrl: 'https://smarter.poker/hub/player-survey',
+    kind: 'offer',
+  };
+  const ranked = visibleOffers(readFeedPayload({
+    offers: [...SAMPLE, featured],
+    featured,
+    dailyCap: 5000,
+  }), { sort: 'rate' });
+  assert.equal(ranked[0].id, 'smarter:player-survey');
+  assert.equal(readFeedPayload({ offers: SAMPLE, featured, dailyCap: 5000 }).featured.id, 'smarter:player-survey');
+  assert.equal(pinFeaturedSurvey(sortOffers(SAMPLE, 'reward'))[0].id, 'survey-1');
+});
+
+test('AdMantum hosted walls and payment offers stay out of the feed', () => {
+  assert.equal(keepFeedOffer({
+    id: 'admantum:wall',
+    provider: 'admantum',
+    title: 'AdMantum Wall',
+    category: 'other',
+    payoutDiamonds: 10,
+    clickUrl: 'https://www.admantum.com/offers?appid=1',
+    kind: 'wall',
+  }), false);
+  assert.equal(keepFeedOffer({
+    id: 'ogads:buy',
+    provider: 'ogads',
+    title: 'Buy Now And Deposit',
+    description: 'Requires payment',
+    category: 'shopping',
+    payoutDiamonds: 200,
+    clickUrl: 'https://example.test/buy',
+    kind: 'offer',
+  }), false);
+  const feed = readFeedPayload({
+    offers: [
+      {
+        id: 'admantum:wall',
+        provider: 'admantum',
+        title: 'AdMantum Wall',
+        category: 'other',
+        payoutDiamonds: 10,
+        clickUrl: 'https://www.admantum.com/offers?appid=1',
+        kind: 'wall',
+      },
+      SAMPLE[1],
+    ],
+  });
+  assert.deepEqual(feed.offers.map((offer) => offer.id), ['video-1']);
+});
+
+test('Offerwall.GG renders as native feed offers and never as the hosted wall', () => {
+  assert.equal(isOfferwallGgHostedWallUrl('https://offerwall.gg/wall/public-key?userId=abc'), true);
+  assert.equal(isOfferwallGgHostedWallUrl('https://offerwall.gg/wall/public-key/click/99?userId=abc'), false);
+  assert.equal(keepFeedOffer({
+    id: 'offerwallgg:wall',
+    provider: 'offerwallgg',
+    title: 'Offerwall.GG Wall',
+    category: 'other',
+    payoutDiamonds: 10,
+    clickUrl: 'https://offerwall.gg/wall/public-key?userId=abc',
+    kind: 'wall',
+  }), false);
+  assert.equal(keepFeedOffer({
+    id: 'offerwallgg:99',
+    provider: 'offerwallgg',
+    title: 'Reach Level 10',
+    category: 'games',
+    payoutDiamonds: 80,
+    clickUrl: 'https://offerwall.gg/wall/public-key/click/99?userId=abc',
+    kind: 'offer',
+  }), true);
+  assert.equal(keepFeedOffer({
+    id: 'ogads:casino',
+    provider: 'ogads',
+    title: 'Casino Deposit Bonus',
+    category: 'games',
+    payoutDiamonds: 200,
+    clickUrl: 'https://example.test/casino',
+    kind: 'offer',
+  }), false);
+  assert.equal(keepFeedOffer({
+    id: 'offerwallgg:zerdice',
+    provider: 'offerwallgg',
+    title: 'Zerdice',
+    description: 'Advertisement. Place your bets. Play now',
+    category: 'games',
+    payoutDiamonds: 40,
+    clickUrl: 'https://offerwall.gg/wall/public-key/click/77?userId=abc',
+    kind: 'offer',
+  }), false);
+  assert.match(COMPONENT, /isOfferwallGgHostedWallUrl/);
+  assert.doesNotMatch(COMPONENT, /Offer Wall/);
+  assert.doesNotMatch(STORE, /OfferwallEarnPanel/);
+});
+
+test('feed copy uses Diamonds and avoids emoji and forbidden text colors', () => {
+  assert.match(COMPONENT, /Diamonds/);
+  assert.doesNotMatch(COMPONENT, /\p{Extended_Pictographic}/u);
+  assert.doesNotMatch(STYLES, /\p{Extended_Pictographic}/u);
+  for (const source of [COMPONENT, STYLES]) {
+    assert.doesNotMatch(source, /#(?:ffd700|fbbf24|f59e0b|eab308|a855f7|c084fc|d946ef|ec4899|f472b6)/i);
+    assert.doesNotMatch(source, /\b(?:gold|amber|purple|violet|lavender|magenta|pink)\b/i);
+  }
+});

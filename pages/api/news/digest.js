@@ -46,6 +46,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
+import { invalidatePokerNewsCache } from '../../../src/lib/news/pokerNewsCache.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -223,6 +224,9 @@ export default async function handler(req, res) {
                 .maybeSingle();
 
             if (insertErr) throw insertErr;
+            if (inserted) {
+                invalidatePokerNewsCache();
+            }
             return res.status(200).json({
                 success: true,
                 queuedUpdate: inserted,
