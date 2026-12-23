@@ -205,9 +205,10 @@ function StoryNavCard({ label, story, issueSlug, align = 'left' }) {
         <Link
             href={storyPath(issueSlug, story.slug)}
             rel={align === 'left' ? 'prev' : 'next'}
-            style={{ display: 'block', background: '#0b1520', border: '1px solid #1b2c3d', padding: '14px 16px', textDecoration: 'none', textAlign: align, minHeight: '44px' }}
+            className="sd-panel"
+            style={{ display: 'block', background: 'linear-gradient(160deg, #10233a 0%, #081828 58%, #040d18 100%)', padding: '14px 16px', textDecoration: 'none', textAlign: align, minHeight: '44px' }}
         >
-            <span style={{ display: 'block', fontSize: '11.5px', fontWeight: 800, letterSpacing: '1.4px', textTransform: 'uppercase', color: '#4fc1b3' }}>{label}</span>
+            <span style={{ display: 'block', fontSize: '11.5px', fontWeight: 800, letterSpacing: '1.4px', textTransform: 'uppercase', color: '#86daff' }}>{label}</span>
             <span style={{ display: 'block', marginTop: '4px', fontSize: '15px', fontWeight: 900, lineHeight: 1.3, color: '#ffffff' }}>
                 {stripMagazineDashes(story.headline)}
             </span>
@@ -258,8 +259,8 @@ export default function MagazineStoryPage({ issue, story, pages, description, sh
             </Head>
 
             <div
-                className="sp-mag-reader sp-mag-story"
-                style={{ minHeight: '100vh', background: '#05070a', color: '#ffffff', fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" }}
+                className="sp-mag-reader sp-mag-story smarterdesign"
+                style={{ minHeight: '100vh', background: 'radial-gradient(1200px 520px at 50% -180px, #153b64 0%, transparent 62%), #040d18', color: '#ffffff', fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" }}
             >
                 <header
                     style={{
@@ -299,7 +300,7 @@ export default function MagazineStoryPage({ issue, story, pages, description, sh
                     </nav>
 
                     <div style={{ marginBottom: '18px' }}>
-                        <div style={{ color: '#4fc1b3', fontSize: '11.5px', fontWeight: 800, letterSpacing: '1.6px', textTransform: 'uppercase' }}>
+                        <div style={{ color: '#86daff', fontSize: '11.5px', fontWeight: 800, letterSpacing: '1.6px', textTransform: 'uppercase' }}>
                             {`${story.groupLabel || MAGAZINE_MASTHEAD} \u2022 ${issueLabel} \u2022 ${pagesLabel}`}
                         </div>
                         <h1 style={{ margin: '8px 0 8px 0', fontSize: 'clamp(26px, 4.6vw, 40px)', fontWeight: 900, lineHeight: 1.12, fontFamily: "Georgia, 'Times New Roman', serif", color: '#ffffff' }}>
@@ -332,19 +333,19 @@ export default function MagazineStoryPage({ issue, story, pages, description, sh
                     data-magazine-subscribe={MAGAZINE_STORY_SUBSCRIBE_SOURCE}
                     style={{ maxWidth: '860px', margin: '0 auto', padding: '0 20px', scrollMarginTop: '120px' }}
                 >
-                    <NewsletterCaptureBar variant="inline" alwaysVisible pathname={storyPath(issue.slug, story.slug)} source="capture:magazine_story" />
+                    <NewsletterCaptureBar variant="inline" finish="smarterdesign" alwaysVisible pathname={storyPath(issue.slug, story.slug)} source="capture:magazine_story" />
                 </div>
 
                 {Array.isArray(moreStories) && moreStories.length > 0 && (
                     <section aria-labelledby="sp-mag-story-more" style={{ maxWidth: '860px', margin: '26px auto 0', padding: '0 20px 40px' }}>
-                        <h2 id="sp-mag-story-more" style={{ margin: '0 0 12px 0', fontSize: '15px', fontWeight: 900, letterSpacing: '1.8px', textTransform: 'uppercase', color: '#60a5fa', borderBottom: '1px solid #1b2c3d', paddingBottom: '8px' }}>
+                        <h2 id="sp-mag-story-more" style={{ margin: '0 0 12px 0', fontSize: '15px', fontWeight: 900, letterSpacing: '1.8px', textTransform: 'uppercase', color: '#86daff', borderBottom: '1px solid #2a4560', paddingBottom: '8px' }}>
                             {`More From ${issueLabel}`}
                         </h2>
                         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '8px' }}>
                             {moreStories.map((s) => (
                                 <li key={s.slug}>
-                                    <Link href={storyPath(issue.slug, s.slug)} style={{ display: 'flex', gap: '10px', alignItems: 'baseline', padding: '10px 12px', minHeight: '44px', boxSizing: 'border-box', background: '#0b1520', border: '1px solid #1b2c3d', color: '#ffffff', textDecoration: 'none', fontSize: '14px', fontWeight: 800 }}>
-                                        <span style={{ color: '#4fc1b3', fontSize: '12px', minWidth: '24px' }}>{s.pageNumber}</span>
+                                    <Link href={storyPath(issue.slug, s.slug)} className="sd-button" style={{ display: 'flex', justifyContent: 'flex-start', gap: '10px', alignItems: 'baseline', padding: '10px 12px', minHeight: '44px', boxSizing: 'border-box', color: '#ffffff', textDecoration: 'none', fontSize: '14px', fontWeight: 800, textAlign: 'left' }}>
+                                        <span style={{ color: '#86daff', fontSize: '12px', minWidth: '24px' }}>{s.pageNumber}</span>
                                         <span>{stripMagazineDashes(s.headline)}</span>
                                     </Link>
                                 </li>

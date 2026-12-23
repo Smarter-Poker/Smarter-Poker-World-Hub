@@ -23,8 +23,8 @@ import {
 const INK = '#05070a';
 const PANEL = '#0b1520';
 const RULE = '#1b2c3d';
-const ICE = '#4fc1b3';
-const COBALT = '#60a5fa';
+const ICE = '#86daff';
+const COBALT = '#74dfff';
 const MUTED = '#9fb3c8';
 
 function text(raw) {
@@ -140,7 +140,8 @@ function StoryPageSection({ page, story, issueSlug, isFirst, eagerImage }) {
         <section
             id={`story-page-${page.pageNumber}`}
             aria-label={`Page ${page.pageNumber}`}
-            style={{ background: PANEL, border: `1px solid ${RULE}`, borderRadius: 0, padding: '22px', marginBottom: '18px' }}
+            className="sd-panel"
+            style={{ background: 'linear-gradient(160deg, #10233a 0%, #081828 58%, #040d18 100%)', boxShadow: 'inset 0 1px 0 rgba(242, 247, 255, 0.14), 0 14px 34px rgba(0, 0, 0, 0.5)', padding: '22px', marginBottom: '18px' }}
         >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
                 <span style={{ color: ICE, fontSize: '11.5px', fontWeight: 800, letterSpacing: '1.6px', textTransform: 'uppercase' }}>
@@ -148,7 +149,8 @@ function StoryPageSection({ page, story, issueSlug, isFirst, eagerImage }) {
                 </span>
                 <Link
                     href={flipHref}
-                    style={{ background: '#102131', border: `1px solid ${RULE}`, color: COBALT, padding: '10px 12px', fontSize: '12px', fontWeight: 800, textDecoration: 'none', minHeight: '44px', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center' }}
+                    className="sd-button"
+                    style={{ padding: '0 12px', fontSize: '12px', fontWeight: 800, textDecoration: 'none', minHeight: '44px', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center' }}
                 >
                     View In Flip View &rarr;
                 </Link>
