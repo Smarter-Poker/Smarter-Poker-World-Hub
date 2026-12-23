@@ -76,6 +76,7 @@ async function page({ token = 'token', account = 'viewer', answer = {}, query = 
       for (const [event, ...args] of list) for (const fn of [...(handlers[event] || [])]) fn(...args);
       await new Promise((done) => setTimeout(done, 5));
     }),
+    wait: (ms) => act(async () => { await new Promise((done) => setTimeout(done, ms)); }),
     pollers: () => timers.size,
     poll: () => act(async () => { for (const fn of [...timers]) await fn(); }),
     async close() { await act(async () => tree.unmount()); globalThis.IS_REACT_ACT_ENVIRONMENT = before; },
@@ -195,6 +196,81 @@ test('a signed-out visitor is offered the sign-in, and it returns to this room',
   await stale.poll();
   assert.match(stale.status(), /^Camera Live/);
   await stale.close();
+});
+
+test('a stream survives an answer that is late, for a while; a refusal ends it at once', async (t) => {
+  let clock = Date.now();
+  t.mock.method(Date, 'now', () => clock);
+  for (const failure of [{ status: 503 }, { down: true }]) {
+    const ui = await watching();
+    // Four hours of checks with one lost in every four.
+    for (let check = 0; check < 960; check += 1) {
+      Object.assign(ui.state, { status: 200, down: false }, check % 4 === 2 ? failure : {});
+      clock += 15_000;
+      await ui.poll();
+    }
+    assert.match(ui.status(), /^Watching/, 'four hours on a weak line');
+    Object.assign(ui.state, failure);
+    for (const seconds of [15, 30, 45, 60, 75, 90]) {
+      clock += 15_000;
+      await ui.poll();
+      assert.match(ui.status(), /^Watching/, `${seconds} seconds without an answer`);
+    }
+    clock += 15_000;
+    await ui.poll();
+    assert.match(ui.status(), /^Stopped/, 'nobody is watched on access that cannot be confirmed');
+    await ui.close();
+  }
+  for (const status of [401, 403, 409]) {
+    const ui = await watching();
+    ui.state.status = status;
+    clock += 15_000;
+    await ui.poll();
+    assert.match(ui.status(), /^Stopped/, `${status} is a decision`);
+    await ui.close();
+  }
+});
+
+test('access that cannot be read right after a reconnect is asked for again', async () => {
+  const ui = await watching();
+  ui.room().remoteParticipants.clear();
+  await ui.burst(...unwind);
+  ui.room().remoteParticipants.set('camera', {});
+  ui.state.down = true;
+  await ui.burst(['Reconnected']);
+  assert.match(ui.status(), /^Reconnecting/);
+  ui.state.down = false;
+  await ui.burst(['TrackSubscribed', track, publication, camera]);
+  await ui.wait(2200);
+  assert.match(ui.status(), /^Watching/);
+  await ui.close();
+});
+
+test('the camera phone asks to stay awake again each time the page comes back', async () => {
+  const React = require('react');
+  const { create, act } = require('react-test-renderer');
+  const source = read('src/components/home-games/RoomCompanion.jsx');
+  const listeners = {};
+  const document = { hidden: false, addEventListener: (e, fn) => { listeners[e] = fn; }, removeEventListener: (e) => { delete listeners[e]; } };
+  const locks = [];
+  const navigator = { wakeLock: { request: async () => { const lock = { released: false, addEventListener() {}, removeEventListener() {}, release: async () => { lock.released = true; } }; locks.push(lock); return lock; } } };
+  const module = { exports: {} };
+  const stub = new Proxy({}, { get: (_t, key) => (key === '__esModule' ? true : () => null) });
+  new Function('require', 'module', 'exports', 'navigator', 'document', 'window', compile(source))(
+    (key) => (key.startsWith('react') ? require(key) : stub), module, module.exports, navigator, document, { addEventListener() {}, removeEventListener() {} });
+  let tree;
+  await act(async () => { tree = create(React.createElement(module.exports.CameraHealth, { ends: Date.now() + 3600e3, session: { started: Date.now() }, paused: false })); });
+  assert.equal(locks.length, 1);
+  locks[0].released = true; // The browser's own doing when the page is hidden.
+  document.hidden = true;
+  await act(async () => { await listeners.visibilitychange(); });
+  assert.equal(locks.length, 1, 'never asked for while hidden');
+  document.hidden = false;
+  await act(async () => { await listeners.visibilitychange(); await listeners.visibilitychange(); });
+  assert.equal(locks.length, 2, 'asked for again, once');
+  await act(async () => tree.unmount());
+  assert.equal(locks[1].released, true);
+  assert.equal(listeners.visibilitychange, undefined);
 });
 
 async function floor(answers) {

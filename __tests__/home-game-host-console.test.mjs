@@ -70,7 +70,6 @@ function managePage({ replies = {}, rpc = {} } = {}) {
   const net = {
     '/members': () => answer(200, { members: [{ user_id: 'host', role: 'owner', status: 'approved' }] }),
     '/events': () => answer(200, { events: [] }),
-    '/escrow': () => answer(200, { success: true, data: { transactions: [] } }),
     '/groups/': () => answer(200, { group: { ...group } }),
     ...replies,
   };
@@ -144,7 +143,7 @@ test('a saved field stops being a draft, so a later change by the co-host is sho
   assert.equal(keepDraft({ id: 2, name: 'Draft' }, { id: 2, name: 'x' }, { id: 1, name: 'Other Group' }).name, 'Other Group');
 });
 
-test('who saved the game comes from the staff function, and escrow is asked for by group', async () => {
+test('who saved the game comes from the staff function', async () => {
   const savers = [{ user_id: 'a', display_name: 'Ann', avatar_url: null, created_at: '2026-12-01' }];
   let asked;
   const page = managePage({ rpc: { hg_group_savers: (args) => { asked = args; return { data: { total: 4, savers }, error: null }; } } });
@@ -156,10 +155,6 @@ test('who saved the game comes from the staff function, and escrow is asked for 
   await page.changed();
   assert.equal(page.tabs.AudienceTab.unread, true);
   assert.equal(page.tabs.AudienceTab.audience.total, 4, 'the last good list is kept');
-  page.net['/escrow'] = () => answer(400, { success: false });
-  await page.tab('Finances');
-  await page.changed();
-  assert.equal(page.tabs.FinancesTab.unread, true);
 });
 
 /* ------------------------------------------------ the tabs */
@@ -181,29 +176,13 @@ test('Audience counts everybody, names only members and followers, and never cal
   assert.doesNotMatch(failed, /No Saves Yet/);
 });
 
-function finances(props, fetchImpl) {
-  const { said, module } = toasts();
-  const asked = [];
-  const Tab = load('src/components/home-games/manage/FinancesTab.jsx', { 'stores/toastStore': module, 'lib/authUtils': { getAccessToken: () => 't' }, './requests': { makeIdemKey: () => 'k' } }, { fetch: fetchImpl }).default;
-  const rows = props.escrowTransactions;
-  let view;
-  act(() => { view = create(h(Tab, { pendingEscrow: rows.filter((t) => t.status === 'held'), setProcessingEscrow: nothing, fetchData: nothing, requestAction: (c) => asked.push(c), ...props })); });
-  return { view, said, asked };
-}
-test('Finances offers only what the server will do, says why a refund was refused, and never calls a failed read empty', async () => {
-  const mine = { id: 'e1', status: 'held', amount: 100, player_name: 'Pat', created_at: '2026-12-01', can_refund: true };
-  const theirs = { ...mine, id: 'e2', can_refund: false };
-  const { view, said, asked } = finances({ escrowTransactions: [mine, theirs] }, async () => answer(409, { success: false, error: { message: 'Escrow Already Refunded Or Status Changed' } }));
-  const labels = view.root.findAllByType('button').map((b) => words(b.children.map((c) => (typeof c === 'string' ? c : ''))));
-  assert.deepEqual(labels, ['Refund']);
-  assert.match(text(view), /Only That Game's Host Can Refund/);
-  view.root.findByType('button').props.onClick();
-  await asked[0].action();
-  assert.deepEqual(said, ['error: Escrow Already Refunded Or Status Changed']);
-  const failed = text(finances({ escrowTransactions: [], unread: true }).view);
-  assert.match(failed, /Could Not Load Escrow/);
-  assert.doesNotMatch(failed, /No Transactions Yet/);
-  assert.match(text(finances({ escrowTransactions: [], unread: false }).view), /No Transactions Yet/);
+test('Home Games has no money screen, and never asks for escrow', () => {
+  // Owner, April 2026: Home Games has nothing to do with real-money
+  // transactions. It came back once because nothing said it was gone on purpose.
+  for (const file of ['pages/hub/commander/home-games/[id]/manage.js', 'pages/hub/commander/home-games/[id].js', 'pages/hub/home-games/[slug].js',
+    'pages/hub/home-games/[slug]/dashboard.js', 'pages/hub/commander/faq.js'])
+    assert.doesNotMatch(readFileSync(new URL('../' + file, import.meta.url), 'utf8'), /escrow|FinancesTab/i, file);
+  assert.equal(existsSync(new URL('../src/components/home-games/manage/FinancesTab.jsx', import.meta.url)), false);
 });
 
 test('Upcoming Games separates past ones, and a finished game has no Delete', () => {

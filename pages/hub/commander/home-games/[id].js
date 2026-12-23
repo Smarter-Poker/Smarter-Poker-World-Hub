@@ -9,7 +9,7 @@ import SEOHead from '../../../../src/components/seo/SEOHead';
 import { ArrowLeft, Home, Users, Calendar, MapPin, Clock, DollarSign, Share2, Settings, UserPlus, Check, X, Copy, Loader2, MessageSquare, Star } from 'lucide-react';
 import RsvpForm from '../../../../src/components/commander/home-games/RsvpForm';
 import TournamentList from '../../../../src/components/home-games/TournamentList';
-import PlayerRating from '../../../../src/components/commander/home-games/PlayerRating';
+import PlayerRating, { REVIEW_CATEGORIES } from '../../../../src/components/commander/home-games/PlayerRating';
 import { supabase } from '../../../../src/lib/supabase';
 import { ensureAuthReady, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import { toast } from '../../../../src/stores/toastStore';
@@ -411,7 +411,11 @@ export default function HomeGameDetailPage() {
   // yes to: the first past game of an ascending list was the oldest one ever
   // played, which most members never attended, so every review was refused.
   const { upcoming, past } = useMemo(() => splitGames(events), [events]);
-  const attended = past.find(e => myReply(e)?.response === 'yes') || null;
+  // Only a finished game that somebody else hosted can be reviewed. The review
+  // reminder names its game (?review=), which wins over the latest one.
+  const canReview = e => myReply(e)?.response === 'yes' && e.status === 'completed' && (!currentUserId || e.host_id !== currentUserId);
+  const askedReview = typeof router.query?.review === 'string' ? router.query.review : '';
+  const attended = past.find(e => e.id === askedReview && canReview(e)) || past.find(canReview) || null;
   const reviewKey = [...new Set([...past.slice(0, 5).map(e => e.id), attended?.id].filter(Boolean))].join(',');
 
   // Fetch reviews for past events
@@ -457,6 +461,18 @@ export default function HomeGameDetailPage() {
     // Keyed on the games themselves, not the array identity, so an RSVP does
     // not re-run these fetches.
   }, [reviewKey, reviewsSaved]);
+
+  const showReview = Boolean(userMembership?.status === 'approved' && attended && !reviewsSaved.includes(attended.id)
+    && !eventReviews.some(r => r.game_id === attended.id && r.reviewer_id === currentUserId));
+  // A player who came from the reminder came for this form, once.
+  const reviewSection = useRef(null);
+  const reviewAsked = useRef('');
+  useEffect(() => {
+    if (loading || reviewsLoading || !showReview || attended.id !== askedReview || reviewAsked.current === askedReview) return;
+    if (!reviewSection.current) return; // Not on the page yet: the next render asks again.
+    reviewAsked.current = askedReview;
+    reviewSection.current.scrollIntoView({ block: 'start' });
+  }, [loading, showReview, reviewsLoading, attended?.id, askedReview]);
 
   // Join group
   async function handleJoin() {
@@ -1103,9 +1119,8 @@ export default function HomeGameDetailPage() {
           )}
 
           {/* Leave a Review */}
-          {isMember && attended && !reviewsSaved.includes(attended.id)
-            && !eventReviews.some(r => r.game_id === attended.id && r.reviewer_id === currentUserId) && (
-            <div>
+          {showReview && (
+            <div ref={reviewSection} style={{ scrollMarginTop: 96 }}>
               <h3 className="font-semibold text-white mb-3 flex items-center gap-2">
                 <Star className="w-5 h-5 text-[#22D3EE]" />
                 Leave A Review
@@ -1203,6 +1218,15 @@ export default function HomeGameDetailPage() {
                         ))}
                       </div>
                     </div>
+                    {REVIEW_CATEGORIES.some(({ key }) => review[key] > 0) && (
+                      <p className="flex flex-wrap gap-x-4 gap-y-1 mb-2 text-xs text-[#BDD0E2]">
+                        {REVIEW_CATEGORIES.filter(({ key }) => review[key] > 0).map(({ key, label }) => (
+                          <span key={key} className="inline-flex items-center gap-1">
+                            {label} {review[key]}<Star aria-hidden="true" className="w-3 h-3 text-[#22D3EE] fill-[#22D3EE]" />
+                          </span>
+                        ))}
+                      </p>
+                    )}
                     {(review.review_text ?? review.comment) && (
                       <p className="text-sm text-[#CBD5E1]">{review.review_text ?? review.comment}</p>
                     )}
