@@ -795,6 +795,10 @@ try {
       assert.equal(await directory.getByRole('heading', { level: 3 }).count(), 13, 'favorites, steps, display and all ten categories are listed');
       assert.ok(await directory.locator('[data-directory-item]').count() >= 77, 'every destination is listed');
       await page.screenshot({ path: join(evidence, casePrefix + '-directory.png') });
+      if (viewport.width >= 700) {
+        const chips = await directory.getByRole('navigation', { name: 'Jump To A Category' }).locator('button').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().right));
+        assert.ok(chips.length >= 12 && chips.every(right => right <= viewport.width), 'a mouse can reach every category without swiping');
+      }
       const portrait = await directory.locator('header img').boundingBox();
       assert.ok(Math.abs(portrait.width - portrait.height) < 1, 'the Geeves portrait stays round');
       // Favorites and the checklist use only this device in the guest fixture.
@@ -894,6 +898,10 @@ try {
       await page.goBack();
       await grid.waitFor();
       await explain();
+      // The key listener starts just after the first paint. Pressing Escape in
+      // the same instant raced it and left the explanation open.
+      await page.locator('[data-hub-explaining]').waitFor({ state: 'attached' });
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done, 50))));
       await page.keyboard.press('Escape');
       await page.locator('[data-hub-explaining]').waitFor({ state: 'detached' });
 
@@ -907,7 +915,17 @@ try {
       await press(directory.locator('[data-hub-trouble] summary'));
       await press(directory.getByRole('button', { name: 'I Cannot Find A Feature' }));
       await directory.getByText('Type What You Want To Do In The Search Box').waitFor();
+      await field.fill('zzqqxx');
+      await directory.getByRole('button', { name: 'Get Help' }).waitFor();
+      await page.screenshot({ path: join(evidence, casePrefix + '-nothing-found.png') });
+      await field.fill('');
       const display = directory.locator('[data-hub-display-panel]');
+      await display.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(evidence, casePrefix + '-display.png') });
+      await press(display.getByRole('switch', { name: 'Stronger Contrast' }));
+      await directory.locator('[data-hub-directory-list]').evaluate(el => { el.scrollTop = 0; });
+      await page.screenshot({ path: join(evidence, casePrefix + '-contrast.png') });
+      await press(display.getByRole('switch', { name: 'Stronger Contrast' }));
       await press(display.getByRole('button', { name: 'Largest' }));
       await press(display.getByRole('button', { name: 'Español' }));
       await directory.getByRole('heading', { name: '¿Qué estás buscando?' }).waitFor();

@@ -98,3 +98,22 @@ test('the reminder never reaches a phone at night, in winter or summer', async (
   }
   for (const day of ['2026-12-23T16:00:00Z', '2026-12-24T01:59:00Z', '2026-07-02T00:59:00Z', '2026-07-01T15:00:00Z']) assert.equal(reminderHours(at(day)), true, day);
 });
+
+// Owner, 2026-12-22: the directory's buttons, categories, steps and panels were
+// flat hairline boxes beside chrome-framed search and result rows.
+test('the Hub and its directory keep the painted chrome frame, never a flat box', () => {
+  const blocks = path => [...read(path).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(match => [match[1].trim(), match[2]]);
+  const framed = {
+    'src/world/components/HubDirectory.module.css': ['.top button,\n.none > button', '.directory .box input', '.chips button', '.row', '.checklist', '.task', '.task div button'],
+    'src/world/components/HubPanels.module.css': ['.panel, .trouble', '.choices button', '.looking', '.looking input', '.looking button', '.sent'],
+    'src/world/HubTools.module.css': ['.search,\n.explore', '.views::before', ".views button[aria-pressed='true']"],
+    'src/world/HubCardNavigation.module.css': ['.arrow'],
+    'src/world/HubCardGrid.module.css': ['.plain'],
+  };
+  for (const [path, selectors] of Object.entries(framed)) {
+    for (const selector of selectors) {
+      const rules = blocks(path).filter(([name]) => name === selector).map(([, body]) => body).join('\n');
+      assert.match(rules, /border-image: url\('\/images\/smarterdesign\/chrome-[a-z0-9-]+\.webp'\)/, path + ' ' + selector);
+    }
+  }
+});
