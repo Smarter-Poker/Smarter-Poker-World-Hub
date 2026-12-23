@@ -207,9 +207,10 @@ You control who attends your games through the approval process.`,
       {
         question: 'What if a player no-shows at my game?',
         answer: `To prevent no-shows:
-1. **Escrow option**: Require a deposit that's forfeited if they don't show
-2. **Reviews**: Leave honest feedback that affects their reputation score
-3. **Blocking**: Block problematic players from future games
+1. **Reviews**: Leave honest feedback that affects their reputation score
+2. **Blocking**: Block problematic players from future games
+
+Smarter.Poker does not hold or process money for Home Games. Buy-ins and any deposit are strictly between the host and the players.
 
 Players with low reliability scores are flagged for hosts.`,
       },

@@ -1257,6 +1257,92 @@ class ARunReportsTheRuntimeNotEachSiteTests(unittest.TestCase):
 
 
 
+class ASeasonReadLateIsStillKnownToHaveEndedTests(unittest.TestCase):
+    """Alerts 458753 and 458792 (2026-12-18): RunGood's fall season ended on
+    Dec 3. The collector first read its page on Oct 10, so the August and
+    September stops were held only as curated rows for the same dates, and the
+    finished season was reported as a broken page for "exact_route"."""
+
+    TODAY = date(2026, 12, 21)
+    OLD = ('https://www.rungood.com/blogs/tour-news-1/'
+           'rungood-poker-series-announces-2026-fall-season-golden-expedition')
+    NEW = 'https://www.rungood.com/pages/schedule'
+    PAGE = '''<h2>2026 RunGood Poker Series Fall Schedule</h2><table><thead><tr><th>Dates</th><th>Venue</th><th>Location</th></tr></thead><tbody>
+      <tr><td>August 18 to 23</td><td>Caesars Southern Indiana</td><td>Elizabeth, Indiana</td></tr>
+      <tr><td>September 15 to 20</td><td>Downstream Casino</td><td>Joplin, Missouri</td></tr>
+      <tr><td>November 17 to 22</td><td>Jamul Casino</td><td>Jamul, California</td></tr>
+      <tr><td>November 27 to December 3</td><td>Dream Factory Festival at Thunder Valley Casino Resort</td><td>Lincoln, California</td></tr>
+      </tbody></table>'''
+
+    def row(self, name, start, end, quality='scraped_inferred', url=OLD):
+        return {'stop_name': name, 'stop_start_date': start, 'start_date': start,
+                'stop_end_date': end, 'data_quality': quality, 'source_url': url}
+
+    def held(self):
+        return [
+            self.row('RGPS Golden Expedition Southern Indiana', '2026-08-18', '2026-08-23',
+                     'manual_research', 'https://www.pokernews.com/news/2026/08/x.htm'),
+            self.row('RGPS Golden Expedition Joplin', '2026-09-15', '2026-09-20', 'manual_research'),
+            self.row('Jamul Casino', '2026-11-17', '2026-11-22'),
+            self.row('Dream Factory Festival at Thunder Valley Casino Resort',
+                     '2026-11-27', '2026-12-03'),
+        ]
+
+    def ended(self, rows, url=OLD, page=None, notes=None):
+        stops = scraper.extract_stops(page or self.PAGE, url, date(2025, 1, 1), 'RGPS')
+        self.assertEqual(len(stops), 4)
+        return scraper.season_ended_on_known_page(stops, rows, url, self.TODAY, 'RGPS', notes)
+
+    def test_stops_that_ended_before_the_first_read_are_known_by_their_curated_dates(self):
+        self.assertEqual(scraper.extract_stops(self.PAGE, self.OLD, self.TODAY, 'RGPS'), [])
+        self.assertTrue(self.ended(self.held()))
+
+    def test_rows_recorded_under_the_retired_address_still_belong_to_the_source(self):
+        self.assertTrue(self.ended(self.held(), url=self.NEW))
+        self.assertFalse(self.ended(
+            [dict(r, source_url='https://other.test/x') for r in self.held()], url=self.NEW))
+
+    def test_an_unknown_or_uncurated_stop_keeps_the_error_and_is_named(self):
+        notes = []
+        self.assertFalse(self.ended(self.held()[1:], notes=notes))
+        self.assertEqual(notes, ['1 ended stop(s) on the page are not held: '
+                                 'Caesars Southern Indiana 2026-08-18'])
+        # Same dates are proof only when a person curated the row.
+        self.assertFalse(self.ended([dict(r, data_quality='stale') for r in self.held()]))
+        # Curated dates alone never prove the page: one stop must be held from it.
+        self.assertFalse(self.ended([dict(r, stop_name='Other', data_quality='manual_research')
+                                     for r in self.held()]))
+
+    def test_the_collector_records_the_finished_season_as_pending_not_an_error(self):
+        registry, session = [], mock.Mock()
+        with mock.patch.object(sys, 'argv', ['tour_stealth_scraper.py']), \
+             mock.patch.object(scraper, 'SUPABASE_KEY', 'offline-key'), \
+             mock.patch.object(scraper, 'SUPABASE_URL', OFFLINE_SUPABASE_URL), \
+             mock.patch.object(scraper, 'load_tours', return_value=[('RGPS', 'RunGood', self.OLD)]), \
+             mock.patch.object(scraper, 'load_tour_health_map', return_value={}), \
+             mock.patch.object(scraper, 'create_session', return_value=session), \
+             mock.patch.object(scraper, 'fetch_page', return_value=(self.PAGE, 'a' * 64, session, self.OLD)), \
+             mock.patch.object(scraper, 'verify_html', return_value=True), \
+             mock.patch.object(scraper, 'sb_get', side_effect=lambda _t, query: [
+                 {k: r[k] for k in query.split('select=')[1].split('&')[0].split(',')} for r in self.held()]), \
+             mock.patch.object(scraper, 'update_tour_registry', side_effect=lambda *a: registry.append(a) or True), \
+             mock.patch.object(scraper, 'update_tour_registry_diagnostics', return_value=True), \
+             mock.patch.object(scraper, 'sync_tour_source_alerts', return_value=[]), \
+             mock.patch.object(scraper, 'write_heartbeat'), \
+             mock.patch.object(scraper.time, 'sleep'), \
+             mock.patch.object(scraper, 'datetime', wraps=scraper.datetime) as dt:
+            dt.now.return_value = scraper.datetime(2026, 12, 21, 19, 55, tzinfo=scraper.timezone.utc)
+            scraper.main()
+        self.assertEqual([(a[0], a[2]) for a in registry], [('RGPS', 'pending')])
+
+    def test_an_error_never_quotes_the_reason_a_page_was_accepted(self):
+        f = scraper.source_error_reason
+        self.assertEqual(f(True, True, 'exact_route', []), '0 stops extracted from a verified page')
+        self.assertEqual(f(False, True, 'exact_route', []), 'empty, blocked or non-poker page')
+        self.assertEqual(f(False, False, 'schedule_context_mismatch', []), 'schedule_context_mismatch')
+        self.assertEqual(f(True, True, 'exact_route', ['no table', 'x']), 'no table; x')
+
+
 # Trimmed from https://www.wsop.com/schedule/ as served on 2026-11-30 (images
 # and framework attributes removed). /tournaments/ and /circuit/ redirect here.
 # Each date is wrapped in <time datetime>, which is why WSOP and WSOPC read 0

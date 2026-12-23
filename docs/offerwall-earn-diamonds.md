@@ -6,6 +6,14 @@ Diamond rule used here: 1 diamond = $0.01 USD. The player receives `OFFERWALL_US
 
 The signed-in player's Supabase user id is the stable offerwall user id. It is not an email address or username.
 
+## Survey screen-out
+
+Every wall entry and native offer card shows: `You may not qualify; if screened out you still get 50% of the listed Diamonds.`
+
+When a live postback reports screen-out, disqualification, or terminate, `fn_offerwall_settle` records ledger status and activity event `screened_out`, once per provider transaction id. House consolation is 50% of the listed Diamonds, floored. If the listed amount is missing, consolation is 0. A provider screen-out payout is added only when the provider actually paid. The whole screen-out credit counts inside `OFFERWALL_DAILY_DIAMOND_CAP`. Diamonds have no cash value.
+
+Offerwall.GG documents postback status `credited` or `reversed` only. Placement currency name, including `GGs` on placement 10149, is a dashboard setting. Native lists in this app say Diamonds.
+
 In-app navigation is described in [docs/offerwall-in-app-policy.md](offerwall-in-app-policy.md). Every offer type stays enabled. The wall iframe may run any of those offers. External navigation is allowed only to the app stores.
 
 ## Postback URLs
@@ -59,7 +67,7 @@ Providers:
 - TimeWall: `TIMEWALL_WALL_URL` (include `{userId}`), `TIMEWALL_SECRET`, optional `TIMEWALL_POSTBACK_IPS`
 - Prime Surveys: `PRIME_SURVEYS_APP_KEY`, `PRIME_SURVEYS_POSTBACK_SECRET`
 - TapResearch: `TAPRESEARCH_API_TOKEN`, `TAPRESEARCH_SECRET`, `TAPRESEARCH_WALL_URL` (the dashboard hosted link; `{userId}` is replaced, or `uid` is added)
-- RapidoReach: `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, `RAPIDOREACH_SECRET`
+- RapidoReach: `RAPIDOREACH_APP_ID`, `RAPIDOREACH_APP_KEY`, `RAPIDOREACH_SECRET`. The Earn Diamonds tab stays hidden until `RAPIDOREACH_ENABLED` is `1`, `true`, `yes`, or `on`. The postback stays active while the three keys are set.
 - RewardTym: `REWARDTYM_PARTNER_ID`, `REWARDTYM_WEBHOOK_SECRET`
 - AdMantum: `ADMANTUM_APP_ID`, `ADMANTUM_SECRET_KEY`
 - OGAds: `OGADS_API_KEY`, `OGADS_AFFILIATE_ID`, `OGADS_API_ENDPOINT`

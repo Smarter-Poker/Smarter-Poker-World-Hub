@@ -38,7 +38,14 @@ test.describe('Phase 6 Video Library Social Share Preparation', () => {
     await expect(preview.locator('img')).toHaveAttribute('src', VIDEO.thumbnail);
     const input = composer.getByRole('textbox').first();
     await expect(input).toHaveValue('My existing commentary');
+    // The page removes ?compose=1 from its own address about now. It used to be
+    // rebuilt by that, composer and all (__tests__/a-page-is-not-rebuilt-by-its-own-address.law.test.mjs).
+    const composerIsTheFirstOne = await composer.evaluateHandle(node => () => node.isConnected && document.getElementById('shared-post-creator') === node);
     await input.fill('I am reviewing this video before sharing.');
+    await expect(input).toHaveValue('I am reviewing this video before sharing.');
+    await expect(page).toHaveURL(url => !url.searchParams.has('compose') && url.searchParams.get('shareVideo') === ID);
+    await page.waitForTimeout(1500);
+    expect(await composerIsTheFirstOne.evaluate(same => same()), 'the page was rebuilt when it tidied its own address').toBe(true);
     await expect(input).toHaveValue('I am reviewing this video before sharing.');
     expect(writes).toEqual([]);
     expect(externalPreviews).toEqual([]);

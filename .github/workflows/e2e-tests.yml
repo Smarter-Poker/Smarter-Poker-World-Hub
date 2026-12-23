@@ -1458,6 +1458,8 @@ jobs:
         env:
           TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           SOCIAL_FEED_EXPECTED_SHA: ${{ inputs.expected_sha }}
           SOCIAL_FEED_SOURCE_SHA: ${{ github.sha }}
       - name: Assert complete sanitized Social feed receipt
@@ -1524,6 +1526,8 @@ jobs:
         env:
           TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           BANKROLL_LIVE_EXPECTED_SHA: ${{ inputs.expected_sha }}
       - name: Summarise Bankroll Manager phone speed
         if: ${{ always() }}
@@ -1536,6 +1540,8 @@ jobs:
         env:
           TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           BANKROLL_LIVE_EXPECTED_SHA: ${{ inputs.expected_sha }}
       - name: Retain sanitized Bankroll Manager receipt
         if: always()
@@ -1595,6 +1601,8 @@ jobs:
         env:
           TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           BANKROLL_LIVE_EXPECTED_SHA: ${{ inputs.expected_sha }}
       - name: Retain sanitized Bankroll Manager write receipt
         if: always()
@@ -1667,6 +1675,8 @@ jobs:
         env:
           TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA: ${{ inputs.expected_sha }}
       - name: Retain push/fold training screenshots and receipt
         if: always()

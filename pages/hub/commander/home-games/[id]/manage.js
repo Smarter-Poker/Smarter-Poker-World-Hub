@@ -10,7 +10,7 @@
 import layout from '../../../../../src/components/home-games/HomeGameManagement.module.css';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
-import { ArrowLeft, Users, Calendar, Plus, Settings, Loader2, Wallet, Heart, MessageSquare, Trophy } from 'lucide-react';
+import { ArrowLeft, Users, Calendar, Plus, Settings, Loader2, Heart, MessageSquare, Trophy } from 'lucide-react';
 import { toast } from '../../../../../src/stores/toastStore';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
@@ -26,13 +26,12 @@ const EventsTab = tabChunk(() => import('../../../../../src/components/home-game
 const TournamentsTab = tabChunk(() => import('../../../../../src/components/home-games/manage/TournamentsTab'));
 const MembersTab = tabChunk(() => import('../../../../../src/components/home-games/manage/MembersTab'));
 const AudienceTab = tabChunk(() => import('../../../../../src/components/home-games/manage/AudienceTab'));
-const FinancesTab = tabChunk(() => import('../../../../../src/components/home-games/manage/FinancesTab'));
 const SettingsTab = tabChunk(() => import('../../../../../src/components/home-games/manage/SettingsTab'));
 // Game Night Mode and Game Planner are components other pages share already.
 const GameDesk = tabChunk(() => import('../../../../../src/components/home-games/GameDesk'));
 const HomePlanner = tabChunk(() => import('../../../../../src/components/home-games/HomePlanner'));
 const TAB_PARTS = { night: GameDesk, events: EventsTab, tournaments: TournamentsTab, planner: HomePlanner,
-  members: MembersTab, saves: AudienceTab, finances: FinancesTab, settings: SettingsTab };
+  members: MembersTab, saves: AudienceTab, settings: SettingsTab };
 
 const ScheduleEventModal = dialogChunk(() => import('../../../../../src/components/home-games/manage/ScheduleEventModal'));
 const HostRosterPickerModal = dialogChunk(() => import('../../../../../src/components/home-games/HostRosterPickerModal'));
@@ -56,7 +55,6 @@ export default function ManageHomeGamePage() {
   const savedGroup = useRef(null);
   const [members, setMembers] = useState([]);
   const [events, setEvents] = useState([]);
-  const [escrowTransactions, setEscrowTransactions] = useState([]);
   const [audience, setAudience] = useState({ total: 0, savers: [] });
   // Sections whose own read failed. They say so; they never read as empty.
   const [unread, setUnread] = useState({});
@@ -66,7 +64,6 @@ export default function ManageHomeGamePage() {
   const scheduleOpened = useRef(false);
   if (showScheduleModal) scheduleOpened.current = true;
   const [activeTab, setActiveTab] = useState('events');
-  const [processingEscrow, setProcessingEscrow] = useState(null);
   const [deleteError, setDeleteError] = useState(null);
   const [expandedEventId, setExpandedEventId] = useState(null);
   // Dan-fix/tournament-buildout: tournament list + modal state. Loaded
@@ -132,11 +129,10 @@ export default function ManageHomeGamePage() {
       const headers = { Authorization: `Bearer ${token}` };
 
       const fo = signal ? { headers, signal } : { headers };
-      const [groupRes, membersRes, eventsRes, escrowRes] = await Promise.all([
+      const [groupRes, membersRes, eventsRes] = await Promise.all([
         fetch(`/api/commander/home-games/groups/${id}`, fo),
         fetch(`/api/commander/home-games/groups/${id}/members`, fo),
-        fetch(`/api/commander/home-games/events?group_id=${id}`, fo),
-        fetch(`/api/commander/escrow?group_id=${id}`, fo).catch(() => ({ ok: false }))
+        fetch(`/api/commander/home-games/events?group_id=${id}`, fo)
       ]);
 
       if (retired()) return;
@@ -160,16 +156,16 @@ export default function ManageHomeGamePage() {
       const before = savedGroup.current;
       if (before && before.id !== id) {
         // Another group's rows never stand in for this one's.
-        setTournaments([]); setEscrowTransactions([]); setAudience({ total: 0, savers: [] });
+        setTournaments([]); setAudience({ total: 0, savers: [] });
       }
       savedGroup.current = g;
       setGroup(prev => keepDraft(prev, before, g));
 
-      // The public page slug exists only for public groups. Tournaments, saves
-      // and escrow have reads of their own: one that fails keeps its last rows
-      // and marks its section, and never takes the console down.
+      // The public page slug exists only for public groups. Tournaments and
+      // saves have reads of their own: one that fails keeps its last rows and
+      // marks its section, and never takes the console down.
       const asked = (query) => Promise.resolve(query).catch(error => ({ data: null, error }));
-      const [page, trn, savers, escrow] = await Promise.all([
+      const [page, trn, savers] = await Promise.all([
         asked(supabase
           .from('social_pages')
           .select('slug')
@@ -180,19 +176,16 @@ export default function ManageHomeGamePage() {
           .maybeSingle()),
         asked(supabase.rpc('rpc_hg_list_tournaments', { p_group_id: id, p_include_past: true })),
         asked(supabase.rpc('hg_group_savers', { p_group: id })),
-        escrowRes.ok ? escrowRes.json().catch(() => null) : null,
       ]);
       if (retired()) return;
       if (!page.error) setPageSlug(page.data?.slug || null);
       const read = {
         tournaments: !trn.error && Array.isArray(trn.data),
         audience: !savers.error && Array.isArray(savers.data?.savers),
-        escrow: escrow?.success === true && Array.isArray(escrow.data?.transactions),
       };
       if (read.tournaments) setTournaments(trn.data);
       if (read.audience) setAudience({ savers: savers.data.savers, total: Math.max(Number(savers.data.total) || 0, savers.data.savers.length) });
-      if (read.escrow) setEscrowTransactions(escrow.data.transactions);
-      setUnread({ tournaments: !read.tournaments, audience: !read.audience, escrow: !read.escrow });
+      setUnread({ tournaments: !read.tournaments, audience: !read.audience });
     } catch (error) {
       if (retired()) return;
       console.warn('Failed to fetch data:', error);
@@ -243,7 +236,6 @@ export default function ManageHomeGamePage() {
     return () => { supabase.removeChannel(ch); };
   }, [id]);
 
-  const pendingEscrow = escrowTransactions.filter(t => t.status === 'pending' || t.status === 'held');
   const pendingMembers = members.filter(m => m.status === 'pending');
   // audit 2026-08-14: was `status !== 'pending'`, a negation that put BANNED
   // and DECLINED members in the approved list with full member rendering.
@@ -268,7 +260,7 @@ export default function ManageHomeGamePage() {
   // `useRequireAuth`, which proves the caller is signed in and nothing more.
   // Any authenticated user who knew (or guessed) a group UUID reached the
   // full management surface, and `isHost` was hardcoded `true` below - so
-  // the UI rendered escrow release/refund, member removal, broadcast and
+  // the UI rendered member removal, broadcast and
   // Delete Group for them.
   //
   // The upstream commander API is expected to enforce this server-side, but
@@ -386,7 +378,6 @@ export default function ManageHomeGamePage() {
                 { id:'planner',label:'Game Planner',icon:MessageSquare },
                 { id: 'members', label: `Members (${members.length})`, icon: Users },
                 { id: 'saves', label: 'Audience', icon: Heart, badge: audience.total > 0 ? audience.total : null },
-                { id: 'finances', label: 'Finances', icon: Wallet, badge: pendingEscrow.length > 0 ? pendingEscrow.length : null },
                 { id: 'settings', label: 'Settings', icon: Settings }
               ].map(({ id: tabId, label, icon: Icon, badge }) => (
                 <button
@@ -443,11 +434,6 @@ export default function ManageHomeGamePage() {
               fetchData={fetchData} requestAction={requestAction} />
           )}
           {activeTab === 'saves' && <AudienceTab audience={audience} unread={unread.audience} fetchData={fetchData} />}
-          {activeTab === 'finances' && (
-            <FinancesTab unread={unread.escrow} escrowTransactions={escrowTransactions} pendingEscrow={pendingEscrow}
-              processingEscrow={processingEscrow} setProcessingEscrow={setProcessingEscrow}
-              fetchData={fetchData} requestAction={requestAction} />
-          )}
           {activeTab === 'settings' && (
             <SettingsTab id={id} group={group} setGroup={setGroup} savedGroup={savedGroup} members={members} isGroupOwner={isGroupOwner}
               pageSlug={pageSlug} router={router} fetchData={fetchData} requestAction={requestAction}

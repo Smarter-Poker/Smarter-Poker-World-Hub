@@ -24,7 +24,7 @@ import {
   tapresearchCallbackValid,
   toroxPostbackHash,
 } from '../src/lib/offerwall/crypto.mjs';
-import { enabledProviders, getProvider } from '../src/lib/offerwall/providers.mjs';
+import { enabledProviders, getProvider, visibleOfferwallProviders } from '../src/lib/offerwall/providers.mjs';
 import { normalizeOgadsOffers, ogadsOfferRequestUrl, ogadsPayoutUsd, ogadsTransactionId } from '../src/lib/offerwall/ogads.mjs';
 import { createMemoryLedger, rapidoreachPostbackStatus } from '../src/lib/offerwall/settle.mjs';
 import { currencyDisagreesWithUsd, diamondsFromUsd, readShare } from '../src/lib/offerwall/money.mjs';
@@ -407,6 +407,21 @@ test('RapidoReach verifies both documented hashes and ignores a test callback', 
     ip: '75.119.139.250',
   });
   assert.equal(bad.verified, false);
+
+  assert.equal(enabledProviders(env).some((item) => item.id === 'rapidoreach'), true);
+  assert.equal(visibleOfferwallProviders(env).some((item) => item.id === 'rapidoreach'), false);
+  assert.equal(visibleOfferwallProviders({ ...env, RAPIDOREACH_ENABLED: '1' }).some((item) => item.id === 'rapidoreach'), true);
+  assert.deepEqual(
+    visibleOfferwallProviders({
+      OFFERWALLGG_PUBLIC_KEY: 'pub',
+      OFFERWALLGG_SECRET_KEY: 'secret',
+      OFFERWALLGG_PLACEMENT_ID: '10149',
+      ...env,
+      REWARDTYM_PARTNER_ID: 'partner',
+      REWARDTYM_WEBHOOK_SECRET: 'hook',
+    }).map((item) => item.id),
+    ['offerwallgg', 'rewardtym'],
+  );
 
   const wallUrl = provider.buildWallUrl({ userId: USER, env });
   assert.match(wallUrl, /^https:\/\/www\.rapidoreach\.com\/ofw\/\?userId=/);

@@ -509,7 +509,7 @@ jobs:
         run: node --test __tests__/footer-ignores-scroll-anchoring.test.mjs __tests__/footer-follows-the-reader-not-a-rail.test.mjs __tests__/active-poker-seats.test.mjs
 
       - name: World Hub Search, Geeves Directions And Return Navigation
-        run: node --experimental-vm-modules --test __tests__/hub-navigation.test.mjs __tests__/hub-search.test.mjs __tests__/hub-personal.test.mjs __tests__/hub-find-your-way.test.mjs __tests__/hub-my-games.test.mjs __tests__/hub-find-anywhere.test.mjs __tests__/hub-learns-where-players-stop.test.mjs __tests__/no-test-report-carries-a-password.law.test.mjs __tests__/hub-polish.test.mjs __tests__/geeves-navigation.test.mjs __tests__/hub-return-position.test.mjs
+        run: node --experimental-vm-modules --test __tests__/hub-navigation.test.mjs __tests__/hub-search.test.mjs __tests__/hub-personal.test.mjs __tests__/hub-find-your-way.test.mjs __tests__/hub-my-games.test.mjs __tests__/hub-find-anywhere.test.mjs __tests__/hub-learns-where-players-stop.test.mjs __tests__/no-test-report-carries-a-password.law.test.mjs __tests__/a-page-is-not-rebuilt-by-its-own-address.law.test.mjs __tests__/hub-polish.test.mjs __tests__/geeves-navigation.test.mjs __tests__/hub-return-position.test.mjs
 
       - name: Phone Verification Artwork And Welcome Guards
         run: node --test __tests__/phone-verification-console.test.mjs __tests__/pending-phone-verification.test.mjs __tests__/the-welcome-package-is-earned-by-phone-verification.law.test.mjs __tests__/phone-verification-uptake.test.mjs
@@ -821,6 +821,7 @@ jobs:
               node --test __tests__/home-game-feature-switches-postgres.test.mjs
               node --test __tests__/home-game-saved-searches-postgres.test.mjs
               node --test __tests__/home-game-direct-write-guard-postgres.test.mjs
+              node --test __tests__/home-game-review-stars-postgres.test.mjs
               node --test __tests__/home-game-evening-dates-postgres.test.mjs
 
           - name: Poker Near Me Contributions PostgreSQL 17 Contract
@@ -1850,6 +1851,7 @@ jobs:
             __tests__/player-waitlist-mobile-access.test.mjs \
             __tests__/hub-commander-smarterdesign.law.test.mjs \
             __tests__/gdpr-financial-refusal.test.mjs \
+            __tests__/rakeback-settle-leaves-ruled-weeks-alone.law.test.mjs \
             tests/spin-activation-route.test.mjs \
             __tests__/hub-tutorial-api.test.mjs \
             __tests__/world-tour.test.mjs \
@@ -1943,6 +1945,7 @@ jobs:
             __tests__/union-settlement-math.test.mjs \
             __tests__/union-leave-read-errors.test.mjs \
             __tests__/public-shell-precache.test.mjs \
+            __tests__/the-worker-fetches-only-what-connect-src-allows.law.test.mjs \
             __tests__/manifest-icons.test.mjs \
             __tests__/fixed-elements-stay-fixed.test.mjs \
             __tests__/cashier-push-types.test.mjs \
@@ -1983,6 +1986,7 @@ jobs:
             __tests__/club-arena-static-skips-middleware.test.mjs \
             __tests__/privacy-page-and-app-links.test.mjs \
             tests/club-arena-is-a-rewrite.test.mjs \
+            __tests__/vercel-route-budget.law.test.mjs \
             tests/the-deploy-docs-name-the-live-route.test.mjs \
             tests/the-from-scanner-is-fast-and-faithful.test.mjs \
             tests/a-required-check-does-not-reinstall-a-restored-tree.test.mjs \
@@ -1993,6 +1997,7 @@ jobs:
             __tests__/avatar-silhouette-bounds.test.mjs \
             __tests__/a-skipped-run-is-not-a-green-run.test.mjs \
             __tests__/the-injection-directives-stay-enforced.law.test.mjs \
+            __tests__/csp-report-names-its-script.test.mjs \
             __tests__/club-commander-and-poker-arena-are-discoverable.law.test.mjs \
             __tests__/the-live-seo-contract-reads-the-site.law.test.mjs \
             __tests__/robots-crawler-policy.law.test.mjs \
@@ -2062,7 +2067,9 @@ jobs:
             __tests__/a-comparison-cites-what-it-claims.law.test.mjs \
             __tests__/search-engines-can-verify-ownership.law.test.mjs \
             __tests__/offerwall-postbacks.test.mjs \
+            __tests__/offerwall-screenout-consolation.test.mjs \
             __tests__/offerwall-allowed-external.test.mjs \
+            __tests__/offerwall-adapter-contract.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
             __tests__/an-oversized-raster-is-served-as-webp.law.test.mjs \
             __tests__/the-faq-answers-its-own-questions.law.test.mjs \

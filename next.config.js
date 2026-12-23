@@ -24,6 +24,7 @@ const {
 } = require('./src/lib/pwa/apiCachePolicy');
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
 const { inlineScriptHashes } = require('./src/lib/security/inlineScripts');
+const { compactMarkdownRewrites } = require('./src/lib/build/markdownRewriteGroups');
 
 // The one inline script Club Arena's published HTML keeps (its prerendered
 // landing swap, which has to run before first paint). Club Arena is served on
@@ -479,8 +480,16 @@ const withPWA = require('@ducanh2912/next-pwa').default({
       {
         // Fonts and background art may be requested by a stylesheet with a
         // deployment query string. Keep their normal cache-first strategy.
+        // OUR hosts only. A picture this rule answers is fetched BY THE WORKER,
+        // so connect-src judges it, not img-src. Every third-party picture
+        // (YouTube posters, GIFs) was allowed as an image, refused as a fetch,
+        // and came back broken wherever the worker was installed (919 enforced
+        // blocks from /sw.js, 2026-12-12 to 12-22). Unmatched, the browser
+        // loads it itself under img-src. Kept self-contained: next-pwa
+        // serializes this function into sw.js, so it cannot close over a list.
         urlPattern: ({ url, sameOrigin }) =>
-          /^https:\/\/.*\.(?:png|jpg|jpeg|svg|gif|webp|avif|ico|woff|woff2|ttf|eot)$/i.test(url.href) ||
+          ((sameOrigin || /\.(?:supabase\.co|smarter\.poker)$/i.test(url.hostname)) &&
+            /^https:\/\/.*\.(?:png|jpg|jpeg|svg|gif|webp|avif|ico|woff|woff2|ttf|eot)$/i.test(url.href)) ||
           (sameOrigin && (url.pathname.startsWith('/_next/static/media/') || url.pathname === '/images/smarterdesign/chrome-readout.webp')),
         handler: 'CacheFirst',
         options: {
@@ -1100,8 +1109,14 @@ const nextConfig = {
       "font-src 'self' https://fonts.gstatic.com https://commander.smarter.poker data:";
     // Meta Pixel falls back to image beacons on both www.facebook.com/tr and
     // connect.facebook.net (30 live report-only hits on 2026-12-12).
+    // Facebook sign-in photos: the session carries Meta's own URL, which every
+    // avatar fallback draws until (and unless) ensure-profile has mirrored it.
+    // platform-lookaside answers with a redirect to a regional *.fbcdn.net host
+    // and CSP checks both, so both are listed (253 enforced blocks,
+    // 2026-12-19 to 12-22). Here and not in imageHosts.js: those URLs expire,
+    // so the venue-photo guard must keep refusing them.
     const imgSrcPolicyDirective =
-      `${imgSrcDirective()} https://www.facebook.com https://connect.facebook.net https://alb.reddit.com`;
+      `${imgSrcDirective()} https://www.facebook.com https://connect.facebook.net https://platform-lookaside.fbsbx.com https://*.fbcdn.net https://alb.reddit.com`;
     // Connections: Supabase, Giphy, LiveKit, platform subdomains, PostHog,
     // Meta/Reddit pixels, HIBP k-anonymity password breach check on /auth/signup
     // (api.pwnedpasswords.com), Esri ArcGIS venue map basemap tiles
@@ -2060,6 +2075,15 @@ const nextConfig = {
       },
       {
         source: '/icons/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/screenshots/:path*',
         headers: [
           {
             key: 'Cross-Origin-Resource-Policy',
@@ -4514,7 +4538,7 @@ const nextConfig = {
           destination: '/api/compare-markdown?slug=index',
         },
         {
-          source: '/compare/:guide(best-poker-home-game-apps|smarter-poker-vs-chips-of-fury|smarter-poker-vs-pokerrrr-2).md',
+          source: '/compare/:guide(best-poker-home-game-apps|smarter-poker-vs-chips-of-fury|smarter-poker-vs-pokerrrr-2|best-free-gto-poker-trainers-2027|smarter-poker-vs-gto-nexus|smarter-poker-vs-live-poker-theory|smarter-poker-vs-pokerstars-learn|best-poker-trivia-and-quiz-apps|best-free-poker-bankroll-tracker-apps|best-poker-dealer-toke-tracker-apps|best-ai-poker-coaches-2027).md',
           destination: '/compare/:guide?format=md',
         },
         {
@@ -5010,7 +5034,8 @@ const nextConfig = {
       ],
       fallback: [],
     };
-    rewritesConfig.beforeFiles = withFormatMdParity(rewritesConfig.beforeFiles);
+    // Vercel allows 2048 routes in total: src/lib/build/markdownRewriteGroups.js
+    rewritesConfig.beforeFiles = compactMarkdownRewrites(withFormatMdParity(rewritesConfig.beforeFiles));
     return rewritesConfig;
   },
 };

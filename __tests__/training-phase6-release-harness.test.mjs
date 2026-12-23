@@ -11,8 +11,9 @@ const productionSmoke = read('../scripts/training-production-smoke.mjs');
 const wallet = read('../e2e/099-diamond-wallet-verification.spec.ts');
 
 test('Phase 6 release harness keeps every repaired browser contract', () => {
-  assert.match(authSetup, /sp_firstrun_notif_v2_/);
-  assert.match(authSetup, /notificationPromptHandled/);
+  // The one-time notifications question is recorded as answered where the session is planted.
+  assert.match(authSetup, /await openHubSignedIn\(page, await passwordSession\(\)\)/);
+  assert.match(read('../e2e/fixtures/signedInSession.mjs'), /setItem\(`sp_firstrun_notif_v2_\$\{value\.user\.id\}`/);
 
   assert.match(cronHealth, /process\.env\.NEXT_PUBLIC_BASE_URL/);
   assert.doesNotMatch(cronHealth, /const BASE = 'https:\/\/smarter\.poker'/);
