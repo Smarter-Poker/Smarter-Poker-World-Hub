@@ -52,6 +52,30 @@ function Switches() {
   </section>;
 }
 
+function NewPlayers({ progress }) {
+  if (!progress) return <section className={styles.panel}><h2>New Players</h2><p role="alert">This Part Could Not Be Loaded. Try Again.</p></section>;
+  const share = (part, whole) => part.toLocaleString() + (whole ? ' (' + Math.round(100 * part / whole) + '%)' : '');
+  return <section className={styles.panel}>
+    <h2>New Players</h2>
+    <p>Real People Only. Test Accounts, Team Accounts And Horses Are Left Out.</p>
+    <dl className={css.grid}>
+      <div className={styles.metric}><dt>Joined</dt><dd>{progress.joined.toLocaleString()}</dd></div>
+      <div className={styles.metric}><dt>Saw The Tour</dt><dd>{share(progress.toured, progress.joined)}</dd></div>
+      <div className={styles.metric}><dt>In A Club</dt><dd>{share(progress.inClub, progress.joined)}</dd></div>
+      <div className={styles.metric}><dt>Played A Hand</dt><dd>{share(progress.playedHand, progress.joined)}</dd></div>
+      <div className={styles.metric}><dt>Came Back Another Day</dt><dd>{share(progress.cameBack, progress.couldComeBack)}</dd></div>
+    </dl>
+    {progress.days.length > 0 && <div className={styles.tableWell} role="region" aria-label="New Players By Day" tabIndex={0}>
+      <table><thead><tr><th scope="col">Day Joined</th><th scope="col">Joined</th><th scope="col">Played A Hand</th><th scope="col">Came Back</th></tr></thead>
+        <tbody>{progress.days.map(row => <tr key={row.day}>
+          {[['Day Joined', row.day], ['Joined', row.joined.toLocaleString()], ['Played A Hand', share(row.playedHand, row.joined)],
+            ['Came Back', row.cameBack === null ? 'Too Soon' : share(row.cameBack, row.joined)]].map(([label, value]) =>
+            <td key={label}><span className={css.field} aria-hidden="true">{label}</span>{value}</td>)}
+        </tr>)}</tbody></table>
+    </div>}
+  </section>;
+}
+
 export default function HubNavigationReport() {
   const [state, setState] = useState({ loading: true });
   const request = useRef(0);
@@ -79,7 +103,7 @@ export default function HubNavigationReport() {
     <div className={css.page}>
       <h1>Where Players Go And Get Stuck</h1>
       <section className={styles.panel}>
-        <p>Plain Totals From The World Hub. No Player, Device Or Typed Word Is Recorded. Players Who Ask Not To Be Tracked Are Not Counted.</p>
+        <p>Plain Totals From The World Hub. No Player, Device Or Typed Word Is Recorded. Players Who Ask Not To Be Tracked, Automated Checks And Team Accounts Are Not Counted.{data?.countedSince ? ' Taps Are Counted From ' + data.countedSince + '.' : ''}</p>
         <form onSubmit={event => event.preventDefault()}>
           {[7, 30].map(n => <button key={n} type="button" disabled={loading} aria-pressed={days === n} onClick={() => load(n)}>{n} Days</button>)}
         </form>
@@ -92,6 +116,7 @@ export default function HubNavigationReport() {
         </dl>}
       </section>
       {data && <>
+        <NewPlayers progress={data.newPlayers} />
         <Switches />
         <Ranking title="Where Players Say They Are Stuck" rows={data.trouble} />
         <Ranking title="Where New Players Leave The First Tour" note={data.tour.finished.toLocaleString() + ' Finished It. This Is The Last Step Everyone Else Saw.'} rows={data.tour.left} />

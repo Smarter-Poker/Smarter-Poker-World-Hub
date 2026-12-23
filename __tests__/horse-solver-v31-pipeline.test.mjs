@@ -152,7 +152,8 @@ test('every maintained full-build caller supplies the same pinned scalar-test ru
 
 test('required TypeScript setup keeps cache failures outside dependency and compiler admission', () => {
   const job = yaml.load(read('.github/workflows/build-safety-gate.yml')).jobs['type-check'];
-  assert.equal(job['timeout-minutes'], 10);
+  // Twenty since 2026-12-22: this job also runs every test no workflow lists.
+  assert.equal(job['timeout-minutes'], 20);
   assert.equal(job.if, "github.event_name == 'pull_request' || github.event_name == 'merge_group'");
   const steps = job.steps;
   const node = steps.find(step => step.name === 'Setup Node.js');

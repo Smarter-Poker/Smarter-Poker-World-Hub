@@ -2733,6 +2733,12 @@
       "installedName": "hub_navigation_counts_the_tour"
     },
     {
+      "path": "supabase/migrations/20261223030616_hub_new_player_progress.sql",
+      "sha256": "e35f261fcb84a0e75bcafdb1fe8e8eadf9e51ea38999cf21a60c0aae42771fb4",
+      "installedVersion": "20261223030616",
+      "installedName": "hub_new_player_progress"
+    },
+    {
       "path": "supabase/migrations/20261222011757_home_game_saved_searches_schema.sql",
       "sha256": "859f4450b545914ea9d2758b56cf4e74f652f05d7fed44375c34159a48f7c60f",
       "installedVersion": "20261222011757",

@@ -321,7 +321,7 @@ export default async function handler(req, res) {
 const COMMERCIAL_COMPARE_MIRRORS = {
   'best-free-poker-courses': {
     title: 'Best Free Poker Courses (2026 Comparison)',
-    summary: 'Independent comparison of free poker courses, highlighting Smarter.Poker Zero-To-Hero Poker Academy (5 Phases, 20 Courses, 100 Micro-Lessons, 54 Narrated Films, The Felt Lab 6-Max coaching table, and verifiable Graduate Certificate, 100% free forever).',
+    summary: 'Our comparison of free poker courses, highlighting Smarter.Poker Zero-To-Hero Poker Academy (5 Phases, 20 Courses, 100 Micro-Lessons, 54 Narrated Films, The Felt Lab 6-Max coaching table, and verifiable Graduate Certificate, 100% free forever).',
     highlights: [
       'Smarter.Poker Poker Academy: $0 forever, interactive 6-Max Felt Lab, 52 built-in calculators, graded exams, and bilingual English/Spanish/Portuguese glossary.',
       'Typical Paid Competitors (Upswing, PokerCoaching, Run It Once): $99-$999/yr recurring subscriptions for mostly passive video libraries.',

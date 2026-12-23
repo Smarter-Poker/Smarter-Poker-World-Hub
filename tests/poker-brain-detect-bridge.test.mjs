@@ -186,9 +186,9 @@ test('returns empty when video has no dimensions', () => {
   assert.deepStrictEqual(result.holeCards, []);
 });
 
-test('hardwiredDetect threshold constant is 18', () => {
+test('hardwiredDetect threshold constant is 12', () => {
   const result = hardwiredDetect({ videoWidth: 0, videoHeight: 0 }, {}, null);
-  assert.strictEqual(result.hardwiredThreshold, 18);
+  assert.strictEqual(result.hardwiredThreshold, 12);
 });
 
 // ═════════════════════════════════════════════════════════════════════════════

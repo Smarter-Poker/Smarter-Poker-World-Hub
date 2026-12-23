@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/poker-messenger-video-calls.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -7,7 +8,7 @@ import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 function PokerMessengerVideoCallsPage() {
   const features = [
     {
-      title: 'FaceTime Video Table Rooms',
+      title: 'Live Video Table Rooms',
       description: 'Multi-Participant Video Grid Embedded Directly Around Live Online Tables With Low-Latency WebRTC Encryption.',
     },
     {
@@ -38,7 +39,7 @@ function PokerMessengerVideoCallsPage() {
     rows: [
       ['Pricing', '100% Free Forever', 'Heavy Microtransactions', 'Coin Energy System'],
       ['No App Download Needed', '100% WebRTC In Any Browser', 'Native App Required', 'Native App Required'],
-      ['Live Table Video Calls', 'Built-In FaceTime Grid', 'Mobile Screen Only', 'Mobile Screen Only'],
+      ['Live Table Video Calls', 'Built-In Video Grid', 'Mobile Screen Only', 'Mobile Screen Only'],
       ['Hand History Sharing', 'Instant Replay Links', 'Basic Text Only', 'Basic Text Only'],
       ['Integrated AI Coach', 'Free Jarvis AI Hand Review', 'None', 'None'],
       ['Platform Availability', 'Web, iPhone, iPad, Android, PC', 'iOS & Android App Only', 'iOS & Android App Only'],
@@ -52,7 +53,7 @@ function PokerMessengerVideoCallsPage() {
     },
     {
       title: 'Start A Video Call Or Group Chat',
-      description: 'Invite Friends To A Private Chat Room Or Launch A FaceTime-Style Video Table For Live Poker Play.',
+      description: 'Invite Friends To A Private Chat Room Or Launch A Video Table For Live Poker Play.',
     },
     {
       title: 'Enjoy Real-Time Poker Banter',
@@ -77,10 +78,11 @@ function PokerMessengerVideoCallsPage() {
 
   return (
     <FeatureLanderLayout
-      title="Live Poker Messenger & FaceTime Video Calls"
-      metaTitle="Live Poker Messenger & FaceTime Video Calls | Smarter.Poker"
-      description="Free Live Poker Messenger With FaceTime-Style Video Table Calls, Low-Latency WebRTC Voice Chat, Screen Sharing, And Real-Time Player Social Feeds."
+      title="Live Poker Messenger & Video Calls"
+      metaTitle="Live Poker Messenger & Video Calls | Smarter.Poker"
+      description="Free Live Poker Messenger With Live Video Table Calls, Low-Latency WebRTC Voice Chat, Screen Sharing, And Real-Time Player Social Feeds."
       canonical="/features/poker-messenger-video-calls"
+      gaps={gaps}
       badgeText="100% Free WebRTC Video & Audio Calling"
       primaryCtaText="Open Poker Messenger"
       primaryCtaHref="/hub/messenger"

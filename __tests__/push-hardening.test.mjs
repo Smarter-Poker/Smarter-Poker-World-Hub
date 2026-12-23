@@ -42,7 +42,7 @@ test('promo play-through pushes respect the existing Bonuses opt-out', () => {
         { allowed: false, reason: 'type_disabled:bonus' }
     );
     assert.equal(
-        gateDecision({ prefs: { push_type_prefs: { bonus: true } } }, 'promo_play_through').allowed,
+        gateDecision({ prefs: { quiet_hours_start: 0, quiet_hours_end: 0, push_type_prefs: { bonus: true } } }, 'promo_play_through').allowed,
         true
     );
 });
