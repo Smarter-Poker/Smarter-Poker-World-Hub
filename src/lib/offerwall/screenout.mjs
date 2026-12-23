@@ -1,0 +1,95 @@
+/**
+ * Survey screen-out rules for the live Earn Diamonds tab and the later
+ * unified feed. Diamonds are play money with no cash value.
+ *
+ * House consolation is 50% of the Diamonds the offer listed, floored.
+ * If the listed payout is missing, consolation is 0. A provider screen-out
+ * payout is credited only when the provider actually paid. The whole
+ * screen-out credit counts inside the ordinary offerwall daily cap.
+ * Idempotent per provider transaction id.
+ */
+
+import { diamondsFromUsd, DEFAULT_USER_SHARE } from './money.mjs';
+
+export const SCREENOUT_CONSOLATION_SHARE = 0.5;
+export const SCREENOUT_DISCLOSURE = 'You may not qualify; if screened out you still get 50% of the listed Diamonds.';
+export const SCREENOUT_ACTIVITY_EVENT = 'screened_out';
+
+const SCREENOUT_TOKENS = new Set([
+  'screenout',
+  'screen_out',
+  'screened_out',
+  'screen-out',
+  'disqualified',
+  'disqualification',
+  'survey_disqualified',
+  'terminate',
+  'terminated',
+  'termination',
+]);
+
+export function isScreenoutSignal(value) {
+  const token = String(value || '').trim().toLowerCase().replace(/\s+/g, '_');
+  return SCREENOUT_TOKENS.has(token);
+}
+
+function firstField(fields, keys) {
+  for (const key of keys) {
+    const value = fields?.[key];
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      return Array.isArray(value) ? String(value[0]) : String(value);
+    }
+  }
+  return '';
+}
+
+/**
+ * Listed Diamonds come only from a promised or listed amount. A screen-out
+ * payout field is not treated as the listed reward.
+ */
+export function readListedDiamonds(fields, share = DEFAULT_USER_SHARE) {
+  const listedCurrency = firstField(fields, [
+    'listedDiamonds', 'listed_diamonds', 'promised_currency', 'promisedCurrency',
+    'promised', 'promisedDiamonds', 'promised_diamonds',
+  ]);
+  if (listedCurrency !== '') {
+    const amount = Number(listedCurrency);
+    if (Number.isFinite(amount) && amount > 0) return Math.floor(amount);
+  }
+  const listedUsd = firstField(fields, [
+    'promised_usd', 'promisedUsd', 'listed_usd', 'listedUsd', 'promisedUsdAmount',
+  ]);
+  if (listedUsd !== '') return Math.max(0, diamondsFromUsd(listedUsd, share));
+  return 0;
+}
+
+export function consolationFromListed(listedDiamonds) {
+  const listed = Math.floor(Number(listedDiamonds) || 0);
+  if (listed <= 0) return 0;
+  return Math.floor(listed * SCREENOUT_CONSOLATION_SHARE);
+}
+
+export function offerIdFromPostback(provider, query, body) {
+  const fields = { ...(query || {}), ...(body && typeof body === 'object' ? body : {}) };
+  const keys = [
+    'offerId', 'offer_id', 'of_id', 'OfferId', 'survey_id', 'surveyId',
+    'lt_campaign_id', 'campaign_id', 'oid', 'v2sid',
+  ];
+  for (const key of keys) {
+    const value = fields[key];
+    if (value !== undefined && value !== null && String(value).trim()) return String(value).trim();
+  }
+  if (provider === 'rewardtym' && fields.lt_campaign_id) return String(fields.lt_campaign_id);
+  return '';
+}
+
+export function screenoutCredit({ listedDiamonds, providerDiamonds, providerPaid, dailyRoom }) {
+  const consolation = consolationFromListed(listedDiamonds);
+  const paid = providerPaid ? Math.max(0, Math.floor(Number(providerDiamonds) || 0)) : 0;
+  const want = consolation + paid;
+  const room = dailyRoom === undefined || dailyRoom === null
+    ? want
+    : Math.max(0, Math.floor(Number(dailyRoom) || 0));
+  const diamonds = Math.min(want, room);
+  return { consolation, providerDiamonds: paid, diamonds, want };
+}

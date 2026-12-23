@@ -58,7 +58,20 @@ export function compactReport(r) {
     };
 }
 
-export function spikeAlertEvent(alert, alertEventKey) {
+/**
+ * The script behind the report that crossed the line, from the same request:
+ * the table keeps no source, and a refusal like `eval` names no host, so
+ * without this the alert says something was refused and not by whom.
+ */
+export function spikeSource(alert, reports) {
+    const match = (Array.isArray(reports) ? reports : []).find((r) => {
+        const c = compactReport(r);
+        return r?.source && c.disposition === 'enforce' && c.directive === alert.directive && c.blocked === alert.blocked;
+    });
+    return match ? String(match.source).slice(0, 200) : 'not reported';
+}
+
+export function spikeAlertEvent(alert, alertEventKey, source = 'not reported') {
     const pages = Array.isArray(alert.pages) ? alert.pages.slice(0, 5) : [];
     const summary = `${alert.new_source ? 'New blocked source' : 'Blocked source'} ${alert.blocked} (${alert.directive}) refused for ${alert.reporter_count} visitors on ${alert.page_count} pages in the last hour`;
     return {
@@ -71,6 +84,7 @@ export function spikeAlertEvent(alert, alertEventKey) {
             summary,
             directive: alert.directive,
             blocked: alert.blocked,
+            script: source,
             pages,
             page_count: alert.page_count,
             reporter_count: alert.reporter_count,
@@ -106,7 +120,7 @@ export async function recordCspReports(reports, deps) {
         const alerts = Array.isArray(data?.alerts) ? data.alerts : [];
         if (alerts.length && typeof deps.recordAlerts === 'function') {
             try {
-                await deps.recordAlerts(alerts.map((a) => spikeAlertEvent(a, deps.alertEventKey)));
+                await deps.recordAlerts(alerts.map((a) => spikeAlertEvent(a, deps.alertEventKey, spikeSource(a, reports.slice(0, 5)))));
             } catch (alertError) {
                 console.warn('[csp-report] spike alert could not be recorded:', String(alertError?.message || alertError).slice(0, 160));
             }
