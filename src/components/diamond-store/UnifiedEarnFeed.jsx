@@ -7,6 +7,7 @@ import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
 import { usePersistedState } from '../../hooks/usePersistedState';
 import { handleSearchInputEscape } from '../../lib/searchInputHardening.mjs';
 import TournamentStyleOfferCard from './TournamentStyleOfferCard';
+import { microTaskArtSrc } from '../../lib/offerwall/microTaskArt.mjs';
 import {
   ACTIVITY_PATH,
   DEFAULT_SORT_ID,
@@ -19,10 +20,13 @@ import {
   LAUNCH_PATH,
   MISSING_CLAIM_PATH,
   PAGE_SIZE,
+  QUICK_FILTER_PRESETS,
   RATE_PATH,
   SORT_OPTIONS,
   SURVEY_DISCLOSURE,
+  buildEarnDiamondsDeepLink,
   categoryLabel,
+  formatRemainingClaimCountdown,
   isFeaturedPlayerSurvey,
   isHostedWallOffer,
   isOfferwallGgHostedWallUrl,
@@ -42,6 +46,7 @@ const DEFAULT_PREFS = Object.freeze({
   duration: '',
   provider: '',
   query: '',
+  quick: '',
   view: 'card',
 });
 
@@ -96,6 +101,7 @@ export default function UnifiedEarnFeed() {
   const [creditToast, setCreditToast] = useState(null);
   const sentinelRef = useRef(null);
   const deepLinkHandledRef = useRef(false);
+  const urlFiltersHydratedRef = useRef(false);
 
   const statusTab = prefs?.statusTab === 'in_progress' || prefs?.statusTab === 'completed'
     ? prefs.statusTab
@@ -106,6 +112,7 @@ export default function UnifiedEarnFeed() {
   const duration = prefs?.duration || '';
   const provider = prefs?.provider || '';
   const query = prefs?.query || '';
+  const quick = statusTab === 'available' ? (prefs?.quick || '') : '';
   const view = prefs?.view === 'list' ? 'list' : 'card';
   const favoriteIds = Array.isArray(favorites) ? favorites : [];
   const started = Array.isArray(startedIds) ? startedIds : [];
@@ -114,6 +121,53 @@ export default function UnifiedEarnFeed() {
     setPrefs((current) => ({ ...DEFAULT_PREFS, ...(current || {}), ...next }));
     setVisibleCount(PAGE_SIZE);
   }
+
+  // Hydrate deep-linkable filter URL params (?category=...&sort=...&quick=...) on mount.
+  useEffect(() => {
+    if (urlFiltersHydratedRef.current || typeof window === 'undefined') return;
+    urlFiltersHydratedRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const urlCat = String(params.get('category') || '').trim();
+    const urlSort = String(params.get('sort') || '').trim();
+    const urlQuick = String(params.get('quick') || '').trim();
+    if (urlCat || urlSort || urlQuick) {
+      setPrefs((current) => ({
+        ...DEFAULT_PREFS,
+        ...(current || {}),
+        statusTab: 'available',
+        ...(urlCat ? { category: urlCat } : {}),
+        ...(urlSort ? { sort: normalizeSortId(urlSort) } : {}),
+        ...(urlQuick ? { quick: urlQuick } : {}),
+      }));
+    }
+  }, [setPrefs]);
+
+  // Sync active filter state back to the browser URL via history.replaceState.
+  useEffect(() => {
+    if (!urlFiltersHydratedRef.current || typeof window === 'undefined') return;
+    if (typeof window.history?.replaceState !== 'function') return;
+    try {
+      const currentUrl = new URL(window.location.href);
+      const nextDeepLink = buildEarnDiamondsDeepLink(
+        { category, sort, quick },
+        currentUrl.pathname,
+      );
+      const nextUrl = new URL(nextDeepLink, currentUrl.origin);
+      // Preserve unrelated query params (e.g. tab, offer).
+      for (const [k, v] of currentUrl.searchParams.entries()) {
+        if (k !== 'category' && k !== 'sort' && k !== 'quick' && !nextUrl.searchParams.has(k)) {
+          nextUrl.searchParams.set(k, v);
+        }
+      }
+      const nextHref = `${nextUrl.pathname}${nextUrl.search}${currentUrl.hash}`;
+      const currHref = `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`;
+      if (nextHref !== currHref) {
+        window.history.replaceState(null, '', nextHref);
+      }
+    } catch {
+      // Ignore history API restrictions.
+    }
+  }, [category, sort, quick]);
 
   useEffect(() => {
     let cancelled = false;
@@ -249,8 +303,8 @@ export default function UnifiedEarnFeed() {
   }, [feed]);
 
   const filter = useMemo(
-    () => ({ category, sort, device, duration, provider, query }),
-    [category, sort, device, duration, provider, query],
+    () => ({ category, sort, device, duration, provider, query, quick, favoriteIds }),
+    [category, sort, device, duration, provider, query, quick, favoriteIds],
   );
   const offers = useMemo(
     () => visibleOffers(feed, filter),
@@ -606,15 +660,55 @@ export default function UnifiedEarnFeed() {
   const selectedInProgress = selected
     ? inProgressItems.find((item) => item.id === selected.id) || null
     : null;
+  const streak = feed?.streak || { currentDays: 0, nextMilestoneDays: 3, nextBonusDiamonds: 150, earnedTodayCount: 0 };
+  const referralProgress = feed?.referralProgress || { totalInvited: 0, verifiedCount: 0, paidCount: 0, chipsPaid: 0 };
+  const nextBestTask = offers.find((item) => item && !isFeaturedPlayerSurvey(item)) || offers[0] || null;
+  const latestCreditedOffer = completedRows[0] || null;
 
   return (
     <div className={styles.feed}>
       {creditToast ? (
         <div className={styles.toast} role="status" aria-live="polite">
-          <span>
-            +{creditToast.amount.toLocaleString()} Diamonds Credited!
-            {creditToast.isScreenout ? ' (50% Screen-Out Protection)' : ''}
-          </span>
+          <div className={styles.toastBody}>
+            <span>
+              +{creditToast.amount.toLocaleString()} Diamonds Credited!
+              {creditToast.isScreenout ? ' (50% Screen-Out Protection)' : ''}
+            </span>
+            <div className={styles.toastPromptRow}>
+              <span className={styles.toastPromptLabel}>Rate &amp; Next Best Task:</span>
+              {latestCreditedOffer ? (
+                <div className={styles.ratingButtons} role="group" aria-label="Quick Rate Completed Task">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      disabled={ratingBusy}
+                      aria-label={`Rate ${star} Stars`}
+                      className={styles.ratingStarBtn}
+                      onClick={() => handleRateOffer(latestCreditedOffer, star)}
+                    >
+                      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                        <path fill="currentColor" d="M12 3.4 14.7 9l6.1.6-4.6 4.1 1.4 6-5.6-3.2-5.6 3.2 1.4-6L3.2 9.6 9.3 9 12 3.4Z" />
+                      </svg>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {nextBestTask ? (
+                <button
+                  type="button"
+                  className={styles.toastActionBtn}
+                  onClick={() => {
+                    setLaunchNotice('');
+                    setSelected(nextBestTask);
+                    setCreditToast(null);
+                  }}
+                >
+                  Next Best Task
+                </button>
+              ) : null}
+            </div>
+          </div>
           <button
             type="button"
             className={styles.toastClose}
@@ -630,9 +724,23 @@ export default function UnifiedEarnFeed() {
           <p className={styles.capValue}>
             {feed.availableCount.toLocaleString()} Micro Tasks &amp; Surveys
           </p>
-          <span className={styles.guaranteeBadge}>
-            Unlimited Daily Earnings · $1 = 100 Diamonds · 50% Screen-Out Protection
-          </span>
+          <div className={styles.headerBadges}>
+            <span
+              className={styles.streakPill}
+              role="img"
+              aria-label={`Daily Micro Task Streak: ${streak.currentDays} Days. Next Bonus: +${streak.nextBonusDiamonds} Diamonds At ${streak.nextMilestoneDays} Days`}
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                <path fill="currentColor" d="M13.5 2.5c.4 3.2-1.2 5.3-3 7.1-1.6 1.6-2.5 3.1-2.5 5.1 0 2.7 2.1 4.8 4.8 4.8 2.9 0 5.2-2.3 5.2-5.3 0-3.3-2.1-6.5-4.5-11.7Z" />
+              </svg>
+              <span>
+                {streak.currentDays} Day Streak · Next +{streak.nextBonusDiamonds.toLocaleString()} Diamonds At {streak.nextMilestoneDays}d
+              </span>
+            </span>
+            <span className={styles.guaranteeBadge}>
+              Unlimited Daily Earnings · $1 = 100 Diamonds · 50% Screen-Out Protection
+            </span>
+          </div>
         </div>
         <p className={styles.muted}>
           Sort By Highest Payout Or Shortest Time Needed. Diamonds Credit Automatically To Your Account And Have No Cash Value.
@@ -689,6 +797,26 @@ export default function UnifiedEarnFeed() {
 
       {statusTab === 'available' ? (
         <>
+          <div className={styles.quickPresets} role="group" aria-label="Quick Filter Presets">
+            {QUICK_FILTER_PRESETS.map((preset) => {
+              const active = quick === preset.id;
+              const label = preset.id === 'saved'
+                ? `Saved (${favoriteIds.length})`
+                : preset.label;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={active}
+                  className={active ? `${styles.quickPresetChip} ${styles.chipActive}` : styles.quickPresetChip}
+                  onClick={() => patchPrefs({ quick: active ? '' : preset.id })}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
           <div className={styles.controlsGrid}>
             <label className={styles.controlField}>
               <span className={styles.controlLabel}>Search</span>
@@ -777,19 +905,19 @@ export default function UnifiedEarnFeed() {
             </div>
           </div>
 
-          {!hasFeedSurvey && !category && !device && !duration && !provider && !query ? (
+          {!hasFeedSurvey && !category && !device && !duration && !provider && !query && !quick ? (
             <FeaturedSurveyCard />
           ) : null}
 
           <p className={styles.resultMeta}>
             Showing {shown.length.toLocaleString()} Of {offers.length.toLocaleString()} Matching Tasks
-            {(category || device || duration || provider || query) ? (
+            {(category || device || duration || provider || query || quick) ? (
               <>
                 {' · '}
                 <button
                   type="button"
                   className={styles.chip}
-                  onClick={() => patchPrefs({ category: '', device: '', duration: '', provider: '', query: '' })}
+                  onClick={() => patchPrefs({ category: '', device: '', duration: '', provider: '', query: '', quick: '' })}
                 >
                   Reset Filters
                 </button>
@@ -828,6 +956,7 @@ export default function UnifiedEarnFeed() {
                 <span className={styles.meta}>
                   {categoryLabel(item.category)} · {item.providerName || item.provider}
                   {item.estimatedMinutes ? ` · ${Math.round(item.estimatedMinutes)} Min` : ''}
+                  {item.typicalCreditMinutes ? ` · Typical Credit ~${item.typicalCreditMinutes} Min` : ''}
                 </span>
                 {item.payoutDiamonds > 0 ? (
                   <span className={styles.diamonds}>{item.payoutDiamonds.toLocaleString()} Diamonds</span>
@@ -838,6 +967,7 @@ export default function UnifiedEarnFeed() {
                       <li key={m.id || idx}>
                         {m.title}
                         {m.payoutDiamonds > 0 ? ` (+${m.payoutDiamonds.toLocaleString()} Diamonds)` : ''}
+                        {m.paid ? <span className={styles.milestonePaidBadge}>Paid</span> : null}
                       </li>
                     ))}
                   </ol>
@@ -856,7 +986,9 @@ export default function UnifiedEarnFeed() {
                     {claimingId === item.id ? 'Submitting...' : 'Report Missing Diamonds'}
                   </button>
                 ) : (
-                  <span className={styles.via}>Awaiting Partner Callback (Claim Opens At 24h)</span>
+                  <span className={styles.via}>
+                    Awaiting Partner Callback · Claim Unlocks In {formatRemainingClaimCountdown(item.remainingClaimHours)}
+                  </span>
                 )}
               </div>
             </div>
@@ -866,6 +998,17 @@ export default function UnifiedEarnFeed() {
 
       {statusTab === 'completed' ? (
         <section className={styles.history} aria-label="Completed Tasks">
+          <div className={styles.referralCard}>
+            <div className={styles.statusCopy}>
+              <strong className={styles.title}>Survey Referral Progress</strong>
+              <span className={styles.meta}>
+                {referralProgress.totalInvited} Invited · {referralProgress.verifiedCount} Verified · {referralProgress.paidCount} Paid · {referralProgress.chipsPaid.toLocaleString()} Club Arena Chips Earned
+              </span>
+            </div>
+            <a className={styles.button} href="/hub/player-survey">
+              Invite Friends
+            </a>
+          </div>
           {completedRows.length === 0 ? (
             <p className={styles.muted}>No Completed Tasks Yet.</p>
           ) : completedRows.map((row) => (
@@ -898,9 +1041,30 @@ export default function UnifiedEarnFeed() {
             aria-modal="true"
             aria-label={selected.title}
           >
-            <h3>{selected.title}</h3>
+            <div className={styles.modalHeroWrap}>
+              <img
+                className={styles.modalHeroImage}
+                src={microTaskArtSrc(selected, 1200)}
+                alt=""
+                width={1200}
+                height={600}
+              />
+            </div>
+            <div className={styles.modalTitleRow}>
+              <h3>{selected.title}</h3>
+              {selected.fastCredit ? (
+                <span className={styles.fastCreditBadge}>Fast Credit</span>
+              ) : null}
+            </div>
             <p className={styles.meta}>
               {categoryLabel(selected.category)} · {selected.providerName || selected.provider} · {Math.round(minutesOf(selected))} Min
+              {selected.typicalCreditMinutes ? ` · Typical Credit ~${selected.typicalCreditMinutes} Min` : ''}
+            </p>
+            <div className={styles.guaranteeBanner}>
+              <strong>50% Screen-Out Guarantee:</strong> {SURVEY_DISCLOSURE}
+            </div>
+            <p className={styles.trackingHeadsUp}>
+              Disable VPN Or Ad-Blockers So The Partner Tracks Your Completion
             </p>
             {selected.matchReason ? (
               <p className={styles.disclosure}>{selected.matchReason}</p>
@@ -930,18 +1094,39 @@ export default function UnifiedEarnFeed() {
               </div>
               {ratingNotice ? <span className={styles.via}>{ratingNotice}</span> : null}
             </div>
-            {isSurveyOffer(selected) && !isFeaturedPlayerSurvey(selected) ? (
-              <p className={styles.disclosure}>{SURVEY_DISCLOSURE}</p>
+            {selectedInProgress ? (
+              <div className={styles.inProgressNotice}>
+                <span>
+                  In Progress · {selectedInProgress.typicalCreditMinutes
+                    ? `Partner ETA ~${selectedInProgress.typicalCreditMinutes} Min`
+                    : 'Awaiting Partner Credit'}
+                </span>
+                {selectedInProgress.claimSubmitted ? (
+                  <span className={styles.badge}>Missing Claim Submitted</span>
+                ) : !selectedInProgress.canClaimMissing ? (
+                  <span className={styles.via}>
+                    Report Missing Diamonds Unlocks In {formatRemainingClaimCountdown(selectedInProgress.remainingClaimHours)}
+                  </span>
+                ) : null}
+              </div>
             ) : null}
             {Array.isArray(selected.milestones) && selected.milestones.length > 0 ? (
-              <ol className={styles.steps}>
-                {selected.milestones.map((m, idx) => (
-                  <li key={m.id || idx}>
-                    {m.title}
-                    {m.payoutDiamonds > 0 ? ` (+${m.payoutDiamonds.toLocaleString()} Diamonds)` : ''}
-                  </li>
-                ))}
-              </ol>
+              <>
+                {selected.paidMilestonesCount > 0 ? (
+                  <p className={styles.disclosure}>
+                    {selected.paidMilestonesCount} Of {selected.milestones.length} Milestones Paid
+                  </p>
+                ) : null}
+                <ol className={styles.steps}>
+                  {selected.milestones.map((m, idx) => (
+                    <li key={m.id || idx}>
+                      {m.title}
+                      {m.payoutDiamonds > 0 ? ` (+${m.payoutDiamonds.toLocaleString()} Diamonds)` : ''}
+                      {m.paid ? <span className={styles.milestonePaidBadge}>Paid</span> : null}
+                    </li>
+                  ))}
+                </ol>
+              </>
             ) : selected.steps.length > 0 ? (
               <ol className={styles.steps}>
                 {selected.steps.map((step) => <li key={step}>{step}</li>)}

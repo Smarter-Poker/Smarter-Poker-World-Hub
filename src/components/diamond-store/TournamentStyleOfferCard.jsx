@@ -78,6 +78,9 @@ export default function TournamentStyleOfferCard({
               <span className={styles.diamonds}>
                 {offer.payoutDiamonds.toLocaleString()} Diamonds
               </span>
+              {offer.fastCredit ? (
+                <span className={styles.tagFastCredit}>Fast Credit</span>
+              ) : null}
               {offer.recommended ? (
                 <span className={styles.tagMatched}>Matched</span>
               ) : null}

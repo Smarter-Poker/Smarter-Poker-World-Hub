@@ -26,7 +26,7 @@ import {
 import {
   OFFER_CATEGORIES,
   clickUrlCarriesUserId,
-  dedupeOffersByHighestPayout,
+  dedupeKey,
   dropUnpaidOffers,
   estimateOfferMinutes,
   normalizeOffer,
@@ -39,9 +39,269 @@ import {
   loadRegisteredOffers,
 } from '../adapters/index.mjs';
 import { CATALOG_SYNC_USER_ID } from '../engine/registry.mjs';
+import { detectPartnerAnomalies, shouldAutoHidePoorPlayerRating } from '../engine/sync.mjs';
 
 const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg', 'gemiad', 'mylead']);
 const MISSING_CLAIM_MIN_HOURS = 24;
+export const FAST_CREDIT_MAX_MINUTES = 15;
+const STREAK_MILESTONES = Object.freeze([
+  { days: 3, bonusDiamonds: 150 },
+  { days: 7, bonusDiamonds: 500 },
+  { days: 14, bonusDiamonds: 1200 },
+  { days: 30, bonusDiamonds: 3000 },
+]);
+
+export function buildSurveyTargetingParams(surveyRow, country = '') {
+  const params = {};
+  const ageRange = String(surveyRow?.age_range || surveyRow?.answers?.age_range || '').trim();
+  const phoneOs = String(surveyRow?.phone_os || surveyRow?.answers?.phone_os || '').trim();
+  const normCountry = String(country || '').trim().toUpperCase();
+  if (ageRange) params.age_range = ageRange;
+  if (phoneOs) params.phone_os = phoneOs;
+  if (/^[A-Z]{2}$/.test(normCountry)) params.country = normCountry;
+  return params;
+}
+
+function medianMinutes(values) {
+  const valid = (Array.isArray(values) ? values : [])
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .sort((a, b) => a - b);
+  if (!valid.length) return null;
+  const mid = Math.floor(valid.length / 2);
+  const raw = valid.length % 2 ? valid[mid] : (valid[mid - 1] + valid[mid]) / 2;
+  return Math.max(1, Math.round(raw));
+}
+
+export function computeCreditLatencyStats({
+  activityRows = [],
+  ledgerRows = [],
+  globalOutcomeRows = [],
+} = {}) {
+  const byOffer = new Map();
+  const byProvider = new Map();
+  const pushSample = (provider, offerKey, minutes) => {
+    if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 10080) return;
+    if (offerKey) {
+      const list = byOffer.get(offerKey) || [];
+      list.push(minutes);
+      byOffer.set(offerKey, list);
+    }
+    if (provider) {
+      const list = byProvider.get(provider) || [];
+      list.push(minutes);
+      byProvider.set(provider, list);
+    }
+  };
+
+  // 1. Pair user starts with credits in activityRows & ledgerRows.
+  const earliestStartByKey = new Map();
+  const orderedActivity = [...(Array.isArray(activityRows) ? activityRows : [])].sort(
+    (a, b) => (Date.parse(a?.created_at || '') || 0) - (Date.parse(b?.created_at || '') || 0),
+  );
+  for (const row of orderedActivity) {
+    const prov = String(row?.provider || '').trim().toLowerCase();
+    const oid = cleanRawOfferId(prov, row?.offer_id);
+    if (!prov || !oid) continue;
+    const key = `${prov}:${oid}`;
+    const event = String(row?.event || '').trim().toLowerCase();
+    const ts = Date.parse(row?.created_at || '');
+    if (event === 'start' || event === 'click') {
+      if (Number.isFinite(ts) && !earliestStartByKey.has(key)) {
+        earliestStartByKey.set(key, ts);
+      }
+    } else if (event === 'credit' || event === 'completion' || event === 'payout') {
+      const durSec = Number(row?.duration_seconds);
+      if (Number.isFinite(durSec) && durSec > 0) {
+        pushSample(prov, key, durSec / 60);
+      } else if (Number.isFinite(ts) && earliestStartByKey.has(key)) {
+        const deltaMin = (ts - earliestStartByKey.get(key)) / 60_000;
+        if (deltaMin > 0) pushSample(prov, key, deltaMin);
+      }
+    }
+  }
+
+  for (const row of Array.isArray(ledgerRows) ? ledgerRows : []) {
+    if (String(row?.status || '').trim().toLowerCase() !== 'credited') continue;
+    const prov = String(row?.provider || '').trim().toLowerCase();
+    const oid = cleanRawOfferId(prov, extractOfferIdFromPayload(row?.raw_payload));
+    if (!prov || !oid) continue;
+    const key = `${prov}:${oid}`;
+    const ts = Date.parse(row?.created_at || '');
+    if (Number.isFinite(ts) && earliestStartByKey.has(key)) {
+      const deltaMin = (ts - earliestStartByKey.get(key)) / 60_000;
+      if (deltaMin > 0) pushSample(prov, key, deltaMin);
+    }
+  }
+
+  // 2. Read global outcome durations (and paired user start->credit if present).
+  const globalStarts = new Map();
+  const orderedGlobal = [...(Array.isArray(globalOutcomeRows) ? globalOutcomeRows : [])].sort(
+    (a, b) => (Date.parse(a?.created_at || '') || 0) - (Date.parse(b?.created_at || '') || 0),
+  );
+  for (const row of orderedGlobal) {
+    const prov = String(row?.provider || '').trim().toLowerCase();
+    const oid = cleanRawOfferId(prov, row?.offer_id);
+    if (!prov || !oid) continue;
+    const key = `${prov}:${oid}`;
+    const event = String(row?.event || '').trim().toLowerCase();
+    const uid = String(row?.user_id || '').trim().toLowerCase();
+    const ts = Date.parse(row?.created_at || '');
+    if ((event === 'start' || event === 'click') && uid && Number.isFinite(ts)) {
+      const pairKey = `${uid}:${key}`;
+      if (!globalStarts.has(pairKey)) globalStarts.set(pairKey, ts);
+    } else if (event === 'credit' || event === 'completion' || event === 'payout') {
+      const durSec = Number(row?.duration_seconds);
+      if (Number.isFinite(durSec) && durSec > 0) {
+        pushSample(prov, key, durSec / 60);
+      } else if (uid && Number.isFinite(ts) && globalStarts.has(`${uid}:${key}`)) {
+        const deltaMin = (ts - globalStarts.get(`${uid}:${key}`)) / 60_000;
+        if (deltaMin > 0) pushSample(prov, key, deltaMin);
+      }
+    }
+  }
+
+  const offerMedian = new Map();
+  for (const [k, vals] of byOffer.entries()) {
+    const med = medianMinutes(vals);
+    if (med !== null) offerMedian.set(k, med);
+  }
+  const providerMedian = new Map();
+  for (const [p, vals] of byProvider.entries()) {
+    const med = medianMinutes(vals);
+    if (med !== null) providerMedian.set(p, med);
+  }
+
+  return {
+    offerMedian,
+    providerMedian,
+    typicalMinutesFor(provider, offerKey) {
+      const key = String(offerKey || '').trim().toLowerCase();
+      const prov = String(provider || '').trim().toLowerCase();
+      if (key && offerMedian.has(key)) return offerMedian.get(key);
+      if (prov && providerMedian.has(prov)) return providerMedian.get(prov);
+      return null;
+    },
+  };
+}
+
+export function effectiveYieldScore(offer, ratingSignalsMap = null) {
+  const payout = Math.max(0, Number(offer?.payoutDiamonds) || 0);
+  if (payout <= 0) return 0;
+  const rawSuccess = Number(offer?.successRate ?? offer?.measured_success_rate);
+  const successFactor = Number.isFinite(rawSuccess) && rawSuccess > 0
+    ? Math.min(1, Math.max(0.1, rawSuccess > 1 ? rawSuccess / 100 : rawSuccess))
+    : 0.8;
+  const key = String(offer?.id || '').trim().toLowerCase();
+  const explicitRating = Number(offer?.rating);
+  const ratingVal = Number.isFinite(explicitRating) && explicitRating >= 1 && explicitRating <= 5
+    ? explicitRating
+    : computeMicroTaskRating(offer, ratingSignalsMap?.get?.(key) || null).rating;
+  const ratingFactor = Math.min(1, Math.max(0.2, ratingVal / 5));
+  return payout * successFactor * ratingFactor;
+}
+
+export function dedupeOffersByEffectiveYield(offers, ratingSignalsMap = null) {
+  const best = new Map();
+  for (const offer of Array.isArray(offers) ? offers : []) {
+    if (!offer) continue;
+    let key = '';
+    if (offer.kind === 'wall') {
+      key = offer.id;
+    } else if (offer.category === 'surveys' && offer.provider !== 'smarterpoker' && offer.provider !== 'smarter') {
+      key = offer.id || dedupeKey(offer.title);
+    } else {
+      const baseTitle = dedupeKey(offer.title) || offer.id;
+      const devices = Array.isArray(offer.devices) ? offer.devices : [];
+      const osKey = devices.length === 1 ? `:${String(devices[0]).toLowerCase()}` : '';
+      key = baseTitle ? `${baseTitle}${osKey}` : '';
+    }
+    if (!key) continue;
+    const current = best.get(key);
+    if (!current) {
+      best.set(key, offer);
+      continue;
+    }
+    const nextScore = effectiveYieldScore(offer, ratingSignalsMap);
+    const currScore = effectiveYieldScore(current, ratingSignalsMap);
+    if (nextScore > currScore || (nextScore === currScore && (offer.payoutDiamonds || 0) > (current.payoutDiamonds || 0))) {
+      best.set(key, offer);
+    }
+  }
+  return [...best.values()];
+}
+
+function extractMilestoneTokensFromPayload(rawPayload) {
+  if (!rawPayload || typeof rawPayload !== 'object') return [];
+  const tokens = [];
+  const buckets = [rawPayload, rawPayload.query, rawPayload.body, rawPayload.data];
+  const keys = ['event_id', 'eventId', 'goal_id', 'goalId', 'event_name', 'eventName', 'goal', 'milestone_id', 'milestoneId', 'milestone', 'sub_event'];
+  for (const bucket of buckets) {
+    if (!bucket || typeof bucket !== 'object') continue;
+    for (const key of keys) {
+      const val = bucket[key];
+      if (val !== undefined && val !== null && String(val).trim()) {
+        tokens.push(String(val).trim().toLowerCase());
+      }
+    }
+  }
+  return tokens;
+}
+
+export function extractPaidMilestonesByOffer(ledgerRows = []) {
+  const map = new Map();
+  for (const row of Array.isArray(ledgerRows) ? ledgerRows : []) {
+    const status = String(row?.status || '').trim().toLowerCase();
+    if (status && status !== 'credited') continue;
+    const prov = String(row?.provider || '').trim().toLowerCase();
+    const oid = cleanRawOfferId(prov, extractOfferIdFromPayload(row?.raw_payload));
+    if (!prov || !oid) continue;
+    const tokens = extractMilestoneTokensFromPayload(row?.raw_payload);
+    if (!tokens.length) continue;
+    const key = `${prov}:${oid}`.toLowerCase();
+    const set = map.get(key) || new Set();
+    for (const token of tokens) set.add(token);
+    map.set(key, set);
+  }
+  return map;
+}
+
+export function computeDailyMicroTaskStreak(ledgerRows = [], now = Date.now()) {
+  const toUtcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const todayDay = toUtcDay(now);
+  const yesterdayDay = toUtcDay(now - 86_400_000);
+  const activeDays = new Set();
+  let earnedTodayCount = 0;
+
+  for (const row of Array.isArray(ledgerRows) ? ledgerRows : []) {
+    const status = String(row?.status || '').trim().toLowerCase();
+    if (status === 'reversed') continue;
+    if (status && status !== 'credited' && status !== 'screened_out') continue;
+    const ts = Date.parse(row?.created_at || '');
+    if (!Number.isFinite(ts)) continue;
+    const day = toUtcDay(ts);
+    activeDays.add(day);
+    if (day === todayDay) earnedTodayCount += 1;
+  }
+
+  let currentDays = 0;
+  let cursorMs = activeDays.has(todayDay) ? now : (activeDays.has(yesterdayDay) ? now - 86_400_000 : null);
+  while (cursorMs !== null) {
+    const day = toUtcDay(cursorMs);
+    if (!activeDays.has(day)) break;
+    currentDays += 1;
+    cursorMs -= 86_400_000;
+  }
+
+  const nextMilestone = STREAK_MILESTONES.find((m) => m.days > currentDays)
+    || { days: currentDays + 7, bonusDiamonds: 3000 };
+
+  return {
+    currentDays,
+    nextMilestoneDays: nextMilestone.days,
+    nextBonusDiamonds: nextMilestone.bonusDiamonds,
+    earnedTodayCount,
+  };
+}
 
 export const OFFER_FEED_CACHE_MS = 3 * 60 * 1000;
 
@@ -346,6 +606,7 @@ export function buildUserOfferHistory({
     if (completedOfferIds.has(key) || completedMap.has(key)) continue;
     const startedMs = Date.parse(item.startedAt || '');
     const ageHours = Number.isFinite(startedMs) ? Math.max(0, (now - startedMs) / 3_600_000) : 0;
+    const remainingClaimHours = Math.max(0, Math.round((MISSING_CLAIM_MIN_HOURS - ageHours) * 10) / 10);
     const claimSubmitted = missingClaimSet.has(key);
     inProgress.push({
       id: item.id,
@@ -358,6 +619,7 @@ export function buildUserOfferHistory({
       estimatedMinutes: item.estimatedMinutes,
       startedAt: item.startedAt,
       ageHours: Math.round(ageHours * 10) / 10,
+      remainingClaimHours,
       canClaimMissing: ageHours >= MISSING_CLAIM_MIN_HOURS && !claimSubmitted,
       claimSubmitted,
     });
@@ -515,6 +777,8 @@ export async function buildOfferFeed({
   catalogRows = [],
   playerRatingRows = [],
   globalOutcomeRows = [],
+  recentSyncs = [],
+  referralProgress = null,
 } = {}) {
   await ensureOfferwallAdaptersLoaded();
 
@@ -523,6 +787,7 @@ export async function buildOfferFeed({
   const userAgent = String(req?.headers?.['user-agent'] || '');
   const lang = String(req?.headers?.['accept-language'] || '').split(',')[0].trim();
   const country = countryOf(req);
+  const forceLive = String(req?.query?.live || '') === '1';
 
   const history = buildUserOfferHistory({
     surveyRow,
@@ -533,7 +798,7 @@ export async function buildOfferFeed({
     now,
   });
 
-  const historyStamp = `${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(catalogRows) ? catalogRows.length : 0}`;
+  const historyStamp = `${history.completedOfferIds.size}:${history.inProgress.length}:${Array.isArray(catalogRows) ? catalogRows.length : 0}:${forceLive ? 'live' : 'cat'}`;
   const key = offerFeedCacheKey({
     userId,
     ip,
@@ -548,6 +813,11 @@ export async function buildOfferFeed({
     return { ...cached, cached: true };
   }
 
+  const catalogNormalized = normalizeCatalogOfferRows(catalogRows, { userId, env });
+  const catalogProviders = new Set(catalogNormalized.map((o) => o.provider));
+  const skipProviders = (!forceLive && catalogNormalized.length > 0) ? catalogProviders : new Set();
+  const surveyTargeting = buildSurveyTargetingParams(surveyRow, country);
+
   const completedList = [...history.completedOfferIds];
   const loaded = await loadRegisteredOffers({
     userId,
@@ -559,12 +829,12 @@ export async function buildOfferFeed({
     country,
     surveyCompleted: completedFlag,
     completedOfferIds: completedList,
+    skipProviders,
+    surveyTargeting,
   });
 
-  const catalogNormalized = normalizeCatalogOfferRows(catalogRows, { userId, env });
-
   // Union live adapter offers with stocked catalog offers (preferring live on exact provider:offer_id collision,
-  // then deduping cross-provider titles keeping highest payout).
+  // then deduping cross-provider titles by effective yield).
   const byExactId = new Map();
   for (const catOffer of catalogNormalized) {
     byExactId.set(catOffer.id, catOffer);
@@ -579,15 +849,26 @@ export async function buildOfferFeed({
 
   const unioned = [...byExactId.values()].filter((offer) => {
     if (!offer) return false;
-    if (offer.hidden_reason === 'x_frame_blocked') return false;
+    if (offer.hidden_reason === 'x_frame_blocked' || offer.hidden_reason === 'low_player_rating') return false;
     if (!offer.repeatable && offer.kind !== 'wall' && history.completedOfferIds.has(offer.id)) {
       return false;
     }
     return true;
   });
 
+  const ratingSignalsMap = buildPlayerRatingSignalsMap({
+    ratingRows: playerRatingRows,
+    outcomeRows: globalOutcomeRows,
+  });
+  const latencyStats = computeCreditLatencyStats({
+    activityRows,
+    ledgerRows,
+    globalOutcomeRows,
+  });
+  const paidMilestonesByOffer = extractPaidMilestonesByOffer(ledgerRows);
+
   const unpaidDropped = dropHiddenHostedWalls(
-    dedupeOffersByHighestPayout(dropUnpaidOffers(unioned, env)),
+    dedupeOffersByEffectiveYield(dropUnpaidOffers(unioned, env), ratingSignalsMap),
   );
   const featuredKept = unpaidDropped.filter((offer) => isFeaturedPlayerSurvey(offer));
   const gated = applyCuratedQualityGate(
@@ -595,10 +876,6 @@ export async function buildOfferFeed({
   );
 
   const clientDevice = detectClientDevice(userAgent, surveyRow);
-  const ratingSignalsMap = buildPlayerRatingSignalsMap({
-    ratingRows: playerRatingRows,
-    outcomeRows: globalOutcomeRows,
-  });
   const userRatingsByKey = new Map();
   for (const row of Array.isArray(playerRatingRows) ? playerRatingRows : []) {
     if (String(row?.user_id || '').trim().toLowerCase() === String(userId || '').trim().toLowerCase()) {
@@ -611,21 +888,44 @@ export async function buildOfferFeed({
   }
 
   const decorated = decorateRecommendations(
-    sortByHighestPayout([...featuredKept, ...gated]).map((offer) => {
-      const withArt = withFirstPartyHeroImage(offer);
-      const key = String(withArt.id || '').trim().toLowerCase();
-      const ratingInfo = computeMicroTaskRating(withArt, ratingSignalsMap.get(key) || null);
-      const userRating = userRatingsByKey.get(key) ?? null;
-      return {
-        ...withArt,
-        title: cleanMicroTaskTitle(withArt.title),
-        description: describeMicroTask(withArt),
-        rating: ratingInfo.rating,
-        ratingCount: ratingInfo.ratingCount,
-        playerRatingsCount: ratingInfo.playerRatingsCount,
-        ...(userRating !== null ? { userRating } : {}),
-      };
-    }),
+    sortByHighestPayout([...featuredKept, ...gated])
+      .map((offer) => {
+        const withArt = withFirstPartyHeroImage(offer);
+        const offerKeyLower = String(withArt.id || '').trim().toLowerCase();
+        const signals = ratingSignalsMap.get(offerKeyLower) || null;
+        const ratingInfo = computeMicroTaskRating(withArt, signals);
+        if (!isFeaturedPlayerSurvey(withArt) && shouldAutoHidePoorPlayerRating(ratingInfo, signals)) {
+          return null;
+        }
+        const userRating = userRatingsByKey.get(offerKeyLower) ?? null;
+        const typicalCreditMinutes = latencyStats.typicalMinutesFor(withArt.provider, offerKeyLower);
+        const fastCredit = typicalCreditMinutes !== null && typicalCreditMinutes <= FAST_CREDIT_MAX_MINUTES;
+        const paidTokens = paidMilestonesByOffer.get(offerKeyLower) || null;
+        let milestones = withArt.milestones;
+        let paidMilestonesCount = 0;
+        if (Array.isArray(milestones) && milestones.length > 0) {
+          milestones = milestones.map((m) => {
+            const idTok = String(m?.id || '').trim().toLowerCase();
+            const titleTok = String(m?.title || '').trim().toLowerCase();
+            const isPaid = Boolean(paidTokens && ((idTok && paidTokens.has(idTok)) || (titleTok && paidTokens.has(titleTok))));
+            if (isPaid) paidMilestonesCount += 1;
+            return { ...m, paid: isPaid };
+          });
+        }
+        return {
+          ...withArt,
+          title: cleanMicroTaskTitle(withArt.title),
+          description: describeMicroTask(withArt),
+          rating: ratingInfo.rating,
+          ratingCount: ratingInfo.ratingCount,
+          playerRatingsCount: ratingInfo.playerRatingsCount,
+          typicalCreditMinutes,
+          fastCredit,
+          ...(Array.isArray(milestones) && milestones.length > 0 ? { milestones, paidMilestonesCount } : {}),
+          ...(userRating !== null ? { userRating } : {}),
+        };
+      })
+      .filter(Boolean),
     {
       clientDevice,
       creditedCategories: history.creditedCategories,
@@ -635,15 +935,24 @@ export async function buildOfferFeed({
   const pinned = pinFeaturedOffers(decorated);
   const offers = pinned.offers;
 
+  const inProgress = history.inProgress.map((item) => {
+    const typicalCreditMinutes = latencyStats.typicalMinutesFor(item.provider, item.id);
+    return {
+      ...item,
+      typicalCreditMinutes,
+    };
+  });
+
   const enabled = enabledOfferwallAdapters(env);
   const rawFailedSet = new Set(loaded.failures.map((item) => item.provider));
   const before = providerCounts(unpaidDropped, enabled);
   const providers = enabled.map((adapter) => {
     const count = offers.filter((offer) => offer.provider === adapter.id).length;
-    const servedFromCatalog = rawFailedSet.has(adapter.id) && count > 0;
+    const servedFromCatalog = (skipProviders.has(adapter.id) || rawFailedSet.has(adapter.id)) && count > 0;
     return {
       id: adapter.id,
       name: adapter.name,
+      enabled: true,
       ok: !rawFailedSet.has(adapter.id) || servedFromCatalog,
       ...(servedFromCatalog ? { servedFromCatalog: true } : {}),
       count,
@@ -656,15 +965,34 @@ export async function buildOfferFeed({
     (failure) => !offers.some((offer) => offer.provider === failure.provider),
   );
 
+  const anomalies = detectPartnerAnomalies({
+    providers,
+    recentSyncs,
+    ledgerRows,
+    now,
+  });
+  const streak = computeDailyMicroTaskStreak(ledgerRows, now);
+  const normalizedReferralProgress = referralProgress && typeof referralProgress === 'object'
+    ? {
+      totalInvited: Math.max(0, Math.floor(Number(referralProgress.totalInvited) || 0)),
+      verifiedCount: Math.max(0, Math.floor(Number(referralProgress.verifiedCount) || 0)),
+      paidCount: Math.max(0, Math.floor(Number(referralProgress.paidCount) || 0)),
+      chipsPaid: Math.max(0, Math.floor(Number(referralProgress.chipsPaid) || 0)),
+    }
+    : { totalInvited: 0, verifiedCount: 0, paidCount: 0, chipsPaid: 0 };
+
   const dailyCap = resolveFeedDailyCap(env);
 
   const value = {
     featured: pinned.featured,
     offers,
     completed: history.completed,
-    inProgress: history.inProgress,
+    inProgress,
     failures: effectiveFailures,
     providers,
+    anomalies,
+    streak,
+    referralProgress: normalizedReferralProgress,
     beforeGate: unpaidDropped.length,
     afterGate: offers.length,
     categories: OFFER_CATEGORIES.map((item) => ({
