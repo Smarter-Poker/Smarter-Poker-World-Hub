@@ -8,7 +8,7 @@
  * and devices, and evolve strictly from real player results and submissions.
  */
 
-const TRACKING_SUFFIX_RE = /(?:\s*[-–—|]\s*(?:android|ios|iphone|ipad|desktop|web|mobile|cpi|cpa|cpe|cpl|us|usa|uk|ca|au|global|tier\s*\d+|incent|non[\s-]?incent|free|v\d+))+$/i;
+const TRACKING_SUFFIX_RE = /(?:\s*[-\u2013\u2014|]\s*(?:android|ios|iphone|ipad|desktop|web|mobile|cpi|cpa|cpe|cpl|us|usa|uk|ca|au|global|tier\s*\d+|incent|non[\s-]?incent|free|v\d+))+$/i;
 const PAREN_NOISE_RE = /\s*\((?:android|ios|iphone|ipad|cpi|cpa|cpe|us|usa|incent|desktop|mobile)(?:[^)]{0,24})\)\s*$/i;
 const HTML_TAG_RE = /<[^>]+>/g;
 const MULTI_SPACE_RE = /\s+/g;

@@ -84,7 +84,7 @@
   text-align: left;
 }
 
-/* Strictly one single line — never wraps onto two stacked lines. */
+/* Strictly one single line: never wraps onto two stacked lines. */
 .heroTitle {
   display: block;
   width: 100%;
