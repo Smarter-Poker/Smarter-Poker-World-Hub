@@ -2,10 +2,10 @@ export const VIP_GIFT_PLANS = ['monthly', 'yearly', 'lifetime'];
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function vipGiftOffer(accountId, recipientId, plan, method, catalog) {
   if (!UUID.test(accountId || '') || !UUID.test(recipientId || '') || accountId === recipientId
-      || !VIP_GIFT_PLANS.includes(plan) || !['card', 'diamonds'].includes(method)) return null;
+      || !VIP_GIFT_PLANS.includes(plan) || method !== 'card') return null;
   const amount = Math.round(Number(catalog[plan]?.price) * 100);
   if (!Number.isSafeInteger(amount) || amount < 100 || amount > 100000) return null;
-  return { version: 1, accountId, recipientId, plan, method, amount, currency: method === 'card' ? 'usd' : 'diamonds', quantity: 1 };
+  return { version: 1, accountId, recipientId, plan, method, amount, currency: 'usd', quantity: 1 };
 }
 export function sameGiftOffer(actual, expected) {
   return !!expected && !!actual && typeof actual === 'object'
