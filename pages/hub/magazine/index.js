@@ -127,6 +127,13 @@ export async function getServerSideProps({ res }) {
         }
     }
 
+    // PREVIEW BRANCH ONLY (never merged): preview builds have no service role,
+    // so the design preview shows production's newsstand data from 2026-12-23.
+    if (!issues.length && process.env.VERCEL_ENV === 'preview') {
+        const fixture = (await import('../../../src/components/magazine/previewNewsstandFixture.json', { with: { type: 'json' } })).default;
+        return { props: fixture };
+    }
+
     const fallbackPeriod = currentIssuePeriod();
 
     return {
