@@ -646,6 +646,10 @@ jobs:
         # Alert 459468: questions that had just arrived were reported as waiting 48 h.
         run: node --test __tests__/trivia-review-queue-alarm-postgres.test.mjs
 
+      - name: A VIP Payment Made Without A Card Settles
+        # Alert 463199: a member paid without a card and got VIP but not the rewards.
+        run: node --test __tests__/vip-payments-made-without-a-card-settle.test.mjs
+
       - name: Messenger Statement And Invoice Browser Components
         env:
           CHROME_BIN: /usr/bin/google-chrome
