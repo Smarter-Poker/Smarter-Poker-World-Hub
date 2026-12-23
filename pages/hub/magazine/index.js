@@ -470,7 +470,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                     <MagazineLiveEditionStrip board={liveBoard} />
 
                     <div className={styles.capture}>
-                        <NewsletterCaptureBar variant="inline" alwaysVisible pathname="/hub/magazine" source="capture:magazine" />
+                        <NewsletterCaptureBar variant="inline" finish="smarterdesign" alwaysVisible pathname="/hub/magazine" source="capture:magazine" />
                     </div>
 
                     <section aria-label="Magazine Back-Issue Rack" className={`sd-panel ${styles.panel}`}>
