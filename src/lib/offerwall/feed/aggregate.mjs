@@ -18,7 +18,7 @@ import {
   loadRegisteredOffers,
 } from '../adapters/index.mjs';
 
-const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg']);
+const HIDDEN_HOSTED_WALL_PROVIDERS = new Set(['admantum', 'rewardtym', 'offerwallgg', 'gemiad']);
 
 export const OFFER_FEED_CACHE_MS = 3 * 60 * 1000;
 

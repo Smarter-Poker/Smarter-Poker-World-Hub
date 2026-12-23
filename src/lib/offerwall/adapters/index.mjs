@@ -26,6 +26,7 @@ import ogadsAdapter from './ogads.mjs';
 import rapidoreachAdapter from './rapidoreach.mjs';
 import offeryAdapter from './offery.mjs';
 import smarterpokerAdapter from './smarterpoker.mjs';
+import gemiadAdapter, { registerGemiadWithMicroTaskEngine } from './gemiad.mjs';
 
 const ADAPTER_DIR = dirname(fileURLToPath(import.meta.url));
 const SKIP_FILES = new Set(['index.mjs', 'contract.mjs', 'shared.mjs']);
@@ -56,6 +57,7 @@ const BUNDLED_ADAPTERS = Object.freeze([
   rapidoreachAdapter,
   offeryAdapter,
   smarterpokerAdapter,
+  gemiadAdapter,
 ]);
 
 /**
@@ -70,6 +72,7 @@ export const ADAPTER_LOAD_PATHS = Object.freeze([
   'ogads.mjs',
   'rapidoreach.mjs',
   'offery.mjs',
+  'gemiad.mjs',
   'bitlabs.mjs',
   'ayet.mjs',
   'cpx.mjs',
@@ -172,6 +175,11 @@ async function loadAdapterFiles() {
     const adapter = adapterFromModule(mod);
     if (adapter) registerOfferwallAdapter(adapter);
   }
+  try {
+    await registerGemiadWithMicroTaskEngine();
+  } catch {
+    // Engine registry is optional until the Micro Task Engine lands on main.
+  }
   if (OFFERWALL_ADAPTERS.length === 0) {
     console.warn('[offerwall] no adapters registered');
   }
@@ -230,10 +238,11 @@ export async function loadRegisteredOffers(ctx) {
       const offer = normalizeOffer({ ...row, provider: row?.provider || adapter.id }, env);
       if (offer) normalized.push(offer);
     }
-    // Offerwall.GG has a per-offer API. Never substitute the hosted wall iframe.
+    // Offerwall.GG and GemiAd have a per-offer API. Never substitute a hosted wall.
     if (
       normalized.length === 0
       && adapter.id !== 'offerwallgg'
+      && adapter.id !== 'gemiad'
       && typeof adapter.getFallbackTile === 'function'
     ) {
       const tile = await adapter.getFallbackTile({ ...ctx, env });
