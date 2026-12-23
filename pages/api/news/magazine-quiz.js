@@ -111,6 +111,14 @@ export default async function handler(req, res) {
     }
     if (rateLimited(req, res)) return;
 
+    // PREVIEW BRANCH ONLY (never merged): sample board, no database on previews.
+    if (process.env.VERCEL_ENV === 'preview' && !req?._supabase) {
+        const { previewQuizBoard } = await import('../../../src/components/magazine/previewQuizHandsFixture.mjs');
+        const board = previewQuizBoard();
+        if (board && req.method === 'GET') return res.status(200).json(board);
+        if (board) return res.status(401).json({ success: false, error: 'Sign In To Save Your Score.' });
+    }
+
     try {
         const sb = await getSupabase(req);
         const body = req.method === 'POST' && req.body && typeof req.body === 'object' ? req.body : {};

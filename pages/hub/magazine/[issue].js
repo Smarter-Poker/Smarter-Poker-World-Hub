@@ -159,6 +159,16 @@ export async function getServerSideProps({ params, query, res }) {
         },
     };
 
+    // PREVIEW BRANCH ONLY (never merged): no service role on previews.
+    if (process.env.VERCEL_ENV === 'preview') {
+        const { previewIssueProps } = await import('../../../src/components/magazine/previewQuizHandsFixture.mjs');
+        const previewIssue = await previewIssueProps(isLatest ? 'latest' : lowerParam);
+        if (previewIssue) {
+            const maxPage = previewIssue.manifest.pages?.length || 48;
+            return { props: { issue: previewIssue, previewSelector, initialView, initialPage: clampPageNumber(rawQueryPage, maxPage) || 1 } };
+        }
+    }
+
     try {
         const { createClient } = await import('../../../src/lib/supabaseServerClient.js');
         const sb = createClient();

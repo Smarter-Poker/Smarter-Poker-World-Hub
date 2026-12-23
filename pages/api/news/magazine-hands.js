@@ -264,6 +264,13 @@ export default async function handler(req, res) {
         return res.status(405).json({ success: false, error: 'Method Not Allowed.' });
     }
     if (rateLimited(req, res)) return;
+    // PREVIEW BRANCH ONLY (never merged): sample form, nothing is stored on previews.
+    if (process.env.VERCEL_ENV === 'preview' && !req?._supabase) {
+        const { previewHandsForm } = await import('../../../src/components/magazine/previewQuizHandsFixture.mjs');
+        const form = previewHandsForm();
+        if (form && req.method === 'GET') return res.status(200).json(form);
+        if (form) return res.status(200).json({ success: true, submission: null, remainingThisMonth: 1, preview: true });
+    }
     try {
         const sb = await getSupabase(req);
         const isReview =
