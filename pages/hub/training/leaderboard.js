@@ -213,7 +213,7 @@ export default function TrainingLeaderboard({ seed = null }) {
 
           {!isOnline && (
             <p role="status" data-offline-banner="true" className={sd.offline}>
-              Offline Mode Detected: Local Horse Brain Spot Evaluation Remains Active While Verified Leaderboard Sync Waits For Reconnection.
+              Offline Mode Detected: Local GTO Spot Evaluation Remains Active While Verified Leaderboard Sync Waits For Reconnection.
             </p>
           )}
 
