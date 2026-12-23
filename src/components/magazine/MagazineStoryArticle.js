@@ -105,7 +105,8 @@ function RevealAnswer({ children }) {
 function StoryPageSection({ page, story, issueSlug, isFirst, eagerImage }) {
     const picture = pagePicture(page);
     const headline = text(page.headline);
-    const showHeadline = headline && !isContinuation(page, story);
+    // The story's own headline is the page's h1; the first page never repeats it as an h2.
+    const showHeadline = headline && !isContinuation(page, story) && !(isFirst && headline === text(story?.headline));
     const deck = text(page.subheadline);
     const paragraphs = (Array.isArray(page.paragraphs) ? page.paragraphs : []).map(text).filter(Boolean);
     const stats = (Array.isArray(page.stats) ? page.stats : []).slice(0, 6);
