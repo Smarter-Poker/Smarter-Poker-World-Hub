@@ -22,8 +22,15 @@ test('settings can view survey answers', () => {
   assert.match(settings, /SurveyAnswersSettings/);
 });
 
-test('survey reward is server only and catalogued at 500', () => {
+test('survey reward is server only and catalogued at 1000', () => {
   const catalog = read('src/config/diamondRewards.js');
-  assert.match(catalog, /player_profile_survey/);
-  assert.match(catalog, /diamonds: 500/);
+  assert.match(catalog, /player_profile_survey: \{[\s\S]*?diamonds: 1000,[\s\S]*?countsTowardDailyCap: false/);
+});
+
+test('survey award stays outside the offerwall daily cap', () => {
+  const complete = read('pages/api/player-survey/complete.js');
+  const server = read('src/lib/playerSurvey/server.mjs');
+  assert.match(server, /award_diamonds_v2|awardSurveyDiamonds|safeAward/);
+  assert.doesNotMatch(complete, /fn_offerwall_settle|OFFERWALL_DAILY_DIAMOND_CAP/);
+  assert.doesNotMatch(server, /fn_offerwall_settle|OFFERWALL_DAILY_DIAMOND_CAP/);
 });

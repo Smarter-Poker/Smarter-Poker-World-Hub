@@ -662,8 +662,8 @@ export const REWARDS = {
   player_profile_survey: {
     key: 'player_profile_survey',
     label: 'Smarter.poker Player Survey',
-    description: 'Complete the first-party player survey. Paid once, ever, after a server quality check. Diamonds have no cash value.',
-    diamonds: 500,
+    description: 'Complete the first-party player survey. Paid once, ever, after a server quality check. Exempt from the daily Diamond cap and the offerwall daily cap. Diamonds have no cash value.',
+    diamonds: 1000,
     maxPerDay: 1,
     category: 'profile',
     countsTowardDailyCap: false,

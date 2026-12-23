@@ -166,7 +166,7 @@ export default function PlayerSurveyApp() {
             We ask about demographics, devices, interests, spending ranges, and your poker play. We do not ask for Social Security numbers, government ID, bank or card numbers, exact income, health, biometrics, sexual orientation, religion, political party, or criminal history.
           </p>
           <p style={{ color: '#bdd0e2', margin: 0 }}>
-            Completing a quality response pays 500 Diamonds once. Diamonds are play money with no cash value. You can view and edit your answers later in Settings.
+            Completing a quality response pays 1,000 Diamonds once. Diamonds are play money with no cash value. You can view and edit your answers later in Settings.
           </p>
           <p style={{ margin: 0 }}>
             <a href="/privacy" style={{ color: '#86daff' }}>Read The Privacy Policy</a>
@@ -197,7 +197,7 @@ export default function PlayerSurveyApp() {
       <main style={wrap} data-survey-screen="complete">
         <section style={card}>
           <h1 style={{ margin: 0 }}>Survey Complete</h1>
-          <p>{result?.alreadyPaid ? 'Your 500 Diamonds were already credited.' : (result?.message || 'Thank you.')}</p>
+          <p>{result?.alreadyPaid ? 'Your 1,000 Diamonds were already credited.' : (result?.message || 'Thank you.')}</p>
           {!phoneVerified && (
             <a href="/hub/verify-phone?choice=phone&from=player-survey" style={{ ...btn, textDecoration: 'none', display: 'inline-block' }}>
               Verify Your Phone Now For Another 500 Diamonds

@@ -180,6 +180,6 @@ test('featured survey offer is a first-party adapter row the feed can adopt', as
   const rows = await smarterpoker.fetchOffers({ userId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' });
   const offer = normalizeOffer(rows[0], {});
   assert.equal(offer.provider, 'smarterpoker');
-  assert.equal(offer.payoutDiamonds, 500);
+  assert.equal(offer.payoutDiamonds, 1000);
   assert.equal(featuredSurveyOffer({ completed: true }), null);
 });

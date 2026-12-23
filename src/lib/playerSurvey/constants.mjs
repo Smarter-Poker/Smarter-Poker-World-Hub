@@ -2,7 +2,7 @@
 
 export const SURVEY_VERSION = 1;
 export const SURVEY_REWARD_KEY = 'player_profile_survey';
-export const SURVEY_REWARD_DIAMONDS = 500;
+export const SURVEY_REWARD_DIAMONDS = 1000;
 export const SURVEY_PATH = '/hub/player-survey';
 export const SURVEY_FEATURED_ID = 'player-survey';
 export const SURVEY_PROVIDER = 'smarterpoker';

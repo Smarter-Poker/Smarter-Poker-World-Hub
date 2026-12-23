@@ -149,7 +149,7 @@ export default async function handler(req, res) {
       phoneVerified: profile?.phone_verified === true,
       emailVerified: profile?.email_verified === true,
       inviteCode: profile?.referral_code || profile?.player_number || null,
-      message: paid ? 'Survey complete. 500 Diamonds credited.' : 'Survey saved.',
+      message: paid ? 'Survey complete. 1,000 Diamonds credited.' : 'Survey saved.',
     });
   } catch (error) {
     console.warn('[player-survey/complete]', error?.message || error);
