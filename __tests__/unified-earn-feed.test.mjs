@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   FEED_PATH,
@@ -18,6 +18,12 @@ import {
 } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 import {
   FEATURED_SURVEY_SLUG,
+  KINGS_CLUB_ART_SLUG,
+  QUICK_TASK_ART_SLUG,
+  QUICK_SURVEY_ART_SLUG,
+  MOBILE_GAME_INSTALL_ART_SLUG,
+  EMAIL_VERIFY_ART_SLUG,
+  MICRO_TASK_ART,
   artCategoryForOffer,
   microTaskArtSlug,
   microTaskArtSrc,
@@ -332,6 +338,76 @@ test('hero art maps by category with a stable hash pick', () => {
   const second = microTaskArtSlug({ id: 'ogads:video-9', category: 'videos', title: 'Watch' });
   assert.equal(first, second);
   assert.match(microTaskArtSrc({ id: 'ogads:video-9', category: 'videos' }), /^\/images\/micro-tasks\/.+\.webp$/);
+});
+
+test('batch 2 and batch 3 art stay in the category pools and preference rules', () => {
+  for (const slug of [
+    'survey-holo-clipboard-checkmarks',
+    'survey-tablet-charts-diamonds',
+    'survey-quick-stopwatch-chips',
+    'survey-opinion-chest-speech-bubbles',
+    'signup-id-badge-avatar',
+    'email-verify-envelope-burst',
+    'app-install-phone-download-arrow',
+    'app-install-phone-arcade-coins',
+    'quiz-question-mark-chips-cards',
+    'daily-flame-crystal-calendar',
+    'kings-club-crown-cushion-chip-wall',
+    'quick-task-lightning-chip-burst',
+  ]) {
+    assert.equal(existsSync(join(ROOT, 'public/images/micro-tasks', `${slug}.webp`)), true, slug);
+    assert.equal(existsSync(join(ROOT, 'public/images/micro-tasks', `${slug}@600.webp`)), true, `${slug}@600`);
+  }
+  assert.ok(MICRO_TASK_ART.survey.includes('survey-holo-clipboard-checkmarks'));
+  assert.ok(MICRO_TASK_ART.signup.includes('signup-id-badge-avatar'));
+  assert.ok(MICRO_TASK_ART.quiz.includes('quiz-question-mark-chips-cards'));
+  assert.ok(MICRO_TASK_ART.daily.includes('daily-flame-crystal-calendar'));
+  assert.equal(artCategoryForOffer({ title: 'Verify Your Email', category: 'other' }), 'email-verify');
+  assert.equal(microTaskArtSlug({ title: 'Confirm Your Email', category: 'other' }), EMAIL_VERIFY_ART_SLUG);
+  assert.equal(microTaskArtSlug({
+    id: 'survey-quick',
+    category: 'surveys',
+    title: 'Short Survey',
+    estimatedMinutes: 3,
+  }), QUICK_SURVEY_ART_SLUG);
+  assert.equal(microTaskArtSlug({
+    id: 'install-game',
+    category: 'app-installs',
+    title: 'Install The Arcade Game',
+    devices: ['ios'],
+  }), MOBILE_GAME_INSTALL_ART_SLUG);
+  assert.equal(microTaskArtSlug({
+    id: 'kings-1',
+    title: 'Join A Club',
+    category: 'other',
+  }), KINGS_CLUB_ART_SLUG);
+  assert.equal(microTaskArtSlug({
+    id: 'promo-1',
+    title: 'Kings Club Promo',
+    category: 'other',
+  }), KINGS_CLUB_ART_SLUG);
+  assert.equal(microTaskArtSlug({
+    id: 'flash-1',
+    title: 'Tap Once',
+    category: 'other',
+    estimatedMinutes: 0.5,
+  }), QUICK_TASK_ART_SLUG);
+  assert.equal(microTaskArtSlug({
+    id: 'flash-2',
+    title: 'Finish In 30 Seconds',
+    category: 'videos',
+  }), QUICK_TASK_ART_SLUG);
+  assert.equal(artCategoryForOffer({
+    id: 'unknown-1',
+    title: 'Mystery Offer',
+    category: 'unmapped-lane',
+  }), 'generic');
+  const genericSlug = microTaskArtSlug({
+    id: 'unknown-1',
+    title: 'Mystery Offer',
+    category: 'unmapped-lane',
+  });
+  assert.ok(MICRO_TASK_ART.generic.includes(genericSlug));
 });
 
 test('completed one-time offers stay hidden and discovery filters apply', () => {
