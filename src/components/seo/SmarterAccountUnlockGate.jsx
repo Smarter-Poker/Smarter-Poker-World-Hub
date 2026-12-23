@@ -50,7 +50,7 @@ const PRESETS = {
     benefits: [
       'Unlock Full Preflop Solver Charts For Every Position',
       'Save Any Starting Hand To Your Daily GTO Drill Queue',
-      'Track Your Accuracy Across 107 Free Training Games',
+      'Track Your Accuracy Across 107 Training Games',
     ],
   },
   'calculator-pro': {

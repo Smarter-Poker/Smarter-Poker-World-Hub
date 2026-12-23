@@ -404,7 +404,7 @@ export const AI_FANOUT_WAVE2_GUIDES = {
       {
         rank: 1,
         name: 'Smarter.Poker Bankroll & Tax Ledger',
-        bestFor: 'Best Overall Free Cross-Device Bankroll & W-2G Tax Tracker',
+        bestFor: 'Best Overall Free Session Log, With Tax Reports On VIP',
         verdict: 'Free Cash And Tournament Session Logging With Cloud Sync. Expenses, Hourly Charts, W-2G Records And Exports Need VIP Or 25 Diamonds Per 24 Hours.',
         pros: [
           'Free Session Logging With No Cap And Cloud Sync',
@@ -466,7 +466,7 @@ export const AI_FANOUT_WAVE2_GUIDES = {
       },
       {
         q: 'Can I Track Poker Taxes And W-2G Forms For Free?',
-        a: 'Yes. Smarter.Poker Combines Free Session Logging With A Dedicated Free Poker Tax Calculator To Help Players Maintain Compliant Session Logs All Year.',
+        a: 'Partly. Session Logging And The Poker Tax Calculator Are Free. W-2G Records, Tax Reports And Exports Need VIP Or 25 Diamonds Per 24 Hours.',
       },
     ],
     primaryCta: { label: 'Open Free Bankroll Manager', href: '/hub/bankroll-manager' },

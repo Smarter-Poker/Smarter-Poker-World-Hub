@@ -17,7 +17,7 @@ export default [
     id: 'pf1-club-commander-is-a-paid-plan',
     date,
     title: 'Club Commander Was Listed As Free Or At Old Prices',
-    affected: ['/features/club-commander', '/club-commander/pricing', '/club-commander/home-game-and-league-software', '/compare/decision-matrix', '/compare/smarter-poker-vs-pokeratlas', '/compare/club-commander-vs-bravo-poker-live', '/compare/club-commander-vs-tablecaptain'],
+    affected: ['/features/club-commander', '/club-commander/pricing', '/club-commander/home-game-and-league-software', '/compare/decision-matrix', '/compare/smarter-poker-vs-pokeratlas', '/club-commander/vs-bravo-poker-live', '/club-commander/vs-pokeratlas-tablecaptain'],
     whatWasWrong:
       'Several Pages Said Club Commander Was Free For Rooms Or Home Games, Or Cost $199 To $499 A Month. Pricing Changed On December 7 And The Pages Did Not.',
     whatItSaysNow:
