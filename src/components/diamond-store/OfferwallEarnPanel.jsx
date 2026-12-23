@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getAuthUser, getFreshAccessToken } from '../../lib/authUtils';
 import { offerwallOutboundPath } from '../../../lib/offerwall/allowedExternal';
+import { SCREENOUT_DISCLOSURE } from '../../lib/offerwall/screenout.mjs';
 
 const panelStyle = {
   display: 'grid',
@@ -106,7 +107,13 @@ export default function OfferwallEarnPanel() {
         const walls = (Array.isArray(payload.walls) ? payload.walls : []).filter((wall) => (
           wall && typeof wall.id === 'string' && wall.id
         ));
-        setState({ status: 'ready', walls, dailyCap: payload.dailyCap || 0, error: '' });
+        setState({
+          status: 'ready',
+          walls,
+          dailyCap: payload.dailyCap || 0,
+          disclosure: payload.disclosure || SCREENOUT_DISCLOSURE,
+          error: '',
+        });
         setActiveId(walls[0]?.id || '');
       } catch (error) {
         if (!cancelled) {
@@ -177,6 +184,7 @@ export default function OfferwallEarnPanel() {
         To Your Account. Diamonds Are Play Money With No Cash Value. Offerwall Earnings Are Limited To{' '}
         {state.dailyCap} Diamonds Per Day.
       </p>
+      <p style={{ color: '#bdd0e2', margin: 0 }}>{state.disclosure || SCREENOUT_DISCLOSURE}</p>
       <div style={cardRowStyle} role="tablist" aria-label="Offer Wall Providers">
         {state.walls.map((wall) => (
           <button
@@ -259,6 +267,9 @@ export default function OfferwallEarnPanel() {
                 <span>
                   <strong style={{ display: 'block', color: '#f4f8ff' }}>{offer.name}</strong>
                   <span style={{ display: 'block', color: '#bdd0e2', marginTop: 4 }}>{offer.description}</span>
+                  <span style={{ display: 'block', color: '#bdd0e2', marginTop: 4 }}>
+                    {offer.disclosure || SCREENOUT_DISCLOSURE}
+                  </span>
                 </span>
                 <span style={{ color: '#86daff', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                   {offer.diamonds} Diamonds
@@ -270,15 +281,18 @@ export default function OfferwallEarnPanel() {
       ) : frameFailed || !active.wallUrl ? (
         <p style={{ color: '#ff8a93', margin: 0 }}>{active.name} Could Not Be Opened.</p>
       ) : (
-        <iframe
-          title={`${active.name} Offer Wall`}
-          src={active.wallUrl}
-          style={{ width: '100%', minHeight: 720, border: 0, background: '#06101f' }}
-          allow="clipboard-write"
-          sandbox="allow-scripts allow-forms allow-same-origin"
-          referrerPolicy="no-referrer"
-          onError={() => setFrameFailed(true)}
-        />
+        <>
+          <p style={{ color: '#bdd0e2', margin: 0 }}>{active.disclosure || SCREENOUT_DISCLOSURE}</p>
+          <iframe
+            title={`${active.name} Offer Wall`}
+            src={active.wallUrl}
+            style={{ width: '100%', minHeight: 720, border: 0, background: '#06101f' }}
+            allow="clipboard-write"
+            sandbox="allow-scripts allow-forms allow-same-origin"
+            referrerPolicy="no-referrer"
+            onError={() => setFrameFailed(true)}
+          />
+        </>
       )}
     </div>
   );
