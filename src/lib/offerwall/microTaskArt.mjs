@@ -13,18 +13,47 @@ export const QUICK_SURVEY_ART_SLUG = 'survey-quick-stopwatch-chips';
 export const MOBILE_GAME_INSTALL_ART_SLUG = 'app-install-phone-arcade-coins';
 export const EMAIL_VERIFY_ART_SLUG = 'email-verify-envelope-burst';
 
+export const QUICK_SURVEY_ART = Object.freeze([
+  QUICK_SURVEY_ART_SLUG,
+  'survey-quick-stopwatch-v2',
+  'survey-quick-stopwatch-v4',
+  'survey-quick-stopwatch-v6',
+  'survey-quick-stopwatch-v8',
+  'survey-quick-stopwatch-v10',
+  'survey-quick-stopwatch-v12',
+]);
+
 export const MICRO_TASK_ART = Object.freeze({
   survey: Object.freeze([
     'survey-clipboard-checkmarks',
     'survey-holo-clipboard-checkmarks',
+    'survey-holo-clipboard-v2',
+    'survey-holo-clipboard-v4',
+    'survey-holo-clipboard-v6',
+    'survey-holo-clipboard-v8',
+    'survey-holo-clipboard-v10',
     'survey-tablet-charts-diamonds',
+    'survey-tablet-charts-v2',
+    'survey-tablet-charts-v4',
+    'survey-tablet-charts-v6',
+    'survey-tablet-charts-v8',
+    'survey-tablet-charts-v10',
+    'survey-tablet-charts-v12',
     'survey-quick-stopwatch-chips',
+    'survey-quick-stopwatch-v2',
+    'survey-quick-stopwatch-v4',
+    'survey-quick-stopwatch-v6',
+    'survey-quick-stopwatch-v8',
+    'survey-quick-stopwatch-v10',
+    'survey-quick-stopwatch-v12',
     'survey-opinion-chest-speech-bubbles',
   ]),
   'app-install': Object.freeze([
     'download-arrow-cube-chips',
     'phone-diamond-chip-burst',
     'app-install-phone-download-arrow',
+    'app-install-phone-download-v2',
+    'app-install-phone-download-v4',
     'app-install-phone-arcade-coins',
   ]),
   video: Object.freeze([
@@ -205,7 +234,9 @@ export function microTaskArtSlug(offer) {
   if (category === 'email-verify') return EMAIL_VERIFY_ART_SLUG;
   if (category === 'survey') {
     const minutes = claimedMinutesOf(offer);
-    if (minutes > 0 && minutes < 5) return QUICK_SURVEY_ART_SLUG;
+    if (minutes > 0 && minutes < 5) {
+      return hashPick(offer?.id || offer?.title || category, QUICK_SURVEY_ART);
+    }
   }
   if (category === 'app-install' && isMobileGameInstall(offer)) {
     return MOBILE_GAME_INSTALL_ART_SLUG;

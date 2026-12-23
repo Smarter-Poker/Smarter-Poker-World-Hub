@@ -20,7 +20,7 @@ import {
   FEATURED_SURVEY_SLUG,
   KINGS_CLUB_ART_SLUG,
   QUICK_TASK_ART_SLUG,
-  QUICK_SURVEY_ART_SLUG,
+  QUICK_SURVEY_ART,
   MOBILE_GAME_INSTALL_ART_SLUG,
   EMAIL_VERIFY_ART_SLUG,
   MICRO_TASK_ART,
@@ -364,12 +364,19 @@ test('batch 2 and batch 3 art stay in the category pools and preference rules', 
   assert.ok(MICRO_TASK_ART.daily.includes('daily-flame-crystal-calendar'));
   assert.equal(artCategoryForOffer({ title: 'Verify Your Email', category: 'other' }), 'email-verify');
   assert.equal(microTaskArtSlug({ title: 'Confirm Your Email', category: 'other' }), EMAIL_VERIFY_ART_SLUG);
-  assert.equal(microTaskArtSlug({
+  const quickSurveySlug = microTaskArtSlug({
     id: 'survey-quick',
     category: 'surveys',
     title: 'Short Survey',
     estimatedMinutes: 3,
-  }), QUICK_SURVEY_ART_SLUG);
+  });
+  assert.ok(QUICK_SURVEY_ART.includes(quickSurveySlug));
+  assert.equal(quickSurveySlug, microTaskArtSlug({
+    id: 'survey-quick',
+    category: 'surveys',
+    title: 'Short Survey',
+    estimatedMinutes: 3,
+  }));
   assert.equal(microTaskArtSlug({
     id: 'install-game',
     category: 'app-installs',
@@ -408,6 +415,56 @@ test('batch 2 and batch 3 art stay in the category pools and preference rules', 
     category: 'unmapped-lane',
   });
   assert.ok(MICRO_TASK_ART.generic.includes(genericSlug));
+});
+
+test('batch 4 survey art spreads across the larger hash pool', () => {
+  const batch4 = [
+    'survey-holo-clipboard-v2',
+    'survey-holo-clipboard-v4',
+    'survey-holo-clipboard-v6',
+    'survey-holo-clipboard-v8',
+    'survey-holo-clipboard-v10',
+    'survey-tablet-charts-v2',
+    'survey-tablet-charts-v4',
+    'survey-tablet-charts-v6',
+    'survey-tablet-charts-v8',
+    'survey-tablet-charts-v10',
+    'survey-tablet-charts-v12',
+    'survey-quick-stopwatch-v2',
+    'survey-quick-stopwatch-v4',
+    'survey-quick-stopwatch-v6',
+    'survey-quick-stopwatch-v8',
+    'survey-quick-stopwatch-v10',
+    'survey-quick-stopwatch-v12',
+    'app-install-phone-download-v2',
+    'app-install-phone-download-v4',
+  ];
+  for (const slug of batch4) {
+    assert.equal(existsSync(join(ROOT, 'public/images/micro-tasks', `${slug}.webp`)), true, slug);
+    assert.equal(existsSync(join(ROOT, 'public/images/micro-tasks', `${slug}@600.webp`)), true, `${slug}@600`);
+  }
+  assert.equal(MICRO_TASK_ART.survey.length >= 19, true);
+  for (const slug of batch4.filter((name) => name.startsWith('survey-'))) {
+    assert.ok(MICRO_TASK_ART.survey.includes(slug), slug);
+  }
+  assert.ok(MICRO_TASK_ART['app-install'].includes('app-install-phone-download-v2'));
+  assert.ok(MICRO_TASK_ART['app-install'].includes('app-install-phone-download-v4'));
+  const seen = new Set();
+  let neighborRepeats = 0;
+  let previous = '';
+  for (let i = 0; i < 40; i += 1) {
+    const slug = microTaskArtSlug({
+      id: `survey-spread-${i}`,
+      category: 'surveys',
+      title: `Long Survey ${i}`,
+      estimatedMinutes: 12,
+    });
+    seen.add(slug);
+    if (previous && previous === slug) neighborRepeats += 1;
+    previous = slug;
+  }
+  assert.equal(seen.size >= 12, true);
+  assert.equal(neighborRepeats <= 4, true);
 });
 
 test('completed one-time offers stay hidden and discovery filters apply', () => {
