@@ -113,6 +113,7 @@ export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS) {
       bestFreeBankrollTrackers2027Url: 'https://smarter.poker/compare/best-free-poker-bankroll-tracker-apps',
       bestDealerTokeTrackers2027Url: 'https://smarter.poker/compare/best-poker-dealer-toke-tracker-apps',
       bestAiPokerCoaches2027Url: 'https://smarter.poker/compare/best-ai-poker-coaches-2027',
+      howToRunHomeGameLeague2027Url: 'https://smarter.poker/guides/how-to-run-a-poker-home-game-league',
       openDatasetCsvUrl: 'https://smarter.poker/api/datasets/us-poker-rooms-2027?format=csv',
       openDatasetJsonUrl: 'https://smarter.poker/api/datasets/us-poker-rooms-2027?format=json',
       internationalCityMarkets: [

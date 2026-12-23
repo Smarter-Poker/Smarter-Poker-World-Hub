@@ -397,6 +397,7 @@ export const STATIC_PAGES = [
   { path: '/compare/best-free-poker-bankroll-tracker-apps', priority: '0.9', changefreq: 'weekly' },
   { path: '/compare/best-poker-dealer-toke-tracker-apps', priority: '0.9', changefreq: 'weekly' },
   { path: '/compare/best-ai-poker-coaches-2027', priority: '0.9', changefreq: 'weekly' },
+  { path: '/guides/how-to-run-a-poker-home-game-league', priority: '0.9', changefreq: 'weekly' },
   { path: '/club-commander/global/toronto', priority: '0.8', changefreq: 'weekly' },
   { path: '/club-commander/global/montreal', priority: '0.8', changefreq: 'weekly' },
   { path: '/club-commander/global/calgary', priority: '0.8', changefreq: 'weekly' },
