@@ -35,6 +35,7 @@ import {
     isDisputeFavorableClosure,
     isPaidStripeCheckoutAlreadySettled,
     isPlatformFreezeVipDeferral,
+    isVipInvoiceAlreadyCompensated,
     isVipInvoiceAlreadySettled,
     PAID_CHECKOUT_UNCONFIRMED_ALERT,
     reconcileWonVipPromoDispute,
@@ -383,7 +384,7 @@ export default async function handler(req, res) {
               }
 
               case 'customer.subscription.deleted':
-                  await handleStripeSubscriptionEvent(event.data.object, { deletedEvent: true });
+                  await handleStripeSubscriptionEvent(event.data.object, { deletedEvent: true, eventId: event.id });
                   break;
 
               case 'invoice.payment_succeeded': {
@@ -433,7 +434,7 @@ export default async function handler(req, res) {
                   break;
 
               case 'charge.refunded':
-                  await handleRefund(event.data.object);
+                  await handleRefund(event.data.object, event.id);
                   break;
 
               // D10. A dispute is not a refund and was handled by nothing: a
@@ -545,6 +546,17 @@ async function alertPaidVipFailure(event, stage, verifiedPayment = null) {
         }
         return;
     }
+    if (invoiceId && typeof isVipInvoiceAlreadyCompensated === 'function'
+        && await isVipInvoiceAlreadyCompensated(stripe, invoiceId)) {
+        if (typeof resolvePaidVipWebhookAlerts === 'function') {
+            await resolvePaidVipWebhookAlerts({
+                invoiceId,
+                eventId: event.id,
+                resolution: 'compensated',
+            });
+        }
+        return;
+    }
     const source = 'worldhub.stripe-webhook';
     const alertname = 'StripeVipPaymentUnconfirmed';
     try {
@@ -552,7 +564,7 @@ async function alertPaidVipFailure(event, stage, verifiedPayment = null) {
             source, alertname, severity: 'critical', status: 'firing',
             event_key: alertEventKey({ source, alertname, payment: invoiceId || event.id }),
             payload: {
-                summary: 'VIP payment received. Verify the membership and both reward receipts before taking action.',
+                summary: 'VIP payment webhook retry pending automatic membership and reward settlement.',
                 event_id: event.id, invoice_id: invoiceId, amount_cents: cents, stage,
             },
         }]);
@@ -862,6 +874,7 @@ async function handleCheckoutCompleted(session, eventId = null) {
             const subOutcome = await handleStripeSubscriptionEvent(subscription, {
                 checkoutSession: session,
                 authoritative: true,
+                eventId,
             });
             const initial = subOutcome?.verifiedInvoice;
             if (initial?.billing_reason === 'subscription_create'
@@ -1395,6 +1408,7 @@ async function cancelDeniedVipSubscription(subscriptionId) {
 
 async function compensateDeniedVipSubscription(subscription, paymentContext, {
     denialReason = null,
+    eventId = null,
 } = {}) {
     // Refund first. If the process dies after a successful refund, the next
     // authoritative retrieval still sees a blocking subscription and retries
@@ -1408,9 +1422,16 @@ async function compensateDeniedVipSubscription(subscription, paymentContext, {
     if (denialReason === 'vip_intro_card_reused' && exactPaymentContext.checkoutSession?.metadata?.checkout_intent_hash) {
         await releaseRefundedIntro(getSupabase(), exactPaymentContext.checkoutSession);
     }
+    if (typeof resolvePaidVipWebhookAlerts === 'function') {
+        await resolvePaidVipWebhookAlerts({
+            invoiceId: stripeObjectId(exactPaymentContext?.invoice) || stripeObjectId(subscription?.latest_invoice),
+            eventId,
+            resolution: 'compensated',
+        });
+    }
 }
 
-async function compensateVipReactivationConflict(subscription, triggerInvoice) {
+async function compensateVipReactivationConflict(subscription, triggerInvoice, eventId = null) {
     if (!triggerInvoice) {
         throw new Error(
             'VIP subscription reactivation conflicts with another entitlement; awaiting exact paid invoice'
@@ -1436,6 +1457,13 @@ async function compensateVipReactivationConflict(subscription, triggerInvoice) {
     // of hiding an additional unrefunded charge behind a terminal status.
     await retrieveCurrentPaymentContext();
     await cancelDeniedVipSubscription(subscription.id);
+    if (typeof resolvePaidVipWebhookAlerts === 'function') {
+        await resolvePaidVipWebhookAlerts({
+            invoiceId: stripeObjectId(triggerInvoice),
+            eventId,
+            resolution: 'compensated',
+        });
+    }
 }
 
 async function handleStripeSubscriptionEvent(subscriptionReference, {
@@ -1443,6 +1471,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     triggerInvoice = null,
     authoritative = false,
     reconciliationDepth = 0,
+    eventId = null,
 } = {}) {
     const subscriptionId = stripeObjectId(subscriptionReference);
     if (!subscriptionId) throw new Error('Stripe subscription event has no subscription id');
@@ -1668,6 +1697,21 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
 
     if (!existingSubscription && VIP_FIRST_SEEN_TERMINAL_STATUSES.has(status)) {
         if (!hasAdmittingClaim) {
+            const terminalInvoiceId = stripeObjectId(triggerInvoice)
+                || stripeObjectId(checkoutSession?.invoice)
+                || stripeObjectId(subscription.latest_invoice);
+            if (status === 'canceled'
+                && terminalInvoiceId
+                && typeof isVipInvoiceAlreadyCompensated === 'function'
+                && await isVipInvoiceAlreadyCompensated(stripe, terminalInvoiceId)) {
+                if (typeof resolvePaidVipWebhookAlerts === 'function') {
+                    await resolvePaidVipWebhookAlerts({
+                        invoiceId: terminalInvoiceId,
+                        eventId,
+                        resolution: 'compensated',
+                    });
+                }
+            }
             console.info(`[stripe-webhook] first-seen terminal VIP subscription ${subscriptionId} ignored`);
             return;
         }
@@ -1752,6 +1796,13 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
                             && checkoutSession?.metadata?.checkout_intent_hash) {
                             await releaseRefundedIntro(getSupabase(), checkoutSession);
                         }
+                        if (typeof resolvePaidVipWebhookAlerts === 'function') {
+                            await resolvePaidVipWebhookAlerts({
+                                invoiceId: paid.id,
+                                eventId,
+                                resolution: 'compensated',
+                            });
+                        }
                     }
                     return;
                 }
@@ -1795,6 +1846,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
             );
             await compensateDeniedVipSubscription(subscription, paymentContext, {
                 denialReason: discounted.reason,
+                eventId,
             });
             return;
         }
@@ -1823,7 +1875,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
         // can encounter an unrelated claim; refunding its historical initial
         // invoice would be destructive, so that case is quarantined instead.
         if (!existingSubscription && VIP_COMPENSATED_ADMISSION_DENIALS.has(denialState)) {
-            await compensateDeniedVipSubscription(subscription, paymentContext);
+            await compensateDeniedVipSubscription(subscription, paymentContext, { eventId });
             return;
         }
         throw new Error(`Stripe VIP subscription admission failed: ${denialState}`);
@@ -1896,6 +1948,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
             triggerInvoice,
             authoritative: true,
             reconciliationDepth: reconciliationDepth + 1,
+            eventId,
         });
     }
 
@@ -2460,7 +2513,7 @@ async function applyDiamondRefund(purchaseId, chargeAmount, cumulativeRefund) {
     return result;
 }
 
-async function handleRefund(charge) {
+async function handleRefund(charge, eventId = null) {
     if (await reverseVipGift(getSupabase(), stripe, charge, 'charge.refunded')) return;
     const { payment_intent, amount_refunded } = charge;
     const chargeAmount = Number(charge.amount);
@@ -2574,8 +2627,37 @@ async function handleRefund(charge) {
                     const verified = await compensatedIntro(stripe, compensation.metadata.stripe_subscription_id, charge.id);
                     if (verified) {
                         if (verified.reason === 'card_reused') await releaseRefundedIntro(getSupabase(), verified.session);
+                        if (typeof resolvePaidVipWebhookAlerts === 'function') {
+                            await resolvePaidVipWebhookAlerts({
+                                invoiceId: compensation.metadata?.stripe_invoice_id || stripeObjectId(charge.invoice),
+                                eventId,
+                                resolution: 'compensated',
+                            });
+                        }
                         return;
                     }
+                }
+            }
+            if (charge.id && cumulativeRefund === chargeAmount && charge.currency === 'usd'
+                && typeof isVipInvoiceAlreadyCompensated === 'function') {
+                const refunds = await stripe.refunds.list({ charge: charge.id, limit: 100 });
+                const compensation = refunds?.has_more === false
+                    ? refunds.data?.find((refund) =>
+                        refund?.status === 'succeeded'
+                        && Number(refund.amount) === chargeAmount
+                        && typeof refund.metadata?.stripe_invoice_id === 'string'
+                        && ['vip_acquisition_overlap', 'vip_reactivation_overlap', ...Object.values(VIP_DISCOUNTED_ADMISSION_DENIALS)]
+                            .includes(refund.metadata?.smarter_poker_reason))
+                    : null;
+                if (compensation && await isVipInvoiceAlreadyCompensated(stripe, compensation.metadata.stripe_invoice_id)) {
+                    if (typeof resolvePaidVipWebhookAlerts === 'function') {
+                        await resolvePaidVipWebhookAlerts({
+                            invoiceId: compensation.metadata.stripe_invoice_id,
+                            eventId,
+                            resolution: 'compensated',
+                        });
+                    }
+                    return;
                 }
             }
             throw new Error('Stripe refund could not be correlated to a commerce record');
@@ -3089,6 +3171,9 @@ export async function confirmVerifiedVipCheckoutSession({
     if (existingSubRes.data?.status === 'active'
         && existingClaimRes.data?.state !== 'admitting'
         && (!invoiceId || await isVipInvoiceAlreadySettled(getSupabase(), invoiceId))) {
+        if (invoiceId && typeof resolvePaidVipWebhookAlerts === 'function') {
+            await resolvePaidVipWebhookAlerts({ invoiceId });
+        }
         const awardRes = invoiceId
             ? await getSupabase()
                 .from('vip_signup_promo_awards')
