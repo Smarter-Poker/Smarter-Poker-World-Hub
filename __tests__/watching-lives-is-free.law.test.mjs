@@ -161,9 +161,17 @@ async function loadLivesAccess() {
     return import(pathToFileURL(path.join(dir, 'livesAccess.mjs')).href);
 }
 
-function fakeDb({ profile, profileError = null, passes = {} }) {
+/** A database that answers the one entitlement question and the single-feature pass read. */
+function fakeDb({ state = 'none', endsAt = null, stateError = null, passes = {}, passError = null }) {
+    const asked = [];
     return {
+        asked,
+        async rpc(fn, args) {
+            asked.push(`${fn}:${args.p_user_id}`);
+            return { data: stateError ? null : state && { state, ends_at: endsAt }, error: stateError };
+        },
         from(table) {
+            assert.equal(table, 'premium_feature_access', 'the gate reads no other table');
             const filters = {};
             const api = {
                 select() { return api; },
@@ -172,7 +180,8 @@ function fakeDb({ profile, profileError = null, passes = {} }) {
                 order() { return api; },
                 limit() { return api; },
                 async maybeSingle() {
-                    if (table === 'profiles') return { data: profile, error: profileError };
+                    asked.push(`pass:${filters.feature_key}`);
+                    if (passError) return { data: null, error: passError };
                     const expires_at = passes[filters.feature_key];
                     return { data: expires_at ? { expires_at } : null, error: null };
                 },
@@ -196,22 +205,22 @@ test('refuseWithoutLivesAccess: VIP and passes go through, everyone else is told
     console.warn = () => {};
     try {
         let res = fakeRes();
-        assert.equal(await lives.refuseWithoutLivesAccess(res, fakeDb({ profile: { is_vip: true, vip_expires_at: future } }), 'u', 'broadcast'), false);
+        assert.equal(await lives.refuseWithoutLivesAccess(res, fakeDb({ state: 'vip', endsAt: future }), 'u', 'broadcast'), false);
         assert.equal(res.statusCode, null, 'a VIP is not refused');
 
         res = fakeRes();
-        assert.equal(await lives.refuseWithoutLivesAccess(res, fakeDb({ profile: { is_vip: false }, passes: { lives: future } }), 'u', 'chat'), false);
+        assert.equal(await lives.refuseWithoutLivesAccess(res, fakeDb({ passes: { lives: future } }), 'u', 'chat'), false);
         res = fakeRes();
-        assert.equal(await lives.refuseWithoutLivesAccess(res, fakeDb({ profile: { is_vip: false }, passes: { daily_unlock_all: future } }), 'u', 'chat'), false);
+        assert.equal(await lives.refuseWithoutLivesAccess(res, fakeDb({ state: 'pass', endsAt: future }), 'u', 'chat'), false);
 
         res = fakeRes();
-        assert.equal(await lives.refuseWithoutLivesAccess(res, fakeDb({ profile: { is_vip: false } }), 'u', 'chat'), true);
+        assert.equal(await lives.refuseWithoutLivesAccess(res, fakeDb({}), 'u', 'chat'), true);
         assert.equal(res.statusCode, 403);
         assert.equal(res.body.code, lives.LIVES_ACCESS_REQUIRED);
         assert.match(res.body.error, /Watching Is Always Free/);
 
         res = fakeRes();
-        assert.equal(await lives.refuseWithoutLivesAccess(res, fakeDb({ profile: null, profileError: { message: 'timeout' } }), 'u', 'broadcast'), true);
+        assert.equal(await lives.refuseWithoutLivesAccess(res, fakeDb({ stateError: { message: 'timeout' } }), 'u', 'broadcast'), true);
         assert.equal(res.statusCode, 503, 'a database failure is not a paywall');
         assert.equal(res.body.code, lives.LIVES_ACCESS_UNKNOWN);
     } finally {

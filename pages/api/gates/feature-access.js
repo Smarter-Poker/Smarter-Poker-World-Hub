@@ -13,9 +13,8 @@
  * caller from their session and asks `checkServerFeatureAccess`, the same
  * function the premium API routes use, in the same order:
  *
- *   1. VIP, honouring vip_expires_at
- *   2. an unexpired `daily_unlock_all` pass
- *   3. an unexpired pass for this feature
+ *   1. the one entitlement answer: Lifetime, VIP, the free first week, All-Access
+ *   2. an unexpired pass for this feature
  *
  * Three answers, never two:
  *   200 { status: 'granted' }   the server says yes
@@ -48,6 +47,16 @@ function getSupabase() {
 }
 
 const FEATURE_KEY = /^[a-z][a-z0-9_]{0,63}$/;
+
+/** The balance to show, or null when it could not be read: that is not zero. */
+async function readDiamonds(supabase, userId) {
+    const { data, error } = await supabase.from('profiles').select('diamonds').eq('id', userId).maybeSingle();
+    if (error) {
+        console.warn('[gates/feature-access] balance read failed:', error.message);
+        return null;
+    }
+    return Number(data?.diamonds) || 0;
+}
 
 function unknown(res) {
     res.setHeader('Cache-Control', 'no-store');
@@ -82,16 +91,21 @@ export default async function handler(req, res) {
         const access = await checkServerFeatureAccess(supabase, user.id, featureKey);
         if (isGateUnavailable(access)) return unknown(res);
 
-        const passes = access.hasAccess ? null : await readPassPrices(supabase, featureKey);
+        // The popup's own numbers. Neither decides anything, so neither can turn
+        // an answer into a failure.
+        const [passes, diamonds] = access.hasAccess
+            ? [null, null]
+            : await Promise.all([readPassPrices(supabase, featureKey), readDiamonds(supabase, user.id)]);
 
         res.setHeader('Cache-Control', 'no-store');
         return res.status(200).json({
             status: access.hasAccess ? 'granted' : 'denied',
             hasAccess: access.hasAccess === true,
             isVip: access.isVip === true,
+            isTrial: access.isTrial === true,
             reason: access.reason,
             expiresAt: access.expiresAt || null,
-            diamonds: Number.isFinite(access.diamonds) ? access.diamonds : 0,
+            diamonds: diamonds,
             passes,
         });
     } catch (err) {

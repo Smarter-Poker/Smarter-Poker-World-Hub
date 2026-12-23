@@ -6,7 +6,7 @@
  * one of four states:
  *
  *   loading   the server has not answered yet
- *   granted   the server said yes (VIP, All-Access pass or a feature pass)
+ *   granted   the server said yes (VIP, the free first week, All-Access or a feature pass)
  *   denied    the server said no
  *   unknown   the server could not be reached or could not answer
  *
@@ -44,6 +44,8 @@ const EMPTY = Object.freeze({
     hasAccess: false,
     isVip: false,
     isDailyUnlock: false,
+    isTrial: false,
+    trialEndsAt: null,
     expiresAt: null,
     diamonds: 0,
     passes: null,
@@ -74,6 +76,8 @@ export function gateStateFromServerAnswer(answer) {
         hasAccess: granted,
         isVip: granted && answer.isVip === true,
         isDailyUnlock: granted && answer.isDailyUnlock === true,
+        isTrial: granted && answer.isTrial === true,
+        trialEndsAt: granted && answer.isTrial === true ? answer.trialEndsAt || null : null,
         expiresAt: granted ? answer.expiresAt || null : null,
         diamonds: Number.isFinite(answer.diamonds) ? answer.diamonds : 0,
         // What the passes cost, for the popup. It decides nothing.
