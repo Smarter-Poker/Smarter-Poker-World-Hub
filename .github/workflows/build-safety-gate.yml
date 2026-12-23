@@ -2076,6 +2076,7 @@ jobs:
             __tests__/offerwall-screenout-consolation.test.mjs \
             __tests__/offerwall-allowed-external.test.mjs \
             __tests__/offerwall-adapter-contract.test.mjs \
+            __tests__/offerwall-feed-aggregator.test.mjs \
             __tests__/offerwall-activity-helper.test.mjs \
             __tests__/offerwall-offery-adapter.test.mjs \
             __tests__/every-public-asset-path-resolves.test.mjs \
