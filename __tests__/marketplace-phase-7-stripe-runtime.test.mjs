@@ -99,21 +99,21 @@ test('production webhook settlement accepts only live Stripe events', () => {
 });
 
 test('every Stripe-backed Marketplace mutation and read shares the runtime mode gate', async () => {
-  const [checkout, webhook, readiness, switchVip, cancelVip, checkoutStatus, diamondVip] = await Promise.all([
+  const [checkout, webhook, readiness, switchVip, cancelVip, checkoutStatus] = await Promise.all([
     read('pages/api/store/create-checkout-session.js'),
     read('pages/api/store/webhooks/stripe.js'),
     read('src/lib/store/marketplaceReadiness.js'),
     read('pages/api/store/switch-vip-plan.js'),
     read('pages/api/store/cancel-vip.js'),
     read('pages/api/store/checkout-status.js'),
-    read('pages/api/store/purchase-vip-with-diamonds.js'),
   ]);
   assert.match(checkout, /inspectStripeRuntime\(process\.env/);
   assert.match(checkout, /requireWebhook: isProductionRuntime\(process\.env\)/);
   assert.match(webhook, /inspectStripeRuntime\(process\.env/);
   assert.match(webhook, /stripeEventModeAllowed\(event, process\.env\)/);
   assert.match(readiness, /inspectStripeRuntime\(env/);
-  for (const route of [switchVip, cancelVip, checkoutStatus, diamondVip]) {
+  // purchase-vip-with-diamonds is retired (410, reads nothing) since 2026-12-22.
+  for (const route of [switchVip, cancelVip, checkoutStatus]) {
     assert.match(route, /inspectStripeRuntime\(process\.env/);
   }
 });

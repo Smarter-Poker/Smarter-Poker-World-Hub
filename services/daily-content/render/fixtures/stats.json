@@ -49,13 +49,13 @@
   },
   "footer": {
     "disclosure": [
-      "Boards include Smarter.Poker horses, our AI players.",
+      "Official Arena Tournament Results. Times Are Central.",
       "Chips are play credits with no cash value. 18+."
     ],
-    "provenance": "PRIVATE DRY RUN · SNAPSHOT FIXTURE-STATS · SYNTHETIC"
+    "provenance": "PRIVATE DRY RUN \u00b7 SNAPSHOT FIXTURE-STATS \u00b7 SYNTHETIC"
   },
   "closing": {
-    "eyebrow": "TONIGHT · 7:00 PM CT",
+    "eyebrow": "TONIGHT \u00b7 7:00 PM CT",
     "title": "NIGHTLY 20K",
     "subtitle": "20,000 CHIP GUARANTEE",
     "detail": "NO-LIMIT HOLD'EM",

@@ -118,6 +118,15 @@ test('deployment verifier probes the complete private operations surface and acc
       });
       return res.end(JSON.stringify({ success: false, error: 'Method Not Allowed' }));
     }
+    // Retired 2026-12-22: VIP is bought with money only.
+    if (req.url === '/api/store/purchase-vip-with-diamonds' && req.method === 'POST') {
+      res.writeHead(410, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'private, no-store, max-age=0',
+        Vary: 'Authorization',
+      });
+      return res.end(JSON.stringify({ success: false, code: 'VIP_IS_ONLY_BOUGHT_WITH_MONEY' }));
+    }
     if (req.url === '/api/store/purchase-daily-vip' && req.method === 'POST') {
       res.writeHead(410, {
         'Content-Type': 'application/json',

@@ -22,6 +22,7 @@
  */
 
 import { normalizeKingsClubAdOffer } from './acquisition/kingsClubAdOffers.mjs';
+import { simplifyInviteFigureLines } from './clubInvite.js';
 
 export const KINGS_CLUB_NUMBER = '25450';
 /** The KINGS CLUB host (KingFish), the only inviter who issues tickets by hand. */
@@ -61,9 +62,7 @@ export function resolveClubInvitePromo(referral) {
   // A ticket is promised only where one is delivered: an automatic ad offer,
   // or the host's own link (he issues it by hand).
   const hasTicketPromo = Boolean(adOffer) || isKingsClubHostInvite(referral);
-  const figureLines = Array.isArray(referral?.figureLines)
-    ? referral.figureLines.filter((line) => typeof line === 'string' && line.trim()).slice(0, 3)
-    : [];
+  const figureLines = simplifyInviteFigureLines(referral?.figureLines).slice(0, 3);
 
   let step1Promise;
   let step1Subline;

@@ -544,16 +544,17 @@ test.describe('5. Storefront Routes And Design Contract', () => {
     await expect(page).toHaveURL('/hub/merch-store/hoodie-neural');
   });
 
-  test('VIP selected terms expose current card and Diamond options', async ({ page }) => {
+  test('VIP selected terms expose the card option and no Diamond payment', async ({ page }) => {
+    // VIP is bought with money only (Dan, 2026-12-22).
     await page.goto('/hub/vip-membership', { waitUntil: 'domcontentloaded' });
-    for (const [name, card, diamonds] of [
-      ['Monthly', 'Subscribe With Card: $20/Month', '2,000'],
-      ['Yearly', 'Subscribe With Card: $200/Year', '20,000'],
-      ['Lifetime', 'Buy VIP Lifetime With Card: $500 Once', '50,000'],
+    for (const [name, card] of [
+      ['Monthly', 'Subscribe With Card: $20/Month'],
+      ['Yearly', 'Subscribe With Card: $200/Year'],
+      ['Lifetime', 'Buy VIP Lifetime With Card: $500 Once'],
     ]) {
       await page.getByRole('button', { name: new RegExp(`Select VIP ${name}`) }).click();
       await expect(page.getByRole('button', { name: card, exact: true })).toBeEnabled();
-      await expect(page.getByRole('button', { name: `Pay With Diamonds Instead: ${diamonds}`, exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Pay With Diamonds/ })).toHaveCount(0);
     }
     await expect(page.getByRole('link', { name: 'Compare Every VIP Plan' })).toHaveAttribute('href', '/hub/vip-membership/compare');
   });

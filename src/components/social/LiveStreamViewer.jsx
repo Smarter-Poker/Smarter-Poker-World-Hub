@@ -19,6 +19,7 @@ import diamondAnimation from '../../../public/diamond-animation.json';
 import useStreamingViewportLock from '../../lib/useStreamingViewportLock';
 import { readOwnProfile } from '../../lib/ownProfile';
 import { sendKeptWrite, keptWriteFailure } from '../../lib/refusedRequest.mjs';
+import { useFeatureGate } from '../gates/FeatureGatePopup';
 
 const C = {
   red: '#FA383E',
@@ -42,6 +43,10 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
   // orientation/visualViewport events, forces reflow on layout change so
   // an accidental pinch or rotation doesn't permanently break the viewer.
   useStreamingViewportLock(true);
+  // Watching is free (owner ruling 2026-12-22): nothing in this viewer waits
+  // on this gate except SENDING a chat line, which needs VIP or a Lives pass
+  // and is enforced by /api/live/comment.
+  const liveChatGate = useFeatureGate('lives', { enabled: Boolean(userId) });
 
   // streamData starts as the prop but gets replaced with full DB data from joinStream
   // which includes the broadcaster:profiles join. The prop may be partial (e.g. from Stories.loadLiveUsers).
@@ -854,6 +859,11 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
   const handleSendComment = async () => {
     const text = commentInput.trim();
     if (!text || !stream?.id || !userId) return;
+    // The typed line stays in the box while the offer (or Try Again) shows.
+    if (!liveChatGate.hasAccess) {
+      liveChatGate.guardAction();
+      return;
+    }
     setCommentInput('');
     setCommentError('');
     commentInputRef.current?.blur(); // #10: dismiss mobile keyboard
@@ -2309,6 +2319,8 @@ export function LiveStreamViewer({ stream, userId, user, onClose }) {
           <div style={{ color: 'white', fontSize: 16, fontWeight: 700 }}>Reconnecting...</div>
         </div>
       )}
+
+      {liveChatGate.UpgradePopup}
 
       {/* Animations */}
       <style>{`

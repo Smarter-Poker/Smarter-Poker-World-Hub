@@ -19,16 +19,53 @@ import {
   isOfferwallAdapter,
   normalizeOffer,
 } from './contract.mjs';
+import offerwallGgAdapter from './offerwallgg.mjs';
+import rewardtymAdapter from './rewardtym.mjs';
+import admantumAdapter from './admantum.mjs';
+import ogadsAdapter from './ogads.mjs';
+import rapidoreachAdapter from './rapidoreach.mjs';
+import offeryAdapter from './offery.mjs';
+import smarterpokerAdapter from './smarterpoker.mjs';
+import gemiadAdapter, { registerGemiadWithMicroTaskEngine } from './gemiad.mjs';
 
 const ADAPTER_DIR = dirname(fileURLToPath(import.meta.url));
 const SKIP_FILES = new Set(['index.mjs', 'contract.mjs', 'shared.mjs']);
 const ADAPTER_MODULE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.mjs$/;
 
 /**
+ * Webpack rewrites import.meta.url to the compiled chunk directory. The
+ * adapter files themselves are traced to src/lib/offerwall/adapters, so a
+ * lookup beside the chunk finds nothing and the live feed stays empty.
+ */
+export function adapterSearchDirs() {
+  const dirs = [];
+  const add = (dir) => {
+    const value = String(dir || '').trim();
+    if (value && !dirs.includes(value)) dirs.push(value);
+  };
+  add(ADAPTER_DIR);
+  add(join(process.cwd(), 'src/lib/offerwall/adapters'));
+  add('/var/task/src/lib/offerwall/adapters');
+  return dirs;
+}
+
+const BUNDLED_ADAPTERS = Object.freeze([
+  offerwallGgAdapter,
+  rewardtymAdapter,
+  admantumAdapter,
+  ogadsAdapter,
+  rapidoreachAdapter,
+  offeryAdapter,
+  smarterpokerAdapter,
+  gemiadAdapter,
+]);
+
+/**
  * Named load paths for partner adapters. A path is imported only when that
  * file exists. Adapter PRs land the file; this list is the registration door.
  */
 export const ADAPTER_LOAD_PATHS = Object.freeze([
+  'smarterpoker.mjs',
   'offerwallgg.mjs',
   'rewardtym.mjs',
   'admantum.mjs',
@@ -89,40 +126,49 @@ export function isAdapterModuleFile(fileName) {
 
 function discoveredAdapterFiles() {
   const names = new Set(ADAPTER_LOAD_PATHS.filter((file) => isAdapterModuleFile(file)));
-  try {
-    for (const file of readdirSync(ADAPTER_DIR)) {
-      if (!isAdapterModuleFile(file)) continue;
-      names.add(file);
+  for (const dir of adapterSearchDirs()) {
+    try {
+      for (const file of readdirSync(dir)) {
+        if (!isAdapterModuleFile(file)) continue;
+        names.add(file);
+      }
+    } catch {
+      // Directory listing can fail in a bundled runtime. Named paths still load.
     }
-  } catch {
-    // Directory listing can fail in a bundled runtime. Named paths still load.
   }
   return [...names];
 }
 
 async function importAdapterFile(fileName) {
   if (!isAdapterModuleFile(fileName)) return null;
-  const abs = join(ADAPTER_DIR, fileName);
-  if (!existsSync(abs)) return null;
-  try {
-    return await import(pathToFileURL(abs).href);
-  } catch (first) {
+  for (const dir of adapterSearchDirs()) {
+    const abs = join(dir, fileName);
+    if (!existsSync(abs)) continue;
     try {
-      // Restrict webpack's directory context to adapter modules. A bare
-      // `./${fileName}` import matches every file, including README.md.
-      return await import(
-        /* webpackInclude: /\.mjs$/ */
-        /* webpackExclude: /(?:^|[\\/])(?:index|contract|shared)\.mjs$/ */
-        `./${fileName}`
-      );
-    } catch (second) {
-      console.warn('[offerwall] adapter file failed to load', fileName, second?.message || first?.message);
-      return null;
+      return await import(pathToFileURL(abs).href);
+    } catch (error) {
+      console.warn('[offerwall] adapter file failed to load', fileName, error?.message || error);
     }
+  }
+  try {
+    // Restrict webpack's directory context to adapter modules. A bare
+    // `./${fileName}` import matches every file, including README.md.
+    return await import(
+      /* webpackInclude: /\.mjs$/ */
+      /* webpackExclude: /(?:^|[\\/])(?:index|contract|shared)\.mjs$/ */
+      `./${fileName}`
+    );
+  } catch (error) {
+    if (ADAPTER_LOAD_PATHS.includes(fileName)) return null;
+    console.warn('[offerwall] adapter file failed to load', fileName, error?.message || error);
+    return null;
   }
 }
 
 async function loadAdapterFiles() {
+  for (const adapter of BUNDLED_ADAPTERS) {
+    registerOfferwallAdapter(adapter);
+  }
   for (const fileName of discoveredAdapterFiles()) {
     if (!isAdapterModuleFile(fileName)) continue;
     const mod = await importAdapterFile(fileName);
@@ -130,12 +176,12 @@ async function loadAdapterFiles() {
     if (adapter) registerOfferwallAdapter(adapter);
   }
   try {
-    const gemiad = await import('./gemiad.mjs');
-    if (typeof gemiad.registerGemiadWithMicroTaskEngine === 'function') {
-      await gemiad.registerGemiadWithMicroTaskEngine();
-    }
+    await registerGemiadWithMicroTaskEngine();
   } catch {
     // Engine registry is optional until the Micro Task Engine lands on main.
+  }
+  if (OFFERWALL_ADAPTERS.length === 0) {
+    console.warn('[offerwall] no adapters registered');
   }
   return OFFERWALL_ADAPTERS;
 }

@@ -198,6 +198,16 @@ export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/
     const [board, setBoard] = useState([]);
     const [deadCards, setDeadCards] = useState([]);
     const [results, setResults] = useState(null);
+    useEffect(() => {
+        if (!results || typeof window === 'undefined') return;
+        try {
+            window.dispatchEvent(new CustomEvent('sp:seo-tool-engaged', {
+                detail: { toolSlug: 'poker-odds-calculator', game },
+            }));
+        } catch (_) {
+            /* ignore custom event errors */
+        }
+    }, [results, game]);
     const [calculating, setCalculating] = useState(false);
     const [selectedSlot, setSelectedSlot] = useState({ type: 'hand', playerIdx: 0 });
     const picker = useRef(null);

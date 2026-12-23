@@ -117,6 +117,23 @@ test('legitimate: one redirect that stays on an allowed host is followed', async
     assert.match(await embeddableLogo(MIRROR, { fetchImpl }), /^data:image\/webp;base64,/);
 });
 
+test('legitimate: a club logo stored as a site address, at its real size, is drawn (2026-12-23)', async () => {
+    const { embeddableLogo } = await helper();
+    const LOGO = '/hub/club-arena/images/kings-club-logo.png';
+    const { requested, fetchImpl } = network({ [`https://smarter.poker${LOGO}`]: { bytes: new Uint8Array(2_606_997).fill(1) } });
+    assert.match(await embeddableLogo(LOGO, { fetchImpl, origin: 'https://smarter.poker', maxBytes: 5_000_000 }), /^data:image\/png;base64,/);
+    assert.deepEqual(requested.map(entry => entry.url), [`https://smarter.poker${LOGO}`]);
+    // A card whose address comes from the query gives no origin, and "//host" is another host.
+    assert.equal(await embeddableLogo(LOGO, { fetchImpl }), null);
+    assert.equal(await embeddableLogo('//attacker.example/x.png', { fetchImpl, origin: 'https://smarter.poker' }), null);
+    assert.equal(requested.length, 1);
+    const card = readFileSync(`${SOURCE_ROOT}pages/api/og/club-invite.js`, 'utf8');
+    assert.match(card, /const SITE = 'https:\/\/smarter\.poker';/);
+    for (const other of ['series-card', 'venue-card']) {
+        assert.doesNotMatch(readFileSync(`${SOURCE_ROOT}pages/api/og/${other}.js`, 'utf8'), /origin:/, other);
+    }
+});
+
 test('legitimate: a card can keep its own narrower type list', async () => {
     const { embeddableLogo } = await helper();
     const { fetchImpl } = network({ [MIRROR]: { type: 'image/webp' } });

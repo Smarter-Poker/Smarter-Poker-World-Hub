@@ -35,7 +35,7 @@ export const OFFERWALLGG_REQUIRED_ENV = Object.freeze([
 
 const OFFERS_ENDPOINT = 'https://offerwall.gg/api/v1/offers';
 const WALL_ORIGIN = 'https://offerwall.gg';
-const OFFER_LIMIT = 50;
+const OFFER_LIMIT = 200;
 const FETCH_TIMEOUT_MS = 8000;
 
 function envValue(env, name) {
@@ -164,7 +164,7 @@ export function mapOfferwallGgOffer(offer, { userId, env = process.env } = {}) {
   };
 }
 
-export function offerwallGgOffersRequestUrl({ env, userId, ip, userAgent }) {
+export function offerwallGgOffersRequestUrl({ env, userId, ip, userAgent, country }) {
   const publicKey = envValue(env, 'OFFERWALLGG_PUBLIC_KEY');
   const uid = String(userId || '').trim();
   if (!publicKey || !uid) return '';
@@ -174,6 +174,8 @@ export function offerwallGgOffersRequestUrl({ env, userId, ip, userAgent }) {
   url.searchParams.set('limit', String(OFFER_LIMIT));
   if (ip) url.searchParams.set('ip', String(ip).trim());
   if (userAgent) url.searchParams.set('userAgent', String(userAgent).trim());
+  const iso = String(country || '').trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(iso)) url.searchParams.set('country', iso);
   return url.toString();
 }
 
@@ -194,6 +196,7 @@ async function fetchOffers(ctx = {}) {
     userId,
     ip: ctx.ip,
     userAgent: ctx.userAgent,
+    country: ctx.country,
   });
   if (!requestUrl) return [];
 

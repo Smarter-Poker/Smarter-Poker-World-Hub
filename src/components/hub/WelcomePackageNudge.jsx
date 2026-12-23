@@ -17,33 +17,55 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { ShieldCheck, X } from 'lucide-react';
 import { capture } from '../../lib/analytics';
 
 const SESSION_KEY = 'sp_welcome_nudge_shown';
 const SNOOZE_KEY = 'sp_welcome_nudge_snoozed_until';
+const KINGS_CLUB_SESSION_KEY = 'sp_kings_club_nudge_shown';
+const KINGS_CLUB_SNOOZE_KEY = 'sp_kings_club_nudge_snoozed_until';
 const SNOOZE_MS = 24 * 60 * 60 * 1000;
+const KINGS_CLUB_SNOOZE_MS = 72 * 60 * 60 * 1000;
 const VISIBLE_MS = 8000;
 
-export default function WelcomePackageNudge({ eligible, userId, isVip = false, step2Pending = false, step2ClubName = '' }) {
+export default function WelcomePackageNudge({
+    eligible,
+    userId,
+    isVip = false,
+    phoneUnverified = false,
+    unclubbedKingsClub = false,
+    step2Pending = false,
+    step2ClubName = '',
+}) {
     const router = useRouter();
     const [open, setOpen] = useState(false);
+
+    const kingsClubMode = !step2Pending && !isVip && !phoneUnverified && unclubbedKingsClub === true;
+    const sessionKey = kingsClubMode ? KINGS_CLUB_SESSION_KEY : SESSION_KEY;
+    const snoozeKey = kingsClubMode ? KINGS_CLUB_SNOOZE_KEY : SNOOZE_KEY;
+    const snoozeMs = kingsClubMode ? KINGS_CLUB_SNOOZE_MS : SNOOZE_MS;
+    const modeRef = useRef({ kingsClubMode, sessionKey, snoozeKey });
+    modeRef.current = { kingsClubMode, sessionKey, snoozeKey };
 
     useEffect(() => {
         setOpen(false);
         if (eligible !== true || !userId) return undefined;
+        const { kingsClubMode: isKc, sessionKey: sKey, snoozeKey: snKey } = modeRef.current;
         try {
-            if (sessionStorage.getItem(`${SESSION_KEY}:${userId}`) === '1') return undefined;
-            const until = Number(localStorage.getItem(`${SNOOZE_KEY}:${userId}`) || 0);
+            if (sessionStorage.getItem(`${sKey}:${userId}`) === '1') return undefined;
+            const until = Number(localStorage.getItem(`${snKey}:${userId}`) || 0);
             if (until > Date.now()) return undefined;
         } catch (_e) { /* storage unavailable: show once, never persist */ }
 
         const show = setTimeout(() => {
+            const { kingsClubMode: showKc, sessionKey: showKey } = modeRef.current;
             setOpen(true);
-            try { sessionStorage.setItem(`${SESSION_KEY}:${userId}`, '1'); } catch (_e) { /* ignore */ }
-            try { capture('welcome_nudge_shown', { surface: 'hub' }); } catch (_e) { /* best-effort */ }
+            try { sessionStorage.setItem(`${showKey}:${userId}`, '1'); } catch (_e) { /* ignore */ }
+            try {
+                capture(showKc ? 'kings_club_nudge_shown' : 'welcome_nudge_shown', { surface: 'hub' });
+            } catch (_e) { /* best-effort */ }
         }, 2500);
         return () => clearTimeout(show);
     }, [eligible, userId]);
@@ -58,8 +80,10 @@ export default function WelcomePackageNudge({ eligible, userId, isVip = false, s
 
     const dismiss = () => {
         setOpen(false);
-        try { localStorage.setItem(`${SNOOZE_KEY}:${userId}`, String(Date.now() + SNOOZE_MS)); } catch (_e) { /* ignore */ }
-        try { capture('welcome_nudge_dismissed', { surface: 'hub' }); } catch (_e) { /* best-effort */ }
+        try { localStorage.setItem(`${snoozeKey}:${userId}`, String(Date.now() + snoozeMs)); } catch (_e) { /* ignore */ }
+        try {
+            capture(kingsClubMode ? 'kings_club_nudge_dismissed' : 'welcome_nudge_dismissed', { surface: 'hub' });
+        } catch (_e) { /* best-effort */ }
     };
 
     const go = () => {
@@ -69,6 +93,11 @@ export default function WelcomePackageNudge({ eligible, userId, isVip = false, s
             router.push('/auth/signup?profile=social');
             return;
         }
+        if (kingsClubMode) {
+            try { capture('kings_club_nudge_tapped', { surface: 'hub' }); } catch (_e) { /* best-effort */ }
+            window.location.assign('/hub/club-arena');
+            return;
+        }
         try { capture('welcome_nudge_tapped', { surface: 'hub', pendingVipChips: isVip }); } catch (_e) { /* best-effort */ }
         router.push(isVip ? '/hub/verify-phone?choice=phone' : '/hub/verify-phone');
     };
@@ -76,15 +105,21 @@ export default function WelcomePackageNudge({ eligible, userId, isVip = false, s
     const clubLabel = step2ClubName ? String(step2ClubName).trim() : 'Your Club';
     const title = step2Pending
         ? 'Pick Your Poker Alias & Avatar'
-        : (isVip ? 'Claim Your 25 VIP Signup Chips' : 'Claim Your 500 Free Diamonds');
+        : (isVip
+            ? 'Claim Your 25 VIP Signup Chips'
+            : (kingsClubMode ? 'Join KINGS CLUB Free In Poker Arena' : 'Claim Your 500 Free Diamonds'));
     const sub = step2Pending
         ? `Tap To Finish Joining ${clubLabel} & Claim Your Ticket`
-        : (isVip ? 'Verify Your Phone Number To Unlock Your 25 Chips' : 'Verify Your Phone For 500 Free Diamonds');
+        : (isVip
+            ? 'Verify Your Phone Number To Unlock Your 25 Chips'
+            : (kingsClubMode ? 'Tap To Enter Live Cash & Tournament Tables' : 'Verify Your Phone For 500 Free Diamonds'));
     const aria = step2Pending
         ? `Pick Your Poker Alias And Avatar To Finish Joining ${clubLabel}`
         : (isVip
             ? 'Claim Your 25 VIP Signup Chips: Verify Your Phone Number'
-            : 'Claim Your 500 Free Diamonds: Verify Your Phone Number');
+            : (kingsClubMode
+                ? 'Join KINGS CLUB Free In Poker Arena: Tap To Enter Live Cash And Tournament Tables'
+                : 'Claim Your 500 Free Diamonds: Verify Your Phone Number'));
 
     return (
         <div style={styles.wrap} role="status" aria-live="polite">

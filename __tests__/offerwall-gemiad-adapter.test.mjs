@@ -22,7 +22,15 @@ import {
   isOfferwallAdapter,
   normalizeOffer,
 } from '../src/lib/offerwall/adapters/contract.mjs';
-import { OFFERWALL_ADAPTERS } from '../src/lib/offerwall/adapters/index.mjs';
+import {
+  OFFERWALL_ADAPTERS,
+  ensureOfferwallAdaptersLoaded,
+  resetOfferwallAdapterLoadForTests,
+} from '../src/lib/offerwall/adapters/index.mjs';
+import {
+  MICRO_TASK_PROVIDERS,
+  getMicroTaskProvider,
+} from '../src/lib/offerwall/engine/registry.mjs';
 import { enabledProviders, getProvider, visibleOfferwallProviders } from '../src/lib/offerwall/providers.mjs';
 import { createMemoryLedger } from '../src/lib/offerwall/settle.mjs';
 import { isHostedWallOffer } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
@@ -54,18 +62,27 @@ function paidRow(overrides = {}) {
   };
 }
 
-test.beforeEach(() => {
+test('GemiAd adapter matches the shared contract and stays unregistered until loaded', async () => {
   clearGemiadFeedCache();
-});
-
-test('GemiAd adapter matches the shared contract and stays unregistered until loaded', () => {
-  assert.equal(isOfferwallAdapter(gemiadAdapter), true);
-  assert.equal(gemiadAdapter.id, 'gemiad');
-  assert.deepEqual(gemiadAdapter.requiredEnv, ['GEMIAD_API_KEY', 'GEMIAD_SECRET_KEY', 'GEMIAD_PLACEMENT_ID']);
-  assert.equal(OFFERWALL_ADAPTERS.some((item) => item.id === 'gemiad'), false);
+  const saved = OFFERWALL_ADAPTERS.slice();
+  OFFERWALL_ADAPTERS.length = 0;
+  resetOfferwallAdapterLoadForTests();
+  try {
+    assert.equal(isOfferwallAdapter(gemiadAdapter), true);
+    assert.equal(gemiadAdapter.id, 'gemiad');
+    assert.deepEqual(gemiadAdapter.requiredEnv, ['GEMIAD_API_KEY', 'GEMIAD_SECRET_KEY', 'GEMIAD_PLACEMENT_ID']);
+    assert.equal(OFFERWALL_ADAPTERS.some((item) => item.id === 'gemiad'), false);
+    await ensureOfferwallAdaptersLoaded();
+    assert.equal(OFFERWALL_ADAPTERS.some((item) => item.id === 'gemiad'), true);
+  } finally {
+    OFFERWALL_ADAPTERS.length = 0;
+    OFFERWALL_ADAPTERS.push(...saved);
+    resetOfferwallAdapterLoadForTests();
+  }
 });
 
 test('GemiAd stays hidden unless the API key is present and GEMIAD_ENABLED is on', async () => {
+  clearGemiadFeedCache();
   const fetchImpl = async () => {
     throw new Error('should_not_fetch');
   };
@@ -125,6 +142,7 @@ test('quality exclusions drop gambling, payment, low rating, and low conversion'
 });
 
 test('fetchOffers tries https first, maps native offers, and hides failures', async () => {
+  clearGemiadFeedCache();
   const seen = [];
   const offers = await gemiadAdapter.fetchOffers({
     userId: USER,
@@ -199,6 +217,7 @@ test('empty, unapproved, error, timeout, and invalid JSON hide GemiAd without th
 });
 
 test('completed one-time offers stay hidden for that player', async () => {
+  clearGemiadFeedCache();
   const offers = await gemiadAdapter.fetchOffers({
     userId: USER,
     env: ENV,
@@ -300,7 +319,11 @@ test('verifyPostback credits payout, ignores reward, and reverses rejected statu
   assert.equal(capped.status, 'daily_cap');
 });
 
-test('the Micro Task Engine registry hook is a no-op until that engine is on the branch', async () => {
+test('the Micro Task Engine registry hook registers GemiAd once when the engine is on the branch', async () => {
+  const existingIndex = MICRO_TASK_PROVIDERS.findIndex((item) => item.id === 'gemiad');
+  if (existingIndex >= 0) MICRO_TASK_PROVIDERS.splice(existingIndex, 1);
+  assert.equal(await registerGemiadWithMicroTaskEngine(), true);
+  assert.equal(getMicroTaskProvider('gemiad')?.id, 'gemiad');
   assert.equal(await registerGemiadWithMicroTaskEngine(), false);
 });
 

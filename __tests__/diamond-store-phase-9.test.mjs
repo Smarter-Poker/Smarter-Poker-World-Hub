@@ -140,8 +140,9 @@ test('marketplace visual language contains no legacy green or purple accent toke
   assert.doesNotMatch(WALLET, /hsl\(\$\{/);
 });
 
-test('dual payment language remains visible after the realism pass', () => {
-  assert.match(STORE_PAGE, /Pay With Diamonds Instead/);
+test('dual payment language remains visible for Club Shop items, and VIP is Card only', () => {
+  // VIP is bought with money only (Dan, 2026-12-22).
+  assert.doesNotMatch(STORE_PAGE, /Pay With Diamonds Instead/);
   assert.match(STORE_PAGE, /All Major Credit And Debit Cards/);
   assert.match(STORE_PAGE, /handleClubCardCheckout/);
   assert.match(STORE_PAGE, /'Buy With Diamonds'/);

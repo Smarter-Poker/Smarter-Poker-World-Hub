@@ -362,9 +362,12 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
         />
 
         <SmarterAccountUnlockGate
+          variant="live-venue-intel"
           context={`poker-series-2027-${schedule.slug}`}
-          headline={`Get Ready For ${schedule.shortName} With Free ICM & Academy Training`}
-          subhead="Unlock Free Bankroll Tracking, Live Series Alerts, And All 20 Zero-To-Hero Poker Academy Courses."
+          title={`Get Ready For ${schedule.shortName} With Free Series Alerts & ICM Tools`}
+          subtitle="Unlock Free Bankroll Tracking, Live Series Alerts, And All 20 Zero-To-Hero Poker Academy Courses."
+          ctaLabel={`Track ${schedule.shortName} Dates Free`}
+          redirectPath={canonicalPath}
         />
       </main>
     </div>
