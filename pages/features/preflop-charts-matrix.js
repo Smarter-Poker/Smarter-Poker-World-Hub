@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/preflop-charts-matrix.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -84,6 +85,7 @@ function PreflopChartsMatrixPage() {
       metaTitle="GTO Preflop Charts and Solution Matrix | Smarter.Poker"
       description="Explore 100% Free GTO Preflop Range Charts Across 15BB To 100BB Stacks For Cash Games And MTTs With Push-Fold, 3-Bet, And Defense Frequencies."
       canonical="/features/preflop-charts-matrix"
+      gaps={gaps}
       badgeText="100% Free GTO Preflop Solution Grids"
       primaryCtaText="Explore Preflop Charts"
       primaryCtaHref="/hub/preflop-charts"

@@ -81,10 +81,10 @@ const VERTICAL_APPLICATIONS = [
   },
   {
     id: 'poker-ai-coach',
-    name: 'Smarter.Poker Jarvis & PokerBrain AI Tactical Coach',
+    name: 'Smarter.Poker Jarvis AI Poker Coach And Leak Finder',
     category: 'EducationalApplication',
     url: `${SITE}/features/poker-ai-coach`,
-    description: 'Conversational Plain-English Poker Hand Analysis, Leak Detection And GTO Solver Baseline Coaching.',
+    description: 'Review Finished Hands Street By Street, Find Repeated Mistakes, And Drill Them. Free To Open; Leak Audits Need VIP Or A Day Pass.',
   },
   {
     id: 'virtual-poker-sandbox',

@@ -2733,6 +2733,12 @@
       "installedName": "hub_navigation_counts_the_tour"
     },
     {
+      "path": "supabase/migrations/20261223030616_hub_new_player_progress.sql",
+      "sha256": "e35f261fcb84a0e75bcafdb1fe8e8eadf9e51ea38999cf21a60c0aae42771fb4",
+      "installedVersion": "20261223030616",
+      "installedName": "hub_new_player_progress"
+    },
+    {
       "path": "supabase/migrations/20261222011757_home_game_saved_searches_schema.sql",
       "sha256": "859f4450b545914ea9d2758b56cf4e74f652f05d7fed44375c34159a48f7c60f",
       "installedVersion": "20261222011757",
@@ -2793,6 +2799,12 @@
       "installedName": "magazine_story_consents"
     },
     {
+      "path": "supabase/migrations/20261223050954_a_poker_avatar_is_first_party_art.sql",
+      "sha256": "8b996cddf891d30b9f07d7d794fce0e0b00d5bacb0334a313179fdbd59377de8",
+      "installedVersion": "20261223050954",
+      "installedName": "a_poker_avatar_is_first_party_art"
+    },
+    {
       "path": "supabase/migrations/20261222180927_magazine_sponsor_placements.sql",
       "sha256": "c67b14d27a163aff74b82ac6b199435613acd94220c20d9730b37fe273c7c141",
       "installedVersion": "20261222180927",
@@ -2829,10 +2841,10 @@
       "installedName": "kings_club_ad_offer_same_device_auto_deny"
     },
     {
-      "path": "supabase/migrations/20261223050954_a_poker_avatar_is_first_party_art.sql",
-      "sha256": "8b996cddf891d30b9f07d7d794fce0e0b00d5bacb0334a313179fdbd59377de8",
-      "installedVersion": "20261223050954",
-      "installedName": "a_poker_avatar_is_first_party_art"
+      "path": "supabase/migrations/20261223045500_kings_club_ad_offer_record_device_sighting.sql",
+      "sha256": "73926d2569e55b44987d1ab17a842b5573cedd8fe844088dff51be614e438e37",
+      "installedVersion": "20261223050454",
+      "installedName": "kings_club_ad_offer_record_device_sighting"
     }
   ]
 }

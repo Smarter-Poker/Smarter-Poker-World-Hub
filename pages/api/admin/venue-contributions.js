@@ -3,6 +3,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { contributionPrivate, contributionBody, contributionSession, contributionId, contributionUuid, contributionRpc, contributionReviewReplay, contributionError, contributionInvalid, reviewPayload } from '../../../src/lib/poker-near-me/venueContributionsServer';
 import { assessVenueLocation } from '../../../src/lib/poker-near-me/venueIntegrityServer';
 import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueIntegrityState';
+import { invalidatePokerVenueLocationCache } from '../../../src/lib/poker-near-me/locationPages';
 
 export const config = { api: { bodyParser: { sizeLimit: '24kb' } } };
 
@@ -104,6 +105,7 @@ async function handler(req, res) {
       p_request_id: operationId, p_actor_id: session.user.id,
       ...(body.kind === 'claim' ? { p_claim_id: id } : { p_correction_id: id }), p_payload: payload,
     }, operationId);
+    invalidatePokerVenueLocationCache();
     if (appliedVenueIdForSync) {
       try { await syncVenueIntegrityState(session.service, { venueIds: [appliedVenueIdForSync] }); } catch (_syncErr) { /* best-effort state sync */ }
     }

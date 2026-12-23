@@ -1,5 +1,6 @@
 import React from 'react';
 import FeatureLanderLayout from '../../src/components/features/FeatureLanderLayout';
+import gaps from '../../src/content/seo/pageOneGaps/bankroll-tax-tracker.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 import { withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -81,6 +82,7 @@ function BankrollTaxTrackerPage() {
       metaTitle="Poker Bankroll Manager & Form W-2G Tax Ledger | Smarter.Poker"
       description="Poker Bankroll Manager With Free Session Logging, Plus Form W-2G Tax Tracking, Receipt Scanning, Hourly Analytics, And CPA-Ready Schedule C CSV Exports With Bankroll Pro."
       canonical="/features/bankroll-tax-tracker"
+      gaps={gaps}
       badgeText="Free Bankroll Logging, Pro Tax Tools"
       primaryCtaText="Open Bankroll Manager"
       primaryCtaHref="/hub/bankroll-manager"

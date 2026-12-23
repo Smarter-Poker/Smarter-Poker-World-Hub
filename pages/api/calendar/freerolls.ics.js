@@ -19,7 +19,6 @@ async function fetchWithTimeout(promiseFactory, timeoutMs) {
   let timer = null;
   const timeoutPromise = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new Error('calendar_live_fetch_timeout')), timeoutMs);
-    if (timer && typeof timer.unref === 'function') timer.unref();
   });
   try {
     return await Promise.race([promiseFactory(), timeoutPromise]);
