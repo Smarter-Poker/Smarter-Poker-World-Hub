@@ -62,6 +62,9 @@ test('the signup API refuses a sign-in picture and never writes one as the Poker
   const picked = socialProfileValues({ ...base, avatarUrl: '/avatars/free/lion.webp' }, today);
   assert.equal(picked.profile.arena_avatar_url, '/avatars/free/lion.webp');
   assert.equal(picked.metadata.arena_avatar_url, '/avatars/free/lion.webp');
+  // The social profile photo (avatar_url) stays the player's own sign-in picture.
+  assert.equal('avatar_url' in picked.profile, false);
+  assert.equal('avatar_url' in picked.metadata, false);
 });
 
 test('the signup page offers no sign-in picture as a Poker Avatar', () => {

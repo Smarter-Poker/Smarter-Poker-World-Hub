@@ -34,8 +34,8 @@ const FREE_AVATAR_RE = /^\/avatars\/free\/[A-Za-z0-9._-]+\.(?:webp|png|jpg|jpeg)
  * Facebook's URL is signed and expires, so the player sat at the table with a
  * bare initial (robin9719, player 1035929). The sign-in picture is not art we
  * hold, so it is never a Poker Avatar. The database enforces the same law for
- * every writer (trg_profiles_poker_avatar_first_party and the CHECK
- * profiles_human_poker_avatar_is_first_party on profiles).
+ * every writer: fn_profiles_default_ninja_avatar, the BEFORE trigger on
+ * profiles, as installed by migration 20261223050954.
  */
 export function isValidSignupAvatarUrl(raw) {
   if (typeof raw !== 'string') return false;

@@ -503,7 +503,8 @@ or this project's storage with a library portrait. A migration that redefines
 that function must carry the rule forward.
 
 Why it broke: Step 2 of social signup (#4373, 2026-12-20) added a "My Photo"
-choice that saved the raw sign-in picture URL as the table portrait, the
+choice that saved the raw sign-in picture URL as the table portrait when a
+player tapped it (the page itself starts on a library portrait), the
 validator accepted any https URL, and the database guard kept every https URL
 it did not think unsafe. Google's picture for an account with no photo is a
 letter on a coloured disc and Facebook's URL expires, so five players sat with
