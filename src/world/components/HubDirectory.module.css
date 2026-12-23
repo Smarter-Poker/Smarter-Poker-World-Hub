@@ -241,9 +241,13 @@
 .none > p { margin: 0 0 12px; }
 .none > button { margin: 0 10px 10px 0; }
 
-/* A mouse cannot swipe the row sideways, so wide screens show every category. */
-@media (min-width: 700px) {
+/* A mouse cannot swipe the row sideways, so wide screens show every category.
+   A phone held sideways can swipe and has no height to give them. */
+@media (min-width: 700px) and (min-height: 601px) {
     .chips { flex-wrap: wrap; overflow-x: visible; }
+}
+
+@media (min-width: 700px) {
     .list ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
