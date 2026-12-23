@@ -115,6 +115,9 @@ function Camera({ group, venue, mode }) {
   const video = useRef(null);
   const session = useRef({});
   const scope = { group, venue };
+  // What this device has. null until the browser has answered.
+  const [device, setDevice] = useState(null);
+  const offered = useRef(false);
 
   function close() {
     const old = session.current;
@@ -172,6 +175,11 @@ function Camera({ group, venue, mode }) {
 
   useEffect(() => {
     inspect();
+    // A camera is listed before permission is granted; only its label is withheld.
+    const touch = Boolean(navigator.maxTouchPoints > 0 && window.matchMedia?.('(pointer: coarse)').matches);
+    Promise.resolve(navigator.mediaDevices?.enumerateDevices?.()).then(
+      list => setDevice({ touch, camera: Array.isArray(list) ? list.some(d => d.kind === 'videoinput') : null }),
+      () => setDevice({ touch, camera: null }));
     if (navigator.connection?.saveData || /^(slow-)?2g$/.test(navigator.connection?.effectiveType)) setSaver(true);
     setCanPip(Boolean(document.pictureInPictureEnabled && video.current?.requestPictureInPicture));
     setCanExpand(Boolean(stage.current?.requestFullscreen || video.current?.webkitEnterFullscreen));
@@ -228,6 +236,15 @@ function Camera({ group, venue, mode }) {
   const idle = state === 'Camera Live' || state === 'Camera Off' || state === 'Stopped';
   const active = ['Broadcasting', 'Watching', 'Reconnecting', 'Connecting'].includes(state);
   const observeIdle = idle && Boolean(info);
+  // Dan, 2026-12-22: a host who opens Stream The Room on a phone, tablet or
+  // computer that has a camera sees that camera at once, as a private preview.
+  // Nothing is sent: Go Live still needs the filming consent. Decided once,
+  // on the first answer, so a later status change never turns on hardware.
+  useEffect(() => {
+    if (offered.current || state === 'Loading' || !device) return;
+    offered.current = true;
+    if (state === 'Camera Off' && info?.host && !tv && !remote && device.camera) preview();
+  }, [state, device, info]);
   useEffect(() => {
     if (!observeIdle && !active) {
       // A network failure clears sensitive details. Coming online can
@@ -689,6 +706,23 @@ function Camera({ group, venue, mode }) {
     (state === 'Camera Off' || dedicated && state === 'Camera Live' || !idle && state !== 'Watching' && session.current.capturing);
   const ownAudience = membersOnly ? 'Active Venue Members And Managers Only' : 'All Signed-In Viewers';
   const lag = state === 'Watching' ? remoteDelay : delay;
+  // Read when the broadcast starts, so they can be set before or during the preview.
+  const liveSettings = <>
+    <button className={key} aria-pressed={mask} onClick={() => { setMask(!mask); if (!mask && !delay) setDelay(5); }}>
+      {mask ? 'Lower Half Hidden' : 'Hide Lower Half'}
+    </button>
+    {mask && <p className="text-sm">Both Cameras Hide The Lower Half Before Transmission. Requires At Least Five Seconds Of Delay. Check For Cards And Private Details Above The Mask.</p>}
+    <select aria-label="Stop Camera After" className={key} value={minutes} onChange={e => setMinutes(Number(e.target.value))}>
+      {[15, 30, 60, 120, 240, 480].map(n => <option key={n} value={n}>Stop After {n} Minutes</option>)}
+    </select>
+    {venue && <select aria-label="Who Can Watch" className={key} value={membersOnly ? 'members' : 'signed'}
+      onChange={e => setMembersOnly(e.target.value === 'members')}>
+      <option value="signed">All Signed-In Viewers</option><option value="members">Active Members And Managers</option>
+    </select>}
+    <select aria-label="Video Delay" className={key} value={delay} onChange={e => setDelay(Number(e.target.value))}>
+      <option disabled={mask} value="0">No Video Delay</option>{[5, 15, 30].map(n => <option key={n} value={n}>{n} Second Delay</option>)}
+    </select>
+  </>;
   const overlay = floor && <div className="space-y-2 text-sm">
     <div className="flex flex-wrap gap-x-4 gap-y-1 font-semibold tabular-nums">
       <span>{floor.tables} Running</span><span>{floor.seated} Seated</span>
@@ -701,7 +735,7 @@ function Camera({ group, venue, mode }) {
       <p className="text-xs uppercase tracking-widest text-sky-200">Smarter.Poker / Room Camera</p>
       <h1 className="text-2xl font-bold">{info?.title || 'Stream The Room'}</h1>
       {mode && info && !info.host && <p role="alert">Host Access Required For Device Controls</p>}
-      {info?.host && (mode || idle) && <RoomCompanion mode={mode} base={base} floor={floor} title={info.title}
+      {info?.host && (mode || idle) && <RoomCompanion mode={mode} base={base} floor={floor} title={info.title} local={device}
         authorize={ticket => ticket === null ? request({ ...scope, target: mode }, 'pair') : request({ ...scope, ticket }, 'remote')}
         activity={paused ? 'Paused' : state === 'Camera Live' ? 'Can Watch' : idle ? 'Ready' :
           visibleFeed ? state : state === 'Private Preview' ? 'Preview' : 'Connecting'}
@@ -774,20 +808,7 @@ function Camera({ group, venue, mode }) {
           <button className={key} aria-pressed={power} onClick={() => setPower(!power)}>
             {power ? 'Low Power On' : 'Low Power Off'}
           </button>
-          <button className={key} aria-pressed={mask} onClick={() => { setMask(!mask); if (!mask && !delay) setDelay(5); }}>
-            {mask ? 'Lower Half Hidden' : 'Hide Lower Half'}
-          </button>
-          {mask && <p className="text-sm">Both Cameras Hide The Lower Half Before Transmission. Requires At Least Five Seconds Of Delay. Check For Cards And Private Details Above The Mask.</p>}
-          <select aria-label="Stop Camera After" className={key} value={minutes} onChange={e => setMinutes(Number(e.target.value))}>
-            {[15, 30, 60, 120, 240, 480].map(n => <option key={n} value={n}>Stop After {n} Minutes</option>)}
-          </select>
-          {venue && <select aria-label="Who Can Watch" className={key} value={membersOnly ? 'members' : 'signed'}
-            onChange={e => setMembersOnly(e.target.value === 'members')}>
-            <option value="signed">All Signed-In Viewers</option><option value="members">Active Members And Managers</option>
-          </select>}
-          <select aria-label="Video Delay" className={key} value={delay} onChange={e => setDelay(Number(e.target.value))}>
-            <option disabled={mask} value="0">No Video Delay</option>{[5, 15, 30].map(n => <option key={n} value={n}>{n} Second Delay</option>)}
-          </select>
+          {liveSettings}
           <select aria-label="Preferred Camera" className={key} value={front ? 'front' : 'rear'} onChange={e => setFront(e.target.value === 'front')}>
             <option value="rear">Rear Camera</option><option value="front">Front Camera</option>
           </select>
@@ -809,6 +830,8 @@ function Camera({ group, venue, mode }) {
               Add {device.label || 'Camera ' + (i + 1)}
             </option>)}
           </select>}
+          {!backup && liveSettings}
+          <button className={key} onClick={inspect}>Camera Setup</button>
           {group && <p className="text-sm">The Camera Stops At The Time Limit Or When The Games In Progress End. Game Status Is Checked Every 15 Seconds.</p>}
           {delay > 0 && <p className="text-sm text-sky-100">Video Is Delayed {delay} Seconds. Floor Counts Stay Current. Stop Now Discards Unsent Video.</p>}
           <label className="flex gap-3 items-start">
