@@ -16,6 +16,7 @@
  */
 
 const path = require('path');
+const { firstCardDeviation, MAX_DEVIATION } = require('./helpers-shuffle-uniformity.cjs');
 const DEALER = path.join(__dirname, '..', 'src', 'engine', 'dealer');
 
 let passed = 0, failed = 0, errors = [];
@@ -57,15 +58,12 @@ for (let i = 0; i < 52; i++) allDealt.push(deck.deal());
 assert(new Set(allDealt).size === 52, 'All 52 cards unique after full deal');
 
 // CSPRNG uniformity test (statistical)
-const freq = new Array(52).fill(0);
-for (let t = 0; t < 10000; t++) {
+const maxDev = firstCardDeviation(() => {
   const d = new Dealer.Deck();
   d.reset();
-  freq[d.deal()]++;
-}
-const expected = 10000 / 52;
-const maxDev = Math.max(...freq.map(f => Math.abs(f - expected) / expected));
-assert(maxDev < 0.25, `CSPRNG uniformity: ${(maxDev * 100).toFixed(1)}% max deviation < 25%`);
+  return d.deal();
+});
+assert(maxDev < MAX_DEVIATION, `CSPRNG uniformity: ${(maxDev * 100).toFixed(1)}% max deviation < ${MAX_DEVIATION * 100}%`);
 
 // Verify crypto module is used (not Math.random)
 const d1 = new Dealer.Deck(); d1.reset();
