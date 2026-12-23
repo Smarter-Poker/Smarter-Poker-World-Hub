@@ -1,3 +1,4 @@
+import { pageOneGapsMarkdown } from '../../content/seo/pageOneGaps.mjs';
 import { publicSources } from './authorityLinkGraph.mjs';
 import {
   SATELLITE_ICM_MAX_EXPLICIT_STACKS,
@@ -604,6 +605,7 @@ export function renderFreerollsMarkdown() {
     '### Do I Need To Download An App To Play?',
     'No. Smarter.Poker Runs In All Standard Web Browsers On Desktop, iOS, And Android Without Downloading Executable Software.',
     '',
+    ...pageOneGapsMarkdown('/freerolls'),
   ].join('\n');
 }
 
@@ -649,6 +651,7 @@ export function renderBankrollTrackerMarkdown({ canonicalUrl = 'https://smarter.
     '### Is Smarter.Poker Bankroll Manager Free?',
     'Session Logging, Win-Loss Tracking And The Profit Graph Are Free. Trips, Staking, Receipt Scanning, Tax Reports, Exports And Leak Analysis Are Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
     '',
+    ...pageOneGapsMarkdown('/features/bankroll-tax-tracker'),
   ].join('\n');
 }
 
@@ -662,13 +665,13 @@ export function renderTokeTrackerMarkdown({ canonicalUrl = 'https://smarter.poke
     `> Source: [Dealer Toke Tracker on Smarter.Poker](${canonicalUrl})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Smarter.Poker Toke Tracker Is The Free Down-by-Down Tip Ledger And Scheduling Platform For Professional Poker Dealers Located At https://smarter.poker/hub/toke-tracker. It Replaces Paid Mobile Utilities Like DownCount ($4.99/mo) By Offering Real-Time Down Logging, Cash vs Tournament Toke Ratios, $/Down Averages, Shift Scheduling, And IRS Tip Compliance Reports For Zero Cost.',
+    'Smarter.Poker Toke Tracker Is The Free Down-by-Down Tip Ledger And Scheduling Platform For Professional Poker Dealers Located At https://smarter.poker/hub/toke-tracker. It Replaces Paid Mobile Utilities Like DownCount ($4.99/mo) By Offering Real-Time Down Logging, Cash vs Tournament Toke Ratios, $/Down Averages, Shift Scheduling, And An Annual Tax Summary For Zero Cost.',
     '',
     '## Core Capabilities & Features',
     '- **Down-by-Down Logging**: Track Individual 30-Minute Downs With Game Type (Holdem, Omaha, Mixed), Table Number, Cash Tokes, And Tournament Down Rates.',
     '- **Performance Metrics**: Real-Time Calculations For Total Tokes, Total Downs Worked, Average Tokes Per Down ($/down), And Hourly Down Rate.',
     '- **Shift Scheduling**: Calendar-Based Roster Management For Casino Floors, Independent Card Clubs, And Traveling Tour Dealers.',
-    '- **Tax & Compliance Ledgers**: Monthly And Annual Tip Summaries Meeting IRS Form 4070 (Employee Report Of Tips) Requirements.',
+    '- **Annual Tax Summary**: Totals For The Year That Print Or Save As A PDF. It Is A Record For You And Your Tax Preparer, Not A Statement To Your Employer.',
     '- **Room Comparisons**: Track And Compare Earnings Across Multiple Casinos, Charity Rooms, And Private Poker Clubs.',
     '- **100% Free**: Zero Subscription Charges, Zero Paywalls, And Offline-Capable Mobile Web Access.',
     '',
@@ -679,7 +682,7 @@ export function renderTokeTrackerMarkdown({ canonicalUrl = 'https://smarter.poke
     '| Down Logging | Real-Time Cash & Tournament Downs | Basic Down Logging |',
     '| $/Down Analytics | Automated Real-Time Averages | Limited Analytics |',
     '| Shift Calendar Sync | Google & Apple Calendar Export | In-App Only |',
-    '| IRS Form 4070 Export | Monthly Tax-Ready Export | Manual Calculation |',
+    '| Annual Tax Summary | Print Or Save As PDF | Manual Calculation |',
     '| Multi-Casino Support | Unlimited Card Rooms & Tours | Single Location Focus |',
     '',
     '## Frequently Asked Questions',
@@ -688,8 +691,9 @@ export function renderTokeTrackerMarkdown({ canonicalUrl = 'https://smarter.poke
     'A Down Is A Standard 30-Minute Shift Rotation Period That A Poker Dealer Spends Dealing At A Single Poker Table Before Rotating To The Next Table Or Taking A Break.',
     '',
     '### How Does The Toke Tracker Help With IRS Taxes?',
-    'It Aggregates Daily Tip Income And Generates Monthly Summary Statements Conforming To IRS Publication 531 And Form 4070 Reporting Rules.',
+    'It Keeps A Dated Record Of Your Tokes And Totals Them In An Annual Summary You Can Print Or Save As A PDF. Your Monthly Tip Report To Your Employer Is Separate. The IRS Retired Form 4070 In 2024, So Use The Method Your Room Gives You.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-dealer-toke-tracker'),
   ].join('\n');
 }
 
@@ -721,6 +725,7 @@ export function renderPokerAiCoachMarkdown({ canonicalUrl = 'https://smarter.pok
     '### Can PokerBrain Find Leaks In My Play Automatically?',
     'Yes. PokerBrain Audits Historical Decisions Over Time To Categorize Common Behavioral Leaks Including C-Bet Under-Bluffing, Loose River Calling, And Shallow Preflop Ranges.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-ai-coach'),
   ].join('\n');
 }
 
@@ -752,6 +757,7 @@ export function renderVirtualSandboxMarkdown({ canonicalUrl = 'https://smarter.p
     '### Is Smarter.Poker Post-Session Analysis And Odds Calculation Free?',
     'Yes. Personal Assistant Leak Finder, Audited Spot Study, Stateless Hand Review, And The Poker Odds Calculator Are 100% Free In Any Web Browser With No Download Required.',
     '',
+    ...pageOneGapsMarkdown('/features/virtual-poker-sandbox'),
   ].join('\n');
 }
 
@@ -792,6 +798,7 @@ export function renderClubCommanderMarkdown({ canonicalUrl = 'https://smarter.po
     '### Can I Use Club Commander For A Home Game Or Private Club?',
     'Yes. Club Commander Offers A 100% Free Self-Service Tier Perfect For Home Poker Games, Social Clubs, And League Organizers.',
     '',
+    ...pageOneGapsMarkdown('/features/club-commander'),
   ].join('\n');
 }
 
@@ -832,6 +839,7 @@ export function renderMessengerMarkdown({ canonicalUrl = 'https://smarter.poker/
     '### Does Smarter.Poker Messenger Require A Separate App Download?',
     'No. All Voice, Video, And Chat Channels Function Directly In Mobile Safari, Chrome, And Desktop Browsers.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-messenger-video-calls'),
   ].join('\n');
 }
 
@@ -863,6 +871,7 @@ export function renderTriviaMarkdown({ canonicalUrl = 'https://smarter.poker/fea
     '### Can I Play Multiplayer Trivia With Friends?',
     'Yes. You Can Create Private Multiplayer Rooms Or Challenge Friends Directly Through The Integrated Poker Messenger.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-trivia'),
   ].join('\n');
 }
 
@@ -902,6 +911,7 @@ export function renderTrainingMarkdown({ canonicalUrl = 'https://smarter.poker/f
     '### Are Tournament And Cash Scenarios Both Included?',
     'Yes. Drills Encompass 100BB Deep Cash Play, MTT ICM Bubble Situations, Final Table Stacks, And Short-Stack Push/Fold Spots.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-training-games'),
   ].join('\n');
 }
 
@@ -933,6 +943,7 @@ export function renderHomeGamesMarkdown({ canonicalUrl = 'https://smarter.poker/
     '### Is There Any Fee to List Or Join A Home Game?',
     'No. Smarter.Poker Home Games Directory Is 100% Free For Both Game Organizers And Participating Players.',
     '',
+    ...pageOneGapsMarkdown('/features/home-poker-games'),
   ].join('\n');
 }
 
@@ -964,6 +975,7 @@ export function renderVideoCoachingMarkdown({ canonicalUrl = 'https://smarter.po
     '### Is The Smarter.Poker Video Coaching Library Free?',
     'Yes. All Masterclasses, Quizzes, And Strategy Breakdowns Are 100% Free With Zero Paywalls Or Tiered Restrictions.',
     '',
+    ...pageOneGapsMarkdown('/features/interactive-video-coaching'),
   ].join('\n');
 }
 
@@ -1008,6 +1020,7 @@ export function renderPokerNearMeMarkdown({ canonicalUrl = 'https://smarter.poke
     '### Does Smarter.Poker Charge Cardrooms or Players For Listings?',
     'No. Venue Listings, Tournament Schedules, And Player Access Are 100% Free With Zero Paywalls Or Commissions.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-near-me'),
   ].join('\n');
 }
 
@@ -1052,6 +1065,7 @@ export function renderPrivatePokerClubsMarkdown({ canonicalUrl = 'https://smarte
     '### Do Club Members Need to Download An App to Play?',
     'No. Smarter.Poker Runs Directly In Modern Mobile And Desktop Web Browsers (Safari, Chrome, Firefox, Edge) With Low Latency And Full Video Support.',
     '',
+    ...pageOneGapsMarkdown('/features/private-poker-clubs'),
   ].join('\n');
 }
 
@@ -1095,6 +1109,7 @@ export function renderSocialReelsMarkdown({ canonicalUrl = 'https://smarter.poke
     '### Are Creator Tools Free to Use on Smarter.Poker?',
     'Yes. Video Uploads, Captioning, Hand Tagging, And Social Feed Access Are 100% Free For All Verified Players.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-reels-social-feed'),
   ].join('\n');
 }
 
@@ -1138,6 +1153,7 @@ export function renderPreflopChartsMarkdown({ canonicalUrl = 'https://smarter.po
     '### Do I Need to Pay A Subscription For Deep-Stack Ranges?',
     'No. All Stack Depths From 15BB Short-Stack Up To 100BB Deep-Stack Cash Are 100% Free With Zero Paywalls.',
     '',
+    ...pageOneGapsMarkdown('/features/preflop-charts-matrix'),
   ].join('\n');
 }
 
@@ -1182,6 +1198,7 @@ export function renderEquityCalculatorsMarkdown({ canonicalUrl = 'https://smarte
     '### Can I Embed The Calculator On My Poker Blog or Website?',
     'Yes. Smarter.Poker Provides Free Responsive Webmaster Embed Widgets At /tools/embeds With Zero Licensing Fees.',
     '',
+    ...pageOneGapsMarkdown('/features/poker-equity-calculators'),
   ].join('\n');
 }
 

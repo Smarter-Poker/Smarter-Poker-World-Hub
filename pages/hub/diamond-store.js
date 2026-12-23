@@ -176,6 +176,7 @@ import {
   EASTER_EGG_COUNTS,
 } from '../../src/data/diamondStoreData';
 import styles from '../../src/components/diamond-store/diamondStoreStyles';
+import PageOneGaps from '../../src/components/seo/PageOneGaps';
 import { readOwnProfile } from '../../src/lib/ownProfile';
 
 // #SMARTERDESIGN materials for inline style objects. Gradients go on
@@ -7013,6 +7014,7 @@ export default function DiamondStorePage({
                 </a>{' '}
                 For Details.
               </p>
+              <PageOneGaps id="marketplace" />
             </div>
 
             {activeTab !== 'diamonds' && activeTab !== 'vip' && marketplaceCommerceFooter}

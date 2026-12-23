@@ -14,6 +14,7 @@ import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
+import PageOneGaps from '../../../src/components/seo/PageOneGaps';
 import GeoCitationCapsule, { geoClaimSchema } from '../../../src/components/seo/GeoCitationCapsule';
 import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
@@ -330,6 +331,8 @@ export default function PokerHudStatsIndexPage() {
             },
           ]}
         />
+
+        <PageOneGaps id="player-stats" />
 
         <HubPageSummary page="learn-hud-stats" />
 

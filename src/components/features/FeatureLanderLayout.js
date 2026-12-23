@@ -6,6 +6,8 @@ import CitationBacklinkBox from '../seo/CitationBacklinkBox';
 import SmarterConversionCta from '../seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../seo/SmarterScheduleAlertBar';
+import PageOneGaps from '../seo/PageOneGaps';
+import { pageOneGapsFor } from '../../content/seo/pageOneGaps.mjs';
 import { useRoomLabel } from '../../lib/venueStatsContext.mjs';
 
 const FEATURE_SEMANTIC_MESH = {
@@ -386,11 +388,15 @@ export default function FeatureLanderLayout({
     });
   }
 
-  if (Array.isArray(faqs) && faqs.length > 0) {
+  // One FAQPage per page: the page's own questions, then the researched ones.
+  // Both lists are rendered below, so the markup and the page agree.
+  const gapEntry = pageOneGapsFor(canonical);
+  const allFaqs = [...(Array.isArray(faqs) ? faqs : []), ...(gapEntry ? gapEntry.items : [])];
+  if (allFaqs.length > 0) {
     schemaList.push({
       '@type': 'FAQPage',
       '@id': `https://smarter.poker${canonical}#faq`,
-      mainEntity: faqs.map((f) => ({
+      mainEntity: allFaqs.map((f) => ({
         '@type': 'Question',
         name: f.question,
         acceptedAnswer: {
@@ -551,6 +557,8 @@ export default function FeatureLanderLayout({
               </div>
             </section>
           )}
+
+          {gapEntry && <PageOneGaps id={String(canonical).replace(/^\/features\//, '')} />}
 
           {FEATURE_SEMANTIC_MESH[canonical] && (
             <section style={styles.section}>
