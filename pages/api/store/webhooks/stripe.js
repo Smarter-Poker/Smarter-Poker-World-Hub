@@ -34,6 +34,7 @@ import {
     applyVipPromoAward,
     canCoalesceSettledVipWebhookBurst,
     extractPaidNonVipStripeCheckout,
+    extractVipWebhookFailureDiagnostics,
     isDisputeFavorableClosure,
     isPaidStripeCheckoutAlreadySettled,
     isPlatformFreezeVipDeferral,
@@ -298,7 +299,7 @@ export default async function handler(req, res) {
                   `[stripe-webhook] could not claim event ${event.id}:`,
                   claimErr?.message || claimErr
               );
-              await alertPaidVipFailure(event, 'claim');
+              await alertPaidVipFailure(event, 'claim', null, claimErr);
               if (typeof alertPaidNonVipCheckoutFailure === 'function') {
                   await alertPaidNonVipCheckoutFailure(event, 'claim');
               }
@@ -511,7 +512,7 @@ export default async function handler(req, res) {
                   error: 'VIP reward issuance deferred during scheduled platform maintenance',
               });
           }
-          await alertPaidVipFailure(event, stage, verifiedPayment);
+          await alertPaidVipFailure(event, stage, verifiedPayment, error);
           if (typeof alertPaidNonVipCheckoutFailure === 'function') {
               await alertPaidNonVipCheckoutFailure(event, stage);
           }
@@ -527,7 +528,7 @@ export default async function handler(req, res) {
 
 // Report only signed, paid VIP evidence. A retry must keep its original
 // non-2xx response even if the operational inbox is also unavailable.
-async function alertPaidVipFailure(event, stage, verifiedPayment = null) {
+async function alertPaidVipFailure(event, stage, verifiedPayment = null, error = null) {
     const object = verifiedPayment?.invoice ?? event.data?.object;
     const invoice = Boolean(verifiedPayment) || event.type === 'invoice.payment_succeeded';
     const checkout = ['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type)
@@ -561,6 +562,9 @@ async function alertPaidVipFailure(event, stage, verifiedPayment = null) {
     }
     const source = 'worldhub.stripe-webhook';
     const alertname = 'StripeVipPaymentUnconfirmed';
+    const diagnostics = typeof extractVipWebhookFailureDiagnostics === 'function'
+        ? extractVipWebhookFailureDiagnostics({ error, event, verifiedPayment })
+        : {};
     try {
         await recordOperationalAlerts([{
             source, alertname, severity: 'critical', status: 'firing',
@@ -568,6 +572,7 @@ async function alertPaidVipFailure(event, stage, verifiedPayment = null) {
             payload: {
                 summary: 'VIP payment webhook retry pending automatic membership and reward settlement.',
                 event_id: event.id, invoice_id: invoiceId, amount_cents: cents, stage,
+                ...diagnostics,
             },
         }]);
     } catch {

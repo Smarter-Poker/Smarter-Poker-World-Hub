@@ -201,6 +201,8 @@ function Dashboard({ report: r, lookup }) {
 
 export default function VipOperations() {
   const [query, setQuery] = useState('');
+  const [settleInvoiceId, setSettleInvoiceId] = useState('');
+  const [settleState, setSettleState] = useState({ busy: false });
   const [state, setState] = useState({ loading: true });
   const request = useRef(0);
   const exportUrl = useRef(null);
@@ -240,6 +242,44 @@ export default function VipOperations() {
       if (current === request.current) setState({ error: 'VIP Records Unavailable. Retry When Connected.' });
     }
   }
+  async function settleInvoice(event) {
+    event.preventDefault();
+    const trimmed = settleInvoiceId.trim();
+    if (!/^in_[A-Za-z0-9]+$/.test(trimmed)) {
+      setSettleState({ busy: false, error: 'Enter A Full Stripe Invoice ID (in_...).' });
+      return;
+    }
+    setSettleState({ busy: true });
+    try {
+      const { response, redirected } = await adminFetch('/api/admin/vip-settle-invoice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invoice_id: trimmed }),
+        timeoutMs: 30000,
+      });
+      if (redirected) return;
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 403 && body.requiresMfa) {
+        setState({ mfa: buildAdminMfaHref(body.requiresEnrollment, '/admin/vip-operations') });
+        setSettleState({ busy: false });
+      } else if (!response.ok) {
+        setSettleState({
+          busy: false,
+          error: body.status
+            ? `Not Settled (${body.status})`
+            : (body.error || 'Invoice Settlement Failed.'),
+        });
+      } else {
+        setSettleInvoiceId('');
+        setSettleState({
+          busy: false,
+          message: `Settled ${body.kind || 'vip'} (${body.status}): ${body.chips ?? 0} chips, ${body.diamonds ?? 0} diamonds.`,
+        });
+      }
+    } catch {
+      setSettleState({ busy: false, error: 'Invoice Settlement Request Failed.' });
+    }
+  }
   useEffect(() => {
     load('');
     return () => {
@@ -272,6 +312,18 @@ export default function VipOperations() {
         {(report?.capped || report?.unverifiable > 0) && <p role="alert">Partial History. Some Records Are Outside The Report Or Unverified. Totals, Review Flags And Search Results May Be Incomplete.</p>}
         {report?.capped && <p>Limited Or Unavailable Sources · {Object.keys(report.partial).filter(key => report.partial[key]).join(', ')} · Up To {report.limit} Recent Records Per Source</p>}
         {report && search && search === query.trim() && <Support report={report}/>}
+        <form onSubmit={settleInvoice} style={{ marginTop: 12 }}>
+          <label>Settle Stuck Paid Invoice (Full Stripe Invoice ID)
+            <input maxLength={64} autoComplete="off" spellCheck={false} placeholder="in_..."
+              value={settleInvoiceId} disabled={settleState.busy}
+              onChange={event => setSettleInvoiceId(event.target.value)}/>
+          </label>
+          <button disabled={settleState.busy || !/^in_[A-Za-z0-9]+$/.test(settleInvoiceId.trim())}>
+            {settleState.busy ? 'Settling...' : 'Settle Paid Invoice'}
+          </button>
+        </form>
+        {settleState.message && <p role="status">{settleState.message}</p>}
+        {settleState.error && <p role="alert">{settleState.error}</p>}
       </section>
       {report && !loading && <Dashboard report={report} lookup={ref => {
         setQuery(ref);
