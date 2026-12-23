@@ -869,6 +869,12 @@
     "pages/api/offerwall/feed.js": {
       "LIMITS.read": "Sized for one signed-in player opening the Earn Diamonds merged offer feed; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },
+    "pages/api/offerwall/launch.js": {
+      "LIMITS.read": "Sized for one signed-in player launching an Earn Diamonds offer by hand to inspect store redirect or iframe headers; generic LIMITS.read 120 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
+    "pages/api/offerwall/missing-claim.js": {
+      "LIMITS.write": "Sized for one signed-in player submitting a missing-Diamonds claim by hand on a 24h+ started offer; generic LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
+    },
     "pages/api/offerwall/profile.js": {
       "req.method === 'GET' ? LIMITS.read : LIMITS.write": "Sized for one signed-in player reading or saving the optional Earn Diamonds Suggested For You profile by hand; generic LIMITS.read 120 a minute, LIMITS.write 30 a minute; no timer, keystroke or per-item caller in this repository (timed-callers-scan)"
     },

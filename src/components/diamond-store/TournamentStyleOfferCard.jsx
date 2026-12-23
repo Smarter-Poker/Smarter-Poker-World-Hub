@@ -13,6 +13,10 @@ import styles from './TournamentStyleOfferCard.module.css';
 function subtitleFor(offer) {
   const minutes = minutesOf(offer);
   const bits = [];
+  if (offer?.recommended) bits.push('Matched');
+  if (Array.isArray(offer?.milestones) && offer.milestones.length >= 2) {
+    bits.push(`${offer.milestones.length} Milestones`);
+  }
   if (offer?.repeatable) bits.push('Repeatable');
   if (minutes > 0 && minutes < 5) bits.push('Quick Task');
   const devices = Array.isArray(offer?.devices) ? offer.devices : [];
@@ -21,12 +25,15 @@ function subtitleFor(offer) {
 }
 
 function secondStat(offer) {
+  if (Array.isArray(offer?.milestones) && offer.milestones.length >= 2) {
+    return { label: 'Milestones', value: `${offer.milestones.length} Steps` };
+  }
   const rate = Number(offer?.successRate);
   if (Number.isFinite(rate) && rate > 0) {
-    return { label: 'Success Rate', value: `${Math.round(rate)}%` };
+    return { label: 'Likelihood', value: `${Math.round(rate)}%` };
   }
-  if (offer?.repeatable) return { label: 'Completed', value: 'Repeatable' };
-  return { label: 'Completed', value: offer?.completed ? 'Yes' : 'Open' };
+  if (offer?.repeatable) return { label: 'Type', value: 'Repeatable' };
+  return { label: 'Status', value: offer?.completed ? 'Done' : 'Open' };
 }
 
 export default function TournamentStyleOfferCard({
@@ -44,7 +51,7 @@ export default function TournamentStyleOfferCard({
   const status = offerStatus(offer, { startedIds, completedIds });
   const stat = secondStat(offer);
   const subtitle = subtitleFor(offer);
-  const timeValue = minutes > 0 ? `${Math.round(minutes)} Min` : 'Varies';
+  const timeValue = `${Math.max(1, Math.round(minutes))} Min`;
 
   return (
     <article
@@ -61,7 +68,7 @@ export default function TournamentStyleOfferCard({
             className={styles.heroImage}
             src={microTaskArtSrc(offer, compact ? 600 : 1200)}
             srcSet={microTaskArtSrcSet(offer)}
-            sizes={compact ? '100vw' : '(max-width: 720px) 100vw, 720px'}
+            sizes="(max-width: 640px) 100vw, 380px"
             alt=""
             width={1200}
             height={600}
@@ -78,8 +85,11 @@ export default function TournamentStyleOfferCard({
             {(categoryLabel(offer.category) || 'Task').slice(0, 1)}
           </span>
           <span className={styles.copy}>
-            <span className={styles.caption}>{categoryLabel(offer.category)}</span>
-            <span className={styles.diamonds}>{offer.payoutDiamonds} Diamonds</span>
+            <span className={styles.caption}>
+              {categoryLabel(offer.category)}
+              {offer.recommended ? ' · Matched For You' : ''}
+            </span>
+            <span className={styles.diamonds}>{offer.payoutDiamonds.toLocaleString()} Diamonds</span>
             <span className={styles.meta}>
               {categoryLabel(offer.category)}
               {via ? ` · ${via}` : ''}
@@ -89,7 +99,7 @@ export default function TournamentStyleOfferCard({
             ) : null}
             <span className={styles.stats}>
               <span>
-                <small>Time</small>
+                <small>Time Needed</small>
                 <b>{timeValue}</b>
               </span>
               <span>

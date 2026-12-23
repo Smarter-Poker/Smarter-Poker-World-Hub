@@ -33,19 +33,20 @@ import { md5Hex, safeEqual } from '../crypto.mjs';
 import { diamondsFromUsd, readShare } from '../money.mjs';
 import {
   clickUrlCarriesUserId,
+  estimateOfferMinutes,
   mapOfferCategory,
   normalizeDevices,
+  normalizeMilestones,
 } from './contract.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const COMPACT_RE = /^[0-9a-f]{32}$/i;
 const OFFERY_HOSTS = new Set(['offery.io', 'www.offery.io']);
 const REQUEST_MS = 8000;
-const OFFER_LIMIT = 80;
+export const OFFER_LIMIT = 2500;
 const SCREENOUT_SHARE = 0.5;
 const MIN_RATING = 4;
-const MIN_CONVERSION = 0.8;
-const PAYMENT_REQUIRED = /\b(purchase|deposit|wager|credit\s*cards?|creditcards?|loans?|insurance|paid\s*trials?|payment\s+required|requires?\s+payment|enter\s+(your\s+)?card)\b/i;
+const PAYMENT_REQUIRED = /\b(purchase|deposit|wager|credit\s*cards?|creditcards?|loans?|mortgages?|refi(?:nance|nancing|menow)?|cash\s+advances?|credit\s+genie|klover|link\s+your\s+bank\s+account|insurance|(?:auto|car|home|life|health)\s+quote|get\s+an?\s+(?:(?:auto|car|home|life|health|insurance)\s+)?quote|(?:check|try|trial|sign\s*up)\b[^.]{0,40}\bfor\s+\$\d+|paid\s*trials?|free\s*trials?|payment\s+required|requires?\s+payment|enter\s+(your\s+)?card|gambling|casino|sportsbook|sweepstakes?|real[\s-]?money|win\s+real\s+(?:cash|money))\b/i;
 const SCREENOUT_STATUS = /^(screen[\s_-]?out|screened[\s_-]?out|disqualif(?:y|ied)|quota[\s_-]?full|3)$/i;
 const LIB_DIR = dirname(fileURLToPath(import.meta.url));
 
@@ -104,13 +105,15 @@ function deviceQuery(userAgent) {
   return 'PC';
 }
 
-export function offeryOfferRequestUrl({ env, userAgent, countries } = {}) {
+export function offeryOfferRequestUrl({ env, userAgent, countries, strictDevice = false } = {}) {
   const apiKey = offeryApiKey(env);
   if (!apiKey) return '';
   const url = new URL('https://offery.io/api/');
   url.searchParams.set('apiKey', apiKey);
-  const device = deviceQuery(userAgent);
-  if (device) url.searchParams.set('device', device);
+  if (strictDevice === true) {
+    const device = deviceQuery(userAgent);
+    if (device) url.searchParams.set('device', device);
+  }
   const geo = String(countries || env?.OFFERY_COUNTRIES || '').trim();
   if (geo) url.searchParams.set('countries', geo);
   return url.toString();
@@ -197,8 +200,6 @@ export function offeryPassesLocalQuality(row) {
   if (offeryRequiresPayment(row)) return false;
   const rating = readRating(row);
   if (rating !== null && rating < MIN_RATING) return false;
-  const conversion = readConversion(row);
-  if (conversion !== null && conversion < MIN_CONVERSION) return false;
   return true;
 }
 
@@ -216,16 +217,30 @@ export function mapOfferyAdapterOffer(row, { env, userId, share = 1 } = {}) {
   if (!clickUrl) return null;
   const description = String(body.description || body.requirements || '').trim();
   const offerType = String(row?.offer_type || body.offer_type || body.type || '').trim();
+  const category = mapOfferCategory(offerType || `${title} ${description}`);
+  const rawEvents = Array.isArray(row?.events)
+    ? row.events
+    : Array.isArray(body.events)
+      ? body.events
+      : [];
+  const milestones = normalizeMilestones(rawEvents, env, 'offery');
+  const estimatedMinutes = estimateOfferMinutes({
+    ...body,
+    ...row,
+    category,
+    payoutDiamonds,
+    milestones,
+  });
   const mapped = {
     id,
     provider: 'offery',
     title,
     description,
     image: httpsImage(body.image || body.icon),
-    category: mapOfferCategory(offerType || `${title} ${description}`),
+    category,
     payoutDiamonds,
     payoutUsd,
-    estimatedMinutes: null,
+    estimatedMinutes,
     devices: normalizeDevices(row?.devices || body.devices),
     repeatable: /^(ptc|shortlink)$/i.test(offerType),
     clickUrl,
@@ -233,7 +248,8 @@ export function mapOfferyAdapterOffer(row, { env, userId, share = 1 } = {}) {
     rating: readRating(row) ?? readRating(body),
     conversion: readConversion(row) ?? readConversion(body),
     requirements: String(body.requirements || '').trim(),
-    events: Array.isArray(row?.events) ? row.events : [],
+    events: rawEvents,
+    milestones,
     offer_type: offerType,
   };
   if (!offeryPassesLocalQuality(mapped)) return null;
@@ -301,7 +317,12 @@ function isNativeOfferyOffer(offer) {
 
 async function fetchOfferyPayload(ctx) {
   const env = ctx?.env || process.env;
-  const requestUrl = offeryOfferRequestUrl({ env, userAgent: ctx?.userAgent });
+  const requestUrl = offeryOfferRequestUrl({
+    env,
+    userAgent: ctx?.userAgent,
+    countries: ctx?.country,
+    strictDevice: ctx?.strictDevice === true,
+  });
   if (!requestUrl) return null;
   const fetchImpl = typeof ctx?.fetchImpl === 'function' ? ctx.fetchImpl : fetch;
   const controller = new AbortController();
@@ -447,11 +468,17 @@ const offeryAdapter = {
       image: offer.image,
       category: offer.category,
       payoutDiamonds: offer.payoutDiamonds,
+      payoutUsd: offer.payoutUsd,
       estimatedMinutes: offer.estimatedMinutes,
       devices: offer.devices,
       repeatable: offer.repeatable,
       clickUrl: offer.clickUrl,
       kind: 'offer',
+      rating: offer.rating,
+      conversion: offer.conversion,
+      requirements: offer.requirements,
+      events: offer.events,
+      ...(Array.isArray(offer.milestones) && offer.milestones.length > 0 ? { milestones: offer.milestones } : {}),
     }));
   },
 

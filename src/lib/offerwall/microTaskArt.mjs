@@ -250,13 +250,20 @@ export function microTaskArtSlug(offer) {
   return hashPick(offer?.id || offer?.title || category, pool);
 }
 
+function extractFirstPartySlug(rawImage) {
+  const src = String(rawImage || '').trim();
+  if (!src) return '';
+  const match = src.match(/\/images\/micro-tasks\/([a-z0-9-]+?)(?:@600)?\.webp(?:\?.*)?$/i);
+  return match ? match[1] : '';
+}
+
 export function microTaskArtSrc(offer, width = 1200) {
-  const slug = microTaskArtSlug(offer);
+  const slug = extractFirstPartySlug(offer?.image) || microTaskArtSlug(offer);
   const suffix = Number(width) <= 600 ? '@600' : '';
   return `${MICRO_TASK_ART_BASE}/${slug}${suffix}.webp`;
 }
 
 export function microTaskArtSrcSet(offer) {
-  const slug = microTaskArtSlug(offer);
+  const slug = extractFirstPartySlug(offer?.image) || microTaskArtSlug(offer);
   return `${MICRO_TASK_ART_BASE}/${slug}@600.webp 600w, ${MICRO_TASK_ART_BASE}/${slug}.webp 1200w`;
 }
