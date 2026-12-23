@@ -182,7 +182,7 @@ test('both gate hooks stand on useServerFeatureAccess', () => {
 
     const vipGate = code('src/hooks/useVIPGate.js');
     assert.match(vipGate, /const access = useServerFeatureAccess\(dayPassKey, \{ enabled: !isFree \}\);/);
-    assert.match(vipGate, /const allowed = isFree \|\| isVip \|\| hasDayPass;/);
+    assert.match(vipGate, /const allowed = isFree \|\| isVip \|\| isTrial \|\| hasDayPass;/);
     assert.match(vipGate, /const isVip = !isFree && access\.isVip === true;/);
     assert.doesNotMatch(vipGate, /useVIP\(|useAvatar\(|localStorage/);
     assert.match(vipGate, /if \(status === GATE_STATUS\.DENIED\) \{\s*setUpgradeModalVisible\(true\);/,
@@ -330,6 +330,18 @@ test('a slow start is retried and then answered: a VIP is not refused for one fa
     assert.equal(result.expiresAt, null, 'VIP shows no pass countdown');
 });
 
+test('the free week opens the gate, is not VIP and says when it ends', async () => {
+    const expiresAt = new Date(Date.now() + 3_600_000).toISOString();
+    const proofWrites = [];
+    const ask = (body) => loadCheckFeatureAccess({ fetchImpl: async () => json(200, body), storage: HOSTILE_STORAGE, proofWrites })
+        .checkFeatureAccess(USER, 'lives');
+    const r = await ask({ status: 'granted', hasAccess: true, isVip: false, isTrial: true, reason: 'free-week', expiresAt });
+    assert.deepEqual([r.hasAccess, r.isVip, r.isTrial, r.trialEndsAt.toISOString()], [true, false, true, expiresAt]);
+    assert.deepEqual(proofWrites, [[USER, false]], 'the free week leaves no VIP mark on the device');
+    const no = await ask({ status: 'denied', hasAccess: false, isTrial: true, expiresAt });
+    assert.deepEqual([no.hasAccess, no.isTrial, no.trialEndsAt], [false, false, null], 'a no is a no');
+});
+
 test('a malformed 200 is not a yes', async () => {
     const { checkFeatureAccess } = loadCheckFeatureAccess({
         fetchImpl: async () => json(200, { hasAccess: true, isVip: true }),
@@ -364,23 +376,28 @@ test('gateStateFromServerAnswer: only a server yes is granted, and no answer is 
 // 4. Behaviour: the server gate, in the documented order
 // ─────────────────────────────────────────────────────────────────────────────
 
-function fakeDb({ profile, profileError = null, passes = {}, passError = null }) {
+/** A database that answers the one entitlement question and the single-feature pass read. */
+function fakeDb({ state = 'none', endsAt = null, stateError = null, passes = {}, passError = null }) {
     const asked = [];
     return {
         asked,
+        async rpc(fn, args) {
+            asked.push(`${fn}:${args.p_user_id}`);
+            return { data: stateError ? null : state && { state, ends_at: endsAt }, error: stateError };
+        },
         from(table) {
-            const q = { table, filters: {} };
+            assert.equal(table, 'premium_feature_access', 'the gate reads no other table');
+            const filters = {};
             const api = {
                 select() { return api; },
-                eq(col, val) { q.filters[col] = val; return api; },
+                eq(col, val) { filters[col] = val; return api; },
                 gt() { return api; },
                 order() { return api; },
                 limit() { return api; },
                 async maybeSingle() {
-                    if (table === 'profiles') { asked.push('profiles'); return { data: profile, error: profileError }; }
-                    asked.push(`pass:${q.filters.feature_key}`);
+                    asked.push(`pass:${filters.feature_key}`);
                     if (passError) return { data: null, error: passError };
-                    const expires_at = passes[q.filters.feature_key];
+                    const expires_at = passes[filters.feature_key];
                     return { data: expires_at ? { expires_at } : null, error: null };
                 },
             };
@@ -389,41 +406,43 @@ function fakeDb({ profile, profileError = null, passes = {}, passError = null })
     };
 }
 
-test('the server gate asks VIP, then the all-access pass, then the feature pass, and separates no from unknown', async () => {
+test('the server gate asks the one answer, then the feature pass, and separates no from unknown', async () => {
     const gate = await loadModule([['src/lib/gates/serverFeatureGate.js']]);
-    const future = new Date(Date.now() + 86_400_000).toISOString();
-    const past = new Date(Date.now() - 86_400_000).toISOString();
+    const end = new Date(Date.now() + 86_400_000).toISOString();
+    const one = `fn_vip_entitlement_report:${USER}`;
+    const ask = async (world) => {
+        const db = fakeDb(world);
+        return { a: await gate.checkServerFeatureAccess(db, USER, 'lives'), asked: db.asked };
+    };
     const silence = console.warn;
     console.warn = () => {};
     try {
-        let db = fakeDb({ profile: { is_vip: true, vip_expires_at: future, diamonds: 9 } });
-        let a = await gate.checkServerFeatureAccess(db, USER, 'lives');
-        assert.deepEqual([a.hasAccess, a.isVip, a.reason, a.diamonds], [true, true, 'vip', 9]);
-        assert.deepEqual(db.asked, ['profiles'], 'a VIP is answered from the profile alone');
+        for (const [state, isVip, isTrial, reason] of [
+            ['lifetime', true, false, 'vip'], ['vip', true, false, 'vip'],
+            ['trial', false, true, 'free-week'], ['pass', false, false, 'daily-pass'],
+        ]) {
+            const { a, asked } = await ask({ state, endsAt: state === 'lifetime' ? null : end });
+            assert.deepEqual(a, { hasAccess: true, isVip, isTrial, reason, expiresAt: state === 'lifetime' ? null : end });
+            assert.deepEqual(asked, [one], `${state} is answered by one call`);
+        }
+        let r = await ask({});
+        assert.deepEqual([r.a.hasAccess, r.a.reason, gate.isGateUnavailable(r.a)], [false, 'not-entitled', false]);
+        assert.deepEqual(r.asked, [one, 'pass:lives']);
+        r = await ask({ passes: { lives: end } });
+        assert.deepEqual([r.a.hasAccess, r.a.isVip, r.a.reason, r.a.expiresAt], [true, false, 'feature-pass', end]);
+        r = await ask({ state: null });
+        assert.equal(r.a.reason, 'not-entitled', 'a player the database does not know');
 
-        db = fakeDb({ profile: { is_vip: true, vip_expires_at: past, diamonds: 0 } });
-        a = await gate.checkServerFeatureAccess(db, USER, 'lives');
-        assert.deepEqual([a.hasAccess, a.isVip, a.reason], [false, false, 'not-entitled'], 'a lapsed VIP is not VIP');
-        assert.deepEqual(db.asked, ['profiles', 'pass:daily_unlock_all', 'pass:lives']);
-        assert.equal(gate.isGateUnavailable(a), false);
-
-        db = fakeDb({ profile: { is_vip: false, diamonds: 3 }, passes: { daily_unlock_all: future } });
-        a = await gate.checkServerFeatureAccess(db, USER, 'lives');
-        assert.deepEqual([a.hasAccess, a.isVip, a.reason], [true, false, 'daily-pass']);
-
-        db = fakeDb({ profile: { is_vip: false, diamonds: 3 }, passes: { lives: future } });
-        a = await gate.checkServerFeatureAccess(db, USER, 'lives');
-        assert.deepEqual([a.hasAccess, a.reason], [true, 'feature-pass']);
-
-        db = fakeDb({ profile: null, profileError: { message: 'timeout' } });
-        a = await gate.checkServerFeatureAccess(db, USER, 'lives');
-        assert.equal(a.hasAccess, false, 'the server gate still fails closed');
-        assert.equal(gate.isGateUnavailable(a), true, 'and says the database did not answer');
-
-        db = fakeDb({ profile: { is_vip: false }, passError: { message: 'timeout' } });
-        a = await gate.checkServerFeatureAccess(db, USER, 'lives');
-        assert.equal(a.hasAccess, false);
-        assert.equal(gate.isGateUnavailable(a), true);
+        // Not answered, or answered with something this code does not know:
+        // never a yes, never a no, and a pass is not consulted instead.
+        for (const world of [{ stateError: { message: 'timeout' } }, { state: 'platinum' }, { state: 'constructor' }]) {
+            r = await ask({ ...world, passes: { lives: end } });
+            assert.equal(r.a.hasAccess, false);
+            assert.equal(gate.isGateUnavailable(r.a), true, JSON.stringify(world));
+            assert.deepEqual(r.asked, [one]);
+        }
+        r = await ask({ passError: { message: 'timeout' } });
+        assert.deepEqual([r.a.hasAccess, gate.isGateUnavailable(r.a)], [false, true]);
     } finally {
         console.warn = silence;
     }

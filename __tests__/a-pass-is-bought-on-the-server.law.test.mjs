@@ -278,5 +278,5 @@ test('prices come from the database catalog, or not at all', async () => {
         assert.equal(await readPassPrices(db(null, { message: 'PGRST202' }), 'lives'), null);
     } finally { console.warn = warn; }
     assert.match(strip(read('pages/api/gates/feature-access.js')),
-        /const passes = access\.hasAccess \? null : await readPassPrices\(supabase, featureKey\);/);
+        /const \[passes, diamonds\] = access\.hasAccess\s*\? \[null, null\]\s*: await Promise\.all\(\[readPassPrices\(supabase, featureKey\), readDiamonds\(supabase, user\.id\)\]\);/);
 });

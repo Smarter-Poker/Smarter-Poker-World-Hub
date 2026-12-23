@@ -496,8 +496,12 @@ and `__tests__/phone-verification-pays-diamonds-not-vip.law.test.mjs`.
 A VIP feature opens on the server's answer and on nothing else. Every browser
 gate (`useFeatureGate`, `useVIPGate`, `checkFeatureAccess`) asks
 `GET /api/gates/feature-access` through `src/hooks/useServerFeatureAccess.js`;
-that route runs `checkServerFeatureAccess` (VIP with expiry, then an unexpired
-`daily_unlock_all` pass, then a pass for the feature). There are three answers,
+that route runs `checkServerFeatureAccess`, which asks ONE database function,
+`fn_vip_entitlement_report` (Lifetime, VIP, the free first week, All-Access), then
+an unexpired pass for the feature. No route works VIP out from `profiles.is_vip`
+again; a decision for members only (Diamond charges waived) reads
+`readVipEntitlement(...).isVip`, which the free week and a pass never carry.
+There are three answers,
 never two: **granted**, **denied**, **unknown**. Only granted opens anything;
 only denied shows a paywall; unknown (slow or failed read) is Try Again, so a
 paying VIP is never told to pay and nobody gets in on a failed read.
@@ -521,7 +525,8 @@ from localStorage and let actions through while loading; the 2026-08-05 fix
 (3c81ea6c) kept the cache as a "degraded" grant when requests failed; #3735
 (2026-12-06) let a proof under five minutes old skip the server call. Record:
 `docs/changelog/2026-12-22-the-server-decides-every-gate-and-watching-lives-is-free.md`.
-Pinned by `__tests__/no-gate-grants-from-the-device.law.test.mjs` and
+Pinned by `__tests__/one-answer-decides-every-gate.law.test.mjs`,
+`__tests__/no-gate-grants-from-the-device.law.test.mjs` and
 `__tests__/no-api-route-uses-the-browser-gate.law.test.mjs`.
 
 ## 10.49 WATCHING LIVES IS FREE (Dan, 2026-12-22, BINDING)

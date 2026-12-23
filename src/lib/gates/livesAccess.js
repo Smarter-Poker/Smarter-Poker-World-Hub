@@ -5,8 +5,8 @@
  *   Going live (broadcasting)    VIP or a pass
  *   Live chat (sending)          VIP or a pass
  *
- * "A pass" is an unexpired `lives` pass or an unexpired `daily_unlock_all`
- * pass; the order of checks is `checkServerFeatureAccess`'s.
+ * "VIP" includes Lifetime and the free first week. "A pass" is an unexpired
+ * `lives` pass or an unexpired `daily_unlock_all` pass; the order of checks is `checkServerFeatureAccess`'s.
  *
  * This is the one server-side answer for the two paid actions. The routes
  * that perform them call `refuseWithoutLivesAccess` and stop when it returns
