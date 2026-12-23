@@ -34,6 +34,7 @@ export const ADAPTER_LOAD_PATHS = Object.freeze([
   'admantum.mjs',
   'ogads.mjs',
   'rapidoreach.mjs',
+  'offery.mjs',
   'bitlabs.mjs',
   'ayet.mjs',
   'cpx.mjs',
