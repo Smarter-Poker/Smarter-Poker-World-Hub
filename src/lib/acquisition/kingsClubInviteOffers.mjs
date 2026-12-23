@@ -21,7 +21,10 @@ export const KINGS_CLUB_ID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
 export const MIDWAY_UNION_ID = 'fade0000-0000-0000-0000-000000000001';
 export const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 export const KINGS_CLUB_INVITE_CODE = 'ZG9YGMZ';
-export const KINGS_CLUB_INVITE_URL = 'https://smarter.poker/i/ZG9YGMZ';
+// Every offer goes to someone who already has an account, so a signed-out reader
+// is sent to Sign In, not Create Account (pages/i/[code].js reads member=1).
+const memberInvitePath = (code) => `/i/${encodeURIComponent(code || KINGS_CLUB_INVITE_CODE)}?member=1`;
+export const KINGS_CLUB_INVITE_URL = `https://smarter.poker${memberInvitePath()}`;
 export const KINGS_CLUB_BONUS_CHIPS = 25;
 const REMINDER_72H_TAG = '[reminder_72h_sent]';
 const SMS_RETRIED_TAG = '[sms_retried]';
@@ -262,7 +265,7 @@ export async function runKingsClubInviteOffers(
                 p_type: 'club_invite',
                 p_title: 'You Are Invited To KINGS CLUB + 25 Free Chips!',
                 p_message: 'Dan (KingFish) invited you to join KINGS CLUB (#25450) in Club Arena. Join today and get 25 FREE chips added to your club wallet!',
-                p_link: '/i/ZG9YGMZ',
+                p_link: memberInvitePath(),
                 p_data: {
                   club_id: KINGS_CLUB_ID,
                   club_code: 25450,
@@ -348,7 +351,7 @@ export async function runKingsClubInviteOffers(
     }
 
     const displayName = String(prof.full_name || prof.username || '').trim();
-    const inviteUrl = `https://smarter.poker/i/${offer.invite_code || KINGS_CLUB_INVITE_CODE}`;
+    const inviteUrl = `https://smarter.poker${memberInvitePath(offer.invite_code)}`;
     const amount = Number(offer.amount || KINGS_CLUB_BONUS_CHIPS);
 
     // 2a. Initial invite email channel (NOTE: delivery.mjs sendBulkEmail requires `to` as Array!)
