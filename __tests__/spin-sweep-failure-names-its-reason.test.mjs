@@ -35,57 +35,68 @@ const server = createServer(async (req, res) => {
   }
   return send(404, {});
 });
-await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
-process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${server.address().port}`;
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'isolated';
-process.env.CRON_SECRET = 'isolated-cron-secret';
+const ENV_KEYS = ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'CRON_SECRET'];
 
-const realFetch = globalThis.fetch;
-globalThis.fetch = (url, init) => (String(url).startsWith('https://engine.smarter.poker/')
-  ? Promise.resolve(Response.json({ lease: { enforced: true, conflictCount: 0 } }))
-  : realFetch(url, init));
+// One test owns the stand-in server, the environment and fetch, and puts them back:
+// other test files can run in this process.
+test('a failing spin-sweep names its reason', async (t) => {
+  const env = { ...process.env };
+  await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
+  process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${server.address().port}`;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'isolated';
+  process.env.CRON_SECRET = 'isolated-cron-secret';
 
-const dir = mkdtempSync(join(tmpdir(), 'spin-sweep-'));
-test.after(() => { globalThis.fetch = realFetch; server.close(); server.closeAllConnections(); rmSync(dir, { recursive: true, force: true }); });
-await build({
-  entryPoints: [join(ROOT, 'pages/api/cron/spin-sweep.js')], outfile: join(dir, 'route.mjs'),
-  bundle: true, platform: 'node', format: 'esm', logLevel: 'silent',
-  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
-});
-const { default: route } = await import(pathToFileURL(join(dir, 'route.mjs')).href);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (url, init) => (String(url).startsWith('https://engine.smarter.poker/')
+    ? Promise.resolve(Response.json({ lease: { enforced: true, conflictCount: 0 } }))
+    : realFetch(url, init));
 
-async function run() {
-  const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; }, setHeader() {}, send() {}, end() {} };
-  await route({ method: 'GET', headers: { authorization: 'Bearer isolated-cron-secret' }, query: {} }, res);
-  return res;
-}
+  const dir = mkdtempSync(join(tmpdir(), 'spin-sweep-'));
+  t.after(() => {
+    globalThis.fetch = realFetch;
+    for (const key of ENV_KEYS) { if (env[key] === undefined) delete process.env[key]; else process.env[key] = env[key]; }
+    server.close(); server.closeAllConnections(); rmSync(dir, { recursive: true, force: true });
+  });
+  await build({
+    entryPoints: [join(ROOT, 'pages/api/cron/spin-sweep.js')], outfile: join(dir, 'route.mjs'),
+    bundle: true, platform: 'node', format: 'esm', logLevel: 'silent',
+    banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+  });
+  const { default: route } = await import(pathToFileURL(join(dir, 'route.mjs')).href);
 
-test('a canceled double-deal check is named in the record and in the alert', async () => {
-  state.doubles = TIMEOUT;
-  assert.equal((await run()).statusCode, 500);
-  assert.equal(state.row.error_message, 'http_500: double_deal_check_failed:57014');
-  await run();
-  assert.equal(state.events.length, 1);
-  assert.match(state.events[0].payload.summary, /double_deal_check_failed:57014/);
-  assert.equal(state.events[0].payload.target_task_id, '01a09b86-5ba8-7290-8657-1041f13dd3ca');
-});
+  async function run() {
+    const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; }, setHeader() {}, send() {}, end() {} };
+    await route({ method: 'GET', headers: { authorization: 'Bearer isolated-cron-secret' }, query: {} }, res);
+    return res;
+  }
 
-test('a table dealt twice is named too', async () => {
-  state.doubles = [{ table_id: 'table-1', hand_a: 1, hand_b: 2 }];
-  await run();
-  assert.equal(state.row.error_message, 'http_500: DOUBLE_DEALING:table-1');
-});
+  await t.test('a canceled double-deal check is named in the record and in the alert', async () => {
+    state.doubles = TIMEOUT;
+    assert.equal((await run()).statusCode, 500);
+    assert.equal(state.row.error_message, 'http_500: double_deal_check_failed:57014');
+    await run();
+    assert.equal(state.events.length, 1);
+    assert.match(state.events[0].payload.summary, /double_deal_check_failed:57014/);
+    assert.equal(state.events[0].payload.target_task_id, '01a09b86-5ba8-7290-8657-1041f13dd3ca');
+  });
 
-test('a failed sweep names its stage and cause', async () => {
-  state.sweep = TIMEOUT;
-  await run();
-  state.sweep = null;
-  assert.equal(state.row.error_message, 'http_500: sweep: canceling statement due to statement timeout');
-});
+  await t.test('a table dealt twice is named too', async () => {
+    state.doubles = [{ table_id: 'table-1', hand_a: 1, hand_b: 2 }];
+    await run();
+    assert.equal(state.row.error_message, 'http_500: DOUBLE_DEALING:table-1');
+  });
 
-test('a clean run records no reason and closes the alert', async () => {
-  state.doubles = [];
-  assert.equal((await run()).statusCode, 200);
-  assert.equal(state.row.error_message, null);
-  assert.equal(state.events.at(-1).status, 'resolved');
+  await t.test('a failed sweep names its stage and cause', async () => {
+    state.sweep = TIMEOUT;
+    await run();
+    state.sweep = null;
+    assert.equal(state.row.error_message, 'http_500: sweep: canceling statement due to statement timeout');
+  });
+
+  await t.test('a clean run records no reason and closes the alert', async () => {
+    state.doubles = [];
+    assert.equal((await run()).statusCode, 200);
+    assert.equal(state.row.error_message, null);
+    assert.equal(state.events.at(-1).status, 'resolved');
+  });
 });
