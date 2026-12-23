@@ -461,12 +461,13 @@ async function processClaimedRows(supabase, claimedRows, {
         // People with a device, asked only when a row in this batch might wait.
         const holdIds = [...new Set(rows.filter(r => HELD_UNTIL_MORNING_EVENTS.has(r.event) && r.recipient_user_id)
             .map(r => r.recipient_user_id))];
-        let holdable = new Set(holdIds);
-        if (holdIds.length) {
+        const holdable = new Set();
+        for (let start = 0; start < holdIds.length; start += 100) {
             const { data, error } = await supabase.from('push_subscriptions')
-                .select('user_id').in('user_id', holdIds).eq('is_active', true);
-            // An unknown answer holds the row; it never loses one.
-            if (!error && Array.isArray(data)) holdable = new Set(data.map(item => item.user_id));
+                .select('user_id').in('user_id', holdIds.slice(start, start + 100)).eq('is_active', true);
+            // An unknown answer holds the rows; it never loses one.
+            const reachable = !error && Array.isArray(data) ? data.map(item => item.user_id) : holdIds.slice(start, start + 100);
+            for (const id of reachable) holdable.add(id);
         }
 
         // ---- 3b. ELIGIBILITY PRE-PASS --------------------------------------
