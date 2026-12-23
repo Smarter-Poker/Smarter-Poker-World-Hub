@@ -66,6 +66,11 @@ const SERVED_PNGS = [
   'public/icons/icon-512.png',
   'public/icons/apple-touch-icon-180.png',
   'public/icons/commander-apple-touch-icon.png',
+  'public/icons/smarter-crest-192.png',
+  'public/icons/smarter-crest-512.png',
+  'public/icons/smarter-crest-maskable-512.png',
+  'public/screenshots/hub-desktop.png',
+  'public/screenshots/hub-mobile.png',
   'public/notification-icon.png',
   'public/default-avatar.png',
 ];
@@ -128,6 +133,27 @@ for (const manifestPath of MANIFESTS) {
           `every platform that renders one; run it through pngquant + optipng at its ` +
           `declared size.`
       );
+    }
+  });
+
+  test(`${manifestPath}: every screenshot exists and is the size it claims`, () => {
+    const screenshots = Array.isArray(manifest.screenshots) ? manifest.screenshots : [];
+    if (manifestPath === 'public/manifest.json') {
+      assert.ok(screenshots.length > 0, 'World Hub manifest declares no screenshots');
+    }
+    for (const shot of screenshots) {
+      const file = path.join(ROOT, 'public', String(shot.src || '').replace(/^\//, ''));
+      assert.ok(fs.existsSync(file), `${shot.src} is in ${manifestPath} but not in the repo`);
+      for (const size of String(shot.sizes || '').split(/\s+/).filter(Boolean)) {
+        const [w, h] = size.split('x').map(Number);
+        const actual = pngSize(file);
+        assert.deepEqual(
+          actual,
+          { width: w, height: h },
+          `${shot.src} declares sizes "${size}" but the file is ${actual.width}x${actual.height}. ` +
+            `An app directory that verifies manifest images rejects a listing when the file is missing or the pixels disagree.`
+        );
+      }
     }
   });
 }
