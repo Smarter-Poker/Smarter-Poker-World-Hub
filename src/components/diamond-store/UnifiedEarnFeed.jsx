@@ -7,6 +7,7 @@ import {
   SORT_OPTIONS,
   SURVEY_DISCLOSURE,
   categoryLabel,
+  isHostedWallOffer,
   isSurveyOffer,
   minutesOf,
   providerVia,
@@ -118,9 +119,7 @@ export default function UnifiedEarnFeed() {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
       try {
-        const params = new URLSearchParams({ sort });
-        if (category) params.set('category', category);
-        const response = await fetch(`${FEED_PATH}?${params}`, {
+        const response = await fetch(FEED_PATH, {
           headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,
         });
@@ -151,7 +150,7 @@ export default function UnifiedEarnFeed() {
     return () => {
       cancelled = true;
     };
-  }, [reloadKey, sort, category]);
+  }, [reloadKey]);
 
   const feed = state.feed;
   const offers = useMemo(
@@ -179,6 +178,7 @@ export default function UnifiedEarnFeed() {
   }, [loadMore, offers.length, visibleCount, shown.length]);
 
   function startOffer(offer) {
+    if (isHostedWallOffer(offer)) return;
     const clickUrl = offer?.clickUrl || '';
     const outbound = offerwallOutboundPath(clickUrl);
     if (outbound) {
@@ -246,13 +246,21 @@ export default function UnifiedEarnFeed() {
       <header className={styles.header}>
         <div className={styles.capRow}>
           <p className={styles.capValue}>
-            Today {feed.earnedToday} / {feed.dailyCap} Diamonds
+            {feed.earnedToday === null
+              ? `Daily Limit ${feed.dailyCap} Diamonds`
+              : `Today ${feed.earnedToday} / ${feed.dailyCap} Diamonds`}
           </p>
         </div>
         <p className={styles.muted}>
           Complete A Task And Diamonds Are Credited To Your Account. Diamonds Are Play Money With No Cash Value.
         </p>
       </header>
+
+      {feed.failures.map((failure) => (
+        <p key={failure.provider} className={styles.error}>
+          {failure.provider} Could Not Load.
+        </p>
+      ))}
 
       {quickWins.length > 0 ? (
         <section aria-label="Quick Wins">

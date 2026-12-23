@@ -9,6 +9,8 @@ import {
   sortOffers,
   visibleOffers,
   quickWinOffers,
+  pinFeaturedSurvey,
+  keepFeedOffer,
 } from '../src/lib/offerwall/unifiedEarnFeed.mjs';
 
 const ROOT = process.cwd();
@@ -72,6 +74,8 @@ test('the feed client reads only /api/offerwall/feed', () => {
   assert.match(COMPONENT, /FEED_PATH/);
   assert.doesNotMatch(COMPONENT, /\/api\/offerwalls\/feed/);
   assert.doesNotMatch(COMPONENT, /\/api\/offerwall\/walls/);
+  assert.match(COMPONENT, /feed\.failures/);
+  assert.match(COMPONENT, /payoutDiamonds/);
 });
 
 test('default sort puts videos, installs, games, and sign-ups above surveys', () => {
@@ -102,17 +106,60 @@ test('quick wins keep only offers under 5 minutes', () => {
   assert.equal(feed.dailyCap, 5000);
 });
 
-test('payload aliases diamonds and keeps pending plus completed history', () => {
+test('the aggregator payload shape is enough to render the feed', () => {
   const feed = readFeedPayload({
-    offers: [{ id: 'ogads:1', title: 'Clip', category: 'videos', diamonds: 15, estimatedMinutes: 2, pending: true }],
-    pending: [{ id: 'ogads:1', title: 'Clip', category: 'videos', diamonds: 15, estimatedMinutes: 2 }],
-    completed: [{ offerId: '9', title: 'Done', diamonds: 40, status: 'completed' }],
-    categories: [{ id: 'videos', count: 1 }],
+    userId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    dailyCap: 5000,
+    categories: [
+      { id: 'surveys', label: 'Surveys', count: 1 },
+      { id: 'games', label: 'Games', count: 1 },
+    ],
+    offers: [
+      {
+        id: 'ogads:123',
+        provider: 'ogads',
+        title: 'Offer Title',
+        description: 'Install And Open',
+        image: 'https://cdn.example.test/icon.png',
+        category: 'games',
+        payoutDiamonds: 120,
+        estimatedMinutes: 20,
+        devices: ['ios'],
+        repeatable: false,
+        clickUrl: 'https://example.test/click',
+        kind: 'offer',
+      },
+      {
+        id: 'bitlabs:wall',
+        provider: 'bitlabs',
+        title: 'Survey Wall',
+        description: '',
+        image: '',
+        category: 'surveys',
+        payoutDiamonds: 40,
+        estimatedMinutes: 8,
+        devices: [],
+        repeatable: true,
+        clickUrl: 'https://example.test/survey',
+        kind: 'wall',
+      },
+    ],
+    failures: [{ provider: 'admantum', error: 'upstream_down' }],
+    providers: [{ id: 'ogads', name: 'OGAds', ok: true, count: 1 }],
+    cached: false,
+    generatedAt: '2026-12-23T01:40:00.000Z',
   });
-  assert.equal(feed.offers[0].payoutDiamonds, 15);
-  assert.equal(feed.offers[0].pending, true);
-  assert.equal(feed.completed[0].title, 'Done');
-  assert.equal(visibleOffers(feed, { category: 'videos' }).length, 1);
+  assert.equal(feed.dailyCap, 5000);
+  assert.equal(feed.earnedToday, null);
+  assert.equal(feed.offers[0].payoutDiamonds, 120);
+  assert.equal(feed.offers[0].clickUrl, 'https://example.test/click');
+  assert.equal(feed.offers[0].providerName, 'OGAds');
+  assert.equal(feed.offers[1].kind, 'wall');
+  assert.equal(feed.categories.find((item) => item.id === 'games').count, 1);
+  assert.equal(feed.failures[0].provider, 'admantum');
+  assert.equal(feed.cached, false);
+  assert.equal(visibleOffers(feed, { category: 'games' }).length, 1);
+  assert.equal(quickWinOffers(feed).length, 0);
 });
 
 test('survey cards disclose the 50 percent screen-out credit', () => {
@@ -136,6 +183,62 @@ test('the Earn Diamonds tab mounts UnifiedEarnFeed without rewriting the old pan
   assert.match(STORE, /<UnifiedEarnFeed \/>/);
   assert.doesNotMatch(STORE, /<OfferwallEarnPanel \/>/);
   assert.match(PANEL, /export default function OfferwallEarnPanel/);
+});
+
+test('the featured Smarter.poker Player Survey stays at the top of the feed', () => {
+  const featured = {
+    id: 'smarter:player-survey',
+    provider: 'smarter',
+    title: 'Smarter.poker Player Survey',
+    category: 'surveys',
+    payoutDiamonds: 50,
+    estimatedMinutes: 4,
+    clickUrl: 'https://smarter.poker/hub/player-survey',
+    kind: 'offer',
+  };
+  const ranked = visibleOffers(readFeedPayload({
+    offers: [...SAMPLE, featured],
+    dailyCap: 5000,
+  }), { sort: 'rate' });
+  assert.equal(ranked[0].id, 'smarter:player-survey');
+  assert.equal(pinFeaturedSurvey(sortOffers(SAMPLE, 'reward'))[0].id, 'survey-1');
+});
+
+test('AdMantum hosted walls and payment offers stay out of the feed', () => {
+  assert.equal(keepFeedOffer({
+    id: 'admantum:wall',
+    provider: 'admantum',
+    title: 'AdMantum Wall',
+    category: 'other',
+    payoutDiamonds: 10,
+    clickUrl: 'https://www.admantum.com/offers?appid=1',
+    kind: 'wall',
+  }), false);
+  assert.equal(keepFeedOffer({
+    id: 'ogads:buy',
+    provider: 'ogads',
+    title: 'Buy Now And Deposit',
+    description: 'Requires payment',
+    category: 'shopping',
+    payoutDiamonds: 200,
+    clickUrl: 'https://example.test/buy',
+    kind: 'offer',
+  }), false);
+  const feed = readFeedPayload({
+    offers: [
+      {
+        id: 'admantum:wall',
+        provider: 'admantum',
+        title: 'AdMantum Wall',
+        category: 'other',
+        payoutDiamonds: 10,
+        clickUrl: 'https://www.admantum.com/offers?appid=1',
+        kind: 'wall',
+      },
+      SAMPLE[1],
+    ],
+  });
+  assert.deepEqual(feed.offers.map((offer) => offer.id), ['video-1']);
 });
 
 test('feed copy uses Diamonds and avoids emoji and forbidden text colors', () => {

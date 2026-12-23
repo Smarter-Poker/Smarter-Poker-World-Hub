@@ -1,8 +1,10 @@
 /**
  * Client helpers for the unified Earn Diamonds feed.
- * The UI reads /api/offerwall/feed only. These helpers accept the adapter
- * contract fields (payoutDiamonds) and the older diamonds alias so a later
- * aggregator can land without a second client API.
+ * GET /api/offerwall/feed returns:
+ *   { userId, dailyCap, categories: [{id,label,count}], offers: [NormalizedOffer],
+ *     failures, providers, cached, generatedAt }
+ * NormalizedOffer: id, provider, title, description, image, category,
+ * payoutDiamonds, estimatedMinutes, devices, repeatable, clickUrl, kind.
  */
 
 import { OFFER_CATEGORIES, categoryLabel } from './adapters/contract.mjs';
@@ -36,7 +38,7 @@ function finiteNumber(value) {
 }
 
 export function diamondsOf(offer) {
-  const amount = finiteNumber(offer?.payoutDiamonds ?? offer?.diamonds);
+  const amount = finiteNumber(offer?.payoutDiamonds);
   return amount === null ? 0 : Math.max(0, Math.floor(amount));
 }
 
@@ -54,6 +56,61 @@ export function diamondsPerMinute(offer) {
 
 export function isSurveyOffer(offer) {
   return String(offer?.category || '') === 'surveys' || offer?.kind === 'wall';
+}
+
+const FEATURED_SURVEY_TITLE = /smarter\.?poker\s+player\s+survey/i;
+const HOSTED_WALL_HOST = /(^|\.)(admantum\.com|offerwall\.gg|rewardtym\.online)$/i;
+const PAYMENT_REQUIRED = /\b(credit\s*card|deposit|purchase|buy\s+now|subscribe|subscription|paid\s+trial|payment\s+required|requires?\s+payment|wager|loan|insurance\s+quote)\b/i;
+
+export function isFeaturedPlayerSurvey(offer) {
+  if (!offer || typeof offer !== 'object') return false;
+  if (offer.featured === true && isSurveyOffer(offer)) return true;
+  const provider = String(offer.provider || '').trim().toLowerCase();
+  if (provider === 'smarter' || provider === 'player-survey' || provider === 'smarter-survey') return true;
+  return FEATURED_SURVEY_TITLE.test(String(offer.title || ''));
+}
+
+export function isHostedWallOffer(offer) {
+  if (!offer || typeof offer !== 'object') return false;
+  const provider = String(offer.provider || '').trim().toLowerCase();
+  if (offer.kind === 'wall' && (provider === 'admantum' || provider === 'offerwallgg' || provider === 'rewardtym')) {
+    return true;
+  }
+  try {
+    const host = new URL(String(offer.clickUrl || '')).hostname.toLowerCase();
+    if (HOSTED_WALL_HOST.test(host) && offer.kind === 'wall') return true;
+    if (provider === 'admantum' && /(^|\.)admantum\.com$/i.test(host) && /\/offers\/?$/i.test(new URL(String(offer.clickUrl || '')).pathname)) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+export function offerRequiresPayment(offer) {
+  if (!offer || typeof offer !== 'object') return false;
+  if (offer.requiresPayment === true || offer.paymentRequired === true) return true;
+  return PAYMENT_REQUIRED.test(`${offer.title || ''} ${offer.description || ''}`);
+}
+
+export function keepFeedOffer(offer) {
+  if (!offer) return false;
+  if (isFeaturedPlayerSurvey(offer)) return true;
+  if (isHostedWallOffer(offer)) return false;
+  if (offerRequiresPayment(offer)) return false;
+  return true;
+}
+
+export function pinFeaturedSurvey(offers) {
+  const rows = Array.isArray(offers) ? [...offers] : [];
+  const featured = [];
+  const rest = [];
+  for (const offer of rows) {
+    if (isFeaturedPlayerSurvey(offer)) featured.push(offer);
+    else rest.push(offer);
+  }
+  return [...featured, ...rest];
 }
 
 export function isQuickWin(offer) {
@@ -106,34 +163,39 @@ export function stepsOf(offer) {
   return description ? [description] : [];
 }
 
-export function providerVia(offer) {
-  const name = String(offer?.providerName || offer?.provider || '').trim();
-  return name;
+export function providerVia(offer, providers = []) {
+  const named = String(offer?.providerName || '').trim();
+  if (named) return named;
+  const id = String(offer?.provider || '').trim();
+  const match = (Array.isArray(providers) ? providers : []).find((row) => row && row.id === id);
+  return String(match?.name || id).trim();
 }
 
-export function normalizeOfferRow(input) {
+export function normalizeOfferRow(input, providers = []) {
   if (!input || typeof input !== 'object') return null;
   const id = String(input.id || '').trim();
-  const title = String(input.title || input.name || '').trim();
+  const title = String(input.title || '').trim();
   if (!id || !title) return null;
   const diamonds = diamondsOf(input);
   if (diamonds <= 0) return null;
   const category = String(input.category || 'other');
+  const provider = String(input.provider || '').trim();
   return {
-    ...input,
     id,
+    provider,
     title,
     description: String(input.description || '').trim(),
-    image: String(input.image || input.picture || '').trim(),
+    image: String(input.image || '').trim(),
     category,
     payoutDiamonds: diamonds,
-    diamonds,
     estimatedMinutes: minutesOf(input) || null,
-    clickUrl: String(input.clickUrl || input.link || '').trim(),
-    provider: String(input.provider || '').trim(),
-    providerName: providerVia(input),
-    pending: Boolean(input.pending),
+    devices: Array.isArray(input.devices) ? input.devices.map(String) : [],
+    repeatable: Boolean(input.repeatable),
+    clickUrl: String(input.clickUrl || '').trim(),
     kind: input.kind === 'wall' ? 'wall' : 'offer',
+    providerName: providerVia({ ...input, provider }, providers),
+    pending: Boolean(input.pending),
+    createdAt: input.createdAt || input.created_at || '',
     steps: stepsOf(input),
   };
 }
@@ -144,20 +206,28 @@ function asList(value) {
 
 export function readFeedPayload(payload) {
   const source = payload && typeof payload === 'object' ? payload : {};
-  const offers = asList(source.offers).map(normalizeOfferRow).filter(Boolean);
-  const pending = asList(source.pending).map(normalizeOfferRow).filter(Boolean);
+  const providers = asList(source.providers).map((row) => ({
+    id: String(row?.id || '').trim(),
+    name: String(row?.name || row?.id || '').trim(),
+    ok: row?.ok !== false,
+    count: Number.isFinite(Number(row?.count)) ? Number(row.count) : 0,
+  })).filter((row) => row.id);
+  const offers = asList(source.offers)
+    .map((row) => normalizeOfferRow(row, providers))
+    .filter(Boolean)
+    .filter(keepFeedOffer);
+  const pending = asList(source.pending).map((row) => normalizeOfferRow(row, providers)).filter(Boolean);
   const pendingIds = new Set(pending.map((offer) => offer.id));
   const marked = offers.map((offer) => (
     pendingIds.has(offer.id) || offer.pending ? { ...offer, pending: true } : offer
   ));
-  const quickWins = asList(source.quickWins).map(normalizeOfferRow).filter(Boolean);
   const completed = asList(source.completed).map((row, index) => ({
     id: String(row?.id || row?.offerId || row?.offer_id || `completed-${index}`),
     title: String(row?.title || 'Offer'),
-    diamonds: diamondsOf(row),
+    diamonds: Math.max(0, Math.floor(finiteNumber(row?.payoutDiamonds ?? row?.diamonds) || 0)),
     status: String(row?.status || 'completed'),
     createdAt: row?.createdAt || row?.created_at || '',
-    providerName: providerVia(row),
+    providerName: providerVia(row, providers),
   }));
   const counts = Object.fromEntries(FEED_CATEGORIES.map((item) => [item.id, 0]));
   for (const offer of marked) {
@@ -166,32 +236,40 @@ export function readFeedPayload(payload) {
   const categories = FEED_CATEGORIES.map((item) => {
     const fromApi = asList(source.categories).find((row) => row && row.id === item.id);
     const count = Number.isFinite(Number(fromApi?.count)) ? Number(fromApi.count) : counts[item.id] || 0;
-    return { id: item.id, label: item.label, count };
+    return {
+      id: item.id,
+      label: String(fromApi?.label || item.label),
+      count,
+    };
   });
-  const earnedToday = Math.max(0, Math.floor(finiteNumber(source.earnedToday) || 0));
+  const earnedRaw = finiteNumber(source.earnedToday);
   const dailyCapRaw = finiteNumber(source.dailyCap);
   const dailyCap = dailyCapRaw === null ? DAILY_CAP_DEFAULT : Math.max(0, Math.floor(dailyCapRaw));
+  const failures = asList(source.failures).map((row) => ({
+    provider: String(row?.provider || '').trim(),
+    error: String(row?.error || '').trim(),
+  })).filter((row) => row.provider);
   return {
+    userId: String(source.userId || ''),
     offers: marked,
     pending,
-    quickWins: quickWins.length ? quickWins : marked.filter(isQuickWin),
+    quickWins: marked.filter(isQuickWin),
     completed,
     categories,
-    availableCount: Number.isFinite(Number(source.availableCount))
-      ? Number(source.availableCount)
-      : marked.length,
-    earnedToday,
+    availableCount: marked.length,
+    earnedToday: earnedRaw === null ? null : Math.max(0, Math.floor(earnedRaw)),
     dailyCap,
-    nextCursor: source.nextCursor || source.cursor || '',
-    health: source.health || '',
-    providers: asList(source.providers),
+    failures,
+    providers,
+    cached: Boolean(source.cached),
+    generatedAt: String(source.generatedAt || ''),
   };
 }
 
 export function visibleOffers(feed, { category = '', sort = 'rate' } = {}) {
   const offers = Array.isArray(feed?.offers) ? feed.offers : [];
   const filtered = category ? offers.filter((offer) => offer.category === category) : offers;
-  return sortOffers(filtered, sort);
+  return pinFeaturedSurvey(sortOffers(filtered, sort));
 }
 
 export function quickWinOffers(feed, { category = '', sort = 'rate' } = {}) {
