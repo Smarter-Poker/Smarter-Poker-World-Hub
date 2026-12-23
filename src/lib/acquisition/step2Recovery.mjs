@@ -99,10 +99,10 @@ export function buildStep2RecoveryEmail(user) {
   const text = `${greeting}\n\n${promise}\n\nFinish your setup here:\n${resumeUrl}\n\n— Smarter.Poker`;
   const html = [
     '<div style="font-family:Inter,Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;background:#0a1220;color:#eef6ff;border:1px solid #2b4663;border-radius:12px;">',
-    `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#f6c95b;">${hasClubInvite ? `Smarter.Poker · ${escapeHtml(clubName)}` : 'Smarter.Poker'}</p>`,
+    `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#7fd4ff;">${hasClubInvite ? `Smarter.Poker · ${escapeHtml(clubName)}` : 'Smarter.Poker'}</p>`,
     `<h2 style="margin:0 0 12px;font-size:20px;color:#ffffff;">${escapeHtml(greeting)}</h2>`,
     `<p style="margin:0 0 18px;font-size:15px;line-height:1.55;color:#dbe7f3;">${escapeHtml(promise)}</p>`,
-    `<p style="margin:0 0 18px;"><a href="${escapeHtml(resumeUrl)}" style="display:inline-block;padding:12px 22px;background:#f6c95b;color:#0a1220;font-weight:800;text-decoration:none;border-radius:8px;">Pick Poker Name &amp; Avatar</a></p>`,
+    `<p style="margin:0 0 18px;"><a href="${escapeHtml(resumeUrl)}" style="display:inline-block;padding:12px 22px;background:#7fd4ff;color:#0a1220;font-weight:800;text-decoration:none;border-radius:8px;">Pick Poker Name &amp; Avatar</a></p>`,
     '<p style="margin:0;font-size:12px;color:#8fa6bf;">Free to play · 18+ · No real-money gambling.</p>',
     '</div>',
   ].join('');

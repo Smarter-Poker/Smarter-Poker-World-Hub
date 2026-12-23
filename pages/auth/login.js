@@ -861,8 +861,8 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
                     marginBottom: '14px',
                     padding: '11px 13px',
                     borderRadius: '10px',
-                    border: '1.5px solid rgba(246, 201, 91, 0.5)',
-                    background: 'linear-gradient(155deg, rgba(246, 201, 91, 0.14), rgba(10, 24, 38, 0.94))',
+                    border: '1.5px solid rgba(79, 197, 255, 0.5)',
+                    background: 'linear-gradient(155deg, rgba(79, 197, 255, 0.14), rgba(10, 24, 38, 0.94))',
                     color: '#eef6ff',
                   }}
                 >
@@ -870,15 +870,15 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
                     <img
                       src={initialClubReferral.clubLogoUrl}
                       alt={`${host.clubDisplayName} Logo`}
-                      style={{ width: 42, height: 42, borderRadius: 10, objectFit: 'cover', flex: 'none', border: '1px solid rgba(246, 201, 91, 0.6)' }}
+                      style={{ width: 42, height: 42, borderRadius: 10, objectFit: 'cover', flex: 'none', border: '1px solid rgba(79, 197, 255, 0.6)' }}
                     />
                   ) : null}
                   <div style={{ display: 'grid', gap: 2, minWidth: 0, flex: 1 }}>
                     <strong style={{ fontSize: '0.94rem', color: '#ffffff' }}>
                       Sign In To Join {host.clubDisplayName}
                     </strong>
-                    <span style={{ fontSize: '0.8rem', color: '#f6c95b', fontWeight: 600 }}>
-                      Invited By {host.hostDisplayName} · Your {host.clubDisplayName} Host &amp; Agent
+                    <span style={{ fontSize: '0.8rem', color: '#7fd4ff', fontWeight: 600 }}>
+                      Invited By {host.hostDisplayName} · Your {host.clubDisplayName} Host
                     </span>
                   </div>
                   {initialClubReferral.inviterAvatarUrl ? (
