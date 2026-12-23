@@ -30,14 +30,14 @@ export default function SmarterGoatBraceletSpotQuiz({ context = 'best-players-qu
 
   const handleShareResult = async () => {
     const score = selected === 'call' ? 96 : 64;
-    const shareText = `I Scored ${score}/100 On The Smarter.Poker 18 BB Championship Bracelet Spot (${chosen?.verdict || 'GTO Quiz'}). Can You Beat My Line? https://smarter.poker/learn/best-poker-players`;
+    const shareText = `I Scored ${score}/100 On The Smarter.Poker 18 BB Championship Bracelet Spot (${chosen?.verdict || 'GTO Quiz'}). Can You Beat My Line? https://smarter.poker/learn/best-poker-players-of-all-time`;
     trackSeoFunnelEvent('seo_goat_quiz_share_click', { context, choice: selected || 'none', score });
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
           title: 'Smarter.Poker Championship Poker IQ Spot',
           text: shareText,
-          url: 'https://smarter.poker/learn/best-poker-players',
+          url: 'https://smarter.poker/learn/best-poker-players-of-all-time',
         });
         return;
       } catch (_) {
@@ -56,7 +56,7 @@ export default function SmarterGoatBraceletSpotQuiz({ context = 'best-players-qu
   };
 
   const smsShareHref = `sms:&body=${encodeURIComponent(
-    `Can You Solve This 18 BB Championship Bracelet Poker Spot? Try It Free On Smarter.Poker: https://smarter.poker/learn/best-poker-players`,
+    `Can You Solve This 18 BB Championship Bracelet Poker Spot? Try It Free On Smarter.Poker: https://smarter.poker/learn/best-poker-players-of-all-time`,
   )}`;
 
   const handlePick = (optionId) => {

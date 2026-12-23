@@ -65,7 +65,7 @@ const FEATURE_SEMANTIC_MESH = {
     tools: [
       { href: '/hub/training/risk-analyzer', label: 'Poker Risk Of Ruin And Variance Simulator' },
       { href: '/hub/training/custom-rake', label: 'Poker Rake Cost Estimator' },
-      { href: '/compare/best-poker-bankroll-trackers', label: 'Best Poker Bankroll Trackers Compared' },
+      { href: '/compare/best-free-poker-bankroll-tracker-apps', label: 'Best Poker Bankroll Trackers Compared' },
     ],
   },
   '/features/poker-training-games': {
@@ -176,7 +176,7 @@ const FEATURE_SEMANTIC_MESH = {
     tools: [
       { href: '/hub/commander', label: 'Club Commander Player Hub' },
       { href: '/hub/commander/tournaments', label: 'Club Commander Live Tournament Clocks' },
-      { href: '/compare/best-poker-room-management-software', label: 'Best Poker Room Software Compared' },
+      { href: '/club-commander/best-poker-room-management-software', label: 'Best Poker Room Software Compared' },
     ],
   },
   '/features/poker-messenger-video-calls': {

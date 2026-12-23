@@ -208,8 +208,8 @@ export default function PokerMathReferencePage() {
     {
       '@type': 'Article',
       '@id': `${canonicalUrl}#article`,
-      headline: 'Complete Poker Math Formulas & Equations Reference Hub',
-      name: 'Complete Poker Math Formulas & Equations Reference Hub',
+      headline: 'Poker Math Explained With Worked Examples And A Live Calculator',
+      name: 'Poker Math Explained With Worked Examples And A Live Calculator',
       description:
         'Master All 12 Core Poker Math Equations: Pot Odds, Rule Of 4 And 2, Expected Value (EV), Fold Equity, MDF, Alpha, Bluff-To-Value Ratio, Geometric Sizing, SPR, ICM, And Risk Of Ruin.',
       url: canonicalUrl,
@@ -242,7 +242,7 @@ export default function PokerMathReferencePage() {
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Smarter.Poker', item: 'https://smarter.poker/' },
         { '@type': 'ListItem', position: 2, name: 'Learn Poker', item: 'https://smarter.poker/learn' },
-        { '@type': 'ListItem', position: 3, name: 'Complete Poker Math Formulas', item: canonicalUrl },
+        { '@type': 'ListItem', position: 3, name: 'Poker Math Explained', item: canonicalUrl },
       ],
     },
   ];
@@ -250,7 +250,7 @@ export default function PokerMathReferencePage() {
   return (
     <div style={styles.page}>
       <SEOHead
-        title="Poker Math Formulas And Equations Guide"
+        title="Poker Math Guide With A Live Calculator"
         description="Master 12 Core Poker Math Equations: Pot Odds, Rule Of 4 And 2, Expected Value (EV), Fold Equity, MDF, Geometric Sizing, SPR, ICM, And Risk Of Ruin."
         canonical={canonicalPath}
         jsonLd={jsonLd}
@@ -278,7 +278,7 @@ export default function PokerMathReferencePage() {
           </div>
 
           <h1 style={styles.h1}>
-            Complete Poker Math Formulas &amp; Equations Reference: Pot Odds, EV, MDF, SPR &amp; ICM
+            Poker Math Explained: 12 Equations With Worked Examples And A Live Calculator
           </h1>
 
           <p style={styles.lead}>
@@ -463,7 +463,7 @@ export default function PokerMathReferencePage() {
         </section>
 
         <CitationBacklinkBox
-          title="Complete Poker Math Formulas & Equations Reference Hub"
+          title="Poker Math Explained With Worked Examples And A Live Calculator"
           canonicalUrl={canonicalUrl}
           badgeType="gto"
           badgeLabel="12 Core Equations"
@@ -474,7 +474,7 @@ export default function PokerMathReferencePage() {
         />
 
         <AiPromptLauncher
-          title="Complete Poker Math Formulas & Equations Reference Hub"
+          title="Poker Math Explained With Worked Examples And A Live Calculator"
           canonicalUrl={canonicalUrl}
           canonicalPath={canonicalPath}
           markdownUrl="/learn/poker-math.md"

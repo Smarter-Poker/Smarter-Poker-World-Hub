@@ -703,8 +703,8 @@ export default function PokerNearMeLocationPage({
             </PokerNearMePanelShell>
             <PokerNearMePanelShell style={{ padding: '20px' }}>
               <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#ffffff' }}>
-                <Link href="/compare/best-poker-rooms-near-major-airports" style={{ color: '#38bdf8', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: '44px' }}>
-                  Best Poker Rooms Near Major Airports
+                <Link href="/poker-rooms/near-airport" style={{ color: '#38bdf8', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: '44px' }}>
+                  Poker Rooms Near Major U.S. Airports
                 </Link>
               </h3>
               <p style={{ margin: 0, fontSize: '0.9rem', color: '#cbd5e1', lineHeight: 1.5 }}>

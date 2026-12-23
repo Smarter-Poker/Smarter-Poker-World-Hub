@@ -209,7 +209,7 @@ export default function BestFreeGtoWizardAlternativesPage() {
             <li><Link href="/hub/training/solutions?src=compare-gto-wizard" style={{ color: '#38bdf8' }}>Browse PioSOLVER 3.8.0 V31 GTO Solutions</Link></li>
             <li><Link href="/compare/finder?src=compare-gto-wizard" style={{ color: '#38bdf8' }}>Take The 4-Question Free Poker Tool Finder</Link></li>
             <li><Link href="/compare/smarter-poker-vs-gto-wizard" style={{ color: '#38bdf8' }}>Head-To-Head: Smarter.Poker Vs. GTO Wizard</Link></li>
-            <li><Link href="/compare/best-gto-poker-trainers" style={{ color: '#38bdf8' }}>Best GTO Poker Trainers Full Benchmark</Link></li>
+            <li><Link href="/compare/best-free-gto-poker-trainers-2027" style={{ color: '#38bdf8' }}>Best GTO Poker Trainers Full Benchmark</Link></li>
           </ul>
         </section>
 

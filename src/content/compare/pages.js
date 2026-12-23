@@ -27,6 +27,7 @@
 
 import { GLOSSARY_TERMS, GLOSSARY_PATH as GLOSSARY_INDEX_PATH, glossaryTermPath } from '../glossary/terms.js';
 import { VENUE_COUNT_LABEL } from '../../lib/venueCount.mjs';
+import mergedPages from '../../lib/seo/mergedPages.js';
 import {
   AS_OF,
   CHECKED_LABEL,
@@ -336,7 +337,7 @@ const OMAHA_FORMAT_COLUMNS = [
 
 const p = (text, sources = []) => ({ text, sources });
 
-export const COMPARE_PAGES = [
+const COMPARE_ENTRIES = [
   // 1 ─────────────────────────────────────────────────────────────────────
   {
     slug: 'best-poker-club-apps',
@@ -3079,11 +3080,21 @@ function buildHowChecked(checkedDate) {
     ],
   };
 }
-for (const page of COMPARE_PAGES) {
+for (const page of COMPARE_ENTRIES) {
   if (!page.sections.some((section) => section.heading === 'How This Was Checked')) {
     page.sections.push(buildHowChecked(page.checkedDate));
   }
 }
+
+/** The comparisons that have an address of their own. */
+export const COMPARE_PAGES = COMPARE_ENTRIES.filter((page) => !mergedPages.mergedPageFor(comparePath(page.slug)));
+
+/**
+ * Comparisons whose address was merged into another page. They have no route;
+ * the surviving page prints them (src/lib/seo/carriedComparison.mjs), so the
+ * same sourcing law covers them.
+ */
+export const CARRIED_COMPARISONS = COMPARE_ENTRIES.filter((page) => mergedPages.mergedPageFor(comparePath(page.slug)));
 
 // ─── Helpers the pages and the law share ──────────────────────────────────
 
@@ -3093,6 +3104,24 @@ export function getComparePage(slug) {
 
 export function comparePath(slug) {
   return `${COMPARE_BASE}/${slug}`;
+}
+
+/**
+ * The comparisons a page links to, as { href, label, description }. A related
+ * slug that was merged links the page it was merged into, never the redirect.
+ */
+export function relatedComparisons(page) {
+  const links = page.related.map((slug) => {
+    const entry = COMPARE_ENTRIES.find((candidate) => candidate.slug === slug);
+    if (!entry) return null;
+    const merged = mergedPages.mergedPageFor(comparePath(slug));
+    return {
+      href: merged ? merged.to : comparePath(slug),
+      label: merged ? merged.label : entry.h1,
+      description: entry.description,
+    };
+  });
+  return links.filter((link, index) => link && links.findIndex((other) => other && other.href === link.href) === index);
 }
 
 /** The cell for one product and attribute; missing means Not Published. */

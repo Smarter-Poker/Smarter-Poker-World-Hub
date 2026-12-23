@@ -18,6 +18,8 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AiQuickAnswerBox from '../../src/components/seo/AiQuickAnswerBox';
+import CarriedComparison from '../../src/components/seo/CarriedComparison';
+import { carriedComparisonFor } from '../../src/lib/seo/carriedComparison.mjs';
 
 const PAGE_PATH = '/compare/best-free-online-poker-clubs-with-friends';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -85,7 +87,11 @@ const FAQS = [
   },
 ];
 
-export default function BestFreeOnlinePokerClubsWithFriendsPage() {
+export async function getStaticProps() {
+  return { props: { carried: carriedComparisonFor(PAGE_PATH) } };
+}
+
+export default function BestFreeOnlinePokerClubsWithFriendsPage({ carried = null }) {
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -110,7 +116,7 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
       },
       {
         '@type': 'FAQPage',
-        mainEntity: FAQS.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+        mainEntity: [...FAQS, ...(carried?.faqs || [])].map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
       },
       {
         '@type': 'BreadcrumbList',
@@ -127,7 +133,7 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
     <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#e2e8f0' }}>
       <SEOHead
         title="Best Free Online Poker Clubs With Friends"
-        description="Compare The Best Free Online Poker Clubs To Play With Friends In 2027. See What Is Free To Create, What Costs Diamonds, And Which Run In A Browser."
+        description="Compare The Best Free Online Poker Clubs And Apps To Play With Friends. See What Is Free To Create, What Costs Diamonds, And Which Run In A Browser."
         canonical={PAGE_PATH}
         ogImage="/api/og/tool-card?tool=compare&title=Best+Free+Online+Poker+Clubs+With+Friends&subtitle=Zero+Real-Money+Gambling+%7C+Play+Credits+Only+%7C+18%2B+Free&badge=2027+Comparison"
         jsonLd={jsonLd}
@@ -201,6 +207,8 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
             </div>
           ))}
         </section>
+
+        <CarriedComparison comparison={carried} />
 
         <section aria-label="More Private Club Links And Comparisons" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 style={{ fontSize: 19, color: '#f8fafc', marginTop: 0 }}>Explore Free Private Clubs &amp; Comparisons</h2>

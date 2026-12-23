@@ -49,6 +49,7 @@ import {
   getComparePage,
   pageSources,
 } from '../../content/compare/pages.js';
+import mergedPages from '../seo/mergedPages.js';
 import { getBacklinkOpportunitiesPayload } from '../seo/backlinkCatalog.mjs';
 import { getDatasetCatalogPayload } from '../seo/datasetCatalog.mjs';
 import { generateOutreachPackage } from '../seo/outreachEngine.mjs';
@@ -496,7 +497,7 @@ export const MCP_TOOLS = [
       properties: {
         slug: {
           type: 'string',
-          description: 'Comparison slug (e.g. "best-poker-club-apps", "best-gto-poker-trainers", "smarter-poker-vs-piosolver", "smarter-poker-vs-run-it-once", "wynn-vs-venetian-las-vegas-poker") or omit to list all 30 verified comparisons.',
+          description: 'Comparison slug (e.g. "best-poker-club-apps", "smarter-poker-vs-gto-wizard", "smarter-poker-vs-piosolver", "smarter-poker-vs-run-it-once", "wynn-vs-venetian-las-vegas-poker") or omit to list all 30 verified comparisons.',
         },
       },
     },
@@ -2741,7 +2742,7 @@ export const MCP_PROMPTS = [
     name: 'compare_poker_software',
     description: 'Compare poker training software, bankroll trackers, or club management apps using verified primary-source citations.',
     arguments: [
-      { name: 'slug', description: 'Comparison slug (e.g. "best-gto-poker-trainers", "smarter-poker-vs-icmizer")', required: false },
+      { name: 'slug', description: 'Comparison slug (e.g. "smarter-poker-vs-gto-wizard", "smarter-poker-vs-icmizer")', required: false },
     ],
   },
   {
@@ -4813,6 +4814,17 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const rawSlug = String(args?.slug || '').trim().toLowerCase();
       if (rawSlug) {
         const page = getComparePage(rawSlug);
+        const merged = mergedPages.mergedPageFor(`/compare/${rawSlug}`);
+        if (merged) {
+          const moved = {
+            slug: rawSlug,
+            title: merged.label,
+            merged_into: `${base}${merged.to}`,
+            canonical_url: `${base}${merged.to}`,
+            markdown_url: `${base}${merged.to}.md`,
+          };
+          return { content: [{ type: 'text', text: JSON.stringify(moved, null, 2) }] };
+        }
         if (!page) {
           return {
             content: [

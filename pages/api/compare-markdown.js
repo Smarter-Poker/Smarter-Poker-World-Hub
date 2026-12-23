@@ -5,6 +5,7 @@ import {
   renderCompareIndexMarkdown,
   renderComparePageMarkdown,
 } from '../../src/lib/seo/markdownIngestion.mjs';
+import { carriedComparisonFor, carriedComparisonMarkdown } from '../../src/lib/seo/carriedComparison.mjs';
 import { renderWithLiveVenueStats } from '../../src/lib/server/venueStats.mjs';
 import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
 
@@ -283,7 +284,8 @@ export default async function handler(req, res) {
 
   const normalizedSlug = String(slug).trim().toLowerCase();
   if (Object.prototype.hasOwnProperty.call(COMMERCIAL_HUB_MARKDOWN, normalizedSlug)) {
-    const md = await renderWithLiveVenueStats(COMMERCIAL_HUB_MARKDOWN[normalizedSlug]);
+    const hub = await renderWithLiveVenueStats(COMMERCIAL_HUB_MARKDOWN[normalizedSlug]);
+    const md = [hub, ...carriedComparisonMarkdown(carriedComparisonFor(`/compare/${normalizedSlug}`))].join('\n');
     return sendCompareMarkdown(res, `/compare/${normalizedSlug}`, md);
   }
 

@@ -350,7 +350,7 @@ export default function DailyPassport() {
             <p>
               <Link
                 className={styles.primary}
-                href="/auth/signin?redirect=/hub/daily-rewards"
+                href="/auth/login?redirect=/hub/daily-rewards"
               >
                 Sign In To View Your Passport
               </Link>
