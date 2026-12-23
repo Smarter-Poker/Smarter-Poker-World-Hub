@@ -182,19 +182,24 @@ export function timewallHash(userId, revenue, secret) {
   return sha256Hex(`${userId}${revenue}${secret}`);
 }
 
+function headerText(value) {
+  if (Array.isArray(value)) return String(value[0] || '').trim();
+  return String(value || '').trim();
+}
+
 export function clientIp(req) {
   // Vercel sets x-vercel-forwarded-for and x-real-ip to the real client.
   // The leftmost x-forwarded-for value can be supplied by the caller, so the
   // rightmost hop is the one Vercel appended.
-  const vercelForwarded = req?.headers?.['x-vercel-forwarded-for'];
-  if (typeof vercelForwarded === 'string' && vercelForwarded.trim()) {
+  const vercelForwarded = headerText(req?.headers?.['x-vercel-forwarded-for']);
+  if (vercelForwarded) {
     const parts = vercelForwarded.split(',').map((part) => part.trim()).filter(Boolean);
     return parts[0] || '';
   }
-  const realIp = req?.headers?.['x-real-ip'];
-  if (typeof realIp === 'string' && realIp.trim()) return realIp.trim();
-  const forwarded = req?.headers?.['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) {
+  const realIp = headerText(req?.headers?.['x-real-ip']);
+  if (realIp) return realIp;
+  const forwarded = headerText(req?.headers?.['x-forwarded-for']);
+  if (forwarded) {
     const parts = forwarded.split(',').map((part) => part.trim()).filter(Boolean);
     return parts[parts.length - 1] || '';
   }
