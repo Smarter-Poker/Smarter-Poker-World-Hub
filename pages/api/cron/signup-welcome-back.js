@@ -219,6 +219,19 @@ async function handler(req, res) {
             console.error('[join-club-reminder]', joinClub.error);
         }
 
+        // A referral pays only after the friend verifies their phone and email
+        // (2026-12-22): tell the friend, and the referrer whose bonus waits. The
+        // database picks who, once each, 9 AM to 11 PM Central. Isolated try/catch.
+        let referralVerification = null;
+        try {
+            const { data: told, error: tellErr } = await sb.rpc('fn_send_referral_verification_reminders');
+            if (tellErr) throw tellErr;
+            referralVerification = told;
+        } catch (e) {
+            referralVerification = { error: String(e?.message || e) };
+            console.error('[referral-verification]', referralVerification.error);
+        }
+
         // Authoritative ticket-queue reconciliation + silent-failure funnel health
         // alerts (2026-12-20): syncs club_joined/phone_verified/first_hand_played and
         // records a production alert while CAPI delivery or 24h lead follow-ups stall.
@@ -273,9 +286,9 @@ async function handler(req, res) {
         // the pager does not become a permanent alarm anyone learns to mute.
         if (summary.wallet_empty || summary.failed_new > 0) {
             const why = summary.wallet_empty ? 'Midway Union promo wallet cannot fund the chips' : `${summary.failed_new} player(s) could not be paid`;
-            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
+            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
         }
-        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
+        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, joinClub, referralVerification, funnelReconcile, leadAdNameSync, kingsClubAdOffers });
     } catch (err) {
         reportApiError(err, req);
         console.error('[signup-welcome-back]', err?.message || err);
