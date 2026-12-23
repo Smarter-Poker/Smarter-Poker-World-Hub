@@ -465,8 +465,14 @@ Club Arena: `tests/vip-access-is-not-a-vip-signup.law.test.ts`.
 ## 10.47 VIP IS ONLY EVER BOUGHT (Dan, 2026-12-17, BINDING)
 
 Dan, verbatim: "$1 VIP ONLY COVERS EVERYTHING". VIP is held only by buying
-it: the $1 first month, the $10 comeback and $20 monthly Card subscription,
-paid Diamond and gift terms, in-app purchases and Lifetime. No promotion,
+it with money: the $1 first month, the $10 comeback and $20 monthly Card
+subscription, card-paid gift terms and Lifetime by card. **Diamonds do not buy
+VIP (2026-12-22):** `/api/store/purchase-vip-with-diamonds` answers 410, no
+plan is `diamondCheckoutReady`, a gift is paid by card only, and the database
+refuses on its own (Club Arena migration 20261223045248). The first version
+of this section listed "paid Diamond terms" as a purchase, which is how a
+Diamond route outlived it; audit
+`.agent/audits/2026-12-22-vip-is-bought-with-money-only.md`. No promotion,
 signup or Reddit bonus, welcome-back offer, referral, promo code, trial or
 giveaway grants VIP time, and no copy advertises free VIP; their Diamonds and
 promo chips stay. Nobody who already holds VIP loses any of it (the "free

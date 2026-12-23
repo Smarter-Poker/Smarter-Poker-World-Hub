@@ -36,8 +36,10 @@ async function harness({user={id:sender,email_confirmed_at:'confirmed'},rpcResul
 }
 const payload=(plan='monthly',method='card')=>({action:'send',requestId:'gift-request-1',recipientId:recipient,plan,method,offerConfirmation:contract.vipGiftOffer(sender,recipient,plan,method,catalog)});
 
-test('Gift terms bind both identities, all three exact prices and the payment method',()=>{
- for(const [plan,amount]of[['monthly',1999],['yearly',19999],['lifetime',49900]])for(const method of['card','diamonds']){
+test('Gift terms bind both identities and all three exact prices, and a gift is paid by card only',()=>{
+ // VIP is bought with money only (Dan, 2026-12-22): no Diamond gift offer can be built.
+ for(const plan of['monthly','yearly','lifetime'])assert.equal(contract.vipGiftOffer(sender,recipient,plan,'diamonds',catalog),null);
+ for(const [plan,amount]of[['monthly',1999],['yearly',19999],['lifetime',49900]])for(const method of['card']){
   const offer=contract.vipGiftOffer(sender,recipient,plan,method,catalog);assert.equal(offer.amount,amount);assert.ok(contract.sameGiftOffer({...offer},offer));
   assert.equal(contract.sameGiftOffer({...offer,recipientId:sender},offer),false);
   assert.equal(contract.sameGiftOffer({...offer,amount:1},offer),false);
@@ -64,10 +66,12 @@ test('Card admission uses verified sender, one-time payment, stable key and a ve
  assert.equal(params.line_items[0].price_data.recurring,undefined);assert.equal(options.idempotencyKey,`vip-gift-checkout:${gift.id}`);
  assert.equal(result.body.offerConfirmation.accountId,sender);assert.equal(result.body.checkoutUrl,session.url);
 });
-test('Diamonds deliver only the authoritative committed gift and never call Stripe',async()=>{
+test('A gift paid with Diamonds is refused before any database call or Stripe call',async()=>{
+ // VIP is bought with money only (Dan, 2026-12-22).
  const h=await harness({rpcResult:{success:true,gift:{...gift,method:'diamonds',status:'available'}}});
- const result=await h.request(payload('monthly','diamonds'));assert.equal(result.body.gift.status,'available');assert.equal(h.calls.creates.length,0);
- assert.equal(h.calls.rpc[0].args.p_amount,1999);
+ const result=await h.request(payload('monthly','diamonds'));
+ assert.equal(result.statusCode,410);assert.equal(result.body.success,false);
+ assert.equal(h.calls.rpc.length,0);assert.equal(h.calls.creates.length,0);
 });
 test('An unavailable payment runtime refuses before creating a payable gift intent',async()=>{
  const h=await harness({runtime:false});assert.equal((await h.request(payload())).statusCode,503);assert.equal(h.calls.rpc.length,0);
